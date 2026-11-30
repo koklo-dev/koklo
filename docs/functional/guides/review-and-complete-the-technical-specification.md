@@ -3,7 +3,7 @@ title: Relire et compléter le cahier technique
 audience: functional
 doc_version: 0.2.0
 status: draft
-last_reviewed: 2026-11-27
+last_reviewed: 2026-11-30
 covers_release: unreleased
 sources: []
 covers_commit: c2322e2c
@@ -31,6 +31,18 @@ covers_commit: c2322e2c
 5. Onglet **Stack** : ouvrez un choix **À trancher**, comparez les **Options comparées**, puis cliquez **Choisir** suivi du nom de l'option. Le choix est enregistré aussitôt (« Choix enregistré »). Pendant que la liste rattrape l'écriture (« la liste n'est pas encore à jour »), les boutons **Choisir** sont indisponibles quelques instants.
 
    ![Choix à trancher et sa fiche, thème clair](../../../design/screens/captures/S-spec-technical/list-stack-fiche-light.png)
+
+   **Trancher plusieurs choix en une fois** : dès que deux choix au moins sont **À trancher**, cliquez **Trancher plusieurs choix** sous la barre de compte.
+
+   - Cochez des choix un par un, par couche (**Toute la couche …**) ou tous (**Tout sélectionner**). Rien n'est coché à l'ouverture.
+   - L'option **Recommandé** est déjà retenue ; changez-la au besoin. Un choix sans recommandation n'est enregistré que si vous lui donnez une option (« Choisissez une option : sans elle, ce choix ne sera pas enregistré. »).
+   - Cliquez **Enregistrer N choix** (ou Ctrl / ⌘ + Entrée) : tout le lot est écrit en une seule version de la spec, 200 choix au plus. La feuille se ferme et l'écran annonce « N choix enregistrés ».
+   - Sur un cahier **Validé**, l'enregistrement annule la validation : la feuille le rappelle.
+   - Pendant une écriture, ou tant que la liste rattrape la précédente, le bouton est indisponible et dit pourquoi.
+
+   Pour modifier un choix déjà tranché, ouvrez sa fiche puis **Modifier**.
+
+   ![Trancher plusieurs choix, thème clair](../../../design/screens/captures/S-spec-technical/bulk-stack-light.png)
 
 6. Pour compléter à la main : **Nouveau choix** (ou **Modifier** dans une fiche) et **Nouvel environnement** (ou **Modifier** au-dessus du tableau, puis le nom de l'environnement). À la création, **Décrire en une phrase, l'agent remplit le formulaire** puis **Préremplir** vous fait gagner la saisie. Terminez par **Enregistrer dans la spec** ou **Enregistrer les modifications**.
 
@@ -72,7 +84,9 @@ Les éléments acceptés apparaissent dans leur onglet et le résumé de l'en-t�
 | Une valeur de secret ne peut pas entrer dans la spec : gardez seulement le nom de la variable. | Un texte contient une clé, un mot de passe ou un jeton | Retirez la valeur. Le contrôle ne reconnaît pas tout : relisez vous-même avant d'enregistrer |
 | Le technique s'ouvre quand l'architecture est validée : validez-la, ou ouvrez le livrable. | L'architecture n'est pas validée | Validez l'architecture, ou demandez à un propriétaire ou un administrateur d'ouvrir le livrable |
 | L'architecture est vide : enregistrez au moins un composant avant de proposer le cahier technique. | Aucun composant enregistré | Complétez l'architecture |
-| La spec a changé depuis l'affichage de cette page | La spec a reçu une autre écriture depuis que vous l'avez ouverte | Rien n'a été écrit. Cliquez **Recharger**, puis recommencez votre action |
+| La spec a changé depuis l'affichage de cette page | La spec a reçu une autre écriture depuis que vous l'avez ouverte | Rien n'a été écrit. Cliquez **Recharger**, puis recommencez votre action ; dans **Trancher plusieurs choix**, vos cases et vos options sont gardées |
+| N choix cochés ne sont plus à trancher : ils ne seront pas enregistrés. | Ces choix ont été tranchés ou retirés entre-temps | Enregistrez les autres ; modifiez les premiers depuis leur fiche si besoin |
+| Impossible de charger les choix à trancher | Problème de lecture | Cliquez **Réessayer** |
 | Revalidez l'architecture pour relancer l'agent. | L'architecture a changé et n'est pas revalidée | Revalidez-la |
 | Un choix technique reste à trancher : tranchez-le avant de valider le cahier. | Un choix est resté ouvert | Onglet **Stack** : tranchez-le, puis **Valider** |
 | Aucun choix de stack : ajoutez un choix technique avant de valider le cahier. | Le cahier n'a aucun choix de stack | Onglet **Stack** : **Nouveau choix**, ou relancez l'agent et enregistrez ses choix |
