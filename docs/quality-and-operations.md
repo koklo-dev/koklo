@@ -3,7 +3,7 @@ title: Quality and operations
 audience: technical
 doc_version: 0.2.0
 status: draft
-last_reviewed: 2026-11-27
+last_reviewed: 2026-11-30
 covers_release: unreleased
 sources: []
 covers_commit: 9f186946
@@ -1345,3 +1345,13 @@ called during this ticket (B853).
 - Staging acceptance: on the large project, "Proposer avec l'agent" then "Compléter le cahier"; note the discarded steps
   and their reason, check that Stack choices are proposed layer by layer, and that "Valider" stays disabled while the
   specification has no stack choice.
+
+## Grouped stack choices: test traps (TK-115d)
+
+- Playwright and Radix radio groups: an arrow key selects the next radio only while the key is still down when focus
+  moves. Use `page.keyboard.press("ArrowDown", { delay: 100 })`; without the delay the radio is focused, not checked.
+- Measure target sizes of a sheet after `settle(page)`: the opening animation scales it (43.79 px instead of 44).
+- `InlineAlert variant="warning"` defaults to `role="status"`: pass `role="note"` where a screen keeps a single status
+  region.
+- Tests: `web` `stack-bulk`, `technical-stack-bulk`, `e2e/spec-technical.spec.ts` (stub mode `stale`, journal
+  `/__technical-batches`).

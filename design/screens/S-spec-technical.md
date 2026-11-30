@@ -1,7 +1,7 @@
 ---
 id: S-spec-technical
 titre: Spec · Technique (Prêt, Génération, Relecture, Liste · équipe, À revoir, Vue client ; onglets Stack, API, Exigences, Environnements, Document)
-version: 5
+version: 6
 ---
 > Maquette qui fait foi : `docs/refonte/maquettes/14-Lot8Technique.html` (`pnpm maquette 14`), passations 12 §1 à §4.1, §4.4, §4.5, §7 et §8, 11 §3, 14 §3, 07. Même socle que [S-spec-architecture](S-spec-architecture.md). Onglets API et Exigences, contrat généré et « Valider » : passations 12 §4.2, §4.3, §5, 11 §3 (TK-116, DESIGN.md §5.27).
 
@@ -21,6 +21,8 @@ En-tête : fil « Projet / Spec / Technique », h1 « Cahier technique », statu
 - **Valider** : owner, admin, développeur ; désactivé tant qu'un choix est à trancher (raison dans le résumé) ; débloque « 5 Sécurité » (« Prêt »), compteur « 4/7 ».
 - **Document** : disposition de l'espace Idée, comme l'Architecture ; proposition de section, « Marquer comme validée », section « À rédiger » ; colonne « Agent » (équipe : « Rédiger les sections à rédiger », « Vérifier la cohérence avec la stack et les exigences », « Résumer pour le client », « Ce qui manque encore ») ou « Questions et commentaires » (client : fil, « Poser une question à l'équipe »).
 
+- **Trancher plusieurs choix** (TK-115d, sans planche, B857) : bouton sous la barre de compte (qui peut choisir, 2 choix à trancher au moins) ; feuille `SpecItemSheet` « Trancher plusieurs choix », sous-titre « Cahier technique · M choix à trancher », « Tout sélectionner », sections par couche (« Toute la couche <couche> »), par choix : case, rôle, « Pour C-… », identifiant, options en cartes radio (« Recommandé » présélectionnée) ; pied « tech/stack/ · un seul commit à l'enregistrement », « Annuler », « Enregistrer N choix ». Sources : `spec.technical.stack.list` (toutes les pages, version affichée), `specBatch.submit`.
+
 ## 4. États
 | État | Rendu |
 |---|---|
@@ -38,23 +40,32 @@ En-tête : fil « Projet / Spec / Technique », h1 « Cahier technique », statu
 | Droits | Designer sans bouton d'écriture ; client et business sans YAML ni « Modifier » ; business sans « Commenter » |
 | Étape écartée (TK-115b) | Bandeau du bilan (DESIGN §5.25, `role="note"`) : « Étapes écartées : <étape> (<motif>) » en Relecture ; plus rien à relire : sur la Stack vide, entre la barre de compte et l'`EmptyState`, et au-dessus de « Prêt » ; seulement pour qui peut proposer |
 | Sans choix de stack (TK-115b) | Barre « 0 choix · aucun pour l'instant » ; « Valider » désactivé pointillé, raison « aucun choix de stack : ajoutez-en un avant de valider » au résumé, reliée au bouton, en liste comme « À revoir » ; refus serveur en `InlineAlert` erreur |
+| Sélection groupée (TK-115d) | Chargement : « Chargement des choix à trancher… » et squelettes ; erreur : « Impossible de charger les choix à trancher » + « Réessayer » ; vide : « Aucun choix à trancher » ; rien de coché ou aucune option : « Enregistrer 0 choix » désactivé, « Cochez au moins un choix avec son option. » ; coché sans option : « Choisissez une option : sans elle, ce choix ne sera pas enregistré. » ; plus de 200 : « 200 choix au plus par enregistrement : décochez-en N. » ; envoi : commandes désactivées et avancement ; refus de version : alerte « La spec a changé… » + « Recharger », sélection gardée ; devenus tranchés : « N choix cochés ne sont plus à trancher : ils ne seront pas enregistrés. » ; cahier validé : avertissement d'annulation de la validation ; designer, client, business, relecture : aucune entrée |
 
 ## 5. Interactions et retours
 « Choisir <option> » enregistre aussitôt (un commit), annonce « Choix enregistré », le statut passe « Choisi ». Feuilles `SpecItemSheet` (maquette l.427-479) : « Nouveau choix technique » (Rôle*, Composants concernés*, Statut*, Choix retenu, Options comparées*, Critères*, Pourquoi*, Exigences visées) et « Nouvel environnement » (Nom*, Adresse*, Hébergement*, Base*, Données*, Déploiement*, Accès), « Décrire en une phrase », erreurs avec focus, avertissement d'un cahier validé, « Supprimer » en modification. Une valeur de secret est refusée : message sous le champ, sans la valeur recopiée. Les valeurs du tableau comparatif des critères existants sont conservées à la modification. « Accès » vidé à la modification est retiré du fichier (B765) ; un choix sans composant (« Pour toute l'équipe ») se modifie sans en ajouter (B766).
 
 « Valider » annonce « Cahier technique validé » (région d'état) ; en cours, bouton désactivé. Feuilles « Nouvelle opération » (Nom* mono, Type*, Zone*, Résumé*, Permission*, Entrée*, Sortie*, Erreurs, Règles et fonctionnalités, Limite de débit) et « Nouvelle exigence » (Catégorie*, Titre*, Cible mesurable*, Énoncé*, Vérification*, Liens), maquette l.893-902 ; après enregistrement, l'élément est sélectionné et annoncé (« Opération enregistrée », « Exigence enregistrée »).
 
+**Trancher plusieurs choix** (TK-115d) : la case de couche et « Tout sélectionner » cochent tout ou, si tout est coché, décochent ; état intermédiaire quand une partie l'est ; choisir une option ne coche pas ; « Enregistrer N choix » (aussi ⌘/Ctrl + Entrée) écrit un lot ; la feuille se ferme quand il est écrit, annonce « N choix enregistrés » ; « Annuler », Échap ou ✕ avec une saisie : « Fermer sans enregistrer ? ».
+
 ## 6. Responsive
 Sous 1280 px la fiche d'un choix s'ouvre en panneau (comme l'Architecture) ; sous 768 px : une carte par ligne, liste puis fiche « ← Liste », tableaux en défilement interne focusable, panneaux Variables et Intégrations l'un sous l'autre, sections du document au-dessus du texte, API en liste puis fiche « ← Liste » (pastilles de zone repliées sur plusieurs lignes, tableaux en défilement interne focusable), exigences sur une colonne, feuille en plein écran, commandes de 44 px, aucun défilement horizontal de page.
+ Sélection groupée (TK-115d) : feuille plein écran sous 768 px, options sur une colonne, textes à la ligne, libellés de case d'au moins 44 px, pied collé.
 
 ## 7. Accessibilité
 Onglets en `nav` avec `aria-current` ; cartes en boutons `aria-pressed` au nom complet (rôle, choix, statut) ; lignes d'opération en boutons `aria-current` ; pastilles de zone `aria-pressed` ; compte en `role="status"` ; couche = titre de section ; tableaux avec légende et `th scope` ; couleur toujours doublée d'un libellé (statut, pastille d'environnement, « à trancher ») ; Échap et retour du focus (feuille, dialogue, menu) ; une seule région `role="status"` pour les annonces ; texte brut pour toute sortie du modèle ; axe sans violation en clair et en sombre.
+
+Sélection groupée (TK-115d) : ordre Tout sélectionner, couche, choix, options (un seul arrêt de tabulation, flèches), Annuler, Enregistrer ; cases nommées par leur libellé (rôle et identifiant) ; groupes radio « Option pour <rôle> » ; chaque couche est une `section` étiquetée (pas de h3, garde `lot0-guards`) ; compte « N à enregistrer sur M » en `role="status"`, seule région d'état de la feuille ; raison du bouton désactivé reliée ; après « Recharger » le focus va à « Tout sélectionner » ; à la fermeture il revient à l'entrée, après enregistrement au titre de la page.
 
 ## 8. Alternatives écartées
 - Afficher les onglets API et Exigences avec « Bientôt » avant leur livraison : boutons morts, écarté (TK-115) ; ils sont livrés par TK-116.
 - « Modifier » dans chaque colonne du tableau des environnements : écart à la planche ; retenu : le seul bouton de la légende, avec un menu des environnements.
 - Montrer au client le cahier non validé : écarté, même règle que l'Architecture (B725).
 - Champ de recherche permanent sur la Stack : absent de la planche ; affiché seulement au-delà d'une page (24) ou quand une recherche est active (B728).
+- Cases à cocher directement sur les cartes de la grille (TK-115d) : la grille est paginée (24) et les cartes sont déjà des boutons de sélection ; les options n'y tiennent pas.
+- « Accepter toutes les recommandations » en un clic (TK-115d) : écrirait sans relecture des options et ignorerait les choix sans recommandation.
+- Enchaîner des « Choisir » sans attendre l'index (TK-115d) : un commit par choix et refus de version ; c'est l'attente signalée.
 
 ## 9. Questions ouvertes
 Aucune bloquante (B718 à B788 décidées en autonomie). À confirmer après coup : composant déduit d'une opération (B769), « Valider » à revoir (B775), glisser et ajout de section du Document.
@@ -67,6 +78,7 @@ Aucune bloquante (B718 à B788 décidées en autonomie). À confirmer après cou
 | 3 | 2026-11-27 | TK-115 (correction 1) | Relecture d'un choix (titre, « pourquoi », « En clair »), rubriques en capitales, « Accès » effaçable, choix d'équipe modifiable, pastilles et tableau comparatif ajustés à la maquette (B763 à B767). |
 | 4 | 2026-11-27 | TK-116 | Onglets API (zones, fiche, YAML, contrat généré) et Exigences, feuilles Opération et Exigence, « Valider » et déblocage de Sécurité, vue client des deux onglets (B768 à B779). États à comparer : API écran principal clair, sombre, 375 px, Exigences, Liste validée, Vue client, API sans résultat. |
 | 5 | 2026-11-27 | TK-115b | Étapes écartées visibles (relecture, Stack vide, Prêt), « Valider » refusé sans choix de stack avec sa raison (B844 à B853). États à comparer : Stack sans choix avec bilan clair, sombre, 375 px ; À revoir sans choix ; Relecture avec bilan. |
+| 6 | 2026-11-30 | TK-115d | « Trancher plusieurs choix » : feuille de sélection groupée, un seul lot (B857 à B864), sans planche. États à vérifier : feuille claire, sombre, 375 px ; sélection avec un choix sans option ; refus de version ; entrée sur la Stack. |
 
 ## États comparés à la maquette (TK-116)
 À 1440 en clair puis sombre : API avec la fiche d'une opération (écran principal) ; à 375 px : API, liste et fiche ; Exigences (clair) ; Liste validée (clair) ; Vue client API ; API, recherche sans résultat (clair). États de TK-115 inchangés.

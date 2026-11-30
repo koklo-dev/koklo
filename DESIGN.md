@@ -1,5 +1,5 @@
 <!-- Copie de koklo-new/cadrage/koklo-design-v0.1.md (source), aussi dans MyVault/koklo-v2/design.md. Mettre à jour la source puis recopier. v2 (TK-87) écrite d'abord ici : recopie vers les deux autres emplacements à faire par l'orchestrateur (docs/refonte/questions.md C5). -->
-# Koklo : design (v2.40)
+# Koklo : design (v2.41)
 
 Décisions d'identité visuelle et d'interface de la plateforme Koklo (livraison produit de A à Z, web app + CLI). Document vivant : chaque décision porte son état (**retenu**, **à confirmer**, **écarté**).
 
@@ -676,6 +676,17 @@ Suite du §5.26 (même écran). Registre d'icônes ajoutées : `accessibility_ne
 | `SectionLead` | Titre h2 15/600 et aide 13 muette devant un réglage (niveau ASVS) |
 | `ProposedPageCard label="summary"` | Proposition du résumé : titre « Proposition de l'agent · … », texte 15 / 1,6, « Accepter » et « Rejeter », rayon 12, marges 14 / 16 |
 
+### 5.29 Technique : trancher plusieurs choix (v2.41, TK-115d, sans maquette, demande de l'utilisateur, B857 à B864)
+
+Écran `S-spec-technical`, onglet Stack. Composants existants seulement : aucun ajout à `packages/ui`.
+
+| Élément | Règle |
+|---|---|
+| Entrée | `Button` `outline` `sm`, icône `checklist`, « Trancher plusieurs choix », sous la barre de compte, aligné à gauche (44 de haut sous 768) ; désactivé avec sa raison en 12 px reliée par `aria-describedby` pendant une écriture ou un index en retard |
+| Feuille | `SpecItemSheet` (§5.14), icône `checklist`, pied « tech/stack/ · un seul commit à l'enregistrement », principal « Enregistrer N choix » désactivé avec sa raison à 0 |
+| Case globale et de couche | `Checkbox` à trois états avec libellé cliquable ; couche : libellé de section 12/600 en capitales (`span`) et « Toute la couche <couche> » |
+| Ligne d'un choix | `Checkbox` + libellé rôle 14/600, « Pour C-… » et identifiant mono 11 en `--muted-foreground` ; options en `RadioCardGroup` de `RadioCard density="compact"`, badge « Recommandé » ; manque d'option en `--status-pending-foreground`, toujours écrit |
+
 ## 6. Écrans maquettés
 
 | Écran | État |
@@ -763,3 +774,4 @@ Les écrans des lots suivants de la refonte sont maquettés dans `docs/refonte/m
 | 27/11/2026 | v2.38 (TK-116, passation 12, maquette 14, B768 à B779) : §5.27 onglets API et Exigences, « Valider » ; `OperationRow`, `OperationKindPill`, `OperationFieldsTable`, `OperationFicheTitle`, `NfrCategory`, `NfrCard` ajoutés à `packages/ui` ; icônes `accessibility_new`, `pending`, `code`, `rule` |
 | 27/11/2026 | v2.39 (TK-117, passation 21, maquette 15, B790 à B813) : §5.28 Sécurité ; `ThreatRow`, `IconList`, `ChipFacts`, `ContextBanner`, `DataClassificationTable`, `CoverageTable`, `FactsPanel`, `SummaryCard`, `ExpectationBox`, `QuestionCard`, `PermissionMatrix` compacte, ton `proposed` de `Pill`, dans `packages/ui` (galerie `/dev/ui`) |
 | 27/11/2026 | v2.40 (TK-115b, maquette 14, B844 à B853) : §5.25 bilan du lancement du Technique et de la Sécurité (« étapes »), visible quand plus rien n'est à relire ; §5.27 « Valider » refusé sans choix de stack, textes à zéro choix ; aucun composant ajouté à `packages/ui` |
+| 30/11/2026 | v2.41 (TK-115d, sans maquette, B857 à B864) : §5.29 trancher plusieurs choix de stack ; aucun composant ajouté à `packages/ui` |

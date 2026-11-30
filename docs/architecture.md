@@ -3,7 +3,7 @@ title: Architecture
 audience: technical
 doc_version: 0.2.0
 status: draft
-last_reviewed: 2026-11-27
+last_reviewed: 2026-11-30
 covers_release: unreleased
 sources: []
 covers_commit: 9f186946
@@ -2035,4 +2035,41 @@ flowchart LR
   trunc --> rep[(discard_reasons.discarded_steps)]
   inval --> rep
   rep --> list[api: proposal.list launch.report] --> web[web: launch report note]
+```
+
+## Deciding several stack choices at once (TK-115d)
+
+Web only: no contract, API, worker or migration change. `specBatch.submit` already accepts up to
+`SPEC_BATCH_OPERATIONS_MAX` (200) `stack.update` operations, restricted server side to owner, admin and developer, and
+the worker writes one batch as one commit; a stale `baseSha` writes nothing. One batch replaces N "Choose" calls and N
+index waits.
+
+| Concern | Where |
+|---------|-------|
+| Selection rules, operations, blocking reason (pure) | `lib/stack-bulk.ts` |
+| Open state, disabled reason, single submit followed like any write | `lib/use-stack-bulk.ts` |
+| Every open choice of the displayed revision | `useOpenStackChoices` (`lib/use-technical-data.ts`) |
+| Sheet and choice rows | `components/technical-stack-bulk-sheet.tsx`, `technical-stack-bulk-choices.tsx` |
+
+`spec.technical.stack.list` has no status filter: the sheet reads every page (`limit` 100) at `head.commitSha`, keeps
+the open choices, and sends with that same revision as `baseSha`. Sending stays disabled until the last page is read.
+The raw selection (checked boxes, picked options) is never erased: what is shown and sent is derived from the loaded
+choices, so only values of `choice.options` leave the browser (`submit` does not check that an option was compared).
+
+`WriteMeta.count` marks a batch of several elements: no element to reopen or to locate in a list, the same count kept in
+the local pending marker so that a reload still reports "N choix enregistrés".
+
+```mermaid
+sequenceDiagram
+  participant S as Sheet
+  participant A as API
+  participant W as Worker
+  S->>A: spec.technical.stack.list (commitSha, pages of 100)
+  S->>A: specBatch.submit (branch, baseSha, N stack.update)
+  A->>W: queued batch
+  alt baseSha is the branch head
+    W-->>S: committed (one commit), sheet closes, index wait
+  else the branch moved
+    W-->>S: conflict stale_base, selection kept, "Recharger"
+  end
 ```
