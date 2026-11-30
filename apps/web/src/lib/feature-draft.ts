@@ -32,6 +32,8 @@ export interface PendingSave {
   specId?: string;
   title: string;
   savedAt: string;
+  /** Nombre d'éléments d'un lot enregistré ensemble (TK-115d). */
+  count?: number;
 }
 
 /** Propriétaire des données locales : le compte connecté et son organisation active. */

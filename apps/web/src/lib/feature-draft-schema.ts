@@ -71,6 +71,7 @@ export function isPending(data: Record<string, unknown>): boolean {
     data.batchId.length <= 100 &&
     (data.kind === "create" || data.kind === "update" || data.kind === "delete") &&
     isOptional(data.specId, (v) => typeof v === "string" && SPEC_ID.test(v)) &&
+    isOptional(data.count, (v) => Number.isInteger(v) && (v as number) >= 1) &&
     isText(data.title)
   );
 }

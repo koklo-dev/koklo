@@ -8,7 +8,7 @@ import { orpc } from "./orpc.ts";
 import { canReadRepos, canWriteTechnical } from "./roles.ts";
 import { NFR_SAVED, OPERATION_SAVED } from "./technical-api-labels.ts";
 import { technicalHeaderStateOf } from "./technical-header-state.ts";
-import { CHOICE_SAVED, ENVIRONMENT_SAVED } from "./technical-labels.ts";
+import { CHOICE_SAVED, ENVIRONMENT_SAVED, stackSavedText } from "./technical-labels.ts";
 import { technicalFormOf } from "./technical-tab.ts";
 import { type FeatureWrite, useFeatureWrite } from "./use-feature-submit.ts";
 import { useDeepLink } from "./use-features.ts";
@@ -21,6 +21,7 @@ import { useSavedToast } from "./use-saved-toast.ts";
 import { useSpecDeliverables } from "./use-spec-deliverables.ts";
 import { useSavedSync, useSpecForm } from "./use-spec-form.ts";
 import { type SpecSources, useSpecSources } from "./use-spec-sources.ts";
+import { useStackBulk } from "./use-stack-bulk.ts";
 import { useOperationTotal } from "./use-technical-api.ts";
 import {
   useStackTotals,
@@ -118,8 +119,9 @@ function useSavedAnnouncement(write: FeatureWrite, announce: (text: string) => v
   const { saved } = write;
   useEffect(() => {
     if (!saved || saved.meta.kind === "delete") return;
-    const id = saved.meta.specId;
-    if (id) announce(SAVED_TEXT[technicalFormOf(id, "stack")]);
+    const { specId: id, count } = saved.meta;
+    if (count) announce(stackSavedText(count));
+    else if (id) announce(SAVED_TEXT[technicalFormOf(id, "stack")]);
   }, [saved, announce]);
 }
 
@@ -139,9 +141,10 @@ function useTechnicalWriting(
     { role: sources.role, ready, viewKind, canWrite: canWriteTechnical },
     write,
   );
-  useSavedSync(write, form.open, titleRef, LIST_SYNC);
+  const bulk = useStackBulk(projectId, write);
+  useSavedSync(write, form.open || bulk.open, titleRef, LIST_SYNC);
   useSavedToast(write);
-  return { titleRef, write, form };
+  return { titleRef, write, form, bulk };
 }
 
 /** Comptes de la tête ; les opérations viennent de leur liste, qui ignore les anciens points REST (B772). */
@@ -200,6 +203,12 @@ function useTechnicalProposing(ctx: {
   return { propose, review, header, generating, totals, validation, ...status };
 }
 
+/** « Trancher plusieurs choix » : pour qui peut choisir, hors relecture, avec au moins deux choix à trancher. */
+const showsBulkEntry = (
+  form: { canWrite: boolean },
+  { propose, totals }: ReturnType<typeof useTechnicalProposing>,
+): boolean => form.canWrite && !propose.reviewing && totals.open >= 2;
+
 /** Tout ce que pilote la page Technique de l'équipe : données, adresse, annonces, relecture, formulaire, en-tête. */
 export function useTechnicalPage(projectId: string) {
   const url = useTechnicalUrl();
@@ -225,6 +234,7 @@ export function useTechnicalPage(projectId: string) {
     document: useTechnicalDocument(projectId, sources.readable && team && url.tab === "document"),
     ...writing,
     ...proposing,
+    bulk: { ...writing.bulk, visible: showsBulkEntry(writing.form, proposing) },
     validate,
     announce,
     announcement,

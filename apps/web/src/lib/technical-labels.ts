@@ -28,6 +28,40 @@ export const CHOICE_SAVED = "Choix enregistré";
 export const ENVIRONMENT_SAVED = "Environnement enregistré";
 export const OPEN_CHOICE = "À trancher";
 
+/** Sélection groupée des choix à trancher (TK-115d). */
+export const BULK_TITLE = "Trancher plusieurs choix";
+export const BULK_BODY_LABEL = "Choix à trancher";
+export const BULK_INTRO =
+  "Cochez les choix à trancher ensemble : ils sont enregistrés en une seule version de la spec. L'option recommandée est présélectionnée.";
+export const BULK_ALL = "Tout sélectionner";
+export const BULK_FILE = "tech/stack/";
+export const BULK_COMMIT_NOTE = "un seul commit à l'enregistrement";
+export const RECOMMENDED = "Recommandé";
+export const BULK_NO_PICK = "Choisissez une option : sans elle, ce choix ne sera pas enregistré.";
+export const BULK_NOTHING = "Cochez au moins un choix avec son option.";
+export const BULK_BUSY = "Un enregistrement est en cours.";
+export const BULK_BEHIND = "La liste se met à jour après la dernière écriture.";
+export const BULK_LOADING = "Chargement des choix à trancher…";
+export const BULK_ERROR = "Impossible de charger les choix à trancher";
+export const BULK_EMPTY_TITLE = "Aucun choix à trancher";
+export const BULK_EMPTY_TEXT = "Tous les choix de cette version sont tranchés.";
+export const bulkSubtitle = (total: number): string =>
+  `Cahier technique · ${total} choix à trancher`;
+export const bulkLayerText = (layer: string): string => `Toute la couche ${layer}`;
+export const bulkOptionsLabel = (role: string): string => `Option pour ${role}`;
+export const bulkCountText = (count: number, total: number): string =>
+  `${count} à enregistrer sur ${total}`;
+export const bulkSaveLabel = (count: number): string => `Enregistrer ${count} choix`;
+export const bulkOverflowText = (over: number): string =>
+  `200 choix au plus par enregistrement : décochez-en ${over}.`;
+export const goneChoicesText = (count: number): string =>
+  count > 1
+    ? `${count} choix cochés ne sont plus à trancher : ils ne seront pas enregistrés.`
+    : `${count} choix coché n'est plus à trancher : il ne sera pas enregistré.`;
+/** « 1 choix enregistré », « 3 choix enregistrés » : annonce, avis et toast d'un lot. */
+export const stackSavedText = (count: number): string =>
+  `${count} choix enregistré${count > 1 ? "s" : ""}`;
+
 /** « queue » n'existe pas dans le jeu Material : « lists » (DESIGN.md §5.23). */
 export const stackIconOf = (icon: string | undefined): IconName =>
   iconNameOr(icon === "queue" ? "lists" : icon, "layers");

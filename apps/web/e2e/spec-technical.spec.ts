@@ -9,6 +9,7 @@ import {
   settle,
   switchToDark,
   type Theme,
+  technicalBatches,
 } from "./support/helpers.ts";
 import { FEATURE_PROJECT_ID } from "./support/stub-features.ts";
 import type { ProposalsMode } from "./support/stub-proposals.ts";
@@ -295,6 +296,46 @@ VIEWS.push(
   },
 );
 
+const entry = (page: Page) => page.getByRole("button", { name: "Trancher plusieurs choix" });
+const bulkSheet = (page: Page) => page.getByRole("dialog", { name: "Trancher plusieurs choix" });
+const bulkBox = (page: Page, name: string | RegExp) =>
+  bulkSheet(page).getByRole("checkbox", { name });
+const bulkOption = (page: Page, role: string, option: string) =>
+  bulkSheet(page)
+    .getByRole("radiogroup", { name: `Option pour ${role}` })
+    .getByRole("radio", { name: new RegExp(`^${option}`) });
+
+/** Feuille « Trancher plusieurs choix », ses deux choix lus. */
+async function bulkShown(page: Page): Promise<void> {
+  await entry(page).click();
+  await expect(bulkBox(page, /ST-sms/)).toBeVisible();
+  await expect(bulkSheet(page).getByRole("status")).toContainText("à enregistrer sur 2");
+}
+
+/** Tout coché : le paiement, sans recommandée, est signalé et non compté. */
+async function bulkSelected(page: Page): Promise<void> {
+  await bulkShown(page);
+  await bulkBox(page, "Tout sélectionner").click();
+  await expect(bulkSheet(page).getByRole("status")).toContainText("1 à enregistrer sur 2");
+  await expect(bulkSheet(page).getByText(/^Choisissez une option/)).toBeVisible();
+}
+
+/** États à comparer de TK-115d : sélection groupée (sans planche, DESIGN §5.29). */
+VIEWS.push(
+  { name: "bulk-stack", technical: "demo", path: PATH, visible: bulkShown },
+  { name: "bulk-stack-selection", technical: "demo", path: PATH, visible: bulkSelected },
+  {
+    name: "bulk-stack-stale",
+    technical: "stale",
+    path: PATH,
+    visible: async (page) => {
+      await bulkSelected(page);
+      await bulkSheet(page).getByRole("button", { name: "Enregistrer 1 choix" }).click();
+      await expect(bulkSheet(page).getByRole("button", { name: "Recharger" })).toBeVisible();
+    },
+  },
+);
+
 /** TK-115b : lignes du bilan (sans planche, DESIGN §5.25). */
 const STEPS =
   "Étapes écartées : Stack · Services et API (réponse coupée), Exigences (réponse invalide)";
@@ -483,6 +524,57 @@ test.describe("parcours de la page Technique", () => {
     await expect(page.getByText("Choix enregistré").first()).toBeAttached();
     await expect(fiche(page).getByRole("button", { name: /^Choisir/ })).toHaveCount(0);
     await expect(page.getByText("· 1 à trancher")).toBeVisible();
+  });
+
+  test("TK-115d : au clavier, deux choix partent en un seul lot, puis le focus va au titre", async ({
+    page,
+  }) => {
+    await start(page);
+    await page.goto(PATH);
+    await entry(page).focus();
+    await page.keyboard.press("Enter");
+    await expect(bulkBox(page, /ST-sms/)).toBeVisible();
+    await bulkBox(page, "Tout sélectionner").focus();
+    await page.keyboard.press("Space");
+    // Case de la couche, case du choix, puis ses options : un seul arrêt de tabulation, les flèches choisissent.
+    await page.keyboard.press("Tab");
+    await expect(bulkBox(page, "Toute la couche Services et API")).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(bulkBox(page, /ST-paiement/)).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(bulkOption(page, "Paiement en ligne", "Stripe")).toBeFocused();
+    // Radix choisit au focus tant que la flèche est enfoncée : la frappe dure, comme au clavier.
+    await page.keyboard.press("ArrowDown", { delay: 100 });
+    await expect(bulkOption(page, "Paiement en ligne", "Mollie")).toBeChecked();
+    await page.keyboard.press("Tab");
+    await expect(bulkBox(page, "Toute la couche Services externes")).toBeFocused();
+    await page.keyboard.press("Control+Enter");
+    await expect(bulkSheet(page)).toHaveCount(0);
+    await expect(page.getByText("2 choix enregistrés").first()).toBeAttached();
+    await expect(page.getByText("· tous tranchés")).toBeVisible();
+    await expect(entry(page)).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1, name: "Cahier technique" })).toBeFocused();
+    const journal = await technicalBatches();
+    expect(journal).toHaveLength(1);
+    expect(journal[0]?.operations).toEqual([
+      { kind: "stack.update", specId: "ST-paiement", status: "chosen", choice: "Mollie" },
+      { kind: "stack.update", specId: "ST-sms", status: "chosen", choice: "Brevo" },
+    ]);
+  });
+
+  test("TK-115d : 375 px, cibles de 44 px ; Échap rend le focus à l'entrée", async ({ page }) => {
+    await start(page, {}, 375);
+    await page.goto(PATH);
+    await bulkShown(page);
+    await settle(page);
+    for (const label of ["Tout sélectionner", "Toute la couche Services externes"]) {
+      const box = await bulkSheet(page).getByText(label, { exact: true }).boundingBox();
+      expect(box?.height).toBeGreaterThanOrEqual(44);
+    }
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+    await page.keyboard.press("Escape");
+    await expect(bulkSheet(page)).toHaveCount(0);
+    await expect(entry(page)).toBeFocused();
   });
 
   test("sous 1280 px la fiche s'ouvre en panneau ; Échap rend le focus à la carte", async ({
