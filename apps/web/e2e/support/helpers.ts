@@ -87,6 +87,10 @@ export const repoLinksSeen = async (): Promise<Array<Record<string, unknown>>> =
 export const proposalCallsSeen = async (): Promise<Array<Record<string, unknown>>> =>
   (await fetch(`${STUB}/__proposal-calls`)).json();
 
+/** Lots soumis au faux serveur du cahier technique (sélection groupée, TK-115d). */
+export const technicalBatches = async (): Promise<Array<{ operations: unknown[] }>> =>
+  (await fetch(`${STUB}/__technical-batches`)).json();
+
 export async function releaseHeld(): Promise<void> {
   await fetch(`${STUB}/__release`, { method: "POST" });
 }

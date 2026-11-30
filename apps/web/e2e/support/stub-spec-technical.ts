@@ -8,11 +8,13 @@ import {
 
 /**
  * Faux API de la page Technique (TK-115, TK-116, contrat 3.18.0) : `spec.technical.*`, `spec.document.sections`,
- * `spec.item.get`, `clientSpace.technical*`, commentaires, lot de « Choisir » et décision `review.submit|list`. Les données
+ * `spec.item.get`, `clientSpace.technical*`, commentaires, lot de « Choisir », lot de la sélection groupée
+ * (`specBatch.submit`, TK-115d) et décision `review.submit|list`. Les données
  * sont celles de la maquette 14 (volume réel : 24 choix dont 2 à trancher). Scénario `technical` : « empty » (état
  * Prêt), « demo », « revise » (à revoir), « validated » (validé), « notValidated » (vue client avant validation),
  * « noStack » et « noStackRevise » (TK-115b : opérations et environnements écrits, aucun choix de stack ; à valider ou
- * à revoir ; « Valider » refusé `stack_missing`).
+ * à revoir ; « Valider » refusé `stack_missing`), « stale » (TK-115d : comme « demo », mais le lot est refusé, la spec
+ * ayant avancé).
  */
 export type TechnicalMode =
   | "empty"
@@ -21,7 +23,8 @@ export type TechnicalMode =
   | "validated"
   | "notValidated"
   | "noStack"
-  | "noStackRevise";
+  | "noStackRevise"
+  | "stale";
 export type TechnicalScenario = { technical?: TechnicalMode };
 
 type Reply = { status: number; body: string };
@@ -165,12 +168,15 @@ const base = (): Choice[] =>
 /** Choix retenus par « Choisir » depuis le dernier changement de scénario. */
 let chosen = new Map<string, string>();
 const comments: unknown[] = [];
+/** Lots reçus par `specBatch.submit` depuis le dernier changement de scénario. */
+const batches: unknown[] = [];
 /** « Valider » accepté depuis le dernier changement de scénario. */
 let approved = false;
 const isValidated = (mode: TechnicalMode): boolean => mode === "validated" || approved;
 export function resetTechnical(): void {
   chosen = new Map();
   comments.length = 0;
+  batches.length = 0;
   approved = false;
 }
 
@@ -334,6 +340,7 @@ export function technicalDeliverable(mode: TechnicalMode | undefined) {
         notValidated: "pending",
         noStack: "pending",
         noStackRevise: "revise",
+        stale: "pending",
       }[mode as Exclude<TechnicalMode, "validated">];
   const staleTechnical = {
     changes: [
@@ -435,6 +442,7 @@ const CHOOSE = /^\/projects\/[^/]+\/spec\/technical\/stack\/([^/]+)\/choose$/;
 const ITEM = /^\/projects\/[^/]+\/spec\/items\/(stack|environment|operation|nfr)\/([^/]+)$/;
 const COMMENTS = /^\/projects\/[^/]+\/comments$/;
 const REVIEWS = /^\/projects\/[^/]+\/reviews$/;
+const BATCHES = /^\/projects\/[^/]+\/spec\/batches$/;
 
 function readOf(url: URL, mode: TechnicalMode): Reply | undefined {
   const api = teamApiRead(url, mode === "empty");
@@ -475,24 +483,44 @@ const body = (req: IncomingMessage): Promise<Record<string, unknown>> =>
     req.on("end", () => resolve(JSON.parse(text || "{}")));
   });
 
+/** Lot rendu par « Choisir » et par la sélection groupée : écrit, ou refusé (`errorCode`). */
+const batchReply = (
+  input: Record<string, unknown>,
+  results: unknown[],
+  errorCode: string | null = null,
+): Reply =>
+  reply(200, {
+    id: BATCH_ID,
+    branch: "main",
+    status: errorCode ? "conflict" : "committed",
+    idempotencyKey: String(input.idempotencyKey),
+    baseSha: SHA,
+    commitSha: errorCode ? null : SHA,
+    errorCode,
+    report: null,
+    results,
+    createdAt: "2026-11-27T10:00:00.000Z",
+    updatedAt: "2026-11-27T10:00:00.000Z",
+  });
+
 function choose(req: IncomingMessage, id: string, send: (reply: Reply) => void): void {
   void body(req).then((input) => {
     chosen.set(id, String(input.option));
-    send(
-      reply(200, {
-        id: BATCH_ID,
-        branch: "main",
-        status: "committed",
-        idempotencyKey: String(input.idempotencyKey),
-        baseSha: SHA,
-        commitSha: SHA,
-        errorCode: null,
-        report: null,
-        results: [{ specId: id }],
-        createdAt: "2026-11-27T10:00:00.000Z",
-        updatedAt: "2026-11-27T10:00:00.000Z",
-      }),
-    );
+    send(batchReply(input, [{ specId: id }]));
+  });
+}
+
+/** Lot de la sélection groupée : les `stack.update` passent à « Choisi », sauf en « stale » où rien n'est écrit. */
+function submit(req: IncomingMessage, mode: TechnicalMode, send: (reply: Reply) => void): void {
+  void body(req).then((input) => {
+    batches.push(input);
+    if (mode === "stale") return send(batchReply(input, [], "stale_base"));
+    const operations = input.operations as Array<{ kind: string; specId: string; choice: string }>;
+    const results = operations.map(({ kind, specId, choice }, position) => {
+      if (kind === "stack.update") chosen.set(specId, choice);
+      return { position, kind, specId };
+    });
+    send(batchReply(input, results));
   });
 }
 
@@ -571,6 +599,26 @@ function review(req: IncomingMessage, mode: TechnicalMode, send: (reply: Reply) 
   return true;
 }
 
+/** Écritures de la Stack : « Choisir » et le lot de la sélection groupée. */
+function write(
+  req: IncomingMessage,
+  url: URL,
+  mode: TechnicalMode,
+  send: (reply: Reply) => void,
+): boolean {
+  const chooseId = CHOOSE.exec(url.pathname)?.[1];
+  if (chooseId) choose(req, chooseId, send);
+  else if (BATCHES.test(url.pathname)) submit(req, mode, send);
+  else return false;
+  return true;
+}
+
+/** Ce que les parcours relisent : commentaires envoyés et lots soumis. */
+const JOURNALS: Record<string, unknown[]> = {
+  "/__technical-comments": comments,
+  "/__technical-batches": batches,
+};
+
 /** Répond aux routes de la page Technique ; `false` quand le scénario ne la pilote pas ou pour toute autre route. */
 export function handleSpecTechnical(
   req: IncomingMessage,
@@ -579,17 +627,14 @@ export function handleSpecTechnical(
 ): boolean {
   const mode = h.scenario.technical;
   if (!mode) return false;
-  if (url.pathname === "/__technical-comments") {
-    h.send(reply(200, comments));
+  const journal = JOURNALS[url.pathname];
+  if (journal) {
+    h.send(reply(200, journal));
     return true;
   }
   if (COMMENTS.test(url.pathname)) return comment(req, h.send);
   if (REVIEWS.test(url.pathname)) return review(req, mode, h.send);
-  const chooseId = CHOOSE.exec(url.pathname)?.[1];
-  if (req.method === "POST" && chooseId) {
-    choose(req, chooseId, h.send);
-    return true;
-  }
+  if (req.method === "POST") return write(req, url, mode, h.send);
   if (req.method !== "GET") return false;
   const answer = readOf(url, mode);
   if (!answer) return false;

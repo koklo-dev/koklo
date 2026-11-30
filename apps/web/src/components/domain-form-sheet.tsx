@@ -99,7 +99,7 @@ export interface DomainFormProps {
 
 let lastOwner = 0;
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
-const VALIDATED_WARNING =
+export const VALIDATED_WARNING =
   "Ce livrable est validé : enregistrer cette modification annule sa validation, qui devra être reposée sur la nouvelle version.";
 const DELETE_ID = "domain-form-delete";
 

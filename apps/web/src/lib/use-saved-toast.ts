@@ -3,7 +3,17 @@
 import { useToast } from "@koklo/ui";
 import { useEffect, useRef } from "react";
 import { feminineId } from "./features-region.ts";
-import type { FeatureWrite } from "./use-feature-submit.ts";
+import { stackSavedText } from "./technical-labels.ts";
+import type { FeatureWrite, WriteMeta } from "./use-feature-submit.ts";
+
+/** « F-249 enregistrée dans la spec » ; un lot dit son nombre ; rien pour une suppression ou sans élément écrit. */
+function savedTitleOf({ specId, kind, count }: WriteMeta): string | null {
+  if (count) return `${stackSavedText(count)} dans la spec`;
+  if (!specId || kind === "delete") return null;
+  const e = feminineId(specId) ? "e" : "";
+  const verb = kind === "create" ? `enregistré${e}` : `modifié${e}`;
+  return `${specId} ${verb} dans la spec`;
+}
 
 /**
  * Toast de fin d'écriture (maquette 16 l.106-108, l.221) : « F-249 enregistrée dans la spec · commit e4c90a1 »,
@@ -14,15 +24,14 @@ export function useSavedToast(write: FeatureWrite): void {
   const done = useRef<string | null>(null);
   const { saved } = write;
   useEffect(() => {
-    if (!saved?.commitSha || !saved.meta.specId || saved.meta.kind === "delete") return;
+    if (!saved?.commitSha) return;
+    const title = savedTitleOf(saved.meta);
     const key = `${saved.meta.target}:${saved.commitSha}`;
-    if (done.current === key) return;
+    if (!title || done.current === key) return;
     done.current = key;
-    const e = feminineId(saved.meta.specId) ? "e" : "";
-    const verb = saved.meta.kind === "create" ? `enregistré${e}` : `modifié${e}`;
     toast({
       tone: "success",
-      title: `${saved.meta.specId} ${verb} dans la spec · commit ${saved.commitSha.slice(0, 7)}`,
+      title: `${title} · commit ${saved.commitSha.slice(0, 7)}`,
       action: { label: "OK", onClick: () => undefined },
     });
   }, [saved, toast]);

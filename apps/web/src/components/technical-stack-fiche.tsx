@@ -29,7 +29,9 @@ const VIEWS = [
   { value: "yaml", label: "YAML" },
 ] as const;
 
-const LABEL = "text-caption font-semibold uppercase tracking-[0.05em] text-muted-foreground";
+/** Libellé de section (fiche et sélection groupée). */
+export const STACK_FIELD_LABEL =
+  "text-caption font-semibold uppercase tracking-[0.05em] text-muted-foreground";
 
 export interface StackFicheProps {
   projectId: string;
@@ -95,7 +97,7 @@ function Groups({ choice }: { choice: StackFicheChoice }) {
         .filter(([, , ids]) => ids.length > 0)
         .map(([label, kind, ids]) => (
           <div key={label} className="flex flex-col gap-1.5">
-            <span className={LABEL}>{label}</span>
+            <span className={STACK_FIELD_LABEL}>{label}</span>
             <div className="flex flex-wrap gap-1.5">
               {ids.map((id) => (
                 <EntityChip key={id} kind={kind} id={id} />
@@ -120,7 +122,7 @@ function Details({ choice, client, onChoose, choosing = false }: StackFicheProps
         </InlineAlert>
       ) : null}
       <div className="flex min-w-0 flex-col gap-1.5">
-        <span className={LABEL}>Options comparées</span>
+        <span className={STACK_FIELD_LABEL}>Options comparées</span>
         <ComparisonTable
           options={choice.options}
           criteria={choice.criteria}

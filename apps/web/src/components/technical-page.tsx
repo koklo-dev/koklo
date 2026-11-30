@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { type ReactNode, useId } from "react";
 import { architectureTargetOf } from "../lib/architecture-upstream.ts";
 import { launchDetailOf } from "../lib/launch-report.ts";
+import { canWriteTechnical } from "../lib/roles.ts";
 import { specPath } from "../lib/shell-routes.ts";
 import type { TechnicalHeaderAction } from "../lib/technical-header-state.ts";
 import { TECHNICAL_ERROR_TITLE } from "../lib/technical-labels.ts";
@@ -35,6 +36,7 @@ import {
   TechnicalReviewBar,
   TechnicalReviewView,
 } from "./technical-review-view.tsx";
+import { TechnicalStackBulkSheet } from "./technical-stack-bulk-sheet.tsx";
 import { TechnicalStackSheet } from "./technical-stack-sheet.tsx";
 import { TechnicalStackTab } from "./technical-stack-tab.tsx";
 import { TechnicalUpstreamAlert } from "./technical-upstream-alert.tsx";
@@ -216,7 +218,8 @@ const COUNTED_TABS: readonly TechnicalTab[] = ["stack", "api", "nfr"];
 
 /** Avis au-dessus de l'onglet : refus de validation, à revoir, avancement de l'écriture, avis du lancement. */
 function Notices({ page }: { page: TechnicalPageModel }) {
-  const { view, url, form, write, role, projectId, propose } = page;
+  const { view, url, form, bulk, write, role, projectId, propose } = page;
+  const formOpen = form.open || bulk.open;
   const listed = view.kind === "list" || view.kind === "empty-filtered";
   const hrefFor = (specId: string) =>
     `${specPath(projectId, "technical")}${withTechnicalUrl("", technicalTargetOf(specId))}`;
@@ -229,9 +232,9 @@ function Notices({ page }: { page: TechnicalPageModel }) {
       ) : null}
       <UpstreamNotice page={page} />
       <StatusBlock
-        formOpen={form.open}
+        formOpen={formOpen}
         region={{
-          countBar: listed && COUNTED_TABS.includes(url.tab) && !form.open,
+          countBar: listed && COUNTED_TABS.includes(url.tab) && !formOpen,
           busy: view.kind === "loading",
           text: page.statusText,
           srText: page.announcement,
@@ -321,6 +324,24 @@ function FormSheet({ page }: { page: TechnicalPageModel }) {
   );
 }
 
+/** Feuille « Trancher plusieurs choix » : montée tant qu'elle est ouverte, pour qui peut choisir. */
+function BulkSheet({ page }: { page: TechnicalPageModel }) {
+  const { bulk, head, role } = page;
+  if (!bulk.open || !head || !canWriteTechnical(role)) return null;
+  return (
+    <TechnicalStackBulkSheet
+      projectId={page.projectId}
+      head={head}
+      bulk={bulk}
+      write={page.write}
+      role={role}
+      total={page.totals.open}
+      validated={page.deliverable === "validated"}
+      titleRef={page.titleRef}
+    />
+  );
+}
+
 /** Écran de l'équipe : en-tête par état, puis liste ou relecture, fenêtre de l'agent et formulaire. */
 function TeamTechnicalPage({ page }: { page: TechnicalPageModel }) {
   const { header, head, propose, url } = page;
@@ -347,6 +368,7 @@ function TeamTechnicalPage({ page }: { page: TechnicalPageModel }) {
       {propose.reviewing ? <ReviewBody page={page} /> : <ListBody page={page} />}
       {propose.reviewing ? null : <TechnicalProposeDialog page={page} />}
       <FormSheet page={page} />
+      <BulkSheet page={page} />
     </>
   );
 }

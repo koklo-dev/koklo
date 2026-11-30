@@ -1,10 +1,12 @@
 "use client";
 
 import type { StackSummary } from "@koklo/contract";
-import { STACK_PAGE_SIZE } from "@koklo/contract";
+import { LIST_MAX_LIMIT, STACK_PAGE_SIZE } from "@koklo/contract";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { errorCode } from "./api-error.ts";
 import { orpc } from "./orpc.ts";
+import { openChoicesOf } from "./stack-bulk.ts";
 import type { DocSection } from "./use-architecture-document.ts";
 
 /** Pages d'une liste à curseur : même enchaînement pour les choix, les opérations et les exigences. */
@@ -105,6 +107,35 @@ export function useStackTotals(projectId: string, enabled: boolean) {
     query,
     total: query.data?.total,
     open: query.data?.facets?.status?.open ?? 0,
+  };
+}
+
+/**
+ * Tous les choix à trancher de la version `commitSha`, pour la sélection groupée : les pages de la liste sont lues
+ * jusqu'à la dernière (aucun filtre de statut au contrat). La liste n'est complète qu'une fois celle-ci arrivée.
+ */
+export function useOpenStackChoices(projectId: string, commitSha: string) {
+  const query = useInfiniteQuery(
+    orpc.spec.technical.stack.list.infiniteOptions({
+      input: (cursor: string | undefined) => ({
+        projectId,
+        limit: LIST_MAX_LIMIT,
+        commitSha,
+        ...cursorOf(cursor, undefined),
+      }),
+      ...CURSOR_PAGES,
+    }),
+  );
+  const { hasNextPage, isFetching, isError, isPlaceholderData, fetchNextPage } = query;
+  const more = hasNextPage && !isError && !isPlaceholderData;
+  useEffect(() => {
+    if (more && !isFetching) void fetchNextPage();
+  }, [more, isFetching, fetchNextPage]);
+  return {
+    choices: openChoicesOf((query.data?.pages ?? []).flatMap((page) => page.items)),
+    complete: query.isSuccess && !hasNextPage && !isPlaceholderData,
+    failed: isError,
+    retry: () => void query.refetch(),
   };
 }
 

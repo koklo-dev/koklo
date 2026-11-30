@@ -28,6 +28,7 @@ import type { TechnicalPageModel } from "../lib/use-technical-page.ts";
 import { BackToList } from "./architecture-decision-list.tsx";
 import { SettledLaunchReport } from "./launch-report-note.tsx";
 import { TechnicalFichePanel } from "./technical-fiche-panel.tsx";
+import { StackBulkEntry } from "./technical-stack-bulk-sheet.tsx";
 import { StackFiche, type StackFicheChoice } from "./technical-stack-fiche.tsx";
 
 export interface StackCardsProps {
@@ -241,17 +242,18 @@ function Footer({ page }: { page: TechnicalPageModel }) {
 }
 
 function List({ page, selected }: { page: TechnicalPageModel; selected: string | undefined }) {
-  const { stack, url, totals, upstream, review, announcement, form } = page;
+  const { stack, url, totals, upstream, review, announcement, form, bulk } = page;
   const proposed = page.propose.reviewing ? pendingUpdatesOf(review.proposals, "stack") : [];
   return (
     <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-3.5 px-4 pt-4 pb-6 md:pl-7">
-      {form.open ? null : (
+      {form.open || bulk.open ? null : (
         <StackCountBar
           total={totals.total ?? stack.total}
           open={totals.open}
           announcement={announcement}
         />
       )}
+      {bulk.visible ? <StackBulkEntry bulk={bulk} /> : null}
       <Search page={page} />
       {stack.items.length === 0 ? (
         <Empty page={page} />

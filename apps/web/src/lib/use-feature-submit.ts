@@ -43,7 +43,11 @@ export interface WriteMeta {
   inPlace?: boolean;
   /** Action sur place sans formulaire (« Choisir », « Marquer comme validée ») : aucun brouillon à rouvrir. */
   direct?: boolean;
+  /** Lot de plusieurs éléments enregistrés ensemble : leur nombre ; aucun élément à rouvrir (TK-115d). */
+  count?: number | undefined;
 }
+/** Cible d'un lot de choix de stack : sans brouillon. */
+export const STACK_LOT_TARGET = "stack-lot";
 export type WritePhase = "idle" | "sending" | "tracking" | "indexing" | "late" | "failed" | "saved";
 export interface SavedInfo {
   meta: WriteMeta;
@@ -107,9 +111,30 @@ export interface WriteOptions {
   };
 }
 
-/** Élément écrit, à retrouver après l'enregistrement ; aucun pour une écriture faite sur place. */
+/** Élément écrit, à retrouver après l'enregistrement ; aucun pour une écriture sur place ou un lot de plusieurs. */
 const writtenId = (meta: WriteMeta, batch: SpecBatchOutput): string | undefined =>
-  meta.inPlace ? undefined : (meta.specId ?? batch.results[0]?.specId ?? undefined);
+  meta.inPlace || meta.count ? undefined : (meta.specId ?? batch.results[0]?.specId ?? undefined);
+
+/** Le marqueur de suivi garde l'élément écrit, ou le nombre d'éléments d'un lot. */
+const pendingOf = (meta: WriteMeta, batchId: string, specId: string | undefined): PendingSave => ({
+  batchId,
+  kind: meta.kind,
+  title: meta.title,
+  savedAt: new Date().toISOString(),
+  ...(specId ? { specId } : {}),
+  ...(meta.count ? { count: meta.count } : {}),
+});
+
+/** Écriture reconstruite depuis le marqueur : sans formulaire ; un lot reste une action sur place, sans brouillon. */
+const resumedMeta = ({ kind, specId, title, count }: PendingSave): WriteMeta => ({
+  owner: -1,
+  kind,
+  specId,
+  title,
+  status: "",
+  priority: "",
+  ...(count ? { count, direct: true, target: STACK_LOT_TARGET } : { target: specId ?? "new" }),
+});
 
 const newKey = (): string => `feature-${crypto.randomUUID()}`;
 
@@ -175,14 +200,7 @@ function useBatchOutcomes({ projectId, scope, update, keyRecord, metaRef }: Core
         update({ meta: metaRef.current, batch, batchId: batch.id });
         return onBatch(batch);
       }
-      const pending: PendingSave = {
-        batchId: batch.id,
-        kind: meta.kind,
-        title: meta.title,
-        savedAt: new Date().toISOString(),
-        ...(specId ? { specId } : {}),
-      };
-      savePending(scope, projectId, pending);
+      savePending(scope, projectId, pendingOf(meta, batch.id, specId));
       update({ phase: "tracking", meta: metaRef.current, batch, batchId: batch.id, slow: false });
     },
     [metaRef, onBatch, projectId, scope, update],
@@ -274,8 +292,8 @@ function useIndexFollowUp(
     const indexFailed = head.status === "failed";
     update({ phase: "saved", saved: { meta, commitSha, indexFailed, placement: null } });
     void reloadList(queryClient, meta, filters(), indexFailed).then((found) => {
-      // Une fonctionnalité supprimée n'a plus de ligne : le focus va au titre de la page.
-      const placement = meta.kind === "delete" ? "none" : found;
+      // Une fonctionnalité supprimée ou un lot n'ont pas de ligne à montrer : le focus va au titre de la page.
+      const placement = meta.kind === "delete" || meta.count ? "none" : found;
       setState((current) =>
         current.saved ? { ...current, saved: { ...current.saved, placement } } : current,
       );
@@ -306,15 +324,7 @@ function useResume({ busy, metaRef, update }: Core) {
   return useCallback(
     (pending: PendingSave) => {
       if (busy.current) return;
-      const meta: WriteMeta = {
-        owner: -1,
-        kind: pending.kind,
-        specId: pending.specId,
-        title: pending.title,
-        status: "",
-        priority: "",
-        target: pending.specId ?? "new",
-      };
+      const meta = resumedMeta(pending);
       metaRef.current = meta;
       update({ ...IDLE, phase: "tracking", meta, batchId: pending.batchId, eager: true });
     },
