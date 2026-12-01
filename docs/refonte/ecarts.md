@@ -510,6 +510,12 @@ Tests à réécrire avec ces retraits :
 | Maquette 21 l.801 : l'accès à la relecture est le seul état « prêt » du bouton de l'agent | En plus, bouton d'en-tête « Relire N propositions » ou « Relecture : N à enregistrer » quand le bouton de l'agent ne l'offre pas | Demande de l'utilisateur en recette (2026-12-01) : ne pas avoir à connaître l'adresse ; B870 |
 | Maquette 14 : la relecture ne porte que les propositions de l'agent | Relecture des choix enregistrés à trancher (`?view=choices`), mêmes composants | Même demande ; B871, B872 |
 
+## Lots 7, 8 et 14 · éditeur des documents (TK-115l, décidé le 2026-12-01)
+
+| Maquette ou passation | Livré | Raison |
+|---|---|---|
+| Passation 12 §8.1 : éditeur permanent de l'espace Idée (enregistrement continu) | Texte lu, puis « Modifier », saisie et « Enregistrer la section » | Chaque enregistrement est un commit du dépôt de spec ; choix de l'utilisateur (option B) pour l'éditeur ; B880, B881 |
+
 ## Lots 5 à 14 · écart retenu aux maquettes (TK-115k, décidé le 2026-12-01)
 
 | Maquette ou passation | Livré | Raison |

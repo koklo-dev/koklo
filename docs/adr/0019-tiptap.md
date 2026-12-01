@@ -32,3 +32,15 @@ Option A, versions exactes **3.33.0**, ajoutées aux dépendances de `apps/web` 
 - Une famille de dépendances de production à suivre dans `dependency-audit` ; montée de version groupée par Dependabot.
 - Les tests d'éditeur tournent en jsdom, sans navigateur (aller-retour Markdown, contenu hostile).
 - Toute autre bibliothèque d'édition passe par un nouvel ADR.
+
+## Complément du 2026-12-01 (TK-115l)
+L'éditeur sert aussi aux documents de la spec (Architecture, Technique, Sécurité), à la demande de l'utilisateur : une
+personne doit pouvoir écrire et corriger ce que l'agent propose. Aucune dépendance ajoutée.
+- Un seul composant dans `apps/web` (`markdown-editor.tsx`), deux variantes de jeu : `idea` (inchangé) et `spec`.
+- `spec` ajoute le code (en ligne et en bloc), le texte barré et tous les niveaux de titre, pour ne rien perdre de ce
+  que les sections contiennent. Hors du code, une balise reste du texte (au lieu d'être supprimée) : les repères
+  comme `<id>` survivent. Image réduite à son texte et adresses non http(s) neutralisées, comme pour l'Idée.
+- À l'écriture, les échappements inutiles ajoutés par la sérialisation sont retirés hors du code.
+- Une section non modifiée garde son texte à l'octet près ; une section modifiée est renormalisée par l'éditeur
+  (tableaux alignés, puces en « - »).
+
