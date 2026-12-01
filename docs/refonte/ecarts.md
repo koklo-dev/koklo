@@ -503,3 +503,10 @@ Tests à réécrire avec ces retraits :
 |---|---|---|
 | Maquette 14 l.154-170 et 736 : la relecture d'un choix « à trancher » n'offre que Accepter, Modifier, Rejeter ; le choix se fait ensuite dans l'onglet Stack | Sélecteur « Option retenue » dans la relecture ; accepter tranche sur l'option cochée, la recommandée par défaut | Demande de l'utilisateur en recette (2026-12-01) : la stack se valide en relecture comme le reste du cahier ; B865 à B867 |
 
+## Lot 8 · écarts retenus aux maquettes (TK-115f, décidés le 2026-12-01)
+
+| Maquette ou passation | Livré | Raison |
+|---|---|---|
+| Maquette 21 l.801 : l'accès à la relecture est le seul état « prêt » du bouton de l'agent | En plus, bouton d'en-tête « Relire N propositions » ou « Relecture : N à enregistrer » quand le bouton de l'agent ne l'offre pas | Demande de l'utilisateur en recette (2026-12-01) : ne pas avoir à connaître l'adresse ; B870 |
+| Maquette 14 : la relecture ne porte que les propositions de l'agent | Relecture des choix enregistrés à trancher (`?view=choices`), mêmes composants | Même demande ; B871, B872 |
+

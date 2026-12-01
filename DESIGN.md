@@ -700,6 +700,17 @@ Suite du §5.26 (même écran). Registre d'icônes ajoutées : `accessibility_ne
 | États | À relire : modifiable ; accepté : désactivé, option retenue cochée ; rejeté ou déjà présente : absent |
 | Clavier | Un seul arrêt de tabulation, flèches dans le groupe ; J, K, A, R restent actifs, « A » retient l'option cochée |
 
+### 5.31 Accès à la relecture et relecture des choix enregistrés (v2.43, TK-115f, sans maquette, B870 à B873)
+
+Composants existants seulement : aucun ajout à `packages/ui`.
+
+| Élément | Règle |
+|---|---|
+| Accès | `Button` `outline`, icône `rate_review`, premier des actions secondaires de l'en-tête (44 de haut et pleine largeur sous 768) ; « Relire N propositions », « Relecture : N à enregistrer » ou, sur le Technique, « Relire N choix à trancher » ; un seul à la fois, absent quand il n'y a rien à traiter |
+| Vue des choix | `ProposalReview` sous les onglets, décompte « N choix à trancher · A acceptés · P à relire » ; détail `ProposalDetail` + contenu d'un choix + « Option retenue » sans « À trancher plus tard » |
+| Acceptation groupée | « Accepter les N recommandés » (`done_all`) sous le bandeau à partir de 2 ; au-delà de 30 choix, groupes par couche |
+| Messages | « Cochez une option avant d'accepter ce choix. » (`role="alert"`) ; cahier validé : avertissement de §5.27 ; échec d'écriture : comme « Choisir » |
+
 ## 6. Écrans maquettés
 
 | Écran | État |
@@ -789,3 +800,4 @@ Les écrans des lots suivants de la refonte sont maquettés dans `docs/refonte/m
 | 27/11/2026 | v2.40 (TK-115b, maquette 14, B844 à B853) : §5.25 bilan du lancement du Technique et de la Sécurité (« étapes »), visible quand plus rien n'est à relire ; §5.27 « Valider » refusé sans choix de stack, textes à zéro choix ; aucun composant ajouté à `packages/ui` |
 | 30/11/2026 | v2.41 (TK-115d, sans maquette, B857 à B864) : §5.29 trancher plusieurs choix de stack ; aucun composant ajouté à `packages/ui` |
 | 01/12/2026 | v2.42 (TK-115e, sans maquette, B865 à B869) : §5.30 option retenue d'un choix de stack en relecture ; aucun composant ajouté à `packages/ui` |
+| 01/12/2026 | v2.43 (TK-115f, sans maquette, B870 à B873) : §5.31 accès à la relecture sur les écrans de la spec et relecture des choix enregistrés ; aucun composant ajouté à `packages/ui` |
