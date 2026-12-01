@@ -1,6 +1,6 @@
 "use client";
 
-import type { TechnicalEnvironments } from "@koklo/contract";
+import type { StackSummary, TechnicalEnvironments } from "@koklo/contract";
 import {
   Button,
   DropdownMenu,
@@ -13,14 +13,38 @@ import {
 } from "@koklo/ui";
 import type { ReactNode } from "react";
 import { rateLimitedReadText } from "../lib/git-read-labels.ts";
+import { integrationChoiceOf } from "../lib/integration-choice.ts";
 import { environmentRowsOf, INTEGRATION_PILLS } from "../lib/technical-labels.ts";
+import { useAllStackChoices } from "../lib/use-technical-data.ts";
 import type { TechnicalPageModel } from "../lib/use-technical-page.ts";
 import { ErrorNotice } from "./error-notice.tsx";
+import { IntegrationChoice } from "./technical-integration-choice.tsx";
 
 type Content = Pick<TechnicalEnvironments, "environments" | "variables" | "integrations">;
+/** Ce qui relie les intégrations à la stack : l'équipe seule le fournit. */
+interface Link {
+  projectId: string;
+  choices: readonly StackSummary[];
+}
+
+type Integration = Content["integrations"][number];
+
+/** La stack retenue prime sur « À trancher » écrit avant elle (TK-115i) ; les autres statuts restent ceux de la spec. */
+function integrationRowOf({ service, usage, status }: Integration, link: Link | undefined) {
+  const choice = link && integrationChoiceOf(service, link.choices);
+  const decided = status === "to_choose" && choice?.status === "chosen";
+  return {
+    name: service,
+    usage,
+    pill: INTEGRATION_PILLS[decided ? "account_to_create" : status],
+    ...(link && choice
+      ? { detail: <IntegrationChoice projectId={link.projectId} choice={choice} /> }
+      : {}),
+  };
+}
 
 /** « Variables et secrets » (noms seuls) et « Intégrations externes », côte à côte quand la place le permet. */
-function Panels({ content }: { content: Content }) {
+function Panels({ content, link }: { content: Content; link: Link | undefined }) {
   return (
     <div className="grid grid-cols-[repeat(auto-fit,minmax(min(420px,100%),1fr))] gap-4">
       <SpecRowsPanel
@@ -39,11 +63,7 @@ function Panels({ content }: { content: Content }) {
         icon="cable"
         title="Intégrations externes"
         emptyText="Aucune intégration externe pour l'instant."
-        rows={content.integrations.map(({ service, usage, status }) => ({
-          name: service,
-          usage,
-          pill: INTEGRATION_PILLS[status],
-        }))}
+        rows={content.integrations.map((integration) => integrationRowOf(integration, link))}
       />
     </div>
   );
@@ -54,8 +74,10 @@ export function EnvironmentsView({
   content,
   action,
   empty,
+  link,
 }: {
   content: Content;
+  link?: Link | undefined;
   action?: ReactNode;
   empty: ReactNode;
 }) {
@@ -72,7 +94,7 @@ export function EnvironmentsView({
           action={action}
         />
       )}
-      <Panels content={content} />
+      <Panels content={content} link={link} />
     </div>
   );
 }
@@ -128,7 +150,8 @@ function Empty({ onCreate }: { onCreate: (() => void) | undefined }) {
 
 /** Onglet Environnements de l'équipe. */
 export function TechnicalEnvironmentsTab({ page }: { page: TechnicalPageModel }) {
-  const { environments: query, form, url } = page;
+  const { environments: query, form, url, projectId } = page;
+  const stack = useAllStackChoices(projectId, query.data?.commitSha ?? undefined);
   if (query.isError) {
     return (
       <div className="p-4 md:px-7">
@@ -147,6 +170,7 @@ export function TechnicalEnvironmentsTab({ page }: { page: TechnicalPageModel })
     <div className="px-4 pt-4 pb-6 md:px-7">
       <EnvironmentsView
         content={content}
+        link={{ projectId, choices: stack.complete ? stack.choices : [] }}
         action={
           form.canWrite ? (
             <EditMenu environments={content.environments} onEdit={form.openEdit} />

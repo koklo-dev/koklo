@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { type ReactNode, useId } from "react";
 import { Icon, type IconName } from "../icons/icon.tsx";
 import { cn } from "../lib/cn.ts";
 import { Pill, type PillTone } from "./pill.tsx";
@@ -6,6 +6,8 @@ import { Pill, type PillTone } from "./pill.tsx";
 export interface SpecPanelRow {
   name: string;
   usage: string;
+  /** Précision sous l'usage (TK-115i) : ce que la spec dit ailleurs de cette ligne, avec son lien. */
+  detail?: ReactNode;
   pill: { label: string; tone: PillTone };
 }
 
@@ -66,7 +68,10 @@ export function SpecRowsPanel({
                   <td className={cn("px-4 py-2", mono ? "font-mono text-code" : "font-medium")}>
                     {row.name}
                   </td>
-                  <td className="p-2 text-muted-foreground">{row.usage}</td>
+                  <td className="p-2 text-muted-foreground">
+                    {row.usage}
+                    {row.detail ? <p className="m-0 text-foreground">{row.detail}</p> : null}
+                  </td>
                   <td className="px-4 py-2 text-right">
                     <Pill size="md" tone={row.pill.tone} className="h-[22px]">
                       {row.pill.label}
