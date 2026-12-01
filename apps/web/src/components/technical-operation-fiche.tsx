@@ -3,7 +3,6 @@
 import type { TechnicalContract } from "@koklo/contract";
 import {
   Button,
-  EntityChip,
   Icon,
   InlineAlert,
   OperationFicheTitle,
@@ -26,6 +25,7 @@ import {
 import type { OperationFicheData } from "../lib/use-technical-api.ts";
 import { SourceBlock } from "./data-diagram-source.tsx";
 import { GitReadError } from "./git-read-error.tsx";
+import { RefText, SpecChip } from "./spec-ref.tsx";
 import { TechnicalYaml } from "./technical-source.tsx";
 
 type View = "fiche" | "yaml" | "contract";
@@ -94,7 +94,7 @@ function Callers({ operation }: { operation: OperationFicheData }) {
   return (
     <Group label="Qui peut appeler">
       {callersOf(operation).map((caller, index) => (
-        <EntityChip
+        <SpecChip
           key={caller}
           kind="permission"
           id={index === 0 ? permissionIdOf(operation.permission) : ""}
@@ -113,20 +113,20 @@ function Groups({ operation }: { operation: OperationFicheData }) {
       {rules.length > 0 ? (
         <Group label="Règles appliquées">
           {rules.map((id) => (
-            <EntityChip key={id} kind="rule" icon="rule" id={id} />
+            <SpecChip key={id} kind="rule" icon="rule" id={id} />
           ))}
         </Group>
       ) : null}
       {features.length > 0 ? (
         <Group label="Fonctionnalités">
           {features.map((id) => (
-            <EntityChip key={id} kind="feature" id={id} />
+            <SpecChip key={id} kind="feature" id={id} />
           ))}
         </Group>
       ) : null}
       {rateLimit ? (
         <Group label="Limite de débit">
-          <EntityChip kind="limit" id="limite" title={rateLimit} />
+          <SpecChip kind="limit" id="limite" title={rateLimit} />
         </Group>
       ) : null}
     </>
@@ -246,7 +246,9 @@ export function OperationFiche(props: OperationFicheProps) {
     <article aria-label="Opération" className="flex min-w-0 flex-col gap-3.5">
       <Header {...props} view={view} onView={setView} />
       <OperationFicheTitle>{operation.specId}</OperationFicheTitle>
-      <p className="m-0 break-words text-body leading-[1.55]">{operation.summary}</p>
+      <p className="m-0 break-words text-body leading-[1.55]">
+        <RefText text={operation.summary} />
+      </p>
       {shown === "fiche" ? (
         <>
           <Tables operation={operation} />

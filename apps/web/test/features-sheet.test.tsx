@@ -275,22 +275,24 @@ describe("Contenu de la fiche — vue équipe (§3.4)", () => {
     ).toBeInTheDocument();
   });
 
-  it("éléments liés (équipe) : une pastille par entité, type lu, valeur en mono, non cliquable", async () => {
+  it("éléments liés (équipe) : une pastille par entité, liée à son écran quand il existe (TK-115k)", async () => {
     renderFeatures({ search: "?feature=F-001" });
     const dialog = await sheet();
     await within(dialog).findByText("Liens");
-    for (const [group, value] of [
-      ["Écran", "S-login"],
-      ["Rôle", "RL-owner"],
-      ["Règle métier", "R-001"],
-      ["Table", "T-user"],
-      ["Point d'accès", "E-login"],
-      ["Exigence non fonctionnelle", "NFR-latence"],
-    ]) {
-      expect(within(dialog).getByText(group as string)).toBeInTheDocument();
-      const badge = within(dialog).getByText(value as string);
+    for (const [group, value, screenOf] of [
+      ["Écran", "S-login", null],
+      ["Rôle", "RL-owner", "functional?tab=roles&sel=RL-owner"],
+      ["Règle métier", "R-001", "functional?tab=rules&sel=R-001"],
+      ["Table", "T-user", "data?tab=tables&sel=T-user"],
+      ["Point d'accès", "E-login", null],
+      ["Exigence non fonctionnelle", "NFR-latence", "technical?tab=nfr&nfr=NFR-latence"],
+    ] as const) {
+      expect(within(dialog).getByText(group)).toBeInTheDocument();
+      const badge = within(dialog).getByText(value);
       expect(badge.className).toMatch(/font-mono/);
-      expect(badge.closest("a, button")).toBeNull();
+      const link = badge.closest("a, button");
+      if (screenOf === null) expect(link).toBeNull();
+      else expect(link?.getAttribute("href")).toContain(`/spec/${screenOf}`);
     }
   });
 

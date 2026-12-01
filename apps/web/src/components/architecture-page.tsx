@@ -29,6 +29,7 @@ import { ProposeDialog } from "./features-propose.tsx";
 import { StatusBlock } from "./features-status-block.tsx";
 import { PageBody } from "./page-body.tsx";
 import { ReviewEntry } from "./review-entry.tsx";
+import { RefLinks } from "./spec-ref.tsx";
 
 const BUTTON = "h-11 w-full md:h-9 md:w-auto";
 
@@ -395,7 +396,13 @@ function TeamArchitecturePage({ page }: { page: ArchitecturePageModel }) {
         head={head ?? undefined}
         team={page.team}
       />
-      {page.propose.reviewing ? <ReviewBody page={page} /> : <ListBody page={page} />}
+      {page.propose.reviewing ? (
+        <ReviewBody page={page} />
+      ) : (
+        <RefLinks projectId={page.projectId}>
+          <ListBody page={page} />
+        </RefLinks>
+      )}
       <ProposeDialogs page={page} />
       <FormSheet page={page} />
     </>

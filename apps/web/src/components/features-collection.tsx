@@ -17,6 +17,7 @@ import { FeaturesAgentEmpty, FeaturesEmpty, FeaturesEmptyFiltered } from "./feat
 import { FeaturesFilters } from "./features-filters.tsx";
 import { ProposeEntry } from "./features-header-action.tsx";
 import { FeaturesList } from "./features-list.tsx";
+import { RefLinks } from "./spec-ref.tsx";
 
 /** Huit lignes de 52 px comme celles de la liste, dans le même cadre : la mise en page ne bouge pas à l'arrivée. */
 function Skeleton() {
@@ -148,17 +149,19 @@ function Detail({ page }: { page: FeaturesPageModel }) {
   const { url, data } = page;
   if (!page.sheetOpen || !url.feature) return null;
   return (
-    <FeatureSheet
-      key={url.feature}
-      projectId={data.projectId}
-      specId={url.feature}
-      summary={data.features.items.find((item) => item.specId === url.feature)}
-      role={data.role}
-      onGone={page.sheet.refetchList}
-      onEdit={
-        page.form.canWrite ? () => page.form.openEdit(url.feature as string, true) : undefined
-      }
-    />
+    <RefLinks projectId={data.projectId}>
+      <FeatureSheet
+        key={url.feature}
+        projectId={data.projectId}
+        specId={url.feature}
+        summary={data.features.items.find((item) => item.specId === url.feature)}
+        role={data.role}
+        onGone={page.sheet.refetchList}
+        onEdit={
+          page.form.canWrite ? () => page.form.openEdit(url.feature as string, true) : undefined
+        }
+      />
+    </RefLinks>
   );
 }
 

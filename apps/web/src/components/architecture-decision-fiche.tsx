@@ -4,13 +4,13 @@ import {
   Button,
   DecisionStatus,
   type DecisionStatusValue,
-  EntityChip,
   type EntityKind,
   Icon,
   IdTag,
 } from "@koklo/ui";
 import { supersededText } from "../lib/architecture-labels.ts";
 import { shortDate } from "../lib/overview-labels.ts";
+import { RefText, SpecChip } from "./spec-ref.tsx";
 
 /** Ce que la fiche lit d'une décision : celle de l'équipe (`adr.byId`) ou celle du client (`clientSpace.adr`). */
 export interface DecisionFicheData {
@@ -77,7 +77,7 @@ function Superseded({ data }: { data: DecisionFicheData }) {
   return (
     <div className="flex items-center gap-2 rounded-lg border bg-surface px-3 py-2 text-meta">
       <Icon name="swap_horiz" size={18} className="shrink-0 text-muted-foreground" />
-      {supersededText(data.supersededBy, on)}
+      <RefText text={supersededText(data.supersededBy, on)} />
     </div>
   );
 }
@@ -109,7 +109,7 @@ function Consequences({ data }: { data: DecisionFicheData }) {
           <li key={`${row.label}${row.text}`} className="flex gap-2 text-body">
             <Icon name={row.icon} size={18} fill className={`mt-0.5 shrink-0 ${row.tone}`} />
             <span>
-              <strong className="font-semibold">{row.label}</strong> {row.text}
+              <strong className="font-semibold">{row.label}</strong> <RefText text={row.text} />
             </span>
           </li>
         ))}
@@ -131,7 +131,8 @@ function Alternatives({ data }: { data: DecisionFicheData }) {
           >
             <Icon name="block" size={18} className="mt-0.5 shrink-0 text-muted-foreground" />
             <span>
-              <strong className="font-semibold">{alternative.name}</strong> · {alternative.reason}
+              <strong className="font-semibold">{alternative.name}</strong> ·{" "}
+              <RefText text={alternative.reason} />
             </span>
           </li>
         ))}
@@ -171,23 +172,29 @@ export function ArchitectureDecisionFiche({
       {data.plain ? (
         <div className="flex flex-col gap-1 rounded-[10px] border bg-surface px-3.5 py-3">
           <span className="font-semibold text-meta">En clair</span>
-          <span className="text-body">{data.plain}</span>
+          <span className="text-body">
+            <RefText text={data.plain} />
+          </span>
         </div>
       ) : null}
       <section className={SECTION}>
         <h3 className="m-0 text-subsection-title">Contexte</h3>
-        <p className="m-0 whitespace-pre-line text-body">{data.context}</p>
+        <p className="m-0 whitespace-pre-line text-body">
+          <RefText text={data.context} />
+        </p>
       </section>
       <section className={SECTION}>
         <h3 className="m-0 text-subsection-title">Décision</h3>
-        <p className="m-0 whitespace-pre-line text-body">{data.decision}</p>
+        <p className="m-0 whitespace-pre-line text-body">
+          <RefText text={data.decision} />
+        </p>
       </section>
       <Consequences data={data} />
       <Alternatives data={data} />
       {data.links && data.links.length > 0 ? (
         <div className="flex flex-wrap gap-1.5">
           {data.links.map((id) => (
-            <EntityChip key={id} kind={linkKindOf(id)} id={id} />
+            <SpecChip key={id} kind={linkKindOf(id)} id={id} />
           ))}
         </div>
       ) : null}

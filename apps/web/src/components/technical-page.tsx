@@ -21,6 +21,7 @@ import { ProposeEntry } from "./features-header-action.tsx";
 import { StatusBlock } from "./features-status-block.tsx";
 import { SettledLaunchReport } from "./launch-report-note.tsx";
 import { ReviewEntry } from "./review-entry.tsx";
+import { RefLinks } from "./spec-ref.tsx";
 import { TechnicalApiTab } from "./technical-api-tab.tsx";
 import { TechnicalChoicesReview } from "./technical-choices-review.tsx";
 import { TechnicalClientView } from "./technical-client-view.tsx";
@@ -362,7 +363,11 @@ function Body({ page }: { page: TechnicalPageModel }) {
   if (page.url.choices && canWriteTechnical(page.role)) {
     return <TechnicalChoicesReview page={page} />;
   }
-  return <ListBody page={page} />;
+  return (
+    <RefLinks projectId={page.projectId}>
+      <ListBody page={page} />
+    </RefLinks>
+  );
 }
 
 /** Écran de l'équipe : en-tête par état, puis liste ou relecture, fenêtre de l'agent et formulaire. */

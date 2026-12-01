@@ -1,6 +1,7 @@
 "use client";
 
-import { type DiagramRelation, EntityChip } from "@koklo/ui";
+import type { DiagramRelation } from "@koklo/ui";
+import { SpecChip } from "./spec-ref.tsx";
 
 /** Libellé de section de la fiche : petites majuscules 12/600 (maquette 11 l.221, 225). */
 export const SECTION =
@@ -47,7 +48,7 @@ export function UsedBy({ sources }: { sources: ReadonlyArray<{ id: string; label
       </span>
       <div className="flex flex-wrap gap-1.5">
         {sources.map(({ id, label }) => (
-          <EntityChip
+          <SpecChip
             key={id}
             kind={id.startsWith("R-") ? "rule" : "feature"}
             id={id}
