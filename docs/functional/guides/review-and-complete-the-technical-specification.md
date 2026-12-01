@@ -28,11 +28,17 @@ covers_commit: c2322e2c
 
 4. Cliquez **Enregistrer N dans la spec**.
 
+   **Revenir à la relecture** : tant qu'il reste des propositions à relire ou des acceptées non enregistrées, un bouton en haut de l'écran y ramène (**Relire N propositions** ou **Relecture : N à enregistrer**). Il existe aussi sur le Fonctionnel, les Données, l'Architecture et la Sécurité.
+
    Sur un grand projet, l'agent travaille par étapes (la stack couche par couche, puis les opérations, les exigences, les environnements et le document). Un bandeau **Bilan du lancement** dit combien d'étapes ont été traitées et nomme celles qui ont été écartées, avec le motif (par exemple « Stack · Services et API (réponse coupée) »). Il se lit en relecture et, quand il ne reste rien à relire, sur l'onglet **Stack** vide ou à l'ouverture de la page vide. Pour compléter ce qui manque, relancez **Proposer avec l'agent**.
 
    ![Étapes écartées et Stack sans choix, thème clair](../../../design/screens/captures/S-spec-technical/no-stack-light.png)
 
-5. Onglet **Stack**, pour un choix enregistré resté **À trancher** : ouvrez-le, comparez les **Options comparées**, puis cliquez **Choisir** suivi du nom de l'option. Le choix est enregistré aussitôt (« Choix enregistré »). Pendant que la liste rattrape l'écriture (« la liste n'est pas encore à jour »), les boutons **Choisir** sont indisponibles quelques instants.
+5. Pour des choix enregistrés restés **À trancher**, cliquez **Relire N choix à trancher** en haut de l'écran : ils se relisent comme les propositions de l'agent, sans le relancer. **Accepter** retient l'option cochée (la **Recommandé** d'avance), **Rejeter** laisse le choix à trancher, **Accepter les N recommandés** les prend d'un coup. Terminez par **Enregistrer N dans la spec** avant de changer d'onglet : vos décisions ne sont pas gardées autrement.
+
+   ![Relecture des choix à trancher, thème clair](../../../design/screens/captures/S-spec-technical/choices-review-light.png)
+
+   Un choix se tranche aussi un par un. Onglet **Stack** : ouvrez-le, comparez les **Options comparées**, puis cliquez **Choisir** suivi du nom de l'option. Le choix est enregistré aussitôt (« Choix enregistré »). Pendant que la liste rattrape l'écriture (« la liste n'est pas encore à jour »), les boutons **Choisir** sont indisponibles quelques instants.
 
    ![Choix à trancher et sa fiche, thème clair](../../../design/screens/captures/S-spec-technical/list-stack-fiche-light.png)
 
