@@ -3,7 +3,7 @@ title: Enregistrer les propositions de l'agent dans la spec
 audience: functional
 doc_version: 0.1.0
 status: draft
-last_reviewed: 2026-11-12
+last_reviewed: 2026-12-01
 covers_release: unreleased
 sources: []
 covers_commit: e30875d
@@ -23,6 +23,10 @@ covers_commit: e30875d
 2. Acceptez ou rejetez chaque proposition (**Remettre à relire** annule un choix), puis cliquez **Enregistrer N dans la spec**.
 3. L'enregistrement se fait **par lots** : une grosse relecture (plusieurs centaines d'éléments) est découpée automatiquement en lots d'au plus 200 éléments et d'environ 3 Mio. Le bandeau montre une barre verte et le texte « Enregistrement · lot 2 sur 3 · 200 sur 512 ». Vous n'avez rien à faire entre les lots.
 4. **Quitter la relecture** reste inactif jusqu'à la fin de l'enregistrement, pour ne pas interrompre un lot en cours.
+
+## Décisions d'architecture
+
+Une décision acceptée en relecture est enregistrée **Acceptée**. Pour des décisions restées **Proposée** dans la spec : dans **Spec · Architecture**, onglet **Décisions**, cliquez **Accepter les N décisions proposées**, puis confirmez avec **Accepter**. Elles sont écrites en un seul commit, 200 à la fois. Pour n'en accepter qu'une, ouvrez-la et changez son statut avec **Modifier**.
 
 ## Vérifier que ça a marché
 La barre est pleine et verte, le bouton **Quitter la relecture** redevient actif, et les éléments apparaissent dans la liste de leur onglet.

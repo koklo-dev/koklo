@@ -54,10 +54,12 @@ last_reviewed: 2026-11-21
 | 026 | TK-115d (demande du 2026-11-30 : « Trancher plusieurs choix » sur la Stack, par choix, par couche ou tous, un seul enregistrement ; pas de maquette, écart consigné) | ✅ fusionné (PR #254, `7190d26d`, déploiement staging réussi) ; décisions B857 à B864 ; web seul. Suivis mineurs : deux messages non reliés pour les lecteurs d'écran ; zone défilante réduite à 375 px après un refus de version ; 403 d'un lot `stack.update` couvert indirectement |
 | 026 | TK-115e (retour du 2026-12-01 : « la stack est hors du process » ; « Option retenue » en relecture, accepter tranche sur la recommandée, un choix tranché reproposé garde sa décision ; sans maquette) | ✅ fusionné (PR #255, `b5fbffc9`, déploiement staging réussi) ; décisions B865 à B869 ; API, worker, web ; contrat inchangé, ni migration ni dépendance. « Choisir » et « Trancher plusieurs choix » gardés pour les choix déjà enregistrés (retrait sur demande) |
 | 026 | TK-115f (demande du 2026-12-01 : bouton de relecture sur l'écran, choix encore à trancher ; accès à la relecture sur les cinq écrans de la spec, relecture des choix enregistrés sans l'agent ; sans maquette) | ✅ fusionné (PR #256, `855070b0`, déploiement staging réussi au second essai : provider Dokploy v1.12.1 pas encore servi) ; décisions B870 à B873 ; web seul. Décisions de la relecture des choix gardées à l'écran seulement |
-| 026 | TK-115g (demande du 2026-12-01 : comparaison difficile à lire en relecture ; tableau comparatif de la fiche, colonne suivant l'option cochée) | PR ouverte ; décision B874 ; web seul |
+| 026 | TK-115g (demande du 2026-12-01 : comparaison difficile à lire en relecture ; tableau comparatif de la fiche, colonne suivant l'option cochée) | ✅ fusionné (PR #257, `b462096e`, déploiement staging réussi) ; décision B874 ; web seul |
+| 026 | TK-115h (recette du 2026-12-01 : décisions restées « Proposée » après la relecture) | PR ouverte ; décisions B875, B876 ; web seul |
 | 032 | TK-130 (retrait de l'exécution d'agents par Koklo : adaptateur, quotas et leurs tests supprimés, machine d'étapes gardée, ADR 0023, ADR 0014 « remplacée ») | ✅ fusionné (PR #250, `74cc41ae`, déploiement staging réussi) ; décisions B839 à B843 ; ni contrat, ni migration, ni écran. Signalé, non corrigé : `.project/loop/claude-invoke.sh` (boucle de développement, hors produit) ; 4 ancres cassées et ADR 0012, 0013, 0017 à 0022 absentes de l'index d'`architecture.md` |
 
-Ticket en cours : TK-115g (PR ouverte), recette du sprint 026 en cours par l'utilisateur (Technique). **Demander à
+Ticket en cours : TK-115h (PR ouverte), puis TK-115i (environnements reliés à la stack), TK-115j (lenteur de
+l'enregistrement) et TK-115k (liens vers les éléments cités) ; recette du sprint 026 en cours par l'utilisateur. **Demander à
 l'utilisateur avant d'ouvrir TK-63** (puis TK-64, TK-65).
 Restent la recette staging du sprint 026 et ses cases (TK-115b compris), à cocher après elle seulement.
 
