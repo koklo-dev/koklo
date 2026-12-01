@@ -40,3 +40,6 @@ overrides:
   multer: 2.5.0
   # CVE-2026-121707 (ReDoS, effect < 3.22.1) : transitif via @prisma/config ; a retirer quand Prisma releve sa version.
   effect: 3.22.1
+  # CVE-2026-137199 (injection de commande sous Windows, cross-spawn < 7.1.0) : transitif via foreground-child (Prisma,
+  # testcontainers) ; a retirer quand le verrou resout seul une version corrigee.
+  cross-spawn: 7.1.2
