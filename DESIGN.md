@@ -687,6 +687,19 @@ Suite du §5.26 (même écran). Registre d'icônes ajoutées : `accessibility_ne
 | Case globale et de couche | `Checkbox` à trois états avec libellé cliquable ; couche : libellé de section 12/600 en capitales (`span`) et « Toute la couche <couche> » |
 | Ligne d'un choix | `Checkbox` + libellé rôle 14/600, « Pour C-… » et identifiant mono 11 en `--muted-foreground` ; options en `RadioCardGroup` de `RadioCard density="compact"`, badge « Recommandé » ; manque d'option en `--status-pending-foreground`, toujours écrit |
 
+### 5.30 Technique : option retenue en relecture (v2.42, TK-115e, sans maquette, demande de l'utilisateur, B865 à B869)
+
+Écran `S-spec-technical`, relecture d'un choix de la stack. Composants existants seulement : aucun ajout à `packages/ui`.
+
+| Élément | Règle |
+|---|---|
+| Place | Sous le contenu du choix proposé, au-dessus des actions du `ProposalDetail` |
+| Titre | « Option retenue », libellé de section 12/600 en capitales, nomme le groupe radio |
+| Options | `RadioCardGroup` de `RadioCard density="compact"` (44 de haut sous 768), badge « Recommandé », dernière carte « À trancher plus tard » |
+| Aide | 12 px `--muted-foreground`, seulement à relire : « « Accepter » enregistre l'option cochée. En groupe, chaque choix garde la sienne, la recommandée par défaut. » |
+| États | À relire : modifiable ; accepté : désactivé, option retenue cochée ; rejeté ou déjà présente : absent |
+| Clavier | Un seul arrêt de tabulation, flèches dans le groupe ; J, K, A, R restent actifs, « A » retient l'option cochée |
+
 ## 6. Écrans maquettés
 
 | Écran | État |
@@ -775,3 +788,4 @@ Les écrans des lots suivants de la refonte sont maquettés dans `docs/refonte/m
 | 27/11/2026 | v2.39 (TK-117, passation 21, maquette 15, B790 à B813) : §5.28 Sécurité ; `ThreatRow`, `IconList`, `ChipFacts`, `ContextBanner`, `DataClassificationTable`, `CoverageTable`, `FactsPanel`, `SummaryCard`, `ExpectationBox`, `QuestionCard`, `PermissionMatrix` compacte, ton `proposed` de `Pill`, dans `packages/ui` (galerie `/dev/ui`) |
 | 27/11/2026 | v2.40 (TK-115b, maquette 14, B844 à B853) : §5.25 bilan du lancement du Technique et de la Sécurité (« étapes »), visible quand plus rien n'est à relire ; §5.27 « Valider » refusé sans choix de stack, textes à zéro choix ; aucun composant ajouté à `packages/ui` |
 | 30/11/2026 | v2.41 (TK-115d, sans maquette, B857 à B864) : §5.29 trancher plusieurs choix de stack ; aucun composant ajouté à `packages/ui` |
+| 01/12/2026 | v2.42 (TK-115e, sans maquette, B865 à B869) : §5.30 option retenue d'un choix de stack en relecture ; aucun composant ajouté à `packages/ui` |

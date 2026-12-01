@@ -22,6 +22,7 @@ En-tête : fil « Projet / Spec / Technique », h1 « Cahier technique », statu
 - **Document** : disposition de l'espace Idée, comme l'Architecture ; proposition de section, « Marquer comme validée », section « À rédiger » ; colonne « Agent » (équipe : « Rédiger les sections à rédiger », « Vérifier la cohérence avec la stack et les exigences », « Résumer pour le client », « Ce qui manque encore ») ou « Questions et commentaires » (client : fil, « Poser une question à l'équipe »).
 
 - **Trancher plusieurs choix** (TK-115d, sans planche, B857) : bouton sous la barre de compte (qui peut choisir, 2 choix à trancher au moins) ; feuille `SpecItemSheet` « Trancher plusieurs choix », sous-titre « Cahier technique · M choix à trancher », « Tout sélectionner », sections par couche (« Toute la couche <couche> »), par choix : case, rôle, « Pour C-… », identifiant, options en cartes radio (« Recommandé » présélectionnée) ; pied « tech/stack/ · un seul commit à l'enregistrement », « Annuler », « Enregistrer N choix ». Sources : `spec.technical.stack.list` (toutes les pages, version affichée), `specBatch.submit`.
+- **Option retenue en relecture** (TK-115e, sans planche, B865, DESIGN §5.30) : sous le contenu d'un choix proposé, groupe radio des options (« Recommandé » cochée d'avance) et « À trancher plus tard » ; « Accepter », « A » et « Accepter les N restantes » enregistrent l'option retenue ; désactivé une fois accepté.
 
 ## 4. États
 | État | Rendu |
@@ -79,6 +80,7 @@ Aucune bloquante (B718 à B788 décidées en autonomie). À confirmer après cou
 | 4 | 2026-11-27 | TK-116 | Onglets API (zones, fiche, YAML, contrat généré) et Exigences, feuilles Opération et Exigence, « Valider » et déblocage de Sécurité, vue client des deux onglets (B768 à B779). États à comparer : API écran principal clair, sombre, 375 px, Exigences, Liste validée, Vue client, API sans résultat. |
 | 5 | 2026-11-27 | TK-115b | Étapes écartées visibles (relecture, Stack vide, Prêt), « Valider » refusé sans choix de stack avec sa raison (B844 à B853). États à comparer : Stack sans choix avec bilan clair, sombre, 375 px ; À revoir sans choix ; Relecture avec bilan. |
 | 6 | 2026-11-30 | TK-115d | « Trancher plusieurs choix » : feuille de sélection groupée, un seul lot (B857 à B864), sans planche. États à vérifier : feuille claire, sombre, 375 px ; sélection avec un choix sans option ; refus de version ; entrée sur la Stack. |
+| 7 | 2026-12-01 | TK-115e | La stack se décide en relecture : « Option retenue » (B865 à B869), sans planche. États à vérifier : choix à trancher en relecture, clair, sombre, 375 px. |
 
 ## États comparés à la maquette (TK-116)
 À 1440 en clair puis sombre : API avec la fiche d'une opération (écran principal) ; à 375 px : API, liste et fiche ; Exigences (clair) ; Liste validée (clair) ; Vue client API ; API, recherche sans résultat (clair). États de TK-115 inchangés.

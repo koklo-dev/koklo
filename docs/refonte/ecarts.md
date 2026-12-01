@@ -496,3 +496,10 @@ Tests à réécrire avec ces retraits :
 |---|---|---|
 | Maquette 14 et passation 12 §4.1 : un choix se tranche un par un (« Choisir <option> » dans sa fiche) | En plus, entrée « Trancher plusieurs choix » sur l'onglet Stack et feuille de sélection groupée (par choix, couche, tout) écrite en un seul lot ; « Choisir <option> » inchangé | Demande de l'utilisateur en recette (2026-11-30) : plus d'attente après chaque choix ; B857 à B863 |
 | Aucune planche pour ce geste | `SpecItemSheet` et composants existants de `packages/ui`, états des autres feuilles | B863 : rien d'inventé côté composants |
+
+## Lot 8 · écarts retenus à la maquette 14 (TK-115e, décidés le 2026-12-01)
+
+| Maquette ou passation | Livré | Raison |
+|---|---|---|
+| Maquette 14 l.154-170 et 736 : la relecture d'un choix « à trancher » n'offre que Accepter, Modifier, Rejeter ; le choix se fait ensuite dans l'onglet Stack | Sélecteur « Option retenue » dans la relecture ; accepter tranche sur l'option cochée, la recommandée par défaut | Demande de l'utilisateur en recette (2026-12-01) : la stack se valide en relecture comme le reste du cahier ; B865 à B867 |
+
