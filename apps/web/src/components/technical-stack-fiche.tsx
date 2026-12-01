@@ -4,7 +4,6 @@ import type { StackSummary } from "@koklo/contract";
 import {
   Button,
   ComparisonTable,
-  EntityChip,
   type EntityKind,
   Icon,
   IdTag,
@@ -19,6 +18,7 @@ import { useState } from "react";
 import { orpc } from "../lib/orpc.ts";
 import { columnOf } from "../lib/stack-column.ts";
 import { OPEN_CHOICE, openChoiceText } from "../lib/technical-labels.ts";
+import { RefText, SpecChip } from "./spec-ref.tsx";
 import { TechnicalYaml } from "./technical-source.tsx";
 
 /** Ce que la fiche lit d'un choix : le vocabulaire commun à l'équipe et au client. */
@@ -103,7 +103,7 @@ export function StackGroups({
             <span className={STACK_FIELD_LABEL}>{label}</span>
             <div className="flex flex-wrap gap-1.5">
               {ids.map((id) => (
-                <EntityChip key={id} kind={kind} id={id} />
+                <SpecChip key={id} kind={kind} id={id} />
               ))}
             </div>
           </div>
@@ -117,7 +117,7 @@ function Details({ choice, client, onChoose, choosing = false }: StackFicheProps
   return (
     <>
       <p className="m-0 break-words text-body leading-[1.55]">
-        {client ? (choice.plain ?? choice.why) : choice.why}
+        <RefText text={client ? (choice.plain ?? choice.why) : choice.why} />
       </p>
       {open ? (
         <InlineAlert variant="warning" icon="help" role="note">

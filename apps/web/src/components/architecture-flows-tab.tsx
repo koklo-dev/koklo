@@ -5,7 +5,6 @@ import {
   CountBar,
   cn,
   EmptyState,
-  EntityChip,
   Icon,
   ListFooter,
   ListPanel,
@@ -30,6 +29,7 @@ import { FlowHeading, FlowRow } from "./architecture-flow-parts.tsx";
 import { SourceBlock } from "./data-diagram-source.tsx";
 import { ErrorNotice } from "./error-notice.tsx";
 import { GitReadError } from "./git-read-error.tsx";
+import { SpecChip } from "./spec-ref.tsx";
 
 type View = "diagram" | "yaml" | "mermaid";
 const VIEWS = [
@@ -105,7 +105,7 @@ function FlowLinks({
     <section aria-label="Liens du flux" className="flex flex-col gap-1.5">
       <div className="flex flex-wrap gap-1.5">
         {chips.map((chip) => (
-          <EntityChip key={chip.id} kind={chip.kind} id={chip.id} />
+          <SpecChip key={chip.id} kind={chip.kind} id={chip.id} />
         ))}
       </div>
     </section>

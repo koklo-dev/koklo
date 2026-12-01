@@ -29,6 +29,7 @@ import type { FeatureWrite } from "../lib/use-feature-submit.ts";
 import { useProposalActions } from "../lib/use-proposal-actions.ts";
 import type { ProposalReviewModel } from "../lib/use-proposal-review.ts";
 import { ErrorNotice } from "./error-notice.tsx";
+import { RefText } from "./spec-ref.tsx";
 
 const OWNER = 4_200;
 
@@ -80,7 +81,7 @@ function Blocks({ markdown }: { markdown: string }) {
         if (block.kind === "h") {
           return (
             <h3 key={key} className="text-subsection-title">
-              {block.text}
+              <RefText text={block.text} />
             </h3>
           );
         }
@@ -89,12 +90,18 @@ function Blocks({ markdown }: { markdown: string }) {
             <ul key={key}>
               {block.items.map((item, at) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: puces d'un bloc en lecture, ordre fixe
-                <li key={at}>{item}</li>
+                <li key={at}>
+                  <RefText text={item} />
+                </li>
               ))}
             </ul>
           );
         }
-        return <p key={key}>{block.text}</p>;
+        return (
+          <p key={key}>
+            <RefText text={block.text} />
+          </p>
+        );
       })}
     </>
   );

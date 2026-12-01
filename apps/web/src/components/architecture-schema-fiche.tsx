@@ -1,7 +1,7 @@
 "use client";
 
 import type { SpecItem } from "@koklo/contract";
-import { Button, EntityChip, InlineAlert, Pill, SegmentedControl, Skeleton } from "@koklo/ui";
+import { Button, type EntityKind, InlineAlert, Pill, SegmentedControl, Skeleton } from "@koklo/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { componentTypeLabel, staleNoteOf } from "../lib/architecture-labels.ts";
@@ -11,6 +11,7 @@ import { ComponentFicheHeader } from "./architecture-fiche-header.tsx";
 import { CopyAction, SourceBlock } from "./data-diagram-source.tsx";
 import { SECTION } from "./data-fiche-parts.tsx";
 import { GitReadError } from "./git-read-error.tsx";
+import { RefText, SpecChip } from "./spec-ref.tsx";
 
 type Detail = Extract<SpecItem, { type: "component" }>["values"];
 type View = "fiche" | "yaml" | "mermaid";
@@ -30,7 +31,7 @@ interface Group {
   label: string;
   chips: ReadonlyArray<{
     id: string;
-    kind: Parameters<typeof EntityChip>[0]["kind"];
+    kind: EntityKind;
     title?: string;
   }>;
 }
@@ -67,7 +68,7 @@ function Groups({ groups }: { groups: readonly Group[] }) {
       <span className={SECTION}>{group.label}</span>
       <div className="flex flex-wrap gap-1.5">
         {group.chips.map((chip) => (
-          <EntityChip
+          <SpecChip
             key={`${chip.kind}-${chip.id}`}
             kind={chip.kind}
             id={chip.id}
@@ -99,7 +100,9 @@ function ComponentFiche({
   const values = detail.data.values;
   return (
     <>
-      <p className="m-0 break-words text-body leading-[1.55]">{values.responsibility}</p>
+      <p className="m-0 break-words text-body leading-[1.55]">
+        <RefText text={values.responsibility} />
+      </p>
       <Groups groups={groupsOf(values)} />
       {staleIds ? (
         <InlineAlert variant="warning" icon="sync_problem" role="note" className="break-words">
