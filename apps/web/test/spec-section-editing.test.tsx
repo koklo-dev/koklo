@@ -2,7 +2,7 @@ import { specBatchSubmitInputSchema } from "@koklo/contract";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import type { Editor } from "@tiptap/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { fake, serveProposals } from "./support/proposals.tsx";
 import {
   commitOnSubmit,
@@ -28,6 +28,17 @@ vi.mock("../src/lib/orpc.ts", async () => ({
 }));
 
 /** TK-115l : le texte d'une section se modifie à la main, et une rédaction proposée se corrige avant acceptation. */
+/** jsdom ne mesure rien : sans ces rectangles vides, ProseMirror échoue en suivant le curseur après une saisie. */
+const noRects = () => [] as unknown as DOMRectList;
+beforeAll(() => {
+  for (const type of [Text, Range, Element]) {
+    Object.assign(type.prototype, {
+      getClientRects: noRects,
+      getBoundingClientRect: () => new DOMRect(),
+    });
+  }
+});
+
 beforeEach(() => {
   resetWebMocks();
   polyfillRadix();
