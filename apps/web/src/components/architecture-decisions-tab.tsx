@@ -19,6 +19,7 @@ import { DECISIONS_PAGE_SIZE, useArchitectureDecision } from "../lib/use-archite
 import type { ArchitecturePageModel } from "../lib/use-architecture-page.ts";
 import { useAutoLoad } from "../lib/use-auto-load.ts";
 import { useListFooter } from "../lib/use-features-list.ts";
+import { ArchitectureAdrAccept } from "./architecture-adr-accept.tsx";
 import { ArchitectureDecisionFiche } from "./architecture-decision-fiche.tsx";
 import { ArchitectureDecisionList, BackToList } from "./architecture-decision-list.tsx";
 import { ErrorNotice } from "./error-notice.tsx";
@@ -212,6 +213,7 @@ export function ArchitectureDecisionsTab({ page }: { page: ArchitecturePageModel
           : {})}
         {...(region.srText ? { announcement: region.srText } : {})}
       />
+      <ArchitectureAdrAccept page={page} />
     </>
   );
   if (decisions.items.length === 0) {

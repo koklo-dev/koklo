@@ -1,6 +1,6 @@
 import { formatCount } from "@koklo/ui";
 import type { FeaturesView } from "./features-view.ts";
-import { stackSavedText } from "./technical-labels.ts";
+import { lotSavedText } from "./lot-saved-text.ts";
 import type { FeatureWrite, WriteMeta } from "./use-feature-submit.ts";
 import type { Placement } from "./use-index-wait.ts";
 
@@ -105,7 +105,7 @@ export const feminineId = (specId: string | undefined): boolean =>
 export function confirmationText(meta: WriteMeta, indexFailed: boolean): string {
   if (indexFailed)
     return "Votre modification a été enregistrée, mais la spec n'a pas pu être relue.";
-  if (meta.count) return `${stackSavedText(meta.count)}.`;
+  if (meta.count) return `${lotSavedText(meta.count, meta.lot)}.`;
   const e = feminineId(meta.specId) ? "e" : "";
   if (meta.kind === "delete") return `${meta.specId} supprimé${e}.`;
   return `${meta.specId} « ${meta.title} » ${meta.kind === "create" ? `créé${e}` : `enregistré${e}`}.`;

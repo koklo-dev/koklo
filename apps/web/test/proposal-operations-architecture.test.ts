@@ -109,6 +109,7 @@ describe("archflow, adr, doc_section", () => {
       alternatives: [{ name: "MongoDB", reason: "Pas de jointures" }],
       plain: "On range les données dans un tableau.",
       links: ["T-client"],
+      status: "acceptee",
     });
   });
 

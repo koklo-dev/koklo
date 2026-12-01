@@ -393,10 +393,10 @@ export const orpc = {
       source: queryFull(["spec", "architecture", "source"], procedures.specArchitectureSource),
       adr: {
         key: () => ["spec", "architecture", "adr"],
-        list: queryFull(
-          ["spec", "architecture", "adr", "list"],
-          procedures.specArchitectureAdrList,
-        ),
+        list: {
+          ...queryFull(["spec", "architecture", "adr", "list"], procedures.specArchitectureAdrList),
+          call: (input?: unknown) => procedures.specArchitectureAdrList(input),
+        },
         byId: queryFull(
           ["spec", "architecture", "adr", "byId"],
           procedures.specArchitectureAdrById,
