@@ -298,6 +298,7 @@ export function FeaturesReview({
       >
         {selected && item ? (
           <ReviewDetail
+            projectId={projectId}
             key={selected.id}
             proposal={selected}
             item={item}

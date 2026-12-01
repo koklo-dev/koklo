@@ -361,14 +361,16 @@ describe("Écran Architecture : Génération et Relecture", () => {
     expect(screen.getByRole("button", { name: "Reproposer" })).toBeInTheDocument();
   });
 
-  it("Relecture : un composant proposé se lit en responsabilité, dépendances et type, sans bouton « Modifier »", async () => {
+  it("Relecture : un composant proposé se lit en responsabilité, dépendances et type ; « Modifier » ouvre son formulaire", async () => {
     serveArchitecture("owner");
     serveProposals([proposedComponent(1, "Passerelle SMS")]);
     renderArchitecture({ search: "view=review" });
     expect(await screen.findByText("Envoie les rappels.")).toBeInTheDocument();
     expect(screen.getByText("C-api · HTTP")).toBeInTheDocument();
     expect(screen.getAllByText("C-passerelle-sms").length).toBeGreaterThan(0);
-    expect(screen.queryByRole("button", { name: "Modifier" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Modifier" }));
+    const panel = await screen.findByRole("dialog", { name: "Modifier le composant" });
+    expect(within(panel).getByRole("textbox", { name: /Nom/ })).toHaveValue("Passerelle SMS");
   });
 
   it("Relecture : l'onglet Composants montre le composant proposé avec « À relire », sous les composants de la spec", async () => {

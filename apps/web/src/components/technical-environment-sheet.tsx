@@ -82,7 +82,7 @@ function EnvironmentFields({
   );
 }
 
-const CONFIG: DomainFormConfig<EnvironmentValues, "environment", Detail> = {
+export const ENVIRONMENT_FORM: DomainFormConfig<EnvironmentValues, "environment", Detail> = {
   type: "environment",
   deleteKind: "env.delete",
   section: "Technique",
@@ -119,5 +119,5 @@ const CONFIG: DomainFormConfig<EnvironmentValues, "environment", Detail> = {
 
 /** Feuille « Environnement » (maquette 14 l.427-479, 903-907) : jamais de valeur de variable. */
 export function TechnicalEnvironmentSheet(props: DomainFormProps) {
-  return <DomainFormSheet props={props} config={CONFIG} />;
+  return <DomainFormSheet props={props} config={ENVIRONMENT_FORM} />;
 }

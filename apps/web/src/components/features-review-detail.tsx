@@ -12,18 +12,18 @@ import { useState } from "react";
 import type { AiErrorView } from "../lib/ai-errors.ts";
 import type { FormIssue } from "../lib/feature-form.ts";
 import { editedContentOf, editValuesOf, issuesOf } from "../lib/proposal-edit.ts";
+import { refOf } from "../lib/proposal-labels.ts";
 import { technicalWhyOf } from "../lib/proposal-technical.ts";
 import type { ProposalOutput } from "../lib/proposal-types.ts";
 import type { EditValues } from "../lib/proposal-validation.ts";
 import { SECTION_ACCEPT_EDITED, SECTION_CANCEL_EDITED } from "../lib/section-edit.ts";
+import { asRetained } from "../lib/stack-review.ts";
 import { AiErrorNotice } from "./ai-error-notice.tsx";
-import {
-  DomainProposalContent,
-  isDomainProposal,
-  reviewMetaOf,
-} from "./features-review-content.tsx";
+import { DomainProposalContent, reviewMetaOf } from "./features-review-content.tsx";
+import { useProposalCorrection } from "./proposal-correction.ts";
 import { ProposalCriteriaEditor } from "./proposal-criteria-editor.tsx";
 import { ProposalEditor } from "./proposal-editor.tsx";
+import { ProposalFormSheet } from "./proposal-form-sheet.tsx";
 import { ProposalIssues } from "./proposal-issues.tsx";
 import { SectionEditor } from "./spec-section-editor.tsx";
 import { ReviewStackChoice } from "./technical-review-choice.tsx";
@@ -135,6 +135,7 @@ function Editing({
 }
 
 export interface ReviewDetailProps {
+  projectId: string;
   proposal: ProposalOutput;
   item: ProposalReviewItem;
   onDecide: (id: string, decision: ProposalDecision, edited?: Record<string, unknown>) => void;
@@ -147,16 +148,14 @@ export interface ReviewDetailProps {
   onPick: (value: string) => void;
 }
 
-/** Détail de la proposition choisie : lecture, ou édition sur place ; la révision par l'agent garde sa propre alerte. */
+/** Détail de la proposition choisie : lecture, ou correction à la main ; la révision par l'agent garde sa propre alerte. */
 export function ReviewDetail(props: ReviewDetailProps) {
   const { proposal, item, onDecide, announce } = props;
-  const [editing, setEditing] = useState<string | null>(null);
-  const domain = isDomainProposal(proposal);
-  // Une section se corrige à la main avec l'éditeur partagé (TK-115l) ; les autres types des livrables, pas encore.
-  const editable = !domain || proposal.kind === "doc_section";
-  const isEditing = editable && editing === proposal.id && item.status === "pending";
+  const pending = item.status === "pending";
+  const shown = asRetained(proposal, props.pick);
+  const correction = useProposalCorrection({ proposal: shown, pending, onDecide });
   const meta = reviewMetaOf(proposal);
-  const decidable = item.status === "pending" || item.status === "accepted";
+  const decidable = pending || item.status === "accepted";
   const stack = {
     pick: props.pick,
     choice: decidable ? (
@@ -169,8 +168,8 @@ export function ReviewDetail(props: ReviewDetailProps) {
       why={technicalWhyOf(proposal)}
       {...(meta ? { meta } : {})}
       onDecide={onDecide}
-      {...(item.status === "pending" && editable ? { onEdit: () => setEditing(proposal.id) } : {})}
-      {...(item.status === "pending"
+      {...(correction.start ? { onEdit: correction.start } : {})}
+      {...(pending
         ? { onRevise: (instruction: string) => props.onRevise(proposal.id, instruction) }
         : {})}
       reviseBusy={props.reviseBusy}
@@ -178,21 +177,28 @@ export function ReviewDetail(props: ReviewDetailProps) {
       {props.reviseError ? (
         <AiErrorNotice view={props.reviseError} remaining={null} onRetry={() => undefined} />
       ) : null}
-      {isEditing ? (
+      {correction.inPlace ? (
         <Editing
           proposal={proposal}
           announce={announce}
-          onCancel={() => setEditing(null)}
-          onFinish={(edited) => {
-            setEditing(null);
-            onDecide(proposal.id, "accepted", edited);
-          }}
+          onCancel={correction.cancel}
+          onFinish={correction.accept}
         />
-      ) : domain ? (
+      ) : correction.domain ? (
         <DomainProposalContent proposal={proposal} stack={stack} />
       ) : (
         <Content proposal={proposal} />
       )}
+      {correction.form ? (
+        <ProposalFormSheet
+          key={proposal.id}
+          projectId={props.projectId}
+          reference={refOf(proposal)}
+          form={correction.form}
+          onSave={correction.accept}
+          onClose={correction.cancel}
+        />
+      ) : null}
     </ProposalDetail>
   );
 }

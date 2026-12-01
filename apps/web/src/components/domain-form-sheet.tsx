@@ -78,6 +78,8 @@ export interface FieldsContext<V> {
   readOnly: boolean;
   /** Modification d'un élément existant : son identifiant ne change pas. */
   editing: boolean;
+  /** Correction d'une proposition de l'agent (TK-115m) : les champs qu'elle ne porte pas sont absents. */
+  proposal?: boolean;
   /** Champs remplis par l'agent. */
   filled: ReadonlySet<string>;
 }
@@ -124,13 +126,13 @@ function frameOf<V, T extends Type, I extends Values>(
 }
 
 /** Résumé des champs à corriger, le focus y revient à chaque tentative invalide. */
-function Summary<V, T extends Type, I extends Values>({
+export function Summary({
   issues,
   config,
   attempt,
 }: {
   issues: FormIssue[];
-  config: DomainFormConfig<V, T, I>;
+  config: { labels: Record<string, string> };
   attempt: number;
 }) {
   const ref = useRef<HTMLParagraphElement>(null);

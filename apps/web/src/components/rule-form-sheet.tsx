@@ -113,7 +113,7 @@ function RuleFields(context: FieldsContext<RuleValues>) {
   );
 }
 
-const CONFIG: DomainFormConfig<RuleValues, "rule", RuleDetail> = {
+export const RULE_FORM: DomainFormConfig<RuleValues, "rule", RuleDetail> = {
   type: "rule",
   icon: "gavel",
   noun: { create: "Nouvelle règle", edit: "Modifier la règle", loading: "Chargement de la règle…" },
@@ -138,5 +138,5 @@ const CONFIG: DomainFormConfig<RuleValues, "rule", RuleDetail> = {
 
 /** Formulaire Règle (11 §3) : Titre*, Type*, États (workflow), Énoncé*, Exemple, Appliquée par. */
 export function RuleFormSheet(props: DomainFormProps) {
-  return <DomainFormSheet props={props} config={CONFIG} />;
+  return <DomainFormSheet props={props} config={RULE_FORM} />;
 }

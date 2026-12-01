@@ -140,7 +140,7 @@ function ComponentFields(context: FieldsContext<ComponentValues>) {
   );
 }
 
-const CONFIG: DomainFormConfig<ComponentValues, "component", Detail> = {
+export const COMPONENT_FORM: DomainFormConfig<ComponentValues, "component", Detail> = {
   type: "component",
   section: "Architecture",
   icon: "widgets",
@@ -171,5 +171,5 @@ const CONFIG: DomainFormConfig<ComponentValues, "component", Detail> = {
 
 /** Formulaire Composant (11 §3) : Nom*, Type*, Zone*, Responsabilité*, Possède, Dépend de, Sert. */
 export function ArchitectureComponentSheet(props: DomainFormProps) {
-  return <DomainFormSheet props={props} config={CONFIG} />;
+  return <DomainFormSheet props={props} config={COMPONENT_FORM} />;
 }

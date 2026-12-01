@@ -68,22 +68,25 @@ function Keeping(context: Context) {
   const { values, set } = context;
   return (
     <>
-      <TextField
-        {...common(context, "retention")}
-        label="Conservation"
-        required={needsRetention(values.category)}
-        value={values.retention}
-        maxLength={300}
-        hint={
-          <>
-            Une durée, et à partir de quand.
-            {values.suggestion ? (
-              <span className="block">{`Proposée par l'agent : ${values.suggestion}`}</span>
-            ) : null}
-          </>
-        }
-        onChange={(retention) => set({ retention })}
-      />
+      {/* La conservation se saisit après enregistrement : une proposition n'en porte aucune (A7). */}
+      {context.proposal ? null : (
+        <TextField
+          {...common(context, "retention")}
+          label="Conservation"
+          required={needsRetention(values.category)}
+          value={values.retention}
+          maxLength={300}
+          hint={
+            <>
+              Une durée, et à partir de quand.
+              {values.suggestion ? (
+                <span className="block">{`Proposée par l'agent : ${values.suggestion}`}</span>
+              ) : null}
+            </>
+          }
+          onChange={(retention) => set({ retention })}
+        />
+      )}
       <TagsField
         {...common(context, "access")}
         label="Qui y accède"
@@ -113,7 +116,11 @@ function SensitiveFields(context: Context) {
   );
 }
 
-const CONFIG: DomainFormConfig<SensitiveValues, "sensitive", SecurityDataEntryDetail> = {
+export const SENSITIVE_FORM: DomainFormConfig<
+  SensitiveValues,
+  "sensitive",
+  SecurityDataEntryDetail
+> = {
   type: "sensitive",
   section: "Sécurité",
   icon: "badge",
@@ -153,7 +160,7 @@ export function SecuritySensitiveSheet({
   ...props
 }: DomainFormProps & { field?: string | undefined }) {
   const config = useMemo(
-    () => ({ ...CONFIG, empty: { ...EMPTY_SENSITIVE, fields: field ?? "" } }),
+    () => ({ ...SENSITIVE_FORM, empty: { ...EMPTY_SENSITIVE, fields: field ?? "" } }),
     [field],
   );
   return <DomainFormSheet props={props} config={config} />;

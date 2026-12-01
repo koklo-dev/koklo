@@ -155,12 +155,13 @@ describe("Relecture par onglet", () => {
     expect(within(article).getByText("Étape 3 : créneau pris")).toBeVisible();
   });
 
-  it("une règle, un rôle ou un parcours n'ont pas de bouton « Modifier » (édition sur place des fonctionnalités seulement)", async () => {
+  it("une règle proposée se corrige aussi : « Modifier » ouvre son formulaire (TK-115m)", async () => {
     renderTeam("?tab=rules&view=review");
     await screen.findByRole("article");
-    expect(
-      within(detail() ?? document.body).queryByRole("button", { name: "Modifier" }),
-    ).toBeNull();
+    await userEvent.click(
+      within(detail() ?? document.body).getByRole("button", { name: "Modifier" }),
+    );
+    expect(await screen.findByRole("dialog", { name: /Modifier la règle/ })).toBeVisible();
   });
 
   it("Accepter décide côté serveur (accept) quel que soit le type", async () => {

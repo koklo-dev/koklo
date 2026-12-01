@@ -44,7 +44,8 @@ function useZones(projectId: string): string[] {
   return Object.keys(query.data?.facets?.zone ?? {});
 }
 
-function TableIdentity({ projectId, values, set, issues, readOnly }: FieldsContext<TableValues>) {
+function TableIdentity(context: FieldsContext<TableValues>) {
+  const { projectId, values, set, issues, readOnly, proposal } = context;
   const common = { issues, readOnly };
   const zones = useZones(projectId);
   return (
@@ -59,17 +60,20 @@ function TableIdentity({ projectId, values, set, issues, readOnly }: FieldsConte
         hint="L'identifiant T-… se déduit du nom à l'enregistrement."
         onChange={(name) => set({ name })}
       />
-      <TextField
-        {...common}
-        field="zone"
-        label="Zone"
-        required
-        value={values.zone}
-        maxLength={80}
-        suggestions={zones}
-        placeholder="ex. Prise de rendez-vous"
-        onChange={(zone) => set({ zone })}
-      />
+      {/* La zone d'une table proposée est celle de la proposition, pas de son contenu (B387). */}
+      {proposal ? null : (
+        <TextField
+          {...common}
+          field="zone"
+          label="Zone"
+          required
+          value={values.zone}
+          maxLength={80}
+          suggestions={zones}
+          placeholder="ex. Prise de rendez-vous"
+          onChange={(zone) => set({ zone })}
+        />
+      )}
       <AreaField
         {...common}
         field="description"
@@ -142,7 +146,7 @@ function TableFields(context: FieldsContext<TableValues>) {
   );
 }
 
-const CONFIG: DomainFormConfig<TableValues, "table", Detail> = {
+export const TABLE_FORM: DomainFormConfig<TableValues, "table", Detail> = {
   type: "table",
   section: "Données",
   icon: "table",
@@ -173,5 +177,5 @@ const CONFIG: DomainFormConfig<TableValues, "table", Detail> = {
 
 /** Formulaire Table (11 §3) : Nom*, Zone*, Description, Champs*, Données personnelles*, Justifiée par. */
 export function TableFormSheet(props: DomainFormProps) {
-  return <DomainFormSheet props={props} config={CONFIG} />;
+  return <DomainFormSheet props={props} config={TABLE_FORM} />;
 }

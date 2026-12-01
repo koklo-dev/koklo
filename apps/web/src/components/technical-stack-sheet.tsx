@@ -143,7 +143,7 @@ function StackFields(context: FieldsContext<StackValues>) {
   );
 }
 
-const CONFIG: DomainFormConfig<StackValues, "stack", Detail> = {
+export const STACK_FORM: DomainFormConfig<StackValues, "stack", Detail> = {
   type: "stack",
   section: "Technique",
   icon: "layers",
@@ -180,5 +180,5 @@ const CONFIG: DomainFormConfig<StackValues, "stack", Detail> = {
 
 /** Feuille « Choix technique » (maquette 14 l.427-479, 888-892). */
 export function TechnicalStackSheet(props: DomainFormProps) {
-  return <DomainFormSheet props={props} config={CONFIG} />;
+  return <DomainFormSheet props={props} config={STACK_FORM} />;
 }

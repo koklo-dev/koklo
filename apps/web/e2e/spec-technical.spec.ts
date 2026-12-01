@@ -4,6 +4,7 @@ import {
   AXE_TAGS,
   CAPTURES_DIR,
   type KanbanRole,
+  proposalCallsSeen,
   releaseHeld,
   setScenario,
   settle,
@@ -726,6 +727,39 @@ test.describe("parcours de la page Technique", () => {
       },
     ]);
     await expect(box).toBeHidden();
+  });
+
+  test("TK-115m : une proposition se corrige dans son formulaire, sans violation axe, puis s'accepte", async ({
+    page,
+  }) => {
+    await start(page, { proposals: "technical" });
+    await page.goto(`${PATH}?view=review`);
+    await page.getByRole("button", { name: /Fournisseur e-mail : À trancher/ }).click();
+    await page.getByRole("button", { name: "Modifier", exact: true }).click();
+    const panel = page.getByRole("dialog", { name: "Modifier le choix technique" });
+    await expect(panel.getByRole("textbox", { name: /Rôle/ })).toHaveValue("Fournisseur e-mail");
+    const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+    expect(results.violations).toEqual([]);
+    await page.screenshot({
+      path: `${CAPTURES_DIR}/S-spec-technical/correct-proposal-light.png`,
+    });
+    await panel.getByRole("textbox", { name: /Pourquoi/ }).fill("Données hébergées en Europe.");
+    await panel.getByRole("button", { name: "Accepter la version modifiée" }).click();
+    await expect(panel).toBeHidden();
+    await expect
+      .poll(async () => (await proposalCallsSeen()).filter((call) => call.edited).length)
+      .toBe(1);
+    const [call] = (await proposalCallsSeen()).filter((entry) => entry.edited);
+    expect(call).toMatchObject({
+      decision: "accept",
+      // Le panneau part de l'option cochée à l'écran : la recommandée.
+      edited: {
+        role: "Fournisseur e-mail",
+        status: "chosen",
+        choice: "Brevo",
+        why: "Données hébergées en Europe.",
+      },
+    });
   });
 
   test("relecture : onglet devant, filtres et « Quitter la relecture »", async ({ page }) => {

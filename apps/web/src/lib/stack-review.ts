@@ -33,6 +33,12 @@ export function retainedOf({ content, status }: ProposalOutput, pick?: string): 
   return chosenOf(content) || recommended || LEAVE_OPEN;
 }
 
+/** La proposition telle que l'écran la montre : un choix porte l'option cochée (départ d'une correction, TK-115m). */
+export const asRetained = (proposal: ProposalOutput, pick?: string): ProposalOutput =>
+  proposal.kind === "stack"
+    ? { ...proposal, content: stackEditOf(proposal.content, retainedOf(proposal, pick)) }
+    : proposal;
+
 /** Contenu corrigé envoyé à `proposal.decide` quand la personne a coché elle-même. */
 export function stackEditOf(content: Content, pick: string): Content {
   const { choice: _previous, ...rest } = content;
