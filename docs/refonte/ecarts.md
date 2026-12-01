@@ -510,6 +510,12 @@ Tests à réécrire avec ces retraits :
 | Maquette 21 l.801 : l'accès à la relecture est le seul état « prêt » du bouton de l'agent | En plus, bouton d'en-tête « Relire N propositions » ou « Relecture : N à enregistrer » quand le bouton de l'agent ne l'offre pas | Demande de l'utilisateur en recette (2026-12-01) : ne pas avoir à connaître l'adresse ; B870 |
 | Maquette 14 : la relecture ne porte que les propositions de l'agent | Relecture des choix enregistrés à trancher (`?view=choices`), mêmes composants | Même demande ; B871, B872 |
 
+## Lot 8 · écart retenu à la maquette 14 (TK-115i, décidé le 2026-12-01)
+
+| Maquette ou passation | Livré | Raison |
+|---|---|---|
+| Maquette 14 l.289-297 : une intégration porte son nom, son usage et son statut | En plus, le choix de la stack qui la couvre (lien) ; « Compte à créer » quand il est tranché | Demande de l'utilisateur en recette (2026-12-01) ; B877 |
+
 ## Lot 7 · écart retenu à la maquette 13 (TK-115h, décidé le 2026-12-01)
 
 | Maquette ou passation | Livré | Raison |

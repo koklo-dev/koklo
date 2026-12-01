@@ -58,6 +58,8 @@ covers_commit: c2322e2c
 
    ![Environnements, variables et intégrations, thème clair](../../../design/screens/captures/S-spec-technical/list-environments-light.png)
 
+   Une intégration externe qui correspond à un choix de la stack le rappelle : **Choisi dans la stack : …** (cliquez le nom pour ouvrir la fiche), ou **À trancher dans la stack** tant que le choix est ouvert. Le rapprochement se fait sur les noms ; quand il n'est pas certain, la ligne reste telle quelle.
+
 7. **Variables et secrets** : la spec ne garde que les noms et leur usage, jamais les valeurs. Les valeurs restent dans le coffre de votre hébergeur.
 8. Onglet **API** : cherchez une opération (par exemple « reservation. »), filtrez par zone, puis cliquez une ligne. La fiche donne l'entrée, la sortie, les erreurs, qui peut l'appeler et sa limite de débit. **Fiche · YAML · Contrat généré** change l'affichage : le contrat apparaît quand le choix technique de l'API est tranché et nomme oRPC. La liste charge la suite en approchant du bas.
 
