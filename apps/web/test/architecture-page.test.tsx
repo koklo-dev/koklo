@@ -121,7 +121,7 @@ describe("Écran Architecture : Liste · équipe", () => {
     ).toBe("page");
   });
 
-  it("Document : une section se lit en blocs de texte brut, son chemin et sa pastille ; « Marquer comme validée »", async () => {
+  it("Document : une section se lit mise en forme, son chemin et sa pastille ; « Marquer comme validée »", async () => {
     serveArchitecture("owner");
     renderArchitecture({ search: "tab=document&s=principes" });
     expect(await screen.findByText("architecture/overview/02-principes.md")).toBeInTheDocument();

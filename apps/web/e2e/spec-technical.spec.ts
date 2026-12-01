@@ -690,6 +690,44 @@ test.describe("parcours de la page Technique", () => {
     await expect(page.getByRole("button", { name: /Fournisseur e-mail : Twilio/ })).toBeVisible();
   });
 
+  test("TK-115l : une section se modifie au clavier, puis un seul lot, sans violation axe", async ({
+    page,
+  }) => {
+    await start(page);
+    await page.goto(`${PATH}?tab=document&s=objet`);
+    await page.getByRole("button", { name: "Modifier" }).click();
+    const box = page.getByRole("textbox", { name: "Texte de la section Objet" });
+    await expect(box).toBeFocused();
+    // L'invite place le curseur à la fin du texte.
+    await page.getByRole("button", { name: /Écrire, ou taper/ }).click();
+    await expect(box).toBeFocused();
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("## Portée");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("- Réserver /creneaux/<id> avec user_id");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("/");
+    await expect(page.getByRole("listbox", { name: "Insérer un bloc" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Backspace");
+    const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+    expect(results.violations).toEqual([]);
+    await page.screenshot({ path: `${CAPTURES_DIR}/S-spec-technical/edit-document-light.png` });
+    await page.getByRole("button", { name: "Enregistrer la section" }).click();
+    await expect.poll(async () => (await technicalBatches()).length).toBe(1);
+    const [batch] = await technicalBatches();
+    expect(batch?.operations).toEqual([
+      {
+        kind: "doc.section.update",
+        specId: "DOC-objet",
+        deliverable: "technical",
+        markdown: expect.stringContaining("## Portée\n\n- Réserver /creneaux/<id> avec user_id"),
+      },
+    ]);
+    await expect(box).toBeHidden();
+  });
+
   test("relecture : onglet devant, filtres et « Quitter la relecture »", async ({ page }) => {
     await start(page, { proposals: "technical" });
     await page.goto(`${PATH}?view=review`);

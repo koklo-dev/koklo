@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { Editor } from "@tiptap/react";
 import { describe, expect, it } from "vitest";
-import { ideaExtensions } from "../src/lib/idea-editor-extensions.ts";
-import { serializeIdeaMarkdown } from "../src/lib/idea-markdown.ts";
-import { filterSlash, slashContext } from "../src/lib/idea-slash.ts";
+import { filterSlash, slashContext } from "../src/lib/editor-slash.ts";
+import { markdownExtensions } from "../src/lib/markdown-editor-extensions.ts";
+import { serializeMarkdown } from "../src/lib/markdown-text.ts";
 
-const make = (content: string) => new Editor({ extensions: ideaExtensions(), content });
+const make = (content: string) => new Editor({ extensions: markdownExtensions("idea"), content });
 
 describe("menu « / » minimal", () => {
   it("filtre sans accent ni casse", () => {
@@ -37,6 +37,6 @@ describe("menu « / » minimal", () => {
   it("l'encadré s'écrit comme un encadré du Markdown", () => {
     const editor = make("<p></p>");
     filterSlash("encadré")[0]?.run(editor);
-    expect(serializeIdeaMarkdown(editor)).toContain("> [!note]");
+    expect(serializeMarkdown(editor)).toContain("> [!note]");
   });
 });

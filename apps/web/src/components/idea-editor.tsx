@@ -1,21 +1,16 @@
 "use client";
 
 import type { IdeaPage } from "@koklo/contract";
-import { Prose, ProseInvite } from "@koklo/ui";
-import { EditorContent, useEditor } from "@tiptap/react";
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { AgentAction } from "../lib/idea-agent-labels.ts";
-import { ideaExtensions } from "../lib/idea-editor-extensions.ts";
-import { loadIdeaMarkdown, serializeIdeaMarkdown } from "../lib/idea-markdown.ts";
 import {
   type ProposalSlot,
   proposalSlotsExtension,
   setProposalSlots,
 } from "../lib/idea-proposal-slots.ts";
 import type { Replacement } from "../lib/use-idea-autosave.ts";
-import { IdeaSelectionBubble, openToolbarOnShortcut } from "./idea-selection-toolbar.tsx";
-import { IdeaSlashMenu } from "./idea-slash-menu.tsx";
+import { MarkdownEditorSurface, useMarkdownEditor } from "./markdown-editor.tsx";
 
 interface Props {
   page: IdeaPage;
@@ -52,8 +47,8 @@ function useSlotHosts() {
 }
 
 /**
- * Éditeur TipTap restreint (ADR 0019) : Markdown en entrée et en sortie, rien d'autre n'est enregistré. Le contenu
- * hostile est rendu inerte au chargement (`sanitizeIdeaMarkdown`). En lecture seule, le même rendu sans saisie.
+ * Éditeur d'une page de l'espace Idée : l'éditeur partagé (`useMarkdownEditor`), les emplacements des propositions de
+ * l'agent et le remplacement du contenu après un conflit. En lecture seule, le même rendu sans saisie.
  */
 export function IdeaEditor({
   page,
@@ -66,72 +61,35 @@ export function IdeaEditor({
   onAgentAction,
 }: Props) {
   const { hosts, host } = useSlotHosts();
-  const handlers = useRef({ onChange, onBlur });
-  const loaded = useRef<{ markdown: string | null; raw: string }>({ markdown: null, raw: "" });
-  handlers.current = { onChange, onBlur };
-  const editor = useEditor({
-    extensions: [...ideaExtensions(), proposalSlotsExtension(host)],
-    content: "",
+  const { editor, load } = useMarkdownEditor({
+    flavour: "idea",
+    markdown: page.contentMd,
     editable,
-    immediatelyRender: false,
-    editorProps: {
-      attributes: {
-        "aria-label": `Contenu de la page ${page.title}`,
-        "aria-multiline": "true",
-        "aria-keyshortcuts": "Alt+F10",
-      },
-      handleKeyDown: openToolbarOnShortcut,
-    },
-    onUpdate: ({ editor: current }) => {
-      // Une transaction que l'éditeur lance seul (nœud final ajouté, Markdown renormalisé) ne change rien à ce
-      // que la personne voit : le contenu reste celui chargé, donc rien n'est enregistré à l'ouverture.
-      const { markdown, raw } = loaded.current;
-      const next = serializeIdeaMarkdown(current);
-      handlers.current.onChange(next === markdown ? raw : next);
-    },
-    onBlur: () => handlers.current.onBlur(),
+    label: `Contenu de la page ${page.title}`,
+    extensions: [proposalSlotsExtension(host)],
+    onChange,
+    onBlur,
   });
   useEffect(() => {
-    if (!editor) return;
-    loadIdeaMarkdown(editor, page.contentMd);
-    loaded.current = { markdown: serializeIdeaMarkdown(editor), raw: page.contentMd };
-  }, [editor, page.contentMd]);
-  useEffect(() => {
-    if (!editor || !replacement) return;
-    loadIdeaMarkdown(editor, replacement.contentMd);
-    loaded.current = { markdown: serializeIdeaMarkdown(editor), raw: replacement.contentMd };
-  }, [editor, replacement]);
-  useEffect(() => {
-    editor?.setEditable(editable);
-  }, [editor, editable]);
+    if (replacement) load(replacement.contentMd);
+  }, [load, replacement]);
   useEffect(() => {
     if (editor) setProposalSlots(editor, slots);
   }, [editor, slots]);
   if (!editor) return null;
   return (
-    <div className="relative flex flex-col gap-[18px]">
-      {editable ? <IdeaSelectionBubble editor={editor} onAgentAction={onAgentAction} /> : null}
-      <Prose data-testid="idea-editor">
-        <EditorContent editor={editor} />
-      </Prose>
+    <MarkdownEditorSurface
+      editor={editor}
+      editable={editable}
+      onAgentAction={onAgentAction}
+      testId="idea-editor"
+    >
       {renderSlot
         ? slots.map((slot) => {
             const element = hosts[slot.id];
             return element ? createPortal(renderSlot(slot.id), element, slot.id) : null;
           })
         : null}
-      {editable ? (
-        <>
-          <button
-            type="button"
-            onClick={() => editor.chain().focus("end").run()}
-            className="w-fit rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <ProseInvite />
-          </button>
-          <IdeaSlashMenu editor={editor} />
-        </>
-      ) : null}
-    </div>
+    </MarkdownEditorSurface>
   );
 }

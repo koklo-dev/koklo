@@ -1,6 +1,5 @@
 "use client";
 
-import { markValidatedOperation } from "../lib/architecture-document.ts";
 import { DOC_AGENT_ACTIONS } from "../lib/architecture-labels.ts";
 import type { ArchitecturePageModel } from "../lib/use-architecture-page.ts";
 import { DocumentAgentColumn, SpecDocumentTab } from "./spec-document-tab.tsx";
@@ -20,11 +19,7 @@ export function ArchitectureDocumentTab({ page }: { page: ArchitecturePageModel 
       commitSha={doc.query.data?.commitSha}
       selected={url.s}
       onSelect={url.setSection}
-      writing={
-        form.canWrite
-          ? { projectId, write, head, markOperation: markValidatedOperation }
-          : undefined
-      }
+      writing={form.canWrite ? { projectId, write, head } : undefined}
       onDraft={ask ? () => ask("document", "") : undefined}
       proposals={
         propose.reviewing ? { projectId, review: page.review, branch: head?.branch } : undefined

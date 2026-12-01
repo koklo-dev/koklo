@@ -1,6 +1,5 @@
 "use client";
 
-import type { SpecOperation } from "@koklo/contract";
 import {
   Button,
   DocSectionLegend,
@@ -11,25 +10,31 @@ import {
   InlineAlert,
   ProposalDiff,
   ProposedPageCard,
-  Prose,
   ProsePath,
   Skeleton,
 } from "@koklo/ui";
-import { type ReactNode, useRef } from "react";
-import {
-  docGapsOf,
-  markdownBlocks,
-  sectionNumber,
-  selectedSectionOf,
-} from "../lib/architecture-document.ts";
+import { type ReactNode, useCallback, useRef, useState } from "react";
+import { docGapsOf, sectionNumber, selectedSectionOf } from "../lib/architecture-document.ts";
 import { buildSubmitInput } from "../lib/feature-operation.ts";
 import { rateLimitedReadText } from "../lib/git-read-labels.ts";
+import {
+  SECTION_ACCEPT_EDITED,
+  SECTION_CANCEL_EDITED,
+  SECTION_EDIT,
+  SECTION_RESUME,
+  SECTION_WRITE,
+  type SectionDeliverable,
+  sectionOperation,
+} from "../lib/section-edit.ts";
 import type { DocSection } from "../lib/use-architecture-document.ts";
 import type { FeatureWrite } from "../lib/use-feature-submit.ts";
 import { useProposalActions } from "../lib/use-proposal-actions.ts";
 import type { ProposalReviewModel } from "../lib/use-proposal-review.ts";
+import { useSectionDraft } from "../lib/use-section-draft.ts";
 import { ErrorNotice } from "./error-notice.tsx";
-import { RefText } from "./spec-ref.tsx";
+import { MarkdownView } from "./markdown-view.tsx";
+import { SectionEditor } from "./spec-section-editor.tsx";
+import { SectionWriting } from "./spec-section-writing.tsx";
 
 const OWNER = 4_200;
 
@@ -39,12 +44,13 @@ export type DocumentSection = Pick<
   "specId" | "slug" | "num" | "title" | "status" | "markdown"
 > & { path?: string | undefined };
 
-/** Écriture d'une section : « Marquer comme validée » par un lot d'une opération. */
+/** Écriture d'une section (« Modifier », « Marquer comme validée ») : un lot d'une opération. */
 export interface DocumentWriting {
   projectId: string;
   write: FeatureWrite;
   head: { branch: string } | null;
-  markOperation: (specId: string) => SpecOperation;
+  /** Absent : le document d'architecture. */
+  deliverable?: SectionDeliverable;
 }
 
 /** Relecture ouverte : propositions de sections, décidées sur place. */
@@ -71,40 +77,6 @@ export interface SpecDocumentProps {
   emptyText: string;
   /** Colonne de droite (agent, ou questions du client). */
   side?: ((current: DocumentSection | undefined) => ReactNode) | undefined;
-}
-
-function Blocks({ markdown }: { markdown: string }) {
-  return (
-    <>
-      {markdownBlocks(markdown).map((block, index) => {
-        const key = `${block.kind}-${index}`;
-        if (block.kind === "h") {
-          return (
-            <h3 key={key} className="text-subsection-title">
-              <RefText text={block.text} />
-            </h3>
-          );
-        }
-        if (block.kind === "ul") {
-          return (
-            <ul key={key}>
-              {block.items.map((item, at) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: puces d'un bloc en lecture, ordre fixe
-                <li key={at}>
-                  <RefText text={item} />
-                </li>
-              ))}
-            </ul>
-          );
-        }
-        return (
-          <p key={key}>
-            <RefText text={block.text} />
-          </p>
-        );
-      })}
-    </>
-  );
 }
 
 const specIdOf = (proposal: { content: Record<string, unknown> }): string =>
@@ -157,10 +129,29 @@ function SectionDraft({
   section: DocumentSection;
 }) {
   const actions = useProposalActions(proposals.projectId, proposals.review, proposals.branch);
+  const [editing, setEditing] = useState(false);
   const draft = pendingSections(proposals).find(
     (proposal) => specIdOf(proposal) === section.specId,
   );
   if (!draft) return null;
+  const markdown = String(draft.content.markdown ?? "");
+  if (editing) {
+    return (
+      <SectionEditor
+        title={section.title}
+        start={markdown}
+        base=""
+        saveLabel={SECTION_ACCEPT_EDITED}
+        cancelLabel={SECTION_CANCEL_EDITED}
+        saving={actions.saving}
+        onSave={(edited) => {
+          setEditing(false);
+          void actions.decide(draft.id, "accepted", { ...draft.content, markdown: edited });
+        }}
+        onCancel={() => setEditing(false)}
+      />
+    );
+  }
   return (
     <ProposalDiff
       op="draft"
@@ -168,9 +159,10 @@ function SectionDraft({
       busy={actions.saving}
       onAccept={() => void actions.decide(draft.id, "accepted")}
       onReject={() => void actions.decide(draft.id, "rejected")}
+      onEdit={() => setEditing(true)}
     >
       <div className="flex flex-col gap-2.5">
-        <Blocks markdown={String(draft.content.markdown ?? "")} />
+        <MarkdownView markdown={markdown} />
       </div>
     </ProposalDiff>
   );
@@ -259,7 +251,7 @@ function MarkValidated({
                 branch: head.branch,
                 ...(commitSha ? { baseSha: commitSha } : {}),
               },
-              writing.markOperation(section.specId),
+              sectionOperation(section.specId, { status: "validee" }, writing.deliverable),
             ),
           snapshot: JSON.stringify(["validate", section.specId]),
           meta: {
@@ -281,19 +273,36 @@ function MarkValidated({
 }
 
 /** Section à rédiger (maquette 13 l.296-300) : l'agent la rédige, ou l'équipe revient plus tard. */
-function EmptySection({ onDraft }: { onDraft: (() => void) | undefined }) {
+function EmptySection({
+  onDraft,
+  onWrite,
+  writeLabel,
+}: {
+  onDraft: (() => void) | undefined;
+  onWrite: (() => void) | undefined;
+  writeLabel: string;
+}) {
   return (
     <EmptyState
       variant="callout"
       title="Section à rédiger"
       description="Personne n'a encore écrit cette section."
-      {...(onDraft
+      {...(onDraft || onWrite
         ? {
             action: (
-              <Button type="button" className="h-11 md:h-8" onClick={onDraft}>
-                <Icon name="wand_stars" size={18} />
-                Rédiger avec l'agent
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                {onDraft ? (
+                  <Button type="button" className="h-11 md:h-8" onClick={onDraft}>
+                    <Icon name="wand_stars" size={18} />
+                    Rédiger avec l'agent
+                  </Button>
+                ) : null}
+                {onWrite ? (
+                  <Button type="button" variant="outline" className="h-11 md:h-8" onClick={onWrite}>
+                    {writeLabel}
+                  </Button>
+                ) : null}
+              </div>
             ),
           }
         : {})}
@@ -304,26 +313,93 @@ function EmptySection({ onDraft }: { onDraft: (() => void) | undefined }) {
 const canMark = ({ status }: DocumentSection): boolean =>
   status !== "validee" && status !== "a_rediger";
 
-/** Centre : chemin du fichier, titre, statut, « Marquer comme validée », texte (680 px au plus). */
+const editLabelOf = (kept: boolean, empty: boolean): string => {
+  if (kept) return SECTION_RESUME;
+  return empty ? SECTION_WRITE : SECTION_EDIT;
+};
+
+/** Chemin, titre et statut ; en lecture, « Modifier » et « Marquer comme validée » pour qui écrit. */
+function SectionHeading({
+  section,
+  writing,
+  commitSha,
+  editLabel,
+  onEdit,
+}: {
+  section: DocumentSection;
+  /** Absent : lecture seule, ou saisie en cours. */
+  writing: DocumentWriting | undefined;
+  commitSha: string | undefined;
+  /** Absent : la section se commence depuis son encadré. */
+  editLabel: string | null;
+  onEdit: () => void;
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      {section.path ? <ProsePath>{section.path}</ProsePath> : null}
+      <h2 className="text-section-title">{section.title}</h2>
+      <div className="flex flex-wrap items-center gap-2.5 text-meta text-muted-foreground">
+        <DocSectionStatus status={section.status} display="pill" />
+        {writing && editLabel ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            icon="edit"
+            className="max-md:h-11"
+            onClick={onEdit}
+          >
+            {editLabel}
+          </Button>
+        ) : null}
+        {writing && canMark(section) ? (
+          <MarkValidated writing={writing} section={section} commitSha={commitSha} />
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/** Centre : l'en-tête de la section, puis son texte lu ou en cours de saisie (680 px au plus). */
 function SectionBody({ props, section }: { props: SpecDocumentProps; section: DocumentSection }) {
-  const { writing, proposals, commitSha } = props;
+  const { writing, proposals, commitSha, query } = props;
+  const [editing, setEditing] = useState(false);
+  const close = useCallback(() => setEditing(false), []);
   const empty = section.status === "a_rediger" && !section.markdown.trim();
+  const kept = useSectionDraft(writing?.projectId ?? "", section.specId).read() !== null;
+  const open = () => {
+    writing?.write.dismiss();
+    setEditing(true);
+  };
   return (
     <article className="flex min-w-0 flex-1 flex-col gap-4 px-4 py-6 md:px-10 md:pt-7 md:pb-12">
-      <Prose className="mx-auto w-full max-w-[680px]">
-        <div className="flex flex-col gap-2">
-          {section.path ? <ProsePath>{section.path}</ProsePath> : null}
-          <h2 className="text-section-title">{section.title}</h2>
-          <div className="flex flex-wrap items-center gap-2.5 text-meta text-muted-foreground">
-            <DocSectionStatus status={section.status} display="pill" />
-            {writing && canMark(section) ? (
-              <MarkValidated writing={writing} section={section} commitSha={commitSha} />
-            ) : null}
-          </div>
-        </div>
-        {empty ? <EmptySection onDraft={props.onDraft} /> : <Blocks markdown={section.markdown} />}
+      <div className="mx-auto flex w-full max-w-[680px] flex-col gap-[18px]">
+        <SectionHeading
+          section={section}
+          writing={editing ? undefined : writing}
+          commitSha={commitSha}
+          editLabel={empty && !kept ? null : editLabelOf(kept, empty)}
+          onEdit={open}
+        />
+        {writing && editing ? (
+          <SectionWriting
+            writing={writing}
+            section={section}
+            commitSha={commitSha}
+            onSaved={query.refetch}
+            onClose={close}
+          />
+        ) : empty ? (
+          <EmptySection
+            onDraft={props.onDraft}
+            onWrite={writing && !kept ? open : undefined}
+            writeLabel={SECTION_WRITE}
+          />
+        ) : (
+          <MarkdownView markdown={section.markdown} />
+        )}
         {proposals ? <SectionDraft proposals={proposals} section={section} /> : null}
-      </Prose>
+      </div>
     </article>
   );
 }

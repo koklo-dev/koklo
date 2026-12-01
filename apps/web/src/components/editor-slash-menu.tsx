@@ -7,7 +7,7 @@ import {
   type SlashCommand,
   type SlashContext,
   slashContext,
-} from "../lib/idea-slash.ts";
+} from "../lib/editor-slash.ts";
 
 function apply(editor: Editor, context: SlashContext, command: SlashCommand | undefined): void {
   if (!command) return;
@@ -45,7 +45,7 @@ function useSlash(editor: Editor) {
 }
 
 /** Menu « / » (B190) : liste sous la ligne en cours, flèches, Entrée, Échap ; chaque entrée insère un bloc. */
-export function IdeaSlashMenu({ editor }: { editor: Editor }) {
+export function EditorSlashMenu({ editor }: { editor: Editor }) {
   const { open, items, active, context } = useSlash(editor);
   if (!open || !context) return null;
   const top =

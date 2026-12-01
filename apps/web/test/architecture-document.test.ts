@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  docGapsOf,
-  markdownBlocks,
-  markValidatedOperation,
-  sectionNumber,
-  selectedSectionOf,
-} from "../src/lib/architecture-document.ts";
+import { docGapsOf, sectionNumber, selectedSectionOf } from "../src/lib/architecture-document.ts";
+import { sectionOperation } from "../src/lib/section-edit.ts";
 
 /** TK-111 lot C (maquette 13 l.273-325, 750-800) : lecture du document, ordre, manques de la colonne Agent. */
 const section = (num: number, slug: string, status: string, markdown = "") => ({
@@ -18,32 +13,6 @@ const section = (num: number, slug: string, status: string, markdown = "") => ({
   markdown,
   updatedAt: null,
   lastAuthor: null,
-});
-
-describe("markdownBlocks", () => {
-  it("titres, paragraphes et puces ; les puces consécutives forment une liste", () => {
-    expect(
-      markdownBlocks(
-        "# Principes\n\nCes règles guident tous les choix :\n- un module ne lit jamais les tables d'un autre\n- seule l'API écrit en base\n\n## Suite\nFin",
-      ),
-    ).toEqual([
-      { kind: "h", text: "Principes" },
-      { kind: "p", text: "Ces règles guident tous les choix :" },
-      {
-        kind: "ul",
-        items: ["un module ne lit jamais les tables d'un autre", "seule l'API écrit en base"],
-      },
-      { kind: "h", text: "Suite" },
-      { kind: "p", text: "Fin" },
-    ]);
-  });
-
-  it("une section vide ne rend aucun bloc ; rien n'est interprété (HTML en texte)", () => {
-    expect(markdownBlocks("")).toEqual([]);
-    expect(markdownBlocks("<img src=x onerror=alert(1)>")).toEqual([
-      { kind: "p", text: "<img src=x onerror=alert(1)>" },
-    ]);
-  });
 });
 
 describe("sections", () => {
@@ -71,7 +40,7 @@ describe("sections", () => {
   });
 
   it("« Marquer comme validée » : doc.section.update du statut seul", () => {
-    expect(markValidatedOperation("DOC-principes")).toEqual({
+    expect(sectionOperation("DOC-principes", { status: "validee" })).toEqual({
       kind: "doc.section.update",
       specId: "DOC-principes",
       status: "validee",

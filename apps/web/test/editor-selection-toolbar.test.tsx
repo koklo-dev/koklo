@@ -4,10 +4,10 @@ import { Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { describe, expect, it, vi } from "vitest";
 import {
+  EditorSelectionToolbar,
   focusSelectionToolbar,
-  IdeaSelectionToolbar,
   openToolbarOnShortcut,
-} from "../src/components/idea-selection-toolbar.tsx";
+} from "../src/components/editor-selection-toolbar.tsx";
 
 function setup() {
   const editor = new Editor({
@@ -16,7 +16,7 @@ function setup() {
   });
   editor.commands.setTextSelection({ from: 1, to: 7 });
   const onEscape = vi.fn();
-  render(<IdeaSelectionToolbar editor={editor} onAgentAction={vi.fn()} onEscape={onEscape} />);
+  render(<EditorSelectionToolbar editor={editor} onAgentAction={vi.fn()} onEscape={onEscape} />);
   return { editor, onEscape };
 }
 
