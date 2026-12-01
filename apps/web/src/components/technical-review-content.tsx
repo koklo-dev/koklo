@@ -1,5 +1,8 @@
-import { EntityChip, type EntityKind } from "@koklo/ui";
+import { ComparisonTable, EntityChip, type EntityKind, ProposalDetailSection } from "@koklo/ui";
+import type { ReactNode } from "react";
 import type { ProposalOutput } from "../lib/proposal-types.ts";
+import { columnOf } from "../lib/stack-column.ts";
+import { LEAVE_OPEN, retainedOf } from "../lib/stack-review.ts";
 import { verificationText } from "../lib/technical-api-labels.ts";
 import {
   type DATA_LABELS,
@@ -8,6 +11,7 @@ import {
 } from "../lib/technical-labels.ts";
 import { ProposedSectionText } from "./architecture-review-content.tsx";
 import { Block, type Content, records, strings, text } from "./proposal-content-parts.tsx";
+import { StackGroups } from "./technical-stack-fiche.tsx";
 
 /**
  * Contenu en lecture d'une proposition du cahier technique (maquette 14 l.737-741) : nœuds texte seulement (sortie du
@@ -36,25 +40,56 @@ function Links({ ids }: { ids: string[] }) {
   );
 }
 
-/** « Options comparées », une rubrique par critère (« option : valeur »), puis « En clair » (lu par le client). */
-function StackContent({ content }: { content: Content }) {
+export interface StackReview {
+  /** Option cochée à la main, s'il y en a une. */
+  pick: string | undefined;
+  /** « Option retenue », posée sous le tableau ; absente d'une proposition qui ne se décide plus. */
+  choice: ReactNode;
+}
+
+/**
+ * Colonne mise en avant : l'option retenue, « Choisi » quand elle s'écarte de la recommandée ; sans option retenue, la
+ * recommandée.
+ */
+function highlightOf(proposal: ProposalOutput, options: string[], pick: string | undefined) {
+  const recommended = text(proposal.content.recommended);
+  const retained = retainedOf(proposal, pick);
+  const wanted = retained === LEAVE_OPEN ? recommended : retained;
+  const option = columnOf(options, wanted);
+  if (!option) return undefined;
+  return { option, tag: wanted === recommended ? ("Recommandé" as const) : ("Choisi" as const) };
+}
+
+/**
+ * Un choix proposé se compare puis se décide (TK-115g) : tableau de la fiche, « Option retenue », « En clair » (lu par le
+ * client) et les éléments liés.
+ */
+function StackContent({ proposal, review }: { proposal: ProposalOutput; review?: StackReview }) {
+  const { content } = proposal;
   const options = strings(content.options);
+  const criteria = records(content.criteria).map((criterion) => ({
+    label: text(criterion.label),
+    values: strings(criterion.values),
+    estimate: criterion.estimate === true,
+  }));
   return (
     <>
-      <Block title="Options comparées" value={options.join(" · ")} />
-      {records(content.criteria).map((criterion) => {
-        const values = strings(criterion.values);
-        const cells = options.map((option, index) => `${option} : ${values[index] ?? "—"}`);
-        return (
-          <Block
-            key={text(criterion.label)}
-            title={text(criterion.label)}
-            value={cells.join(" · ")}
-          />
-        );
-      })}
+      <ProposalDetailSection title="Options comparées" variant="label">
+        <ComparisonTable
+          options={options}
+          criteria={criteria}
+          highlight={highlightOf(proposal, options, review?.pick)}
+        />
+      </ProposalDetailSection>
+      {review?.choice}
       <Block title="En clair" value={text(content.plain)} />
-      <Links ids={[...strings(content.components), ...strings(content.decisions)]} />
+      <StackGroups
+        choice={{
+          components: strings(content.components),
+          requirements: strings(content.requirements),
+          decisions: strings(content.decisions),
+        }}
+      />
     </>
   );
 }
@@ -113,15 +148,23 @@ function EnvironmentContent({ content }: { content: Content }) {
   );
 }
 
-const CONTENT: Record<string, (props: { content: Content }) => React.ReactNode> = {
-  stack: StackContent,
+const CONTENT: Record<string, (props: { content: Content }) => ReactNode> = {
   op: OperationContent,
   nfr: RequirementContent,
   env: EnvironmentContent,
 };
 
 /** Contenu en lecture d'une proposition `stack`, `op`, `nfr`, `env` ou d'une section du document technique. */
-export function TechnicalProposalContent({ proposal }: { proposal: ProposalOutput }) {
+export function TechnicalProposalContent({
+  proposal,
+  review,
+}: {
+  proposal: ProposalOutput;
+  review?: StackReview | undefined;
+}) {
+  if (proposal.kind === "stack") {
+    return <StackContent proposal={proposal} {...(review ? { review } : {})} />;
+  }
   const Content = CONTENT[proposal.kind];
   if (!Content) return <ProposedSectionText markdown={proposal.content.markdown} />;
   return <Content content={proposal.content} />;

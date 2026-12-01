@@ -197,8 +197,8 @@ describe("Page Technique : liste de l'équipe", () => {
     const text = await screen.findByText("Déploiement continu en recette.");
     expect(text.className).toContain("--text-prose-body-size");
     await userEvent.click(screen.getByRole("button", { name: /Fournisseur SMS : À trancher/ }));
-    expect(await screen.findByText("Brevo · Twilio")).toBeInTheDocument();
-    expect(screen.getByText("Brevo : Oui · Twilio : Non")).toBeInTheDocument();
+    const table = await screen.findByRole("table", { name: "Options comparées" });
+    expect(within(table).getByRole("row", { name: "Données en UE Oui Non" })).toBeInTheDocument();
   });
 
   it("Relecture d'un choix : « rôle : option », pourquoi sous le titre, « En clair » (B764)", async () => {

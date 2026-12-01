@@ -7,7 +7,7 @@ import type { ProposalOutput } from "../lib/proposal-types.ts";
 import { ArchitectureProposalContent } from "./architecture-review-content.tsx";
 import { DataProposalContent } from "./data-review-content.tsx";
 import { SecurityProposalContent } from "./security-review-content.tsx";
-import { TechnicalProposalContent } from "./technical-review-content.tsx";
+import { type StackReview, TechnicalProposalContent } from "./technical-review-content.tsx";
 
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
@@ -111,9 +111,18 @@ function FlowContent({ content }: { content: Record<string, unknown> }) {
 }
 
 /** Contenu en lecture d'une proposition de règle, de rôle ou de parcours : nœuds texte seulement (sortie du modèle). */
-export function DomainProposalContent({ proposal }: { proposal: ProposalOutput }) {
+export function DomainProposalContent({
+  proposal,
+  stack,
+}: {
+  proposal: ProposalOutput;
+  /** Décision d'un choix de la stack, posée dans son contenu (TK-115g). */
+  stack?: StackReview | undefined;
+}) {
   if (isSecurityProposal(proposal)) return <SecurityProposalContent proposal={proposal} />;
-  if (isTechnicalProposal(proposal)) return <TechnicalProposalContent proposal={proposal} />;
+  if (isTechnicalProposal(proposal)) {
+    return <TechnicalProposalContent proposal={proposal} review={stack} />;
+  }
   if (isDataKind(proposal.kind)) return <DataProposalContent proposal={proposal} />;
   if (isArchitectureKind(proposal.kind)) return <ArchitectureProposalContent proposal={proposal} />;
   if (proposal.kind === "rule") return <RuleContent content={proposal.content} />;

@@ -149,16 +149,22 @@ function Detail({ review }: { review: ChoicesReviewModel }) {
       why={choice.why}
       onDecide={review.decide}
     >
-      <TechnicalProposalContent proposal={proposal} />
-      {proposal.status === "rejected" ? null : (
-        <ReviewStackChoice
-          proposal={proposal}
-          pick={option}
-          onPick={(value) => review.pick(choice.specId, value)}
-          later={false}
-          hint={CHOICES_HINT}
-        />
-      )}
+      <TechnicalProposalContent
+        proposal={proposal}
+        review={{
+          pick: option,
+          choice:
+            proposal.status === "rejected" ? null : (
+              <ReviewStackChoice
+                proposal={proposal}
+                pick={option}
+                onPick={(value) => review.pick(choice.specId, value)}
+                later={false}
+                hint={CHOICES_HINT}
+              />
+            ),
+        }}
+      />
       {review.refused === choice.specId ? (
         <InlineAlert variant="warning" icon="info" role="alert">
           {CHOICES_NO_OPTION}

@@ -139,6 +139,12 @@ export function ReviewDetail(props: ReviewDetailProps) {
   const isEditing = !domain && editing === proposal.id && item.status === "pending";
   const meta = reviewMetaOf(proposal);
   const decidable = item.status === "pending" || item.status === "accepted";
+  const stack = {
+    pick: props.pick,
+    choice: decidable ? (
+      <ReviewStackChoice proposal={proposal} pick={props.pick} onPick={props.onPick} />
+    ) : null,
+  };
   return (
     <ProposalDetail
       item={item}
@@ -165,13 +171,10 @@ export function ReviewDetail(props: ReviewDetailProps) {
           }}
         />
       ) : domain ? (
-        <DomainProposalContent proposal={proposal} />
+        <DomainProposalContent proposal={proposal} stack={stack} />
       ) : (
         <Content proposal={proposal} />
       )}
-      {proposal.kind === "stack" && decidable ? (
-        <ReviewStackChoice proposal={proposal} pick={props.pick} onPick={props.onPick} />
-      ) : null}
     </ProposalDetail>
   );
 }
