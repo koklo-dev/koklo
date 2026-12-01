@@ -101,7 +101,7 @@ async function registerDatabaseJobs(
   await registerSpecWrite(
     boss,
     logger,
-    { store: new SpecWriteStore(database), provider },
+    { store: new SpecWriteStore(database), provider, readCache },
     options.specWrite,
   );
   await registerProjectCreation(
