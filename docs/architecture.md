@@ -1087,7 +1087,8 @@ flowchart LR
   transaction. `deleted` is terminal and also erases the other deliveries of that installation.
   `created` never creates a row (the organization is only known by the authorization flow).
 - **Shared spec reading.** `apps/worker/src/spec-read/read-spec.ts` (`readSpecFiles`) is the only
-  place that reads files through the port; `spec-write` and the indexer both use it.
+  place that reads files through the port; `spec-write` and the indexer both use it, and both read
+  through the worker's read cache (TK-114f, TK-115j): blobs already read at an earlier commit are not fetched again.
 - **Modules.** `apps/worker/src/webhook`: `payload` (stored payload), `target-store` (installation,
   repository, heads), `index-rows` and `index-writer` (index transaction), `installation`, `push`,
   `delivery-store`, `errors`, `register`; jobs in `src/jobs/webhook-delivery.ts` and
