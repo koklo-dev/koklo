@@ -693,7 +693,8 @@ Suite du §5.26 (même écran). Registre d'icônes ajoutées : `accessibility_ne
 
 | Élément | Règle |
 |---|---|
-| Place | Sous le contenu du choix proposé, au-dessus des actions du `ProposalDetail` |
+| Comparaison | `ComparisonTable` (§5.26) sous « Options comparées » ; colonne de l'option cochée, « Recommandé » ou « Choisi » (TK-115g, B874) |
+| Place | Sous le tableau, avant « En clair » et les éléments liés (intitulés de la fiche) |
 | Titre | « Option retenue », libellé de section 12/600 en capitales, nomme le groupe radio |
 | Options | `RadioCardGroup` de `RadioCard density="compact"` (44 de haut sous 768), badge « Recommandé », dernière carte « À trancher plus tard » |
 | Aide | 12 px `--muted-foreground`, seulement à relire : « « Accepter » enregistre l'option cochée. En groupe, chaque choix garde la sienne, la recommandée par défaut. » |
@@ -801,3 +802,4 @@ Les écrans des lots suivants de la refonte sont maquettés dans `docs/refonte/m
 | 30/11/2026 | v2.41 (TK-115d, sans maquette, B857 à B864) : §5.29 trancher plusieurs choix de stack ; aucun composant ajouté à `packages/ui` |
 | 01/12/2026 | v2.42 (TK-115e, sans maquette, B865 à B869) : §5.30 option retenue d'un choix de stack en relecture ; aucun composant ajouté à `packages/ui` |
 | 01/12/2026 | v2.43 (TK-115f, sans maquette, B870 à B873) : §5.31 accès à la relecture sur les écrans de la spec et relecture des choix enregistrés ; aucun composant ajouté à `packages/ui` |
+| 01/12/2026 | v2.44 (TK-115g, B874) : §5.30 comparaison en tableau dans la relecture d'un choix ; aucun composant ajouté à `packages/ui` |

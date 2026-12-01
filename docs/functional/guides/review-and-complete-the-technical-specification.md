@@ -22,7 +22,7 @@ covers_commit: c2322e2c
 
    ![Relecture groupée des propositions, thème clair](../../../design/screens/captures/S-spec-technical/review-grouped-light.png)
 
-   **Les choix de la stack se décident ici.** Sous les options comparées, **Option retenue** coche d'avance l'option **Recommandé** : changez-la au besoin, ou cochez **À trancher plus tard**, puis cliquez **Accepter**. **Accepter les N restantes** garde l'option cochée de chaque choix, la recommandée par défaut ; un choix sans recommandation reste à trancher. Un choix déjà tranché que l'agent repropose garde votre option. Cochez et acceptez avant de recharger la page : une option cochée sans acceptation n'est pas gardée.
+   **Les choix de la stack se décident ici.** Le tableau **Options comparées** met les critères en lignes et les options en colonnes ; la colonne mise en avant suit votre choix. Sous le tableau, **Option retenue** coche d'avance l'option **Recommandé** : changez-la au besoin, ou cochez **À trancher plus tard**, puis cliquez **Accepter**. **Accepter les N restantes** garde l'option cochée de chaque choix, la recommandée par défaut ; un choix sans recommandation reste à trancher. Un choix déjà tranché que l'agent repropose garde votre option. Cochez et acceptez avant de recharger la page : une option cochée sans acceptation n'est pas gardée.
 
    ![Option retenue d'un choix en relecture, thème clair](../../../design/screens/captures/S-spec-technical/review-choice-open-light.png)
 
