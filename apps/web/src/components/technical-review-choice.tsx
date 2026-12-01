@@ -1,7 +1,6 @@
 "use client";
 
-import { RadioCard, RadioCardGroup } from "@koklo/ui";
-import { useId } from "react";
+import { ProposalDetailSection, RadioCard, RadioCardGroup } from "@koklo/ui";
 import type { ProposalOutput } from "../lib/proposal-types.ts";
 import { LEAVE_OPEN, retainedOf, reviewOptionsOf } from "../lib/stack-review.ts";
 import {
@@ -10,7 +9,6 @@ import {
   REVIEW_CHOICE_HINT,
   REVIEW_CHOICE_LATER,
 } from "../lib/technical-labels.ts";
-import { STACK_FIELD_LABEL } from "./technical-stack-fiche.tsx";
 
 /**
  * « Option retenue » d'un choix de la stack en relecture (TK-115e) : modifiable tant que la proposition est à relire,
@@ -25,16 +23,12 @@ export function ReviewStackChoice({
   pick: string | undefined;
   onPick: (value: string) => void;
 }) {
-  const labelId = useId();
   const pending = proposal.status === "pending";
   const recommended = proposal.content.recommended;
   return (
-    <section aria-labelledby={labelId} className="flex min-w-0 flex-col gap-1.5">
-      <h3 id={labelId} className={STACK_FIELD_LABEL}>
-        {REVIEW_CHOICE}
-      </h3>
+    <ProposalDetailSection title={REVIEW_CHOICE} variant="label">
       <RadioCardGroup
-        aria-labelledby={labelId}
+        aria-label={REVIEW_CHOICE}
         value={retainedOf(proposal, pick)}
         disabled={!pending}
         onValueChange={onPick}
@@ -57,6 +51,6 @@ export function ReviewStackChoice({
       {pending ? (
         <p className="text-caption font-normal text-muted-foreground">{REVIEW_CHOICE_HINT}</p>
       ) : null}
-    </section>
+    </ProposalDetailSection>
   );
 }
