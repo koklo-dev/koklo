@@ -59,6 +59,7 @@ last_reviewed: 2026-11-21
 | 026 | TK-115i (recette du 2026-12-01 : e-mails tranchés dans la stack, encore « À trancher » dans Environnements) | ✅ fusionné (PR #259, `3b92acdc`) ; décision B877 ; web, `SpecRowsPanel.detail`, consigne de l'agent |
 | 026 | TK-115j (recette du 2026-12-01 : enregistrement très long) | ✅ fusionné (PR #260, `54896caa`) ; décision B878 ; worker seul, gain à mesurer sur staging |
 | 026 | TK-115k (recette du 2026-12-01 : retrouver un élément cité depuis l'interface) | PR ouverte ; décision B879 ; web seul |
+| 026 | Dépendance `cross-spawn` 7.1.2 (CVE-2026-137199, scan `trivy` bloquant ; surcharge dans `pnpm-workspace.yaml`) | ✅ fusionné (PR #262, `7fd6d424`) |
 | 032 | TK-130 (retrait de l'exécution d'agents par Koklo : adaptateur, quotas et leurs tests supprimés, machine d'étapes gardée, ADR 0023, ADR 0014 « remplacée ») | ✅ fusionné (PR #250, `74cc41ae`, déploiement staging réussi) ; décisions B839 à B843 ; ni contrat, ni migration, ni écran. Signalé, non corrigé : `.project/loop/claude-invoke.sh` (boucle de développement, hors produit) ; 4 ancres cassées et ADR 0012, 0013, 0017 à 0022 absentes de l'index d'`architecture.md` |
 
 Ticket en cours : TK-115k (PR ouverte) ; recette du sprint 026 en cours par l'utilisateur. **Demander à
