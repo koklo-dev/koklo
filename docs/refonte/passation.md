@@ -57,11 +57,11 @@ last_reviewed: 2026-11-21
 | 026 | TK-115g (demande du 2026-12-01 : comparaison difficile à lire en relecture ; tableau comparatif de la fiche, colonne suivant l'option cochée) | ✅ fusionné (PR #257, `b462096e`, déploiement staging réussi) ; décision B874 ; web seul |
 | 026 | TK-115h (recette du 2026-12-01 : décisions restées « Proposée » après la relecture) | ✅ fusionné (PR #258, `c8e6c801`) ; décisions B875, B876 ; web seul |
 | 026 | TK-115i (recette du 2026-12-01 : e-mails tranchés dans la stack, encore « À trancher » dans Environnements) | ✅ fusionné (PR #259, `3b92acdc`) ; décision B877 ; web, `SpecRowsPanel.detail`, consigne de l'agent |
-| 026 | TK-115j (recette du 2026-12-01 : enregistrement très long) | PR ouverte ; décision B878 ; worker seul, gain à mesurer sur staging |
+| 026 | TK-115j (recette du 2026-12-01 : enregistrement très long) | ✅ fusionné (PR #260, `54896caa`) ; décision B878 ; worker seul, gain à mesurer sur staging |
+| 026 | TK-115k (recette du 2026-12-01 : retrouver un élément cité depuis l'interface) | PR ouverte ; décision B879 ; web seul |
 | 032 | TK-130 (retrait de l'exécution d'agents par Koklo : adaptateur, quotas et leurs tests supprimés, machine d'étapes gardée, ADR 0023, ADR 0014 « remplacée ») | ✅ fusionné (PR #250, `74cc41ae`, déploiement staging réussi) ; décisions B839 à B843 ; ni contrat, ni migration, ni écran. Signalé, non corrigé : `.project/loop/claude-invoke.sh` (boucle de développement, hors produit) ; 4 ancres cassées et ADR 0012, 0013, 0017 à 0022 absentes de l'index d'`architecture.md` |
 
-Ticket en cours : TK-115h (PR ouverte), puis TK-115i (environnements reliés à la stack), TK-115j (lenteur de
-l'enregistrement) et TK-115k (liens vers les éléments cités) ; recette du sprint 026 en cours par l'utilisateur. **Demander à
+Ticket en cours : TK-115k (PR ouverte) ; recette du sprint 026 en cours par l'utilisateur. **Demander à
 l'utilisateur avant d'ouvrir TK-63** (puis TK-64, TK-65).
 Restent la recette staging du sprint 026 et ses cases (TK-115b compris), à cocher après elle seulement.
 
