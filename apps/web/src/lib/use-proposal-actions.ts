@@ -18,6 +18,7 @@ import {
 import type { ProposalOutput } from "./proposal-types.ts";
 import type { ProposalReviewModel } from "./use-proposal-review.ts";
 import { useProposalSave } from "./use-proposal-save.ts";
+import { type StackPicks, useStackPicks } from "./use-stack-picks.ts";
 
 const DECISION = { accepted: "accept", rejected: "reject", pending: "reset" } as const;
 const DECISION_TEXT = {
@@ -57,19 +58,26 @@ interface Deps {
   announce: (text: string) => void;
   fail: (failure: unknown) => void;
   refresh: () => Promise<void>;
+  picks: StackPicks;
 }
 
-/** `proposal.decide` : accepter, rejeter, remettre à relire, ou accepter avec le contenu corrigé (`edited`). */
-function useDecide({ projectId, review, announce, fail, refresh }: Deps) {
+/**
+ * `proposal.decide` : accepter, rejeter, remettre à relire, ou accepter avec le contenu corrigé (`edited`) ; un choix
+ * de la stack coché à la main part comme contenu corrigé.
+ */
+function useDecide({ projectId, review, announce, fail, refresh, picks }: Deps) {
   const mutation = useMutation(orpc.proposal.decide.mutationOptions());
   return async (id: string, decision: ProposalDecision, edited?: Record<string, unknown>) => {
+    const picked = decision === "accepted" ? picks.editedOf(review.byId(id)) : undefined;
+    const corrected = edited ?? picked;
     try {
       await mutation.mutateAsync({
         projectId,
         proposalId: id,
         decision: DECISION[decision],
-        ...(edited ? { edited } : {}),
+        ...(corrected ? { edited: corrected } : {}),
       });
+      picks.clear(id);
       const found = review.byId(id);
       announce(`${found ? refOf(found) : "Proposition"} ${DECISION_TEXT[decision]}`);
       await refresh();
@@ -79,22 +87,45 @@ function useDecide({ projectId, review, announce, fail, refresh }: Deps) {
   };
 }
 
+/** Choix cochés à la main parmi les propositions à relire d'un groupe : ils partent un par un, avant le reste. */
+function useAcceptPicked({ projectId, review, picks }: Deps) {
+  const mutation = useMutation(orpc.proposal.decide.mutationOptions());
+  return async (items: ReadonlyArray<{ id: string; status: string }>) => {
+    let accepted = 0;
+    for (const { id, status } of items) {
+      const edited = status === "pending" ? picks.editedOf(review.byId(id)) : undefined;
+      if (!edited) continue;
+      await mutation.mutateAsync({ projectId, proposalId: id, decision: "accept", edited });
+      picks.clear(id);
+      accepted += 1;
+    }
+    return accepted;
+  };
+}
+
 /** « Accepter les N restantes » d'un groupe : le N affiché part au serveur, qui refuse un N périmé (409). */
-function useAcceptGroup({ projectId, review, announce, fail, refresh }: Deps) {
+function useAcceptGroup(deps: Deps) {
+  const { projectId, review, announce, fail, refresh } = deps;
   const mutation = useMutation(orpc.proposal.decideMany.mutationOptions());
+  const acceptPicked = useAcceptPicked(deps);
   return async (key: string) => {
     const group = review.groups.find((candidate) => candidate.key === key);
     const launchId = review.status.launch?.id;
     if (!group || !launchId || !review.grouped) return;
     try {
-      const out = await mutation.mutateAsync({
-        projectId,
-        launchId,
-        group: key,
-        decision: "accept",
-        expectedPending: group.counts.pending,
-      });
-      announce(`${out.decided} propositions acceptées dans ${group.label}`);
+      const picked = await acceptPicked(group.items);
+      const expectedPending = group.counts.pending - picked;
+      const rest =
+        expectedPending > 0
+          ? await mutation.mutateAsync({
+              projectId,
+              launchId,
+              group: key,
+              decision: "accept",
+              expectedPending,
+            })
+          : { decided: 0 };
+      announce(`${picked + rest.decided} propositions acceptées dans ${group.label}`);
       await refresh();
     } catch (failure) {
       if (errorCode(failure) !== "PROPOSAL_COUNT_CHANGED") return fail(failure);
@@ -168,6 +199,7 @@ export function useProposalActions(
   const [announcement, setAnnouncement] = useState("");
   const [error, setError] = useState<unknown>(null);
   const selection = useSelection(review);
+  const picks = useStackPicks();
   useArrivals(review, setAnnouncement);
   const refresh = () => queryClient.invalidateQueries({ queryKey: orpc.proposal.key() });
   /** Échec d'une action écrite : `proposal_applied` est un avis, le reste une erreur d'écran. */
@@ -176,7 +208,7 @@ export function useProposalActions(
     else setError(failure);
     void refresh();
   };
-  const deps: Deps = { projectId, review, announce: setAnnouncement, fail, refresh };
+  const deps: Deps = { projectId, review, announce: setAnnouncement, fail, refresh, picks };
   const decide = useDecide(deps);
   const acceptGroup = useAcceptGroup(deps);
   const revise = useRevise(deps);
@@ -190,6 +222,7 @@ export function useProposalActions(
 
   return {
     ...selection,
+    picks,
     announcement,
     error,
     reviseError: revise.error,

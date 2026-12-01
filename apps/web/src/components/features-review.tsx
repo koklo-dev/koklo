@@ -306,6 +306,8 @@ export function FeaturesReview({
             reviseBusy={actions.reviseBusy}
             reviseError={actions.reviseError}
             announce={() => undefined}
+            pick={actions.picks.pickOf(selected.id)}
+            onPick={(value) => actions.picks.pick(selected.id, value)}
           />
         ) : null}
       </ProposalReview>
