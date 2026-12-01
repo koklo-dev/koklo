@@ -111,16 +111,16 @@ export function useStackTotals(projectId: string, enabled: boolean) {
 }
 
 /**
- * Tous les choix à trancher de la version `commitSha`, pour la sélection groupée : les pages de la liste sont lues
- * jusqu'à la dernière (aucun filtre de statut au contrat). La liste n'est complète qu'une fois celle-ci arrivée.
+ * Tous les choix de la stack à la version `commitSha` (courante sans elle) : les pages de la liste sont lues jusqu'à la
+ * dernière. La liste n'est complète qu'une fois celle-ci arrivée.
  */
-export function useOpenStackChoices(projectId: string, commitSha: string) {
+export function useAllStackChoices(projectId: string, commitSha: string | undefined) {
   const query = useInfiniteQuery(
     orpc.spec.technical.stack.list.infiniteOptions({
       input: (cursor: string | undefined) => ({
         projectId,
         limit: LIST_MAX_LIMIT,
-        commitSha,
+        ...(commitSha ? { commitSha } : {}),
         ...cursorOf(cursor, undefined),
       }),
       ...CURSOR_PAGES,
@@ -132,11 +132,17 @@ export function useOpenStackChoices(projectId: string, commitSha: string) {
     if (more && !isFetching) void fetchNextPage();
   }, [more, isFetching, fetchNextPage]);
   return {
-    choices: openChoicesOf((query.data?.pages ?? []).flatMap((page) => page.items)),
+    choices: (query.data?.pages ?? []).flatMap((page) => page.items) as StackSummary[],
     complete: query.isSuccess && !hasNextPage && !isPlaceholderData,
     failed: isError,
     retry: () => void query.refetch(),
   };
+}
+
+/** Les choix à trancher de la version `commitSha`, pour la sélection groupée (aucun filtre de statut au contrat). */
+export function useOpenStackChoices(projectId: string, commitSha: string) {
+  const all = useAllStackChoices(projectId, commitSha);
+  return { ...all, choices: openChoicesOf(all.choices) };
 }
 
 /** Environnements, variables (noms seuls) et intégrations (`spec.technical.environments`). */

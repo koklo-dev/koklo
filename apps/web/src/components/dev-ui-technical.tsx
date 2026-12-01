@@ -130,6 +130,12 @@ function PanelSamples() {
             usage: "Dépôt de code et CI",
             pill: { label: "Connecté", tone: "success" },
           },
+          {
+            name: "Prestataire e-mail",
+            usage: "Liens de connexion",
+            detail: "Choisi dans la stack : Brevo",
+            pill: { label: "Compte à créer", tone: "soft" },
+          },
         ]}
       />
     </div>

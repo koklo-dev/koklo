@@ -3,7 +3,13 @@ import { userEvent } from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RATE_LIMITED, RATE_LIMITED_TEXT } from "./support/git-read.ts";
 import { fake, serveProposals } from "./support/proposals.tsx";
-import { NO_ENVIRONMENTS, renderTechnical, serveTechnical } from "./support/technical.tsx";
+import {
+  ENVIRONMENTS,
+  NO_ENVIRONMENTS,
+  renderTechnical,
+  serveTechnical,
+  stackChoice,
+} from "./support/technical.tsx";
 import { polyfillRadix, procedures, resetWebMocks, watchUrl } from "./support/web-mocks.ts";
 
 vi.mock("next/navigation", async () => {
@@ -88,6 +94,48 @@ describe("Onglet Environnements", () => {
     expect(screen.getAllByRole("button", { name: "Nouvel environnement" }).length).toBeGreaterThan(
       0,
     );
+  });
+});
+
+describe("intégrations reliées à la stack (TK-115i)", () => {
+  const integrations = [
+    { service: "Prestataire e-mail", usage: "Liens de connexion", status: "to_choose" },
+    { service: "Fournisseur SMS", usage: "Rappels", status: "to_choose" },
+  ];
+  const serve = () =>
+    serveTechnical("owner", {
+      environments: { ...ENVIRONMENTS, integrations },
+      choices: [
+        stackChoice("ST-mail", {
+          role: "Prestataire d'envoi d'e-mails",
+          status: "chosen",
+          choice: "Brevo",
+        }),
+        stackChoice("ST-sms", { role: "Fournisseur SMS", status: "open", choice: undefined }),
+      ],
+    });
+  const row = async (name: string) => {
+    const panel = await screen.findByRole("region", { name: "Intégrations externes" });
+    return within(panel).getByRole("cell", { name }).closest("tr") as HTMLElement;
+  };
+
+  it("choix tranché : « Compte à créer » et le produit retenu, lié à sa fiche", async () => {
+    serve();
+    renderTechnical({ search: "tab=environments" });
+    const mail = await row("Prestataire e-mail");
+    const link = await within(mail).findByRole("link", { name: "Brevo" });
+    expect(link.getAttribute("href")).toContain("sel=ST-mail");
+    expect(mail).toHaveTextContent("Choisi dans la stack : Brevo");
+    expect(mail).toHaveTextContent("Compte à créer");
+  });
+
+  it("choix encore ouvert : « À trancher », avec le lien pour le faire", async () => {
+    serve();
+    renderTechnical({ search: "tab=environments" });
+    const sms = await row("Fournisseur SMS");
+    const link = await within(sms).findByRole("link", { name: "À trancher dans la stack" });
+    expect(link.getAttribute("href")).toContain("sel=ST-sms");
+    expect(within(sms).getByText("À trancher")).toBeVisible();
   });
 });
 

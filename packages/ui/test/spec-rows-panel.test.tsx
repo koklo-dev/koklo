@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { SpecRowsPanel } from "../src/index.ts";
 
 /** TK-115 lot C : panneaux « Variables et secrets » et « Intégrations externes » (maquette 14 l.289-297). */
+// biome-ignore lint/complexity/noExcessiveLinesPerFunction: suite de cas, un test par comportement
 describe("SpecRowsPanel", () => {
   it("section titrée, note, lignes nom, usage et pastille", () => {
     render(
@@ -38,6 +39,25 @@ describe("SpecRowsPanel", () => {
     expect(pill.className).toContain("px-2.5");
     expect(pill.className).toContain("text-caption");
     expect(within(section).getByRole("table", { name: "Variables et secrets" })).toBeVisible();
+  });
+
+  it("précision sous l'usage", () => {
+    render(
+      <SpecRowsPanel
+        icon="cable"
+        title="Intégrations externes"
+        rows={[
+          {
+            name: "E-mail",
+            usage: "Liens de connexion",
+            detail: <a href="/stack">Brevo</a>,
+            pill: { label: "Compte à créer", tone: "soft" },
+          },
+        ]}
+      />,
+    );
+    const cell = screen.getByRole("cell", { name: /Liens de connexion/ });
+    expect(within(cell).getByRole("link", { name: "Brevo" })).toHaveAttribute("href", "/stack");
   });
 
   it("sans mono : nom en 500 ; liste vide : la phrase, sans tableau", () => {

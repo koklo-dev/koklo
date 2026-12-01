@@ -110,6 +110,10 @@ export const INTEGRATION_PILLS: Record<
   connected: { label: "Connecté", tone: "success" },
 };
 
+/** Sous une intégration reliée à un choix de la stack (TK-115i). */
+export const INTEGRATION_CHOSEN = "Choisi dans la stack :";
+export const INTEGRATION_OPEN = "À trancher dans la stack";
+
 type Environment = TechnicalEnvironments["environments"][number];
 
 const FIXED_ROWS: ReadonlyArray<{
