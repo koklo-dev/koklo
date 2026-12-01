@@ -125,6 +125,8 @@ function adrOperation({ content }: ProposalOutput): Operation {
     ...optional("alternatives", alternatives),
     ...optional("plain", plain || undefined),
     ...optional("links", strings(content.links)),
+    // TK-115h : la relecture est le seul geste ; une décision acceptée entre « Acceptée » dans la spec.
+    status: "acceptee",
   };
 }
 

@@ -45,9 +45,13 @@ export interface WriteMeta {
   direct?: boolean;
   /** Lot de plusieurs éléments enregistrés ensemble : leur nombre ; aucun élément à rouvrir (TK-115d). */
   count?: number | undefined;
+  /** Nature du lot (TK-115h) ; absente : des choix de stack. */
+  lot?: "adr" | undefined;
 }
 /** Cible d'un lot de choix de stack : sans brouillon. */
 export const STACK_LOT_TARGET = "stack-lot";
+/** Cible d'un lot de décisions acceptées (TK-115h) : sans brouillon. */
+export const ADR_LOT_TARGET = "adr-lot";
 export type WritePhase = "idle" | "sending" | "tracking" | "indexing" | "late" | "failed" | "saved";
 export interface SavedInfo {
   meta: WriteMeta;
@@ -123,17 +127,20 @@ const pendingOf = (meta: WriteMeta, batchId: string, specId: string | undefined)
   savedAt: new Date().toISOString(),
   ...(specId ? { specId } : {}),
   ...(meta.count ? { count: meta.count } : {}),
+  ...(meta.lot ? { lot: meta.lot } : {}),
 });
 
 /** Écriture reconstruite depuis le marqueur : sans formulaire ; un lot reste une action sur place, sans brouillon. */
-const resumedMeta = ({ kind, specId, title, count }: PendingSave): WriteMeta => ({
+const resumedMeta = ({ kind, specId, title, count, lot }: PendingSave): WriteMeta => ({
   owner: -1,
   kind,
   specId,
   title,
   status: "",
   priority: "",
-  ...(count ? { count, direct: true, target: STACK_LOT_TARGET } : { target: specId ?? "new" }),
+  ...(count
+    ? { count, lot, direct: true, target: lot === "adr" ? ADR_LOT_TARGET : STACK_LOT_TARGET }
+    : { target: specId ?? "new" }),
 });
 
 const newKey = (): string => `feature-${crypto.randomUUID()}`;

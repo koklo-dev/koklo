@@ -3,12 +3,12 @@
 import { useToast } from "@koklo/ui";
 import { useEffect, useRef } from "react";
 import { feminineId } from "./features-region.ts";
-import { stackSavedText } from "./technical-labels.ts";
+import { lotSavedText } from "./lot-saved-text.ts";
 import type { FeatureWrite, WriteMeta } from "./use-feature-submit.ts";
 
 /** « F-249 enregistrée dans la spec » ; un lot dit son nombre ; rien pour une suppression ou sans élément écrit. */
-function savedTitleOf({ specId, kind, count }: WriteMeta): string | null {
-  if (count) return `${stackSavedText(count)} dans la spec`;
+function savedTitleOf({ specId, kind, count, lot }: WriteMeta): string | null {
+  if (count) return `${lotSavedText(count, lot)} dans la spec`;
   if (!specId || kind === "delete") return null;
   const e = feminineId(specId) ? "e" : "";
   const verb = kind === "create" ? `enregistré${e}` : `modifié${e}`;
