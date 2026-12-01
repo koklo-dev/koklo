@@ -5,7 +5,6 @@ import {
   Button,
   ChipFacts,
   ContextBanner,
-  EntityChip,
   type EntityKind,
   Icon,
   IconList,
@@ -33,6 +32,7 @@ import {
 import { useThreatDetail } from "../lib/use-security-data.ts";
 import { SourceBlock } from "./data-diagram-source.tsx";
 import { SecurityRead } from "./security-empty.tsx";
+import { RefText, SpecChip } from "./spec-ref.tsx";
 
 type View = (typeof FICHE_VIEWS)[number]["value"];
 
@@ -56,15 +56,15 @@ function kindOf(link: string, tables: ReadonlySet<string>): [EntityKind, IconNam
 function Facts({ threat, tables }: { threat: ThreatDetail; tables: ReadonlySet<string> }) {
   const surfaces = threat.surfaces.map((surface) =>
     surface === "api" ? (
-      <EntityChip key={surface} variant="outline" kind="feature" id="" title={ALL_SURFACES} />
+      <SpecChip key={surface} variant="outline" kind="feature" id="" title={ALL_SURFACES} />
     ) : (
-      <EntityChip key={surface} variant="outline" kind="feature" id={surface} />
+      <SpecChip key={surface} variant="outline" kind="feature" id={surface} />
     ),
   );
   const links = threat.links.map((link) => {
     const [kind, icon] = kindOf(link, tables);
     return (
-      <EntityChip key={link} variant="outline" kind={kind} id={link} {...(icon ? { icon } : {})} />
+      <SpecChip key={link} variant="outline" kind={kind} id={link} {...(icon ? { icon } : {})} />
     );
   });
   return (
@@ -118,7 +118,9 @@ function Sheet({
   const todo = threat.status === "todo";
   return (
     <>
-      <LabeledNote label={WHAT_LABEL}>{threat.risk}</LabeledNote>
+      <LabeledNote label={WHAT_LABEL}>
+        <RefText text={threat.risk} />
+      </LabeledNote>
       {todo && threat.severity === "high" ? (
         <Unprotected id={threat.id} onPropose={onPropose} />
       ) : null}

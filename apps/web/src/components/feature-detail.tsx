@@ -1,7 +1,8 @@
 import type { FeatureDetail as Detail } from "@koklo/contract";
-import { EntityChip, type EntityKind, ProposalDetailLines, ProposalDetailSection } from "@koklo/ui";
+import { type EntityKind, ProposalDetailLines, ProposalDetailSection } from "@koklo/ui";
 import { useId } from "react";
 import { stepLabel } from "../lib/feature-labels.ts";
+import { RefText, SpecChip } from "./spec-ref.tsx";
 
 type Criterion = Detail["criteria"][number];
 
@@ -73,7 +74,7 @@ function Links({ detail, team }: { detail: Detail; team: boolean }) {
       <ul className="flex flex-wrap gap-1.5">
         {links.map((link) => (
           <li key={`${link.kind}:${link.value}`}>
-            <EntityChip kind={link.kind} id={link.value} />
+            <SpecChip kind={link.kind} id={link.value} />
           </li>
         ))}
       </ul>
@@ -97,7 +98,9 @@ export function FeatureDetail({ detail, team }: { detail: Detail; team: boolean 
   return (
     <div className="flex flex-col gap-3.5">
       {detail.description ? (
-        <p className="whitespace-pre-wrap text-body leading-relaxed">{detail.description}</p>
+        <p className="whitespace-pre-wrap text-body leading-relaxed">
+          <RefText text={detail.description} />
+        </p>
       ) : (
         <p className="text-meta text-muted-foreground">Aucune description.</p>
       )}

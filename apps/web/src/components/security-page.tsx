@@ -32,6 +32,7 @@ import { SecuritySummaryTab } from "./security-summary-tab.tsx";
 import { SecurityThreatSheet } from "./security-threat-sheet.tsx";
 import { SecurityThreatsTab } from "./security-threats-tab.tsx";
 import { SecurityUpstreamAlert } from "./security-upstream-alert.tsx";
+import { RefLinks } from "./spec-ref.tsx";
 
 const BUTTON = "h-11 w-full md:h-9 md:w-auto";
 
@@ -302,7 +303,13 @@ function TeamSecurityPage({ page }: { page: SecurityPageModel }) {
         )}
         head={head ?? undefined}
       />
-      {propose.reviewing ? <ReviewBody page={page} /> : <ListBody page={page} />}
+      {propose.reviewing ? (
+        <ReviewBody page={page} />
+      ) : (
+        <RefLinks projectId={page.projectId}>
+          <ListBody page={page} />
+        </RefLinks>
+      )}
       <SecurityProposeDialog page={page} />
       <FormSheet page={page} />
     </>
