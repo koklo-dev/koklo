@@ -18,13 +18,17 @@ covers_commit: c2322e2c
 
 1. Ouvrez le projet, puis **Spec**, puis **Technique** : la page **Cahier technique** s'ouvre. S'il est vide, cliquez **Proposer le cahier technique**, ou **Écrire à la main**.
 2. Dans la fenêtre de l'agent, choisissez **Compléter le cahier**, **Comparer les options d'un choix** (s'il reste un choix à trancher), **Rendre les exigences mesurables** (s'il existe des exigences) ou **Tout reproposer**, puis cliquez **Lancer**. Les premières propositions arrivent avant la fin ; vous pouvez quitter la page.
-3. Relisez les propositions, groupées en **Document**, **Stack**, **Opérations de l'API**, **Exigences** et **Environnements**. Pour chacune : **Accepter**, **Rejeter**, ou **Demander une modification à l'agent**. **Remettre à relire** annule une décision. Les valeurs précédées de « ≈ » sont des estimations à vérifier.
+3. Relisez les propositions, groupées en **Document**, **Stack**, **Opérations de l'API**, **Exigences** et **Environnements**. Pour chacune : **Accepter**, **Modifier**, **Rejeter**, ou **Demander une modification à l'agent**. **Remettre à relire** annule une décision. Les valeurs précédées de « ≈ » sont des estimations à vérifier.
 
    ![Relecture groupée des propositions, thème clair](../../../design/screens/captures/S-spec-technical/review-grouped-light.png)
 
    **Les choix de la stack se décident ici.** Le tableau **Options comparées** met les critères en lignes et les options en colonnes ; la colonne mise en avant suit votre choix. Sous le tableau, **Option retenue** coche d'avance l'option **Recommandé** : changez-la au besoin, ou cochez **À trancher plus tard**, puis cliquez **Accepter**. **Accepter les N restantes** garde l'option cochée de chaque choix, la recommandée par défaut ; un choix sans recommandation reste à trancher. Un choix déjà tranché que l'agent repropose garde votre option. Cochez et acceptez avant de recharger la page : une option cochée sans acceptation n'est pas gardée.
 
    ![Option retenue d'un choix en relecture, thème clair](../../../design/screens/captures/S-spec-technical/review-choice-open-light.png)
+
+   **Corriger avant d'accepter.** **Modifier** ouvre la proposition dans le même formulaire que pour un élément enregistré, déjà rempli (pour un choix de la stack, avec l'option cochée). Corrigez, puis **Accepter la version modifiée** : rien n'est écrit avant **Enregistrer**. Fermer le panneau abandonne la correction et laisse la proposition à relire. Il en va de même sur les écrans **Fonctionnel** (règles, rôles, parcours), **Données** (tables), **Architecture** (composants, flux, décisions) et **Sécurité** (menaces, données, droits, exigences, résumé). Les relations et les jeux d'exemple des Données, et les liens ajoutés à un composant déjà enregistré, se corrigent après enregistrement.
+
+   ![Corriger une proposition, thème clair](../../../design/screens/captures/S-spec-technical/correct-proposal-light.png)
 
 4. Cliquez **Enregistrer N dans la spec**.
 

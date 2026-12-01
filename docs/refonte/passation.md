@@ -60,11 +60,11 @@ last_reviewed: 2026-11-21
 | 026 | TK-115j (recette du 2026-12-01 : enregistrement très long) | ✅ fusionné (PR #260, `54896caa`) ; décision B878 ; worker seul, gain à mesurer sur staging |
 | 026 | TK-115k (recette du 2026-12-01 : retrouver un élément cité depuis l'interface) | ✅ fusionné (PR #263, `afef0eae`, déploiement staging réussi) ; décision B879 ; web seul |
 | 026 | Dépendance `cross-spawn` 7.1.2 (CVE-2026-137199, scan `trivy` bloquant ; surcharge dans `pnpm-workspace.yaml`) | ✅ fusionné (PR #262, `7fd6d424`) |
-| 026 | TK-115l (recette du 2026-12-01 : impossible de modifier un document ; option B, éditeur de l'Idée partagé) | PR ouverte ; décisions B880 à B883 ; web seul |
+| 026 | TK-115l (recette du 2026-12-01 : impossible de modifier un document ; option B, éditeur de l'Idée partagé) | ✅ fusionné (PR #264, `a998fa95`, déploiement staging réussi) ; décisions B880 à B883 ; web seul |
+| 026 | TK-115m (accord du 2026-12-01 : « Modifier » sur toutes les propositions en relecture) | PR ouverte ; décisions B884 à B886 ; web et `ProposalReview` |
 | 032 | TK-130 (retrait de l'exécution d'agents par Koklo : adaptateur, quotas et leurs tests supprimés, machine d'étapes gardée, ADR 0023, ADR 0014 « remplacée ») | ✅ fusionné (PR #250, `74cc41ae`, déploiement staging réussi) ; décisions B839 à B843 ; ni contrat, ni migration, ni écran. Signalé, non corrigé : `.project/loop/claude-invoke.sh` (boucle de développement, hors produit) ; 4 ancres cassées et ADR 0012, 0013, 0017 à 0022 absentes de l'index d'`architecture.md` |
 
-Ticket en cours : TK-115l (PR ouverte), puis TK-115m (corriger à la main les propositions de tous les types,
-B883) ; recette du sprint 026 en cours par l'utilisateur. **Demander à
+Ticket en cours : TK-115m (PR ouverte) ; recette du sprint 026 en cours par l'utilisateur. **Demander à
 l'utilisateur avant d'ouvrir TK-63** (puis TK-64, TK-65).
 Restent la recette staging du sprint 026 et ses cases (TK-115b compris), à cocher après elle seulement.
 
