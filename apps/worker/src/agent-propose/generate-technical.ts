@@ -34,7 +34,7 @@ export function technicalRefs(mode: string, sources: LaunchSources): TechnicalRe
     stacks: new Map(
       (current?.stacks ?? []).map((stack) => [
         stack.specId,
-        { role: stack.role, open: stack.choice === null },
+        { role: stack.role, choice: stack.choice },
       ]),
     ),
     operations: idsOf(current?.operations),

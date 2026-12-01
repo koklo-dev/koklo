@@ -17,7 +17,8 @@ export interface TechnicalRefs {
   readonly requirements: ReadonlyMap<string, string>;
   /** Exigences citables : enregistrées ou citées par le cahier fonctionnel. */
   readonly knownRequirements: ReadonlySet<string>;
-  readonly stacks: ReadonlyMap<string, { readonly role: string; readonly open: boolean }>;
+  /** `ST-` -> rôle et option enregistrée (`null` : à trancher). */
+  readonly stacks: ReadonlyMap<string, { readonly role: string; readonly choice: string | null }>;
   readonly operations: ReadonlySet<string>;
   readonly environments: ReadonlySet<string>;
   /** `DOC-<slug>` des sections du cahier -> vrai si la section est vide. */
@@ -120,10 +121,14 @@ function stackVerdict(payload: Payload, refs: TechnicalRefs): TechnicalVerdict {
     allIn(stringsOf(payload.decisions), refs.decisions);
   if (!known) return "invalid";
   const existing = existingStack(payload, refs);
+  const recorded = refs.stacks.get(existing ?? "");
   // Comparer ne reprend que les choix à trancher.
-  if (refs.mode === "compare" && !refs.stacks.get(existing ?? "")?.open) return undefined;
+  if (refs.mode === "compare" && recorded?.choice !== null) return undefined;
+  // Un choix déjà tranché reste tranché : seule la personne le change, en relecture (TK-115e).
+  const kept = recorded?.choice ? { status: "chosen", choice: recorded.choice } : {};
   const next = {
     ...payload,
+    ...kept,
     criteria: recordsOf(payload.criteria).map(withEstimates),
     requirements: stringsOf(payload.requirements).filter((id) => refs.knownRequirements.has(id)),
   };

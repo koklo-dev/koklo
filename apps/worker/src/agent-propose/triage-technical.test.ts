@@ -15,8 +15,8 @@ const refs = (over: Partial<TechnicalRefs> = {}): TechnicalRefs => ({
   requirements: new Map([[titleKey("Rapidité"), "NFR-001"]]),
   knownRequirements: new Set(["NFR-001"]),
   stacks: new Map([
-    ["ST-sms", { role: "Fournisseur SMS", open: true }],
-    ["ST-base", { role: "Base de données", open: false }],
+    ["ST-sms", { role: "Fournisseur SMS", choice: null }],
+    ["ST-base", { role: "Base de données", choice: "PostgreSQL 17" }],
   ]),
   operations: new Set(["reservation.create"]),
   environments: new Set(["ENV-recette"]),
@@ -290,5 +290,23 @@ describe("sortie réaliste (TK-115b, B846)", () => {
     expect(triageProposals({ proposals }, all).accepted.map((c) => c.payload.specId)).toEqual([
       "ST-sms",
     ]);
+  });
+});
+
+describe("choix déjà tranché reproposé (TK-115e)", () => {
+  it("garde la décision enregistrée : accepter la comparaison ne la défait pas", () => {
+    const [kept] = run([stack("Base de données", { recommended: "A" })], "all").accepted;
+    expect(kept?.payload).toMatchObject({
+      specId: "ST-base",
+      status: "chosen",
+      choice: "PostgreSQL 17",
+      recommended: "A",
+    });
+  });
+
+  it("un choix à trancher ou nouveau arrive tel quel", () => {
+    const accepted = run([stack("Fournisseur SMS"), stack("Cache")], "all").accepted;
+    expect(accepted.map((c) => c.payload.status)).toEqual(["open", "open"]);
+    expect(accepted.filter((c) => "choice" in c.payload)).toEqual([]);
   });
 });
