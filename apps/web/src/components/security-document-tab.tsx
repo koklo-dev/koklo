@@ -1,15 +1,8 @@
 "use client";
 
-import { markValidatedOperation } from "../lib/architecture-document.ts";
 import { DOC_ACTIONS, DOC_EMPTY } from "../lib/security-labels.ts";
 import type { SecurityPageModel } from "../lib/use-security-page.ts";
 import { DocumentAgentColumn, SpecDocumentTab } from "./spec-document-tab.tsx";
-
-/** « Marquer comme validée » d'une section du dossier de sécurité. */
-const markOperation = (specId: string) => ({
-  ...markValidatedOperation(specId),
-  deliverable: "security" as const,
-});
 
 /**
  * Onglet Document (maquette 15 l.217-338) : sections de `security/dossier/`, rédaction proposée sur place et colonne
@@ -27,7 +20,7 @@ export function SecurityDocumentTab({ page }: { page: SecurityPageModel }) {
       commitSha={doc.query.data?.commitSha}
       selected={url.s}
       onSelect={url.setSection}
-      writing={form.canWrite ? { projectId, write, head, markOperation } : undefined}
+      writing={form.canWrite ? { projectId, write, head, deliverable: "security" } : undefined}
       onDraft={ask ? () => ask(draft.mode, draft.instruction) : undefined}
       proposals={propose.reviewing ? { projectId, review, branch: head?.branch } : undefined}
       emptyText={DOC_EMPTY}

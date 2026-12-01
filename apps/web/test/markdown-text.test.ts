@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { Editor } from "@tiptap/react";
 import { describe, expect, it } from "vitest";
-import { ideaExtensions } from "../src/lib/idea-editor-extensions.ts";
-import { loadIdeaMarkdown, serializeIdeaMarkdown } from "../src/lib/idea-markdown.ts";
+import { markdownExtensions } from "../src/lib/markdown-editor-extensions.ts";
+import { loadMarkdown, serializeMarkdown } from "../src/lib/markdown-text.ts";
 
 const TEMPLATE_TITLES = [
   "Vision",
@@ -49,16 +49,16 @@ const SAMPLE = [
 ].join("\n");
 
 function roundTrip(markdown: string): string {
-  const editor = new Editor({ extensions: ideaExtensions(), content: "" });
-  loadIdeaMarkdown(editor, markdown);
-  const out = serializeIdeaMarkdown(editor);
+  const editor = new Editor({ extensions: markdownExtensions("idea"), content: "" });
+  loadMarkdown(editor, markdown);
+  const out = serializeMarkdown(editor);
   editor.destroy();
   return out;
 }
 
 function html(markdown: string): string {
-  const editor = new Editor({ extensions: ideaExtensions(), content: "" });
-  loadIdeaMarkdown(editor, markdown);
+  const editor = new Editor({ extensions: markdownExtensions("idea"), content: "" });
+  loadMarkdown(editor, markdown);
   const out = editor.getHTML();
   editor.destroy();
   return out;

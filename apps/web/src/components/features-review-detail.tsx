@@ -15,6 +15,7 @@ import { editedContentOf, editValuesOf, issuesOf } from "../lib/proposal-edit.ts
 import { technicalWhyOf } from "../lib/proposal-technical.ts";
 import type { ProposalOutput } from "../lib/proposal-types.ts";
 import type { EditValues } from "../lib/proposal-validation.ts";
+import { SECTION_ACCEPT_EDITED, SECTION_CANCEL_EDITED } from "../lib/section-edit.ts";
 import { AiErrorNotice } from "./ai-error-notice.tsx";
 import {
   DomainProposalContent,
@@ -24,6 +25,7 @@ import {
 import { ProposalCriteriaEditor } from "./proposal-criteria-editor.tsx";
 import { ProposalEditor } from "./proposal-editor.tsx";
 import { ProposalIssues } from "./proposal-issues.tsx";
+import { SectionEditor } from "./spec-section-editor.tsx";
 import { ReviewStackChoice } from "./technical-review-choice.tsx";
 
 const STEP_LABELS: Record<string, string> = {
@@ -83,6 +85,20 @@ function Editing({
     setIssues(found);
     if (found.length === 0) onFinish(editedContentOf(proposal, values));
   };
+  if (proposal.kind === "doc_section") {
+    const text = String(proposal.content.markdown ?? "");
+    return (
+      <SectionEditor
+        title={proposal.title}
+        start={text}
+        base=""
+        saveLabel={SECTION_ACCEPT_EDITED}
+        cancelLabel={SECTION_CANCEL_EDITED}
+        onSave={(markdown) => onFinish({ ...proposal.content, markdown })}
+        onCancel={onCancel}
+      />
+    );
+  }
   if (proposal.kind === "criteria") {
     return (
       <div className="flex flex-col gap-4">
@@ -136,7 +152,9 @@ export function ReviewDetail(props: ReviewDetailProps) {
   const { proposal, item, onDecide, announce } = props;
   const [editing, setEditing] = useState<string | null>(null);
   const domain = isDomainProposal(proposal);
-  const isEditing = !domain && editing === proposal.id && item.status === "pending";
+  // Une section se corrige à la main avec l'éditeur partagé (TK-115l) ; les autres types des livrables, pas encore.
+  const editable = !domain || proposal.kind === "doc_section";
+  const isEditing = editable && editing === proposal.id && item.status === "pending";
   const meta = reviewMetaOf(proposal);
   const decidable = item.status === "pending" || item.status === "accepted";
   const stack = {
@@ -151,7 +169,7 @@ export function ReviewDetail(props: ReviewDetailProps) {
       why={technicalWhyOf(proposal)}
       {...(meta ? { meta } : {})}
       onDecide={onDecide}
-      {...(item.status === "pending" && !domain ? { onEdit: () => setEditing(proposal.id) } : {})}
+      {...(item.status === "pending" && editable ? { onEdit: () => setEditing(proposal.id) } : {})}
       {...(item.status === "pending"
         ? { onRevise: (instruction: string) => props.onRevise(proposal.id, instruction) }
         : {})}

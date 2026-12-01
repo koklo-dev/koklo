@@ -20,6 +20,10 @@ const TARGETS: ReadonlyArray<[source: string, path: (projectId: string, id: stri
   ["SEC-T\\d{2,}", (p, id) => `${specPath(p, "security")}?tab=threats&threat=${id}`],
 ];
 
+/** Aspect d'un identifiant cité devenu lien. */
+export const REF_LINK_CLASS =
+  "rounded-sm text-primary underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
 const EXACT = TARGETS.map(([source, path]) => [new RegExp(`^(?:${source})$`), path] as const);
 const OPERATION = /^[a-z0-9][A-Za-z0-9_-]*\.[a-z0-9][A-Za-z0-9_-]*$/;
 /** Dans un texte : jamais collé à un mot ni pris dans un chemin de fichier. */

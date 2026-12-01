@@ -14,7 +14,7 @@ import {
   useState,
 } from "react";
 import { AGENT_ACTIONS, type AgentAction } from "../lib/idea-agent-labels.ts";
-import { isSafeLinkUri } from "../lib/idea-editor-extensions.ts";
+import { isSafeLinkUri } from "../lib/markdown-editor-extensions.ts";
 
 function LinkForm({ editor, onDone }: { editor: Editor; onDone: () => void }) {
   const [url, setUrl] = useState("https://");
@@ -157,7 +157,7 @@ function useRovingToolbar(onEscape: () => void) {
 }
 
 /** Barre de la sélection (décision 11, B189) : gras, italique, lien, et les actions de l'agent quand il est actif. */
-export function IdeaSelectionToolbar({
+export function EditorSelectionToolbar({
   editor,
   onAgentAction,
   onEscape,
@@ -232,7 +232,7 @@ function scrollParent(dom: HTMLElement): HTMLElement | Window {
 }
 
 /** Barre de la sélection en menu flottant (B249) : hors du flux, ancrée à la sélection, visible dans la colonne qui défile. */
-export function IdeaSelectionBubble({
+export function EditorSelectionBubble({
   editor,
   onAgentAction,
 }: {
@@ -276,7 +276,7 @@ export function IdeaSelectionBubble({
         scrollTarget: scrollParent(editor.view.dom),
       }}
     >
-      <IdeaSelectionToolbar
+      <EditorSelectionToolbar
         editor={editor}
         onAgentAction={onAgentAction}
         onEscape={() => {
