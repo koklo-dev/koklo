@@ -179,7 +179,7 @@ function OperationFields(context: Context) {
   );
 }
 
-const CONFIG: DomainFormConfig<OperationValues, "operation", OperationDetail> = {
+export const OPERATION_FORM: DomainFormConfig<OperationValues, "operation", OperationDetail> = {
   type: "operation",
   section: "Technique",
   icon: "api",
@@ -221,5 +221,5 @@ const CONFIG: DomainFormConfig<OperationValues, "operation", OperationDetail> = 
 
 /** Feuille « Opération » (maquette 14 l.427-479, 893-897) : sans composant, le serveur le déduit de la zone (B769). */
 export function TechnicalOperationSheet(props: DomainFormProps) {
-  return <DomainFormSheet props={props} config={CONFIG} />;
+  return <DomainFormSheet props={props} config={OPERATION_FORM} />;
 }

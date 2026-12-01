@@ -118,7 +118,7 @@ function ThreatFields(context: Context) {
   );
 }
 
-const CONFIG: DomainFormConfig<ThreatValues, "threat", ThreatDetail> = {
+export const THREAT_FORM: DomainFormConfig<ThreatValues, "threat", ThreatDetail> = {
   type: "threat",
   section: "Sécurité",
   icon: "gpp_maybe",
@@ -155,5 +155,5 @@ const CONFIG: DomainFormConfig<ThreatValues, "threat", ThreatDetail> = {
 
 /** Feuille « Menace » (maquette 15 l.343-395, 706-710). */
 export function SecurityThreatSheet(props: DomainFormProps) {
-  return <DomainFormSheet props={props} config={CONFIG} />;
+  return <DomainFormSheet props={props} config={THREAT_FORM} />;
 }

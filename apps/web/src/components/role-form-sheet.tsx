@@ -59,7 +59,7 @@ function RoleFields({ values, set, issues, readOnly }: FieldsContext<RoleValues>
   );
 }
 
-const CONFIG: DomainFormConfig<RoleValues, "role", RoleDetail> = {
+export const ROLE_FORM: DomainFormConfig<RoleValues, "role", RoleDetail> = {
   type: "role",
   icon: "admin_panel_settings",
   noun: { create: "Nouveau rôle", edit: "Modifier le rôle", loading: "Chargement du rôle…" },
@@ -77,5 +77,5 @@ const CONFIG: DomainFormConfig<RoleValues, "role", RoleDetail> = {
 
 /** Formulaire Rôle (11 §3) : Nom*, Description*, Permissions* (PM-… et restriction entre parenthèses). */
 export function RoleFormSheet(props: DomainFormProps) {
-  return <DomainFormSheet props={props} config={CONFIG} />;
+  return <DomainFormSheet props={props} config={ROLE_FORM} />;
 }

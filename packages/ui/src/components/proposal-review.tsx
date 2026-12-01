@@ -138,6 +138,8 @@ function useShortcuts(
     if (next) onSelect(next.id);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    // Un panneau ouvert par-dessus (portail) fait remonter ses touches jusqu'ici : elles ne décident rien.
+    if (!event.currentTarget.contains(event.target as Node)) return;
     if (
       event.defaultPrevented ||
       event.ctrlKey ||

@@ -113,7 +113,9 @@ function Links({ projectId, values, set, issues, readOnly }: FieldsContext<FlowV
   );
 }
 
-const configOf = (mode: "create" | "edit"): DomainFormConfig<FlowValues, "archflow", Detail> => ({
+export const archflowFormOf = (
+  mode: "create" | "edit",
+): DomainFormConfig<FlowValues, "archflow", Detail> => ({
   type: "archflow",
   section: "Architecture",
   icon: "swap_horiz",
@@ -145,8 +147,8 @@ const configOf = (mode: "create" | "edit"): DomainFormConfig<FlowValues, "archfl
     </>
   ),
 });
-const CREATE = configOf("create");
-const EDIT = configOf("edit");
+const CREATE = archflowFormOf("create");
+const EDIT = archflowFormOf("edit");
 
 /** Formulaire Flux (B545) : Parcours*, Participants*, Étapes*, liens ; aucun préremplissage par l'agent. */
 export function ArchitectureFlowSheet(props: DomainFormProps) {

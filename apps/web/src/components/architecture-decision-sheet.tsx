@@ -20,7 +20,7 @@ import {
 
 type Detail = Extract<SpecItem, { type: "adr" }>["values"];
 
-function Identity({ values, set, issues, readOnly }: FieldsContext<AdrValues>) {
+function Identity({ values, set, issues, readOnly, proposal }: FieldsContext<AdrValues>) {
   const common = { issues, readOnly };
   return (
     <>
@@ -34,27 +34,32 @@ function Identity({ values, set, issues, readOnly }: FieldsContext<AdrValues>) {
         hint="Formulé comme un choix : « X plutôt que Y »."
         onChange={(title) => set({ title })}
       />
-      <ChoiceField
-        {...common}
-        field="status"
-        label="Statut"
-        required
-        value={values.status}
-        options={ADR_STATUS_OPTIONS}
-        onChange={(status) => set({ status })}
-      />
-      {values.status === "remplacee" ? (
-        <TextField
-          {...common}
-          field="supersededBy"
-          label="Remplacée par"
-          required
-          value={values.supersededBy}
-          maxLength={20}
-          placeholder="ADR-003"
-          onChange={(supersededBy) => set({ supersededBy })}
-        />
-      ) : null}
+      {/* Une décision acceptée en relecture est « Acceptée » (TK-115h) : rien à choisir ici. */}
+      {proposal ? null : (
+        <>
+          <ChoiceField
+            {...common}
+            field="status"
+            label="Statut"
+            required
+            value={values.status}
+            options={ADR_STATUS_OPTIONS}
+            onChange={(status) => set({ status })}
+          />
+          {values.status === "remplacee" ? (
+            <TextField
+              {...common}
+              field="supersededBy"
+              label="Remplacée par"
+              required
+              value={values.supersededBy}
+              maxLength={20}
+              placeholder="ADR-003"
+              onChange={(supersededBy) => set({ supersededBy })}
+            />
+          ) : null}
+        </>
+      )}
     </>
   );
 }
@@ -137,7 +142,7 @@ function Optional({ values, set, issues, readOnly }: FieldsContext<AdrValues>) {
   );
 }
 
-const CONFIG: DomainFormConfig<AdrValues, "adr", Detail> = {
+export const DECISION_FORM: DomainFormConfig<AdrValues, "adr", Detail> = {
   type: "adr",
   section: "Architecture",
   icon: "gavel",
@@ -175,5 +180,5 @@ const CONFIG: DomainFormConfig<AdrValues, "adr", Detail> = {
 
 /** Formulaire Décision (B586) : Titre, Statut, « Remplacée par », Contexte, Décision, Conséquences, Alternatives, Liens. */
 export function ArchitectureDecisionSheet(props: DomainFormProps) {
-  return <DomainFormSheet props={props} config={CONFIG} />;
+  return <DomainFormSheet props={props} config={DECISION_FORM} />;
 }

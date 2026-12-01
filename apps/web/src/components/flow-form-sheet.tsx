@@ -103,7 +103,7 @@ function FlowFields(context: FieldsContext<FlowValues>) {
   );
 }
 
-const CONFIG: DomainFormConfig<FlowValues, "flow", FlowDetail> = {
+export const FLOW_FORM: DomainFormConfig<FlowValues, "flow", FlowDetail> = {
   type: "flow",
   icon: "route",
   noun: {
@@ -132,5 +132,5 @@ const CONFIG: DomainFormConfig<FlowValues, "flow", FlowDetail> = {
 
 /** Formulaire Parcours (11 §3) : Titre*, Acteur*, Point de départ*, Étapes*, Cas d'erreur, Fonctionnalités. */
 export function FlowFormSheet(props: DomainFormProps) {
-  return <DomainFormSheet props={props} config={CONFIG} />;
+  return <DomainFormSheet props={props} config={FLOW_FORM} />;
 }

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
+import { createPortal } from "react-dom";
 import { describe, expect, it, vi } from "vitest";
 import {
   ProposalDetail,
@@ -238,6 +239,7 @@ describe("ProposalReview : identifiant long (TK-114g, TK-114h)", () => {
   });
 });
 
+// biome-ignore lint/complexity/noExcessiveLinesPerFunction: suite de cas, un test par comportement
 describe("ProposalReview : raccourcis J, K, A, R (2.1.4)", () => {
   it("J et K : suivante et précédente, aux limites rien ne bouge", async () => {
     const { props } = setup();
@@ -283,6 +285,15 @@ describe("ProposalReview : raccourcis J, K, A, R (2.1.4)", () => {
     expect(props.onSelect).not.toHaveBeenCalled();
     screen.getByRole("button", { name: /Fonctionnalité 6/ }).focus();
     fireEvent.keyDown(document.activeElement as Element, { key: "a", ctrlKey: true });
+    expect(props.onDecide).not.toHaveBeenCalled();
+  });
+
+  it("un panneau en portail ouvert depuis le détail : ses touches ne décident rien (TK-115m)", async () => {
+    const panel = createPortal(<button type="button">Dans le panneau</button>, document.body);
+    const { props, rerender } = setup();
+    rerender(<ProposalReview {...props}>{panel}</ProposalReview>);
+    screen.getByRole("button", { name: "Dans le panneau" }).focus();
+    await userEvent.setup().keyboard("a");
     expect(props.onDecide).not.toHaveBeenCalled();
   });
 

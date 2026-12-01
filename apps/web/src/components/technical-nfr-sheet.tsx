@@ -119,7 +119,7 @@ function NfrFields(context: Context) {
   );
 }
 
-const CONFIG: DomainFormConfig<NfrValues, "nfr", NfrDetail> = {
+export const NFR_FORM: DomainFormConfig<NfrValues, "nfr", NfrDetail> = {
   type: "nfr",
   section: "Technique",
   icon: "speed",
@@ -154,5 +154,5 @@ const CONFIG: DomainFormConfig<NfrValues, "nfr", NfrDetail> = {
 
 /** Feuille « Exigence » (maquette 14 l.427-479, 898-902) : cible mesurable et vérification. */
 export function TechnicalNfrSheet(props: DomainFormProps) {
-  return <DomainFormSheet props={props} config={CONFIG} />;
+  return <DomainFormSheet props={props} config={NFR_FORM} />;
 }
