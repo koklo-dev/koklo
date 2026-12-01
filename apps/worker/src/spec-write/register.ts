@@ -1,5 +1,5 @@
 import type { GitProvider } from "@koklo/domain";
-import { createOctokitGitProvider } from "@koklo/github";
+import { createOctokitGitProvider, type GitReadCache } from "@koklo/github";
 import type { Logger } from "@koklo/observability";
 import type { PgBoss } from "pg-boss";
 import type { WorkerConfig } from "../config.ts";
@@ -32,7 +32,7 @@ export function providerOf(config: WorkerConfig, injected?: GitProvider): GitPro
 export async function registerSpecWrite(
   boss: PgBoss,
   logger: Logger,
-  deps: { store: SpecWriteStore; provider: GitProvider | null },
+  deps: { store: SpecWriteStore; provider: GitProvider | null; readCache?: GitReadCache },
   overrides: Partial<SpecWriteSettings> = {},
 ): Promise<void> {
   const settings = { ...SPEC_WRITE_DEFAULTS, ...overrides };

@@ -1,4 +1,5 @@
 import type { GitProvider, SpecBatchErrorCode } from "@koklo/domain";
+import { cachedGitReads, type GitReadCache } from "@koklo/github";
 import type { Logger } from "@koklo/observability";
 import {
   errorNameOf,
@@ -33,6 +34,11 @@ export interface SpecWriteDeps {
   provider: GitProvider | null;
   logger: Logger;
   retryLimit: number;
+  /**
+   * Cache des lectures au SHA du worker (TK-114f, B691), partagé avec l'indexation (TK-115j) : la tête de la branche est
+   * toujours lue chez le fournisseur, seuls les fichiers nouveaux sont relus. Absent : lectures directes.
+   */
+  readCache?: GitReadCache | undefined;
 }
 
 class SpecWriteTransientError extends TransientJobError<SpecBatchErrorCode> {
@@ -43,6 +49,12 @@ class SpecWriteTransientError extends TransientJobError<SpecBatchErrorCode> {
 }
 
 const TERMINAL = new Set(["committed", "failed", "conflict"]);
+
+/** Le fournisseur d'un lot : ses lectures passent par le cache, dans la portée de l'installation. */
+const readsOf = (deps: SpecWriteDeps, provider: GitProvider, batch: LoadedBatch): GitProvider =>
+  deps.readCache === undefined
+    ? provider
+    : cachedGitReads(provider, deps.readCache, { installationId: batch.installation.externalId });
 
 /** Une exécution : résultat métier à écrire, ou exception si la panne est transitoire et non finale. */
 async function attemptBatch(
@@ -64,7 +76,7 @@ async function attemptBatch(
     const author = await store.author(batch);
     const coAuthors = await store.coAuthors(batch);
     return await executeBatch(
-      deps.provider,
+      readsOf(deps, deps.provider, batch),
       batch,
       author,
       () => store.markCommitting(batch),
