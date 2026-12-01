@@ -63,6 +63,8 @@ export function useProposals(
     if (!active && counts.pending > 0 && !url.review) autoOpenReview();
   }, [enabled, loaded, active, counts.pending, url.review, autoOpenReview]);
   return {
+    projectId,
+    deliverable,
     enabled,
     status,
     launch,

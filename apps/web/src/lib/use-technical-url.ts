@@ -50,6 +50,11 @@ export function useTechnicalUrl() {
     autoOpenReview: useCallback(() => write({ review: true }, "replace"), []),
     openReview: useCallback(() => write({ review: true, new: null, edit: null }, "push"), []),
     closeReview: useCallback(() => write({ review: null }, "replace"), []),
+    openChoices: useCallback(
+      () => write({ choices: true, tab: "stack", new: null, edit: null }, "push"),
+      [],
+    ),
+    closeChoices: useCallback(() => write({ choices: null }, "replace"), []),
   };
 }
 

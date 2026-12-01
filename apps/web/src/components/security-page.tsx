@@ -13,6 +13,7 @@ import { SpecBody } from "./features-body.tsx";
 import { ProposeEntry } from "./features-header-action.tsx";
 import { StatusBlock } from "./features-status-block.tsx";
 import { SettledLaunchReport } from "./launch-report-note.tsx";
+import { ReviewEntry } from "./review-entry.tsx";
 import { SecurityClientView } from "./security-client-view.tsx";
 import { SecurityDataTab } from "./security-data-tab.tsx";
 import { SecurityDocumentTab } from "./security-document-tab.tsx";
@@ -282,9 +283,17 @@ function TeamSecurityPage({ page }: { page: SecurityPageModel }) {
         statusIcon={header.statusIcon}
         summary={header.summary}
         summaryId={reasonId}
-        actions={header.actions.map((action) => (
-          <ActionButton key={action} action={action} page={page} reasonId={reasonId} />
-        ))}
+        actions={[
+          <ReviewEntry
+            key="review"
+            propose={page.propose}
+            onReview={page.url.openReview}
+            agentShown={header.status === "ready" || header.actions.includes("propose")}
+          />,
+          ...header.actions.map((action) => (
+            <ActionButton key={action} action={action} page={page} reasonId={reasonId} />
+          )),
+        ]}
         tabs={securityTabsOf(
           page.projectId,
           active,

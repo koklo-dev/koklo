@@ -11,6 +11,7 @@ import { ProposeDialog } from "./features-propose.tsx";
 import { ReviewView } from "./features-review-view.tsx";
 import { StatusBlock } from "./features-status-block.tsx";
 import { PageBody } from "./page-body.tsx";
+import { ReviewEntry } from "./review-entry.tsx";
 
 /** Le client lit une simple date de mise à jour ; l'équipe lit l'identifiant de la spec dans l'en-tête de projet. */
 function UpdatedLine({ indexedAt }: { indexedAt: string }) {
@@ -46,6 +47,7 @@ function headerActions(
   page: FeaturesPageModel,
   actions: ReadonlyArray<HeaderAction>,
   client: ClientEntry,
+  ready: boolean,
 ) {
   const button = (action: (typeof actions)[number]) => (
     <HeaderActionButton
@@ -58,9 +60,16 @@ function headerActions(
       client={client}
     />
   );
-  const secondary = actions.filter((action) => action !== "create").map(button);
+  const review = (
+    <ReviewEntry
+      key="review"
+      propose={page.propose}
+      onReview={page.url.openReview}
+      agentShown={ready || actions.includes("propose")}
+    />
+  );
   return {
-    ...(secondary.length > 0 ? { secondaryActions: secondary } : {}),
+    secondaryActions: [review, ...actions.filter((action) => action !== "create").map(button)],
     ...(actions.includes("create") ? { primaryAction: button("create") } : {}),
   };
 }
@@ -90,7 +99,7 @@ export function FeaturesListTab({ projectId }: { projectId: string }) {
         tabCount={header.tabCount}
         tabCounts={header.tabCounts}
         reviewing={page.propose.reviewing}
-        {...headerActions(page, header.actions, header.client)}
+        {...headerActions(page, header.actions, header.client, header.status === "ready")}
         tab="features"
         head={head ?? undefined}
         team={page.team}

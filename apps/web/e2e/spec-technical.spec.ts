@@ -187,6 +187,16 @@ VIEWS.push(
     },
   },
   {
+    // TK-115f : les choix enregistrés à trancher, relus sans l'agent (sans planche, DESIGN §5.31).
+    name: "choices-review",
+    technical: "demo",
+    path: `${PATH}?view=choices`,
+    visible: async (page) => {
+      await page.getByRole("button", { name: /Fournisseur SMS : À trancher/ }).click();
+      await expect(retained(page).getByRole("radio", { name: /^Brevo/ })).toBeChecked();
+    },
+  },
+  {
     name: "client-not-validated",
     technical: "notValidated",
     role: "client",
@@ -640,6 +650,24 @@ test.describe("parcours de la page Technique", () => {
     await page.getByRole("menuitem", { name: "Recette" }).click();
     await expect(page).toHaveURL(/edit=ENV-recette/);
     await expect(page.getByRole("dialog", { name: "Modifier l'environnement" })).toBeVisible();
+  });
+
+  test("TK-115f : de l'en-tête à l'enregistrement des choix à trancher, au clavier", async ({
+    page,
+  }) => {
+    await start(page);
+    await page.goto(PATH);
+    await page.getByRole("button", { name: "Relire 2 choix à trancher" }).click();
+    await expect(page).toHaveURL(/view=choices/);
+    await expect(banner(page)).toContainText("2 choix à trancher · 0 accepté · 2 à relire");
+    await page.getByRole("button", { name: /Fournisseur SMS : À trancher/ }).click();
+    await retained(page)
+      .getByRole("radio", { name: /^Brevo/ })
+      .focus();
+    await page.keyboard.press("a");
+    await expect(banner(page)).toContainText("1 accepté · 1 à relire");
+    await page.getByRole("button", { name: "Enregistrer 1 dans la spec" }).click();
+    await expect(page).not.toHaveURL(/view=choices/);
   });
 
   test("TK-115e : au clavier, une option cochée en relecture est retenue par « A »", async ({

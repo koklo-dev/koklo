@@ -28,6 +28,7 @@ import { ProposeEntry } from "./features-header-action.tsx";
 import { ProposeDialog } from "./features-propose.tsx";
 import { StatusBlock } from "./features-status-block.tsx";
 import { PageBody } from "./page-body.tsx";
+import { ReviewEntry } from "./review-entry.tsx";
 
 const BUTTON = "h-11 w-full md:h-9 md:w-auto";
 
@@ -379,9 +380,17 @@ function TeamArchitecturePage({ page }: { page: ArchitecturePageModel }) {
         summary={header.summary}
         tabCounts={header.tabCounts}
         reviewing={page.propose.reviewing && !page.generating}
-        secondaryActions={header.actions.map((action) => (
-          <ActionButton key={action} action={action} page={page} />
-        ))}
+        secondaryActions={[
+          <ReviewEntry
+            key="review"
+            propose={page.propose}
+            onReview={page.url.openReview}
+            agentShown={header.status === "ready" || header.actions.includes("propose")}
+          />,
+          ...header.actions.map((action) => (
+            <ActionButton key={action} action={action} page={page} />
+          )),
+        ]}
         tab={activeTabOf(page)}
         head={head ?? undefined}
         team={page.team}
