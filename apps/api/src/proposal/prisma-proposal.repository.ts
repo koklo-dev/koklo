@@ -15,6 +15,7 @@ import type {
   RevisedContent,
 } from "./proposal.repository.ts";
 import type { GroupCount, GroupFilter } from "./proposal-groups.ts";
+import { settledChoice } from "./stack-settle.ts";
 
 interface Row {
   id: string;
@@ -62,6 +63,13 @@ const STATUS_OF: Record<Decision, "pending" | "accepted" | "rejected"> = {
 };
 
 /** Créations encore à régler (TK-114g, B699) : reprise telle quelle par l'UPDATE, qui reste ainsi idempotent. */
+/** Ligne acceptée telle quelle : un choix de stack recommandé s'enregistre tranché (TK-115e). */
+async function settle(tx: Tx, row: Row): Promise<Row> {
+  const payload = settledChoice(row.kind, row.payload);
+  if (payload === null) return row;
+  return tx.agentProposal.update({ where: { id: row.id }, data: { payload: payload as object } });
+}
+
 const unsettledWhere = (scope: ProjectScope, launchId: string) => ({
   projectId: scope.projectId,
   launchId,
@@ -192,7 +200,7 @@ export class PrismaProposalRepository implements ProposalRepository {
       if (!current) return { kind: "missing" };
       if (current.appliedBatchId !== null) return { kind: "applied" };
       if (current.discardReason !== null) return { kind: "present" };
-      const row = await tx.agentProposal.update({
+      const updated = await tx.agentProposal.update({
         where: { id: current.id },
         data: {
           status: STATUS_OF[decision],
@@ -201,6 +209,8 @@ export class PrismaProposalRepository implements ProposalRepository {
             : { title: edited.title, payload: edited.payload as object }),
         },
       });
+      const asIs = decision === "accept" && edited === undefined;
+      const row = asIs ? await settle(tx, updated) : updated;
       await tx.agentProposalDecision.create({
         data: {
           organizationId: scope.organizationId,
@@ -261,6 +271,11 @@ export class PrismaProposalRepository implements ProposalRepository {
       data: { status: "accepted" },
     });
     if (updated.count !== ids.length) throw new CountChanged(updated.count);
+    // Relus après l'écriture, qui les verrouille : une retouche passée entre-temps n'est pas écrasée.
+    const stacks = await tx.agentProposal.findMany({
+      where: { id: { in: ids }, kind: "stack" },
+    });
+    for (const row of stacks) await settle(tx, row);
     await tx.agentProposalDecision.createMany({
       data: ids.map((proposalId) => ({
         organizationId: scope.organizationId,
