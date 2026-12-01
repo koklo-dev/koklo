@@ -46,6 +46,8 @@ const SECTION_SLUG = /^[a-z0-9][a-z0-9-]*$/;
 export interface TechnicalUrl {
   tab: TechnicalTab;
   review: boolean;
+  /** Relecture des choix enregistrés à trancher (`?view=choices`, TK-115f). */
+  choices?: true;
   /** Choix ouvert (`?sel=ST-…`). */
   sel: string | undefined;
   /** Opération ouverte (`?op=zone.verbe`). */
@@ -75,6 +77,7 @@ export function readTechnicalUrl(search: string): TechnicalUrl {
   return {
     tab: asked === "review" ? fallback : (asked ?? fallback),
     review,
+    ...(params.get("view") === "choices" ? { choices: true as const } : {}),
     sel: matching(params.get("sel"), STACK_ID),
     op: matching(params.get("op"), OPERATION_NAME),
     zone: nonEmpty(params.get("zone")),
@@ -89,6 +92,7 @@ export function readTechnicalUrl(search: string): TechnicalUrl {
 export interface TechnicalUrlPatch {
   tab?: TechnicalTab | null;
   review?: boolean | null;
+  choices?: boolean | null;
   sel?: string | null;
   op?: string | null;
   zone?: string | null;
@@ -109,6 +113,8 @@ export function withTechnicalUrl(search: string, patch: TechnicalUrlPatch): stri
   }
   if (patch.new !== undefined) setOrDelete(params, "new", patch.new ? "1" : null);
   applyReview(params, patch);
+  if (patch.choices) params.set("view", "choices");
+  else if (patch.choices === null && params.get("view") === "choices") params.delete("view");
   const text = params.toString();
   return text ? `?${text}` : "";
 }

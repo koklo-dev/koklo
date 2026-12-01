@@ -20,6 +20,7 @@ import { ProposeEntry } from "./features-header-action.tsx";
 import { ProposeDialog } from "./features-propose.tsx";
 import { StatusBlock } from "./features-status-block.tsx";
 import { PageBody } from "./page-body.tsx";
+import { ReviewEntry } from "./review-entry.tsx";
 import { TableFormSheet } from "./table-form-sheet.tsx";
 
 const BUTTON = "h-11 w-full md:h-9 md:w-auto";
@@ -84,11 +85,19 @@ function ActionButton({ action, page }: { action: DataHeaderAction; page: DataPa
 }
 
 function headerActions(page: DataPageModel) {
-  const { actions } = page.header;
+  const { actions, status } = page.header;
   const button = (action: DataHeaderAction) => (
     <ActionButton key={action} action={action} page={page} />
   );
-  return { secondaryActions: actions.map(button) };
+  const review = (
+    <ReviewEntry
+      key="review"
+      propose={page.propose}
+      onReview={page.url.openReview}
+      agentShown={status === "ready" || actions.includes("propose")}
+    />
+  );
+  return { secondaryActions: [review, ...actions.map(button)] };
 }
 
 /** Contenu de l'onglet Diagramme, Tables ou Jeux d'exemple. */

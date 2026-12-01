@@ -18,10 +18,15 @@ export function ReviewStackChoice({
   proposal,
   pick,
   onPick,
+  later = true,
+  hint = REVIEW_CHOICE_HINT,
 }: {
   proposal: ProposalOutput;
   pick: string | undefined;
   onPick: (value: string) => void;
+  /** Faux : pas de carte « À trancher plus tard » (relecture des choix enregistrés, où « Rejeter » le dit). */
+  later?: boolean;
+  hint?: string;
 }) {
   const pending = proposal.status === "pending";
   const recommended = proposal.content.recommended;
@@ -33,7 +38,7 @@ export function ReviewStackChoice({
         disabled={!pending}
         onValueChange={onPick}
       >
-        {[...reviewOptionsOf(proposal.content), LEAVE_OPEN].map((option) => (
+        {[...reviewOptionsOf(proposal.content), ...(later ? [LEAVE_OPEN] : [])].map((option) => (
           <RadioCard
             key={option}
             value={option}
@@ -48,9 +53,7 @@ export function ReviewStackChoice({
           />
         ))}
       </RadioCardGroup>
-      {pending ? (
-        <p className="text-caption font-normal text-muted-foreground">{REVIEW_CHOICE_HINT}</p>
-      ) : null}
+      {pending ? <p className="text-caption font-normal text-muted-foreground">{hint}</p> : null}
     </ProposalDetailSection>
   );
 }

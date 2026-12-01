@@ -15,6 +15,7 @@ import { StatusBlock } from "./features-status-block.tsx";
 import { FlowFormSheet } from "./flow-form-sheet.tsx";
 import { FlowsEmpty, FlowsList, FlowsNoResults, FlowsSkeleton } from "./flows-tab.tsx";
 import { PageBody } from "./page-body.tsx";
+import { ReviewEntry } from "./review-entry.tsx";
 import { RoleFormSheet } from "./role-form-sheet.tsx";
 import { RolesEmpty, RolesList, RolesSkeleton } from "./roles-tab.tsx";
 import { RuleFormSheet } from "./rule-form-sheet.tsx";
@@ -100,6 +101,7 @@ function headerActions(
   page: DomainPageModel,
   actions: ReadonlyArray<HeaderAction>,
   client: ClientEntry,
+  ready: boolean,
 ) {
   const button = (action: (typeof actions)[number]) => (
     <HeaderActionButton
@@ -112,9 +114,16 @@ function headerActions(
       client={client}
     />
   );
-  const secondary = actions.filter((action) => action !== "create").map(button);
+  const review = (
+    <ReviewEntry
+      key="review"
+      propose={page.propose}
+      onReview={page.url.openReview}
+      agentShown={ready || actions.includes("propose")}
+    />
+  );
   return {
-    ...(secondary.length > 0 ? { secondaryActions: secondary } : {}),
+    secondaryActions: [review, ...actions.filter((action) => action !== "create").map(button)],
     ...(actions.includes("create") ? { primaryAction: button("create") } : {}),
   };
 }
@@ -143,7 +152,7 @@ export function DomainTab({ projectId, tab }: { projectId: string; tab: Tab & Fe
         summary={header.summary}
         tabCounts={header.tabCounts}
         reviewing={page.propose.reviewing}
-        {...headerActions(page, header.actions, header.client)}
+        {...headerActions(page, header.actions, header.client, header.status === "ready")}
         tab={tab}
         head={head ?? undefined}
         team={page.team}

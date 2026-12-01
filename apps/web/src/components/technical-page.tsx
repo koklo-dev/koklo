@@ -8,7 +8,7 @@ import { launchDetailOf } from "../lib/launch-report.ts";
 import { canWriteTechnical } from "../lib/roles.ts";
 import { specPath } from "../lib/shell-routes.ts";
 import type { TechnicalHeaderAction } from "../lib/technical-header-state.ts";
-import { TECHNICAL_ERROR_TITLE } from "../lib/technical-labels.ts";
+import { reviewChoicesLabel, TECHNICAL_ERROR_TITLE } from "../lib/technical-labels.ts";
 import {
   type TechnicalTab,
   technicalFormOf,
@@ -20,7 +20,9 @@ import { SpecBody } from "./features-body.tsx";
 import { ProposeEntry } from "./features-header-action.tsx";
 import { StatusBlock } from "./features-status-block.tsx";
 import { SettledLaunchReport } from "./launch-report-note.tsx";
+import { ReviewEntry } from "./review-entry.tsx";
 import { TechnicalApiTab } from "./technical-api-tab.tsx";
+import { TechnicalChoicesReview } from "./technical-choices-review.tsx";
 import { TechnicalClientView } from "./technical-client-view.tsx";
 import { TechnicalDocumentTab } from "./technical-document-tab.tsx";
 import { TechnicalReady } from "./technical-empty.tsx";
@@ -342,6 +344,27 @@ function BulkSheet({ page }: { page: TechnicalPageModel }) {
   );
 }
 
+/** « Relire N choix à trancher » : pour qui peut choisir, hors de cette relecture (TK-115f). */
+function savedChoicesOf({ url, role, totals, write }: TechnicalPageModel) {
+  if (url.choices || !canWriteTechnical(role) || totals.open === 0) return undefined;
+  return {
+    label: reviewChoicesLabel(totals.open),
+    open: () => {
+      write.dismiss();
+      url.openChoices();
+    },
+  };
+}
+
+/** Relecture de l'agent, relecture des choix enregistrés, ou liste. */
+function Body({ page }: { page: TechnicalPageModel }) {
+  if (page.propose.reviewing) return <ReviewBody page={page} />;
+  if (page.url.choices && canWriteTechnical(page.role)) {
+    return <TechnicalChoicesReview page={page} />;
+  }
+  return <ListBody page={page} />;
+}
+
 /** Écran de l'équipe : en-tête par état, puis liste ou relecture, fenêtre de l'agent et formulaire. */
 function TeamTechnicalPage({ page }: { page: TechnicalPageModel }) {
   const { header, head, propose, url } = page;
@@ -359,13 +382,22 @@ function TeamTechnicalPage({ page }: { page: TechnicalPageModel }) {
         summaryId={reasonId}
         tabCounts={header.status === "ready" ? undefined : header.tabCounts}
         reviewing={propose.reviewing && !page.generating}
-        secondaryActions={header.actions.map((action) => (
-          <ActionButton key={action} action={action} page={page} reasonId={reasonId} />
-        ))}
+        secondaryActions={[
+          <ReviewEntry
+            key="review"
+            propose={page.propose}
+            onReview={page.url.openReview}
+            agentShown={header.status === "ready" || header.actions.includes("propose")}
+            saved={savedChoicesOf(page)}
+          />,
+          ...header.actions.map((action) => (
+            <ActionButton key={action} action={action} page={page} reasonId={reasonId} />
+          )),
+        ]}
         tab={page.generating && url.tab === "review" ? "stack" : url.tab}
         head={head ?? undefined}
       />
-      {propose.reviewing ? <ReviewBody page={page} /> : <ListBody page={page} />}
+      <Body page={page} />
       {propose.reviewing ? null : <TechnicalProposeDialog page={page} />}
       <FormSheet page={page} />
       <BulkSheet page={page} />

@@ -238,3 +238,14 @@ export const commentTitleFor = (kind: TechnicalCommentKind, name: string): strin
   kind === "environments" || kind === "requirements"
     ? COMMENT_TITLES[kind]
     : `Commenter ${COMMENT_NOUNS[kind]} « ${name} »`;
+
+/** Relecture des choix enregistrés à trancher (TK-115f). */
+export const reviewChoicesLabel = (count: number): string => `Relire ${count} choix à trancher`;
+export const choicesSummary = (counts: { total: number; accepted: number; pending: number }) =>
+  ` · ${counts.total} choix à trancher · ${counts.accepted} ${
+    counts.accepted >= 2 ? "acceptés" : "accepté"
+  } · ${counts.pending} à relire`;
+export const acceptChoicesText = (count: number): string => `Accepter les ${count} recommandés`;
+export const CHOICES_HINT =
+  "« Accepter » retient l'option cochée ; « Rejeter » laisse le choix à trancher.";
+export const CHOICES_NO_OPTION = "Cochez une option avant d'accepter ce choix.";
