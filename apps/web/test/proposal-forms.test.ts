@@ -1,6 +1,5 @@
+import { PROPOSAL_SCHEMAS } from "@koklo/schema";
 import { describe, expect, it } from "vitest";
-// Les schémas réels du serveur : la correction envoyée doit les passer (`proposal.decide`).
-import { PROPOSAL_SCHEMAS } from "../../../packages/schema/src/proposals/index.ts";
 import { proposalFormOf } from "../src/components/proposal-forms.tsx";
 import { fake } from "./support/proposals.tsx";
 
