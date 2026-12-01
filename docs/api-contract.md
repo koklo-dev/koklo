@@ -1797,7 +1797,9 @@ Additive. 135 routes on 109 paths (4 reads in `clientSpace`, 1 write in `review`
   applied. A proposal carries its payload as `content` (the column is `payload`: the contract exposes no property named
   `payload`). `proposal.list` groups beyond 30 proposals only (`groupBy` `type` or `type_zone`, one `all` group
   below), pages by a stable `(position, id)` cursor and refreshes the launch `lastSeenAt` at most every 10 seconds.
-  `proposal.decideMany` acts on ALL pending proposals of the group, loaded or not. New tables `agent_launches`,
+  `proposal.decideMany` acts on ALL pending proposals of the group, loaded or not. Since TK-115e (B865, no schema
+  change), accepting a `stack` proposal without `edited` stores an `open` choice that has a `recommended` option as
+  `chosen` on it, in both procedures; `edited` content is stored as sent. New tables `agent_launches`,
   `agent_proposals`, `agent_proposal_decisions`, and the `notifications` CHECK gains `proposal.ready` and
   `agent_launch` (migration `20261111090000_agent_proposals`, with `down.sql`). The fingerprints of 2.8.0 and 2.8.1 are frozen in
   `packages/contract/test/contract.test.ts`. Audit: `ai.deliverable.propose` (target `agent_launch`, one line per
