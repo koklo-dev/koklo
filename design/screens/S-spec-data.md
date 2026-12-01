@@ -17,7 +17,7 @@ En-tête « Modèle de données » (statut, résumé « 6 tables · 6 relations 
 ## 4. États
 - **Prêt** : `EmptyState` `database` (texte exact M:94-96, compteurs réels du Fonctionnel : N fonctionnalités, N règles, N rôles, N parcours), « Proposer le modèle de données » + « Ajouter une table ».
 - **Génération** : bandeau `role=status` (M:106) « Annuler l'attente » ; six cadres squelette `motion-safe:` ; en-tête « Ajouter une table » + « Proposer avec l'agent » désactivé.
-- **Relecture** : bandeau (M:113-122), onglet Relecture ouvert, liste 320 px, détail à tableau ; Diagramme, Tables, Jeux montrent le modèle proposé (enregistré + propositions) : table à relire en pointillés, rejetée à 40 %, légende de M:753.
+- **Relecture** : bandeau (M:113-122), onglet Relecture ouvert, liste 320 px, détail à tableau ; Diagramme, Tables, Jeux montrent le modèle proposé (enregistré + propositions) : table à relire en pointillés, rejetée à 40 %, légende de M:753. « Modifier » sur une table proposée : feuille Table préremplie, sans le champ Zone (TK-115m, voir S-spec-technical, « Relecture »).
 - **Liste · équipe** : deux onglets de données, recherche et filtre de zone sur toute la base, lien direct `?sel=` hors première page, pied de liste (suite, chargement, erreur, fin), recherche vide « Aucune table ne correspond à « x » ».
 - **Chargement / erreur** : squelettes ; `ErrorNotice` + « Réessayer », les lignes chargées restent. **Droits** : designer sans boutons d'écriture ; client et business : `EmptyState` `lock` « Cette page est réservée à l'équipe ».
 - Hors périmètre, sans bouton mort : zoom, fiche Fiche / YAML / Mermaid, glisser, « Valider le modèle », « Commenter », vue des zones (TK-108, TK-109).
