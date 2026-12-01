@@ -37,6 +37,11 @@ export const BULK_ALL = "Tout sélectionner";
 export const BULK_FILE = "tech/stack/";
 export const BULK_COMMIT_NOTE = "un seul commit à l'enregistrement";
 export const RECOMMENDED = "Recommandé";
+/** Relecture d'un choix (TK-115e). */
+export const REVIEW_CHOICE = "Option retenue";
+export const REVIEW_CHOICE_LATER = "À trancher plus tard";
+export const REVIEW_CHOICE_HINT =
+  "« Accepter » enregistre l'option cochée. En groupe, chaque choix garde la sienne, la recommandée par défaut.";
 export const BULK_NO_PICK = "Choisissez une option : sans elle, ce choix ne sera pas enregistré.";
 export const BULK_NOTHING = "Cochez au moins un choix avec son option.";
 export const BULK_BUSY = "Un enregistrement est en cours.";

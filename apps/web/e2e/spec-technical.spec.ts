@@ -50,6 +50,7 @@ const operationRow = (page: Page, name: string) =>
   page.getByRole("button", { name: new RegExp(` ${name} `) });
 const requirement = (page: Page, id: string) =>
   page.getByRole("article", { name: new RegExp(`^${id} `) });
+const retained = (page: Page) => page.getByRole("radiogroup", { name: "Option retenue" });
 const END_OF_LIST = "Fin de la liste · 132 opérations";
 
 /** Défile jusqu'au pied : chaque approche charge la page suivante, jusqu'à la fin. */
@@ -172,6 +173,17 @@ VIEWS.push(
         page.getByRole("heading", { level: 2, name: "Fournisseur SMS : Brevo" }),
       ).toBeVisible();
       await expect(page.getByRole("heading", { level: 3, name: "En clair" })).toBeVisible();
+    },
+  },
+  {
+    // TK-115e : l'option se décide en relecture, la recommandée cochée d'avance (sans planche, DESIGN §5.30).
+    name: "review-choice-open",
+    technical: "demo",
+    proposals: "technical",
+    path: `${PATH}?view=review`,
+    visible: async (page) => {
+      await page.getByRole("button", { name: /Fournisseur e-mail : À trancher/ }).click();
+      await expect(retained(page).getByRole("radio", { name: /^Brevo/ })).toBeChecked();
     },
   },
   {
@@ -628,6 +640,26 @@ test.describe("parcours de la page Technique", () => {
     await page.getByRole("menuitem", { name: "Recette" }).click();
     await expect(page).toHaveURL(/edit=ENV-recette/);
     await expect(page.getByRole("dialog", { name: "Modifier l'environnement" })).toBeVisible();
+  });
+
+  test("TK-115e : au clavier, une option cochée en relecture est retenue par « A »", async ({
+    page,
+  }) => {
+    await start(page, { proposals: "technical" });
+    await page.goto(`${PATH}?view=review`);
+    await page.getByRole("button", { name: /Fournisseur e-mail : À trancher/ }).click();
+    await retained(page)
+      .getByRole("radio", { name: /^Brevo/ })
+      .focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(retained(page).getByRole("radio", { name: "Twilio" })).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(retained(page).getByRole("radio", { name: "Twilio" })).toBeChecked();
+    await page.keyboard.press("a");
+    await expect(page.getByRole("status").filter({ hasText: /acceptée/ })).toBeAttached();
+    // L'acceptée quitte la liste « À relire » : elle se relit sous « Toutes », avec son choix.
+    await page.getByRole("button", { name: /^Toutes · 36/ }).click();
+    await expect(page.getByRole("button", { name: /Fournisseur e-mail : Twilio/ })).toBeVisible();
   });
 
   test("relecture : onglet devant, filtres et « Quitter la relecture »", async ({ page }) => {

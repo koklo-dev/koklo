@@ -24,6 +24,7 @@ import {
 import { ProposalCriteriaEditor } from "./proposal-criteria-editor.tsx";
 import { ProposalEditor } from "./proposal-editor.tsx";
 import { ProposalIssues } from "./proposal-issues.tsx";
+import { ReviewStackChoice } from "./technical-review-choice.tsx";
 
 const STEP_LABELS: Record<string, string> = {
   etant_donne: "Étant donné",
@@ -125,6 +126,9 @@ export interface ReviewDetailProps {
   reviseBusy: boolean;
   reviseError: AiErrorView | null;
   announce: (text: string) => void;
+  /** Option d'un choix de la stack cochée à la main (TK-115e). */
+  pick: string | undefined;
+  onPick: (value: string) => void;
 }
 
 /** Détail de la proposition choisie : lecture, ou édition sur place ; la révision par l'agent garde sa propre alerte. */
@@ -134,6 +138,7 @@ export function ReviewDetail(props: ReviewDetailProps) {
   const domain = isDomainProposal(proposal);
   const isEditing = !domain && editing === proposal.id && item.status === "pending";
   const meta = reviewMetaOf(proposal);
+  const decidable = item.status === "pending" || item.status === "accepted";
   return (
     <ProposalDetail
       item={item}
@@ -164,6 +169,9 @@ export function ReviewDetail(props: ReviewDetailProps) {
       ) : (
         <Content proposal={proposal} />
       )}
+      {proposal.kind === "stack" && decidable ? (
+        <ReviewStackChoice proposal={proposal} pick={props.pick} onPick={props.onPick} />
+      ) : null}
     </ProposalDetail>
   );
 }

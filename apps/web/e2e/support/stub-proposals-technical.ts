@@ -79,6 +79,7 @@ const stacks = (): Item[] =>
       role,
       ...(index === 0 ? { status: "chosen", choice: "Brevo" } : { status: "open" }),
       components: ["C-sms"],
+      recommended: "Brevo",
       options: ["Brevo", "Twilio"],
       criteria: [{ label: "Données en UE", values: ["Oui", "Non par défaut"] }],
       why: "SMS et e-mail chez le même prestataire, données en UE.",
