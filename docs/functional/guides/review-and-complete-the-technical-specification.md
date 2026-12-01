@@ -73,6 +73,10 @@ covers_commit: c2322e2c
 
 11. Onglet **Document** : lisez les sections, **Accepter** ou **Rejeter** une rédaction proposée, **Marquer comme validée**, ou **Rédiger avec l'agent** sur une section « Section à rédiger ».
 
+    Pour écrire vous-même : **Modifier** à côté du statut (ou **Écrire moi-même** sur une section à rédiger), saisissez le texte (sélectionnez du texte pour le mettre en gras, en italique ou en lien ; tapez **/** sur une ligne vide pour insérer un titre, une liste ou un tableau), puis **Enregistrer la section**. Le texte non enregistré est gardé sur votre appareil : **Reprendre mon brouillon**. Une rédaction proposée par l'agent se corrige aussi avec **Modifier**, puis **Accepter la version modifiée**. Les documents d'**Architecture** et de **Sécurité** se modifient de la même façon.
+
+    ![Modifier une section, thème clair](../../../design/screens/captures/S-spec-technical/edit-document-light.png)
+
 ## Valider le cahier technique
 
 Quand la **Stack** compte au moins un choix et que tous sont tranchés, cliquez **Valider** dans l'en-tête. Sinon le bouton est désactivé et le résumé dit pourquoi : « aucun choix de stack : ajoutez-en un avant de valider », ou « … choix à trancher avant de valider », y compris sur un cahier **À revoir**. L'écran annonce « Cahier technique validé », l'en-tête affiche qui a validé, quand et sur quelle version, et **Sécurité** devient disponible (« Prêt ») dans la barre latérale.

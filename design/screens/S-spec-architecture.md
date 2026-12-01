@@ -18,7 +18,7 @@ En-tête : fil « Projet / Spec / Architecture », h1, statut (`DeliverableStatu
 Prêt (`EmptyState` `account_tree`), Génération (bandeau `role="status"`, squelette), Relecture (bandeau + barre, groupes par type), Liste · équipe, chargement (squelettes), erreur (`InlineAlert` + Réessayer), droits (designer sans écriture), Document : section À rédiger, proposée, Validée, Brouillon, À relire ; Composants : vide, recherche sans résultat, fin de liste.
 
 ## 5. Interactions et retours
-Composants : ligne = bouton qui ouvre la fiche en `SpecItemSheet` (en attendant le Schéma) ; recherche anti-rebond 200 ms ; lien direct `?c=C-…`. Document : « Ajouter la section » / « Ignorer » (section proposée), « Marquer comme validée » ; pas de glisser ni d'éditeur en place pour l'instant (B533), l'ordre est celui du numéro du fichier. Enregistrement : toast « Composant enregistré ».
+Composants : ligne = bouton qui ouvre la fiche en `SpecItemSheet` (en attendant le Schéma) ; recherche anti-rebond 200 ms ; lien direct `?c=C-…`. Document : « Ajouter la section » / « Ignorer » (section proposée), « Marquer comme validée » ; texte modifiable à la main avec l'éditeur partagé (TK-115l, voir S-spec-technical, « Document ») ; pas de glisser, l'ordre est celui du numéro du fichier. Enregistrement : toast « Composant enregistré ».
 
 ## 6. Responsive
 Sous 1024 px la colonne Sections passe au-dessus du texte ; la colonne Agent (340 px) ne s'affiche qu'à partir de 1280 px de fenêtre, la barre latérale prenant déjà 256 px ; sous 768 px commandes 44 px, tableau en défilement interne.

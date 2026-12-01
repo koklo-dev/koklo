@@ -19,7 +19,7 @@ En-tête : fil « Projet / Spec / Sécurité », h1 « Sécurité », statut, r�
 - **Droits** (`security.rights.get`) : phrase d'introduction ; matrice action × rôle (`check`, `remove`, `rule` ambre avec le texte) ; « Règles de propriété » ; « Scénarios d'abus générés » (compte).
 - **Exigences** (`security.asvs.report`) : « Niveau d'exigence · OWASP ASVS », niveaux 1, 2, 3 (le recommandé marqué « · recommandé ») ; tableau Chapitre, Exigences couvertes (barre), Où c'est répondu, État (« Couvert », « N sans réponse », « À vérifier ») ; « Secrets et dépendances » (« À préciser » si vide) ; « Une pull request ne fusionne pas si… » (texte de la passation, sans nom d'outil).
 - **Résumé client** (`security.summary.get`, `clientSpace.security`) : bandeau d'introduction ; « Mettre à jour avec l'agent » ; proposition en pointillés (Accepter, Rejeter) ; sept cartes, la dernière sur toute la largeur ; « Ce que nous attendons de vous » ; pied « Résumé rédigé depuis le livrable Sécurité, relu par l'équipe le … · sans identifiants techniques. » (sans la partie « relu » avant relecture).
-- **Document** : `SpecDocumentTab` partagé ; sections 01 à 07, section proposée « Sauvegardes et restauration » ; colonne Agent : « Rédiger les sections à rédiger », « Vérifier la cohérence avec les menaces », « Mettre à jour le résumé client ».
+- **Document** : `SpecDocumentTab` partagé ; sections 01 à 07, section proposée « Sauvegardes et restauration » ; colonne Agent : « Rédiger les sections à rédiger », « Vérifier la cohérence avec les menaces », « Mettre à jour le résumé client ». Texte modifiable à la main (TK-115l, voir S-spec-technical, « Document »).
 
 ## 4. États
 | État | Rendu |

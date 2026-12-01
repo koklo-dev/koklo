@@ -46,7 +46,7 @@ covers_commit: c2322e2c
 
    ![Résumé client avec une proposition, thème clair](../../../design/screens/captures/S-spec-security/revise-summary-proposal-light.png)
 
-9. Onglet **Document** : lisez les sections du dossier, acceptez une rédaction proposée ou marquez une section comme validée.
+9. Onglet **Document** : lisez les sections du dossier, acceptez une rédaction proposée ou marquez une section comme validée. **Modifier** (ou **Écrire moi-même** sur une section à rédiger) ouvre le texte à la saisie ; terminez par **Enregistrer la section**.
 
 ## Valider la sécurité
 

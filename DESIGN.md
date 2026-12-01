@@ -628,7 +628,8 @@ Aucune planche : composé avec l'existant (B619). Textes du bilan en français, 
 | `ProposalDetailSection variant="label"` | Rubrique de relecture du Technique et « Texte proposé » (Architecture comprise) : titre h3 12/600 en capitales espacées de .05em `--muted-foreground`, à 4 du texte (maquettes 13 et 14 l.156) ; par défaut, titre de sous-section inchangé |
 | Relecture d'un choix | Titre « <rôle> : <option retenue> » ou « <rôle> : À trancher » ; sous le titre, le « pourquoi » du choix ; « En clair » après les critères (B764) |
 | `ProposalDiff` op `draft` | « Proposition de l'agent · rédaction de la section » dans le texte d'une section (maquette 14 l.733) |
-| Document partagé | `SpecDocumentTab` (web) sert l'Architecture, le Technique et la vue client du Technique : sections, validation, rédaction proposée, colonne Agent ou « Questions et commentaires » |
+| Document partagé | `SpecDocumentTab` (web) sert l'Architecture, le Technique, la Sécurité et la vue client du Technique : sections, validation, rédaction proposée, colonne Agent ou « Questions et commentaires » |
+| Éditeur Markdown partagé (v2.39, TK-115l) | `MarkdownEditorSurface` et `useMarkdownEditor` (web, ADR 0019) servent l'espace Idée et les documents de la spec : `Prose`, barre de la sélection, invite de fin, menu « / » ; en lecture, le même rendu sans saisie. Dans une section, tous les titres prennent la taille d'un titre de rubrique |
 
 ### 5.27 Technique : API, Exigences, validation (v2.38, TK-116, passation 12 §4.2, §4.3, §5, 11 §3, maquette 14 l.222-278, 588-672, 774-815, 893-902, B768 à B779)
 
