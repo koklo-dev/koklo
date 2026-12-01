@@ -17,6 +17,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { orpc } from "../lib/orpc.ts";
+import { columnOf } from "../lib/stack-column.ts";
 import { OPEN_CHOICE, openChoiceText } from "../lib/technical-labels.ts";
 import { TechnicalYaml } from "./technical-source.tsx";
 
@@ -49,10 +50,7 @@ export interface StackFicheProps {
 
 /** Colonne mise en avant : l'option retenue (ou celle que son nom contient), sinon la recommandée. */
 function highlightOf({ status, choice, recommended, options }: StackFicheChoice) {
-  const wanted = status === "open" ? recommended : choice;
-  if (!wanted) return undefined;
-  const option =
-    options.find((item) => item === wanted) ?? options.find((item) => wanted.includes(item));
+  const option = columnOf(options, status === "open" ? recommended : choice);
   if (!option) return undefined;
   return { option, tag: status === "open" ? ("Recommandé" as const) : ("Choisi" as const) };
 }
@@ -85,7 +83,12 @@ function ChooseButtons({
   );
 }
 
-function Groups({ choice }: { choice: StackFicheChoice }) {
+/** Composants, exigences et décisions d'un choix, chacun sous son intitulé (fiche et relecture). */
+export function StackGroups({
+  choice,
+}: {
+  choice: Pick<StackFicheChoice, "components" | "requirements" | "decisions">;
+}) {
   const groups: ReadonlyArray<[string, EntityKind, readonly string[]]> = [
     ["Pour les composants", "component", choice.components],
     ["Exigences visées", "nfr", choice.requirements],
@@ -132,7 +135,7 @@ function Details({ choice, client, onChoose, choosing = false }: StackFicheProps
           <ChooseButtons choice={choice} onChoose={onChoose} busy={choosing} />
         ) : null}
       </div>
-      <Groups choice={choice} />
+      <StackGroups choice={choice} />
     </>
   );
 }

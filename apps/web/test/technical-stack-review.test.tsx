@@ -35,7 +35,7 @@ const choice = (
     recommended: "Brevo",
     components: ["C-sms"],
     options: ["Brevo", "Twilio"],
-    criteria: [],
+    criteria: [{ label: "Données en UE", values: ["Oui", "Non"] }],
     why: "À comparer.",
     requirements: [],
     decisions: [],
@@ -156,5 +156,49 @@ describe("« Accepter les restantes » d'un groupe de choix (TK-115e)", () => {
     await waitFor(() => expect(procedures.proposalDecideMany).toHaveBeenCalledTimes(1));
     expect(procedures.proposalDecide).not.toHaveBeenCalled();
     expect(inputsOf(procedures.proposalDecideMany)[0]).toMatchObject({ expectedPending: 31 });
+  });
+});
+
+describe("Relecture d'un choix : tableau comparatif (TK-115g)", () => {
+  const table = () => screen.findByRole("table", { name: "Options comparées" });
+  const columns = async () =>
+    within(await table())
+      .getAllByRole("columnheader")
+      .map((cell) => cell.textContent);
+
+  it("critères en lignes, options en colonnes, la recommandée mise en avant", async () => {
+    review([choice(1)]);
+    expect(await columns()).toEqual(["Critère", "BrevoRecommandé", "Twilio"]);
+    expect(within(await table()).getByRole("row", { name: "Données en UE Oui Non" })).toBeVisible();
+  });
+
+  it("la colonne mise en avant suit l'option cochée", async () => {
+    review([choice(1)]);
+    await userEvent.click(await radio("Twilio"));
+    expect(await columns()).toEqual(["Critère", "Brevo", "TwilioChoisi"]);
+  });
+
+  it("« À trancher plus tard » : la recommandée reste repérée", async () => {
+    review([choice(1)]);
+    await userEvent.click(await radio(LATER));
+    expect(await columns()).toEqual(["Critère", "BrevoRecommandé", "Twilio"]);
+  });
+
+  it("le choix suit le tableau, puis « En clair » et les liens nommés", async () => {
+    review([choice(1, { plain: "Les rappels.", requirements: ["NFR-001"] })]);
+    const radios = await group();
+    const grid = await table();
+    const follows = (a: Node, b: Node) =>
+      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(follows(grid, radios)).toBe(true);
+    expect(follows(radios, screen.getByText("Les rappels."))).toBe(true);
+    for (const label of ["Pour les composants", "Exigences visées"]) {
+      expect(screen.getByText(label)).toBeVisible();
+    }
+  });
+
+  it("rejeté : le tableau reste, sans option à décider", async () => {
+    review([choice(1, {}, { status: "rejected" })]);
+    expect(await columns()).toEqual(["Critère", "BrevoRecommandé", "Twilio"]);
   });
 });

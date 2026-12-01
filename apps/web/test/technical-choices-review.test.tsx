@@ -106,7 +106,8 @@ describe("relecture des choix enregistrés (TK-115f)", () => {
     expect(await radio(/Brevo.*Recommandé/)).toBeChecked();
     expect(within(await group()).queryByRole("radio", { name: "À trancher plus tard" })).toBeNull();
     expect(screen.getByText("Pourquoi Fournisseur SMS.")).toBeVisible();
-    expect(screen.getByText("Brevo : Oui · Twilio : Non")).toBeVisible();
+    const table = screen.getByRole("table", { name: "Options comparées" });
+    expect(within(table).getByRole("row", { name: "Données en UE Oui Non" })).toBeVisible();
   });
 
   it("une autre option acceptée, un choix rejeté : seul l'accepté s'enregistre", async () => {
