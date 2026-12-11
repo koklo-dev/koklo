@@ -34,3 +34,4 @@ export {
   syncProject,
 } from "./sync.ts";
 export { type Author, type WriteInput, type WriteResult, writeEntity } from "./write.ts";
+export { SYNC_DEBOUNCE_SECONDS, SYNC_QUEUE, type SyncJob } from "./queue.ts";
