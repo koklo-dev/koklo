@@ -1,0 +1,154 @@
+import { type Database, projectSync, specChanges, specEntities } from "@koklo/db";
+import { and, eq, sql } from "drizzle-orm";
+import type { CodecRegistry, EntityData } from "./codecs.ts";
+import {
+  EntityExistsError,
+  EntityNotFoundError,
+  InvalidEntityError,
+  VersionConflictError,
+} from "./errors.ts";
+import { publish, readSyncStatus } from "./events.ts";
+
+export type Author = { readonly id: string; readonly name: string; readonly email: string };
+
+export type WriteInput = {
+  readonly projectId: string;
+  readonly kind: string;
+  readonly author: Author;
+} & (
+  | { readonly op: "create"; readonly data: unknown }
+  | { readonly op: "update"; readonly key: string; readonly baseVersion: number; readonly data: unknown }
+  | { readonly op: "delete"; readonly key: string; readonly baseVersion: number }
+);
+
+export type WriteResult = {
+  readonly key: string;
+  readonly version: number;
+  readonly changeId: number;
+  readonly data: EntityData | null;
+};
+
+/**
+ * Écrit une modification en base, dans la requête : contrôle de version de l'élément seul (deux éléments
+ * différents ne se bloquent jamais), journal, notification. Aucun appel à GitHub : le worker synchronisera.
+ */
+export async function writeEntity(
+  db: Database,
+  codecs: CodecRegistry,
+  input: WriteInput,
+): Promise<WriteResult> {
+  const codec = codecs.get(input.kind);
+  let data: EntityData | null = null;
+  if (input.op !== "delete") {
+    const valid = codec.validate(input.data);
+    if (!valid.ok) throw new InvalidEntityError(valid.message);
+    data = valid.data;
+    try {
+      codec.emit(data);
+    } catch (error) {
+      throw new InvalidEntityError(error instanceof Error ? error.message : String(error));
+    }
+  }
+  const key = input.op === "create" ? codec.keyOf(data as EntityData) : input.key;
+  if (input.op === "update" && codec.keyOf(data as EntityData) !== key) {
+    throw new InvalidEntityError("L'identifiant d'un élément ne change pas.");
+  }
+
+  return db.transaction(async (tx) => {
+    const [existing] = await tx
+      .select()
+      .from(specEntities)
+      .where(
+        and(
+          eq(specEntities.projectId, input.projectId),
+          eq(specEntities.kind, input.kind),
+          eq(specEntities.key, key),
+        ),
+      )
+      .for("update");
+
+    const alive = existing !== undefined && existing.deletedAt === null;
+    if (input.op === "create" && alive) throw new EntityExistsError();
+    if (input.op !== "create") {
+      if (!alive) throw new EntityNotFoundError();
+      if (existing.version !== input.baseVersion) {
+        throw new VersionConflictError({ version: existing.version, data: existing.data });
+      }
+    }
+
+    const now = new Date();
+    let entityId: string;
+    let version: number;
+    if (existing === undefined) {
+      const [row] = await tx
+        .insert(specEntities)
+        .values({
+          projectId: input.projectId,
+          kind: input.kind,
+          key,
+          path: codec.pathOf(key, data as EntityData),
+          data: data as EntityData,
+          updatedBy: input.author.id,
+        })
+        .returning({ id: specEntities.id, version: specEntities.version });
+      if (!row) throw new Error("insertion sans retour");
+      entityId = row.id;
+      version = row.version;
+    } else {
+      version = existing.version + 1;
+      entityId = existing.id;
+      await tx
+        .update(specEntities)
+        .set({
+          data: data ?? existing.data,
+          version,
+          deletedAt: input.op === "delete" ? now : null,
+          updatedAt: now,
+          updatedBy: input.author.id,
+        })
+        .where(eq(specEntities.id, existing.id));
+    }
+
+    const [change] = await tx
+      .insert(specChanges)
+      .values({
+        projectId: input.projectId,
+        entityId,
+        kind: input.kind,
+        key,
+        op: input.op === "delete" ? "delete" : "upsert",
+        before: alive ? existing.data : null,
+        after: data,
+        version,
+        authorId: input.author.id,
+        authorName: input.author.name,
+        authorEmail: input.author.email,
+      })
+      .returning({ id: specChanges.id });
+    if (!change) throw new Error("journal sans retour");
+
+    await tx
+      .insert(projectSync)
+      .values({ projectId: input.projectId, status: "pending" })
+      .onConflictDoUpdate({
+        target: projectSync.projectId,
+        set: {
+          status: sql`case when ${projectSync.status} = 'idle' then 'pending' else ${projectSync.status} end`,
+          updatedAt: now,
+        },
+      });
+
+    await publish(tx, {
+      type: "entity.changed",
+      projectId: input.projectId,
+      changeId: change.id,
+      kind: input.kind,
+      key,
+      version,
+      deleted: input.op === "delete",
+      origin: "koklo",
+    });
+    await publish(tx, await readSyncStatus(tx, input.projectId));
+    return { key, version, changeId: change.id, data };
+  });
+}

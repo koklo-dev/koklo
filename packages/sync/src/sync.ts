@@ -1,0 +1,478 @@
+import {
+  type Database,
+  type Executor,
+  type InflightCommit,
+  projectSync,
+  projects,
+  specChanges,
+  specEntities,
+  syncConflicts,
+} from "@koklo/db";
+import { and, asc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { blobSha } from "./blob.ts";
+import type { CodecRegistry, EntityData } from "./codecs.ts";
+import { publish, readSyncStatus } from "./events.ts";
+import { HeadMovedError, PermanentGitError, type SpecGit, TransientGitError } from "./git-port.ts";
+import { merge3, sameJson } from "./merge.ts";
+import { changesOfCommit, commitMessage } from "./message.ts";
+
+export type SyncDeps = {
+  readonly db: Database;
+  readonly codecs: CodecRegistry;
+  readonly git: SpecGit;
+  readonly now?: () => Date;
+};
+
+export type SyncOutcome =
+  | { readonly kind: "idle" }
+  | { readonly kind: "committed"; readonly sha: string; readonly changes: number; readonly files: number; readonly more: boolean }
+  | { readonly kind: "retry"; readonly delayMs: number; readonly error: string }
+  | { readonly kind: "blocked"; readonly error: string };
+
+/** Délais entre deux essais après une panne passagère : de 5 s à 5 minutes. */
+export const RETRY_DELAYS_MS = [5_000, 15_000, 60_000, 180_000, 300_000] as const;
+/** Au-delà, un groupe est coupé : le reste part au commit suivant. */
+export const MAX_CHANGES_PER_COMMIT = 2_000;
+const MAX_HEAD_MOVES = 3;
+
+type Project = typeof projects.$inferSelect;
+
+const gitPath = (project: Project, path: string) =>
+  project.specPath ? `${project.specPath}/${path}` : path;
+
+function specRelative(project: Project, path: string): string | undefined {
+  if (!project.specPath) return path;
+  return path.startsWith(`${project.specPath}/`) ? path.slice(project.specPath.length + 1) : undefined;
+}
+
+/**
+ * Synchronise un projet avec sa branche : importe ce qui a été poussé hors de Koklo, puis écrit UN commit avec toutes
+ * les modifications en attente. Une seule exécution à la fois par projet (clé unique de la file). Rien n'est jamais
+ * défait dans la base : en cas de panne, les modifications restent visibles et en attente.
+ */
+export async function syncProject(deps: SyncDeps, projectId: string): Promise<SyncOutcome> {
+  const { db } = deps;
+  const [project] = await db.select().from(projects).where(eq(projects.id, projectId));
+  if (!project) return { kind: "idle" };
+  try {
+    for (let moves = 0; moves <= MAX_HEAD_MOVES; moves++) {
+      const state = await readState(db, projectId);
+      const head = await deps.git.head();
+      if (head.sha !== state.committedSha) {
+        await reconcileHead(deps, project, state, head);
+        continue;
+      }
+      const plan = await planCommit(deps, project);
+      if (plan === undefined) {
+        await settle(deps, projectId);
+        return { kind: "idle" };
+      }
+      if (plan.files.length === 0) {
+        await finalizeCommit(deps, projectId, plan.inflight(head.sha), head.sha);
+        return { kind: "committed", sha: head.sha, changes: plan.changes.length, files: 0, more: plan.more };
+      }
+      const inflight = plan.inflight(head.sha);
+      await db
+        .update(projectSync)
+        .set({ status: "syncing", inflight, updatedAt: now(deps) })
+        .where(eq(projectSync.projectId, projectId));
+      let sha: string;
+      try {
+        sha = await deps.git.commit({
+          expectedHeadSha: head.sha,
+          message: commitMessage(projectId, plan.changes),
+          files: plan.files.map((file) => ({ path: gitPath(project, file.path), content: file.content })),
+        });
+      } catch (error) {
+        if (!(error instanceof HeadMovedError)) throw error;
+        await db.update(projectSync).set({ inflight: null }).where(eq(projectSync.projectId, projectId));
+        continue;
+      }
+      await finalizeCommit(deps, projectId, inflight, sha);
+      return { kind: "committed", sha, changes: plan.changes.length, files: plan.files.length, more: plan.more };
+    }
+    return await failTransient(deps, projectId, "La branche bouge sans cesse, nouvel essai.");
+  } catch (error) {
+    if (error instanceof PermanentGitError) {
+      await db
+        .update(projectSync)
+        .set({ status: "blocked", lastError: error.message, retryAt: null, updatedAt: now(deps) })
+        .where(eq(projectSync.projectId, projectId));
+      await publish(db, await readSyncStatus(db, projectId));
+      return { kind: "blocked", error: error.message };
+    }
+    const message =
+      error instanceof TransientGitError ? error.message : `Erreur inattendue : ${String(error)}`;
+    return await failTransient(deps, projectId, message);
+  }
+}
+
+const now = (deps: SyncDeps) => deps.now?.() ?? new Date();
+
+type State = { committedSha: string | null; inflight: InflightCommit | null; attempts: number };
+
+async function readState(db: Executor, projectId: string): Promise<State> {
+  await db.insert(projectSync).values({ projectId }).onConflictDoNothing();
+  const [row] = await db.select().from(projectSync).where(eq(projectSync.projectId, projectId));
+  return {
+    committedSha: row?.committedSha ?? null,
+    inflight: row?.inflight ?? null,
+    attempts: row?.attempts ?? 0,
+  };
+}
+
+async function failTransient(deps: SyncDeps, projectId: string, message: string): Promise<SyncOutcome> {
+  const state = await readState(deps.db, projectId);
+  const attempts = state.attempts + 1;
+  const delayMs = RETRY_DELAYS_MS[Math.min(attempts, RETRY_DELAYS_MS.length) - 1] ?? 300_000;
+  await deps.db
+    .update(projectSync)
+    .set({
+      status: "retrying",
+      attempts,
+      lastError: message,
+      retryAt: new Date(now(deps).getTime() + delayMs),
+      updatedAt: now(deps),
+    })
+    .where(eq(projectSync.projectId, projectId));
+  await publish(deps.db, await readSyncStatus(deps.db, projectId));
+  return { kind: "retry", delayMs, error: message };
+}
+
+/** Plus rien à écrire : l'état redevient « à jour » (ou reste « en attente » si un conflit bloque des modifications). */
+async function settle(deps: SyncDeps, projectId: string): Promise<void> {
+  await deps.db
+    .update(projectSync)
+    .set({ status: "idle", attempts: 0, lastError: null, retryAt: null, updatedAt: now(deps) })
+    .where(eq(projectSync.projectId, projectId));
+  await publish(deps.db, await readSyncStatus(deps.db, projectId));
+}
+
+type PlannedFile = {
+  readonly entityId: string;
+  readonly path: string;
+  readonly content: string | null;
+  readonly blobSha: string | null;
+  readonly data: EntityData | null;
+};
+
+/**
+ * Lit, dans un même instantané, les modifications en attente et l'état actuel des éléments touchés : le commit porte
+ * l'état présent de chaque élément, et toutes les modifications jusqu'à la dernière lue passent `committed` ensemble.
+ */
+async function planCommit(deps: SyncDeps, project: Project) {
+  return deps.db.transaction(
+    async (tx) => {
+      const changes = await tx
+        .select()
+        .from(specChanges)
+        .where(and(eq(specChanges.projectId, project.id), eq(specChanges.sync, "pending")))
+        .orderBy(asc(specChanges.id))
+        .limit(MAX_CHANGES_PER_COMMIT + 1);
+      if (changes.length === 0) return undefined;
+      const more = changes.length > MAX_CHANGES_PER_COMMIT;
+      const taken = more ? changes.slice(0, MAX_CHANGES_PER_COMMIT) : changes;
+      const entityIds = [...new Set(taken.map((change) => change.entityId))];
+      const entities = await tx.select().from(specEntities).where(inArray(specEntities.id, entityIds));
+      const files: PlannedFile[] = [];
+      for (const entity of entities) {
+        if (entity.deletedAt !== null) {
+          if (entity.committedBlobSha !== null) {
+            files.push({ entityId: entity.id, path: entity.path, content: null, blobSha: null, data: null });
+          }
+          continue;
+        }
+        const content = deps.codecs.get(entity.kind).emit(entity.data);
+        const sha = blobSha(content);
+        if (sha === entity.committedBlobSha) continue;
+        files.push({ entityId: entity.id, path: entity.path, content, blobSha: sha, data: entity.data });
+      }
+      const from = taken[0]?.id ?? 0;
+      const to = taken.at(-1)?.id ?? 0;
+      return {
+        changes: taken,
+        files,
+        more,
+        inflight: (baseSha: string): InflightCommit => ({
+          fromChangeId: from,
+          toChangeId: to,
+          baseSha,
+          files: files.map(({ entityId, blobSha: sha, data }) => ({ entityId, blobSha: sha, data })),
+        }),
+      };
+    },
+    { isolationLevel: "repeatable read" },
+  );
+}
+
+async function finalizeCommit(
+  deps: SyncDeps,
+  projectId: string,
+  inflight: InflightCommit,
+  sha: string,
+): Promise<void> {
+  await deps.db.transaction(async (tx) => {
+    await tx
+      .update(specChanges)
+      .set({ sync: "committed", commitSha: sha })
+      .where(
+        and(
+          eq(specChanges.projectId, projectId),
+          eq(specChanges.sync, "pending"),
+          gte(specChanges.id, inflight.fromChangeId),
+          lte(specChanges.id, inflight.toChangeId),
+        ),
+      );
+    for (const file of inflight.files) {
+      await tx
+        .update(specEntities)
+        .set({ committedBlobSha: file.blobSha, committedData: file.data })
+        .where(eq(specEntities.id, file.entityId));
+    }
+    const [{ pending } = { pending: 0 }] = await tx
+      .select({ pending: sql<number>`count(*)::int` })
+      .from(specChanges)
+      .where(and(eq(specChanges.projectId, projectId), eq(specChanges.sync, "pending")));
+    await tx
+      .update(projectSync)
+      .set({
+        committedSha: sha,
+        committedChangeId: inflight.toChangeId,
+        inflight: null,
+        status: pending > 0 ? "pending" : "idle",
+        attempts: 0,
+        lastError: null,
+        retryAt: null,
+        updatedAt: now(deps),
+      })
+      .where(eq(projectSync.projectId, projectId));
+    await publish(tx, await readSyncStatus(tx, projectId));
+  });
+}
+
+/** La tête n'est pas celle que la base connaît : soit notre propre commit pas encore noté, soit un push étranger. */
+async function reconcileHead(
+  deps: SyncDeps,
+  project: Project,
+  state: State,
+  head: { sha: string; message: string },
+): Promise<void> {
+  if (state.inflight !== null) {
+    const range = changesOfCommit(project.id, head.message);
+    if (range?.to === state.inflight.toChangeId && range.from === state.inflight.fromChangeId) {
+      await finalizeCommit(deps, project.id, state.inflight, head.sha);
+      return;
+    }
+  }
+  await importHead(deps, project, head.sha);
+}
+
+type Incoming = {
+  readonly path: string;
+  readonly kind: string;
+  readonly key: string | undefined;
+  readonly sha: string | null;
+  readonly data: EntityData | null;
+  readonly entityId: string | undefined;
+};
+
+/**
+ * Import d'un push fait hors de Koklo : seuls les fichiers dont le blob diffère de celui que la base connaît sont lus.
+ * Chaque élément est ensuite fusionné à trois voies avec ce que l'équipe a modifié et pas encore commité.
+ */
+async function importHead(deps: SyncDeps, project: Project, headSha: string): Promise<void> {
+  const listing = await deps.git.listFiles(headSha);
+  const known = await deps.db
+    .select({
+      id: specEntities.id,
+      kind: specEntities.kind,
+      key: specEntities.key,
+      path: specEntities.path,
+      committedBlobSha: specEntities.committedBlobSha,
+    })
+    .from(specEntities)
+    .where(eq(specEntities.projectId, project.id));
+  const byPath = new Map(known.map((entity) => [entity.path, entity]));
+  const seen = new Set<string>();
+  const incoming: Incoming[] = [];
+  for (const file of listing) {
+    const path = specRelative(project, file.path);
+    if (path === undefined) continue;
+    const codec = deps.codecs.forPath(path);
+    if (!codec) continue;
+    seen.add(path);
+    const entity = byPath.get(path);
+    if (entity?.committedBlobSha === file.sha) continue;
+    const parsed = codec.parse(path, await deps.git.readFile(headSha, file.path));
+    if (!parsed.ok) continue;
+    incoming.push({ path, kind: codec.kind, key: parsed.key, sha: file.sha, data: parsed.data, entityId: entity?.id });
+  }
+  for (const entity of known) {
+    if (entity.committedBlobSha !== null && !seen.has(entity.path) && deps.codecs.forPath(entity.path)) {
+      incoming.push({ path: entity.path, kind: entity.kind, key: entity.key, sha: null, data: null, entityId: entity.id });
+    }
+  }
+
+  await deps.db.transaction(async (tx) => {
+    for (const item of incoming) await applyIncoming(deps, tx, project.id, headSha, item);
+    await tx
+      .update(projectSync)
+      .set({ committedSha: headSha, inflight: null, updatedAt: now(deps) })
+      .where(eq(projectSync.projectId, project.id));
+    await publish(tx, await readSyncStatus(tx, project.id));
+  });
+}
+
+type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
+
+async function applyIncoming(
+  deps: SyncDeps,
+  tx: Tx,
+  projectId: string,
+  headSha: string,
+  item: Incoming,
+): Promise<void> {
+  const [entity] = item.entityId
+    ? await tx.select().from(specEntities).where(eq(specEntities.id, item.entityId)).for("update")
+    : await tx
+        .select()
+        .from(specEntities)
+        .where(
+          and(
+            eq(specEntities.projectId, projectId),
+            eq(specEntities.kind, item.kind),
+            eq(specEntities.key, item.key ?? ""),
+          ),
+        )
+        .for("update");
+  const theirs = item.data;
+  const at = now(deps);
+
+  if (entity === undefined) {
+    if (theirs === null || item.key === undefined) return;
+    const [created] = await tx
+      .insert(specEntities)
+      .values({
+        projectId,
+        kind: item.kind,
+        key: item.key,
+        path: item.path,
+        data: theirs,
+        committedBlobSha: item.sha,
+        committedData: theirs,
+        updatedBy: "git",
+      })
+      .returning();
+    if (created) await recordImport(tx, projectId, headSha, created.id, item.kind, item.key, null, theirs, created.version);
+    return;
+  }
+
+  const ours = entity.deletedAt === null ? entity.data : null;
+  const [{ open } = { open: 0 }] = await tx
+    .select({ open: sql<number>`count(*)::int` })
+    .from(specChanges)
+    .where(and(eq(specChanges.entityId, entity.id), inArray(specChanges.sync, ["pending", "conflict"])));
+  const result = open === 0 ? { ok: true as const, data: theirs } : merge3(entity.committedData, ours, theirs);
+
+  if (result.ok) {
+    const changed = !sameJson(result.data, ours);
+    const version = changed ? entity.version + 1 : entity.version;
+    await tx
+      .update(specEntities)
+      .set({
+        data: result.data ?? entity.data,
+        deletedAt: result.data === null ? (entity.deletedAt ?? at) : null,
+        path: item.path,
+        version,
+        committedBlobSha: item.sha,
+        committedData: theirs,
+        updatedAt: changed ? at : entity.updatedAt,
+      })
+      .where(eq(specEntities.id, entity.id));
+    if (changed) {
+      await recordImport(tx, projectId, headSha, entity.id, entity.kind, entity.key, ours, result.data, version);
+    }
+    return;
+  }
+
+  // Conflit : la valeur de l'équipe reste affichée, ses modifications attendent une décision.
+  await tx
+    .update(specEntities)
+    .set({ committedBlobSha: item.sha, committedData: theirs })
+    .where(eq(specEntities.id, entity.id));
+  await tx
+    .update(specChanges)
+    .set({ sync: "conflict" })
+    .where(and(eq(specChanges.entityId, entity.id), eq(specChanges.sync, "pending")));
+  const [existing] = await tx
+    .select({ id: syncConflicts.id })
+    .from(syncConflicts)
+    .where(and(eq(syncConflicts.entityId, entity.id), isNull(syncConflicts.resolvedAt)));
+  let conflictId: string;
+  if (existing) {
+    conflictId = existing.id;
+    await tx
+      .update(syncConflicts)
+      .set({ theirs, theirsSha: headSha, fields: [...result.fields] })
+      .where(eq(syncConflicts.id, existing.id));
+  } else {
+    const [created] = await tx
+      .insert(syncConflicts)
+      .values({
+        projectId,
+        entityId: entity.id,
+        base: entity.committedData,
+        ours,
+        theirs,
+        theirsSha: headSha,
+        fields: [...result.fields],
+      })
+      .returning({ id: syncConflicts.id });
+    conflictId = created?.id ?? "";
+  }
+  await publish(tx, { type: "conflict.created", projectId, conflictId, kind: entity.kind, key: entity.key });
+}
+
+async function recordImport(
+  tx: Tx,
+  projectId: string,
+  headSha: string,
+  entityId: string,
+  kind: string,
+  key: string,
+  before: EntityData | null,
+  after: EntityData | null,
+  version: number,
+): Promise<void> {
+  const [change] = await tx
+    .insert(specChanges)
+    .values({
+      projectId,
+      entityId,
+      kind,
+      key,
+      op: after === null ? "delete" : "upsert",
+      before,
+      after,
+      version,
+      authorId: "git",
+      authorName: "GitHub",
+      authorEmail: "noreply@github.com",
+      origin: "git",
+      sync: "imported",
+      commitSha: headSha,
+    })
+    .returning({ id: specChanges.id });
+  if (change) {
+    await publish(tx, {
+      type: "entity.changed",
+      projectId,
+      changeId: change.id,
+      kind,
+      key,
+      version,
+      deleted: after === null,
+      origin: "git",
+    });
+  }
+}

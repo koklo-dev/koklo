@@ -1,0 +1,71 @@
+import type { Executor, SyncStatus } from "@koklo/db";
+import { sql } from "drizzle-orm";
+
+/** Canal Postgres unique : l'API l'écoute avec une seule connexion et répartit par projet. */
+export const EVENTS_CHANNEL = "koklo_events";
+
+export type EntityChangedEvent = {
+  readonly type: "entity.changed";
+  readonly projectId: string;
+  readonly changeId: number;
+  readonly kind: string;
+  readonly key: string;
+  readonly version: number;
+  readonly deleted: boolean;
+  readonly origin: "koklo" | "git";
+};
+
+export type SyncStatusEvent = {
+  readonly type: "sync.status";
+  readonly projectId: string;
+  readonly status: SyncStatus;
+  readonly pending: number;
+  readonly conflicts: number;
+  readonly committedSha: string | null;
+  readonly lastError: string | null;
+  readonly retryAt: string | null;
+};
+
+export type ConflictCreatedEvent = {
+  readonly type: "conflict.created";
+  readonly projectId: string;
+  readonly conflictId: string;
+  readonly kind: string;
+  readonly key: string;
+};
+
+export type KokloEvent = EntityChangedEvent | SyncStatusEvent | ConflictCreatedEvent;
+
+/** Publié à la validation de la transaction en cours (NOTIFY est transactionnel). */
+export async function publish(db: Executor, event: KokloEvent): Promise<void> {
+  await db.execute(sql`select pg_notify(${EVENTS_CHANNEL}, ${JSON.stringify(event)})`);
+}
+
+/** État de synchronisation lisible par l'écran, calculé en une requête. */
+export async function readSyncStatus(db: Executor, projectId: string): Promise<SyncStatusEvent> {
+  const result = await db.execute<{
+    status: SyncStatus | null;
+    committed_sha: string | null;
+    last_error: string | null;
+    retry_at: Date | string | null;
+    pending: string;
+    conflicts: string;
+  }>(sql`
+    select s.status, s.committed_sha, s.last_error, s.retry_at,
+      (select count(*) from spec_changes c where c.project_id = ${projectId} and c.sync = 'pending') as pending,
+      (select count(*) from sync_conflicts k where k.project_id = ${projectId} and k.resolved_at is null) as conflicts
+    from (select ${projectId}::uuid as id) p
+    left join project_sync s on s.project_id = p.id`);
+  const row = result.rows[0];
+  const retryAt = row?.retry_at ?? null;
+  return {
+    type: "sync.status",
+    projectId,
+    status: row?.status ?? "idle",
+    pending: Number(row?.pending ?? 0),
+    conflicts: Number(row?.conflicts ?? 0),
+    committedSha: row?.committed_sha ?? null,
+    lastError: row?.last_error ?? null,
+    retryAt: retryAt === null ? null : new Date(retryAt).toISOString(),
+  };
+}

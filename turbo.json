@@ -1,0 +1,143 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "boundaries": {
+    "tags": {
+      "domain": {
+        "dependencies": {
+          "allow": [
+            "contract",
+            "config"
+          ]
+        }
+      },
+      "db": {
+        "dependencies": {
+          "allow": [
+            "domain",
+            "config"
+          ]
+        }
+      },
+      "contract": {
+        "dependencies": {
+          "allow": [
+            "config"
+          ]
+        }
+      },
+      "schema": {
+        "dependencies": {
+          "allow": [
+            "config"
+          ]
+        }
+      },
+      "github": {
+        "dependencies": {
+          "allow": [
+            "domain",
+            "contract",
+            "config"
+          ]
+        }
+      },
+      "llm": {
+        "dependencies": {
+          "allow": [
+            "domain",
+            "config"
+          ]
+        }
+      },
+      "rules": {
+        "dependencies": {
+          "allow": [
+            "domain",
+            "contract",
+            "config"
+          ]
+        }
+      },
+      "sync": {
+        "dependencies": {
+          "allow": [
+            "db",
+            "domain",
+            "schema",
+            "github",
+            "contract",
+            "config"
+          ]
+        }
+      },
+      "api": {
+        "dependencies": {
+          "deny": [
+            "ui",
+            "web"
+          ]
+        }
+      },
+      "worker": {
+        "dependencies": {
+          "deny": [
+            "ui",
+            "web"
+          ]
+        }
+      },
+      "web": {
+        "dependencies": {
+          "allow": [
+            "contract",
+            "ui",
+            "schema",
+            "config"
+          ]
+        }
+      },
+      "ui": {
+        "dependencies": {
+          "allow": [
+            "config"
+          ]
+        }
+      }
+    }
+  },
+  "tasks": {
+    "lint": {},
+    "typecheck": {
+      "dependsOn": [
+        "^build"
+      ]
+    },
+    "test": {
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": [
+        "coverage/**"
+      ],
+      "passThroughEnv": [
+        "DATABASE_URL",
+        "TEST_DATABASE_URL"
+      ]
+    },
+    "build": {
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": [
+        "dist/**"
+      ]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true,
+      "dependsOn": [
+        "^build"
+      ]
+    }
+  }
+}
