@@ -35,12 +35,6 @@ importers:
       '@koklo/sync':
         specifier: workspace:*
         version: link:../../packages/sync
-      '@octokit/auth-app':
-        specifier: 8.3.1
-        version: 8.3.1
-      '@octokit/core':
-        specifier: 7.0.8
-        version: 7.0.8
       '@orpc/server':
         specifier: 1.17.3
         version: 1.17.3(@opentelemetry/api@1.10.0)

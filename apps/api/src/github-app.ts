@@ -1,8 +1,6 @@
 import { createHmac, hkdfSync, randomBytes, timingSafeEqual } from "node:crypto";
 import type { GithubRepo } from "@koklo/contract";
-import type { GithubAppSettings } from "@koklo/github";
-import { createAppAuth } from "@octokit/auth-app";
-import { Octokit } from "@octokit/core";
+import { type GithubAppSettings, listInstallationRepos } from "@koklo/github";
 
 /** Chemin du retour de GitHub après l'installation (« Setup URL » de l'application). */
 export const INSTALL_CALLBACK_PATH = "/api/github/callback";
@@ -75,11 +73,6 @@ export function githubAccess(
 ): GithubAccess | undefined {
   const { slug, clientId, clientSecret } = app;
   if (!slug || !clientId || !clientSecret) return undefined;
-  const octokitFor = (installationId: number) =>
-    new Octokit({
-      authStrategy: createAppAuth,
-      auth: { appId: app.appId, privateKey: app.privateKey, installationId },
-    });
 
   return {
     installUrl: (state) =>
@@ -121,26 +114,6 @@ export function githubAccess(
       return null;
     },
 
-    async listRepos(installationId) {
-      const octokit = octokitFor(installationId);
-      const repos: GithubRepo[] = [];
-      for (let page = 1; page <= MAX_REPO_PAGES; page++) {
-        const { data } = await octokit.request("GET /installation/repositories", {
-          per_page: 100,
-          page,
-        });
-        for (const repo of data.repositories) {
-          repos.push({
-            owner: repo.owner.login,
-            ownerKind: repo.owner.type === "User" ? "user" : "organization",
-            name: repo.name,
-            defaultBranch: repo.default_branch,
-            private: repo.private,
-          });
-        }
-        if (data.repositories.length < 100) break;
-      }
-      return repos;
-    },
+    listRepos: (installationId) => listInstallationRepos(app, installationId),
   };
 }

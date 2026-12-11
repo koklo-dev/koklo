@@ -21,6 +21,7 @@ export {
   type StoredCredentialRow,
   sealUserCredentials,
 } from "./credentials/user-credentials-codec.ts";
+export { type InstallationRepo, listInstallationRepos } from "./installation-repos.ts";
 export { createOctokitGitProvider, OctokitGitProvider } from "./octokit-git-provider.ts";
 export type { GitProviderLogEntry, OctokitGitProviderOptions } from "./options.ts";
 export {
