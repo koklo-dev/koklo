@@ -90,7 +90,9 @@ export const specChanges = pgTable(
     authorName: text("author_name").notNull(),
     authorEmail: text("author_email").notNull(),
     /** `koklo` : écrit dans Koklo ; `git` : importé d'un push fait hors de Koklo. */
-    origin: text("origin", { enum: ["koklo", "git"] }).notNull().default("koklo"),
+    origin: text("origin", { enum: ["koklo", "git"] })
+      .notNull()
+      .default("koklo"),
     sync: text("sync", { enum: CHANGE_SYNC_STATES }).notNull().default("pending"),
     commitSha: text("commit_sha"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

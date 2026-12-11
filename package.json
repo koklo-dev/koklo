@@ -9,7 +9,7 @@
     "build": "turbo run build",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
-    "test": "turbo run test",
+    "test": "turbo run test --concurrency=2",
     "db:migrate": "pnpm --filter @koklo/db migrate"
   },
   "devDependencies": { "turbo": "2.11.10" }

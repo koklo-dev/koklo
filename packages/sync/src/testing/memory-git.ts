@@ -11,7 +11,8 @@ export class MemoryGit implements SpecGit {
   readonly commits = new Map<string, Commit>();
   headSha: string;
   /** Erreurs à lever, dans l'ordre, au prochain appel de l'opération nommée. */
-  readonly failures: { op: "head" | "commit" | "listFiles"; error: Error; afterWrite?: boolean }[] = [];
+  readonly failures: { op: "head" | "commit" | "listFiles"; error: Error; afterWrite?: boolean }[] =
+    [];
   calls = { head: 0, listFiles: 0, readFile: 0, commit: 0 };
   #counter = 0;
 

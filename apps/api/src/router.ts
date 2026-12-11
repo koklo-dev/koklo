@@ -8,8 +8,8 @@ import {
   readSyncStatus,
   resolveConflict,
   VersionConflictError,
-  writeEntity,
   type WriteInput,
+  writeEntity,
 } from "@koklo/sync";
 import { implement, ORPCError } from "@orpc/server";
 import { and, asc, desc, eq, inArray, isNull, max } from "drizzle-orm";
@@ -32,13 +32,15 @@ async function projectOf(deps: ApiDeps, projectId: string) {
 
 async function write(context: Context & { actor: Actor }, input: WriteInput, errors: WriteErrors) {
   const { deps } = context;
-  if (!deps.codecs.has(input.kind)) throw errors.INVALID({ message: `Genre inconnu : ${input.kind}` });
+  if (!deps.codecs.has(input.kind))
+    throw errors.INVALID({ message: `Genre inconnu : ${input.kind}` });
   try {
     const result = await writeEntity(deps.db, deps.codecs, input);
     await deps.requestSync(input.projectId);
     return { key: result.key, version: result.version, changeId: result.changeId };
   } catch (error) {
-    if (error instanceof VersionConflictError) throw errors.VERSION_CONFLICT({ data: error.current });
+    if (error instanceof VersionConflictError)
+      throw errors.VERSION_CONFLICT({ data: error.current });
     if (error instanceof EntityNotFoundError) throw errors.NOT_FOUND();
     if (error instanceof EntityExistsError) throw errors.ALREADY_EXISTS();
     if (error instanceof InvalidEntityError) throw errors.INVALID({ message: error.message });
@@ -47,7 +49,9 @@ async function write(context: Context & { actor: Actor }, input: WriteInput, err
 }
 
 type WriteErrors = {
-  VERSION_CONFLICT: (options: { data: { version: number; data: Record<string, unknown> | null } }) => Error;
+  VERSION_CONFLICT: (options: {
+    data: { version: number; data: Record<string, unknown> | null };
+  }) => Error;
   NOT_FOUND: () => Error;
   ALREADY_EXISTS: () => Error;
   INVALID: (options: { message: string }) => Error;
@@ -57,7 +61,13 @@ export const router = os.router({
   projects: {
     list: authed.projects.list.handler(async ({ context }) => {
       const rows = await context.deps.db.select().from(projects).orderBy(asc(projects.createdAt));
-      return rows.map(({ id, name, repoOwner, repoName, branch }) => ({ id, name, repoOwner, repoName, branch }));
+      return rows.map(({ id, name, repoOwner, repoName, branch }) => ({
+        id,
+        name,
+        repoOwner,
+        repoName,
+        branch,
+      }));
     }),
     create: authed.projects.create.handler(async ({ context, input }) => {
       const [row] = await context.deps.db
@@ -67,7 +77,13 @@ export const router = os.router({
       if (!row) throw new ORPCError("INTERNAL_SERVER_ERROR");
       await context.deps.db.insert(projectSync).values({ projectId: row.id }).onConflictDoNothing();
       await context.deps.requestSync(row.id, { immediate: true });
-      return { id: row.id, name: row.name, repoOwner: row.repoOwner, repoName: row.repoName, branch: row.branch };
+      return {
+        id: row.id,
+        name: row.name,
+        repoOwner: row.repoOwner,
+        repoName: row.repoName,
+        branch: row.branch,
+      };
     }),
   },
   spec: {
@@ -108,7 +124,8 @@ export const router = os.router({
               );
       const stateOf = new Map<string, "pending" | "conflict">();
       for (const row of open) {
-        if (row.sync === "conflict" || !stateOf.has(row.entityId)) stateOf.set(row.entityId, row.sync as "pending" | "conflict");
+        if (row.sync === "conflict" || !stateOf.has(row.entityId))
+          stateOf.set(row.entityId, row.sync as "pending" | "conflict");
       }
       return {
         lastChangeId: last?.id ?? 0,
@@ -123,7 +140,17 @@ export const router = os.router({
       };
     }),
     create: authed.spec.create.handler(({ context, input, errors }) =>
-      write(context, { op: "create", projectId: input.projectId, kind: input.kind, data: input.data, author: context.actor }, errors),
+      write(
+        context,
+        {
+          op: "create",
+          projectId: input.projectId,
+          kind: input.kind,
+          data: input.data,
+          author: context.actor,
+        },
+        errors,
+      ),
     ),
     update: authed.spec.update.handler(({ context, input, errors }) =>
       write(
@@ -158,8 +185,15 @@ export const router = os.router({
   sync: {
     status: authed.sync.status.handler(async ({ context, input }) => {
       const project = await projectOf(context.deps, input.projectId);
-      const { type: _type, projectId: _id, ...status } = await readSyncStatus(context.deps.db, input.projectId);
-      return { ...status, repo: { owner: project.repoOwner, name: project.repoName, branch: project.branch } };
+      const {
+        type: _type,
+        projectId: _id,
+        ...status
+      } = await readSyncStatus(context.deps.db, input.projectId);
+      return {
+        ...status,
+        repo: { owner: project.repoOwner, name: project.repoName, branch: project.branch },
+      };
     }),
     retry: authed.sync.retry.handler(async ({ context, input }) => {
       await projectOf(context.deps, input.projectId);

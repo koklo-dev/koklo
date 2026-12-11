@@ -24,8 +24,9 @@ export {
   type SyncStatusEvent,
 } from "./events.ts";
 export { HeadMovedError, PermanentGitError, type SpecGit, TransientGitError } from "./git-port.ts";
-export { merge3, type MergeResult, sameJson } from "./merge.ts";
+export { type MergeResult, merge3, sameJson } from "./merge.ts";
 export { changesOfCommit, commitMessage } from "./message.ts";
+export { SYNC_DEBOUNCE_SECONDS, SYNC_QUEUE, type SyncJob } from "./queue.ts";
 export {
   MAX_CHANGES_PER_COMMIT,
   RETRY_DELAYS_MS,
@@ -34,4 +35,3 @@ export {
   syncProject,
 } from "./sync.ts";
 export { type Author, type WriteInput, type WriteResult, writeEntity } from "./write.ts";
-export { SYNC_DEBOUNCE_SECONDS, SYNC_QUEUE, type SyncJob } from "./queue.ts";

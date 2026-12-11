@@ -32,7 +32,10 @@ export const featureCodec: Codec = {
     const parsed = FeatureSchema.safeParse(data);
     if (parsed.success) return { ok: true, data: parsed.data as EntityData };
     const issue = parsed.error.issues[0];
-    return { ok: false, message: `${issue?.path.join(".") ?? ""} : ${issue?.message ?? "invalide"}` };
+    return {
+      ok: false,
+      message: `${issue?.path.join(".") ?? ""} : ${issue?.message ?? "invalide"}`,
+    };
   },
   keyOf: (data) => String(data.id),
   pathOf: (key, data) => `features/${key}-${slugOf(data.titre, "feature")}.md`,

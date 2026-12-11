@@ -2,7 +2,8 @@ import { createDatabase, createPool, type Database, projects, runMigrations } fr
 import { sql } from "drizzle-orm";
 import type pg from "pg";
 
-export const TEST_URL = process.env.TEST_DATABASE_URL ?? "postgres://postgres@localhost:5432/koklo_test";
+export const TEST_URL =
+  process.env.TEST_DATABASE_URL ?? "postgres://postgres@localhost:5432/koklo_test";
 
 export async function freshDatabase(): Promise<{ db: Database; pool: pg.Pool }> {
   const pool = createPool(TEST_URL);
@@ -14,7 +15,10 @@ export async function freshDatabase(): Promise<{ db: Database; pool: pg.Pool }> 
   return { db, pool };
 }
 
-export async function createProject(db: Database, specPath: string | null = "spec"): Promise<string> {
+export async function createProject(
+  db: Database,
+  specPath: string | null = "spec",
+): Promise<string> {
   const [row] = await db
     .insert(projects)
     .values({ organizationId: "org", name: "Démo", repoOwner: "acme", repoName: "demo", specPath })

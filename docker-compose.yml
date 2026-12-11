@@ -1,0 +1,14 @@
+# Développement : Postgres seul. L'API, le worker et l'écran tournent avec `pnpm dev`.
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: koklo
+    ports:
+      - "5432:5432"
+    volumes:
+      - koklo-db:/var/lib/postgresql/data
+volumes:
+  koklo-db:

@@ -1,6 +1,8 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.6/schema.json",
-  "extends": ["./packages/config/biome.json"],
+  "extends": [
+    "./packages/config/biome.json"
+  ],
   "files": {
     "includes": [
       "**",
@@ -21,8 +23,12 @@
           "options": {
             "patterns": [
               {
-                "group": ["lucide", "lucide-*", "lucide/*"],
-                "message": "Icônes : utiliser le composant Icon de @koklo/ui (Material Symbols Rounded)."
+                "group": [
+                  "lucide",
+                  "lucide-*",
+                  "lucide/*"
+                ],
+                "message": "Ic\u00f4nes : utiliser le composant Icon de @koklo/ui (Material Symbols Rounded)."
               },
               {
                 "group": [
@@ -31,17 +37,26 @@
                   "@koklo/llm/testing",
                   "@koklo/llm/testing/*"
                 ],
-                "message": "Les faux (FakeLlm, transport simulé) sont réservés aux tests et au lanceur e2e : jamais dans le code livré (TK-54, ADR 0015)."
+                "message": "Les faux (FakeLlm, transport simul\u00e9) sont r\u00e9serv\u00e9s aux tests et au lanceur e2e : jamais dans le code livr\u00e9 (TK-54, ADR 0015)."
               }
             ]
           }
         }
+      },
+      "complexity": {
+        "noExcessiveLinesPerFunction": "warn",
+        "noExcessiveCognitiveComplexity": "warn"
       }
     }
   },
   "overrides": [
     {
-      "includes": ["**/test/**", "**/src/testing/**", "**/*.test.ts", "e2e/**"],
+      "includes": [
+        "**/test/**",
+        "**/src/testing/**",
+        "**/*.test.ts",
+        "e2e/**"
+      ],
       "linter": {
         "rules": {
           "style": {
@@ -50,8 +65,12 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["lucide", "lucide-*", "lucide/*"],
-                    "message": "Icônes : utiliser le composant Icon de @koklo/ui (Material Symbols Rounded)."
+                    "group": [
+                      "lucide",
+                      "lucide-*",
+                      "lucide/*"
+                    ],
+                    "message": "Ic\u00f4nes : utiliser le composant Icon de @koklo/ui (Material Symbols Rounded)."
                   }
                 ]
               }

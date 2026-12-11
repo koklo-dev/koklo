@@ -25,7 +25,13 @@ export type SyncDeps = {
 
 export type SyncOutcome =
   | { readonly kind: "idle" }
-  | { readonly kind: "committed"; readonly sha: string; readonly changes: number; readonly files: number; readonly more: boolean }
+  | {
+      readonly kind: "committed";
+      readonly sha: string;
+      readonly changes: number;
+      readonly files: number;
+      readonly more: boolean;
+    }
   | { readonly kind: "retry"; readonly delayMs: number; readonly error: string }
   | { readonly kind: "blocked"; readonly error: string };
 
@@ -42,7 +48,9 @@ const gitPath = (project: Project, path: string) =>
 
 function specRelative(project: Project, path: string): string | undefined {
   if (!project.specPath) return path;
-  return path.startsWith(`${project.specPath}/`) ? path.slice(project.specPath.length + 1) : undefined;
+  return path.startsWith(`${project.specPath}/`)
+    ? path.slice(project.specPath.length + 1)
+    : undefined;
 }
 
 /**
@@ -69,7 +77,13 @@ export async function syncProject(deps: SyncDeps, projectId: string): Promise<Sy
       }
       if (plan.files.length === 0) {
         await finalizeCommit(deps, projectId, plan.inflight(head.sha), head.sha);
-        return { kind: "committed", sha: head.sha, changes: plan.changes.length, files: 0, more: plan.more };
+        return {
+          kind: "committed",
+          sha: head.sha,
+          changes: plan.changes.length,
+          files: 0,
+          more: plan.more,
+        };
       }
       const inflight = plan.inflight(head.sha);
       await db
@@ -81,15 +95,27 @@ export async function syncProject(deps: SyncDeps, projectId: string): Promise<Sy
         sha = await deps.git.commit({
           expectedHeadSha: head.sha,
           message: commitMessage(projectId, plan.changes),
-          files: plan.files.map((file) => ({ path: gitPath(project, file.path), content: file.content })),
+          files: plan.files.map((file) => ({
+            path: gitPath(project, file.path),
+            content: file.content,
+          })),
         });
       } catch (error) {
         if (!(error instanceof HeadMovedError)) throw error;
-        await db.update(projectSync).set({ inflight: null }).where(eq(projectSync.projectId, projectId));
+        await db
+          .update(projectSync)
+          .set({ inflight: null })
+          .where(eq(projectSync.projectId, projectId));
         continue;
       }
       await finalizeCommit(deps, projectId, inflight, sha);
-      return { kind: "committed", sha, changes: plan.changes.length, files: plan.files.length, more: plan.more };
+      return {
+        kind: "committed",
+        sha,
+        changes: plan.changes.length,
+        files: plan.files.length,
+        more: plan.more,
+      };
     }
     return await failTransient(deps, projectId, "La branche bouge sans cesse, nouvel essai.");
   } catch (error) {
@@ -121,7 +147,11 @@ async function readState(db: Executor, projectId: string): Promise<State> {
   };
 }
 
-async function failTransient(deps: SyncDeps, projectId: string, message: string): Promise<SyncOutcome> {
+async function failTransient(
+  deps: SyncDeps,
+  projectId: string,
+  message: string,
+): Promise<SyncOutcome> {
   const state = await readState(deps.db, projectId);
   const attempts = state.attempts + 1;
   const delayMs = RETRY_DELAYS_MS[Math.min(attempts, RETRY_DELAYS_MS.length) - 1] ?? 300_000;
@@ -173,19 +203,34 @@ async function planCommit(deps: SyncDeps, project: Project) {
       const more = changes.length > MAX_CHANGES_PER_COMMIT;
       const taken = more ? changes.slice(0, MAX_CHANGES_PER_COMMIT) : changes;
       const entityIds = [...new Set(taken.map((change) => change.entityId))];
-      const entities = await tx.select().from(specEntities).where(inArray(specEntities.id, entityIds));
+      const entities = await tx
+        .select()
+        .from(specEntities)
+        .where(inArray(specEntities.id, entityIds));
       const files: PlannedFile[] = [];
       for (const entity of entities) {
         if (entity.deletedAt !== null) {
           if (entity.committedBlobSha !== null) {
-            files.push({ entityId: entity.id, path: entity.path, content: null, blobSha: null, data: null });
+            files.push({
+              entityId: entity.id,
+              path: entity.path,
+              content: null,
+              blobSha: null,
+              data: null,
+            });
           }
           continue;
         }
         const content = deps.codecs.get(entity.kind).emit(entity.data);
         const sha = blobSha(content);
         if (sha === entity.committedBlobSha) continue;
-        files.push({ entityId: entity.id, path: entity.path, content, blobSha: sha, data: entity.data });
+        files.push({
+          entityId: entity.id,
+          path: entity.path,
+          content,
+          blobSha: sha,
+          data: entity.data,
+        });
       }
       const from = taken[0]?.id ?? 0;
       const to = taken.at(-1)?.id ?? 0;
@@ -197,7 +242,11 @@ async function planCommit(deps: SyncDeps, project: Project) {
           fromChangeId: from,
           toChangeId: to,
           baseSha,
-          files: files.map(({ entityId, blobSha: sha, data }) => ({ entityId, blobSha: sha, data })),
+          files: files.map(({ entityId, blobSha: sha, data }) => ({
+            entityId,
+            blobSha: sha,
+            data,
+          })),
         }),
       };
     },
@@ -305,11 +354,29 @@ async function importHead(deps: SyncDeps, project: Project, headSha: string): Pr
     if (entity?.committedBlobSha === file.sha) continue;
     const parsed = codec.parse(path, await deps.git.readFile(headSha, file.path));
     if (!parsed.ok) continue;
-    incoming.push({ path, kind: codec.kind, key: parsed.key, sha: file.sha, data: parsed.data, entityId: entity?.id });
+    incoming.push({
+      path,
+      kind: codec.kind,
+      key: parsed.key,
+      sha: file.sha,
+      data: parsed.data,
+      entityId: entity?.id,
+    });
   }
   for (const entity of known) {
-    if (entity.committedBlobSha !== null && !seen.has(entity.path) && deps.codecs.forPath(entity.path)) {
-      incoming.push({ path: entity.path, kind: entity.kind, key: entity.key, sha: null, data: null, entityId: entity.id });
+    if (
+      entity.committedBlobSha !== null &&
+      !seen.has(entity.path) &&
+      deps.codecs.forPath(entity.path)
+    ) {
+      incoming.push({
+        path: entity.path,
+        kind: entity.kind,
+        key: entity.key,
+        sha: null,
+        data: null,
+        entityId: entity.id,
+      });
     }
   }
 
@@ -363,7 +430,18 @@ async function applyIncoming(
         updatedBy: "git",
       })
       .returning();
-    if (created) await recordImport(tx, projectId, headSha, created.id, item.kind, item.key, null, theirs, created.version);
+    if (created)
+      await recordImport(
+        tx,
+        projectId,
+        headSha,
+        created.id,
+        item.kind,
+        item.key,
+        null,
+        theirs,
+        created.version,
+      );
     return;
   }
 
@@ -371,8 +449,11 @@ async function applyIncoming(
   const [{ open } = { open: 0 }] = await tx
     .select({ open: sql<number>`count(*)::int` })
     .from(specChanges)
-    .where(and(eq(specChanges.entityId, entity.id), inArray(specChanges.sync, ["pending", "conflict"])));
-  const result = open === 0 ? { ok: true as const, data: theirs } : merge3(entity.committedData, ours, theirs);
+    .where(
+      and(eq(specChanges.entityId, entity.id), inArray(specChanges.sync, ["pending", "conflict"])),
+    );
+  const result =
+    open === 0 ? { ok: true as const, data: theirs } : merge3(entity.committedData, ours, theirs);
 
   if (result.ok) {
     const changed = !sameJson(result.data, ours);
@@ -390,7 +471,17 @@ async function applyIncoming(
       })
       .where(eq(specEntities.id, entity.id));
     if (changed) {
-      await recordImport(tx, projectId, headSha, entity.id, entity.kind, entity.key, ours, result.data, version);
+      await recordImport(
+        tx,
+        projectId,
+        headSha,
+        entity.id,
+        entity.kind,
+        entity.key,
+        ours,
+        result.data,
+        version,
+      );
     }
     return;
   }
@@ -430,7 +521,13 @@ async function applyIncoming(
       .returning({ id: syncConflicts.id });
     conflictId = created?.id ?? "";
   }
-  await publish(tx, { type: "conflict.created", projectId, conflictId, kind: entity.kind, key: entity.key });
+  await publish(tx, {
+    type: "conflict.created",
+    projectId,
+    conflictId,
+    kind: entity.kind,
+    key: entity.key,
+  });
 }
 
 async function recordImport(

@@ -33,7 +33,11 @@ export function createApp(deps: ApiDeps): Hono {
    */
   app.get("/events", async (c) => {
     if (!deps.actorOf(c.req.raw)) return c.text("Non connecté", 401);
-    const ids = z.array(z.uuid()).min(1).max(20).safeParse((c.req.query("projects") ?? "").split(",").filter(Boolean));
+    const ids = z
+      .array(z.uuid())
+      .min(1)
+      .max(20)
+      .safeParse((c.req.query("projects") ?? "").split(",").filter(Boolean));
     if (!ids.success) return c.text("Paramètre projects invalide", 400);
     const lastHeader = c.req.header("last-event-id") ?? c.req.query("lastEventId");
     const lastEventId = Number.isSafeInteger(Number(lastHeader)) ? Number(lastHeader ?? 0) : 0;
@@ -46,7 +50,11 @@ export function createApp(deps: ApiDeps): Hono {
         if (event.type === "entity.changed") {
           if (event.changeId <= sentUpTo) return;
           sentUpTo = event.changeId;
-          await stream.writeSSE({ id: String(event.changeId), event: event.type, data: JSON.stringify(event) });
+          await stream.writeSSE({
+            id: String(event.changeId),
+            event: event.type,
+            data: JSON.stringify(event),
+          });
         } else {
           await stream.writeSSE({ event: event.type, data: JSON.stringify(event) });
         }
@@ -111,14 +119,22 @@ export function createApp(deps: ApiDeps): Hono {
       ref?: string;
       repository?: { name?: string; owner?: { login?: string; name?: string } };
     };
-    const branch = payload.ref?.startsWith("refs/heads/") ? payload.ref.slice("refs/heads/".length) : undefined;
+    const branch = payload.ref?.startsWith("refs/heads/")
+      ? payload.ref.slice("refs/heads/".length)
+      : undefined;
     const owner = payload.repository?.owner?.login ?? payload.repository?.owner?.name;
     const name = payload.repository?.name;
     if (!branch || !owner || !name) return c.body(null, 204);
     const targets = await deps.db
       .select({ id: projects.id })
       .from(projects)
-      .where(and(eq(projects.repoOwner, owner), eq(projects.repoName, name), eq(projects.branch, branch)));
+      .where(
+        and(
+          eq(projects.repoOwner, owner),
+          eq(projects.repoName, name),
+          eq(projects.branch, branch),
+        ),
+      );
     for (const target of targets) await deps.requestSync(target.id, { immediate: true });
     return c.body(null, 204);
   });

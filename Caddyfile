@@ -1,0 +1,20 @@
+# Production sur un VPS : l'écran en fichiers statiques, l'API et le flux SSE derrière le même domaine (HTTP/2).
+{$KOKLO_DOMAIN:localhost} {
+	encode zstd gzip
+	handle /rpc/* {
+		reverse_proxy api:4000
+	}
+	handle /events {
+		reverse_proxy api:4000 {
+			flush_interval -1
+		}
+	}
+	handle /webhooks/* {
+		reverse_proxy api:4000
+	}
+	handle {
+		root * /srv/web
+		try_files {path} /index.html
+		file_server
+	}
+}

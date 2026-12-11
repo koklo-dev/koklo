@@ -2,6 +2,7 @@ import { type Database, projectSync, specChanges, specEntities, syncConflicts } 
 import { and, eq } from "drizzle-orm";
 import type pg from "pg";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { featureCodec } from "../src/codecs.ts";
 import {
   defaultCodecs,
   PermanentGitError,
@@ -12,7 +13,6 @@ import {
   VersionConflictError,
   writeEntity,
 } from "../src/index.ts";
-import { featureCodec } from "../src/codecs.ts";
 import { MemoryGit } from "../src/testing/index.ts";
 import { alice, bob, createProject, feature, freshDatabase } from "./helpers.ts";
 
@@ -35,7 +35,13 @@ afterEach(async () => {
 });
 
 const create = (id: string, author = alice, patch = {}) =>
-  writeEntity(db, codecs, { op: "create", projectId, kind: "feature", author, data: feature(id, patch) });
+  writeEntity(db, codecs, {
+    op: "create",
+    projectId,
+    kind: "feature",
+    author,
+    data: feature(id, patch),
+  });
 
 const update = (id: string, baseVersion: number, patch: Record<string, unknown>, author = alice) =>
   writeEntity(db, codecs, {
@@ -50,7 +56,12 @@ const update = (id: string, baseVersion: number, patch: Record<string, unknown>,
 
 const sync = () => syncProject({ db, codecs, git }, projectId);
 const entity = async (key: string) =>
-  (await db.select().from(specEntities).where(and(eq(specEntities.projectId, projectId), eq(specEntities.key, key))))[0];
+  (
+    await db
+      .select()
+      .from(specEntities)
+      .where(and(eq(specEntities.projectId, projectId), eq(specEntities.key, key)))
+  )[0];
 const fileOf = (key: string, title = `Fonctionnalité ${key}`) =>
   `spec/${featureCodec.pathOf(key, { titre: title })}`;
 
@@ -68,13 +79,21 @@ describe("écriture en base", () => {
     await create("F-001");
     await create("F-002");
     await update("F-001", 1, { titre: "Alice" }, alice);
-    await expect(update("F-001", 1, { titre: "Bob" }, bob)).rejects.toBeInstanceOf(VersionConflictError);
+    await expect(update("F-001", 1, { titre: "Bob" }, bob)).rejects.toBeInstanceOf(
+      VersionConflictError,
+    );
     await expect(update("F-002", 1, { titre: "Bob" }, bob)).resolves.toMatchObject({ version: 2 });
   });
 
   it("refuse une valeur invalide sans rien écrire", async () => {
     await expect(
-      writeEntity(db, codecs, { op: "create", projectId, kind: "feature", author: alice, data: { id: "X" } }),
+      writeEntity(db, codecs, {
+        op: "create",
+        projectId,
+        kind: "feature",
+        author: alice,
+        data: { id: "X" },
+      }),
     ).rejects.toThrow();
     expect(await db.select().from(specChanges)).toHaveLength(0);
   });
@@ -119,14 +138,28 @@ describe("synchronisation groupée", () => {
     await create("F-001");
     await sync();
     expect(git.files().has(fileOf("F-001"))).toBe(true);
-    await writeEntity(db, codecs, { op: "delete", projectId, kind: "feature", key: "F-001", baseVersion: 1, author: alice });
+    await writeEntity(db, codecs, {
+      op: "delete",
+      projectId,
+      kind: "feature",
+      key: "F-001",
+      baseVersion: 1,
+      author: alice,
+    });
     await sync();
     expect(git.files().has(fileOf("F-001"))).toBe(false);
   });
 
   it("créer puis supprimer avant le commit n'écrit rien dans git", async () => {
     await create("F-001");
-    await writeEntity(db, codecs, { op: "delete", projectId, kind: "feature", key: "F-001", baseVersion: 1, author: alice });
+    await writeEntity(db, codecs, {
+      op: "delete",
+      projectId,
+      kind: "feature",
+      key: "F-001",
+      baseVersion: 1,
+      author: alice,
+    });
     const commitsBefore = git.calls.commit;
     expect(await sync()).toMatchObject({ kind: "committed", files: 0 });
     expect(git.calls.commit).toBe(commitsBefore);
@@ -139,10 +172,15 @@ describe("synchronisation groupée", () => {
 
 describe("modifications faites hors de Koklo", () => {
   it("un dépôt existant est importé au premier passage", async () => {
-    const other = new MemoryGit({ "spec/features/F-010-import.md": featureCodec.emit(feature("F-010", { titre: "Import" })) });
+    const other = new MemoryGit({
+      "spec/features/F-010-import.md": featureCodec.emit(feature("F-010", { titre: "Import" })),
+    });
     const otherProject = await createProject(db);
     await syncProject({ db, codecs, git: other }, otherProject);
-    const [row] = await db.select().from(specEntities).where(eq(specEntities.projectId, otherProject));
+    const [row] = await db
+      .select()
+      .from(specEntities)
+      .where(eq(specEntities.projectId, otherProject));
     expect(row).toMatchObject({ key: "F-010", path: "features/F-010-import.md" });
     expect(row?.data).toMatchObject({ titre: "Import" });
   });
@@ -183,10 +221,19 @@ describe("modifications faites hors de Koklo", () => {
     expect(git.files().get(fileOf("F-001"))).toContain("GitHub");
     expect(await readSyncStatus(db, projectId)).toMatchObject({ conflicts: 1, pending: 0 });
 
-    await resolveConflict(db, { projectId, conflictId: conflict?.id ?? "", choice: "ours", author: alice });
+    await resolveConflict(db, {
+      projectId,
+      conflictId: conflict?.id ?? "",
+      choice: "ours",
+      author: alice,
+    });
     await sync();
     expect(git.files().get(fileOf("F-001"))).toContain("Koklo");
-    expect(await readSyncStatus(db, projectId)).toMatchObject({ conflicts: 0, pending: 0, status: "idle" });
+    expect(await readSyncStatus(db, projectId)).toMatchObject({
+      conflicts: 0,
+      pending: 0,
+      status: "idle",
+    });
   });
 
   it("conflit résolu par « garder GitHub »", async () => {
@@ -196,7 +243,12 @@ describe("modifications faites hors de Koklo", () => {
     await update("F-001", 1, { description: "Koklo" });
     await sync();
     const [conflict] = await db.select().from(syncConflicts);
-    await resolveConflict(db, { projectId, conflictId: conflict?.id ?? "", choice: "theirs", author: alice });
+    await resolveConflict(db, {
+      projectId,
+      conflictId: conflict?.id ?? "",
+      choice: "theirs",
+      author: alice,
+    });
     expect((await entity("F-001"))?.data).toMatchObject({ description: "GitHub" });
     const commitsBefore = git.calls.commit;
     expect(await sync()).toEqual({ kind: "idle" });
@@ -229,7 +281,11 @@ describe("pannes et reprise", () => {
     git.failures.push({ op: "commit", error: new TransientGitError("GitHub répond 502") });
     const outcome = await sync();
     expect(outcome).toMatchObject({ kind: "retry", delayMs: 5_000 });
-    expect(await readSyncStatus(db, projectId)).toMatchObject({ status: "retrying", pending: 1, lastError: "GitHub répond 502" });
+    expect(await readSyncStatus(db, projectId)).toMatchObject({
+      status: "retrying",
+      pending: 1,
+      lastError: "GitHub répond 502",
+    });
     expect((await entity("F-001"))?.data).toMatchObject({ titre: "Fonctionnalité F-001" });
     expect((await sync()).kind).toBe("committed");
     expect(await readSyncStatus(db, projectId)).toMatchObject({ status: "idle", lastError: null });
@@ -248,7 +304,10 @@ describe("pannes et reprise", () => {
 
   it("panne durable : synchronisation bloquée, on continue d'écrire", async () => {
     await create("F-001");
-    git.failures.push({ op: "head", error: new PermanentGitError("Application GitHub retirée du dépôt") });
+    git.failures.push({
+      op: "head",
+      error: new PermanentGitError("Application GitHub retirée du dépôt"),
+    });
     expect(await sync()).toMatchObject({ kind: "blocked" });
     expect(await readSyncStatus(db, projectId)).toMatchObject({ status: "blocked" });
     await expect(update("F-001", 1, { titre: "Encore" })).resolves.toMatchObject({ version: 2 });
@@ -267,6 +326,8 @@ describe("pannes et reprise", () => {
     expect(git.calls.commit).toBe(commitsBefore);
     expect(git.headSha).toBe(headBefore);
     const changes = await db.select().from(specChanges);
-    expect(changes.every((change) => change.sync === "committed" && change.commitSha === headBefore)).toBe(true);
+    expect(
+      changes.every((change) => change.sync === "committed" && change.commitSha === headBefore),
+    ).toBe(true);
   });
 });

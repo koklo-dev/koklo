@@ -26,9 +26,15 @@ await boss.work<SyncJob>(
     const { projectId } = job.data;
     const started = Date.now();
     const outcome = await runSync({ db, codecs, gitFor }, projectId);
-    console.log(JSON.stringify({ msg: "sync", projectId, outcome: outcome.kind, ms: Date.now() - started }));
+    console.log(
+      JSON.stringify({ msg: "sync", projectId, outcome: outcome.kind, ms: Date.now() - started }),
+    );
     if (outcome.kind === "retry") {
-      await boss.send(SYNC_QUEUE, { projectId }, { singletonKey: projectId, startAfter: Math.ceil(outcome.delayMs / 1000) });
+      await boss.send(
+        SYNC_QUEUE,
+        { projectId },
+        { singletonKey: projectId, startAfter: Math.ceil(outcome.delayMs / 1000) },
+      );
     } else if (outcome.kind === "committed" && outcome.more) {
       await boss.send(SYNC_QUEUE, { projectId }, { singletonKey: projectId });
     }

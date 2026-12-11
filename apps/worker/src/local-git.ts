@@ -99,10 +99,18 @@ export class LocalGit implements SpecGit {
       await this.#git(["update-index", "--index-info"], `${lines.join("\n")}\n`, env);
       const tree = (await this.#git(["write-tree"], undefined, env)).trim();
       const commit = (
-        await this.#git(["commit-tree", tree, "-p", request.expectedHeadSha, "-F", "-"], request.message)
+        await this.#git(
+          ["commit-tree", tree, "-p", request.expectedHeadSha, "-F", "-"],
+          request.message,
+        )
       ).trim();
       try {
-        await this.#git(["update-ref", `refs/heads/${this.branch}`, commit, request.expectedHeadSha]);
+        await this.#git([
+          "update-ref",
+          `refs/heads/${this.branch}`,
+          commit,
+          request.expectedHeadSha,
+        ]);
       } catch {
         throw new HeadMovedError();
       }

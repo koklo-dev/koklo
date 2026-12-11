@@ -13,7 +13,11 @@ const change = (id: number, key: string, name: string) => ({
 
 describe("message de commit groupé", () => {
   it("résume, trace la plage et crédite chaque auteur une fois", () => {
-    const message = commitMessage(project, [change(4, "F-001", "Alice"), change(9, "F-002", "Bob"), change(12, "F-001", "Alice")]);
+    const message = commitMessage(project, [
+      change(4, "F-001", "Alice"),
+      change(9, "F-002", "Bob"),
+      change(12, "F-001", "Alice"),
+    ]);
     expect(message.split("\n")[0]).toBe("spec: 2 éléments, 3 modifications");
     expect(message).toContain(`Koklo-Changes: ${project}:4-12`);
     expect(message.match(/Co-authored-by/g)).toHaveLength(2);

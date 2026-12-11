@@ -15,14 +15,20 @@ export type GitFactory = (project: Project) => Promise<SpecGit>;
 export function gitFactoryFromEnv(env: NodeJS.ProcessEnv = process.env): GitFactory {
   if (env.GIT_MODE === "local") {
     const root = env.LOCAL_GIT_ROOT ?? join(process.cwd(), ".koklo", "git");
-    return (project) => LocalGit.init(join(root, project.repoOwner, `${project.repoName}.git`), project.branch);
+    return (project) =>
+      LocalGit.init(join(root, project.repoOwner, `${project.repoName}.git`), project.branch);
   }
   const app = githubAppFromEnv(env);
-  if (!app) throw new Error("GitHub App non configurée : GITHUB_APP_ID et GITHUB_APP_PRIVATE_KEY, ou GIT_MODE=local");
+  if (!app)
+    throw new Error(
+      "GitHub App non configurée : GITHUB_APP_ID et GITHUB_APP_PRIVATE_KEY, ou GIT_MODE=local",
+    );
   const provider = createOctokitGitProvider({ ...app, now: () => new Date() });
   return async (project) => {
     if (project.installationId === null) {
-      throw new PermanentGitError("Le projet n'est relié à aucune installation de l'application GitHub.");
+      throw new PermanentGitError(
+        "Le projet n'est relié à aucune installation de l'application GitHub.",
+      );
     }
     const owner = { kind: project.repoOwnerKind, login: project.repoOwner };
     return githubSpecGit({

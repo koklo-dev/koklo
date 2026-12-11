@@ -17,7 +17,12 @@ export type WriteInput = {
   readonly author: Author;
 } & (
   | { readonly op: "create"; readonly data: unknown }
-  | { readonly op: "update"; readonly key: string; readonly baseVersion: number; readonly data: unknown }
+  | {
+      readonly op: "update";
+      readonly key: string;
+      readonly baseVersion: number;
+      readonly data: unknown;
+    }
   | { readonly op: "delete"; readonly key: string; readonly baseVersion: number }
 );
 

@@ -20,7 +20,9 @@ function classify(error: unknown): never {
     throw new TransientGitError(error.message, { cause: error });
   }
   if (error instanceof GitAuthExpiredError) {
-    throw new PermanentGitError("L'accès de l'application GitHub a expiré ou a été retiré.", { cause: error });
+    throw new PermanentGitError("L'accès de l'application GitHub a expiré ou a été retiré.", {
+      cause: error,
+    });
   }
   if (error instanceof GitNotFoundError) {
     throw new PermanentGitError("Dépôt ou branche introuvable sur GitHub.", { cause: error });
@@ -28,7 +30,9 @@ function classify(error: unknown): never {
   if (error instanceof GitConflictError) {
     throw new PermanentGitError(`GitHub refuse l'écriture : ${error.message}`, { cause: error });
   }
-  throw new TransientGitError(error instanceof Error ? error.message : String(error), { cause: error });
+  throw new TransientGitError(error instanceof Error ? error.message : String(error), {
+    cause: error,
+  });
 }
 
 /** Le port de synchronisation branché sur l'application GitHub (jeton d'installation, gardé jusqu'à son expiration). */
@@ -43,7 +47,8 @@ export function githubSpecGit(options: {
   const now = options.now ?? (() => new Date());
   let auth: GitAuth | undefined;
   const authOf = async (): Promise<GitAuth> => {
-    if (auth?.kind === "installation" && Date.parse(auth.expiresAt) - now().getTime() > 60_000) return auth;
+    if (auth?.kind === "installation" && Date.parse(auth.expiresAt) - now().getTime() > 60_000)
+      return auth;
     auth = await provider.authenticate({ installation });
     return auth;
   };
@@ -58,11 +63,17 @@ export function githubSpecGit(options: {
     head: () =>
       call(async (a) => {
         const [last] = await provider.listCommits({ auth: a, repo, ref: branch, limit: 1 });
-        if (!last) throw new GitNotFoundError({ operation: "listCommits", resource: "branch", identifier: branch });
+        if (!last)
+          throw new GitNotFoundError({
+            operation: "listCommits",
+            resource: "branch",
+            identifier: branch,
+          });
         return { sha: last.sha, message: last.message };
       }),
     listFiles: (ref) => call(async (a) => (await provider.listFiles({ auth: a, repo, ref })).files),
-    readFile: (ref, path) => call(async (a) => (await provider.readFile({ auth: a, repo, ref, path })).content),
+    readFile: (ref, path) =>
+      call(async (a) => (await provider.readFile({ auth: a, repo, ref, path })).content),
     commit: (request) =>
       call(async (a) => {
         const commit = await provider.writeCommit({
@@ -73,7 +84,9 @@ export function githubSpecGit(options: {
           message: request.message,
           expectedHeadSha: request.expectedHeadSha,
           files: request.files.map((file) =>
-            file.content === null ? { path: file.path, delete: true as const } : { path: file.path, content: file.content },
+            file.content === null
+              ? { path: file.path, delete: true as const }
+              : { path: file.path, content: file.content },
           ),
         });
         return commit.sha;

@@ -64,7 +64,11 @@ const writeErrors = {
   INVALID: { status: 422, message: "Valeur invalide." },
 } as const;
 
-const written = z.object({ key: z.string(), version: z.number().int(), changeId: z.number().int() });
+const written = z.object({
+  key: z.string(),
+  version: z.number().int(),
+  changeId: z.number().int(),
+});
 
 export const contract = {
   projects: {
@@ -102,7 +106,9 @@ export const contract = {
       .output(written),
     delete: oc
       .errors(writeErrors)
-      .input(projectInput.extend({ kind: z.string(), key: z.string(), baseVersion: z.number().int() }))
+      .input(
+        projectInput.extend({ kind: z.string(), key: z.string(), baseVersion: z.number().int() }),
+      )
       .output(written),
   },
   sync: {

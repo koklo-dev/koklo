@@ -10,12 +10,15 @@ export async function runSync(
 ): Promise<SyncOutcome> {
   const [project] = await deps.db.select().from(projects).where(eq(projects.id, projectId));
   if (!project) return { kind: "idle" };
-  let git;
+  let git: Awaited<ReturnType<GitFactory>>;
   try {
     git = await deps.gitFor(project);
   } catch (error) {
     const failing = {
-      head: () => Promise.reject(error instanceof PermanentGitError ? error : new PermanentGitError(String(error))),
+      head: () =>
+        Promise.reject(
+          error instanceof PermanentGitError ? error : new PermanentGitError(String(error)),
+        ),
       listFiles: () => Promise.reject(error),
       readFile: () => Promise.reject(error),
       commit: () => Promise.reject(error),
