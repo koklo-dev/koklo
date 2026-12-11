@@ -1,0 +1,15 @@
+{
+  "extends": "@koklo/config/tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": [
+      "node"
+    ],
+    "erasableSyntaxOnly": true
+  },
+  "include": [
+    "src",
+    "test",
+    "*.ts"
+  ]
+}

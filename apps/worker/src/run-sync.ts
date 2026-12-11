@@ -1,0 +1,26 @@
+import { type Database, projects } from "@koklo/db";
+import { type CodecRegistry, PermanentGitError, type SyncOutcome, syncProject } from "@koklo/sync";
+import { eq } from "drizzle-orm";
+import type { GitFactory } from "./git-factory.ts";
+
+/** Une tâche de synchronisation : construit le port git du projet puis synchronise. */
+export async function runSync(
+  deps: { db: Database; codecs: CodecRegistry; gitFor: GitFactory },
+  projectId: string,
+): Promise<SyncOutcome> {
+  const [project] = await deps.db.select().from(projects).where(eq(projects.id, projectId));
+  if (!project) return { kind: "idle" };
+  let git;
+  try {
+    git = await deps.gitFor(project);
+  } catch (error) {
+    const failing = {
+      head: () => Promise.reject(error instanceof PermanentGitError ? error : new PermanentGitError(String(error))),
+      listFiles: () => Promise.reject(error),
+      readFile: () => Promise.reject(error),
+      commit: () => Promise.reject(error),
+    };
+    return syncProject({ db: deps.db, codecs: deps.codecs, git: failing }, projectId);
+  }
+  return syncProject({ db: deps.db, codecs: deps.codecs, git }, projectId);
+}

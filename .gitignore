@@ -12,3 +12,4 @@ test-results/
 .worktrees/
 playwright-report/
 .vitest/
+.koklo/

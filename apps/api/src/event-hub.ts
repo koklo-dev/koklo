@@ -11,10 +11,14 @@ export class EventHub {
   readonly #listeners = new Map<string, Set<Listener>>();
   #client: pg.Client | undefined;
 
-  constructor(private readonly databaseUrl: string) {}
+  readonly #databaseUrl: string;
+
+  constructor(databaseUrl: string) {
+    this.#databaseUrl = databaseUrl;
+  }
 
   async start(): Promise<void> {
-    const client = new pg.Client({ connectionString: this.databaseUrl });
+    const client = new pg.Client({ connectionString: this.#databaseUrl });
     await client.connect();
     client.on("notification", (message) => {
       if (message.channel !== EVENTS_CHANNEL || !message.payload) return;

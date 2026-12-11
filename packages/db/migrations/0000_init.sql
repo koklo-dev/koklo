@@ -15,6 +15,7 @@ CREATE TABLE "projects" (
 	"organization_id" text NOT NULL,
 	"name" text NOT NULL,
 	"repo_owner" text NOT NULL,
+	"repo_owner_kind" text DEFAULT 'organization' NOT NULL,
 	"repo_name" text NOT NULL,
 	"branch" text DEFAULT 'main' NOT NULL,
 	"spec_path" text,

@@ -1,5 +1,5 @@
 {
-  "id": "9620b0bc-5534-4ca3-ab1d-ae89f2938b18",
+  "id": "b94c4dba-248c-4cd9-ae39-5b1590613455",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -117,6 +117,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "repo_owner_kind": {
+          "name": "repo_owner_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'organization'"
         },
         "repo_name": {
           "name": "repo_name",

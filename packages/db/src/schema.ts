@@ -21,6 +21,9 @@ export const projects = pgTable("projects", {
   organizationId: text("organization_id").notNull(),
   name: text("name").notNull(),
   repoOwner: text("repo_owner").notNull(),
+  repoOwnerKind: text("repo_owner_kind", { enum: ["organization", "user"] })
+    .notNull()
+    .default("organization"),
   repoName: text("repo_name").notNull(),
   branch: text("branch").notNull().default("main"),
   /** Dossier de la spec dans le dépôt (`null` : racine). */

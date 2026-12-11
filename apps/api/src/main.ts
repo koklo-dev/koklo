@@ -31,7 +31,12 @@ const app = createApp({
       { projectId },
       { singletonKey: projectId, startAfter: options?.immediate ? 0 : SYNC_DEBOUNCE_SECONDS },
     );
-    return id !== null;
+    if (id !== null) return true;
+    // Une tâche attend déjà (regroupement en cours ou nouvel essai planifié) : on l'avance si c'est demandé.
+    if (options?.immediate) {
+      await boss.update(SYNC_QUEUE, undefined, { singletonKey: projectId, startAfter: new Date() }).catch(() => undefined);
+    }
+    return true;
   },
 });
 
