@@ -1,7 +1,7 @@
 name: CI
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
 jobs:
   check:
@@ -31,3 +31,18 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
+  # Les images du déploiement (Dockerfile, une cible par composant) se construisent : vérifié avant la fusion.
+  images:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        component: [api, worker, web]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: ${{ matrix.component }}
+          push: false
+          cache-from: type=gha,scope=${{ matrix.component }}

@@ -1,0 +1,43 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/josias-koffi/infra/main/schema/manifest.v1.json
+# Déploiement de Koklo par josias-koffi/infra. Guide : docs/guides/deploy-an-app.md (infra).
+#   staging    : chaque push sur develop
+#   production : chaque release publiée par release-please sur main (deploy: release)
+#
+# Même nom de projet (koklo), mêmes domaines et mêmes secrets que l'ancien Koklo (koklo-legacy-2) :
+# web, api et worker remplacent ses services. Sa base Prisma reste en place sous la clé `db`, que plus
+# rien n'utilise (le déploiement refuse de supprimer une base) : elle servira à la reprise des données.
+apiVersion: deploy/v1
+name: koklo
+server: vps20
+# GitHub refuse les secrets nommés GITHUB_* : ils sont saisis sous ces noms et remis sous leur nom par `vars`.
+secrets: [OAUTH_GITHUB_CLIENT_ID, OAUTH_GITHUB_CLIENT_SECRET, GH_APP_ID, GH_APP_PRIVATE_KEY, GH_WEBHOOK_SECRET]
+optionalSecrets: [GH_APP_CLIENT_ID, GH_APP_CLIENT_SECRET, GH_APP_SLUG, SENTRY_DSN]
+generate: [BETTER_AUTH_SECRET, KOKLO_ENCRYPTION_KEY]
+lockedSecrets: [BETTER_AUTH_SECRET, KOKLO_ENCRYPTION_KEY]     # sessions signées, clés d'IA chiffrées
+vars: { LOG_LEVEL: info, PUBLIC_URL: 'https://${domains.app}', GIT_MODE: github }
+
+apps:
+  # L'écran et l'API partagent l'origine (cookies de session) : l'API prend ses préfixes sur le domaine de l'écran.
+  web: { image: ghcr.io/koklo-dev/koklo/web, registry: ghcr, port: 3000, domain: app,
+         resources: { cpus: 0.25, memory: 128m } }
+  api: { image: ghcr.io/koklo-dev/koklo/api, registry: ghcr, port: 4000, domain: app,
+         paths: [/api, /rpc, /events, /webhooks], healthcheck: /api/config,
+         uses: [core, files, mail], resources: { cpus: 1, memory: 1g },
+         vars: { PORT: '4000',
+                 GITHUB_CLIENT_ID: '${secrets.OAUTH_GITHUB_CLIENT_ID}', GITHUB_CLIENT_SECRET: '${secrets.OAUTH_GITHUB_CLIENT_SECRET}',
+                 GITHUB_APP_ID: '${secrets.GH_APP_ID}', GITHUB_APP_SLUG: '${secrets.GH_APP_SLUG}',
+                 GITHUB_APP_PRIVATE_KEY: '${secrets.GH_APP_PRIVATE_KEY}', GITHUB_WEBHOOK_SECRET: '${secrets.GH_WEBHOOK_SECRET}',
+                 GITHUB_APP_CLIENT_ID: '${secrets.GH_APP_CLIENT_ID}', GITHUB_APP_CLIENT_SECRET: '${secrets.GH_APP_CLIENT_SECRET}' } }
+workers:
+  worker: { image: ghcr.io/koklo-dev/koklo/worker, registry: ghcr, uses: [core], resources: { cpus: 0.5, memory: 512m },
+            vars: { GITHUB_APP_ID: '${secrets.GH_APP_ID}', GITHUB_APP_PRIVATE_KEY: '${secrets.GH_APP_PRIVATE_KEY}' } }
+databases:
+  core: { type: postgres, version: 17-alpine, database: koklo, user: koklo, envPrefix: DATABASE }   # la base de Koklo (Drizzle)
+  db: { type: postgres, version: 17-alpine, database: koklo, user: koklo, envPrefix: LEGACY_DATABASE }   # ancien Koklo (Prisma), lecture seule à terme
+buckets:
+  files: {}                       # R2, juridiction UE (repris de l'ancien Koklo)
+mail: {}                          # domaine d'envoi koklo.dev (zones/zones.yaml d'infra)
+
+environments:
+  staging:    { branch: develop, domains: { app: app-staging.koklo.dev }, vars: { APP_ENV: staging } }
+  production: { branch: main, deploy: release, domains: { app: app.koklo.dev }, vars: { APP_ENV: production } }

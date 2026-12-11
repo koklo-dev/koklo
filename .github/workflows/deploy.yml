@@ -1,0 +1,83 @@
+# Déploiement de Koklo par josias-koffi/infra (copié de infra/templates/app-deploy.yml).
+# Aucune règle ici : quelle branche déploie quel environnement vient de .deploy/manifest.yaml.
+#   push sur develop                       → staging (deploy: auto)
+#   push sur main                          → release-please tient à jour la PR de release
+#   fusion de la PR de release sur main    → tag vX.Y.Z, release GitHub, production (deploy: release)
+#   Run workflow sur main + image_tag      → retour arrière sur une release précédente (v0.3.0)
+# Les versions déployées de chaque environnement : issue « Versions déployées » du repo infra.
+#
+# Secret du repo : INFRA_DEPLOY_TOKEN (scripts/onboard-app.sh, dans infra)
+# Secrets d'app  : ceux du manifest, dans les environnements koklo-staging / koklo-production d'infra
+name: Deploy
+
+on:
+  push:
+    branches: [develop, main]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environnement (vide = celui de cette branche)
+        required: false
+      image_tag:
+        description: Tag d'image existant à déployer (promotion, retour arrière) ; vide = construit ce commit
+        required: false
+      plan_only:
+        description: Afficher le plan seulement
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  release:
+    uses: josias-koffi/infra/.github/workflows/release.yml@main
+    permissions:
+      contents: write
+      pull-requests: write
+
+  resolve:
+    needs: release
+    uses: josias-koffi/infra/.github/workflows/resolve.yml@main
+    with:
+      environment: ${{ inputs.environment }}
+      image_tag: ${{ inputs.image_tag }}
+      release_tag: ${{ needs.release.outputs.tag_name }}
+
+  build:
+    needs: resolve
+    if: needs.resolve.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        component: [api, worker, web]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # Une cible du Dockerfile par composant du manifest ; aucune URL d'environnement au build.
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: ${{ matrix.component }}
+          push: true
+          tags: ghcr.io/${{ github.repository_owner }}/koklo/${{ matrix.component }}:${{ needs.resolve.outputs.image_tag }}
+          cache-from: type=gha,scope=${{ matrix.component }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.component }}
+
+  deploy:
+    needs: [resolve, build]
+    if: ${{ !failure() && !cancelled() && needs.resolve.outputs.deploy == 'true' }}
+    uses: josias-koffi/infra/.github/workflows/dispatch-deploy.yml@main
+    with:
+      environment: ${{ needs.resolve.outputs.environment }}
+      image_tag: ${{ needs.resolve.outputs.image_tag }}
+      version: ${{ needs.resolve.outputs.version }}
+      plan_only: ${{ inputs.plan_only == true }}
+    secrets:
+      INFRA_DEPLOY_TOKEN: ${{ secrets.INFRA_DEPLOY_TOKEN }}

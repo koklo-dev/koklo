@@ -1,0 +1,14 @@
+# Image web (Dockerfile, cible web) : l'écran en fichiers statiques, toute route inconnue renvoie index.html.
+{
+	admin off
+	auto_https off
+}
+
+:3000 {
+	encode zstd gzip
+	root * /srv
+	@assets path /assets/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+	try_files {path} /index.html
+	file_server
+}
