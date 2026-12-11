@@ -1,0 +1,134 @@
+import {
+  createDatabase,
+  createPool,
+  type Database,
+  members,
+  organizations,
+  runMigrations,
+  users,
+} from "@koklo/db";
+import { createTokenCipher } from "@koklo/github";
+import { defaultCodecs } from "@koklo/sync";
+import { sql } from "drizzle-orm";
+import pg from "pg";
+import { createApp } from "../src/app.ts";
+import { createAuth, type Mailer } from "../src/auth.ts";
+import type { ApiConfig } from "../src/config.ts";
+import type { Actor, ApiDeps } from "../src/deps.ts";
+import type { EventHub } from "../src/event-hub.ts";
+import type { GithubAccess } from "../src/github-app.ts";
+import { sessionActorOf } from "../src/session.ts";
+
+/** Base propre aux tests de l'API (les tests de synchronisation ont la leur : turbo les lance en parallèle). */
+const BASE_URL = process.env.TEST_DATABASE_URL ?? "postgres://postgres@localhost:5432/koklo_test";
+export const TEST_URL = BASE_URL.replace(/\/[^/?]+(\?|$)/, "/koklo_test_api$1");
+
+async function ensureDatabase() {
+  const admin = new pg.Client({
+    connectionString: BASE_URL.replace(/\/[^/?]+(\?|$)/, "/postgres$1"),
+  });
+  await admin.connect();
+  const { rowCount } = await admin.query(
+    "select 1 from pg_database where datname = 'koklo_test_api'",
+  );
+  if (!rowCount) await admin.query("create database koklo_test_api");
+  await admin.end();
+}
+
+export async function freshDatabase(): Promise<{ db: Database; pool: pg.Pool }> {
+  await ensureDatabase();
+  const pool = createPool(TEST_URL);
+  const db = createDatabase(pool);
+  await db.execute(sql`drop schema if exists public cascade`);
+  await db.execute(sql`drop schema if exists drizzle cascade`);
+  await db.execute(sql`create schema public`);
+  await runMigrations(db);
+  return { db, pool };
+}
+
+export const SECRET = "secret-de-test-assez-long-pour-better-auth-0123456789";
+export const PUBLIC_URL = "http://koklo.test";
+
+export const cipher = createTokenCipher(Buffer.alloc(32, 7));
+
+/** Faux hub : aucun LISTEN dans ces tests. */
+const hub = { subscribe: () => () => undefined } as unknown as EventHub;
+
+export async function seedMember(
+  db: Database,
+  user: { id: string; name: string },
+  organization: { id: string; role: string } | null,
+) {
+  await db
+    .insert(users)
+    .values({ id: user.id, name: user.name, email: `${user.id}@example.com` })
+    .onConflictDoNothing();
+  if (!organization) return;
+  await db
+    .insert(organizations)
+    .values({ id: organization.id, name: organization.id, slug: organization.id })
+    .onConflictDoNothing();
+  await db.insert(members).values({
+    id: `${organization.id}-${user.id}`,
+    organizationId: organization.id,
+    userId: user.id,
+    role: organization.role,
+  });
+}
+
+export type Harness = {
+  app: ReturnType<typeof createApp>;
+  mail: { to: string; text: string }[];
+  synced: string[];
+};
+
+/**
+ * L'application complète, avec la vraie authentification (Better Auth sur la base de test). `as` remplace la
+ * session par une identité fixe, pour les tests de droits.
+ */
+export function harness(
+  db: Database,
+  options: {
+    as?: (request: Request) => Actor | undefined;
+    github?: GithubAccess;
+    gitMode?: "github" | "local";
+    withCipher?: boolean;
+  } = {},
+): Harness {
+  const mail: Harness["mail"] = [];
+  const synced: string[] = [];
+  const mailer: Mailer = {
+    enabled: true,
+    send: async ({ to, text }) => {
+      mail.push({ to, text });
+    },
+  };
+  const config = {
+    publicUrl: PUBLIC_URL,
+    authSecret: SECRET,
+    githubLogin: undefined,
+  } as unknown as ApiConfig;
+  const auth = createAuth(config, db, mailer);
+  const fromSession = sessionActorOf(auth, db);
+  const deps: ApiDeps = {
+    db,
+    codecs: defaultCodecs(),
+    hub,
+    webhookSecret: undefined,
+    requestSync: async (projectId) => {
+      synced.push(projectId);
+      return true;
+    },
+    actorOf: async (request) => (options.as ? options.as(request) : fromSession(request)),
+    cipher: options.withCipher === false ? null : cipher,
+    gitMode: options.gitMode ?? "local",
+    github: options.github,
+  };
+  const app = createApp(deps, {
+    authHandler: (request) => auth.handler(request),
+    authSecret: SECRET,
+    publicUrl: PUBLIC_URL,
+    loginMethods: { github: false, magicLink: true },
+  });
+  return { app, mail, synced };
+}

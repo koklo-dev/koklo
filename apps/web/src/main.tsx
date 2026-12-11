@@ -12,7 +12,7 @@ import {
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { z } from "zod";
-import { Desktop } from "./os/Desktop.tsx";
+import { Gate } from "./account/Gate.tsx";
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: false } },
@@ -28,8 +28,10 @@ const desktopRoute = createRoute({
     p: z.string().optional(),
     w: z.string().optional(),
     f: z.string().optional(),
+    /** Résultat du retour de GitHub après l'installation de l'application. */
+    github: z.string().optional(),
   }),
-  component: Desktop,
+  component: Gate,
 });
 
 const router = createRouter({ routeTree: rootRoute.addChildren([desktopRoute]) });

@@ -9,6 +9,7 @@ export default defineConfig({
     port: 5173,
     proxy: {
       "/rpc": api,
+      "/api": api,
       "/events": { target: api, changeOrigin: true },
     },
   },

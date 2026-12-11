@@ -1,5 +1,15 @@
-import { contract } from "@koklo/contract";
-import { projectSync, projects, specChanges, specEntities, syncConflicts } from "@koklo/db";
+import { contract, type Role } from "@koklo/contract";
+import {
+  githubInstallations,
+  members,
+  organizations,
+  projectSync,
+  projects,
+  specChanges,
+  specEntities,
+  syncConflicts,
+  verifications,
+} from "@koklo/db";
 import {
   ConflictNotFoundError,
   EntityExistsError,
@@ -14,8 +24,17 @@ import {
 import { implement, ORPCError } from "@orpc/server";
 import { and, asc, desc, eq, inArray, isNull, max } from "drizzle-orm";
 import type { Actor, ApiDeps } from "./deps.ts";
+import { createStateSigner } from "./github-app.ts";
+import {
+  InvalidCredentialError,
+  listCredentials,
+  removeCredential,
+  setCredential,
+} from "./llm-credentials.ts";
+import { MANAGER_ROLES, SPEC_WRITE_ROLES, STAFF_ROLES } from "./roles.ts";
 
-type Context = { deps: ApiDeps; actor: Actor | undefined };
+type Context = { deps: ApiDeps; actor: Actor | undefined; authSecret: string };
+type Member = Actor & { organizationId: string; role: Role };
 
 const os = implement(contract).$context<Context>();
 
@@ -24,14 +43,46 @@ const authed = os.use(({ context, next }) => {
   return next({ context: { actor: context.actor } });
 });
 
-async function projectOf(deps: ApiDeps, projectId: string) {
-  const [project] = await deps.db.select().from(projects).where(eq(projects.id, projectId));
+/** Membre d'une organisation, avec un rôle d'équipe (le client aura sa propre vue, à l'état commité). */
+const member = authed.use(({ context, next }) => {
+  const { actor } = context;
+  if (!actor.organizationId || !actor.role) {
+    throw new ORPCError("FORBIDDEN", { message: "Créez ou rejoignez une organisation." });
+  }
+  if (!STAFF_ROLES.includes(actor.role)) throw new ORPCError("FORBIDDEN");
+  return next({ context: { actor: actor as Member } });
+});
+
+function requireRole(actor: Member, roles: readonly Role[]) {
+  if (!roles.includes(actor.role)) {
+    throw new ORPCError("FORBIDDEN", {
+      message: roles === MANAGER_ROLES ? "Réservé au propriétaire et aux admins." : undefined,
+    });
+  }
+}
+
+/** Le projet, s'il appartient à l'organisation active ; sinon introuvable (on ne dit pas qu'il existe ailleurs). */
+async function projectOf(deps: ApiDeps, actor: Member, projectId: string) {
+  const [project] = await deps.db
+    .select()
+    .from(projects)
+    .where(and(eq(projects.id, projectId), eq(projects.organizationId, actor.organizationId)));
   if (!project) throw new ORPCError("NOT_FOUND", { message: "Projet introuvable." });
   return project;
 }
 
-async function write(context: Context & { actor: Actor }, input: WriteInput, errors: WriteErrors) {
-  const { deps } = context;
+const projectView = (row: typeof projects.$inferSelect) => ({
+  id: row.id,
+  name: row.name,
+  repoOwner: row.repoOwner,
+  repoName: row.repoName,
+  branch: row.branch,
+});
+
+async function write(context: Context & { actor: Member }, input: WriteInput, errors: WriteErrors) {
+  const { deps, actor } = context;
+  requireRole(actor, SPEC_WRITE_ROLES);
+  await projectOf(deps, actor, input.projectId);
   if (!deps.codecs.has(input.kind))
     throw errors.INVALID({ message: `Genre inconnu : ${input.kind}` });
   try {
@@ -58,38 +109,142 @@ type WriteErrors = {
 };
 
 export const router = os.router({
-  projects: {
-    list: authed.projects.list.handler(async ({ context }) => {
-      const rows = await context.deps.db.select().from(projects).orderBy(asc(projects.createdAt));
-      return rows.map(({ id, name, repoOwner, repoName, branch }) => ({
-        id,
-        name,
-        repoOwner,
-        repoName,
-        branch,
-      }));
-    }),
-    create: authed.projects.create.handler(async ({ context, input }) => {
-      const [row] = await context.deps.db
-        .insert(projects)
-        .values({ ...input, organizationId: "default" })
-        .returning();
-      if (!row) throw new ORPCError("INTERNAL_SERVER_ERROR");
-      await context.deps.db.insert(projectSync).values({ projectId: row.id }).onConflictDoNothing();
-      await context.deps.requestSync(row.id, { immediate: true });
+  me: {
+    get: authed.me.get.handler(async ({ context }) => {
+      const { actor, deps } = context;
+      const rows = await deps.db
+        .select({
+          id: organizations.id,
+          name: organizations.name,
+          slug: organizations.slug,
+          role: members.role,
+        })
+        .from(members)
+        .innerJoin(organizations, eq(organizations.id, members.organizationId))
+        .where(eq(members.userId, actor.id))
+        .orderBy(asc(organizations.name));
       return {
-        id: row.id,
-        name: row.name,
-        repoOwner: row.repoOwner,
-        repoName: row.repoName,
-        branch: row.branch,
+        user: { id: actor.id, name: actor.name, email: actor.email, image: actor.image },
+        organizations: rows.map((row) => ({ ...row, role: row.role as Role })),
+        activeOrganizationId: actor.organizationId,
       };
     }),
   },
+  settings: {
+    llm: {
+      list: member.settings.llm.list.handler(({ context }) =>
+        listCredentials(context.deps.db, context.actor.organizationId),
+      ),
+      set: member.settings.llm.set.handler(async ({ context, input, errors }) => {
+        requireRole(context.actor, MANAGER_ROLES);
+        const { cipher, db, gitMode } = context.deps;
+        if (!cipher) throw errors.ENCRYPTION_UNAVAILABLE();
+        try {
+          return await setCredential(db, cipher, {
+            ...input,
+            organizationId: context.actor.organizationId,
+            userId: context.actor.id,
+            allowInsecureBaseUrl: gitMode === "local",
+          });
+        } catch (error) {
+          if (error instanceof InvalidCredentialError)
+            throw errors.INVALID({ message: error.message });
+          throw error;
+        }
+      }),
+      remove: member.settings.llm.remove.handler(async ({ context, input }) => {
+        requireRole(context.actor, MANAGER_ROLES);
+        await removeCredential(context.deps.db, context.actor.organizationId, input.provider);
+        return { ok: true as const };
+      }),
+    },
+  },
+  github: {
+    status: member.github.status.handler(async ({ context }) => {
+      const rows = await context.deps.db
+        .select()
+        .from(githubInstallations)
+        .where(
+          and(
+            eq(githubInstallations.organizationId, context.actor.organizationId),
+            isNull(githubInstallations.suspendedAt),
+          ),
+        )
+        .orderBy(asc(githubInstallations.accountLogin));
+      return {
+        mode: context.deps.gitMode,
+        configured: context.deps.github !== undefined,
+        installations: rows.map((row) => ({
+          installationId: row.installationId,
+          accountLogin: row.accountLogin,
+          accountType: row.accountType,
+        })),
+      };
+    }),
+    installUrl: member.github.installUrl.handler(async ({ context, errors }) => {
+      requireRole(context.actor, MANAGER_ROLES);
+      const { github, db } = context.deps;
+      if (!github) throw errors.NOT_CONFIGURED();
+      const claim = createStateSigner(context.authSecret).issue({
+        userId: context.actor.id,
+        organizationId: context.actor.organizationId,
+      });
+      // Usage unique : le retour de GitHub consomme cette ligne.
+      await db.insert(verifications).values({
+        id: claim.nonce,
+        identifier: "github-install",
+        value: `${claim.userId}:${claim.organizationId}`,
+        expiresAt: new Date(claim.exp),
+      });
+      return { url: github.installUrl(claim.state) };
+    }),
+    repos: member.github.repos.handler(async ({ context, input, errors }) => {
+      const { github } = context.deps;
+      const installation = await installationOf(context.deps, context.actor, input.installationId);
+      if (!installation || !github) throw errors.NOT_FOUND();
+      return github.listRepos(input.installationId);
+    }),
+  },
+  projects: {
+    list: member.projects.list.handler(async ({ context }) => {
+      const rows = await context.deps.db
+        .select()
+        .from(projects)
+        .where(eq(projects.organizationId, context.actor.organizationId))
+        .orderBy(asc(projects.createdAt));
+      return rows.map(projectView);
+    }),
+    create: member.projects.create.handler(async ({ context, input, errors }) => {
+      const { deps, actor } = context;
+      requireRole(actor, MANAGER_ROLES);
+      if (deps.gitMode === "github") {
+        const installation =
+          input.installationId === null
+            ? undefined
+            : await installationOf(deps, actor, input.installationId);
+        if (!installation || !deps.github) throw errors.INSTALLATION_REQUIRED();
+        const repos = await deps.github.listRepos(installation.installationId);
+        const repo = repos.find(
+          (candidate) =>
+            candidate.owner.toLowerCase() === input.repoOwner.toLowerCase() &&
+            candidate.name.toLowerCase() === input.repoName.toLowerCase(),
+        );
+        if (!repo) throw errors.INSTALLATION_REQUIRED();
+      }
+      const [row] = await deps.db
+        .insert(projects)
+        .values({ ...input, organizationId: actor.organizationId })
+        .returning();
+      if (!row) throw new ORPCError("INTERNAL_SERVER_ERROR");
+      await deps.db.insert(projectSync).values({ projectId: row.id }).onConflictDoNothing();
+      await deps.requestSync(row.id, { immediate: true });
+      return projectView(row);
+    }),
+  },
   spec: {
-    list: authed.spec.list.handler(async ({ context, input }) => {
+    list: member.spec.list.handler(async ({ context, input }) => {
       const { db } = context.deps;
-      await projectOf(context.deps, input.projectId);
+      await projectOf(context.deps, context.actor, input.projectId);
       // Le numéro de la dernière modification est lu AVANT les éléments : le flux SSE reprendra à partir de lui,
       // donc rien de ce qui arrive entre les deux lectures n'est perdu (au pire reçu deux fois, ce qui est sans effet).
       const [last] = await db
@@ -139,7 +294,7 @@ export const router = os.router({
         })),
       };
     }),
-    create: authed.spec.create.handler(({ context, input, errors }) =>
+    create: member.spec.create.handler(({ context, input, errors }) =>
       write(
         context,
         {
@@ -152,7 +307,7 @@ export const router = os.router({
         errors,
       ),
     ),
-    update: authed.spec.update.handler(({ context, input, errors }) =>
+    update: member.spec.update.handler(({ context, input, errors }) =>
       write(
         context,
         {
@@ -167,7 +322,7 @@ export const router = os.router({
         errors,
       ),
     ),
-    delete: authed.spec.delete.handler(({ context, input, errors }) =>
+    delete: member.spec.delete.handler(({ context, input, errors }) =>
       write(
         context,
         {
@@ -183,8 +338,8 @@ export const router = os.router({
     ),
   },
   sync: {
-    status: authed.sync.status.handler(async ({ context, input }) => {
-      const project = await projectOf(context.deps, input.projectId);
+    status: member.sync.status.handler(async ({ context, input }) => {
+      const project = await projectOf(context.deps, context.actor, input.projectId);
       const {
         type: _type,
         projectId: _id,
@@ -195,13 +350,13 @@ export const router = os.router({
         repo: { owner: project.repoOwner, name: project.repoName, branch: project.branch },
       };
     }),
-    retry: authed.sync.retry.handler(async ({ context, input }) => {
-      await projectOf(context.deps, input.projectId);
+    retry: member.sync.retry.handler(async ({ context, input }) => {
+      await projectOf(context.deps, context.actor, input.projectId);
       return { queued: await context.deps.requestSync(input.projectId, { immediate: true }) };
     }),
   },
   conflicts: {
-    list: authed.conflicts.list.handler(async ({ context, input }) => {
+    list: member.conflicts.list.handler(async ({ context, input }) => {
       const rows = await context.deps.db
         .select({ conflict: syncConflicts, kind: specEntities.kind, key: specEntities.key })
         .from(syncConflicts)
@@ -219,7 +374,9 @@ export const router = os.router({
         createdAt: conflict.createdAt.toISOString(),
       }));
     }),
-    resolve: authed.conflicts.resolve.handler(async ({ context, input, errors }) => {
+    resolve: member.conflicts.resolve.handler(async ({ context, input, errors }) => {
+      requireRole(context.actor, SPEC_WRITE_ROLES);
+      await projectOf(context.deps, context.actor, input.projectId);
       try {
         await resolveConflict(context.deps.db, { ...input, author: context.actor });
       } catch (error) {
@@ -231,5 +388,19 @@ export const router = os.router({
     }),
   },
 });
+
+async function installationOf(deps: ApiDeps, actor: Member, installationId: number) {
+  const [row] = await deps.db
+    .select()
+    .from(githubInstallations)
+    .where(
+      and(
+        eq(githubInstallations.organizationId, actor.organizationId),
+        eq(githubInstallations.installationId, installationId),
+        isNull(githubInstallations.suspendedAt),
+      ),
+    );
+  return row;
+}
 
 export type Router = typeof router;

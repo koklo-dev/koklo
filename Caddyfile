@@ -9,6 +9,9 @@
 			flush_interval -1
 		}
 	}
+	handle /api/* {
+		reverse_proxy api:4000
+	}
 	handle /webhooks/* {
 		reverse_proxy api:4000
 	}

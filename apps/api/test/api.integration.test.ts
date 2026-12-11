@@ -1,0 +1,304 @@
+import type { contract, Role } from "@koklo/contract";
+import { type Database, githubInstallations, llmCredentials } from "@koklo/db";
+import { llmCredentialAad } from "@koklo/llm";
+import { createORPCClient, ORPCError } from "@orpc/client";
+import { RPCLink } from "@orpc/client/fetch";
+import type { ContractRouterClient } from "@orpc/contract";
+import type pg from "pg";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import type { Actor } from "../src/deps.ts";
+import type { GithubAccess } from "../src/github-app.ts";
+import { cipher, freshDatabase, type Harness, harness, PUBLIC_URL, seedMember } from "./helpers.ts";
+
+type Client = ContractRouterClient<typeof contract>;
+
+let db: Database;
+let pool: pg.Pool;
+
+function clientOf(h: Harness, headers: Record<string, string> = {}): Client {
+  return createORPCClient(
+    new RPCLink({
+      url: `${PUBLIC_URL}/rpc`,
+      headers,
+      fetch: async (request) => h.app.fetch(request as Request),
+    }),
+  );
+}
+
+/** Identité fixe choisie par l'en-tête `x-test-user` (les tests de droits ne passent pas par la connexion). */
+const people: Record<string, Actor> = {};
+function person(id: string, organizationId: string | null, role: Role | null): Actor {
+  const actor = { id, name: id, email: `${id}@example.com`, image: null, organizationId, role };
+  people[id] = actor;
+  return actor;
+}
+const byHeader = (request: Request) => people[request.headers.get("x-test-user") ?? ""];
+
+async function codeOf(promise: Promise<unknown>): Promise<string> {
+  try {
+    await promise;
+    return "OK";
+  } catch (error) {
+    if (error instanceof ORPCError) return error.code;
+    throw error;
+  }
+}
+
+beforeEach(async () => {
+  await pool?.end();
+  ({ db, pool } = await freshDatabase());
+});
+
+afterAll(async () => {
+  await pool?.end();
+});
+
+describe("connexion (Better Auth)", () => {
+  it("lien par e-mail, session en cookie, création d'une organisation dont on est propriétaire", async () => {
+    const h = harness(db);
+    const sent = await h.app.fetch(
+      new Request(`${PUBLIC_URL}/api/auth/sign-in/magic-link`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: PUBLIC_URL },
+        body: JSON.stringify({ email: "jo@example.com", name: "Jo", callbackURL: "/" }),
+      }),
+    );
+    expect(sent.status).toBe(200);
+    const link = h.mail[0]?.text.match(/https?:\/\/\S+/)?.[0];
+    expect(link).toBeDefined();
+
+    const verified = await h.app.fetch(new Request(link as string, { redirect: "manual" }));
+    expect(verified.status).toBe(302);
+    const cookie = verified.headers
+      .getSetCookie()
+      .map((value) => value.split(";")[0])
+      .join("; ");
+    expect(cookie).toContain("session_token");
+
+    const client = clientOf(h, { cookie });
+    const me = await client.me.get();
+    expect(me.user.email).toBe("jo@example.com");
+    expect(me.organizations).toEqual([]);
+    expect(await codeOf(client.projects.list())).toBe("FORBIDDEN");
+
+    const created = await h.app.fetch(
+      new Request(`${PUBLIC_URL}/api/auth/organization/create`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: PUBLIC_URL, cookie },
+        body: JSON.stringify({ name: "Atelier Jo", slug: "atelier-jo" }),
+      }),
+    );
+    expect(created.status).toBe(200);
+    const after = await client.me.get();
+    expect(after.organizations).toEqual([
+      expect.objectContaining({ name: "Atelier Jo", role: "owner" }),
+    ]);
+    expect(after.activeOrganizationId).toBe(after.organizations[0]?.id);
+    expect(await client.projects.list()).toEqual([]);
+  });
+
+  it("sans session : 401 sur l'API et sur le flux temps réel", async () => {
+    const h = harness(db);
+    expect(await codeOf(clientOf(h).projects.list())).toBe("UNAUTHORIZED");
+    const events = await h.app.fetch(new Request(`${PUBLIC_URL}/events?projects=x`));
+    expect(events.status).toBe(401);
+  });
+});
+
+describe("cloisonnement par organisation et rôles", () => {
+  it("un projet d'une autre organisation est introuvable, y compris en temps réel", async () => {
+    await seedMember(db, { id: "alice", name: "Alice" }, { id: "org-a", role: "owner" });
+    await seedMember(db, { id: "bob", name: "Bob" }, { id: "org-b", role: "owner" });
+    person("alice", "org-a", "owner");
+    person("bob", "org-b", "owner");
+    const h = harness(db, { as: byHeader });
+    const alice = clientOf(h, { "x-test-user": "alice" });
+    const bob = clientOf(h, { "x-test-user": "bob" });
+
+    const project = await alice.projects.create({
+      name: "Démo",
+      repoOwner: "acme",
+      repoName: "demo",
+    });
+    expect(await bob.projects.list()).toEqual([]);
+    expect(await codeOf(bob.spec.list({ projectId: project.id, kind: "feature" }))).toBe(
+      "NOT_FOUND",
+    );
+    expect(
+      await codeOf(
+        bob.spec.create({ projectId: project.id, kind: "feature", data: { titre: "Intrusion" } }),
+      ),
+    ).toBe("NOT_FOUND");
+    const events = await h.app.fetch(
+      new Request(`${PUBLIC_URL}/events?projects=${project.id}`, {
+        headers: { "x-test-user": "bob" },
+      }),
+    );
+    expect(events.status).toBe(404);
+  });
+
+  it("le développeur écrit la spec mais ne crée pas de projet ; le client n'a pas accès", async () => {
+    await seedMember(db, { id: "alice", name: "Alice" }, { id: "org-a", role: "owner" });
+    person("alice", "org-a", "owner");
+    person("dev", "org-a", "dev");
+    person("client", "org-a", "client");
+    const h = harness(db, { as: byHeader });
+    const owner = clientOf(h, { "x-test-user": "alice" });
+    const dev = clientOf(h, { "x-test-user": "dev" });
+    const client = clientOf(h, { "x-test-user": "client" });
+
+    const project = await owner.projects.create({
+      name: "Démo",
+      repoOwner: "acme",
+      repoName: "demo",
+    });
+    expect(await codeOf(dev.projects.create({ name: "X", repoOwner: "a", repoName: "b" }))).toBe(
+      "FORBIDDEN",
+    );
+    expect(await codeOf(dev.spec.list({ projectId: project.id, kind: "feature" }))).toBe("OK");
+    expect(await codeOf(client.spec.list({ projectId: project.id, kind: "feature" }))).toBe(
+      "FORBIDDEN",
+    );
+  });
+});
+
+describe("clés d'IA", () => {
+  it("chiffrées en base, liées à l'organisation et au fournisseur, jamais renvoyées", async () => {
+    await seedMember(db, { id: "alice", name: "Alice" }, { id: "org-a", role: "owner" });
+    person("alice", "org-a", "owner");
+    person("dev", "org-a", "dev");
+    const h = harness(db, { as: byHeader });
+    const owner = clientOf(h, { "x-test-user": "alice" });
+
+    const saved = await owner.settings.llm.set({
+      provider: "anthropic",
+      apiKey: "sk-ant-secret-1234",
+      defaultModel: "claude-opus-5-5",
+    });
+    expect(saved).toMatchObject({ provider: "anthropic", hint: "1234", invalidated: false });
+    expect(JSON.stringify(await owner.settings.llm.list())).not.toContain("secret");
+
+    const [row] = await db.select().from(llmCredentials);
+    if (!row) throw new Error("ligne absente");
+    expect(row.ciphertext.toString("utf8")).not.toContain("sk-ant");
+    const secret = { ciphertext: row.ciphertext, nonce: row.nonce, keyVersion: row.keyVersion };
+    expect(cipher.decrypt(secret, llmCredentialAad("org-a", "anthropic"))).toBe(
+      "sk-ant-secret-1234",
+    );
+    expect(() => cipher.decrypt(secret, llmCredentialAad("org-b", "anthropic"))).toThrow();
+
+    await owner.settings.llm.set({ provider: "anthropic", apiKey: "sk-ant-autre-9999" });
+    expect((await owner.settings.llm.list()).map((key) => key.hint)).toEqual(["9999"]);
+
+    const dev = clientOf(h, { "x-test-user": "dev" });
+    expect(
+      await codeOf(dev.settings.llm.set({ provider: "openai", apiKey: "sk-openai-0000" })),
+    ).toBe("FORBIDDEN");
+    expect(
+      await codeOf(
+        owner.settings.llm.set({ provider: "openai_compatible", apiKey: "sk-xxxx-0000" }),
+      ),
+    ).toBe("INVALID");
+    await owner.settings.llm.remove({ provider: "anthropic" });
+    expect(await owner.settings.llm.list()).toEqual([]);
+  });
+
+  it("sans clé de chiffrement sur le serveur : refus explicite", async () => {
+    await seedMember(db, { id: "alice", name: "Alice" }, { id: "org-a", role: "owner" });
+    person("alice", "org-a", "owner");
+    const h = harness(db, { as: byHeader, withCipher: false });
+    const owner = clientOf(h, { "x-test-user": "alice" });
+    expect(
+      await codeOf(owner.settings.llm.set({ provider: "openai", apiKey: "sk-openai-0000" })),
+    ).toBe("ENCRYPTION_UNAVAILABLE");
+  });
+});
+
+describe("application GitHub", () => {
+  const fakeGithub = (ownedBy: Record<number, string>): GithubAccess => ({
+    installUrl: (state) => `https://github.com/apps/koklo/installations/new?state=${state}`,
+    verifyInstallation: async (code, installationId) =>
+      ownedBy[installationId] === code
+        ? { installationId, accountLogin: "acme", accountType: "Organization" }
+        : null,
+    listRepos: async () => [
+      {
+        owner: "acme",
+        ownerKind: "organization",
+        name: "spec",
+        defaultBranch: "main",
+        private: true,
+      },
+    ],
+  });
+
+  async function callback(h: Harness, user: string, query: string) {
+    const response = await h.app.fetch(
+      new Request(`${PUBLIC_URL}/api/github/callback?${query}`, {
+        headers: { "x-test-user": user },
+      }),
+    );
+    return new URL(response.headers.get("location") ?? "").searchParams.get("github");
+  }
+
+  it("installation prouvée par le code de la personne, état à usage unique, puis création du projet", async () => {
+    await seedMember(db, { id: "alice", name: "Alice" }, { id: "org-a", role: "owner" });
+    await seedMember(db, { id: "mallory", name: "Mallory" }, { id: "org-m", role: "owner" });
+    person("alice", "org-a", "owner");
+    person("mallory", "org-m", "owner");
+    const h = harness(db, {
+      as: byHeader,
+      gitMode: "github",
+      github: fakeGithub({ 42: "code-alice" }),
+    });
+    const alice = clientOf(h, { "x-test-user": "alice" });
+
+    expect(
+      await codeOf(alice.projects.create({ name: "Démo", repoOwner: "acme", repoName: "spec" })),
+    ).toBe("INSTALLATION_REQUIRED");
+
+    const { url } = await alice.github.installUrl();
+    const state = new URL(url).searchParams.get("state") ?? "";
+    // L'état d'Alice ne sert pas à Mallory.
+    expect(await callback(h, "mallory", `state=${state}&installation_id=42&code=code-alice`)).toBe(
+      "etat-invalide",
+    );
+    expect(await callback(h, "alice", `state=${state}&installation_id=42&code=code-alice`)).toBe(
+      "ok",
+    );
+    // Rejoué : refusé.
+    expect(await callback(h, "alice", `state=${state}&installation_id=42&code=code-alice`)).toBe(
+      "etat-invalide",
+    );
+    // Mallory ne peut pas réclamer l'installation 42 sans le code d'une personne qui la voit.
+    const mallory = clientOf(h, { "x-test-user": "mallory" });
+    const other = new URL((await mallory.github.installUrl()).url).searchParams.get("state");
+    expect(
+      await callback(h, "mallory", `state=${other}&installation_id=42&code=code-mallory`),
+    ).toBe("installation-refusee");
+    expect(await db.select().from(githubInstallations)).toHaveLength(1);
+
+    expect((await alice.github.status()).installations).toEqual([
+      { installationId: 42, accountLogin: "acme", accountType: "Organization" },
+    ]);
+    expect(await codeOf(mallory.github.repos({ installationId: 42 }))).toBe("NOT_FOUND");
+    expect(
+      await codeOf(
+        alice.projects.create({
+          name: "Démo",
+          installationId: 42,
+          repoOwner: "acme",
+          repoName: "autre",
+        }),
+      ),
+    ).toBe("INSTALLATION_REQUIRED");
+    const project = await alice.projects.create({
+      name: "Démo",
+      installationId: 42,
+      repoOwner: "acme",
+      repoName: "spec",
+    });
+    expect(project.repoName).toBe("spec");
+    expect(h.synced).toContain(project.id);
+  });
+});

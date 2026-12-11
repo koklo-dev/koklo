@@ -1,4 +1,11 @@
-import { createDatabase, createPool, type Database, projects, runMigrations } from "@koklo/db";
+import {
+  createDatabase,
+  createPool,
+  type Database,
+  organizations,
+  projects,
+  runMigrations,
+} from "@koklo/db";
 import { sql } from "drizzle-orm";
 import type pg from "pg";
 
@@ -19,6 +26,10 @@ export async function createProject(
   db: Database,
   specPath: string | null = "spec",
 ): Promise<string> {
+  await db
+    .insert(organizations)
+    .values({ id: "org", name: "Acme", slug: "acme" })
+    .onConflictDoNothing();
   const [row] = await db
     .insert(projects)
     .values({ organizationId: "org", name: "Démo", repoOwner: "acme", repoName: "demo", specPath })

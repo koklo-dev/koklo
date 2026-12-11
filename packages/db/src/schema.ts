@@ -11,6 +11,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { organizations } from "./auth-schema.ts";
 
 /**
  * Projet : un dépôt de spec sur GitHub, une branche suivie. La base fait foi pour l'édition (ADR 0001) ;
@@ -18,7 +19,9 @@ import {
  */
 export const projects = pgTable("projects", {
   id: uuid("id").primaryKey().defaultRandom(),
-  organizationId: text("organization_id").notNull(),
+  organizationId: text("organization_id")
+    .notNull()
+    .references(() => organizations.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
   repoOwner: text("repo_owner").notNull(),
   repoOwnerKind: text("repo_owner_kind", { enum: ["organization", "user"] })

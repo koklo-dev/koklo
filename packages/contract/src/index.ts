@@ -2,7 +2,7 @@ import { oc } from "@orpc/contract";
 import { z } from "zod";
 
 /** Version de l'API : la changer à chaque modification non rétrocompatible du contrat. */
-export const CONTRACT_VERSION = "0.1.0";
+export const CONTRACT_VERSION = "0.2.0";
 
 const projectInput = z.object({ projectId: z.uuid() });
 const entityData = z.record(z.string(), z.unknown());
@@ -53,6 +53,68 @@ export const Project = z.object({
 });
 export type Project = z.infer<typeof Project>;
 
+/** Rôles d'une organisation. Gèrent l'organisation, ses clés et GitHub : `owner` et `admin`. */
+export const ROLES = ["owner", "admin", "dev", "designer", "client", "business"] as const;
+export const Role = z.enum(ROLES);
+export type Role = z.infer<typeof Role>;
+
+export const Me = z.object({
+  user: z.object({
+    id: z.string(),
+    name: z.string(),
+    email: z.string(),
+    image: z.string().nullable(),
+  }),
+  organizations: z.array(
+    z.object({ id: z.string(), name: z.string(), slug: z.string(), role: Role }),
+  ),
+  activeOrganizationId: z.string().nullable(),
+});
+export type Me = z.infer<typeof Me>;
+
+/** Fournisseurs d'IA acceptés (même liste que `LLM_PROVIDER_IDS` de `@koklo/domain`, vérifiée par l'API). */
+export const LLM_PROVIDERS = [
+  "anthropic",
+  "openai",
+  "google",
+  "mistral",
+  "openrouter",
+  "openai_compatible",
+] as const;
+export const LlmProvider = z.enum(LLM_PROVIDERS);
+export type LlmProvider = z.infer<typeof LlmProvider>;
+
+export const LlmCredential = z.object({
+  provider: LlmProvider,
+  /** Quatre derniers caractères de la clé ; la clé elle-même ne ressort jamais. */
+  hint: z.string(),
+  defaultModel: z.string().nullable(),
+  baseUrl: z.string().nullable(),
+  invalidated: z.boolean(),
+  updatedAt: z.string(),
+});
+export type LlmCredential = z.infer<typeof LlmCredential>;
+
+export const GithubInstallation = z.object({
+  installationId: z.number().int(),
+  accountLogin: z.string(),
+  accountType: z.enum(["Organization", "User"]),
+});
+export type GithubInstallation = z.infer<typeof GithubInstallation>;
+
+export const GithubRepo = z.object({
+  owner: z.string(),
+  ownerKind: z.enum(["organization", "user"]),
+  name: z.string(),
+  defaultBranch: z.string(),
+  private: z.boolean(),
+});
+export type GithubRepo = z.infer<typeof GithubRepo>;
+
+const managerErrors = {
+  FORBIDDEN: { status: 403, message: "Réservé au propriétaire et aux admins de l'organisation." },
+} as const;
+
 const writeErrors = {
   VERSION_CONFLICT: {
     status: 409,
@@ -71,12 +133,73 @@ const written = z.object({
 });
 
 export const contract = {
+  me: {
+    get: oc.output(Me),
+  },
+  settings: {
+    llm: {
+      list: oc.output(z.array(LlmCredential)),
+      set: oc
+        .errors({
+          ...managerErrors,
+          ENCRYPTION_UNAVAILABLE: {
+            status: 503,
+            message: "Chiffrement non configuré sur le serveur (KOKLO_ENCRYPTION_KEY).",
+          },
+          INVALID: { status: 422, message: "Valeur invalide." },
+        })
+        .input(
+          z.object({
+            provider: LlmProvider,
+            apiKey: z.string().trim().min(8).max(500),
+            defaultModel: z.string().trim().min(1).max(200).nullable().default(null),
+            baseUrl: z.url().nullable().default(null),
+          }),
+        )
+        .output(LlmCredential),
+      remove: oc
+        .errors(managerErrors)
+        .input(z.object({ provider: LlmProvider }))
+        .output(z.object({ ok: z.literal(true) })),
+    },
+  },
+  github: {
+    /** `configured` : l'application GitHub est installée côté serveur ; `local` : dépôts git locaux (développement). */
+    status: oc.output(
+      z.object({
+        mode: z.enum(["github", "local"]),
+        configured: z.boolean(),
+        installations: z.array(GithubInstallation),
+      }),
+    ),
+    /** Adresse d'installation de l'application GitHub, avec un état signé lié à la personne et à l'organisation. */
+    installUrl: oc
+      .errors({
+        ...managerErrors,
+        NOT_CONFIGURED: { status: 503, message: "Application GitHub non configurée." },
+      })
+      .output(z.object({ url: z.string() })),
+    repos: oc
+      .errors({ NOT_FOUND: { status: 404, message: "Installation introuvable." } })
+      .input(z.object({ installationId: z.number().int() }))
+      .output(z.array(GithubRepo)),
+  },
   projects: {
     list: oc.output(z.array(Project)),
     create: oc
+      .errors({
+        ...managerErrors,
+        INSTALLATION_REQUIRED: {
+          status: 422,
+          message: "Choisissez un dépôt d'une installation de l'application GitHub.",
+        },
+      })
       .input(
         z.object({
           name: z.string().min(1),
+          /** Installation qui donne accès au dépôt ; facultative seulement avec des dépôts git locaux. */
+          installationId: z.number().int().nullable().default(null),
+          repoOwnerKind: z.enum(["organization", "user"]).default("organization"),
           repoOwner: z.string().min(1),
           repoName: z.string().min(1),
           branch: z.string().min(1).default("main"),

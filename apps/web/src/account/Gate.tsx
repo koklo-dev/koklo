@@ -1,0 +1,27 @@
+import { ORPCError } from "@orpc/client";
+import { useQuery } from "@tanstack/react-query";
+import { orpc } from "../lib/api.ts";
+import { Desktop } from "../os/Desktop.tsx";
+import { CreateOrganization } from "./CreateOrganization.tsx";
+import { SignIn } from "./SignIn.tsx";
+
+/** Qui est là : pas de session → connexion ; pas d'organisation → création ; sinon le bureau. */
+export function Gate() {
+  const me = useQuery({
+    ...orpc.me.get.queryOptions(),
+    retry: (count, error) =>
+      !(error instanceof ORPCError && error.code === "UNAUTHORIZED") && count < 2,
+  });
+  if (me.error instanceof ORPCError && me.error.code === "UNAUTHORIZED") return <SignIn />;
+  if (me.error) {
+    return (
+      <main className="setup">
+        <p className="callout callout-error">Koklo ne répond pas. Réessayez dans un instant.</p>
+      </main>
+    );
+  }
+  if (!me.data) return <main className="setup" aria-busy="true" />;
+  if (me.data.organizations.length === 0)
+    return <CreateOrganization userName={me.data.user.name} />;
+  return <Desktop me={me.data} />;
+}

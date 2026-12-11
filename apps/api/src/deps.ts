@@ -1,8 +1,19 @@
+import type { Role } from "@koklo/contract";
 import type { Database } from "@koklo/db";
+import type { TokenCipher } from "@koklo/github";
 import type { CodecRegistry } from "@koklo/sync";
 import type { EventHub } from "./event-hub.ts";
+import type { GithubAccess } from "./github-app.ts";
 
-export type Actor = { readonly id: string; readonly name: string; readonly email: string };
+export type Actor = {
+  readonly id: string;
+  readonly name: string;
+  readonly email: string;
+  readonly image: string | null;
+  /** Organisation active et rôle qu'on y tient ; `null` : aucune organisation (premier compte). */
+  readonly organizationId: string | null;
+  readonly role: Role | null;
+};
 
 export type ApiDeps = {
   readonly db: Database;
@@ -11,6 +22,11 @@ export type ApiDeps = {
   /** Demande une synchronisation du projet ; `immediate` saute le délai de regroupement. */
   readonly requestSync: (projectId: string, options?: { immediate?: boolean }) => Promise<boolean>;
   readonly webhookSecret: string | undefined;
-  /** Identité de la requête. Étape 2 : session Better Auth ; en attendant, un en-tête de développement. */
-  readonly actorOf: (request: Request) => Actor | undefined;
+  /** Identité de la requête (session Better Auth en production, faux résolveur dans les tests). */
+  readonly actorOf: (request: Request) => Promise<Actor | undefined>;
+  /** Chiffrement des clés d'IA ; `null` sans `KOKLO_ENCRYPTION_KEY`. */
+  readonly cipher: TokenCipher | null;
+  readonly gitMode: "github" | "local";
+  /** Application GitHub ; `undefined` si elle n'est pas configurée. */
+  readonly github: GithubAccess | undefined;
 };

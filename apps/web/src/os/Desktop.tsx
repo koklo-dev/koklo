@@ -1,30 +1,70 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { Me } from "@koklo/contract";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { type FormEvent, useEffect } from "react";
+import { type ReactNode, useEffect } from "react";
 import { ConflictsApp } from "../apps/ConflictsApp.tsx";
 import { FeaturesApp } from "../apps/FeaturesApp.tsx";
-import { devUser, orpc } from "../lib/api.ts";
+import { ProjectSetupApp } from "../apps/ProjectSetupApp.tsx";
+import { SettingsApp } from "../apps/SettingsApp.tsx";
+import { orpc } from "../lib/api.ts";
+import { authClient } from "../lib/auth.ts";
 import { useProjectEvents } from "../lib/events.ts";
 import { SyncIndicator } from "./SyncIndicator.tsx";
 import { Window } from "./Window.tsx";
 
+type AppContext = {
+  projectId: string | undefined;
+  me: Me;
+  canManage: boolean;
+  openProject: (id: string) => void;
+};
+
 /** Apps du bureau. Chaque app est un composant ; les autres livrables s'ajouteront ici, un par un. */
-const APPS = {
+const APPS: Record<
+  string,
+  {
+    title: string;
+    glyph: string;
+    dock: boolean;
+    needsProject: boolean;
+    render: (ctx: AppContext) => ReactNode;
+  }
+> = {
   fonctionnel: {
     title: "Fonctionnel",
     glyph: "F",
-    render: (projectId: string) => <FeaturesApp projectId={projectId} />,
+    dock: true,
+    needsProject: true,
+    render: ({ projectId }) => <FeaturesApp projectId={projectId as string} />,
   },
   synchro: {
     title: "Synchronisation",
     glyph: "S",
-    render: (projectId: string) => <ConflictsApp projectId={projectId} />,
+    dock: true,
+    needsProject: true,
+    render: ({ projectId }) => <ConflictsApp projectId={projectId as string} />,
   },
-} as const;
-type AppId = keyof typeof APPS;
+  settings: {
+    title: "Réglages",
+    glyph: "R",
+    dock: true,
+    needsProject: false,
+    render: ({ me }) => <SettingsApp me={me} />,
+  },
+  projet: {
+    title: "Nouveau projet",
+    glyph: "+",
+    dock: false,
+    needsProject: false,
+    render: ({ canManage, openProject }) => (
+      <ProjectSetupApp canManage={canManage} onCreated={openProject} />
+    ),
+  },
+};
+type AppId = string;
 const isApp = (id: string): id is AppId => id in APPS;
 
-export function Desktop() {
+export function Desktop({ me }: { me: Me }) {
   const search = useSearch({ from: "/" });
   const navigate = useNavigate({ from: "/" });
   const { data: projects } = useQuery(orpc.projects.list.queryOptions());
@@ -39,18 +79,59 @@ export function Desktop() {
     });
   const launch = (id: AppId) => setWindows(open.includes(id) ? open : [...open, id], id);
   const close = (id: AppId) => setWindows(open.filter((item) => item !== id));
+  const queryClient = useQueryClient();
+  const organization = me.organizations.find((org) => org.id === me.activeOrganizationId);
+  const canManage = organization?.role === "owner" || organization?.role === "admin";
+  const context: AppContext = {
+    projectId,
+    me,
+    canManage,
+    openProject: (id) => navigate({ search: { p: id, w: "fonctionnel" } }),
+  };
+  const switchOrganization = async (organizationId: string) => {
+    await authClient.organization.setActive({ organizationId });
+    await navigate({ search: {} });
+    await queryClient.invalidateQueries();
+  };
 
   useEffect(() => {
     if (projects && projects.length > 0 && !search.p && projectId)
       navigate({ search: (prev) => ({ ...prev, p: projectId }), replace: true });
   }, [projects, search.p, projectId, navigate]);
 
-  if (projects && projects.length === 0) return <ProjectSetup />;
+  if (projects && projects.length === 0 && !open.includes("projet") && !open.includes("settings")) {
+    return (
+      <main className="setup">
+        <section className="card signin stack">
+          <h1>Premier projet</h1>
+          {APPS.projet?.render(context)}
+          <button type="button" className="link" onClick={() => launch("settings")}>
+            Ouvrir les réglages
+          </button>
+        </section>
+      </main>
+    );
+  }
 
   return (
     <div className="desktop">
       <header className="menubar">
         <strong className="brand">Koklo</strong>
+        {me.organizations.length > 1 ? (
+          <select
+            value={me.activeOrganizationId ?? ""}
+            onChange={(event) => void switchOrganization(event.target.value)}
+            aria-label="Organisation"
+          >
+            {me.organizations.map((org) => (
+              <option key={org.id} value={org.id}>
+                {org.name}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <span className="muted">{organization?.name}</span>
+        )}
         {projects && projects.length > 1 ? (
           <select
             value={projectId}
@@ -66,87 +147,65 @@ export function Desktop() {
         ) : (
           <span>{projects?.[0]?.name}</span>
         )}
+        {canManage && (
+          <button
+            type="button"
+            className="button-quiet menubar-button"
+            onClick={() => launch("projet")}
+            aria-label="Nouveau projet"
+            title="Nouveau projet"
+          >
+            +
+          </button>
+        )}
         <span className="spacer" />
         {projectId && (
           <SyncIndicator projectId={projectId} onOpenConflicts={() => launch("synchro")} />
         )}
-        <span className="muted">{devUser()}</span>
+        <button
+          type="button"
+          className="button-quiet menubar-button"
+          onClick={() => launch("settings")}
+          title="Réglages"
+        >
+          {me.user.name}
+        </button>
       </header>
 
       <nav className="dock" aria-label="Apps">
-        {(Object.keys(APPS) as AppId[]).map((id) => (
-          <button
-            key={id}
-            type="button"
-            className={`app-icon${open.includes(id) ? " is-open" : ""}`}
-            onClick={() => launch(id)}
-          >
-            <span className="app-glyph" aria-hidden="true">
-              {APPS[id].glyph}
-            </span>
-            <span>{APPS[id].title}</span>
-          </button>
-        ))}
+        {Object.keys(APPS)
+          .filter((id) => APPS[id]?.dock && (projectId || !APPS[id]?.needsProject))
+          .map((id) => (
+            <button
+              key={id}
+              type="button"
+              className={`app-icon${open.includes(id) ? " is-open" : ""}`}
+              onClick={() => launch(id)}
+            >
+              <span className="app-glyph" aria-hidden="true">
+                {APPS[id]?.glyph}
+              </span>
+              <span>{APPS[id]?.title}</span>
+            </button>
+          ))}
       </nav>
 
-      {projectId &&
-        open.map((id, index) => (
+      {open
+        .filter((id) => projectId || !APPS[id]?.needsProject)
+        .map((id, index) => (
           <Window
             key={id}
             id={id}
             index={index}
-            title={APPS[id].title}
+            title={APPS[id]?.title ?? id}
             focused={id === focused}
             z={id === focused ? 100 : 10 + index}
             onFocus={() => id !== focused && setWindows(open, id)}
             onClose={() => close(id)}
           >
-            {APPS[id].render(projectId)}
+            {APPS[id]?.render(context)}
           </Window>
         ))}
     </div>
-  );
-}
-
-function ProjectSetup() {
-  const queryClient = useQueryClient();
-  const create = useMutation(
-    orpc.projects.create.mutationOptions({ onSuccess: () => void queryClient.invalidateQueries() }),
-  );
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    create.mutate({
-      name: String(form.get("name")),
-      repoOwner: String(form.get("owner")),
-      repoName: String(form.get("repo")),
-      branch: "main",
-      specPath: "spec",
-    });
-  };
-  return (
-    <main className="setup">
-      <form className="card stack" onSubmit={submit}>
-        <h1>Premier projet</h1>
-        <p className="muted">Koklo enregistre la spec en base et la synchronise avec ce dépôt.</p>
-        <label className="field">
-          <span>Nom du projet</span>
-          <input name="name" required defaultValue="Démo" />
-        </label>
-        <div className="row">
-          <label className="field">
-            <span>Propriétaire du dépôt</span>
-            <input name="owner" required defaultValue="acme" />
-          </label>
-          <label className="field">
-            <span>Dépôt</span>
-            <input name="repo" required defaultValue="demo" />
-          </label>
-        </div>
-        <button type="submit" className="button" disabled={create.isPending}>
-          Créer le projet
-        </button>
-      </form>
-    </main>
   );
 }

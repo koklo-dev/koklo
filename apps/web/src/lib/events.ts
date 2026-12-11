@@ -1,7 +1,7 @@
 import type { ServerEvent, SyncStatus } from "@koklo/contract";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { devUser, orpc } from "./api.ts";
+import { orpc } from "./api.ts";
 
 /**
  * Un seul flux SSE par onglet pour le projet ouvert. Chaque événement met à jour le cache de TanStack Query : toutes
@@ -12,9 +12,7 @@ export function useProjectEvents(projectId: string | undefined): void {
   const queryClient = useQueryClient();
   useEffect(() => {
     if (!projectId) return;
-    const source = new EventSource(
-      `/events?projects=${projectId}&devUser=${encodeURIComponent(devUser())}`,
-    );
+    const source = new EventSource(`/events?projects=${projectId}`);
     const parse = (event: MessageEvent<string>) => JSON.parse(event.data) as ServerEvent;
 
     source.addEventListener("entity.changed", (raw) => {

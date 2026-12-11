@@ -23,15 +23,16 @@
     "@koklo/db": "workspace:*",
     "@koklo/domain": "workspace:*",
     "@koklo/schema": "workspace:*",
-    "drizzle-orm": "0.45.4"
+    "drizzle-orm": "0.45.4",
+    "kysely": "0.29.9"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.6",
     "@koklo/config": "workspace:*",
     "@types/node": "24.19.2",
-    "typescript": "7.0.2",
-    "vitest": "5.1.0",
     "@types/pg": "8.23.1",
-    "pg": "8.23.1"
+    "pg": "8.23.1",
+    "typescript": "7.0.2",
+    "vitest": "5.1.0"
   }
 }

@@ -1,4 +1,4 @@
-import { projects, specChanges } from "@koklo/db";
+import { githubInstallations, projects, specChanges, verifications } from "@koklo/db";
 import { verifyWebhookSignature } from "@koklo/github";
 import type { KokloEvent } from "@koklo/sync";
 import { readSyncStatus } from "@koklo/sync";
@@ -8,21 +8,77 @@ import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { z } from "zod";
 import type { ApiDeps } from "./deps.ts";
+import { createStateSigner } from "./github-app.ts";
 import { router } from "./router.ts";
 
 const HEARTBEAT_MS = 25_000;
 const REPLAY_LIMIT = 1_000;
 
-export function createApp(deps: ApiDeps): Hono {
+export type AppOptions = {
+  /** Gestionnaire de Better Auth (`auth.handler`), monté sur `/api/auth/*`. */
+  readonly authHandler: (request: Request) => Promise<Response>;
+  readonly authSecret: string;
+  readonly publicUrl: string;
+  /** Moyens de connexion proposés par l'écran de connexion. */
+  readonly loginMethods: { github: boolean; magicLink: boolean };
+};
+
+export function createApp(deps: ApiDeps, options: AppOptions): Hono {
   const app = new Hono();
   const rpc = new RPCHandler(router);
 
   app.get("/health", (c) => c.json({ ok: true }));
 
+  app.on(["GET", "POST"], "/api/auth/*", (c) => options.authHandler(c.req.raw));
+
+  /** Ce que l'écran de connexion doit proposer, lisible sans session. */
+  app.get("/api/config", (c) => c.json({ login: options.loginMethods, gitMode: deps.gitMode }));
+
+  /**
+   * Retour de GitHub après l'installation de l'application. L'état signé désigne la personne et l'organisation ; il
+   * ne sert qu'une fois. Le `code` prouve que la personne connectée voit l'installation avec son propre compte.
+   */
+  app.get("/api/github/callback", async (c) => {
+    const back = (result: string) =>
+      c.redirect(`${options.publicUrl}/?w=settings&github=${encodeURIComponent(result)}`);
+    const actor = await deps.actorOf(c.req.raw);
+    const claim = createStateSigner(options.authSecret).verify(c.req.query("state") ?? "");
+    if (!actor || !claim || claim.userId !== actor.id) return back("etat-invalide");
+    const [consumed] = await deps.db
+      .delete(verifications)
+      .where(and(eq(verifications.id, claim.nonce), eq(verifications.identifier, "github-install")))
+      .returning();
+    if (!consumed || consumed.expiresAt.getTime() < Date.now()) return back("etat-invalide");
+    if (c.req.query("setup_action") === "request") return back("demande-envoyee");
+    const installationId = Number(c.req.query("installation_id"));
+    const code = c.req.query("code");
+    if (!deps.github || !Number.isSafeInteger(installationId) || !code) return back("code-absent");
+    const verified = await deps.github.verifyInstallation(code, installationId).catch(() => null);
+    if (!verified) return back("installation-refusee");
+    await deps.db
+      .insert(githubInstallations)
+      .values({
+        organizationId: claim.organizationId,
+        installationId,
+        accountLogin: verified.accountLogin,
+        accountType: verified.accountType,
+        installedBy: actor.id,
+      })
+      .onConflictDoUpdate({
+        target: [githubInstallations.organizationId, githubInstallations.installationId],
+        set: {
+          accountLogin: verified.accountLogin,
+          accountType: verified.accountType,
+          suspendedAt: null,
+        },
+      });
+    return back("ok");
+  });
+
   app.all("/rpc/*", async (c) => {
     const { matched, response } = await rpc.handle(c.req.raw, {
       prefix: "/rpc",
-      context: { deps, actor: deps.actorOf(c.req.raw) },
+      context: { deps, actor: await deps.actorOf(c.req.raw), authSecret: options.authSecret },
     });
     return matched ? c.newResponse(response.body, response) : c.notFound();
   });
@@ -32,13 +88,24 @@ export function createApp(deps: ApiDeps): Hono {
    * À la reconnexion, le navigateur renvoie `Last-Event-ID` (numéro de modification) et reçoit ce qu'il a manqué.
    */
   app.get("/events", async (c) => {
-    if (!deps.actorOf(c.req.raw)) return c.text("Non connecté", 401);
+    const actor = await deps.actorOf(c.req.raw);
+    if (!actor) return c.text("Non connecté", 401);
     const ids = z
       .array(z.uuid())
       .min(1)
       .max(20)
       .safeParse((c.req.query("projects") ?? "").split(",").filter(Boolean));
     if (!ids.success) return c.text("Paramètre projects invalide", 400);
+    // Seulement les projets de l'organisation active.
+    const allowed = actor.organizationId
+      ? await deps.db
+          .select({ id: projects.id })
+          .from(projects)
+          .where(
+            and(inArray(projects.id, ids.data), eq(projects.organizationId, actor.organizationId)),
+          )
+      : [];
+    if (allowed.length !== ids.data.length) return c.text("Projet introuvable", 404);
     const lastHeader = c.req.header("last-event-id") ?? c.req.query("lastEventId");
     const lastEventId = Number.isSafeInteger(Number(lastHeader)) ? Number(lastHeader ?? 0) : 0;
 
