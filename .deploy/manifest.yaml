@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/josias-koffi/infra/main/schema/manifest.v1.json
 # Déploiement de Koklo par josias-koffi/infra. Guide : docs/guides/deploy-an-app.md (infra).
 #   staging    : chaque push sur develop
-#   production : chaque release publiée par release-please sur main (deploy: release)
+#   production : chaque tag vX.Y.Z posé par release-please sur main (deploy: tag)
 #
 # Même nom de projet (koklo), mêmes domaines et mêmes secrets que l'ancien Koklo (koklo-legacy-2) :
 # web, api et worker remplacent ses services. Sa base Prisma reste en place sous la clé `db`, que plus
@@ -40,4 +40,4 @@ mail: {}                          # domaine d'envoi koklo.dev (zones/zones.yaml 
 
 environments:
   staging:    { branch: develop, domains: { app: app-staging.koklo.dev }, vars: { APP_ENV: staging } }
-  production: { branch: main, deploy: release, domains: { app: app.koklo.dev }, vars: { APP_ENV: production } }
+  production: { branch: main, deploy: tag, domains: { app: app.koklo.dev }, vars: { APP_ENV: production } }

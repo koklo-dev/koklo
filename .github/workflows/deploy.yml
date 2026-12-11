@@ -2,17 +2,21 @@
 # Aucune règle ici : quelle branche déploie quel environnement vient de .deploy/manifest.yaml.
 #   push sur develop                       → staging (deploy: auto)
 #   push sur main                          → release-please tient à jour la PR de release
-#   fusion de la PR de release sur main    → tag vX.Y.Z, release GitHub, production (deploy: release)
-#   Run workflow sur main + image_tag      → retour arrière sur une release précédente (v0.3.0)
+#   fusion de la PR de release sur main    → tag vX.Y.Z et release GitHub
+#   push du tag vX.Y.Z                     → build de l'image vX.Y.Z, production (deploy: tag)
+#   Run workflow depuis un tag (v0.3.0)    → retour arrière : redéploie l'image de ce tag
 # Les versions déployées de chaque environnement : issue « Versions déployées » du repo infra.
 #
-# Secret du repo : INFRA_DEPLOY_TOKEN (scripts/onboard-app.sh, dans infra)
+# Secrets du repo : INFRA_DEPLOY_TOKEN (scripts/onboard-app.sh, dans infra)
+#                   RELEASE_TOKEN (fine-grained, ce repo seulement : Contents et Pull requests en
+#                   écriture) : sans lui, GitHub ignore le tag poussé par release-please.
 # Secrets d'app  : ceux du manifest, dans les environnements koklo-staging / koklo-production d'infra
 name: Deploy
 
 on:
   push:
     branches: [develop, main]
+    tags: ["v*"]
   workflow_dispatch:
     inputs:
       environment:
@@ -36,14 +40,14 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+    secrets:
+      RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
 
   resolve:
-    needs: release
     uses: josias-koffi/infra/.github/workflows/resolve.yml@main
     with:
       environment: ${{ inputs.environment }}
       image_tag: ${{ inputs.image_tag }}
-      release_tag: ${{ needs.release.outputs.tag_name }}
 
   build:
     needs: resolve
