@@ -1,7 +1,6 @@
 # 0002 — Les projets avancent par versions, marquées par deux tags du même numéro
 
 - **Statut** : accepté le 2026-12-11 (décision de Jo)
-- **Étude** : (private study, not published)
 - **S'appuie sur** : [0001](0001-base-d-abord.md) (la base fait foi, GitHub est une copie synchronisée)
 
 ## Contexte

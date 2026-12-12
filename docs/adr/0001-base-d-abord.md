@@ -1,7 +1,6 @@
 # 0001 — La base fait foi pour l'édition, GitHub est une copie synchronisée
 
 - **Statut** : accepté le 2026-12-11 (décision de Jo), remplace l'ADR 0024 de koklo-legacy-2
-- **Analyse** : (private study, not published)
 
 ## Contexte
 Dans l'ancien Koklo, la spec vivait dans des fichiers du dépôt GitHub et la base n'en gardait qu'un index. Chaque
