@@ -80,3 +80,14 @@ pnpm build && pnpm typecheck && pnpm lint && pnpm test
 
 Les tests de `packages/sync` et de `apps/api` utilisent Postgres (`TEST_DATABASE_URL`, par défaut
 `postgres://postgres@localhost:5432/koklo_test` ; l'API crée sa propre base `koklo_test_api` à côté).
+
+## Licence
+
+Koklo est **fair source**, pas open source : le code est public, sous [Business Source License 1.1](LICENSE).
+Vous pouvez l'installer sur votre serveur et l'utiliser en production, y compris pour vos clients, sauf deux cas :
+le proposer à d'autres comme service hébergé, ou l'utiliser dans une organisation de 50 personnes ou plus, ou de
+plus de 10 M€ de chiffre d'affaires. Dans ces cas, une licence commerciale ou l'offre Koklo hébergée est nécessaire.
+Chaque version passe sous licence Apache 2.0 trois ans après sa publication.
+
+Le détail, avec des exemples : [`LICENSING.md`](LICENSING.md). Le nom et le logo : [`TRADEMARKS.md`](TRADEMARKS.md).
+Pour contribuer : [`CONTRIBUTING.md`](CONTRIBUTING.md) et l'accord de contribution [`CLA.md`](CLA.md).

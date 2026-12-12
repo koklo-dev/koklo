@@ -2,6 +2,17 @@
 
 Merci de votre intérêt. Quelques règles pour que le projet reste simple à lire et rapide.
 
+## Licence et accord de contribution
+
+Koklo est *fair source* sous Business Source License 1.1 (voir [`LICENSING.md`](LICENSING.md)). Avant que votre
+première pull request soit fusionnée, signez une seule fois l'accord de contribution ([`CLA.md`](CLA.md)) : un robot
+vous le demande en commentaire, il suffit de répondre par la phrase indiquée. Vous gardez la propriété de votre code ;
+le CLA permet de le distribuer dans l'offre hébergée, et chaque version passe en open source (Apache 2.0) trois ans
+après sa publication.
+
+## Règles de code
+
+
 1. **Une modification de la spec passe toujours par `writeEntity`** (`packages/sync`). Jamais d'écriture directe dans
    `spec_entities` ou dans le dépôt git : sinon le journal, le temps réel et la synchronisation se désaccordent.
 2. **Un nouveau genre d'élément = un codec** (`packages/sync/src/codecs.ts`) : validation, chemin, écriture et lecture
