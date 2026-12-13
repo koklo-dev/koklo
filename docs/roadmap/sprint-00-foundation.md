@@ -28,6 +28,7 @@ can be called on screen, over MCP and by the agent, and its screen is compared w
 | KO-018 | Enforce naming conventions with tooling | S |
 | KO-019 | Port what exists (minimal Functional app, conflicts, settings) to the Kit | M |
 | KO-020 | Translate the remaining French in the code to English | M |
+| KO-021 | Keep a linear history with `develop` first | S |
 
 ---
 
@@ -482,3 +483,35 @@ to another.
 **Acceptance criteria**
 - Given a search for common French words in comments (`le`, `la`, `des`, `une` as whole words) outside `messages/`
   and quoted mockup texts, then nothing is left.
+
+---
+
+### KO-021 · Keep a linear history with `develop` first
+
+**Module** repository, `.github/` · **Size** S · **Status** To do · **Depends on** —
+
+**Why**: `develop` deploys to staging and `main` to production; Jo wants every pull request to go through `develop`
+and a linear history made of rebases only (2026-12-13).
+
+**To build**
+- Repository settings: "Rebase and merge" only (squash and merge commits off). Branch protection and rulesets are not
+  available on the current private plan; CI makes up for it.
+- CI check `pr-base`: a pull request whose base is `main` fails, except a release-please pull request
+  (`release-please--branches--main`).
+- CI check `linear-history`: a pull request containing a merge commit fails (`git rev-list --merges
+  origin/develop..HEAD` must be empty).
+- Workflow `promote.yml` (manual run): fast-forwards `main` to a chosen `develop` commit with
+  `git merge --ff-only`, and refuses otherwise. GitHub's "Rebase and merge" rewrites commit ids, so a
+  `develop → main` pull request would split the two histories: promotion never goes through a pull request.
+- After the release pull request is merged on `main`, the same workflow brings `develop` back on top of `main`: a
+  fast-forward when `develop` has not moved, otherwise a rebase of the new `develop` commits onto `main`
+  (`--force-with-lease`); open pull requests then rebase on `develop`, as they do anyway.
+- `CONTRIBUTING.md` (section "Branches and history") and [`naming.md`](../guides/naming.md) describe the flow.
+
+**Acceptance criteria**
+- Given a pull request based on `main` that is not the release pull request, then the `pr-base` check fails.
+- Given a branch that merged `develop` into itself, then the `linear-history` check fails.
+- Given `develop` ahead of `main`, when `promote.yml` runs, then `main` points to the same commit as `develop` and
+  `git log --merges main` shows no new merge commit.
+- Given the release pull request merged on `main`, then `develop` contains the release commit and the next promotion
+  is a fast-forward.

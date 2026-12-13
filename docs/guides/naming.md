@@ -19,10 +19,17 @@ the mockups. Each convention is checked by a tool, not by review.
 | Background job | `module.name` | `tickets.compare-screen` | manifest schema |
 | Screen route | `/p/$projectId/<module>/…` | `/p/$projectId/tickets/sprints/2` | router |
 | Message key | `module.area.meaning` | `tickets.board.empty` | test: no hard-coded text in `ui/` |
-| Git branch | `type/topic` | `feat/idea-publish` | CI |
+| Git branch | `type/topic`, created from `develop` | `feat/idea-publish` | CI |
+| Pull request base | `develop` (never `main`), merged by rebase | — | CI |
 | Commit and PR title | Conventional Commits, scope = module or core folder, in English | `feat(tickets): move a ticket (KO-912)` | commitlint, release-please |
 | Roadmap ticket | `KO-nnn` (hundreds digit = sprint) | `KO-203` | template |
 | Reference screen | name of the mockup board | `FinTicketsSprint` | test: the capture exists in `docs/screens/` |
+
+## Git history
+
+- `develop` is the integration branch (staging); `main` only moves by fast-forward from `develop` and carries the
+  release tags (`vX.Y.Z`).
+- History is linear: rebase, never merge commits or squash.
 
 ## Code rules we keep
 

@@ -25,9 +25,23 @@ offer, and every version becomes open source (Apache 2.0) three years after it i
 - **The guides**: [create a module](docs/guides/create-a-module.md), [create an app](docs/guides/create-an-app.md),
   [naming](docs/guides/naming.md), [UI rules](docs/guides/ux-rules.md).
 
+## Branches and history
+
+- **`develop` is the main branch.** Every pull request starts from `develop` and targets `develop`, which deploys to
+  staging on each merge.
+- **`main` is production.** Nobody opens feature pull requests against it. A maintainer promotes `develop` to `main`
+  by fast-forward only, then release-please opens the release pull request on `main`; merging it creates the
+  `vX.Y.Z` tag that deploys to production.
+- **Linear history, rebase only.** Pull requests are merged with "Rebase and merge"; squash and merge commits are
+  off. Keep your branch up to date with `git pull --rebase origin develop` (or `git rebase origin/develop`), never by
+  merging `develop` into it. Force-push only your own branch, with `--force-with-lease`.
+- One branch per ticket, named `type/topic` (`feat/idea-publish`). Each commit is a meaningful step in Conventional
+  Commits; clean up "fix typo" commits with an interactive rebase before review.
+
 ## Pull requests
 
-1. **One pull request = one ticket** from the roadmap (`KO-nnn`), or an accepted issue for a community app. Title in
+
+1. **One pull request = one ticket** from the roadmap, opened against `develop` (`KO-nnn`), or an accepted issue for a community app. Title in
    Conventional Commits, scope = module: `feat(idea): publish the idea (KO-203)`.
 2. **UX matters as much as code**: a screen is done when it matches its board (comparison bench, light and dark). A
    pull request that changes a screen shows its captures.

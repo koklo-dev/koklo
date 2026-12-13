@@ -49,6 +49,8 @@ A sprint lasts about a week (sprint 0 takes two). Sprints are detailed one sprin
 
 - A ticket goes through four states, noted in its header: **To do**, **In progress**, **In review** (pull request
   open), **Done** (merged and matching its screens).
+- A pull request targets `develop` and is merged by rebase (linear history, see
+  [`CONTRIBUTING.md`](../../CONTRIBUTING.md#branches-and-history)).
 - A pull request names its ticket in its title (`feat(idea): publish the idea (KO-203)`) and updates the ticket's
   state in the same commit.
 - A ticket that is too big (more than two days) is split into `KO-203a`, `KO-203b`.
