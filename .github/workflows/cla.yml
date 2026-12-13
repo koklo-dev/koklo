@@ -28,7 +28,7 @@ jobs:
           path-to-signatures: signatures/cla.json
           path-to-document: https://github.com/${{ github.repository }}/blob/main/CLA.md
           branch: cla-signatures
-          allowlist: civinatDev,Claude,*[bot]
+          allowlist: civinatDev,Claude,claude,*[bot]
           custom-notsigned-prcomment: >-
             Merci pour votre contribution ! Avant de la fusionner, nous vous demandons de signer une seule fois
             l'[accord de contribution](https://github.com/${{ github.repository }}/blob/main/CLA.md). Thank you!
