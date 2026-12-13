@@ -21,6 +21,9 @@ offer of its owner. This rule protects users: when they see "Koklo", they know w
 
 If you distribute a modified version, give it another name and remove the logo.
 
+The official logo files and brand guidelines are in [`brand/`](brand/README.md). They are shared so the project and its
+community can refer to Koklo correctly, not to brand other products.
+
 For any question: [CONTACT ADDRESS TO BE COMPLETED].
 
 ---

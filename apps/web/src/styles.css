@@ -3,10 +3,11 @@
   --surface: #ffffff;
   --surface-2: #f5f6fa;
   --line: #d5d9e4;
-  --text: #141824;
+  --text: #16112b;
   --muted: #5b6275;
-  --accent: #3b3fb6;
-  --accent-soft: #e7e8fb;
+  --accent: #4a2bb8;
+  --accent-soft: #ece8fa;
+  --accent-spark: #ff5b3a;
   --ok: #1f7a4d;
   --warn: #9a5b00;
   --warn-soft: #fff3df;
@@ -14,7 +15,10 @@
   --error-soft: #fde8e6;
   --radius: 10px;
   --shadow: 0 1px 2px rgb(20 24 36 / 8%), 0 12px 32px rgb(20 24 36 / 14%);
-  font-family: "Instrument Sans", system-ui, sans-serif;
+  /* Brand typography (brand/README.md): Instrument Sans for text, JetBrains Mono for technical details. */
+  --font-sans: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-family: var(--font-sans);
   font-size: 14px;
   color: var(--text);
   background: var(--bg);
@@ -32,6 +36,12 @@ select,
 textarea {
   font: inherit;
   color: inherit;
+}
+code,
+kbd,
+pre,
+samp {
+  font-family: var(--font-mono);
 }
 a {
   color: var(--accent);

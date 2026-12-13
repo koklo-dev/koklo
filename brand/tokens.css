@@ -1,0 +1,12 @@
+/* Koklo brand tokens, v1. See brand/README.md. */
+:root {
+  --koklo-violet: #4a2bb8;
+  --koklo-violet-light: #a594f9;
+  --koklo-coral: #ff5b3a;
+  --koklo-night: #16112b;
+  --koklo-lavender: #f4f1fb;
+  --koklo-white: #ffffff;
+
+  --koklo-font-sans: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --koklo-font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
