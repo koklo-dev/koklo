@@ -1,6 +1,7 @@
 # 0002 — Les projets avancent par versions, marquées par deux tags du même numéro
 
-- **Statut** : accepté le 2026-12-11 (décision de Jo)
+- **Statut** : accepté le 2026-12-11 (décision de Jo), modifié le 2026-12-13 par
+  [0003](0003-versions-paralleles.md) (versions parallèles : plusieurs versions ouvertes, champ « Prévu pour »)
 - **S'appuie sur** : [0001](0001-base-d-abord.md) (la base fait foi, GitHub est une copie synchronisée)
 
 ## Contexte
@@ -20,18 +21,19 @@ construisent, une recette et une livraison. Elle vit en base ; Git en garde la t
   le numéro à partir du diff, l'équipe peut le changer avant la soumission.
 - **La première version validée est v0.1.0.** La Baseline 0 n'est plus un cas à part : c'est la validation de v0.1.0.
 - **Cycle de vie** : En cadrage → Chez la cliente (→ Changements demandés → En cadrage) → Validée → En construction →
-  En recette → Livrée. Une seule version en cadrage par projet ; une version peut être en construction pendant que la
-  suivante est en cadrage.
+  En recette → Livrée. *Remplacé par 0003* : plusieurs versions peuvent être ouvertes et en cadrage en même temps,
+  avec un état Idées en tête ; seules la signature et la livraison suivent l'ordre des numéros.
 
 ### La spec d'une version
-- **La spec en cours est la prochaine version.** Il n'y a qu'une spec éditable (`spec_entities`) ; après la signature
-  de v0.1.0, la continuer, c'est préparer v0.2.0.
+- ~~La spec en cours est la prochaine version.~~ *Remplacé par 0003* : chaque élément porte `prevu_pour` ;
+  `spec_entities` est la copie de travail et `spec_evolutions` garde les changements prévus pour une version
+  supérieure.
 - **Une version validée ne change plus.** À la signature, ses éléments sont copiés en base (instantané) et restent
   lisibles en lecture seule. Une erreur trouvée ensuite se corrige dans la version suivante.
 - **Les validations par élément sont reprises** : un élément validé et inchangé reste validé dans la version suivante ;
   seuls les éléments modifiés repassent en relecture. « Figer » un livrable devient « Figer pour vX.Y.Z ».
-- **Les demandes de changement sont le diff** entre la spec en cours et le dernier instantané validé, sans branche de
-  spec (remplace la conception v0.6 §6.1 et §6.2 sur ce point).
+- **Les demandes de changement sont un diff**, sans branche de spec (remplace la conception v0.6 §6.1 et §6.2 sur ce
+  point). *Précisé par 0003* : le diff d'une version se calcule avec la version qui la précède, signée ou non.
 
 ### Deux tags du même numéro
 | Tag | Posé par | Sur | Quand |
@@ -64,7 +66,7 @@ journal d'audit et notifiée.
   par version), `version_reviews` (journal immuable des soumissions, signatures, demandes) ; `tickets.version_id` quand
   les tickets arriveront.
 - `SpecGit` gagne `createTag` et `createRelease` (GitHub et `GIT_MODE=local`) ; nouvelle file `version-tag`.
-- API `versions.*` (list, get, diff, checks, prepareNext, submit, withdraw, approve, requestChanges, startBuild) et un
+- API `versions.*` (list, get, diff, checks, prepareNext (remplacé par `create` dans 0003), submit, withdraw, approve, requestChanges, startBuild) et un
   paramètre `at` sur les lectures de spec.
 - Écrans : l'app « Baseline 0 » devient l'app « Versions » (le lot 11 = page de v0.1.0), pastille de version et
   « Comparer » dans les apps de livrable, Relecture limitée aux changements, tickets et recette rattachés à une version.
