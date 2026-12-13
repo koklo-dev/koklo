@@ -1,47 +1,52 @@
-# Contribuer à Koklo
+# Contributing to Koklo
 
-Merci de votre intérêt. Quelques règles pour que le projet reste simple à lire et rapide.
+Thanks for your interest. A few rules keep the project easy to read and fast.
 
-## Licence et accord de contribution
+## Language
 
-Koklo est *fair source* sous Business Source License 1.1 (voir [`LICENSING.md`](LICENSING.md)). Avant que votre
-première pull request soit fusionnée, signez une seule fois l'accord de contribution ([`CLA.md`](CLA.md)) : un robot
-vous le demande en commentaire, il suffit de répondre par la phrase indiquée. Vous gardez la propriété de votre code ;
-le CLA permet de le distribuer dans l'offre hébergée, et chaque version passe en open source (Apache 2.0) trois ans
-après sa publication.
+Everything in the repository is in English: code, comments, documentation, commits, pull requests, issues and
+reviews. The product UI is multilingual: every text lives in a message catalog, in French (the mockups' language)
+and English.
 
-## Par où commencer
+## License and contributor agreement
 
-- **Le plan** : [`docs/suivi/`](docs/suivi/README.md) liste les versions, les sprints et les tickets. Chaque ticket est
-  relié à ses écrans de référence ([`docs/ecrans/`](docs/ecrans/README.md)).
-- **L'architecture** : un cœur, des modules, des connecteurs ([ADR 0004](docs/adr/0004-modules-et-kit.md)) ; une
-  opération, trois portes ([ADR 0005](docs/adr/0005-une-operation-trois-portes.md)) ; organisation, espaces et
-  équipes ([ADR 0006](docs/adr/0006-espaces-et-equipes.md)).
-- **Les guides** : [créer un module](docs/guides/creer-un-module.md), [créer une app](docs/guides/creer-une-app.md),
-  [nommage](docs/guides/nommage.md), [règles d'interface](docs/guides/regles-ux.md).
+Koklo is *fair source* under the Business Source License 1.1 (see [`LICENSING.md`](LICENSING.md)). Before your first
+pull request is merged, sign the contributor agreement ([`CLA.md`](CLA.md)) once: a bot asks for it in a comment, you
+just reply with the given sentence. You keep ownership of your code; the CLA allows it to be distributed in the hosted
+offer, and every version becomes open source (Apache 2.0) three years after it is published.
+
+## Where to start
+
+- **The plan**: [`docs/roadmap/`](docs/roadmap/README.md) lists versions, sprints and tickets. Every ticket is linked
+  to its reference screens ([`docs/screens/`](docs/screens/README.md)).
+- **The architecture**: a core, modules and connectors ([ADR 0004](docs/adr/0004-modules-and-kit.md)); one
+  operation, three doors ([ADR 0005](docs/adr/0005-one-operation-three-doors.md)); organization, spaces and teams
+  ([ADR 0006](docs/adr/0006-spaces-and-teams.md)).
+- **The guides**: [create a module](docs/guides/create-a-module.md), [create an app](docs/guides/create-an-app.md),
+  [naming](docs/guides/naming.md), [UI rules](docs/guides/ux-rules.md).
 
 ## Pull requests
 
-1. **Une pull request = un ticket** du suivi (`KO-nnn`), ou une issue acceptée pour une app de la communauté. Titre en
-   Conventional Commits, portée = module : `feat(idea): publier l'idée (KO-203)`.
-2. **L'UX compte autant que le code** : un écran est fini quand il correspond à sa planche (banc de comparaison,
-   clair et sombre). Une pull request qui change un écran montre ses captures.
-3. **Le contrôle du Kit passe avant la relecture** : manifeste valide, frontières respectées, parité MCP, aucun texte
-   en dur, tables avec `organization_id` et `space_id`, états vide, chargement et erreur.
-4. **CI verte, une relecture humaine.** Aucun agent ne fusionne.
+1. **One pull request = one ticket** from the roadmap (`KO-nnn`), or an accepted issue for a community app. Title in
+   Conventional Commits, scope = module: `feat(idea): publish the idea (KO-203)`.
+2. **UX matters as much as code**: a screen is done when it matches its board (comparison bench, light and dark). A
+   pull request that changes a screen shows its captures.
+3. **The Kit checks pass before review**: valid manifest, boundaries respected, MCP parity, no hard-coded text,
+   tables with `organization_id` and `space_id`, empty, loading and error states.
+4. **Green CI, one human review.** No agent merges.
 
-## Règles de code
+## Code rules
 
-1. **Une modification de la spec passe toujours par `writeEntity`** (`packages/sync`). Jamais d'écriture directe dans
-   `spec_entities` ou dans le dépôt git : sinon le journal, le temps réel et la synchronisation se désaccordent.
-2. **Un nouveau genre d'élément = un codec** (`packages/sync/src/codecs.ts`, déclaré par son module dans
-   `entities`) : validation, chemin, écriture et lecture du fichier. Le reste (journal, commit, import, conflits, temps réel) fonctionne sans autre code.
-3. **Pas d'appel à GitHub dans une requête de l'API.** Ce qui touche GitHub va dans le worker.
-4. **Tests** : toute règle de synchronisation a son test d'intégration contre Postgres et `MemoryGit`
-   (`@koklo/sync/testing`).
-5. **TypeScript exécuté tel quel par Node** dans les apps : pas de syntaxe qui demande une transformation
-   (`erasableSyntaxOnly`), comme les propriétés de paramètre ou les `enum`.
-6. Les textes de l'interface sont en français, en phrases simples, dans le catalogue de messages du module.
-7. **Toute action est une opération du Kit** (dès le sprint 0) : plus de route écrite à la main dans `apps/api`.
+1. **A spec change always goes through `writeEntity`** (`packages/sync`). Never write directly to `spec_entities` or
+   to the git repository: otherwise the log, real time and sync get out of step.
+2. **A new kind of element = a codec** (`packages/sync/src/codecs.ts`, declared by its module in `entities`):
+   validation, path, writing and reading the file. The rest (log, commit, import, conflicts, real time) works with no
+   extra code.
+3. **No GitHub call inside an API request.** Anything touching GitHub goes to the worker.
+4. **Tests**: every sync rule has an integration test against Postgres and `MemoryGit` (`@koklo/sync/testing`).
+5. **TypeScript run as is by Node** in apps: no syntax that needs a transform (`erasableSyntaxOnly`), such as
+   parameter properties or `enum`.
+6. UI texts are short, plain sentences, in the module's message catalog (French and English).
+7. **Every action is a Kit operation** (from sprint 0): no more hand-written routes in `apps/api`.
 
-Avant d'ouvrir une pull request : `pnpm build && pnpm typecheck && pnpm lint && pnpm test`.
+Before opening a pull request: `pnpm build && pnpm typecheck && pnpm lint && pnpm test`.

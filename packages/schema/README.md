@@ -45,14 +45,14 @@ formats 1 et 2 restent les seuls acceptés.
 
 | Fichier ou champ                                | Rôle                                                                                       |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `prevu_pour: v0.2.0` (front matter ou YAML)     | Version de l'élément ; absent ou vide en format 3 = « Plus tard »                          |
-| `retire_dans: v0.3.0`                           | L'élément disparaît à partir de cette version                                              |
+| `planned_for: v0.2.0` (front matter ou YAML)    | Version de l'élément ; absent ou vide en format 3 = « Plus tard »                          |
+| `retired_in: v0.3.0`                            | L'élément disparaît à partir de cette version                                              |
 | `_Prévu pour : v0.2.0_` sous `### AC-n — titre` | Critère prévu pour une autre version que sa fonctionnalité (jamais une version antérieure) |
 | `versions.yaml`                                 | Toutes les versions : numéro, titre, objectif, état, dates, tag `spec-vX.Y.Z`              |
 | `versions/vX.Y.Z/evolutions/<chemin>`           | Évolution d'un élément pour cette version, au format de son fichier principal              |
-| `versions/vX.Y.Z/contenu.yaml`                  | Écrit à la signature : éléments de la version (genre, id, empreinte), empreinte globale    |
+| `versions/vX.Y.Z/content.yaml`                  | Écrit à la signature : éléments de la version (genre, id, empreinte), empreinte globale    |
 
-Règles prévues : un fichier sans `prevu_pour` en format 1 ou 2 est lu comme prévu pour la première version ; une
+Règles prévues : un fichier sans `planned_for` en format 1 ou 2 est lu comme prévu pour la première version ; une
 version inconnue de `versions.yaml` est une erreur de référence ; un sous-élément hérite de la version de son parent.
 Le contenu d'une version se calcule par `resolveVersion` (`packages/domain`), jamais en lisant l'arbre tel quel.
 

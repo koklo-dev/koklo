@@ -1,81 +1,80 @@
-# Licence de Koklo
+# Koklo licensing
 
-Koklo est **fair source** : le code est public, vous pouvez l'installer, le modifier et l'utiliser librement, avec
-deux limites. Ce n'est pas de l'open source au sens de l'OSI, et nous ne le présentons pas comme tel. Chaque version
-devient open source (Apache 2.0) trois ans après sa publication.
+Koklo is **fair source**: the code is public, and you may install, modify and use it freely, with two limits. It is
+not open source as defined by the OSI, and we do not present it as such. Each version becomes open source
+(Apache 2.0) three years after it is published.
 
-Le texte qui fait foi est le fichier [`LICENSE`](LICENSE) (Business Source License 1.1, identifiant SPDX `BUSL-1.1`).
-Cette page l'explique en clair ; en cas de différence, c'est `LICENSE` qui s'applique.
+The binding text is the [`LICENSE`](LICENSE) file (Business Source License 1.1, SPDX identifier `BUSL-1.1`). This page
+explains it in plain words; if they differ, `LICENSE` applies.
 
-*English version below.*
+*Version française plus bas.*
 
-## Ce que vous pouvez faire
+## What you can do
 
-- Installer Koklo sur votre serveur et l'utiliser en production, seul ou en équipe.
-- Le modifier, le forker, redistribuer vos modifications (sous la même licence).
-- L'utiliser pour vos clients : une agence ou un freelance peut y inviter ses clientes pour relire et valider le
-  travail, et facturer ses propres prestations.
-- L'utiliser sans limite pour tester, évaluer, développer ou contribuer (usage hors production).
+- Install Koklo on your server and use it in production, alone or as a team.
+- Modify it, fork it, redistribute your changes (under the same license).
+- Use it for your clients: an agency or a freelancer can invite clients to review and validate the work, and bill for
+  their own services.
+- Use it without limits to try, evaluate, develop or contribute (non-production use).
 
-## Les deux limites
+## The two limits
 
-1. **Pas de Koklo hébergé pour d'autres.** Vous ne pouvez pas proposer Koklo, ni une version modifiée, comme service
-   hébergé ou géré à des tiers, ni l'intégrer dans un produit qui leur donne accès à l'essentiel de ses fonctions,
-   que ce soit payant ou gratuit.
-2. **Les grandes organisations prennent une licence.** Si votre organisation (filiales comprises) compte **50
-   personnes ou plus** (salariés et prestataires) ou a fait **plus de 10 M€ de chiffre d'affaires** sur son dernier
-   exercice, l'usage en production demande une licence commerciale ou l'offre Koklo hébergée. Le seuil reprend la
-   définition européenne de la petite entreprise.
+1. **No hosted Koklo for others.** You may not offer Koklo, or a modified version, as a hosted or managed service to
+   third parties, nor embed it in a product that gives them access to most of its features, paid or free.
+2. **Large organizations take a license.** If your organization (affiliates included) has **50 or more people**
+   (employees and contractors) or made **more than EUR 10 million in revenue** in its last fiscal year, production
+   use requires a commercial license or the hosted Koklo offer. The threshold follows the European definition of a
+   small enterprise.
 
-## Exemples
+## Examples
 
-| Situation | Autorisé sans licence commerciale ? |
+| Situation | Allowed without a commercial license? |
 | --- | --- |
-| Un freelance installe Koklo et y invite ses clientes | Oui |
-| Une agence de 20 personnes l'utilise pour tous ses projets clients | Oui |
-| Une start-up de 12 personnes l'utilise en interne | Oui |
-| Une entreprise de 300 personnes l'installe pour son équipe produit | Non : licence commerciale ou offre hébergée |
-| Un hébergeur propose « Koklo en un clic » à ses clients | Non |
-| Quelqu'un vend un service de cadrage bâti sur un fork de Koklo | Non |
-| Un étudiant ou une association l'utilise pour ses projets | Oui |
-| N'importe qui l'essaie, le teste ou y contribue | Oui |
+| A freelancer installs Koklo and invites their clients | Yes |
+| A 20-person agency uses it for all its client projects | Yes |
+| A 12-person start-up uses it internally | Yes |
+| A 300-person company installs it for its product team | No: commercial license or hosted offer |
+| A hosting provider offers "Koklo in one click" to its customers | No |
+| Someone sells a framing service built on a Koklo fork | No |
+| A student or a non-profit uses it for their projects | Yes |
+| Anyone tries it, tests it or contributes to it | Yes |
 
-## Passage en open source
+## Becoming open source
 
-Chaque version publiée passe automatiquement sous licence Apache 2.0 trois ans après sa première publication. Si le
-projet s'arrête, le code reste utilisable par tous.
+Each published version automatically moves to the Apache 2.0 license three years after its first publication. If the
+project stops, the code stays usable by everyone.
 
-## Licence commerciale et offre hébergée
+## Commercial license and hosted offer
 
-Pour une licence commerciale (grande organisation, hébergement pour des tiers) ou pour l'offre Koklo hébergée,
-écrivez à : [ADRESSE DE CONTACT À COMPLÉTER].
+For a commercial license (large organization, hosting for third parties) or for the hosted Koklo offer, write to:
+[CONTACT ADDRESS TO BE COMPLETED].
 
-## Le nom Koklo
+## The Koklo name
 
-La licence ne donne aucun droit sur le nom ni sur le logo Koklo. Voir [`TRADEMARKS.md`](TRADEMARKS.md).
+The license grants no right to the Koklo name or logo. See [`TRADEMARKS.md`](TRADEMARKS.md).
 
-## Contribuer
+## Contributing
 
-Les contributions sont les bienvenues. Chaque contributeur signe une fois l'accord de contribution
-([`CLA.md`](CLA.md)) ; voir [`CONTRIBUTING.md`](CONTRIBUTING.md).
+Contributions are welcome. Each contributor signs the contributor agreement ([`CLA.md`](CLA.md)) once; see
+[`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ---
 
-# Koklo licensing (English)
+# Licence de Koklo (français)
 
-Koklo is **fair source**: the code is public and you may install, modify and use it freely, with two limits. It is
-not open source as defined by the OSI. Each version becomes open source (Apache 2.0) three years after it is
-published. The binding text is [`LICENSE`](LICENSE) (Business Source License 1.1, SPDX `BUSL-1.1`).
+Koklo est **fair source** : le code est public, vous pouvez l'installer, le modifier et l'utiliser librement, avec
+deux limites. Ce n'est pas de l'open source au sens de l'OSI. Chaque version devient open source (Apache 2.0) trois
+ans après sa publication. Le texte qui fait foi est [`LICENSE`](LICENSE) (Business Source License 1.1).
 
-**You may** self-host Koklo in production, modify and redistribute it under the same license, use it to serve your
-own clients (including guest access for them to review and validate your work), and use it without limits for
-non-production purposes.
+**Vous pouvez** installer Koklo sur votre serveur et l'utiliser en production, le modifier et redistribuer vos
+modifications sous la même licence, l'utiliser pour vos clients (y compris en les invitant à relire et valider votre
+travail), et l'utiliser sans limite hors production.
 
-**You may not**, without a commercial license:
+**Vous ne pouvez pas**, sans licence commerciale :
 
-1. offer Koklo, or a modified version, to third parties as a hosted, managed or embedded service, paid or free;
-2. use it in production if your organization (including affiliates) has 50 or more personnel (employees and
-   contractors) or more than EUR 10 million in revenue in its prior fiscal year.
+1. proposer Koklo, ou une version modifiée, à des tiers comme service hébergé, géré ou intégré, payant ou gratuit ;
+2. l'utiliser en production si votre organisation (filiales comprises) compte 50 personnes ou plus (salariés et
+   prestataires) ou a fait plus de 10 M€ de chiffre d'affaires sur son dernier exercice.
 
-For a commercial license or the hosted Koklo service, contact: [CONTACT ADDRESS TO BE COMPLETED]. The Koklo name and
-logo are covered by [`TRADEMARKS.md`](TRADEMARKS.md). Contributors sign the [CLA](CLA.md) once.
+Pour une licence commerciale ou l'offre Koklo hébergée : [ADRESSE DE CONTACT À COMPLÉTER]. Le nom et le logo :
+[`TRADEMARKS.md`](TRADEMARKS.md). Les contributeurs signent une fois le [CLA](CLA.md).

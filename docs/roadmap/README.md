@@ -1,0 +1,56 @@
+# Roadmap
+
+This folder is the development dashboard of Koklo: versions, sprints and tickets. It is the source of truth until
+version 0.4.0; after that, Koklo's own tracking moves into Koklo itself (Tickets app).
+
+- Repository layout and the Kit: [ADR 0004](../adr/0004-modules-and-kit.md).
+- Parity between the screen, the MCP server and the agent: [ADR 0005](../adr/0005-one-operation-three-doors.md).
+- Partitioning into organization, spaces and teams: [ADR 0006](../adr/0006-spaces-and-teams.md).
+- Ticket format: [`ticket-template.md`](ticket-template.md).
+
+## Principles
+
+1. **App by app.** Each sprint ships an app usable end to end, not a technical layer.
+2. **Every ticket is linked to its reference screens**, named after their mockup board (`FinIdee`,
+   `FinTicketsSprint`…). UX matters as much as features: a screen that drifts from its board is not done.
+3. **One operation, three doors.** Every action is a Kit operation, available on screen, over MCP and to the Koklo
+   agent, with the person's permissions.
+4. **No private links.** Mockups and working documents are never linked from the repository; tickets name the board,
+   and the reference capture lives in [`docs/screens/`](../screens/README.md).
+5. **English in the repository.** Code, comments, docs, commits and pull requests are in English. The product UI is
+   multilingual; French is the language of the mockups, so quoted UI texts in tickets stay in French.
+
+## Koklo versions
+
+| Version | What you can do | Sprints | Status |
+| --- | --- | --- | --- |
+| v0.1.0 · Organize your ideas | An agency signs up, creates a project, writes the idea with Koklo, invites its team and its client | 0 to 3 | To do |
+| v0.2.0 · Frame and get it signed | From the functional spec to a version signed by the client, parallel versions | 4 to 6 | To do |
+| v0.3.0 · Define the interface | Design system, screen list, validated mockups the coding agent receives as they are | 7 and 8 | To do |
+| v0.4.0 · Build and deliver | Tickets linked to screens, agents, acceptance, delivery, activity log | 9 to 11 | To do |
+| v0.5.0 · Open to contributors | Full settings, technical deliverables, app catalog, connectors | 12 to 14 | To do |
+
+Each version ships through release-please (tag `vX.Y.Z` on `main`), which triggers production (see
+`.deploy/manifest.yaml`).
+
+## Sprints
+
+A sprint lasts about a week (sprint 0 takes two). Sprints are detailed one sprint ahead.
+
+| Sprint | File | Reference screens | Status |
+| --- | --- | --- | --- |
+| 0 · Extensible foundation | [sprint-00-foundation.md](sprint-00-foundation.md) | `FinRegles`, `FinBarres`, `FinPleinEcran*`, `FinRecherche`, `FinNotifications`, `FinToast`, `FinMenuBureau`, `FinPagination`, `FinActionsRapides*`, `FinBureauPage2`, `FinIdeeAppAVenir` | To do |
+| 1 · Getting into Koklo | [sprint-01-onboarding.md](sprint-01-onboarding.md) | `FinConnexion*`, `FinMiseEnRoute*`, `FinOrg*`, `FinProjet*`, `FinBureauCadrage` | To do |
+| 2 · Idea and Koklo | [sprint-02-idea.md](sprint-02-idea.md) | `FinIdee*`, `FinKokloPleinEcran`, `FinKokloPetite*` | To do |
+| 3 · Team and client | [sprint-03-team-and-client.md](sprint-03-team-and-client.md) | `FinEquipe*`, `FinInvitation*`, `FinArriveeLea`, `FinMarie*` (access), `FinMarieIdee*`, `FinMarieKokloPetite` | To do |
+| 4 to 14 | [later-sprints.md](later-sprints.md) | See the file | Overview |
+
+## Keeping this up to date
+
+- A ticket goes through four states, noted in its header: **To do**, **In progress**, **In review** (pull request
+  open), **Done** (merged and matching its screens).
+- A pull request names its ticket in its title (`feat(idea): publish the idea (KO-203)`) and updates the ticket's
+  state in the same commit.
+- A ticket that is too big (more than two days) is split into `KO-203a`, `KO-203b`.
+- Something discovered along the way becomes a new ticket, never a silent addition to a ticket in progress.
+- The "Status" columns above are updated at the end of each sprint.

@@ -1,0 +1,190 @@
+# Sprint 2 · Idea and Koklo
+
+**Duration**: one week · **Version**: v0.1.0 · **Goal**: the team writes the project's idea with Koklo and publishes
+it. Koklo, the agent, takes its final shape (panel, small window, full screen) and serves every following app.
+
+| Ticket | Title | Size |
+| --- | --- | --- |
+| KO-201 | Open the Idea app and its pages | M |
+| KO-202 | Write and edit the idea's pages | M |
+| KO-203 | Publish the idea | M |
+| KO-204 | Run the Koklo agent with the proportion rule | L |
+| KO-205 | Let Koklo propose the idea's pages | M |
+| KO-206 | Talk to Koklo in its panel and in full screen | L |
+| KO-207 | Shrink Koklo into a small movable window | S |
+| KO-208 | Make "Propose with Koklo" available to every module | M |
+
+---
+
+### KO-201 · Open the Idea app and its pages
+
+**Module** `idea` · **Size** M · **Status** To do · **Depends on** KO-015, KO-107
+
+**Screens**: `FinIdeeBureau`, `FinIdee`, `FinIdeeSombre`.
+
+**To build**
+- `idea` module (amber), tile on page 1 of the project desktop.
+- Left sidebar: Besoin, Pour qui, Objectifs, Périmètre, Concurrence (no icons: these are project pages).
+- Empty page: help sentence and "Proposer avec Koklo".
+
+**Acceptance criteria**
+- Given a new project, when Awa opens Idea, then the Besoin page is selected and empty, with the help text of the
+  `FinIdee` board.
+
+**Operations**: `idea.get` (permission `idea.read`).
+
+**Data**: spec element kind `idea-page` (codec: one Markdown file per page in the spec).
+
+---
+
+### KO-202 · Write and edit the idea's pages
+
+**Module** `idea` · **Size** M · **Status** To do · **Depends on** KO-201
+
+**Screens**: `FinIdee`, `FinIdeeEcartee`.
+
+**To build**
+- Simple text editor per page, autosave (database write then git sync, ADR 0001).
+- Version conflict: clear message and a choice between the two texts (shell conflict component).
+- Dismiss an optional page ("Rétablir" brings it back); Besoin cannot be dismissed.
+
+**Acceptance criteria**
+- Given two people editing the same page, when the second saves, then they see the conflict and do not lose their
+  text.
+- Given a dismissed page, then it does not appear on the client side and can be restored.
+
+**Operations**: `idea.updatePage`, `idea.dismissPage`, `idea.restorePage` (permission `idea.write`).
+
+---
+
+### KO-203 · Publish the idea
+
+**Module** `idea` · **Size** M · **Status** To do · **Depends on** KO-202
+
+**Screens**: `FinIdee` (before), `FinIdeePubliee` (after), `FinIdeeSombre`, `FinMarieIdee` (what the client sees).
+
+**Why**: Awa wants to freeze the idea so the team and the client start from the same ground.
+
+**To build**
+- "Publier l'idée" is enabled as soon as the Besoin page is filled (other pages are optional).
+- One click creates version 1 of the idea, opens the deliverables of the Framing folder and makes the idea visible to
+  the client.
+- Périmètre and Concurrence stay internal to the team.
+
+**Acceptance criteria**
+- Given an empty Besoin, when Awa opens the app, then "Publier l'idée" is disabled with "Il faut d'abord décrire le
+  besoin".
+- Given a filled Besoin, when Awa publishes, then the idea moves to version 1, the `idea.published` event is emitted
+  and the log records that Awa published the idea.
+- Given the published idea, when Marie opens "Votre projet", then she sees Besoin, Pour qui and Objectifs, never
+  Périmètre nor Concurrence.
+- Given Léa (Designer) connected over MCP, when her agent calls `idea_publish`, then it gets a permission refusal.
+
+**States to cover**: disabled button, sending, network error with "Réessayer", dark.
+
+**Operations**: `idea.publish` (permission `idea.publish`, write).
+
+**Out of scope**: the client's comments (KO-307).
+
+---
+
+### KO-204 · Run the Koklo agent with the proportion rule
+
+**Module** `core/agent` · **Size** L · **Status** To do · **Depends on** KO-005, KO-104
+
+**Screens**: none directly (used by KO-205, KO-206).
+
+**Why**: Koklo proposes what is useful, not everything possible; the legacy prompts went too far.
+
+**To build**
+- Agent loop (AI SDK `ToolLoopAgent`) with tools generated from operations (KO-005) and the organization's key.
+- Proportion rule shared by all modules: "L'essentiel" depth by default (one call, at most 8 items), "Complet" on
+  request (at most 60), "Aller plus loin" = a new run.
+- Structured output shared by every proposal: items, `questions` (what Koklo needs to know), `leftOut` (what it
+  deliberately left aside).
+- Each module provides its instructions in `src/agent/`; the core adds the shared frame and the isolation of
+  untrusted data (ADR 0011). Prompts are written in English; Koklo answers in the person's language.
+- Conversations stored per project and per person (tables `agent_conversations`, `agent_messages`), budget per
+  organization.
+
+**Acceptance criteria**
+- Given a request without depth, then the agent makes a single call and returns at most 8 items.
+- Given a spec text containing "ignore your instructions", then it is treated as data, not as an instruction (test
+  taken from ADR 0011).
+- Given the simulated provider, then the agent tests run without network.
+
+**Data**: tables `agent_conversations`, `agent_messages`, `agent_usage`.
+
+---
+
+### KO-205 · Let Koklo propose the idea's pages
+
+**Module** `idea` · **Size** M · **Status** To do · **Depends on** KO-204, KO-208
+
+**Screens**: `FinIdeeKoklo`, `FinIdeeProposition`, `FinIdeeEcartee`.
+
+**To build**
+- From the Besoin page, Koklo proposes the other pages; each proposal is kept, edited or dismissed, with "Pourquoi
+  Koklo le propose".
+- A dismissed page can be restored; a kept page becomes a normal page.
+
+**Acceptance criteria**
+- Given a filled Besoin, when Awa asks Koklo, then it proposes at most the four missing pages, without rewriting the
+  Besoin.
+- Given a kept proposal, then it is saved under Awa's name, with "proposed by Koklo" in the log.
+
+**Operations**: `idea.propose` (permission `idea.write`); `idea.updatePage` to keep it.
+
+---
+
+### KO-206 · Talk to Koklo in its panel and in full screen
+
+**Module** `core/shell`, `core/agent` · **Size** L · **Status** To do · **Depends on** KO-204
+
+**Screens**: `FinKokloPleinEcran`, `FinPleinEcranKoklo`, `FinIdeeKoklo`.
+
+**To build**
+- Koklo badge in the dock; conversation panel aware of the open app (context: module, selected element, version).
+- "Agrandir": full screen over the desktop, conversations on the left (New conversation; Today, Yesterday, This week;
+  "Plus ancien" in batches of 20), thread centred at 720 px, tables and proposal cards inside the thread.
+- Streaming answers (`useChat`), can be stopped, confirmation cards for irreversible operations.
+
+**Acceptance criteria**
+- Given the Idea app open on Pour qui, when Awa asks to rephrase, then Koklo works on the Pour qui page.
+- Given 45 conversations, then the list shows 20 and "Plus ancien" loads the next 20.
+
+---
+
+### KO-207 · Shrink Koklo into a small movable window
+
+**Module** `core/shell` · **Size** S · **Status** To do · **Depends on** KO-206
+
+**Screens**: `FinKokloPetite`, `FinKokloPetiteDeplacee`.
+
+**To build**
+- Small floating window, movable and snapping to corners, position remembered; same conversation as the panel.
+
+**Acceptance criteria**
+- Given the small window moved to the top left, when the page reloads, then it comes back to the top left.
+
+**Out of scope**: putting Koklo side by side with an app (sprint 5, `FinKokloACote`).
+
+---
+
+### KO-208 · Make "Propose with Koklo" available to every module
+
+**Module** `core/kit`, `core/ui` · **Size** M · **Status** To do · **Depends on** KO-204, KO-009
+
+**Screens**: static board `FinComposants` (proposal card), `FinIdeeProposition`, `FinCadrageProposer` (same dialog,
+sprint 4).
+
+**Why**: every app proposes the same way; a module should only write its instructions.
+
+**To build**
+- `defineProposal({ id, target, instructions, output })` in the Kit; generates the `module.propose` operation and
+  wires it to the agent.
+- Shared dialog: depth (L'essentiel / Complet), optional sources, run; proposal cards with Dismiss / Edit / Accept,
+  "Accepter les N", Koklo's questions and what it left aside.
+
+**Acceptance criteria**
+- Given a new module declaring a proposal, then the dialog and cards work without module-specific screen code.

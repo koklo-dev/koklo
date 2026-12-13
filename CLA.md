@@ -1,13 +1,15 @@
-# Accord de contribution à Koklo (CLA)
+# Koklo Contributor License Agreement (CLA)
 
-**En bref, en français.** En signant cet accord, vous gardez la propriété de votre code, mais vous accordez au
-titulaire de Koklo une licence large et définitive dessus : il peut l'utiliser, le modifier et le distribuer sous la
-licence du projet comme sous licence commerciale (par exemple dans l'offre hébergée). En échange, le titulaire
-s'engage à ce que chaque version publiée de Koklo, contributions comprises, passe sous licence open source à la date
-prévue par la licence du projet. Vous confirmez aussi que vous avez le droit de donner ce code.
+**In short.** By signing this agreement, you keep ownership of your code, but you grant the Koklo licensor a broad and
+permanent license to it: the licensor may use, modify and distribute it under the project's license as well as under
+a commercial license (for example in the hosted offer). In return, the licensor commits that every published version
+of Koklo, contributions included, becomes open source on the date set by the project's license. You also confirm
+that you have the right to give this code.
 
-Vous signez une seule fois, en commentant votre première pull request (le robot vous guide). Le texte qui fait foi
-est la version anglaise ci-dessous.
+You sign once, by commenting on your first pull request (the bot guides you). The binding text is the agreement
+below.
+
+*Version française du résumé en fin de document.*
 
 ---
 
@@ -16,7 +18,7 @@ est la version anglaise ci-dessous.
 Version 1.0
 
 Thank you for your interest in contributing to Koklo (the "Project"), owned by
-[TITULAIRE À COMPLÉTER] (the "Licensor"). This agreement documents the rights
+[LICENSOR NAME TO BE COMPLETED] (the "Licensor"). This agreement documents the rights
 granted by contributors to the Licensor. It is based on the Apache Software
 Foundation Individual Contributor License Agreement.
 
@@ -93,3 +95,16 @@ When you open your first pull request, the CLA bot posts a comment. Reply with
 the following sentence to sign:
 
 > I have read the CLA Document and I hereby sign the CLA
+
+---
+
+## Résumé en français
+
+En signant cet accord, vous gardez la propriété de votre code, mais vous accordez au
+titulaire de Koklo une licence large et définitive dessus : il peut l'utiliser, le modifier et le distribuer sous la
+licence du projet comme sous licence commerciale (par exemple dans l'offre hébergée). En échange, le titulaire
+s'engage à ce que chaque version publiée de Koklo, contributions comprises, passe sous licence open source à la date
+prévue par la licence du projet. Vous confirmez aussi que vous avez le droit de donner ce code.
+
+Vous signez une seule fois, en commentant votre première pull request (le robot vous guide). Le texte qui fait foi
+est la version anglaise ci-dessus.
