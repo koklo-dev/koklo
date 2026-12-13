@@ -26,7 +26,9 @@ entre par un code reçu par e-mail et lit l'idée. Ce sprint clôt la version v0
 **À construire**
 - App Équipe (couleur rose), au niveau de l'organisation : Membres, Invitations, Rôles.
 - Seul dans l'organisation : état `FinEquipeSeule` avec l'appel à inviter.
-- Rôles : les six rôles en mots simples avec ce que chacun peut faire, tirés de la liste des droits (KO-006).
+- Rôles : les six rôles en mots simples avec ce que chacun peut faire, tirés de la liste des droits (KO-006) ; ils
+  s'appliquent à l'espace Produit (Développeur, Designer) ou à l'organisation (Propriétaire, Admin). Les espaces ne
+  sont pas encore affichés.
 - Changer le rôle d'un membre, retirer un membre (Propriétaire et Admin seulement ; le dernier Propriétaire ne peut
   pas partir).
 
@@ -87,14 +89,18 @@ entre par un code reçu par e-mail et lit l'idée. Ce sprint clôt la version v0
 **Écrans** : `FinProjetInviterClient`, `FinProjetPersonnes`.
 
 **À construire**
-- Dans Infos du projet › Personnes, « Inviter un client » : adresse, rôle Client (valide) ou Suivi (lit), au niveau
-  du projet seulement.
+- Dans Infos du projet › Personnes, « Inviter un client » : adresse, société, rôle Client (valide) ou Suivi (lit).
+- La société devient un espace Client (créé s'il n'existe pas) ; le projet est partagé avec cet espace ; Marie y
+  reçoit son rôle (ADR 0006). L'écran ne parle pas d'espace.
 - États : aucune cliente, invitation envoyée, cliente arrivée.
 
 **Critères d'acceptation**
 - Soit Marie invitée comme Client du projet Salon, alors elle ne voit aucun autre projet de l'organisation.
+- Soit une seconde personne de Salon Lumière invitée sur un autre projet, alors elle rejoint le même espace Client.
 
 **Opérations** : `project-info.inviteClient` (droit `project.manage`).
+
+**Données** : `core_spaces` (modèle `client`), `core_shares`, `core_role_grants`.
 
 ---
 
@@ -127,7 +133,8 @@ entre par un code reçu par e-mail et lit l'idée. Ce sprint clôt la version v0
 - Bureau unique (une seule page, sans points) : Votre projet, Avancement, Vos essais, Votre site ; pastille sans
   organisation ; barre des 6 étapes (Votre idée, Préparation, Votre validation, Construction, Vos essais, Mise en
   ligne).
-- Chaque module fournit sa vue cliente (`apps[].client`) ; les apps d'étapes à venir s'ouvrent sur l'écran
+- Le bureau de Marie est celui de son espace Client : apps du modèle Client, projets partagés avec lui. Chaque module
+  fournit sa vue partagée (`apps[].client`) ; les apps d'étapes à venir s'ouvrent sur l'écran
   « à venir » (KO-012).
 
 **Critères d'acceptation**

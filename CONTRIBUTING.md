@@ -15,7 +15,8 @@ après sa publication.
 - **Le plan** : [`docs/suivi/`](docs/suivi/README.md) liste les versions, les sprints et les tickets. Chaque ticket est
   relié à ses écrans de référence ([`docs/ecrans/`](docs/ecrans/README.md)).
 - **L'architecture** : un cœur, des modules, des connecteurs ([ADR 0004](docs/adr/0004-modules-et-kit.md)) ; une
-  opération, trois portes ([ADR 0005](docs/adr/0005-une-operation-trois-portes.md)).
+  opération, trois portes ([ADR 0005](docs/adr/0005-une-operation-trois-portes.md)) ; organisation, espaces et
+  équipes ([ADR 0006](docs/adr/0006-espaces-et-equipes.md)).
 - **Les guides** : [créer un module](docs/guides/creer-un-module.md), [créer une app](docs/guides/creer-une-app.md),
   [nommage](docs/guides/nommage.md), [règles d'interface](docs/guides/regles-ux.md).
 
@@ -26,7 +27,7 @@ après sa publication.
 2. **L'UX compte autant que le code** : un écran est fini quand il correspond à sa planche (banc de comparaison,
    clair et sombre). Une pull request qui change un écran montre ses captures.
 3. **Le contrôle du Kit passe avant la relecture** : manifeste valide, frontières respectées, parité MCP, aucun texte
-   en dur, tables avec `organization_id`, états vide, chargement et erreur.
+   en dur, tables avec `organization_id` et `space_id`, états vide, chargement et erreur.
 4. **CI verte, une relecture humaine.** Aucun agent ne fusionne.
 
 ## Règles de code

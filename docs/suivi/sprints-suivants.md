@@ -39,6 +39,13 @@ contenu et leurs écrans de référence.
 L'architecture des projets (livrable Architecture) n'a pas de planche dans la finition : elle reste écartable et sera
 ajoutée au moteur commun des livrables quand sa planche existera.
 
+## Espaces à l'écran
+
+Le modèle des espaces est posé au sprint 0 (ADR 0006) et reste invisible tant qu'une personne n'a qu'un espace.
+Avant de l'afficher, deux écrans sont à maquetter : le sélecteur d'espace et la gestion des espaces (créer depuis un
+modèle, responsable, apps actives, membres, équipes). Ils entrent dans le sprint 12 avec les Réglages, ou plus tôt si
+une organisation a besoin d'un troisième espace.
+
 ## Hors de ces versions
 
 Infos du projet au complet, Chiffrage, Temps passé et Avis clients : à maquetter avant d'entrer dans un sprint.

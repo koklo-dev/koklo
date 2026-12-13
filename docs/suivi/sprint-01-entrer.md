@@ -82,12 +82,14 @@ ce sprint la porte sur le Kit et construit les écrans de la finition.
 **Critères d'acceptation**
 - Soit une adresse déjà prise, quand la personne la saisit, alors l'état `FinMiseEnRouteAdresse` s'affiche avec une
   autre adresse proposée.
-- Soit l'organisation créée, alors la personne en est Propriétaire.
+- Soit l'organisation créée, alors la personne en est Propriétaire et un espace Produit (« Produit », renommable plus
+  tard) est créé, dont elle est responsable. Aucun écran ne parle encore d'espace.
 
 **Opérations** : `team.createOrganization` (droit : toute personne connectée sans organisation),
 `team.checkSlug` (lecture).
 
-**Données** : tables Better Auth existantes (`organizations`, `members`).
+**Données** : tables Better Auth existantes (`organizations`, `members`) ; `core_spaces`, `core_role_grants`
+(KO-006).
 
 ---
 
@@ -156,7 +158,8 @@ ce sprint la porte sur le Kit et construit les écrans de la finition.
 - Soit une panne de GitHub pendant la création, alors l'étape en échec est signalée avec « Réessayer » et rien n'est
   perdu.
 
-**Opérations** : `projects.create` (droit `projects.create`), `projects.creationStatus` (lecture).
+**Opérations** : `projects.create` (droit `projects.create`), `projects.creationStatus` (lecture). Le projet
+appartient à l'espace Produit de la personne.
 
 **Données** : table `projects` existante ; tâche `project-info.create-repository`.
 

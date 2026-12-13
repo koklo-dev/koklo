@@ -13,7 +13,8 @@ français. Chaque convention est vérifiée par un outil, pas par la relecture.
 | Événement | `module.nomAuPassé` | `functional.frozen`, `versions.signed` | schéma du manifeste |
 | Droit | `module.read`, `module.write` ou `module.<action>` | `project.read`, `versions.sign` | schéma du manifeste |
 | Table | `module_nom`, snake_case, pluriel | `tickets_sprints` | test de migration |
-| Colonne d'organisation | `organization_id`, obligatoire sur toute table de module | — | test de migration |
+| Colonnes de cloisonnement | `organization_id` et `space_id` sur toute table de module (sauf donnée propre à l'organisation) | — | test de migration |
+| Modèle d'espace | kebab-case, anglais | `product`, `client` | schéma du manifeste |
 | Tâche de fond | `module.nom` | `tickets.compare-screen` | schéma du manifeste |
 | Route d'écran | `/p/$projectId/<module>/…` | `/p/$projectId/tickets/sprints/2` | routeur |
 | Clé de texte | `module.zone.sens` | `tickets.board.empty` | test : aucun texte en dur dans `ui/` |

@@ -1,6 +1,6 @@
 # Sprint 0 · Socle extensible
 
-**Durée** : deux semaines · **Version** : v0.1.0 · **But** : poser le Kit, les trois portes et le bureau, pour que
+**Durée** : deux semaines · **Version** : v0.1.0 · **But** : poser le Kit, les trois portes, les espaces et le bureau, pour que
 chaque app suivante ne soit plus qu'un module.
 
 À la fin du sprint, un module d'exemple créé par `pnpm koklo new module` apparaît sur le bureau, son opération est
@@ -13,7 +13,7 @@ appelable à l'écran, par MCP et par l'agent, et son écran est comparé à une
 | KO-003 | Monter les opérations en routes oRPC, avec droits et organisation | L |
 | KO-004 | Ouvrir le serveur MCP sur les mêmes opérations | L |
 | KO-005 | Donner les opérations à l'agent Koklo et tester la parité | M |
-| KO-006 | Définir la liste des droits et leur lien avec les six rôles | M |
+| KO-006 | Poser organisation, espaces, équipes et droits par portée | L |
 | KO-007 | Émettre des événements et tenir le journal d'activité | M |
 | KO-008 | Donner aux modules leurs tables et leurs migrations | M |
 | KO-009 | Construire `@koklo/ui` : jetons et composants de base | L |
@@ -69,12 +69,13 @@ une app.
 celles des autres.
 
 **À construire**
-- `defineModule({ id, name, color, permissions, apps, widgets, operations, entities, tables, jobs, events, requires })`.
+- `defineModule({ id, name, color, spaces, permissions, apps, widgets, operations, entities, tables, jobs, events, requires })`,
+  `spaces` listant les modèles d'espace pour lesquels le module est fait (`["product"]`, `["client"]`…).
 - `defineOperation({ id, summary, permission, input, output, effect, run })`, `effect` valant `read`, `write` ou
   `irreversible`.
 - `defineApp` (fenêtre : routes, barre de gauche, vue cliente facultative), `defineWidget` (tailles petit, moyen,
   grand ; état vide ; droits), `defineConnector` (authentification, opérations, webhooks, limites), `defineJob`.
-- Un contexte unique passé à `run` : `actor`, `organizationId`, `projectId`, `db` filtré, `call`, `emit`, `jobs`,
+- Un contexte unique passé à `run` : `actor`, `organizationId`, `spaceId`, `projectId`, `db` filtré, `call`, `emit`, `jobs`,
   `storage`, `vault`, `mail`, `log`.
 - Validation de chaque manifeste au démarrage (zod), avec des erreurs lisibles : id en kebab-case, opérations
   préfixées par l'id du module, droits connus, `requires` présents.
@@ -131,7 +132,7 @@ celles des autres.
 - Un point d'entrée `/mcp` (HTTP en flux, SDK officiel `@modelcontextprotocol/sdk`) qui expose chaque opération
   comme un outil (`tickets.move` → `tickets_move`), avec son `summary` et le schéma JSON de son entrée.
 - Authentification par jeton personnel lié à une personne et à une organisation (table `core_agent_tokens`, jeton
-  haché, dernier usage, révocation). Le jeton porte les droits de sa personne, jamais plus.
+  haché, dernier usage, révocation). Le jeton porte les droits de sa personne, jamais plus, et peut être restreint à un espace.
 - Une opération `irreversible` renvoie d'abord une demande de confirmation que la personne valide dans Koklo ;
   l'agent ne peut pas la valider lui-même.
 - `apps/cli` : commande `koklo mcp` qui sert les mêmes outils en stdio pour un agent local, en relayant vers l'API.
@@ -169,25 +170,40 @@ celles des autres.
 
 ---
 
-### KO-006 · Définir la liste des droits et leur lien avec les six rôles
+### KO-006 · Poser organisation, espaces, équipes et droits par portée
 
-**Module** `core/platform` · **Taille** M · **État** À faire · **Dépend de** KO-002
+**Module** `core/platform` · **Taille** L · **État** À faire · **Dépend de** KO-002
 
 **Écrans** : `FinEquipeRoles` (référence des rôles), `FinAgentsDroits` (même liste pour les agents et les apps).
+Le sélecteur et la gestion des espaces n'ont pas encore de planche : rien n'est affiché dans ce ticket.
 
-**Pourquoi** : une seule liste de droits, la même pour les personnes, leurs agents et les apps du catalogue.
+**Pourquoi** : cloisonner dès le socle (ADR 0006) pour que Koklo puisse accueillir demain d'autres métiers
+(commercial, finance) sans reprendre le modèle ; une seule liste de droits pour les personnes, leurs agents et les
+apps du catalogue.
 
 **À construire**
+- Tables `core_spaces` (organisation, modèle, nom, responsable), `core_teams` (espace, nom), `core_team_members`,
+  `core_role_grants` (personne, portée `organization` | `space` | `project`, id de la portée, rôle),
+  `core_space_modules` (modules actifs par espace), `core_shares` (ressource d'un espace partagée avec un autre,
+  avec la vue autorisée).
+- `defineSpaceTemplate({ id, name, roles, defaultModules })` dans le Kit ; modèles livrés : `product` (Produit) et
+  `client` (Client).
 - Droits nommés `module.read`, `module.write` ou `module.<action>` (`project.read`, `idea.publish`,
   `versions.sign`), déclarés par chaque module.
-- Correspondance rôle → droits pour les six rôles (Propriétaire, Admin, Développeur, Designer, Client, Suivi),
-  rôles Client et Suivi donnés au niveau d'un projet.
-- `can(actor, permission, projectId?)` utilisé par les trois portes.
+- Rôles : Propriétaire et Admin sur l'organisation ; Développeur et Designer dans un espace Produit ; Client (valide)
+  et Suivi (lit) dans un espace Client.
+- `can(actor, permission, resource)` : union des rôles sur les portées qui contiennent la ressource, limitée aux
+  modules actifs dans l'espace ; utilisé par les trois portes.
+- À la création d'une organisation, son espace Produit est créé et le créateur en est responsable.
 - Migration des rôles actuels (`owner`, `admin`, `dev`, `designer`, `client`, `business` → Suivi).
 
 **Critères d'acceptation**
 - Soit un module qui déclare `tickets.write`, quand on liste les droits du rôle Développeur, alors il y figure.
-- Soit une personne Suivi, quand elle appelle une opération d'écriture, alors elle reçoit `FORBIDDEN`.
+- Soit une personne Suivi de l'espace Client de Salon Lumière, quand elle appelle une opération d'écriture, alors
+  elle reçoit `FORBIDDEN`.
+- Soit un projet partagé avec l'espace Client de Salon Lumière, quand Marie liste les projets, alors elle ne voit que
+  celui-là, et aucune donnée de l'espace Produit qui n'est pas partagée.
+- Soit un module désactivé dans un espace, alors ses opérations y sont refusées, même au Propriétaire.
 
 ---
 
@@ -220,19 +236,22 @@ celles des autres.
 **Écrans** : aucun.
 
 **Pourquoi** : un module apporte ses données sans toucher au schéma du cœur, et aucune donnée ne fuit d'une
-organisation à l'autre.
+organisation ou d'un espace à l'autre.
 
 **À construire**
-- `defineTable("tickets_sprints", …)` : ajoute `id`, `organization_id`, `created_at`, `updated_at` ; refuse un nom
-  qui ne commence pas par l'id du module.
+- `defineTable("tickets_sprints", …)` : ajoute `id`, `organization_id`, `space_id`, `created_at`, `updated_at`
+  (`space_id` omis seulement pour une donnée propre à l'organisation, déclarée comme telle) ; refuse un nom qui ne
+  commence pas par l'id du module.
 - Migrations par module (`modules/<id>/src/db/migrations`), appliquées dans l'ordre des dépendances par
   `pnpm db:migrate`.
-- `ctx.db` filtre automatiquement par organisation ; une requête sans ce filtre demande un appel explicite
+- `ctx.db` filtre automatiquement par organisation et par les espaces accessibles à la personne ; une requête sans ce filtre demande un appel explicite
   `ctx.db.unscoped()` relu en revue.
 
 **Critères d'acceptation**
-- Soit une table de module sans `organization_id`, quand les tests tournent, alors le test de migration échoue.
+- Soit une table de module sans `organization_id` ou sans `space_id` (et non déclarée propre à l'organisation), quand les tests tournent, alors le test de migration échoue.
 - Soit deux organisations avec chacune des sprints, quand l'une liste ses sprints, alors elle ne voit que les siens.
+- Soit deux espaces d'une même organisation, quand une personne d'un seul espace lit une table de module, alors
+  elle ne voit que les lignes de son espace et celles qui lui sont partagées.
 
 ---
 

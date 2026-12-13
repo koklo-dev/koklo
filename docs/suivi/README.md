@@ -5,6 +5,7 @@ la version 0.4.0 ; ensuite, le suivi de Koklo passe dans Koklo lui-même (app Ti
 
 - Le découpage du dépôt et le Kit : [ADR 0004](../adr/0004-modules-et-kit.md).
 - La parité entre l'écran, le serveur MCP et l'agent : [ADR 0005](../adr/0005-une-operation-trois-portes.md).
+- Le cloisonnement en organisation, espaces et équipes : [ADR 0006](../adr/0006-espaces-et-equipes.md).
 - Le format d'un ticket : [`gabarit-ticket.md`](gabarit-ticket.md).
 
 ## Principes

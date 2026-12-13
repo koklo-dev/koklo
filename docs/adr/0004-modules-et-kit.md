@@ -26,7 +26,7 @@ contrat, au routeur, au bureau et au schéma, dans quatre paquets.
   le cœur n'importe jamais un module ; un connecteur n'importe que `@koklo/kit`.
 - Deux sortes de données : les **éléments de spec** (`entities`), versionnés, relus, signés et synchronisés avec git
   par un codec (ADR 0001) ; les **données métier** (`tables`), tables ordinaires du module, préfixées par son id,
-  toujours rattachées à une organisation, journalisées, sans passage par git. C'est ce qui permet un CRM ou de la
+  toujours rattachées à une organisation et à un espace, journalisées, sans passage par git. C'est ce qui permet un CRM ou de la
   facturation sans détourner la spec.
 - Un connecteur déclare son authentification (OAuth 2, clé), ses opérations, ses webhooks et ses limites. Le cœur
   gère pour tous le coffre chiffré par organisation, le parcours OAuth, les nouveaux essais et les limites d'appels.
@@ -36,7 +36,8 @@ contrat, au routeur, au bureau et au schéma, dans quatre paquets.
   exécuté dans un cadre isolé (iframe) par `@koklo/app-sdk`, qui n'appelle que les opérations autorisées, avec la
   même liste de droits que les agents. L'app ne voit jamais les clés des services : elle passe par les connexions de
   Koklo. Publication au catalogue après relecture par l'équipe Koklo.
-- Les modules s'activent par organisation (Catalogue). Un module désactivé disparaît du bureau, de MCP et de l'agent.
+- Les modules s'activent par espace (Catalogue, voir [0006](0006-espaces-et-equipes.md)). Un module désactivé
+  disparaît du bureau, de MCP et de l'agent pour cet espace.
 
 ## Conséquences
 - Ajouter une app ne touche plus au cœur. Si le Kit suffit pour construire Tickets, il suffit pour un CRM.
