@@ -59,6 +59,9 @@ l'API. Le premier passage crée votre organisation, puis votre premier projet.
 
 ## Organisation
 
+Le dépôt passe à un découpage en cœur, modules et connecteurs ([ADR 0004](docs/adr/0004-modules-et-kit.md)) au
+sprint 0 ; le plan de développement est dans [`docs/suivi/`](docs/suivi/README.md).
+
 | Dossier | Rôle |
 | --- | --- |
 | `apps/api` | API Hono : contrat oRPC, Better Auth, flux SSE `/events`, installation et webhook GitHub |
