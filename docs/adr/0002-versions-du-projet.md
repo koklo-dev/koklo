@@ -64,7 +64,8 @@ journal d'audit et notifiée.
 ## Conséquences
 - Nouvelles tables : `project_versions`, `version_entities` (instantané), `version_deliverables` (état des livrables
   par version), `version_reviews` (journal immuable des soumissions, signatures, demandes) ; `tickets.version_id` quand
-  les tickets arriveront.
+  les tickets arriveront. *Complété par 0003* : `spec_evolutions`, `spec_entities.planned_version_id` et
+  `retired_in_version_id`, `spec_changes.target_version_id`.
 - `SpecGit` gagne `createTag` et `createRelease` (GitHub et `GIT_MODE=local`) ; nouvelle file `version-tag`.
 - API `versions.*` (list, get, diff, checks, prepareNext (remplacé par `create` dans 0003), submit, withdraw, approve, requestChanges, startBuild) et un
   paramètre `at` sur les lectures de spec.
