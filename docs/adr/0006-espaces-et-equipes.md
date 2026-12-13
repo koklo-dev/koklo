@@ -1,6 +1,6 @@
 # 0006 — Organisation, espaces et équipes : cloisonner dès le socle
 
-- **Statut** : proposé le 2026-12-13, en attente de la décision de Jo
+- **Statut** : accepté le 2026-12-13 (décision de Jo)
 - **S'appuie sur** : [0004](0004-modules-et-kit.md) (modules et Kit), [0005](0005-une-operation-trois-portes.md)
   (une opération, trois portes)
 
