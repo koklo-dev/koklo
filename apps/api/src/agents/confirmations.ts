@@ -28,7 +28,24 @@ export function inputHashOf(input: unknown): string {
   return createHash("sha256").update(canonical(input)).digest("hex");
 }
 
-/** The open request of this token for exactly this call: pending, or decided and not yet used. */
+/**
+ * Whose request it is: a local agent's token, or the Koklo agent of this person in this organization (it has no
+ * token, and acts for nobody else).
+ */
+function askedBy({ door, tokenId, scope }: ConfirmationRequest) {
+  if (door === "mcp" && tokenId) return eq(coreAgentConfirmations.tokenId, tokenId);
+  if (door !== "agent" || tokenId !== null || scope.actor.kind === "system") {
+    throw new Error("A confirmation is asked by a local agent's token or by the Koklo agent.");
+  }
+  return and(
+    eq(coreAgentConfirmations.door, "agent"),
+    isNull(coreAgentConfirmations.tokenId),
+    eq(coreAgentConfirmations.organizationId, scope.organizationId),
+    eq(coreAgentConfirmations.userId, scope.actor.userId),
+  );
+}
+
+/** The open request of this agent for exactly this call: pending, or decided and not yet used. */
 async function openRequest(
   db: Database,
   request: ConfirmationRequest,
@@ -40,7 +57,7 @@ async function openRequest(
     .from(coreAgentConfirmations)
     .where(
       and(
-        eq(coreAgentConfirmations.tokenId, request.tokenId),
+        askedBy(request),
         eq(coreAgentConfirmations.operationId, request.operationId),
         eq(coreAgentConfirmations.inputHash, inputHash),
         inArray(coreAgentConfirmations.status, ["pending", "approved", "denied"]),
@@ -56,7 +73,7 @@ async function openRequest(
 /** Stores a new pending request, and tells the agent to wait for its person. */
 async function ask(
   db: Database,
-  { operationId, input, scope, tokenId }: ConfirmationRequest,
+  { operationId, input, scope, door, tokenId }: ConfirmationRequest,
   inputHash: string,
   expiresAt: Date,
 ): Promise<never> {
@@ -66,6 +83,7 @@ async function ask(
     .values({
       organizationId: scope.organizationId,
       userId: scope.actor.userId,
+      door,
       tokenId,
       operationId,
       input: input ?? null,
@@ -89,10 +107,10 @@ async function settle(db: Database, id: string, now: Date): Promise<void> {
 }
 
 /**
- * Confirmations of irreversible calls made by agents over MCP (ADR 0005, KO-004), stored in
- * `core_agent_confirmations`. The first call stores a pending request; the person approves or refuses it in Koklo
- * (`agents.approveConfirmation`, which an agent cannot call); the agent's next identical call runs the operation once
- * it is approved, and only once.
+ * Confirmations of irreversible calls made by agents (ADR 0005), stored in `core_agent_confirmations`: local agents
+ * over MCP (KO-004) and the Koklo agent (KO-005), whose conversation shows the request as a confirmation card. The
+ * first call stores a pending request; the person approves or refuses it in Koklo (`agents.approveConfirmation`,
+ * which an agent cannot call); the agent's next identical call runs the operation once it is approved, and only once.
  */
 export function createConfirmationGate(
   db: Database,

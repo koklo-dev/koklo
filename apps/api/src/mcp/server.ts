@@ -1,4 +1,4 @@
-import { isKitError, type Translator, z } from "@koklo/kit";
+import { isKitError, type Translator } from "@koklo/kit";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import {
@@ -13,6 +13,7 @@ import {
   type OperationSession,
 } from "../operations/invoke.ts";
 import type { OperationRegistry, RegisteredOperation } from "../operations/registry.ts";
+import { operationInputOf, type ToolInput, toolInputOf } from "../operations/tool-input.ts";
 
 /**
  * The MCP door (ADR 0005, KO-004): each operation of the registry is a tool, `tickets.move` → `tickets_move`, with the
@@ -27,39 +28,23 @@ const INSTRUCTIONS =
   "return a confirmation request: the person approves it in Koklo, then call the same tool again with the same " +
   "arguments and it runs once.";
 
-type InputSchema = Tool["inputSchema"];
-
 interface McpTool {
   readonly entry: RegisteredOperation;
   readonly tool: Tool;
-  /** True when the operation's input is not an object: the tool takes it as `{ input }`. */
-  readonly wrapped: boolean;
-}
-
-/** The JSON schema of what a caller sends (zod 4's `toJSONSchema`, input side), as an object for MCP. */
-function inputSchemaOf(entry: RegisteredOperation): { schema: InputSchema; wrapped: boolean } {
-  const { $schema: _dialect, ...json } = z.toJSONSchema(entry.operation.input, {
-    io: "input",
-    unrepresentable: "any",
-  }) as Record<string, unknown>;
-  if (json.type === "object") return { schema: json as InputSchema, wrapped: false };
-  return {
-    schema: { type: "object", properties: { input: json }, required: ["input"] },
-    wrapped: true,
-  };
+  readonly input: ToolInput;
 }
 
 function toolOf(entry: RegisteredOperation): McpTool {
   const { operation } = entry;
-  const { schema, wrapped } = inputSchemaOf(entry);
+  const input = toolInputOf(operation);
   return {
     entry,
-    wrapped,
+    input,
     tool: {
       name: entry.tool,
       title: operation.id,
       description: operation.summary,
-      inputSchema: schema,
+      inputSchema: input.schema as Tool["inputSchema"],
       annotations: {
         readOnlyHint: operation.effect === "read",
         destructiveHint: operation.effect === "irreversible",
@@ -150,8 +135,7 @@ function serverFor(
       const data = { code: "NOT_FOUND", key: "kit.error.notFound", params: { tool: params.name } };
       return textResult(`Unknown tool ${params.name}`, { error: data }, true);
     }
-    const args = params.arguments ?? {};
-    const input = found.wrapped ? args.input : args;
+    const input = operationInputOf(found.input, params.arguments);
     const operationId = found.entry.operation.id;
     try {
       const output = await invoker.invoke("mcp", operationId, input, session);

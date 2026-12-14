@@ -141,13 +141,15 @@ export const revokeToken = defineOperation({
 export const listConfirmations = defineOperation({
   id: "agents.listConfirmations",
   summary:
-    "Lists the irreversible actions the caller's agents asked for that still wait for the caller's decision.",
+    "Lists the irreversible actions the caller's agents (local ones and Koklo) asked for that still wait for the caller's decision.",
   permission: OWN_PERMISSION,
   input: z.object({}),
   output: z.array(
     z.object({
       id: z.uuid(),
-      tokenId: z.uuid(),
+      /** `mcp`: a local agent, with its token; `agent`: the Koklo agent, without one. */
+      door: z.enum(["mcp", "agent"]),
+      tokenId: z.uuid().nullable(),
       operationId: z.string(),
       input: z.unknown(),
       projectId: z.uuid().nullable(),
@@ -160,6 +162,7 @@ export const listConfirmations = defineOperation({
     return executorOf(ctx)
       .select({
         id: coreAgentConfirmations.id,
+        door: coreAgentConfirmations.door,
         tokenId: coreAgentConfirmations.tokenId,
         operationId: coreAgentConfirmations.operationId,
         input: coreAgentConfirmations.input,

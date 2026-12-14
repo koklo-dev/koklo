@@ -19,6 +19,7 @@ import { agentSessionOf } from "./agents/tokens.ts";
 import type { ApiDeps } from "./deps.ts";
 import type { RelayedEvent } from "./event-hub.ts";
 import { createStateSigner } from "./github-app.ts";
+import { kokloAgentToolsOf } from "./koklo-agent/tools.ts";
 import { mcpDoor } from "./mcp/server.ts";
 import { accessPolicyOf, loadModules } from "./modules.ts";
 import { coreOperations } from "./operations/core.ts";
@@ -51,10 +52,11 @@ export type AppOptions = {
 };
 
 /**
- * Two doors of the operations, generated from the enabled modules and the platform's own operations (ADR 0005: agent
- * tokens, the bell, search ⌘K): the screen's `/rpc/<module>/<name>` and the agents' `/mcp` (KO-004).
+ * The three doors of the operations, generated from the enabled modules and the platform's own operations (ADR 0005:
+ * agent tokens, the bell, search ⌘K): the screen's `/rpc/<module>/<name>`, the agents' `/mcp` (KO-004) and the Koklo
+ * agent's tools (KO-005). The parity test checks that they serve the same set.
  */
-function operationsHandler(deps: ApiDeps, options: AppOptions) {
+export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
   const modules = options.modules ?? loadModules();
   const registry = createOperationRegistry(modules, [
     ...agentOperations,
@@ -69,17 +71,20 @@ function operationsHandler(deps: ApiDeps, options: AppOptions) {
     middlewares: options.middlewares ?? [],
     confirmations: createConfirmationGate(deps.db),
   });
-  const handler = new RPCHandler(operationsRouter(registry, invoker));
+  const router = operationsRouter(registry, invoker);
+  const handler = new RPCHandler(router);
   /** True when the path names a module with operations, e.g. `/rpc/example/hello`. */
   const serves = (path: string) => registry.owners.has(path.split("/")[2] ?? "");
   const mcp = mcpDoor({ registry, invoker, translator, authenticate: agentSessionOf(deps.db) });
-  return { handler, serves, mcp };
+  /** The Koklo agent's tools for the person talking to it; its conversation (sprint 9) calls this. */
+  const agentTools = kokloAgentToolsOf({ registry, invoker, translator });
+  return { registry, router, handler, serves, mcp, agentTools };
 }
 
 export function createApp(deps: ApiDeps, options: AppOptions): Hono {
   const app = new Hono();
   const rpc = new RPCHandler(router);
-  const operations = operationsHandler(deps, options);
+  const operations = operationDoorsOf(deps, options);
 
   app.get("/health", (c) => c.json({ ok: true }));
 

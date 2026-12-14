@@ -49,14 +49,19 @@ export class ConfirmationPending extends Error {
   }
 }
 
+/** The `agentId` of the Koklo agent, Koklo's own server agent (KO-005); a local agent's is its token's id. */
+export const KOKLO_AGENT_ID = "koklo";
+
 /** An irreversible call an agent made, as the confirmation gate sees it, after every other check passed. */
 export interface ConfirmationRequest {
   readonly operationId: string;
   /** The parsed input: the retry must ask for exactly the same thing. */
   readonly input: unknown;
   readonly scope: CallScope;
-  /** The agent token the call came with. */
-  readonly tokenId: string;
+  /** `mcp`: a local agent with a token; `agent`: the Koklo agent, in a conversation with its person. */
+  readonly door: "mcp" | "agent";
+  /** The agent token the call came with over MCP; null for the Koklo agent, which has none. */
+  readonly tokenId: string | null;
 }
 
 /** An approval being used: the gate records how the operation ended, so it never runs twice. */
@@ -106,7 +111,10 @@ export interface OperationInvokerOptions {
   /** The Kit's catalog and every module's, for `ctx.t`. */
   readonly translator: Translator;
   readonly middlewares?: readonly OperationMiddleware[];
-  /** Confirmations of irreversible calls made over MCP; without it, only the screen may run them. */
+  /**
+   * Confirmations of irreversible calls made by agents, over MCP or by the Koklo agent; without it, only the screen may
+   * run them.
+   */
   readonly confirmations?: ConfirmationGate;
 }
 
@@ -217,7 +225,8 @@ async function checkCall(
 
 /**
  * An irreversible operation needs a person's confirmation in Koklo (ADR 0005): on the screen, the person is there; an
- * agent over MCP goes through the confirmation gate; the Koklo agent's confirmation card arrives with KO-005.
+ * agent over MCP and the Koklo agent (whose conversation shows a confirmation card, KO-005) go through the
+ * confirmation gate. Anyone else is refused.
  */
 async function confirmationOf(
   gate: ConfirmationGate | undefined,
@@ -226,14 +235,17 @@ async function confirmationOf(
 ): Promise<ConfirmationClaim | undefined> {
   if (entry.operation.effect !== "irreversible" || door === "screen") return undefined;
   const { actor } = session;
-  if (!gate || door !== "mcp" || actor.kind !== "agent") {
+  const koklo = door === "agent" && actor.kind === "agent" && actor.agentId === KOKLO_AGENT_ID;
+  const local = door === "mcp" && actor.kind === "agent" && actor.agentId !== KOKLO_AGENT_ID;
+  if (!gate || !(koklo || local)) {
     throw new Forbidden({ key: "kit.error.confirmationRequired" });
   }
   return gate.claim({
     operationId: entry.operation.id,
     input: checked.input,
     scope: checked.scope,
-    tokenId: actor.agentId,
+    door,
+    tokenId: local ? actor.agentId : null,
   });
 }
 
