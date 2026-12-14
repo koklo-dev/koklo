@@ -101,12 +101,25 @@ export interface SubscriptionWorkerOptions {
     event: EmittedEvent,
   ) => OperationContext | Promise<OperationContext>;
   readonly log: KitLogger;
+  /**
+   * Wraps each delivery job, retries included: the worker opens a trace per pg-boss job here (KO-017). Must call
+   * `run` and rethrow its error, so the job is retried.
+   */
+  readonly aroundJob?: (job: DeliveryJobInfo, run: () => Promise<void>) => Promise<void>;
   /** First delay between two tries, doubled each time (5 s, 10 s, 20 s, 40 s by default). */
   readonly retryDelaySeconds?: number;
   /** To wake up as soon as an event is published (`LISTEN`); without it, only the periodic sweep dispatches. */
   readonly databaseUrl?: string;
   /** Safety net for missed notifications (a worker restarting, a lost connection). */
   readonly sweepIntervalMs?: number;
+}
+
+/** A delivery job as `aroundJob` sees it. */
+export interface DeliveryJobInfo {
+  readonly queue: string;
+  readonly id: string;
+  readonly retryCount: number;
+  readonly subscriptionId: string;
 }
 
 export interface SubscriptionWorker {
@@ -144,23 +157,27 @@ async function workOn(options: SubscriptionWorkerOptions, subscription: AnySubsc
   // Already there after the first start: keep its retry settings in step with this code.
   if (await boss.getQueue(queue)) await boss.updateQueue(queue, retries);
   else await boss.createQueue(queue, retries);
+  const around = options.aroundJob ?? ((_job, run) => run());
   const id = await boss.work<DeliveryJob>(queue, { pollingIntervalSeconds: 0.5 }, async ([job]) => {
     if (!job) return;
-    try {
-      await deliver(options, subscription, job.data.eventId);
-    } catch (error) {
-      const last = job.retryCount >= SUBSCRIPTION_TRIES - 1;
-      log[last ? "error" : "warn"](
-        last ? "subscription failed, giving up" : "subscription failed, will retry",
-        {
-          subscription: subscription.id,
-          eventId: job.data.eventId,
-          try: job.retryCount + 1,
-          error: String(error),
-        },
-      );
-      throw error;
-    }
+    const info = { queue, id: job.id, retryCount: job.retryCount, subscriptionId: subscription.id };
+    await around(info, async () => {
+      try {
+        await deliver(options, subscription, job.data.eventId);
+      } catch (error) {
+        const last = job.retryCount >= SUBSCRIPTION_TRIES - 1;
+        log[last ? "error" : "warn"](
+          last ? "subscription failed, giving up" : "subscription failed, will retry",
+          {
+            subscription: subscription.id,
+            eventId: job.data.eventId,
+            try: job.retryCount + 1,
+            error: String(error),
+          },
+        );
+        throw error;
+      }
+    });
   });
   return { queue, id };
 }

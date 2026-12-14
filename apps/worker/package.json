@@ -18,9 +18,15 @@
     "@koklo/github": "workspace:*",
     "@koklo/kit": "workspace:*",
     "@koklo/sync": "workspace:*",
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/context-async-hooks": "3.1.2",
+    "@opentelemetry/exporter-trace-otlp-http": "0.302.0",
+    "@opentelemetry/resources": "3.1.2",
+    "@opentelemetry/sdk-trace": "3.1.2",
     "drizzle-orm": "0.45.4",
     "kysely": "0.29.9",
-    "pg-boss": "12.41.0"
+    "pg-boss": "12.41.0",
+    "pino": "10.4.0"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.6",

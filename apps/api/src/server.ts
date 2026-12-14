@@ -10,8 +10,10 @@ import { readConfig } from "./config.ts";
 import { createDevLinks, devSignIn } from "./dev-sign-in.ts";
 import { EventHub } from "./event-hub.ts";
 import { githubAccess } from "./github-app.ts";
+import { logger } from "./logger.ts";
 import { installedModules, loadModules } from "./modules.ts";
 import { sessionActorOf } from "./session.ts";
+import { startTelemetry } from "./telemetry.ts";
 
 export type StartOptions = {
   /**
@@ -24,6 +26,10 @@ export type StartOptions = {
 /** Starts the API: `src/main.ts` in production, `src/testing/dev-stack.ts` with `pnpm dev` (KO-016). */
 export async function startApi(start: StartOptions = {}): Promise<void> {
   const config = readConfig();
+  // Read again: `pnpm dev` loads `.env` after the modules were imported.
+  logger.level = process.env.LOG_LEVEL || "info";
+  // Traces leave the process only when OTEL_EXPORTER_OTLP_ENDPOINT is set (KO-017).
+  const telemetry = startTelemetry("koklo-api");
   if (config.llm === "fake" && start.llm === undefined) {
     throw new Error("KOKLO_LLM=fake is served by the development stack only (pnpm dev).");
   }
@@ -103,6 +109,7 @@ export async function startApi(start: StartOptions = {}): Promise<void> {
     await hub.stop();
     await boss.stop();
     await pool.end();
+    await telemetry?.shutdown();
     process.exit(0);
   };
   process.on("SIGINT", shutdown);

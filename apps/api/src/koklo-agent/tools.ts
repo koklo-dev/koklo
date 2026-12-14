@@ -5,6 +5,7 @@ import {
 } from "@koklo/contract/agent";
 import { isKitError, type RequestPreferences, type Translator } from "@koklo/kit";
 import { type LlmToolSet, type OperationToolDescriptor, operationToolsOf } from "@koklo/llm";
+import { logger } from "../logger.ts";
 import {
   ConfirmationPending,
   KOKLO_AGENT_ID,
@@ -107,13 +108,9 @@ function notDone(
       message: t(error.messageKey, error.params),
     };
   }
-  console.error(
-    JSON.stringify({
-      level: "error",
-      operation: entry.operation.id,
-      door: "agent",
-      error: String(error),
-    }),
+  logger.error(
+    { operation: entry.operation.id, door: "agent", error: String(error) },
+    "operation failed",
   );
   const key = "kit.error.unexpected";
   return { status: "error", error: { code: "INTERNAL", key, params: {} }, message: t(key) };

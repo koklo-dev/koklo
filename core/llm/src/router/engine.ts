@@ -29,6 +29,7 @@ import {
   type PlanInput,
   type Target,
 } from "./plan.ts";
+import { tracedProvider } from "./traced-provider.ts";
 
 export interface AiProviderRouterDeps {
   readonly routing: AiRoutingStore;
@@ -200,7 +201,7 @@ export class AiProviderRouter implements AiProvider {
   }
 
   async #complete(request: AiRequest, attempt: Attempt): Promise<AiResponse> {
-    const provider = this.#deps.providerFor(attempt.provider);
+    const provider = tracedProvider(this.#deps.providerFor(attempt.provider));
     let response: LlmResponse;
     try {
       response = await provider.complete(llmRequestOf(request, attempt));
@@ -213,7 +214,7 @@ export class AiProviderRouter implements AiProvider {
   }
 
   async *#stream(request: AiRequest, attempt: Attempt): AsyncGenerator<LlmStreamEvent> {
-    const provider = this.#deps.providerFor(attempt.provider);
+    const provider = tracedProvider(this.#deps.providerFor(attempt.provider));
     try {
       for await (const event of provider.stream(llmRequestOf(request, attempt))) {
         if (event.type === "end") {

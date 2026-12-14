@@ -5,6 +5,7 @@ import {
 } from "@koklo/contract/operations";
 import { isKitError } from "@koklo/kit";
 import { type AnyProcedure, ORPCError, os } from "@orpc/server";
+import { logger } from "../logger.ts";
 import { type PreferencesResolver, requestPreferencesOf } from "../preferences.ts";
 import { type OperationInvoker, type OperationSession, SignedOut } from "./invoke.ts";
 import type { OperationRegistry } from "./registry.ts";
@@ -26,7 +27,10 @@ export function toRpcError(error: unknown, operationId: string): ORPCError<strin
     return errorOf(OPERATION_ERROR_CODES[error.code], error.messageKey, error.params);
   }
   if (error instanceof SignedOut) return errorOf("UNAUTHORIZED", error.messageKey);
-  console.error(JSON.stringify({ level: "error", operation: operationId, error: String(error) }));
+  logger.error(
+    { operation: operationId, door: "screen", error: String(error) },
+    "operation failed",
+  );
   return errorOf("INTERNAL_SERVER_ERROR", "kit.error.unexpected");
 }
 
