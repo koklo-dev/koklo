@@ -6,11 +6,13 @@
  * Every table gets `id`, `organization_id`, `space_id` (left out for organization-wide data, declared with
  * `{ scope: "organization" }`), `created_at` and `updated_at`.
  */
+import { z } from "zod";
 import { KitManifestError } from "./errors.ts";
 
 export const COLUMN_TYPES = [
   "text",
   "integer",
+  "bigint",
   "boolean",
   "timestamp",
   "date",
@@ -110,14 +112,49 @@ const base = (type: ColumnType): ColumnSpec => ({
 
 export const text = () => column<string>(base("text"));
 export const integer = () => column<number>(base("integer"));
+/** A whole number up to 2^53 (`bigint` in the database, a number in rows): amounts in minor units, sizes in bytes. */
+export const bigint = () => column<number>(base("bigint"));
 export const boolean = () => column<boolean>(base("boolean"));
 /** An instant, stored with its time zone. */
 export const timestamp = () => column<Date>(base("timestamp"));
-/** A calendar date (`2026-02-17`), without time or time zone (ADR 0007). */
+/**
+ * A calendar date (`2026-02-17`), without time or time zone (ADR 0007): a deadline, a sprint day. Keep the time zone it
+ * belongs to next to it (a `text()` column, or the organization's default) and convert with `@koklo/kit/time`; never a
+ * midnight timestamp. `ctx.format.calendarDate()` shows the same day to every reader.
+ */
 export const date = () => column<string>(base("date"));
 export const uuid = () => column<string>(base("uuid"));
 /** A JSON value (`jsonb`); give its type: `json<{ step: number }>()`. */
 export const json = <T = unknown>() => column<T>(base("json"));
+/**
+ * An amount of money (ADR 0007): never a float, always two columns, the integer amount in the currency's minor units
+ * (`bigint`) and its ISO 4217 code. Spread it into the columns: `{ title: text(), ...money("total") }` gives `totalAmount`
+ * (12345 for 123,45 €) and `totalCurrency` (`EUR`); `ctx.format.money({ amount, currency })` writes it.
+ */
+export function money<const Name extends string>(
+  name: Name,
+): { readonly [K in `${Name}Amount`]: Column<number> } & {
+  readonly [K in `${Name}Currency`]: Column<string>;
+} {
+  return { [`${name}Amount`]: bigint(), [`${name}Currency`]: text() } as {
+    readonly [K in `${Name}Amount`]: Column<number>;
+  } & { readonly [K in `${Name}Currency`]: Column<string> };
+}
+
+let currencies: ReadonlySet<string> | undefined;
+
+/** An amount as operations take it: whole minor units and an ISO 4217 code the runtime knows. */
+export const moneySchema = z.object({
+  amount: z.number().int(),
+  currency: z.string().refine(
+    (code) => {
+      currencies ??= new Set(Intl.supportedValuesOf("currency"));
+      return currencies.has(code);
+    },
+    { message: "Unknown ISO 4217 currency code" },
+  ),
+});
+
 /** The id of a person (`users.id`), marked as a person column (KO-027). */
 export const person = () => column<string>({ ...base("text"), person: true });
 

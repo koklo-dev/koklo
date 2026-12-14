@@ -57,6 +57,16 @@ export {
   KitManifestError,
   NotFound,
 } from "./errors.ts";
+export type {
+  CalendarDate,
+  DateStyle,
+  DurationOptions,
+  Formatter,
+  InstantInput,
+  Money,
+  RelativeTimeOptions,
+} from "./format.ts";
+export { createFormatter } from "./format.ts";
 export type { BoundMessages, Locale, MessageCatalog, Translate, Translator } from "./i18n.ts";
 export {
   BASE_LOCALE,
@@ -193,12 +203,15 @@ export type {
   WhereOf,
 } from "./table.ts";
 export {
+  bigint,
   boolean,
   COLUMN_TYPES,
   date,
   defineTable,
   integer,
   json,
+  money,
+  moneySchema,
   person,
   snakeCase,
   TABLE_SCOPES,

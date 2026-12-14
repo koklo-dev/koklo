@@ -1,5 +1,6 @@
 import {
   type AnyModule,
+  createFormatter,
   createTranslator,
   defineModule,
   defineOperation,
@@ -30,6 +31,7 @@ export function fakeContext(overrides: Partial<OperationContext> = {}): Operatio
     locale: "fr-FR",
     timeZone: "Europe/Paris",
     t: createTranslator([kitMessages]).forLocale("fr-FR"),
+    format: createFormatter("fr-FR", "Europe/Paris"),
     db,
     call: notWired,
     emit: () => Promise.resolve(),

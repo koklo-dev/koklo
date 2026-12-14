@@ -10,6 +10,7 @@ import {
   users,
 } from "@koklo/db";
 import {
+  createFormatter,
   createTranslator,
   defineModule,
   defineOperation,
@@ -100,6 +101,7 @@ export function contextFor(at: Seed, overrides: Partial<OperationContext> = {}) 
       locale: "fr-FR",
       timeZone: "Europe/Paris",
       t: createTranslator([kitMessages]).forLocale("fr-FR"),
+      format: createFormatter("fr-FR", "Europe/Paris"),
       db: kitDb,
       call: notWired,
       emit: notWired,

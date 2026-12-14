@@ -1,6 +1,7 @@
 import {
   activityMessageOf,
   CORE_PERMISSIONS,
+  createFormatter,
   createTranslator,
   kitMessages,
   type OperationContext,
@@ -38,6 +39,7 @@ function context(
     locale,
     timeZone: "Africa/Lome",
     t: createTranslator([kitMessages, exampleMessages]).forLocale(locale),
+    format: createFormatter(locale, "Africa/Lome"),
     db,
     call: notWired,
     emit: async (name, payload) => {

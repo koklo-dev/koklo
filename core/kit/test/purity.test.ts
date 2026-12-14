@@ -31,8 +31,9 @@ describe("purity of the server entry (KO-002)", () => {
     expect(existsSync(resolve(root, "src/index.ts"))).toBe(true);
   });
 
-  it("depends on zod alone at runtime, with no Hono, Drizzle or React", () => {
-    expect(pkg.dependencies).toEqual({ zod: "4.6.7" });
+  // KO-023: temporal-polyfill is a dependency of the `./time` subpath only; the server entry never imports it.
+  it("depends on zod and temporal-polyfill alone at runtime, with no Hono, Drizzle or React", () => {
+    expect(pkg.dependencies).toEqual({ "temporal-polyfill": "1.0.9", zod: "4.6.7" });
     expect(pkg.peerDependencies).toBeUndefined();
     const all = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies });
     expect(all.filter((name) => FORBIDDEN.test(name))).toEqual([]);
@@ -42,6 +43,13 @@ describe("purity of the server entry (KO-002)", () => {
     const { files, packages } = importGraph(resolve(root, "src/index.ts"));
     expect(files.length).toBeGreaterThan(5);
     expect([...packages]).toEqual(["zod"]);
+  });
+
+  it("keeps the formats free of any dependency and Temporal in its own subpath (KO-023)", () => {
+    expect(pkg.exports["./format"].default).toBe("./dist/format.js");
+    expect(pkg.exports["./time"].default).toBe("./dist/time.js");
+    expect([...importGraph(resolve(root, "src/format.ts")).packages]).toEqual([]);
+    expect([...importGraph(resolve(root, "src/time.ts")).packages]).toEqual(["temporal-polyfill"]);
   });
 
   it("is tagged for turbo boundaries", () => {

@@ -4,6 +4,7 @@
  * a database driver, an HTTP framework or a UI library.
  */
 import type { MessageParams } from "./errors.ts";
+import type { Formatter } from "./format.ts";
 import type { Translate } from "./i18n.ts";
 import type { AnyTable, ChangesOf, NewRowOf, RowOf, SelectQuery, WhereOf } from "./table.ts";
 
@@ -167,6 +168,11 @@ export interface OperationContext {
    * loaded catalog. Only for texts shown right away: what is stored (log, notifications) keeps the key and params.
    */
   readonly t: Translate;
+  /**
+   * Dates, numbers and amounts in the actor's locale and time zone (`@koklo/kit/format`, KO-023): "3 mars 2026 à
+   * 14:00", "1 234,50 €". Never `toLocaleString()` or local `Date` getters: the server's zone is not the reader's.
+   */
+  readonly format: Formatter;
   readonly db: KitDatabase;
   readonly call: KitCall;
   readonly emit: KitEmit;
