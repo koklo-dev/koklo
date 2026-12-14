@@ -38,7 +38,9 @@ export default {
   extends: ["@commitlint/config-conventional"],
   rules: {
     "scope-enum": [2, "always", [...new Set([...WORKSPACE_GROUPS.flatMap(folders), ...REPOSITORY_SCOPES])]],
-    "scope-case": [2, "always", "kebab-case"],
+    // scope-enum already limits scopes to kebab-case folder names; commitlint's kebab-case check
+    // rejects names with digits such as "e2e", so it stays off.
+    "scope-case": [0],
     // Dependabot and release-please write long URLs in bodies and footers.
     "body-max-line-length": [0],
     "footer-max-line-length": [0],
