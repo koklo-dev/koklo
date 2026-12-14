@@ -47,7 +47,7 @@ project stops, the code stays usable by everyone.
 ## Commercial license and hosted offer
 
 For a commercial license (large organization, hosting for third parties) or for the hosted Koklo offer, write to:
-[CONTACT ADDRESS TO BE COMPLETED].
+yahsejosias@gmail.com.
 
 ## The Koklo name
 
@@ -76,5 +76,5 @@ travail), et l'utiliser sans limite hors production.
 2. l'utiliser en production si votre organisation (filiales comprises) compte 50 personnes ou plus (salariés et
    prestataires) ou a fait plus de 10 M€ de chiffre d'affaires sur son dernier exercice.
 
-Pour une licence commerciale ou l'offre Koklo hébergée : [ADRESSE DE CONTACT À COMPLÉTER]. Le nom et le logo :
+Pour une licence commerciale ou l'offre Koklo hébergée : yahsejosias@gmail.com. Le nom et le logo :
 [`TRADEMARKS.md`](TRADEMARKS.md). Les contributeurs signent une fois le [CLA](CLA.md).

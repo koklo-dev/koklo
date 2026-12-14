@@ -24,7 +24,7 @@ If you distribute a modified version, give it another name and remove the logo.
 The official logo files and brand guidelines are in [`brand/`](brand/README.md). They are shared so the project and its
 community can refer to Koklo correctly, not to brand other products.
 
-For any question: [CONTACT ADDRESS TO BE COMPLETED].
+For any question: yahsejosias@gmail.com.
 
 ---
 
@@ -34,5 +34,4 @@ Le code de Koklo est public ; le nom **Koklo** et son logo ne le sont pas. Vous 
 logiciel est « basé sur Koklo » ou « un fork de Koklo », et garder le nom dans une installation non modifiée. Il faut
 une autorisation écrite pour appeler « Koklo » (ou un nom proche) un fork, un produit ou un service, utiliser le logo
 pour votre offre, laisser croire à un soutien officiel, ou déposer un nom de domaine, une marque ou un compte
-contenant « Koklo ». Une version modifiée doit porter un autre nom et retirer le logo. Contact : [ADRESSE DE CONTACT À
-COMPLÉTER].
+contenant « Koklo ». Une version modifiée doit porter un autre nom et retirer le logo. Contact : yahsejosias@gmail.com.

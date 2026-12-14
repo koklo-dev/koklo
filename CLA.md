@@ -18,7 +18,7 @@ below.
 Version 1.0
 
 Thank you for your interest in contributing to Koklo (the "Project"), owned by
-[LICENSOR NAME TO BE COMPLETED] (the "Licensor"). This agreement documents the rights
+Yahse Josias KOFFI (the "Licensor"). This agreement documents the rights
 granted by contributors to the Licensor. It is based on the Apache Software
 Foundation Individual Contributor License Agreement.
 
