@@ -59,21 +59,26 @@ your organization, then your first project.
 
 ## Layout
 
-In sprint 0 the repository moves to a core, modules and connectors layout
-([ADR 0004](docs/adr/0004-modules-and-kit.md)); the development plan is in [`docs/roadmap/`](docs/roadmap/README.md).
+The repository follows a core, modules and connectors layout ([ADR 0004](docs/adr/0004-modules-and-kit.md)); the
+development plan is in [`docs/roadmap/`](docs/roadmap/README.md). `turbo boundaries` enforces it: a module imports
+only `@koklo/kit`, `@koklo/ui` and `@koklo/shell`, a connector only `@koklo/kit`, and the core never imports a module.
 
 | Folder | Role |
 | --- | --- |
 | `apps/api` | Hono API: oRPC contract, Better Auth, SSE stream `/events`, GitHub installation and webhook |
 | `apps/worker` | pg-boss worker: sync with GitHub or a local git repository |
 | `apps/web` | Vite, React, TanStack Router and Query screen: the Koklo OS desktop |
-| `packages/sync` | the heart: database write, batched commit, import, merge, conflicts |
-| `packages/db` | Drizzle schema and migrations |
-| `packages/contract` | oRPC contract shared between the API and the screen |
-| `packages/schema` | spec format (YAML, Markdown), parsing and serialisation |
-| `packages/github` | GitHub App, tokens, Git Data, webhooks |
-| `packages/llm` | AI providers |
-| `packages/domain`, `packages/rules`, `packages/config` | business rules, rules catalog, tooling |
+| `core/sync` | the heart: database write, batched commit, import, merge, conflicts |
+| `core/db` | Drizzle schema and migrations |
+| `core/platform` | `@koklo/contract`: oRPC contract shared between the API and the screen |
+| `core/spec-format` | `@koklo/schema`: spec format (YAML, Markdown), parsing and serialisation |
+| `connectors/github` | GitHub App, tokens, Git Data, webhooks |
+| `core/llm` | AI providers |
+| `core/config` | shared tooling: TypeScript, Biome and Vitest presets, repository guards |
+| `modules/` | Koklo apps built on the Kit (one folder per module) |
+| `templates/` | templates copied by the command line (module template) |
+| `e2e/` | end-to-end tests |
+| `packages/domain`, `packages/rules` | legacy business rules and rules catalog, moved module by module into `modules/` |
 
 ## Checking
 
@@ -81,7 +86,7 @@ In sprint 0 the repository moves to a core, modules and connectors layout
 pnpm build && pnpm typecheck && pnpm lint && pnpm test
 ```
 
-Tests of `packages/sync` and `apps/api` use Postgres (`TEST_DATABASE_URL`, by default
+Tests of `core/sync` and `apps/api` use Postgres (`TEST_DATABASE_URL`, by default
 `postgres://postgres@localhost:5432/koklo_test`; the API creates its own `koklo_test_api` database next to it).
 
 ## License

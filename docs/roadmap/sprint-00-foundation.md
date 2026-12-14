@@ -43,7 +43,7 @@ Languages, formats and time zones follow [ADR 0007](../adr/0007-languages-and-ti
 
 ### KO-001 · Reorganise the repository into core, modules and connectors
 
-**Module** repository · **Size** L · **Status** To do · **Depends on** —
+**Module** repository · **Size** L · **Status** In review · **Depends on** —
 
 **Screens**: none.
 

@@ -30,6 +30,7 @@ jobs:
       - run: pnpm build
       - run: pnpm typecheck
       - run: pnpm lint
+      - run: pnpm boundaries
       - run: pnpm test
   # Les images du déploiement (Dockerfile, une cible par composant) se construisent : vérifié avant la fusion.
   images:

@@ -78,7 +78,7 @@ describe("CA11 paquet", () => {
 
   it("le tag turbo est schema", () => {
     const turbo = JSON.parse(readFileSync(resolve(root, "turbo.json"), "utf8"));
-    expect(turbo.tags).toEqual(["schema"]);
+    expect(turbo.tags).toEqual(["core", "schema"]);
   });
 
   it("les scripts lint/typecheck/test/build/schemas:generate existent", () => {

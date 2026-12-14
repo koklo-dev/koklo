@@ -51,9 +51,9 @@ offer, and every version becomes open source (Apache 2.0) three years after it i
 
 ## Code rules
 
-1. **A spec change always goes through `writeEntity`** (`packages/sync`). Never write directly to `spec_entities` or
+1. **A spec change always goes through `writeEntity`** (`core/sync`). Never write directly to `spec_entities` or
    to the git repository: otherwise the log, real time and sync get out of step.
-2. **A new kind of element = a codec** (`packages/sync/src/codecs.ts`, declared by its module in `entities`):
+2. **A new kind of element = a codec** (`core/sync/src/codecs.ts`, declared by its module in `entities`):
    validation, path, writing and reading the file. The rest (log, commit, import, conflicts, real time) works with no
    extra code.
 3. **No GitHub call inside an API request.** Anything touching GitHub goes to the worker.

@@ -1,1 +1,1 @@
-{ "extends": ["//"], "tags": ["schema"] }
+{ "extends": ["//"], "tags": ["core", "schema"] }

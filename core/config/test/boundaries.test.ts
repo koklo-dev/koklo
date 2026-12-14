@@ -49,6 +49,33 @@ describe("frontières entre paquets (turbo boundaries)", () => {
   });
 });
 
+describe("core, modules and connectors layout (KO-001, ADR 0004)", () => {
+  it("accepts a module on kit, ui and shell and a connector on kit", () => {
+    const result = turboBoundaries("layout-valid");
+    expect(result.output).toContain("no issues found");
+    expect(result.status).toBe(0);
+  });
+
+  it("rejects a module that imports the database and names the import", () => {
+    const result = turboBoundaries("module-depends-on-db");
+    expect(result.status).not.toBe(0);
+    expect(result.output).toContain("@fixture/db");
+    expect(result.output).toContain("@fixture/notes");
+  });
+
+  it("rejects a connector that imports anything but the kit", () => {
+    const result = turboBoundaries("connector-depends-on-ui");
+    expect(result.status).not.toBe(0);
+    expect(result.output).toContain("@fixture/ui");
+  });
+
+  it("rejects a core package that imports a module", () => {
+    const result = turboBoundaries("core-depends-on-module");
+    expect(result.status).not.toBe(0);
+    expect(result.output).toContain("@fixture/notes");
+  });
+});
+
 describe("imports profonds (check-deep-imports)", () => {
   it("refuse un import profond (pkg/src/...) dans une fixture", () => {
     const result = spawnSync(

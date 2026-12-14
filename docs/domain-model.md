@@ -11,7 +11,7 @@ covers_commit: 9f186946
 # Domain model
 
 ## Entities and responsibilities
-Source of truth: `packages/db/prisma/schema.prisma` (TK-7). Models are PascalCase;
+Source of truth: `core/db/prisma/schema.prisma` (TK-7). Models are PascalCase;
 tables and columns are `snake_case` through `@@map` / `@map`.
 
 | Table | Model | Owns |
@@ -49,9 +49,9 @@ vision §18.4).
 `roleSchema` in the contract). The creator is the only `owner`; `owner` is never assignable by
 invitation or `setRole`, and an organization always keeps at least one owner.
 
-### Spec entities (TK-40, `packages/schema`)
+### Spec entities (TK-40, `core/spec-format`)
 Distinct from the database tables above: these are the files of a project's spec repository,
-validated by `@koklo/schema` (not persisted by `packages/db`). Feature `F-nnn` (status
+validated by `@koklo/schema` (not persisted by `core/db`). Feature `F-nnn` (status
 `brouillon` | `specifiee` | `implementee` | `adoptee`, acceptance criteria `AC-n`), table `T-*`
 (fields), relation (`T-a.champ` to `T-b.champ`, `1-1` | `1-n` | `n-1` | `n-n`), endpoint `E-*`,
 screen `S-*` (annotated node tree), test scenario (feature + criteria covered), product roles
@@ -61,9 +61,9 @@ screen `S-*` (annotated node tree), test scenario (feature + criteria covered), 
 enforced as issues: rule 4 (every link resolves, roles, permissions and rules included, even when `roles: []`), rule 5 (`specifiee` has a screen or endpoint,
 `implementee` has a test per criterion; from `specifiee`, each criterion has Given, When, Then
 steps in that order, `R5_CRITERION_INCOMPLETE`), rule 7 (no orphan entity, role, permission or rule, warning). See
-`packages/schema/README.md` for the 61 issue codes. Spec format v2 (TK-106): table `data/tables/<slug>.yaml` with
+`core/spec-format/README.md` for the 61 issue codes. Spec format v2 (TK-106): table `data/tables/<slug>.yaml` with
 `id: T-<slug>`, endpoint `<zone>.<verb>`, no `data/relations.yaml` (relations live in the source table); `migrateSpecToV2`
-(`packages/schema/src/migrate`, pure) turns a v1 spec into v2 and the worker applies it as one bot batch (`spec.migrate`).
+(`core/spec-format/src/migrate`, pure) turns a v1 spec into v2 and the worker applies it as one bot batch (`spec.migrate`).
 
 ## Relationships and cardinalities
 
@@ -117,7 +117,7 @@ SQL in migration `*_tickets_sprints_leases` (Prisma cannot express it): partial 
 (one unreleased lease per ticket, one `active` sprint per project), `CHECK` constraints
 (counters and durations non-negative, `ends_on >= starts_on`), an `audit_log` trigger refusing
 UPDATE/DELETE/TRUNCATE (except the cascade of an organization deletion) and a trigger keeping
-`project_counters.last_value` from decreasing. Procedure in `packages/db/README.md`.
+`project_counters.last_value` from decreasing. Procedure in `core/db/README.md`.
 
 `audit_log.project_id` (TK-96, migration `*_audit_project`): nullable UUID without foreign key (the log is append-only
 and outlives a project), set by the server from the explicit `projectId` of the request. NULL means an
@@ -368,7 +368,7 @@ Three tenant tables (`TENANT_MODELS`: `AgentLaunch`, `AgentProposal`, `AgentProp
 `20261111090000_agent_proposals` (additive; `down.sql` restores the `notifications` CHECK lists, then drops the three
 tables). Constants and the queue name (`agent-propose`) live in `packages/domain/src/agent-launch.ts`; one Zod schema
 per proposal type (`feature`, `criteria`, `rule`, `role`, `flow`) and the plain-text policy live in
-`packages/schema/src/proposals/` (questions B314, B315).
+`core/spec-format/src/proposals/` (questions B314, B315).
 - **`agent_launches`**: one generation of proposals for a deliverable. `deliverable` (7 keys), `mode`, `instruction`
   (500 characters at most), `status` (`queued`, `running`, `done`, `failed`, `canceled`), `error_code` (only when
   `failed`, a lowercase code), `requested_by` (no foreign key), `sources` (what the agent read, a JSONB array: no list column), `base_version` (the
@@ -412,7 +412,7 @@ provisional, `sha1("koklo-pending:" + batch_id)` (`revisionOf`). Several batches
 (grouped commit), so `spec_write_batches(commit_sha)` is a plain index, no longer unique.
 
 ### Tenant classification (TK-20)
-Every model carrying `organization_id` is classified in `packages/db/src/tenant-extension.ts`:
+Every model carrying `organization_id` is classified in `core/db/src/tenant-extension.ts`:
 `Project` is a tenant model (filtered by organization, see
 [architecture.md](architecture.md#multi-tenant-isolation-tk-20)); `User`, `Session`, `Account`,
 `Verification`, `Organization`, `Member` and `Invitation` are excluded, each with a reason.
@@ -876,19 +876,19 @@ treats them as locked (`locked` conflict). A waivable limit would be another tic
 
 ## Persistence and migrations
 - Engine: PostgreSQL 17 (Docker Compose locally); Prisma 7 with `prisma.config.ts`.
-- The generated client is written to `packages/db/src/generated` (TK-10, previously `packages/db/generated`) and consumed through `@koklo/db` (`createDbClient`); no entity changed in TK-10.
+- The generated client is written to `core/db/src/generated` (TK-10, previously `packages/db/generated`) and consumed through `@koklo/db` (`createDbClient`); no entity changed in TK-10.
 - TK-11 changes no entity: the API session resolver reads `members` (membership of the user in the active organization) through Prisma to build the organization context.
-- Migrations live in `packages/db/prisma/migrations/`; the first is `20261027065954_init`.
+- Migrations live in `core/db/prisma/migrations/`; the first is `20261027065954_init`.
   **Every migration folder must contain a non-empty `down.sql`** (tested).
 - To create one: edit the schema, generate `down.sql` with
   `prisma migrate diff --from-schema prisma/schema.prisma --to-migrations prisma/migrations --script`
   **before** `migrate dev` (first migration: `--to-empty`), then copy it into the new
-  folder. Full steps: `packages/db/README.md`.
+  folder. Full steps: `core/db/README.md`.
 - Apply with `pnpm db:migrate` (`prisma migrate deploy`). Roll back the latest with
   `pnpm db:rollback`: it runs its `down.sql` through `prisma db execute`, then deletes
   its row from `_prisma_migrations` so it can be re-applied. Rollback is not
   transactional and is meant for development and incident recovery.
-- Tests (`packages/db/test/`) run on an ephemeral Postgres 17 (Docker, random host port,
+- Tests (`core/db/test/`) run on an ephemeral Postgres 17 (Docker, random host port,
   or `TEST_DATABASE_URL`): `up` -> `down` -> `up`, then `migrate diff --exit-code`
   between the database and `schema.prisma` must be empty; plus snake_case, uuid key and
   timestamp checks.
@@ -921,7 +921,7 @@ comes with the Quality deliverable.
 Security entities (TK-117): `threat` (one row per `security/threats/SEC-Txx.yaml`; counter `threat`), `sensitive` (one
 row per entry of `security/data.yaml`, identified by its first field), `rights`, `asvs` and `security_summary`
 (`DELIVERABLE_ENTITY_KINDS.security`). The `.feature` files of `quality/scenarios/abuse/` and the sections of
-`security/dossier/` are never indexed. Pure rules in `packages/schema/src/security/`: rights matrix (absent = no; held
+`security/dossier/` are never indexed. Pure rules in `core/spec-format/src/security/`: rights matrix (absent = no; held
 and restricted = restricted; a restriction never grants), validation blockers (high threat without countermeasure,
 model field without entry, `personnelle` / `contact` / `sensible` entry without a typed retention), ASVS level
 (recommended 2 as soon as personal data is classified, else 1; a human choice wins), client summary (retention card

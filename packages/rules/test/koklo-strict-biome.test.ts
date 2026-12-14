@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { checkBiomeLimits, kokloStrictProfile } from "../src/index.ts";
 
-const biomePath = resolve(import.meta.dirname, "../../config/biome.json");
+const biomePath = resolve(import.meta.dirname, "../../../core/config/biome.json");
 const realConfig: unknown = JSON.parse(readFileSync(biomePath, "utf8"));
 
 type Mutable = {
@@ -23,7 +23,7 @@ const mutated = (change: (c: Mutable) => void): unknown => {
   return copy;
 };
 
-describe("dérive entre le profil koklo-strict et packages/config/biome.json", () => {
+describe("dérive entre le profil koklo-strict et core/config/biome.json", () => {
   it("la configuration réelle respecte 50 lignes, complexité 15 et noExplicitAny", () => {
     expect(checkBiomeLimits(realConfig)).toEqual([]);
   });

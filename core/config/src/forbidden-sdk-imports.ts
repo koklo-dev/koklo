@@ -1,6 +1,6 @@
 /**
  * Garde des SDK d'IA (TK-95, ADR 0015) : le Vercel AI SDK, ses adaptateurs et le SDK Anthropic ne
- * vivent que dans `packages/llm`. Ce module détecte leurs imports et leurs déclarations.
+ * vivent que dans `core/llm`. Ce module détecte leurs imports et leurs déclarations.
  */
 const SDK_NAME = /^(?:ai|@ai-sdk\/[^/]+|@openrouter\/[^/]+|@anthropic-ai\/[^/]+)$/;
 const SDK_SPECIFIER = /^(?:ai|@ai-sdk\/[^/]+|@openrouter\/[^/]+|@anthropic-ai\/[^/]+)(?:\/.*)?$/;

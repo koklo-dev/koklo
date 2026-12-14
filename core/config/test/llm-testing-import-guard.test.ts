@@ -25,9 +25,10 @@ const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/;
 const SKIPPED = new Set(["node_modules", "dist", ".next", ".turbo", "coverage"]);
 
 function productionRoots(): string[] {
-  return ["apps", "packages"].flatMap((group) =>
-    readdirSync(join(repoRoot, group))
-      .map((name) => join(repoRoot, group, name, "src"))
+  return ["apps", "core", "modules", "connectors", "packages"].flatMap((group) =>
+    readdirSync(join(repoRoot, group), { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => join(repoRoot, group, entry.name, "src"))
       .filter((dir) => statSync(dir, { throwIfNoEntry: false })?.isDirectory()),
   );
 }
@@ -60,7 +61,7 @@ describe("le faux LLM reste hors du code de production", () => {
       .flatMap((dir) => [...walk(dir)])
       .filter(isProduction);
     expect(files.length).toBeGreaterThan(50);
-    expect(files.some((f) => f.endsWith("packages/llm/src/anthropic/anthropic-provider.ts"))).toBe(
+    expect(files.some((f) => f.endsWith("core/llm/src/anthropic/anthropic-provider.ts"))).toBe(
       true,
     );
   });
@@ -120,7 +121,7 @@ describe("règle Biome noRestrictedImports (second filet)", () => {
   const FAKE = 'import { FakeLlm } from "@koklo/domain/testing";\nexport const f = FakeLlm;\n';
   const SIM =
     'import { SimulatedAnthropicTransport } from "@koklo/llm/testing";\nexport const t = SimulatedAnthropicTransport;\n';
-  const biome = join(repoRoot, "packages/config/node_modules/.bin/biome");
+  const biome = join(repoRoot, "core/config/node_modules/.bin/biome");
   const workdirs: string[] = [];
 
   afterAll(() => {
@@ -132,7 +133,7 @@ describe("règle Biome noRestrictedImports (second filet)", () => {
     const dir = mkdtempSync(join(tmpdir(), "koklo-biome-guard-"));
     workdirs.push(dir);
     const root = JSON.parse(readFileSync(join(repoRoot, "biome.json"), "utf8"));
-    root.extends = [join(repoRoot, "packages/config/biome.json")];
+    root.extends = [join(repoRoot, "core/config/biome.json")];
     writeFileSync(join(dir, "biome.json"), JSON.stringify(root));
     mkdirSync(dirname(join(dir, path)), { recursive: true });
     writeFileSync(join(dir, path), source);
@@ -152,9 +153,9 @@ describe("règle Biome noRestrictedImports (second filet)", () => {
 
   it.each([
     ["apps/api/test/ai.test.ts", FAKE],
-    ["packages/llm/test/anthropic.test.ts", SIM],
+    ["core/llm/test/anthropic.test.ts", SIM],
     ["packages/domain/src/testing/other.ts", FAKE],
-    ["packages/llm/src/testing/index.ts", SIM],
+    ["core/llm/src/testing/index.ts", SIM],
     ["e2e/scripts/stack.ts", FAKE],
   ])("autorise l'import du faux dans %s", (path, source) => {
     const result = lint(path, source);

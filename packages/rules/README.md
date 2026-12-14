@@ -110,7 +110,7 @@ const report = validateEvidence(resolution.value, {
   les affaiblir (y compris relever un `max`) ; seul le durcissement est permis. Les autres règles
   `strict.*` se surchargent ou se dérogent avec trace.
 - **`checkBiomeLimits(config)`** compare les `params` des gates Biome à une configuration
-  (`packages/config/biome.json`, déjà lue par l'appelant) et renvoie les dérives.
+  (`core/config/biome.json`, déjà lue par l'appelant) et renvoie les dérives.
 - **`validateEvidence(resolution, artefact)`** rend PASS, FAIL ou UNVERIFIED par règle `gate`
   ou `evidence`. Une règle `blocking` sans preuve est UNVERIFIED, jamais PASS ; une preuve
   incomplète (sans référence) ou un gate non exécuté l'est aussi. Les règles `advisory` ne

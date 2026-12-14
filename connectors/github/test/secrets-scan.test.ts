@@ -22,7 +22,7 @@ const PATTERNS: ReadonlyArray<readonly [string, RegExp]> = [
   ["Authorization en dur", /Authorization["']?\s*[:=]\s*["'](?:token|bearer) [A-Za-z0-9_]{20,}/i],
 ];
 
-describe("CA10 aucun secret en dur dans packages/github", () => {
+describe("CA10 aucun secret en dur dans connectors/github", () => {
   const files = walk(pkgDir).filter(
     (f) => !f.endsWith("secrets-scan.test.ts") && !/\.(png|jpg|ico|lock)$/.test(f),
   );

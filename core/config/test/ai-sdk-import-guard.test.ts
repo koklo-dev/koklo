@@ -8,17 +8,21 @@ import {
 } from "../src/forbidden-sdk-imports.ts";
 
 /**
- * TK-95 : les SDK d'IA (Vercel AI SDK, adaptateurs, SDK Anthropic) ne vivent que dans `packages/llm`.
+ * TK-95 : les SDK d'IA (Vercel AI SDK, adaptateurs, SDK Anthropic) ne vivent que dans `core/llm`.
  * Aucun autre paquet ni application ne les déclare ni ne les importe.
  */
 const repoRoot = fileURLToPath(new URL("../../..", import.meta.url));
 const SOURCE = /\.(ts|tsx|mts|cts|js|mjs|cjs)$/;
 const SKIPPED = new Set(["node_modules", "dist", ".next", ".turbo", "coverage", "generated"]);
-const OWNER = "packages/llm";
+const OWNER = "core/llm";
 
 const workspaces = (): string[] =>
-  ["apps", "packages"]
-    .flatMap((group) => readdirSync(join(repoRoot, group)).map((name) => `${group}/${name}`))
+  ["apps", "core", "modules", "connectors", "packages"]
+    .flatMap((group) =>
+      readdirSync(join(repoRoot, group), { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => `${group}/${entry.name}`),
+    )
     .concat(["e2e"]);
 
 function* walk(dir: string): Generator<string> {
@@ -30,8 +34,8 @@ function* walk(dir: string): Generator<string> {
   }
 }
 
-describe("aucun SDK d'IA hors packages/llm", () => {
-  it("aucun package.json hors packages/llm ne déclare un SDK d'IA", () => {
+describe("aucun SDK d'IA hors core/llm", () => {
+  it("aucun package.json hors core/llm ne déclare un SDK d'IA", () => {
     const offenders = workspaces()
       .filter((ws) => ws !== OWNER)
       .flatMap((ws) => {
@@ -44,7 +48,7 @@ describe("aucun SDK d'IA hors packages/llm", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("aucune source hors packages/llm n'importe un SDK d'IA", () => {
+  it("aucune source hors core/llm n'importe un SDK d'IA", () => {
     const files = workspaces()
       .filter((ws) => ws !== OWNER)
       .map((ws) => join(repoRoot, ws, "src"))
@@ -57,7 +61,7 @@ describe("aucun SDK d'IA hors packages/llm", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("packages/llm déclare bien les sept paquets (la garde ne regarde pas dans le vide)", () => {
+  it("core/llm déclare bien les sept paquets (la garde ne regarde pas dans le vide)", () => {
     const manifest = JSON.parse(readFileSync(join(repoRoot, OWNER, "package.json"), "utf8"));
     expect(findForbiddenSdkDependencies(manifest)).toHaveLength(7);
   });

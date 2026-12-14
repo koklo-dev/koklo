@@ -60,7 +60,7 @@ describe("pureté de packages/rules", () => {
 
 describe("package.json et étiquette", () => {
   const pkg = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8"));
-  const zodVersions = ["packages/schema", "packages/contract", "apps/api", "apps/web"].map(
+  const zodVersions = ["core/spec-format", "core/platform", "apps/api", "apps/web"].map(
     (dir) =>
       JSON.parse(readFileSync(resolve(root, "../..", dir, "package.json"), "utf8")).dependencies
         .zod as string,

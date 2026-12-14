@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * TK-45a : `verifyWebhookSignature` (packages/github/src/webhook-signature.ts, exportée par index.ts).
+ * TK-45a : `verifyWebhookSignature` (connectors/github/src/webhook-signature.ts, exportée par index.ts).
  *   verifyWebhookSignature(input: {
  *     secret: string | null | undefined; rawBody: Uint8Array; header: string | null | undefined;
  *   }): boolean

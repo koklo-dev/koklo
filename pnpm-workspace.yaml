@@ -1,5 +1,10 @@
 packages:
   - apps/*
+  - core/*
+  - modules/*
+  - connectors/*
+  - templates/*
   - packages/*
+  - e2e
 onlyBuiltDependencies:
   - esbuild

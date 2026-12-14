@@ -2,6 +2,31 @@
   "$schema": "https://turbo.build/schema.json",
   "boundaries": {
     "tags": {
+      "core": {
+        "dependencies": {
+          "deny": [
+            "module"
+          ]
+        }
+      },
+      "module": {
+        "dependencies": {
+          "allow": [
+            "kit",
+            "ui",
+            "shell",
+            "config"
+          ]
+        }
+      },
+      "connector": {
+        "dependencies": {
+          "allow": [
+            "kit",
+            "config"
+          ]
+        }
+      },
       "domain": {
         "dependencies": {
           "allow": [

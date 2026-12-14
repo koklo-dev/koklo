@@ -60,7 +60,7 @@ describe("identité et dépendances de @koklo/llm", () => {
   });
 
   it("aucun SDK Anthropic officiel (@anthropic-ai/*) n'est déclaré dans le dépôt", () => {
-    for (const dir of ["apps", "packages"].flatMap((g) =>
+    for (const dir of ["apps", "core", "modules", "connectors", "packages"].flatMap((g) =>
       readdirSync(resolve(repoRoot, g)).map((n) => resolve(repoRoot, g, n)),
     )) {
       const manifest = resolve(dir, "package.json");
@@ -93,7 +93,7 @@ describe("identité et dépendances de @koklo/llm", () => {
   });
 
   it("porte le tag turbo llm, qui n'autorise que domain et config", () => {
-    expect(json(resolve(pkgDir, "turbo.json")).tags).toEqual(["llm"]);
+    expect(json(resolve(pkgDir, "turbo.json")).tags).toEqual(["core", "llm"]);
     const rules = json<{
       boundaries: { tags: Record<string, { dependencies: { allow: string[] } }> };
     }>(resolve(repoRoot, "turbo.json")).boundaries.tags;

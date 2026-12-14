@@ -179,9 +179,9 @@ Jamais en CI. À lancer par une personne disposant d'une App de test.
    (lecture), _Metadata_ (lecture), et **Administration (écriture) si l'on veut que le test
    supprime les dépôts bac à sable** (la suppression d'un dépôt l'exige). Aucune permission
    « account ».
-3. **Variables** : `cp packages/github/.env.real.example packages/github/.env.real`, renseigner
+3. **Variables** : `cp connectors/github/.env.real.example connectors/github/.env.real`, renseigner
    les 10 variables `KOKLO_GH_*` (la clé peut venir de `KOKLO_GH_PRIVATE_KEY_PATH`), puis
-   `set -a; . packages/github/.env.real; set +a`. Le jeton utilisateur dure 8 h.
+   `set -a; . connectors/github/.env.real; set +a`. Le jeton utilisateur dure 8 h.
 4. **Lancement** : `pnpm --filter @koklo/github test:real`. Sans toutes les variables, le
    script s'arrête en code 1 en les listant (jamais « sauté = vert »).
 5. **Bac à sable** : chaque dépôt créé s'appelle `koklo-sandbox-<horodatage>-<cas>-<n>` (préfixe

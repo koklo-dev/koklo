@@ -27,7 +27,7 @@ const OCTOKIT_PACKAGES = [
 ];
 
 const workspacePackages = (): string[] =>
-  ["apps", "packages"].flatMap((group) =>
+  ["apps", "core", "modules", "connectors", "packages"].flatMap((group) =>
     readdirSync(resolve(repoRoot, group))
       .map((name) => resolve(repoRoot, group, name))
       .filter((dir) => existsSync(resolve(dir, "package.json"))),
@@ -104,7 +104,7 @@ describe("CA1 identité et dépendances de @koklo/github", () => {
   });
 });
 
-describe("frontière : domain ne connaît pas github, Octokit reste dans packages/github", () => {
+describe("frontière : domain ne connaît pas github, Octokit reste dans connectors/github", () => {
   it("aucun autre paquet ne dépend d'Octokit ni ne le déclare", () => {
     for (const dir of workspacePackages().filter((d) => d !== pkgDir)) {
       const manifest = readFileSync(resolve(dir, "package.json"), "utf8");
@@ -113,7 +113,7 @@ describe("frontière : domain ne connaît pas github, Octokit reste dans package
     expect(readFileSync(resolve(repoRoot, "package.json"), "utf8")).not.toMatch(/octokit/i);
   });
 
-  it("aucun fichier source hors packages/github n'importe Octokit", () => {
+  it("aucun fichier source hors connectors/github n'importe Octokit", () => {
     for (const dir of workspacePackages().filter((d) => d !== pkgDir)) {
       for (const file of sources(dir)) {
         if (file.endsWith("git-provider-boundary.test.ts")) continue;

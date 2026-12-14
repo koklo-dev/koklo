@@ -12,7 +12,7 @@ import {
 } from "./support/webhook-payloads.ts";
 
 /**
- * TK-45a : `normalizeWebhook` (packages/github/src/webhook-normalize.ts, exportée par index.ts).
+ * TK-45a : `normalizeWebhook` (connectors/github/src/webhook-normalize.ts, exportée par index.ts).
  *   normalizeWebhook(event: string, deliveryId: string, payload: unknown): NormalizedWebhook
  * (types de `@koklo/domain`). Lève `InvalidWebhookPayloadError` (code "invalid_payload", champ
  * `reason`: "unsupported_event" | "malformed_payload") pour un événement hors `WEBHOOK_EVENTS`

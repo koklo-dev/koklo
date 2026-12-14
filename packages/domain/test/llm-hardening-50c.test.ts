@@ -190,7 +190,7 @@ describe("TK-50c : surrogates isolés neutralisés (toWellFormed)", () => {
 describe("TK-50c : revealUntrusted reste interne au cadrage", () => {
   // Seuls les dossiers `src` de chaque paquet sont parcourus : une lecture récursive depuis la
   // racine traverserait `node_modules` et les sorties de build, et dépasserait le délai en CI.
-  const roots = ["packages", "apps"].flatMap((dir) => {
+  const roots = ["packages", "core", "modules", "connectors", "apps"].flatMap((dir) => {
     const base = resolve(import.meta.dirname, "..", "..", "..", dir);
     return readdirSyncFlat(base)
       .filter((e) => e.isDirectory())

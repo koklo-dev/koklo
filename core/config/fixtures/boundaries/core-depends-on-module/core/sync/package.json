@@ -1,0 +1,10 @@
+{
+  "name": "@fixture/sync",
+  "version": "0.0.0",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@fixture/notes": "workspace:*"
+  }
+}
