@@ -50,6 +50,13 @@
       "when": 1797267662149,
       "tag": "0006_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797268511299,
+      "tag": "0007_koklo_agent_confirmations",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,3 @@
+ALTER TABLE "core_agent_confirmations" ALTER COLUMN "token_id" DROP NOT NULL;--> statement-breakpoint
+ALTER TABLE "core_agent_confirmations" ADD COLUMN "door" text DEFAULT 'mcp' NOT NULL;--> statement-breakpoint
+ALTER TABLE "core_agent_confirmations" ADD CONSTRAINT "core_agent_confirmations_door_check" CHECK (("core_agent_confirmations"."door" = 'mcp' and "core_agent_confirmations"."token_id" is not null) or ("core_agent_confirmations"."door" = 'agent' and "core_agent_confirmations"."token_id" is null));

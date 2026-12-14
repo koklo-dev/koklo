@@ -37,9 +37,14 @@ export const coreAgentTokens = pgTable(
 export const CONFIRMATION_STATUSES = ["pending", "approved", "denied", "done", "failed"] as const;
 export type ConfirmationStatus = (typeof CONFIRMATION_STATUSES)[number];
 
+/** The agent that asked: a local agent over MCP, with its token (KO-004), or the Koklo agent (KO-005). */
+export const CONFIRMATION_DOORS = ["mcp", "agent"] as const;
+export type ConfirmationDoor = (typeof CONFIRMATION_DOORS)[number];
+
 /**
  * An irreversible operation an agent asked for, waiting for its person's decision in Koklo (ADR 0005). Once approved,
- * the agent's next identical call runs it, once: the row then moves to `done` (or `failed`).
+ * the agent's next identical call runs it, once: the row then moves to `done` (or `failed`). A local agent's request
+ * carries its token; the Koklo agent's has none, and its conversation shows it as a confirmation card.
  */
 export const coreAgentConfirmations = pgTable(
   "core_agent_confirmations",
@@ -51,9 +56,9 @@ export const coreAgentConfirmations = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    tokenId: uuid("token_id")
-      .notNull()
-      .references(() => coreAgentTokens.id, { onDelete: "cascade" }),
+    /** `mcp`: a local agent, with `tokenId`; `agent`: the Koklo agent, without a token. */
+    door: text("door", { enum: CONFIRMATION_DOORS }).notNull().default("mcp"),
+    tokenId: uuid("token_id").references(() => coreAgentTokens.id, { onDelete: "cascade" }),
     operationId: text("operation_id").notNull(),
     /** The parsed input, shown to the person when deciding. */
     input: jsonb("input").$type<unknown>().notNull(),
@@ -74,6 +79,10 @@ export const coreAgentConfirmations = pgTable(
     check(
       "core_agent_confirmations_status_check",
       sql`${t.status} in ('pending', 'approved', 'denied', 'done', 'failed')`,
+    ),
+    check(
+      "core_agent_confirmations_door_check",
+      sql`(${t.door} = 'mcp' and ${t.tokenId} is not null) or (${t.door} = 'agent' and ${t.tokenId} is null)`,
     ),
   ],
 );
