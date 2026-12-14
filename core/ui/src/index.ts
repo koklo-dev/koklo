@@ -7,7 +7,9 @@ export {
   type ButtonSize,
   type ButtonVariant,
 } from "./components/button.tsx";
+export { CommandDialog, type CommandDialogProps } from "./components/command-dialog.tsx";
 export { ConfirmDialog, type ConfirmDialogProps } from "./components/confirm-dialog.tsx";
+export { ContextMenu, type ContextMenuProps } from "./components/context-menu.tsx";
 export {
   EmptyState,
   type EmptyStateProps,
@@ -24,6 +26,7 @@ export {
   type PaginationProps,
   type PaginationRange,
 } from "./components/pagination.tsx";
+export { Popover, type PopoverProps } from "./components/popover.tsx";
 export {
   ProposalCard,
   type ProposalCardLabels,
@@ -37,6 +40,7 @@ export {
   type SkeletonListProps,
   type SkeletonProps,
 } from "./components/skeleton.tsx";
+export { Switch, type SwitchProps } from "./components/switch.tsx";
 export { type ColumnKind, Table, type TableColumn, type TableProps } from "./components/table.tsx";
 export { type TabItem, Tabs, type TabsProps } from "./components/tabs.tsx";
 export {

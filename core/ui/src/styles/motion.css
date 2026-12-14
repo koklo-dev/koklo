@@ -12,7 +12,12 @@
   .ko-skeleton,
   .ko-dialog__overlay,
   .ko-dialog,
-  .ko-menu {
+  .ko-menu,
+  .ko-popover,
+  .ko-command__overlay,
+  .ko-command,
+  .ko-switch__track,
+  .ko-switch__knob {
     animation: none;
     transition: none;
   }

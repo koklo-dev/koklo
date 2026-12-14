@@ -104,6 +104,61 @@
   background: var(--ko-border);
 }
 
+/* A raised panel under its button (notifications, quick actions): FinNotifications, FinActionsRapides. */
+.ko-popover {
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  max-block-size: calc(100vh - 96px);
+  overflow: auto;
+  padding: 14px;
+  border: 1px solid var(--ko-surface-edge);
+  border-radius: 22px;
+  background: var(--ko-raised);
+  color: var(--ko-text);
+  box-shadow: var(--ko-shadow-float);
+  font-family: var(--ko-font-sans);
+  animation: ko-rise-in var(--ko-duration-slow) var(--ko-ease);
+}
+.ko-popover:focus-visible {
+  outline: none;
+}
+
+/* Search ⌘K: a wide panel near the top, over a light backdrop (FinRecherche). */
+.ko-command__overlay {
+  position: fixed;
+  z-index: 78;
+  inset: 0;
+  background: var(--ko-backdrop);
+  animation: ko-fade-in var(--ko-duration-base) var(--ko-ease);
+}
+.ko-command {
+  position: fixed;
+  z-index: 79;
+  inset-block-start: 120px;
+  inset-inline-start: 50%;
+  translate: -50% 0;
+  inline-size: min(660px, calc(100vw - 32px));
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--ko-surface-edge);
+  border-radius: 22px;
+  background: var(--ko-raised);
+  color: var(--ko-text);
+  box-shadow: var(--ko-shadow-float);
+  font-family: var(--ko-font-sans);
+  animation: ko-rise-in var(--ko-duration-slow) var(--ko-ease);
+}
+.ko-command:dir(rtl) {
+  translate: 50% 0;
+}
+.ko-command:focus-visible {
+  outline: none;
+}
+
 @keyframes ko-fade-in {
   from {
     opacity: 0;

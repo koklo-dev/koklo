@@ -250,3 +250,55 @@
 .ko-tabs__panel {
   border-radius: var(--ko-radius-sm);
 }
+
+/* On / off setting that applies at once ("Ne pas déranger"): the whole row toggles. */
+.ko-switch {
+  display: flex;
+  align-items: center;
+  gap: var(--ko-space-3);
+  padding: var(--ko-space-2);
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ko-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.ko-switch:hover {
+  background: var(--ko-hover);
+}
+.ko-switch:focus-visible {
+  outline: 2px solid var(--ko-ring);
+  outline-offset: 2px;
+}
+.ko-switch__track {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  inline-size: 36px;
+  block-size: 22px;
+  padding: 2px;
+  box-sizing: border-box;
+  border-radius: 11px;
+  background: var(--ko-border-strong);
+  transition: background-color var(--ko-duration-fast) var(--ko-ease);
+}
+.ko-switch__track[data-state="on"] {
+  background: var(--ko-ink);
+}
+.ko-switch__knob {
+  inline-size: 18px;
+  block-size: 18px;
+  border-radius: 9px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 20%);
+  transition: transform var(--ko-duration-fast) var(--ko-ease);
+}
+.ko-switch__track[data-state="on"] .ko-switch__knob {
+  background: var(--ko-on-ink);
+  transform: translateX(14px);
+}
+.ko-switch__track[data-state="on"] .ko-switch__knob:dir(rtl) {
+  transform: translateX(-14px);
+}
