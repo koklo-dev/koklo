@@ -13,6 +13,7 @@
   "kit.error.outsideTokenSpace": "Ce jeton d'agent est limité à un autre espace.",
   "kit.error.confirmationDenied": "La personne a refusé cette action dans Koklo.",
   "kit.confirmation.pending": "Cette action doit d'abord être approuvée dans Koklo par la personne pour qui cet agent agit. Rappelez l'outil avec les mêmes arguments une fois l'action approuvée.",
+  "kit.confirmation.card": "Koklo demande votre accord avant cette action irréversible. Rien ne se passe tant que vous ne l'avez pas approuvée.",
   "kit.message.missing": "Action dans {module}",
   "kit.actor.person": "{person}",
   "kit.actor.throughAgent": "{person}, via son agent",
