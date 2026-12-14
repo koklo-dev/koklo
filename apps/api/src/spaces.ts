@@ -19,11 +19,19 @@ export type Space = typeof coreSpaces.$inferSelect;
 
 export async function createSpace(
   db: Executor,
-  space: { organizationId: string; template: SpaceTemplate; leadId?: string | null; name?: string },
+  space: {
+    organizationId: string;
+    template: SpaceTemplate;
+    leadId?: string | null;
+    name?: string;
+    /** A fixed id, for the demo data (KO-016); random otherwise. */
+    id?: string;
+  },
 ): Promise<Space> {
   const [row] = await db
     .insert(coreSpaces)
     .values({
+      ...(space.id === undefined ? {} : { id: space.id }),
       organizationId: space.organizationId,
       template: space.template.id,
       leadId: space.leadId ?? null,

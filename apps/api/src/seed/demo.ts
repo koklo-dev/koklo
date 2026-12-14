@@ -1,0 +1,170 @@
+import type { Role } from "@koklo/contract";
+import {
+  coreRoleGrants,
+  coreShares,
+  type Executor,
+  members,
+  organizations,
+  projectSync,
+  projects,
+  users,
+} from "@koklo/db";
+import {
+  clientSpace,
+  type DemoPerson,
+  type DemoPersonKey,
+  productSpace,
+  type SeedWorld,
+} from "@koklo/kit";
+import { createSpace, LEGACY_ROLES } from "../spaces.ts";
+
+/**
+ * The demo world of the mockups (KO-016): Atelier Lumière, a small web agency, builds a booking portal for the hair
+ * salon Salon Lumière. Every id is fixed, so a board state is the same from one seed to the next (KO-014).
+ */
+export const DEMO_ORGANIZATION = {
+  id: "demo-atelier-lumiere",
+  name: "Atelier Lumière",
+  slug: "atelier-lumiere",
+} as const;
+
+export const DEMO_CLIENT_COMPANY = "Salon Lumière";
+
+export type DemoPersonSeed = DemoPerson & {
+  /** The role held in the organization (`members.role`), turned into a scoped grant like an invitation would. */
+  readonly role: Role;
+};
+
+export const DEMO_PEOPLE_SEED: Readonly<Record<DemoPersonKey, DemoPersonSeed>> = {
+  awa: {
+    id: "demo-awa",
+    name: "Awa Diallo",
+    email: "awa.diallo@atelier-lumiere.test",
+    role: "owner",
+  },
+  moussa: {
+    id: "demo-moussa",
+    name: "Moussa Keita",
+    email: "moussa.keita@atelier-lumiere.test",
+    role: "dev",
+  },
+  karim: {
+    id: "demo-karim",
+    name: "Karim Haddad",
+    email: "karim.haddad@atelier-lumiere.test",
+    role: "dev",
+  },
+  lea: {
+    id: "demo-lea",
+    name: "Léa Martin",
+    email: "lea.martin@atelier-lumiere.test",
+    role: "designer",
+  },
+  marie: {
+    id: "demo-marie",
+    name: "Marie Lefèvre",
+    email: "marie.lefevre@salon-lumiere.test",
+    role: "client",
+  },
+};
+
+export const DEMO_SPACES = {
+  product: "0d1e0000-0000-4000-8000-000000000001",
+  client: "0d1e0000-0000-4000-8000-000000000002",
+} as const;
+
+export const DEMO_PROJECT = {
+  id: "0d1e0000-0000-4000-8000-000000000010",
+  name: "Portail de réservation",
+  repoOwner: "atelier-lumiere",
+  repoName: "portail-reservation",
+} as const;
+
+const person = ({ id, name, email }: DemoPersonSeed): DemoPerson => ({ id, name, email });
+
+const PEOPLE = Object.values(DEMO_PEOPLE_SEED);
+
+/** The organization, its two spaces (Product, led by its creator, and Salon Lumière's Client space) and members. */
+async function seedOrganization(db: Executor, organizationId: string): Promise<void> {
+  await db
+    .insert(users)
+    .values(PEOPLE.map(({ id, name, email }) => ({ id, name, email, emailVerified: true })));
+  await db.insert(organizations).values(DEMO_ORGANIZATION);
+  const leadId = DEMO_PEOPLE_SEED.awa.id;
+  await createSpace(db, {
+    id: DEMO_SPACES.product,
+    organizationId,
+    template: productSpace,
+    leadId,
+  });
+  await createSpace(db, {
+    id: DEMO_SPACES.client,
+    organizationId,
+    template: clientSpace,
+    leadId,
+    name: DEMO_CLIENT_COMPANY,
+  });
+  await db.insert(members).values(
+    PEOPLE.map((member) => ({
+      id: `demo-member-${member.id.replace(/^demo-/, "")}`,
+      organizationId,
+      userId: member.id,
+      role: member.role,
+    })),
+  );
+  // The same grants as an invitation accepted with that role (`grantLegacyRole`).
+  await db.insert(coreRoleGrants).values(
+    PEOPLE.map((member) => {
+      const { template, role } = LEGACY_ROLES[member.role];
+      const spaceId = template?.id === clientSpace.id ? DEMO_SPACES.client : DEMO_SPACES.product;
+      return {
+        organizationId,
+        userId: member.id,
+        scope: template ? ("space" as const) : ("organization" as const),
+        scopeId: template ? spaceId : organizationId,
+        role,
+      };
+    }),
+  );
+}
+
+/** The booking project, in the Product space, shared with the Client space. */
+async function seedProject(db: Executor, organizationId: string): Promise<void> {
+  await db.insert(projects).values({
+    id: DEMO_PROJECT.id,
+    organizationId,
+    spaceId: DEMO_SPACES.product,
+    name: DEMO_PROJECT.name,
+    repoOwner: DEMO_PROJECT.repoOwner,
+    repoName: DEMO_PROJECT.repoName,
+  });
+  await db.insert(projectSync).values({ projectId: DEMO_PROJECT.id });
+  await db.insert(coreShares).values({
+    organizationId,
+    resourceKind: "project",
+    resourceId: DEMO_PROJECT.id,
+    fromSpaceId: DEMO_SPACES.product,
+    toSpaceId: DEMO_SPACES.client,
+    view: "client",
+    createdBy: DEMO_PEOPLE_SEED.awa.id,
+  });
+}
+
+/** Builds the demo world on an empty database; module seeds run after it. */
+export async function seedWorld(db: Executor): Promise<SeedWorld> {
+  const organizationId = DEMO_ORGANIZATION.id;
+  await seedOrganization(db, organizationId);
+  await seedProject(db, organizationId);
+  return {
+    organizationId,
+    people: {
+      awa: person(DEMO_PEOPLE_SEED.awa),
+      moussa: person(DEMO_PEOPLE_SEED.moussa),
+      karim: person(DEMO_PEOPLE_SEED.karim),
+      lea: person(DEMO_PEOPLE_SEED.lea),
+      marie: person(DEMO_PEOPLE_SEED.marie),
+    },
+    spaces: { ...DEMO_SPACES },
+    project: { id: DEMO_PROJECT.id, name: DEMO_PROJECT.name },
+  };
+}

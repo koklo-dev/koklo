@@ -1,0 +1,231 @@
+import {
+  coreRoleGrants,
+  coreShares,
+  coreSpaceModules,
+  coreSpaces,
+  type Database,
+  members,
+  organizations,
+  projectSync,
+  projects,
+  users,
+} from "@koklo/db";
+import {
+  boolean,
+  date,
+  defineModule,
+  defineSeed,
+  defineTable,
+  integer,
+  person,
+  text,
+} from "@koklo/kit";
+import { asc, sql } from "drizzle-orm";
+import type pg from "pg";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createAccess } from "../src/access.ts";
+import { accessPolicyOf } from "../src/modules.ts";
+import { DEMO_PEOPLE_SEED, DEMO_PROJECT, DEMO_SPACES } from "../src/seed/demo.ts";
+import { runSeed, seedRefusal } from "../src/seed/seed.ts";
+import { freshDatabase } from "./helpers.ts";
+
+/** The same table as `core/db`'s fixture module, whose migrations it reuses. */
+const fixtureSprints = defineTable(
+  "fixture_sprints",
+  {
+    name: text(),
+    startsOn: date(),
+    points: integer().default(0),
+    closed: boolean().default(false),
+    ownerId: person().optional(),
+  },
+  { indexes: [{ columns: ["startsOn"] }] },
+);
+const fixtureLabels = defineTable(
+  "fixture_labels",
+  { name: text() },
+  { scope: "organization", indexes: [{ columns: ["organizationId", "name"], unique: true }] },
+);
+
+const fixture = defineModule({
+  id: "fixture",
+  name: "Fixture",
+  color: "#3b82f6",
+  spaces: ["product"],
+  permissions: ["fixture.read", "fixture.write"],
+  operations: [],
+  tables: [fixtureSprints, fixtureLabels],
+  migrations: new URL("../../../core/db/test/fixtures/fixture/migrations/", import.meta.url),
+  seed: defineSeed({
+    async run({ db, world }) {
+      await db.insert(fixtureSprints, {
+        name: "Sprint 1",
+        startsOn: "2026-12-07",
+        ownerId: world.people.moussa.id,
+      });
+    },
+    states: [
+      {
+        name: "fixture-closed",
+        summary: "Sprint 1 is closed and the client sees sprint 2.",
+        async run({ db, world }) {
+          await db.update(fixtureSprints, { name: "Sprint 1" }, { closed: true });
+          await db.insert(fixtureSprints, {
+            name: "Sprint 2",
+            startsOn: "2026-12-14",
+            spaceId: world.spaces.client,
+          });
+        },
+      },
+    ],
+  }),
+});
+
+let db: Database;
+let pool: pg.Pool;
+
+beforeAll(async () => {
+  ({ db, pool } = await freshDatabase([fixture]));
+});
+
+afterAll(async () => {
+  await pool?.end();
+});
+
+/** Every row the seed writes, without the timestamps. */
+async function snapshot() {
+  const strip = <T extends Record<string, unknown>>(rows: T[]) =>
+    rows.map(({ createdAt: _c, updatedAt: _u, ...rest }) => rest);
+  return {
+    users: strip(await db.select().from(users).orderBy(asc(users.id))),
+    organizations: strip(await db.select().from(organizations)),
+    members: strip(await db.select().from(members).orderBy(asc(members.id))),
+    spaces: strip(await db.select().from(coreSpaces).orderBy(asc(coreSpaces.id))),
+    spaceModules: strip(
+      await db
+        .select()
+        .from(coreSpaceModules)
+        .orderBy(asc(coreSpaceModules.spaceId), asc(coreSpaceModules.moduleId)),
+    ),
+    grants: strip(await db.select().from(coreRoleGrants).orderBy(asc(coreRoleGrants.userId))).map(
+      ({ id: _id, ...rest }) => rest,
+    ),
+    projects: strip(await db.select().from(projects)),
+    sync: strip(await db.select().from(projectSync)),
+    shares: strip(await db.select().from(coreShares)).map(({ id: _id, ...rest }) => rest),
+    sprints: (
+      await db.execute<{ name: string; closed: boolean; space_id: string }>(
+        sql`select name, closed, space_id from fixture_sprints order by name`,
+      )
+    ).rows,
+  };
+}
+
+describe("pnpm seed (KO-016)", () => {
+  it("builds Atelier Lumière, its people, the Client space and the shared project", async () => {
+    const result = await runSeed(db, [fixture]);
+    expect(result.steps).toEqual(["fixture:seed"]);
+    const data = await snapshot();
+    expect(data.organizations).toEqual([
+      expect.objectContaining({ name: "Atelier Lumière", slug: "atelier-lumiere" }),
+    ]);
+    expect(data.users.map((user) => user.name).sort()).toEqual([
+      "Awa Diallo",
+      "Karim Haddad",
+      "Léa Martin",
+      "Marie Lefèvre",
+      "Moussa Keita",
+    ]);
+    expect(data.members.map((member) => [member.userId, member.role])).toEqual([
+      ["demo-awa", "owner"],
+      ["demo-karim", "dev"],
+      ["demo-lea", "designer"],
+      ["demo-marie", "client"],
+      ["demo-moussa", "dev"],
+    ]);
+    expect(data.spaces.map((space) => [space.template, space.name, space.leadId])).toEqual([
+      ["product", null, "demo-awa"],
+      ["client", "Salon Lumière", "demo-awa"],
+    ]);
+    expect(data.grants.map((grant) => [grant.userId, grant.scope, grant.role])).toEqual([
+      ["demo-awa", "organization", "owner"],
+      ["demo-karim", "space", "developer"],
+      ["demo-lea", "space", "designer"],
+      ["demo-marie", "space", "client"],
+      ["demo-moussa", "space", "developer"],
+    ]);
+    expect(data.projects).toEqual([
+      expect.objectContaining({ name: "Portail de réservation", spaceId: DEMO_SPACES.product }),
+    ]);
+    expect(data.shares).toEqual([
+      expect.objectContaining({ resourceId: DEMO_PROJECT.id, toSpaceId: DEMO_SPACES.client }),
+    ]);
+    expect(data.sprints).toEqual([
+      { name: "Sprint 1", closed: false, space_id: DEMO_SPACES.product },
+    ]);
+
+    // Marie, client of Salon Lumière, sees the booking project through the share.
+    const visible = await createAccess(db, accessPolicyOf([])).visibleProjectIds(
+      { kind: "person", userId: DEMO_PEOPLE_SEED.marie.id },
+      "demo-atelier-lumiere",
+    );
+    expect([...visible]).toEqual([DEMO_PROJECT.id]);
+  });
+
+  it("is idempotent: seeding again resets and gives the same data", async () => {
+    await runSeed(db, [fixture]);
+    const first = await snapshot();
+    await db.insert(users).values({ id: "stray", name: "Stray", email: "stray@example.com" });
+    await runSeed(db, [fixture]);
+    expect(await snapshot()).toEqual(first);
+  });
+
+  it("builds a module's named state on top of default, and default resets it", async () => {
+    const closed = await runSeed(db, [fixture], "fixture-closed");
+    expect(closed.steps).toEqual(["fixture:seed", "fixture:fixture-closed"]);
+    expect((await snapshot()).sprints).toEqual([
+      { name: "Sprint 1", closed: true, space_id: DEMO_SPACES.product },
+      { name: "Sprint 2", closed: false, space_id: DEMO_SPACES.client },
+    ]);
+    await runSeed(db, [fixture], "default");
+    expect((await snapshot()).sprints).toEqual([
+      { name: "Sprint 1", closed: false, space_id: DEMO_SPACES.product },
+    ]);
+  });
+
+  it("empty leaves no data, and an unknown state changes nothing", async () => {
+    await runSeed(db, [fixture]);
+    await expect(runSeed(db, [fixture], "nope")).rejects.toThrow("Unknown seed state nope");
+    expect((await snapshot()).users).toHaveLength(5);
+    const empty = await runSeed(db, [fixture], "empty");
+    expect(empty.world).toBeUndefined();
+    const data = await snapshot();
+    expect([data.users, data.organizations, data.projects, data.sprints]).toEqual([[], [], [], []]);
+  });
+
+  it("a failing module seed leaves the database as it was", async () => {
+    await runSeed(db, [fixture]);
+    const before = await snapshot();
+    const failing = defineModule({
+      ...fixture,
+      seed: defineSeed({
+        async run() {
+          throw new Error("module seed failed");
+        },
+      }),
+    });
+    await expect(runSeed(db, [failing])).rejects.toThrow("module seed failed");
+    expect(await snapshot()).toEqual(before);
+  });
+});
+
+describe("seed guard", () => {
+  it("refuses in production and staging, allows development and tests", () => {
+    expect(seedRefusal({})).toBeUndefined();
+    expect(seedRefusal({ APP_ENV: "development" })).toBeUndefined();
+    expect(seedRefusal({ APP_ENV: "test", NODE_ENV: "test" })).toBeUndefined();
+    expect(seedRefusal({ NODE_ENV: "production" })).toBe("NODE_ENV is production");
+    expect(seedRefusal({ APP_ENV: "production" })).toBe("APP_ENV is production");
+    expect(seedRefusal({ APP_ENV: "staging" })).toBe("APP_ENV is staging");
+  });
+});
