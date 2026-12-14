@@ -51,7 +51,7 @@ export function negotiateLocale(header: string | null | undefined): string | und
 }
 
 /** What a request says about its reader: `Accept-Language` and the time zone the screen sends. Never saved. */
-export function requestPreferencesOf(request: Request): RequestPreferences {
+export function requestPreferencesOf(request: Pick<Request, "headers">): RequestPreferences {
   return {
     locale: negotiateLocale(request.headers.get("accept-language")) ?? null,
     timeZone: request.headers.get(TIME_ZONE_HEADER),

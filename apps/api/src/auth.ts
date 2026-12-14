@@ -5,6 +5,7 @@ import { magicLink, organization } from "better-auth/plugins";
 import { eq } from "drizzle-orm";
 import type { ApiConfig } from "./config.ts";
 import type { DevLinks } from "./dev-sign-in.ts";
+import { invitationEmailSender, sendSignInLink } from "./emails.ts";
 import { copyCreatorPreferences } from "./preferences.ts";
 import { mayCreateOrganization, organizationAccessControl, organizationRoles } from "./roles.ts";
 import {
@@ -67,24 +68,14 @@ export function createAuth(
           return mayCreateOrganization(rows.map((row) => row.role));
         },
         organizationHooks: organizationHooksOf(db),
-        sendInvitationEmail: async ({ id, email, organization, inviter }) => {
-          await mailer.send({
-            to: email,
-            subject: `${inviter.user.name} vous invite sur Koklo`,
-            text: `${inviter.user.name} vous invite à rejoindre ${organization.name} sur Koklo : ${config.publicUrl}/?invitation=${id}`,
-          });
-        },
+        sendInvitationEmail: invitationEmailSender(db, mailer, config.publicUrl),
       }),
       magicLink({
         expiresIn: MAGIC_LINK_EXPIRES_IN,
         storeToken: "hashed",
-        sendMagicLink: async ({ email, url }) => {
-          if (devLinks?.capture(email, url)) return;
-          await mailer.send({
-            to: email,
-            subject: "Votre lien de connexion à Koklo",
-            text: `Pour vous connecter à Koklo, ouvrez ce lien (valable 10 minutes) : ${url}`,
-          });
+        sendMagicLink: async (link, ctx) => {
+          if (devLinks?.capture(link.email, link.url)) return;
+          await sendSignInLink(db, mailer, { ...link, expiresIn: MAGIC_LINK_EXPIRES_IN }, ctx);
         },
       }),
     ],

@@ -86,7 +86,7 @@ export async function seedMember(
 
 export type Harness = {
   app: ReturnType<typeof createApp>;
-  mail: { to: string; text: string }[];
+  mail: { to: string; subject: string; text: string }[];
   synced: string[];
 };
 
@@ -112,8 +112,8 @@ export function harness(
   const synced: string[] = [];
   const mailer: Mailer = {
     enabled: true,
-    send: async ({ to, text }) => {
-      mail.push({ to, text });
+    send: async ({ to, subject, text }) => {
+      mail.push({ to, subject, text });
     },
   };
   const config = {
