@@ -34,6 +34,7 @@ import { createOperationRegistry } from "./operations/registry.ts";
 import { operationsRouter, screenSessionOf } from "./operations/rpc.ts";
 import { operationTracing } from "./operations/tracing.ts";
 import { preferencesResolverOf } from "./preferences.ts";
+import { requestIds } from "./request-id.ts";
 import { router } from "./router.ts";
 
 const HEARTBEAT_MS = 25_000;
@@ -120,7 +121,11 @@ export function createApp(deps: ApiDeps, options: AppOptions): Hono {
   const rpc = new RPCHandler(router);
   const operations = operationDoorsOf(deps, options);
 
+  app.use(requestIds());
+
   app.get("/health", (c) => c.json({ ok: true }));
+  /** The same check where the web server forwards it (`/api/*`): the screen asks it while the connection is lost. */
+  app.get("/api/health", (c) => c.json({ ok: true }));
 
   app.on(["GET", "POST"], "/api/auth/*", (c) => operations.auth(c.req.raw, socketAddressOf(c.env)));
 

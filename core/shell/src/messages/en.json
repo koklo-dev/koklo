@@ -66,5 +66,14 @@
   "shell.desktopMenu.wallpaper": "Change wallpaper",
   "shell.desktopMenu.widgets": "Edit widgets",
   "shell.desktopMenu.addApp": "Add an app",
-  "shell.desktopMenu.settings": "Desktop settings"
+  "shell.desktopMenu.settings": "Desktop settings",
+  "shell.error.title": "{app} ran into a problem",
+  "shell.error.description": "The rest of Koklo works and your data is untouched. Reload the app; if it happens again, report it with this code.",
+  "shell.error.widgetDescription": "The rest of the desktop works. If it happens again, report it with this code.",
+  "shell.error.code": "Code: {code}",
+  "shell.error.reload": "Reload the app",
+  "shell.error.reloadWidget": "Reload",
+  "shell.connection.lost": "Connection lost, trying again…",
+  "shell.connection.kept": "What you are typing is kept.",
+  "shell.connection.back": "Connection restored."
 }

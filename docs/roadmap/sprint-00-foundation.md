@@ -702,7 +702,7 @@ what it holds, nobody can answer that request later.
 
 ### KO-028 · Keep the desktop standing when an app fails or the connection drops
 
-**Module** `core/shell`, `core/platform` · **Size** S · **Status** To do · **Depends on** KO-010
+**Module** `core/shell`, `core/platform` · **Size** S · **Status** In review · **Depends on** KO-010
 
 **Screens**: `FinComposants` (error states, banner).
 

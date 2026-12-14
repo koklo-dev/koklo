@@ -141,6 +141,14 @@ export {
   TIME_ZONE_HEADER,
   timeZoneSchema,
 } from "./preferences.ts";
+export {
+  isRequestId,
+  newRequestId,
+  REQUEST_ID_HEADER,
+  requestIdOf,
+  supportCode,
+  tagRequestId,
+} from "./request-id.ts";
 export type { SearchDefinition, SearchInput, SearchOutput, SearchResult } from "./search.ts";
 export {
   defineSearch,

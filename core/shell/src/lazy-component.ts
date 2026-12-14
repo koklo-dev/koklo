@@ -24,3 +24,8 @@ export function lazyComponent<Props extends object>(load: LoadComponent): Compon
   }
   return component as ComponentType<Props>;
 }
+
+/** Forgets the component behind a loader, so the next render loads it again (after a failed load, KO-028). */
+export function forgetComponent(load: LoadComponent): void {
+  cache.delete(load);
+}

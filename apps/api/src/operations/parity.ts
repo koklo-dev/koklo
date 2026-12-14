@@ -38,6 +38,8 @@ export const LEGACY_RPC_ROUTES: readonly string[] = [
  */
 export const HTTP_ROUTES_OUTSIDE_OPERATIONS: Readonly<Record<string, string>> = {
   "GET /health": "Liveness probe of the deployment.",
+  "GET /api/health":
+    "The same probe where the web server forwards it: the screen asks it while the connection is lost (KO-028).",
   "GET /api/auth/*": "Better Auth's sign-in handshake: there is no person yet.",
   "POST /api/auth/*": "Better Auth's sign-in handshake: there is no person yet.",
   "GET /api/dev/sign-in/:person": "Development only (KO-016): signs a demo person in.",
@@ -94,9 +96,14 @@ export function rpcRoutesOf(router: unknown, prefix = "/rpc"): string[] {
 
 /** The routes of a Hono app, `METHOD /path`, each once. */
 export function httpRoutesOf(app: {
-  readonly routes: readonly { method: string; path: string }[];
+  readonly routes: readonly { method: string; path: string; handler?: unknown }[];
 }): string[] {
-  return [...new Set(app.routes.map(({ method, path }) => `${method} ${path}`))];
+  // Middleware (`app.use`, such as the correlation ids of KO-028) takes `next` too: it serves no route itself. The
+  // test is Hono's own (`showRoutes`).
+  const routes = app.routes.filter(
+    ({ handler }) => !(typeof handler === "function" && handler.length > 1),
+  );
+  return [...new Set(routes.map(({ method, path }) => `${method} ${path}`))];
 }
 
 /**

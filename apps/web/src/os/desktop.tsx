@@ -5,6 +5,7 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo } from "react";
 import { orpc } from "../lib/api.ts";
 import { authClient } from "../lib/auth.ts";
+import { useConnection } from "../lib/connection.ts";
 import { useProjectEvents } from "../lib/events.ts";
 import { useLocale, useMessages, useTranslate } from "../lib/i18n.tsx";
 import { DesktopContext, type DesktopContextValue } from "./desktop-context.tsx";
@@ -118,6 +119,7 @@ export function Desktop({ me }: { me: Me }) {
   const projectId = search.p ?? projects?.[0]?.id;
   const notifications = useNotifications();
   useProjectEvents(projectId, notifications.arrive);
+  const connection = useConnection();
   const switchOrganization = useSwitchOrganization();
   const account = useAccount(me, {
     switchOrganization: (id) => void switchOrganization(id),
@@ -173,6 +175,7 @@ export function Desktop({ me }: { me: Me }) {
         searchScope={projects?.find((project) => project.id === projectId)?.name}
         theme={appearance}
         onThemeChange={setAppearance}
+        connection={connection}
       />
     </DesktopContext.Provider>
   );

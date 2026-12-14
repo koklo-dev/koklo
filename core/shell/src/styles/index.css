@@ -1411,6 +1411,27 @@ button.ko-shell-crumb:hover {
   }
 }
 
+/* Connection lost (KO-028): the banner's look, centred under the top bar, clear of a notification's banner. */
+.ko-shell-banner--connection {
+  inset-inline: 0;
+  margin-inline: auto;
+  inline-size: fit-content;
+  max-inline-size: min(520px, calc(100vw - 40px));
+  padding-inline-end: 18px;
+}
+
+.ko-shell-connection__tile {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  inline-size: 36px;
+  block-size: 36px;
+  border-radius: 10px;
+  background: var(--ko-amber-bg);
+  color: var(--ko-amber-text);
+}
+
 /* Reduced motion: nothing slides or grows; bars still fade, which moves nothing on screen. */
 @media (prefers-reduced-motion: reduce) {
   .ko-shell-pages,

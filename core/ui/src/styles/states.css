@@ -50,6 +50,65 @@
 .ko-error__text strong {
   font-weight: var(--ko-weight-semibold);
 }
+/* The support code of a failed request (KO-028), in figures that read one by one. */
+.ko-error__code {
+  flex: 0 0 auto;
+  padding: 4px 10px;
+  border-radius: var(--ko-radius-sm);
+  background: var(--ko-sunken);
+  color: var(--ko-muted);
+  font-family: var(--ko-font-mono);
+  font-size: var(--ko-text-caption);
+}
+.ko-error .ko-error__code {
+  background: var(--ko-raised);
+  color: var(--ko-red-text);
+}
+
+/* An app that could not be shown fills its area (FinComposants): the rest of the desktop keeps working. */
+.ko-error-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ko-space-3);
+  block-size: 100%;
+  padding: 40px;
+  background: var(--ko-raised);
+  color: var(--ko-text);
+  text-align: center;
+}
+.ko-error-panel__visual {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 64px;
+  block-size: 64px;
+  border-radius: 50%;
+  background: var(--ko-amber-bg);
+  color: var(--ko-amber-text);
+}
+.ko-error-panel__title {
+  margin: 6px 0 0;
+  font-size: var(--ko-text-heading);
+  font-weight: var(--ko-weight-semibold);
+  letter-spacing: var(--ko-tracking-heading);
+  line-height: var(--ko-leading-tight);
+}
+.ko-error-panel__description {
+  margin: 0;
+  max-inline-size: 46ch;
+  font-size: var(--ko-text-body);
+  line-height: var(--ko-leading);
+  color: var(--ko-muted);
+}
+.ko-error-panel__action {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--ko-space-2);
+  margin-block-start: 6px;
+}
 
 .ko-skeleton {
   display: block;

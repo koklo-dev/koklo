@@ -28,6 +28,7 @@ import { Shell } from "@koklo/shell";
   searchScope={project.name}
   theme={appearance}
   onThemeChange={setAppearance}
+  connection={connection} // "lost" shows the connection banner until the host reaches its API again
 />;
 ```
 
@@ -57,6 +58,12 @@ import { Shell } from "@koklo/shell";
   Ctrl+` the next window (Ctrl+Shift+` the previous one; ⌘` belongs to macOS), Escape closes the panel on top.
   Banners are said through one polite live region (`LiveAnnouncer`of`@koklo/ui`); Koklo's streamed answers use
   `StreamedText`, said once complete. Every control shows the focus ring (`--ko-ring`) on keyboard focus only.
+- **Failures** (KO-028, FinComposants). Each window and each widget has its own error boundary: a screen that throws
+  (or whose code cannot load) shows the shared error state ("Recharger l’app", "Code : 7F3A-21C9") in its window or
+  slot only, and the rest of the desktop keeps working. The code is the failed request's correlation id when the
+  error came from a request (`requestIdOf` of `@koklo/kit`), else a new id written to the console with the error.
+  `connection="lost"` shows "Connexion perdue, nouvelle tentative…" under the top bar; windows stay mounted, so what
+  a person was typing is kept.
 - **Screens.** A route's or widget's file exports its component as `default`; it gets `AppWindowProps` or
   `WidgetProps`, and `useShell()` opens apps and panels.
 

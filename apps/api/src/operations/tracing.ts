@@ -1,6 +1,6 @@
 import { isKitError } from "@koklo/kit";
 import { SpanStatusCode, trace } from "@opentelemetry/api";
-import { logger } from "../logger.ts";
+import { currentRequestId, logger } from "../logger.ts";
 import { ConfirmationPending, type OperationMiddleware } from "./invoke.ts";
 
 /** How a call ended, on its span and its log line. */
@@ -14,7 +14,8 @@ function errorNameOf(error: unknown): string {
 
 /**
  * One span per operation call, on every door, checks included (KO-017): `koklo.door`, `koklo.operation`,
- * `koklo.module`, `koklo.duration_ms`, `koklo.result` and, on failure, `koklo.error`. A no-op until a tracer provider
+ * `koklo.module`, `koklo.duration_ms`, `koklo.result`, `koklo.request_id` when a request carries the call (KO-028)
+ * and, on failure, `koklo.error`. A no-op until a tracer provider
  * is registered (`startTelemetry`).
  */
 export function operationTracing(): OperationMiddleware {
@@ -27,9 +28,10 @@ export function operationTracing(): OperationMiddleware {
       "koklo.operation": entry.operation.id,
       "koklo.module": entry.ownerId,
     };
+    const requestId = currentRequestId();
     return tracer.startActiveSpan(
       `operation ${entry.operation.id}`,
-      { attributes },
+      { attributes: requestId ? { ...attributes, "koklo.request_id": requestId } : attributes },
       async (span) => {
         const started = performance.now();
         const end = (result: CallResult, error?: unknown) => {

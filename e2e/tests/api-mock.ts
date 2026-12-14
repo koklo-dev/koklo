@@ -55,6 +55,8 @@ export async function mockApi(page: Page, options: MockOptions = {}): Promise<vo
     }
     return route.fulfill({ json: { json: body, meta: [] } });
   });
+  // The health check the screen asks while the connection is lost (KO-028).
+  await page.route("**/api/health", (route) => route.fulfill({ json: { ok: true } }));
   await page.route("**/events?**", (route) =>
     route.fulfill({
       status: 200,
