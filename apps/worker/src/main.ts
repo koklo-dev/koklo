@@ -6,6 +6,7 @@ import { gitFactoryFromEnv } from "./git-factory.ts";
 import { inJobSpan } from "./job-tracing.ts";
 import { logger } from "./logger.ts";
 import { installedModules, loadModules } from "./modules.ts";
+import { startRetention } from "./retention.ts";
 import { runSync } from "./run-sync.ts";
 import { jsonLogger, loadSubscriptionContext } from "./subscription-context.ts";
 import { startTelemetry } from "./telemetry.ts";
@@ -53,6 +54,9 @@ await boss.work<SyncJob>(
   },
 );
 logger.info("sync worker ready");
+
+// Retention (KO-027): expired sessions, email codes, invitations and export archives go once a day.
+await startRetention(boss, db);
 
 // Module events (KO-007): each subscriber has its own queue, 5 tries, then the delivery is marked failed.
 const subscriptions = await startSubscriptionWorker({
