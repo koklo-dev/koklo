@@ -7,6 +7,7 @@ import {
   KitError,
   KitManifestError,
   NotFound,
+  RateLimited,
 } from "../src/index.ts";
 
 describe("Kit errors", () => {
@@ -39,6 +40,19 @@ describe("Kit errors", () => {
     expect(error.params).toEqual({ version: "0.1.0" });
     expect(error.message).toBe("Version 0.1.0 is already signed");
     expect(error.cause).toBe(cause);
+  });
+
+  it("says when a refused call may come back, in whole seconds, for Retry-After and the message", () => {
+    const error = new RateLimited({ retryAfterSeconds: 12.2 });
+    expect(isKitError(error)).toBe(true);
+    expect(error.code).toBe("RATE_LIMITED");
+    expect(error.name).toBe("RateLimited");
+    expect(error.messageKey).toBe("kit.error.rateLimited");
+    expect(error.retryAfterSeconds).toBe(13);
+    expect(error.params).toEqual({ seconds: 13 });
+    const budget = new RateLimited({ key: "kit.error.aiBudgetReached", retryAfterSeconds: 0 });
+    expect(budget.messageKey).toBe("kit.error.aiBudgetReached");
+    expect(budget.retryAfterSeconds).toBe(1);
   });
 
   it("tells Kit errors from other errors", () => {

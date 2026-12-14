@@ -9,6 +9,7 @@ export default defineConfig({
     "./src/schema.ts",
     "./src/events-schema.ts",
     "./src/notifications-schema.ts",
+    "./src/limits-schema.ts",
   ],
   out: "./migrations",
 });

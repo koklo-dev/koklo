@@ -12,6 +12,8 @@
   "kit.error.personOnly": "Seule la personne peut faire cette action, dans Koklo, pas son agent.",
   "kit.error.outsideTokenSpace": "Ce jeton d'agent est limité à un autre espace.",
   "kit.error.confirmationDenied": "La personne a refusé cette action dans Koklo.",
+  "kit.error.rateLimited": "Trop de demandes en peu de temps. Réessayez dans {seconds, plural, one {# seconde} other {# secondes}}.",
+  "kit.error.aiBudgetReached": "Votre organisation a atteint son budget IA du mois. Koklo pourra de nouveau proposer le mois prochain.",
   "kit.confirmation.pending": "Cette action doit d'abord être approuvée dans Koklo par la personne pour qui cet agent agit. Rappelez l'outil avec les mêmes arguments une fois l'action approuvée.",
   "kit.confirmation.card": "Koklo demande votre accord avant cette action irréversible. Rien ne se passe tant que vous ne l'avez pas approuvée.",
   "kit.message.missing": "Action dans {module}",

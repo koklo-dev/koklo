@@ -1,0 +1,62 @@
+/** One rate limit: at most `limit` calls per window of `windowSeconds`; a `limit` of 0 turns it off. */
+export interface RateLimitRule {
+  readonly limit: number;
+  readonly windowSeconds: number;
+}
+
+/**
+ * The instance's limits (KO-026), from environment variables. The defaults suit a small self-hosted instance: a person
+ * clicking fast never meets them, a looping agent does.
+ */
+export interface Limits {
+  /** Operation calls of a person, on the screen and through the Koklo agent. */
+  readonly person: RateLimitRule;
+  /** Operation calls of one agent token over MCP: lower than a person's, so a looping agent stops first. */
+  readonly agentToken: RateLimitRule;
+  /** Every operation call of an organization, all doors together. */
+  readonly organization: RateLimitRule;
+  /** Sign-in, email code and invitation routes, per client address and route. */
+  readonly auth: RateLimitRule;
+  /** AI budget per organization and UTC month, in micro-dollars; undefined: no ceiling. */
+  readonly aiMonthlyBudgetMicroUsd: number | undefined;
+}
+
+const MINUTE = 60;
+const FIFTEEN_MINUTES = 15 * MINUTE;
+
+function countOf(env: NodeJS.ProcessEnv, name: string, fallback: number): number {
+  const raw = env[name]?.trim();
+  if (!raw) return fallback;
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value) || value < 0) {
+    throw new Error(`Invalid configuration (${name}: a whole number, 0 to turn the limit off)`);
+  }
+  return value;
+}
+
+function budgetOf(env: NodeJS.ProcessEnv): number | undefined {
+  const raw = env.KOKLO_AI_MONTHLY_BUDGET_USD?.trim();
+  if (!raw) return undefined;
+  const usd = Number(raw);
+  if (!Number.isFinite(usd) || usd < 0) {
+    throw new Error("Invalid configuration (KOKLO_AI_MONTHLY_BUDGET_USD: an amount in US dollars)");
+  }
+  return Math.round(usd * 1_000_000);
+}
+
+export function readLimits(env: NodeJS.ProcessEnv = process.env): Limits {
+  const perMinute = (name: string, fallback: number): RateLimitRule => ({
+    limit: countOf(env, name, fallback),
+    windowSeconds: MINUTE,
+  });
+  return {
+    person: perMinute("KOKLO_RATE_LIMIT_PERSON_PER_MINUTE", 300),
+    agentToken: perMinute("KOKLO_RATE_LIMIT_AGENT_TOKEN_PER_MINUTE", 120),
+    organization: perMinute("KOKLO_RATE_LIMIT_ORGANIZATION_PER_MINUTE", 1200),
+    auth: {
+      limit: countOf(env, "KOKLO_RATE_LIMIT_AUTH_PER_15_MINUTES", 20),
+      windowSeconds: FIFTEEN_MINUTES,
+    },
+    aiMonthlyBudgetMicroUsd: budgetOf(env),
+  };
+}
