@@ -5,8 +5,17 @@
 export { z } from "zod";
 export type { AccessPath, AccessPolicy, AccessPolicyOptions, RoleRef } from "./access.ts";
 export { createAccessPolicy } from "./access.ts";
-export type { App, AppDefinition, AppRoute, AppView, LoadComponent, SidebarItem } from "./app.ts";
-export { defineApp } from "./app.ts";
+export type {
+  App,
+  AppDefinition,
+  AppRoute,
+  AppView,
+  DesktopPage,
+  DesktopPlacement,
+  LoadComponent,
+  SidebarItem,
+} from "./app.ts";
+export { DESKTOP_PAGES, defineApp } from "./app.ts";
 export type {
   ApiKeyAuth,
   Connector,

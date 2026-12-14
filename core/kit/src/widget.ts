@@ -1,4 +1,4 @@
-import type { LoadComponent } from "./app.ts";
+import type { DesktopPlacement, LoadComponent } from "./app.ts";
 
 export const WIDGET_SIZES = ["small", "medium", "large"] as const;
 export type WidgetSize = (typeof WIDGET_SIZES)[number];
@@ -20,6 +20,8 @@ export interface WidgetDefinition {
   /** All of them are needed to place the widget on a desktop. */
   readonly permissions: readonly string[];
   readonly emptyState: WidgetEmptyState;
+  /** Where the widget goes on the desktop; `{ page: "journey" }` when left out. */
+  readonly desktop?: DesktopPlacement;
   readonly load: LoadComponent;
 }
 

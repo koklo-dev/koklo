@@ -265,6 +265,16 @@ describe("apps and widgets in manifests", () => {
       "App tickets/board needs permission tickets.validate, which no enabled module declares.",
     ]);
   });
+
+  it("places a tile on a desktop page, and refuses a page that does not exist", () => {
+    const permissions = ["tickets.read", "tickets.validate"];
+    const journey = defineApp({ ...board, desktop: { page: "journey", order: 5 } });
+    expect(manifestIssues([moduleOf("tickets", { permissions, apps: [journey] })])).toEqual([]);
+    const lost = untyped<typeof board>({ ...board, desktop: { page: "third" } });
+    expect(manifestIssues([moduleOf("tickets", { permissions, apps: [lost] })])[0]).toMatch(
+      /^Module tickets: apps\[0\]\.desktop\.page: /,
+    );
+  });
 });
 
 describe("connectors", () => {

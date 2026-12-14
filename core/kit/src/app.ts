@@ -4,6 +4,20 @@
  */
 export type LoadComponent = () => Promise<unknown>;
 
+/**
+ * The desktop's pages: `journey` is page 1, the apps of the project's journey in their order, also kept in the dock;
+ * `more` is page 2, the other apps and the catalog.
+ */
+export const DESKTOP_PAGES = ["journey", "more"] as const;
+export type DesktopPage = (typeof DESKTOP_PAGES)[number];
+
+/** Where the shell puts a tile or a widget. The module says it; the shell never lists apps by name. */
+export interface DesktopPlacement {
+  readonly page: DesktopPage;
+  /** Position on the page, lowest first (the journey order for journey apps). Unordered entries come last. */
+  readonly order?: number;
+}
+
 export interface AppRoute {
   /** Path inside the window, relative to `/p/$projectId/<module>`, e.g. `/sprints/$sprintId`. */
   readonly path: string;
@@ -36,6 +50,8 @@ export interface AppDefinition extends AppView {
   readonly icon: string;
   /** Needed to see the app on the desktop. */
   readonly permission: string;
+  /** Where its tile goes on the desktop; `{ page: "more" }` when left out. */
+  readonly desktop?: DesktopPlacement;
   /** What a Client space sees of this app, if anything (the client's view, ADR 0006). */
   readonly clientView?: AppView;
 }

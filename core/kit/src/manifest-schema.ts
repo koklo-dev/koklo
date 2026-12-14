@@ -3,6 +3,7 @@
  * cross-module rules live in `validate.ts`, which needs a well-formed manifest to give clear messages.
  */
 import { z } from "zod";
+import { DESKTOP_PAGES } from "./app.ts";
 import { OPERATION_EFFECTS } from "./operation.ts";
 import { WIDGET_SIZES } from "./widget.ts";
 
@@ -43,6 +44,9 @@ const sidebarItem = z.object({
   route: z.string(),
   permission: z.string().optional(),
 });
+const desktop = z
+  .strictObject({ page: z.enum(DESKTOP_PAGES), order: z.number().optional() })
+  .optional();
 const appView = { routes: z.array(route), sidebar: z.array(sidebarItem) };
 
 const app = z.object({
@@ -52,6 +56,7 @@ const app = z.object({
   icon: text,
   permission: z.string(),
   ...appView,
+  desktop,
   clientView: z.object(appView).optional(),
 });
 
@@ -66,6 +71,7 @@ const widget = z.object({
     message: text,
     action: z.object({ label: text, route: z.string() }).optional(),
   }),
+  desktop,
   load: fn,
 });
 
