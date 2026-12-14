@@ -90,6 +90,6 @@ test("the Koklo tile, the Koklo mark and the page dots are visible", async ({ pa
 test("the top bar shows the person's initials", async ({ page }) => {
   await page.goto(`/?p=${PROJECT_ID}`);
   const avatar = page.getByRole("button", { name: "josias-koffi, quick actions" });
-  await expect(avatar).toHaveText("JK");
+  await expect(avatar.locator(".ko-shell-avatar")).toHaveText("JK");
   expect(await backgroundOf(avatar.locator(".ko-shell-avatar"))).toMatch(OPAQUE);
 });
