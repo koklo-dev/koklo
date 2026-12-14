@@ -1,8 +1,8 @@
 # Free quality and security checks for the private repository (KO-029):
 #   secrets       gitleaks: the pull request's commits, and the whole history on develop, main and every week
-#   dependencies  OSV-Scanner on pnpm-lock.yaml (Dependabot opens the upgrades: .github/dependabot.yml)
+#   dependencies  OSV-Scanner on pnpm-lock.yaml, on develop, main and every week (not on pull requests) (Dependabot opens the upgrades: .github/dependabot.yml)
 #   code          Semgrep CE with curated rulesets, no Semgrep account
-#   images        Trivy on the api, worker and web images, and on the Dockerfile
+#   images        Trivy on the api, worker and web images, and on the Dockerfile, on develop, main and every week
 # Exceptions live in narrow, commented files at the root: .gitleaks.toml, osv-scanner.toml, .semgrepignore,
 # .trivyignore and trivy.yaml. CONTRIBUTING.md shows how to run each check locally.
 # Tools are downloaded at a pinned version and checked against the release checksums: no third-party action runs
@@ -65,6 +65,8 @@ jobs:
 
   dependencies:
     name: Dependencies (OSV-Scanner)
+    # Not on pull requests, to save Actions minutes: runs on develop, main and every week.
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -104,6 +106,8 @@ jobs:
 
   images:
     name: Image ${{ matrix.component }} (Trivy)
+    # Not on pull requests, to save Actions minutes: runs on develop, main and every week.
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false

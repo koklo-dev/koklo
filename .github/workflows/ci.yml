@@ -3,6 +3,11 @@ on:
   push:
     branches: [main, develop]
   pull_request:
+    # A pull request that only changes Markdown needs no build (saves Actions minutes).
+    paths-ignore: ["**/*.md"]
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -75,8 +80,10 @@ jobs:
           name: screens-report
           path: e2e/screens-report
           if-no-files-found: ignore
-  # Les images du déploiement (Dockerfile, une cible par composant) se construisent : vérifié avant la fusion.
+  # The deployment images (Dockerfile, one target per component) must build: checked before merging. On develop
+  # and main the Deploy workflow builds them anyway, so this job only runs on pull requests.
   images:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     strategy:
       matrix:
