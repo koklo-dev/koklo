@@ -11,6 +11,8 @@ import {
   searchOperationOf,
 } from "@koklo/kit";
 import { eq } from "drizzle-orm";
+import { listActivity } from "../activity.ts";
+import { kitMessage } from "../messages.ts";
 import { listNotifications, markRead, type Recipient } from "../notifications.ts";
 import { executorOf } from "./context.ts";
 
@@ -57,10 +59,8 @@ const setPreferences = defineOperation({
     if (!saved) throw new NotFound({ message: "The person does not exist any more" });
     return { locale: input.locale, timeZone: input.timeZone, formatRegion: saved.formatRegion };
   },
-  log: ({ output }) => ({
-    key: "kit.log.preferencesSet",
-    params: { locale: output.locale, timeZone: output.timeZone },
-  }),
+  log: ({ output }) =>
+    kitMessage("kit.log.preferencesSet", { locale: output.locale, timeZone: output.timeZone }),
 });
 
 /** The organization's defaults, for its people who have not chosen yet (Owner and Admin, `organization.manage`). */
@@ -74,19 +74,34 @@ const setDefaults = defineOperation({
       .where(eq(organizations.id, ctx.organizationId));
     return { defaultLocale, defaultTimeZone };
   },
-  log: ({ output }) => ({
-    key: "kit.log.organizationDefaultsSet",
-    params: { locale: output.defaultLocale, timeZone: output.defaultTimeZone },
-  }),
+  log: ({ output }) =>
+    kitMessage("kit.log.organizationDefaultsSet", {
+      locale: output.defaultLocale,
+      timeZone: output.defaultTimeZone,
+    }),
 });
+
+/** A project's log, rendered for the reader (KO-024); `project.read` on `projectId` is checked before `run`. */
+const activityList = (db: Database) =>
+  defineOperation({
+    ...coreOperationSpecs.activityList,
+    run: ({ input, ctx }) =>
+      listActivity(
+        db,
+        { organizationId: ctx.organizationId, projectId: input.projectId },
+        input,
+        ctx,
+      ),
+  });
 
 /** A module may refuse (permission, module off in the space) or fail: search ⌘K goes on without it. */
 const isRefusal = (error: unknown) => error instanceof Forbidden || error instanceof NotFound;
 
 /**
- * The core's operations (KO-011, KO-022), served through the operations registry like modules' operations (ADR 0005). They
- * read core tables (`core_notifications`), which modules' scoped `ctx.db` does not reach, so they get the database
- * here; each one only touches the calling person's rows.
+ * The core's operations (KO-011, KO-022, KO-024), served through the operations registry like modules' operations
+ * (ADR 0005). They read core tables (`core_notifications`, `core_activity`), which modules' scoped `ctx.db` does not
+ * reach, so they get the database here; each one only touches the calling person's rows, or a project's log once
+ * `project.read` was checked on it.
  */
 export function coreOperations(deps: CoreOperationsDeps): readonly AnyOperation[] {
   const { db } = deps;
@@ -94,19 +109,19 @@ export function coreOperations(deps: CoreOperationsDeps): readonly AnyOperation[
 
   const list = defineOperation({
     ...coreOperationSpecs.notificationsList,
-    run: ({ input, ctx }) => listNotifications(db, recipientOf(ctx), input),
+    run: ({ input, ctx }) => listNotifications(db, recipientOf(ctx), input, ctx.t),
   });
 
   const markSome = defineOperation({
     ...coreOperationSpecs.notificationsMarkRead,
     run: async ({ input, ctx }) => ({ unread: await markRead(db, recipientOf(ctx), input.ids) }),
-    log: () => ({ key: "kit.log.notificationsRead" }),
+    log: () => kitMessage("kit.log.notificationsRead"),
   });
 
   const markAll = defineOperation({
     ...coreOperationSpecs.notificationsMarkAllRead,
     run: async ({ ctx }) => ({ unread: await markRead(db, recipientOf(ctx), undefined) }),
-    log: () => ({ key: "kit.log.notificationsAllRead" }),
+    log: () => kitMessage("kit.log.notificationsAllRead"),
   });
 
   /**
@@ -151,5 +166,5 @@ export function coreOperations(deps: CoreOperationsDeps): readonly AnyOperation[
     },
   });
 
-  return [list, markSome, markAll, search, setPreferences, setDefaults];
+  return [list, markSome, markAll, activityList(db), search, setPreferences, setDefaults];
 }

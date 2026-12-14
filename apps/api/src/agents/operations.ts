@@ -8,6 +8,7 @@ import {
   z,
 } from "@koklo/kit";
 import { and, asc, eq, gt, isNull } from "drizzle-orm";
+import { kitMessage } from "../messages.ts";
 import { executorOf } from "../operations/context.ts";
 import { OWN_PERMISSION } from "../operations/registry.ts";
 import { CONFIRMATION_TTL_MS } from "./confirmations.ts";
@@ -78,7 +79,7 @@ export const createToken = defineOperation({
     if (!row) throw new Error("The token was not stored.");
     return { id: row.id, name: input.name, spaceId: input.spaceId ?? null, token };
   },
-  log: ({ output }) => ({ key: "kit.log.agentTokenCreated", params: { name: output.name } }),
+  log: ({ output }) => kitMessage("kit.log.agentTokenCreated", { name: output.name }),
 });
 
 export const listTokens = defineOperation({
@@ -135,7 +136,7 @@ export const revokeToken = defineOperation({
     if (!row) throw new NotFound({ message: `Agent token ${input.tokenId} not found` });
     return row;
   },
-  log: ({ output }) => ({ key: "kit.log.agentTokenRevoked", params: { name: output.name } }),
+  log: ({ output }) => kitMessage("kit.log.agentTokenRevoked", { name: output.name }),
 });
 
 export const listConfirmations = defineOperation({
@@ -223,10 +224,8 @@ export const approveConfirmation = defineOperation({
   output: decision,
   effect: "write",
   run: ({ input, ctx }) => decide(ctx, input.confirmationId, true),
-  log: ({ output }) => ({
-    key: "kit.log.confirmationApproved",
-    params: { operation: output.operationId },
-  }),
+  log: ({ output }) =>
+    kitMessage("kit.log.confirmationApproved", { operation: output.operationId }),
 });
 
 export const denyConfirmation = defineOperation({
@@ -238,10 +237,7 @@ export const denyConfirmation = defineOperation({
   output: decision,
   effect: "write",
   run: ({ input, ctx }) => decide(ctx, input.confirmationId, false),
-  log: ({ output }) => ({
-    key: "kit.log.confirmationDenied",
-    params: { operation: output.operationId },
-  }),
+  log: ({ output }) => kitMessage("kit.log.confirmationDenied", { operation: output.operationId }),
 });
 
 /** Served on the three doors next to the modules' operations (ADR 0005). */

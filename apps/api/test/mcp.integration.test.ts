@@ -200,6 +200,7 @@ describe("the MCP door (KO-004)", () => {
       "notifications_list",
       "notifications_markRead",
       "notifications_markAllRead",
+      "activity_list",
       "search_query",
       "account_setPreferences",
       "organization_setDefaults",
@@ -338,7 +339,7 @@ describe("the MCP door (KO-004)", () => {
         organizationId: "lune",
         userId,
         app: "sync",
-        message: { key: "web.notification.syncConflict", params: { item } },
+        message: { key: "kit.notification.syncConflict", params: { item } },
       });
     await tell("lea", "F-1");
     await tell("lea", "F-2");
@@ -349,8 +350,15 @@ describe("the MCP door (KO-004)", () => {
     const bell = await call(lea, "notifications_list", {});
     expect(bell.isError).toBeFalsy();
     expect(bell.structuredContent).toMatchObject({ unread: 2, hasMore: false });
-    const items = (bell.structuredContent as { items: { message: { params: object } }[] }).items;
+    const items = (
+      bell.structuredContent as { items: { message: { params: object }; text: string }[] }
+    ).items;
     expect(items.map((item) => item.message.params)).toEqual([{ item: "F-2" }, { item: "F-1" }]);
+    // Rendered for the agent in its person's language (KO-024).
+    expect(items.map((item) => item.text)).toEqual([
+      "Conflict to resolve on F-2",
+      "Conflict to resolve on F-1",
+    ]);
 
     const read = await call(lea, "notifications_markAllRead", {});
     expect(read.structuredContent).toEqual({ unread: 0 });

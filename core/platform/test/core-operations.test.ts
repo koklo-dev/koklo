@@ -3,6 +3,7 @@ import {
   coreOperationSpecs,
   coreOperationsContract,
   ORGANIZATION_MANAGE_PERMISSION,
+  PROJECT_READ_PERMISSION,
   SELF_PERMISSION,
 } from "../src/core-operations.ts";
 import { operationRoute } from "../src/operations.ts";
@@ -20,12 +21,15 @@ describe("core operations (KO-011)", () => {
     );
   });
 
-  it("are personal operations, except the organization's defaults (Owner and Admin)", () => {
-    const { organizationSetDefaults, ...personal } = coreOperationSpecs;
+  it("are personal operations, except the organization's defaults and a project's log", () => {
+    const { organizationSetDefaults, activityList, ...personal } = coreOperationSpecs;
     for (const spec of Object.values(personal)) {
       expect(spec.permission).toBe(SELF_PERMISSION);
     }
     expect(organizationSetDefaults.permission).toBe(ORGANIZATION_MANAGE_PERMISSION);
+    // Whoever may read the project reads its log (KO-024).
+    expect(activityList.permission).toBe(PROJECT_READ_PERMISSION);
+    expect(activityList.effect).toBe("read");
   });
 
   it("refuses a time zone that does not exist (KO-022)", () => {

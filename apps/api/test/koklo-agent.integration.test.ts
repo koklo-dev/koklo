@@ -132,6 +132,7 @@ describe("the Koklo agent's tools (KO-005)", () => {
       "notifications_list",
       "notifications_markRead",
       "notifications_markAllRead",
+      "activity_list",
       "search_query",
       "account_setPreferences",
       "organization_setDefaults",
