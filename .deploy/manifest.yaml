@@ -16,11 +16,14 @@ generate: [BETTER_AUTH_SECRET, KOKLO_ENCRYPTION_KEY]
 lockedSecrets: [BETTER_AUTH_SECRET, KOKLO_ENCRYPTION_KEY]     # sessions signées, clés d'IA chiffrées
 vars: { LOG_LEVEL: info, PUBLIC_URL: 'https://${domains.app}', GIT_MODE: github }
 
+# Image names end in koklo-<component>: with `registry: ghcr`, Dokploy re-pushes each image to
+# ghcr.io/<registry user>/<last path segment> (its registry for swarm). A bare "api" or "web" collides
+# with other apps' packages there, and the push is denied.
 apps:
   # L'écran et l'API partagent l'origine (cookies de session) : l'API prend ses préfixes sur le domaine de l'écran.
-  web: { image: ghcr.io/koklo-dev/koklo/web, registry: ghcr, port: 3000, domain: app,
+  web: { image: ghcr.io/koklo-dev/koklo/koklo-web, registry: ghcr, port: 3000, domain: app,
          resources: { cpus: 0.25, memory: 128m } }
-  api: { image: ghcr.io/koklo-dev/koklo/api, registry: ghcr, port: 4000, domain: app,
+  api: { image: ghcr.io/koklo-dev/koklo/koklo-api, registry: ghcr, port: 4000, domain: app,
          paths: [/api, /rpc, /events, /webhooks], healthcheck: /api/config,
          uses: [core, files, mail], resources: { cpus: 1, memory: 1g },
          vars: { PORT: '4000',
@@ -29,7 +32,7 @@ apps:
                  GITHUB_APP_PRIVATE_KEY: '${secrets.GH_APP_PRIVATE_KEY}', GITHUB_WEBHOOK_SECRET: '${secrets.GH_WEBHOOK_SECRET}',
                  GITHUB_APP_CLIENT_ID: '${secrets.GH_APP_CLIENT_ID}', GITHUB_APP_CLIENT_SECRET: '${secrets.GH_APP_CLIENT_SECRET}' } }
 workers:
-  worker: { image: ghcr.io/koklo-dev/koklo/worker, registry: ghcr, uses: [core], resources: { cpus: 0.5, memory: 512m },
+  worker: { image: ghcr.io/koklo-dev/koklo/koklo-worker, registry: ghcr, uses: [core], resources: { cpus: 0.5, memory: 512m },
             vars: { GITHUB_APP_ID: '${secrets.GH_APP_ID}', GITHUB_APP_PRIVATE_KEY: '${secrets.GH_APP_PRIVATE_KEY}' } }
 databases:
   core: { type: postgres, version: 17-alpine, database: koklo, user: koklo, envPrefix: DATABASE }   # la base de Koklo (Drizzle)
