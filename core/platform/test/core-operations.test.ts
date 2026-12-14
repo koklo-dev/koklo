@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   coreOperationSpecs,
   coreOperationsContract,
+  ORGANIZATION_EXPORT_PERMISSION,
   ORGANIZATION_MANAGE_PERMISSION,
   PROJECT_MANAGE_PERMISSION,
   PROJECT_READ_PERMISSION,
@@ -26,6 +27,7 @@ describe("core operations (KO-011)", () => {
   it("are personal operations, except the organization's defaults, projects and what a project holds", () => {
     const {
       organizationSetDefaults,
+      organizationExport,
       activityList,
       projectsCreate,
       syncStatus,
@@ -38,6 +40,9 @@ describe("core operations (KO-011)", () => {
       expect(spec.permission).toBe(SELF_PERMISSION);
     }
     expect(organizationSetDefaults.permission).toBe(ORGANIZATION_MANAGE_PERMISSION);
+    // GDPR (KO-027): the organization's export is its Owner's; a person exports and erases her own account.
+    expect(organizationExport.permission).toBe(ORGANIZATION_EXPORT_PERMISSION);
+    expect(coreOperationSpecs.accountErase.effect).toBe("irreversible");
     // Whoever may read the project reads its log (KO-024).
     expect(activityList.permission).toBe(PROJECT_READ_PERMISSION);
     expect(activityList.effect).toBe("read");
