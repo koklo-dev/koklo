@@ -553,15 +553,16 @@ their time, from the first day.
   supported interface languages, `Intl.supportedValuesOf("timeZone")`.
 - Resolution order shared by the three doors (ADR 0007): person, organization, request (`Accept-Language` negotiated
   with `@formatjs/intl-localematcher`; the screen sends the browser's time zone in a header), then `en` and `UTC`.
-- On first sign-in, the detected language and time zone are saved without asking; the organization's defaults are
-  copied from its creator.
+- Until the person confirms them at onboarding (KO-110), the detected language and time zone are used for the
+  session but not saved as the person's choice; the organization's defaults are copied from its creator's
+  confirmed values.
 - Kit context: `ctx.locale`, `ctx.timeZone`, `ctx.t`, `ctx.format` (KO-023). An MCP token or the Koklo agent acting
   for a person uses that person's values.
 - Operations `account.setPreferences` and `organization.setDefaults` (no screen yet; usable over MCP).
 
 **Acceptance criteria**
-- Given a browser in `en-US` and `America/Toronto`, when a person signs in for the first time, then their account
-  stores `en-US` and `America/Toronto`.
+- Given a browser in `en-US` and `America/Toronto`, when a person signs in for the first time and has not confirmed
+  yet, then `ctx.locale` is `en-US` and `ctx.timeZone` is `America/Toronto`, and their account stores nothing.
 - Given a time zone `Mars/Olympus`, when calling `account.setPreferences`, then it is refused with `INVALID`.
 - Given Léa with no time zone set and an organization in `Africa/Lome`, then `ctx.timeZone` is `Africa/Lome`.
 

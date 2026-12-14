@@ -26,8 +26,13 @@ the foundation.
   organization-wide deadlines and for people who have not chosen.
 - **Resolution order**, the same for the three doors: the person's setting, then the organization's default, then the
   request (`Accept-Language` negotiated with `@formatjs/intl-localematcher`, the browser's time zone sent by the
-  screen), then `en` and `UTC`. On first sign-in, the detected language and time zone are saved silently; the person
-  changes them in Settings › Language and region.
+  screen), then `en` and `UTC`.
+- **Onboarding asks, pre-filled**: detection is never saved silently. Every first arrival (the agency owner's
+  onboarding, a member accepting an invitation, a client entering her code) shows one "Langue et heure" step, already
+  filled from the browser: interface language, time zone (automatic by default, or searched by city, country or
+  offset) and format region (team only). One click confirms it. The organization step adds the default language of
+  projects. Everything can be changed later in Settings › Language and region (My account for clients). The step
+  never blocks: if the person leaves, the detected values apply until they confirm.
 - **Storage**: instants are `timestamptz` in UTC (already the case). A calendar date without a time (a deadline, a
   sprint day) is a `date` plus the time zone it belongs to, never a midnight timestamp. Money is an integer in minor
   units plus an ISO 4217 currency code.
@@ -56,8 +61,10 @@ the foundation.
 - Sprint 0 gains tickets for preferences (KO-022), formats and time (KO-023) and stored messages (KO-024); KO-013
   is extended to plurals and server-side rendering.
 - The Settings mockups already have "Langue et clavier" (team) and "Langue" (client); they must add the time zone,
-  the format region and, for the organization, the default language and time zone. Until then, the detected values
-  apply and nothing is shown.
+  the format region and, for the organization, the default language and time zone (done on 2026-12-14). Onboarding
+  gains a "Langue et heure" step (`FinMiseEnRouteLangue`, `FinMiseEnRouteFuseau`, `FinInvitationLangue`,
+  `FinMarieLangue`) and the organization step a "Langue des projets" field (`FinMiseEnRouteOrganisation`); built in
+  KO-110.
 - Adding a language is a contribution of one catalog per module; the parity test (KO-013) lists the missing keys.
 - The Koklo agent's prompts stay in English; the agent answers in the person's interface language and writes project
   content in the project's content language.

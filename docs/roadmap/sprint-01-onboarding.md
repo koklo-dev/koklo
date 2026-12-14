@@ -16,6 +16,7 @@ ports it to the Kit and builds the screens from the mockups.
 | KO-106 | Create a project and its repository | L |
 | KO-107 | Open the project desktop and its information | M |
 | KO-108 | Send Koklo's emails (needed first by KO-101) | M |
+| KO-110 | Confirm language, time zone and formats during onboarding | S |
 
 ---
 
@@ -23,9 +24,8 @@ ports it to the Kit and builds the screens from the mockups.
 
 **Module** `core/platform` (auth), `apps/web` · **Size** M · **Status** To do · **Depends on** KO-009, KO-108
 
-**Screens**: `FinConnexion`, `FinConnexionRedirection`, `FinConnexionAnnulee`, `FinConnexionErreur`,
-`FinConnexionSombre`. The boards only show GitHub today: they must gain the email field and the "check your inbox"
-state before this ticket starts.
+**Screens**: `FinConnexion`, `FinConnexionLien`, `FinConnexionEmailLien`, `FinConnexionLienExpire`,
+`FinConnexionRedirection`, `FinConnexionAnnulee`, `FinConnexionErreur`, `FinConnexionSombre`.
 
 **Why**: not everyone in an agency is a developer. A project manager, a designer or a founder must get in with their
 email address alone; GitHub is a shortcut for those who have it, never a requirement (Jo, 2026-12-14).
@@ -75,10 +75,11 @@ offer.
 **Screens**: `FinConnexionBienvenue`, `FinConnexionRetour`.
 
 **To build**
-- First sign-in: welcome screen "le compte est fait", next steps announced (organization, AI key).
+- First sign-in: welcome screen "le compte est fait", next steps announced (language and time, organization,
+  AI key).
 - A returning person who belongs to several organizations picks one, remembered as the active organization.
-- On first sign-in, the browser's language and time zone are saved to the account without a question (KO-022);
-  the welcome screen is already in that language.
+- The welcome screen is already in the browser's language (KO-022); the person confirms it at the next step
+  (KO-110).
 
 **Acceptance criteria**
 - Given a person in two organizations, when they sign in again, then they pick the organization and land on its
@@ -91,13 +92,14 @@ offer.
 
 ### KO-103 · Create the organization during onboarding
 
-**Module** `team` · **Size** M · **Status** To do · **Depends on** KO-102, KO-006
+**Module** `team` · **Size** M · **Status** To do · **Depends on** KO-110, KO-006
 
-**Screens**: `FinMiseEnRoute`, `FinMiseEnRouteAdresse`, `FinMiseEnRouteSombre`.
+**Screens**: `FinMiseEnRouteOrganisation`, `FinMiseEnRouteAdresse`, `FinMiseEnRouteSombre`.
 
 **To build**
-- "Étape 2 sur 3 · le compte est fait": organization name, address suggested from the name, address already taken
-  flagged with a suggestion.
+- "Étape 3 sur 4": organization name, address suggested from the name, address already taken flagged with a
+  suggestion, "Langue des projets" (the owner's language by default; stored as the organization's
+  `default_locale` and used for new projects, KO-106). The organization's default time zone is the owner's.
 
 **Acceptance criteria**
 - Given an address already taken, when the person types it, then the `FinMiseEnRouteAdresse` state shows with another
@@ -120,7 +122,7 @@ offer.
 **Why**: Koklo only uses the agency's key; the agency must know right away whether it works.
 
 **To build**
-- Step 3: pick one of six providers, enter the key, check it with a test sentence, "Plus tard".
+- Step 4: pick one of six providers, enter the key, check it with a test sentence, "Plus tard".
 - Key refused: the provider's message turned into a plain sentence; key accepted: default model shown.
 - "Ready" screen leading to the desktop.
 
@@ -217,3 +219,38 @@ belongs to the person's Product space.
 
 **Acceptance criteria**
 - Given the SMTP server down, then the email is retried and the action that requested it still succeeds.
+
+---
+
+### KO-110 · Confirm language, time zone and formats during onboarding
+
+**Module** `core/platform`, `apps/web` · **Size** S · **Status** To do · **Depends on** KO-022, KO-023, KO-102
+
+**Screens**: `FinMiseEnRouteLangue`, `FinMiseEnRouteFuseau`, `FinInvitationLangue` (KO-303), `FinMarieLangue`
+(KO-305).
+
+**Why**: a wrong time zone silently shifts every deadline and meeting; detection is a guess, the person confirms it
+once, in one click (ADR 0007).
+
+**To build**
+- One shared step component, "Langue et heure", pre-filled from the browser: interface language (with a "Votre
+  navigateur" tag), time zone with an "Automatique" switch and the current local time, format region with a live
+  example ("mardi 3 mars 2026 à 14:30 · 1 234,56 €").
+- Time zone search by city, country or offset (`lom` finds Lomé and Colombo), each result with its offset and local
+  time; turning automatic off keeps the chosen zone even when the browser moves.
+- Agency owner: "Étape 2 sur 4 · le compte est fait", between the welcome (KO-102) and the organization (KO-103).
+  Invited member: same step after accepting, button "C'est bon, ouvrir mon bureau". Client: shorter version
+  (language and time zone, no formats), after the code, button "C'est bon, continuer".
+- Confirming calls `account.setPreferences` (KO-022). Changing the language re-renders the step at once.
+
+**Acceptance criteria**
+- Given a browser in `fr-FR` and `Europe/Paris`, when Awa reaches the step, then Français, Paris (UTC+1) and France
+  are already selected and "Continuer" saves them.
+- Given Awa searches `lom` and picks Lomé, then the switch turns off and her account stores `Africa/Lome`.
+- Given Marie after her code, then she sees the short version and lands on her arrival screen after confirming.
+- Given a person who closes the tab at this step, then the detected values still apply and the step shows again at
+  the next sign-in.
+
+**States to cover**: pre-filled, time zone search, client version, dark, phone.
+
+**Operations**: `account.setPreferences` (KO-022).

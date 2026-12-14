@@ -66,11 +66,12 @@ in with a code received by email and reads the idea. This sprint closes version 
 **Module** `team` · **Size** M · **Status** To do · **Depends on** KO-302
 
 **Screens**: `FinInvitationEmail`, `FinInvitation`, `FinInvitationAccepter`, `FinInvitationArrivee`,
-`FinInvitationExpiree`, `FinInvitationSombre`, `FinArriveeLea`.
+`FinInvitationLangue`, `FinInvitationExpiree`, `FinInvitationSombre`, `FinArriveeLea`.
 
 **To build**
 - Invitation email; invitation page; acceptance with the invited address (the link signs the person in, KO-101),
   GitHub offered as an option; expired invitation (ask the team for a new one).
+- Before the arrival, the "Langue et heure" step (KO-110) for the new member.
 - Arrival: desktop according to the role (Léa: no Invite nor New project, "Vos agents" widget).
 
 **Acceptance criteria**
@@ -106,7 +107,8 @@ in with a code received by email and reads the idea. This sprint closes version 
 
 **Module** `core/platform` (auth) · **Size** M · **Status** To do · **Depends on** KO-304, KO-108
 
-**Screens**: `FinMarieInvitation`, `FinMarieEmail`, `FinMarieCode`, `FinMarieCodeFaux`, `FinMarieCodeSombre`.
+**Screens**: `FinMarieInvitation`, `FinMarieEmail`, `FinMarieCode`, `FinMarieCodeFaux`, `FinMarieLangue`,
+`FinMarieCodeSombre`.
 
 **Why**: a client has no GitHub account; she gets in with her address and a code, through the same email sign-in
 as the team (KO-101).
@@ -115,6 +117,7 @@ as the team (KO-101).
 - Invitation email from the agency, address page, 6-digit code (Better Auth email code), wrong code with retry,
   resend.
 - No technical footer on the client side.
+- After the code, the short "Langue et heure" step (KO-110), then the arrival screen.
 
 **Acceptance criteria**
 - Given a wrong code, then the `FinMarieCodeFaux` state shows; after 5 attempts, a new code must be requested.
