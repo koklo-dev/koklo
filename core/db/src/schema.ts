@@ -11,6 +11,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { coreSpaces } from "./access-schema.ts";
 import { organizations } from "./auth-schema.ts";
 
 /**
@@ -22,6 +23,10 @@ export const projects = pgTable("projects", {
   organizationId: text("organization_id")
     .notNull()
     .references(() => organizations.id, { onDelete: "cascade" }),
+  /** The space the project belongs to (the organization's Product space at first, ADR 0006). */
+  spaceId: uuid("space_id")
+    .notNull()
+    .references(() => coreSpaces.id),
   name: text("name").notNull(),
   repoOwner: text("repo_owner").notNull(),
   repoOwnerKind: text("repo_owner_kind", { enum: ["organization", "user"] })

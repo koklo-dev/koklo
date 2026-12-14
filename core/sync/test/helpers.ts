@@ -1,4 +1,5 @@
 import {
+  coreSpaces,
   createDatabase,
   createPool,
   type Database,
@@ -30,9 +31,21 @@ export async function createProject(
     .insert(organizations)
     .values({ id: "org", name: "Acme", slug: "acme" })
     .onConflictDoNothing();
+  const [space] = await db
+    .insert(coreSpaces)
+    .values({ organizationId: "org", template: "product" })
+    .returning({ id: coreSpaces.id });
+  if (!space) throw new Error("espace");
   const [row] = await db
     .insert(projects)
-    .values({ organizationId: "org", name: "Démo", repoOwner: "acme", repoName: "demo", specPath })
+    .values({
+      organizationId: "org",
+      spaceId: space.id,
+      name: "Démo",
+      repoOwner: "acme",
+      repoName: "demo",
+      specPath,
+    })
     .returning({ id: projects.id });
   if (!row) throw new Error("projet");
   return row.id;

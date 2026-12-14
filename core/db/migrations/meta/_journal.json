@@ -8,6 +8,27 @@
       "when": 1796998858885,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797257233987,
+      "tag": "0001_spaces_and_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797257238080,
+      "tag": "0002_legacy_roles_to_spaces",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797257254324,
+      "tag": "0003_project_space_required",
+      "breakpoints": true
     }
   ]
 }

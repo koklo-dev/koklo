@@ -1,0 +1,1 @@
+ALTER TABLE "projects" ALTER COLUMN "space_id" SET NOT NULL;

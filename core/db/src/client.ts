@@ -1,9 +1,10 @@
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import pg from "pg";
+import * as accessSchema from "./access-schema.ts";
 import * as authSchema from "./auth-schema.ts";
 import * as specSchema from "./schema.ts";
 
-const schema = { ...authSchema, ...specSchema };
+const schema = { ...authSchema, ...accessSchema, ...specSchema };
 
 export type Database = NodePgDatabase<typeof schema>;
 /** Base ou transaction en cours : les fonctions d'écriture acceptent les deux. */
