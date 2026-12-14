@@ -5,6 +5,12 @@
  */
 export { type EventCatalog, eventCatalogOf, moduleIdOf } from "./catalog.ts";
 export { createEmit, type EventNotice, MODULE_EVENTS_CHANNEL } from "./emit.ts";
+export {
+  type NewNotification,
+  NOTIFICATIONS_CHANNEL,
+  type NotificationNotice,
+  notifyPerson,
+} from "./notify.ts";
 export { type EventRuntime, type OperationCall, performOperation } from "./perform.ts";
 export { type ActionScope, actorOfColumns, scopeColumns, scopeOf } from "./scope.ts";
 export {

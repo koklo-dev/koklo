@@ -8,6 +8,7 @@ export default defineConfig({
     "./src/agents-schema.ts",
     "./src/schema.ts",
     "./src/events-schema.ts",
+    "./src/notifications-schema.ts",
   ],
   out: "./migrations",
 });

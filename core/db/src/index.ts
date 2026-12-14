@@ -13,4 +13,5 @@ export {
   runModuleMigrations,
 } from "./migrate.ts";
 export * from "./modules/index.ts";
+export * from "./notifications-schema.ts";
 export * from "./schema.ts";
