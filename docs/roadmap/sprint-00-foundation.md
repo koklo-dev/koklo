@@ -649,7 +649,7 @@ app, community apps included, gets it for free. It is also required by many publ
 
 ### KO-026 · Limit request rates and AI spending on the three doors
 
-**Module** `core/platform`, `core/llm` · **Size** M · **Status** To do · **Depends on** KO-003, KO-004, KO-005
+**Module** `core/platform`, `core/llm` · **Size** M · **Status** In review · **Depends on** KO-003, KO-004, KO-005
 
 **Why**: the MCP server opens in this sprint; one looping local agent must not slow everyone down or burn the
 organization's AI budget. The hosted offer has to hold the load from the start.

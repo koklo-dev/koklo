@@ -1,4 +1,4 @@
-import { isKitError, type Translator } from "@koklo/kit";
+import { isKitError, RateLimited, type Translator } from "@koklo/kit";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import {
@@ -95,7 +95,10 @@ function failureOf(
     );
   }
   if (isKitError(error)) {
-    const data = { code: error.code, key: error.messageKey, params: error.params };
+    // A rate-limited agent learns when to call again (KO-026), as `Retry-After` tells a screen.
+    const retry =
+      error instanceof RateLimited ? { retryAfterSeconds: error.retryAfterSeconds } : {};
+    const data = { code: error.code, key: error.messageKey, params: error.params, ...retry };
     return textResult(
       `${t(error.messageKey, error.params)} (${error.code}, ${error.messageKey})`,
       { error: data },

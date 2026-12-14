@@ -3,7 +3,7 @@
  * tool result). The `messageKey` is translated by the reader's screen (ADR 0007): never put a sentence meant for
  * people in `message`, which is for logs only.
  */
-export type KitErrorCode = "NOT_FOUND" | "FORBIDDEN" | "CONFLICT" | "INVALID";
+export type KitErrorCode = "NOT_FOUND" | "FORBIDDEN" | "CONFLICT" | "INVALID" | "RATE_LIMITED";
 
 /** Parameters of a message key: values that must not be translated (names, counts, ids). */
 export type MessageParams = Readonly<Record<string, string | number | boolean>>;
@@ -66,6 +66,26 @@ export class Invalid extends KitError {
   override readonly name = "Invalid";
   constructor(options?: KitErrorOptions) {
     super("kit.error.invalid", options);
+  }
+}
+
+export interface RateLimitedOptions extends Omit<KitErrorOptions, "params"> {
+  /** Whole seconds before a new call can pass; doors send it as `Retry-After`. */
+  readonly retryAfterSeconds: number;
+}
+
+/**
+ * Too many calls in a short time, or a spending ceiling reached (KO-026): nothing ran. The caller may try again after
+ * `retryAfterSeconds`, also given to the message as `seconds`.
+ */
+export class RateLimited extends KitError {
+  readonly code = "RATE_LIMITED";
+  override readonly name = "RateLimited";
+  readonly retryAfterSeconds: number;
+  constructor(options: RateLimitedOptions) {
+    const retryAfterSeconds = Math.max(1, Math.ceil(options.retryAfterSeconds));
+    super("kit.error.rateLimited", { ...options, params: { seconds: retryAfterSeconds } });
+    this.retryAfterSeconds = retryAfterSeconds;
   }
 }
 

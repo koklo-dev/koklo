@@ -19,6 +19,7 @@ import type { Actor, ApiDeps } from "../src/deps.ts";
 import { createDevLinks, devSignIn } from "../src/dev-sign-in.ts";
 import type { EventHub } from "../src/event-hub.ts";
 import type { GithubAccess } from "../src/github-app.ts";
+import type { Limits } from "../src/limits/config.ts";
 import type { OperationMiddleware } from "../src/operations/invoke.ts";
 import { sessionActorOf } from "../src/session.ts";
 
@@ -106,6 +107,8 @@ export function harness(
     modules?: ValidatedModules;
     messages?: readonly MessageCatalog[];
     middlewares?: readonly OperationMiddleware[];
+    /** Rate limits and AI budget (KO-026); the small-instance defaults otherwise. */
+    limits?: Limits;
   } = {},
 ): Harness {
   const mail: Harness["mail"] = [];
@@ -147,6 +150,7 @@ export function harness(
     ...(options.modules ? { modules: options.modules } : {}),
     ...(options.messages ? { messages: options.messages } : {}),
     ...(options.middlewares ? { middlewares: options.middlewares } : {}),
+    ...(options.limits ? { limits: options.limits } : {}),
   });
   return { app, mail, synced };
 }

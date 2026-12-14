@@ -64,6 +64,13 @@
       "when": 1797269470552,
       "tag": "0008_person_preferences",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797282173806,
+      "tag": "0009_rate_limits_and_ai_usage",
+      "breakpoints": true
     }
   ]
 }

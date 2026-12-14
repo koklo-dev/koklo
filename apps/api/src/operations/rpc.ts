@@ -3,7 +3,7 @@ import {
   type OperationErrorData,
   operationRoute,
 } from "@koklo/contract/operations";
-import { isKitError } from "@koklo/kit";
+import { isKitError, RateLimited } from "@koklo/kit";
 import { type AnyProcedure, ORPCError, os } from "@orpc/server";
 import { logger } from "../logger.ts";
 import { type PreferencesResolver, requestPreferencesOf } from "../preferences.ts";
@@ -12,6 +12,8 @@ import type { OperationRegistry } from "./registry.ts";
 
 export interface OperationRpcContext {
   readonly session: OperationSession | undefined;
+  /** The response's headers (`ResponseHeadersPlugin`): `Retry-After` on HTTP 429 (KO-026). */
+  readonly resHeaders?: Headers;
 }
 
 const errorOf = (code: string, key: string, params: OperationErrorData["params"] = {}) =>
@@ -50,6 +52,9 @@ export function operationsRouter(
     router[module] ??= {};
     router[module][name] = base.handler(({ input, context }) =>
       invoker.invoke("screen", operation.id, input, context.session).catch((error: unknown) => {
+        if (error instanceof RateLimited) {
+          context.resHeaders?.set("retry-after", String(error.retryAfterSeconds));
+        }
         throw toRpcError(error, operation.id);
       }),
     );

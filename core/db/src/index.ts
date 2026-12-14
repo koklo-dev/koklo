@@ -3,6 +3,7 @@ export * from "./agents-schema.ts";
 export * from "./auth-schema.ts";
 export { createDatabase, createPool, type Database, type Executor } from "./client.ts";
 export * from "./events-schema.ts";
+export * from "./limits-schema.ts";
 export {
   MIGRATIONS_DIR,
   MIGRATIONS_SCHEMA,

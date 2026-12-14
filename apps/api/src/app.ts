@@ -8,6 +8,7 @@ import {
 } from "@koklo/kit";
 import { readSyncStatus } from "@koklo/sync";
 import { RPCHandler } from "@orpc/server/fetch";
+import { ResponseHeadersPlugin } from "@orpc/server/plugins";
 import { and, asc, eq, gt, inArray } from "drizzle-orm";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
@@ -20,6 +21,11 @@ import type { ApiDeps } from "./deps.ts";
 import type { RelayedEvent } from "./event-hub.ts";
 import { createStateSigner } from "./github-app.ts";
 import { kokloAgentToolsOf } from "./koklo-agent/tools.ts";
+import { aiBudgetOf } from "./limits/ai-usage-meter.ts";
+import { limitedAuthHandler } from "./limits/auth-limits.ts";
+import { type Limits, readLimits } from "./limits/config.ts";
+import { aiBudgetRefusals, operationRateLimits } from "./limits/operation-limits.ts";
+import { pgRateLimitStore, type RateLimitStore } from "./limits/rate-limit-store.ts";
 import { mcpDoor } from "./mcp/server.ts";
 import { accessPolicyOf, loadModules } from "./modules.ts";
 import { coreOperations } from "./operations/core.ts";
@@ -51,7 +57,17 @@ export type AppOptions = {
   readonly messages?: readonly MessageCatalog[];
   /** Wrap every operation call, on every door, inside its trace (KO-017): rate limits (KO-026). */
   readonly middlewares?: readonly OperationMiddleware[];
+  /** Rate limits and the monthly AI budget (KO-026); defaults to `readLimits(process.env)`. */
+  readonly limits?: Limits;
+  /** Where rate limit counters live; defaults to PostgreSQL. */
+  readonly rateLimits?: RateLimitStore;
 };
+
+/** The node server's socket address, absent when the app is called directly (tests). */
+function socketAddressOf(env: unknown): string | undefined {
+  return (env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined)?.incoming
+    ?.socket?.remoteAddress;
+}
 
 /**
  * The three doors of the operations, generated from the enabled modules and the platform's own operations (ADR 0005:
@@ -65,23 +81,38 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
     ...coreOperations({ db: deps.db, modules: modules.modules }),
   ]);
   const translator = createTranslator([kitMessages, ...(options.messages ?? [])]);
+  const limits = options.limits ?? readLimits();
+  const rateLimits = options.rateLimits ?? pgRateLimitStore(deps.db);
   const invoker = createOperationInvoker({
     db: deps.db,
     registry,
     access: createAccess(deps.db, accessPolicyOf(modules.modules)),
     translator,
-    middlewares: [operationTracing(), ...(options.middlewares ?? [])],
+    middlewares: [
+      operationTracing(),
+      operationRateLimits(rateLimits, limits),
+      aiBudgetRefusals(),
+      ...(options.middlewares ?? []),
+    ],
     confirmations: createConfirmationGate(deps.db),
   });
   const router = operationsRouter(registry, invoker);
-  const handler = new RPCHandler(router);
+  // `Retry-After` on a rate-limited call (KO-026), set by the route through `resHeaders`.
+  const handler = new RPCHandler(router, { plugins: [new ResponseHeadersPlugin()] });
   /** True when the path names a module with operations, e.g. `/rpc/example/hello`. */
   const serves = (path: string) => registry.owners.has(path.split("/")[2] ?? "");
   const mcp = mcpDoor({ registry, invoker, translator, authenticate: agentSessionOf(deps.db) });
   /** The Koklo agent's tools for the person talking to it; its conversation (sprint 9) calls this. */
   const preferences = preferencesResolverOf(deps.db);
   const agentTools = kokloAgentToolsOf({ registry, invoker, translator, preferences });
-  return { registry, router, handler, serves, mcp, agentTools, preferences };
+  /** The monthly AI budget that features asking Koklo to propose call providers within (`budgetedProvider`). */
+  const aiBudget = aiBudgetOf(deps.db, limits.aiMonthlyBudgetMicroUsd);
+  const auth = limitedAuthHandler(options.authHandler, {
+    store: rateLimits,
+    rule: limits.auth,
+    translator,
+  });
+  return { registry, router, handler, serves, mcp, agentTools, preferences, aiBudget, auth };
 }
 
 export function createApp(deps: ApiDeps, options: AppOptions): Hono {
@@ -91,7 +122,7 @@ export function createApp(deps: ApiDeps, options: AppOptions): Hono {
 
   app.get("/health", (c) => c.json({ ok: true }));
 
-  app.on(["GET", "POST"], "/api/auth/*", (c) => options.authHandler(c.req.raw));
+  app.on(["GET", "POST"], "/api/auth/*", (c) => operations.auth(c.req.raw, socketAddressOf(c.env)));
 
   const { devSignIn } = options;
   if (devSignIn) {

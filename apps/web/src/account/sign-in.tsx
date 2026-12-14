@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { authClient, fetchServerConfig } from "../lib/auth.ts";
-import { useMessages } from "../lib/i18n.tsx";
+import { useErrorText, useMessages } from "../lib/i18n.tsx";
 
 /** How long a sign-in link stays valid, as set on the server (Better Auth magic link). */
 const LINK_MINUTES = 10;
@@ -9,6 +9,7 @@ const LINK_MINUTES = 10;
 /** Écran de connexion : GitHub si le serveur le propose, sinon (ou en plus) un lien reçu par e-mail. */
 export function SignIn() {
   const m = useMessages();
+  const errorText = useErrorText();
   const { data: config } = useQuery({ queryKey: ["server-config"], queryFn: fetchServerConfig });
   const [sentTo, setSentTo] = useState<string>();
   const [error, setError] = useState<string>();
@@ -21,7 +22,9 @@ export function SignIn() {
     setError(undefined);
     const result = await authClient.signIn.magicLink({ email, callbackURL: "/" });
     setPending(false);
-    if (result.error) setError(m["web.signIn.linkFailed"]());
+    // Too many attempts (KO-026): say when to try again, rather than blame the address.
+    if (result.error?.status === 429) setError(errorText(result.error));
+    else if (result.error) setError(m["web.signIn.linkFailed"]());
     else setSentTo(email);
   };
 

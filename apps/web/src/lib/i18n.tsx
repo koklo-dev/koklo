@@ -53,6 +53,34 @@ export function useTranslate() {
   return useMemo(() => createTranslator([kitMessages, webMessages]).forLocale(locale), [locale]);
 }
 
+/** A message key and its parameters, as a failed call carries them for the reader's screen to translate (ADR 0007). */
+export interface ErrorMessage {
+  readonly key: string;
+  readonly params: Record<string, string | number>;
+}
+
+type ErrorShape = {
+  readonly key?: unknown;
+  readonly params?: unknown;
+  readonly data?: {
+    readonly key?: unknown;
+    readonly messageKey?: unknown;
+    readonly params?: unknown;
+  };
+} | null;
+
+/**
+ * The message key of a failed call: `data.key` from an operation route (oRPC), `key` from a rate-limited sign-in route
+ * (KO-026); undefined for an error that carries none.
+ */
+export function errorMessageOf(error: unknown): ErrorMessage | undefined {
+  const value = error as ErrorShape;
+  const key = value?.data?.key ?? value?.data?.messageKey ?? value?.key;
+  if (typeof key !== "string") return undefined;
+  const params = (value?.data ? value.data.params : value?.params) ?? {};
+  return { key, params: params as ErrorMessage["params"] };
+}
+
 /**
  * The text of a failed call for people. A Kit error carries a message key and its parameters (ADR 0007), translated
  * here in the reader's language; other errors keep the server's message until every door sends keys (KO-003).
@@ -60,10 +88,8 @@ export function useTranslate() {
 export function useErrorText(): (error: unknown) => string {
   const t = useTranslate();
   return (error) => {
-    const data = (error as { data?: { messageKey?: unknown; params?: unknown } } | null)?.data;
-    if (typeof data?.messageKey === "string") {
-      return t({ key: data.messageKey, params: (data.params ?? {}) as Record<string, string> });
-    }
+    const message = errorMessageOf(error);
+    if (message) return t(message);
     return error instanceof Error ? error.message : String(error);
   };
 }

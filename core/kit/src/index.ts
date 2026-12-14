@@ -46,7 +46,12 @@ export type {
   StoredObject,
 } from "./context.ts";
 export { authorMessage, DOORS } from "./context.ts";
-export type { KitErrorCode, KitErrorOptions, MessageParams } from "./errors.ts";
+export type {
+  KitErrorCode,
+  KitErrorOptions,
+  MessageParams,
+  RateLimitedOptions,
+} from "./errors.ts";
 export {
   Conflict,
   errorMessage,
@@ -56,6 +61,7 @@ export {
   KitError,
   KitManifestError,
   NotFound,
+  RateLimited,
 } from "./errors.ts";
 export type {
   CalendarDate,

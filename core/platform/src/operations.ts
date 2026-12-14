@@ -75,11 +75,12 @@ export interface OperationErrorData {
 
 /**
  * oRPC codes of the Kit errors. `INVALID` becomes `BAD_REQUEST`, the code oRPC gives malformed input too, so a screen
- * handles both the same way.
+ * handles both the same way. `RATE_LIMITED` is HTTP 429, sent with `Retry-After` (KO-026).
  */
 export const OPERATION_ERROR_CODES = {
   NOT_FOUND: "NOT_FOUND",
   FORBIDDEN: "FORBIDDEN",
   CONFLICT: "CONFLICT",
   INVALID: "BAD_REQUEST",
+  RATE_LIMITED: "TOO_MANY_REQUESTS",
 } as const;
