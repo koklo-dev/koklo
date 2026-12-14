@@ -13,6 +13,9 @@ import { Button, Pagination, Table } from "@koklo/ui";
 - **Themes.** Tokens are CSS custom properties (`--ko-*`) written with `light-dark()`. The shell sets
   `data-theme="light" | "dark" | "system"` on the document; any subtree can force a mode the same way (`/dev/ui` shows
   both side by side). Text pairs stay at 4.5:1 or more in both modes (`test/contrast.test.ts`).
+  A host app must ship `light-dark()` as written: lowering it for older browsers (Vite's default `build.cssTarget`)
+  resolves every token on `:root`, where it becomes invalid, and surfaces turn transparent. `apps/web` targets
+  browsers that support it (Chrome and Edge 123, Firefox 120, Safari 17.5).
 - **Texts.** Components never write text of their own: labels, accessible names and formatted strings ("11–20 sur 24")
   come in as props, from the message catalogs (KO-013).
 - **Colours.** Purple is Koklo's (`variant="koklo"`); a person's actions are ink (`variant="primary"`). Each app picks
