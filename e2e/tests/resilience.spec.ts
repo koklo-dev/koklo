@@ -11,6 +11,9 @@ const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-prac
 const FAILING = new Set(["serious", "critical"]);
 
 async function seriousViolations(page: Page): Promise<string[]> {
+  // Icons are font ligatures: until their font has loaded, axe reads "home" as visible text inside a labelled
+  // button and reports label-content-name-mismatch at random.
+  await page.evaluate(() => document.fonts.ready);
   const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
   return violations
     .filter((violation) => FAILING.has(violation.impact ?? ""))
