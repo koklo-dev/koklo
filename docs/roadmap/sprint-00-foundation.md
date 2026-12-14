@@ -159,7 +159,7 @@ Languages, formats and time zones follow [ADR 0007](../adr/0007-languages-and-ti
 
 ### KO-005 · Give operations to the Koklo agent and test parity
 
-**Module** `core/agent`, `core/platform` · **Size** M · **Status** To do · **Depends on** KO-004
+**Module** `core/agent`, `core/platform` · **Size** M · **Status** In review · **Depends on** KO-004
 
 **Screens**: none.
 

@@ -53,11 +53,13 @@ export const addNote = defineOperation({
 });
 ```
 
-The operation is immediately available on screen (route `/rpc/notes/add`), over MCP (`notes_add`) and to Koklo. The
-parity test checks it. Before `run`, every door checks the same things: a session, an active organization, the
-project (`projectId` in the input) or space (`spaceId`) the call is about, which must be visible to the person
-(otherwise `NOT_FOUND`), then the operation's permission there (otherwise `FORBIDDEN`). The screen calls it with the
-client typed from the manifest, and translates the error's message key:
+The operation is immediately available on screen (route `/rpc/notes/add`), over MCP (`notes_add`) and to Koklo, as
+the agent tool `notes_add`. The parity test checks it. A module never gives Koklo a tool of its own (no `ai`,
+`@ai-sdk/*` or `@koklo/llm` import, no `tools` key in the manifest): an architecture test refuses it, and the AI SDK
+lives only in `core/llm` (ADR 0011). Before `run`, every door checks the same things: a session, an active
+organization, the project (`projectId` in the input) or space (`spaceId`) the call is about, which must be visible
+to the person (otherwise `NOT_FOUND`), then the operation's permission there (otherwise `FORBIDDEN`). The screen calls
+it with the client typed from the manifest, and translates the error's message key:
 
 ```ts
 import { createOperationsClient, operationErrorOf } from "@koklo/contract/client";
