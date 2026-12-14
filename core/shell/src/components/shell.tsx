@@ -338,7 +338,7 @@ function SkipToContent({ layer }: { layer: HTMLElement | null }) {
       className="ko-shell-skip"
       onClick={() => contentOf(layer)?.focus({ preventScroll: true })}
     >
-      {m["shell.skipToContent"]()}
+      {m["shell.desktop.skipToContent"]()}
     </button>
   );
 }
