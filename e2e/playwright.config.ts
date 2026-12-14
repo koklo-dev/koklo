@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { CAPTURE_BROWSER_ARGS } from "./screens/screens-index.ts";
 
 const port = 4173;
 /** The screen comparison's own build: the production build plus the development pages (`/dev/shell`, KO-014). */
@@ -40,6 +41,8 @@ export default defineConfig({
         locale: "fr-FR",
         timezoneId: "Africa/Lome",
         reducedMotion: "reduce",
+        // Text drawn the same on every machine, as in the board exports (see CAPTURE_BROWSER_ARGS).
+        launchOptions: { args: [...CAPTURE_BROWSER_ARGS] },
       },
     },
   ],

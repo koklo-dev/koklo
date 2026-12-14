@@ -1,0 +1,49 @@
+/*
+ * Keyboard keys and arrows in the brand typeface's own family. Instrument Sans has no ⌘, ↵, ⌥… (the shortcut hints of
+ * the menus and search ⌘K): without these faces each machine drew them with whatever system font it had, so the
+ * same screen looked different from one machine to the next. These faces add those characters to "Instrument Sans"
+ * from a subset of Inter (SIL Open Font License, see ../fonts/OFL.txt); their unicode-range leaves every character
+ * Instrument Sans has to Instrument Sans. Regenerate with:
+ *   pyftsubset Inter-<Weight>.otf --unicodes="<range below>" --flavor=woff2 --layout-features='' \
+ *     --output-file=inter-keys-<weight>.woff2
+ */
+@font-face {
+  font-family: "Instrument Sans";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(../fonts/inter-keys-400.woff2) format("woff2");
+  unicode-range:
+    U+2190, U+2192, U+2194-2199, U+21A9-21AA, U+21B5, U+21DE-21DF, U+21E4-21E5, U+21E7, U+2303, U+2318,
+    U+2325-2326, U+232B, U+238B, U+23CE, U+2423;
+}
+@font-face {
+  font-family: "Instrument Sans";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url(../fonts/inter-keys-500.woff2) format("woff2");
+  unicode-range:
+    U+2190, U+2192, U+2194-2199, U+21A9-21AA, U+21B5, U+21DE-21DF, U+21E4-21E5, U+21E7, U+2303, U+2318,
+    U+2325-2326, U+232B, U+238B, U+23CE, U+2423;
+}
+@font-face {
+  font-family: "Instrument Sans";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url(../fonts/inter-keys-600.woff2) format("woff2");
+  unicode-range:
+    U+2190, U+2192, U+2194-2199, U+21A9-21AA, U+21B5, U+21DE-21DF, U+21E4-21E5, U+21E7, U+2303, U+2318,
+    U+2325-2326, U+232B, U+238B, U+23CE, U+2423;
+}
+@font-face {
+  font-family: "Instrument Sans";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url(../fonts/inter-keys-700.woff2) format("woff2");
+  unicode-range:
+    U+2190, U+2192, U+2194-2199, U+21A9-21AA, U+21B5, U+21DE-21DF, U+21E4-21E5, U+21E7, U+2303, U+2318,
+    U+2325-2326, U+232B, U+238B, U+23CE, U+2423;
+}

@@ -48,3 +48,9 @@ KOKLO_MOCKUPS=/path/to/finition pnpm --filter @koklo/e2e screens:export FinBarre
 The export renders each board in Chromium with a small runtime of ours (`e2e/screens/mockup-runtime.js`), the same
 fonts as the app (`@fontsource`), the pointer kept out of the page and hover handlers off, so a capture shows exactly
 the board's preset.
+
+Text must not depend on the machine. The exports and the comparison launch Chromium with the same flags
+(`CAPTURE_BROWSER_ARGS` in `e2e/screens/screens-index.ts`: grayscale, unhinted text), because Chromium on Linux
+otherwise takes antialiasing and hinting from the host's fontconfig, and every rendered character comes from a bundled
+font: keyboard keys and arrows that Instrument Sans lacks (⌘, ↵…) are added to it by `core/ui/src/styles/keys.css`.
+A character drawn with a system font differs between machines; give it a bundled face rather than a tolerance.
