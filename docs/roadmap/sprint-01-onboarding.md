@@ -1,50 +1,70 @@
 # Sprint 1 · Getting into Koklo
 
-**Duration**: one week · **Version**: v0.1.0 · **Goal**: an agency arrives, creates its organization, connects its AI
-key and creates its first project.
+**Duration**: one week · **Version**: v0.1.0 · **Goal**: an agency arrives (by email or GitHub), creates its
+organization, connects its AI key and creates its first project.
 
 A good part of the server already exists (Better Auth, organizations, GitHub App, encrypted AI keys): this sprint
 ports it to the Kit and builds the screens from the mockups.
 
 | Ticket | Title | Size |
 | --- | --- | --- |
-| KO-101 | Sign in with GitHub | M |
+| KO-101 | Sign in with an email link or with GitHub | M |
 | KO-102 | Welcome on first sign-in and pick an organization on return | S |
 | KO-103 | Create the organization during onboarding | M |
 | KO-104 | Connect an AI key during onboarding | M |
 | KO-105 | Land on the organization's desktop | L |
 | KO-106 | Create a project and its repository | L |
 | KO-107 | Open the project desktop and its information | M |
-| KO-108 | Send Koklo's emails | M |
+| KO-108 | Send Koklo's emails (needed first by KO-101) | M |
 
 ---
 
-### KO-101 · Sign in with GitHub
+### KO-101 · Sign in with an email link or with GitHub
 
-**Module** `core/platform` (auth), `apps/web` · **Size** M · **Status** To do · **Depends on** KO-009
+**Module** `core/platform` (auth), `apps/web` · **Size** M · **Status** To do · **Depends on** KO-009, KO-108
 
 **Screens**: `FinConnexion`, `FinConnexionRedirection`, `FinConnexionAnnulee`, `FinConnexionErreur`,
-`FinConnexionSombre`.
+`FinConnexionSombre`. The boards only show GitHub today: they must gain the email field and the "check your inbox"
+state before this ticket starts.
 
-**Why**: an agency's team gets in with one click, with the account they already use for their code.
+**Why**: not everyone in an agency is a developer. A project manager, a designer or a founder must get in with their
+email address alone; GitHub is a shortcut for those who have it, never a requirement (Jo, 2026-12-14).
 
 **To build**
-- Sign-in page: a single "Continuer avec GitHub" button for the team; one line for agency clients pointing to the
-  link received by email; no other method in production.
-- States: redirecting, sign-in cancelled at GitHub (back with a sentence and a retry button), GitHub error (message
-  and retry).
-- In development, the email sign-in link stays available (already in place).
+- Sign-in page: an email field with "Recevoir un lien de connexion" first, then "Continuer avec GitHub" as a second
+  option. The same page serves the team and the clients.
+- Email sign-in with Better Auth (`magicLink` and `emailOTP` plugins): one email holding both a link and a 6-digit
+  code, so a person who reads their email on their phone can type the code on their computer. Link and code valid
+  15 minutes, single use; rate-limited (KO-026).
+- "Vérifiez votre boîte mail" state with the address, "Renvoyer" (after 60 s) and "Changer d'adresse".
+- An unknown address creates the account on first sign-in (then onboarding, KO-102), unless the instance is set to
+  invitation only (`KOKLO_SIGNUP=invite-only`, for private instances).
+- One account per email address: signing in with GitHub when the GitHub account's verified email matches an existing
+  account links the two (Better Auth account linking, verified emails only). A person can link or unlink GitHub
+  later in Settings › My account, as long as one way to sign in remains.
+- GitHub states kept: redirecting, cancelled at GitHub (back with a sentence and a retry button), GitHub error.
+- Being signed in with GitHub is never required to use Koklo. It is needed only to connect the organization to
+  GitHub (GitHub App installation, by an Owner or Admin) and for features that act as the person on GitHub; those
+  screens ask for it when needed.
 
 **Acceptance criteria**
+- Given a person without GitHub, when she enters her address and opens the link, then she is signed in and starts
+  onboarding.
+- Given the email opened on a phone, when the person types the 6-digit code on the computer, then she is signed in
+  there.
+- Given a link used twice or older than 15 minutes, then it is refused with "Ce lien a expiré" and a button to get a
+  new one.
+- Given an account created by email, when the person later signs in with GitHub whose verified email is the same,
+  then she lands in the same account.
 - Given a person who cancels at GitHub, when they come back, then they see the `FinConnexionAnnulee` state and can
   retry.
-- Given `NODE_ENV=production`, then the email sign-in link is not offered to the team.
 
-**States to cover**: redirecting, cancelled, error, dark.
+**States to cover**: email sent, wrong or expired code, redirecting, cancelled, error, dark, phone.
 
 **Operations**: none new (Better Auth).
 
-**Out of scope**: the client's sign-in with a code (KO-305).
+**Out of scope**: passkeys (later, same page); single sign-on (SAML, OIDC) for large organizations, with the hosted
+offer.
 
 ---
 

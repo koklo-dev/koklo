@@ -69,7 +69,8 @@ in with a code received by email and reads the idea. This sprint closes version 
 `FinInvitationExpiree`, `FinInvitationSombre`, `FinArriveeLea`.
 
 **To build**
-- Invitation email; invitation page; acceptance with GitHub; expired invitation (ask the team for a new one).
+- Invitation email; invitation page; acceptance with the invited address (the link signs the person in, KO-101),
+  GitHub offered as an option; expired invitation (ask the team for a new one).
 - Arrival: desktop according to the role (Léa: no Invite nor New project, "Vos agents" widget).
 
 **Acceptance criteria**
@@ -107,7 +108,8 @@ in with a code received by email and reads the idea. This sprint closes version 
 
 **Screens**: `FinMarieInvitation`, `FinMarieEmail`, `FinMarieCode`, `FinMarieCodeFaux`, `FinMarieCodeSombre`.
 
-**Why**: a client has no GitHub account; she gets in with her address and a code.
+**Why**: a client has no GitHub account; she gets in with her address and a code, through the same email sign-in
+as the team (KO-101).
 
 **To build**
 - Invitation email from the agency, address page, 6-digit code (Better Auth email code), wrong code with retry,
