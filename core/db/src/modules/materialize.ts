@@ -1,5 +1,6 @@
 import type { AnyTable, TableColumn } from "@koklo/kit";
 import {
+  bigint,
   boolean,
   date,
   index,
@@ -32,6 +33,8 @@ function baseColumn(column: TableColumn): Builder {
       return text(name);
     case "integer":
       return integer(name);
+    case "bigint":
+      return bigint(name, { mode: "number" });
     case "boolean":
       return boolean(name);
     case "timestamp":

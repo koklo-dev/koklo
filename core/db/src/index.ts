@@ -14,4 +14,5 @@ export {
 } from "./migrate.ts";
 export * from "./modules/index.ts";
 export * from "./notifications-schema.ts";
+export { loadPreferences, type PreferencesOwner } from "./preferences.ts";
 export * from "./schema.ts";
