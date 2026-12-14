@@ -50,8 +50,9 @@ jobs:
           grep " ${archive}\$" "gitleaks_${GITLEAKS_VERSION}_checksums.txt" | sha256sum --check
           tar -xzf "$archive" gitleaks
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
-      # A pull request: only its own commits. Elsewhere: the whole history, so a rule added later still finds old
-      # leaks. A real leak is revoked first; removing the commit is not enough.
+      # A pull request: only its own commits. Elsewhere: the whole history of the checked-out branch, so a rule added
+      # later still finds old leaks. Without --log-opts gitleaks scans every fetched branch, including abandoned
+      # pull request branches. A real leak is revoked first; removing the commit is not enough.
       - name: Scan commits
         env:
           BASE_REF: ${{ github.base_ref }}
@@ -59,7 +60,7 @@ jobs:
           if [ -n "$BASE_REF" ]; then
             gitleaks git --redact --no-banner --log-opts="origin/${BASE_REF}..HEAD" .
           else
-            gitleaks git --redact --no-banner .
+            gitleaks git --redact --no-banner --log-opts="HEAD" .
           fi
 
   dependencies:
