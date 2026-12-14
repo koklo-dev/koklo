@@ -507,7 +507,7 @@ to another.
 
 ### KO-021 · Keep a linear history with `develop` first
 
-**Module** repository, `.github/` · **Size** S · **Status** To do · **Depends on** —
+**Module** repository, `.github/` · **Size** S · **Status** In review · **Depends on** —
 
 **Why**: `develop` deploys to staging and `main` to production; Jo wants every pull request to go through `develop`
 and a linear history made of rebases only (2026-12-13).

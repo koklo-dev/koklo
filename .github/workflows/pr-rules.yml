@@ -1,0 +1,52 @@
+name: PR rules
+
+# Keeps the history linear with `develop` first (KO-021). Branch protection is not available on the current plan,
+# so these checks make up for it: every pull request targets `develop` and contains no merge commit.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  pr-base:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Target develop, never main (except the release pull request)
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          if [ "$BASE_REF" = "main" ]; then
+            case "$HEAD_REF" in
+              release-please--branches--main*)
+                echo "Release pull request: allowed to target main."
+                exit 0
+                ;;
+            esac
+            echo "::error::Pull requests target develop, not main. Change the base branch to develop."
+            echo "main only moves through the Promote workflow (fast-forward) and the release pull request."
+            exit 1
+          fi
+          echo "Base branch $BASE_REF is allowed."
+
+  linear-history:
+    runs-on: ubuntu-latest
+    steps:
+      # Check out the pull request head, not GitHub's synthetic merge commit (refs/pull/N/merge).
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - name: No merge commit in the pull request
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          merges="$(git rev-list --merges "origin/$BASE_REF..HEAD")"
+          if [ -n "$merges" ]; then
+            echo "::error::This pull request contains merge commits. Rebase it instead: git rebase origin/$BASE_REF"
+            echo "$merges" | xargs git log --oneline --no-walk
+            exit 1
+          fi
+          echo "No merge commit since origin/$BASE_REF."

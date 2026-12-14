@@ -27,8 +27,9 @@ the mockups. Each convention is checked by a tool, not by review.
 
 ## Git history
 
-- `develop` is the integration branch (staging); `main` only moves by fast-forward from `develop` and carries the
-  release tags (`vX.Y.Z`).
+- `develop` is the integration branch (staging); `main` only moves by fast-forward from `develop` (Promote
+  workflow) or by merging the release pull request, and carries the release tags (`vX.Y.Z`). After a release,
+  `develop` is put back on top of `main`.
 - History is linear: rebase, never merge commits or squash.
 
 ## Code rules we keep

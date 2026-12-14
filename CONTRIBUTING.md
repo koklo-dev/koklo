@@ -29,12 +29,17 @@ offer, and every version becomes open source (Apache 2.0) three years after it i
 
 - **`develop` is the main branch.** Every pull request starts from `develop` and targets `develop`, which deploys to
   staging on each merge.
-- **`main` is production.** Nobody opens feature pull requests against it. A maintainer promotes `develop` to `main`
-  by fast-forward only, then release-please opens the release pull request on `main`; merging it creates the
-  `vX.Y.Z` tag that deploys to production.
+- **`main` is production.** Nobody opens feature pull requests against it: the `pr-base` check fails, except for the
+  release-please pull request. A maintainer promotes `develop` to `main` with the **Promote** workflow (Actions → Run
+  workflow), which fast-forwards `main` to a `develop` commit and refuses anything else; promotion never goes
+  through a pull request. release-please then opens the release pull request on `main`; merging it creates the
+  `vX.Y.Z` tag that deploys to production, and the same workflow puts `develop` back on top of `main` (a
+  fast-forward, or a rebase of the new `develop` commits). After such a rebase, rebase your open branch on
+  `develop` as usual.
 - **Linear history, rebase only.** Pull requests are merged with "Rebase and merge"; squash and merge commits are
   off. Keep your branch up to date with `git pull --rebase origin develop` (or `git rebase origin/develop`), never by
-  merging `develop` into it. Force-push only your own branch, with `--force-with-lease`.
+  merging `develop` into it: the `linear-history` check fails on any merge commit. Force-push only your own branch,
+  with `--force-with-lease`.
 - One branch per ticket, named `type/topic` (`feat/idea-publish`). Each commit is a meaningful step in Conventional
   Commits; clean up "fix typo" commits with an interactive rebase before review.
 

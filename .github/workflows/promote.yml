@@ -1,0 +1,74 @@
+name: Promote
+
+# Moves main and develop without merge commits (KO-021); the logic lives in .github/scripts/promote.sh.
+#   Run workflow, mode "promote"       fast-forward main to a develop commit (default: develop's head)
+#   push on main (release PR merged)   put develop back on top of main (fast-forward, or rebase of develop's new
+#                                      commits with --force-with-lease)
+#   Run workflow, mode "sync-develop"  the same, by hand
+#
+# Token: pushes made with GITHUB_TOKEN start no other workflow, so main would not start Deploy (release-please)
+# and develop would not deploy to staging. The repository secret RELEASE_TOKEN (fine-grained, Contents: write)
+# is used when present; without it the push still happens with GITHUB_TOKEN, but Deploy must be run by hand.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: promote (fast-forward main to develop) or sync-develop (put develop back on top of main)
+        type: choice
+        options: [promote, sync-develop]
+        default: promote
+      commit:
+        description: develop commit to promote (empty = develop's head)
+        required: false
+
+permissions:
+  contents: write
+
+# One history move at a time; never cancel one halfway.
+concurrency:
+  group: promote
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'promote'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+      - name: Warn without RELEASE_TOKEN
+        env:
+          HAS_RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN != '' }}
+        run: |
+          if [ "$HAS_RELEASE_TOKEN" != "true" ]; then
+            echo "::warning::RELEASE_TOKEN is missing: pushing with GITHUB_TOKEN, run Deploy on main by hand."
+          fi
+      - name: Fast-forward main
+        env:
+          COMMIT: ${{ inputs.commit }}
+        run: .github/scripts/promote.sh promote "$COMMIT"
+
+  sync-develop:
+    if: github.event_name == 'push' || inputs.mode == 'sync-develop'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+      - name: Warn without RELEASE_TOKEN
+        env:
+          HAS_RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN != '' }}
+        run: |
+          if [ "$HAS_RELEASE_TOKEN" != "true" ]; then
+            echo "::warning::RELEASE_TOKEN is missing: pushing with GITHUB_TOKEN, run Deploy on develop by hand."
+          fi
+      - name: Put develop back on top of main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          .github/scripts/promote.sh sync-develop
