@@ -3,7 +3,9 @@ import {
   coreOperationSpecs,
   coreOperationsContract,
   ORGANIZATION_MANAGE_PERMISSION,
+  PROJECT_MANAGE_PERMISSION,
   PROJECT_READ_PERMISSION,
+  PROJECT_WRITE_PERMISSION,
   SELF_PERMISSION,
 } from "../src/core-operations.ts";
 import { operationRoute } from "../src/operations.ts";
@@ -21,8 +23,17 @@ describe("core operations (KO-011)", () => {
     );
   });
 
-  it("are personal operations, except the organization's defaults and a project's log", () => {
-    const { organizationSetDefaults, activityList, ...personal } = coreOperationSpecs;
+  it("are personal operations, except the organization's defaults, projects and what a project holds", () => {
+    const {
+      organizationSetDefaults,
+      activityList,
+      projectsCreate,
+      syncStatus,
+      syncRetry,
+      conflictsList,
+      conflictsResolve,
+      ...personal
+    } = coreOperationSpecs;
     for (const spec of Object.values(personal)) {
       expect(spec.permission).toBe(SELF_PERMISSION);
     }
@@ -30,6 +41,21 @@ describe("core operations (KO-011)", () => {
     // Whoever may read the project reads its log (KO-024).
     expect(activityList.permission).toBe(PROJECT_READ_PERMISSION);
     expect(activityList.effect).toBe("read");
+    // KO-019: reading a project's sync and conflicts follows `project.read`, acting on them `project.write`.
+    expect([syncStatus.permission, conflictsList.permission]).toEqual([
+      PROJECT_READ_PERMISSION,
+      PROJECT_READ_PERMISSION,
+    ]);
+    expect([syncRetry.permission, conflictsResolve.permission]).toEqual([
+      PROJECT_WRITE_PERMISSION,
+      PROJECT_WRITE_PERMISSION,
+    ]);
+    expect(projectsCreate.permission).toBe(PROJECT_MANAGE_PERMISSION);
+  });
+
+  it("take no argument for who is signed in and the project list", () => {
+    expect(coreOperationSpecs.meGet.input.parse(undefined)).toEqual({});
+    expect(coreOperationSpecs.projectsList.input.parse(undefined)).toEqual({});
   });
 
   it("refuses a time zone that does not exist (KO-022)", () => {
