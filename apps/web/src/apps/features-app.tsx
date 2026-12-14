@@ -1,4 +1,5 @@
 import type { Entity } from "@koklo/contract";
+import { operationErrorOf } from "@koklo/contract/client";
 import { ORPCError } from "@orpc/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
@@ -32,7 +33,7 @@ const STATUSES: Record<Feature["statut"], WebMessageKey> = {
 export function FeaturesApp({ projectId }: { projectId: string }) {
   const m = useMessages();
   const input = { projectId, kind: "feature" };
-  const { data, isPending } = useQuery(orpc.spec.list.queryOptions({ input }));
+  const { data, isPending } = useQuery(orpc.functional.listEntities.queryOptions({ input }));
   const [selected, setSelected] = useState<string | undefined>();
   const items = data?.items ?? [];
   const current = items.find((item) => item.key === selected) ?? items[0];
@@ -90,11 +91,13 @@ function NewFeature({
   const m = useMessages();
   const queryClient = useQueryClient();
   const create = useMutation(
-    orpc.spec.create.mutationOptions({
+    orpc.functional.createEntity.mutationOptions({
       onSuccess: (result) => {
         onCreated(result.key);
         void queryClient.invalidateQueries({
-          queryKey: orpc.spec.list.queryKey({ input: { projectId, kind: "feature" } }),
+          queryKey: orpc.functional.listEntities.queryKey({
+            input: { projectId, kind: "feature" },
+          }),
         });
       },
     }),
@@ -137,7 +140,7 @@ function FeatureSheet({ projectId, entity }: { projectId: string; entity: Entity
   const m = useMessages();
   const errorText = useErrorText();
   const queryClient = useQueryClient();
-  const listKey = orpc.spec.list.queryKey({ input: { projectId, kind: "feature" } });
+  const listKey = orpc.functional.listEntities.queryKey({ input: { projectId, kind: "feature" } });
   const [draft, setDraft] = useState<Feature>(entity.data as Feature);
   const [version, setVersion] = useState(entity.version);
   const [dirty, setDirty] = useState(false);
@@ -168,7 +171,7 @@ function FeatureSheet({ projectId, entity }: { projectId: string; entity: Entity
             : old,
       );
       try {
-        const result = await client.spec.update({
+        const result = await client.functional.updateEntity({
           projectId,
           kind: "feature",
           key: value.id,
@@ -178,10 +181,23 @@ function FeatureSheet({ projectId, entity }: { projectId: string; entity: Entity
         setVersion(result.version);
         setDirty(false);
       } catch (cause) {
-        if (cause instanceof ORPCError && cause.code === "VERSION_CONFLICT") {
-          const data = cause.data as { version: number; data: Feature | null };
-          setClash({ theirs: data.data, version: data.version, mine: value });
-        } else if (cause instanceof ORPCError) {
+        if (operationErrorOf(cause)?.key === "kit.error.editedMeanwhile") {
+          // Someone else saved meanwhile: the sheet shows their version next to ours.
+          const fresh = await queryClient.fetchQuery({
+            ...orpc.functional.listEntities.queryOptions({
+              input: { projectId, kind: "feature" },
+            }),
+            staleTime: 0,
+          });
+          const theirs = fresh.items.find((item) => item.key === value.id);
+          setClash({
+            theirs: (theirs?.data as Feature | undefined) ?? null,
+            version: theirs?.version ?? baseVersion,
+            mine: value,
+          });
+          return;
+        }
+        if (cause instanceof ORPCError) {
           setError(errorText(cause));
         } else {
           setError(m["web.features.saveFailed"]());

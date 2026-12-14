@@ -1,4 +1,4 @@
-import type { Contract, CoreOperationsContract } from "@koklo/contract";
+import type { PlatformContract } from "@koklo/contract";
 import { newRequestId, REQUEST_ID_HEADER, TIME_ZONE_HEADER, tagRequestId } from "@koklo/kit";
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
@@ -55,9 +55,9 @@ const link = new RPCLink({
 });
 
 /**
- * The hand-written routes (until KO-019 ports them) and the core's operations (the bell, search ⌘K), both under
- * `/rpc`. Modules' operations get their typed client from `@koklo/contract/client`.
+ * The core's operations (who is signed in, projects, sync, the bell, search ⌘K) and the temporary modules' (the
+ * Functional app's spec items, the organization's settings, KO-019), all under `/rpc`. Modules' operations get their
+ * typed client from `@koklo/contract/client`.
  */
-export const client: ContractRouterClient<Contract & CoreOperationsContract> =
-  createORPCClient(link);
+export const client: ContractRouterClient<PlatformContract> = createORPCClient(link);
 export const orpc = createTanstackQueryUtils(client);
