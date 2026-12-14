@@ -116,6 +116,8 @@ export interface ShellSearchItem {
   readonly id: string;
   readonly title: string;
   readonly detail?: string | null;
+  /** What the result is, as a Material Symbols icon on its app's tile ("description"); the app's icon otherwise. */
+  readonly icon?: string | null;
   readonly app: string;
   readonly path?: string;
 }

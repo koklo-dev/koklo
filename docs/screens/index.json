@@ -640,14 +640,22 @@
           "status": "compared"
         },
         {
-          "name": "search palette",
+          "name": "search field",
           "x": 390,
           "y": 120,
           "width": 660,
-          "height": 532,
+          "height": 60,
+          "status": "compared"
+        },
+        {
+          "name": "search results",
+          "x": 390,
+          "y": 180,
+          "width": 660,
+          "height": 472,
           "status": "drift",
           "ticket": "follow-up",
-          "reason": "results have no second line (where the item sits), apps matching the query are not listed first, and Ask Koklo shows the k tile where the board shows a sparkle icon; the demo search source only returns one ticket"
+          "reason": "for a query that names no app, the board still suggests Tickets and Versions with their stage line (the stage lines come with KO-107; which apps to suggest is to decide), and puts every module's results in one group, Dans le projet, with where each one sits; the shell lists matching apps only and titles each module's group, and the demo source returns one ticket"
         }
       ]
     },

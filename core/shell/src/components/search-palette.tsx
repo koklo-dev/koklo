@@ -35,8 +35,10 @@ function useModuleResults(search: ShellSearch | undefined, query: string) {
 
 function OptionTile({ option }: { option: SearchOption }) {
   const { m } = useShellInternals();
-  if (option.kind === "koklo") return <KokloTile size={30} letter={m["shell.brand.mark"]()} />;
-  return <ModuleTile color={option.entry.module.color} icon={option.entry.app.icon} size={30} />;
+  if (option.kind === "koklo")
+    return <KokloTile size={30} letter={m["shell.brand.mark"]()} icon="auto_awesome" />;
+  const icon = (option.kind === "item" ? option.icon : null) ?? option.entry.app.icon;
+  return <ModuleTile color={option.entry.module.color} icon={icon} size={30} iconSize={16} />;
 }
 
 export interface SearchPaletteProps {
@@ -173,6 +175,11 @@ export function SearchPalette(props: SearchPaletteProps) {
                     </span>
                     {option.kind === "item" && option.detail ? (
                       <span className="ko-shell-search__detail">{option.detail}</span>
+                    ) : null}
+                    {option.kind === "koklo" ? (
+                      <span className="ko-shell-search__detail">
+                        {m["shell.search.askKokloDetail"]()}
+                      </span>
                     ) : null}
                   </span>
                   {selected ? (

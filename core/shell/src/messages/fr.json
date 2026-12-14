@@ -29,6 +29,7 @@
   "shell.search.results": "Résultats",
   "shell.search.apps": "Apps",
   "shell.search.askKoklo": "Demander à Koklo : « {query} »",
+  "shell.search.askKokloDetail": "Koklo cherche aussi dans les conversations et le code",
   "shell.search.hintMove": "↑ ↓ pour choisir",
   "shell.search.hintOpen": "↵ pour ouvrir",
   "shell.search.hintKoklo": "Koklo répond si rien ne correspond",

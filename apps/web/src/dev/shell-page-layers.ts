@@ -117,7 +117,16 @@ const demoArrival = (m: WebMessages): ShellNotification => ({
 const demoSearch: ShellSearch = async (query) => [
   {
     module: "tickets",
-    items: [{ id: "TK-110", title: `TK-110 · ${query}`, detail: null, app: "tickets", path: "/" }],
+    items: [
+      {
+        id: "TK-110",
+        title: `TK-110 · ${query}`,
+        detail: null,
+        icon: "confirmation_number",
+        app: "tickets",
+        path: "/",
+      },
+    ],
   },
 ];
 

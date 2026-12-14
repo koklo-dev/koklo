@@ -1167,6 +1167,13 @@ button.ko-shell-crumb:hover {
 }
 
 /* Search ⌘K (FinRecherche). */
+.ko-shell-search {
+  box-shadow:
+    0 0 0 1px light-dark(transparent, rgb(255 255 255 / 5%)),
+    0 2px 4px light-dark(rgb(40 30 90 / 8%), transparent),
+    0 30px 80px light-dark(rgb(40 30 90 / 28%), rgb(0 0 0 / 60%));
+}
+
 .ko-shell-search__field {
   display: flex;
   align-items: center;
@@ -1188,6 +1195,7 @@ button.ko-shell-crumb:hover {
   color: var(--ko-text);
   font: inherit;
   font-size: 17px;
+  line-height: normal;
 }
 
 .ko-shell-search__input::placeholder {

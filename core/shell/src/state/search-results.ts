@@ -14,6 +14,7 @@ export type SearchOption =
       readonly entry: DesktopApp;
       readonly title: string;
       readonly detail: string | null;
+      readonly icon: string | null;
       readonly path: string;
     }
   | { readonly kind: "koklo"; readonly id: string; readonly query: string };
@@ -74,6 +75,7 @@ export function searchSections(input: SearchSectionsInput): SearchSection[] {
           entry,
           title: item.title,
           detail: item.detail ?? null,
+          icon: item.icon ?? null,
           path: item.path ?? "/",
         },
       ];
