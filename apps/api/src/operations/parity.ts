@@ -1,0 +1,154 @@
+import { operationRoute } from "@koklo/contract/operations";
+import { isLazy, isProcedure } from "@orpc/server";
+
+/**
+ * Parity of the three doors (ADR 0005, KO-005): the operations, the screen's oRPC routes, the MCP tools and the Koklo
+ * agent's tools must form the same set, and nothing in `apps/api` may serve an action that is not an operation. CI runs
+ * this check on the real app (`test/parity.test.ts`); every problem names the route or tool at fault.
+ */
+
+/**
+ * The hand-written oRPC routes of `router.ts`, served until KO-019 ports them to operations and deletes the file. This
+ * list only shrinks: a route ported to an operation leaves it (the check fails while it stays listed), and no route
+ * joins it. Anything new is an operation.
+ */
+export const LEGACY_RPC_ROUTES: readonly string[] = [
+  "/rpc/me/get",
+  "/rpc/settings/llm/list",
+  "/rpc/settings/llm/set",
+  "/rpc/settings/llm/remove",
+  "/rpc/github/status",
+  "/rpc/github/installUrl",
+  "/rpc/github/repos",
+  "/rpc/projects/list",
+  "/rpc/projects/create",
+  "/rpc/spec/list",
+  "/rpc/spec/create",
+  "/rpc/spec/update",
+  "/rpc/spec/delete",
+  "/rpc/sync/status",
+  "/rpc/sync/retry",
+  "/rpc/conflicts/list",
+  "/rpc/conflicts/resolve",
+];
+
+/**
+ * The HTTP routes of `apps/api` that are not actions, so not operations: the doors themselves, the sign-in handshake,
+ * streams and callbacks from outside. Each says why. An action someone could take in Koklo never belongs here.
+ */
+export const HTTP_ROUTES_OUTSIDE_OPERATIONS: Readonly<Record<string, string>> = {
+  "GET /health": "Liveness probe of the deployment.",
+  "GET /api/auth/*": "Better Auth's sign-in handshake: there is no person yet.",
+  "POST /api/auth/*": "Better Auth's sign-in handshake: there is no person yet.",
+  "GET /api/dev/sign-in/:person": "Development only (KO-016): signs a demo person in.",
+  "GET /api/config": "What the sign-in screen offers, read before anyone is signed in.",
+  "GET /api/github/callback": "GitHub sends the browser back here after installing the app.",
+  "ALL /mcp": "The MCP door itself: one tool per operation (KO-004).",
+  "ALL /rpc/*":
+    "The screen door itself: one route per operation, plus the legacy routes above (KO-019).",
+  "GET /events": "The real-time stream of changes (server-sent events), not an action.",
+  "POST /webhooks/github": "GitHub's signed webhooks, not a person's action.",
+};
+
+/** What each door serves, read from the running app's wiring. */
+export interface DoorInventory {
+  /** Operation ids of the registry, e.g. `example.seal`. */
+  readonly operations: readonly string[];
+  /** Every oRPC route served under `/rpc`, generated or hand-written, e.g. `/rpc/example/seal`. */
+  readonly rpcRoutes: readonly string[];
+  /** MCP tool names, e.g. `example_seal`. */
+  readonly mcpTools: readonly string[];
+  /** The Koklo agent's tool names. */
+  readonly agentTools: readonly string[];
+  /** The HTTP routes of the app, `METHOD /path`, e.g. `GET /health`. */
+  readonly httpRoutes: readonly string[];
+}
+
+export interface ParityAllowlists {
+  readonly legacyRpcRoutes: readonly string[];
+  readonly httpRoutes: readonly string[];
+}
+
+const DEFAULT_ALLOWLISTS: ParityAllowlists = {
+  legacyRpcRoutes: LEGACY_RPC_ROUTES,
+  httpRoutes: Object.keys(HTTP_ROUTES_OUTSIDE_OPERATIONS),
+};
+
+/** `tickets.move` → `/rpc/tickets/move`. */
+export const routeOfOperation = (id: string) => {
+  const { module, name } = operationRoute(id);
+  return `/rpc/${module}/${name}`;
+};
+/** `tickets.move` → `tickets_move`, on MCP and for the Koklo agent alike. */
+export const toolOfOperation = (id: string) => id.replaceAll(".", "_");
+
+/** Every procedure of an oRPC router, as its route under `prefix`. */
+export function rpcRoutesOf(router: unknown, prefix = "/rpc"): string[] {
+  if (isProcedure(router)) return [prefix];
+  if (isLazy(router)) {
+    throw new Error(`Lazy router at ${prefix}: the parity check cannot list its routes.`);
+  }
+  if (typeof router !== "object" || router === null) return [];
+  return Object.entries(router).flatMap(([key, child]) => rpcRoutesOf(child, `${prefix}/${key}`));
+}
+
+/** The routes of a Hono app, `METHOD /path`, each once. */
+export function httpRoutesOf(app: {
+  readonly routes: readonly { method: string; path: string }[];
+}): string[] {
+  return [...new Set(app.routes.map(({ method, path }) => `${method} ${path}`))];
+}
+
+/**
+ * Everything that breaks parity, one sentence each, naming the route or the tool at fault. Empty when the doors serve
+ * the same set and nothing is hand-written outside the allowlists.
+ */
+export function parityProblems(
+  inventory: DoorInventory,
+  allow: ParityAllowlists = DEFAULT_ALLOWLISTS,
+): string[] {
+  const problems: string[] = [];
+  const rpc = new Set(inventory.rpcRoutes);
+  const mcp = new Set(inventory.mcpTools);
+  const agent = new Set(inventory.agentTools);
+  for (const id of inventory.operations) {
+    const route = routeOfOperation(id);
+    const tool = toolOfOperation(id);
+    if (!rpc.has(route)) problems.push(`Operation ${id} has no oRPC route ${route}.`);
+    if (!mcp.has(tool)) problems.push(`Operation ${id} has no MCP tool ${tool}.`);
+    if (!agent.has(tool)) problems.push(`Operation ${id} has no Koklo agent tool ${tool}.`);
+  }
+  const routes = new Set(inventory.operations.map(routeOfOperation));
+  const tools = new Set(inventory.operations.map(toolOfOperation));
+  const legacy = new Set(allow.legacyRpcRoutes);
+  for (const route of inventory.rpcRoutes) {
+    if (!routes.has(route) && !legacy.has(route)) {
+      problems.push(`Route ${route} is written by hand in apps/api without an operation.`);
+    }
+  }
+  for (const route of allow.legacyRpcRoutes) {
+    if (!rpc.has(route)) {
+      problems.push(`Legacy route ${route} is no longer served: remove it from LEGACY_RPC_ROUTES.`);
+    } else if (routes.has(route)) {
+      problems.push(`Legacy route ${route} is now an operation: remove it from LEGACY_RPC_ROUTES.`);
+    }
+  }
+  for (const tool of inventory.mcpTools) {
+    if (!tools.has(tool)) problems.push(`MCP tool ${tool} is not an operation.`);
+  }
+  for (const tool of inventory.agentTools) {
+    if (!tools.has(tool)) problems.push(`Koklo agent tool ${tool} is not an operation.`);
+  }
+  const http = new Set(allow.httpRoutes);
+  for (const route of inventory.httpRoutes) {
+    if (!http.has(route)) {
+      problems.push(`Route ${route} is written by hand in apps/api without an operation.`);
+    }
+  }
+  for (const route of allow.httpRoutes) {
+    if (!inventory.httpRoutes.includes(route)) {
+      problems.push(`Route ${route} is no longer served: remove it from the allowlist.`);
+    }
+  }
+  return problems;
+}

@@ -1,0 +1,162 @@
+import type { Database } from "@koklo/db";
+import { example, exampleMessages } from "@koklo/example";
+import type { ValidatedModules } from "@koklo/kit";
+import { os } from "@orpc/server";
+import { describe, expect, it } from "vitest";
+import { type AppOptions, createApp, operationDoorsOf } from "../src/app.ts";
+import type { ApiDeps } from "../src/deps.ts";
+import { mcpToolsOf } from "../src/mcp/server.ts";
+import { loadModules } from "../src/modules.ts";
+import {
+  type DoorInventory,
+  HTTP_ROUTES_OUTSIDE_OPERATIONS,
+  httpRoutesOf,
+  LEGACY_RPC_ROUTES,
+  parityProblems,
+  rpcRoutesOf,
+} from "../src/operations/parity.ts";
+import { HAND_WRITTEN_ROUTES } from "../src/operations/registry.ts";
+import { router as legacyRouter } from "../src/router.ts";
+
+/**
+ * Parity of the three doors (ADR 0005, KO-005), on the app's real wiring. Building the app touches no database, so
+ * this runs in CI without Postgres.
+ */
+
+const deps = {
+  db: {} as Database,
+  hub: { subscribe: () => () => undefined },
+  actorOf: async () => undefined,
+  gitMode: "local",
+  cipher: null,
+  github: undefined,
+  webhookSecret: undefined,
+  requestSync: async () => true,
+} as unknown as ApiDeps;
+
+function optionsWith(modules?: ValidatedModules): AppOptions {
+  return {
+    authHandler: async () => new Response(null, { status: 204 }),
+    authSecret: "unused",
+    publicUrl: "http://koklo.test",
+    loginMethods: { github: false, magicLink: true },
+    devSignIn: async () => undefined,
+    ...(modules ? { modules, messages: [exampleMessages] } : {}),
+  };
+}
+
+const anyone = { userId: "parity", organizationId: "parity", locale: "en" };
+
+/** What each door of an app built with these options serves. */
+function inventoryOf(options: AppOptions): DoorInventory {
+  const doors = operationDoorsOf(deps, options);
+  return {
+    operations: doors.registry.operations.map((entry) => entry.operation.id),
+    rpcRoutes: [...rpcRoutesOf(doors.router), ...rpcRoutesOf(legacyRouter)],
+    mcpTools: mcpToolsOf(doors.registry).map((tool) => tool.name),
+    agentTools: Object.keys(doors.agentTools(anyone)),
+    httpRoutes: httpRoutesOf(createApp(deps, options)),
+  };
+}
+
+describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-005)", () => {
+  it.each([
+    ["the installed modules", undefined],
+    ["the example module", loadModules([example])],
+  ])("serves the same set on every door with %s", (_, modules) => {
+    const inventory = inventoryOf(optionsWith(modules));
+    expect(parityProblems(inventory)).toEqual([]);
+    const tools = inventory.operations.map((id) => id.replaceAll(".", "_"));
+    expect([...inventory.mcpTools].sort()).toEqual([...tools].sort());
+    expect([...inventory.agentTools].sort()).toEqual([...tools].sort());
+  });
+
+  it("covers the example module's operations and the platform's own (agent tokens, the bell, search ⌘K)", () => {
+    const inventory = inventoryOf(optionsWith(loadModules([example])));
+    const covered = [
+      "example.hello",
+      "example.wave",
+      "example.seal",
+      "agents.createToken",
+      "notifications.list",
+      "notifications.markRead",
+      "notifications.markAllRead",
+      "search.query",
+    ];
+    expect(inventory.operations).toEqual(expect.arrayContaining(covered));
+    for (const id of covered) {
+      const tool = id.replaceAll(".", "_");
+      expect(inventory.rpcRoutes, id).toContain(`/rpc/${id.replace(".", "/")}`);
+      expect(inventory.mcpTools, id).toContain(tool);
+      expect(inventory.agentTools, id).toContain(tool);
+    }
+  });
+
+  it("fails and names a route added by hand in apps/api without an operation", () => {
+    const options = optionsWith(loadModules([example]));
+    const app = createApp(deps, options);
+    app.post("/api/tickets/move", (c) => c.json({ moved: true }));
+    const inventory = { ...inventoryOf(options), httpRoutes: httpRoutesOf(app) };
+
+    expect(parityProblems(inventory)).toEqual([
+      "Route POST /api/tickets/move is written by hand in apps/api without an operation.",
+    ]);
+  });
+
+  it("fails and names an oRPC procedure added by hand next to the legacy routes", () => {
+    const handWritten = {
+      ...legacyRouter,
+      tickets: { move: os.handler(() => ({ moved: true })) },
+    };
+    const inventory = {
+      ...inventoryOf(optionsWith(loadModules([example]))),
+      rpcRoutes: rpcRoutesOf(handWritten),
+    };
+    const problems = parityProblems(inventory);
+
+    expect(problems).toContain(
+      "Route /rpc/tickets/move is written by hand in apps/api without an operation.",
+    );
+  });
+
+  it("names what a door is missing, and a tool that is not an operation", () => {
+    const inventory = inventoryOf(optionsWith(loadModules([example])));
+    const problems = parityProblems({
+      ...inventory,
+      rpcRoutes: inventory.rpcRoutes.filter((route) => route !== "/rpc/example/wave"),
+      mcpTools: inventory.mcpTools.filter((tool) => tool !== "example_seal"),
+      agentTools: [...inventory.agentTools.filter((tool) => tool !== "example_hello"), "shell_run"],
+    });
+
+    expect(problems).toEqual([
+      "Operation example.hello has no Koklo agent tool example_hello.",
+      "Operation example.wave has no oRPC route /rpc/example/wave.",
+      "Operation example.seal has no MCP tool example_seal.",
+      "Koklo agent tool shell_run is not an operation.",
+    ]);
+  });
+
+  it("keeps the legacy allowlist shrinking: a route ported or deleted must leave it (KO-019)", () => {
+    const inventory = inventoryOf(optionsWith());
+    const withoutMe = inventory.rpcRoutes.filter((route) => route !== "/rpc/me/get");
+
+    expect(parityProblems({ ...inventory, rpcRoutes: withoutMe })).toEqual([
+      "Legacy route /rpc/me/get is no longer served: remove it from LEGACY_RPC_ROUTES.",
+    ]);
+    expect(
+      parityProblems({ ...inventory, operations: [...inventory.operations, "me.get"] }),
+    ).toEqual(
+      expect.arrayContaining([
+        "Legacy route /rpc/me/get is now an operation: remove it from LEGACY_RPC_ROUTES.",
+      ]),
+    );
+  });
+
+  it("lists every legacy route under a top-level name reserved for KO-019, and explains each HTTP exception", () => {
+    const tops = new Set(LEGACY_RPC_ROUTES.map((route) => route.split("/")[2]));
+    expect([...tops].sort()).toEqual([...HAND_WRITTEN_ROUTES].sort());
+    for (const reason of Object.values(HTTP_ROUTES_OUTSIDE_OPERATIONS)) {
+      expect(reason.length).toBeGreaterThan(10);
+    }
+  });
+});
