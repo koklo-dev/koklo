@@ -233,7 +233,49 @@ key and its parameters, never the rendered sentence (KO-024). Kit errors carry a
 **Adding a language** is one more `src/messages/<locale>.json` per package and the locale in each
 `project.inlang/settings.json` and in `LOCALES` (`core/kit/src/i18n.ts`); the parity test lists every missing key.
 
-## 6. Check
+## 6. Demo data
+
+`pnpm seed` resets the database, builds the demo world (Atelier Lumière, its people, Salon Lumière's Client space
+and the "Portail de réservation" project), then runs each module's seed, in dependency order. Declare yours in
+`src/seed.ts` and give it to the manifest (`seed: notesSeed`):
+
+```ts
+import { defineSeed } from "@koklo/kit";
+
+export const notesSeed = defineSeed({
+  // The module's rows in every state but `empty`.
+  async run({ db, world }) {
+    await db.insert(notesItems, {
+      projectId: world.project.id,
+      text: "Rappeler la veille du rendez-vous",
+      authorId: world.people.lea.id,
+    });
+  },
+  // Named states, `<module>-<kebab-name>`: each reproduces one board (`pnpm seed --state notes-pinned`).
+  states: [
+    {
+      name: "notes-pinned",
+      summary: "Léa pinned the reminder note (FinNotes).",
+      async run({ db }) {
+        await db.update(notesItems, { text: "Rappeler la veille du rendez-vous" }, { pinnedOn: "2026-12-14" });
+      },
+    },
+  ],
+});
+```
+
+- `world` gives fixed ids: `organizationId`, `people.awa` (owner), `moussa` and `karim` (developers), `lea`
+  (designer), `marie` (client), `spaces.product`, `spaces.client` and `project`. The same seed gives the same data.
+- `db` is the Kit's database, scoped to Atelier Lumière; rows land in the Product space unless they name
+  `spaceId: world.spaces.client`.
+- A state starts from `default` (every module's `run`), or from another state with `extends: "idea-published"`; it
+  adds only what its board shows. Startup refuses a state whose name does not start with the module id, a name used
+  twice, and an unknown or circular `extends`.
+- Text written by the AI comes from the simulated AI's recorded answers (`KOKLO_LLM=fake`, `@koklo/llm/testing`):
+  add the module's own with `new SimulatedLlm({ notes_summary: { text: "…" } })`.
+- Everything runs in one transaction: a failing seed leaves the database as it was.
+
+## 7. Check
 
 ```bash
 pnpm build && pnpm typecheck && pnpm lint && pnpm test

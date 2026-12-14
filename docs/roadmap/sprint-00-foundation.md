@@ -420,7 +420,7 @@ to another.
 
 ### KO-016 · Run Koklo with demo data and a simulated AI
 
-**Module** `core/db`, `core/llm` · **Size** M · **Status** To do · **Depends on** KO-008
+**Module** `core/db`, `core/llm` · **Size** M · **Status** In review · **Depends on** KO-008
 
 **Why**: contribute without a GitHub account or an AI key, and reproduce the boards' states exactly.
 

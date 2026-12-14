@@ -23,24 +23,57 @@ Window ──change + version──▶ API (Hono) ──transaction──▶ Pos
 
 ## Getting started
 
-Requirements: Node 22.18 or later, pnpm 10, Postgres 16 (or Docker), git.
+Requirements: Node 22.18 or later, pnpm 10, Docker (or your own Postgres 16), git. No GitHub account and no AI key
+are needed.
 
 ```bash
-docker compose up -d postgres
-cp .env.example .env
+docker compose up -d   # Postgres on localhost:5432
 pnpm install
-pnpm build
-set -a; . ./.env; set +a
-pnpm --filter @koklo/api dev      # API on :4000
-pnpm --filter @koklo/worker dev   # sync worker
-pnpm --filter @koklo/web dev      # screen on :5173
+pnpm seed              # demo data: Atelier Lumière and its booking project
+pnpm dev               # API on :4000, sync worker, screen on http://localhost:5173
 ```
 
-With `GIT_MODE=local`, each project is synced with a bare git repository under `.koklo/git/`: no GitHub App needed to
-contribute. Clone that repository, push a change to it, then click "Réessayer" in the sync indicator: it is imported.
+Then open <http://localhost:5173/api/dev/sign-in/awa>: you are Awa Diallo, owner of Atelier Lumière, on her desktop.
+`pnpm seed` prints the same link for every demo person:
 
-In development, sign in with any address: the sign-in link is printed in the API terminal. The first visit creates
-your organization, then your first project.
+| Person | Role | Sign in |
+| --- | --- | --- |
+| Awa Diallo | owner of Atelier Lumière | `/api/dev/sign-in/awa` |
+| Moussa Keita | developer | `/api/dev/sign-in/moussa` |
+| Karim Haddad | developer | `/api/dev/sign-in/karim` |
+| Léa Martin | designer | `/api/dev/sign-in/lea` |
+| Marie Lefèvre | client, Salon Lumière | `/api/dev/sign-in/marie` |
+
+The project "Portail de réservation" (a hair salon booking portal) belongs to the Product space and is shared with
+Salon Lumière's Client space, so Marie sees it too.
+
+**Settings.** `pnpm dev` and `pnpm seed` read the committed development defaults in [`dev.env`](dev.env), then a
+`.env` file if you create one (copy [`.env.example`](.env.example)); a variable set in `.env` wins over `dev.env`.
+The shipped image reads neither.
+
+- `GIT_MODE=local`: each project is synced with a bare git repository under `apps/worker/.koklo/git/`, no GitHub App
+  needed. Clone that repository, push a change to it, then click "Réessayer" in the sync indicator: it is imported.
+- `KOKLO_LLM=fake`: the simulated AI answers with recorded replies (`@koklo/llm/testing`), with no key and no network.
+  Remove it to use the organization's own AI keys.
+- `KOKLO_DEV_SIGN_IN=1`: the `/api/dev/sign-in/<person>` links above. They exist only in development: with this flag
+  and `NODE_ENV=production` or an `APP_ENV` other than `development`, the API refuses to start.
+
+Any other address can still sign in: in development, the sign-in link is printed in the API terminal. The first
+visit of a new account creates its organization, then its first project.
+
+### Demo data and board states
+
+`pnpm seed` empties the database, then builds the demo world: it is safe to run again at any time and refuses to
+run in production. Named states reproduce the boards of the mockups (used by the screen comparison, KO-014):
+
+```bash
+pnpm seed --list            # every known state
+pnpm seed --state empty     # no data at all: the first-visit screens
+pnpm seed --state default   # the demo world and every module's demo rows (the default)
+```
+
+Each module adds its demo rows and its own states (`idea-published`…) with `defineSeed`: see
+[Create a module](docs/guides/create-a-module.md#6-demo-data).
 
 ### Accounts, organizations, GitHub
 
