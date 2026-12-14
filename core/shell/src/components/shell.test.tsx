@@ -266,7 +266,7 @@ describe("full screen: bars hide in the edges (KO-010)", () => {
     expect(top().dataset.state).toBe("hidden");
   });
 
-  it("brings the dock back when keyboard focus reaches it, and keeps it while a panel is open", () => {
+  it("brings the dock back when keyboard focus reaches it, and lets bars come and go beside Koklo", () => {
     renderShell({ windows: { w: "idea" }, storage: fullScreenStorage() });
     const koklo = within(dock()).getByRole("button", { name: "Koklo" });
     act(() => koklo.focus());
@@ -276,12 +276,35 @@ describe("full screen: bars hide in the edges (KO-010)", () => {
     act(() => (document.activeElement as HTMLElement).blur());
     pointerAt(window.innerHeight / 2);
     act(() => vi.advanceTimersByTime(HIDE_DELAY * 2));
-    expect(dock().dataset.state).toBe("shown");
+    // FinPleinEcranKoklo: Koklo stays open while the dock goes back and the left bar comes out.
+    expect(dock().dataset.state).toBe("hidden");
+    pointerAt(window.innerHeight / 2, 2);
+    act(() => vi.advanceTimersByTime(HIDE_DELAY * 2));
+    expect(screen.getByRole("navigation", { name: "In Idea" }).dataset.state).toBe("shown");
+    expect(screen.getByRole("complementary", { name: "Koklo" })).toBeTruthy();
+  });
+
+  it("keeps the bars while a popover is open", async () => {
+    renderShell({
+      windows: { w: "idea" },
+      storage: fullScreenStorage(),
+      notifications: {
+        items: [],
+        unread: 0,
+        onRead: vi.fn(),
+        onMarkAllRead: vi.fn(),
+      },
+    });
     pointerAt(2);
-    expect(
+    act(() => vi.advanceTimersByTime(HIDE_DELAY * 2));
+    const top = () =>
       (screen.getByRole("navigation", { name: "Where you are" }).closest("header") as HTMLElement)
-        .dataset.state,
-    ).toBe("hidden");
+        .dataset.state;
+    expect(top()).toBe("shown");
+    fireEvent.click(screen.getByRole("button", { name: /^Notifications/ }));
+    pointerAt(window.innerHeight / 2);
+    act(() => vi.advanceTimersByTime(HIDE_DELAY * 2));
+    expect(top()).toBe("shown");
   });
 });
 

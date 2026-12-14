@@ -251,7 +251,7 @@
       "demoState": "versions-full-screen-koklo",
       "seedState": "default",
       "status": "pending",
-      "reason": "Koklo's panel in full screen is built by KO-206; the comparison is reported until then",
+      "reason": "Koklo's conversation in the panel is built by KO-206; the panel's place and the bars around it match, and the comparison is reported until then",
       "ticket": "KO-206",
       "tolerance": 0.01,
       "regions": [
@@ -261,9 +261,7 @@
           "y": 0,
           "width": 1440,
           "height": 65,
-          "status": "drift",
-          "ticket": "follow-up",
-          "reason": "no fourth, purple Koklo light; the section shown is the app's first one (Toutes les versions) where the board shows v0.1.0"
+          "status": "compared"
         },
         {
           "name": "Koklo panel",
@@ -273,7 +271,7 @@
           "height": 835,
           "status": "pending",
           "ticket": "KO-206",
-          "reason": "Koklo's panel is a placeholder: on the board it floats on the right (x 1040) with the left bar revealed; here it sits on the left and the bars stay frozen"
+          "reason": "the panel stands on the right with the left bar out, as on the board; its conversation (messages, suggestions, the field to write to Koklo) and the Versions screen behind it come with KO-206 and sprint 6"
         }
       ]
     },

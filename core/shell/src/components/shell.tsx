@@ -101,7 +101,13 @@ function useShellState(props: ShellProps) {
   const windowShown = windows.state.order.some(
     (key) => catalog.find(key) !== undefined && !windows.placement(key).minimized,
   );
-  const reveal = useBarReveal({ active: fullScreen, frozen: panel !== null, direction });
+  // Popovers and search freeze the bars; Koklo's side panel does not, so a bar can come back beside it
+  // (FinPleinEcranKoklo).
+  const reveal = useBarReveal({
+    active: fullScreen,
+    frozen: panel !== null && panel !== "koklo",
+    direction,
+  });
   const pathOf = (key: string) => {
     const entry = catalog.find(key);
     return paths[key] ?? (entry ? startPath(entry.app) : "/");

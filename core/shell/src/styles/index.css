@@ -628,11 +628,12 @@ button.ko-shell-crumb:hover {
 }
 
 /* Panels opened over the desktop. */
+/* Koklo's panel stands on the end side, between the bars, or nearer the edges in full screen (FinPleinEcranKoklo). */
 .ko-shell-panel {
   position: absolute;
   z-index: 60;
   inset-block: 76px 100px;
-  inset-inline-start: 20px;
+  inset-inline-end: 20px;
   inline-size: 380px;
   display: flex;
   flex-direction: column;
@@ -642,6 +643,10 @@ button.ko-shell-crumb:hover {
   border: 1px solid var(--ko-surface-edge);
   box-shadow: var(--ko-shadow-float);
   animation: ko-shell-in var(--ko-duration-slow) var(--ko-ease) both;
+}
+
+.ko-shell.is-full-screen .ko-shell-panel {
+  inset-block: 16px 76px;
 }
 
 .ko-shell-koklo__head {
