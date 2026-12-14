@@ -98,6 +98,16 @@ export {
   runOperation,
   runParsedOperation,
 } from "./operation.ts";
+export type { SearchDefinition, SearchInput, SearchOutput, SearchResult } from "./search.ts";
+export {
+  defineSearch,
+  SEARCH_LIMIT,
+  SEARCH_OPERATION_NAME,
+  searchInput,
+  searchOperationOf,
+  searchOutput,
+  searchResult,
+} from "./search.ts";
 export type {
   DemoPerson,
   DemoPersonKey,
