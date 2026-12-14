@@ -1,0 +1,25 @@
+// ADR 0007, KO-023: dates, numbers and amounts are written with @koklo/kit/format (ctx.format, useFormat()), in the
+// reader's locale and time zone. The runtime's own locale and zone (the server's, or a browser's that is not the
+// person's choice) never decide what a person reads, and calendar arithmetic uses Temporal (@koklo/kit/time).
+language js
+
+or {
+  `$value.$method($args)` where {
+    $method <: r"^(?:toLocaleString|toLocaleDateString|toLocaleTimeString)$",
+    register_diagnostic(span=$method, message="Locale-dependent formatting: use ctx.format or useFormat() from @koklo/kit/format, in the reader's locale and time zone (ADR 0007).")
+  },
+  `$value.$method($args)` where {
+    $method <: r"^(?:get|set)(?:FullYear|Year|Month|Date|Day|Hours|Minutes|Seconds|Milliseconds)$",
+    register_diagnostic(span=$method, message="Local Date getter or setter: the runtime's time zone is not the reader's. Use @koklo/kit/format to show a date and @koklo/kit/time (Temporal) to compute one (ADR 0007).")
+  },
+  `$value.$method($args)` where {
+    $method <: r"^(?:setUTC(?:FullYear|Month|Date|Hours|Minutes|Seconds|Milliseconds)|getTimezoneOffset)$",
+    register_diagnostic(span=$method, message="Date calendar arithmetic: use @koklo/kit/time (Temporal), see ADR 0007.")
+  },
+  or {
+    `new Date($year, $month)`,
+    `new Date($year, $month, $rest)`
+  } where {
+    register_diagnostic(span=$year, message="Date built in the runtime's local time zone: use @koklo/kit/time (Temporal), see ADR 0007.")
+  }
+}

@@ -5,7 +5,8 @@
   ],
   "plugins": [
     "./core/config/biome-plugins/logical-css.grit",
-    "./core/config/biome-plugins/logical-style-object.grit"
+    "./core/config/biome-plugins/logical-style-object.grit",
+    "./core/config/biome-plugins/no-local-time.grit"
   ],
   "files": {
     "includes": [
