@@ -19,11 +19,16 @@ export function ProjectSetupApp({
   const m = useMessages();
   const errorText = useErrorText();
   const queryClient = useQueryClient();
-  const { data: github } = useQuery(orpc.github.status.queryOptions());
+  const { data: github } = useQuery({
+    ...orpc.settings.getGithub.queryOptions(),
+    enabled: canManage,
+  });
   const [installationId, setInstallationId] = useState<number>();
   const chosenInstallation = installationId ?? github?.installations[0]?.installationId;
   const repos = useQuery({
-    ...orpc.github.repos.queryOptions({ input: { installationId: chosenInstallation ?? 0 } }),
+    ...orpc.settings.listGithubRepos.queryOptions({
+      input: { installationId: chosenInstallation ?? 0 },
+    }),
     enabled: github?.mode === "github" && chosenInstallation !== undefined,
   });
   const [repo, setRepo] = useState<GithubRepo>();

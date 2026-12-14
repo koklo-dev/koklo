@@ -3,17 +3,7 @@ import { describe, expect, it } from "vitest";
 import * as webMessages from "../src/generated/paraglide/messages/_index.js";
 
 describe("plural forms (KO-013)", () => {
-  it.each([
-    ["fr-FR", 0, "0 conflit à résoudre"],
-    ["fr-FR", 1, "1 conflit à résoudre"],
-    ["fr-FR", 3, "3 conflits à résoudre"],
-    ["en-US", 0, "0 conflicts to resolve"],
-    ["en-US", 1, "1 conflict to resolve"],
-    ["en-US", 3, "3 conflicts to resolve"],
-  ])("in %s, %i gives “%s”", (locale, count, text) => {
-    expect(bindMessages(webMessages, locale)["web.sync.conflicts"]({ count })).toBe(text);
-  });
-
+  // The sync's "N conflicts to resolve" moved to the shell with the sync state (KO-019): its plural test too.
   it("formats the number inside the sentence in the reader's locale", () => {
     const fr = bindMessages(webMessages, "fr-FR");
     const en = bindMessages(webMessages, "en-US");

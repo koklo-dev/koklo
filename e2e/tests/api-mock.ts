@@ -18,7 +18,7 @@ const answers: Record<string, unknown> = {
       branch: "main",
     },
   ],
-  "spec/list": { items: [], lastChangeId: 0 },
+  "functional/listEntities": { items: [], lastChangeId: 0 },
   "sync/status": {
     status: "idle",
     pending: 0,

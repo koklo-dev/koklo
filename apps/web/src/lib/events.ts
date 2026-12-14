@@ -45,7 +45,7 @@ export function useProjectEvents(
       const event = parse(raw as MessageEvent<string>);
       if (event.type !== "entity.changed") return;
       void queryClient.invalidateQueries({
-        queryKey: orpc.spec.list.queryKey({ input: { projectId, kind: event.kind } }),
+        queryKey: orpc.functional.listEntities.queryKey({ input: { projectId, kind: event.kind } }),
       });
     });
     source.addEventListener("sync.status", (raw) => {
@@ -63,13 +63,13 @@ export function useProjectEvents(
       }
       // Les badges « Pas encore sur GitHub » changent quand un commit part : on relit les listes ouvertes.
       if (event.pending === 0)
-        void queryClient.invalidateQueries({ queryKey: orpc.spec.list.key() });
+        void queryClient.invalidateQueries({ queryKey: orpc.functional.listEntities.key() });
     });
     source.addEventListener("conflict.created", () => {
       void queryClient.invalidateQueries({
         queryKey: orpc.conflicts.list.queryKey({ input: { projectId } }),
       });
-      void queryClient.invalidateQueries({ queryKey: orpc.spec.list.key() });
+      void queryClient.invalidateQueries({ queryKey: orpc.functional.listEntities.key() });
     });
     source.addEventListener("notification.created", (raw) => {
       const event = parse(raw as MessageEvent<string>);

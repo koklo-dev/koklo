@@ -216,60 +216,6 @@ a {
   display: grid;
   gap: 12px;
 }
-.compare {
-  border-collapse: collapse;
-  width: 100%;
-}
-.compare th,
-.compare td {
-  text-align: start;
-  padding: 6px 8px;
-  border-block-end: 1px solid var(--line);
-  vertical-align: top;
-}
-.compare th {
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.sync {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-}
-.sync a {
-  color: inherit;
-  text-decoration: none;
-}
-.sync a:hover {
-  text-decoration: underline;
-}
-.sync-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--muted);
-}
-.sync-ok .sync-dot {
-  background: var(--ok);
-}
-.sync-busy .sync-dot {
-  background: var(--accent);
-}
-.sync-warn {
-  color: var(--warn);
-}
-.sync-warn .sync-dot {
-  background: var(--warn);
-}
-.sync-error {
-  color: var(--error);
-}
-.sync-error .sync-dot {
-  background: var(--error);
-}
-
 .setup {
   display: grid;
   place-items: center;

@@ -83,10 +83,15 @@ export function SettingsApp({ me, path = "/" }: { me: Me; path?: string }) {
 function LlmKeys({ canManage }: { canManage: boolean }) {
   const m = useMessages();
   const queryClient = useQueryClient();
-  const { data: keys = [] } = useQuery(orpc.settings.llm.list.queryOptions());
+  const { data: keys = [] } = useQuery({
+    ...orpc.settings.listLlmKeys.queryOptions(),
+    // `settings.read` belongs to the Owner and Admin (KO-019): nobody else asks.
+    enabled: canManage,
+  });
   const [editing, setEditing] = useState<LlmProvider>();
-  const refresh = () => queryClient.invalidateQueries({ queryKey: orpc.settings.llm.key() });
-  const remove = useMutation(orpc.settings.llm.remove.mutationOptions({ onSuccess: refresh }));
+  const refresh = () =>
+    queryClient.invalidateQueries({ queryKey: orpc.settings.listLlmKeys.key() });
+  const remove = useMutation(orpc.settings.removeLlmKey.mutationOptions({ onSuccess: refresh }));
 
   return (
     <>
@@ -163,7 +168,7 @@ function KeyForm({
 }) {
   const m = useMessages();
   const errorText = useErrorText();
-  const save = useMutation(orpc.settings.llm.set.mutationOptions({ onSuccess: onDone }));
+  const save = useMutation(orpc.settings.saveLlmKey.mutationOptions({ onSuccess: onDone }));
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -222,7 +227,7 @@ const GITHUB_RESULTS: Record<string, { tone: "ok" | "error"; text: WebMessageKey
 
 function Github({ canManage, result }: { canManage: boolean; result: string | undefined }) {
   const m = useMessages();
-  const { data } = useQuery(orpc.github.status.queryOptions());
+  const { data } = useQuery({ ...orpc.settings.getGithub.queryOptions(), enabled: canManage });
   const message = result ? GITHUB_RESULTS[result] : undefined;
   return (
     <>
@@ -280,7 +285,7 @@ export function InstallGithubButton({ configured }: { configured: boolean }) {
         className="button"
         onClick={async () => {
           try {
-            const { url } = await client.github.installUrl();
+            const { url } = await client.settings.startGithubInstall();
             window.location.assign(url);
           } catch {
             setError(m["web.settings.github.installFailed"]());

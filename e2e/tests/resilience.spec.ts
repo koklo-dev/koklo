@@ -19,7 +19,7 @@ async function seriousViolations(page: Page): Promise<string[]> {
     );
 }
 
-const localGit = { "github/status": { mode: "local", configured: false, installations: [] } };
+const localGit = { "settings/getGithub": { mode: "local", configured: false, installations: [] } };
 
 test("an app whose screen cannot load fails in its window only", async ({ page }) => {
   await mockApi(page, { answers: localGit });

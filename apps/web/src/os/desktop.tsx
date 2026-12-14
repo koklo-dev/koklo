@@ -1,6 +1,6 @@
 import type { Me } from "@koklo/contract";
 import type { AnyModule } from "@koklo/kit";
-import { type Crumb, Shell, useShell, type WindowsParams } from "@koklo/shell";
+import { type Crumb, Shell, type WindowsParams } from "@koklo/shell";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo } from "react";
@@ -10,7 +10,7 @@ import { useConnection } from "../lib/connection.ts";
 import { useProjectEvents } from "../lib/events.ts";
 import { useLocale, useMessages, useTranslate } from "../lib/i18n.tsx";
 import { DesktopContext, type DesktopContextValue } from "./desktop-context.tsx";
-import { SyncIndicator } from "./sync-indicator.tsx";
+import { useProjectSync } from "./sync-services.ts";
 import {
   appearanceKey,
   parseAppearance,
@@ -19,7 +19,7 @@ import {
   useNotifications,
   usePersonSetting,
 } from "./top-bar-services.ts";
-import { accountModules, projectModules, settingsModule } from "./web-modules.ts";
+import { accountModules, projectModules, settingsModule, syncModule } from "./web-modules.ts";
 import NewProjectWindow from "./windows/new-project-window.tsx";
 import { useWorkspaceModules } from "./workspace-modules.ts";
 
@@ -77,12 +77,6 @@ function useBreadcrumb(me: Me, projects: Project[] | undefined, projectId: strin
   return crumbs;
 }
 
-/** The sync state, at the start of the top bar's end island; the bell and the avatar follow (KO-011). */
-function TopBarSync({ projectId }: { projectId: string }) {
-  const { openApp } = useShell();
-  return <SyncIndicator projectId={projectId} onOpenConflicts={() => openApp("sync")} />;
-}
-
 /** No project yet: the first screen creates one, as before the desktop existed. */
 function FirstProject({ onSettings }: { onSettings(): void }) {
   const m = useMessages();
@@ -137,6 +131,7 @@ export function Desktop({ me }: { me: Me }) {
   });
   const [appearance, setAppearance] = usePersonSetting(appearanceKey(me.user.id), parseAppearance);
   const moduleSearch = useModuleSearch(projectId);
+  const sync = useProjectSync(projectId, syncModule.id);
   const organization = me.organizations.find((org) => org.id === me.activeOrganizationId);
   const canManage = organization?.role === "owner" || organization?.role === "admin";
   const { modules, can } = useDesktopModules(projectId, canManage, workspace.modules);
@@ -178,7 +173,7 @@ export function Desktop({ me }: { me: Me }) {
         personId={me.user.id}
         settingsApp={settingsModule.id}
         breadcrumb={breadcrumb}
-        topBarEnd={projectId ? <TopBarSync projectId={projectId} /> : undefined}
+        sync={sync}
         notifications={notifications}
         account={account}
         search={moduleSearch}
