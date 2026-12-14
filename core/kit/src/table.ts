@@ -155,6 +155,17 @@ export const moneySchema = z.object({
   ),
 });
 
+/**
+ * SQL column names that hold person data even without the `person()` mark (KO-027): `user_id`, `email`, and names
+ * ending in `_user_id` or `_email`.
+ */
+export const PERSON_COLUMN_NAME = /^(?:[a-z0-9_]+_)?(?:user_id|email)$/;
+
+/** True when a column of this SQL name holds person data, mark or not. */
+export function isPersonColumnName(name: string): boolean {
+  return PERSON_COLUMN_NAME.test(name);
+}
+
 /** The id of a person (`users.id`), marked as a person column (KO-027). */
 export const person = () => column<string>({ ...base("text"), person: true });
 
@@ -201,7 +212,10 @@ export interface KitTable<
   readonly columns: C;
   /** Every column, the Kit's included, in table order. */
   readonly allColumns: readonly TableColumn[];
-  /** SQL names of the columns marked as holding person data (KO-027 refuses them without a privacy handler). */
+  /**
+   * SQL names of the columns that hold person data: marked with `person()`, or named `user_id`, `email`, `*_user_id`,
+   * `*_email` (KO-027 refuses them without a privacy handler).
+   */
   readonly personColumns: readonly string[];
   readonly indexes: readonly TableIndex[];
 }
@@ -376,7 +390,9 @@ export function defineTable<
     scope,
     columns,
     allColumns: Object.freeze(allColumns),
-    personColumns: Object.freeze(own.filter((col) => col.spec.person).map((col) => col.name)),
+    personColumns: Object.freeze(
+      own.filter((col) => col.spec.person || isPersonColumnName(col.name)).map((col) => col.name),
+    ),
     indexes: Object.freeze(indexes),
   });
 }

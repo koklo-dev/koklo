@@ -11,6 +11,10 @@ import { defineSpaceTemplate, type RoleDefinition } from "./space.ts";
 export const CORE_PERMISSIONS = [
   "organization.manage",
   "organization.delete",
+  /** Export everything the organization holds (KO-027): its Owner only. */
+  "organization.export",
+  /** Erase a member's account and personal data (KO-027): its Owner only. */
+  "organization.erase",
   "space.read",
   "space.manage",
   "project.read",
@@ -25,7 +29,7 @@ export const ORGANIZATION_ROLES = [
     id: "admin",
     name: "kit.role.admin",
     permissions: ["*"],
-    except: ["organization.delete"],
+    except: ["organization.delete", "organization.export", "organization.erase"],
   },
 ] as const satisfies readonly RoleDefinition[];
 

@@ -2,6 +2,7 @@ import type { z } from "zod";
 import type { App } from "./app.ts";
 import type { AnyJob } from "./job.ts";
 import type { AnyOperation } from "./operation.ts";
+import type { PrivacyHandlers } from "./privacy.ts";
 import type { KitSeed } from "./seed.ts";
 import type { AnySubscription } from "./subscription.ts";
 import type { AnyTable } from "./table.ts";
@@ -71,6 +72,11 @@ export interface ModuleDefinition {
   readonly availableWhen?: AvailableWhen;
   /** Modules that must be enabled for this one to work. */
   readonly requires?: readonly string[];
+  /**
+   * What the module holds about a person and how it exports and erases it (GDPR, KO-027). Required when one of its
+   * tables holds person data (`person()` columns, or columns named `user_id`, `email`, `*_user_id`, `*_email`).
+   */
+  readonly privacy?: PrivacyHandlers;
   /** Demo data for `pnpm seed` and the named states that reproduce the boards, made with `defineSeed` (KO-016). */
   readonly seed?: KitSeed;
 }
