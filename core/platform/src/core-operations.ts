@@ -1,12 +1,14 @@
 /**
  * The core's own operations (ADR 0005): the person's bell and search ⌘K (KO-011), her language and time zone and the
- * organization's defaults (KO-022), a project's activity log (KO-024). They are served through the same
+ * organization's defaults (KO-022), a project's activity log (KO-024), and since KO-019 who is signed in, the
+ * organization's projects, their sync with git and its conflicts. They are served through the same
  * operations registry as modules' operations, so the three doors reach them (`/rpc/notifications/list`, MCP tool
  * `notifications_list`, the agent's tool). This file declares what they take and give; the API implements `run`.
  */
 import { formatRegionSchema, localeSchema, timeZoneSchema } from "@koklo/kit";
 import { oc } from "@orpc/contract";
 import { z } from "zod";
+import { Conflict, Me, Project, ProjectInput, SyncStatus } from "./schemas.ts";
 
 /**
  * Permission of the core's personal operations: every member of the active organization holds it, whatever her
@@ -85,6 +87,12 @@ export const ORGANIZATION_MANAGE_PERMISSION = "organization.manage";
 /** Whoever may read a project may read its activity log (a core permission, checked on the input's `projectId`). */
 export const PROJECT_READ_PERMISSION = "project.read";
 
+/** Whoever writes in a project may retry its sync and settle its conflicts (developers, designers, Owner, Admin). */
+export const PROJECT_WRITE_PERMISSION = "project.write";
+
+/** Creating a project is managing the organization's projects: Owner and Admin (ADR 0006). */
+export const PROJECT_MANAGE_PERMISSION = "project.manage";
+
 /** A person's saved language, format region and time zone (ADR 0007). */
 export const PersonPreferences = z.object({
   locale: z.string(),
@@ -107,7 +115,9 @@ export interface CoreOperationSpec<Input extends z.ZodType, Output extends z.Zod
   readonly permission:
     | typeof SELF_PERMISSION
     | typeof ORGANIZATION_MANAGE_PERMISSION
-    | typeof PROJECT_READ_PERMISSION;
+    | typeof PROJECT_READ_PERMISSION
+    | typeof PROJECT_WRITE_PERMISSION
+    | typeof PROJECT_MANAGE_PERMISSION;
   readonly effect: "read" | "write";
   readonly input: Input;
   readonly output: Output;
@@ -203,6 +213,77 @@ export const coreOperationSpecs = {
     input: z.object({ defaultLocale: localeSchema, defaultTimeZone: timeZoneSchema }),
     output: OrganizationDefaults,
   }),
+  meGet: spec({
+    id: "me.get",
+    summary:
+      "Tells who is signed in: the person, the organizations she belongs to with her role in each, and the active one.",
+    permission: SELF_PERMISSION,
+    effect: "read",
+    input: z.object({}).default({}),
+    output: Me,
+  }),
+  projectsList: spec({
+    id: "projects.list",
+    summary:
+      "Lists the projects of the active organization the person may read, oldest first, with their repository.",
+    permission: SELF_PERMISSION,
+    effect: "read",
+    input: z.object({}).default({}),
+    output: z.array(Project),
+  }),
+  projectsCreate: spec({
+    id: "projects.create",
+    summary:
+      "Creates a project in the organization's Product space, kept in step with a git repository and branch; with the GitHub app, the repository must belong to one of its installations.",
+    permission: PROJECT_MANAGE_PERMISSION,
+    effect: "write",
+    input: z.object({
+      name: z.string().min(1),
+      /** The installation that gives access to the repository; optional only with local git repositories. */
+      installationId: z.number().int().nullable().default(null),
+      repoOwnerKind: z.enum(["organization", "user"]).default("organization"),
+      repoOwner: z.string().min(1),
+      repoName: z.string().min(1),
+      branch: z.string().min(1).default("main"),
+      specPath: z.string().nullable().default("spec"),
+    }),
+    output: Project,
+  }),
+  syncStatus: spec({
+    id: "sync.status",
+    summary:
+      "Gives the state of a project's sync with its git repository: pending changes, conflicts, last commit, last error.",
+    permission: PROJECT_READ_PERMISSION,
+    effect: "read",
+    input: ProjectInput,
+    output: SyncStatus,
+  }),
+  syncRetry: spec({
+    id: "sync.retry",
+    summary: "Asks for a project's sync with its git repository to run now, after a failure.",
+    permission: PROJECT_WRITE_PERMISSION,
+    effect: "write",
+    input: ProjectInput,
+    output: z.object({ queued: z.boolean() }),
+  }),
+  conflictsList: spec({
+    id: "conflicts.list",
+    summary:
+      "Lists a project's unresolved conflicts: spec items changed both in Koklo and in git, field by field, newest first.",
+    permission: PROJECT_READ_PERMISSION,
+    effect: "read",
+    input: ProjectInput,
+    output: z.array(Conflict),
+  }),
+  conflictsResolve: spec({
+    id: "conflicts.resolve",
+    summary:
+      "Settles a conflict: `ours` sends Koklo's value to git, `theirs` replaces it with git's value.",
+    permission: PROJECT_WRITE_PERMISSION,
+    effect: "write",
+    input: ProjectInput.extend({ conflictId: z.uuid(), choice: z.enum(["ours", "theirs"]) }),
+    output: z.object({ ok: z.literal(true) }),
+  }),
 } as const;
 
 const contractOf = <Input extends z.ZodType, Output extends z.ZodType>(
@@ -227,6 +308,21 @@ export const coreOperationsContract = {
   },
   organization: {
     setDefaults: contractOf(coreOperationSpecs.organizationSetDefaults),
+  },
+  me: {
+    get: contractOf(coreOperationSpecs.meGet),
+  },
+  projects: {
+    list: contractOf(coreOperationSpecs.projectsList),
+    create: contractOf(coreOperationSpecs.projectsCreate),
+  },
+  sync: {
+    status: contractOf(coreOperationSpecs.syncStatus),
+    retry: contractOf(coreOperationSpecs.syncRetry),
+  },
+  conflicts: {
+    list: contractOf(coreOperationSpecs.conflictsList),
+    resolve: contractOf(coreOperationSpecs.conflictsResolve),
   },
 };
 export type CoreOperationsContract = typeof coreOperationsContract;
