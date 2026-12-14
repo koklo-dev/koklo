@@ -30,9 +30,7 @@
           "y": 16,
           "width": 86,
           "height": 44,
-          "status": "drift",
-          "ticket": "follow-up",
-          "reason": "the bell glyph sits 1 px to the left with a lighter stroke than on the boards"
+          "status": "compared"
         },
         {
           "name": "top bar, breadcrumb",
@@ -324,9 +322,7 @@
           "y": 16,
           "width": 86,
           "height": 44,
-          "status": "drift",
-          "ticket": "follow-up",
-          "reason": "the bell glyph sits 1 px to the left with a lighter stroke than on the boards"
+          "status": "compared"
         },
         {
           "name": "top bar, breadcrumb",
@@ -439,9 +435,7 @@
           "y": 16,
           "width": 86,
           "height": 44,
-          "status": "drift",
-          "ticket": "follow-up",
-          "reason": "the bell glyph sits 1 px to the left with a lighter stroke than on the boards"
+          "status": "compared"
         },
         {
           "name": "top bar, breadcrumb",
@@ -528,9 +522,7 @@
           "y": 16,
           "width": 86,
           "height": 44,
-          "status": "drift",
-          "ticket": "follow-up",
-          "reason": "the bell glyph sits 1 px to the left with a lighter stroke than on the boards"
+          "status": "compared"
         },
         {
           "name": "top bar, breadcrumb",
@@ -643,9 +635,7 @@
           "y": 16,
           "width": 86,
           "height": 44,
-          "status": "drift",
-          "ticket": "follow-up",
-          "reason": "the bell glyph sits 1 px to the left with a lighter stroke than on the boards"
+          "status": "compared"
         },
         {
           "name": "dock, Koklo and Desktop",
@@ -776,9 +766,7 @@
           "y": 16,
           "width": 86,
           "height": 44,
-          "status": "drift",
-          "ticket": "follow-up",
-          "reason": "the bell glyph sits 1 px to the left with a lighter stroke than on the boards"
+          "status": "compared"
         },
         {
           "name": "top bar, breadcrumb",
@@ -897,9 +885,7 @@
           "y": 16,
           "width": 86,
           "height": 44,
-          "status": "drift",
-          "ticket": "follow-up",
-          "reason": "the bell glyph sits 1 px to the left with a lighter stroke than on the boards"
+          "status": "compared"
         },
         {
           "name": "dock, Koklo and Desktop",

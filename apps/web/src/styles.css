@@ -35,6 +35,8 @@ input,
 select,
 textarea {
   font: inherit;
+  /* Controls keep the browser's own line height, as the boards do. */
+  line-height: normal;
   color: inherit;
 }
 code,
