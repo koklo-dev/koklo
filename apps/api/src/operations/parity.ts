@@ -27,6 +27,8 @@ export const HTTP_ROUTES_OUTSIDE_OPERATIONS: Readonly<Record<string, string>> = 
   "GET /api/dev/sign-in/:person": "Development only (KO-016): signs a demo person in.",
   "GET /api/config": "What the sign-in screen offers, read before anyone is signed in.",
   "GET /api/github/callback": "GitHub sends the browser back here after installing the app.",
+  "GET /api/privacy/exports/:id":
+    "Downloads an archive prepared by account.exportData or organization.export, from the emailed link (KO-027): reading a file, not an action.",
   "ALL /mcp": "The MCP door itself: one tool per operation (KO-004).",
   "ALL /rpc/*": "The screen door itself: one route per operation (KO-003).",
   "GET /events": "The real-time stream of changes (server-sent events), not an action.",

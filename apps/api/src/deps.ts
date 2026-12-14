@@ -5,6 +5,7 @@ import type { TokenCipher } from "@koklo/github";
 import type { CodecRegistry } from "@koklo/sync";
 import type { EventHub } from "./event-hub.ts";
 import type { GithubAccess } from "./github-app.ts";
+import type { PrivacyQueue } from "./privacy/jobs.ts";
 
 export type Actor = {
   readonly id: string;
@@ -35,4 +36,9 @@ export type ApiDeps = {
    * through the organization's keys and the provider router.
    */
   readonly llm?: LlmProvider;
+  /**
+   * Where GDPR requests go to be prepared (KO-027): pg-boss in the API, a list in tests. Absent, the privacy
+   * operations refuse to take a request nobody would prepare.
+   */
+  readonly privacyQueue?: PrivacyQueue;
 };

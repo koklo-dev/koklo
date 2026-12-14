@@ -89,6 +89,9 @@ export type Harness = {
   app: ReturnType<typeof createApp>;
   mail: { to: string; subject: string; text: string }[];
   synced: string[];
+  /** GDPR requests handed to the job (KO-027); run them with `prepareRequest`. */
+  privacyRequests: string[];
+  mailer: Mailer;
 };
 
 /**
@@ -113,6 +116,7 @@ export function harness(
 ): Harness {
   const mail: Harness["mail"] = [];
   const synced: string[] = [];
+  const privacyRequests: string[] = [];
   const mailer: Mailer = {
     enabled: true,
     send: async ({ to, subject, text }) => {
@@ -140,6 +144,11 @@ export function harness(
     cipher: options.withCipher === false ? null : cipher,
     gitMode: options.gitMode ?? "local",
     github: options.github,
+    privacyQueue: {
+      send: async ({ requestId }) => {
+        privacyRequests.push(requestId);
+      },
+    },
   };
   const app = createApp(deps, {
     authHandler: (request) => auth.handler(request),
@@ -152,5 +161,5 @@ export function harness(
     ...(options.middlewares ? { middlewares: options.middlewares } : {}),
     ...(options.limits ? { limits: options.limits } : {}),
   });
-  return { app, mail, synced };
+  return { app, mail, synced, privacyRequests, mailer };
 }

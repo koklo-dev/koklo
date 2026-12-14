@@ -1,0 +1,172 @@
+import {
+  coreActivity,
+  coreAgentConfirmations,
+  coreEvents,
+  coreNotifications,
+  createKitDatabase,
+  type Database,
+  type Executor,
+  invitations,
+  members,
+  specChanges,
+  specEntities,
+  users,
+  verifications,
+} from "@koklo/db";
+import type { AnyModule, PrivacyContext, PrivacyPerson } from "@koklo/kit";
+import { eq, or, type SQL, sql } from "drizzle-orm";
+import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
+import { kitLoggerOf, logger } from "../logger.ts";
+
+/**
+ * Who a change was made by once its author is erased (KO-027): git commits still need an author, and this one names
+ * nobody. Screens show "Former member" from the catalogs (`kit.actor.formerMember`), never this text.
+ */
+export const FORMER_MEMBER_AUTHOR = {
+  id: "former-member",
+  name: "Former member",
+  email: "former-member@users.noreply.koklo.invalid",
+} as const;
+
+/** What replaces the person's address inside stored parameters and payloads. */
+const ERASED = "—";
+
+/** The context of a module's privacy handler: one organization, every space, as the platform. */
+export function privacyContextOf(
+  executor: Executor,
+  module: AnyModule,
+  organizationId: string,
+): PrivacyContext {
+  return {
+    organizationId,
+    db: createKitDatabase(executor, { organizationId, spaceId: null, spaces: "organization" }),
+    log: kitLoggerOf(logger.child({ privacy: module.id, organization: organizationId })),
+  };
+}
+
+/** `%address%` for `ilike`, with the address's own `%`, `_` and `\\` taken literally. */
+const containing = (text: string) => `%${text.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
+
+/** Every string of a JSON value, with the address replaced, whatever its case. */
+export function scrubbed(value: unknown, email: string): unknown {
+  const needle = email.toLowerCase();
+  const walk = (node: unknown): unknown => {
+    if (typeof node === "string") {
+      const lower = node.toLowerCase();
+      if (!lower.includes(needle)) return node;
+      let out = "";
+      let from = 0;
+      for (let at = lower.indexOf(needle); at !== -1; at = lower.indexOf(needle, from)) {
+        out += node.slice(from, at) + ERASED;
+        from = at + needle.length;
+      }
+      return out + node.slice(from);
+    }
+    if (Array.isArray(node)) return node.map(walk);
+    if (node !== null && typeof node === "object") {
+      return Object.fromEntries(Object.entries(node).map(([key, item]) => [key, walk(item)]));
+    }
+    return node;
+  };
+  return walk(value);
+}
+
+/**
+ * Removes the address from JSON columns of other people's rows (a log entry's parameters, an event's payload, an
+ * agent's pending input): the rows stay, the address goes.
+ */
+async function scrubJson(
+  tx: Executor,
+  table: PgTable & { id: PgColumn },
+  columns: readonly PgColumn[],
+  email: string,
+): Promise<void> {
+  const pattern = containing(email);
+  const matches: SQL[] = columns.map((column) => sql`${column}::text ilike ${pattern}`);
+  const rows = (await tx
+    .select()
+    .from(table)
+    .where(or(...matches))) as Record<string, unknown>[];
+  for (const row of rows) {
+    const changes = Object.fromEntries(
+      Object.entries(table)
+        .filter(([, column]) => columns.includes(column as PgColumn))
+        .map(([key]) => [key, scrubbed(row[key], email)]),
+    );
+    await tx
+      .update(table)
+      .set(changes)
+      .where(eq(table.id, row.id as string));
+  }
+}
+
+/**
+ * Erases a person (KO-027), irreversibly, in one transaction:
+ * 1. each module's `privacy.erasePerson`, in every organization she belongs to;
+ * 2. her authorship of spec changes and items, replaced by a former member's;
+ * 3. her address in stored parameters, payloads and pending inputs, her invitations and her email codes;
+ * 4. her `users` row, which takes with it her sessions, accounts, memberships, grants, tokens, notifications and
+ *    requests, and leaves her log entries without her (`user_id` set to null: "Former member").
+ * Erasing someone already erased does nothing.
+ */
+export async function erasePerson(
+  db: Database,
+  modules: readonly AnyModule[],
+  userId: string,
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const [found] = await tx
+      .select({ id: users.id, email: users.email })
+      .from(users)
+      .where(eq(users.id, userId));
+    if (!found) return false;
+    const person: PrivacyPerson = { userId: found.id, email: found.email.toLowerCase() };
+    const organizations = await tx
+      .select({ id: members.organizationId })
+      .from(members)
+      .where(eq(members.userId, userId));
+    for (const module of modules) {
+      if (!module.privacy) continue;
+      for (const { id } of organizations) {
+        await module.privacy.erasePerson({ person, ctx: privacyContextOf(tx, module, id) });
+      }
+    }
+    await tx
+      .update(specChanges)
+      .set({
+        authorId: FORMER_MEMBER_AUTHOR.id,
+        authorName: FORMER_MEMBER_AUTHOR.name,
+        authorEmail: FORMER_MEMBER_AUTHOR.email,
+      })
+      .where(
+        or(
+          eq(specChanges.authorId, userId),
+          sql`lower(${specChanges.authorEmail}) = ${person.email}`,
+        ),
+      );
+    await tx
+      .update(specEntities)
+      .set({ updatedBy: null })
+      .where(eq(specEntities.updatedBy, userId));
+    await scrubJson(tx, coreActivity, [coreActivity.messageParams], person.email);
+    await scrubJson(tx, coreEvents, [coreEvents.payload], person.email);
+    await scrubJson(
+      tx,
+      coreNotifications,
+      [coreNotifications.messageParams, coreNotifications.detailParams],
+      person.email,
+    );
+    await scrubJson(tx, coreAgentConfirmations, [coreAgentConfirmations.input], person.email);
+    await tx.delete(invitations).where(sql`lower(${invitations.email}) = ${person.email}`);
+    await tx
+      .delete(verifications)
+      .where(
+        or(
+          sql`lower(${verifications.identifier}) = ${person.email}`,
+          sql`${verifications.value} ilike ${containing(person.email)}`,
+        ),
+      );
+    await tx.delete(users).where(eq(users.id, userId));
+    return true;
+  });
+}

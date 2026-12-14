@@ -1,0 +1,192 @@
+import {
+  coreActivity,
+  coreAgentTokens,
+  coreNotifications,
+  coreRoleGrants,
+  coreSpaces,
+  type Database,
+  members,
+  organizations,
+  projects,
+  specChanges,
+  users,
+} from "@koklo/db";
+import type { AnyModule, PrivacyFiles } from "@koklo/kit";
+import { asc, eq } from "drizzle-orm";
+import { privacyContextOf } from "./erase.ts";
+
+/**
+ * An archive of JSON files (KO-027): `{ "koklo/profile.json": …, "<module>/<organization>/<name>.json": … }`. The
+ * core's files come first, then each module's, from its `privacy` handlers. Secrets (token hashes, AI keys) never go
+ * in.
+ */
+export type Archive = Record<string, unknown>;
+
+function addFiles(archive: Archive, folder: string, files: PrivacyFiles): void {
+  for (const [name, content] of Object.entries(files)) archive[`${folder}/${name}.json`] = content;
+}
+
+/** Everything Koklo holds about a person: her profile, memberships, actions, notifications, and each module's. */
+export async function buildPersonArchive(
+  db: Database,
+  modules: readonly AnyModule[],
+  userId: string,
+): Promise<Archive> {
+  const [profile] = await db
+    .select({
+      id: users.id,
+      name: users.name,
+      email: users.email,
+      image: users.image,
+      locale: users.locale,
+      formatRegion: users.formatRegion,
+      timeZone: users.timeZone,
+      createdAt: users.createdAt,
+    })
+    .from(users)
+    .where(eq(users.id, userId));
+  if (!profile) throw new Error(`Person ${userId} does not exist`);
+  const memberships = await db
+    .select({
+      organizationId: members.organizationId,
+      organization: organizations.name,
+      role: members.role,
+      since: members.createdAt,
+    })
+    .from(members)
+    .innerJoin(organizations, eq(organizations.id, members.organizationId))
+    .where(eq(members.userId, userId));
+  const archive: Archive = {
+    "koklo/profile.json": profile,
+    "koklo/organizations.json": memberships,
+    "koklo/roles.json": await db
+      .select({
+        organizationId: coreRoleGrants.organizationId,
+        scope: coreRoleGrants.scope,
+        scopeId: coreRoleGrants.scopeId,
+        role: coreRoleGrants.role,
+      })
+      .from(coreRoleGrants)
+      .where(eq(coreRoleGrants.userId, userId)),
+    "koklo/activity.json": await db
+      .select({
+        organizationId: coreActivity.organizationId,
+        projectId: coreActivity.projectId,
+        operationId: coreActivity.operationId,
+        door: coreActivity.door,
+        message: { key: coreActivity.messageKey, params: coreActivity.messageParams },
+        occurredAt: coreActivity.occurredAt,
+      })
+      .from(coreActivity)
+      .where(eq(coreActivity.userId, userId))
+      .orderBy(asc(coreActivity.occurredAt)),
+    "koklo/notifications.json": await db
+      .select({
+        organizationId: coreNotifications.organizationId,
+        message: { key: coreNotifications.messageKey, params: coreNotifications.messageParams },
+        createdAt: coreNotifications.createdAt,
+        readAt: coreNotifications.readAt,
+      })
+      .from(coreNotifications)
+      .where(eq(coreNotifications.userId, userId))
+      .orderBy(asc(coreNotifications.createdAt)),
+    "koklo/agent-tokens.json": await db
+      .select({
+        organizationId: coreAgentTokens.organizationId,
+        name: coreAgentTokens.name,
+        createdAt: coreAgentTokens.createdAt,
+      })
+      .from(coreAgentTokens)
+      .where(eq(coreAgentTokens.userId, userId)),
+    "koklo/spec-changes.json": await db
+      .select({
+        projectId: specChanges.projectId,
+        kind: specChanges.kind,
+        key: specChanges.key,
+        op: specChanges.op,
+        at: specChanges.createdAt,
+      })
+      .from(specChanges)
+      .where(eq(specChanges.authorId, userId))
+      .orderBy(asc(specChanges.id)),
+  };
+  const person = { userId: profile.id, email: profile.email.toLowerCase() };
+  for (const module of modules) {
+    if (!module.privacy) continue;
+    for (const { organizationId } of memberships) {
+      const ctx = privacyContextOf(db, module, organizationId);
+      addFiles(
+        archive,
+        `${module.id}/${organizationId}`,
+        await module.privacy.exportPerson({ person, ctx }),
+      );
+    }
+  }
+  return archive;
+}
+
+/** Everything an organization holds, for its Owner: its people, spaces, projects, log, and each module's data. */
+export async function buildOrganizationArchive(
+  db: Database,
+  modules: readonly AnyModule[],
+  organizationId: string,
+): Promise<Archive> {
+  const [organization] = await db
+    .select({
+      id: organizations.id,
+      name: organizations.name,
+      slug: organizations.slug,
+      createdAt: organizations.createdAt,
+      defaultLocale: organizations.defaultLocale,
+      defaultTimeZone: organizations.defaultTimeZone,
+    })
+    .from(organizations)
+    .where(eq(organizations.id, organizationId));
+  if (!organization) throw new Error(`Organization ${organizationId} does not exist`);
+  const archive: Archive = {
+    "koklo/organization.json": organization,
+    "koklo/members.json": await db
+      .select({
+        userId: members.userId,
+        name: users.name,
+        email: users.email,
+        role: members.role,
+        since: members.createdAt,
+      })
+      .from(members)
+      .innerJoin(users, eq(users.id, members.userId))
+      .where(eq(members.organizationId, organizationId)),
+    "koklo/spaces.json": await db
+      .select({ id: coreSpaces.id, template: coreSpaces.template, name: coreSpaces.name })
+      .from(coreSpaces)
+      .where(eq(coreSpaces.organizationId, organizationId)),
+    "koklo/projects.json": await db
+      .select({
+        id: projects.id,
+        name: projects.name,
+        repoOwner: projects.repoOwner,
+        repoName: projects.repoName,
+        branch: projects.branch,
+      })
+      .from(projects)
+      .where(eq(projects.organizationId, organizationId)),
+    "koklo/activity.json": await db
+      .select({
+        projectId: coreActivity.projectId,
+        userId: coreActivity.userId,
+        operationId: coreActivity.operationId,
+        door: coreActivity.door,
+        message: { key: coreActivity.messageKey, params: coreActivity.messageParams },
+        occurredAt: coreActivity.occurredAt,
+      })
+      .from(coreActivity)
+      .where(eq(coreActivity.organizationId, organizationId))
+      .orderBy(asc(coreActivity.occurredAt)),
+  };
+  for (const module of modules) {
+    if (!module.privacy) continue;
+    const ctx = privacyContextOf(db, module, organizationId);
+    addFiles(archive, module.id, await module.privacy.exportOrganization({ ctx }));
+  }
+  return archive;
+}
