@@ -1,0 +1,432 @@
+import { type AddressInfo, createServer } from "node:net";
+import { fileURLToPath } from "node:url";
+import { serve } from "@hono/node-server";
+import {
+  coreActivity,
+  coreAgentConfirmations,
+  coreAgentTokens,
+  coreRoleGrants,
+  coreShares,
+  coreSpaceModules,
+  type Database,
+  members,
+  projects,
+} from "@koklo/db";
+import { example, exampleMessages } from "@koklo/example";
+import {
+  authorMessage,
+  clientSpace,
+  createTranslator,
+  kitMessages,
+  productSpace,
+} from "@koklo/kit";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { and, eq } from "drizzle-orm";
+import type pg from "pg";
+import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { Actor } from "../src/deps.ts";
+import { loadModules } from "../src/modules.ts";
+import { createSpace, defaultSpaceOf, grantLegacyRole } from "../src/spaces.ts";
+import { freshDatabase, harness, seedMember } from "./helpers.ts";
+
+let db: Database;
+let pool: pg.Pool;
+let base: string;
+let stop: () => Promise<void>;
+const clients: Client[] = [];
+
+/** The screen's identity per `x-test-user` header; agents use their tokens. */
+const people: Record<string, Actor> = {};
+const byHeader = (request: Request) => people[request.headers.get("x-test-user") ?? ""];
+
+async function freePort(): Promise<number> {
+  const probe = createServer();
+  await new Promise<void>((resolve) => probe.listen(0, resolve));
+  const { port } = probe.address() as AddressInfo;
+  await new Promise((resolve) => probe.close(resolve));
+  return port;
+}
+
+beforeEach(async () => {
+  await pool?.end();
+  ({ db, pool } = await freshDatabase());
+  const { app } = harness(db, {
+    as: byHeader,
+    modules: loadModules([example]),
+    messages: [exampleMessages],
+  });
+  const port = await freePort();
+  const server = serve({ fetch: app.fetch, port });
+  base = `http://127.0.0.1:${port}`;
+  stop = () => new Promise((resolve) => server.close(() => resolve()));
+});
+
+afterEach(async () => {
+  for (const client of clients.splice(0)) await client.close().catch(() => undefined);
+  await stop();
+});
+
+afterAll(async () => {
+  await pool?.end();
+});
+
+/**
+ * Agence Lune (KO-016's cast): Awa (Owner), Léa (Designer), Marie (Client of Salon Lumière's space, with which the
+ * site is shared). The example module is enabled in both spaces.
+ */
+async function world() {
+  await seedMember(db, { id: "awa", name: "Awa" }, { id: "lune", role: "owner" });
+  await seedMember(db, { id: "lea", name: "Léa" }, { id: "lune", role: "designer" });
+  await seedMember(db, { id: "marie", name: "Marie" }, { id: "lune", role: "client" });
+  const product = await defaultSpaceOf(db, "lune", productSpace, "awa");
+  const salon = await createSpace(db, { organizationId: "lune", template: clientSpace });
+  await grantLegacyRole(db, { organizationId: "lune", userId: "awa", role: "owner" });
+  await grantLegacyRole(db, { organizationId: "lune", userId: "lea", role: "designer" });
+  await db.insert(coreRoleGrants).values({
+    organizationId: "lune",
+    userId: "marie",
+    scope: "space",
+    scopeId: salon.id,
+    role: "client",
+  });
+  await db.insert(coreSpaceModules).values(
+    [product, salon].map((space) => ({
+      spaceId: space.id,
+      moduleId: "example",
+      organizationId: "lune",
+    })),
+  );
+  const [site] = await db
+    .insert(projects)
+    .values({
+      organizationId: "lune",
+      spaceId: product.id,
+      name: "site-salon",
+      repoOwner: "lune",
+      repoName: "site-salon",
+    })
+    .returning();
+  if (!site) throw new Error("project");
+  await db.insert(coreShares).values({
+    organizationId: "lune",
+    resourceKind: "project",
+    resourceId: site.id,
+    fromSpaceId: product.id,
+    toSpaceId: salon.id,
+  });
+  for (const id of ["awa", "lea", "marie"]) {
+    people[id] = {
+      id,
+      name: id,
+      email: `${id}@example.com`,
+      image: null,
+      organizationId: "lune",
+      role: null,
+    };
+  }
+  return { product, salon, site };
+}
+
+/** A call on the screen door, as the person signed in to Koklo. */
+async function screen<T>(user: string, operation: string, input: unknown): Promise<T> {
+  const response = await fetch(`${base}/rpc/${operation}`, {
+    method: "POST",
+    headers: { "x-test-user": user, "content-type": "application/json" },
+    body: JSON.stringify({ json: input }),
+  });
+  const body = (await response.json()) as { json: T };
+  if (!response.ok) throw new Error(`${operation}: ${JSON.stringify(body)}`);
+  return body.json;
+}
+
+async function tokenOf(user: string, input: { name?: string; spaceId?: string } = {}) {
+  return screen<{ id: string; token: string }>(user, "agents/createToken", {
+    name: input.name ?? `${user}'s agent`,
+    ...(input.spaceId ? { spaceId: input.spaceId } : {}),
+  });
+}
+
+/** The official SDK client, on streamable HTTP, as Claude Code or Cursor would connect. */
+async function agent(token: string): Promise<Client> {
+  const client = new Client({ name: "test-agent", version: "1.0.0" });
+  await client.connect(
+    new StreamableHTTPClientTransport(new URL(`${base}/mcp`), {
+      requestInit: { headers: { authorization: `Bearer ${token}` } },
+    }),
+  );
+  clients.push(client);
+  return client;
+}
+
+const call = async (client: Client, name: string, args: Record<string, unknown>) =>
+  (await client.callTool({ name, arguments: args })) as CallToolResult;
+
+const textOf = (result: CallToolResult) =>
+  result.content.map((part) => (part.type === "text" ? part.text : "")).join("\n");
+
+/** What the SDK client throws when `/mcp` refuses the token: HTTP 401 with a JSON-RPC error. */
+const authenticationError = {
+  code: 401,
+  message: expect.stringContaining(
+    "Authentication failed: the agent token is missing, unknown or revoked.",
+  ),
+};
+
+const translator = createTranslator([kitMessages, exampleMessages]);
+
+describe("the MCP door (KO-004)", () => {
+  it("gives Léa's agent the same tools as everyone's, with summaries and input schemas", async () => {
+    await world();
+    const tools = async (user: string) =>
+      (await (await agent((await tokenOf(user)).token)).listTools()).tools;
+
+    const lea = await tools("lea");
+    expect(await tools("awa")).toEqual(lea);
+    expect(await tools("marie")).toEqual(lea);
+    expect(lea.map((tool) => tool.name)).toEqual([
+      "example_hello",
+      "example_wave",
+      "example_seal",
+      "agents_createToken",
+      "agents_listTokens",
+      "agents_revokeToken",
+      "agents_listConfirmations",
+      "agents_approveConfirmation",
+      "agents_denyConfirmation",
+    ]);
+    expect(lea[0]).toMatchObject({
+      name: "example_hello",
+      description: example.operations[0].summary,
+      inputSchema: {
+        type: "object",
+        properties: { projectId: { type: "string", format: "uuid" }, name: { type: "string" } },
+        required: ["projectId", "name"],
+      },
+      annotations: { readOnlyHint: true, destructiveHint: false },
+    });
+    expect(lea.find((tool) => tool.name === "example_seal")?.annotations).toMatchObject({
+      destructiveHint: true,
+    });
+  });
+
+  it("answers Léa's agent that sealing belongs to the owner and admins, and runs nothing", async () => {
+    const { site } = await world();
+    const lea = await agent((await tokenOf("lea")).token);
+
+    const refused = await call(lea, "example_seal", { projectId: site.id, name: "Léa" });
+    expect(refused.isError).toBe(true);
+    expect(refused.structuredContent).toEqual({
+      error: {
+        code: "FORBIDDEN",
+        key: "kit.error.permissionHeldBy",
+        params: { permission: "project.manage", roles: "Owner and Admin" },
+      },
+    });
+    expect(textOf(refused)).toContain("belongs to: Owner and Admin.");
+    expect(
+      await db.select().from(coreActivity).where(eq(coreActivity.operationId, "example.seal")),
+    ).toEqual([]);
+    expect(await db.select().from(coreAgentConfirmations)).toEqual([]);
+  });
+
+  it("logs a write with the person, through their agent", async () => {
+    const { site } = await world();
+    const { id: tokenId, token } = await tokenOf("lea");
+    const lea = await agent(token);
+
+    const result = await call(lea, "example_wave", { projectId: site.id, name: "Léa" });
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toEqual({ waved: true });
+    const waves = await db
+      .select()
+      .from(coreActivity)
+      .where(eq(coreActivity.operationId, "example.wave"));
+    expect(waves).toMatchObject([
+      { userId: "lea", actorKind: "agent", actorId: tokenId, door: "mcp", projectId: site.id },
+    ]);
+    const [entry] = waves;
+    if (!entry) throw new Error("no entry");
+    const author = authorMessage(
+      { kind: "agent", userId: "lea", agentId: tokenId },
+      entry.door,
+      "Léa",
+    );
+    expect(translator.forLocale("en")(author)).toBe("Léa, through their agent");
+    expect(translator.forLocale("fr")(author)).toBe("Léa, via son agent");
+    expect(translator.forLocale("en")({ key: entry.messageKey, params: entry.messageParams })).toBe(
+      "Léa waved",
+    );
+  });
+
+  it("refuses a revoked token, an unknown one, and a person who left the organization", async () => {
+    const { site } = await world();
+    const { id, token } = await tokenOf("lea");
+    const lea = await agent(token);
+    expect(
+      (await call(lea, "example_hello", { projectId: site.id, name: "Léa" })).isError,
+    ).toBeFalsy();
+
+    await screen("lea", "agents/revokeToken", { tokenId: id });
+    await expect(
+      call(lea, "example_hello", { projectId: site.id, name: "Léa" }),
+    ).rejects.toMatchObject(authenticationError);
+    await expect(agent("koklo_pat_unknown")).rejects.toMatchObject(authenticationError);
+    const missing = await fetch(`${base}/mcp`, { method: "POST", body: "{}" });
+    expect(missing.status).toBe(401);
+
+    const marie = await tokenOf("marie");
+    await db.delete(members).where(eq(members.userId, "marie"));
+    await expect(agent(marie.token)).rejects.toMatchObject(authenticationError);
+  });
+
+  it("lists a person's tokens without the tokens, and lets an agent revoke but never create one", async () => {
+    await world();
+    const { id, token } = await tokenOf("lea", { name: "Claude Code" });
+    const lea = await agent(token);
+
+    const listed = await call(lea, "agents_listTokens", {});
+    expect(JSON.parse(textOf(listed))).toEqual([
+      expect.objectContaining({
+        id,
+        name: "Claude Code",
+        prefix: token.slice(0, 14),
+        revokedAt: null,
+      }),
+    ]);
+    expect(textOf(listed)).not.toContain(token);
+    const [stored] = await db.select().from(coreAgentTokens);
+    expect(stored?.tokenHash).not.toContain(token.slice(10));
+    expect(stored?.lastUsedAt).toBeInstanceOf(Date);
+
+    const minted = await call(lea, "agents_createToken", { name: "Another" });
+    expect(minted.structuredContent).toMatchObject({ error: { key: "kit.error.personOnly" } });
+    expect(await db.select().from(coreAgentTokens)).toHaveLength(1);
+
+    expect((await call(lea, "agents_revokeToken", { tokenId: id })).isError).toBeFalsy();
+    await expect(lea.listTools()).rejects.toMatchObject(authenticationError);
+  });
+
+  it("keeps a token restricted to one space inside it", async () => {
+    const { site, product, salon } = await world();
+    const inSalon = await agent((await tokenOf("awa", { spaceId: salon.id })).token);
+    const inProduct = await agent((await tokenOf("awa", { spaceId: product.id })).token);
+
+    const outside = await call(inSalon, "example_hello", { projectId: site.id, name: "Awa" });
+    expect(outside.structuredContent).toMatchObject({
+      error: { key: "kit.error.outsideTokenSpace" },
+    });
+    const inside = await call(inProduct, "example_hello", { projectId: site.id, name: "Awa" });
+    expect(inside.structuredContent).toEqual({ projectId: site.id, greeting: "Hello Awa!" });
+    // Marie cannot restrict a token to a space she does not reach: it does not exist for her.
+    await expect(tokenOf("marie", { spaceId: product.id })).rejects.toThrow(/NOT_FOUND/);
+  });
+
+  it("asks the person to confirm an irreversible operation, then runs it once", async () => {
+    const { site } = await world();
+    const { id: tokenId, token } = await tokenOf("awa");
+    const awa = await agent(token);
+    const seal = { projectId: site.id, name: "Awa" };
+
+    const asked = await call(awa, "example_seal", seal);
+    expect(asked.isError).toBe(false);
+    const { confirmation } = asked.structuredContent as {
+      confirmation: { id: string; status: string };
+    };
+    expect(confirmation.status).toBe("pending");
+    expect(textOf(asked)).toContain("must first be approved in Koklo");
+    // Polling with the same call keeps the same request, and nothing runs.
+    const again = await call(awa, "example_seal", seal);
+    expect(again.structuredContent).toMatchObject({ confirmation: { id: confirmation.id } });
+    expect(await db.select().from(coreAgentConfirmations)).toHaveLength(1);
+    const pending = await screen<{ id: string; tokenId: string }[]>(
+      "awa",
+      "agents/listConfirmations",
+      {},
+    );
+    expect(pending).toMatchObject([{ id: confirmation.id, tokenId, operationId: "example.seal" }]);
+
+    // The agent cannot approve what it asked for, with its own token.
+    const selfApproved = await call(awa, "agents_approveConfirmation", {
+      confirmationId: confirmation.id,
+    });
+    expect(selfApproved.structuredContent).toMatchObject({
+      error: { key: "kit.error.personOnly" },
+    });
+    // Nor can someone else approve it.
+    await expect(
+      screen("lea", "agents/approveConfirmation", { confirmationId: confirmation.id }),
+    ).rejects.toThrow(/NOT_FOUND/);
+
+    await screen("awa", "agents/approveConfirmation", { confirmationId: confirmation.id });
+    const done = await call(awa, "example_seal", seal);
+    expect(done.structuredContent).toEqual({ sealed: true });
+    const sealed = () =>
+      db.select().from(coreActivity).where(eq(coreActivity.operationId, "example.seal"));
+    expect(await sealed()).toMatchObject([{ userId: "awa", actorKind: "agent", door: "mcp" }]);
+    const [row] = await db
+      .select()
+      .from(coreAgentConfirmations)
+      .where(eq(coreAgentConfirmations.id, confirmation.id));
+    expect(row).toMatchObject({ status: "done" });
+
+    // Once only: the next identical call is a new request.
+    const next = await call(awa, "example_seal", seal);
+    expect(next.structuredContent).toMatchObject({ confirmation: { status: "pending" } });
+    expect(next.structuredContent).not.toMatchObject({ confirmation: { id: confirmation.id } });
+    expect(await sealed()).toHaveLength(1);
+  });
+
+  it("tells the agent once that the person refused, without running anything", async () => {
+    const { site } = await world();
+    const awa = await agent((await tokenOf("awa")).token);
+    const seal = { projectId: site.id, name: "Awa" };
+
+    const asked = await call(awa, "example_seal", seal);
+    const { confirmation } = asked.structuredContent as { confirmation: { id: string } };
+    await screen("awa", "agents/denyConfirmation", { confirmationId: confirmation.id });
+    const refused = await call(awa, "example_seal", seal);
+    expect(refused).toMatchObject({
+      isError: true,
+      structuredContent: { error: { key: "kit.error.confirmationDenied" } },
+    });
+    const [row] = await db
+      .select()
+      .from(coreAgentConfirmations)
+      .where(
+        and(
+          eq(coreAgentConfirmations.id, confirmation.id),
+          eq(coreAgentConfirmations.status, "denied"),
+        ),
+      );
+    expect(row?.settledAt).toBeInstanceOf(Date);
+    expect(
+      await db.select().from(coreActivity).where(eq(coreActivity.operationId, "example.seal")),
+    ).toEqual([]);
+  });
+
+  it("serves the same tools over stdio with koklo mcp, relaying to the API", async () => {
+    const { site } = await world();
+    const { token } = await tokenOf("lea");
+    const overHttp = (await (await agent(token)).listTools()).tools;
+
+    const cli = fileURLToPath(new URL("../../cli/src/main.ts", import.meta.url));
+    const local = new Client({ name: "local-agent", version: "1.0.0" });
+    await local.connect(
+      new StdioClientTransport({
+        command: process.execPath,
+        args: [cli, "mcp"],
+        env: { KOKLO_URL: base, KOKLO_TOKEN: token, PATH: process.env.PATH ?? "" },
+        stderr: "pipe",
+      }),
+    );
+    clients.push(local);
+    expect((await local.listTools()).tools).toEqual(overHttp);
+    const hello = await call(local, "example_hello", { projectId: site.id, name: "Léa" });
+    expect(hello.structuredContent).toEqual({ projectId: site.id, greeting: "Hello Léa!" });
+    const refused = await call(local, "example_seal", { projectId: site.id, name: "Léa" });
+    expect(textOf(refused)).toContain("belongs to: Owner and Admin.");
+  });
+});

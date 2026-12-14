@@ -24,6 +24,7 @@
     "@koklo/kit": "workspace:*",
     "@koklo/llm": "workspace:*",
     "@koklo/sync": "workspace:*",
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@orpc/server": "1.17.3",
     "better-auth": "1.7.30",
     "drizzle-orm": "0.45.4",

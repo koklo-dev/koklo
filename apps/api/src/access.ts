@@ -57,6 +57,11 @@ export interface Access {
   visibleProjectIds(actor: KitActor, organizationId: string): Promise<ReadonlySet<string>>;
   /** The spaces of the organization the actor may read (`space.read`); shared resources are not counted. */
   accessibleSpaceIds(actor: KitActor, organizationId: string): Promise<ReadonlySet<string>>;
+  /**
+   * The name keys of the roles that give a permission (`kit.role.owner`…), organization roles first: what a refusal
+   * tells the caller, so a person or an agent knows whom to ask (KO-004).
+   */
+  holdersOf(permission: string): readonly string[];
 }
 
 const intersect = (a: ReadonlySet<string>, b: ReadonlySet<string>) =>
@@ -196,6 +201,25 @@ async function locate(
 const isUuid = (value: string) =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 
+/** The name keys of the roles that give a permission, organization roles first. */
+function roleHolders(policy: AccessPolicy): (permission: string) => readonly string[] {
+  const refs: RoleRef[] = [
+    ...policy.organizationRoles.map((role): RoleRef => ({ scope: "organization", role: role.id })),
+    ...policy.templates.flatMap((template) =>
+      template.roles.map(
+        (role): RoleRef => ({ scope: "space", template: template.id, role: role.id }),
+      ),
+    ),
+  ];
+  return (permission) => [
+    ...new Set(
+      refs
+        .filter((ref) => policy.rolePermissions(ref).includes(permission))
+        .flatMap((ref) => policy.role(ref)?.name ?? []),
+    ),
+  ];
+}
+
 export function createAccess(db: Database, policy: AccessPolicy): Access {
   const factsOf = async (actor: KitActor, organizationId: string): Promise<Facts> =>
     actor.kind === "system"
@@ -207,7 +231,10 @@ export function createAccess(db: Database, policy: AccessPolicy): Access {
       actor.kind === "system" ? systemPaths(policy, facts, at) : pathsTo(facts, at),
     );
 
+  const holdersOf = roleHolders(policy);
+
   const access: Access = {
+    holdersOf,
     async whereIs(resource) {
       if (resource.type !== "organization" && !isUuid(resource.id)) return undefined;
       return locate(db, resource);

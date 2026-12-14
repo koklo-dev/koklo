@@ -24,6 +24,7 @@ import { RPCLink } from "@orpc/client/fetch";
 import { eq, sql } from "drizzle-orm";
 import type pg from "pg";
 import { afterAll, beforeEach, describe, expect, expectTypeOf, it } from "vitest";
+import { agentOperations } from "../src/agents/operations.ts";
 import type { Actor } from "../src/deps.ts";
 import { loadModules } from "../src/modules.ts";
 import type { Invocation } from "../src/operations/invoke.ts";
@@ -203,10 +204,14 @@ describe("operations as oRPC routes (KO-003)", () => {
     const h = app();
     const input = { projectId: site.id, name: "Marie" };
 
+    // The refusal says whom the permission belongs to, in the caller's language (KO-004).
     expect(await failureOf(clientOf(h, "marie").example.wave(input))).toEqual({
       code: "FORBIDDEN",
-      key: "kit.error.forbidden",
-      params: {},
+      key: "kit.error.permissionHeldBy",
+      params: {
+        permission: "example.write",
+        roles: "Propriétaire, Admin, Développeur et Designer",
+      },
     });
     expect(await db.select().from(coreActivity)).toEqual([]);
     expect(await db.select().from(coreEvents)).toEqual([]);
@@ -329,7 +334,7 @@ describe("operation registry (KO-003)", () => {
     expect(registry.get("example.nope")).toBeUndefined();
   });
 
-  it("refuses a module that would shadow a hand-written route", () => {
+  it("refuses a module that would shadow a hand-written route or a platform operation", () => {
     const me = { ...example, id: "me", operations: [] };
     const validated = loadModules([example]);
     const clashing = {
@@ -338,5 +343,7 @@ describe("operation registry (KO-003)", () => {
       operations: [{ ...example.operations[0], id: "me.hello" }],
     };
     expect(() => createOperationRegistry(clashing)).toThrow(KitManifestError);
+    const agents = { ...validated, operations: [{ ...example.operations[0], id: "agents.hello" }] };
+    expect(() => createOperationRegistry(agents, agentOperations)).toThrow(KitManifestError);
   });
 });

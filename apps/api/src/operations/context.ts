@@ -22,6 +22,21 @@ function consoleLogger(operationId: string): KitLogger {
   return { debug: write("debug"), info: write("info"), warn: write("warn"), error: write("error") };
 }
 
+/**
+ * The context of the platform's own operations (agent tokens, confirmations, KO-004): the module context plus the
+ * executor, since they read and write core tables that `ctx.db` does not reach. Never given to a module's operation.
+ */
+export interface PlatformOperationContext extends OperationContext {
+  readonly executor: Executor;
+}
+
+/** The executor of a platform operation's context; throws for a module's context, which has none. */
+export function executorOf(ctx: OperationContext): Executor {
+  const { executor } = ctx as Partial<PlatformOperationContext>;
+  if (!executor) throw new Error("Only the platform's own operations reach the core tables.");
+  return executor;
+}
+
 export interface ContextPorts {
   readonly translator: Translator;
   /** `ctx.call`: another operation, through the same pipeline, with the same actor and door. */
@@ -36,8 +51,10 @@ export function operationContext(
   scope: CallScope,
   ports: ContextPorts,
   executor: Executor,
+  platform = false,
 ): OperationContext {
   return {
+    ...(platform ? { executor } : {}),
     ...scope,
     t: ports.translator.forLocale(scope.locale),
     // Scoped to the organization and the spaces the person can access (KO-008).

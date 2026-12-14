@@ -20,9 +20,18 @@ export const HAND_WRITTEN_ROUTES = [
   "conflicts",
 ] as const;
 
+/**
+ * The permission of the platform's own operations about the caller's own things (their agent tokens, the confirmations
+ * their agent asked for): every member of the organization holds it, on their own rows only. It is not in the access
+ * policy: the pre-call checks skip `can` for it, and each such operation filters by `ctx.actor` itself.
+ */
+export const OWN_PERMISSION = "person.self";
+
 /** An operation as the three doors see it (ADR 0005): one entry, three ways in. */
 export interface RegisteredOperation {
   readonly operation: AnyOperation;
+  /** True for the platform's own operations (agent tokens, confirmations): they also reach the core tables. */
+  readonly platform: boolean;
   /** The module or connector that declares it: `tickets` for `tickets.move`. */
   readonly ownerId: string;
   /** The screen door: `/rpc/tickets/move`. */
@@ -44,23 +53,36 @@ export interface OperationRegistry {
   get(operationId: string): RegisteredOperation | undefined;
 }
 
-function register(operation: AnyOperation): RegisteredOperation {
+function register(operation: AnyOperation, platform: boolean): RegisteredOperation {
   const { module, name } = operationRoute(operation.id);
   return {
     operation,
+    platform,
     ownerId: module,
     route: `/rpc/${module}/${name}`,
     tool: operation.id.replaceAll(".", "_"),
   };
 }
 
-export function createOperationRegistry(validated: ValidatedModules): OperationRegistry {
-  const operations = validated.operations.map(register);
+/**
+ * `platform` holds the platform's own operations (KO-004: agent tokens and confirmations), served on the three doors
+ * like any module's; a module may not take their first segment.
+ */
+export function createOperationRegistry(
+  validated: ValidatedModules,
+  platform: readonly AnyOperation[] = [],
+): OperationRegistry {
+  const fromModules = validated.operations.map((operation) => register(operation, false));
+  const own = platform.map((operation) => register(operation, true));
+  const operations = [...fromModules, ...own];
   const owners = new Set(operations.map((entry) => entry.ownerId));
-  const clashes = HAND_WRITTEN_ROUTES.filter((route) => owners.has(route));
+  const reserved = new Set<string>([...HAND_WRITTEN_ROUTES, ...own.map((entry) => entry.ownerId)]);
+  const clashes = [...new Set(fromModules.map((entry) => entry.ownerId))].filter((id) =>
+    reserved.has(id),
+  );
   if (clashes.length > 0) {
     throw new KitManifestError(
-      clashes.map((id) => `Module ${id} takes the name of a hand-written route (/rpc/${id}).`),
+      clashes.map((id) => `Module ${id} takes the name of a platform route (/rpc/${id}).`),
     );
   }
   const byId = new Map(operations.map((entry) => [entry.operation.id, entry]));

@@ -13,9 +13,13 @@ import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { z } from "zod";
 import { createAccess } from "./access.ts";
+import { createConfirmationGate } from "./agents/confirmations.ts";
+import { agentOperations } from "./agents/operations.ts";
+import { agentSessionOf } from "./agents/tokens.ts";
 import type { ApiDeps } from "./deps.ts";
 import type { RelayedEvent } from "./event-hub.ts";
 import { createStateSigner } from "./github-app.ts";
+import { mcpDoor } from "./mcp/server.ts";
 import { accessPolicyOf, loadModules } from "./modules.ts";
 import { createOperationInvoker, type OperationMiddleware } from "./operations/invoke.ts";
 import { createOperationRegistry } from "./operations/registry.ts";
@@ -45,21 +49,27 @@ export type AppOptions = {
   readonly middlewares?: readonly OperationMiddleware[];
 };
 
-/** The screen door of the operations: `/rpc/<module>/<name>`, generated from the enabled modules. */
+/**
+ * Two doors of the operations, generated from the enabled modules and the platform's own operations (ADR 0005): the
+ * screen's `/rpc/<module>/<name>` and the agents' `/mcp` (KO-004).
+ */
 function operationsHandler(deps: ApiDeps, options: AppOptions) {
   const modules = options.modules ?? loadModules();
-  const registry = createOperationRegistry(modules);
+  const registry = createOperationRegistry(modules, agentOperations);
+  const translator = createTranslator([kitMessages, ...(options.messages ?? [])]);
   const invoker = createOperationInvoker({
     db: deps.db,
     registry,
     access: createAccess(deps.db, accessPolicyOf(modules.modules)),
-    translator: createTranslator([kitMessages, ...(options.messages ?? [])]),
+    translator,
     middlewares: options.middlewares ?? [],
+    confirmations: createConfirmationGate(deps.db),
   });
   const handler = new RPCHandler(operationsRouter(registry, invoker));
   /** True when the path names a module with operations, e.g. `/rpc/example/hello`. */
   const serves = (path: string) => registry.owners.has(path.split("/")[2] ?? "");
-  return { handler, serves };
+  const mcp = mcpDoor({ registry, invoker, translator, authenticate: agentSessionOf(deps.db) });
+  return { handler, serves, mcp };
 }
 
 export function createApp(deps: ApiDeps, options: AppOptions): Hono {
@@ -123,6 +133,9 @@ export function createApp(deps: ApiDeps, options: AppOptions): Hono {
       });
     return back("ok");
   });
+
+  /** The MCP door (KO-004): every operation as a tool, for a local agent with a personal token. */
+  app.all("/mcp", (c) => operations.mcp(c.req.raw));
 
   app.all("/rpc/*", async (c) => {
     if (operations.serves(c.req.path)) {

@@ -10,21 +10,67 @@ import {
 } from "@koklo/kit";
 import type { Access, AccessResource, ResourceLocation } from "../access.ts";
 import { type CallScope, operationContext } from "./context.ts";
-import type { OperationRegistry, RegisteredOperation } from "./registry.ts";
+import { type OperationRegistry, OWN_PERMISSION, type RegisteredOperation } from "./registry.ts";
 
 /** Who calls, as each door establishes it: the screen from the session cookie, MCP from a personal token (KO-004). */
 export interface OperationSession {
-  /** A person, or an agent or app acting for one, never with more than that person's permissions. */
+  /**
+   * A person, or an agent or app acting for one, never with more than that person's permissions. Over MCP, an agent
+   * whose `agentId` is its token's id: rate limits per token (KO-026) key on it.
+   */
   readonly actor: Exclude<Actor, { kind: "system" }>;
   /** The active organization; null for someone who has none yet. */
   readonly organizationId: string | null;
   readonly locale: string;
+  /** An agent token restricted to one space reaches that space only (KO-004). */
+  readonly onlySpaceId?: string | null;
 }
 
 /** No session: the caller must sign in. Not a Kit error, since an operation never throws it. */
 export class SignedOut extends Error {
   override readonly name = "SignedOut";
   readonly messageKey = "kit.error.signedOut";
+}
+
+/**
+ * An agent asked for an irreversible operation: a confirmation request waits for its person in Koklo (ADR 0005). Not
+ * a failure: the agent calls again with the same input once it is approved, and the operation runs then, once.
+ */
+export class ConfirmationPending extends Error {
+  override readonly name = "ConfirmationPending";
+  readonly messageKey = "kit.confirmation.pending";
+  readonly confirmationId: string;
+  readonly expiresAt: Date;
+
+  constructor(confirmationId: string, expiresAt: Date) {
+    super(`Confirmation ${confirmationId} is pending`);
+    this.confirmationId = confirmationId;
+    this.expiresAt = expiresAt;
+  }
+}
+
+/** An irreversible call an agent made, as the confirmation gate sees it, after every other check passed. */
+export interface ConfirmationRequest {
+  readonly operationId: string;
+  /** The parsed input: the retry must ask for exactly the same thing. */
+  readonly input: unknown;
+  readonly scope: CallScope;
+  /** The agent token the call came with. */
+  readonly tokenId: string;
+}
+
+/** An approval being used: the gate records how the operation ended, so it never runs twice. */
+export interface ConfirmationClaim {
+  settle(outcome: "done" | "failed"): Promise<void>;
+}
+
+/**
+ * The person's confirmation of an agent's irreversible call (KO-004). `claim` resolves when the person approved this
+ * exact call in Koklo, and uses the approval up; otherwise it throws `ConfirmationPending` (a new or still pending
+ * request) or a Kit error (refused).
+ */
+export interface ConfirmationGate {
+  claim(request: ConfirmationRequest): Promise<ConfirmationClaim>;
 }
 
 /** One call, as middlewares see it, before the pre-call checks. */
@@ -60,6 +106,8 @@ export interface OperationInvokerOptions {
   /** The Kit's catalog and every module's, for `ctx.t`. */
   readonly translator: Translator;
   readonly middlewares?: readonly OperationMiddleware[];
+  /** Confirmations of irreversible calls made over MCP; without it, only the screen may run them. */
+  readonly confirmations?: ConfirmationGate;
 }
 
 /** What the call is about: the input's `projectId`, else its `spaceId`, else the active organization. */
@@ -101,12 +149,43 @@ async function locateFor(
   return at;
 }
 
+/**
+ * A refusal that says whom the permission belongs to, in the caller's language ("Owner and Admin"), so the person or
+ * their agent knows whom to ask.
+ */
+function refusal(
+  access: Access,
+  translator: Translator,
+  permission: string,
+  locale: string,
+): Forbidden {
+  const message = `${permission} refused`;
+  const holders = access.holdersOf(permission);
+  if (holders.length === 0) return new Forbidden({ message });
+  const t = translator.forLocale(locale);
+  const roles = new Intl.ListFormat(locale, { type: "conjunction" }).format(
+    holders.map((key) => t(key)),
+  );
+  return new Forbidden({
+    key: "kit.error.permissionHeldBy",
+    params: { permission, roles },
+    message,
+  });
+}
+
+interface CheckedCall {
+  readonly scope: CallScope;
+  /** The input, parsed by the operation's schema. */
+  readonly input: unknown;
+}
+
 /** Session, organization, resource, permission: the checks every door runs before an operation (ADR 0005). */
 async function checkCall(
   access: Access,
-  { door, entry, session }: Invocation,
+  translator: Translator,
+  { entry, session }: Invocation,
   rawInput: unknown,
-): Promise<CallScope> {
+): Promise<CheckedCall> {
   const { operation } = entry;
   const organizationId = session.organizationId;
   if (organizationId === null) {
@@ -115,13 +194,53 @@ async function checkCall(
   const input = await parseOperationInput(operation, rawInput);
   const resource = resourceOf(input, organizationId);
   const at = await locateFor(access, session, organizationId, resource);
-  await access.authorize(session.actor, operation.permission, resource);
-  // The person's confirmation in Koklo arrives with MCP (KO-004); until then, only the screen may do it.
-  if (operation.effect === "irreversible" && door !== "screen") {
-    throw new Forbidden({ key: "kit.error.confirmationRequired" });
+  const own = operation.permission === OWN_PERMISSION;
+  if (session.onlySpaceId && !own && at.spaceId !== session.onlySpaceId) {
+    throw new Forbidden({
+      key: "kit.error.outsideTokenSpace",
+      message: `Token limited to space ${session.onlySpaceId}`,
+    });
+  }
+  if (!own && !(await access.can(session.actor, operation.permission, resource))) {
+    throw refusal(access, translator, operation.permission, session.locale);
   }
   const { actor, locale } = session;
-  return { actor, organizationId, spaceId: at.spaceId, projectId: at.projectId, locale };
+  const scope = {
+    actor,
+    organizationId,
+    spaceId: at.spaceId,
+    projectId: at.projectId,
+    locale,
+  };
+  return { scope, input };
+}
+
+/**
+ * An irreversible operation needs a person's confirmation in Koklo (ADR 0005): on the screen, the person is there; an
+ * agent over MCP goes through the confirmation gate; the Koklo agent's confirmation card arrives with KO-005.
+ */
+async function confirmationOf(
+  gate: ConfirmationGate | undefined,
+  { door, entry, session }: Invocation,
+  checked: CheckedCall,
+): Promise<ConfirmationClaim | undefined> {
+  if (entry.operation.effect !== "irreversible" || door === "screen") return undefined;
+  const { actor } = session;
+  if (!gate || door !== "mcp" || actor.kind !== "agent") {
+    throw new Forbidden({ key: "kit.error.confirmationRequired" });
+  }
+  return gate.claim({
+    operationId: entry.operation.id,
+    input: checked.input,
+    scope: checked.scope,
+    tokenId: actor.agentId,
+  });
+}
+
+/** The spaces a token restricted to one space still reaches: that one, if the person reaches it. */
+function onlyIn(ids: ReadonlySet<string>, onlySpaceId: string | null | undefined) {
+  if (!onlySpaceId) return ids;
+  return new Set(ids.has(onlySpaceId) ? [onlySpaceId] : []);
 }
 
 function chain(
@@ -137,7 +256,7 @@ function chain(
 }
 
 export function createOperationInvoker(options: OperationInvokerOptions): OperationInvoker {
-  const { registry, access, translator, middlewares = [] } = options;
+  const { registry, access, translator, middlewares = [], confirmations } = options;
   const runtime: EventRuntime = { db: options.db, catalog: eventCatalogOf(registry.modules) };
   const invoker: OperationInvoker = {
     async invoke(door, operationId, input, session) {
@@ -146,24 +265,40 @@ export function createOperationInvoker(options: OperationInvokerOptions): Operat
       if (!entry) throw new NotFound({ message: `Unknown operation ${operationId}` });
       const invocation: Invocation = { door, entry, session };
       return chain(middlewares, invocation, async () => {
-        const scope = await checkCall(access, invocation, input);
+        const checked = await checkCall(access, translator, invocation, input);
+        const { scope } = checked;
+        const claim = await confirmationOf(confirmations, invocation, checked);
         let spaces: Promise<ReadonlySet<string>> | undefined;
         const ports = {
           translator,
           spaces: () => {
-            spaces ??= access.accessibleSpaceIds(scope.actor, scope.organizationId);
+            spaces ??= access
+              .accessibleSpaceIds(scope.actor, scope.organizationId)
+              .then((ids) => onlyIn(ids, session.onlySpaceId));
             return spaces;
           },
           // Same actor, same door, same checks. The called operation runs in its own transaction for now.
           call: <T>(id: string, next: unknown) =>
             invoker.invoke(door, id, next, session) as Promise<T>,
         };
-        return performOperation(runtime, {
+        const run = performOperation(runtime, {
           operation: entry.operation,
           input,
           door,
-          contextFor: (executor) => operationContext(operationId, scope, ports, executor),
+          contextFor: (executor) =>
+            operationContext(operationId, scope, ports, executor, entry.platform),
         });
+        if (!claim) return run;
+        return run.then(
+          async (output) => {
+            await claim.settle("done");
+            return output;
+          },
+          async (error: unknown) => {
+            await claim.settle("failed");
+            throw error;
+          },
+        );
       });
     },
   };
