@@ -10,7 +10,12 @@ import {
 } from "@koklo/kit";
 import type { Access, AccessResource, ResourceLocation } from "../access.ts";
 import { type CallScope, operationContext } from "./context.ts";
-import { type OperationRegistry, OWN_PERMISSION, type RegisteredOperation } from "./registry.ts";
+import {
+  OPERATIONS_WITHOUT_ORGANIZATION,
+  type OperationRegistry,
+  OWN_PERMISSION,
+  type RegisteredOperation,
+} from "./registry.ts";
 
 /** Who calls, as each door establishes it: the screen from the session cookie, MCP from a personal token (KO-004). */
 export interface OperationSession {
@@ -197,10 +202,11 @@ async function checkCall(
   rawInput: unknown,
 ): Promise<CheckedCall> {
   const { operation } = entry;
-  const organizationId = session.organizationId;
-  if (organizationId === null) {
+  if (session.organizationId === null && !OPERATIONS_WITHOUT_ORGANIZATION.has(operation.id)) {
     throw new Forbidden({ key: "kit.error.noOrganization", message: "No active organization" });
   }
+  // No organization yet: an empty id, which no row has, so nothing outside the caller's own rows is reached.
+  const organizationId = session.organizationId ?? "";
   const input = await parseOperationInput(operation, rawInput);
   const resource = resourceOf(input, organizationId);
   const at = await locateFor(access, session, organizationId, resource);

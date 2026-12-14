@@ -8,29 +8,11 @@ import { isLazy, isProcedure } from "@orpc/server";
  */
 
 /**
- * The hand-written oRPC routes of `router.ts`, served until KO-019 ports them to operations and deletes the file. This
- * list only shrinks: a route ported to an operation leaves it (the check fails while it stays listed), and no route
- * joins it. Anything new is an operation.
+ * Hand-written oRPC routes still served without an operation. KO-019 ported the last of them (`router.ts` is gone), so
+ * it is empty and must stay so: anything new is an operation. The check below still fails for a route listed here
+ * that is no longer served or has become an operation.
  */
-export const LEGACY_RPC_ROUTES: readonly string[] = [
-  "/rpc/me/get",
-  "/rpc/settings/llm/list",
-  "/rpc/settings/llm/set",
-  "/rpc/settings/llm/remove",
-  "/rpc/github/status",
-  "/rpc/github/installUrl",
-  "/rpc/github/repos",
-  "/rpc/projects/list",
-  "/rpc/projects/create",
-  "/rpc/spec/list",
-  "/rpc/spec/create",
-  "/rpc/spec/update",
-  "/rpc/spec/delete",
-  "/rpc/sync/status",
-  "/rpc/sync/retry",
-  "/rpc/conflicts/list",
-  "/rpc/conflicts/resolve",
-];
+export const LEGACY_RPC_ROUTES: readonly string[] = [];
 
 /**
  * The HTTP routes of `apps/api` that are not actions, so not operations: the doors themselves, the sign-in handshake,
@@ -46,8 +28,7 @@ export const HTTP_ROUTES_OUTSIDE_OPERATIONS: Readonly<Record<string, string>> = 
   "GET /api/config": "What the sign-in screen offers, read before anyone is signed in.",
   "GET /api/github/callback": "GitHub sends the browser back here after installing the app.",
   "ALL /mcp": "The MCP door itself: one tool per operation (KO-004).",
-  "ALL /rpc/*":
-    "The screen door itself: one route per operation, plus the legacy routes above (KO-019).",
+  "ALL /rpc/*": "The screen door itself: one route per operation (KO-003).",
   "GET /events": "The real-time stream of changes (server-sent events), not an action.",
   "POST /webhooks/github": "GitHub's signed webhooks, not a person's action.",
 };

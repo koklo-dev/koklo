@@ -15,8 +15,6 @@ import {
   parityProblems,
   rpcRoutesOf,
 } from "../src/operations/parity.ts";
-import { HAND_WRITTEN_ROUTES } from "../src/operations/registry.ts";
-import { router as legacyRouter } from "../src/router.ts";
 
 /**
  * Parity of the three doors (ADR 0005, KO-005), on the app's real wiring. Building the app touches no database, so
@@ -52,12 +50,44 @@ function inventoryOf(options: AppOptions): DoorInventory {
   const doors = operationDoorsOf(deps, options);
   return {
     operations: doors.registry.operations.map((entry) => entry.operation.id),
-    rpcRoutes: [...rpcRoutesOf(doors.router), ...rpcRoutesOf(legacyRouter)],
+    rpcRoutes: rpcRoutesOf(doors.router),
     mcpTools: mcpToolsOf(doors.registry).map((tool) => tool.name),
     agentTools: Object.keys(doors.agentTools(anyone)),
     httpRoutes: httpRoutesOf(createApp(deps, options)),
   };
 }
+
+/** The example module's operations and the platform's own, each on the three doors. */
+const COVERED = [
+  "example.hello",
+  "example.wave",
+  "example.seal",
+  "agents.createToken",
+  "notifications.list",
+  "notifications.markRead",
+  "notifications.markAllRead",
+  "search.query",
+  "account.setPreferences",
+  "organization.setDefaults",
+  // Ported from the hand-written routes (KO-019).
+  "me.get",
+  "projects.list",
+  "projects.create",
+  "sync.status",
+  "sync.retry",
+  "conflicts.list",
+  "conflicts.resolve",
+  "functional.listEntities",
+  "functional.createEntity",
+  "functional.updateEntity",
+  "functional.deleteEntity",
+  "settings.listLlmKeys",
+  "settings.saveLlmKey",
+  "settings.removeLlmKey",
+  "settings.getGithub",
+  "settings.startGithubInstall",
+  "settings.listGithubRepos",
+];
 
 describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-005)", () => {
   it.each([
@@ -73,20 +103,8 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
 
   it("covers the example module's operations and the platform's own (agent tokens, the bell, search ⌘K)", () => {
     const inventory = inventoryOf(optionsWith(loadModules([example])));
-    const covered = [
-      "example.hello",
-      "example.wave",
-      "example.seal",
-      "agents.createToken",
-      "notifications.list",
-      "notifications.markRead",
-      "notifications.markAllRead",
-      "search.query",
-      "account.setPreferences",
-      "organization.setDefaults",
-    ];
-    expect(inventory.operations).toEqual(expect.arrayContaining(covered));
-    for (const id of covered) {
+    expect(inventory.operations).toEqual(expect.arrayContaining(COVERED));
+    for (const id of COVERED) {
       const tool = id.replaceAll(".", "_");
       expect(inventory.rpcRoutes, id).toContain(`/rpc/${id.replace(".", "/")}`);
       expect(inventory.mcpTools, id).toContain(tool);
@@ -105,15 +123,13 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
     ]);
   });
 
-  it("fails and names an oRPC procedure added by hand next to the legacy routes", () => {
+  it("fails and names an oRPC procedure added by hand next to the operations' routes", () => {
+    const options = optionsWith(loadModules([example]));
     const handWritten = {
-      ...legacyRouter,
+      ...operationDoorsOf(deps, options).router,
       tickets: { move: os.handler(() => ({ moved: true })) },
     };
-    const inventory = {
-      ...inventoryOf(optionsWith(loadModules([example]))),
-      rpcRoutes: rpcRoutesOf(handWritten),
-    };
+    const inventory = { ...inventoryOf(options), rpcRoutes: rpcRoutesOf(handWritten) };
     const problems = parityProblems(inventory);
 
     expect(problems).toContain(
@@ -138,25 +154,20 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
     ]);
   });
 
-  it("keeps the legacy allowlist shrinking: a route ported or deleted must leave it (KO-019)", () => {
+  it("names a legacy route that is no longer served or has become an operation (KO-019)", () => {
     const inventory = inventoryOf(optionsWith());
-    const withoutMe = inventory.rpcRoutes.filter((route) => route !== "/rpc/me/get");
+    const httpRoutes = Object.keys(HTTP_ROUTES_OUTSIDE_OPERATIONS);
 
-    expect(parityProblems({ ...inventory, rpcRoutes: withoutMe })).toEqual([
-      "Legacy route /rpc/me/get is no longer served: remove it from LEGACY_RPC_ROUTES.",
-    ]);
     expect(
-      parityProblems({ ...inventory, operations: [...inventory.operations, "me.get"] }),
-    ).toEqual(
-      expect.arrayContaining([
-        "Legacy route /rpc/me/get is now an operation: remove it from LEGACY_RPC_ROUTES.",
-      ]),
-    );
+      parityProblems(inventory, { legacyRpcRoutes: ["/rpc/llm/list", "/rpc/me/get"], httpRoutes }),
+    ).toEqual([
+      "Legacy route /rpc/llm/list is no longer served: remove it from LEGACY_RPC_ROUTES.",
+      "Legacy route /rpc/me/get is now an operation: remove it from LEGACY_RPC_ROUTES.",
+    ]);
   });
 
-  it("lists every legacy route under a top-level name reserved for KO-019, and explains each HTTP exception", () => {
-    const tops = new Set(LEGACY_RPC_ROUTES.map((route) => route.split("/")[2]));
-    expect([...tops].sort()).toEqual([...HAND_WRITTEN_ROUTES].sort());
+  it("serves no hand-written route any more, and explains each HTTP exception (KO-019)", () => {
+    expect(LEGACY_RPC_ROUTES).toEqual([]);
     for (const reason of Object.values(HTTP_ROUTES_OUTSIDE_OPERATIONS)) {
       expect(reason.length).toBeGreaterThan(10);
     }

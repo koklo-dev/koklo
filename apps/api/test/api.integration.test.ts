@@ -1,4 +1,4 @@
-import type { contract, Role } from "@koklo/contract";
+import type { PlatformContract, Role } from "@koklo/contract";
 import { type Database, githubInstallations, llmCredentials } from "@koklo/db";
 import { llmCredentialAad } from "@koklo/llm";
 import { createORPCClient, ORPCError } from "@orpc/client";
@@ -8,9 +8,10 @@ import type pg from "pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { Actor } from "../src/deps.ts";
 import type { GithubAccess } from "../src/github-app.ts";
+import { grantLegacyRole } from "../src/spaces.ts";
 import { cipher, freshDatabase, type Harness, harness, PUBLIC_URL, seedMember } from "./helpers.ts";
 
-type Client = ContractRouterClient<typeof contract>;
+type Client = ContractRouterClient<PlatformContract>;
 
 let db: Database;
 let pool: pg.Pool;
@@ -34,14 +35,40 @@ function person(id: string, organizationId: string | null, role: Role | null): A
 }
 const byHeader = (request: Request) => people[request.headers.get("x-test-user") ?? ""];
 
+/**
+ * The refusals the hand-written routes named with codes of their own, which the operations now say with a Kit error's
+ * message key (KO-019).
+ */
+const REFUSALS_BY_KEY: Record<string, string> = {
+  "kit.error.invalidLlmKey": "INVALID",
+  "kit.error.encryptionUnavailable": "ENCRYPTION_UNAVAILABLE",
+  "kit.error.installationRequired": "INSTALLATION_REQUIRED",
+};
+
 async function codeOf(promise: Promise<unknown>): Promise<string> {
   try {
     await promise;
     return "OK";
   } catch (error) {
-    if (error instanceof ORPCError) return error.code;
+    if (error instanceof ORPCError) {
+      const key = (error.data as { key?: string } | undefined)?.key;
+      return (key && REFUSALS_BY_KEY[key]) ?? error.code;
+    }
     throw error;
   }
+}
+
+/** A member of the organization, with the grant her role gives since KO-006 (what joining through Koklo does). */
+async function seedMemberWithGrant(
+  user: { id: string; name: string },
+  organization: { id: string; role: Role },
+) {
+  await seedMember(db, user, organization);
+  await grantLegacyRole(db, {
+    organizationId: organization.id,
+    userId: user.id,
+    role: organization.role,
+  });
 }
 
 beforeEach(async () => {
@@ -107,8 +134,8 @@ describe("connexion (Better Auth)", () => {
 
 describe("cloisonnement par organisation et rôles", () => {
   it("un projet d'une autre organisation est introuvable, y compris en temps réel", async () => {
-    await seedMember(db, { id: "alice", name: "Alice" }, { id: "org-a", role: "owner" });
-    await seedMember(db, { id: "bob", name: "Bob" }, { id: "org-b", role: "owner" });
+    await seedMemberWithGrant({ id: "alice", name: "Alice" }, { id: "org-a", role: "owner" });
+    await seedMemberWithGrant({ id: "bob", name: "Bob" }, { id: "org-b", role: "owner" });
     person("alice", "org-a", "owner");
     person("bob", "org-b", "owner");
     const h = harness(db, { as: byHeader });
@@ -121,12 +148,16 @@ describe("cloisonnement par organisation et rôles", () => {
       repoName: "demo",
     });
     expect(await bob.projects.list()).toEqual([]);
-    expect(await codeOf(bob.spec.list({ projectId: project.id, kind: "feature" }))).toBe(
-      "NOT_FOUND",
-    );
+    expect(
+      await codeOf(bob.functional.listEntities({ projectId: project.id, kind: "feature" })),
+    ).toBe("NOT_FOUND");
     expect(
       await codeOf(
-        bob.spec.create({ projectId: project.id, kind: "feature", data: { titre: "Intrusion" } }),
+        bob.functional.createEntity({
+          projectId: project.id,
+          kind: "feature",
+          data: { titre: "Intrusion" },
+        }),
       ),
     ).toBe("NOT_FOUND");
     const events = await h.app.fetch(
@@ -138,7 +169,9 @@ describe("cloisonnement par organisation et rôles", () => {
   });
 
   it("le développeur écrit la spec mais ne crée pas de projet ; le client n'a pas accès", async () => {
-    await seedMember(db, { id: "alice", name: "Alice" }, { id: "org-a", role: "owner" });
+    await seedMemberWithGrant({ id: "alice", name: "Alice" }, { id: "org-a", role: "owner" });
+    await seedMemberWithGrant({ id: "dev", name: "Dev" }, { id: "org-a", role: "dev" });
+    await seedMemberWithGrant({ id: "client", name: "Client" }, { id: "org-a", role: "client" });
     person("alice", "org-a", "owner");
     person("dev", "org-a", "dev");
     person("client", "org-a", "client");
@@ -155,28 +188,31 @@ describe("cloisonnement par organisation et rôles", () => {
     expect(await codeOf(dev.projects.create({ name: "X", repoOwner: "a", repoName: "b" }))).toBe(
       "FORBIDDEN",
     );
-    expect(await codeOf(dev.spec.list({ projectId: project.id, kind: "feature" }))).toBe("OK");
-    expect(await codeOf(client.spec.list({ projectId: project.id, kind: "feature" }))).toBe(
-      "FORBIDDEN",
-    );
+    expect(
+      await codeOf(dev.functional.listEntities({ projectId: project.id, kind: "feature" })),
+    ).toBe("OK");
+    expect(
+      await codeOf(client.functional.listEntities({ projectId: project.id, kind: "feature" })),
+    ).toBe("FORBIDDEN");
   });
 });
 
 describe("clés d'IA", () => {
   it("chiffrées en base, liées à l'organisation et au fournisseur, jamais renvoyées", async () => {
-    await seedMember(db, { id: "alice", name: "Alice" }, { id: "org-a", role: "owner" });
+    await seedMemberWithGrant({ id: "alice", name: "Alice" }, { id: "org-a", role: "owner" });
+    await seedMemberWithGrant({ id: "dev", name: "Dev" }, { id: "org-a", role: "dev" });
     person("alice", "org-a", "owner");
     person("dev", "org-a", "dev");
     const h = harness(db, { as: byHeader });
     const owner = clientOf(h, { "x-test-user": "alice" });
 
-    const saved = await owner.settings.llm.set({
+    const saved = await owner.settings.saveLlmKey({
       provider: "anthropic",
       apiKey: "sk-ant-secret-1234",
       defaultModel: "claude-opus-5-5",
     });
     expect(saved).toMatchObject({ provider: "anthropic", hint: "1234", invalidated: false });
-    expect(JSON.stringify(await owner.settings.llm.list())).not.toContain("secret");
+    expect(JSON.stringify(await owner.settings.listLlmKeys())).not.toContain("secret");
 
     const [row] = await db.select().from(llmCredentials);
     if (!row) throw new Error("ligne absente");
@@ -187,29 +223,29 @@ describe("clés d'IA", () => {
     );
     expect(() => cipher.decrypt(secret, llmCredentialAad("org-b", "anthropic"))).toThrow();
 
-    await owner.settings.llm.set({ provider: "anthropic", apiKey: "sk-ant-autre-9999" });
-    expect((await owner.settings.llm.list()).map((key) => key.hint)).toEqual(["9999"]);
+    await owner.settings.saveLlmKey({ provider: "anthropic", apiKey: "sk-ant-autre-9999" });
+    expect((await owner.settings.listLlmKeys()).map((key) => key.hint)).toEqual(["9999"]);
 
     const dev = clientOf(h, { "x-test-user": "dev" });
     expect(
-      await codeOf(dev.settings.llm.set({ provider: "openai", apiKey: "sk-openai-0000" })),
+      await codeOf(dev.settings.saveLlmKey({ provider: "openai", apiKey: "sk-openai-0000" })),
     ).toBe("FORBIDDEN");
     expect(
       await codeOf(
-        owner.settings.llm.set({ provider: "openai_compatible", apiKey: "sk-xxxx-0000" }),
+        owner.settings.saveLlmKey({ provider: "openai_compatible", apiKey: "sk-xxxx-0000" }),
       ),
     ).toBe("INVALID");
-    await owner.settings.llm.remove({ provider: "anthropic" });
-    expect(await owner.settings.llm.list()).toEqual([]);
+    await owner.settings.removeLlmKey({ provider: "anthropic" });
+    expect(await owner.settings.listLlmKeys()).toEqual([]);
   });
 
   it("sans clé de chiffrement sur le serveur : refus explicite", async () => {
-    await seedMember(db, { id: "alice", name: "Alice" }, { id: "org-a", role: "owner" });
+    await seedMemberWithGrant({ id: "alice", name: "Alice" }, { id: "org-a", role: "owner" });
     person("alice", "org-a", "owner");
     const h = harness(db, { as: byHeader, withCipher: false });
     const owner = clientOf(h, { "x-test-user": "alice" });
     expect(
-      await codeOf(owner.settings.llm.set({ provider: "openai", apiKey: "sk-openai-0000" })),
+      await codeOf(owner.settings.saveLlmKey({ provider: "openai", apiKey: "sk-openai-0000" })),
     ).toBe("ENCRYPTION_UNAVAILABLE");
   });
 });
@@ -242,8 +278,8 @@ describe("application GitHub", () => {
   }
 
   it("installation prouvée par le code de la personne, état à usage unique, puis création du projet", async () => {
-    await seedMember(db, { id: "alice", name: "Alice" }, { id: "org-a", role: "owner" });
-    await seedMember(db, { id: "mallory", name: "Mallory" }, { id: "org-m", role: "owner" });
+    await seedMemberWithGrant({ id: "alice", name: "Alice" }, { id: "org-a", role: "owner" });
+    await seedMemberWithGrant({ id: "mallory", name: "Mallory" }, { id: "org-m", role: "owner" });
     person("alice", "org-a", "owner");
     person("mallory", "org-m", "owner");
     const h = harness(db, {
@@ -257,7 +293,7 @@ describe("application GitHub", () => {
       await codeOf(alice.projects.create({ name: "Démo", repoOwner: "acme", repoName: "spec" })),
     ).toBe("INSTALLATION_REQUIRED");
 
-    const { url } = await alice.github.installUrl();
+    const { url } = await alice.settings.startGithubInstall();
     const state = new URL(url).searchParams.get("state") ?? "";
     // L'état d'Alice ne sert pas à Mallory.
     expect(await callback(h, "mallory", `state=${state}&installation_id=42&code=code-alice`)).toBe(
@@ -272,16 +308,20 @@ describe("application GitHub", () => {
     );
     // Mallory ne peut pas réclamer l'installation 42 sans le code d'une personne qui la voit.
     const mallory = clientOf(h, { "x-test-user": "mallory" });
-    const other = new URL((await mallory.github.installUrl()).url).searchParams.get("state");
+    const other = new URL((await mallory.settings.startGithubInstall()).url).searchParams.get(
+      "state",
+    );
     expect(
       await callback(h, "mallory", `state=${other}&installation_id=42&code=code-mallory`),
     ).toBe("installation-refusee");
     expect(await db.select().from(githubInstallations)).toHaveLength(1);
 
-    expect((await alice.github.status()).installations).toEqual([
+    expect((await alice.settings.getGithub()).installations).toEqual([
       { installationId: 42, accountLogin: "acme", accountType: "Organization" },
     ]);
-    expect(await codeOf(mallory.github.repos({ installationId: 42 }))).toBe("NOT_FOUND");
+    expect(await codeOf(mallory.settings.listGithubRepos({ installationId: 42 }))).toBe(
+      "NOT_FOUND",
+    );
     expect(
       await codeOf(
         alice.projects.create({
