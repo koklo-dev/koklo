@@ -58,6 +58,7 @@ const app = z.object({
   permission: z.string(),
   ...appView,
   desktop,
+  folder: z.array(z.string()).max(6).optional(),
   clientView: z.object(appView).optional(),
 });
 

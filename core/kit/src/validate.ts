@@ -96,6 +96,9 @@ function namingIssues(owner: string, module: ModuleShape): Issue[] {
     ),
     ...(module.tables ?? []).map((table) => tableNameIssue(id, table.name)),
     ...(module.apps ?? []).map((app) => kebabCaseIssue(`${owner}: app id`, app.id)),
+    ...(module.apps ?? []).flatMap((app) =>
+      (app.folder ?? []).map((color) => colorIssue(`${owner}: app ${app.id} folder`, color)),
+    ),
     ...widgetIssues(owner, module),
     ...requiresIssues(owner, module),
   ];

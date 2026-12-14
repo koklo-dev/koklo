@@ -53,7 +53,12 @@ export function Dock(props: DockProps) {
       open={props.open.includes(entry.key)}
       onClick={() => props.onApp(entry.key)}
     >
-      <ModuleTile color={entry.module.color} icon={entry.app.icon} size={48} />
+      <ModuleTile
+        color={entry.module.color}
+        icon={entry.app.icon}
+        folder={entry.app.folder}
+        size={48}
+      />
     </DockButton>
   );
   return (

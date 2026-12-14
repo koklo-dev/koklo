@@ -12,6 +12,8 @@
   --ko-shell-tile-shadow:
     inset 0 1px 0 rgb(255 255 255 / 35%), 0 1px 2px rgb(22 20 31 / 18%),
     0 6px 14px light-dark(rgb(22 20 31 / 14%), rgb(0 0 0 / 40%));
+  --ko-shell-plain-tile: light-dark(#ffffff, #2a2833);
+  --ko-shell-plain-tile-edge: light-dark(#e4e2ec, #3a3846);
   --ko-shell-content: min(960px, 100% - 48px);
   position: fixed;
   inset: 0;
@@ -31,9 +33,36 @@
   cursor: pointer;
 }
 
-/* Tiles. */
+/* Tiles. A module colour outside the app colours gets a lighter mix of itself at the top. */
 .ko-shell-tile {
+  --ko-tile-from: color-mix(in srgb, var(--ko-tile-to) 72%, #ffffff);
   box-shadow: var(--ko-shell-tile-shadow);
+}
+
+/* Plain tiles: the Desktop and folder apps (Framing). */
+.ko-shell-plain-tile,
+.ko-shell-desktop-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  color: var(--ko-text);
+  background: var(--ko-shell-plain-tile);
+  border: 1px solid var(--ko-shell-plain-tile-edge);
+  box-shadow: var(--ko-shell-tile-shadow);
+}
+
+.ko-shell-folder {
+  display: grid;
+  grid-template-columns: repeat(3, var(--ko-shell-folder-square));
+  gap: var(--ko-shell-folder-gap);
+}
+
+.ko-shell-folder__square {
+  inline-size: var(--ko-shell-folder-square);
+  block-size: var(--ko-shell-folder-square);
+  border-radius: var(--ko-shell-folder-radius);
 }
 
 .ko-shell-koklo-tile {
@@ -48,17 +77,9 @@
 }
 
 .ko-shell-desktop-tile {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   inline-size: 48px;
   block-size: 48px;
   border-radius: 14px;
-  color: var(--ko-text);
-  background: var(--ko-raised);
-  border: 1px solid var(--ko-border-strong);
-  box-sizing: border-box;
-  box-shadow: var(--ko-shell-tile-shadow);
 }
 
 /* Floating bars: in full screen they slide into their edge and come back on demand. */

@@ -176,6 +176,26 @@ describe("validateModules", () => {
     ]);
   });
 
+  it("checks the colours a folder app shows on its tile", () => {
+    const framing = moduleOf("framing", {
+      apps: [
+        defineApp({
+          id: "framing",
+          title: "framing.app.title",
+          icon: "folder",
+          permission: "framing.read",
+          routes: [],
+          sidebar: [],
+          folder: ["#2563eb", "Orange"],
+        }),
+      ],
+      permissions: ["framing.read"],
+    });
+    expect(manifestIssues([framing])).toEqual([
+      "Module framing: app framing folder color Orange must be a lowercase hex color like #3b82f6.",
+    ]);
+  });
+
   it("prefixes tables of a kebab-case module with underscores", () => {
     const ga = moduleOf("google-analytics", {
       tables: [defineTable("google_analytics_reports", {})],

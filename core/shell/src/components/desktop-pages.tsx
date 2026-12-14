@@ -20,7 +20,12 @@ function AppGrid({ apps }: { apps: readonly DesktopApp[] }) {
             data-app={entry.key}
             onClick={() => openApp(entry.key)}
           >
-            <ModuleTile color={entry.module.color} icon={entry.app.icon} size={68} />
+            <ModuleTile
+              color={entry.module.color}
+              icon={entry.app.icon}
+              folder={entry.app.folder}
+              size={68}
+            />
             <span className="ko-shell-grid__name">{t(entry.app.title)}</span>
           </button>
         </li>

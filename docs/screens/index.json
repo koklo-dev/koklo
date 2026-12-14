@@ -108,9 +108,7 @@
           "y": 812,
           "width": 74,
           "height": 72,
-          "status": "drift",
-          "ticket": "follow-up",
-          "reason": "same tile gradient as the journey apps: the top of the Settings tile is lighter than the board's #8a93a3"
+          "status": "compared"
         }
       ]
     },
@@ -254,9 +252,7 @@
           "y": 812,
           "width": 74,
           "height": 72,
-          "status": "drift",
-          "ticket": "follow-up",
-          "reason": "same tile gradient as the journey apps: the top of the Settings tile is lighter than the board's #8a93a3"
+          "status": "compared"
         }
       ]
     },
@@ -410,9 +406,7 @@
           "y": 812,
           "width": 74,
           "height": 72,
-          "status": "drift",
-          "ticket": "follow-up",
-          "reason": "same tile gradient as the journey apps: the top of the Settings tile is lighter than the board's #8a93a3"
+          "status": "compared"
         }
       ]
     },
@@ -501,9 +495,7 @@
           "y": 812,
           "width": 74,
           "height": 72,
-          "status": "drift",
-          "ticket": "follow-up",
-          "reason": "same tile gradient as the journey apps: the top of the Settings tile is lighter than the board's #8a93a3"
+          "status": "compared"
         }
       ]
     },
@@ -618,9 +610,7 @@
           "y": 812,
           "width": 74,
           "height": 72,
-          "status": "drift",
-          "ticket": "follow-up",
-          "reason": "same tile gradient as the journey apps: the top of the Settings tile is lighter than the board's #8a93a3"
+          "status": "compared"
         }
       ]
     },
@@ -681,9 +671,7 @@
           "y": 812,
           "width": 74,
           "height": 72,
-          "status": "drift",
-          "ticket": "follow-up",
-          "reason": "same tile gradient as the journey apps: the top of the Settings tile is lighter than the board's #8a93a3"
+          "status": "compared"
         },
         {
           "name": "search palette",
@@ -745,9 +733,7 @@
           "y": 812,
           "width": 74,
           "height": 72,
-          "status": "drift",
-          "ticket": "follow-up",
-          "reason": "same tile gradient as the journey apps: the top of the Settings tile is lighter than the board's #8a93a3"
+          "status": "compared"
         },
         {
           "name": "notification panel",
@@ -868,9 +854,7 @@
           "y": 812,
           "width": 74,
           "height": 72,
-          "status": "drift",
-          "ticket": "follow-up",
-          "reason": "same tile gradient as the journey apps: the top of the Settings tile is lighter than the board's #8a93a3"
+          "status": "compared"
         },
         {
           "name": "banner",
@@ -941,9 +925,7 @@
           "y": 812,
           "width": 74,
           "height": 72,
-          "status": "drift",
-          "ticket": "follow-up",
-          "reason": "same tile gradient as the journey apps: the top of the Settings tile is lighter than the board's #8a93a3"
+          "status": "compared"
         },
         {
           "name": "desktop menu",
@@ -1004,9 +986,7 @@
           "y": 812,
           "width": 74,
           "height": 72,
-          "status": "drift",
-          "ticket": "follow-up",
-          "reason": "same tile gradient as the journey apps: the top of the Settings tile is lighter than the board's #8a93a3"
+          "status": "compared"
         },
         {
           "name": "quick actions panel",

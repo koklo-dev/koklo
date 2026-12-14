@@ -54,6 +54,44 @@
     0 1px 2px rgb(22 20 31 / 18%);
 }
 
+/* A tile given only its bottom colour (a module's colour) takes the top of the app colour it belongs to. */
+.ko-app-tile[data-tile-color="#2563eb"] {
+  --ko-tile-from: var(--ko-app-blue-from);
+}
+.ko-app-tile[data-tile-color="#d9363e"] {
+  --ko-tile-from: var(--ko-app-red-from);
+}
+.ko-app-tile[data-tile-color="#e8590c"] {
+  --ko-tile-from: var(--ko-app-orange-from);
+}
+.ko-app-tile[data-tile-color="#f59e0b"] {
+  --ko-tile-from: var(--ko-app-yellow-from);
+}
+.ko-app-tile[data-tile-color="#16a34a"] {
+  --ko-tile-from: var(--ko-app-green-from);
+}
+.ko-app-tile[data-tile-color="#0d9488"] {
+  --ko-tile-from: var(--ko-app-teal-from);
+}
+.ko-app-tile[data-tile-color="#0e7490"] {
+  --ko-tile-from: var(--ko-app-cyan-from);
+}
+.ko-app-tile[data-tile-color="#047857"] {
+  --ko-tile-from: var(--ko-app-emerald-from);
+}
+.ko-app-tile[data-tile-color="#d6409f"] {
+  --ko-tile-from: var(--ko-app-pink-from);
+}
+.ko-app-tile[data-tile-color="#e11d48"] {
+  --ko-tile-from: var(--ko-app-rose-from);
+}
+.ko-app-tile[data-tile-color="#3f4a5a"] {
+  --ko-tile-from: var(--ko-app-slate-from);
+}
+.ko-app-tile[data-tile-color="#262a33"] {
+  --ko-tile-from: var(--ko-app-graphite-from);
+}
+
 /* One visible focus ring for every control, in light and dark mode. */
 :where(
   .ko-button,

@@ -20,7 +20,7 @@ function demoModule(
   icon: string,
   color: string,
   desktop: { page: "journey" | "more"; order: number },
-  sidebar: SidebarItem[] = [],
+  { sidebar = [], folder }: { sidebar?: SidebarItem[]; folder?: string[] } = {},
 ): AnyModule {
   return defineModule({
     id,
@@ -41,6 +41,7 @@ function demoModule(
         ],
         sidebar,
         desktop,
+        ...(folder ? { folder } : {}),
       }),
     ],
   });
@@ -76,14 +77,9 @@ const widget = (
   });
 
 const versions: AnyModule = {
-  ...demoModule(
-    "versions",
-    "web.devShell.app.versions",
-    "sell",
-    "#d9363e",
-    journey(4),
-    versionsSidebar,
-  ),
+  ...demoModule("versions", "web.devShell.app.versions", "sell", "#d9363e", journey(4), {
+    sidebar: versionsSidebar,
+  }),
   widgets: [
     widget("progress", "web.devShell.widget.progress", "large", "ProgressWidget", 1),
     widget("decide", "web.devShell.widget.decide", "medium", "DecideWidget", 2),
@@ -93,7 +89,10 @@ const versions: AnyModule = {
 
 export const demoModules: readonly AnyModule[] = [
   demoModule("idea", "web.devShell.app.idea", "lightbulb", "#f59e0b", journey(1)),
-  demoModule("framing", "web.devShell.app.framing", "folder", "#334155", journey(2)),
+  // Framing is the folder of deliverables: its tile shows their colours (FinBureauCadrage).
+  demoModule("framing", "web.devShell.app.framing", "folder", "#334155", journey(2), {
+    folder: ["#2563eb", "#e8590c", "#7c3aed", "#334155", "#16a34a", "#db2777"],
+  }),
   demoModule("review", "web.devShell.app.review", "rate_review", "#2563eb", journey(3)),
   versions,
   demoModule("tickets", "web.devShell.app.tickets", "confirmation_number", "#e8590c", journey(5)),

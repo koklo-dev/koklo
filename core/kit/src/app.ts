@@ -52,6 +52,11 @@ export interface AppDefinition extends AppView {
   readonly permission: string;
   /** Where its tile goes on the desktop; `{ page: "more" }` when left out. */
   readonly desktop?: DesktopPlacement;
+  /**
+   * The app gathers other things, like the Framing folder of deliverables: its tile is plain and shows these colours
+   * (`#rrggbb`, at most 6), in place of its icon, on the desktop and in the dock.
+   */
+  readonly folder?: readonly string[];
   /** What a Client space sees of this app, if anything (the client's view, ADR 0006). */
   readonly clientView?: AppView;
 }
