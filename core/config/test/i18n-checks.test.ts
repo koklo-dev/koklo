@@ -84,6 +84,8 @@ describe("no hard-coded text in a screen (KO-013)", () => {
     const files = findScreenFiles(repoRoot).map((file) => file.slice(repoRoot.length));
     expect(files.length).toBeGreaterThan(5);
     expect(files).toContain("core/shell/src/components/dock.tsx");
+    // The module template's screens are copied into every new module (KO-015).
+    expect(files).toContain("templates/module/src/ui/app/module-template-screen.tsx");
     expect(hardCodedTexts(repoRoot)).toEqual([]);
   });
 });

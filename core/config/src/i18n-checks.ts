@@ -183,12 +183,14 @@ export function findJsxLiterals(file: string, code: string): JsxLiteral[] {
   return found.sort((a, b) => a.line - b.line || a.column - b.column);
 }
 
-/** The screens to check: every `ui/` folder of a module, and the shell. */
+/** The screens to check: every `ui/` folder of a module or a template (copied into new modules), and the shell. */
 export function findScreenFiles(root: string): string[] {
   const files: string[] = [];
-  walk(join(root, "modules"), (path) => {
-    if (path.endsWith(".tsx") && /[\\/]src[\\/]ui[\\/]/.test(path)) files.push(path);
-  });
+  for (const dir of [join(root, "modules"), join(root, "templates")]) {
+    walk(dir, (path) => {
+      if (path.endsWith(".tsx") && /[\\/]src[\\/]ui[\\/]/.test(path)) files.push(path);
+    });
+  }
   for (const dir of [join(root, "apps", "web", "src"), join(root, "core", "shell", "src")]) {
     walk(dir, (path) => {
       if (path.endsWith(".tsx")) files.push(path);

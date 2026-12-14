@@ -1,0 +1,15 @@
+{
+  "moduleTemplate.app.title": "Module template",
+  "moduleTemplate.sidebar.home": "Home",
+  "moduleTemplate.sidebar.about": "About",
+  "moduleTemplate.home.emptyTitle": "Nothing here yet",
+  "moduleTemplate.home.emptyDescription": "This window comes from the module template: replace it with the app's first screen.",
+  "moduleTemplate.about.title": "About Module template",
+  "moduleTemplate.about.body": "Module template reads and writes only through its operations.",
+  "moduleTemplate.widget.title": "Module template",
+  "moduleTemplate.widget.empty": "Nothing to show yet.",
+  "moduleTemplate.widget.open": "Open",
+  "moduleTemplate.title.ok": "The title is fine.",
+  "moduleTemplate.title.empty": "The title is empty.",
+  "moduleTemplate.title.tooLong": "The title is longer than {max} characters."
+}

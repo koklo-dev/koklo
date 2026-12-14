@@ -1,0 +1,15 @@
+{
+  "moduleTemplate.app.title": "Module template",
+  "moduleTemplate.sidebar.home": "Accueil",
+  "moduleTemplate.sidebar.about": "À propos",
+  "moduleTemplate.home.emptyTitle": "Rien pour l’instant",
+  "moduleTemplate.home.emptyDescription": "Cette fenêtre vient du modèle de module : remplacez-la par le premier écran de l’app.",
+  "moduleTemplate.about.title": "À propos de Module template",
+  "moduleTemplate.about.body": "Module template lit et écrit uniquement par ses opérations.",
+  "moduleTemplate.widget.title": "Module template",
+  "moduleTemplate.widget.empty": "Rien à montrer pour l’instant.",
+  "moduleTemplate.widget.open": "Ouvrir",
+  "moduleTemplate.title.ok": "Le titre convient.",
+  "moduleTemplate.title.empty": "Le titre est vide.",
+  "moduleTemplate.title.tooLong": "Le titre dépasse {max} caractères."
+}

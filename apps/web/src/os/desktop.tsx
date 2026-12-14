@@ -1,4 +1,5 @@
 import type { Me } from "@koklo/contract";
+import type { AnyModule } from "@koklo/kit";
 import { type Crumb, Shell, useShell, type WindowsParams } from "@koklo/shell";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
@@ -20,6 +21,7 @@ import {
 } from "./top-bar-services.ts";
 import { accountModules, projectModules, settingsModule } from "./web-modules.ts";
 import NewProjectWindow from "./windows/new-project-window.tsx";
+import { useWorkspaceModules } from "./workspace-modules.ts";
 
 type Project = { id: string; name: string };
 
@@ -97,22 +99,30 @@ function FirstProject({ onSettings }: { onSettings(): void }) {
   );
 }
 
-/** The apps on the desktop: project apps only once a project is open; New project only for owners and admins. */
-function useDesktopModules(projectId: string | undefined, canManage: boolean) {
+/**
+ * The apps on the desktop: project apps only once a project is open, with the repository's modules in development
+ * (KO-015); New project only for owners and admins.
+ */
+function useDesktopModules(
+  projectId: string | undefined,
+  canManage: boolean,
+  workspace: readonly AnyModule[],
+) {
   const can = useCallback(
     (permission: string) => permission !== "projects.create" || canManage,
     [canManage],
   );
   const modules = useMemo(
-    () => (projectId ? [...projectModules, ...accountModules] : accountModules),
-    [projectId],
+    () => (projectId ? [...projectModules, ...workspace, ...accountModules] : accountModules),
+    [projectId, workspace],
   );
   return { modules, can };
 }
 
 export function Desktop({ me }: { me: Me }) {
   const locale = useLocale();
-  const translate = useTranslate();
+  const workspace = useWorkspaceModules();
+  const translate = useTranslate(workspace.catalogs);
   const search = useSearch({ from: "/" });
   const navigate = useNavigate({ from: "/" });
   const { data: projects } = useQuery(orpc.projects.list.queryOptions());
@@ -129,7 +139,7 @@ export function Desktop({ me }: { me: Me }) {
   const moduleSearch = useModuleSearch(projectId);
   const organization = me.organizations.find((org) => org.id === me.activeOrganizationId);
   const canManage = organization?.role === "owner" || organization?.role === "admin";
-  const { modules, can } = useDesktopModules(projectId, canManage);
+  const { modules, can } = useDesktopModules(projectId, canManage, workspace.modules);
   const breadcrumb = useBreadcrumb(me, projects, projectId);
   const setWindows = (next: WindowsParams) =>
     navigate({ search: (prev) => ({ ...prev, w: next.w, f: next.f }) });

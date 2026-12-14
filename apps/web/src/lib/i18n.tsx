@@ -3,6 +3,7 @@ import {
   bindMessages,
   createTranslator,
   kitMessages,
+  type MessageCatalog,
   resolveLocale,
   textDirection,
 } from "@koklo/kit";
@@ -47,10 +48,18 @@ export function useMessages(): WebMessages {
   return useMemo(() => bindMessages(webMessages, locale), [locale]);
 }
 
-/** Key-based translation for messages known only at run time (Kit error keys, stored messages). */
-export function useTranslate() {
+const NO_CATALOGS: readonly MessageCatalog[] = [];
+
+/**
+ * Key-based translation for messages known only at run time (Kit error keys, stored messages), and for the modules'
+ * keys when their catalogs are given (app titles, sidebars, widgets).
+ */
+export function useTranslate(catalogs: readonly MessageCatalog[] = NO_CATALOGS) {
   const locale = useLocale();
-  return useMemo(() => createTranslator([kitMessages, webMessages]).forLocale(locale), [locale]);
+  return useMemo(
+    () => createTranslator([kitMessages, webMessages, ...catalogs]).forLocale(locale),
+    [locale, catalogs],
+  );
 }
 
 /** A message key and its parameters, as a failed call carries them for the reader's screen to translate (ADR 0007). */

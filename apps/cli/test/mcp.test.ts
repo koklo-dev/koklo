@@ -119,7 +119,9 @@ describe("koklo mcp (KO-004)", () => {
   it("prints its usage for an unknown command", async () => {
     const unknown = await koklo(["nope"]);
     expect(unknown.status).toBe(1);
-    expect(unknown.stderr).toContain("Usage: koklo mcp");
+    expect(unknown.stderr).toContain("Usage: koklo <command>");
+    expect(unknown.stderr).toContain("  mcp ");
+    expect(unknown.stderr).toContain("  new module <id> ");
   });
 
   it("reads KOKLO_URL and KOKLO_TOKEN", () => {
