@@ -268,6 +268,15 @@ describe("notifications (KO-011)", () => {
     fireEvent.click(within(banner).getByRole("button", { name: "Close the notification" }));
     expect(bell.onArrivedDone).toHaveBeenCalledTimes(3);
   });
+
+  it("names the banner's button after the notification, and draws what happened on the app's tile", () => {
+    const arrived = { ...note("TK-120", true), icon: "warning", action: "Review" };
+    renderShell({ account: account(), notifications: notifications({ arrived }) });
+    const banner = screen.getByRole("status");
+    expect(within(banner).getByRole("button", { name: "Review" })).toBeTruthy();
+    expect(banner.querySelector(".ko-icon")?.textContent).toBe("warning");
+    expect(banner.className).not.toContain("is-over-window");
+  });
 });
 
 describe("search ⌘K (KO-011)", () => {

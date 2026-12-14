@@ -1,4 +1,5 @@
 import type { Translate } from "@koklo/kit";
+import { addCalendarDays, calendarDateIn, zonedInstant } from "@koklo/kit/time";
 import type {
   Appearance,
   ShellAccount,
@@ -12,87 +13,106 @@ import type { WebMessages } from "../lib/i18n.tsx";
 const params = () => new URLSearchParams(window.location.search);
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 
-/** The bell of FinNotifications, from the same message keys as the demo data of `pnpm seed`. */
-function demoNotifications(t: Translate, client: boolean): ShellNotification[] {
-  const note = (
-    id: string,
-    app: string,
-    minutes: number,
-    unread: boolean,
-    message: { key: string; params?: Record<string, string> },
-    detail?: string,
-  ): ShellNotification => ({
-    id,
-    app,
-    title: t(message),
-    detail: detail ? t(detail) : null,
-    createdAt: minutesAgo(minutes),
-    unread,
-  });
-  const organization = "Atelier Lumière";
+/** The browser's time zone: the demo has no person with a time zone of their own. */
+const demoTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+/** A demo time: that many days ago, at that local hour (the boards' clock times, "10:42", "hier", "9 févr."). */
+function at(daysAgo: number, hour: number, minute: number): string {
+  const zone = demoTimeZone();
+  const day = addCalendarDays(calendarDateIn(Date.now(), zone), -daysAgo);
+  return zonedInstant(day, { hour, minute }, zone).toISOString();
+}
+
+/**
+ * The bell of FinNotifications and the banner of FinToast, with the boards' notifications. The client's are the demo
+ * data of `pnpm seed`.
+ */
+function demoNotifications(m: WebMessages, t: Translate, client: boolean): ShellNotification[] {
   if (client) {
     return [
-      note(
-        "m1",
-        "idea",
-        32,
-        true,
-        {
+      {
+        id: "m1",
+        app: "idea",
+        title: t({
           key: "kit.notification.projectShared",
           params: { person: "Awa Diallo", project: "Portail de réservation" },
-        },
-        "kit.notification.detail.project",
-      ),
-      note("m2", "settings", 60 * 50, false, {
-        key: "kit.notification.welcome",
-        params: { organization },
-      }),
+        }),
+        detail: t("kit.notification.detail.project"),
+        createdAt: minutesAgo(32),
+        unread: true,
+      },
+      {
+        id: "m2",
+        app: "settings",
+        title: t({ key: "kit.notification.welcome", params: { organization: "Atelier Lumière" } }),
+        createdAt: minutesAgo(60 * 50),
+        unread: false,
+      },
     ];
   }
   return [
-    note(
-      "a1",
-      "team",
-      18,
-      true,
-      {
-        key: "kit.notification.memberJoined",
-        params: { person: "Léa Martin", organization },
-      },
-      "kit.notification.detail.team",
-    ),
-    note(
-      "a2",
-      "delivery",
-      55,
-      true,
-      {
-        key: "kit.notification.syncConflict",
-        params: { item: "F-003" },
-      },
-      "kit.notification.detail.sync",
-    ),
-    note(
-      "a3",
-      "settings",
-      140,
-      true,
-      { key: "kit.notification.githubExpired" },
-      "kit.notification.detail.githubExpired",
-    ),
-    note(
-      "a4",
-      "team",
-      60 * 26,
-      false,
-      {
-        key: "kit.notification.memberJoined",
-        params: { person: "Moussa Keita", organization },
-      },
-      "kit.notification.detail.team",
-    ),
+    {
+      id: "a1",
+      app: "tickets",
+      path: "/",
+      icon: "confirmation_number",
+      title: m["web.devShell.note.pullRequest"](),
+      detail: m["web.devShell.note.pullRequestDetail"](),
+      createdAt: at(0, 10, 42),
+      unread: true,
+    },
+    {
+      id: "a2",
+      app: "tickets",
+      icon: "warning",
+      title: m["web.devShell.note.gap"](),
+      detail: m["web.devShell.note.gapDetail"](),
+      createdAt: at(0, 10, 5),
+      unread: true,
+    },
+    {
+      // From Koklo itself: no app of the desktop sent it.
+      id: "a3",
+      app: "koklo",
+      icon: "auto_awesome",
+      title: m["web.devShell.note.tests"](),
+      detail: m["web.devShell.note.testsDetail"](),
+      createdAt: at(0, 9, 15),
+      unread: true,
+    },
+    {
+      id: "a4",
+      app: "review",
+      icon: "chat_bubble",
+      title: m["web.devShell.note.comment"](),
+      detail: m["web.devShell.note.commentDetail"](),
+      createdAt: at(1, 16, 20),
+      unread: false,
+    },
+    {
+      id: "a5",
+      app: "versions",
+      icon: "sell",
+      title: m["web.devShell.note.signed"](),
+      detail: m["web.devShell.note.signedDetail"](),
+      createdAt: at(3, 11, 0),
+      unread: false,
+    },
   ];
 }
+
+/** The notification that arrives with `?toast=1` (FinToast). */
+const demoArrival = (m: WebMessages): ShellNotification => ({
+  id: "a0",
+  app: "tickets",
+  path: "/",
+  icon: "confirmation_number",
+  title: m["web.devShell.note.ready"](),
+  detail: m["web.devShell.note.readyDetail"](),
+  action: m["web.devShell.note.readyAction"](),
+  createdAt: at(0, 10, 44),
+  unread: true,
+});
 
 const demoSearch: ShellSearch = async (query) => [
   {
@@ -113,16 +133,18 @@ export function useDemoLayers(m: WebMessages, t: Translate, initialTheme: Appear
   const [toast, setToast] = useState(params().get("toast") === "1");
   const items = useMemo(
     () =>
-      demoNotifications(t, client).map((item) => ({
+      demoNotifications(m, t, client).map((item) => ({
         ...item,
         unread: item.unread && !read.has(item.id),
       })),
-    [t, client, read],
+    [m, t, client, read],
   );
   const notifications: ShellNotifications = {
     items,
     unread: items.filter((item) => item.unread).length,
-    arrived: toast ? (items[0] ?? null) : null,
+    hasMore: !client,
+    onLoadOlder: () => undefined,
+    arrived: toast ? (client ? (items[0] ?? null) : demoArrival(m)) : null,
     onRead: (item) => setRead((all) => new Set([...all, item.id])),
     onMarkAllRead: () => setRead(new Set(items.map((item) => item.id))),
     onArrivedDone: () => setToast(false),

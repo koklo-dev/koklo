@@ -65,8 +65,11 @@ export function ModuleTile({ color, icon, size, iconSize, folder, className }: M
   );
 }
 
-/** Koklo's own tile, the only purple one; its letter is half the tile, like the icons of the other tiles. */
-export function KokloTile({ size, letter }: { size: number; letter: string }) {
+/**
+ * Koklo's own tile, the only purple one; its letter is half the tile, like the icons of the other tiles. With an
+ * icon, it shows what Koklo did instead (a notification from Koklo, FinNotifications).
+ */
+export function KokloTile({ size, letter, icon }: { size: number; letter: string; icon?: string }) {
   const style = {
     inlineSize: size,
     blockSize: size,
@@ -75,7 +78,7 @@ export function KokloTile({ size, letter }: { size: number; letter: string }) {
   };
   return (
     <span aria-hidden="true" className="ko-shell-koklo-tile" style={style}>
-      {letter}
+      {icon ? <Icon name={icon} size={Math.round(size * 0.5)} /> : letter}
     </span>
   );
 }

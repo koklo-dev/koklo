@@ -316,7 +316,10 @@ export function Shell(props: ShellProps) {
             />
           ) : null}
           {props.notifications && !quiet ? (
-            <NotificationBanner notifications={props.notifications} />
+            <NotificationBanner
+              notifications={props.notifications}
+              overWindow={state.windowShown}
+            />
           ) : null}
           <SearchPalette
             open={panel === "search"}

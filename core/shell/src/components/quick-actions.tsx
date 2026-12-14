@@ -1,5 +1,6 @@
 import { Icon, Popover, Segmented, Switch } from "@koklo/ui";
 import type { ReactNode } from "react";
+import { useIslandAnchor } from "../hooks/use-island-anchor.ts";
 import { useShellInternals } from "../shell-context.tsx";
 import { avatarToneOf, initialsOf } from "../state/people.ts";
 import type { ShellAccount } from "../types.ts";
@@ -78,6 +79,7 @@ export function QuickActions({
   onOpenChange,
 }: QuickActionsProps) {
   const { m, layer, openApp, settingsApp } = useShellInternals();
+  const { trigger, anchor } = useIslandAnchor();
   const team = account.kind === "team";
   const run = (action: () => void) => () => {
     onOpenChange(false);
@@ -91,8 +93,10 @@ export function QuickActions({
       onOpenChange={onOpenChange}
       container={layer}
       className="ko-shell-quick"
+      anchor={anchor}
       trigger={
         <button
+          ref={trigger}
           type="button"
           className="ko-shell-avatar-button"
           aria-label={

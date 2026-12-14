@@ -1,5 +1,6 @@
 import { Button, cx, Icon, Popover, useFormat } from "@koklo/ui";
 import { useEffect } from "react";
+import { useIslandAnchor } from "../hooks/use-island-anchor.ts";
 import { useShellInternals } from "../shell-context.tsx";
 import { formatWhen } from "../state/people.ts";
 import type { ShellNotification, ShellNotifications } from "../types.ts";
@@ -8,11 +9,13 @@ import { KokloTile, ModuleTile } from "./module-tile.tsx";
 /** How long a banner stays before it goes by itself. */
 export const BANNER_DURATION = 6_000;
 
-function NotificationTile({ app, size }: { app: string; size: number }) {
+/** The app's tile with what happened on it; Koklo's tile when no app of the desktop sent it. */
+function NotificationTile({ item, size }: { item: ShellNotification; size: number }) {
   const { m, catalog } = useShellInternals();
-  const entry = catalog.find(app);
-  if (!entry) return <KokloTile size={size} letter={m["shell.brand.mark"]()} />;
-  return <ModuleTile color={entry.module.color} icon={entry.app.icon} size={size} />;
+  const entry = catalog.find(item.app);
+  const icon = item.icon ?? undefined;
+  if (!entry) return <KokloTile size={size} letter={m["shell.brand.mark"]()} icon={icon} />;
+  return <ModuleTile color={entry.module.color} icon={icon ?? entry.app.icon} size={size} />;
 }
 
 function NotificationRow({ item, onOpen }: { item: ShellNotification; onOpen(): void }) {
@@ -21,7 +24,7 @@ function NotificationRow({ item, onOpen }: { item: ShellNotification; onOpen(): 
   return (
     <li>
       <button type="button" className="ko-shell-note" onClick={onOpen}>
-        <NotificationTile app={item.app} size={32} />
+        <NotificationTile item={item} size={32} />
         <span className="ko-shell-note__text">
           <span className={cx("ko-shell-note__title", item.unread && "is-unread")}>
             {item.title}
@@ -58,6 +61,7 @@ export function NotificationBell({
   onOpenChange,
 }: NotificationBellProps) {
   const { m, layer, openApp } = useShellInternals();
+  const { trigger, anchor } = useIslandAnchor();
   const { items, unread } = notifications;
   const openItem = (item: ShellNotification) => {
     onOpenChange(false);
@@ -71,8 +75,10 @@ export function NotificationBell({
       onOpenChange={onOpenChange}
       container={layer}
       className="ko-shell-notes"
+      anchor={anchor}
       trigger={
         <button
+          ref={trigger}
           type="button"
           className="ko-shell-bell"
           aria-label={m["shell.notifications.button"]({ count: unread })}
@@ -114,14 +120,9 @@ export function NotificationBell({
         </ul>
       )}
       {notifications.hasMore && notifications.onLoadOlder ? (
-        <Button
-          variant="quiet"
-          size="sm"
-          className="ko-shell-notes__older"
-          onClick={notifications.onLoadOlder}
-        >
+        <button type="button" className="ko-shell-notes__older" onClick={notifications.onLoadOlder}>
           {m["shell.notifications.older"]()}
-        </Button>
+        </button>
       ) : null}
     </Popover>
   );
@@ -131,7 +132,14 @@ export function NotificationBell({
  * The banner of a notification that just arrived (FinToast), at the top right; it goes by itself after a few
  * seconds. Never shown under Do not disturb: the bell still counts it.
  */
-export function NotificationBanner({ notifications }: { notifications: ShellNotifications }) {
+export function NotificationBanner({
+  notifications,
+  overWindow,
+}: {
+  notifications: ShellNotifications;
+  /** An app is open: the banner goes under its title bar, clear of its lights (FinToast). */
+  overWindow: boolean;
+}) {
   const { m, openApp } = useShellInternals();
   const item = notifications.arrived;
   const done = notifications.onArrivedDone;
@@ -142,8 +150,12 @@ export function NotificationBanner({ notifications }: { notifications: ShellNoti
   }, [item, done]);
   if (!item) return null;
   return (
-    <div role="status" aria-live="polite" className="ko-shell-banner">
-      <NotificationTile app={item.app} size={36} />
+    <div
+      role="status"
+      aria-live="polite"
+      className={cx("ko-shell-banner", overWindow && "is-over-window")}
+    >
+      <NotificationTile item={item} size={36} />
       <span className="ko-shell-banner__text">
         <span className="ko-shell-banner__title">{item.title}</span>
         {item.detail ? <span className="ko-shell-banner__detail">{item.detail}</span> : null}
@@ -151,13 +163,14 @@ export function NotificationBanner({ notifications }: { notifications: ShellNoti
       <Button
         size="sm"
         variant="primary"
+        className="ko-shell-banner__open"
         onClick={() => {
           done?.();
           notifications.onRead(item);
           openApp(item.app, item.path ?? undefined);
         }}
       >
-        {m["shell.banner.open"]()}
+        {item.action ?? m["shell.banner.open"]()}
       </Button>
       <button
         type="button"

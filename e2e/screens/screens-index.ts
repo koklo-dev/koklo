@@ -82,3 +82,9 @@ export function viewportOf(entry: BoardEntry, variant: Variant): { width: number
  * full screen (the pointer would otherwise sit at 0,0, on the top-left corner) and from anything with a hover state.
  */
 export const POINTER_PARK = { x: 1430, y: 450 } as const;
+
+/**
+ * The boards' day and time: Thursday 12 February 2026, 10:50 in Lomé, in the middle of sprint 2 and three days after
+ * Marie signed v0.1.0 ("10:42", "hier", "9 févr." on FinNotifications). Screens are captured at that time.
+ */
+export const BOARD_NOW = new Date("2026-02-12T10:50:00Z");

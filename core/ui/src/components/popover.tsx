@@ -11,6 +11,11 @@ export interface PopoverProps {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   align?: "start" | "center" | "end";
+  /**
+   * What the panel lines up with, when not its button: something with a box, such as the bar that holds the button.
+   * The button still opens it and gets focus back.
+   */
+  anchor?: { getBoundingClientRect(): DOMRect } | null;
   /** Where the panel is mounted; document.body by default. The theme follows the container. */
   container?: HTMLElement | null;
   className?: string;
@@ -27,12 +32,14 @@ export function Popover({
   open,
   onOpenChange,
   align = "end",
+  anchor,
   container,
   className,
 }: PopoverProps) {
   const controlled = open === undefined ? {} : { open };
   return (
     <RadixPopover.Root {...controlled} onOpenChange={onOpenChange}>
+      {anchor ? <RadixPopover.Anchor virtualRef={{ current: anchor }} /> : null}
       <RadixPopover.Trigger asChild>{trigger}</RadixPopover.Trigger>
       <RadixPopover.Portal container={container}>
         <RadixPopover.Content

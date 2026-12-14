@@ -53,6 +53,10 @@ export interface ShellNotification {
   readonly path?: string | null;
   readonly title: string;
   readonly detail?: string | null;
+  /** What happened, as a Material Symbols icon on the app's tile ("warning"); the app's own icon when left out. */
+  readonly icon?: string | null;
+  /** The banner's button ("Relire"); "Ouvrir" when left out. */
+  readonly action?: string | null;
   /** ISO date; the shell writes it in the reader's locale ("10:42", "hier", "9 févr."). */
   readonly createdAt: string;
   readonly unread: boolean;

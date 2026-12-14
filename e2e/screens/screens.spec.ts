@@ -12,6 +12,7 @@ import {
 } from "./compare.ts";
 import { DEMO_STATES } from "./demo-states.ts";
 import {
+  BOARD_NOW,
   type BoardEntry,
   loadIndex,
   POINTER_PARK,
@@ -51,6 +52,7 @@ async function capture(page: Page, entry: BoardEntry, variant: Variant): Promise
     colorScheme: variant === "dark" ? "dark" : "light",
     reducedMotion: "reduce",
   });
+  await page.clock.setFixedTime(BOARD_NOW);
   await page.mouse.move(POINTER_PARK.x, POINTER_PARK.y);
   await page.goto(state.path);
   await page.getByRole("navigation", { name: "Dock" }).waitFor();

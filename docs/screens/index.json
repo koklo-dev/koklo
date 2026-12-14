@@ -708,10 +708,8 @@
           "x": 1040,
           "y": 68,
           "width": 380,
-          "height": 453,
-          "status": "drift",
-          "ticket": "follow-up",
-          "reason": "the panel is 424 px wide and 6 px higher (top 62) where the board has 380 px at top 68; the board's demo notifications are tickets and reviews, the seed's are team and sync ones"
+          "height": 419,
+          "status": "compared"
         }
       ]
     },
@@ -780,9 +778,7 @@
           "y": 76,
           "width": 1132,
           "height": 66,
-          "status": "drift",
-          "ticket": "follow-up",
-          "reason": "the boards' title bar is 65 px high, names the current section (v0.1.0) and has a fourth, purple Koklo light; here it is 56 px, names the app and has three lights"
+          "status": "compared"
         },
         {
           "name": "window content",
@@ -824,9 +820,7 @@
           "y": 152,
           "width": 440,
           "height": 80,
-          "status": "drift",
-          "ticket": "follow-up",
-          "reason": "the banner sits at the top of the window (y 76, over its lights), 65 px high; on the board it is below the window's title bar (y 152), 80 px high"
+          "status": "compared"
         }
       ]
     },
