@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { POINTER_PARK } from "./screens-index.ts";
 
 /**
  * The demo states of the boards (KO-014): how to open each built screen as its board shows it. They run on
@@ -14,9 +15,13 @@ export interface DemoState {
 
 const dock = (page: Page) => page.getByRole("navigation", { name: "Dock" });
 
+/** The boards show no hover: once a step has clicked, the pointer goes back where it rests. */
+const parkPointer = (page: Page) => page.mouse.move(POINTER_PARK.x, POINTER_PARK.y);
+
 async function openVersions(page: Page) {
   await dock(page).getByRole("button", { name: "Versions", exact: true }).click();
   await page.getByRole("region", { name: "Versions", exact: true }).waitFor();
+  await parkPointer(page);
 }
 
 async function fullScreen(page: Page) {
@@ -42,6 +47,7 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
     path: "/dev/shell",
     steps: async (page) => {
       await page.getByRole("tablist", { name: "Pages du bureau" }).getByRole("tab").nth(1).click();
+      await parkPointer(page);
     },
   },
   /** The Versions window open, bars floating around it. */
@@ -66,6 +72,7 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
       await page.getByRole("button", { name: "Rechercher (⌘K)" }).click();
       await page.getByRole("combobox", { name: "Rechercher" }).fill("annul");
       await page.getByRole("listbox", { name: "Résultats" }).waitFor();
+      await parkPointer(page);
     },
   },
   notifications: {
@@ -73,6 +80,7 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
     steps: async (page) => {
       await page.getByRole("button", { name: /^Notifications/ }).click();
       await page.getByRole("dialog", { name: "Notifications" }).waitFor();
+      await parkPointer(page);
     },
   },
   "toast-over-versions": {
@@ -87,6 +95,7 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
     steps: async (page) => {
       await page.mouse.click(700, 330, { button: "right" });
       await page.getByRole("menu").waitFor();
+      await parkPointer(page);
     },
   },
   "quick-actions": {
@@ -94,6 +103,7 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
     steps: async (page) => {
       await page.getByRole("button", { name: "Awa Diallo, actions rapides" }).click();
       await page.getByRole("dialog", { name: "Actions rapides" }).waitFor();
+      await parkPointer(page);
     },
   },
   "quick-actions-marie": {
@@ -101,6 +111,7 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
     steps: async (page) => {
       await page.getByRole("button", { name: /^Marie Lefèvre, actions rapides/ }).click();
       await page.getByRole("dialog", { name: "Actions rapides" }).waitFor();
+      await parkPointer(page);
     },
   },
 };
