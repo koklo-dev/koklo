@@ -352,6 +352,32 @@ describe("search ⌘K (KO-011)", () => {
 });
 
 describe("desktop right-click and shortcuts (KO-011)", () => {
+  it("offers to edit the widgets and add an app when the host does, never to a client", async () => {
+    const onEditWidgets = vi.fn();
+    const desktopMenu = { onEditWidgets, onAddApp: vi.fn() };
+    const items = async () => {
+      fireEvent.contextMenu(screen.getByRole("main", { name: "Desktop" }));
+      const menu = await screen.findByRole("menu", { name: "Desktop" });
+      return within(menu).getAllByRole("menuitem");
+    };
+    const { unmount } = renderShell({ account: account(), desktopMenu });
+    const team = await items();
+    expect(team.map((item) => item.textContent)).toEqual([
+      "wallpaperChange wallpaper",
+      "dashboard_customizeEdit widgets",
+      "add_circleAdd an app",
+      "tuneDesktop settings",
+    ]);
+    fireEvent.click(team[1] as HTMLElement);
+    expect(onEditWidgets).toHaveBeenCalled();
+    unmount();
+    renderShell({ account: account({ kind: "client" }), desktopMenu });
+    expect((await items()).map((item) => item.textContent)).toEqual([
+      "wallpaperChange wallpaper",
+      "tuneMy account",
+    ]);
+  });
+
   it("changes the wallpaper in Settings › Appearance", async () => {
     const user = userEvent.setup();
     const { onWindowsChange, rerenderShell } = renderShell({ account: account() });
@@ -364,7 +390,7 @@ describe("desktop right-click and shortcuts (KO-011)", () => {
       within(menu)
         .getAllByRole("menuitem")
         .map((item) => item.textContent),
-    ).toEqual(["wallpaperChange wallpaper", "tuneSettings"]);
+    ).toEqual(["wallpaperChange wallpaper", "tuneDesktop settings"]);
     await user.click(within(menu).getByRole("menuitem", { name: /Change wallpaper/ }));
     expect(onWindowsChange).toHaveBeenLastCalledWith({ w: "settings", f: "settings" });
     rerenderShell();

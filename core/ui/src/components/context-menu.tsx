@@ -24,7 +24,12 @@ export function ContextMenu({ children, entries, label, container, className }: 
     <RadixContextMenu.Root>
       <RadixContextMenu.Trigger asChild>{children}</RadixContextMenu.Trigger>
       <RadixContextMenu.Portal container={container}>
-        <RadixContextMenu.Content aria-label={label} className={cx("ko-menu", className)}>
+        {/* Its corner right at the pointer, as on the boards (FinMenuBureau). */}
+        <RadixContextMenu.Content
+          aria-label={label}
+          sideOffset={0}
+          className={cx("ko-menu", className)}
+        >
           {entries.map((entry) =>
             entry.kind === "separator" ? (
               <RadixContextMenu.Separator key={entry.id} className="ko-menu__separator" />

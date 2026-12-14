@@ -885,9 +885,7 @@
           "y": 330,
           "width": 240,
           "height": 159,
-          "status": "drift",
-          "ticket": "follow-up",
-          "reason": "the board's menu has Changer le fond d'écran, Modifier les widgets, Ajouter une app and Réglages du bureau; the built menu has Changer le fond d'écran and Réglages"
+          "status": "compared"
         }
       ]
     },

@@ -1276,3 +1276,10 @@ button.ko-shell-crumb:hover {
     transition: opacity var(--ko-duration-base) linear;
   }
 }
+
+/* Right-click on the desktop (FinMenuBureau). */
+.ko-shell-desktop-menu {
+  inline-size: 240px;
+  box-sizing: border-box;
+  box-shadow: var(--ko-shell-panel-shadow);
+}

@@ -67,6 +67,7 @@
   padding-inline: 10px;
   border-radius: var(--ko-radius-sm);
   font-size: var(--ko-text-small);
+  line-height: normal;
   cursor: pointer;
   outline: none;
 }

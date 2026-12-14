@@ -4,7 +4,7 @@ import { lazyComponent } from "../lazy-component.ts";
 import { useShellInternals } from "../shell-context.tsx";
 import type { DesktopApp, DesktopPageContent, DesktopWidget } from "../state/desktop-catalog.ts";
 import type { WidgetProps } from "../types.ts";
-import { DesktopMenu } from "./desktop-menu.tsx";
+import { DesktopMenu, type DesktopMenuActions } from "./desktop-menu.tsx";
 import { ModuleTile } from "./module-tile.tsx";
 
 function AppGrid({ apps }: { apps: readonly DesktopApp[] }) {
@@ -131,6 +131,7 @@ export function DesktopPages(props: {
   current: number;
   onPage(page: number): void;
   client: boolean;
+  menu?: DesktopMenuActions;
   /** A window is open over the desktop: its pages are emptied and out of reach, as on the boards. */
   covered: boolean;
 }) {
@@ -141,7 +142,7 @@ export function DesktopPages(props: {
   const page = Math.min(current, Math.max(0, pages.length - 1));
   const ids = pages.map((content) => `${base}-${content.page}`);
   return (
-    <DesktopMenu client={props.client}>
+    <DesktopMenu client={props.client} actions={props.menu}>
       <main
         aria-label={m["shell.desktop.label"]()}
         className={cx("ko-shell-desktop", props.covered && "is-covered")}

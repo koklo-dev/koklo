@@ -58,5 +58,8 @@
   "shell.account.myAccount": "Mon compte",
   "shell.account.signOut": "Se déconnecter",
   "shell.desktopMenu.label": "Bureau",
-  "shell.desktopMenu.wallpaper": "Changer le fond d’écran"
+  "shell.desktopMenu.wallpaper": "Changer le fond d’écran",
+  "shell.desktopMenu.widgets": "Modifier les widgets",
+  "shell.desktopMenu.addApp": "Ajouter une app",
+  "shell.desktopMenu.settings": "Réglages du bureau"
 }

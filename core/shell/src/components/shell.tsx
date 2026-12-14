@@ -17,6 +17,7 @@ import {
 import type { WindowsParams } from "../state/window-state.ts";
 import type { Crumb, ShellAccount, ShellNotifications, ShellSearch } from "../types.ts";
 import { AppWindow } from "./app-window.tsx";
+import type { DesktopMenuActions } from "./desktop-menu.tsx";
 import { DesktopPages } from "./desktop-pages.tsx";
 import { Dock } from "./dock.tsx";
 import { FullScreenHint } from "./full-screen-hint.tsx";
@@ -61,6 +62,8 @@ export interface ShellProps {
   search?: ShellSearch;
   /** Where search looks, for its placeholder ("Portail de réservation"). */
   searchScope?: string;
+  /** What the desktop's right-click menu offers besides the wallpaper and Settings (FinMenuBureau). */
+  desktopMenu?: DesktopMenuActions;
   /** Koklo's panel content, opened from the dock. */
   koklo?: ReactNode;
   theme?: "light" | "dark" | "system";
@@ -302,6 +305,7 @@ export function Shell(props: ShellProps) {
             onPage={setPage}
             client={props.account?.kind === "client"}
             covered={state.windowShown}
+            menu={props.desktopMenu}
           />
           <Windows state={state} />
           <Bars state={state} props={props} />

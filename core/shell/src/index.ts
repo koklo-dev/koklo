@@ -3,7 +3,7 @@
  * their screens; `apps/web` renders `<Shell>` with the enabled modules.
  */
 
-export { APPEARANCE_PATH } from "./components/desktop-menu.tsx";
+export { APPEARANCE_PATH, type DesktopMenuActions } from "./components/desktop-menu.tsx";
 export { BANNER_DURATION } from "./components/notifications.tsx";
 export type { Appearance } from "./components/quick-actions.tsx";
 export { Shell, type ShellProps } from "./components/shell.tsx";

@@ -58,5 +58,8 @@
   "shell.account.myAccount": "My account",
   "shell.account.signOut": "Sign out",
   "shell.desktopMenu.label": "Desktop",
-  "shell.desktopMenu.wallpaper": "Change wallpaper"
+  "shell.desktopMenu.wallpaper": "Change wallpaper",
+  "shell.desktopMenu.widgets": "Edit widgets",
+  "shell.desktopMenu.addApp": "Add an app",
+  "shell.desktopMenu.settings": "Desktop settings"
 }
