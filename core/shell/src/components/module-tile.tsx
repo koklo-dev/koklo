@@ -9,6 +9,8 @@ export interface ModuleTileProps {
   color: string;
   icon: string;
   size: number;
+  /** The icon's size; half the tile when left out. */
+  iconSize?: number;
   /** A folder app's colours (`App.folder`): a plain tile that shows them in place of the icon. */
   folder?: readonly string[];
   className?: string;
@@ -34,7 +36,7 @@ function FolderSquares({ colors, size }: { colors: readonly string[]; size: numb
 }
 
 /** An app's tile in its module's colour. Decorative: the name next to it, or the button's label, carries meaning. */
-export function ModuleTile({ color, icon, size, folder, className }: ModuleTileProps) {
+export function ModuleTile({ color, icon, size, iconSize, folder, className }: ModuleTileProps) {
   const style = {
     "--ko-tile-to": color,
     inlineSize: size,
@@ -58,7 +60,7 @@ export function ModuleTile({ color, icon, size, folder, className }: ModuleTileP
       className={cx("ko-app-tile", "ko-shell-tile", className)}
       style={style}
     >
-      <Icon name={icon} size={Math.round(size * 0.5)} />
+      <Icon name={icon} size={iconSize ?? Math.round(size * 0.5)} />
     </span>
   );
 }

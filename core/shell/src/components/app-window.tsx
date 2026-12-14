@@ -20,6 +20,9 @@ export interface AppWindowFrameProps {
   onClose(): void;
   onMinimize(): void;
   onToggleFullScreen(): void;
+  /** Koklo's panel, opened beside the window by the window's fourth, purple light. */
+  kokloOpen: boolean;
+  onKoklo(): void;
   onFrame(frame: Frame): void;
   onNavigate(path: string): void;
 }
@@ -40,9 +43,12 @@ function WindowBody({
   );
 }
 
-/** Green, yellow, red, as in the mockups: full screen, minimize to the dock, close. */
+/** Green, yellow, red, as in the mockups: full screen, minimize to the dock, close; then purple, Koklo beside. */
 function TrafficLights(
-  props: Pick<AppWindowFrameProps, "placement" | "onClose" | "onMinimize" | "onToggleFullScreen">,
+  props: Pick<
+    AppWindowFrameProps,
+    "placement" | "onClose" | "onMinimize" | "onToggleFullScreen" | "kokloOpen" | "onKoklo"
+  >,
 ) {
   const { m } = useShellInternals();
   const fullLabel = props.placement.fullScreen
@@ -62,6 +68,14 @@ function TrafficLights(
       {light("green", fullLabel, props.onToggleFullScreen)}
       {light("yellow", m["shell.window.minimize"](), props.onMinimize)}
       {light("red", m["shell.window.close"](), props.onClose)}
+      <button
+        type="button"
+        className="ko-shell-light ko-shell-light--koklo"
+        aria-label={m["shell.window.kokloBeside"]()}
+        aria-pressed={props.kokloOpen}
+        title={m["shell.window.kokloBeside"]()}
+        onClick={props.onKoklo}
+      />
     </fieldset>
   );
 }
@@ -86,13 +100,18 @@ function WindowHeader(
     >
       {placement.fullScreen ? (
         <span className="ko-shell-window__app">
-          <ModuleTile color={entry.module.color} icon={entry.app.icon} size={24} />
+          <ModuleTile
+            color={entry.module.color}
+            icon={entry.app.icon}
+            folder={entry.app.folder}
+            size={28}
+            iconSize={16}
+          />
           <span>{title}</span>
         </span>
       ) : null}
-      <h2 className="ko-shell-window__title">
-        {placement.fullScreen ? (section ? t(section.label) : null) : title}
-      </h2>
+      {/* Where the window is in its app: the section open, else the app itself (FinBarres, FinPleinEcran). */}
+      <h2 className="ko-shell-window__title">{section ? t(section.label) : title}</h2>
       <TrafficLights {...props} />
     </header>
   );

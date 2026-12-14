@@ -58,9 +58,7 @@
           "y": 76,
           "width": 12,
           "height": 724,
-          "status": "drift",
-          "ticket": "follow-up",
-          "reason": "the desktop's widgets and tiles show between the left bar and the window; on the boards the desktop behind an open app is empty (to decide with movable windows, KO-010)"
+          "status": "compared"
         },
         {
           "name": "window title bar",
@@ -68,9 +66,7 @@
           "y": 76,
           "width": 1132,
           "height": 66,
-          "status": "drift",
-          "ticket": "follow-up",
-          "reason": "the boards' title bar is 65 px high, names the current section (v0.1.0) and has a fourth, purple Koklo light; here it is 56 px, names the app and has three lights"
+          "status": "compared"
         },
         {
           "name": "window content",
@@ -129,9 +125,7 @@
           "y": 0,
           "width": 1440,
           "height": 65,
-          "status": "drift",
-          "ticket": "follow-up",
-          "reason": "no fourth, purple Koklo light; the section shown is the app's first one (Toutes les versions) where the board shows v0.1.0"
+          "status": "compared"
         },
         {
           "name": "window content",
@@ -210,9 +204,7 @@
           "y": 0,
           "width": 1440,
           "height": 65,
-          "status": "drift",
-          "ticket": "follow-up",
-          "reason": "no fourth, purple Koklo light; the section shown is the app's first one (Toutes les versions) where the board shows v0.1.0"
+          "status": "compared"
         },
         {
           "name": "window content",
@@ -780,9 +772,7 @@
           "y": 76,
           "width": 12,
           "height": 724,
-          "status": "drift",
-          "ticket": "follow-up",
-          "reason": "the desktop's widgets and tiles show between the left bar and the window; on the boards the desktop behind an open app is empty (to decide with movable windows, KO-010)"
+          "status": "compared"
         },
         {
           "name": "window title bar",

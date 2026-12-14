@@ -94,6 +94,10 @@ function useShellState(props: ShellProps) {
   const [paths, setPaths] = useState<Readonly<Record<string, string>>>({});
   const front = windows.front ? catalog.find(windows.front) : undefined;
   const fullScreen = front ? windows.placement(front.key).fullScreen : false;
+  /** An app in front empties the desktop behind it, as on the boards (FinBarres). */
+  const windowShown = windows.state.order.some(
+    (key) => catalog.find(key) !== undefined && !windows.placement(key).minimized,
+  );
   const reveal = useBarReveal({ active: fullScreen, frozen: panel !== null, direction });
   const pathOf = (key: string) => {
     const entry = catalog.find(key);
@@ -124,6 +128,7 @@ function useShellState(props: ShellProps) {
     windows,
     front,
     fullScreen,
+    windowShown,
     reveal,
     viewport,
     storage,
@@ -154,6 +159,10 @@ function Windows({ state }: { state: ShellState }) {
         onClose={() => windows.close(key)}
         onMinimize={() => windows.minimize(key)}
         onToggleFullScreen={() => windows.toggleFullScreen(key)}
+        kokloOpen={internals.panel === "koklo"}
+        onKoklo={() =>
+          internals.panel === "koklo" ? internals.closePanel() : internals.openPanel("koklo")
+        }
         onFrame={(frame) => windows.setFrame(key, frame)}
         onNavigate={(path) => navigate(key, path)}
       />
@@ -287,7 +296,12 @@ export function Shell(props: ShellProps) {
           data-theme={props.theme ?? "system"}
           dir={internals.direction}
         >
-          <DesktopPages current={page} onPage={setPage} client={props.account?.kind === "client"} />
+          <DesktopPages
+            current={page}
+            onPage={setPage}
+            client={props.account?.kind === "client"}
+            covered={state.windowShown}
+          />
           <Windows state={state} />
           <Bars state={state} props={props} />
           {panel === "koklo" ? (

@@ -15,6 +15,7 @@
   "shell.window.exitFullScreen": "Quitter le plein écran",
   "shell.window.minimize": "Réduire dans le dock",
   "shell.window.close": "Fermer",
+  "shell.window.kokloBeside": "Mettre Koklo à côté",
   "shell.fullScreen.hint": "Approchez la souris d’un bord pour retrouver vos barres.",
   "shell.fullScreen.gotIt": "Compris",
   "shell.koklo.soon": "Koklo arrive bientôt sur ce bureau.",

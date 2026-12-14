@@ -21,6 +21,8 @@ const parkPointer = (page: Page) => page.mouse.move(POINTER_PARK.x, POINTER_PARK
 async function openVersions(page: Page) {
   await dock(page).getByRole("button", { name: "Versions", exact: true }).click();
   await page.getByRole("region", { name: "Versions", exact: true }).waitFor();
+  // The boards show the version in progress, v0.1.0, from the left bar.
+  await page.getByRole("button", { name: "v0.1.0", exact: true }).click();
   await parkPointer(page);
 }
 

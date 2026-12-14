@@ -180,6 +180,47 @@ describe("windows (KO-010)", () => {
   });
 });
 
+describe("windows as on the boards (FinBarres)", () => {
+  it("empties the desktop behind an open window, and brings it back once minimized", async () => {
+    const { rerenderShell } = renderShell({ windows: { w: "idea", f: "idea" } });
+    await screen.findByText("idea screen");
+    const desktop = screen.getByRole("main", { hidden: true });
+    expect(desktop.hasAttribute("inert")).toBe(true);
+    expect(desktop.className).toContain("is-covered");
+    fireEvent.click(screen.getByRole("button", { name: "Minimize to the dock" }));
+    rerenderShell();
+    expect(screen.getByRole("main").hasAttribute("inert")).toBe(false);
+  });
+
+  it("names the section open in the title bar, and puts Koklo beside the window with the purple light", async () => {
+    renderShell({ windows: { w: "idea", f: "idea" } });
+    await screen.findByText("idea screen");
+    const window = screen.getByRole("region", { name: "Idea" });
+    expect(within(window).getByRole("heading", { level: 2 }).textContent).toBe("The need");
+    const koklo = within(window).getByRole("button", { name: "Put Koklo alongside" });
+    expect(koklo.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(koklo);
+    expect(koklo.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("draws a folder app's tile with the colours it holds, in place of its icon", () => {
+    const framing = moduleWithApp("framing", "journey", 3);
+    const app = framing.apps?.[0];
+    const folder = ["#2563eb", "#e8590c", "#16a34a"];
+    renderShell({
+      modules: [...modules, { ...framing, apps: app ? [{ ...app, folder }] : [] }],
+    });
+    const tile = within(dock()).getByRole("button", { name: "framing.app.title" });
+    const squares = tile.querySelectorAll<HTMLElement>(".ko-shell-folder__square");
+    expect([...squares].map((square) => square.style.background)).toEqual([
+      "rgb(37, 99, 235)",
+      "rgb(232, 89, 12)",
+      "rgb(22, 163, 74)",
+    ]);
+    expect(tile.querySelector(".ko-icon")).toBeNull();
+  });
+});
+
 const fullScreenStorage = () =>
   memoryStorage({
     [placementsKey("awa")]: JSON.stringify({

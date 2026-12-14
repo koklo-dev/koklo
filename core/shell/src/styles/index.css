@@ -329,6 +329,11 @@ button.ko-shell-crumb:hover {
   overflow: hidden;
 }
 
+/* Behind an open app the desktop is empty, as on the boards: only its background shows. */
+.ko-shell-desktop.is-covered > * {
+  visibility: hidden;
+}
+
 .ko-shell-pages {
   position: absolute;
   inset: 0;
@@ -489,8 +494,10 @@ button.ko-shell-crumb:hover {
   align-items: center;
   gap: var(--ko-space-3);
   flex: 0 0 auto;
-  block-size: 56px;
-  padding-inline: 24px 18px;
+  /* 64 px and its line, windowed or in full screen (FinBarres, FinPleinEcran). */
+  box-sizing: content-box;
+  block-size: 64px;
+  padding-inline: 28px 20px;
   border-block-end: 1px solid var(--ko-border);
   cursor: grab;
   user-select: none;
@@ -502,8 +509,6 @@ button.ko-shell-crumb:hover {
 }
 
 .ko-shell-window.is-full-screen .ko-shell-window__header {
-  block-size: 64px;
-  padding-inline-start: 28px;
   cursor: default;
 }
 
@@ -512,6 +517,7 @@ button.ko-shell-crumb:hover {
   align-items: center;
   gap: 10px;
   block-size: 28px;
+  margin-inline-end: 6px;
   padding-inline-end: var(--ko-space-4);
   border-inline-end: 1px solid var(--ko-border);
   font-size: var(--ko-text-body);
@@ -562,6 +568,12 @@ button.ko-shell-crumb:hover {
 
 .ko-shell-light--red {
   background: #ef5350;
+}
+
+/* Koklo beside the window: the only purple light, set apart from the three others. */
+.ko-shell-light--koklo {
+  margin-inline-start: 6px;
+  background: var(--ko-koklo);
 }
 
 .ko-shell-window__body {

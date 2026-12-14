@@ -1,4 +1,4 @@
-import { Skeleton } from "@koklo/ui";
+import { cx, Skeleton } from "@koklo/ui";
 import { type CSSProperties, type KeyboardEvent, Suspense, useId, useRef } from "react";
 import { lazyComponent } from "../lazy-component.ts";
 import { useShellInternals } from "../shell-context.tsx";
@@ -25,6 +25,7 @@ function AppGrid({ apps }: { apps: readonly DesktopApp[] }) {
               icon={entry.app.icon}
               folder={entry.app.folder}
               size={68}
+              iconSize={32}
             />
             <span className="ko-shell-grid__name">{t(entry.app.title)}</span>
           </button>
@@ -130,6 +131,8 @@ export function DesktopPages(props: {
   current: number;
   onPage(page: number): void;
   client: boolean;
+  /** A window is open over the desktop: its pages are emptied and out of reach, as on the boards. */
+  covered: boolean;
 }) {
   const { current, onPage } = props;
   const { m, catalog } = useShellInternals();
@@ -139,7 +142,11 @@ export function DesktopPages(props: {
   const ids = pages.map((content) => `${base}-${content.page}`);
   return (
     <DesktopMenu client={props.client}>
-      <main aria-label={m["shell.desktop.label"]()} className="ko-shell-desktop">
+      <main
+        aria-label={m["shell.desktop.label"]()}
+        className={cx("ko-shell-desktop", props.covered && "is-covered")}
+        inert={props.covered}
+      >
         <div className="ko-shell-pages" style={{ "--ko-shell-page": page } as CSSProperties}>
           {pages.map((content, index) => (
             <section
