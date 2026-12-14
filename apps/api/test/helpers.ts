@@ -137,7 +137,6 @@ export function harness(
     cipher: options.withCipher === false ? null : cipher,
     gitMode: options.gitMode ?? "local",
     github: options.github,
-    ...(options.modules ? { modules: options.modules.modules } : {}),
   };
   const app = createApp(deps, {
     authHandler: (request) => auth.handler(request),

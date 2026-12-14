@@ -90,7 +90,9 @@ export const rememberIdea = defineSubscription({
 
 To appear in search ⌘K, declare the module's `search` operation with `defineSearch`. It is optional; the desktop calls
 it only for people who hold its permission, in the spaces they can reach, and shows its results as one group titled
-with the module's app. Titles people typed stay as they are; the line under them is a message of the module:
+with the module's app. The core's `search.query` operation asks every module's `search` through the operations
+pipeline, so each one checks its own permission, and a module named `notifications` or `search` is refused (those
+are the core's own operations). Titles people typed stay as they are; the line under them is a message of the module:
 
 ```ts
 export const searchNotes = defineSearch({

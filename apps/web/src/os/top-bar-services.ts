@@ -74,6 +74,9 @@ export function useNotifications(): ShellNotifications & { arrive(id: string): v
   );
   const refresh = () => queryClient.invalidateQueries({ queryKey: orpc.notifications.key() });
   const markRead = useMutation(orpc.notifications.markRead.mutationOptions({ onSuccess: refresh }));
+  const markAllRead = useMutation(
+    orpc.notifications.markAllRead.mutationOptions({ onSuccess: refresh }),
+  );
   const view = useCallback(
     (item: Notification): ShellNotification => ({
       id: item.id,
@@ -99,7 +102,7 @@ export function useNotifications(): ShellNotifications & { arrive(id: string): v
     onRead: (item) => {
       if (item.unread) markRead.mutate({ ids: [item.id] });
     },
-    onMarkAllRead: () => markRead.mutate({}),
+    onMarkAllRead: () => markAllRead.mutate({}),
     onLoadOlder: () => void list.fetchNextPage(),
     onArrivedDone: () => setArrivedId(null),
     arrive: setArrivedId,

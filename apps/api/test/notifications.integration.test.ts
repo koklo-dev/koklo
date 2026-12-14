@@ -1,7 +1,14 @@
-import type { contract, Role } from "@koklo/contract";
+import type { CoreOperationsContract, Role } from "@koklo/contract";
 import { coreRoleGrants, coreShares, coreSpaceModules, type Database, projects } from "@koklo/db";
 import { notifyPerson } from "@koklo/events";
-import { clientSpace, defineModule, defineSearch, productSpace } from "@koklo/kit";
+import {
+  type AnyModule,
+  clientSpace,
+  defineModule,
+  defineSearch,
+  KitManifestError,
+  productSpace,
+} from "@koklo/kit";
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import type { ContractRouterClient } from "@orpc/contract";
@@ -9,6 +16,8 @@ import type pg from "pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { Actor } from "../src/deps.ts";
 import { loadModules } from "../src/modules.ts";
+import { coreOperations } from "../src/operations/core.ts";
+import { createOperationRegistry } from "../src/operations/registry.ts";
 import { createSpace, defaultSpaceOf, grantLegacyRole } from "../src/spaces.ts";
 import { freshDatabase, harness, PUBLIC_URL, seedMember } from "./helpers.ts";
 
@@ -126,9 +135,10 @@ async function lune() {
   return { site };
 }
 
-type Client = ContractRouterClient<typeof contract>;
+type Client = ContractRouterClient<CoreOperationsContract>;
 
-function clientAs(user: string, modules = [notes, broken]): Client {
+/** The core's operations through the screen door, `/rpc/notifications/…` and `/rpc/search/query` (KO-003). */
+function clientAs(user: string, modules: readonly AnyModule[] = [notes, broken]): Client {
   const h = harness(db, { as: actorOf, modules: loadModules(modules) });
   return createORPCClient(
     new RPCLink({
@@ -184,7 +194,7 @@ describe("notifications (KO-011)", () => {
     await tell("marie", "lune", 1);
     const jo = clientAs("jo");
     expect(await jo.notifications.markRead({ ids: [one] })).toEqual({ unread: 1 });
-    expect(await jo.notifications.markRead({})).toEqual({ unread: 0 });
+    expect(await jo.notifications.markAllRead({})).toEqual({ unread: 0 });
     expect((await clientAs("marie").notifications.list({})).unread).toBe(1);
   });
 });
@@ -219,14 +229,50 @@ describe("search ⌘K (KO-011)", () => {
     expect(asked).toEqual([]);
   });
 
-  it("answers nothing for a project of another organization, and nothing without sources", async () => {
+  it("does not find a project of another organization, and answers nothing without sources", async () => {
     await lune();
     asked.length = 0;
     const elsewhere = "0d1e0000-0000-4000-8000-0000000000ff";
-    expect(
-      (await clientAs("jo").search.query({ query: "annul", projectId: elsewhere })).groups,
-    ).toEqual([]);
+    await expect(
+      clientAs("jo").search.query({ query: "annul", projectId: elsewhere }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
     expect((await clientAs("jo", []).search.query({ query: "annul" })).groups).toEqual([]);
     expect(asked).toEqual([]);
+  });
+});
+
+describe("core operations on the three doors (ADR 0005)", () => {
+  it("registers the bell and search ⌘K next to the modules' operations", () => {
+    const registry = createOperationRegistry(
+      loadModules([notes]),
+      coreOperations({ db, modules: [notes] }),
+    );
+    expect(registry.get("notifications.markAllRead")).toMatchObject({
+      platform: true,
+      route: "/rpc/notifications/markAllRead",
+      tool: "notifications_markAllRead",
+    });
+    expect(registry.get("search.query")).toMatchObject({ platform: true, tool: "search_query" });
+    expect(registry.get("notes.search")).toMatchObject({ platform: false, tool: "notes_search" });
+  });
+
+  it("refuses a module named like a core operation's owner", () => {
+    const named = defineModule({ ...notes, id: "notifications", permissions: [], operations: [] });
+    const validated = loadModules([notes]);
+    const clashing = {
+      ...validated,
+      modules: [named],
+      operations: [{ ...notes.operations[0], id: "notifications.search" }],
+    };
+    expect(() => createOperationRegistry(clashing, coreOperations({ db, modules: [] }))).toThrow(
+      KitManifestError,
+    );
+  });
+
+  it("asks for a session", async () => {
+    await lune();
+    await expect(clientAs("nobody").notifications.list({})).rejects.toMatchObject({
+      code: "UNAUTHORIZED",
+    });
   });
 });

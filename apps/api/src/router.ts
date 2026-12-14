@@ -33,10 +33,8 @@ import {
   removeCredential,
   setCredential,
 } from "./llm-credentials.ts";
-import { accessPolicyOf, installedModules } from "./modules.ts";
-import { listNotifications, markRead } from "./notifications.ts";
+import { accessPolicyOf } from "./modules.ts";
 import { MANAGER_ROLES, SPEC_WRITE_ROLES, STAFF_ROLES } from "./roles.ts";
-import { searchModules } from "./search.ts";
 import { defaultSpaceOf } from "./spaces.ts";
 
 type Context = { deps: ApiDeps; actor: Actor | undefined; authSecret: string };
@@ -59,15 +57,6 @@ const member = authed.use(({ context, next }) => {
   }
   if (!STAFF_ROLES.includes(actor.role)) throw new ORPCError("FORBIDDEN");
   return next({ context: { actor: actor as Member } });
-});
-
-/** Anyone in an organization, the client included: her own bell, her own search. */
-const inOrganization = authed.use(({ context, next }) => {
-  const { actor } = context;
-  if (!actor.organizationId) {
-    throw new ORPCError("FORBIDDEN", { message: "Créez ou rejoignez une organisation." });
-  }
-  return next({ context: { actor: { ...actor, organizationId: actor.organizationId } } });
 });
 
 function requireRole(actor: Member, roles: readonly Role[]) {
@@ -365,36 +354,6 @@ export const router = os.router({
         errors,
       ),
     ),
-  },
-  notifications: {
-    list: inOrganization.notifications.list.handler(({ context, input }) =>
-      listNotifications(
-        context.deps.db,
-        { userId: context.actor.id, organizationId: context.actor.organizationId },
-        input,
-      ),
-    ),
-    markRead: inOrganization.notifications.markRead.handler(async ({ context, input }) => ({
-      unread: await markRead(
-        context.deps.db,
-        { userId: context.actor.id, organizationId: context.actor.organizationId },
-        input.ids,
-      ),
-    })),
-  },
-  search: {
-    query: inOrganization.search.query.handler(async ({ context, input }) => ({
-      groups: await searchModules(
-        context.deps,
-        {
-          userId: context.actor.id,
-          organizationId: context.actor.organizationId,
-          query: input.query,
-          projectId: input.projectId,
-        },
-        context.deps.modules ?? installedModules,
-      ),
-    })),
   },
   sync: {
     status: member.sync.status.handler(async ({ context, input }) => {

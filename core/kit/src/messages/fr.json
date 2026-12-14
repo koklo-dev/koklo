@@ -21,6 +21,8 @@
   "kit.log.agentTokenRevoked": "Jeton d'agent {name} révoqué",
   "kit.log.confirmationApproved": "{operation} approuvé pour son agent",
   "kit.log.confirmationDenied": "{operation} refusé pour son agent",
+  "kit.log.notificationsRead": "Notifications marquées comme lues",
+  "kit.log.notificationsAllRead": "Toutes les notifications marquées comme lues",
   "kit.space.product": "Produit",
   "kit.space.client": "Client",
   "kit.role.owner": "Propriétaire",

@@ -21,6 +21,7 @@ import type { RelayedEvent } from "./event-hub.ts";
 import { createStateSigner } from "./github-app.ts";
 import { mcpDoor } from "./mcp/server.ts";
 import { accessPolicyOf, loadModules } from "./modules.ts";
+import { coreOperations } from "./operations/core.ts";
 import { createOperationInvoker, type OperationMiddleware } from "./operations/invoke.ts";
 import { createOperationRegistry } from "./operations/registry.ts";
 import { operationsRouter, screenSessionOf } from "./operations/rpc.ts";
@@ -50,12 +51,15 @@ export type AppOptions = {
 };
 
 /**
- * Two doors of the operations, generated from the enabled modules and the platform's own operations (ADR 0005): the
- * screen's `/rpc/<module>/<name>` and the agents' `/mcp` (KO-004).
+ * Two doors of the operations, generated from the enabled modules and the platform's own operations (ADR 0005: agent
+ * tokens, the bell, search ⌘K): the screen's `/rpc/<module>/<name>` and the agents' `/mcp` (KO-004).
  */
 function operationsHandler(deps: ApiDeps, options: AppOptions) {
   const modules = options.modules ?? loadModules();
-  const registry = createOperationRegistry(modules, agentOperations);
+  const registry = createOperationRegistry(modules, [
+    ...agentOperations,
+    ...coreOperations({ db: deps.db, modules: modules.modules }),
+  ]);
   const translator = createTranslator([kitMessages, ...(options.messages ?? [])]);
   const invoker = createOperationInvoker({
     db: deps.db,

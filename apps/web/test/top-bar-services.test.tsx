@@ -124,6 +124,7 @@ describe("notifications of the web app (KO-011)", () => {
         hasMore: false,
       }),
       "notifications/markRead": () => ({ unread: 0 }),
+      "notifications/markAllRead": () => ({ unread: 0 }),
     });
     const { result } = renderHook(() => useNotifications(), { wrapper: wrapper("en-US") });
     await waitFor(() => expect(result.current.items).toHaveLength(1));
@@ -142,7 +143,10 @@ describe("notifications of the web app (KO-011)", () => {
     act(() => result.current.onRead(result.current.items[0] as never));
     act(() => result.current.onMarkAllRead());
     await waitFor(() =>
-      expect(calls.filter((call) => call.path === "notifications/markRead")).toHaveLength(2),
+      expect(calls.filter((call) => call.path === "notifications/markRead")).toHaveLength(1),
+    );
+    await waitFor(() =>
+      expect(calls.filter((call) => call.path === "notifications/markAllRead")).toHaveLength(1),
     );
   });
 

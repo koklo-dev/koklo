@@ -12,6 +12,7 @@ import {
   members,
   projects,
 } from "@koklo/db";
+import { notifyPerson } from "@koklo/events";
 import { example, exampleMessages } from "@koklo/example";
 import {
   authorMessage,
@@ -196,6 +197,10 @@ describe("the MCP door (KO-004)", () => {
       "agents_listConfirmations",
       "agents_approveConfirmation",
       "agents_denyConfirmation",
+      "notifications_list",
+      "notifications_markRead",
+      "notifications_markAllRead",
+      "search_query",
     ]);
     expect(lea[0]).toMatchObject({
       name: "example_hello",
@@ -322,6 +327,43 @@ describe("the MCP door (KO-004)", () => {
     expect(inside.structuredContent).toEqual({ projectId: site.id, greeting: "Hello Awa!" });
     // Marie cannot restrict a token to a space she does not reach: it does not exist for her.
     await expect(tokenOf("marie", { spaceId: product.id })).rejects.toThrow(/NOT_FOUND/);
+  });
+
+  it("gives an agent its person's bell and search ⌘K, and nobody else's (KO-011)", async () => {
+    const { site } = await world();
+    const tell = (userId: string, item: string) =>
+      notifyPerson(db, {
+        organizationId: "lune",
+        userId,
+        app: "sync",
+        message: { key: "web.notification.syncConflict", params: { item } },
+      });
+    await tell("lea", "F-1");
+    await tell("lea", "F-2");
+    await tell("awa", "F-3");
+    const { id: tokenId, token } = await tokenOf("lea");
+    const lea = await agent(token);
+
+    const bell = await call(lea, "notifications_list", {});
+    expect(bell.isError).toBeFalsy();
+    expect(bell.structuredContent).toMatchObject({ unread: 2, hasMore: false });
+    const items = (bell.structuredContent as { items: { message: { params: object } }[] }).items;
+    expect(items.map((item) => item.message.params)).toEqual([{ item: "F-2" }, { item: "F-1" }]);
+
+    const read = await call(lea, "notifications_markAllRead", {});
+    expect(read.structuredContent).toEqual({ unread: 0 });
+    expect(
+      await db
+        .select()
+        .from(coreActivity)
+        .where(eq(coreActivity.operationId, "notifications.markAllRead")),
+    ).toMatchObject([{ userId: "lea", actorKind: "agent", actorId: tokenId, door: "mcp" }]);
+    expect((await screen<{ unread: number }>("awa", "notifications/list", {})).unread).toBe(1);
+
+    // The example module declares no search: search ⌘K answers with no group, and fails nothing.
+    const search = await call(lea, "search_query", { query: "salon", projectId: site.id });
+    expect(search.isError).toBeFalsy();
+    expect(search.structuredContent).toEqual({ groups: [] });
   });
 
   it("asks the person to confirm an irreversible operation, then runs it once", async () => {

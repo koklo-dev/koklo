@@ -1,3 +1,4 @@
+import { SELF_PERMISSION } from "@koklo/contract";
 import { operationRoute } from "@koklo/contract/operations";
 import {
   type AnyModule,
@@ -22,15 +23,19 @@ export const HAND_WRITTEN_ROUTES = [
 
 /**
  * The permission of the platform's own operations about the caller's own things (their agent tokens, the confirmations
- * their agent asked for): every member of the organization holds it, on their own rows only. It is not in the access
- * policy: the pre-call checks skip `can` for it, and each such operation filters by `ctx.actor` itself.
+ * their agent asked for, their bell, search ⌘K): every member of the organization holds it, on their own rows only. It
+ * is not in the access policy: the pre-call checks skip `can` for it, and each such operation filters by `ctx.actor`
+ * itself (search ⌘K calls each module's search, which checks its own permission).
  */
-export const OWN_PERMISSION = "person.self";
+export const OWN_PERMISSION = SELF_PERMISSION;
 
 /** An operation as the three doors see it (ADR 0005): one entry, three ways in. */
 export interface RegisteredOperation {
   readonly operation: AnyOperation;
-  /** True for the platform's own operations (agent tokens, confirmations): they also reach the core tables. */
+  /**
+   * True for the platform's own operations (agent tokens, confirmations, the bell, search ⌘K): they also reach the
+   * core tables.
+   */
   readonly platform: boolean;
   /** The module or connector that declares it: `tickets` for `tickets.move`. */
   readonly ownerId: string;
@@ -65,8 +70,8 @@ function register(operation: AnyOperation, platform: boolean): RegisteredOperati
 }
 
 /**
- * `platform` holds the platform's own operations (KO-004: agent tokens and confirmations), served on the three doors
- * like any module's; a module may not take their first segment.
+ * `platform` holds the platform's own operations (KO-004: agent tokens and confirmations; KO-011: notifications and
+ * search), served on the three doors like any module's; a module may not take their first segment.
  */
 export function createOperationRegistry(
   validated: ValidatedModules,
