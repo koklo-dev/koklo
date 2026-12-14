@@ -10,6 +10,17 @@ export const REPORT_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "../s
 
 export type Variant = "light" | "dark" | "phone";
 
+/**
+ * Chromium flags for every capture, the board exports and the screens compared with them. On Linux, Chromium takes
+ * text antialiasing and hinting from the host's fontconfig, even for the bundled web fonts: the Playwright image in CI
+ * asks for slight hinting and RGB subpixel text, a desktop may ask for none, and the same screen then differs on every
+ * glyph. Pinned here, text is drawn grayscale and unhinted whatever the machine says.
+ */
+export const CAPTURE_BROWSER_ARGS: readonly string[] = [
+  "--font-render-hinting=none",
+  "--disable-lcd-text",
+];
+
 /** A rectangle in board pixels (the capture's coordinates). */
 export interface Rect {
   readonly x: number;

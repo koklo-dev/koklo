@@ -13,7 +13,8 @@
   },
   "files": [
     "dist",
-    "src/styles"
+    "src/styles",
+    "src/fonts"
   ],
   "scripts": {
     "lint": "biome ci --config-path=../.. .",

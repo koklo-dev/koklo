@@ -16,6 +16,7 @@ import { fileURLToPath } from "node:url";
 import { type Browser, chromium } from "@playwright/test";
 import {
   type BoardEntry,
+  CAPTURE_BROWSER_ARGS,
   loadIndex,
   referencePath,
   SCREENS_DIR,
@@ -50,6 +51,16 @@ function fontFaces(): string {
     for (const weight of weights)
       faces.push(inline(readFileSync(join(dir, `${weight}.css`), "utf8"), dir));
   }
+  // The keyboard keys the app adds to Instrument Sans (core/ui/src/styles/keys.css), so ⌘ and ↵ never come from the
+  // machine's system fonts.
+  const keys = join(repo, "core/ui/src/styles");
+  faces.push(
+    readFileSync(join(keys, "keys.css"), "utf8").replace(
+      /url\(\.\.\/fonts\/([^)]+)\)/g,
+      (_, file: string) =>
+        `url(data:font/woff2;base64,${readFileSync(join(keys, "../fonts", file)).toString("base64")})`,
+    ),
+  );
   const symbols = join(
     repo,
     "core/ui/node_modules/@fontsource-variable/material-symbols-rounded/files/material-symbols-rounded-latin-full-normal.woff2",
@@ -153,7 +164,7 @@ async function main() {
   );
   const runtime = readFileSync(join(here, "mockup-runtime.js"), "utf8");
   const fonts = fontFaces();
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ args: [...CAPTURE_BROWSER_ARGS] });
   try {
     for (const [name, entry] of boards) {
       const html = boardHtml(mockups, name, entry, fonts);
