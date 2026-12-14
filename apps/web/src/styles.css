@@ -63,7 +63,7 @@ a {
   gap: 16px;
   padding: 0 16px;
   background: rgb(255 255 255 / 86%);
-  border-bottom: 1px solid var(--line);
+  border-block-end: 1px solid var(--line);
   backdrop-filter: blur(12px);
 }
 .menubar select {
@@ -81,8 +81,8 @@ a {
 
 .dock {
   position: absolute;
-  left: 24px;
-  top: 72px;
+  inset-inline-start: 24px;
+  inset-block-start: 72px;
   display: grid;
   gap: 16px;
 }
@@ -120,8 +120,8 @@ a {
 
 .window {
   position: absolute;
-  left: 0;
-  top: 0;
+  inset-inline-start: 0;
+  inset-block-start: 0;
   display: flex;
   flex-direction: column;
   background: var(--surface);
@@ -144,7 +144,7 @@ a {
   height: 40px;
   padding: 0 12px;
   background: var(--surface-2);
-  border-bottom: 1px solid var(--line);
+  border-block-end: 1px solid var(--line);
   cursor: grab;
   user-select: none;
   touch-action: none;
@@ -158,7 +158,7 @@ a {
   font-weight: 600;
 }
 .window-accessory {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 .window-close {
   width: 14px;
@@ -180,7 +180,7 @@ a {
   height: 100%;
 }
 .split-list {
-  border-right: 1px solid var(--line);
+  border-inline-end: 1px solid var(--line);
   overflow: auto;
   background: var(--surface-2);
 }
@@ -201,7 +201,7 @@ a {
   border: 0;
   border-radius: 8px;
   background: none;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 .list-row:hover {
@@ -347,9 +347,9 @@ a {
 }
 .compare th,
 .compare td {
-  text-align: left;
+  text-align: start;
   padding: 6px 8px;
-  border-bottom: 1px solid var(--line);
+  border-block-end: 1px solid var(--line);
   vertical-align: top;
 }
 .compare th {
@@ -450,7 +450,7 @@ a {
   padding: 12px 14px;
 }
 .settings-row + .settings-row {
-  border-top: 1px solid var(--line);
+  border-block-start: 1px solid var(--line);
 }
 .menubar-button {
   border-radius: 6px;

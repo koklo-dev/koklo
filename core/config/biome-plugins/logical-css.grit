@@ -1,0 +1,16 @@
+// ADR 0007: layout is direction-agnostic. Physical properties and values break right-to-left languages, so CSS
+// uses logical ones (margin-inline-start, inset-inline-end, border-start-start-radius, text-align: start).
+// width and height stay allowed: they do not depend on the writing direction in Koklo's horizontal layouts.
+language css
+
+or {
+  `$prop: $value` where {
+    $prop <: r"(?i)^(?:(?:margin|padding|scroll-margin|scroll-padding|border)-(?:left|right|top|bottom)(?:-[a-z]+)?|border-(?:top|bottom)-(?:left|right)-radius|left|right|top|bottom)$",
+    register_diagnostic(span=$prop, message="Physical CSS property: use its logical equivalent (margin-inline-start, inset-inline-end, border-start-start-radius...), see ADR 0007.")
+  },
+  `$prop: $value` where {
+    $prop <: r"(?i)^(?:text-align|float|clear)$",
+    $value <: r"(?i)^\s*(?:left|right)\s*$",
+    register_diagnostic(span=$value, message="Physical CSS value: use start or end instead of left or right, see ADR 0007.")
+  }
+}

@@ -1,0 +1,9 @@
+.card {
+  margin-inline-start: 8px;
+  padding-inline-end: 4px;
+  border-start-start-radius: 6px;
+  inset-inline-start: 0;
+  text-align: end;
+  inline-size: 100%;
+  width: 120px;
+}

@@ -1,0 +1,7 @@
+// ADR 0007: the same rule as logical-css.grit for React style objects (style={{ marginInlineStart: 8 }}).
+language js
+
+`$key: $value` where {
+  $key <: r"^(?:(?:margin|padding|scrollMargin|scrollPadding|border)(?:Left|Right|Top|Bottom)[A-Za-z]*|border(?:Top|Bottom)(?:Left|Right)Radius)$",
+  register_diagnostic(span=$key, message="Physical CSS property in a style object: use its logical equivalent (marginInlineStart, paddingBlockEnd...), see ADR 0007.")
+}

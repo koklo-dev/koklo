@@ -134,6 +134,7 @@ describe("règle Biome noRestrictedImports (second filet)", () => {
     workdirs.push(dir);
     const root = JSON.parse(readFileSync(join(repoRoot, "biome.json"), "utf8"));
     root.extends = [join(repoRoot, "core/config/biome.json")];
+    root.plugins = root.plugins?.map((plugin: string) => join(repoRoot, plugin));
     writeFileSync(join(dir, "biome.json"), JSON.stringify(root));
     mkdirSync(dirname(join(dir, path)), { recursive: true });
     writeFileSync(join(dir, path), source);

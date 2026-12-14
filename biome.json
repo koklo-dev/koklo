@@ -3,6 +3,10 @@
   "extends": [
     "./core/config/biome.json"
   ],
+  "plugins": [
+    "./core/config/biome-plugins/logical-css.grit",
+    "./core/config/biome-plugins/logical-style-object.grit"
+  ],
   "files": {
     "includes": [
       "**",
