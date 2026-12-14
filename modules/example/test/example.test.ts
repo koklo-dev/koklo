@@ -1,5 +1,6 @@
 import {
   activityMessageOf,
+  CORE_PERMISSIONS,
   createTranslator,
   kitMessages,
   type OperationContext,
@@ -9,6 +10,7 @@ import {
 import { describe, expect, it } from "vitest";
 import { example, exampleMessages } from "../koklo.module.ts";
 import { sayHello } from "../src/operations/say-hello.ts";
+import { seal } from "../src/operations/seal.ts";
 import { wave } from "../src/operations/wave.ts";
 
 const PROJECT = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
@@ -50,9 +52,12 @@ function context(
 
 describe("example module", () => {
   it("has a valid manifest", () => {
-    expect(validateModules([example]).operations.map((op) => op.id)).toEqual([
+    // `example.seal` needs the core's `project.manage`.
+    const validated = validateModules([example], { corePermissions: CORE_PERMISSIONS });
+    expect(validated.operations.map((op) => op.id)).toEqual([
       "example.hello",
       "example.wave",
+      "example.seal",
     ]);
   });
 
@@ -81,5 +86,15 @@ describe("example module", () => {
       key: "example.log.waved",
       params: { name: "Léa" },
     });
+  });
+
+  it("seals for good, reserved to the core's project.manage", async () => {
+    const input = { projectId: PROJECT, name: "Awa" };
+    expect(seal).toMatchObject({ effect: "irreversible", permission: "project.manage" });
+    const output = await runOperation(seal, input, context("en-GB"));
+    expect(output).toEqual({ sealed: true });
+    expect(context("en-GB").t(activityMessageOf(seal, input, output))).toBe(
+      "Awa sealed the greetings for good",
+    );
   });
 });

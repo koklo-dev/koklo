@@ -1,4 +1,5 @@
 {
   "example.hello.greeting": "Bonjour {name} !",
-  "example.log.waved": "{name} a fait coucou"
+  "example.log.waved": "{name} a fait coucou",
+  "example.log.sealed": "{name} a scellé les salutations pour de bon"
 }
