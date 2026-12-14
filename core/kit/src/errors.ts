@@ -73,6 +73,14 @@ export function isKitError(error: unknown): error is KitError {
   return error instanceof KitError;
 }
 
+/** The text of a Kit error for people, as a message to translate in the reader's language (`ctx.t`, a screen). */
+export function errorMessage(error: KitError): {
+  readonly key: string;
+  readonly params: MessageParams;
+} {
+  return { key: error.messageKey, params: error.params };
+}
+
 /** A module manifest (or a set of them) is invalid: the API refuses to start and lists every issue. */
 export class KitManifestError extends Error {
   override readonly name = "KitManifestError";

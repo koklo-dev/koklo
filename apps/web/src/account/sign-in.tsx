@@ -1,9 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { authClient, fetchServerConfig } from "../lib/auth.ts";
+import { useMessages } from "../lib/i18n.tsx";
+
+/** How long a sign-in link stays valid, as set on the server (Better Auth magic link). */
+const LINK_MINUTES = 10;
 
 /** Écran de connexion : GitHub si le serveur le propose, sinon (ou en plus) un lien reçu par e-mail. */
 export function SignIn() {
+  const m = useMessages();
   const { data: config } = useQuery({ queryKey: ["server-config"], queryFn: fetchServerConfig });
   const [sentTo, setSentTo] = useState<string>();
   const [error, setError] = useState<string>();
@@ -16,34 +21,33 @@ export function SignIn() {
     setError(undefined);
     const result = await authClient.signIn.magicLink({ email, callbackURL: "/" });
     setPending(false);
-    if (result.error) setError("Impossible d'envoyer le lien. Vérifiez l'adresse et réessayez.");
+    if (result.error) setError(m["web.signIn.linkFailed"]());
     else setSentTo(email);
   };
 
   return (
     <main className="setup">
       <section className="card stack signin">
-        <h1>Koklo</h1>
-        <p className="muted">Connectez-vous pour retrouver vos projets.</p>
+        <h1>{m["web.brand.name"]()}</h1>
+        <p className="muted">{m["web.signIn.intro"]()}</p>
         {config?.login.github && (
           <button
             type="button"
             className="button"
             onClick={() => void authClient.signIn.social({ provider: "github", callbackURL: "/" })}
           >
-            Continuer avec GitHub
+            {m["web.signIn.github"]()}
           </button>
         )}
         {config?.login.magicLink &&
           (sentTo ? (
             <p className="callout">
-              Un lien de connexion vient de partir vers <strong>{sentTo}</strong>. Il est valable 10
-              minutes.
+              {m["web.signIn.linkSent"]({ email: sentTo, minutes: LINK_MINUTES })}
             </p>
           ) : (
             <form className="stack" onSubmit={sendLink}>
               <label className="field">
-                <span>Adresse e-mail</span>
+                <span>{m["web.signIn.emailLabel"]()}</span>
                 <input name="email" type="email" required autoComplete="email" />
               </label>
               <button
@@ -51,14 +55,12 @@ export function SignIn() {
                 className={config.login.github ? "button button-quiet" : "button"}
                 disabled={pending}
               >
-                Recevoir un lien de connexion
+                {m["web.signIn.sendLink"]()}
               </button>
             </form>
           ))}
         {config && !config.login.github && !config.login.magicLink && (
-          <p className="callout callout-error">
-            Aucun moyen de connexion n'est configuré sur ce serveur (GitHub ou envoi d'e-mails).
-          </p>
+          <p className="callout callout-error">{m["web.signIn.noMethod"]()}</p>
         )}
         {error && <p className="callout callout-error">{error}</p>}
       </section>

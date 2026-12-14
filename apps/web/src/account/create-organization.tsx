@@ -1,9 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { authClient, slugOf } from "../lib/auth.ts";
+import { useMessages } from "../lib/i18n.tsx";
 
 /** Premier passage : l'organisation (agence, équipe, freelance) qui portera les projets, les clés et GitHub. */
 export function CreateOrganization({ userName }: { userName: string }) {
+  const m = useMessages();
   const queryClient = useQueryClient();
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
@@ -14,23 +16,21 @@ export function CreateOrganization({ userName }: { userName: string }) {
     setPending(true);
     const result = await authClient.organization.create({ name, slug: slugOf(name) });
     setPending(false);
-    if (result.error) setError("La création a échoué. Réessayez.");
+    if (result.error) setError(m["web.organization.createFailed"]());
     else await queryClient.invalidateQueries();
   };
 
   return (
     <main className="setup">
       <form className="card stack signin" onSubmit={submit}>
-        <h1>Bienvenue, {userName.split(" ")[0]}</h1>
-        <p className="muted">
-          Créez l'espace de votre équipe. Vous pourrez y inviter vos collègues et vos clients.
-        </p>
+        <h1>{m["web.organization.welcome"]({ firstName: userName.split(" ")[0] ?? userName })}</h1>
+        <p className="muted">{m["web.organization.intro"]()}</p>
         <label className="field">
-          <span>Nom de l'organisation</span>
-          <input name="name" required placeholder="Atelier Nord" />
+          <span>{m["web.organization.nameLabel"]()}</span>
+          <input name="name" required placeholder={m["web.organization.namePlaceholder"]()} />
         </label>
         <button type="submit" className="button" disabled={pending}>
-          Créer l'organisation
+          {m["web.organization.create"]()}
         </button>
         {error && <p className="callout callout-error">{error}</p>}
       </form>

@@ -1,7 +1,9 @@
 import {
   type AnyModule,
+  createTranslator,
   defineModule,
   defineOperation,
+  kitMessages,
   type ModuleDefinition,
   type OperationContext,
   z,
@@ -17,6 +19,8 @@ export function fakeContext(overrides: Partial<OperationContext> = {}): Operatio
     organizationId: "org-1",
     spaceId: "space-1",
     projectId: null,
+    locale: "fr-FR",
+    t: createTranslator([kitMessages]).forLocale("fr-FR"),
     db,
     call: notWired,
     emit: () => Promise.resolve(),

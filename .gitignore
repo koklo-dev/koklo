@@ -13,3 +13,5 @@ test-results/
 playwright-report/
 .vitest/
 .koklo/
+# Paraglide JS output, compiled from src/messages by `pnpm messages` (KO-013)
+**/src/generated/paraglide/

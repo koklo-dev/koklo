@@ -1,4 +1,5 @@
 import { type PointerEvent, type ReactNode, useRef } from "react";
+import { useMessages } from "../lib/i18n.tsx";
 import { defaultFrame, useWindows } from "./windows.ts";
 
 type Props = {
@@ -25,6 +26,7 @@ export function Window({
   accessory,
   children,
 }: Props) {
+  const m = useMessages();
   const stored = useWindows((state) => state.frames[id]);
   const frame = stored ?? defaultFrame(index);
   const move = useWindows((state) => state.move);
@@ -67,7 +69,7 @@ export function Window({
           type="button"
           className="window-close"
           onClick={onClose}
-          aria-label={`Fermer ${title}`}
+          aria-label={m["web.window.close"]({ title })}
         />
         <h2 className="window-title">{title}</h2>
         <div className="window-accessory">{accessory}</div>

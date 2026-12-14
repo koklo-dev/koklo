@@ -357,7 +357,7 @@ to another.
 
 ### KO-013 · Route every UI text through a message catalog
 
-**Module** `core/kit`, `core/ui` · **Size** M · **Status** To do · **Depends on** KO-002
+**Module** `core/kit`, `core/ui` · **Size** M · **Status** In review · **Depends on** KO-002
 
 **To build**
 - One catalog per module (`src/messages/fr.json`, `src/messages/en.json`), compiled and typed with Paraglide JS

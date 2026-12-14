@@ -1,12 +1,14 @@
 import { ORPCError } from "@orpc/client";
 import { useQuery } from "@tanstack/react-query";
 import { orpc } from "../lib/api.ts";
+import { useMessages } from "../lib/i18n.tsx";
 import { Desktop } from "../os/desktop.tsx";
 import { CreateOrganization } from "./create-organization.tsx";
 import { SignIn } from "./sign-in.tsx";
 
 /** Qui est là : pas de session → connexion ; pas d'organisation → création ; sinon le bureau. */
 export function Gate() {
+  const m = useMessages();
   const me = useQuery({
     ...orpc.me.get.queryOptions(),
     retry: (count, error) =>
@@ -16,7 +18,7 @@ export function Gate() {
   if (me.error) {
     return (
       <main className="setup">
-        <p className="callout callout-error">Koklo ne répond pas. Réessayez dans un instant.</p>
+        <p className="callout callout-error">{m["web.gate.unreachable"]()}</p>
       </main>
     );
   }

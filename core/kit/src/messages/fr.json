@@ -1,0 +1,8 @@
+{
+  "kit.error.notFound": "Cet élément est introuvable.",
+  "kit.error.forbidden": "Vous n'avez pas le droit de faire cette action.",
+  "kit.error.conflict": "Cette action entre en conflit avec une modification récente. Rechargez et réessayez.",
+  "kit.error.invalid": "Cette action n'est pas possible dans l'état actuel.",
+  "kit.error.invalidInput": "Certaines valeurs saisies ne sont pas valides.",
+  "kit.message.missing": "Action dans {module}"
+}

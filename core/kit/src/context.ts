@@ -4,6 +4,7 @@
  * a database driver, an HTTP framework or a UI library.
  */
 import type { MessageParams } from "./errors.ts";
+import type { Translate } from "./i18n.ts";
 
 /** Who acts. An agent or an app always acts for a person and never holds more than that person's permissions. */
 export type Actor =
@@ -95,6 +96,16 @@ export interface OperationContext {
   readonly spaceId: string | null;
   /** The project the call is about, when there is one. */
   readonly projectId: string | null;
+  /**
+   * The actor's locale, a BCP 47 tag (`fr-FR`, `en-GB`): the person's setting, then the organization's default, then
+   * the request, then `en` (ADR 0007, `resolveLocale`). An agent or an app uses the person it acts for.
+   */
+  readonly locale: string;
+  /**
+   * Translates a message key (`module.area.meaning`) or a stored `MessageRef` in the actor's language, with every
+   * loaded catalog. Only for texts shown right away: what is stored (log, notifications) keeps the key and params.
+   */
+  readonly t: Translate;
   readonly db: KitDatabase;
   readonly call: KitCall;
   readonly emit: KitEmit;

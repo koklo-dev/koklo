@@ -2,6 +2,7 @@ import type { GithubRepo } from "@koklo/contract";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { orpc } from "../lib/api.ts";
+import { useErrorText, useMessages } from "../lib/i18n.tsx";
 import { InstallGithubButton } from "./settings-app.tsx";
 
 /**
@@ -15,6 +16,8 @@ export function ProjectSetupApp({
   canManage: boolean;
   onCreated: (projectId: string) => void;
 }) {
+  const m = useMessages();
+  const errorText = useErrorText();
   const queryClient = useQueryClient();
   const { data: github } = useQuery(orpc.github.status.queryOptions());
   const [installationId, setInstallationId] = useState<number>();
@@ -34,11 +37,7 @@ export function ProjectSetupApp({
   );
 
   if (!canManage) {
-    return (
-      <p className="muted pad">
-        Seuls le propriétaire et les admins de l'organisation créent des projets.
-      </p>
-    );
+    return <p className="muted pad">{m["web.projectSetup.notAllowed"]()}</p>;
   }
   if (!github) return <div className="pad" aria-busy="true" />;
 
@@ -71,11 +70,8 @@ export function ProjectSetupApp({
   if (github.mode === "github" && github.installations.length === 0) {
     return (
       <div className="pad stack narrow">
-        <h2>Reliez GitHub</h2>
-        <p className="muted">
-          Koklo écrit la spec dans un dépôt GitHub de votre choix. Installez l'application Koklo sur
-          votre compte ou votre organisation GitHub, en lui donnant accès au dépôt de la spec.
-        </p>
+        <h2>{m["web.projectSetup.connectGithub"]()}</h2>
+        <p className="muted">{m["web.projectSetup.connectGithubIntro"]()}</p>
         <InstallGithubButton configured={github.configured} />
       </div>
     );
@@ -83,18 +79,15 @@ export function ProjectSetupApp({
 
   return (
     <form className="pad stack narrow" onSubmit={submit}>
-      <p className="muted">
-        Koklo enregistre la spec dans sa base, puis la recopie dans ce dépôt quelques secondes plus
-        tard.
-      </p>
+      <p className="muted">{m["web.projectSetup.intro"]()}</p>
       {github.mode === "local" ? (
         <div className="row">
           <label className="field">
-            <span>Propriétaire du dépôt</span>
+            <span>{m["web.projectSetup.repoOwner"]()}</span>
             <input name="owner" required defaultValue="acme" />
           </label>
           <label className="field">
-            <span>Dépôt</span>
+            <span>{m["web.projectSetup.repo"]()}</span>
             <input name="repo" required defaultValue="demo" />
           </label>
         </div>
@@ -102,7 +95,7 @@ export function ProjectSetupApp({
         <>
           {github.installations.length > 1 && (
             <label className="field">
-              <span>Compte GitHub</span>
+              <span>{m["web.projectSetup.githubAccount"]()}</span>
               <select
                 value={chosenInstallation}
                 onChange={(event) => {
@@ -119,7 +112,7 @@ export function ProjectSetupApp({
             </label>
           )}
           <label className="field">
-            <span>Dépôt de la spec</span>
+            <span>{m["web.projectSetup.specRepo"]()}</span>
             <select
               required
               value={repo ? `${repo.owner}/${repo.name}` : ""}
@@ -128,12 +121,13 @@ export function ProjectSetupApp({
               }
             >
               <option value="" disabled>
-                {repos.isLoading ? "Chargement…" : "Choisir un dépôt"}
+                {repos.isLoading ? m["web.common.loading"]() : m["web.projectSetup.chooseRepo"]()}
               </option>
               {repos.data?.map((r) => (
                 <option key={`${r.owner}/${r.name}`} value={`${r.owner}/${r.name}`}>
-                  {r.owner}/{r.name}
-                  {r.private ? " (privé)" : ""}
+                  {m[
+                    r.private ? "web.projectSetup.privateRepoOption" : "web.projectSetup.repoOption"
+                  ]({ owner: r.owner, name: r.name })}
                 </option>
               ))}
             </select>
@@ -141,13 +135,17 @@ export function ProjectSetupApp({
         </>
       )}
       <label className="field">
-        <span>Nom du projet</span>
-        <input name="name" required={github.mode === "local"} placeholder={repo?.name ?? "Démo"} />
+        <span>{m["web.projectSetup.projectName"]()}</span>
+        <input
+          name="name"
+          required={github.mode === "local"}
+          placeholder={repo?.name ?? m["web.projectSetup.projectNamePlaceholder"]()}
+        />
       </label>
       <button type="submit" className="button" disabled={create.isPending}>
-        Créer le projet
+        {m["web.projectSetup.create"]()}
       </button>
-      {create.error && <p className="callout callout-error">{create.error.message}</p>}
+      {create.error && <p className="callout callout-error">{errorText(create.error)}</p>}
     </form>
   );
 }

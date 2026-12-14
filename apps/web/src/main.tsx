@@ -15,6 +15,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { z } from "zod";
 import { Gate } from "./account/gate.tsx";
+import { applyDocumentLocale, browserLocale, LocaleProvider } from "./lib/i18n.tsx";
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: false } },
@@ -44,12 +45,17 @@ declare module "@tanstack/react-router" {
   }
 }
 
+const locale = browserLocale();
+applyDocumentLocale(locale);
+
 const root = document.getElementById("root");
-if (!root) throw new Error("#root manquant");
+if (!root) throw new Error("Missing #root element in index.html");
 createRoot(root).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>
+    <LocaleProvider locale={locale}>
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    </LocaleProvider>
   </StrictMode>,
 );

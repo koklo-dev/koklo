@@ -2,6 +2,7 @@ import type { SyncStatus } from "@koklo/contract";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { orpc } from "../lib/api.ts";
+import { useMessages, type WebMessages } from "../lib/i18n.tsx";
 
 type View = {
   tone: "quiet" | "busy" | "ok" | "warn" | "error";
@@ -10,18 +11,18 @@ type View = {
 };
 
 /** Les six états de la synchronisation, décrits dans le rapport (section « L'état visible à l'écran »). */
-export function describeSync(status: SyncStatus, now: number): View {
+export function describeSync(status: SyncStatus, now: number, m: WebMessages): View {
   if (status.conflicts > 0) {
     return {
       tone: "warn",
-      label: `${status.conflicts} conflit${status.conflicts > 1 ? "s" : ""} à résoudre`,
+      label: m["web.sync.conflicts"]({ count: status.conflicts }),
       action: "conflicts",
     };
   }
   if (status.status === "blocked") {
     return {
       tone: "error",
-      label: `Synchronisation bloquée : ${status.lastError ?? "GitHub refuse l'accès"}`,
+      label: m["web.sync.blocked"]({ reason: status.lastError ?? m["web.sync.accessRefused"]() }),
       action: "retry",
     };
   }
@@ -31,15 +32,17 @@ export function describeSync(status: SyncStatus, now: number): View {
       : 0;
     return {
       tone: "warn",
-      label: `En attente de GitHub, nouvel essai dans ${seconds} s`,
+      label: m["web.sync.retrying"]({ seconds }),
       action: "retry",
     };
   }
-  if (status.status === "syncing") return { tone: "busy", label: "Synchronisation avec GitHub…" };
-  if (status.pending > 0) return { tone: "quiet", label: "Enregistré" };
+  if (status.status === "syncing") return { tone: "busy", label: m["web.sync.syncing"]() };
+  if (status.pending > 0) return { tone: "quiet", label: m["web.sync.saved"]() };
   return {
     tone: "ok",
-    label: status.committedSha ? `À jour · ${status.committedSha.slice(0, 7)}` : "À jour",
+    label: status.committedSha
+      ? m["web.sync.upToDateAt"]({ sha: status.committedSha.slice(0, 7) })
+      : m["web.sync.upToDate"](),
   };
 }
 
@@ -50,6 +53,7 @@ export function SyncIndicator({
   projectId: string;
   onOpenConflicts: () => void;
 }) {
+  const m = useMessages();
   const { data } = useQuery(orpc.sync.status.queryOptions({ input: { projectId } }));
   const retry = useMutation(orpc.sync.retry.mutationOptions());
   const [now, setNow] = useState(Date.now());
@@ -59,7 +63,7 @@ export function SyncIndicator({
     return () => clearInterval(timer);
   }, [data?.status]);
   if (!data) return null;
-  const view = describeSync(data, now);
+  const view = describeSync(data, now, m);
   const commitUrl =
     view.tone === "ok" && data.committedSha
       ? `https://github.com/${data.repo.owner}/${data.repo.name}/commit/${data.committedSha}`
@@ -76,12 +80,12 @@ export function SyncIndicator({
       )}
       {view.action === "retry" && (
         <button type="button" className="link" onClick={() => retry.mutate({ projectId })}>
-          Réessayer
+          {m["web.common.retry"]()}
         </button>
       )}
       {view.action === "conflicts" && (
         <button type="button" className="link" onClick={onOpenConflicts}>
-          Voir
+          {m["web.sync.show"]()}
         </button>
       )}
     </div>

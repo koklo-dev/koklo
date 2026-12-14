@@ -2,7 +2,7 @@
   "$schema": "https://biomejs.dev/schemas/2.6.6/schema.json",
   "root": false,
   "extends": "//",
-  "files": { "includes": ["**", "!**/fixtures", "!**/coverage", "!**/dist"] },
+  "files": { "includes": ["**", "!**/fixtures", "!**/coverage", "!**/dist", "!**/generated"] },
   "overrides": [
     {
       "includes": ["test/**"],

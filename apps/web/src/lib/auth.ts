@@ -15,7 +15,7 @@ export type ServerConfig = {
 
 export async function fetchServerConfig(): Promise<ServerConfig> {
   const response = await fetch("/api/config");
-  if (!response.ok) throw new Error("Configuration du serveur illisible");
+  if (!response.ok) throw new Error(`Unreadable server configuration (HTTP ${response.status})`);
   return (await response.json()) as ServerConfig;
 }
 

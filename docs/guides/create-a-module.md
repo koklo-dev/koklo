@@ -26,7 +26,9 @@ modules/notes/
 │  ├─ ui/app/             the window
 │  ├─ ui/widgets/         desktop widgets
 │  ├─ ui/client/          the client's view, if there is one
-│  └─ messages/           fr.json (reference) and en.json
+│  ├─ messages/           fr.json (reference) and en.json
+│  └─ generated/          compiled messages (git-ignored, `pnpm messages`)
+├─ project.inlang/        settings.json: languages and the ICU plugin (see "Write the texts")
 ├─ test/
 └─ README.md
 ```
@@ -56,9 +58,74 @@ The operation is immediately available on screen, over MCP (`notes_add`) and to 
 - Use the components from `@koklo/ui` (table, pagination, search, empty states) and follow the
   [interface rules](ux-rules.md).
 - Read and write only through operations, never through a direct server call.
-- Every text goes in `messages/fr.json` and `messages/en.json`; the key-parity test fails if one is missing.
+- Every text goes in `messages/fr.json` and `messages/en.json` (see below); the key-parity test fails if one is
+  missing, and a text written in JSX in `src/ui/` fails CI with its file and line.
 
-## 4. Check
+## 4. Write the texts
+
+Koklo speaks French and English from v0.1.0, in the person's language ([ADR 0007](../adr/0007-languages-and-time-zones.md)).
+No text is written in code: each one is a message in the module's catalogs, compiled by
+[Paraglide JS](https://paraglidejs.com) into typed functions that run in the browser, the API, the worker and email
+templates alike.
+
+**Catalogs.** `src/messages/fr.json` is the reference (the mockups' language), `src/messages/en.json` has the same
+keys. Keys are `module.area.meaning`, starting with the module id. Messages use
+[ICU MessageFormat 1](https://unicode-org.github.io/icu/userguide/format_parse/messages/): parameters in braces,
+plurals and selects instead of string concatenation.
+
+```json
+{
+  "notes.list.empty": "Aucune note pour l'instant.",
+  "notes.list.count": "{count, plural, one {# note} other {# notes}}",
+  "notes.sheet.author": "Écrite par {name}"
+}
+```
+
+**Compilation: one inlang project per package.** Each package with messages has its own `project.inlang` folder,
+which the template creates and nobody edits afterwards:
+
+```json
+{
+  "$schema": "https://inlang.com/schema/project-settings",
+  "baseLocale": "fr",
+  "locales": ["fr", "en"],
+  "modules": ["./node_modules/@inlang/plugin-icu1/dist/index.js"],
+  "plugin.inlang.icu-messageformat-1": { "pathPattern": "./src/messages/{locale}.json" }
+}
+```
+
+The package depends on `@inlang/paraglide-js` and `@inlang/plugin-icu1` (dev dependencies, the versions of
+`core/kit`) and has a `messages` script:
+
+```json
+"messages": "paraglide-js compile --project ./project.inlang --outdir ./src/generated/paraglide --silent --no-emit-readme --no-emit-prettier-ignore"
+```
+
+Turbo runs `messages` before `build`, `typecheck`, `test` and `dev`, so you never call it by hand except after
+editing a catalog while `dev` runs (`pnpm --filter <package> messages`). The plugin is loaded from `node_modules`,
+not from a CDN: compiling works offline and the version is the one in the lockfile. Standard inlang tools (the
+Sherlock VS Code extension, `npx @inlang/cli check`) read the same project. A package that ships `dist/` copies
+`src/generated` next to it in its `build` script (see `core/kit/package.json`).
+
+**In a screen**, bind the compiled catalog to the person's language; keys and parameters are type-checked:
+
+```tsx
+import { bindMessages } from "@koklo/kit";
+import * as messages from "../generated/paraglide/messages/_index.js";
+
+const m = bindMessages(messages, locale); // the locale comes from the shell
+<p>{m["notes.list.count"]({ count: notes.length })}</p>
+```
+
+**In an operation, a job or an email**, `ctx.t` translates in the actor's language (`ctx.locale`), with every
+loaded catalog: `ctx.t("notes.list.empty")`. What is stored to be read later (activity log, notifications) keeps the
+key and its parameters, never the rendered sentence (KO-024). Kit errors carry a message key (`new Conflict({ key:
+"notes.sheet.editedMeanwhile" })`) that the reader's screen translates.
+
+**Adding a language** is one more `src/messages/<locale>.json` per package and the locale in each
+`project.inlang/settings.json` and in `LOCALES` (`core/kit/src/i18n.ts`); the parity test lists every missing key.
+
+## 5. Check
 
 ```bash
 pnpm build && pnpm typecheck && pnpm lint && pnpm test

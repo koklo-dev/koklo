@@ -1,0 +1,8 @@
+{
+  "kit.error.notFound": "This item cannot be found.",
+  "kit.error.forbidden": "You are not allowed to do this.",
+  "kit.error.conflict": "This action clashes with a recent change. Reload and try again.",
+  "kit.error.invalid": "This action is not possible in the current state.",
+  "kit.error.invalidInput": "Some of the values entered are not valid.",
+  "kit.message.missing": "Action in {module}"
+}

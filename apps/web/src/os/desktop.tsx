@@ -9,6 +9,7 @@ import { SettingsApp } from "../apps/settings-app.tsx";
 import { orpc } from "../lib/api.ts";
 import { authClient } from "../lib/auth.ts";
 import { useProjectEvents } from "../lib/events.ts";
+import { useMessages, type WebMessageKey } from "../lib/i18n.tsx";
 import { SyncIndicator } from "./sync-indicator.tsx";
 import { Window } from "./window.tsx";
 
@@ -23,37 +24,37 @@ type AppContext = {
 const APPS: Record<
   string,
   {
-    title: string;
-    glyph: string;
+    title: WebMessageKey;
+    glyph: WebMessageKey;
     dock: boolean;
     needsProject: boolean;
     render: (ctx: AppContext) => ReactNode;
   }
 > = {
   fonctionnel: {
-    title: "Fonctionnel",
-    glyph: "F",
+    title: "web.apps.features.title",
+    glyph: "web.apps.features.glyph",
     dock: true,
     needsProject: true,
     render: ({ projectId }) => <FeaturesApp projectId={projectId as string} />,
   },
   synchro: {
-    title: "Synchronisation",
-    glyph: "S",
+    title: "web.apps.sync.title",
+    glyph: "web.apps.sync.glyph",
     dock: true,
     needsProject: true,
     render: ({ projectId }) => <ConflictsApp projectId={projectId as string} />,
   },
   settings: {
-    title: "Réglages",
-    glyph: "R",
+    title: "web.apps.settings.title",
+    glyph: "web.apps.settings.glyph",
     dock: true,
     needsProject: false,
     render: ({ me }) => <SettingsApp me={me} />,
   },
   projet: {
-    title: "Nouveau projet",
-    glyph: "+",
+    title: "web.apps.newProject.title",
+    glyph: "web.apps.newProject.glyph",
     dock: false,
     needsProject: false,
     render: ({ canManage, openProject }) => (
@@ -65,6 +66,11 @@ type AppId = string;
 const isApp = (id: string): id is AppId => id in APPS;
 
 export function Desktop({ me }: { me: Me }) {
+  const m = useMessages();
+  const appText = (id: AppId, part: "title" | "glyph") => {
+    const key = APPS[id]?.[part];
+    return key ? m[key]() : id;
+  };
   const search = useSearch({ from: "/" });
   const navigate = useNavigate({ from: "/" });
   const { data: projects } = useQuery(orpc.projects.list.queryOptions());
@@ -103,10 +109,10 @@ export function Desktop({ me }: { me: Me }) {
     return (
       <main className="setup">
         <section className="card signin stack">
-          <h1>Premier projet</h1>
+          <h1>{m["web.desktop.firstProject"]()}</h1>
           {APPS.projet?.render(context)}
           <button type="button" className="link" onClick={() => launch("settings")}>
-            Ouvrir les réglages
+            {m["web.desktop.openSettings"]()}
           </button>
         </section>
       </main>
@@ -116,12 +122,12 @@ export function Desktop({ me }: { me: Me }) {
   return (
     <div className="desktop">
       <header className="menubar">
-        <strong className="brand">Koklo</strong>
+        <strong className="brand">{m["web.brand.name"]()}</strong>
         {me.organizations.length > 1 ? (
           <select
             value={me.activeOrganizationId ?? ""}
             onChange={(event) => void switchOrganization(event.target.value)}
-            aria-label="Organisation"
+            aria-label={m["web.desktop.organization"]()}
           >
             {me.organizations.map((org) => (
               <option key={org.id} value={org.id}>
@@ -136,7 +142,7 @@ export function Desktop({ me }: { me: Me }) {
           <select
             value={projectId}
             onChange={(event) => navigate({ search: { p: event.target.value } })}
-            aria-label="Projet"
+            aria-label={m["web.desktop.project"]()}
           >
             {projects.map((project) => (
               <option key={project.id} value={project.id}>
@@ -152,10 +158,10 @@ export function Desktop({ me }: { me: Me }) {
             type="button"
             className="button-quiet menubar-button"
             onClick={() => launch("projet")}
-            aria-label="Nouveau projet"
-            title="Nouveau projet"
+            aria-label={appText("projet", "title")}
+            title={appText("projet", "title")}
           >
-            +
+            {appText("projet", "glyph")}
           </button>
         )}
         <span className="spacer" />
@@ -166,13 +172,13 @@ export function Desktop({ me }: { me: Me }) {
           type="button"
           className="button-quiet menubar-button"
           onClick={() => launch("settings")}
-          title="Réglages"
+          title={appText("settings", "title")}
         >
           {me.user.name}
         </button>
       </header>
 
-      <nav className="dock" aria-label="Apps">
+      <nav className="dock" aria-label={m["web.desktop.dock"]()}>
         {Object.keys(APPS)
           .filter((id) => APPS[id]?.dock && (projectId || !APPS[id]?.needsProject))
           .map((id) => (
@@ -183,9 +189,9 @@ export function Desktop({ me }: { me: Me }) {
               onClick={() => launch(id)}
             >
               <span className="app-glyph" aria-hidden="true">
-                {APPS[id]?.glyph}
+                {appText(id, "glyph")}
               </span>
-              <span>{APPS[id]?.title}</span>
+              <span>{appText(id, "title")}</span>
             </button>
           ))}
       </nav>
@@ -197,7 +203,7 @@ export function Desktop({ me }: { me: Me }) {
             key={id}
             id={id}
             index={index}
-            title={APPS[id]?.title ?? id}
+            title={appText(id, "title")}
             focused={id === focused}
             z={id === focused ? 100 : 10 + index}
             onFocus={() => id !== focused && setWindows(open, id)}

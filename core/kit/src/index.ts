@@ -35,6 +35,7 @@ export type {
 export type { KitErrorCode, KitErrorOptions, MessageParams } from "./errors.ts";
 export {
   Conflict,
+  errorMessage,
   Forbidden,
   Invalid,
   isKitError,
@@ -42,8 +43,20 @@ export {
   KitManifestError,
   NotFound,
 } from "./errors.ts";
+export type { BoundMessages, Locale, MessageCatalog, Translate, Translator } from "./i18n.ts";
+export {
+  BASE_LOCALE,
+  bindMessages,
+  createTranslator,
+  FALLBACK_LOCALE,
+  interfaceLanguage,
+  LOCALES,
+  resolveLocale,
+  textDirection,
+} from "./i18n.ts";
 export type { AnyJob, Job, JobDefinition } from "./job.ts";
 export { defineJob } from "./job.ts";
+export { kitMessages } from "./messages.ts";
 export type {
   AnyModule,
   EntityKindRef,

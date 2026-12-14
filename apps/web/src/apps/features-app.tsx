@@ -3,6 +3,7 @@ import { ORPCError } from "@orpc/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { client, orpc } from "../lib/api.ts";
+import { useErrorText, useMessages, type WebMessageKey } from "../lib/i18n.tsx";
 
 type Feature = {
   id: string;
@@ -13,21 +14,23 @@ type Feature = {
   [key: string]: unknown;
 };
 
-const PRIORITIES = {
-  must: "Indispensable",
-  should: "Importante",
-  could: "Souhaitable",
-  wont: "Pas maintenant",
-} as const;
-const STATUSES = {
-  brouillon: "Brouillon",
-  specifiee: "Spécifiée",
-  implementee: "Implémentée",
-  adoptee: "Adoptée",
-} as const;
+/** Spec values (stored in the spec, in French) and the message that shows each one. */
+const PRIORITIES: Record<Feature["priorite"], WebMessageKey> = {
+  must: "web.features.priority.must",
+  should: "web.features.priority.should",
+  could: "web.features.priority.could",
+  wont: "web.features.priority.wont",
+};
+const STATUSES: Record<Feature["statut"], WebMessageKey> = {
+  brouillon: "web.features.status.draft",
+  specifiee: "web.features.status.specified",
+  implementee: "web.features.status.implemented",
+  adoptee: "web.features.status.adopted",
+};
 
 /** App Fonctionnel : la liste des fonctionnalités et leur fiche. Chaque modification est enregistrée en base aussitôt. */
 export function FeaturesApp({ projectId }: { projectId: string }) {
+  const m = useMessages();
   const input = { projectId, kind: "feature" };
   const { data, isPending } = useQuery(orpc.spec.list.queryOptions({ input }));
   const [selected, setSelected] = useState<string | undefined>();
@@ -38,11 +41,11 @@ export function FeaturesApp({ projectId }: { projectId: string }) {
     <div className="split">
       <aside className="split-list">
         <NewFeature projectId={projectId} existing={items} onCreated={setSelected} />
-        {isPending && <p className="muted pad">Chargement…</p>}
+        {isPending && <p className="muted pad">{m["web.common.loading"]()}</p>}
         {!isPending && items.length === 0 && (
-          <p className="muted pad">Aucune fonctionnalité. Créez la première.</p>
+          <p className="muted pad">{m["web.features.empty"]()}</p>
         )}
-        <ul className="list" aria-label="Fonctionnalités">
+        <ul className="list" aria-label={m["web.features.list"]()}>
           {items.map((item) => (
             <li key={item.key}>
               <button
@@ -52,7 +55,9 @@ export function FeaturesApp({ projectId }: { projectId: string }) {
               >
                 <span className="list-key">{item.key}</span>
                 <span className="list-title">{String(item.data.titre)}</span>
-                {item.sync === "conflict" && <span className="badge badge-warn">Conflit</span>}
+                {item.sync === "conflict" && (
+                  <span className="badge badge-warn">{m["web.features.conflict"]()}</span>
+                )}
               </button>
             </li>
           ))}
@@ -82,6 +87,7 @@ function NewFeature({
   existing: readonly Entity[];
   onCreated: (key: string) => void;
 }) {
+  const m = useMessages();
   const queryClient = useQueryClient();
   const create = useMutation(
     orpc.spec.create.mutationOptions({
@@ -105,7 +111,7 @@ function NewFeature({
             kind: "feature",
             data: {
               id: nextId(existing),
-              titre: "Nouvelle fonctionnalité",
+              titre: m["web.features.defaultTitle"](),
               statut: "brouillon",
               priorite: "should",
               description: "",
@@ -114,7 +120,7 @@ function NewFeature({
           })
         }
       >
-        Nouvelle fonctionnalité
+        {m["web.features.new"]()}
       </button>
     </div>
   );
@@ -128,6 +134,8 @@ type Clash = { theirs: Feature | null; version: number; mine: Feature };
  * entretemps, l'écran le dit et laisse choisir.
  */
 function FeatureSheet({ projectId, entity }: { projectId: string; entity: Entity }) {
+  const m = useMessages();
+  const errorText = useErrorText();
   const queryClient = useQueryClient();
   const listKey = orpc.spec.list.queryKey({ input: { projectId, kind: "feature" } });
   const [draft, setDraft] = useState<Feature>(entity.data as Feature);
@@ -174,14 +182,14 @@ function FeatureSheet({ projectId, entity }: { projectId: string; entity: Entity
           const data = cause.data as { version: number; data: Feature | null };
           setClash({ theirs: data.data, version: data.version, mine: value });
         } else if (cause instanceof ORPCError) {
-          setError(cause.message);
+          setError(errorText(cause));
         } else {
-          setError("Enregistrement impossible : le serveur ne répond pas.");
+          setError(m["web.features.saveFailed"]());
         }
         void queryClient.invalidateQueries({ queryKey: listKey });
       }
     },
-    [projectId, queryClient, listKey],
+    [projectId, queryClient, listKey, m, errorText],
   );
 
   useEffect(() => {
@@ -201,15 +209,15 @@ function FeatureSheet({ projectId, entity }: { projectId: string; entity: Entity
         <span className="list-key">{draft.id}</span>
         <span className="muted">
           {dirty
-            ? "Modification…"
+            ? m["web.features.editing"]()
             : entity.sync === "pending"
-              ? "Enregistré, pas encore sur GitHub"
-              : "Enregistré"}
+              ? m["web.features.savedNotOnGithub"]()
+              : m["web.features.saved"]()}
         </span>
       </div>
       {clash && (
         <div className="callout callout-warn" role="alert">
-          <p>Cette fiche a été modifiée par quelqu'un d'autre pendant que vous écriviez.</p>
+          <p>{m["web.features.clash"]()}</p>
           <div className="row">
             <button
               type="button"
@@ -219,7 +227,7 @@ function FeatureSheet({ projectId, entity }: { projectId: string; entity: Entity
                 void save(clash.mine, clash.version);
               }}
             >
-              Garder ma version
+              {m["web.features.keepMine"]()}
             </button>
             <button
               type="button"
@@ -231,7 +239,7 @@ function FeatureSheet({ projectId, entity }: { projectId: string; entity: Entity
                 setClash(undefined);
               }}
             >
-              Prendre la leur
+              {m["web.features.takeTheirs"]()}
             </button>
           </div>
         </div>
@@ -242,39 +250,39 @@ function FeatureSheet({ projectId, entity }: { projectId: string; entity: Entity
         </p>
       )}
       <label className="field">
-        <span>Titre</span>
+        <span>{m["web.features.titleLabel"]()}</span>
         <input value={draft.titre} onChange={(event) => edit({ titre: event.target.value })} />
       </label>
       <div className="row">
         <label className="field">
-          <span>Priorité</span>
+          <span>{m["web.features.priorityLabel"]()}</span>
           <select
             value={draft.priorite}
             onChange={(event) => edit({ priorite: event.target.value as Feature["priorite"] })}
           >
             {Object.entries(PRIORITIES).map(([value, label]) => (
               <option key={value} value={value}>
-                {label}
+                {m[label]()}
               </option>
             ))}
           </select>
         </label>
         <label className="field">
-          <span>Statut</span>
+          <span>{m["web.features.statusLabel"]()}</span>
           <select
             value={draft.statut}
             onChange={(event) => edit({ statut: event.target.value as Feature["statut"] })}
           >
             {Object.entries(STATUSES).map(([value, label]) => (
               <option key={value} value={value}>
-                {label}
+                {m[label]()}
               </option>
             ))}
           </select>
         </label>
       </div>
       <label className="field">
-        <span>Description</span>
+        <span>{m["web.features.descriptionLabel"]()}</span>
         <textarea
           rows={8}
           value={draft.description}
