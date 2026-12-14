@@ -5,32 +5,54 @@ spec entity kinds. For an app written in your own repository, see [Create an app
 behind this guide: [ADR 0004](../adr/0004-modules-and-kit.md) and
 [ADR 0005](../adr/0005-one-operation-three-doors.md).
 
-> The command and the Kit arrive in sprint 0 (KO-002, KO-015). This guide describes the expected result.
-
 ## 1. Start from the template
 
 ```bash
 pnpm koklo new module notes
 ```
 
+The command copies [`templates/module`](../../templates/module) into `modules/notes`, with every spelling of the
+template's id replaced (`notes`, `notesMessages`, `NotesScreen`, message keys `notes.area.meaning`), formats it with
+the repository's Biome settings, runs `pnpm install` to link it into the workspace and compiles its messages. Add
+`--no-install` to only write the files. It writes a complete module that passes `pnpm build`, `pnpm typecheck`,
+`pnpm lint`, `pnpm boundaries` and `pnpm test` as it is:
+
 ```text
 modules/notes/
-├─ koklo.module.ts        manifest: id, name, color, permissions, apps, widgets, operations, events
+├─ koklo.module.ts        manifest: id, name, color, permissions, operations, the window and the widget
+├─ package.json           @koklo/notes; `turbo.json` tags it `module` for the boundaries
 ├─ src/
-│  ├─ domain/             pure rules, no database or network
-│  ├─ operations/         one operation per file: add-note.ts
-│  ├─ entities/           spec entity kinds (if the module has any)
-│  ├─ db/                 notes_* tables (tables.ts) and migrations/
-│  ├─ jobs/               background jobs
-│  ├─ agent/              Koklo's instructions for this module (in English)
-│  ├─ ui/app/             the window
-│  ├─ ui/widgets/         desktop widgets
-│  ├─ ui/client/          the client's view, if there is one
+│  ├─ domain/             pure rules, no database or network: title.ts
+│  ├─ operations/         one operation per file: check-title.ts (notes.checkTitle, a read)
+│  ├─ ui/app/             the window, with its left sidebar (Home, About): notes-screen.tsx
+│  ├─ ui/widgets/         the desktop widget: notes-widget.tsx
 │  ├─ messages/           fr.json (reference) and en.json
 │  └─ generated/          compiled messages (git-ignored, `pnpm messages`)
 ├─ project.inlang/        settings.json: languages and the ICU plugin (see "Write the texts")
-├─ test/
+├─ test/                  domain, operation (manifest included) and catalog parity tests
 └─ README.md
+```
+
+**The id** is the module's business name in kebab-case: lowercase letters and digits, words joined by dashes,
+starting with a letter (`notes`, `google-analytics`), see [naming](naming.md). The command refuses any other id and
+states this rule (`pnpm koklo new module Notes` fails), as well as an id already used by a module or a workspace
+package. Message keys start with the id in camelCase (`googleAnalytics.app.title`), as Paraglide needs.
+
+**On the desktop at once.** Nothing is registered anywhere: in development (`pnpm dev`), the web app finds every
+`modules/<id>/koklo.module.ts` by itself and puts its apps and widgets on the desktop, translated with the catalog the
+manifest file exports (`<camelId>Messages`). The template places both on the second page (`desktop: { page: "more" }`).
+Production builds and tests never load the repository's modules this way. The API serves a module's operations
+(screen, MCP, Koklo) once it is listed in `installedModules` (`apps/api/src/modules.ts`); the template's window reads
+nothing from the API yet, so it works before that.
+
+As the module grows, add the folders it needs, each with the Kit's declaration shown below:
+
+```text
+src/entities/   spec entity kinds (if the module has any)
+src/db/         notes_* tables (tables.ts) and migrations/
+src/jobs/       background jobs
+src/agent/      Koklo's instructions for this module (in English)
+src/ui/client/  the client's view, if there is one
 ```
 
 ## 2. Write an operation
@@ -280,7 +302,8 @@ The package depends on `@inlang/paraglide-js` and `@inlang/plugin-icu1` (dev dep
 ```
 
 Turbo runs `messages` before `build`, `typecheck`, `test` and `dev`, so you never call it by hand except after
-editing a catalog while `dev` runs (`pnpm --filter <package> messages`). The plugin is loaded from `node_modules`,
+editing a catalog while `dev` runs (`pnpm --filter <package> messages`); a module made from the template has a `dev`
+script that recompiles its catalogs as you edit them. The plugin is loaded from `node_modules`,
 not from a CDN: compiling works offline and the version is the one in the lockfile. Standard inlang tools (the
 Sherlock VS Code extension, `npx @inlang/cli check`) read the same project. A package that ships `dist/` copies
 `src/generated` next to it in its `build` script (see `core/kit/package.json`).

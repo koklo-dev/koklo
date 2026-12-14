@@ -13,11 +13,13 @@
     "test": "vitest run --coverage"
   },
   "dependencies": {
+    "@koklo/kit": "workspace:*",
     "@modelcontextprotocol/sdk": "1.32.2"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.6",
     "@koklo/config": "workspace:*",
+    "@koklo/module-template": "workspace:*",
     "@types/node": "24.19.2",
     "@vitest/coverage-v8": "5.1.0",
     "typescript": "7.0.2",

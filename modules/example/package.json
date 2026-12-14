@@ -12,6 +12,7 @@
   },
   "scripts": {
     "messages": "paraglide-js compile --project ./project.inlang --outdir ./src/generated/paraglide --silent --no-emit-readme --no-emit-prettier-ignore",
+    "dev": "paraglide-js compile --project ./project.inlang --outdir ./src/generated/paraglide --silent --no-emit-readme --no-emit-prettier-ignore --watch",
     "lint": "biome ci --config-path=../.. .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --coverage",

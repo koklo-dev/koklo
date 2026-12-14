@@ -18,7 +18,8 @@
     "e2e:screens": "pnpm --filter @koklo/e2e screens --",
     "db:migrate": "pnpm --filter @koklo/api migrate",
     "db:generate": "pnpm --filter @koklo/api db:generate",
-    "seed": "turbo run build --filter=@koklo/api^... --output-logs=errors-only && pnpm --filter @koklo/api seed"
+    "seed": "turbo run build --filter=@koklo/api^... --output-logs=errors-only && pnpm --filter @koklo/api seed",
+    "koklo": "turbo run build --filter=@koklo/cli^... --output-logs=errors-only && node apps/cli/src/main.ts"
   },
   "devDependencies": {
     "@commitlint/cli": "21.3.0",

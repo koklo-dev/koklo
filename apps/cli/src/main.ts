@@ -1,21 +1,40 @@
 #!/usr/bin/env node
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { createModule, installModule, NewModuleError } from "./new-module.ts";
 import { ConfigError, relayConfigOf, startRelay } from "./relay.ts";
 
-const USAGE = `Usage: koklo mcp
+const USAGE = `Usage: koklo <command>
 
-  mcp    Serve Koklo's tools over stdio for a local agent (Claude Code, Codex, Cursor),
-         relaying to the API. Environment: KOKLO_TOKEN (a personal agent token, required),
-         KOKLO_URL (the Koklo address, default http://localhost:4000).
+  mcp                    Serve Koklo's tools over stdio for a local agent (Claude Code, Codex, Cursor),
+                         relaying to the API. Environment: KOKLO_TOKEN (a personal agent token, required),
+                         KOKLO_URL (the Koklo address, default http://localhost:4000).
+  new module <id>        Create modules/<id> from templates/module, link it into the workspace and compile
+                         its messages: \`pnpm dev\` shows it on the desktop. --no-install skips the linking.
 `;
 
-/** The `koklo` command. stdout carries the MCP messages: everything for people goes to stderr. */
-async function main(args: readonly string[]): Promise<number> {
-  const [command] = args;
-  if (command !== "mcp") {
+/** `koklo new module <id>`: everything for people goes to stderr, like the relay. */
+function newModule(args: readonly string[]): number {
+  const [kind, id, ...flags] = args;
+  if (kind !== "module" || id === undefined) {
     process.stderr.write(USAGE);
-    return command === undefined || command === "help" || command === "--help" ? 0 : 1;
+    return 1;
   }
+  try {
+    const { dir } = createModule({ id });
+    process.stderr.write(`Created ${dir}\n`);
+    if (!flags.includes("--no-install")) installModule(id);
+    process.stderr.write(
+      `Run \`pnpm dev\`: the ${id} app and its widget are on the desktop's second page.\n`,
+    );
+    return 0;
+  } catch (error) {
+    const message = error instanceof NewModuleError ? error.message : String(error);
+    process.stderr.write(`koklo new module: ${message}\n`);
+    return 1;
+  }
+}
+
+async function mcp(): Promise<number> {
   try {
     const stop = await startRelay(relayConfigOf(process.env), new StdioServerTransport());
     const shutdown = () => void stop().finally(() => process.exit(0));
@@ -29,6 +48,15 @@ async function main(args: readonly string[]): Promise<number> {
     process.stderr.write(`koklo mcp: ${message}\n`);
     return 1;
   }
+}
+
+/** The `koklo` command. With `mcp`, stdout carries the MCP messages: everything for people goes to stderr. */
+async function main(args: readonly string[]): Promise<number> {
+  const [command, ...rest] = args;
+  if (command === "mcp") return mcp();
+  if (command === "new") return newModule(rest);
+  process.stderr.write(USAGE);
+  return command === undefined || command === "help" || command === "--help" ? 0 : 1;
 }
 
 const code = await main(process.argv.slice(2));

@@ -405,7 +405,7 @@ to another.
 
 ### KO-015 · Create a module with one command
 
-**Module** `templates/`, `apps/cli` · **Size** M · **Status** To do · **Depends on** KO-002, KO-013
+**Module** `templates/`, `apps/cli` · **Size** M · **Status** In review · **Depends on** KO-002, KO-013
 
 **To build**
 - `pnpm koklo new module <id>` creates a complete module from `templates/module`: manifest, one operation, a window
