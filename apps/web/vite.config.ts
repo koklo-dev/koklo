@@ -17,6 +17,7 @@ export default defineConfig({
     proxy: {
       "/rpc": api,
       "/api": api,
+      "/mcp": api,
       "/events": { target: api, changeOrigin: true },
     },
   },

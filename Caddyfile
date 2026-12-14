@@ -9,6 +9,10 @@
 			flush_interval -1
 		}
 	}
+	# The MCP door for local agents (KO-004).
+	handle /mcp {
+		reverse_proxy api:4000
+	}
 	handle /api/* {
 		reverse_proxy api:4000
 	}
