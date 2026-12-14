@@ -29,13 +29,26 @@ const answers: Record<string, unknown> = {
     repo: { owner: "koklo-dev", name: "spec", branch: "main" },
   },
   "conflicts/list": [],
+  "notifications/list": { items: [], unread: 0, hasMore: false },
 };
 
+export interface MockOptions {
+  /** Answers that replace the defaults, by procedure path (`me/get`, `notifications/list`). */
+  readonly answers?: Readonly<Record<string, unknown>>;
+  /** Server-sent events written on `/events` when the page opens it, e.g. `notification.created`. */
+  readonly events?: readonly { readonly type: string; readonly [field: string]: unknown }[];
+}
+
+/** One server-sent event; `retry` keeps the browser from reconnecting, and replaying them, during a test. */
+const sse = (event: { readonly type: string }) =>
+  `retry: 600000\nevent: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`;
+
 /** Answers the API calls in the page, so the production build runs without a server or a database. */
-export async function mockApi(page: Page): Promise<void> {
+export async function mockApi(page: Page, options: MockOptions = {}): Promise<void> {
+  const served = { ...answers, ...options.answers };
   await page.route("**/rpc/**", (route) => {
     const path = new URL(route.request().url()).pathname.replace(/^\/rpc\//, "");
-    const body = answers[path];
+    const body = served[path];
     if (body === undefined) {
       const error = { defined: false, code: "NOT_FOUND", status: 404, message: path };
       return route.fulfill({ status: 404, json: { json: error } });
@@ -43,6 +56,10 @@ export async function mockApi(page: Page): Promise<void> {
     return route.fulfill({ json: { json: body, meta: [] } });
   });
   await page.route("**/events?**", (route) =>
-    route.fulfill({ status: 200, contentType: "text/event-stream", body: "" }),
+    route.fulfill({
+      status: 200,
+      contentType: "text/event-stream",
+      body: (options.events ?? []).map(sse).join(""),
+    }),
   );
 }
