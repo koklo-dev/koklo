@@ -5,6 +5,7 @@ import "@fontsource/jetbrains-mono/500.css";
 import "@koklo/ui/styles.css";
 import "@koklo/shell/styles.css";
 import "./styles.css";
+import { FormatProvider } from "@koklo/ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createRootRoute,
@@ -18,6 +19,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { z } from "zod";
 import { Gate } from "./account/gate.tsx";
+import { browserTimeZone } from "./lib/api.ts";
 import { applyDocumentLocale, browserLocale, LocaleProvider } from "./lib/i18n.tsx";
 import { unescapeSearchKeys } from "./lib/search.ts";
 
@@ -79,9 +81,12 @@ if (!root) throw new Error("Missing #root element in index.html");
 createRoot(root).render(
   <StrictMode>
     <LocaleProvider locale={locale}>
-      <QueryClientProvider client={queryClient}>
-        <RouterProvider router={router} />
-      </QueryClientProvider>
+      {/* Dates and amounts in the reader's formats (KO-023); the person's saved time zone arrives with KO-110. */}
+      <FormatProvider locale={locale} timeZone={browserTimeZone()}>
+        <QueryClientProvider client={queryClient}>
+          <RouterProvider router={router} />
+        </QueryClientProvider>
+      </FormatProvider>
     </LocaleProvider>
   </StrictMode>,
 );
