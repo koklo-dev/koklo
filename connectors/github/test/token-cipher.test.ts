@@ -73,7 +73,7 @@ describe("AES-256-GCM : aller-retour et format", () => {
     const secret = cipher().encrypt(TOKEN, AAD);
     const tag = secret.ciphertext.subarray(-16);
     const body = secret.ciphertext.subarray(0, -16);
-    const decipher = createDecipheriv("aes-256-gcm", KEY, secret.nonce);
+    const decipher = createDecipheriv("aes-256-gcm", KEY, secret.nonce, { authTagLength: 16 });
     decipher.setAAD(Buffer.from(AAD));
     decipher.setAuthTag(tag);
     expect(Buffer.concat([decipher.update(body), decipher.final()]).toString("utf8")).toBe(TOKEN);

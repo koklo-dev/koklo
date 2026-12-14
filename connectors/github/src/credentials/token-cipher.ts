@@ -76,7 +76,9 @@ export function createTokenCipher(key: Buffer, options: { keyVersion?: number } 
         throw new TokenDecryptionError();
       }
       try {
-        const decipher = createDecipheriv(ALGORITHM, key, secret.nonce);
+        const decipher = createDecipheriv(ALGORITHM, key, secret.nonce, {
+          authTagLength: TAG_BYTES,
+        });
         decipher.setAAD(Buffer.from(aad, "utf8"));
         decipher.setAuthTag(secret.ciphertext.subarray(-TAG_BYTES));
         const body = secret.ciphertext.subarray(0, -TAG_BYTES);
