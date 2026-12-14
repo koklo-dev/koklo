@@ -6,6 +6,7 @@ version 0.4.0; after that, Koklo's own tracking moves into Koklo itself (Tickets
 - Repository layout and the Kit: [ADR 0004](../adr/0004-modules-and-kit.md).
 - Parity between the screen, the MCP server and the agent: [ADR 0005](../adr/0005-one-operation-three-doors.md).
 - Partitioning into organization, spaces and teams: [ADR 0006](../adr/0006-spaces-and-teams.md).
+- Languages, formats and time zones: [ADR 0007](../adr/0007-languages-and-time-zones.md).
 - Ticket format: [`ticket-template.md`](ticket-template.md).
 
 ## Principles
@@ -35,7 +36,7 @@ Each version ships through release-please (tag `vX.Y.Z` on `main`), which trigge
 
 ## Sprints
 
-A sprint lasts about a week (sprint 0 takes two). Sprints are detailed one sprint ahead.
+A sprint lasts about a week (sprint 0 takes three). Sprints are detailed one sprint ahead.
 
 | Sprint | File | Reference screens | Status |
 | --- | --- | --- | --- |

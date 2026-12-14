@@ -183,6 +183,11 @@ in with a code received by email and reads the idea. This sprint closes version 
 - End-to-end journey in `e2e/`: sign-in, onboarding, project, idea with Koklo, publication, inviting Léa and Marie,
   Marie's comment, Awa's answer; captures compared with every board of the journey.
 - Release notes in English; release-please produces `v0.1.0`; deploy to staging, then production.
+- Before production: daily encrypted database backups kept off the server, and one restore tested on staging and
+  written down in the infrastructure repository; privacy notice and legal notice pages, in French and English.
 
 **Acceptance criteria**
 - Given the `v0.1.0` tag, then production's `/health` returns `0.1.0` and the journey passes on staging.
+- Given yesterday's backup, when restored on staging, then Awa's desktop opens with her projects.
+- Given the journey run with an English browser in `America/Toronto`, then every screen is in English with local
+  times.

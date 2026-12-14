@@ -57,6 +57,8 @@ ports it to the Kit and builds the screens from the mockups.
 **To build**
 - First sign-in: welcome screen "le compte est fait", next steps announced (organization, AI key).
 - A returning person who belongs to several organizations picks one, remembered as the active organization.
+- On first sign-in, the browser's language and time zone are saved to the account without a question (KO-022);
+  the welcome screen is already in that language.
 
 **Acceptance criteria**
 - Given a person in two organizations, when they sign in again, then they pick the organization and land on its
@@ -148,6 +150,8 @@ ports it to the Kit and builds the screens from the mockups.
 - Creation steps shown while the worker creates the repository and lays down the initial spec (no GitHub call inside
   the request).
 - "Ouvrir le projet" at the end; without a client, the project opens anyway and offers to invite one later.
+- The project gets a content language, the organization's language by default (ADR 0007): Koklo writes the spec in
+  it, whatever each reader's interface language. Not shown in the window in v0.1.0; changeable over MCP.
 
 **Acceptance criteria**
 - Given `GIT_MODE=local`, when creating a project, then a bare repository is created under `.koklo/git/` and the
@@ -187,7 +191,7 @@ belongs to the person's Product space.
 
 **To build**
 - `mail` port in the Kit; SMTP adapter (nodemailer); React Email templates (sign-in link, invitation, client code),
-  in the organization's colours when they exist, in the recipient's language.
+  in the organization's colours when they exist, in the recipient's language and time zone (KO-024).
 - Mailpit in `docker-compose.yml` to see emails in development.
 - Sent by a pg-boss job with retries, never inside the request.
 

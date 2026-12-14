@@ -1,6 +1,6 @@
 # Sprint 0 · Extensible foundation
 
-**Duration**: two weeks · **Version**: v0.1.0 · **Goal**: lay down the Kit, the three doors, spaces and the desktop,
+**Duration**: three weeks · **Version**: v0.1.0 · **Goal**: lay down the Kit, the three doors, spaces and the desktop,
 so that every following app is just a module.
 
 At the end of the sprint, a sample module created with `pnpm koklo new module` shows up on the desktop, its operation
@@ -20,7 +20,7 @@ can be called on screen, over MCP and by the agent, and its screen is compared w
 | KO-010 | Build the desktop: pages, dock, floating bars, windows | L |
 | KO-011 | Add search, notifications, banner, right-click and quick actions | M |
 | KO-012 | Open any app, even before its stage | S |
-| KO-013 | Route every UI text through a message catalog | M |
+| KO-013 | Route every UI text through a message catalog, with plurals | M |
 | KO-014 | Compare each screen with its board in CI | L |
 | KO-015 | Create a module with one command | M |
 | KO-016 | Run Koklo with demo data and a simulated AI | M |
@@ -29,6 +29,15 @@ can be called on screen, over MCP and by the agent, and its screen is compared w
 | KO-019 | Port what exists (minimal Functional app, conflicts, settings) to the Kit | M |
 | KO-020 | Translate the remaining French in the code to English | M |
 | KO-021 | Keep a linear history with `develop` first | S |
+| KO-022 | Remember each person's language, time zone and formats | M |
+| KO-023 | Show dates, numbers and amounts in the person's locale and time zone | M |
+| KO-024 | Store messages, not sentences, in the log, notifications and emails | S |
+| KO-025 | Make the desktop usable with the keyboard and a screen reader | M |
+| KO-026 | Limit request rates and AI spending on the three doors | M |
+| KO-027 | Let every module export and erase a person's data | M |
+| KO-028 | Keep the desktop standing when an app fails or the connection drops | S |
+
+Languages, formats and time zones follow [ADR 0007](../adr/0007-languages-and-time-zones.md).
 
 ---
 
@@ -215,7 +224,7 @@ without reworking the model; one permission list for people, their agents and ca
 - `ctx.emit("idea.published", payload)` writes the event in the same transaction as the action (table
   `core_events`), then `pg_notify`; `ctx.on` subscribes a module, run by the worker (pg-boss) with retries.
 - Activity log: every write operation produces an entry (who, through which door, what, when, which version), with a
-  readable text provided by the module.
+  message key and parameters provided by the module, rendered in the reader's language (KO-024).
 - The existing SSE stream `/events` also relays these events to screens.
 
 **Acceptance criteria**
@@ -268,6 +277,9 @@ to another.
   "Pourquoi Koklo le propose"), `ConfirmDialog`, `Tabs` (Sheet / YAML), `Menu`, `Segmented`, `Badge` (New, Changed,
   Retired).
 - Rules built into components: no icon on user-created elements, no infinite scroll.
+- Layout written with CSS logical properties only (`margin-inline-start`, `inset-inline-end`), so a right-to-left
+  language needs no rework (ADR 0007); a Biome or Stylelint rule refuses physical properties.
+- Every animated component honours `prefers-reduced-motion`.
 - A demo page in development (`/dev/ui`) showing each component in light and dark mode.
 
 **Acceptance criteria**
@@ -294,7 +306,7 @@ to another.
 - Windows: open, move, resize, full screen, green / yellow / red buttons, app name in the header in full screen; open
   windows in the URL (already the case), positions remembered per person.
 - In full screen, dock and bars hide in the edges and come back when the pointer gets close (not while a panel is
-  open).
+  open), and also when keyboard focus reaches them (KO-025).
 
 **Acceptance criteria**
 - Given a module declaring an app, when it is enabled, then its tile appears on the right page without touching the
@@ -348,16 +360,23 @@ to another.
 **Module** `core/kit`, `core/ui` · **Size** M · **Status** To do · **Depends on** KO-002
 
 **To build**
-- One catalog per module (`src/messages/fr.json`, `src/messages/en.json`), compiled and typed (Paraglide JS), keys
-  `module.area.meaning`.
+- One catalog per module (`src/messages/fr.json`, `src/messages/en.json`), compiled and typed with Paraglide JS
+  (`@inlang/paraglide-js` 3.x), keys `module.area.meaning`. Messages use ICU MessageFormat 1
+  (plugin `@inlang/plugin-icu1`) for plurals and selects: `{count, plural, one {# critère}
+  other {# critères}}`. No string concatenation to build a sentence.
+- The same compiled messages run in the browser, the API, the worker and email templates; `ctx.t` in the Kit
+  translates in the actor's language (ADR 0007).
 - French is the reference language (the mockups' language); English ships from v0.1.0. A test checks both catalogs
   have the same keys.
 - A test: no hard-coded text in a `ui/` folder (analysis of JSX literals).
-- The language follows the person's setting, then the browser.
+- The language follows the resolution order of ADR 0007 (person, organization, request, `en`); the shell sets `lang`
+  and `dir` on the document.
 
 **Acceptance criteria**
 - Given a `<p>Bonjour</p>` in `modules/idea/src/ui`, when CI runs, then the test fails and names the file and line.
 - Given a key present in `fr.json` and missing in `en.json`, when CI runs, then the test fails and names the key.
+- Given a message "1 critère" / "3 critères", when rendered in French and English for 0, 1 and 3, then each uses
+  the right plural form.
 
 ---
 
@@ -515,3 +534,187 @@ and a linear history made of rebases only (2026-12-13).
   `git log --merges main` shows no new merge commit.
 - Given the release pull request merged on `main`, then `develop` contains the release commit and the next promotion
   is a fast-forward.
+
+---
+
+### KO-022 · Remember each person's language, time zone and formats
+
+**Module** `core/platform`, `core/kit` · **Size** M · **Status** To do · **Depends on** KO-002, KO-006, KO-013
+
+**Screens**: none in sprint 0. The settings screens come in sprint 12 (`FinReglages*`, `FinMarieReglages*`), once
+the mockups show the time zone and formats (see ADR 0007).
+
+**Why**: an agency in Lomé, a developer in Montréal and a client in Lyon each read Koklo in their language and at
+their time, from the first day.
+
+**To build**
+- Columns on the person: `locale` (BCP 47, e.g. `fr-FR`), `format_region` (optional override, e.g. `FR`),
+  `time_zone` (IANA). On the organization: `default_locale`, `default_time_zone`. Validation with zod:
+  supported interface languages, `Intl.supportedValuesOf("timeZone")`.
+- Resolution order shared by the three doors (ADR 0007): person, organization, request (`Accept-Language` negotiated
+  with `@formatjs/intl-localematcher`; the screen sends the browser's time zone in a header), then `en` and `UTC`.
+- On first sign-in, the detected language and time zone are saved without asking; the organization's defaults are
+  copied from its creator.
+- Kit context: `ctx.locale`, `ctx.timeZone`, `ctx.t`, `ctx.format` (KO-023). An MCP token or the Koklo agent acting
+  for a person uses that person's values.
+- Operations `account.setPreferences` and `organization.setDefaults` (no screen yet; usable over MCP).
+
+**Acceptance criteria**
+- Given a browser in `en-US` and `America/Toronto`, when a person signs in for the first time, then their account
+  stores `en-US` and `America/Toronto`.
+- Given a time zone `Mars/Olympus`, when calling `account.setPreferences`, then it is refused with `INVALID`.
+- Given Léa with no time zone set and an organization in `Africa/Lome`, then `ctx.timeZone` is `Africa/Lome`.
+
+**Operations**: `account.setPreferences` (the person themself, write), `organization.setDefaults` (Owner and Admin,
+write).
+
+**Data**: migration adding the columns above to `users` and `organizations`.
+
+---
+
+### KO-023 · Show dates, numbers and amounts in the person's locale and time zone
+
+**Module** `core/ui`, `core/kit` · **Size** M · **Status** To do · **Depends on** KO-022
+
+**Screens**: `FinRegles` (dates in tables and the log), `FinJournal`, `FinNotifications`.
+
+**Why**: "3 mars à 14 h" for Marie in Lyon and "Mar 3, 2:00 PM" for a developer in Toronto, for the same instant.
+
+**To build**
+- `@koklo/kit/format`: thin wrappers over `Intl` (`DateTimeFormat` with `timeZone`, `NumberFormat` for numbers,
+  percentages, currencies and units, `RelativeTimeFormat` for "il y a 5 min", `ListFormat`), cached per locale.
+- React hooks and components in `@koklo/ui`: `useFormat()`, `<DateTime>`, `<RelativeTime>` (with the exact date in a
+  tooltip), `<Money>`, `<Duration>`.
+- Calendar dates (deadlines, sprint days) are `date` columns with the time zone they belong to; conversions and
+  arithmetic use Temporal (`temporal-polyfill` until native everywhere). A lint rule forbids `toLocaleString`,
+  `new Date().getHours()`-style calls and `Date` arithmetic outside `@koklo/kit/format`.
+- Money is an integer in minor units plus an ISO 4217 currency code (`defineTable` helper `money()`).
+- Scheduled jobs that target a person ("résumé du matin" at 8:00) are planned in that person's time zone, and move
+  when daylight saving time changes.
+
+**Acceptance criteria**
+- Given the instant `2026-03-03T13:00:00Z`, then Marie (`fr-FR`, `Europe/Paris`) sees "3 mars 2026 à 14:00" and a
+  person in `en-US`, `America/Toronto` sees "Mar 3, 2026, 8:00 AM".
+- Given a sprint ending on `2026-02-17` in `Africa/Lome`, then a person in `America/Toronto` still sees 17 February.
+- Given a morning summary at 8:00 for a person in `Europe/Paris`, then it is sent at 7:00 UTC in winter and 6:00 UTC
+  in summer.
+- Given `new Date().toLocaleString()` in a module, when CI runs, then the lint fails.
+
+---
+
+### KO-024 · Store messages, not sentences, in the log, notifications and emails
+
+**Module** `core/platform` · **Size** S · **Status** To do · **Depends on** KO-007, KO-011, KO-013
+
+**Why**: Moussa reads the log in English and Awa in French; a sentence frozen in the writer's language at writing time
+cannot be shown to both.
+
+**To build**
+- `core_events`, the activity log and `core_notifications` store `{ key, params }` (params typed by the message), never
+  a rendered sentence. Values that must not be translated (names, titles typed by people) stay parameters.
+- Rendering happens when reading, in the reader's language and time zone; emails are rendered at sending time in the
+  recipient's language and time zone (KO-108).
+- A missing key at read time (module removed) falls back to a generic "Action in {module}" message, never an error.
+
+**Acceptance criteria**
+- Given Awa (`fr`) publishing the idea, when Moussa (`en`) opens the log, then he reads the entry in English.
+- Given the `core_notifications` table, then it has no column holding a rendered sentence (schema test).
+
+---
+
+### KO-025 · Make the desktop usable with the keyboard and a screen reader
+
+**Module** `core/ui`, `core/shell`, `e2e/` · **Size** M · **Status** To do · **Depends on** KO-009, KO-010
+
+**Why**: accessibility added at the end costs a rewrite of every component; built into the base components, every
+app, community apps included, gets it for free. It is also required by many public and large clients (WCAG 2.2 AA).
+
+**To build**
+- Base components built on accessible primitives (focus trap in dialogs, roving focus in menus and tabs, labelled
+  icon buttons), with visible focus in light and dark.
+- Desktop and windows by keyboard: Tab order bar → desktop → dock, "Skip to content", ⌘K, Escape closes the top
+  panel, a shortcut to cycle windows, focus returned to the opener when a window closes.
+- Floating bars and dock come back on keyboard focus in full screen (KO-010).
+- Live region for banners and Koklo's streamed answers.
+- axe checks run on every board state of KO-014; a serious or critical violation fails CI.
+
+**Acceptance criteria**
+- Given the desktop, when using only the keyboard, then a person can open Idea, write, close the window and come back
+  to the tile that opened it.
+- Given any screen compared in KO-014, then axe reports no serious or critical violation.
+
+---
+
+### KO-026 · Limit request rates and AI spending on the three doors
+
+**Module** `core/platform`, `core/llm` · **Size** M · **Status** To do · **Depends on** KO-003, KO-004, KO-005
+
+**Why**: the MCP server opens in this sprint; one looping local agent must not slow everyone down or burn the
+organization's AI budget. The hosted offer has to hold the load from the start.
+
+**To build**
+- Rate limits per person, per agent token and per organization, applied in the registry for the three doors, stored
+  in PostgreSQL (no Redis needed at first, swappable through a port); `429` with `Retry-After`, translated message on
+  screen, structured error over MCP.
+- Stricter limits on sign-in, email code and invitation routes.
+- AI budget per organization (monthly ceiling, optional), checked before each call; usage already recorded per call
+  (KO-017) feeds it.
+- Limits configured by environment variables, with defaults suited to a small self-hosted instance.
+
+**Acceptance criteria**
+- Given an agent token calling `idea.read` beyond its limit, then it gets a rate-limit error with a retry delay, and
+  other people of the organization are not slowed down.
+- Given an organization over its monthly AI ceiling, when Koklo is asked to propose, then the person sees a
+  translated message and no provider call is made.
+
+---
+
+### KO-027 · Let every module export and erase a person's data
+
+**Module** `core/kit`, `core/platform` · **Size** M · **Status** To do · **Depends on** KO-002, KO-008
+
+**Screens**: none in sprint 0. "Vos données" (`FinMarieReglages`) and the organization export come with Settings in
+sprint 12.
+
+**Why**: GDPR gives every person the right to get and erase their data; if each module does not say from the start
+what it holds, nobody can answer that request later.
+
+**To build**
+- `defineModule({ privacy: { exportPerson, erasePerson, exportOrganization } })`: each module says what it holds about
+  a person and how to anonymise it (authors replaced by "Former member", content kept when it belongs to the
+  project).
+- Startup refuses a module that declares a table with a person column and no `privacy` handler.
+- Operations `account.exportData` (archive of JSON files, prepared by a job, link by email) and `account.erase`
+  (irreversible, with confirmation); `organization.export` for Owners.
+- Retention: sessions, email codes and expired invitations are purged by a daily job.
+
+**Acceptance criteria**
+- Given a module table with a `user_id` column and no `privacy` handler, when the API starts, then it refuses and
+  names the module.
+- Given Léa erased, then the log shows "Ancien membre" for her past actions and no table still holds her email.
+
+**Operations**: `account.exportData` (the person, write), `account.erase` (the person or an Owner, irreversible),
+`organization.export` (Owner, write).
+
+---
+
+### KO-028 · Keep the desktop standing when an app fails or the connection drops
+
+**Module** `core/shell`, `core/platform` · **Size** S · **Status** To do · **Depends on** KO-010
+
+**Screens**: `FinComposants` (error states, banner).
+
+**Why**: with community apps, one broken app must never take the whole desktop down, and a person must know when
+Koklo is offline.
+
+**To build**
+- An error boundary per window and per widget: the failing app shows the shared error state with "Recharger l'app";
+  the rest of the desktop keeps working.
+- Every request carries a correlation id, logged with the trace (KO-017) and shown in error states ("Code : 7F3A")
+  so support can find it.
+- Connection lost (SSE or requests failing): a banner "Connexion perdue, nouvelle tentative…", automatic reconnect
+  with backoff, and unsaved input kept in the window.
+
+**Acceptance criteria**
+- Given a widget that throws while rendering, then only that widget shows the error state.
+- Given the API stopped for 10 s, then the banner appears, and disappears by itself when the API is back.

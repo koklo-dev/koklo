@@ -32,7 +32,7 @@ When v0.4.0 ships, Koklo's own tracking moves into Koklo: this folder is frozen 
 
 | Sprint | Content | Modules | Reference screens |
 | --- | --- | --- | --- |
-| 12 · Settings | You (account, notifications, appearance, language), Organization (general and brand, connections, MCP, security), System; wallpaper; Marie's view | `settings` | `FinReglages*`, `FinMarieReglages*`, `FinBureauFondImage` |
+| 12 · Settings | You (account, notifications, appearance, language and region: language, time zone, formats), Organization (general and brand, connections, MCP, security), System; wallpaper; Marie's view | `settings` | `FinReglages*`, `FinMarieReglages*`, `FinBureauFondImage` |
 | 13 · Other deliverables | Shared deliverable engine (sections, groups, table, sheet, YAML), then Data, Technical, Security, Quality; summaries for Marie | `data`, `technical`, `security`, `quality` | `FinDonnees*`, `FinTechnique*`, `FinSecurite*`, `FinQualite*`, `FinLivrablesSombre`, `FinMarieTechnique`, `FinMarieDonnees` |
 | 14 · Catalog and opening | App catalog, `koklo-app.json` standard, `@koklo/app-sdk` and `npm create koklo-app`, isolated frame, `google-analytics` connector and Analytics app, `mcp-remote` connector, hardening of the hosted offer (RLS, per-organization limits) | `catalog`, connectors | `FinCatalogue*`, `FinAnalytics*`, `FinBureauAnalytics` |
 
@@ -48,3 +48,16 @@ enabled apps, members, teams). They join sprint 12 with Settings, or earlier if 
 ## Outside these versions
 
 Full Project info, Estimates, Time tracking and Client reviews: to be designed before entering a sprint.
+
+Cross-cutting topics deliberately left out of the foundation, to schedule when needed:
+
+- **More interface languages** (Spanish, Portuguese, a right-to-left language): one catalog per module, no code
+  change (ADR 0007).
+- **Feature flags** to try an app with a few organizations: environment variables are enough until the hosted offer
+  has several customers.
+- **Notification preferences per channel** (in Koklo, email, later Slack) and quiet hours in the person's time zone:
+  with Settings in sprint 12.
+- **Product analytics**, opt-in only and self-hostable: after v0.5.0.
+- **Offline editing**: not planned; Koklo keeps unsaved input and reconnects (KO-028).
+- **Public API stability** for community apps (versioned operations, deprecation policy): with the catalog in sprint
+  14.
