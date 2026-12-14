@@ -145,6 +145,7 @@
       "ui": {
         "dependencies": {
           "allow": [
+            "kit",
             "config"
           ]
         }

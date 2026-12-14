@@ -34,4 +34,8 @@ import { Button, Pagination, Table } from "@koklo/ui";
 `SearchNoResults`, `EmptyState`, `ErrorState`, `Skeleton` and `SkeletonList`, `ProposalCard`, `ConfirmDialog`, `Tabs`
 (underlined or segmented, such as Fiche / YAML), `Segmented`, `Menu`.
 
+Formats (KO-023): `FormatProvider` sets the reader's locale and time zone; `useFormat()` returns the formatters of
+`@koklo/kit/format` (the same as `ctx.format` on the server); `DateTime`, `RelativeTime` (exact date in its tooltip),
+`Money` (minor units and ISO 4217 code) and `Duration` render them in `<time>` or `<span>`.
+
 Run `pnpm dev` and open `/dev/ui` in the web app to see each of them in light and dark mode.
