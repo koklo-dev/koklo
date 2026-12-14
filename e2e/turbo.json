@@ -1,0 +1,9 @@
+{
+  "extends": ["//"],
+  "tasks": {
+    "test": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/docs/screens/**", "$TURBO_ROOT$/docs/roadmap/**"],
+      "outputs": []
+    }
+  }
+}

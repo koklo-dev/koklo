@@ -1,0 +1,106 @@
+import type { Page } from "@playwright/test";
+
+/**
+ * The demo states of the boards (KO-014): how to open each built screen as its board shows it. They run on
+ * `/dev/shell`, the desktop fed by demo modules with the demo world of `pnpm seed` (Atelier Lumière, Awa Diallo,
+ * Portail de réservation), so no API or database is needed. The browser runs in French on Lomé time, like Awa.
+ */
+export interface DemoState {
+  /** Path and query of the page (`?who=marie`, `?dnd=1`, `?toast=1`, `?theme=dark` of `/dev/shell`). */
+  readonly path: string;
+  /** What a person does to reach the board, once the page is loaded. */
+  readonly steps?: (page: Page) => Promise<void>;
+}
+
+const dock = (page: Page) => page.getByRole("navigation", { name: "Dock" });
+
+async function openVersions(page: Page) {
+  await dock(page).getByRole("button", { name: "Versions", exact: true }).click();
+  await page.getByRole("region", { name: "Versions", exact: true }).waitFor();
+}
+
+async function fullScreen(page: Page) {
+  await openVersions(page);
+  await page.getByRole("button", { name: "Plein écran", exact: true }).click();
+}
+
+/** Full screen without its first-use hint, then the pointer near an edge so that bar comes back. */
+async function fullScreenRevealed(page: Page, edge: "bottom" | "left") {
+  await fullScreen(page);
+  const hint = page.getByRole("button", { name: "Compris" });
+  if (await hint.isVisible()) await hint.click();
+  const size = page.viewportSize() ?? { width: 1440, height: 900 };
+  if (edge === "bottom") await page.mouse.move(size.width / 2, size.height - 2, { steps: 4 });
+  else await page.mouse.move(2, size.height / 2, { steps: 4 });
+}
+
+export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
+  /** The project desktop, page 1, team member, light. */
+  desktop: { path: "/dev/shell" },
+  "desktop-dark": { path: "/dev/shell?theme=dark" },
+  "desktop-page-2": {
+    path: "/dev/shell",
+    steps: async (page) => {
+      await page.getByRole("tablist", { name: "Pages du bureau" }).getByRole("tab").nth(1).click();
+    },
+  },
+  /** The Versions window open, bars floating around it. */
+  "versions-window": { path: "/dev/shell", steps: openVersions },
+  "versions-full-screen": { path: "/dev/shell", steps: fullScreen },
+  "versions-full-screen-dock": {
+    path: "/dev/shell",
+    steps: (page) => fullScreenRevealed(page, "bottom"),
+  },
+  "versions-full-screen-koklo": {
+    path: "/dev/shell",
+    steps: async (page) => {
+      await fullScreenRevealed(page, "bottom");
+      await dock(page).getByRole("button", { name: "Koklo", exact: true }).click();
+      const size = page.viewportSize() ?? { width: 1440, height: 900 };
+      await page.mouse.move(2, size.height / 2, { steps: 4 });
+    },
+  },
+  "search-annul": {
+    path: "/dev/shell",
+    steps: async (page) => {
+      await page.getByRole("button", { name: "Rechercher (⌘K)" }).click();
+      await page.getByRole("combobox", { name: "Rechercher" }).fill("annul");
+      await page.getByRole("listbox", { name: "Résultats" }).waitFor();
+    },
+  },
+  notifications: {
+    path: "/dev/shell",
+    steps: async (page) => {
+      await page.getByRole("button", { name: /^Notifications/ }).click();
+      await page.getByRole("dialog", { name: "Notifications" }).waitFor();
+    },
+  },
+  "toast-over-versions": {
+    path: "/dev/shell?toast=1",
+    steps: async (page) => {
+      await openVersions(page);
+      await page.getByRole("status").filter({ hasText: /\S/ }).first().waitFor();
+    },
+  },
+  "desktop-menu": {
+    path: "/dev/shell",
+    steps: async (page) => {
+      await page.mouse.click(700, 330, { button: "right" });
+      await page.getByRole("menu").waitFor();
+    },
+  },
+  "quick-actions": {
+    path: "/dev/shell",
+    steps: async (page) => {
+      await page.getByRole("button", { name: "Awa Diallo, actions rapides" }).click();
+      await page.getByRole("dialog", { name: "Actions rapides" }).waitFor();
+    },
+  },
+  "quick-actions-marie": {
+    path: "/dev/shell?who=marie&dnd=1",
+    steps: async (page) => {
+      await page.getByRole("button", { name: /^Marie Lefèvre, actions rapides/ }).click();
+      await page.getByRole("dialog", { name: "Actions rapides" }).waitFor();
+    },
+  },
+};

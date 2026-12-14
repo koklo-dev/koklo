@@ -14,3 +14,18 @@ pnpm --filter @koklo/e2e test:e2e
 ```
 
 CI runs them in the `e2e` job of `.github/workflows/ci.yml`.
+
+## Screens against their boards (KO-014)
+
+The `screens` project (`screens/screens.spec.ts`) opens each built screen in its board's demo state and compares it,
+region by region, with the reference capture in `docs/screens` (pixelmatch). It runs on its own production build that
+also holds the development pages (`dist-screens`, built by the Playwright web server with `VITE_KOKLO_DEV_PAGES=1`),
+because the boards' demo world lives on `/dev/shell`. The deployed build never has these pages.
+
+```sh
+pnpm e2e:screens                  # all boards; `pnpm e2e:screens FinBarres` for one
+pnpm --filter @koklo/e2e test     # consistency of docs/screens/index.json and the comparison rules (no browser)
+```
+
+The report (`screens-report/index.html`) shows reference, actual and overlay side by side with each region's share of
+differing pixels. See `docs/screens/README.md` for `index.json`, tolerances and exporting captures.

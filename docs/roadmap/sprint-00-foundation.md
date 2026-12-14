@@ -383,7 +383,7 @@ to another.
 
 ### KO-014 · Compare each screen with its board in CI
 
-**Module** `e2e/` · **Size** L · **Status** To do · **Depends on** KO-010, KO-016
+**Module** `e2e/` · **Size** L · **Status** In review · **Depends on** KO-010, KO-016
 
 **Screens**: every `Fin*` board used by tickets.
 

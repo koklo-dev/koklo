@@ -7,13 +7,19 @@
   "scripts": {
     "lint": "biome ci --config-path=.. .",
     "typecheck": "tsc --noEmit",
-    "test:e2e": "playwright test"
+    "test": "node --test screens/*.test.ts",
+    "test:e2e": "playwright test",
+    "screens": "node screens/run.ts",
+    "screens:export": "node screens/export-boards.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.6",
     "@koklo/config": "workspace:*",
     "@playwright/test": "1.63.0",
     "@types/node": "24.19.2",
+    "@types/pngjs": "6.0.5",
+    "pixelmatch": "7.2.0",
+    "pngjs": "7.0.0",
     "typescript": "7.0.2"
   }
 }

@@ -1,0 +1,1260 @@
+{
+  "$comment": "Reference captures of the mockup boards and how CI compares them with the built screens (KO-014). See README.md.",
+  "boards": {
+    "FinBarres": {
+      "title": "Barres flottantes, mode normal",
+      "module": "core/shell",
+      "tickets": [
+        "KO-010"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "demoState": "versions-window",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "top bar, Koklo mark",
+          "x": 20,
+          "y": 16,
+          "width": 44,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "drift",
+          "ticket": "follow-up",
+          "reason": "the bell glyph sits 1 px to the left with a lighter stroke than on the boards"
+        },
+        {
+          "name": "top bar, breadcrumb",
+          "x": 64,
+          "y": 16,
+          "width": 700,
+          "height": 44,
+          "status": "pending",
+          "ticket": "sprint 6 (Versions)",
+          "reason": "the version chip comes with the Versions app"
+        },
+        {
+          "name": "left bar",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "pending",
+          "ticket": "sprint 6 (Versions)",
+          "reason": "the left bar lists the app's own sections"
+        },
+        {
+          "name": "gap between the left bar and the window",
+          "x": 276,
+          "y": 76,
+          "width": 12,
+          "height": 724,
+          "status": "drift",
+          "ticket": "follow-up",
+          "reason": "the desktop's widgets and tiles show between the left bar and the window; on the boards the desktop behind an open app is empty (to decide with movable windows, KO-010)"
+        },
+        {
+          "name": "window title bar",
+          "x": 288,
+          "y": 76,
+          "width": 1132,
+          "height": 66,
+          "status": "drift",
+          "ticket": "follow-up",
+          "reason": "the boards' title bar is 65 px high, names the current section (v0.1.0) and has a fourth, purple Koklo light; here it is 56 px, names the app and has three lights"
+        },
+        {
+          "name": "window content",
+          "x": 288,
+          "y": 142,
+          "width": 1132,
+          "height": 658,
+          "status": "pending",
+          "ticket": "sprint 6 (Versions)",
+          "reason": "the Versions screen itself"
+        },
+        {
+          "name": "dock, Koklo and Desktop",
+          "x": 376,
+          "y": 812,
+          "width": 138,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "dock, journey apps",
+          "x": 514,
+          "y": 812,
+          "width": 476,
+          "height": 72,
+          "status": "drift",
+          "ticket": "follow-up",
+          "reason": "Cadrage is a white tile with a grid of coloured squares on the boards, a dark folder tile here; tile gradients built from one colour are lighter at the top than the boards' colour pairs"
+        },
+        {
+          "name": "dock, Settings",
+          "x": 990,
+          "y": 812,
+          "width": 74,
+          "height": 72,
+          "status": "drift",
+          "ticket": "follow-up",
+          "reason": "same tile gradient as the journey apps: the top of the Settings tile is lighter than the board's #8a93a3"
+        }
+      ]
+    },
+    "FinPleinEcran": {
+      "title": "Plein écran, premier usage",
+      "module": "core/shell",
+      "tickets": [
+        "KO-010"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "demoState": "versions-full-screen",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "full-screen title bar",
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 65,
+          "status": "drift",
+          "ticket": "follow-up",
+          "reason": "no fourth, purple Koklo light; the section shown is the app's first one (Toutes les versions) where the board shows v0.1.0"
+        },
+        {
+          "name": "window content",
+          "x": 0,
+          "y": 65,
+          "width": 1440,
+          "height": 835,
+          "status": "pending",
+          "ticket": "sprint 6 (Versions)",
+          "reason": "the Versions screen itself"
+        },
+        {
+          "name": "edge handle, top",
+          "x": 680,
+          "y": 0,
+          "width": 80,
+          "height": 8,
+          "status": "compared"
+        },
+        {
+          "name": "edge handle, left",
+          "x": 0,
+          "y": 410,
+          "width": 8,
+          "height": 80,
+          "status": "compared"
+        },
+        {
+          "name": "edge handle, bottom",
+          "x": 680,
+          "y": 888,
+          "width": 80,
+          "height": 12,
+          "status": "compared"
+        },
+        {
+          "name": "first-use hint",
+          "x": 450,
+          "y": 820,
+          "width": 540,
+          "height": 54,
+          "status": "drift",
+          "ticket": "follow-up",
+          "reason": "the mouse icon is heavier and the text starts 2 px further right than on the board"
+        },
+        {
+          "name": "Koklo button, bottom right",
+          "x": 1370,
+          "y": 830,
+          "width": 60,
+          "height": 60,
+          "status": "drift",
+          "ticket": "KO-206",
+          "reason": "the board keeps a round Koklo button in the bottom-right corner in full screen; not built"
+        }
+      ]
+    },
+    "FinPleinEcranDock": {
+      "title": "Plein écran, le dock ressort",
+      "module": "core/shell",
+      "tickets": [
+        "KO-010"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "demoState": "versions-full-screen-dock",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "full-screen title bar",
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 65,
+          "status": "drift",
+          "ticket": "follow-up",
+          "reason": "no fourth, purple Koklo light; the section shown is the app's first one (Toutes les versions) where the board shows v0.1.0"
+        },
+        {
+          "name": "window content",
+          "x": 0,
+          "y": 65,
+          "width": 1440,
+          "height": 835,
+          "status": "pending",
+          "ticket": "sprint 6 (Versions)",
+          "reason": "the Versions screen itself"
+        },
+        {
+          "name": "dock, Koklo and Desktop",
+          "x": 376,
+          "y": 812,
+          "width": 138,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "dock, journey apps",
+          "x": 514,
+          "y": 812,
+          "width": 476,
+          "height": 72,
+          "status": "drift",
+          "ticket": "follow-up",
+          "reason": "Cadrage is a white tile with a grid of coloured squares on the boards, a dark folder tile here; tile gradients built from one colour are lighter at the top than the boards' colour pairs"
+        },
+        {
+          "name": "dock, Settings",
+          "x": 990,
+          "y": 812,
+          "width": 74,
+          "height": 72,
+          "status": "drift",
+          "ticket": "follow-up",
+          "reason": "same tile gradient as the journey apps: the top of the Settings tile is lighter than the board's #8a93a3"
+        }
+      ]
+    },
+    "FinPleinEcranKoklo": {
+      "title": "Plein écran, Koklo ouvert",
+      "module": "core/shell",
+      "tickets": [
+        "KO-010"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "demoState": "versions-full-screen-koklo",
+      "seedState": "default",
+      "status": "pending",
+      "reason": "Koklo's panel in full screen is built by KO-206; the comparison is reported until then",
+      "ticket": "KO-206",
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "full-screen title bar",
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 65,
+          "status": "drift",
+          "ticket": "follow-up",
+          "reason": "no fourth, purple Koklo light; the section shown is the app's first one (Toutes les versions) where the board shows v0.1.0"
+        },
+        {
+          "name": "Koklo panel",
+          "x": 0,
+          "y": 65,
+          "width": 1440,
+          "height": 835,
+          "status": "pending",
+          "ticket": "KO-206",
+          "reason": "Koklo's panel is a placeholder: on the board it floats on the right (x 1040) with the left bar revealed; here it sits on the left and the bars stay frozen"
+        }
+      ]
+    },
+    "FinBureauCadrage": {
+      "title": "Bureau du projet · en cadrage",
+      "module": "core/shell",
+      "tickets": [
+        "KO-010"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "demoState": "desktop",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "top bar, Koklo mark",
+          "x": 20,
+          "y": 16,
+          "width": 44,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "drift",
+          "ticket": "follow-up",
+          "reason": "the bell glyph sits 1 px to the left with a lighter stroke than on the boards"
+        },
+        {
+          "name": "top bar, breadcrumb",
+          "x": 64,
+          "y": 16,
+          "width": 700,
+          "height": 44,
+          "status": "pending",
+          "ticket": "sprint 6 (Versions)",
+          "reason": "the version chip comes with the Versions app"
+        },
+        {
+          "name": "desktop background, left",
+          "x": 0,
+          "y": 80,
+          "width": 230,
+          "height": 690,
+          "status": "compared"
+        },
+        {
+          "name": "desktop background, right",
+          "x": 1210,
+          "y": 80,
+          "width": 230,
+          "height": 690,
+          "status": "compared"
+        },
+        {
+          "name": "widgets",
+          "x": 240,
+          "y": 116,
+          "width": 960,
+          "height": 504,
+          "status": "pending",
+          "ticket": "KO-107",
+          "reason": "desktop widgets are module content (project desktop, sprint 1)"
+        },
+        {
+          "name": "app grid",
+          "x": 240,
+          "y": 640,
+          "width": 960,
+          "height": 140,
+          "status": "pending",
+          "ticket": "KO-107",
+          "reason": "tile subtitles (stage of each app) come with the project desktop"
+        },
+        {
+          "name": "page dots",
+          "x": 690,
+          "y": 780,
+          "width": 60,
+          "height": 20,
+          "status": "compared"
+        },
+        {
+          "name": "dock, Koklo and Desktop",
+          "x": 376,
+          "y": 812,
+          "width": 138,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "dock, journey apps",
+          "x": 514,
+          "y": 812,
+          "width": 476,
+          "height": 72,
+          "status": "drift",
+          "ticket": "follow-up",
+          "reason": "Cadrage is a white tile with a grid of coloured squares on the boards, a dark folder tile here; tile gradients built from one colour are lighter at the top than the boards' colour pairs"
+        },
+        {
+          "name": "dock, Settings",
+          "x": 990,
+          "y": 812,
+          "width": 74,
+          "height": 72,
+          "status": "drift",
+          "ticket": "follow-up",
+          "reason": "same tile gradient as the journey apps: the top of the Settings tile is lighter than the board's #8a93a3"
+        }
+      ]
+    },
+    "FinBureauPage2": {
+      "title": "Bureau du projet · deuxième page d’apps",
+      "module": "core/shell",
+      "tickets": [
+        "KO-010"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "demoState": "desktop-page-2",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "top bar, Koklo mark",
+          "x": 20,
+          "y": 16,
+          "width": 44,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "drift",
+          "ticket": "follow-up",
+          "reason": "the bell glyph sits 1 px to the left with a lighter stroke than on the boards"
+        },
+        {
+          "name": "top bar, breadcrumb",
+          "x": 64,
+          "y": 16,
+          "width": 700,
+          "height": 44,
+          "status": "pending",
+          "ticket": "sprint 6 (Versions)",
+          "reason": "the version chip comes with the Versions app"
+        },
+        {
+          "name": "second page",
+          "x": 240,
+          "y": 116,
+          "width": 960,
+          "height": 660,
+          "status": "pending",
+          "ticket": "sprint 14 (Catalog)",
+          "reason": "community apps, journal and catalog widgets come with their modules"
+        },
+        {
+          "name": "page dots",
+          "x": 690,
+          "y": 780,
+          "width": 60,
+          "height": 20,
+          "status": "compared"
+        },
+        {
+          "name": "dock, Koklo and Desktop",
+          "x": 376,
+          "y": 812,
+          "width": 138,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "dock, journey apps",
+          "x": 514,
+          "y": 812,
+          "width": 476,
+          "height": 72,
+          "status": "drift",
+          "ticket": "follow-up",
+          "reason": "Cadrage is a white tile with a grid of coloured squares on the boards, a dark folder tile here; tile gradients built from one colour are lighter at the top than the boards' colour pairs"
+        },
+        {
+          "name": "dock, Settings",
+          "x": 990,
+          "y": 812,
+          "width": 74,
+          "height": 72,
+          "status": "drift",
+          "ticket": "follow-up",
+          "reason": "same tile gradient as the journey apps: the top of the Settings tile is lighter than the board's #8a93a3"
+        }
+      ]
+    },
+    "FinBureauSombre": {
+      "title": "Bureau du projet · sombre",
+      "module": "core/shell",
+      "tickets": [
+        "KO-010"
+      ],
+      "source": "engine",
+      "variants": [
+        "dark"
+      ],
+      "demoState": "desktop-dark",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "top bar, Koklo mark",
+          "x": 20,
+          "y": 16,
+          "width": 44,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "drift",
+          "ticket": "follow-up",
+          "reason": "the bell glyph sits 1 px to the left with a lighter stroke than on the boards"
+        },
+        {
+          "name": "top bar, breadcrumb",
+          "x": 64,
+          "y": 16,
+          "width": 700,
+          "height": 44,
+          "status": "pending",
+          "ticket": "sprint 6 (Versions)",
+          "reason": "the version chip comes with the Versions app"
+        },
+        {
+          "name": "desktop background, left",
+          "x": 0,
+          "y": 80,
+          "width": 230,
+          "height": 690,
+          "status": "compared"
+        },
+        {
+          "name": "desktop background, right",
+          "x": 1210,
+          "y": 80,
+          "width": 230,
+          "height": 690,
+          "status": "compared"
+        },
+        {
+          "name": "widgets",
+          "x": 240,
+          "y": 116,
+          "width": 960,
+          "height": 504,
+          "status": "pending",
+          "ticket": "KO-107",
+          "reason": "desktop widgets are module content (project desktop, sprint 1)"
+        },
+        {
+          "name": "app grid",
+          "x": 240,
+          "y": 640,
+          "width": 960,
+          "height": 140,
+          "status": "pending",
+          "ticket": "KO-107",
+          "reason": "tile subtitles (stage of each app) come with the project desktop"
+        },
+        {
+          "name": "page dots",
+          "x": 690,
+          "y": 780,
+          "width": 60,
+          "height": 20,
+          "status": "compared"
+        },
+        {
+          "name": "dock, Koklo and Desktop",
+          "x": 376,
+          "y": 812,
+          "width": 138,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "dock, journey apps",
+          "x": 514,
+          "y": 812,
+          "width": 476,
+          "height": 72,
+          "status": "drift",
+          "ticket": "follow-up",
+          "reason": "Cadrage is a white tile with a grid of coloured squares on the boards, a dark folder tile here; tile gradients built from one colour are lighter at the top than the boards' colour pairs"
+        },
+        {
+          "name": "dock, Settings",
+          "x": 990,
+          "y": 812,
+          "width": 74,
+          "height": 72,
+          "status": "drift",
+          "ticket": "follow-up",
+          "reason": "same tile gradient as the journey apps: the top of the Settings tile is lighter than the board's #8a93a3"
+        }
+      ]
+    },
+    "FinRecherche": {
+      "title": "Recherche ⌘K",
+      "module": "core/shell",
+      "tickets": [
+        "KO-011"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "demoState": "search-annul",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "top bar, Koklo mark",
+          "x": 20,
+          "y": 16,
+          "width": 44,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "drift",
+          "ticket": "follow-up",
+          "reason": "the bell glyph sits 1 px to the left with a lighter stroke than on the boards"
+        },
+        {
+          "name": "dock, Koklo and Desktop",
+          "x": 376,
+          "y": 812,
+          "width": 138,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "dock, journey apps",
+          "x": 514,
+          "y": 812,
+          "width": 476,
+          "height": 72,
+          "status": "drift",
+          "ticket": "follow-up",
+          "reason": "Cadrage is a white tile with a grid of coloured squares on the boards, a dark folder tile here; tile gradients built from one colour are lighter at the top than the boards' colour pairs"
+        },
+        {
+          "name": "dock, Settings",
+          "x": 990,
+          "y": 812,
+          "width": 74,
+          "height": 72,
+          "status": "drift",
+          "ticket": "follow-up",
+          "reason": "same tile gradient as the journey apps: the top of the Settings tile is lighter than the board's #8a93a3"
+        },
+        {
+          "name": "search palette",
+          "x": 390,
+          "y": 120,
+          "width": 660,
+          "height": 532,
+          "status": "drift",
+          "ticket": "follow-up",
+          "reason": "results have no second line (where the item sits), apps matching the query are not listed first, and Ask Koklo shows the k tile where the board shows a sparkle icon; the demo search source only returns one ticket"
+        }
+      ]
+    },
+    "FinNotifications": {
+      "title": "Notifications",
+      "module": "core/shell",
+      "tickets": [
+        "KO-011",
+        "KO-023"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "demoState": "notifications",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "top bar, Koklo mark",
+          "x": 20,
+          "y": 16,
+          "width": 44,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "dock, Koklo and Desktop",
+          "x": 376,
+          "y": 812,
+          "width": 138,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "dock, journey apps",
+          "x": 514,
+          "y": 812,
+          "width": 476,
+          "height": 72,
+          "status": "drift",
+          "ticket": "follow-up",
+          "reason": "Cadrage is a white tile with a grid of coloured squares on the boards, a dark folder tile here; tile gradients built from one colour are lighter at the top than the boards' colour pairs"
+        },
+        {
+          "name": "dock, Settings",
+          "x": 990,
+          "y": 812,
+          "width": 74,
+          "height": 72,
+          "status": "drift",
+          "ticket": "follow-up",
+          "reason": "same tile gradient as the journey apps: the top of the Settings tile is lighter than the board's #8a93a3"
+        },
+        {
+          "name": "notification panel",
+          "x": 1040,
+          "y": 68,
+          "width": 380,
+          "height": 453,
+          "status": "drift",
+          "ticket": "follow-up",
+          "reason": "the panel is 424 px wide and 6 px higher (top 62) where the board has 380 px at top 68; the board's demo notifications are tickets and reviews, the seed's are team and sync ones"
+        }
+      ]
+    },
+    "FinToast": {
+      "title": "Notification qui arrive",
+      "module": "core/shell",
+      "tickets": [
+        "KO-011"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "demoState": "toast-over-versions",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "top bar, Koklo mark",
+          "x": 20,
+          "y": 16,
+          "width": 44,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "drift",
+          "ticket": "follow-up",
+          "reason": "the bell glyph sits 1 px to the left with a lighter stroke than on the boards"
+        },
+        {
+          "name": "top bar, breadcrumb",
+          "x": 64,
+          "y": 16,
+          "width": 700,
+          "height": 44,
+          "status": "pending",
+          "ticket": "sprint 6 (Versions)",
+          "reason": "the version chip comes with the Versions app"
+        },
+        {
+          "name": "left bar",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "pending",
+          "ticket": "sprint 6 (Versions)",
+          "reason": "the left bar lists the app's own sections"
+        },
+        {
+          "name": "gap between the left bar and the window",
+          "x": 276,
+          "y": 76,
+          "width": 12,
+          "height": 724,
+          "status": "drift",
+          "ticket": "follow-up",
+          "reason": "the desktop's widgets and tiles show between the left bar and the window; on the boards the desktop behind an open app is empty (to decide with movable windows, KO-010)"
+        },
+        {
+          "name": "window title bar",
+          "x": 288,
+          "y": 76,
+          "width": 1132,
+          "height": 66,
+          "status": "drift",
+          "ticket": "follow-up",
+          "reason": "the boards' title bar is 65 px high, names the current section (v0.1.0) and has a fourth, purple Koklo light; here it is 56 px, names the app and has three lights"
+        },
+        {
+          "name": "window content",
+          "x": 288,
+          "y": 142,
+          "width": 1132,
+          "height": 658,
+          "status": "pending",
+          "ticket": "sprint 6 (Versions)",
+          "reason": "the Versions screen itself"
+        },
+        {
+          "name": "dock, Koklo and Desktop",
+          "x": 376,
+          "y": 812,
+          "width": 138,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "dock, journey apps",
+          "x": 514,
+          "y": 812,
+          "width": 476,
+          "height": 72,
+          "status": "drift",
+          "ticket": "follow-up",
+          "reason": "Cadrage is a white tile with a grid of coloured squares on the boards, a dark folder tile here; tile gradients built from one colour are lighter at the top than the boards' colour pairs"
+        },
+        {
+          "name": "dock, Settings",
+          "x": 990,
+          "y": 812,
+          "width": 74,
+          "height": 72,
+          "status": "drift",
+          "ticket": "follow-up",
+          "reason": "same tile gradient as the journey apps: the top of the Settings tile is lighter than the board's #8a93a3"
+        },
+        {
+          "name": "banner",
+          "x": 980,
+          "y": 152,
+          "width": 440,
+          "height": 80,
+          "status": "drift",
+          "ticket": "follow-up",
+          "reason": "the banner sits at the top of the window (y 76, over its lights), 65 px high; on the board it is below the window's title bar (y 152), 80 px high"
+        }
+      ]
+    },
+    "FinMenuBureau": {
+      "title": "Clic droit sur le bureau",
+      "module": "core/shell",
+      "tickets": [
+        "KO-011"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "demoState": "desktop-menu",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "top bar, Koklo mark",
+          "x": 20,
+          "y": 16,
+          "width": 44,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "drift",
+          "ticket": "follow-up",
+          "reason": "the bell glyph sits 1 px to the left with a lighter stroke than on the boards"
+        },
+        {
+          "name": "dock, Koklo and Desktop",
+          "x": 376,
+          "y": 812,
+          "width": 138,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "dock, journey apps",
+          "x": 514,
+          "y": 812,
+          "width": 476,
+          "height": 72,
+          "status": "drift",
+          "ticket": "follow-up",
+          "reason": "Cadrage is a white tile with a grid of coloured squares on the boards, a dark folder tile here; tile gradients built from one colour are lighter at the top than the boards' colour pairs"
+        },
+        {
+          "name": "dock, Settings",
+          "x": 990,
+          "y": 812,
+          "width": 74,
+          "height": 72,
+          "status": "drift",
+          "ticket": "follow-up",
+          "reason": "same tile gradient as the journey apps: the top of the Settings tile is lighter than the board's #8a93a3"
+        },
+        {
+          "name": "desktop menu",
+          "x": 700,
+          "y": 330,
+          "width": 240,
+          "height": 159,
+          "status": "drift",
+          "ticket": "follow-up",
+          "reason": "the board's menu has Changer le fond d'écran, Modifier les widgets, Ajouter une app and Réglages du bureau; the built menu has Changer le fond d'écran and Réglages"
+        }
+      ]
+    },
+    "FinActionsRapides": {
+      "title": "Actions rapides de l’avatar",
+      "module": "core/shell",
+      "tickets": [
+        "KO-011"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "demoState": "quick-actions",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "top bar, Koklo mark",
+          "x": 20,
+          "y": 16,
+          "width": 44,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "dock, Koklo and Desktop",
+          "x": 376,
+          "y": 812,
+          "width": 138,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "dock, journey apps",
+          "x": 514,
+          "y": 812,
+          "width": 476,
+          "height": 72,
+          "status": "drift",
+          "ticket": "follow-up",
+          "reason": "Cadrage is a white tile with a grid of coloured squares on the boards, a dark folder tile here; tile gradients built from one colour are lighter at the top than the boards' colour pairs"
+        },
+        {
+          "name": "dock, Settings",
+          "x": 990,
+          "y": 812,
+          "width": 74,
+          "height": 72,
+          "status": "drift",
+          "ticket": "follow-up",
+          "reason": "same tile gradient as the journey apps: the top of the Settings tile is lighter than the board's #8a93a3"
+        },
+        {
+          "name": "quick actions panel",
+          "x": 1080,
+          "y": 68,
+          "width": 340,
+          "height": 537,
+          "status": "drift",
+          "ticket": "follow-up",
+          "reason": "the panel starts at x 1070 and y 62 where the board has 1080 and 68, and its rows are taller (Réglages 10 px lower)"
+        }
+      ]
+    },
+    "FinActionsRapidesMarie": {
+      "title": "Actions rapides de Marie",
+      "module": "core/shell",
+      "tickets": [
+        "KO-011"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "demoState": "quick-actions-marie",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "top bar, Koklo mark",
+          "x": 20,
+          "y": 16,
+          "width": 44,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "quick actions panel",
+          "x": 1080,
+          "y": 68,
+          "width": 340,
+          "height": 300,
+          "status": "drift",
+          "ticket": "follow-up",
+          "reason": "same offset as FinActionsRapides (x 1070, y 62 instead of 1080, 68)"
+        }
+      ]
+    },
+    "FinRegles": {
+      "title": "FinRegles",
+      "module": "core/ui",
+      "tickets": [
+        "KO-009",
+        "KO-023"
+      ],
+      "source": "static",
+      "variants": [
+        "light"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 3440
+      },
+      "seedState": "default",
+      "status": "pending",
+      "reason": "rules, glossary and pagination of the mockups: a reference sheet, not a screen; /dev/ui shows the components",
+      "ticket": "KO-009",
+      "tolerance": 0.01
+    },
+    "FinFiche": {
+      "title": "FinFiche",
+      "module": "core/ui",
+      "tickets": [
+        "KO-009"
+      ],
+      "source": "static",
+      "variants": [
+        "light"
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 1690
+      },
+      "seedState": "default",
+      "status": "pending",
+      "reason": "demo data sheet of the mockups: a reference sheet, not a screen",
+      "ticket": "KO-009",
+      "tolerance": 0.01
+    },
+    "FinComposants": {
+      "title": "FinComposants",
+      "module": "core/ui",
+      "tickets": [
+        "KO-009",
+        "KO-028"
+      ],
+      "variants": [],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "static board not present in the mockup source yet: to export once the design adds it",
+      "ticket": "KO-009",
+      "tolerance": 0.01
+    },
+    "FinPagination": {
+      "title": "Pagination de base · Fonctionnel › Réservation d’un créneau, page 2",
+      "module": "core/ui",
+      "tickets": [
+        "KO-009"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "pagination inside the Functional app list; the component is on /dev/ui",
+      "ticket": "sprint 4 (Framing and Functional)",
+      "tolerance": 0.01
+    },
+    "FinIdeeAppAVenir": {
+      "title": "Idée · une app d’une étape à venir",
+      "module": "core/shell",
+      "tickets": [
+        "KO-012"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "opening an app before its stage is not built yet",
+      "ticket": "KO-012",
+      "tolerance": 0.01
+    },
+    "FinTicketsComparer": {
+      "title": "Tickets · comparer avec l’écran validé",
+      "module": "modules/tickets",
+      "tickets": [
+        "KO-014"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "the Tickets app (model of this comparison report) is not built yet",
+      "ticket": "sprint 9 (Tickets and Agents)",
+      "tolerance": 0.01
+    },
+    "FinEquipeRoles": {
+      "title": "Équipe · rôles et droits",
+      "module": "modules/team",
+      "tickets": [
+        "KO-006"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "the Team app is not built yet; KO-006 only uses its list of roles",
+      "ticket": "KO-301",
+      "tolerance": 0.01
+    },
+    "FinAgentsDroits": {
+      "title": "Agents › Droits",
+      "module": "modules/agents",
+      "tickets": [
+        "KO-006"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "the Agents app is not built yet",
+      "ticket": "sprint 9 (Tickets and Agents)",
+      "tolerance": 0.01
+    },
+    "FinAgentsBrancher": {
+      "title": "Agents › Brancher un agent",
+      "module": "modules/agents",
+      "tickets": [
+        "KO-004"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "the Agents app is not built yet",
+      "ticket": "sprint 9 (Tickets and Agents)",
+      "tolerance": 0.01
+    },
+    "FinJournal": {
+      "title": "Journal du projet",
+      "module": "modules/journal",
+      "tickets": [
+        "KO-007",
+        "KO-023"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "the Journal app is not built yet",
+      "ticket": "sprint 11 (Delivery and return)",
+      "tolerance": 0.01
+    },
+    "FinReglages": {
+      "title": "Réglages › Mon compte",
+      "module": "modules/settings",
+      "tickets": [
+        "KO-022"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "the Settings app is not built yet",
+      "ticket": "sprint 12 (Settings)",
+      "tolerance": 0.01
+    },
+    "FinMarieReglages": {
+      "title": "Marie · Mon compte",
+      "module": "modules/settings",
+      "tickets": [
+        "KO-022",
+        "KO-027"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "the Settings app is not built yet",
+      "ticket": "sprint 12 (Settings)",
+      "tolerance": 0.01
+    }
+  }
+}

@@ -48,22 +48,24 @@ const desktopRoute = createRoute({
 
 /**
  * Every @koklo/ui component in light and dark mode (KO-009) and the desktop fed by demo modules (KO-010).
- * Development only: absent from production builds.
+ * Development only: absent from production builds, except the one the screen comparison builds for itself with
+ * `VITE_KOKLO_DEV_PAGES=1` (KO-014), so the boards are compared with production CSS.
  */
-const devRoutes = import.meta.env.DEV
-  ? [
-      createRoute({
-        getParentRoute: () => rootRoute,
-        path: "/dev/ui",
-        component: lazyRouteComponent(() => import("./dev/ui-page.tsx"), "UiPage"),
-      }),
-      createRoute({
-        getParentRoute: () => rootRoute,
-        path: "/dev/shell",
-        component: lazyRouteComponent(() => import("./dev/shell-page.tsx"), "ShellPage"),
-      }),
-    ]
-  : [];
+const devRoutes =
+  import.meta.env.DEV || import.meta.env.VITE_KOKLO_DEV_PAGES === "1"
+    ? [
+        createRoute({
+          getParentRoute: () => rootRoute,
+          path: "/dev/ui",
+          component: lazyRouteComponent(() => import("./dev/ui-page.tsx"), "UiPage"),
+        }),
+        createRoute({
+          getParentRoute: () => rootRoute,
+          path: "/dev/shell",
+          component: lazyRouteComponent(() => import("./dev/shell-page.tsx"), "ShellPage"),
+        }),
+      ]
+    : [];
 
 const router = createRouter({ routeTree: rootRoute.addChildren([desktopRoute, ...devRoutes]) });
 
