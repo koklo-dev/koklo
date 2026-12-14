@@ -16,4 +16,6 @@ export {
 export * from "./modules/index.ts";
 export * from "./notifications-schema.ts";
 export { loadPreferences, type PreferencesOwner } from "./preferences.ts";
+export * from "./privacy-schema.ts";
+export { purgeExpired, type RetentionReport } from "./retention.ts";
 export * from "./schema.ts";

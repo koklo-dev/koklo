@@ -9,6 +9,7 @@ import {
   defineTable,
   integer,
   person,
+  tablePrivacy,
   text,
   uuid,
 } from "@koklo/kit";
@@ -40,6 +41,7 @@ export const fixtureModule = defineModule({
   permissions: ["fixture.read", "fixture.write"],
   tables: [fixtureSprints, fixtureLabels],
   migrations: new URL("./fixture/migrations/", import.meta.url),
+  privacy: tablePrivacy([fixtureSprints]),
 });
 
 /** Points to `fixture_sprints`: its migration only works once the fixture module's has run. */
