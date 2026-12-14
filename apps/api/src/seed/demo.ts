@@ -27,6 +27,9 @@ export const DEMO_ORGANIZATION = {
   id: "demo-atelier-lumiere",
   name: "Atelier Lumière",
   slug: "atelier-lumiere",
+  // An agency in Lomé (ADR 0007), copied from Awa's confirmed values when she created it.
+  defaultLocale: "fr-FR",
+  defaultTimeZone: "Africa/Lome",
 } as const;
 
 export const DEMO_CLIENT_COMPANY = "Salon Lumière";
@@ -34,6 +37,9 @@ export const DEMO_CLIENT_COMPANY = "Salon Lumière";
 export type DemoPersonSeed = DemoPerson & {
   /** The role held in the organization (`members.role`), turned into a scoped grant like an invitation would. */
   readonly role: Role;
+  /** Confirmed at onboarding (KO-110); null: not yet, the organization's defaults apply (KO-022). */
+  readonly locale: string | null;
+  readonly timeZone: string | null;
 };
 
 export const DEMO_PEOPLE_SEED: Readonly<Record<DemoPersonKey, DemoPersonSeed>> = {
@@ -42,30 +48,43 @@ export const DEMO_PEOPLE_SEED: Readonly<Record<DemoPersonKey, DemoPersonSeed>> =
     name: "Awa Diallo",
     email: "awa.diallo@atelier-lumiere.test",
     role: "owner",
+    locale: "fr-FR",
+    timeZone: "Africa/Lome",
   },
   moussa: {
     id: "demo-moussa",
     name: "Moussa Keita",
     email: "moussa.keita@atelier-lumiere.test",
     role: "dev",
+    // The developer in Canada: English, Toronto time.
+    locale: "en-CA",
+    timeZone: "America/Toronto",
   },
   karim: {
     id: "demo-karim",
     name: "Karim Haddad",
     email: "karim.haddad@atelier-lumiere.test",
     role: "dev",
+    locale: "fr-FR",
+    timeZone: "Africa/Lome",
   },
   lea: {
     id: "demo-lea",
     name: "Léa Martin",
     email: "lea.martin@atelier-lumiere.test",
     role: "designer",
+    // Has not confirmed yet: she reads Koklo in the organization's language, on Lomé time.
+    locale: null,
+    timeZone: null,
   },
   marie: {
     id: "demo-marie",
     name: "Marie Lefèvre",
     email: "marie.lefevre@salon-lumiere.test",
     role: "client",
+    // The client in Lyon.
+    locale: "fr-FR",
+    timeZone: "Europe/Paris",
   },
 };
 
@@ -87,9 +106,16 @@ const PEOPLE = Object.values(DEMO_PEOPLE_SEED);
 
 /** The organization, its two spaces (Product, led by its creator, and Salon Lumière's Client space) and members. */
 async function seedOrganization(db: Executor, organizationId: string): Promise<void> {
-  await db
-    .insert(users)
-    .values(PEOPLE.map(({ id, name, email }) => ({ id, name, email, emailVerified: true })));
+  await db.insert(users).values(
+    PEOPLE.map(({ id, name, email, locale, timeZone }) => ({
+      id,
+      name,
+      email,
+      emailVerified: true,
+      locale,
+      timeZone,
+    })),
+  );
   await db.insert(organizations).values(DEMO_ORGANIZATION);
   const leadId = DEMO_PEOPLE_SEED.awa.id;
   await createSpace(db, {

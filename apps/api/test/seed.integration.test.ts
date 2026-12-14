@@ -131,7 +131,20 @@ describe("pnpm seed (KO-016)", () => {
     expect(result.steps).toEqual(["fixture:seed"]);
     const data = await snapshot();
     expect(data.organizations).toEqual([
-      expect.objectContaining({ name: "Atelier Lumière", slug: "atelier-lumiere" }),
+      expect.objectContaining({
+        name: "Atelier Lumière",
+        slug: "atelier-lumiere",
+        defaultLocale: "fr-FR",
+        defaultTimeZone: "Africa/Lome",
+      }),
+    ]);
+    // ADR 0007's cast: Lomé, Toronto, Lyon; Léa has not confirmed hers yet (KO-022).
+    expect(data.users.map((user) => [user.id, user.locale, user.timeZone])).toEqual([
+      ["demo-awa", "fr-FR", "Africa/Lome"],
+      ["demo-karim", "fr-FR", "Africa/Lome"],
+      ["demo-lea", null, null],
+      ["demo-marie", "fr-FR", "Europe/Paris"],
+      ["demo-moussa", "en-CA", "America/Toronto"],
     ]);
     expect(data.users.map((user) => user.name).sort()).toEqual([
       "Awa Diallo",
