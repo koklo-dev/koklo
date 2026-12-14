@@ -26,6 +26,7 @@ import { coreOperations } from "./operations/core.ts";
 import { createOperationInvoker, type OperationMiddleware } from "./operations/invoke.ts";
 import { createOperationRegistry } from "./operations/registry.ts";
 import { operationsRouter, screenSessionOf } from "./operations/rpc.ts";
+import { preferencesResolverOf } from "./preferences.ts";
 import { router } from "./router.ts";
 
 const HEARTBEAT_MS = 25_000;
@@ -77,8 +78,9 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
   const serves = (path: string) => registry.owners.has(path.split("/")[2] ?? "");
   const mcp = mcpDoor({ registry, invoker, translator, authenticate: agentSessionOf(deps.db) });
   /** The Koklo agent's tools for the person talking to it; its conversation (sprint 9) calls this. */
-  const agentTools = kokloAgentToolsOf({ registry, invoker, translator });
-  return { registry, router, handler, serves, mcp, agentTools };
+  const preferences = preferencesResolverOf(deps.db);
+  const agentTools = kokloAgentToolsOf({ registry, invoker, translator, preferences });
+  return { registry, router, handler, serves, mcp, agentTools, preferences };
 }
 
 export function createApp(deps: ApiDeps, options: AppOptions): Hono {
@@ -148,7 +150,8 @@ export function createApp(deps: ApiDeps, options: AppOptions): Hono {
 
   app.all("/rpc/*", async (c) => {
     if (operations.serves(c.req.path)) {
-      const session = screenSessionOf(await deps.actorOf(c.req.raw), c.req.raw);
+      const actor = await deps.actorOf(c.req.raw);
+      const session = await screenSessionOf(actor, c.req.raw, operations.preferences);
       const served = await operations.handler.handle(c.req.raw, {
         prefix: "/rpc",
         context: { session },

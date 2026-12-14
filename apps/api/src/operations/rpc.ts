@@ -3,8 +3,9 @@ import {
   type OperationErrorData,
   operationRoute,
 } from "@koklo/contract/operations";
-import { isKitError, resolveLocale } from "@koklo/kit";
+import { isKitError } from "@koklo/kit";
 import { type AnyProcedure, ORPCError, os } from "@orpc/server";
+import { type PreferencesResolver, requestPreferencesOf } from "../preferences.ts";
 import { type OperationInvoker, type OperationSession, SignedOut } from "./invoke.ts";
 import type { OperationRegistry } from "./registry.ts";
 
@@ -52,17 +53,17 @@ export function operationsRouter(
   return router;
 }
 
-/** The screen's session: the signed-in person, their active organization and the request's language. */
-export function screenSessionOf(
+/**
+ * The screen's session: the signed-in person, their active organization, and their language and time zone (KO-022):
+ * saved, else the organization's, else the browser's (`Accept-Language`, `koklo-time-zone`), used but not saved.
+ */
+export async function screenSessionOf(
   actor: { readonly id: string; readonly organizationId: string | null } | undefined,
   request: Request,
-): OperationSession | undefined {
+  preferences: PreferencesResolver,
+): Promise<OperationSession | undefined> {
   if (!actor) return undefined;
-  // The person's own language setting and Accept-Language negotiation arrive with KO-022.
-  const requested = request.headers.get("accept-language")?.split(",")[0]?.split(";")[0]?.trim();
-  return {
-    actor: { kind: "person", userId: actor.id },
-    organizationId: actor.organizationId,
-    locale: resolveLocale([requested]),
-  };
+  const { id: userId, organizationId } = actor;
+  const resolved = await preferences({ userId, organizationId }, requestPreferencesOf(request));
+  return { actor: { kind: "person", userId }, organizationId, ...resolved };
 }

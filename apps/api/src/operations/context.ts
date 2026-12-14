@@ -8,6 +8,7 @@ export interface CallScope {
   readonly spaceId: string | null;
   readonly projectId: string | null;
   readonly locale: string;
+  readonly timeZone: string;
 }
 
 const unavailable = (what: string, ticket: string) => () =>

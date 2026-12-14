@@ -94,7 +94,7 @@ async function world() {
 
 /** One turn of a conversation with Koklo, as `person`: the model calls `toolName` and Koklo's tool answers. */
 async function turn(person: string, toolName: string, input: unknown) {
-  const tools = toolsFor({ userId: person, organizationId: "lune", locale: "en" });
+  const tools = toolsFor({ userId: person, organizationId: "lune", request: null });
   const execute = tools[toolName]?.execute;
   if (!execute) throw new Error(`No tool ${toolName}`);
   const output = await execute(input, { toolCallId: "call-1", messages: [], context: {} });
@@ -117,8 +117,8 @@ const sealed = () =>
   db.select().from(coreActivity).where(eq(coreActivity.operationId, "example.seal"));
 
 describe("the Koklo agent's tools (KO-005)", () => {
-  it("gives the agent one tool per operation, described by its summary, with the MCP input schema", () => {
-    const tools = toolsFor({ userId: "awa", organizationId: "lune", locale: "en" });
+  it("gives the agent one tool per operation, described by its summary, with the MCP input schema", async () => {
+    const tools = toolsFor({ userId: "awa", organizationId: "lune", request: null });
     expect(Object.keys(tools)).toEqual([
       "example_hello",
       "example_wave",
@@ -133,15 +133,20 @@ describe("the Koklo agent's tools (KO-005)", () => {
       "notifications_markRead",
       "notifications_markAllRead",
       "search_query",
+      "account_setPreferences",
+      "organization_setDefaults",
     ]);
     expect(tools.example_seal).toMatchObject({
       description: example.operations[2]?.summary,
       metadata: { operationId: "example.seal", effect: "irreversible" },
     });
-    expect(kokloAgentSessionOf({ userId: "awa", organizationId: "lune", locale: "fr" })).toEqual({
+    const preferences = async () => ({ locale: "fr", timeZone: "Africa/Lome" });
+    const person = { userId: "awa", organizationId: "lune", request: null };
+    expect(await kokloAgentSessionOf(person, preferences)).toEqual({
       actor: { kind: "agent", userId: "awa", agentId: "koklo" },
       organizationId: "lune",
       locale: "fr",
+      timeZone: "Africa/Lome",
     });
   });
 

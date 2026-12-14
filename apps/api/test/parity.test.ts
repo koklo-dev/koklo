@@ -45,7 +45,7 @@ function optionsWith(modules?: ValidatedModules): AppOptions {
   };
 }
 
-const anyone = { userId: "parity", organizationId: "parity", locale: "en" };
+const anyone = { userId: "parity", organizationId: "parity", request: null };
 
 /** What each door of an app built with these options serves. */
 function inventoryOf(options: AppOptions): DoorInventory {
@@ -82,6 +82,8 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
       "notifications.markRead",
       "notifications.markAllRead",
       "search.query",
+      "account.setPreferences",
+      "organization.setDefaults",
     ];
     expect(inventory.operations).toEqual(expect.arrayContaining(covered));
     for (const id of covered) {

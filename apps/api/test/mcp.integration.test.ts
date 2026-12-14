@@ -201,6 +201,8 @@ describe("the MCP door (KO-004)", () => {
       "notifications_markRead",
       "notifications_markAllRead",
       "search_query",
+      "account_setPreferences",
+      "organization_setDefaults",
     ]);
     expect(lea[0]).toMatchObject({
       name: "example_hello",

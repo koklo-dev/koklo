@@ -15,6 +15,7 @@
     "db:generate": "node src/generate-cli.ts"
   },
   "dependencies": {
+    "@formatjs/intl-localematcher": "0.10.4",
     "@hono/node-server": "1.19.18",
     "@koklo/contract": "workspace:*",
     "@koklo/db": "workspace:*",

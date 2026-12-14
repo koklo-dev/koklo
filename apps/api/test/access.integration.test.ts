@@ -142,6 +142,7 @@ function context(actor: KitActor, projectId: string): OperationContext {
     spaceId: null,
     projectId,
     locale: "fr-FR",
+    timeZone: "Africa/Lome",
     t: createTranslator([kitMessages]).forLocale("fr-FR"),
     db,
     call: fail,

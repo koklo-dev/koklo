@@ -3,7 +3,7 @@ import {
   CONFIRMATION_CARD_ACTIONS,
   type ConfirmationCard,
 } from "@koklo/contract/agent";
-import { isKitError, type Translator } from "@koklo/kit";
+import { isKitError, type RequestPreferences, type Translator } from "@koklo/kit";
 import { type LlmToolSet, type OperationToolDescriptor, operationToolsOf } from "@koklo/llm";
 import {
   ConfirmationPending,
@@ -13,6 +13,7 @@ import {
 } from "../operations/invoke.ts";
 import type { OperationRegistry, RegisteredOperation } from "../operations/registry.ts";
 import { operationInputOf, toolInputOf } from "../operations/tool-input.ts";
+import type { PreferencesResolver } from "../preferences.ts";
 
 /**
  * The Koklo agent's door (ADR 0005, KO-005): every operation of the registry is a tool, named like its MCP tool
@@ -33,15 +34,23 @@ export interface KokloAgentPerson {
   readonly userId: string;
   /** The active organization; null for someone who has none yet. */
   readonly organizationId: string | null;
-  readonly locale: string;
+  /** What the person's browser says (`requestPreferencesOf`), for what she has not set (KO-022). */
+  readonly request: RequestPreferences | null;
 }
 
-/** The Koklo agent acts for its person: an `agent` actor, so every log entry says "Léa, through her agent". */
-export function kokloAgentSessionOf(person: KokloAgentPerson): OperationSession {
+/**
+ * The Koklo agent acts for its person: an `agent` actor, so every log entry says "Léa, through her agent", in her
+ * language and time zone, read at each call so that a change applies at once (KO-022).
+ */
+export async function kokloAgentSessionOf(
+  person: KokloAgentPerson,
+  preferences: PreferencesResolver,
+): Promise<OperationSession> {
+  const { userId, organizationId } = person;
   return {
-    actor: { kind: "agent", userId: person.userId, agentId: KOKLO_AGENT_ID },
-    organizationId: person.organizationId,
-    locale: person.locale,
+    actor: { kind: "agent", userId, agentId: KOKLO_AGENT_ID },
+    organizationId,
+    ...(await preferences({ userId, organizationId }, person.request)),
   };
 }
 
@@ -50,6 +59,8 @@ export interface KokloAgentToolsOptions {
   readonly invoker: OperationInvoker;
   /** For the messages the model reads, in the person's language. */
   readonly translator: Translator;
+  /** The person's language and time zone, as on the other doors (KO-022). */
+  readonly preferences: PreferencesResolver;
 }
 
 /** The Koklo agent's tools for one person; the same names and schemas for everyone (ADR 0005). */
@@ -113,6 +124,7 @@ export function kokloAgentToolsOf({
   registry,
   invoker,
   translator,
+  preferences,
 }: KokloAgentToolsOptions): KokloAgentTools {
   const described = new Map(
     registry.operations.map((entry) => [
@@ -129,14 +141,14 @@ export function kokloAgentToolsOf({
       effect: entry.operation.effect,
     }),
   );
-  return (person) => {
-    const session = kokloAgentSessionOf(person);
-    const t = translator.forLocale(person.locale);
-    return operationToolsOf(descriptors, async (call): Promise<AgentToolResult> => {
+  return (person) =>
+    operationToolsOf(descriptors, async (call): Promise<AgentToolResult> => {
       const found = described.get(call.name);
       if (!found) throw new Error(`Unknown Koklo agent tool ${call.name}.`);
       const { entry, input } = found;
       const operationInput = operationInputOf(input, call.input);
+      const session = await kokloAgentSessionOf(person, preferences);
+      const t = translator.forLocale(session.locale);
       try {
         const output = await invoker.invoke("agent", entry.operation.id, operationInput, session);
         // Dates and other values become JSON, as on the other doors.
@@ -145,5 +157,4 @@ export function kokloAgentToolsOf({
         return notDone(error, entry, operationInput, t);
       }
     });
-  };
 }

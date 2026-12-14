@@ -1,8 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import { coreAgentTokens, type Database, members } from "@koklo/db";
-import { resolveLocale } from "@koklo/kit";
 import { and, eq, isNull } from "drizzle-orm";
 import type { OperationSession } from "../operations/invoke.ts";
+import { preferencesResolverOf, requestPreferencesOf } from "../preferences.ts";
 
 /** Every token starts with this, so secret scanners and people recognize a Koklo agent token. */
 export const TOKEN_PREFIX = "koklo_pat_";
@@ -38,6 +38,7 @@ export function bearerOf(request: Request): string | undefined {
  * person who left the organization, gives no session.
  */
 export function agentSessionOf(db: Database) {
+  const preferences = preferencesResolverOf(db);
   return async (request: Request): Promise<OperationSession | undefined> => {
     const token = bearerOf(request);
     if (!token?.startsWith(TOKEN_PREFIX)) return undefined;
@@ -68,12 +69,13 @@ export function agentSessionOf(db: Database) {
         .set({ lastUsedAt: now })
         .where(eq(coreAgentTokens.id, row.id));
     }
-    // The person's own language setting arrives with KO-022; an agent may send Accept-Language meanwhile.
-    const requested = request.headers.get("accept-language")?.split(",")[0]?.split(";")[0]?.trim();
+    // The token's person's language and time zone (KO-022); the agent's headers come after her organization's.
+    const { userId, organizationId } = row;
+    const resolved = await preferences({ userId, organizationId }, requestPreferencesOf(request));
     return {
-      actor: { kind: "agent", userId: row.userId, agentId: row.id },
-      organizationId: row.organizationId,
-      locale: resolveLocale([requested]),
+      actor: { kind: "agent", userId, agentId: row.id },
+      organizationId,
+      ...resolved,
       onlySpaceId: row.spaceId,
     };
   };

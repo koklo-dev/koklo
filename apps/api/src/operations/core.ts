@@ -1,5 +1,5 @@
 import { coreOperationSpecs, type SearchGroup } from "@koklo/contract";
-import type { Database } from "@koklo/db";
+import { type Database, organizations, users } from "@koklo/db";
 import {
   type AnyModule,
   type AnyOperation,
@@ -10,7 +10,9 @@ import {
   type SearchOutput,
   searchOperationOf,
 } from "@koklo/kit";
+import { eq } from "drizzle-orm";
 import { listNotifications, markRead, type Recipient } from "../notifications.ts";
+import { executorOf } from "./context.ts";
 
 export interface CoreOperationsDeps {
   readonly db: Database;
@@ -24,11 +26,65 @@ function recipientOf(ctx: OperationContext): Recipient {
   return { userId: ctx.actor.userId, organizationId: ctx.organizationId };
 }
 
+/** The person the caller is, or acts for: an agent over MCP or the Koklo agent sets its person's preferences. */
+function personIdOf(ctx: OperationContext): string {
+  if (ctx.actor.kind === "system") throw new Error("Preferences belong to a person.");
+  return ctx.actor.userId;
+}
+
+/**
+ * The person's language, format region and time zone (ADR 0007, KO-022): what onboarding confirms (KO-110) and
+ * Settings changes. From then on they win over the organization's defaults and the browser's, on every door.
+ */
+const setPreferences = defineOperation({
+  ...coreOperationSpecs.accountSetPreferences,
+  async run({ input, ctx }) {
+    const changes = {
+      locale: input.locale,
+      timeZone: input.timeZone,
+      ...(input.formatRegion === undefined ? {} : { formatRegion: input.formatRegion }),
+      updatedAt: new Date(),
+    };
+    const [saved] = await executorOf(ctx)
+      .update(users)
+      .set(changes)
+      .where(eq(users.id, personIdOf(ctx)))
+      .returning({
+        locale: users.locale,
+        formatRegion: users.formatRegion,
+        timeZone: users.timeZone,
+      });
+    if (!saved) throw new NotFound({ message: "The person does not exist any more" });
+    return { locale: input.locale, timeZone: input.timeZone, formatRegion: saved.formatRegion };
+  },
+  log: ({ output }) => ({
+    key: "kit.log.preferencesSet",
+    params: { locale: output.locale, timeZone: output.timeZone },
+  }),
+});
+
+/** The organization's defaults, for its people who have not chosen yet (Owner and Admin, `organization.manage`). */
+const setDefaults = defineOperation({
+  ...coreOperationSpecs.organizationSetDefaults,
+  async run({ input, ctx }) {
+    const { defaultLocale, defaultTimeZone } = input;
+    await executorOf(ctx)
+      .update(organizations)
+      .set({ defaultLocale, defaultTimeZone })
+      .where(eq(organizations.id, ctx.organizationId));
+    return { defaultLocale, defaultTimeZone };
+  },
+  log: ({ output }) => ({
+    key: "kit.log.organizationDefaultsSet",
+    params: { locale: output.defaultLocale, timeZone: output.defaultTimeZone },
+  }),
+});
+
 /** A module may refuse (permission, module off in the space) or fail: search ⌘K goes on without it. */
 const isRefusal = (error: unknown) => error instanceof Forbidden || error instanceof NotFound;
 
 /**
- * The core's operations (KO-011), served through the operations registry like modules' operations (ADR 0005). They
+ * The core's operations (KO-011, KO-022), served through the operations registry like modules' operations (ADR 0005). They
  * read core tables (`core_notifications`), which modules' scoped `ctx.db` does not reach, so they get the database
  * here; each one only touches the calling person's rows.
  */
@@ -95,5 +151,5 @@ export function coreOperations(deps: CoreOperationsDeps): readonly AnyOperation[
     },
   });
 
-  return [list, markSome, markAll, search];
+  return [list, markSome, markAll, search, setPreferences, setDefaults];
 }

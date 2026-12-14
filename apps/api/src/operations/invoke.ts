@@ -21,7 +21,9 @@ export interface OperationSession {
   readonly actor: Exclude<Actor, { kind: "system" }>;
   /** The active organization; null for someone who has none yet. */
   readonly organizationId: string | null;
+  /** The person's language and time zone, resolved by the door (`preferencesResolverOf`, KO-022). */
   readonly locale: string;
+  readonly timeZone: string;
   /** An agent token restricted to one space reaches that space only (KO-004). */
   readonly onlySpaceId?: string | null;
 }
@@ -212,13 +214,14 @@ async function checkCall(
   if (!own && !(await access.can(session.actor, operation.permission, resource))) {
     throw refusal(access, translator, operation.permission, session.locale);
   }
-  const { actor, locale } = session;
+  const { actor, locale, timeZone } = session;
   const scope = {
     actor,
     organizationId,
     spaceId: at.spaceId,
     projectId: at.projectId,
     locale,
+    timeZone,
   };
   return { scope, input };
 }

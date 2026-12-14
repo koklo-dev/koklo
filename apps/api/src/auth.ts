@@ -5,6 +5,7 @@ import { magicLink, organization } from "better-auth/plugins";
 import { eq } from "drizzle-orm";
 import type { ApiConfig } from "./config.ts";
 import type { DevLinks } from "./dev-sign-in.ts";
+import { copyCreatorPreferences } from "./preferences.ts";
 import { mayCreateOrganization, organizationAccessControl, organizationRoles } from "./roles.ts";
 import {
   grantLegacyRole,
@@ -96,7 +97,8 @@ type MemberEvent = { member: { organizationId: string; userId: string; role: str
 
 /**
  * Keeps spaces and grants (ADR 0006) in step with Better Auth's organizations and members: the Product space is
- * created with the organization, led by its creator, and each member's legacy role becomes a scoped grant.
+ * created with the organization, led by its creator, and each member's legacy role becomes a scoped grant. The
+ * organization's default language and time zone are its creator's confirmed ones (KO-022).
  */
 function organizationHooksOf(db: Database) {
   return {
@@ -108,6 +110,7 @@ function organizationHooksOf(db: Database) {
       user: { id: string };
     }) => {
       await setUpOrganization(db, { id: organization.id, creatorId: user.id });
+      await copyCreatorPreferences(db, { id: organization.id, creatorId: user.id });
     },
     afterAddMember: async ({ member }: MemberEvent) => grantLegacyRole(db, member),
     afterAcceptInvitation: async ({ member }: MemberEvent) => grantLegacyRole(db, member),
