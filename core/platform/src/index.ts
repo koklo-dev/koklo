@@ -111,6 +111,39 @@ export const GithubRepo = z.object({
 });
 export type GithubRepo = z.infer<typeof GithubRepo>;
 
+const messageRef = z.object({
+  key: z.string(),
+  params: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).default({}),
+});
+
+/** A notification as stored (KO-011): a message key and its parameters, rendered by the screen (KO-024). */
+export const Notification = z.object({
+  id: z.uuid(),
+  /** The app a click opens, and the path inside its window. */
+  app: z.string(),
+  path: z.string().nullable(),
+  projectId: z.uuid().nullable(),
+  message: messageRef,
+  detail: messageRef.nullable(),
+  createdAt: z.string(),
+  read: z.boolean(),
+});
+export type Notification = z.infer<typeof Notification>;
+
+/** One result of search ⌘K, from a module's `search` operation (same shape as the Kit's `searchResult`). */
+export const SearchItem = z.object({
+  id: z.string(),
+  title: z.string(),
+  detail: messageRef.nullable(),
+  app: z.string(),
+  path: z.string(),
+});
+export type SearchItem = z.infer<typeof SearchItem>;
+
+/** The results of one module, shown as one group. */
+export const SearchGroup = z.object({ module: z.string(), items: z.array(SearchItem) });
+export type SearchGroup = z.infer<typeof SearchGroup>;
+
 const managerErrors = {
   FORBIDDEN: { status: 403, message: "Réservé au propriétaire et aux admins de l'organisation." },
 } as const;
@@ -234,6 +267,35 @@ export const contract = {
       )
       .output(written),
   },
+  notifications: {
+    /** The person's notifications in the active organization, newest first, in batches ("Plus ancien"). */
+    list: oc
+      .input(
+        z.object({
+          /** `createdAt` of the last one shown, to load older ones. */
+          before: z.iso.datetime({ offset: true }).optional(),
+          limit: z.number().int().min(1).max(50).default(20),
+        }),
+      )
+      .output(
+        z.object({ items: z.array(Notification), unread: z.number().int(), hasMore: z.boolean() }),
+      ),
+    /** Marks the given notifications as read, or all of them ("Tout marquer comme lu"). */
+    markRead: oc
+      .input(z.object({ ids: z.array(z.uuid()).min(1).max(100).optional() }))
+      .output(z.object({ unread: z.number().int() })),
+  },
+  search: {
+    /** Search ⌘K: one group per module whose `search` operation the person may call. */
+    query: oc
+      .input(
+        z.object({
+          query: z.string().trim().min(1).max(200),
+          projectId: z.uuid().nullable().default(null),
+        }),
+      )
+      .output(z.object({ groups: z.array(SearchGroup) })),
+  },
   sync: {
     status: oc.input(projectInput).output(SyncStatus),
     /** Relance tout de suite après une panne (bouton « Réessayer »). */
@@ -263,4 +325,6 @@ export type ServerEvent =
       origin: "koklo" | "git";
     }
   | ({ type: "sync.status"; projectId: string } & Omit<SyncStatus, "repo">)
-  | { type: "conflict.created"; projectId: string; conflictId: string; kind: string; key: string };
+  | { type: "conflict.created"; projectId: string; conflictId: string; kind: string; key: string }
+  /** A new notification for the person signed in (KO-011): the screen reloads the bell and may show a banner. */
+  | { type: "notification.created"; notificationId: string };

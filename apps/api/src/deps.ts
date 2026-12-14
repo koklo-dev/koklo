@@ -2,6 +2,7 @@ import type { Role } from "@koklo/contract";
 import type { Database } from "@koklo/db";
 import type { LlmProvider } from "@koklo/domain";
 import type { TokenCipher } from "@koklo/github";
+import type { AnyModule } from "@koklo/kit";
 import type { CodecRegistry } from "@koklo/sync";
 import type { EventHub } from "./event-hub.ts";
 import type { GithubAccess } from "./github-app.ts";
@@ -35,4 +36,6 @@ export type ApiDeps = {
    * through the organization's keys and the provider router.
    */
   readonly llm?: LlmProvider;
+  /** The modules served; `installedModules` when absent (tests give their own). */
+  readonly modules?: readonly AnyModule[];
 };

@@ -1,4 +1,5 @@
 import {
+  coreNotifications,
   coreRoleGrants,
   coreShares,
   coreSpaceModules,
@@ -113,6 +114,9 @@ async function snapshot() {
     projects: strip(await db.select().from(projects)),
     sync: strip(await db.select().from(projectSync)),
     shares: strip(await db.select().from(coreShares)).map(({ id: _id, ...rest }) => rest),
+    notifications: (
+      await db.select().from(coreNotifications).orderBy(asc(coreNotifications.id))
+    ).map(({ createdAt: _c, readAt, ...rest }) => ({ ...rest, read: readAt !== null })),
     sprints: (
       await db.execute<{ name: string; closed: boolean; space_id: string }>(
         sql`select name, closed, space_id from fixture_sprints order by name`,
@@ -163,6 +167,16 @@ describe("pnpm seed (KO-016)", () => {
     expect(data.sprints).toEqual([
       { name: "Sprint 1", closed: false, space_id: DEMO_SPACES.product },
     ]);
+
+    // The bell (KO-011): Awa has 3 unread notifications, Marie 1; keys and params only (KO-024).
+    const unread = (userId: string) =>
+      data.notifications.filter((item) => item.userId === userId && !item.read).length;
+    expect(unread(DEMO_PEOPLE_SEED.awa.id)).toBe(3);
+    expect(unread(DEMO_PEOPLE_SEED.marie.id)).toBe(1);
+    expect(data.notifications[4]).toMatchObject({
+      messageKey: "web.notification.projectShared",
+      messageParams: { person: "Awa Diallo", project: "Portail de réservation" },
+    });
 
     // Marie, client of Salon Lumière, sees the booking project through the share.
     const visible = await createAccess(db, accessPolicyOf([])).visibleProjectIds(

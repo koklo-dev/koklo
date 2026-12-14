@@ -1,4 +1,9 @@
-import { type EventNotice, MODULE_EVENTS_CHANNEL } from "@koklo/events";
+import {
+  type EventNotice,
+  MODULE_EVENTS_CHANNEL,
+  NOTIFICATIONS_CHANNEL,
+  type NotificationNotice,
+} from "@koklo/events";
 import { EVENTS_CHANNEL, type KokloEvent } from "@koklo/sync";
 import pg from "pg";
 
@@ -6,6 +11,7 @@ import pg from "pg";
 export type RelayedEvent = KokloEvent | EventNotice;
 
 type Listener = (event: RelayedEvent) => void;
+type PersonListener = (notice: NotificationNotice) => void;
 
 /**
  * Une seule connexion Postgres en écoute (`LISTEN koklo_events`) pour tout le serveur ; chaque flux SSE s'abonne aux
@@ -13,6 +19,7 @@ type Listener = (event: RelayedEvent) => void;
  */
 export class EventHub {
   readonly #listeners = new Map<string, Set<Listener>>();
+  readonly #people = new Map<string, Set<PersonListener>>();
   #client: pg.Client | undefined;
 
   readonly #databaseUrl: string;
@@ -25,6 +32,10 @@ export class EventHub {
     const client = new pg.Client({ connectionString: this.#databaseUrl });
     await client.connect();
     client.on("notification", (message) => {
+      if (message.channel === NOTIFICATIONS_CHANNEL && message.payload) {
+        this.#relayToPerson(message.payload);
+        return;
+      }
       const known = message.channel === EVENTS_CHANNEL || message.channel === MODULE_EVENTS_CHANNEL;
       if (!known || !message.payload) return;
       let event: RelayedEvent;
@@ -44,6 +55,7 @@ export class EventHub {
     });
     await client.query(`listen ${EVENTS_CHANNEL}`);
     await client.query(`listen ${MODULE_EVENTS_CHANNEL}`);
+    await client.query(`listen ${NOTIFICATIONS_CHANNEL}`);
     this.#client = client;
   }
 
@@ -58,6 +70,30 @@ export class EventHub {
       set?.delete(listener);
       if (set?.size === 0) this.#listeners.delete(projectId);
     };
+  }
+
+  /** New notifications of one person (KO-011), whatever project her screen follows. */
+  subscribePerson(userId: string, listener: PersonListener): () => void {
+    let set = this.#people.get(userId);
+    if (!set) {
+      set = new Set();
+      this.#people.set(userId, set);
+    }
+    set.add(listener);
+    return () => {
+      set?.delete(listener);
+      if (set?.size === 0) this.#people.delete(userId);
+    };
+  }
+
+  #relayToPerson(payload: string): void {
+    let notice: NotificationNotice;
+    try {
+      notice = JSON.parse(payload) as NotificationNotice;
+    } catch {
+      return;
+    }
+    for (const listener of this.#people.get(notice.userId) ?? []) listener(notice);
   }
 
   async stop(): Promise<void> {

@@ -57,7 +57,10 @@ export const PUBLIC_URL = "http://koklo.test";
 export const cipher = createTokenCipher(Buffer.alloc(32, 7));
 
 /** Faux hub : aucun LISTEN dans ces tests. */
-const hub = { subscribe: () => () => undefined } as unknown as EventHub;
+const hub = {
+  subscribe: () => () => undefined,
+  subscribePerson: () => () => undefined,
+} as unknown as EventHub;
 
 export async function seedMember(
   db: Database,
@@ -134,6 +137,7 @@ export function harness(
     cipher: options.withCipher === false ? null : cipher,
     gitMode: options.gitMode ?? "local",
     github: options.github,
+    ...(options.modules ? { modules: options.modules.modules } : {}),
   };
   const app = createApp(deps, {
     authHandler: (request) => auth.handler(request),

@@ -1,5 +1,6 @@
 import type { Role } from "@koklo/contract";
 import {
+  coreNotifications,
   coreRoleGrants,
   coreShares,
   type Executor,
@@ -150,11 +151,111 @@ async function seedProject(db: Executor, organizationId: string): Promise<void> 
   });
 }
 
+type DemoNotification = {
+  readonly n: number;
+  readonly to: DemoPersonKey;
+  readonly app: string;
+  readonly minutesAgo: number;
+  readonly read: boolean;
+  readonly message: { key: string; params?: Record<string, string> };
+  readonly detail?: { key: string; params?: Record<string, string> };
+};
+
+/** The bell of FinNotifications: message keys of the web catalog and their parameters, never sentences (KO-024). */
+const DEMO_NOTIFICATIONS: readonly DemoNotification[] = [
+  {
+    n: 1,
+    to: "awa",
+    app: "settings",
+    minutesAgo: 18,
+    read: false,
+    message: {
+      key: "web.notification.memberJoined",
+      params: { person: DEMO_PEOPLE_SEED.lea.name, organization: DEMO_ORGANIZATION.name },
+    },
+    detail: { key: "web.notification.detail.team" },
+  },
+  {
+    n: 2,
+    to: "awa",
+    app: "sync",
+    minutesAgo: 55,
+    read: false,
+    message: { key: "web.notification.syncConflict", params: { item: "F-003" } },
+    detail: { key: "web.notification.detail.sync" },
+  },
+  {
+    n: 3,
+    to: "awa",
+    app: "settings",
+    minutesAgo: 140,
+    read: false,
+    message: { key: "web.notification.githubExpired" },
+    detail: { key: "web.notification.detail.githubExpired" },
+  },
+  {
+    n: 4,
+    to: "awa",
+    app: "settings",
+    minutesAgo: 60 * 26,
+    read: true,
+    message: {
+      key: "web.notification.memberJoined",
+      params: { person: DEMO_PEOPLE_SEED.moussa.name, organization: DEMO_ORGANIZATION.name },
+    },
+    detail: { key: "web.notification.detail.team" },
+  },
+  {
+    n: 5,
+    to: "marie",
+    app: "features",
+    minutesAgo: 32,
+    read: false,
+    message: {
+      key: "web.notification.projectShared",
+      params: { person: DEMO_PEOPLE_SEED.awa.name, project: DEMO_PROJECT.name },
+    },
+    detail: { key: "web.notification.detail.project" },
+  },
+  {
+    n: 6,
+    to: "marie",
+    app: "settings",
+    minutesAgo: 60 * 50,
+    read: true,
+    message: { key: "web.notification.welcome", params: { organization: DEMO_ORGANIZATION.name } },
+  },
+];
+
+/** A few notifications for Awa and Marie, dated just before the seed so the bell reads "today" and "yesterday". */
+async function seedNotifications(db: Executor, organizationId: string): Promise<void> {
+  const now = Date.now();
+  await db.insert(coreNotifications).values(
+    DEMO_NOTIFICATIONS.map((item) => {
+      const createdAt = new Date(now - item.minutesAgo * 60_000);
+      return {
+        id: `0d1e0000-0000-4000-8000-0000000001${String(item.n).padStart(2, "0")}`,
+        organizationId,
+        userId: DEMO_PEOPLE_SEED[item.to].id,
+        projectId: DEMO_PROJECT.id,
+        app: item.app,
+        messageKey: item.message.key,
+        messageParams: item.message.params ?? {},
+        detailKey: item.detail?.key ?? null,
+        detailParams: item.detail?.params ?? {},
+        createdAt,
+        readAt: item.read ? createdAt : null,
+      };
+    }),
+  );
+}
+
 /** Builds the demo world on an empty database; module seeds run after it. */
 export async function seedWorld(db: Executor): Promise<SeedWorld> {
   const organizationId = DEMO_ORGANIZATION.id;
   await seedOrganization(db, organizationId);
   await seedProject(db, organizationId);
+  await seedNotifications(db, organizationId);
   return {
     organizationId,
     people: {

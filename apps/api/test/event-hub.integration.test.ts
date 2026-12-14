@@ -1,4 +1,9 @@
-import { type EventNotice, MODULE_EVENTS_CHANNEL } from "@koklo/events";
+import {
+  type EventNotice,
+  MODULE_EVENTS_CHANNEL,
+  NOTIFICATIONS_CHANNEL,
+  type NotificationNotice,
+} from "@koklo/events";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { EventHub, type RelayedEvent } from "../src/event-hub.ts";
@@ -40,5 +45,25 @@ describe("EventHub (KO-007)", () => {
     await new Promise((resolve) => setTimeout(resolve, 300));
     unsubscribe();
     expect(received).toEqual([notice("p1")]);
+  });
+
+  it("relays a new notification to its person only (KO-011)", async () => {
+    const received: NotificationNotice[] = [];
+    const unsubscribe = hub.subscribePerson("awa", (event) => received.push(event));
+    const told = (userId: string): NotificationNotice => ({
+      type: "notification.created",
+      notificationId: `n-${userId}`,
+      userId,
+      organizationId: "org",
+    });
+    for (const userId of ["awa", "marie"]) {
+      await pool.query("select pg_notify($1, $2)", [
+        NOTIFICATIONS_CHANNEL,
+        JSON.stringify(told(userId)),
+      ]);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    unsubscribe();
+    expect(received).toEqual([told("awa")]);
   });
 });

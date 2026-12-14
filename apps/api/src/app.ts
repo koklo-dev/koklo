@@ -184,6 +184,7 @@ export function createApp(deps: ApiDeps, options: AppOptions): Hono {
 
     return streamSSE(c, async (stream) => {
       const buffer: RelayedEvent[] = [];
+      const pendingNotices: (() => Promise<void>)[] = [];
       let live = false;
       let sentUpTo = lastEventId;
       const send = async (event: RelayedEvent) => {
@@ -203,6 +204,16 @@ export function createApp(deps: ApiDeps, options: AppOptions): Hono {
         deps.hub.subscribe(projectId, (event) => {
           if (live) void send(event).catch(() => undefined);
           else buffer.push(event);
+        }),
+      );
+      // The person's own notifications (KO-011), in the organization she is signed in to.
+      unsubscribers.push(
+        deps.hub.subscribePerson(actor.id, (notice) => {
+          if (notice.organizationId !== actor.organizationId) return;
+          const event = { type: notice.type, notificationId: notice.notificationId };
+          const write = () => stream.writeSSE({ event: event.type, data: JSON.stringify(event) });
+          if (live) void write().catch(() => undefined);
+          else pendingNotices.push(write);
         }),
       );
       stream.onAbort(() => {
@@ -232,6 +243,7 @@ export function createApp(deps: ApiDeps, options: AppOptions): Hono {
       }
       for (const projectId of ids.data) await send(await readSyncStatus(deps.db, projectId));
       for (const event of buffer.splice(0)) await send(event);
+      for (const write of pendingNotices.splice(0)) await write();
       live = true;
       while (!stream.aborted) {
         await stream.sleep(HEARTBEAT_MS);
