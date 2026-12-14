@@ -10,6 +10,14 @@ describe("module-template operations", () => {
     expect(validated.operations.map((op) => op.id)).toEqual(["module-template.checkTitle"]);
   });
 
+  it("says what it holds about a person: nothing yet (KO-027)", async () => {
+    const ctx = { organizationId: "org", db: context("fr-FR").db, log: context("fr-FR").log };
+    const person = { userId: "lea", email: "lea@example.com" };
+    expect(await moduleTemplate.privacy.exportPerson({ person, ctx })).toEqual({});
+    await expect(moduleTemplate.privacy.erasePerson({ person, ctx })).resolves.toBeUndefined();
+    expect(await moduleTemplate.privacy.exportOrganization({ ctx })).toEqual({});
+  });
+
   it("checks a title in the reader's language", async () => {
     const input = { projectId: PROJECT, title: "  Rappeler   la cliente " };
     expect(await runOperation(checkTitle, input, context("fr-FR"))).toEqual({

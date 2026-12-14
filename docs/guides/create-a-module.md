@@ -154,7 +154,7 @@ export const notesItems = defineTable(
     text: text(),
     pinnedOn: date().optional(),
     votes: integer().default(0),
-    authorId: person(), // a person column: export and erasure must handle it (KO-027)
+    authorId: person().optional(), // a person column: export and erasure must handle it (KO-027)
   },
   { indexes: [{ columns: ["projectId", "createdAt"] }] },
 );
@@ -198,6 +198,55 @@ await ctx.db.delete(notesItems, { id: input.noteId });
 
 A query that must cross organizations or spaces calls `ctx.db.unscoped()` explicitly; every such call is flagged in
 review.
+
+**Person data and privacy (KO-027).** GDPR gives every person the right to a copy of her data and to its erasure, so a
+module whose tables hold person data must say how it exports and erases it. A column holds person data when it is
+marked (`person()`, `.person()`) **or** when its SQL name says so: `user_id`, `email`, or a name ending in `_user_id`
+or `_email` (`ownerUserId`, `contactEmail`). The rule is deterministic: a plain `userId: text()` counts. Startup refuses
+a module with such a column and no `privacy` handlers, and names it:
+
+```
+Module notes has no privacy handler, but its table notes_items holds person data (author_id): add privacy: { exportPerson, erasePerson, exportOrganization } to defineModule (KO-027).
+```
+
+Declare the handlers in the manifest (`privacy` in `src/privacy.ts`, as the template does). Each one runs in one
+organization at a time, as the platform: `ctx.db` reaches every space of it.
+
+```ts
+import { definePrivacy, tablePrivacy } from "@koklo/kit";
+
+// Author columns only (who created, who is assigned): export the rows that name her, set them to null on erasure.
+export const privacy = tablePrivacy([notesItems, notesTags]);
+
+// Or by hand, when some rows are the person's own data and must go with her:
+export const privacy = definePrivacy({
+  async exportPerson({ person, ctx }) {
+    return { items: await ctx.db.select(notesItems, { where: { authorId: person.userId } }) }; // → notes/<org>/items.json
+  },
+  async erasePerson({ person, ctx }) {
+    await ctx.db.update(notesItems, { authorId: person.userId }, { authorId: null }); // shown as "Former member"
+  },
+  async exportOrganization({ ctx }) {
+    return { items: await ctx.db.select(notesItems), tags: await ctx.db.select(notesTags) };
+  },
+});
+```
+
+- `exportPerson` returns files by name; the archive holds them as `<module>/<organization>/<name>.json`, next to the
+  core's own files (`koklo/profile.json`, `koklo/activity.json`…). `exportOrganization` gives `<module>/<name>.json`
+  for the Owner's export. Never put secrets in them.
+- `erasePerson` is irreversible and must be idempotent. Remove her authorship (person columns to null: screens show
+  "Ancien membre" / "Former member" from `kit.actor.formerMember`), delete what is only hers, and keep content that
+  belongs to the project. Do not copy her name or email into other columns or log parameters: what is copied there
+  cannot be found again.
+- The platform does the rest: it calls the handlers for every organization the person belongs to, removes her address
+  from log parameters, event payloads and pending agent inputs, renames her spec changes' author, then deletes her
+  account (sessions, memberships, tokens and notifications go with it; her log entries stay, without her).
+- The operations are the core's: `account.exportData` (the person; a job prepares the archive and emails a download
+  link, valid 7 days), `account.erase` (the person, or the Owner for a member of no other organization; irreversible,
+  `confirmation` must repeat the account's email address; the person is signed out at once and a job erases her) and
+  `organization.export` (Owner). The worker's daily retention job deletes expired sessions, email codes, invitations
+  never accepted and expired export archives.
 
 **Why the Kit does not expose Drizzle.** A module imports only `@koklo/kit`, and the Kit's server entry depends on
 zod alone (purity test): modules must not be tied to a query builder, and their data access must stay scoped by

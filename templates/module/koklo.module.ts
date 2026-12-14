@@ -1,5 +1,6 @@
 import { defineApp, defineModule, defineWidget } from "@koklo/kit";
 import { checkTitle } from "./src/operations/check-title.ts";
+import { privacy } from "./src/privacy.ts";
 
 export { moduleTemplateMessages } from "./src/messages.ts";
 
@@ -15,6 +16,8 @@ export const moduleTemplate = defineModule({
   spaces: ["product"],
   permissions: ["module-template.read", "module-template.write"],
   operations: [checkTitle],
+  // GDPR export and erasure (KO-027): required as soon as a table holds person data.
+  privacy,
   apps: [
     defineApp({
       id: "module-template",

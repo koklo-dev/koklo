@@ -10,6 +10,7 @@ The `module-template` module of Koklo, created with `pnpm koklo new module modul
 | `koklo.module.ts` | The manifest: id, name, color, permissions, operations, the window and the widget.  |
 | `src/domain/`     | Pure business rules, no database or network: `title.ts`.                            |
 | `src/operations/` | One operation per file: `check-title.ts` (`module-template.checkTitle`).            |
+| `src/privacy.ts`  | What the module holds about a person: GDPR export and erasure (KO-027).             |
 | `src/ui/app/`     | The window, with its left sidebar (Home, About).                                    |
 | `src/ui/widgets/` | The desktop widget.                                                                 |
 | `src/messages/`   | The texts: `fr.json` (reference) and `en.json`, keys `moduleTemplate.area.meaning`. |
