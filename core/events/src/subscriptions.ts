@@ -95,7 +95,11 @@ export interface SubscriptionWorkerOptions {
    * Builds a subscriber's context on its transaction, acting as the platform (`system`) in the event's organization,
    * space and project. `emit` is provided here: what a subscriber emits commits only if it succeeds.
    */
-  readonly contextFor: (db: Executor, event: EmittedEvent) => OperationContext;
+  /** The subscriber's context; may read the database first (the language and time zone it renders in, KO-023). */
+  readonly contextFor: (
+    db: Executor,
+    event: EmittedEvent,
+  ) => OperationContext | Promise<OperationContext>;
   readonly log: KitLogger;
   /** First delay between two tries, doubled each time (5 s, 10 s, 20 s, 40 s by default). */
   readonly retryDelaySeconds?: number;
@@ -121,7 +125,7 @@ async function deliver(
     const event = await loadEvent(tx, eventId);
     // Deleted with its organization since: nothing left to react to.
     if (!event) return;
-    const base = contextFor(tx, event);
+    const base = await contextFor(tx, event);
     const emit = createEmit(
       tx,
       catalog,
