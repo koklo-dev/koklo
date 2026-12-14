@@ -468,7 +468,7 @@ to another.
 
 ### KO-019 · Port what exists (minimal Functional app, conflicts, settings) to the Kit
 
-**Module** `modules/functional`, `modules/settings`, `core/shell` · **Size** M · **Status** To do ·
+**Module** `modules/functional`, `modules/settings`, `core/shell` · **Size** M · **Status** In review ·
 **Depends on** KO-003, KO-010
 
 **Why**: keep a single way of doing things; hand-written routes disappear.
