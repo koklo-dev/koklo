@@ -262,7 +262,7 @@ to another.
 
 ### KO-009 · Build `@koklo/ui`: design tokens and base components
 
-**Module** `core/ui` · **Size** L · **Status** To do · **Depends on** KO-001
+**Module** `core/ui` · **Size** L · **Status** In review · **Depends on** KO-001
 
 **Screens**: `FinRegles` (rules, glossary, pagination), static board `FinComposants`, `FinPagination`, `FinFiche`.
 

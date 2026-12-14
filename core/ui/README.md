@@ -1,0 +1,34 @@
+# @koklo/ui
+
+Design tokens and base components shared by every Koklo app, community apps included. Using them is how an app
+follows the [interface rules](../../docs/guides/ux-rules.md).
+
+## Use
+
+```ts
+import "@koklo/ui/styles.css"; // once, at the root of the app: tokens, fonts, component styles
+import { Button, Pagination, Table } from "@koklo/ui";
+```
+
+- **Themes.** Tokens are CSS custom properties (`--ko-*`) written with `light-dark()`. The shell sets
+  `data-theme="light" | "dark" | "system"` on the document; any subtree can force a mode the same way (`/dev/ui` shows
+  both side by side). Text pairs stay at 4.5:1 or more in both modes (`test/contrast.test.ts`).
+- **Texts.** Components never write text of their own: labels, accessible names and formatted strings ("11–20 sur 24")
+  come in as props, from the message catalogs (KO-013).
+- **Colours.** Purple is Koklo's (`variant="koklo"`); a person's actions are ink (`variant="primary"`). Each app picks
+  one of `APP_COLORS`.
+- **Layout.** CSS logical properties only (ADR 0007): the Biome plugins in `core/config/biome-plugins` refuse physical
+  properties in CSS and in React style objects.
+- **Motion.** Every animation and transition stops under `prefers-reduced-motion` (`src/styles/motion.css`, checked by
+  `test/styles.test.ts`).
+- **Accessibility.** Dialog, menu, tabs and segmented choice are built on Radix primitives (focus trap, roving focus,
+  Escape, focus return). Icon buttons require a label.
+
+## Components
+
+`Button`, `IconButton`, `Icon`, `AppTile`, `Badge` (New, Changed, Retired), `Table` (clickable rows, Version column),
+`Pagination` with `paginate` and `usePagination` (10 per page, at most 7 page numbers), `SearchField` ("/" shortcut),
+`SearchNoResults`, `EmptyState`, `ErrorState`, `Skeleton` and `SkeletonList`, `ProposalCard`, `ConfirmDialog`, `Tabs`
+(underlined or segmented, such as Fiche / YAML), `Segmented`, `Menu`.
+
+Run `pnpm dev` and open `/dev/ui` in the web app to see each of them in light and dark mode.

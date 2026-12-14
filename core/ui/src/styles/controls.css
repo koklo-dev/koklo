@@ -1,0 +1,252 @@
+/* Buttons, icon buttons, badges, search, tabs and segmented choices. */
+.ko-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ko-space-2);
+  block-size: var(--ko-control-md);
+  padding-inline: var(--ko-space-4);
+  border: 0;
+  border-radius: var(--ko-radius-pill);
+  font-family: var(--ko-font-sans);
+  font-size: var(--ko-text-body);
+  font-weight: var(--ko-weight-semibold);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--ko-duration-fast) var(--ko-ease),
+    color var(--ko-duration-fast) var(--ko-ease),
+    filter var(--ko-duration-fast) var(--ko-ease);
+}
+.ko-button--sm {
+  block-size: var(--ko-control-sm);
+  padding-inline: var(--ko-space-3);
+  font-size: var(--ko-text-small);
+}
+.ko-button--primary {
+  background: var(--ko-ink);
+  color: var(--ko-on-ink);
+}
+.ko-button--koklo {
+  background: var(--ko-koklo);
+  color: var(--ko-on-koklo);
+}
+.ko-button--danger {
+  background: var(--ko-danger);
+  color: var(--ko-on-danger);
+}
+.ko-button--primary:hover,
+.ko-button--koklo:hover,
+.ko-button--danger:hover {
+  filter: brightness(1.12);
+}
+.ko-button--secondary {
+  background: var(--ko-raised);
+  color: var(--ko-text);
+  border: 1px solid var(--ko-border-strong);
+}
+.ko-button--quiet {
+  background: transparent;
+  color: var(--ko-text);
+  padding-inline: var(--ko-space-3);
+}
+.ko-button--koklo-text {
+  color: var(--ko-koklo-text);
+}
+.ko-button--secondary:hover,
+.ko-button--quiet:hover {
+  background: var(--ko-hover);
+}
+.ko-button:disabled,
+.ko-button[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: default;
+  filter: none;
+}
+
+.ko-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--ko-control-md);
+  block-size: var(--ko-control-md);
+  padding: 0;
+  border: 0;
+  border-radius: var(--ko-radius-pill);
+  background: transparent;
+  color: var(--ko-muted);
+  cursor: pointer;
+  transition:
+    background-color var(--ko-duration-fast) var(--ko-ease),
+    color var(--ko-duration-fast) var(--ko-ease);
+}
+.ko-icon-button--sm {
+  inline-size: var(--ko-control-sm);
+  block-size: var(--ko-control-sm);
+}
+.ko-icon-button--outline {
+  border: 1px solid var(--ko-border);
+}
+.ko-icon-button:hover {
+  background: var(--ko-hover);
+  color: var(--ko-text);
+}
+.ko-icon-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.ko-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ko-space-1);
+  block-size: 24px;
+  padding-inline: 10px;
+  border-radius: var(--ko-radius-pill);
+  font-size: var(--ko-text-caption);
+  font-weight: var(--ko-weight-semibold);
+  white-space: nowrap;
+  background: var(--ko-chip);
+  color: var(--ko-text);
+}
+.ko-badge--new {
+  background: var(--ko-green-bg);
+  color: var(--ko-green-text);
+}
+.ko-badge--changed {
+  background: var(--ko-amber-bg);
+  color: var(--ko-amber-text);
+}
+.ko-badge--retired {
+  background: var(--ko-red-bg);
+  color: var(--ko-red-text);
+}
+.ko-badge--info {
+  background: var(--ko-blue-bg);
+  color: var(--ko-blue-text);
+}
+.ko-badge--koklo {
+  background: var(--ko-koklo-bg);
+  color: var(--ko-koklo-text);
+}
+
+.ko-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--ko-space-2);
+  inline-size: 320px;
+  max-inline-size: 100%;
+  block-size: var(--ko-control-md);
+  padding-inline: var(--ko-space-3) 6px;
+  border: 1px solid var(--ko-border-strong);
+  border-radius: var(--ko-radius-pill);
+  background: var(--ko-raised);
+  color: var(--ko-text);
+}
+.ko-search:focus-within {
+  outline: 2px solid var(--ko-ring);
+  outline-offset: 1px;
+}
+.ko-search__icon {
+  color: var(--ko-muted);
+}
+.ko-search input {
+  flex: 1;
+  min-inline-size: 0;
+  border: 0;
+  background: transparent;
+  outline: none;
+  font: inherit;
+  font-size: var(--ko-text-body);
+  color: var(--ko-text);
+}
+.ko-search input::placeholder {
+  color: var(--ko-muted);
+}
+.ko-search input::-webkit-search-cancel-button {
+  display: none;
+}
+.ko-search__clear {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 28px;
+  block-size: 28px;
+  border: 0;
+  border-radius: var(--ko-radius-pill);
+  background: var(--ko-chip);
+  color: var(--ko-muted);
+  cursor: pointer;
+}
+.ko-search__shortcut {
+  margin-inline-end: var(--ko-space-1);
+  padding: 1px 6px;
+  border: 1px solid var(--ko-border);
+  border-radius: var(--ko-radius-xs);
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--ko-muted);
+}
+
+.ko-segmented {
+  display: inline-flex;
+  inline-size: fit-content;
+  padding: 3px;
+  border-radius: var(--ko-radius-md);
+  background: var(--ko-chip);
+}
+.ko-segmented__item {
+  display: inline-flex;
+  align-items: center;
+  block-size: 28px;
+  padding-inline: var(--ko-space-3);
+  border: 0;
+  border-radius: var(--ko-radius-sm);
+  background: transparent;
+  font-family: inherit;
+  font-size: var(--ko-text-caption);
+  font-weight: var(--ko-weight-medium);
+  color: var(--ko-muted);
+  cursor: pointer;
+  transition:
+    background-color var(--ko-duration-fast) var(--ko-ease),
+    color var(--ko-duration-fast) var(--ko-ease);
+}
+.ko-segmented__item[data-state="checked"],
+.ko-segmented__item[data-state="active"] {
+  background: var(--ko-raised);
+  color: var(--ko-text);
+  font-weight: var(--ko-weight-semibold);
+  box-shadow: var(--ko-shadow-segment);
+}
+
+.ko-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ko-space-4);
+}
+.ko-tabs__list {
+  display: flex;
+  gap: 18px;
+  border-block-end: 1px solid var(--ko-border);
+}
+.ko-tabs__tab {
+  padding-block: 6px 10px;
+  padding-inline: 0;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: var(--ko-text-small);
+  color: var(--ko-muted);
+  cursor: pointer;
+}
+.ko-tabs__tab[data-state="active"] {
+  color: var(--ko-text);
+  font-weight: var(--ko-weight-semibold);
+  box-shadow: inset 0 -2px 0 var(--ko-ink);
+}
+.ko-tabs__panel {
+  border-radius: var(--ko-radius-sm);
+}

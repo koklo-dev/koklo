@@ -1,0 +1,135 @@
+/* Tables and their pagination. */
+.ko-table {
+  border: 1px solid var(--ko-border);
+  border-radius: var(--ko-radius-xl);
+  overflow: hidden;
+  background: var(--ko-raised);
+}
+.ko-table table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: var(--ko-text-body);
+  color: var(--ko-text);
+}
+.ko-table thead tr {
+  background: var(--ko-chip);
+}
+.ko-table th {
+  padding: 10px var(--ko-space-4);
+  text-align: start;
+  font-size: var(--ko-text-caption);
+  font-weight: var(--ko-weight-semibold);
+  color: var(--ko-muted);
+}
+.ko-table td {
+  padding: var(--ko-space-2) var(--ko-space-4);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ko-table tbody tr {
+  border-block-start: 1px solid var(--ko-border);
+}
+.ko-table__cell--version,
+.ko-table__cell--id {
+  font-family: var(--ko-font-mono);
+  font-size: var(--ko-text-caption);
+}
+.ko-table__cell--number {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.ko-table__row--clickable {
+  position: relative;
+  cursor: pointer;
+  transition: background-color var(--ko-duration-fast) var(--ko-ease);
+}
+.ko-table__row--clickable:hover {
+  background: var(--ko-hover);
+}
+.ko-table__row-action {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+/* The first cell's button covers the whole row: one click target, one tab stop, a ring around the row. */
+.ko-table__row-action:focus-visible {
+  outline: none;
+}
+.ko-table__row--clickable:has(.ko-table__row-action:focus-visible) {
+  outline: 2px solid var(--ko-ring);
+  outline-offset: -2px;
+}
+.ko-table__row-action::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.ko-pagination {
+  display: flex;
+  align-items: center;
+  gap: var(--ko-space-3);
+}
+.ko-pagination__range {
+  flex: 1;
+  font-size: var(--ko-text-small);
+  color: var(--ko-muted);
+  font-variant-numeric: tabular-nums;
+}
+.ko-pagination__pages {
+  display: flex;
+  align-items: center;
+  gap: var(--ko-space-1);
+}
+.ko-pagination__step,
+.ko-pagination__page {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 36px;
+  block-size: 36px;
+  padding-inline: var(--ko-space-2);
+  border: 0;
+  border-radius: var(--ko-radius-pill);
+  background: transparent;
+  font-family: inherit;
+  font-size: var(--ko-text-body);
+  font-variant-numeric: tabular-nums;
+  color: var(--ko-text);
+  cursor: pointer;
+  transition: background-color var(--ko-duration-fast) var(--ko-ease);
+}
+.ko-pagination__step {
+  border: 1px solid var(--ko-border);
+}
+.ko-pagination__step:hover,
+.ko-pagination__page:hover {
+  background: var(--ko-hover);
+}
+.ko-pagination__step[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+  background: transparent;
+}
+/* The current page is ink, never purple. */
+.ko-pagination__page[aria-current="page"] {
+  background: var(--ko-ink);
+  color: var(--ko-on-ink);
+  font-weight: var(--ko-weight-semibold);
+  cursor: default;
+}
+.ko-pagination__gap {
+  inline-size: 24px;
+  text-align: center;
+  color: var(--ko-muted);
+}

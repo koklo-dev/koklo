@@ -1,0 +1,137 @@
+/*
+ * Koklo design tokens. Every colour is written once with light-dark(light, dark): the colour scheme of the element
+ * picks the value, so a subtree with data-theme="dark" is dark without a second list of tokens.
+ * Values come from the finishing boards (FinComposants, FinRegles). Purple is reserved for Koklo, the agent;
+ * a person's actions are ink (black in light mode, white in dark mode). test/contrast.test.ts keeps every text pair
+ * at 4.5:1 or more in both modes.
+ */
+:root {
+  /* Surfaces: a tinted page, raised white surfaces. */
+  --ko-bg: light-dark(#e9e7f0, #121118);
+  --ko-raised: light-dark(#ffffff, #1b1a22);
+  --ko-sunken: light-dark(#f7f6fb, #17161d);
+  --ko-chip: light-dark(#f1f0f5, #25232e);
+  --ko-hover: light-dark(rgb(22 20 31 / 5%), rgb(255 255 255 / 6%));
+  --ko-selected: light-dark(#f1f0f5, #25232e);
+  --ko-border: light-dark(#e8e7ee, #2a2833);
+  --ko-border-strong: light-dark(#d4d2dd, #3a3846);
+  --ko-surface-edge: light-dark(rgb(255 255 255 / 90%), #2a2833);
+  --ko-backdrop: light-dark(rgb(22 20 31 / 18%), rgb(0 0 0 / 50%));
+  --ko-shim: light-dark(#ecebf1, #2a2833);
+
+  /* Text. */
+  --ko-text: light-dark(#16141f, #ecebf2);
+  --ko-muted: light-dark(#5f5c72, #a19eb3);
+  --ko-ink: light-dark(#16141f, #ecebf2);
+  --ko-on-ink: light-dark(#ffffff, #121118);
+
+  /* Koklo, the agent: the only purple. */
+  --ko-koklo: light-dark(#5b3fd9, #6a50e6);
+  --ko-on-koklo: #ffffff;
+  --ko-koklo-text: light-dark(#5b3fd9, #b6a8ff);
+  --ko-koklo-bg: light-dark(#efebfd, rgb(124 101 240 / 16%));
+  --ko-ring: light-dark(#5b3fd9, #9b87ff);
+
+  /* States. */
+  --ko-danger: light-dark(#c62828, #c93131);
+  --ko-on-danger: #ffffff;
+  --ko-green: light-dark(#16a34a, #4ade80);
+  --ko-green-bg: light-dark(#e6f6ea, rgb(74 222 128 / 14%));
+  --ko-green-text: light-dark(#166534, #86efac);
+  --ko-amber-bg: light-dark(#fef3c7, rgb(251 191 36 / 16%));
+  --ko-amber-text: light-dark(#92400e, #fcd34d);
+  --ko-red-bg: light-dark(#fdecec, rgb(248 113 113 / 16%));
+  --ko-red-text: light-dark(#9f1d1d, #fca5a5);
+  --ko-blue-bg: light-dark(#e7effd, rgb(96 165 250 / 16%));
+  --ko-blue-text: light-dark(#1e4fae, #93c5fd);
+
+  /* One colour per app (tile gradient, from then to). No purple: it belongs to Koklo. */
+  --ko-app-blue-from: #5aa2ff;
+  --ko-app-blue-to: #2563eb;
+  --ko-app-red-from: #f26d6d;
+  --ko-app-red-to: #d9363e;
+  --ko-app-orange-from: #ff9551;
+  --ko-app-orange-to: #e8590c;
+  --ko-app-yellow-from: #ffc53d;
+  --ko-app-yellow-to: #f59e0b;
+  --ko-app-green-from: #3fcf7a;
+  --ko-app-green-to: #16a34a;
+  --ko-app-teal-from: #2cc4b5;
+  --ko-app-teal-to: #0d9488;
+  --ko-app-cyan-from: #22b8cf;
+  --ko-app-cyan-to: #0e7490;
+  --ko-app-emerald-from: #34b38a;
+  --ko-app-emerald-to: #047857;
+  --ko-app-pink-from: #f06bb3;
+  --ko-app-pink-to: #d6409f;
+  --ko-app-rose-from: #fb7185;
+  --ko-app-rose-to: #e11d48;
+  --ko-app-slate-from: #7b8796;
+  --ko-app-slate-to: #3f4a5a;
+  --ko-app-graphite-from: #5c6270;
+  --ko-app-graphite-to: #262a33;
+
+  /* Elevation: shadows in light mode, a hairline in dark mode. */
+  --ko-shadow-raised:
+    0 1px 2px light-dark(rgb(40 30 90 / 5%), transparent),
+    0 12px 32px light-dark(rgb(40 30 90 / 10%), transparent);
+  --ko-shadow-float:
+    0 0 0 1px light-dark(transparent, rgb(255 255 255 / 5%)),
+    0 2px 4px light-dark(rgb(40 30 90 / 8%), transparent),
+    0 16px 40px light-dark(rgb(40 30 90 / 14%), rgb(0 0 0 / 60%));
+  --ko-shadow-segment: 0 1px 2px light-dark(rgb(0 0 0 / 12%), rgb(0 0 0 / 40%));
+
+  /* Typography (brand/README.md): Instrument Sans for text, JetBrains Mono for versions and identifiers. */
+  --ko-font-sans: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ko-font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --ko-font-icon: "Material Symbols Rounded Variable", "Material Symbols Rounded";
+  --ko-text-caption: 13px;
+  --ko-text-small: 14px;
+  --ko-text-body: 15px;
+  --ko-text-title: 16px;
+  --ko-text-heading: 22px;
+  --ko-text-page: 28px;
+  --ko-text-display: 44px;
+  --ko-leading: 1.5;
+  --ko-leading-tight: 1.2;
+  --ko-tracking-heading: -0.02em;
+  --ko-weight-regular: 400;
+  --ko-weight-medium: 500;
+  --ko-weight-semibold: 600;
+
+  /* Shape and space. */
+  --ko-radius-xs: 6px;
+  --ko-radius-sm: 8px;
+  --ko-radius-md: 10px;
+  --ko-radius-lg: 14px;
+  --ko-radius-xl: 18px;
+  --ko-radius-2xl: 24px;
+  --ko-radius-pill: 999px;
+  --ko-space-1: 4px;
+  --ko-space-2: 8px;
+  --ko-space-3: 12px;
+  --ko-space-4: 16px;
+  --ko-space-5: 20px;
+  --ko-space-6: 24px;
+  --ko-space-7: 32px;
+  --ko-space-8: 40px;
+  --ko-control-sm: 32px;
+  --ko-control-md: 40px;
+
+  /* Motion: short and soft. Reduced motion turns it off (base.css). */
+  --ko-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ko-duration-fast: 160ms;
+  --ko-duration-base: 200ms;
+  --ko-duration-slow: 240ms;
+}
+
+/* The shell sets data-theme on the document; a subtree can force a mode (the /dev/ui page shows both). */
+[data-theme="light"] {
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+}
+[data-theme="system"] {
+  color-scheme: light dark;
+}

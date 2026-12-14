@@ -1,0 +1,19 @@
+/*
+ * Every animated component honours prefers-reduced-motion: transitions and animations stop, state changes stay
+ * instant. test/reduced-motion.test.ts checks that each animated class is listed here.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .ko-button,
+  .ko-icon-button,
+  .ko-segmented__item,
+  .ko-table__row--clickable,
+  .ko-pagination__step,
+  .ko-pagination__page,
+  .ko-skeleton,
+  .ko-dialog__overlay,
+  .ko-dialog,
+  .ko-menu {
+    animation: none;
+    transition: none;
+  }
+}

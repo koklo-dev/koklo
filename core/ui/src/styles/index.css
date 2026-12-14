@@ -1,0 +1,14 @@
+/* @koklo/ui stylesheet: import once, at the root of an app ("@koklo/ui/styles.css"). */
+@import "@fontsource/instrument-sans/400.css";
+@import "@fontsource/instrument-sans/500.css";
+@import "@fontsource/instrument-sans/600.css";
+@import "@fontsource/jetbrains-mono/400.css";
+@import "@fontsource/jetbrains-mono/500.css";
+@import "@fontsource-variable/material-symbols-rounded/index.css";
+@import "./tokens.css";
+@import "./base.css";
+@import "./controls.css";
+@import "./table.css";
+@import "./states.css";
+@import "./overlays.css";
+@import "./motion.css";
