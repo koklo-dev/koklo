@@ -29,6 +29,7 @@ export {
   type UnsafeBaseUrlReason,
 } from "./common/ssrf.ts";
 export * from "./credentials/index.ts";
+export { LLM_MODES, type LlmMode, llmModeOf } from "./mode/llm-mode.ts";
 export * from "./proposals/index.ts";
 export * from "./qualification/index.ts";
 export * from "./router/index.ts";
