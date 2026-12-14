@@ -14,7 +14,9 @@ interface texts from the mockups; the English catalog translates them.
 ## Desktop and windows
 
 - Fixed dock; floating top and left bars; in full screen they hide in the edges and come back when the mouse comes
-  near.
+  near or keyboard focus reaches them.
+- Everything works with the keyboard alone and a screen reader (WCAG 2.2 AA): visible focus in light and dark, focus
+  back to the opener when a window or panel closes, news said through the live region, targets of 24 px or more.
 - No padlocks: every app opens. Before its step, it says what it will be for and what is needed first, with a button
   to the app that unlocks it.
 - The breadcrumb does not go down to the open item when the left bar already shows it.

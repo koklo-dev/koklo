@@ -33,7 +33,8 @@ export interface MenuProps {
 /** A menu under its button. Built on Radix DropdownMenu: arrow keys move, Escape closes, focus returns. */
 export function Menu({ trigger, entries, align = "start", container, className }: MenuProps) {
   return (
-    <DropdownMenu.Root>
+    // Not modal, for the same reason as ContextMenu: no aria-hidden over focusable content (KO-025).
+    <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>
       <DropdownMenu.Portal container={container}>
         <DropdownMenu.Content align={align} sideOffset={6} className={cx("ko-menu", className)}>

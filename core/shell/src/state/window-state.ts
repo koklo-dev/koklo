@@ -82,6 +82,23 @@ export function frontWindow(state: OpenWindows, placements: Placements): string 
   return state.focused && visible.includes(state.focused) ? state.focused : visible.at(-1);
 }
 
+/**
+ * The next window to the front, as the keyboard shortcut does (KO-025): the one at the back of the visible windows
+ * comes forward; backward, the one in front goes to the back. Minimized windows are skipped.
+ */
+export function cycleWindows(
+  state: OpenWindows,
+  placements: Placements,
+  backward = false,
+): OpenWindows {
+  const visible = state.order.filter((key) => !placements[key]?.minimized);
+  const front = frontWindow(state, placements);
+  if (visible.length < 2 || !front) return state;
+  if (!backward) return focusWindow(state, visible[0] as string);
+  const rest = visible.filter((key) => key !== front);
+  return { order: [front, ...state.order.filter((key) => key !== front)], focused: rest.at(-1) };
+}
+
 /** Where a window opens the first time: cascaded beside the left bar (on the right in RTL), inside the screen. */
 export function defaultPlacement(
   index: number,

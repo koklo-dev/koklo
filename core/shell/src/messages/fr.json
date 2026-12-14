@@ -1,5 +1,6 @@
 {
   "shell.brand.mark": "k",
+  "shell.skipToContent": "Aller au contenu",
   "shell.desktop.label": "Bureau",
   "shell.desktop.pages": "Pages du bureau",
   "shell.desktop.page": "Page {page} sur {count}",

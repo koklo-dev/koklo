@@ -254,6 +254,8 @@
   "web.devShell.versions.current": "v0.1.0",
   "web.devShell.versions.later": "Plus tard",
   "web.devShell.screen.empty": "Cet écran de démonstration attend le contenu de son module.",
+  "web.devShell.idea.label": "Votre idée",
+  "web.devShell.idea.placeholder": "En quelques mots : pour qui, et ce que ça change pour eux.",
   "web.devShell.widget.progress": "Portail de réservation · v0.1.0",
   "web.devShell.widget.progressValue": "9 tickets terminés sur 14",
   "web.devShell.widget.progressLead": "Sprint 2 sur 2, jusqu’au 24 février.",

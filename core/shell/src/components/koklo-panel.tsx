@@ -1,18 +1,41 @@
 import { IconButton } from "@koklo/ui";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { useShellInternals } from "../shell-context.tsx";
 import { KokloTile } from "./module-tile.tsx";
 
-/** Koklo's panel, opened from the dock. Its conversation arrives with the agent; until then it says so. */
+/**
+ * Focus moves into the panel when it opens and goes back to what had it (the dock's Koklo, a window) when it closes
+ * (KO-025).
+ */
+function usePanelFocus() {
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const opener = document.activeElement;
+    const element = panel.current;
+    element?.focus({ preventScroll: true });
+    return () => {
+      const active = document.activeElement;
+      const lost = !active || active === document.body || element?.contains(active);
+      if (lost && opener instanceof HTMLElement && opener.isConnected)
+        opener.focus({ preventScroll: true });
+    };
+  }, []);
+  return panel;
+}
+
+/**
+ * Koklo's panel, opened from the dock; Escape closes it (the shell's shortcuts). Its conversation arrives with the
+ * agent; until then it says so. Streamed answers use `StreamedText` of @koklo/ui, said once complete (KO-025).
+ */
 export function KokloPanel({ children, onClose }: { children: ReactNode; onClose(): void }) {
   const { m } = useShellInternals();
+  const panel = usePanelFocus();
   return (
     <aside
+      ref={panel}
+      tabIndex={-1}
       aria-label={m["shell.dock.koklo"]()}
       className="ko-shell-panel ko-shell-koklo"
-      onKeyDown={(event) => {
-        if (event.key === "Escape") onClose();
-      }}
     >
       <div className="ko-shell-koklo__head">
         <KokloTile size={32} letter={m["shell.brand.mark"]()} />

@@ -147,6 +147,8 @@ export function DesktopPages(props: {
         aria-label={m["shell.desktop.label"]()}
         className={cx("ko-shell-desktop", props.covered && "is-covered")}
         inert={props.covered}
+        // Where "Skip to content" and a closing window without opener send focus (KO-025).
+        tabIndex={-1}
       >
         <div className="ko-shell-pages" style={{ "--ko-shell-page": page } as CSSProperties}>
           {pages.map((content, index) => (

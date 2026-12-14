@@ -135,7 +135,8 @@ describe("acceptance criteria (KO-011)", () => {
       name: "Awa Diallo, quick actions, do not disturb on",
     });
     expect(avatar.querySelector(".ko-shell-avatar__moon")).toBeTruthy();
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(document.querySelector(".ko-shell-banner")).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("");
     expect(screen.queryByText("TK-120 is ready to review")).toBeNull();
     const bell = screen.getByRole("button", { name: "Notifications, 1 unread" });
     expect(bell.textContent).toContain("notifications_paused");
@@ -165,7 +166,7 @@ describe("quick actions (KO-011)", () => {
     renderShell({ account: me, theme: "light", onThemeChange });
     const avatar = screen.getByRole("button", { name: "Awa Diallo, quick actions" });
     expect(avatar.querySelector(".ko-shell-avatar__moon")).toBeNull();
-    expect(avatar.textContent).toBe("AD");
+    expect(avatar.querySelector(".ko-shell-avatar")?.textContent).toBe("AD");
     await user.click(avatar);
     const panel = screen.getByRole("dialog", { name: "Quick actions" });
     expect(within(panel).getByText("Owner · Atelier Lumière")).toBeTruthy();
@@ -258,7 +259,9 @@ describe("notifications (KO-011)", () => {
     const arrived = note("TK-120", true, "TK-120 is ready to review");
     const bell = notifications({ arrived, onArrivedDone: vi.fn() });
     const { onWindowsChange } = renderShell({ account: account(), notifications: bell });
-    const banner = screen.getByRole("status");
+    // Said through the shell's live region, which was on the page before it came (KO-025).
+    expect(screen.getByRole("status").textContent).toContain("TK-120 is ready to review");
+    const banner = document.querySelector<HTMLElement>(".ko-shell-banner") as HTMLElement;
     expect(within(banner).getByText("TK-120 is ready to review")).toBeTruthy();
     fireEvent.click(within(banner).getByRole("button", { name: "Open" }));
     expect(bell.onRead).toHaveBeenCalledWith(arrived);
@@ -272,7 +275,7 @@ describe("notifications (KO-011)", () => {
   it("names the banner's button after the notification, and draws what happened on the app's tile", () => {
     const arrived = { ...note("TK-120", true), icon: "warning", action: "Review" };
     renderShell({ account: account(), notifications: notifications({ arrived }) });
-    const banner = screen.getByRole("status");
+    const banner = document.querySelector<HTMLElement>(".ko-shell-banner") as HTMLElement;
     expect(within(banner).getByRole("button", { name: "Review" })).toBeTruthy();
     expect(banner.querySelector(".ko-icon")?.textContent).toBe("warning");
     expect(banner.className).not.toContain("is-over-window");

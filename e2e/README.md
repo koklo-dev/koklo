@@ -27,5 +27,14 @@ pnpm e2e:screens                  # all boards; `pnpm e2e:screens FinBarres` for
 pnpm --filter @koklo/e2e test     # consistency of docs/screens/index.json and the comparison rules (no browser)
 ```
 
+The `a11y` project (KO-025) runs on the same build: `a11y/axe.spec.ts` audits every board state of `index.json` with
+axe (WCAG 2.2 A and AA, best practices) and fails on a serious or critical violation; `a11y/keyboard.spec.ts` uses
+the desktop with the keyboard alone (open Idea, write, close, back on its tile; Tab order; Skip to content; ⌘K, ⌘J,
+Escape; Ctrl+` between windows; the dock back on focus in full screen; the focus ring in light and dark).
+
+```sh
+pnpm --filter @koklo/e2e exec playwright test --project a11y
+```
+
 The report (`screens-report/index.html`) shows reference, actual and overlay side by side with each region's share of
 differing pixels. See `docs/screens/README.md` for `index.json`, tolerances and exporting captures.

@@ -96,16 +96,14 @@ export function QuickActions({
       className="ko-shell-quick"
       anchor={anchor}
       trigger={
-        <button
-          ref={trigger}
-          type="button"
-          className="ko-shell-avatar-button"
-          aria-label={
-            account.doNotDisturb
+        <button ref={trigger} type="button" className="ko-shell-avatar-button">
+          {/* Named by hidden text, not aria-label: the initials drawn are a picture of the person, not a label to
+              repeat in the name (axe label-content-name-mismatch, KO-025). */}
+          <span className="ko-visually-hidden">
+            {account.doNotDisturb
               ? m["shell.account.buttonQuiet"]({ name: account.name })
-              : m["shell.account.button"]({ name: account.name })
-          }
-        >
+              : m["shell.account.button"]({ name: account.name })}
+          </span>
           <Avatar account={account} size="sm" />
           {account.doNotDisturb ? (
             <span aria-hidden="true" className="ko-shell-avatar__moon">

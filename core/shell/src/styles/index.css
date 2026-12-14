@@ -49,6 +49,47 @@
   cursor: pointer;
 }
 
+/*
+ * Keyboard (KO-025): one visible focus ring on every control of the desktop, in light and dark mode. It shows only
+ * for keyboard focus (:focus-visible), so screens reached with the pointer look as on the boards. Specific rules
+ * below (lights, menus, fields) refine it.
+ */
+:where(.ko-shell) :where(button, a[href], [tabindex="0"], summary):focus-visible {
+  outline: 2px solid var(--ko-ring);
+  outline-offset: 2px;
+}
+
+/* Focus targets that are not controls: the desktop and a window take focus to lead the next Tab inside them. */
+.ko-shell-desktop:focus,
+.ko-shell-window:focus,
+.ko-shell-koklo:focus {
+  outline: none;
+}
+
+/* "Skip to content": the first stop of Tab, shown only while it has focus. */
+.ko-shell-skip {
+  position: absolute;
+  z-index: 80;
+  inset-block-start: 12px;
+  inset-inline-start: 12px;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--ko-raised);
+  color: var(--ko-text);
+  font-weight: 600;
+  box-shadow: var(--ko-shell-panel-shadow);
+}
+
+.ko-shell-skip:not(:focus) {
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* Tiles. A module colour outside the app colours gets a lighter mix of itself at the top. */
 .ko-shell-tile {
   --ko-tile-from: color-mix(in srgb, var(--ko-tile-to) 72%, #ffffff);
@@ -567,45 +608,67 @@ button.ko-shell-crumb:hover {
   font-weight: var(--ko-weight-semibold);
 }
 
+/*
+ * The lights are drawn 14 px wide, 8 px apart (14 px before Koklo's), as on the boards. Each button is a 24 px target
+ * that touches the next one without overlapping it (WCAG 2.5.8, KO-025), its light drawn inside at the board's place:
+ * the negative margins keep the row the size the boards draw.
+ */
 .ko-shell-window__lights {
-  margin: 0;
+  margin: -5px;
   padding: 0;
   border: 0;
   min-inline-size: 0;
   display: flex;
   align-items: center;
-  gap: var(--ko-space-2);
 }
 
 .ko-shell-light {
-  inline-size: 14px;
-  block-size: 14px;
+  --ko-shell-light-at: 5px;
+  position: relative;
+  inline-size: 24px;
+  block-size: 24px;
   padding: 0;
   border: 0;
-  border-radius: 7px;
+  background: none;
 }
 
-.ko-shell-light:focus-visible {
+.ko-shell-light::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 5px;
+  inset-inline-start: var(--ko-shell-light-at);
+  inline-size: 14px;
+  block-size: 14px;
+  border-radius: 7px;
+  background: var(--ko-shell-light);
+}
+
+.ko-shell-window .ko-shell-light:focus-visible {
+  outline: none;
+}
+
+.ko-shell-light:focus-visible::before {
   outline: 2px solid var(--ko-ring);
   outline-offset: 2px;
 }
 
 .ko-shell-light--green {
-  background: #2fbf5b;
+  --ko-shell-light: #2fbf5b;
 }
 
 .ko-shell-light--yellow {
-  background: #f5b638;
+  --ko-shell-light: #f5b638;
+  --ko-shell-light-at: 3px;
 }
 
 .ko-shell-light--red {
-  background: #ef5350;
+  --ko-shell-light: #ef5350;
+  --ko-shell-light-at: 1px;
 }
 
 /* Koklo beside the window: the only purple light, set apart from the three others. */
 .ko-shell-light--koklo {
-  margin-inline-start: 6px;
-  background: var(--ko-koklo);
+  --ko-shell-light: var(--ko-koklo);
 }
 
 .ko-shell-window__body {

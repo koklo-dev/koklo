@@ -5,6 +5,7 @@ import { loadPlacements, placementsKey, savePlacements } from "./placement-stora
 import {
   clampFrame,
   closeWindow,
+  cycleWindows,
   defaultPlacement,
   focusWindow,
   formatWindows,
@@ -64,6 +65,21 @@ describe("open windows in the URL", () => {
     const state = { order: ["idea", "tickets"], focused: "tickets" };
     expect(frontWindow(state, {})).toBe("tickets");
     expect(frontWindow(state, { tickets: at(0, 0, { minimized: true }) })).toBe("idea");
+  });
+
+  it("cycles the visible windows forward and backward, skipping minimized ones (KO-025)", () => {
+    const state = { order: ["idea", "tickets", "settings"], focused: "settings" };
+    const forward = cycleWindows(state, {});
+    expect(forward).toEqual({ order: ["tickets", "settings", "idea"], focused: "idea" });
+    expect(cycleWindows(forward, {}).focused).toBe("tickets");
+    expect(cycleWindows(state, {}, true)).toEqual({
+      order: ["settings", "idea", "tickets"],
+      focused: "tickets",
+    });
+    const minimized = { idea: at(0, 0, { minimized: true }) };
+    expect(cycleWindows(state, minimized).focused).toBe("tickets");
+    const alone = { order: ["idea"], focused: "idea" };
+    expect(cycleWindows(alone, {})).toBe(alone);
   });
 });
 

@@ -25,7 +25,10 @@ import { Button, Pagination, Table } from "@koklo/ui";
 - **Motion.** Every animation and transition stops under `prefers-reduced-motion` (`src/styles/motion.css`, checked by
   `test/styles.test.ts`).
 - **Accessibility.** Dialog, menu, tabs and segmented choice are built on Radix primitives (focus trap, roving focus,
-  Escape, focus return). Icon buttons require a label.
+  Escape, focus return). Menus are not modal, so nothing focusable is hidden from screen readers. Icon buttons
+  require a label. Every control shows the `--ko-ring` focus ring on keyboard focus, in light and dark mode.
+  `LiveAnnouncer` holds one polite live region for the app, `useAnnounce()` says a text through it, and
+  `StreamedText` shows an answer as it streams and says it once, whole, when complete (KO-025).
 
 ## Components
 

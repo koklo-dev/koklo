@@ -10,18 +10,15 @@ import {
   sideBySide,
   writePng,
 } from "./compare.ts";
-import { DEMO_STATES } from "./demo-states.ts";
+import { openBoardState } from "./demo-states.ts";
 import {
-  BOARD_NOW,
   type BoardEntry,
   loadIndex,
-  POINTER_PARK,
   REPORT_DIR as REPORT,
   type Rect,
   type Region,
   referencePath,
   type Variant,
-  viewportOf,
 } from "./screens-index.ts";
 
 /**
@@ -45,21 +42,7 @@ interface Outcome {
 }
 
 async function capture(page: Page, entry: BoardEntry, variant: Variant): Promise<PNG> {
-  const state = DEMO_STATES[entry.demoState ?? ""];
-  if (!state) throw new Error(`Unknown demo state ${entry.demoState}`);
-  await page.setViewportSize(viewportOf(entry, variant));
-  await page.emulateMedia({
-    colorScheme: variant === "dark" ? "dark" : "light",
-    reducedMotion: "reduce",
-  });
-  await page.clock.setFixedTime(BOARD_NOW);
-  await page.mouse.move(POINTER_PARK.x, POINTER_PARK.y);
-  await page.goto(state.path);
-  await page.getByRole("navigation", { name: "Dock" }).waitFor();
-  await page.evaluate(() => document.fonts.ready);
-  await state.steps?.(page);
-  // Nothing should still be moving: transitions are short and reduced motion is on.
-  await page.waitForTimeout(400);
+  await openBoardState(page, entry, variant);
   return PNG.sync.read(await page.screenshot({ animations: "disabled", caret: "hide" }));
 }
 
