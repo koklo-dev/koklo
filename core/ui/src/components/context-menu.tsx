@@ -21,7 +21,9 @@ export interface ContextMenuProps {
  */
 export function ContextMenu({ children, entries, label, container, className }: ContextMenuProps) {
   return (
-    <RadixContextMenu.Root>
+    // Not modal: Radix would hide the rest of the page with aria-hidden while it stays focusable (axe
+    // aria-hidden-focus, KO-025). Arrow keys, Escape and focus return work the same.
+    <RadixContextMenu.Root modal={false}>
       <RadixContextMenu.Trigger asChild>{children}</RadixContextMenu.Trigger>
       <RadixContextMenu.Portal container={container}>
         {/* Its corner right at the pointer, as on the boards (FinMenuBureau). */}

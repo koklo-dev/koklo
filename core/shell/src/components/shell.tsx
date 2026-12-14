@@ -1,11 +1,12 @@
 import { type AnyModule, type Translate, textDirection } from "@koklo/kit";
-import { cx, FormatProvider } from "@koklo/ui";
+import { cx, FormatProvider, LiveAnnouncer } from "@koklo/ui";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useBarReveal } from "../hooks/use-bar-reveal.ts";
 import { useDesktopWindows } from "../hooks/use-desktop-windows.ts";
+import { contentOf, useKeyboardFocus } from "../hooks/use-keyboard-focus.ts";
 import { useViewport } from "../hooks/use-viewport.ts";
 import { shellMessagesFor } from "../i18n.ts";
-import { ShellContext, type ShellInternals } from "../shell-context.tsx";
+import { ShellContext, type ShellInternals, useShellInternals } from "../shell-context.tsx";
 import { startPath } from "../state/app-routes.ts";
 import { pendingStep } from "../state/coming-up.ts";
 import { desktopCatalog } from "../state/desktop-catalog.ts";
@@ -102,6 +103,7 @@ function useShellState(props: ShellProps) {
   const [panel, setPanel] = useState<string | null>(null);
   const [layer, setLayer] = useState<HTMLElement | null>(null);
   const [paths, setPaths] = useState<Readonly<Record<string, string>>>({});
+  const focus = useKeyboardFocus(layer);
   const front = windows.front ? catalog.find(windows.front) : undefined;
   const fullScreen = front ? windows.placement(front.key).fullScreen : false;
   /** An app in front empties the desktop behind it, as on the boards (FinBarres). */
@@ -131,9 +133,13 @@ function useShellState(props: ShellProps) {
       props.settingsApp && catalog.find(props.settingsApp) ? props.settingsApp : undefined,
     openApp: (key, path) => {
       if (path !== undefined && catalog.find(key)) navigate(key, path);
+      if (catalog.find(key)) focus.opening(key);
       windows.open(key);
     },
-    closeApp: windows.close,
+    closeApp: (key) => {
+      focus.leaving(key);
+      windows.close(key);
+    },
     comingUp: (entry) => pendingStep(entry.module, props.happened),
     showDesktop: windows.showDesktop,
     panel,
@@ -142,6 +148,7 @@ function useShellState(props: ShellProps) {
   };
   return {
     internals,
+    focus,
     windows,
     front,
     fullScreen,
@@ -158,7 +165,7 @@ function useShellState(props: ShellProps) {
 type ShellState = ReturnType<typeof useShellState>;
 
 function Windows({ state }: { state: ShellState }) {
-  const { internals, windows, viewport, pathOf, navigate } = state;
+  const { internals, windows, viewport, pathOf, navigate, focus } = state;
   return windows.state.order.map((key, index) => {
     const entry = internals.catalog.find(key);
     const placement = windows.placement(key);
@@ -173,8 +180,11 @@ function Windows({ state }: { state: ShellState }) {
         path={pathOf(key)}
         viewport={viewport}
         onFocus={() => windows.focus(key)}
-        onClose={() => windows.close(key)}
-        onMinimize={() => windows.minimize(key)}
+        onClose={() => internals.closeApp(key)}
+        onMinimize={() => {
+          focus.leaving(key);
+          windows.minimize(key);
+        }}
         onToggleFullScreen={() => windows.toggleFullScreen(key)}
         kokloOpen={internals.panel === "koklo"}
         onKoklo={() =>
@@ -225,14 +235,30 @@ function TopBarEnd({ state, props }: { state: ShellState; props: ShellProps }) {
   );
 }
 
-/** ⌘K (Ctrl+K) opens search, ⌘J (Ctrl+J) Koklo, ⌘, (Ctrl+,) Settings, wherever focus is. */
-function useShortcuts(internals: ShellInternals) {
-  const latest = useRef(internals);
-  latest.current = internals;
+/**
+ * ⌘K (Ctrl+K) opens search, ⌘J (Ctrl+J) Koklo, ⌘, (Ctrl+,) Settings, wherever focus is. Ctrl+` brings the next window
+ * to the front (Ctrl+Shift+` the previous one) and Escape closes Koklo's panel (KO-025); the other panels close on
+ * Escape themselves.
+ */
+function useShortcuts(state: ShellState) {
+  const latest = useRef(state);
+  latest.current = state;
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      const { internals, windows, focus } = latest.current;
+      const { openPanel, closePanel, openApp, settingsApp, panel } = internals;
+      if (event.key === "Escape" && panel === "koklo" && !event.defaultPrevented) {
+        closePanel();
+        return;
+      }
+      // Ctrl on every platform: ⌘` belongs to macOS, which cycles the browser's own windows with it.
+      if (event.ctrlKey && !event.metaKey && !event.altKey && event.code === "Backquote") {
+        event.preventDefault();
+        const front = windows.cycle(event.shiftKey);
+        if (front) focus.focusWindow(front);
+        return;
+      }
       if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
-      const { openPanel, closePanel, openApp, settingsApp } = latest.current;
       if (event.key.toLowerCase() === "k") {
         event.preventDefault();
         openPanel("search");
@@ -250,13 +276,9 @@ function useShortcuts(internals: ShellInternals) {
   }, []);
 }
 
-function Bars({ state, props }: { state: ShellState; props: ShellProps }) {
-  const { internals, windows, front, reveal, pathOf, navigate } = state;
-  const { catalog, panel } = internals;
-  const settings = props.settingsApp ? catalog.find(props.settingsApp) : undefined;
-  const others = windows.state.order
-    .map((key) => catalog.find(key))
-    .filter((entry) => entry && entry.page !== "journey" && entry !== settings);
+/** The top bar and the left bar: first in the Tab order, before the desktop and the windows (KO-025). */
+function TopBars({ state, props }: { state: ShellState; props: ShellProps }) {
+  const { internals, front, reveal, pathOf, navigate } = state;
   return (
     <>
       <TopBar
@@ -277,21 +299,47 @@ function Bars({ state, props }: { state: ShellState; props: ShellProps }) {
           onNavigate={(path) => navigate(front.key, path)}
         />
       ) : null}
-      <Dock
-        shown={reveal.shown("bottom")}
-        handlers={reveal.handlers("bottom")}
-        open={windows.state.order}
-        others={others.filter((entry) => entry !== undefined)}
-        settings={settings}
-        kokloOpen={panel === "koklo"}
-        onKoklo={() => (panel === "koklo" ? internals.closePanel() : internals.openPanel("koklo"))}
-        onDesktop={() => {
-          internals.closePanel();
-          internals.showDesktop();
-        }}
-        onApp={internals.openApp}
-      />
     </>
+  );
+}
+
+/** The dock: last in the Tab order, after the desktop and the windows (KO-025). */
+function ShellDock({ state, props }: { state: ShellState; props: ShellProps }) {
+  const { internals, windows, reveal } = state;
+  const { catalog, panel } = internals;
+  const settings = props.settingsApp ? catalog.find(props.settingsApp) : undefined;
+  const others = windows.state.order
+    .map((key) => catalog.find(key))
+    .filter((entry) => entry && entry.page !== "journey" && entry !== settings);
+  return (
+    <Dock
+      shown={reveal.shown("bottom")}
+      handlers={reveal.handlers("bottom")}
+      open={windows.state.order}
+      others={others.filter((entry) => entry !== undefined)}
+      settings={settings}
+      kokloOpen={panel === "koklo"}
+      onKoklo={() => (panel === "koklo" ? internals.closePanel() : internals.openPanel("koklo"))}
+      onDesktop={() => {
+        internals.closePanel();
+        internals.showDesktop();
+      }}
+      onApp={internals.openApp}
+    />
+  );
+}
+
+/** "Skip to content": the first Tab stop, straight to the window in front, else to the desktop (KO-025). */
+function SkipToContent({ layer }: { layer: HTMLElement | null }) {
+  const { m } = useShellInternals();
+  return (
+    <button
+      type="button"
+      className="ko-shell-skip"
+      onClick={() => contentOf(layer)?.focus({ preventScroll: true })}
+    >
+      {m["shell.skipToContent"]()}
+    </button>
   );
 }
 
@@ -303,7 +351,7 @@ export function Shell(props: ShellProps) {
   const [hintSeen, setHintSeen] = useState(() => readFlag(state.storage, hintKey));
   const { internals } = state;
   const { panel } = internals;
-  useShortcuts(internals);
+  useShortcuts(state);
   const quiet = props.account?.doNotDisturb ?? false;
   return (
     <ShellContext.Provider value={internals}>
@@ -317,43 +365,49 @@ export function Shell(props: ShellProps) {
           data-theme={props.theme ?? "system"}
           dir={internals.direction}
         >
-          <DesktopPages
-            current={page}
-            onPage={setPage}
-            client={props.account?.kind === "client"}
-            covered={state.windowShown}
-            menu={props.desktopMenu}
-          />
-          <Windows state={state} />
-          <Bars state={state} props={props} />
-          {panel === "koklo" ? (
-            <KokloPanel onClose={internals.closePanel}>{props.koklo}</KokloPanel>
-          ) : null}
-          {state.fullScreen && !state.reveal.shown("bottom") && panel !== "koklo" ? (
-            <KokloBubble onOpen={() => internals.openPanel("koklo")} />
-          ) : null}
-          {state.fullScreen && !hintSeen ? (
-            <FullScreenHint
-              onDismiss={() => {
-                writeFlag(state.storage, hintKey);
-                setHintSeen(true);
-              }}
+          <LiveAnnouncer>
+            <SkipToContent layer={internals.layer} />
+            <TopBars state={state} props={props} />
+            <DesktopPages
+              current={page}
+              onPage={setPage}
+              client={props.account?.kind === "client"}
+              covered={state.windowShown}
+              menu={props.desktopMenu}
             />
-          ) : null}
-          {props.notifications && !quiet ? (
-            <NotificationBanner
-              notifications={props.notifications}
-              overWindow={state.windowShown}
+            <Windows state={state} />
+            <ShellDock state={state} props={props} />
+            {panel === "koklo" ? (
+              <KokloPanel onClose={internals.closePanel}>{props.koklo}</KokloPanel>
+            ) : null}
+            {state.fullScreen && !state.reveal.shown("bottom") && panel !== "koklo" ? (
+              <KokloBubble onOpen={() => internals.openPanel("koklo")} />
+            ) : null}
+            {state.fullScreen && !hintSeen ? (
+              <FullScreenHint
+                onDismiss={() => {
+                  writeFlag(state.storage, hintKey);
+                  setHintSeen(true);
+                }}
+              />
+            ) : null}
+            {props.notifications && !quiet ? (
+              <NotificationBanner
+                notifications={props.notifications}
+                overWindow={state.windowShown}
+              />
+            ) : null}
+            <SearchPalette
+              open={panel === "search"}
+              onOpenChange={(open) =>
+                open ? internals.openPanel("search") : internals.closePanel()
+              }
+              search={props.search}
+              scope={props.searchScope}
+              onAskKoklo={() => internals.openPanel("koklo")}
             />
-          ) : null}
-          <SearchPalette
-            open={panel === "search"}
-            onOpenChange={(open) => (open ? internals.openPanel("search") : internals.closePanel())}
-            search={props.search}
-            scope={props.searchScope}
-            onAskKoklo={() => internals.openPanel("koklo")}
-          />
-          {props.children}
+            {props.children}
+          </LiveAnnouncer>
         </div>
       </FormatProvider>
     </ShellContext.Provider>

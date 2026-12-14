@@ -51,6 +51,12 @@ import { Shell } from "@koklo/shell";
 - **Coming up** (KO-012, FinIdeeAppAVenir). No padlocks: an app whose module declares `availableWhen` opens, until
   its steps' events have happened (`happened`, given by the host), on a shared screen that says what it will be for,
   what is needed first, and opens the app that unlocks it. Its left bar shows the stage ("Après l’idée") and Home.
+- **Keyboard and screen readers** (KO-025). Tab goes "Skip to content" → top bar → left bar → desktop or windows →
+  dock. A window that opens takes focus; when it closes or goes to the dock, focus goes back to the tile or dock
+  button that opened it (else the window now in front, else the desktop). ⌘K search, ⌘J Koklo, ⌘, Settings,
+  Ctrl+` the next window (Ctrl+Shift+` the previous one; ⌘` belongs to macOS), Escape closes the panel on top.
+  Banners are said through one polite live region (`LiveAnnouncer`of`@koklo/ui`); Koklo's streamed answers use
+  `StreamedText`, said once complete. Every control shows the focus ring (`--ko-ring`) on keyboard focus only.
 - **Screens.** A route's or widget's file exports its component as `default`; it gets `AppWindowProps` or
   `WidgetProps`, and `useShell()` opens apps and panels.
 

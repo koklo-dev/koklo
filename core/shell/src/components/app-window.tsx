@@ -150,6 +150,8 @@ export function AppWindow(props: AppWindowFrameProps) {
     <section
       aria-label={t(entry.app.title)}
       data-app={entry.key}
+      // Focused when it opens, so the next Tab is inside it (KO-025).
+      tabIndex={-1}
       className={cx(
         "ko-shell-window",
         props.focused && "is-focused",

@@ -626,7 +626,7 @@ cannot be shown to both.
 
 ### KO-025 · Make the desktop usable with the keyboard and a screen reader
 
-**Module** `core/ui`, `core/shell`, `e2e/` · **Size** M · **Status** To do · **Depends on** KO-009, KO-010
+**Module** `core/ui`, `core/shell`, `e2e/` · **Size** M · **Status** In review · **Depends on** KO-009, KO-010
 
 **Why**: accessibility added at the end costs a rewrite of every component; built into the base components, every
 app, community apps included, gets it for free. It is also required by many public and large clients (WCAG 2.2 AA).

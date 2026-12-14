@@ -45,6 +45,18 @@ export default defineConfig({
         launchOptions: { args: [...CAPTURE_BROWSER_ARGS] },
       },
     },
+    {
+      // Keyboard and screen readers (KO-025): axe on every board state, and the desktop by keyboard alone, on the
+      // demo desktop of the screens build.
+      name: "a11y",
+      testDir: "a11y",
+      use: {
+        baseURL: `http://localhost:${screensPort}`,
+        locale: "fr-FR",
+        timezoneId: "Africa/Lome",
+        reducedMotion: "reduce",
+      },
+    },
   ],
   webServer: [
     {

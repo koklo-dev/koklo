@@ -1,5 +1,5 @@
-import { Button, cx, Icon, Popover, useFormat } from "@koklo/ui";
-import { useEffect } from "react";
+import { Button, cx, Icon, Popover, useAnnounce, useFormat } from "@koklo/ui";
+import { useEffect, useRef } from "react";
 import { useIslandAnchor } from "../hooks/use-island-anchor.ts";
 import { useShellInternals } from "../shell-context.tsx";
 import { formatHour, formatWhen } from "../state/people.ts";
@@ -148,8 +148,16 @@ export function NotificationBanner({
   overWindow: boolean;
 }) {
   const { m, openApp } = useShellInternals();
+  const announce = useAnnounce();
   const item = notifications.arrived;
   const done = notifications.onArrivedDone;
+  // Said through the shell's live region, on the page before the banner comes (KO-025).
+  const said = useRef<string | null>(null);
+  useEffect(() => {
+    if (!item || said.current === item.id) return;
+    said.current = item.id;
+    announce([item.title, item.detail].filter(Boolean).join(". "));
+  }, [item, announce]);
   useEffect(() => {
     if (!item || !done) return;
     const timer = setTimeout(done, BANNER_DURATION);
@@ -157,11 +165,7 @@ export function NotificationBanner({
   }, [item, done]);
   if (!item) return null;
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      className={cx("ko-shell-banner", overWindow && "is-over-window")}
-    >
+    <div className={cx("ko-shell-banner", overWindow && "is-over-window")}>
       <NotificationTile item={item} size={36} />
       <span className="ko-shell-banner__text">
         <span className="ko-shell-banner__title">{item.title}</span>

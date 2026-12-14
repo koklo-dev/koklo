@@ -254,6 +254,8 @@
   "web.devShell.versions.current": "v0.1.0",
   "web.devShell.versions.later": "Later",
   "web.devShell.screen.empty": "This demo screen is waiting for its module's content.",
+  "web.devShell.idea.label": "Your idea",
+  "web.devShell.idea.placeholder": "In a few words: who it is for and what it changes for them.",
   "web.devShell.widget.progress": "Booking portal · v0.1.0",
   "web.devShell.widget.progressValue": "9 of 14 tickets done",
   "web.devShell.widget.progressLead": "Sprint 2 of 2, until February 24.",

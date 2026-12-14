@@ -313,9 +313,9 @@ describe("full screen: first time", () => {
     const storage = fullScreenStorage();
     storage.setItem("koklo.shell.fullScreenHint.awa", "0");
     renderShell({ windows: { w: "idea" }, storage });
-    expect(screen.getByRole("status").textContent).toContain("Move the pointer to an edge");
+    expect(screen.getByText(/Move the pointer to an edge/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Got it" }));
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByText(/Move the pointer to an edge/)).toBeNull();
     expect(storage.getItem("koklo.shell.fullScreenHint.awa")).toBe("1");
   });
 
@@ -363,5 +363,72 @@ describe("reload (KO-010)", () => {
     });
     renderShell({ windows: { w: "idea" }, storage, personId: "moussa" });
     expect(screen.getByRole("region", { name: "Idea" }).style.transform).not.toContain("444px");
+  });
+});
+
+describe("keyboard and screen readers (KO-025)", () => {
+  const ideaTile = () => within(page("journey")).getByRole("button", { name: "Idea" });
+  const windowOf = (name: string) => screen.getByRole("region", { name });
+
+  it("orders Tab from Skip to content and the top bar, to the desktop, to the dock", () => {
+    renderShell();
+    const skip = screen.getByRole("button", { name: "Skip to content" });
+    const home = screen.getByRole("button", { name: "Koklo, back to the desktop" });
+    const desktop = screen.getByRole("main", { name: "Desktop" });
+    const following = (a: Element, b: Element) =>
+      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(following(skip, home)).toBe(true);
+    expect(following(home, desktop)).toBe(true);
+    expect(following(desktop, dock())).toBe(true);
+    fireEvent.click(skip);
+    expect(document.activeElement).toBe(desktop);
+  });
+
+  it("focuses a window when it opens, and the tile that opened it when it closes", () => {
+    const { rerenderShell } = renderShell();
+    ideaTile().focus();
+    fireEvent.click(ideaTile());
+    rerenderShell();
+    expect(document.activeElement).toBe(windowOf("Idea"));
+    fireEvent.click(within(windowOf("Idea")).getByRole("button", { name: "Close" }));
+    rerenderShell();
+    expect(screen.queryByRole("region", { name: "Idea" })).toBeNull();
+    expect(document.activeElement).toBe(ideaTile());
+  });
+
+  it("gives focus back to the dock button when a window goes to the dock", () => {
+    const { rerenderShell } = renderShell();
+    const button = within(dock()).getByRole("button", { name: "Tickets" });
+    button.focus();
+    fireEvent.click(button);
+    rerenderShell();
+    expect(document.activeElement).toBe(windowOf("Tickets"));
+    fireEvent.click(
+      within(windowOf("Tickets")).getByRole("button", { name: "Minimize to the dock" }),
+    );
+    rerenderShell();
+    expect(document.activeElement).toBe(button);
+  });
+
+  it("cycles the windows with Ctrl+`, focusing the one that comes to the front", () => {
+    const { onWindowsChange, rerenderShell } = renderShell({ windows: { w: "idea,tickets" } });
+    fireEvent.keyDown(document, { key: "`", code: "Backquote", ctrlKey: true });
+    expect(onWindowsChange).toHaveBeenLastCalledWith({ w: "tickets,idea", f: "idea" });
+    rerenderShell();
+    expect(document.activeElement).toBe(windowOf("Idea"));
+    fireEvent.keyDown(document, { key: "`", code: "Backquote", ctrlKey: true, shiftKey: true });
+    expect(onWindowsChange).toHaveBeenLastCalledWith({ w: "idea,tickets", f: "tickets" });
+  });
+
+  it("moves focus into Koklo's panel, and Escape closes it with focus back on the dock", () => {
+    renderShell();
+    const koklo = within(dock()).getByRole("button", { name: "Koklo" });
+    koklo.focus();
+    fireEvent.click(koklo);
+    const panel = screen.getByRole("complementary", { name: "Koklo" });
+    expect(document.activeElement).toBe(panel);
+    fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
+    expect(screen.queryByRole("complementary", { name: "Koklo" })).toBeNull();
+    expect(document.activeElement).toBe(koklo);
   });
 });

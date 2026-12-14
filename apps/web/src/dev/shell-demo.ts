@@ -15,6 +15,8 @@ import type { WebMessageKey } from "../lib/i18n.tsx";
  */
 const screen = () =>
   import("./shell-demo-screens.tsx").then((file) => ({ default: file.DemoScreen }));
+const ideaScreen = () =>
+  import("./shell-demo-screens.tsx").then((file) => ({ default: file.IdeaScreen }));
 
 function demoModule(
   id: string,
@@ -27,7 +29,10 @@ function demoModule(
     folder,
     comingUp,
     event,
+    load = screen,
   }: {
+    /** The screen of every route; the generic demo screen by default. */
+    load?: typeof screen;
     sidebar?: SidebarItem[];
     folder?: string[];
     /** The journey step the module marks, `module.pastTense`. */
@@ -51,8 +56,8 @@ function demoModule(
         icon,
         permission: `${id}.read`,
         routes: [
-          { path: "/", load: screen },
-          { path: "/$version", load: screen },
+          { path: "/", load },
+          { path: "/$version", load },
         ],
         sidebar,
         desktop,
@@ -139,6 +144,7 @@ const versions: AnyModule = {
 export const demoModules: readonly AnyModule[] = [
   demoModule("idea", "web.devShell.app.idea", "lightbulb", "#f59e0b", journey(1), {
     event: "idea.published",
+    load: ideaScreen,
   }),
   // Framing is the folder of deliverables: its tile shows their colours (FinBureauCadrage).
   demoModule("framing", "web.devShell.app.framing", "folder", "#334155", journey(2), {

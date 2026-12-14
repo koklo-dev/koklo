@@ -1,5 +1,11 @@
 import type { Page } from "@playwright/test";
-import { POINTER_PARK } from "./screens-index.ts";
+import {
+  BOARD_NOW,
+  type BoardEntry,
+  POINTER_PARK,
+  type Variant,
+  viewportOf,
+} from "./screens-index.ts";
 
 /**
  * The demo states of the boards (KO-014): how to open each built screen as its board shows it. They run on
@@ -98,7 +104,7 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
     path: "/dev/shell?toast=1",
     steps: async (page) => {
       await openVersions(page);
-      await page.getByRole("status").filter({ hasText: /\S/ }).first().waitFor();
+      await page.getByRole("button", { name: "Fermer la notification" }).waitFor();
     },
   },
   "desktop-menu": {
@@ -126,3 +132,29 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
     },
   },
 };
+
+/**
+ * Opens a board's screen in its demo state, at the board's size, time and colour scheme, and waits until nothing moves.
+ * The comparison captures it (screens.spec.ts); the accessibility check audits it (a11y/axe.spec.ts, KO-025).
+ */
+export async function openBoardState(
+  page: Page,
+  entry: BoardEntry,
+  variant: Variant,
+): Promise<void> {
+  const state = DEMO_STATES[entry.demoState ?? ""];
+  if (!state) throw new Error(`Unknown demo state ${entry.demoState}`);
+  await page.setViewportSize(viewportOf(entry, variant));
+  await page.emulateMedia({
+    colorScheme: variant === "dark" ? "dark" : "light",
+    reducedMotion: "reduce",
+  });
+  await page.clock.setFixedTime(BOARD_NOW);
+  await page.mouse.move(POINTER_PARK.x, POINTER_PARK.y);
+  await page.goto(state.path);
+  await dock(page).waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  await state.steps?.(page);
+  // Nothing should still be moving: transitions are short and reduced motion is on.
+  await page.waitForTimeout(400);
+}

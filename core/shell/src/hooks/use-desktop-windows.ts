@@ -6,6 +6,7 @@ import {
 } from "../state/placement-storage.ts";
 import {
   closeWindow,
+  cycleWindows,
   type Frame,
   focusWindow,
   formatWindows,
@@ -88,6 +89,12 @@ export function useDesktopWindows(options: DesktopWindowsOptions) {
     minimize(key: string) {
       change(key, { minimized: true });
       commit({ order: state.order, focused: visibleAfter(key) });
+    },
+    /** Brings the next visible window to the front (the previous one backward); returns the window in front. */
+    cycle(backward = false): string | undefined {
+      const next = cycleWindows(state, placements, backward);
+      if (next !== state) commit(next);
+      return frontWindow(next, placements);
     },
     toggleFullScreen(key: string) {
       change(key, { fullScreen: !placement(key).fullScreen });

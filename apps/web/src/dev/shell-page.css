@@ -19,3 +19,29 @@
   margin: var(--ko-space-2) 0 0;
   color: var(--ko-muted);
 }
+
+.dev-shell__idea {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 32px 40px;
+}
+
+.dev-shell__idea-label {
+  font-weight: 600;
+}
+
+.dev-shell__idea-text {
+  padding: 12px 14px;
+  border: 1px solid var(--ko-border-strong);
+  border-radius: 12px;
+  background: var(--ko-raised);
+  color: var(--ko-text);
+  font: inherit;
+  resize: vertical;
+}
+
+.dev-shell__idea-text:focus-visible {
+  outline: 2px solid var(--ko-ring);
+  outline-offset: 1px;
+}
