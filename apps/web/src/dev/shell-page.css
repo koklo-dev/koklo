@@ -1,0 +1,21 @@
+/* Demo content of /dev/shell (development only). */
+.dev-shell__screen {
+  display: grid;
+  place-items: center;
+  block-size: 100%;
+  padding: 32px 40px;
+  box-sizing: border-box;
+}
+
+.dev-shell__big {
+  display: block;
+  font-size: var(--ko-text-display);
+  font-weight: var(--ko-weight-semibold);
+  letter-spacing: var(--ko-tracking-heading);
+  line-height: var(--ko-leading-tight);
+}
+
+.dev-shell__lead {
+  margin: var(--ko-space-2) 0 0;
+  color: var(--ko-muted);
+}

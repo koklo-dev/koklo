@@ -83,6 +83,25 @@ export const rememberIdea = defineSubscription({
 - Every text goes in `messages/fr.json` and `messages/en.json` (see below); the key-parity test fails if one is
   missing, and a text written in JSX in `src/ui/` fails CI with its file and line.
 
+**On the desktop.** The shell (`@koklo/shell`) reads the manifest: nothing to register anywhere else. Once the
+module is enabled, its tile appears on the page `desktop.page` names (`journey`: page 1 and the dock, in `order`;
+`more`: page 2, the default), and its widgets fill the desktop's slots (`journey` page by default).
+
+```ts
+defineApp({
+  id: "notes",
+  title: "notes.app.title",
+  icon: "sticky_note_2",
+  permission: "notes.read",
+  routes: [{ path: "/", load: () => import("./ui/app/notes-screen.tsx") }],
+  sidebar: [{ id: "all", label: "notes.sidebar.all", icon: "list", route: "/" }],
+  desktop: { page: "more" },
+});
+```
+
+A route's file exports its screen as `default`; it receives `AppWindowProps` (`path`, `params`, `navigate`) and can
+call `useShell()` to open another app's window. The `sidebar` entries become the floating left bar of the window.
+
 ## 4. Write the texts
 
 Koklo speaks French and English from v0.1.0, in the person's language ([ADR 0007](../adr/0007-languages-and-time-zones.md)).

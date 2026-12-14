@@ -291,7 +291,7 @@ to another.
 
 ### KO-010 · Build the desktop: pages, dock, floating bars, windows
 
-**Module** `core/shell` · **Size** L · **Status** To do · **Depends on** KO-009
+**Module** `core/shell` · **Size** L · **Status** In review · **Depends on** KO-009
 
 **Screens**: `FinBarres`, `FinPleinEcran`, `FinPleinEcranDock`, `FinPleinEcranKoklo`, `FinBureauCadrage`,
 `FinBureauPage2`, `FinBureauSombre`.

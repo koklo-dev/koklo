@@ -2,6 +2,8 @@ import "@fontsource/instrument-sans/400.css";
 import "@fontsource/instrument-sans/600.css";
 import "@fontsource/jetbrains-mono/400.css";
 import "@fontsource/jetbrains-mono/500.css";
+import "@koklo/ui/styles.css";
+import "@koklo/shell/styles.css";
 import "./styles.css";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -38,13 +40,21 @@ const desktopRoute = createRoute({
   component: Gate,
 });
 
-/** Every @koklo/ui component in light and dark mode (KO-009). Development only: absent from production builds. */
+/**
+ * Every @koklo/ui component in light and dark mode (KO-009) and the desktop fed by demo modules (KO-010).
+ * Development only: absent from production builds.
+ */
 const devRoutes = import.meta.env.DEV
   ? [
       createRoute({
         getParentRoute: () => rootRoute,
         path: "/dev/ui",
         component: lazyRouteComponent(() => import("./dev/ui-page.tsx"), "UiPage"),
+      }),
+      createRoute({
+        getParentRoute: () => rootRoute,
+        path: "/dev/shell",
+        component: lazyRouteComponent(() => import("./dev/shell-page.tsx"), "ShellPage"),
       }),
     ]
   : [];

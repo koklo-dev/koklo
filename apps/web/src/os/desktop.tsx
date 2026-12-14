@@ -1,217 +1,167 @@
 import type { Me } from "@koklo/contract";
+import { type Crumb, Shell, useShell, type WindowsParams } from "@koklo/shell";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { type ReactNode, useEffect } from "react";
-import { ConflictsApp } from "../apps/conflicts-app.tsx";
-import { FeaturesApp } from "../apps/features-app.tsx";
-import { ProjectSetupApp } from "../apps/project-setup-app.tsx";
-import { SettingsApp } from "../apps/settings-app.tsx";
+import { useCallback, useEffect, useMemo } from "react";
 import { orpc } from "../lib/api.ts";
 import { authClient } from "../lib/auth.ts";
 import { useProjectEvents } from "../lib/events.ts";
-import { useMessages, type WebMessageKey } from "../lib/i18n.tsx";
+import { useLocale, useMessages, useTranslate } from "../lib/i18n.tsx";
+import { DesktopContext, type DesktopContextValue } from "./desktop-context.tsx";
 import { SyncIndicator } from "./sync-indicator.tsx";
-import { Window } from "./window.tsx";
+import { accountModules, projectModules, settingsModule } from "./web-modules.ts";
+import NewProjectWindow from "./windows/new-project-window.tsx";
 
-type AppContext = {
-  projectId: string | undefined;
-  me: Me;
-  canManage: boolean;
-  openProject: (id: string) => void;
-};
+type Project = { id: string; name: string };
 
-/** Apps du bureau. Chaque app est un composant ; les autres livrables s'ajouteront ici, un par un. */
-const APPS: Record<
-  string,
-  {
-    title: WebMessageKey;
-    glyph: WebMessageKey;
-    dock: boolean;
-    needsProject: boolean;
-    render: (ctx: AppContext) => ReactNode;
-  }
-> = {
-  fonctionnel: {
-    title: "web.apps.features.title",
-    glyph: "web.apps.features.glyph",
-    dock: true,
-    needsProject: true,
-    render: ({ projectId }) => <FeaturesApp projectId={projectId as string} />,
-  },
-  synchro: {
-    title: "web.apps.sync.title",
-    glyph: "web.apps.sync.glyph",
-    dock: true,
-    needsProject: true,
-    render: ({ projectId }) => <ConflictsApp projectId={projectId as string} />,
-  },
-  settings: {
-    title: "web.apps.settings.title",
-    glyph: "web.apps.settings.glyph",
-    dock: true,
-    needsProject: false,
-    render: ({ me }) => <SettingsApp me={me} />,
-  },
-  projet: {
-    title: "web.apps.newProject.title",
-    glyph: "web.apps.newProject.glyph",
-    dock: false,
-    needsProject: false,
-    render: ({ canManage, openProject }) => (
-      <ProjectSetupApp canManage={canManage} onCreated={openProject} />
-    ),
-  },
-};
-type AppId = string;
-const isApp = (id: string): id is AppId => id in APPS;
-
-export function Desktop({ me }: { me: Me }) {
+function useBreadcrumb(me: Me, projects: Project[] | undefined, projectId: string | undefined) {
   const m = useMessages();
-  const appText = (id: AppId, part: "title" | "glyph") => {
-    const key = APPS[id]?.[part];
-    return key ? m[key]() : id;
-  };
-  const search = useSearch({ from: "/" });
   const navigate = useNavigate({ from: "/" });
-  const { data: projects } = useQuery(orpc.projects.list.queryOptions());
-  const projectId = search.p ?? projects?.[0]?.id;
-  useProjectEvents(projectId);
-
-  const open = (search.w ?? "").split(",").filter(isApp);
-  const focused = search.f && isApp(search.f) ? search.f : open.at(-1);
-  const setWindows = (next: AppId[], focus?: AppId) =>
-    navigate({
-      search: (prev) => ({ ...prev, w: next.length ? next.join(",") : undefined, f: focus }),
-    });
-  const launch = (id: AppId) => setWindows(open.includes(id) ? open : [...open, id], id);
-  const close = (id: AppId) => setWindows(open.filter((item) => item !== id));
   const queryClient = useQueryClient();
-  const organization = me.organizations.find((org) => org.id === me.activeOrganizationId);
-  const canManage = organization?.role === "owner" || organization?.role === "admin";
-  const context: AppContext = {
-    projectId,
-    me,
-    canManage,
-    openProject: (id) => navigate({ search: { p: id, w: "fonctionnel" } }),
-  };
   const switchOrganization = async (organizationId: string) => {
     await authClient.organization.setActive({ organizationId });
     await navigate({ search: {} });
     await queryClient.invalidateQueries();
   };
+  const organization = me.organizations.find((org) => org.id === me.activeOrganizationId);
+  const project = projects?.find((item) => item.id === projectId);
+  const crumbs: Crumb[] = [];
+  if (organization) {
+    crumbs.push({
+      id: "organization",
+      label: organization.name,
+      ariaLabel: m["web.desktop.organization"](),
+      options:
+        me.organizations.length > 1
+          ? me.organizations.map((org) => ({
+              id: org.id,
+              label: org.name,
+              selected: org.id === organization.id,
+              onSelect: () => void switchOrganization(org.id),
+            }))
+          : undefined,
+    });
+  }
+  if (project && projects) {
+    crumbs.push({
+      id: "project",
+      label: project.name,
+      ariaLabel: m["web.desktop.project"](),
+      options:
+        projects.length > 1
+          ? projects.map((item) => ({
+              id: item.id,
+              label: item.name,
+              selected: item.id === project.id,
+              onSelect: () => void navigate({ search: { p: item.id } }),
+            }))
+          : undefined,
+    });
+  }
+  return crumbs;
+}
 
+/** The end of the top bar until notifications and the avatar panel arrive (KO-011). */
+function TopBarEnd({ me, projectId }: { me: Me; projectId: string | undefined }) {
+  const { openApp } = useShell();
+  const onOpen = openApp;
+  return (
+    <>
+      {projectId ? (
+        <SyncIndicator projectId={projectId} onOpenConflicts={() => onOpen("sync")} />
+      ) : null}
+      <button
+        type="button"
+        className="button-quiet menubar-button"
+        onClick={() => onOpen("settings")}
+      >
+        {me.user.name}
+      </button>
+    </>
+  );
+}
+
+/** No project yet: the first screen creates one, as before the desktop existed. */
+function FirstProject({ onSettings }: { onSettings(): void }) {
+  const m = useMessages();
+  return (
+    <main className="setup">
+      <section className="card signin stack">
+        <h1>{m["web.desktop.firstProject"]()}</h1>
+        <NewProjectWindow />
+        <button type="button" className="link" onClick={onSettings}>
+          {m["web.desktop.openSettings"]()}
+        </button>
+      </section>
+    </main>
+  );
+}
+
+/** The apps on the desktop: project apps only once a project is open; New project only for owners and admins. */
+function useDesktopModules(projectId: string | undefined, canManage: boolean) {
+  const can = useCallback(
+    (permission: string) => permission !== "projects.create" || canManage,
+    [canManage],
+  );
+  const modules = useMemo(
+    () => (projectId ? [...projectModules, ...accountModules] : accountModules),
+    [projectId],
+  );
+  return { modules, can };
+}
+
+export function Desktop({ me }: { me: Me }) {
+  const locale = useLocale();
+  const translate = useTranslate();
+  const search = useSearch({ from: "/" });
+  const navigate = useNavigate({ from: "/" });
+  const { data: projects } = useQuery(orpc.projects.list.queryOptions());
+  const projectId = search.p ?? projects?.[0]?.id;
+  useProjectEvents(projectId);
+  const organization = me.organizations.find((org) => org.id === me.activeOrganizationId);
+  const canManage = organization?.role === "owner" || organization?.role === "admin";
+  const { modules, can } = useDesktopModules(projectId, canManage);
+  const breadcrumb = useBreadcrumb(me, projects, projectId);
+  const setWindows = (next: WindowsParams) =>
+    navigate({ search: (prev) => ({ ...prev, w: next.w, f: next.f }) });
+  const context: DesktopContextValue = {
+    projectId,
+    me,
+    canManage,
+    openProject: (id) => navigate({ search: { p: id, w: "features" } }),
+  };
   useEffect(() => {
     if (projects && projects.length > 0 && !search.p && projectId)
       navigate({ search: (prev) => ({ ...prev, p: projectId }), replace: true });
   }, [projects, search.p, projectId, navigate]);
 
-  if (projects && projects.length === 0 && !open.includes("projet") && !open.includes("settings")) {
+  const openWindows = search.w?.split(",") ?? [];
+  const accountWindowOpen = accountModules.some((module) => openWindows.includes(module.id));
+  if (projects?.length === 0 && !accountWindowOpen) {
     return (
-      <main className="setup">
-        <section className="card signin stack">
-          <h1>{m["web.desktop.firstProject"]()}</h1>
-          {APPS.projet?.render(context)}
-          <button type="button" className="link" onClick={() => launch("settings")}>
-            {m["web.desktop.openSettings"]()}
-          </button>
-        </section>
-      </main>
+      <DesktopContext.Provider value={context}>
+        <FirstProject
+          onSettings={() => setWindows({ w: settingsModule.id, f: settingsModule.id })}
+        />
+      </DesktopContext.Provider>
     );
   }
 
   return (
-    <div className="desktop">
-      <header className="menubar">
-        <strong className="brand">{m["web.brand.name"]()}</strong>
-        {me.organizations.length > 1 ? (
-          <select
-            value={me.activeOrganizationId ?? ""}
-            onChange={(event) => void switchOrganization(event.target.value)}
-            aria-label={m["web.desktop.organization"]()}
-          >
-            {me.organizations.map((org) => (
-              <option key={org.id} value={org.id}>
-                {org.name}
-              </option>
-            ))}
-          </select>
-        ) : (
-          <span className="muted">{organization?.name}</span>
-        )}
-        {projects && projects.length > 1 ? (
-          <select
-            value={projectId}
-            onChange={(event) => navigate({ search: { p: event.target.value } })}
-            aria-label={m["web.desktop.project"]()}
-          >
-            {projects.map((project) => (
-              <option key={project.id} value={project.id}>
-                {project.name}
-              </option>
-            ))}
-          </select>
-        ) : (
-          <span>{projects?.[0]?.name}</span>
-        )}
-        {canManage && (
-          <button
-            type="button"
-            className="button-quiet menubar-button"
-            onClick={() => launch("projet")}
-            aria-label={appText("projet", "title")}
-            title={appText("projet", "title")}
-          >
-            {appText("projet", "glyph")}
-          </button>
-        )}
-        <span className="spacer" />
-        {projectId && (
-          <SyncIndicator projectId={projectId} onOpenConflicts={() => launch("synchro")} />
-        )}
-        <button
-          type="button"
-          className="button-quiet menubar-button"
-          onClick={() => launch("settings")}
-          title={appText("settings", "title")}
-        >
-          {me.user.name}
-        </button>
-      </header>
-
-      <nav className="dock" aria-label={m["web.desktop.dock"]()}>
-        {Object.keys(APPS)
-          .filter((id) => APPS[id]?.dock && (projectId || !APPS[id]?.needsProject))
-          .map((id) => (
-            <button
-              key={id}
-              type="button"
-              className={`app-icon${open.includes(id) ? " is-open" : ""}`}
-              onClick={() => launch(id)}
-            >
-              <span className="app-glyph" aria-hidden="true">
-                {appText(id, "glyph")}
-              </span>
-              <span>{appText(id, "title")}</span>
-            </button>
-          ))}
-      </nav>
-
-      {open
-        .filter((id) => projectId || !APPS[id]?.needsProject)
-        .map((id, index) => (
-          <Window
-            key={id}
-            id={id}
-            index={index}
-            title={appText(id, "title")}
-            focused={id === focused}
-            z={id === focused ? 100 : 10 + index}
-            onFocus={() => id !== focused && setWindows(open, id)}
-            onClose={() => close(id)}
-          >
-            {APPS[id]?.render(context)}
-          </Window>
-        ))}
-    </div>
+    <DesktopContext.Provider value={context}>
+      <Shell
+        locale={locale}
+        modules={modules}
+        translate={translate}
+        can={can}
+        windows={{ w: search.w, f: search.f }}
+        onWindowsChange={setWindows}
+        personId={me.user.id}
+        settingsApp={settingsModule.id}
+        breadcrumb={breadcrumb}
+        topBarEnd={<TopBarEnd me={me} projectId={projectId} />}
+        theme="light"
+      />
+    </DesktopContext.Provider>
   );
 }
