@@ -19,9 +19,9 @@ the mockups. Each convention is checked by a tool, not by review.
 | Background job | `module.name` | `tickets.compare-screen` | manifest schema |
 | Screen route | `/p/$projectId/<module>/…` | `/p/$projectId/tickets/sprints/2` | router |
 | Message key | `module.area.meaning` | `tickets.board.empty` | test: no hard-coded text in `ui/` |
-| Git branch | `type/topic`, created from `develop` | `feat/idea-publish` | CI |
+| Git branch | `type/topic`, created from `develop` | `feat/idea-publish` | CI (`conventions.yml`) |
 | Pull request base | `develop` (never `main`), merged by rebase | — | CI |
-| Commit and PR title | Conventional Commits, scope = module or core folder, in English | `feat(tickets): move a ticket (KO-912)` | commitlint, release-please |
+| Commit and PR title | Conventional Commits, scope = module or core folder, in English | `feat(tickets): move a ticket (KO-912)` | commitlint (`conventions.yml`), release-please |
 | Roadmap ticket | `KO-nnn` (hundreds digit = sprint) | `KO-203` | template |
 | Reference screen | name of the mockup board | `FinTicketsSprint` | test: the capture exists in `docs/screens/` |
 
@@ -31,6 +31,16 @@ the mockups. Each convention is checked by a tool, not by review.
   workflow) or by merging the release pull request, and carries the release tags (`vX.Y.Z`). After a release,
   `develop` is put back on top of `main`.
 - History is linear: rebase, never merge commits or squash.
+
+## Branches and commits
+
+- Branch `type` is a Conventional Commits type (`feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `ci`, `build`,
+  `perf`, `style`, `revert`) and `topic` is kebab-case. Branches created by tools are also accepted: `claude/*`,
+  `dependabot/*` and `release-please--*`.
+- The commit scope is the name of a folder under `apps/`, `core/`, `modules/`, `connectors/`, `packages/` or
+  `templates/`, or one of the repository-wide areas listed in `commitlint.config.mjs` (`repo`, `ci`, `deploy`, `deps`,
+  `release`, `docs`, `adr`, `roadmap`, `guides`, `brand`, `e2e`, …). The scope is optional.
+- Check your commits locally with `pnpm exec commitlint --from origin/develop --to HEAD`.
 
 ## Code rules we keep
 

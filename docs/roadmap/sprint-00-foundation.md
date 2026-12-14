@@ -452,7 +452,7 @@ to another.
 
 ### KO-018 · Enforce naming conventions with tooling
 
-**Module** repository · **Size** S · **Status** To do · **Depends on** KO-001
+**Module** repository · **Size** S · **Status** In review · **Depends on** KO-001
 
 **To build**
 - Rename React files to kebab-case (`Desktop.tsx` → `desktop.tsx`).

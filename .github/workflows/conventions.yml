@@ -1,0 +1,44 @@
+# Naming conventions checked by a tool, not by review (docs/guides/naming.md, KO-018).
+# File names are checked by Biome (useFilenamingConvention) in the CI workflow.
+name: Conventions
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  branch-name:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the branch name
+        env:
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          # type/topic from naming.md, plus the branches that bots and agents create.
+          types='feat|fix|docs|refactor|test|chore|ci|build|perf|style|revert'
+          topic='[a-z0-9]+([._-][a-z0-9]+)*'
+          pattern="^((${types})/${topic}(/${topic})*|claude/.+|dependabot/.+|release-please--.+)$"
+          if [[ "$BRANCH" =~ $pattern ]]; then
+            echo "Branch name '$BRANCH' follows the convention."
+          else
+            echo "::error::Branch '$BRANCH' must be named type/topic in kebab-case (feat/idea-publish)," \
+              "with type one of: ${types//|/, }. See docs/guides/naming.md."
+            exit 1
+          fi
+
+  commits:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Check the pull request commits (Conventional Commits)
+        env:
+          BASE: ${{ github.base_ref }}
+        run: pnpm exec commitlint --from "origin/${BASE}" --to HEAD --verbose

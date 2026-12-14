@@ -14,5 +14,9 @@
     "boundaries": "turbo boundaries",
     "db:migrate": "pnpm --filter @koklo/db migrate"
   },
-  "devDependencies": { "turbo": "2.11.10" }
+  "devDependencies": {
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
+    "turbo": "2.11.10"
+  }
 }

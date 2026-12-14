@@ -12,7 +12,13 @@
           "options": { "maxAllowedComplexity": 15 }
         }
       },
-      "suspicious": { "noExplicitAny": "error" }
+      "suspicious": { "noExplicitAny": "error" },
+      "style": {
+        "useFilenamingConvention": {
+          "level": "error",
+          "options": { "filenameCases": ["kebab-case"], "requireAscii": true }
+        }
+      }
     }
   },
   "assist": { "actions": { "source": { "organizeImports": "on" } } }

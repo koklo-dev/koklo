@@ -25,4 +25,17 @@ describe("règles Biome partagées", () => {
     expect(result.stdout + result.stderr).not.toContain("noExcessiveLinesPerFunction");
     expect(result.status).toBe(0);
   });
+
+  // KO-018: file names are kebab-case, components included (docs/guides/naming.md).
+  it("rejects a PascalCase component file (useFilenamingConvention)", () => {
+    const result = biomeCi("naming/TicketCard.tsx");
+    expect(result.status).not.toBe(0);
+    expect(result.stdout + result.stderr).toContain("useFilenamingConvention");
+  });
+
+  it("accepts the kebab-case component file", () => {
+    const result = biomeCi("naming/ticket-card.tsx");
+    expect(result.stdout + result.stderr).not.toContain("useFilenamingConvention");
+    expect(result.status).toBe(0);
+  });
 });
