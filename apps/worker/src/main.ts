@@ -5,7 +5,7 @@ import { PgBoss } from "pg-boss";
 import { gitFactoryFromEnv } from "./git-factory.ts";
 import { installedModules, loadModules } from "./modules.ts";
 import { runSync } from "./run-sync.ts";
-import { jsonLogger, subscriptionContext } from "./subscription-context.ts";
+import { jsonLogger, loadSubscriptionContext } from "./subscription-context.ts";
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error("DATABASE_URL manquante");
@@ -52,7 +52,7 @@ const subscriptions = await startSubscriptionWorker({
   db,
   boss,
   catalog: eventCatalogOf(modules),
-  contextFor: subscriptionContext,
+  contextFor: loadSubscriptionContext,
   log: jsonLogger,
   databaseUrl,
 });
