@@ -1,0 +1,144 @@
+# Free quality and security checks for the private repository (KO-029):
+#   secrets       gitleaks: the pull request's commits, and the whole history on develop, main and every week
+#   dependencies  OSV-Scanner on pnpm-lock.yaml (Dependabot opens the upgrades: .github/dependabot.yml)
+#   code          Semgrep CE with curated rulesets, no Semgrep account
+#   images        Trivy on the api, worker and web images, and on the Dockerfile
+# Exceptions live in narrow, commented files at the root: .gitleaks.toml, osv-scanner.toml, .semgrepignore,
+# .trivyignore and trivy.yaml. CONTRIBUTING.md shows how to run each check locally.
+# Tools are downloaded at a pinned version and checked against the release checksums: no third-party action runs
+# with the repository token.
+name: Security
+
+on:
+  pull_request:
+  push:
+    branches: [main, develop]
+  schedule:
+    # Mondays 05:17 UTC: new advisories show up even when nobody pushes.
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  GITLEAKS_VERSION: 8.30.1
+  OSV_SCANNER_VERSION: 2.7.1
+  SEMGREP_VERSION: 1.189.0
+  TRIVY_VERSION: 0.77.0
+
+jobs:
+  secrets:
+    name: Secrets (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - name: Install gitleaks
+        run: |
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          cd "$RUNNER_TEMP"
+          curl -fsSLO "$base/$archive"
+          curl -fsSLO "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          grep " ${archive}\$" "gitleaks_${GITLEAKS_VERSION}_checksums.txt" | sha256sum --check
+          tar -xzf "$archive" gitleaks
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      # A pull request: only its own commits. Elsewhere: the whole history, so a rule added later still finds old
+      # leaks. A real leak is revoked first; removing the commit is not enough.
+      - name: Scan commits
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ -n "$BASE_REF" ]; then
+            gitleaks git --redact --no-banner --log-opts="origin/${BASE_REF}..HEAD" .
+          else
+            gitleaks git --redact --no-banner .
+          fi
+
+  dependencies:
+    name: Dependencies (OSV-Scanner)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install OSV-Scanner
+        run: |
+          base="https://github.com/google/osv-scanner/releases/download/v${OSV_SCANNER_VERSION}"
+          cd "$RUNNER_TEMP"
+          curl -fsSLO "$base/osv-scanner_linux_amd64"
+          curl -fsSLO "$base/osv-scanner_SHA256SUMS"
+          grep " osv-scanner_linux_amd64\$" osv-scanner_SHA256SUMS | sha256sum --check
+          install -m 0755 osv-scanner_linux_amd64 "$RUNNER_TEMP/osv-scanner"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      # Exceptions: osv-scanner.toml, next to the lockfile.
+      - name: Scan pnpm-lock.yaml
+        run: osv-scanner scan source --lockfile pnpm-lock.yaml
+
+  code:
+    name: Code (Semgrep CE)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install Semgrep
+        run: pipx install "semgrep==${SEMGREP_VERSION}"
+      # Public rulesets from the registry, no login, no metrics. Exceptions: .semgrepignore (paths) and
+      # `nosemgrep: <rule-id>` comments with a reason on the same line.
+      # Excluded rule: github-actions-mutable-action-tag. Actions are pinned to major tags on purpose and kept up to
+      # date by Dependabot; pinning every workflow to commit SHAs is a separate decision.
+      - name: Scan the code
+        run: >-
+          semgrep scan --metrics=off --error --disable-version-check
+          --config p/typescript --config p/react --config p/nodejs --config p/secrets
+          --config p/github-actions --config p/dockerfile
+          --exclude-rule yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
+
+  images:
+    name: Image ${{ matrix.component }} (Trivy)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [api, worker, web]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Trivy
+        run: |
+          base="https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}"
+          archive="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          cd "$RUNNER_TEMP"
+          curl -fsSLO "$base/$archive"
+          curl -fsSLO "$base/trivy_${TRIVY_VERSION}_checksums.txt"
+          grep " ${archive}\$" "trivy_${TRIVY_VERSION}_checksums.txt" | sha256sum --check
+          tar -xzf "$archive" trivy
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      # Cheap and the same for every image: run it once.
+      - name: Scan the Dockerfile
+        if: matrix.component == 'api'
+        run: trivy config --exit-code 1 --severity HIGH,CRITICAL Dockerfile
+      - uses: docker/setup-buildx-action@v3
+      # Same build as the CI workflow's images job, loaded locally instead of pushed; reads its cache.
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: ${{ matrix.component }}
+          load: true
+          push: false
+          tags: koklo-${{ matrix.component }}:scan
+          cache-from: type=gha,scope=${{ matrix.component }}
+      # Fails only on HIGH or CRITICAL vulnerabilities that have a fix. Exceptions: .trivyignore, and skipped build
+      # tools in trivy.yaml (read from the working directory).
+      - name: Scan the image
+        env:
+          COMPONENT: ${{ matrix.component }}
+        run: >-
+          trivy image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --no-progress
+          --ignorefile .trivyignore --show-suppressed "koklo-${COMPONENT}:scan"

@@ -1,0 +1,6 @@
+# Paths Semgrep CE does not scan (KO-029). Semgrep also skips what .gitignore lists.
+# For a single false positive, prefer a `nosemgrep: <rule-id>` comment with a reason on that line.
+
+# Compiled message catalogs (pnpm messages) and build output.
+**/src/generated/
+**/dist/

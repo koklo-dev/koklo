@@ -9,10 +9,10 @@
     "typecheck": "tsc --noEmit",
     "dev": "node --watch src/main.ts",
     "start": "node src/main.ts",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --coverage"
   },
   "dependencies": {
-    "@hono/node-server": "1.19.14",
+    "@hono/node-server": "1.19.18",
     "@koklo/contract": "workspace:*",
     "@koklo/db": "workspace:*",
     "@koklo/domain": "workspace:*",
@@ -36,6 +36,7 @@
     "@orpc/contract": "1.17.3",
     "@types/node": "24.19.2",
     "@types/pg": "8.23.1",
+    "@vitest/coverage-v8": "5.1.0",
     "typescript": "7.0.2",
     "vitest": "5.1.0"
   }

@@ -21,8 +21,8 @@ importers:
   apps/api:
     dependencies:
       '@hono/node-server':
-        specifier: 1.19.14
-        version: 1.19.14(hono@4.13.24)
+        specifier: 1.19.18
+        version: 1.19.18(hono@4.13.24)
       '@koklo/contract':
         specifier: workspace:*
         version: link:../../core/platform
@@ -87,6 +87,9 @@ importers:
       '@types/pg':
         specifier: 8.23.1
         version: 8.23.1
+      '@vitest/coverage-v8':
+        specifier: 5.1.0
+        version: 5.1.0(vitest@5.1.0)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -166,6 +169,9 @@ importers:
       '@vitejs/plugin-react':
         specifier: 6.3.1
         version: 6.3.1(vite@8.4.2(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+      '@vitest/coverage-v8':
+        specifier: 5.1.0
+        version: 5.1.0(vitest@5.1.0)
       axe-core:
         specifier: 4.14.1
         version: 4.14.1
@@ -221,6 +227,9 @@ importers:
       '@types/node':
         specifier: 24.19.2
         version: 24.19.2
+      '@vitest/coverage-v8':
+        specifier: 5.1.0
+        version: 5.1.0(vitest@5.1.0)
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -578,6 +587,9 @@ importers:
       '@types/pg':
         specifier: 8.23.1
         version: 8.23.1
+      '@vitest/coverage-v8':
+        specifier: 5.1.0
+        version: 5.1.0(vitest@5.1.0)
       pg:
         specifier: 8.23.1
         version: 8.23.1
@@ -1586,8 +1598,8 @@ packages:
   '@fontsource/jetbrains-mono@5.3.1':
     resolution: {integrity: sha512-3OfoLKmS/+uhTMWUhJRlrzkw/1L0fFQ76nMa6KEa4XooF2vI1h8kFIf2G7LOt9GMiYnXWHBfFKwDjrpjqy/5bQ==}
 
-  '@hono/node-server@1.19.14':
-    resolution: {integrity: sha512-GwtvgtXxnWsucXvbQXkRgqksiH2Qed37H9xHZocE5sA3N8O8O8/8FA3uclQXxXVzc9XBZuEOMK7+r02FmSpHtw==}
+  '@hono/node-server@1.19.18':
+    resolution: {integrity: sha512-609kppIP9GITS+EwPyB6Kiq8z2yXONaYD1VHpo7MMP9celRJYbkFr9KakJncHwK0EK/XYtlogqmrLchDv5HX5w==}
     engines: {node: '>=18.14.1'}
     peerDependencies:
       hono: ^4
@@ -4447,7 +4459,7 @@ snapshots:
 
   '@fontsource/jetbrains-mono@5.3.1': {}
 
-  '@hono/node-server@1.19.14(hono@4.13.24)':
+  '@hono/node-server@1.19.18(hono@4.13.24)':
     dependencies:
       hono: 4.13.24
 

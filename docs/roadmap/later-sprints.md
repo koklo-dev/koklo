@@ -61,3 +61,5 @@ Cross-cutting topics deliberately left out of the foundation, to schedule when n
 - **Offline editing**: not planned; Koklo keeps unsaved input and reconnects (KO-028).
 - **Public API stability** for community apps (versioned operations, deprecation policy): with the catalog in sprint
   14.
+- **CodeQL and SonarCloud** when the repository goes public: free for public repositories only. Until then, KO-029
+  runs gitleaks, OSV-Scanner, Semgrep CE, Trivy and coverage thresholds in CI.

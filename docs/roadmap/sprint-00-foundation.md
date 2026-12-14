@@ -36,6 +36,7 @@ can be called on screen, over MCP and by the agent, and its screen is compared w
 | KO-026 | Limit request rates and AI spending on the three doors | M |
 | KO-027 | Let every module export and erase a person's data | M |
 | KO-028 | Keep the desktop standing when an app fails or the connection drops | S |
+| KO-029 | Check secrets, dependencies, code and images in CI | M |
 
 Languages, formats and time zones follow [ADR 0007](../adr/0007-languages-and-time-zones.md).
 
@@ -719,3 +720,47 @@ Koklo is offline.
 **Acceptance criteria**
 - Given a widget that throws while rendering, then only that widget shows the error state.
 - Given the API stopped for 10 s, then the banner appears, and disappears by itself when the API is back.
+
+---
+
+### KO-029 · Check secrets, dependencies, code and images in CI
+
+**Module** repository, `.github/` · **Size** M · **Status** In review · **Depends on** KO-001
+
+**Why**: review by people and agents misses leaked keys, vulnerable packages and risky code; Jo wants free automatic
+checks on the private repository as another guarantee of quality and security (2026-12-14).
+
+**To build**
+- Workflow `security.yml`, on every pull request, on pushes to `develop` and `main`, every Monday and by hand. Each
+  tool is downloaded at a pinned version and checked against its release checksums; permissions are read-only.
+- **Secrets**: gitleaks CLI (the gitleaks GitHub Action asks organizations for a licence key) scans the pull
+  request's commits, and the whole history elsewhere. Fake secrets in tests are allowed in `.gitleaks.toml`, matched
+  by value and limited to `test/` folders.
+- **Dependencies**: Dependabot (`.github/dependabot.yml`) opens grouped weekly pull requests against `develop` for npm
+  (pnpm), GitHub Actions and Docker base images, with `build(deps)`, `build(deps-dev)` and `ci(deps)` commits.
+  OSV-Scanner checks `pnpm-lock.yaml`; exceptions in `osv-scanner.toml` carry a reason and an expiry date.
+- **Code**: Semgrep CE with the public rulesets `p/typescript`, `p/react`, `p/nodejs`, `p/secrets`,
+  `p/github-actions` and `p/dockerfile`, no account and no metrics. Exceptions: `.semgrepignore` for paths,
+  `nosemgrep: <rule-id>` with a reason for a single line. The mutable action tag rule is excluded: actions stay on
+  major tags, updated by Dependabot.
+- **Coverage**: every package with tests runs `vitest run --coverage` (v8) with thresholds. The packages that had none
+  (`apps/api`, `apps/worker`, `apps/web`, `core/sync`) get a floor just below today's values; it is raised as tests
+  are added, never lowered (`CONTRIBUTING.md`).
+- **Images**: Trivy scans the `api`, `worker` and `web` images built from the Dockerfile and fails on HIGH or
+  CRITICAL vulnerabilities that have a fix (`--ignore-unfixed`); it also checks the Dockerfile. Exceptions in
+  `.trivyignore`, each with a reason and an expiry date; build tools that are never run (esbuild and tsc binaries
+  pulled in by better-auth's optional peers) are skipped in `trivy.yaml`. The runtime images apply Alpine security fixes and drop
+  npm, npx, corepack and yarn, which only the build needs.
+- `CONTRIBUTING.md` shows how to run each check locally.
+
+**Acceptance criteria**
+- Given a commit that adds a real-looking API key outside the allowlist, then the `Secrets (gitleaks)` check fails.
+- Given a lockfile with a known vulnerable version and no exception, then the `Dependencies (OSV-Scanner)` check
+  fails.
+- Given a package whose coverage drops below its threshold, then `pnpm test` fails in CI.
+- Given an image with a fixable HIGH vulnerability, then its `Image … (Trivy)` check fails.
+- Given the Monday schedule, then the four checks run on `develop` without any push.
+
+**Later**
+- CodeQL (GitHub code scanning) and SonarCloud when the repository goes public: both are free for public
+  repositories only. Semgrep and Trivy results can then also be uploaded as SARIF to the Security tab.

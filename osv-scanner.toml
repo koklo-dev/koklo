@@ -1,0 +1,12 @@
+# OSV-Scanner exceptions (KO-029). Each entry is narrow, says why the vulnerable code is not reachable, and expires
+# so that it is looked at again. Prefer upgrading the package (Dependabot opens the pull request).
+
+[[IgnoredVulns]]
+id = "GHSA-rmxm-3fg6-px4f"
+ignoreUntil = 2027-03-31
+reason = "@hono/node-server 1.x: only serveStatic is affected and apps/api never uses it (it only calls serve). The fix is in 2.1.3, a major upgrade left to Dependabot."
+
+[[IgnoredVulns]]
+id = "GHSA-67mh-4wv8-2f99"
+ignoreUntil = 2027-03-31
+reason = "esbuild 0.18.20 comes only through drizzle-kit (@esbuild-kit/core-utils), a development tool that transforms files and never starts the esbuild development server, the affected feature. Goes away when drizzle-kit drops @esbuild-kit."

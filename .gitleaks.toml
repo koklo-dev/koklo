@@ -1,0 +1,17 @@
+# gitleaks configuration (KO-029): the default rules, plus a narrow allowlist of fake secrets used by tests.
+# Every entry says why it is not a real secret. Add a new entry only for a value that was never a real secret;
+# a real leak is revoked first, then removed from the code.
+title = "Koklo"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Fake credentials in tests: sentinel strings that check a key or an output never leaks into logs or prompts, and the fixture secret that signs test webhooks."
+condition = "AND"
+paths = ['''(^|/)test/[^/]+\.ts$''']
+regexes = [
+  '''SENTINELLE''',
+  '''^whsec-fixture-secret-''',
+  '''^SORTIE-SENSIBLE-123$''',
+]

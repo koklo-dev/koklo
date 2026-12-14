@@ -1,5 +1,17 @@
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-  test: { fileParallelism: false, testTimeout: 30_000, hookTimeout: 30_000 },
+  test: {
+    fileParallelism: false,
+    testTimeout: 30_000,
+    hookTimeout: 30_000,
+    // Floor set just below the coverage measured when it was added (KO-029); raise it as tests are added.
+    coverage: {
+      provider: "v8",
+      reporter: ["text-summary", "json-summary"],
+      include: ["src/**/*.ts"],
+      exclude: ["src/**/*.test.ts"],
+      thresholds: { lines: 93, branches: 73, functions: 90, statements: 89 },
+    },
+  },
 });

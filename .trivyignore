@@ -1,0 +1,12 @@
+# Trivy exceptions (KO-029): one vulnerability id per line, each with the reason it does not apply and an expiry
+# date (exp:) after which Trivy reports it again. Prefer upgrading the base image or the package.
+# Files Trivy does not scan at all are listed, with their reason, in trivy.yaml.
+
+# web image, Go modules compiled into the caddy binary of caddy:2-alpine; gone with the next Caddy release
+# (Dependabot bumps the base image).
+# klauspost/compress zstd: denial of service when decompressing crafted zstd input. The web image only compresses
+# responses (encode zstd gzip) and never decodes zstd from clients.
+CVE-2026-116591 exp:2027-03-31
+# golang.org/x/net/html: denial of service when parsing crafted HTML. Only Caddy's templates directive parses HTML,
+# and apps/web/Caddyfile does not enable it; the files served are our own build output.
+CVE-2026-78661 exp:2027-03-31

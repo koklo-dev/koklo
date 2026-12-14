@@ -1,0 +1,10 @@
+# Trivy settings (KO-029), read by every `trivy` command run from the repository root. Vulnerability exceptions
+# are in .trivyignore.
+scan:
+  # Build tools that pnpm still installs in the api and worker images, because better-auth declares drizzle-kit
+  # and vitest as optional peers. They are Go binaries compiled with an older Go, so Trivy reports Go standard
+  # library advisories in them; the images never run them (api and worker start with `node src/main.ts`).
+  # Follow-up: keep these packages out of the runtime image, then remove this list.
+  skip-files:
+    - "**/node_modules/.pnpm/@esbuild+linux-*/node_modules/@esbuild/linux-*/bin/esbuild"
+    - "**/node_modules/.pnpm/@typescript+typescript-linux-*/node_modules/@typescript/typescript-linux-*/lib/tsc"

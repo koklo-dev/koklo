@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit",
     "dev": "node --watch src/main.ts",
     "start": "node src/main.ts",
-    "test": "vitest run"
+    "test": "vitest run --coverage"
   },
   "dependencies": {
     "@koklo/db": "workspace:*",
@@ -26,6 +26,7 @@
     "@biomejs/biome": "2.6.6",
     "@koklo/config": "workspace:*",
     "@types/node": "24.19.2",
+    "@vitest/coverage-v8": "5.1.0",
     "typescript": "7.0.2",
     "vitest": "5.1.0"
   }

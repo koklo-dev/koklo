@@ -1,0 +1,49 @@
+# Dependency upgrades (KO-029): one pull request per group and per week, against develop.
+# Commit messages follow Conventional Commits with the deps and deps-dev scopes (commitlint.config.mjs).
+# Major upgrades come one by one: they may need code changes.
+version: 2
+updates:
+  - package-ecosystem: npm # reads pnpm-lock.yaml and every workspace package
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: build
+      prefix-development: build
+      include: scope
+    groups:
+      npm-production:
+        dependency-type: production
+        update-types: [minor, patch]
+      npm-development:
+        dependency-type: development
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      github-actions:
+        patterns: ["*"]
+
+  - package-ecosystem: docker # base images of the Dockerfile
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      docker:
+        patterns: ["*"]

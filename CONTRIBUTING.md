@@ -69,3 +69,24 @@ offer, and every version becomes open source (Apache 2.0) three years after it i
 7. **Every action is a Kit operation** (from sprint 0): no more hand-written routes in `apps/api`.
 
 Before opening a pull request: `pnpm build && pnpm typecheck && pnpm lint && pnpm test`.
+
+## Security and quality checks
+
+The **Security** workflow (`.github/workflows/security.yml`) runs on every pull request and every Monday. To run a
+check locally (each tool is a single binary from its GitHub releases; Semgrep comes from `pip install semgrep`):
+
+| Check | Command | Exceptions |
+| --- | --- | --- |
+| Secrets | `gitleaks git --redact .` | `.gitleaks.toml` |
+| Dependencies | `osv-scanner scan source --lockfile pnpm-lock.yaml` | `osv-scanner.toml` |
+| Code | `semgrep scan --metrics=off --config p/typescript --config p/react --config p/nodejs --config p/secrets --config p/github-actions --config p/dockerfile` (CI also excludes the mutable action tag rule) | `.semgrepignore`, `nosemgrep: <rule-id>` |
+| Images | `docker build --target api -t koklo-api .` then `trivy image --severity HIGH,CRITICAL --ignore-unfixed koklo-api` | `.trivyignore`, `trivy.yaml` |
+
+Every exception says why it does not apply, and expires when the tool allows it. A leaked secret is revoked first:
+removing the commit is not enough.
+
+**Coverage**: each package's `vitest.config.ts` sets coverage thresholds, and `pnpm test` fails below them. When your
+tests raise a package's coverage, raise its thresholds to just below the new values printed by
+`pnpm --filter <package> test`; never lower them to make a pull request pass.
+
+Dependabot opens grouped dependency pull requests against `develop` every Monday; review them like any other.
