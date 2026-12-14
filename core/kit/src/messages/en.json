@@ -24,6 +24,8 @@
   "kit.log.confirmationDenied": "Refused {operation} for their agent",
   "kit.log.notificationsRead": "Marked notifications as read",
   "kit.log.notificationsAllRead": "Marked all notifications as read",
+  "kit.log.preferencesSet": "Saved language and time zone: {locale}, {timeZone}",
+  "kit.log.organizationDefaultsSet": "Set the organization's default language and time zone: {locale}, {timeZone}",
   "kit.space.product": "Product",
   "kit.space.client": "Client",
   "kit.role.owner": "Owner",

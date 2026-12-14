@@ -36,6 +36,7 @@ function context(
     spaceId: null,
     projectId: PROJECT,
     locale,
+    timeZone: "Africa/Lome",
     t: createTranslator([kitMessages, exampleMessages]).forLocale(locale),
     db,
     call: notWired,

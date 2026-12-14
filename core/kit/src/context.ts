@@ -153,9 +153,15 @@ export interface OperationContext {
   readonly projectId: string | null;
   /**
    * The actor's locale, a BCP 47 tag (`fr-FR`, `en-GB`): the person's setting, then the organization's default, then
-   * the request, then `en` (ADR 0007, `resolveLocale`). An agent or an app uses the person it acts for.
+   * the request, then `en` (ADR 0007, `resolvePreferences`); the person's format region, if any, replaces its region.
+   * An agent or an app uses the person it acts for.
    */
   readonly locale: string;
+  /**
+   * The actor's IANA time zone (`Africa/Lome`), in the same order: the person's, the organization's default, the
+   * browser's, then `UTC` (ADR 0007, `resolvePreferences`). Dates shown or planned for the actor use it.
+   */
+  readonly timeZone: string;
   /**
    * Translates a message key (`module.area.meaning`) or a stored `MessageRef` in the actor's language, with every
    * loaded catalog. Only for texts shown right away: what is stored (log, notifications) keeps the key and params.

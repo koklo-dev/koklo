@@ -3,6 +3,7 @@ import {
   createTranslator,
   type EmittedEvent,
   FALLBACK_LOCALE,
+  FALLBACK_TIME_ZONE,
   type KitLogger,
   kitMessages,
   type OperationContext,
@@ -38,8 +39,9 @@ export function subscriptionContext(db: Executor, event: EmittedEvent): Operatio
     organizationId: event.organizationId,
     spaceId: event.spaceId,
     projectId: event.projectId,
-    // The organization's default language arrives with KO-022; until then, the fallback.
+    // No person acts: the fallbacks. Using the organization's defaults (KO-022) needs an async context; a follow-up.
     locale: FALLBACK_LOCALE,
+    timeZone: FALLBACK_TIME_ZONE,
     t: translator.forLocale(FALLBACK_LOCALE),
     db: kitDb,
     call: unavailable("call"),

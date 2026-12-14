@@ -28,6 +28,7 @@ export function fakeContext(overrides: Partial<OperationContext> = {}): Operatio
     spaceId: "space-1",
     projectId: null,
     locale: "fr-FR",
+    timeZone: "Europe/Paris",
     t: createTranslator([kitMessages]).forLocale("fr-FR"),
     db,
     call: notWired,

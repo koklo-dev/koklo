@@ -98,6 +98,7 @@ export function contextFor(at: Seed, overrides: Partial<OperationContext> = {}) 
       spaceId: at.spaceId,
       projectId: at.projectId,
       locale: "fr-FR",
+      timeZone: "Europe/Paris",
       t: createTranslator([kitMessages]).forLocale("fr-FR"),
       db: kitDb,
       call: notWired,

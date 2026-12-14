@@ -98,6 +98,21 @@ export {
   runOperation,
   runParsedOperation,
 } from "./operation.ts";
+export type {
+  OrganizationDefaults,
+  PersonPreferences,
+  RequestPreferences,
+  ResolvedPreferences,
+} from "./preferences.ts";
+export {
+  FALLBACK_TIME_ZONE,
+  formatRegionSchema,
+  isSupportedTimeZone,
+  localeSchema,
+  resolvePreferences,
+  TIME_ZONE_HEADER,
+  timeZoneSchema,
+} from "./preferences.ts";
 export type { SearchDefinition, SearchInput, SearchOutput, SearchResult } from "./search.ts";
 export {
   defineSearch,

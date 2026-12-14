@@ -41,7 +41,7 @@ export function interfaceLanguage(tag: string | null | undefined): Locale | unde
 /**
  * Picks the locale (a BCP 47 tag, region kept for formats) from candidates in priority order: the person's setting,
  * the organization's default, then the request's languages (ADR 0007). The first candidate whose language Koklo ships
- * wins; with none, `en`. Negotiating `Accept-Language` itself arrives with KO-022.
+ * wins; with none, `en`. The doors use `resolvePreferences`, which also negotiates `Accept-Language` (KO-022).
  */
 export function resolveLocale(candidates: readonly (string | null | undefined)[]): string {
   for (const candidate of candidates) {

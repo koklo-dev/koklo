@@ -24,6 +24,8 @@
   "kit.log.confirmationDenied": "{operation} refusé pour son agent",
   "kit.log.notificationsRead": "Notifications marquées comme lues",
   "kit.log.notificationsAllRead": "Toutes les notifications marquées comme lues",
+  "kit.log.preferencesSet": "Langue et fuseau horaire enregistrés : {locale}, {timeZone}",
+  "kit.log.organizationDefaultsSet": "Langue et fuseau horaire par défaut de l'organisation : {locale}, {timeZone}",
   "kit.space.product": "Produit",
   "kit.space.client": "Client",
   "kit.role.owner": "Propriétaire",
