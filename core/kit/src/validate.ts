@@ -131,6 +131,11 @@ function moduleIssues(module: ModuleShape): string[] {
       (module.subscriptions ?? []).map((sub) => sub.id),
     ),
     ...unloggedWriteIssues(module.operations),
+    ...((module.tables ?? []).length > 0 && module.migrations === undefined
+      ? [
+          `${owner} declares tables: it must give its migrations folder, migrations: new URL("./src/db/migrations/", import.meta.url).`,
+        ]
+      : []),
   ];
 }
 

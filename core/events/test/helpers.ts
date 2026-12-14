@@ -83,6 +83,11 @@ const notWired = () => Promise.reject(new Error("not wired in this test"));
 export function contextFor(at: Seed, overrides: Partial<OperationContext> = {}) {
   return (_db: Executor): OperationContext => {
     const kitDb: OperationContext["db"] = {
+      select: notWired,
+      get: notWired,
+      insert: notWired,
+      update: notWired,
+      delete: notWired,
       transaction: (work) => work(kitDb),
       unscoped: () => kitDb,
     };

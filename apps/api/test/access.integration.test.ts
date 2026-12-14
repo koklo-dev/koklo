@@ -127,7 +127,15 @@ async function agency() {
 function context(actor: KitActor, projectId: string): OperationContext {
   const fail = () => Promise.reject(new Error("not wired"));
   const noop = () => undefined;
-  const db: OperationContext["db"] = { transaction: (work) => work(db), unscoped: () => db };
+  const db: OperationContext["db"] = {
+    select: fail,
+    get: fail,
+    insert: fail,
+    update: fail,
+    delete: fail,
+    transaction: (work) => work(db),
+    unscoped: () => db,
+  };
   return {
     actor,
     organizationId: "lune",

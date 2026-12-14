@@ -3,6 +3,7 @@ import type { App } from "./app.ts";
 import type { AnyJob } from "./job.ts";
 import type { AnyOperation } from "./operation.ts";
 import type { AnySubscription } from "./subscription.ts";
+import type { AnyTable } from "./table.ts";
 import type { Widget } from "./widget.ts";
 
 /** A spec element kind (codec) brought by the module. Its full shape arrives with the codec registry. */
@@ -10,11 +11,7 @@ export interface EntityKindRef {
   readonly kind: string;
 }
 
-/** A business table of the module. `defineTable` (KO-008) produces richer values that still satisfy this shape. */
-export interface TableRef {
-  /** `module_name`, snake_case, plural, e.g. `tickets_sprints`. */
-  readonly name: string;
-}
+export type { TableRef } from "./table.ts";
 
 export interface ModuleDefinition {
   /** kebab-case business name, e.g. `tickets`, `google-analytics`. */
@@ -31,7 +28,13 @@ export interface ModuleDefinition {
   readonly apps?: readonly App[];
   readonly widgets?: readonly Widget[];
   readonly entities?: readonly EntityKindRef[];
-  readonly tables?: readonly TableRef[];
+  /** Business tables, made with `defineTable`; their names start with the module id. */
+  readonly tables?: readonly AnyTable[];
+  /**
+   * The module's migrations folder, `new URL("./src/db/migrations/", import.meta.url)` in `koklo.module.ts`.
+   * Required with `tables`; `pnpm db:generate` writes it and `pnpm db:migrate` applies it.
+   */
+  readonly migrations?: string | URL;
   readonly jobs?: readonly AnyJob[];
   /** Events the module emits (`module.pastTense`) and their payload schema. */
   readonly events?: Readonly<Record<string, z.ZodType>>;

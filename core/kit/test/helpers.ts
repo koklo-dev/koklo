@@ -12,7 +12,15 @@ import {
 const notWired = () => Promise.reject(new Error("not wired in this test"));
 
 export function fakeContext(overrides: Partial<OperationContext> = {}): OperationContext {
-  const db: OperationContext["db"] = { transaction: (work) => work(db), unscoped: () => db };
+  const db: OperationContext["db"] = {
+    select: notWired,
+    get: notWired,
+    insert: notWired,
+    update: notWired,
+    delete: notWired,
+    transaction: (work) => work(db),
+    unscoped: () => db,
+  };
   const noop = () => undefined;
   return {
     actor: { kind: "person", userId: "user-1" },

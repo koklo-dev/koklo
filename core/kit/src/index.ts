@@ -127,6 +127,41 @@ export type {
   SubscriptionRunArgs,
 } from "./subscription.ts";
 export { defineSubscription } from "./subscription.ts";
+export type {
+  AnyColumn,
+  AnyTable,
+  ChangesOf,
+  Column,
+  ColumnDefault,
+  ColumnSpec,
+  Columns,
+  ColumnType,
+  KitTable,
+  NewRowOf,
+  OnDelete,
+  RowOf,
+  SelectQuery,
+  TableColumn,
+  TableIndex,
+  TableOptions,
+  TableScope,
+  WhereOf,
+} from "./table.ts";
+export {
+  boolean,
+  COLUMN_TYPES,
+  date,
+  defineTable,
+  integer,
+  json,
+  person,
+  snakeCase,
+  TABLE_SCOPES,
+  TABLE_SYSTEM_COLUMNS,
+  text,
+  timestamp,
+  uuid,
+} from "./table.ts";
 export type { ValidatedModules, ValidateModulesOptions } from "./validate.ts";
 export { manifestIssues, validateModules } from "./validate.ts";
 export type { Widget, WidgetDefinition, WidgetEmptyState, WidgetSize } from "./widget.ts";

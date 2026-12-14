@@ -3,6 +3,7 @@ import {
   defineApp,
   defineConnector,
   defineJob,
+  defineTable,
   defineWidget,
   KitManifestError,
   manifestIssues,
@@ -163,7 +164,8 @@ describe("validateModules", () => {
       spaces: ["Product"],
       events: { "tickets.moved": z.object({}), "versions.signed": z.object({}) },
       jobs: [job("tickets.compare-screen"), job("tickets.Compare")],
-      tables: [{ name: "tickets_sprints" }, { name: "sprints" }],
+      tables: [defineTable("tickets_sprints", {}), defineTable("sprints", {})],
+      migrations: "migrations",
     });
     expect(manifestIssues([tickets])).toEqual([
       "Module tickets color blue must be a lowercase hex color like #3b82f6.",
@@ -175,7 +177,10 @@ describe("validateModules", () => {
   });
 
   it("prefixes tables of a kebab-case module with underscores", () => {
-    const ga = moduleOf("google-analytics", { tables: [{ name: "google_analytics_reports" }] });
+    const ga = moduleOf("google-analytics", {
+      tables: [defineTable("google_analytics_reports", {})],
+      migrations: "migrations",
+    });
     expect(manifestIssues([ga])).toEqual([]);
   });
 });

@@ -5,6 +5,7 @@
 import { z } from "zod";
 import { DESKTOP_PAGES } from "./app.ts";
 import { OPERATION_EFFECTS } from "./operation.ts";
+import { TABLE_SCOPES } from "./table.ts";
 import { WIDGET_SIZES } from "./widget.ts";
 
 const zodSchema = z.custom<z.ZodType>(
@@ -93,6 +94,14 @@ const subscription = z.object({
   run: fn,
 });
 
+const table = z.object({
+  kind: made("table", "defineTable"),
+  name: z.string(),
+  scope: z.enum(TABLE_SCOPES),
+  allColumns: z.array(z.object({ key: z.string(), name: z.string() })),
+  personColumns: names,
+});
+
 export const moduleShape = z.strictObject({
   kind: made("module", "defineModule"),
   id: z.string(),
@@ -104,7 +113,8 @@ export const moduleShape = z.strictObject({
   apps: z.array(app).optional(),
   widgets: z.array(widget).optional(),
   entities: z.array(z.object({ kind: text })).optional(),
-  tables: z.array(z.object({ name: z.string() })).optional(),
+  tables: z.array(table).optional(),
+  migrations: z.union([text, z.instanceof(URL)]).optional(),
   jobs: z.array(job).optional(),
   events: z.record(z.string(), zodSchema).optional(),
   subscriptions: z.array(subscription).optional(),

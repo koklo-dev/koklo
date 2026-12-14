@@ -5,6 +5,7 @@
  */
 import type { MessageParams } from "./errors.ts";
 import type { Translate } from "./i18n.ts";
+import type { AnyTable, ChangesOf, NewRowOf, RowOf, SelectQuery, WhereOf } from "./table.ts";
 
 /** Who acts. An agent or an app always acts for a person and never holds more than that person's permissions. */
 export type Actor =
@@ -27,14 +28,30 @@ export interface MessageRef {
 }
 
 /**
- * Database access, filtered by organization and by the spaces the actor can access. Its query API arrives with
- * module tables (KO-008): `core/platform` widens this interface through declaration merging, so the Kit keeps no
- * dependency on the query builder.
+ * Access to the module tables (`defineTable`), filtered by organization and by the spaces the actor can access (KO-008):
+ * reads see the rows of those spaces and the rows shared with them (`core_shares`, `resource_kind` = the table
+ * name); writes reach only the rows of those spaces, and an insert lands in the current space unless it names another
+ * accessible one. `@koklo/db` implements it with Drizzle; the Kit keeps no dependency on the query builder.
  */
 export interface KitDatabase {
+  select<T extends AnyTable>(table: T, query?: SelectQuery<T>): Promise<RowOf<T>[]>;
+  /** One row by id, or undefined when it does not exist or is out of reach. */
+  get<T extends AnyTable>(table: T, id: string): Promise<RowOf<T> | undefined>;
+  insert<T extends AnyTable>(table: T, values: NewRowOf<T>): Promise<RowOf<T>>;
+  /** Changes the matching rows and returns them; `updated_at` is set by the platform. */
+  update<T extends AnyTable>(
+    table: T,
+    where: WhereOf<T>,
+    changes: ChangesOf<T>,
+  ): Promise<RowOf<T>[]>;
+  /** Deletes the matching rows and returns how many. */
+  delete<T extends AnyTable>(table: T, where: WhereOf<T>): Promise<number>;
   /** Runs `work` in one transaction; the scoping filters still apply. */
   transaction<T>(work: (db: KitDatabase) => Promise<T>): Promise<T>;
-  /** Drops the organization and space filters. Every call is flagged in review (KO-008). */
+  /**
+   * Drops the organization and space filters, for the rare platform-like work that crosses them. Every call is
+   * flagged in review (KO-008).
+   */
   unscoped(): KitDatabase;
 }
 
