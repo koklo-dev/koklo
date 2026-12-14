@@ -1,3 +1,4 @@
+import type { SidebarItem } from "@koklo/kit";
 import { cx, Icon } from "@koklo/ui";
 import type { BarHandlers } from "../hooks/use-bar-reveal.ts";
 import { useShellInternals } from "../shell-context.tsx";
@@ -12,10 +13,18 @@ export interface LeftBarProps {
   onNavigate(path: string): void;
 }
 
-/** The floating left bar: the sections of the app in front, from its manifest's sidebar. */
+/**
+ * The floating left bar: the sections of the app in front, from its manifest's sidebar. Before the app's stage, its
+ * stage under its name and a single Home entry, on the coming-up screen (KO-012, FinIdeeAppAVenir).
+ */
 export function LeftBar({ shown, handlers, entry, path, onNavigate }: LeftBarProps) {
-  const { m, t } = useShellInternals();
+  const { m, t, comingUp } = useShellInternals();
   const title = t(entry.app.title);
+  const step = comingUp(entry);
+  const items: readonly SidebarItem[] = step
+    ? [{ id: "home", label: m["shell.comingUp.home"](), icon: "home", route: path }]
+    : entry.app.sidebar;
+  const label = (item: SidebarItem) => (step ? item.label : t(item.label));
   return (
     <nav
       aria-label={m["shell.leftBar.label"]({ app: title })}
@@ -24,11 +33,20 @@ export function LeftBar({ shown, handlers, entry, path, onNavigate }: LeftBarPro
       {...handlers}
     >
       <div className="ko-shell-left-bar__app">
-        <ModuleTile color={entry.module.color} icon={entry.app.icon} size={32} />
-        <span className="ko-shell-left-bar__title">{title}</span>
+        <ModuleTile
+          color={entry.module.color}
+          icon={entry.app.icon}
+          folder={entry.app.folder}
+          size={40}
+          iconSize={22}
+        />
+        <span className="ko-shell-left-bar__name">
+          <span className="ko-shell-left-bar__title">{title}</span>
+          {step ? <span className="ko-shell-left-bar__stage">{t(step.stage)}</span> : null}
+        </span>
       </div>
       <ul className="ko-shell-left-bar__items">
-        {entry.app.sidebar.map((item) => (
+        {items.map((item) => (
           <li key={item.id}>
             <button
               type="button"
@@ -36,8 +54,8 @@ export function LeftBar({ shown, handlers, entry, path, onNavigate }: LeftBarPro
               aria-current={item.route === path ? "page" : undefined}
               onClick={() => onNavigate(item.route)}
             >
-              <Icon name={item.icon} size={20} />
-              <span>{t(item.label)}</span>
+              <Icon name={item.icon} size={20} className="ko-shell-left-bar__icon" />
+              <span>{label(item)}</span>
             </button>
           </li>
         ))}

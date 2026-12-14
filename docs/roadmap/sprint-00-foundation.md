@@ -339,7 +339,7 @@ to another.
 
 ### KO-012 · Open any app, even before its stage
 
-**Module** `core/shell` · **Size** S · **Status** To do · **Depends on** KO-010
+**Module** `core/shell` · **Size** S · **Status** In review · **Depends on** KO-010
 
 **Screens**: `FinIdeeAppAVenir`.
 

@@ -7,6 +7,7 @@ import { useViewport } from "../hooks/use-viewport.ts";
 import { shellMessagesFor } from "../i18n.ts";
 import { ShellContext, type ShellInternals } from "../shell-context.tsx";
 import { startPath } from "../state/app-routes.ts";
+import { pendingStep } from "../state/coming-up.ts";
 import { desktopCatalog } from "../state/desktop-catalog.ts";
 import {
   fullScreenHintKey,
@@ -42,6 +43,12 @@ export interface ShellProps {
   translate: Translate;
   /** Whether the person holds a permission; apps and widgets they cannot use are left out. */
   can?: (permission: string) => boolean;
+  /**
+   * Whether an event (`idea.published`) has happened in the project. An app whose module declares `availableWhen`
+   * opens on its coming-up screen until its steps' events have happened (KO-012). Every app is available when left
+   * out.
+   */
+  happened?: (event: string) => boolean;
   /** Open windows as in the URL (`w`, `f`); the host keeps them there. */
   windows: WindowsParams;
   onWindowsChange(next: WindowsParams): void;
@@ -127,6 +134,7 @@ function useShellState(props: ShellProps) {
       windows.open(key);
     },
     closeApp: windows.close,
+    comingUp: (entry) => pendingStep(entry.module, props.happened),
     showDesktop: windows.showDesktop,
     panel,
     openPanel: setPanel,
@@ -260,7 +268,7 @@ function Bars({ state, props }: { state: ShellState; props: ShellProps }) {
         onHome={internals.showDesktop}
         onSearch={() => internals.openPanel("search")}
       />
-      {front && front.app.sidebar.length > 0 ? (
+      {front && (front.app.sidebar.length > 0 || internals.comingUp(front)) ? (
         <LeftBar
           shown={reveal.shown("start")}
           handlers={reveal.handlers("start")}

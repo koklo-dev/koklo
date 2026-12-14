@@ -7,6 +7,7 @@ import { resolveRoute } from "../state/app-routes.ts";
 import type { DesktopApp } from "../state/desktop-catalog.ts";
 import type { Frame, Placement, Size } from "../state/window-state.ts";
 import type { AppWindowProps } from "../types.ts";
+import { ComingUp } from "./coming-up.tsx";
 import { ModuleTile } from "./module-tile.tsx";
 
 export interface AppWindowFrameProps {
@@ -32,7 +33,9 @@ function WindowBody({
   path,
   onNavigate,
 }: Pick<AppWindowFrameProps, "entry" | "path" | "onNavigate">) {
-  const { t } = useShellInternals();
+  const { t, comingUp } = useShellInternals();
+  const step = comingUp(entry);
+  if (step) return <ComingUp entry={entry} step={step} />;
   const matched = resolveRoute(entry.app, path);
   if (!matched) return null;
   const Screen = lazyComponent<AppWindowProps>(matched.route.load);
@@ -85,10 +88,13 @@ function WindowHeader(
     onPointerHandlers: ReturnType<ReturnType<typeof useFrameDrag>["handlers"]>;
   },
 ) {
-  const { t } = useShellInternals();
+  const { t, comingUp } = useShellInternals();
   const { entry, placement, path } = props;
   const title = t(entry.app.title);
-  const section = entry.app.sidebar.find((item) => item.route === path);
+  // Before its stage, the window shows the app itself (FinIdeeAppAVenir).
+  const section = comingUp(entry)
+    ? undefined
+    : entry.app.sidebar.find((item) => item.route === path);
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: dragging the title bar is a pointer shortcut; its actions are also buttons.
     <header

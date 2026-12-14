@@ -15,6 +15,7 @@ import { Shell } from "@koklo/shell";
   locale={locale}
   modules={enabledModules}
   translate={translate} // the modules' message keys, in the reader's language
+  happened={(event) => project.events.has(event)} // apps wait on their coming-up screen until then
   windows={{ w: search.w, f: search.f }} // open windows live in the URL
   onWindowsChange={(next) => navigate({ search: (prev) => ({ ...prev, ...next }) })}
   personId={me.user.id} // window positions are remembered per person
@@ -47,7 +48,11 @@ import { Shell } from "@koklo/shell";
   Under Do not disturb a moon sits on the avatar and the bell is paused.
 - **Right-click on the desktop** (FinMenuBureau). Change wallpaper opens Settings at `/appearance`; then Settings
   (My account for a client). Every panel and menu closes with Escape and gives focus back to its opener.
+- **Coming up** (KO-012, FinIdeeAppAVenir). No padlocks: an app whose module declares `availableWhen` opens, until
+  its steps' events have happened (`happened`, given by the host), on a shared screen that says what it will be for,
+  what is needed first, and opens the app that unlocks it. Its left bar shows the stage ("Après l’idée") and Home.
 - **Screens.** A route's or widget's file exports its component as `default`; it gets `AppWindowProps` or
   `WidgetProps`, and `useShell()` opens apps and panels.
 
-Run `pnpm dev` in `apps/web` and open `/dev/shell` (add `?theme=dark`) to see the desktop fed by demo modules.
+Run `pnpm dev` in `apps/web` and open `/dev/shell` (add `?theme=dark`, or `?stage=idee` for a project whose idea is
+not published yet) to see the desktop fed by demo modules.

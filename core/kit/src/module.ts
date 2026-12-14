@@ -14,6 +14,32 @@ export interface EntityKindRef {
 
 export type { TableRef } from "./table.ts";
 
+/** A step of the project an app waits for, and how its coming-up screen points to it (KO-012). */
+export interface AvailabilityStep {
+  /** The event that marks the step, `module.pastTense`, e.g. `idea.published`. */
+  readonly event: string;
+  /** Message key: what is needed first ("Il faudra d’abord cadrer l’idée."). */
+  readonly need: string;
+  /** Message key: when the app's stage comes, under its name in the left bar ("Après l’idée"). */
+  readonly stage: string;
+  /** The app that unlocks the step, by its desktop key: a module id, or `module.app` for a second window. */
+  readonly unlockedBy: string;
+  /** Message key of the button that opens that app ("Ouvrir l’Idée"). */
+  readonly action: string;
+}
+
+/**
+ * When the module's apps are ready to use. There are no padlocks: before that, the apps still open, on a shared
+ * "coming up" screen that says what they will be for and what is needed first, with a button to the app that unlocks
+ * the first step not yet done.
+ */
+export interface AvailableWhen {
+  /** Message key: what the app will be for ("Ici, Marie et l’équipe essaient la version avant sa mise en ligne."). */
+  readonly purpose: string;
+  /** The steps the project goes through first, in their order. The apps are available once every event happened. */
+  readonly after: readonly AvailabilityStep[];
+}
+
 export interface ModuleDefinition {
   /** kebab-case business name, e.g. `tickets`, `google-analytics`. */
   readonly id: string;
@@ -41,6 +67,8 @@ export interface ModuleDefinition {
   readonly events?: Readonly<Record<string, z.ZodType>>;
   /** What the module does when an event happens, in any module (the declared form of `ctx.on`). */
   readonly subscriptions?: readonly AnySubscription[];
+  /** The steps of the project the module's apps wait for; they are available at once when left out. */
+  readonly availableWhen?: AvailableWhen;
   /** Modules that must be enabled for this one to work. */
   readonly requires?: readonly string[];
   /** Demo data for `pnpm seed` and the named states that reproduce the boards, made with `defineSeed` (KO-016). */

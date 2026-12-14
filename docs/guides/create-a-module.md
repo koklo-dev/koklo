@@ -211,6 +211,34 @@ defineApp({
 A route's file exports its screen as `default`; it receives `AppWindowProps` (`path`, `params`, `navigate`) and can
 call `useShell()` to open another app's window. The `sidebar` entries become the floating left bar of the window.
 
+An app is never locked. When it only makes sense after a step of the project, the module says so with
+`availableWhen`: until the step's event has happened, its windows open on the shared "coming up" screen, which says
+what the app will be for, what is needed first, and has a button to the app that unlocks it (KO-012, board
+`FinIdeeAppAVenir`).
+
+```ts
+export const tickets = defineModule({
+  id: "tickets",
+  // …
+  availableWhen: {
+    purpose: "tickets.comingUp.purpose", // "Ici, la version signée devient des tickets et des sprints."
+    after: [
+      {
+        event: "idea.published", // declared by the module that emits it
+        need: "tickets.comingUp.ideaNeed", // "Il faudra d’abord cadrer l’idée."
+        stage: "tickets.comingUp.ideaStage", // "Après l’idée", under the app's name in the left bar
+        unlockedBy: "idea", // the app the button opens
+        action: "tickets.comingUp.openIdea", // "Ouvrir l’Idée"
+      },
+    ],
+  },
+});
+```
+
+Steps are listed in the project's order; the screen shows the first one not done yet. Startup refuses an event no
+installed module declares and an app no installed module has. The host tells the shell which events have happened
+(`happened` on `<Shell>`); without it, every app is available.
+
 ## 5. Write the texts
 
 Koklo speaks French and English from v0.1.0, in the person's language ([ADR 0007](../adr/0007-languages-and-time-zones.md)).

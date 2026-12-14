@@ -1,9 +1,11 @@
 import {
   type AnyModule,
+  type AvailabilityStep,
   defineApp,
   defineModule,
   defineWidget,
   type SidebarItem,
+  z,
 } from "@koklo/kit";
 import type { WebMessageKey } from "../lib/i18n.tsx";
 
@@ -20,7 +22,18 @@ function demoModule(
   icon: string,
   color: string,
   desktop: { page: "journey" | "more"; order: number },
-  { sidebar = [], folder }: { sidebar?: SidebarItem[]; folder?: string[] } = {},
+  {
+    sidebar = [],
+    folder,
+    comingUp,
+    event,
+  }: {
+    sidebar?: SidebarItem[];
+    folder?: string[];
+    /** The journey step the module marks, `module.pastTense`. */
+    event?: string;
+    comingUp?: { purpose: WebMessageKey; after: readonly AvailabilityStep[] };
+  } = {},
 ): AnyModule {
   return defineModule({
     id,
@@ -29,6 +42,8 @@ function demoModule(
     spaces: ["product"],
     permissions: [`${id}.read`],
     operations: [],
+    ...(comingUp ? { availableWhen: comingUp } : {}),
+    ...(event ? { events: { [event]: z.object({ projectId: z.string() }) } } : {}),
     apps: [
       defineApp({
         id,
@@ -49,6 +64,38 @@ function demoModule(
 
 const journey = (order: number) => ({ page: "journey" as const, order });
 const more = (order: number) => ({ page: "more" as const, order });
+
+/**
+ * The steps of the journey the later apps wait for (KO-012, FinIdeeAppAVenir), as the Idea, Versions and Tickets
+ * modules will declare their events. Until then the demo says which have happened (`?stage=idee` of /dev/shell).
+ */
+const ideaPublished: AvailabilityStep = {
+  event: "idea.published",
+  need: "web.devShell.comingUp.idea.need",
+  stage: "web.devShell.comingUp.idea.stage",
+  unlockedBy: "idea",
+  action: "web.devShell.comingUp.idea.action",
+};
+const versionSigned: AvailabilityStep = {
+  event: "versions.signed",
+  need: "web.devShell.comingUp.signed.need",
+  stage: "web.devShell.comingUp.signed.stage",
+  unlockedBy: "versions",
+  action: "web.devShell.comingUp.signed.action",
+};
+const versionBuilt: AvailabilityStep = {
+  event: "tickets.versionBuilt",
+  need: "web.devShell.comingUp.built.need",
+  stage: "web.devShell.comingUp.built.stage",
+  unlockedBy: "tickets",
+  action: "web.devShell.comingUp.built.action",
+};
+
+/** The events that have happened in the demo project: the boards show it in framing, or at its idea (`?stage=idee`). */
+export function demoHappened(stage: string | null): (event: string) => boolean {
+  const happened = new Set(stage === "idee" ? [] : ["idea.published"]);
+  return (event) => happened.has(event);
+}
 
 const versionsSidebar: SidebarItem[] = [
   { id: "all", label: "web.devShell.versions.all", icon: "layers", route: "/all" },
@@ -79,6 +126,8 @@ const widget = (
 const versions: AnyModule = {
   ...demoModule("versions", "web.devShell.app.versions", "sell", "#d9363e", journey(4), {
     sidebar: versionsSidebar,
+    comingUp: { purpose: "web.devShell.comingUp.versions", after: [ideaPublished] },
+    event: "versions.signed",
   }),
   widgets: [
     widget("progress", "web.devShell.widget.progress", "large", "ProgressWidget", 1),
@@ -88,16 +137,34 @@ const versions: AnyModule = {
 };
 
 export const demoModules: readonly AnyModule[] = [
-  demoModule("idea", "web.devShell.app.idea", "lightbulb", "#f59e0b", journey(1)),
+  demoModule("idea", "web.devShell.app.idea", "lightbulb", "#f59e0b", journey(1), {
+    event: "idea.published",
+  }),
   // Framing is the folder of deliverables: its tile shows their colours (FinBureauCadrage).
   demoModule("framing", "web.devShell.app.framing", "folder", "#334155", journey(2), {
     folder: ["#2563eb", "#e8590c", "#7c3aed", "#334155", "#16a34a", "#db2777"],
+    comingUp: { purpose: "web.devShell.comingUp.framing", after: [ideaPublished] },
   }),
-  demoModule("review", "web.devShell.app.review", "rate_review", "#2563eb", journey(3)),
+  demoModule("review", "web.devShell.app.review", "rate_review", "#2563eb", journey(3), {
+    comingUp: { purpose: "web.devShell.comingUp.review", after: [ideaPublished] },
+  }),
   versions,
-  demoModule("tickets", "web.devShell.app.tickets", "confirmation_number", "#e8590c", journey(5)),
-  demoModule("acceptance", "web.devShell.app.acceptance", "rocket_launch", "#16a34a", journey(6)),
-  demoModule("delivery", "web.devShell.app.delivery", "cloud_done", "#0d9488", journey(7)),
+  demoModule("tickets", "web.devShell.app.tickets", "confirmation_number", "#e8590c", journey(5), {
+    comingUp: { purpose: "web.devShell.comingUp.tickets", after: [ideaPublished, versionSigned] },
+    event: "tickets.versionBuilt",
+  }),
+  demoModule("acceptance", "web.devShell.app.acceptance", "rocket_launch", "#16a34a", journey(6), {
+    comingUp: {
+      purpose: "web.devShell.comingUp.acceptance",
+      after: [ideaPublished, versionSigned, versionBuilt],
+    },
+  }),
+  demoModule("delivery", "web.devShell.app.delivery", "cloud_done", "#0d9488", journey(7), {
+    comingUp: {
+      purpose: "web.devShell.comingUp.delivery",
+      after: [ideaPublished, versionSigned, versionBuilt],
+    },
+  }),
   demoModule("team", "web.devShell.app.team", "group", "#d6409f", journey(8)),
   demoModule("mockups", "web.devShell.app.mockups", "draw", "#1f2937", more(1)),
   demoModule("agents", "web.devShell.app.agents", "smart_toy", "#0c8599", more(2)),

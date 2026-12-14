@@ -297,6 +297,35 @@ function unknownEventIssues(modules: readonly ModuleShape[]): string[] {
   );
 }
 
+/**
+ * A coming-up screen must point somewhere real: each step's event is declared by an installed module, and its button
+ * opens an installed app (KO-012).
+ */
+function availabilityIssues(modules: readonly ModuleShape[]): string[] {
+  const declared = new Set(modules.flatMap((module) => Object.keys(module.events ?? {})));
+  const apps = new Set(
+    modules.flatMap((module) =>
+      (module.apps ?? []).map((app) =>
+        app.id === module.id ? module.id : `${module.id}.${app.id}`,
+      ),
+    ),
+  );
+  return modules.flatMap((module) =>
+    (module.availableWhen?.after ?? []).flatMap((step) => [
+      ...(declared.has(step.event)
+        ? []
+        : [
+            `Module ${module.id} is available after ${step.event}, which no installed module declares.`,
+          ]),
+      ...(apps.has(step.unlockedBy)
+        ? []
+        : [
+            `Module ${module.id} points to app ${step.unlockedBy} to unlock it, which no installed module has.`,
+          ]),
+    ]),
+  );
+}
+
 function templateIssues(
   modules: readonly ModuleShape[],
   templates: readonly SpaceTemplate[] | undefined,
@@ -355,6 +384,7 @@ function analyse(modules: readonly AnyModule[], options: ValidateModulesOptions)
     ...enabledIssues(parsedModules.valid, installed, enabled),
     ...templateIssues(enabledModules, options.templates),
     ...unknownEventIssues(parsedModules.valid),
+    ...availabilityIssues(parsedModules.valid),
     ...unknownPermissionIssues(uses, new Set(permissions)),
     ...seedStateIssues(
       modules.filter((module) => enabledModules.some((valid) => valid.id === module.id)),

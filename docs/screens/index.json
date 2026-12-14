@@ -1062,11 +1062,94 @@
       "variants": [
         "light"
       ],
+      "demoState": "acceptance-coming-up",
       "seedState": "default",
-      "status": "pending",
-      "reason": "opening an app before its stage is not built yet",
-      "ticket": "KO-012",
-      "tolerance": 0.01
+      "status": "compared",
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "top bar, Koklo mark",
+          "x": 20,
+          "y": 16,
+          "width": 44,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, breadcrumb",
+          "x": 64,
+          "y": 16,
+          "width": 700,
+          "height": 44,
+          "status": "pending",
+          "ticket": "sprint 6 (Versions)",
+          "reason": "the version chip comes with the Versions app"
+        },
+        {
+          "name": "left bar",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "compared"
+        },
+        {
+          "name": "gap between the left bar and the window",
+          "x": 276,
+          "y": 76,
+          "width": 12,
+          "height": 724,
+          "status": "compared"
+        },
+        {
+          "name": "window title bar",
+          "x": 288,
+          "y": 76,
+          "width": 1132,
+          "height": 66,
+          "status": "compared"
+        },
+        {
+          "name": "coming-up screen",
+          "x": 288,
+          "y": 142,
+          "width": 1132,
+          "height": 658,
+          "status": "compared"
+        },
+        {
+          "name": "dock, Koklo and Desktop",
+          "x": 376,
+          "y": 812,
+          "width": 138,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "dock, journey apps",
+          "x": 514,
+          "y": 812,
+          "width": 476,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "dock, Settings",
+          "x": 990,
+          "y": 812,
+          "width": 74,
+          "height": 72,
+          "status": "compared"
+        }
+      ]
     },
     "FinTicketsComparer": {
       "title": "Tickets · comparer avec l’écran validé",
