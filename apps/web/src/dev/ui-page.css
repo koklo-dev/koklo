@@ -1,0 +1,104 @@
+/* Layout of the /dev/ui page only; the components carry their own styles. */
+.dev-ui {
+  min-block-size: 100vh;
+  padding: 64px 72px 72px;
+  background: var(--ko-bg);
+  color: var(--ko-text);
+  font-family: var(--ko-font-sans);
+  font-size: var(--ko-text-body);
+  line-height: var(--ko-leading);
+}
+.dev-ui__header {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-block-end: var(--ko-space-6);
+}
+.dev-ui__header h1 {
+  margin: 0;
+  font-size: var(--ko-text-display);
+  font-weight: var(--ko-weight-semibold);
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+.dev-ui__header p {
+  margin: 0;
+  max-inline-size: 80ch;
+  font-size: 17px;
+  color: var(--ko-muted);
+}
+.dev-ui__columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ko-space-6);
+  align-items: start;
+}
+.dev-ui__column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ko-space-6);
+  padding: var(--ko-space-6);
+  border-radius: 28px;
+}
+.dev-ui__column-title {
+  margin: 0;
+  font-size: var(--ko-text-page);
+  font-weight: var(--ko-weight-semibold);
+  letter-spacing: var(--ko-tracking-heading);
+}
+.dev-ui__section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: var(--ko-space-6) 28px;
+  border: 1px solid var(--ko-surface-edge);
+  border-radius: var(--ko-radius-2xl);
+  background: var(--ko-raised);
+  box-shadow: var(--ko-shadow-raised);
+}
+.dev-ui__section-title {
+  margin: 0;
+  font-size: var(--ko-text-heading);
+  font-weight: var(--ko-weight-semibold);
+  letter-spacing: -0.01em;
+}
+.dev-ui__stage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ko-space-3);
+  padding: 18px;
+  border: 1px solid var(--ko-border);
+  border-radius: var(--ko-radius-lg);
+  background: var(--ko-sunken);
+}
+.dev-ui__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.dev-ui__note {
+  margin: 0;
+  font-size: var(--ko-text-small);
+  color: var(--ko-muted);
+}
+.dev-ui__code {
+  margin: 0;
+  font-family: var(--ko-font-mono);
+  font-size: var(--ko-text-caption);
+}
+.dev-ui__apps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--ko-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dev-ui__app {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--ko-text-small);
+}

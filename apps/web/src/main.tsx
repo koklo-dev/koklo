@@ -8,6 +8,7 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  lazyRouteComponent,
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
@@ -37,7 +38,18 @@ const desktopRoute = createRoute({
   component: Gate,
 });
 
-const router = createRouter({ routeTree: rootRoute.addChildren([desktopRoute]) });
+/** Every @koklo/ui component in light and dark mode (KO-009). Development only: absent from production builds. */
+const devRoutes = import.meta.env.DEV
+  ? [
+      createRoute({
+        getParentRoute: () => rootRoute,
+        path: "/dev/ui",
+        component: lazyRouteComponent(() => import("./dev/ui-page.tsx"), "UiPage"),
+      }),
+    ]
+  : [];
+
+const router = createRouter({ routeTree: rootRoute.addChildren([desktopRoute, ...devRoutes]) });
 
 declare module "@tanstack/react-router" {
   interface Register {
