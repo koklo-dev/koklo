@@ -1,10 +1,11 @@
 import { cx, Skeleton } from "@koklo/ui";
 import { type CSSProperties, type KeyboardEvent, Suspense, useId, useRef } from "react";
-import { lazyComponent } from "../lazy-component.ts";
+import { forgetComponent, lazyComponent } from "../lazy-component.ts";
 import { useShellInternals } from "../shell-context.tsx";
 import type { DesktopApp, DesktopPageContent, DesktopWidget } from "../state/desktop-catalog.ts";
 import type { WidgetProps } from "../types.ts";
 import { DesktopMenu, type DesktopMenuActions } from "./desktop-menu.tsx";
+import { WidgetBoundary } from "./error-boundary.tsx";
 import { ModuleTile } from "./module-tile.tsx";
 
 function AppGrid({ apps }: { apps: readonly DesktopApp[] }) {
@@ -35,8 +36,8 @@ function AppGrid({ apps }: { apps: readonly DesktopApp[] }) {
   );
 }
 
-/** A module's widget in its slot. KO-028 wraps this slot in an error boundary, so one widget cannot break the rest. */
-function WidgetSlot({ entry }: { entry: DesktopWidget }) {
+/** The widget's own component, looked up inside its boundary so a reload loads it again. */
+function WidgetContent({ entry }: { entry: DesktopWidget }) {
   const { t, openApp } = useShellInternals();
   const { widget } = entry;
   const Content = lazyComponent<WidgetProps>(widget.load);
@@ -46,15 +47,30 @@ function WidgetSlot({ entry }: { entry: DesktopWidget }) {
     ...(action ? { actionLabel: t(action.label) } : {}),
   };
   return (
+    <Suspense fallback={<Skeleton width="60%" />}>
+      <Content
+        size={entry.size}
+        emptyState={emptyState}
+        openEmptyStateAction={() => (action ? openApp(action.route) : undefined)}
+      />
+    </Suspense>
+  );
+}
+
+/** A module's widget in its slot, behind its own error boundary: one widget cannot break the rest (KO-028). */
+function WidgetSlot({ entry }: { entry: DesktopWidget }) {
+  const { t } = useShellInternals();
+  const { widget } = entry;
+  return (
     <section aria-label={t(widget.title)} className="ko-shell-widget" data-size={entry.size}>
       <h2 className="ko-shell-widget__title">{t(widget.title)}</h2>
-      <Suspense fallback={<Skeleton width="60%" />}>
-        <Content
-          size={entry.size}
-          emptyState={emptyState}
-          openEmptyStateAction={() => (action ? openApp(action.route) : undefined)}
-        />
-      </Suspense>
+      <WidgetBoundary
+        widget={entry.key}
+        title={t(widget.title)}
+        onReload={() => forgetComponent(widget.load)}
+      >
+        <WidgetContent entry={entry} />
+      </WidgetBoundary>
     </section>
   );
 }

@@ -1,13 +1,14 @@
 import { cx, SkeletonList } from "@koklo/ui";
 import { type CSSProperties, Suspense } from "react";
 import { type DragKind, useFrameDrag } from "../hooks/use-frame-drag.ts";
-import { lazyComponent } from "../lazy-component.ts";
+import { forgetComponent, lazyComponent } from "../lazy-component.ts";
 import { useShellInternals } from "../shell-context.tsx";
 import { resolveRoute } from "../state/app-routes.ts";
 import type { DesktopApp } from "../state/desktop-catalog.ts";
 import type { Frame, Placement, Size } from "../state/window-state.ts";
 import type { AppWindowProps } from "../types.ts";
 import { ComingUp } from "./coming-up.tsx";
+import { WindowBoundary } from "./error-boundary.tsx";
 import { ModuleTile } from "./module-tile.tsx";
 
 export interface AppWindowFrameProps {
@@ -164,7 +165,16 @@ export function AppWindow(props: AppWindowFrameProps) {
     >
       <WindowHeader {...props} onPointerHandlers={drag.handlers("move")} />
       <div className="ko-shell-window__body">
-        <WindowBody entry={entry} path={props.path} onNavigate={props.onNavigate} />
+        {/* A screen that throws shows the error state in its window only (KO-028). */}
+        <WindowBoundary
+          app={entry.key}
+          title={t(entry.app.title)}
+          onReload={() => {
+            for (const route of entry.app.routes) forgetComponent(route.load);
+          }}
+        >
+          <WindowBody entry={entry} path={props.path} onNavigate={props.onNavigate} />
+        </WindowBoundary>
       </div>
       {placement.fullScreen
         ? null

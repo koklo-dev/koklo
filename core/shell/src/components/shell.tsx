@@ -19,6 +19,7 @@ import {
 import type { WindowsParams } from "../state/window-state.ts";
 import type { Crumb, ShellAccount, ShellNotifications, ShellSearch } from "../types.ts";
 import { AppWindow } from "./app-window.tsx";
+import { ConnectionBanner } from "./connection-banner.tsx";
 import type { DesktopMenuActions } from "./desktop-menu.tsx";
 import { DesktopPages } from "./desktop-pages.tsx";
 import { Dock } from "./dock.tsx";
@@ -77,6 +78,11 @@ export interface ShellProps {
   theme?: "light" | "dark" | "system";
   /** Light or dark, chosen in the quick actions; the host keeps it and gives it back as `theme`. */
   onThemeChange?: (theme: Appearance) => void;
+  /**
+   * Whether the host reaches its API (KO-028): `lost` shows "Connexion perdue, nouvelle tentative…" until it is back.
+   * The host retries by itself; windows stay open meanwhile.
+   */
+  connection?: "online" | "lost";
   /** Layers over the desktop (search, banners), rendered inside the shell so they can use `useShell`. */
   children?: ReactNode;
 }
@@ -397,6 +403,7 @@ export function Shell(props: ShellProps) {
                 overWindow={state.windowShown}
               />
             ) : null}
+            <ConnectionBanner lost={props.connection === "lost"} overWindow={state.windowShown} />
             <SearchPalette
               open={panel === "search"}
               onOpenChange={(open) =>

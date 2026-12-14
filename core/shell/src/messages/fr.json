@@ -66,5 +66,14 @@
   "shell.desktopMenu.wallpaper": "Changer le fond d’écran",
   "shell.desktopMenu.widgets": "Modifier les widgets",
   "shell.desktopMenu.addApp": "Ajouter une app",
-  "shell.desktopMenu.settings": "Réglages du bureau"
+  "shell.desktopMenu.settings": "Réglages du bureau",
+  "shell.error.title": "{app} a rencontré un problème",
+  "shell.error.description": "Le reste de Koklo fonctionne et vos données ne sont pas touchées. Rechargez l’app ; si ça recommence, signalez-le avec ce code.",
+  "shell.error.widgetDescription": "Le reste du bureau fonctionne. Si ça recommence, signalez-le avec ce code.",
+  "shell.error.code": "Code : {code}",
+  "shell.error.reload": "Recharger l’app",
+  "shell.error.reloadWidget": "Recharger",
+  "shell.connection.lost": "Connexion perdue, nouvelle tentative…",
+  "shell.connection.kept": "Ce que vous écrivez est gardé.",
+  "shell.connection.back": "Connexion rétablie."
 }
