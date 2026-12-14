@@ -19,6 +19,7 @@ import { createRoot } from "react-dom/client";
 import { z } from "zod";
 import { Gate } from "./account/gate.tsx";
 import { applyDocumentLocale, browserLocale, LocaleProvider } from "./lib/i18n.tsx";
+import { unescapeSearchKeys } from "./lib/search.ts";
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: false } },
@@ -26,17 +27,20 @@ const queryClient = new QueryClient({
 
 const rootRoute = createRootRoute({ component: Outlet });
 
+const desktopSearch = z.object({
+  p: z.string().optional(),
+  w: z.string().optional(),
+  f: z.string().optional(),
+  /** Résultat du retour de GitHub après l'installation de l'application. */
+  github: z.string().optional(),
+});
+
 /** L'URL dit quel projet est ouvert, quelles fenêtres et laquelle a la main : un lien rouvre le même bureau. */
 const desktopRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
-  validateSearch: z.object({
-    p: z.string().optional(),
-    w: z.string().optional(),
-    f: z.string().optional(),
-    /** Résultat du retour de GitHub après l'installation de l'application. */
-    github: z.string().optional(),
-  }),
+  validateSearch: (search: Record<string, unknown>) =>
+    desktopSearch.parse(unescapeSearchKeys(search)),
   component: Gate,
 });
 
