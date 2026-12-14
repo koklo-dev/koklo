@@ -1,5 +1,12 @@
 import { createKitDatabase, type Executor } from "@koklo/db";
-import type { Actor, KitCall, KitLogger, OperationContext, Translator } from "@koklo/kit";
+import {
+  type Actor,
+  createFormatter,
+  type KitCall,
+  type KitLogger,
+  type OperationContext,
+  type Translator,
+} from "@koklo/kit";
 
 /** Where and for whom an operation runs, once the pre-call checks have passed. */
 export interface CallScope {
@@ -58,6 +65,7 @@ export function operationContext(
     ...(platform ? { executor } : {}),
     ...scope,
     t: ports.translator.forLocale(scope.locale),
+    format: createFormatter(scope.locale, scope.timeZone),
     // Scoped to the organization and the spaces the person can access (KO-008).
     db: createKitDatabase(executor, {
       organizationId: scope.organizationId,

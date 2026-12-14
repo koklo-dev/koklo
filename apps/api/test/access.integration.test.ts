@@ -11,6 +11,7 @@ import {
 import { eventCatalogOf } from "@koklo/events";
 import {
   clientSpace,
+  createFormatter,
   createTranslator,
   defineModule,
   defineOperation,
@@ -144,6 +145,7 @@ function context(actor: KitActor, projectId: string): OperationContext {
     locale: "fr-FR",
     timeZone: "Africa/Lome",
     t: createTranslator([kitMessages]).forLocale("fr-FR"),
+    format: createFormatter("fr-FR", "Africa/Lome"),
     db,
     call: fail,
     emit: () => Promise.resolve(),

@@ -1,11 +1,10 @@
 import { match } from "@formatjs/intl-localematcher";
-import { type Database, type Executor, organizations, users } from "@koklo/db";
+import { type Database, type Executor, loadPreferences, organizations, users } from "@koklo/db";
 import {
   interfaceLanguage,
   LOCALES,
   type RequestPreferences,
   type ResolvedPreferences,
-  resolvePreferences,
   TIME_ZONE_HEADER,
 } from "@koklo/kit";
 import { and, eq, isNotNull } from "drizzle-orm";
@@ -72,28 +71,7 @@ export type PreferencesResolver = (
 
 /** Reads the person's saved values and her organization's defaults on every call: a change applies at once. */
 export function preferencesResolverOf(db: Database): PreferencesResolver {
-  return async ({ userId, organizationId }, request) => {
-    const [[person], [organization]] = await Promise.all([
-      db
-        .select({
-          locale: users.locale,
-          formatRegion: users.formatRegion,
-          timeZone: users.timeZone,
-        })
-        .from(users)
-        .where(eq(users.id, userId)),
-      organizationId
-        ? db
-            .select({
-              defaultLocale: organizations.defaultLocale,
-              defaultTimeZone: organizations.defaultTimeZone,
-            })
-            .from(organizations)
-            .where(eq(organizations.id, organizationId))
-        : Promise.resolve([]),
-    ]);
-    return resolvePreferences({ person, organization, request });
-  };
+  return (owner, request) => loadPreferences(db, owner, request);
 }
 
 /**
