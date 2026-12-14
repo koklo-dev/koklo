@@ -1433,6 +1433,116 @@ button.ko-shell-crumb:hover {
 }
 
 /* Reduced motion: nothing slides or grows; bars still fade, which moves nothing on screen. */
+/* The open project's sync with git, first in the top bar's end island (KO-019). */
+.ko-shell-sync {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--ko-text-small);
+  color: var(--ko-muted);
+  white-space: nowrap;
+}
+
+.ko-shell-sync__label {
+  color: inherit;
+  text-decoration: none;
+}
+
+a.ko-shell-sync__label:hover {
+  text-decoration: underline;
+}
+
+.ko-shell-sync__dot {
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  background: var(--ko-muted);
+}
+
+.ko-shell-sync--ok .ko-shell-sync__dot {
+  background: var(--ko-green);
+}
+
+.ko-shell-sync--busy .ko-shell-sync__dot {
+  background: var(--ko-koklo);
+}
+
+.ko-shell-sync--warn {
+  color: var(--ko-amber-text);
+}
+
+.ko-shell-sync--warn .ko-shell-sync__dot {
+  background: var(--ko-amber-text);
+}
+
+.ko-shell-sync--error {
+  color: var(--ko-danger);
+}
+
+.ko-shell-sync--error .ko-shell-sync__dot {
+  background: var(--ko-danger);
+}
+
+.ko-shell-sync__action {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--ko-ink);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Settling conflicts, item by item, field by field (KO-019). */
+.ko-shell-conflicts {
+  display: grid;
+  gap: 16px;
+  padding: 16px;
+}
+
+.ko-shell-conflict {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--ko-border);
+  border-radius: var(--ko-radius-lg);
+  background: var(--ko-raised);
+}
+
+.ko-shell-conflict__head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ko-shell-conflict__sha {
+  color: var(--ko-muted);
+  font-size: var(--ko-text-small);
+}
+
+.ko-shell-conflict__fields {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+
+.ko-shell-conflict__fields th,
+.ko-shell-conflict__fields td {
+  padding: 6px 8px;
+  border-block-end: 1px solid var(--ko-border);
+  text-align: start;
+  vertical-align: top;
+}
+
+.ko-shell-conflict__fields thead th {
+  color: var(--ko-muted);
+  font-size: var(--ko-text-caption);
+}
+
+.ko-shell-conflict__actions {
+  display: flex;
+  gap: 8px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ko-shell-pages,
   .ko-shell-window,

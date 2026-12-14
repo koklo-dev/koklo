@@ -17,7 +17,7 @@ import {
   writeFlag,
 } from "../state/placement-storage.ts";
 import type { WindowsParams } from "../state/window-state.ts";
-import type { Crumb, ShellAccount, ShellNotifications, ShellSearch } from "../types.ts";
+import type { Crumb, ShellAccount, ShellNotifications, ShellSearch, ShellSync } from "../types.ts";
 import { AppWindow } from "./app-window.tsx";
 import { ConnectionBanner } from "./connection-banner.tsx";
 import type { DesktopMenuActions } from "./desktop-menu.tsx";
@@ -29,6 +29,7 @@ import { LeftBar } from "./left-bar.tsx";
 import { NotificationBanner, NotificationBell } from "./notifications.tsx";
 import { type Appearance, QuickActions } from "./quick-actions.tsx";
 import { SearchPalette } from "./search-palette.tsx";
+import { SyncIndicator } from "./sync-indicator.tsx";
 import { TopBar } from "./top-bar.tsx";
 
 export interface ShellProps {
@@ -61,7 +62,9 @@ export interface ShellProps {
   /** The app fixed at the end of the dock. */
   settingsApp?: string;
   breadcrumb?: readonly Crumb[];
-  /** The start of the top bar's end island, before the bell and the avatar (the sync state). */
+  /** The open project's sync with git (KO-019), first in the top bar's end island; none without a project. */
+  sync?: ShellSync;
+  /** What the host adds to the top bar's end island, after the sync state and before the bell and the avatar. */
   topBarEnd?: ReactNode;
   /** The bell, its panel and the banner (KO-011). */
   notifications?: ShellNotifications;
@@ -215,9 +218,10 @@ const appearanceOf = (theme: ShellProps["theme"]): Appearance =>
 function TopBarEnd({ state, props }: { state: ShellState; props: ShellProps }) {
   const { panel, openPanel, closePanel } = state.internals;
   const toggle = (id: string) => (open: boolean) => (open ? openPanel(id) : closePanel());
-  if (!props.topBarEnd && !props.notifications && !props.account) return null;
+  if (!props.sync && !props.topBarEnd && !props.notifications && !props.account) return null;
   return (
     <>
+      {props.sync ? <SyncIndicator sync={props.sync} /> : null}
       {props.topBarEnd}
       {props.notifications ? (
         <NotificationBell
