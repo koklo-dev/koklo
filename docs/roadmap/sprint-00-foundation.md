@@ -540,7 +540,7 @@ and a linear history made of rebases only (2026-12-13).
 
 ### KO-022 · Remember each person's language, time zone and formats
 
-**Module** `core/platform`, `core/kit` · **Size** M · **Status** To do · **Depends on** KO-002, KO-006, KO-013
+**Module** `core/platform`, `core/kit` · **Size** M · **Status** In review · **Depends on** KO-002, KO-006, KO-013
 
 **Screens**: none in sprint 0. The settings screens come in sprint 12 (`FinReglages*`, `FinMarieReglages*`), once
 the mockups show the time zone and formats (see ADR 0007).

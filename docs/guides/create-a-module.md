@@ -272,6 +272,11 @@ loaded catalog: `ctx.t("notes.list.empty")`. What is stored to be read later (ac
 key and its parameters, never the rendered sentence (KO-024). Kit errors carry a message key (`new Conflict({ key:
 "notes.sheet.editedMeanwhile" })`) that the reader's screen translates.
 
+`ctx.locale` and `ctx.timeZone` (IANA, e.g. `Africa/Lome`) are the actor's, on every door: the person's own settings
+(`account.setPreferences`), else the organization's defaults (`organization.setDefaults`), else what the browser or
+the agent sends (`Accept-Language`, `koklo-time-zone`), else `en` and `UTC` (ADR 0007, KO-022). An agent acting for a
+person gets that person's values.
+
 **Adding a language** is one more `src/messages/<locale>.json` per package and the locale in each
 `project.inlang/settings.json` and in `LOCALES` (`core/kit/src/i18n.ts`); the parity test lists every missing key.
 
