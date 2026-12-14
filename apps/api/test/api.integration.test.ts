@@ -193,7 +193,8 @@ describe("cloisonnement par organisation et rôles", () => {
     ).toBe("OK");
     expect(
       await codeOf(client.functional.listEntities({ projectId: project.id, kind: "feature" })),
-    ).toBe("FORBIDDEN");
+      // A project outside the client's spaces is not revealed: not found rather than forbidden (ADR 0006).
+    ).toBe("NOT_FOUND");
   });
 });
 
