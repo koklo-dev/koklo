@@ -26,12 +26,18 @@
     "@koklo/llm": "workspace:*",
     "@koklo/sync": "workspace:*",
     "@modelcontextprotocol/sdk": "1.32.2",
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/context-async-hooks": "3.1.2",
+    "@opentelemetry/exporter-trace-otlp-http": "0.302.0",
+    "@opentelemetry/resources": "3.1.2",
+    "@opentelemetry/sdk-trace": "3.1.2",
     "@orpc/server": "1.17.3",
     "better-auth": "1.7.30",
     "drizzle-orm": "0.45.4",
     "hono": "4.13.24",
     "pg": "8.23.1",
     "pg-boss": "12.41.0",
+    "pino": "10.4.0",
     "zod": "4.6.7"
   },
   "devDependencies": {

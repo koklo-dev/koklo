@@ -26,6 +26,7 @@ import { coreOperations } from "./operations/core.ts";
 import { createOperationInvoker, type OperationMiddleware } from "./operations/invoke.ts";
 import { createOperationRegistry } from "./operations/registry.ts";
 import { operationsRouter, screenSessionOf } from "./operations/rpc.ts";
+import { operationTracing } from "./operations/tracing.ts";
 import { preferencesResolverOf } from "./preferences.ts";
 import { router } from "./router.ts";
 
@@ -48,7 +49,7 @@ export type AppOptions = {
   readonly modules?: ValidatedModules;
   /** The modules' message catalogs, for `ctx.t`; the Kit's own always comes first. */
   readonly messages?: readonly MessageCatalog[];
-  /** Wrap every operation call, on every door: traces (KO-017), rate limits (KO-026). */
+  /** Wrap every operation call, on every door, inside its trace (KO-017): rate limits (KO-026). */
   readonly middlewares?: readonly OperationMiddleware[];
 };
 
@@ -69,7 +70,7 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
     registry,
     access: createAccess(deps.db, accessPolicyOf(modules.modules)),
     translator,
-    middlewares: options.middlewares ?? [],
+    middlewares: [operationTracing(), ...(options.middlewares ?? [])],
     confirmations: createConfirmationGate(deps.db),
   });
   const router = operationsRouter(registry, invoker);

@@ -3,12 +3,17 @@ import { eventCatalogOf, startSubscriptionWorker } from "@koklo/events";
 import { defaultCodecs, SYNC_QUEUE, type SyncJob } from "@koklo/sync";
 import { PgBoss } from "pg-boss";
 import { gitFactoryFromEnv } from "./git-factory.ts";
+import { inJobSpan } from "./job-tracing.ts";
+import { logger } from "./logger.ts";
 import { installedModules, loadModules } from "./modules.ts";
 import { runSync } from "./run-sync.ts";
 import { jsonLogger, loadSubscriptionContext } from "./subscription-context.ts";
+import { startTelemetry } from "./telemetry.ts";
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error("DATABASE_URL manquante");
+// Traces leave the process only when OTEL_EXPORTER_OTLP_ENDPOINT is set (KO-017).
+const telemetry = startTelemetry("koklo-worker");
 
 // Before touching the database: an invalid module manifest must stop the worker with a readable list of issues.
 const modules = loadModules();
@@ -19,7 +24,7 @@ const codecs = defaultCodecs();
 const gitFor = gitFactoryFromEnv();
 
 const boss = new PgBoss(databaseUrl);
-boss.on("error", (error) => console.error("pg-boss", error));
+boss.on("error", (error) => logger.error({ error: String(error) }, "pg-boss error"));
 await boss.start();
 await boss.createQueue(SYNC_QUEUE, { policy: "stately" }).catch(() => undefined);
 
@@ -29,11 +34,13 @@ await boss.work<SyncJob>(
   async ([job]) => {
     if (!job) return;
     const { projectId } = job.data;
+    const traced = { queue: SYNC_QUEUE, id: job.id, retryCount: job.retryCount };
+    const attributes = { "koklo.project_id": projectId };
     const started = Date.now();
-    const outcome = await runSync({ db, codecs, gitFor }, projectId);
-    console.log(
-      JSON.stringify({ msg: "sync", projectId, outcome: outcome.kind, ms: Date.now() - started }),
+    const outcome = await inJobSpan({ ...traced, attributes }, () =>
+      runSync({ db, codecs, gitFor }, projectId),
     );
+    logger.info({ projectId, outcome: outcome.kind, ms: Date.now() - started }, "sync");
     if (outcome.kind === "retry") {
       await boss.send(
         SYNC_QUEUE,
@@ -45,7 +52,7 @@ await boss.work<SyncJob>(
     }
   },
 );
-console.log("Worker de synchronisation prêt");
+logger.info("sync worker ready");
 
 // Module events (KO-007): each subscriber has its own queue, 5 tries, then the delivery is marked failed.
 const subscriptions = await startSubscriptionWorker({
@@ -54,6 +61,8 @@ const subscriptions = await startSubscriptionWorker({
   catalog: eventCatalogOf(modules),
   contextFor: loadSubscriptionContext,
   log: jsonLogger,
+  aroundJob: ({ subscriptionId, ...job }, run) =>
+    inJobSpan({ ...job, attributes: { "koklo.subscription": subscriptionId } }, run),
   databaseUrl,
 });
 
@@ -61,6 +70,7 @@ const shutdown = async () => {
   await subscriptions.stop();
   await boss.stop({ graceful: true });
   await pool.end();
+  await telemetry?.shutdown();
   process.exit(0);
 };
 process.on("SIGINT", shutdown);

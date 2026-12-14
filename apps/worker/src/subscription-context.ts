@@ -8,6 +8,7 @@ import {
   type OperationContext,
   type ResolvedPreferences,
 } from "@koklo/kit";
+import { kitLoggerOf, logger } from "./logger.ts";
 
 const translator = createTranslator([kitMessages]);
 
@@ -15,13 +16,8 @@ function unavailable(port: string) {
   return () => Promise.reject(new Error(`ctx.${port} is not available to subscribers yet.`));
 }
 
-/** Technical log of the worker: one JSON line per message, in English. */
-export const jsonLogger: KitLogger = {
-  debug: (msg, data) => console.debug(JSON.stringify({ level: "debug", msg, ...data })),
-  info: (msg, data) => console.log(JSON.stringify({ level: "info", msg, ...data })),
-  warn: (msg, data) => console.warn(JSON.stringify({ level: "warn", msg, ...data })),
-  error: (msg, data) => console.error(JSON.stringify({ level: "error", msg, ...data })),
-};
+/** Technical log of the worker: structured JSON lines, in English, with the trace ids (KO-017). */
+export const jsonLogger: KitLogger = kitLoggerOf(logger);
 
 /**
  * The language and time zone a subscriber renders in (KO-023): those of the person whose action emitted the event,
