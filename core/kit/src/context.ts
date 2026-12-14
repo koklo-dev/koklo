@@ -13,6 +13,13 @@ export type Actor =
   | { readonly kind: "app"; readonly userId: string; readonly appId: string }
   | { readonly kind: "system" };
 
+/**
+ * The door an action came through (ADR 0005). A subscription or a job has none: the platform acts by itself, and its
+ * log entries say so.
+ */
+export const DOORS = ["screen", "mcp", "agent"] as const;
+export type Door = (typeof DOORS)[number];
+
 /** A stored text is a message key and its parameters, rendered in the reader's language (ADR 0007). */
 export interface MessageRef {
   readonly key: string;
@@ -86,8 +93,26 @@ export interface KitLogger {
 /** Calls another operation, by id, with the same actor and the same permission checks. */
 export type KitCall = <T = unknown>(operationId: string, input: unknown) => Promise<T>;
 
-/** Publishes a module event (`module.pastTense`), declared in the manifest's `events`. */
+/**
+ * Publishes a module event (`module.pastTense`), declared in the manifest's `events`. The event is written in the same
+ * transaction as the action: if the operation fails afterwards, nobody ever hears of it.
+ */
 export type KitEmit = (eventId: string, payload: unknown) => Promise<void>;
+
+/** An event as a subscriber receives it. The payload was checked against the emitter's schema when it was emitted. */
+export interface EmittedEvent {
+  readonly id: string;
+  /** `module.pastTense`, e.g. `idea.published`. */
+  readonly name: string;
+  readonly payload: unknown;
+  readonly organizationId: string;
+  readonly spaceId: string | null;
+  readonly projectId: string | null;
+  /** Who did the action that emitted the event. */
+  readonly actor: Actor;
+  readonly door: Door | null;
+  readonly occurredAt: Date;
+}
 
 export interface OperationContext {
   readonly actor: Actor;

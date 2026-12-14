@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { OperationContext } from "./context.ts";
+import type { MessageRef, OperationContext } from "./context.ts";
 import { Invalid } from "./errors.ts";
 
 /**
@@ -36,6 +36,16 @@ export interface OperationDefinition<
   readonly effect: OperationEffect;
   // Method syntax on purpose: it keeps every concrete operation assignable to `AnyOperation`.
   run(args: OperationRunArgs<z.output<Input>>): Promise<z.input<Output>>;
+  /**
+   * The activity log entry of a `write` or `irreversible` operation: a message key of the module and its parameters,
+   * rendered in each reader's language (KO-024). Names and titles typed by people stay parameters.
+   */
+  log?(args: OperationLogArgs<z.output<Input>, z.output<Output>>): MessageRef;
+}
+
+export interface OperationLogArgs<Input, Output> {
+  readonly input: Input;
+  readonly output: Output;
 }
 
 export interface Operation<
@@ -61,16 +71,11 @@ export function defineOperation<
   return Object.freeze({ ...definition, kind: "operation" as const });
 }
 
-/**
- * Runs an operation the way every door does: parse the input (malformed input becomes `Invalid`), run, parse the
- * output. Permission checks, scoping and the activity log are the platform's job (KO-003); this is the shared core,
- * also handy in module tests.
- */
-export async function runOperation<Op extends AnyOperation>(
+/** Parses a caller's input the way every door does: malformed input becomes `Invalid`. */
+export async function parseOperationInput<Op extends AnyOperation>(
   operation: Op,
   rawInput: OperationInput<Op>,
-  ctx: OperationContext,
-): Promise<OperationOutput<Op>> {
+): Promise<z.output<Op["input"]>> {
   const parsed = await operation.input.safeParseAsync(rawInput);
   if (!parsed.success) {
     throw new Invalid({
@@ -79,7 +84,41 @@ export async function runOperation<Op extends AnyOperation>(
       cause: parsed.error,
     });
   }
-  const input = parsed.data;
+  return parsed.data as z.output<Op["input"]>;
+}
+
+/** Runs an operation on an already parsed input, then parses its output. */
+export async function runParsedOperation<Op extends AnyOperation>(
+  operation: Op,
+  input: z.output<Op["input"]>,
+  ctx: OperationContext,
+): Promise<OperationOutput<Op>> {
   const output = await operation.run({ input, ctx });
   return (await operation.output.parseAsync(output)) as OperationOutput<Op>;
+}
+
+/**
+ * Runs an operation the way every door does: parse the input (malformed input becomes `Invalid`), run, parse the
+ * output. Permission checks, scoping and the activity log are the platform's job (KO-003, KO-007); this is the shared
+ * core, also handy in module tests.
+ */
+export async function runOperation<Op extends AnyOperation>(
+  operation: Op,
+  rawInput: OperationInput<Op>,
+  ctx: OperationContext,
+): Promise<OperationOutput<Op>> {
+  return runParsedOperation(operation, await parseOperationInput(operation, rawInput), ctx);
+}
+
+/**
+ * The activity log message of a write: the one the module gives, or the Kit's generic "Action in {module}" for an
+ * operation that gives none (startup validation refuses that for modules).
+ */
+export function activityMessageOf<Op extends AnyOperation>(
+  operation: Op,
+  input: z.output<Op["input"]>,
+  output: OperationOutput<Op>,
+): MessageRef {
+  if (operation.log) return operation.log({ input, output });
+  return { key: "kit.message.missing", params: { module: operation.id.split(".")[0] ?? "" } };
 }

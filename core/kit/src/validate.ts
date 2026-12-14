@@ -89,6 +89,9 @@ function namingIssues(owner: string, module: ModuleShape): Issue[] {
       camelMemberIssue("Event", id, event, "moved"),
     ),
     ...(module.jobs ?? []).map((job) => jobIdIssue(id, job.id)),
+    ...(module.subscriptions ?? []).map((sub) =>
+      jobIdIssue(id, sub.id, "Subscription", "close-on-signature"),
+    ),
     ...(module.tables ?? []).map((table) => tableNameIssue(id, table.name)),
     ...(module.apps ?? []).map((app) => kebabCaseIssue(`${owner}: app id`, app.id)),
     ...widgetIssues(owner, module),
@@ -122,7 +125,23 @@ function moduleIssues(module: ModuleShape): string[] {
       "table",
       (module.tables ?? []).map((table) => table.name),
     ),
+    ...duplicateIssues(
+      owner,
+      "subscription",
+      (module.subscriptions ?? []).map((sub) => sub.id),
+    ),
+    ...unloggedWriteIssues(module.operations),
   ];
+}
+
+/** Every write leaves a log entry whose message the module provides (ADR 0005, KO-007). */
+function unloggedWriteIssues(operations: ModuleShape["operations"]): string[] {
+  return operations
+    .filter((op) => op.effect !== "read" && op.log === undefined)
+    .map(
+      (op) =>
+        `Operation ${op.id} changes data: it must give its activity log message with log({ input, output }).`,
+    );
 }
 
 function connectorIssues(connector: ConnectorShape): string[] {
@@ -135,6 +154,7 @@ function connectorIssues(connector: ConnectorShape): string[] {
       ...connector.operations.map((op) => camelMemberIssue("Operation", id, op.id, "list")),
       ...(connector.webhooks ?? []).map((hook) => kebabCaseIssue(`${owner}: webhook`, hook.id)),
     ]),
+    ...unloggedWriteIssues(connector.operations),
     ...duplicateIssues(owner, "permission", connector.permissions),
     ...duplicateIssues(
       owner,
@@ -253,6 +273,19 @@ function crossIssues(
   ];
 }
 
+/** A subscription to an event nobody declares would silently never run. */
+function unknownEventIssues(modules: readonly ModuleShape[]): string[] {
+  const declared = new Set(modules.flatMap((module) => Object.keys(module.events ?? {})));
+  return modules.flatMap((module) =>
+    (module.subscriptions ?? [])
+      .filter((sub) => !declared.has(sub.event))
+      .map(
+        (sub) =>
+          `Subscription ${sub.id} listens to ${sub.event}, which no installed module declares.`,
+      ),
+  );
+}
+
 function templateIssues(
   modules: readonly ModuleShape[],
   templates: readonly SpaceTemplate[] | undefined,
@@ -310,6 +343,7 @@ function analyse(modules: readonly AnyModule[], options: ValidateModulesOptions)
     ),
     ...enabledIssues(parsedModules.valid, installed, enabled),
     ...templateIssues(enabledModules, options.templates),
+    ...unknownEventIssues(parsedModules.valid),
     ...unknownPermissionIssues(uses, new Set(permissions)),
   ];
   return { issues, enabledIds: enabled, permissions };

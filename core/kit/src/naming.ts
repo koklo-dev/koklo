@@ -44,13 +44,18 @@ export function camelMemberIssue(
     : `${what} ${value} must be ${ownerId}.<camelCase>, e.g. ${ownerId}.${example}.`;
 }
 
-/** Background jobs: `<owner>.kebab-name`. */
-export function jobIdIssue(ownerId: string, value: string): string | undefined {
+/** Background jobs and subscriptions: `<owner>.kebab-name`. */
+export function jobIdIssue(
+  ownerId: string,
+  value: string,
+  what = "Job",
+  example = "compare-screen",
+): string | undefined {
   const name = memberName(ownerId, value);
-  if (name === undefined) return `Job ${value} must start with ${ownerId}.`;
+  if (name === undefined) return `${what} ${value} must start with ${ownerId}.`;
   return isKebabCase(name)
     ? undefined
-    : `Job ${value} must be ${ownerId}.<kebab-name>, e.g. ${ownerId}.compare-screen.`;
+    : `${what} ${value} must be ${ownerId}.<kebab-name>, e.g. ${ownerId}.${example}.`;
 }
 
 /** Tables: `<owner_with_underscores>_name`, snake_case. */

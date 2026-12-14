@@ -2,6 +2,7 @@ import type { z } from "zod";
 import type { App } from "./app.ts";
 import type { AnyJob } from "./job.ts";
 import type { AnyOperation } from "./operation.ts";
+import type { AnySubscription } from "./subscription.ts";
 import type { Widget } from "./widget.ts";
 
 /** A spec element kind (codec) brought by the module. Its full shape arrives with the codec registry. */
@@ -34,6 +35,8 @@ export interface ModuleDefinition {
   readonly jobs?: readonly AnyJob[];
   /** Events the module emits (`module.pastTense`) and their payload schema. */
   readonly events?: Readonly<Record<string, z.ZodType>>;
+  /** What the module does when an event happens, in any module (the declared form of `ctx.on`). */
+  readonly subscriptions?: readonly AnySubscription[];
   /** Modules that must be enabled for this one to work. */
   readonly requires?: readonly string[];
 }

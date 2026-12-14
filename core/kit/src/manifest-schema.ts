@@ -32,6 +32,7 @@ const operation = z.object({
   output: zodSchema,
   effect: z.enum(OPERATION_EFFECTS),
   run: fn,
+  log: fn.optional(),
 });
 
 const route = z.object({ path: z.string(), load: fn, permission: z.string().optional() });
@@ -78,6 +79,14 @@ const job = z.object({
   run: fn,
 });
 
+const subscription = z.object({
+  kind: made("subscription", "defineSubscription"),
+  id: z.string(),
+  event: z.string(),
+  summary: text,
+  run: fn,
+});
+
 export const moduleShape = z.strictObject({
   kind: made("module", "defineModule"),
   id: z.string(),
@@ -92,6 +101,7 @@ export const moduleShape = z.strictObject({
   tables: z.array(z.object({ name: z.string() })).optional(),
   jobs: z.array(job).optional(),
   events: z.record(z.string(), zodSchema).optional(),
+  subscriptions: z.array(subscription).optional(),
   requires: names.optional(),
 });
 

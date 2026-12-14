@@ -20,6 +20,8 @@ export type {
 export { defineConnector, defineWebhook } from "./connector.ts";
 export type {
   Actor,
+  Door,
+  EmittedEvent,
   EnqueueOptions,
   KitCall,
   KitDatabase,
@@ -34,6 +36,7 @@ export type {
   OperationContext,
   StoredObject,
 } from "./context.ts";
+export { DOORS } from "./context.ts";
 export type { KitErrorCode, KitErrorOptions, MessageParams } from "./errors.ts";
 export {
   Conflict,
@@ -74,10 +77,18 @@ export type {
   OperationDefinition,
   OperationEffect,
   OperationInput,
+  OperationLogArgs,
   OperationOutput,
   OperationRunArgs,
 } from "./operation.ts";
-export { defineOperation, OPERATION_EFFECTS, runOperation } from "./operation.ts";
+export {
+  activityMessageOf,
+  defineOperation,
+  OPERATION_EFFECTS,
+  parseOperationInput,
+  runOperation,
+  runParsedOperation,
+} from "./operation.ts";
 export type {
   GrantScope,
   RoleDefinition,
@@ -100,6 +111,13 @@ export {
   productSpace,
   SHIPPED_SPACE_TEMPLATES,
 } from "./space-templates.ts";
+export type {
+  AnySubscription,
+  Subscription,
+  SubscriptionDefinition,
+  SubscriptionRunArgs,
+} from "./subscription.ts";
+export { defineSubscription } from "./subscription.ts";
 export type { ValidatedModules, ValidateModulesOptions } from "./validate.ts";
 export { manifestIssues, validateModules } from "./validate.ts";
 export type { Widget, WidgetDefinition, WidgetEmptyState, WidgetSize } from "./widget.ts";
