@@ -1,0 +1,75 @@
+/**
+ * The roles and space templates shipped with Koklo (ADR 0006). Templates for other business areas (sales, finance)
+ * will come with the modules that need them.
+ */
+import { defineSpaceTemplate, type RoleDefinition } from "./space.ts";
+
+/**
+ * Permissions of the core itself (no module owns them). They are never limited by the modules enabled in a space:
+ * the core is always there.
+ */
+export const CORE_PERMISSIONS = [
+  "organization.manage",
+  "organization.delete",
+  "space.read",
+  "space.manage",
+  "project.read",
+  "project.write",
+  "project.manage",
+] as const;
+
+/** Roles held on the organization: they reach every space and every project of it. */
+export const ORGANIZATION_ROLES = [
+  { id: "owner", name: "kit.role.owner", permissions: ["*"] },
+  {
+    id: "admin",
+    name: "kit.role.admin",
+    permissions: ["*"],
+    except: ["organization.delete"],
+  },
+] as const satisfies readonly RoleDefinition[];
+
+/** A role held inside a space never acts on the organization itself. */
+const INSIDE_SPACE = ["organization.*"] as const;
+
+/** The team that builds: idea, framing, mockups, tickets, delivery. */
+export const productSpace = defineSpaceTemplate({
+  id: "product",
+  name: "kit.space.product",
+  roles: [
+    {
+      id: "developer",
+      name: "kit.role.developer",
+      permissions: ["*"],
+      except: [...INSIDE_SPACE, "space.manage", "project.manage"],
+    },
+    {
+      id: "designer",
+      name: "kit.role.designer",
+      permissions: ["*"],
+      except: [...INSIDE_SPACE, "space.manage", "project.manage"],
+    },
+  ],
+  defaultModules: ["idea", "functional", "mockups", "tickets", "versions", "project-info"],
+});
+
+/**
+ * A client company (or, in an SME, the business department): what was requested, what to validate, what to try.
+ * Modules name the client's actions with the verbs below (`idea.comment`, `versions.validate`).
+ */
+export const clientSpace = defineSpaceTemplate({
+  id: "client",
+  name: "kit.space.client",
+  roles: [
+    {
+      id: "client",
+      name: "kit.role.client",
+      permissions: ["*.read", "*.comment", "*.validate"],
+      except: INSIDE_SPACE,
+    },
+    { id: "viewer", name: "kit.role.viewer", permissions: ["*.read"], except: INSIDE_SPACE },
+  ],
+  defaultModules: ["idea", "functional", "versions", "project-info"],
+});
+
+export const SHIPPED_SPACE_TEMPLATES = [productSpace, clientSpace] as const;

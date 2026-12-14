@@ -22,6 +22,7 @@ import {
   tableNameIssue,
 } from "./naming.ts";
 import type { AnyOperation } from "./operation.ts";
+import type { SpaceTemplate } from "./space.ts";
 
 export interface ValidateModulesOptions {
   /** Ids of the enabled modules. Defaults to every given module. */
@@ -29,6 +30,8 @@ export interface ValidateModulesOptions {
   readonly connectors?: readonly Connector[];
   /** Permissions declared by the core itself, e.g. `project.read`. */
   readonly corePermissions?: readonly string[];
+  /** Known space templates; when given, a module made for an unknown template is an issue. */
+  readonly templates?: readonly SpaceTemplate[];
 }
 
 export interface ValidatedModules {
@@ -250,6 +253,21 @@ function crossIssues(
   ];
 }
 
+function templateIssues(
+  modules: readonly ModuleShape[],
+  templates: readonly SpaceTemplate[] | undefined,
+): string[] {
+  if (templates === undefined) return [];
+  const known = new Set(templates.map((template) => template.id));
+  return modules.flatMap((module) =>
+    module.spaces
+      .filter((space) => !known.has(space))
+      .map(
+        (space) => `Module ${module.id} is made for space template ${space}, which does not exist.`,
+      ),
+  );
+}
+
 interface Analysis {
   readonly issues: string[];
   readonly enabledIds: ReadonlySet<string>;
@@ -291,6 +309,7 @@ function analyse(modules: readonly AnyModule[], options: ValidateModulesOptions)
       owners.flatMap((owner) => owner.operations),
     ),
     ...enabledIssues(parsedModules.valid, installed, enabled),
+    ...templateIssues(enabledModules, options.templates),
     ...unknownPermissionIssues(uses, new Set(permissions)),
   ];
   return { issues, enabledIds: enabled, permissions };

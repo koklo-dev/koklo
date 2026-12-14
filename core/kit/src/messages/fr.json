@@ -4,5 +4,13 @@
   "kit.error.conflict": "Cette action entre en conflit avec une modification récente. Rechargez et réessayez.",
   "kit.error.invalid": "Cette action n'est pas possible dans l'état actuel.",
   "kit.error.invalidInput": "Certaines valeurs saisies ne sont pas valides.",
-  "kit.message.missing": "Action dans {module}"
+  "kit.message.missing": "Action dans {module}",
+  "kit.space.product": "Produit",
+  "kit.space.client": "Client",
+  "kit.role.owner": "Propriétaire",
+  "kit.role.admin": "Admin",
+  "kit.role.developer": "Développeur",
+  "kit.role.designer": "Designer",
+  "kit.role.client": "Client",
+  "kit.role.viewer": "Suivi"
 }

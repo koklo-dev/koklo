@@ -4,5 +4,13 @@
   "kit.error.conflict": "This action clashes with a recent change. Reload and try again.",
   "kit.error.invalid": "This action is not possible in the current state.",
   "kit.error.invalidInput": "Some of the values entered are not valid.",
-  "kit.message.missing": "Action in {module}"
+  "kit.message.missing": "Action in {module}",
+  "kit.space.product": "Product",
+  "kit.space.client": "Client",
+  "kit.role.owner": "Owner",
+  "kit.role.admin": "Admin",
+  "kit.role.developer": "Developer",
+  "kit.role.designer": "Designer",
+  "kit.role.client": "Client",
+  "kit.role.viewer": "Viewer"
 }

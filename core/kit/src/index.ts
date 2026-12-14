@@ -3,6 +3,8 @@
  * zod alone: no HTTP framework, no database driver, no UI library (checked by `test/purity.test.ts`).
  */
 export { z } from "zod";
+export type { AccessPath, AccessPolicy, AccessPolicyOptions, RoleRef } from "./access.ts";
+export { createAccessPolicy } from "./access.ts";
 export type { App, AppDefinition, AppRoute, AppView, LoadComponent, SidebarItem } from "./app.ts";
 export { defineApp } from "./app.ts";
 export type {
@@ -76,6 +78,28 @@ export type {
   OperationRunArgs,
 } from "./operation.ts";
 export { defineOperation, OPERATION_EFFECTS, runOperation } from "./operation.ts";
+export type {
+  GrantScope,
+  RoleDefinition,
+  SpaceTemplate,
+  SpaceTemplateDefinition,
+} from "./space.ts";
+export {
+  defineSpaceTemplate,
+  GRANT_SCOPES,
+  permissionMatches,
+  permissionsOfRole,
+  spaceTemplateIssues,
+  splitPermission,
+  validateSpaceTemplates,
+} from "./space.ts";
+export {
+  CORE_PERMISSIONS,
+  clientSpace,
+  ORGANIZATION_ROLES,
+  productSpace,
+  SHIPPED_SPACE_TEMPLATES,
+} from "./space-templates.ts";
 export type { ValidatedModules, ValidateModulesOptions } from "./validate.ts";
 export { manifestIssues, validateModules } from "./validate.ts";
 export type { Widget, WidgetDefinition, WidgetEmptyState, WidgetSize } from "./widget.ts";
