@@ -47,17 +47,17 @@ describe("notifyPerson (KO-011)", () => {
       userId: at.userId,
       projectId: at.projectId,
       app: "sync",
-      message: { key: "web.notification.syncConflict", params: { item: "F-003" } },
-      detail: { key: "web.notification.detail.sync" },
+      message: { key: "kit.notification.syncConflict", params: { item: "F-003" } },
+      detail: { key: "kit.notification.detail.sync" },
     });
     const [row] = await db.select().from(coreNotifications);
     expect(row).toMatchObject({
       id,
       userId: at.userId,
       app: "sync",
-      messageKey: "web.notification.syncConflict",
+      messageKey: "kit.notification.syncConflict",
       messageParams: { item: "F-003" },
-      detailKey: "web.notification.detail.sync",
+      detailKey: "kit.notification.detail.sync",
       detailParams: {},
       readAt: null,
     });
@@ -79,7 +79,7 @@ describe("notifyPerson (KO-011)", () => {
           organizationId: at.organizationId,
           userId: at.userId,
           app: "sync",
-          message: { key: "web.notification.syncConflict", params: { item: "F-003" } },
+          message: { key: "kit.notification.syncConflict", params: { item: "F-003" } },
         });
         throw new Error("rolled back");
       }),

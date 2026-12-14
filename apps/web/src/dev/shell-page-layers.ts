@@ -38,13 +38,13 @@ function demoNotifications(t: Translate, client: boolean): ShellNotification[] {
         32,
         true,
         {
-          key: "web.notification.projectShared",
+          key: "kit.notification.projectShared",
           params: { person: "Awa Diallo", project: "Portail de réservation" },
         },
-        "web.notification.detail.project",
+        "kit.notification.detail.project",
       ),
       note("m2", "settings", 60 * 50, false, {
-        key: "web.notification.welcome",
+        key: "kit.notification.welcome",
         params: { organization },
       }),
     ];
@@ -56,10 +56,10 @@ function demoNotifications(t: Translate, client: boolean): ShellNotification[] {
       18,
       true,
       {
-        key: "web.notification.memberJoined",
+        key: "kit.notification.memberJoined",
         params: { person: "Léa Martin", organization },
       },
-      "web.notification.detail.team",
+      "kit.notification.detail.team",
     ),
     note(
       "a2",
@@ -67,18 +67,18 @@ function demoNotifications(t: Translate, client: boolean): ShellNotification[] {
       55,
       true,
       {
-        key: "web.notification.syncConflict",
+        key: "kit.notification.syncConflict",
         params: { item: "F-003" },
       },
-      "web.notification.detail.sync",
+      "kit.notification.detail.sync",
     ),
     note(
       "a3",
       "settings",
       140,
       true,
-      { key: "web.notification.githubExpired" },
-      "web.notification.detail.githubExpired",
+      { key: "kit.notification.githubExpired" },
+      "kit.notification.detail.githubExpired",
     ),
     note(
       "a4",
@@ -86,10 +86,10 @@ function demoNotifications(t: Translate, client: boolean): ShellNotification[] {
       60 * 26,
       false,
       {
-        key: "web.notification.memberJoined",
+        key: "kit.notification.memberJoined",
         params: { person: "Moussa Keita", organization },
       },
-      "web.notification.detail.team",
+      "kit.notification.detail.team",
     ),
   ];
 }

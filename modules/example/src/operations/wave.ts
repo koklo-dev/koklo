@@ -1,4 +1,5 @@
 import { defineOperation, z } from "@koklo/kit";
+import { message } from "../messages.ts";
 
 export const wave = defineOperation({
   id: "example.wave",
@@ -12,5 +13,5 @@ export const wave = defineOperation({
     return { waved: true as const };
   },
   // Names typed by people stay parameters: the entry is rendered in each reader's language.
-  log: ({ input }) => ({ key: "example.log.waved", params: { name: input.name } }),
+  log: ({ input }) => message("example.log.waved", { name: input.name }),
 });

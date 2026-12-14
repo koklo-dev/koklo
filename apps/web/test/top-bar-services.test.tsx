@@ -109,8 +109,8 @@ const stored = (id: string, read: boolean) => ({
   app: "sync",
   path: null,
   projectId: null,
-  message: { key: "web.notification.syncConflict", params: { item: "F-003" } },
-  detail: { key: "web.notification.detail.sync", params: {} },
+  message: { key: "kit.notification.syncConflict", params: { item: "F-003" } },
+  detail: { key: "kit.notification.detail.sync", params: {} },
   createdAt: "2026-02-12T10:42:00.000Z",
   read,
 });
@@ -160,7 +160,7 @@ describe("notifications of the web app (KO-011)", () => {
               {
                 id: "F-003",
                 title: "Annuler un rendez-vous",
-                detail: { key: "web.notification.detail.project", params: {} },
+                detail: { key: "kit.notification.detail.project", params: {} },
                 app: "sync",
                 path: "/",
               },

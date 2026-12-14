@@ -15,7 +15,8 @@ function importGraph(entry: string): { files: string[]; packages: Set<string> } 
     const file = pending.pop() as string;
     if (files.includes(file)) continue;
     files.push(file);
-    const code = readFileSync(file, "utf8");
+    // Block comments may quote code ("comes from \"{count, plural}\""): only real imports count.
+    const code = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
     for (const match of code.matchAll(/(?:from|import)\s*\(?\s*["']([^"']+)["']/g)) {
       const specifier = match[1] as string;
       if (specifier.startsWith(".")) pending.push(resolve(dirname(file), specifier));

@@ -67,7 +67,16 @@ export type {
   RelativeTimeOptions,
 } from "./format.ts";
 export { createFormatter } from "./format.ts";
-export type { BoundMessages, Locale, MessageCatalog, Translate, Translator } from "./i18n.ts";
+export type {
+  BoundMessages,
+  Locale,
+  MessageCatalog,
+  MessageKeyOf,
+  MessageParamsOf,
+  StoredParam,
+  Translate,
+  Translator,
+} from "./i18n.ts";
 export {
   BASE_LOCALE,
   bindMessages,
@@ -75,6 +84,7 @@ export {
   FALLBACK_LOCALE,
   interfaceLanguage,
   LOCALES,
+  messagesOf,
   resolveLocale,
   textDirection,
 } from "./i18n.ts";

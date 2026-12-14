@@ -154,7 +154,7 @@ const tell = (userId: string, organizationId: string, minutesAgo: number, read =
     organizationId,
     userId,
     app: "sync",
-    message: { key: "web.notification.syncConflict", params: { item: `F-${minutesAgo}` } },
+    message: { key: "kit.notification.syncConflict", params: { item: `F-${minutesAgo}` } },
     createdAt: new Date(Date.UTC(2026, 1, 12, 10, 0) - minutesAgo * 60_000),
     readAt: read ? new Date() : null,
   });
@@ -172,8 +172,8 @@ describe("notifications (KO-011)", () => {
     expect(first.unread).toBe(3);
     expect(first.hasMore).toBe(true);
     expect(first.items.map((item) => item.message)).toEqual([
-      { key: "web.notification.syncConflict", params: { item: "F-1" } },
-      { key: "web.notification.syncConflict", params: { item: "F-2" } },
+      { key: "kit.notification.syncConflict", params: { item: "F-1" } },
+      { key: "kit.notification.syncConflict", params: { item: "F-2" } },
     ]);
     const older = await jo.notifications.list({ limit: 2, before: first.items[1]?.createdAt });
     expect(older.items.map((item) => [item.message.params.item, item.read])).toEqual([

@@ -121,3 +121,30 @@ export function bindMessages<C extends MessageCatalog>(catalog: C, tag: string):
   }
   return Object.freeze(bound) as BoundMessages<C>;
 }
+
+/** What a stored parameter may hold: a JSON scalar, so the entry renders the same in any language, years later. */
+export type StoredParam = string | number | boolean;
+
+/** The keys of a compiled catalog, e.g. `"example.log.waved"`. */
+export type MessageKeyOf<C> = keyof BoundMessages<C> & string;
+
+type StoredInputs<I> = { readonly [P in keyof I]: StoredParam };
+
+/** The parameters a message needs, as Paraglide declares them, each one a storable value. */
+export type MessageParamsOf<C, K extends keyof C> =
+  InputsOf<C[K]> extends [inputs: infer I]
+    ? [params: StoredInputs<I>]
+    : InputsOf<C[K]> extends [inputs?: infer I]
+      ? [params?: StoredInputs<NonNullable<I>>]
+      : [];
+
+/**
+ * Typed stored messages (KO-024): `const message = messagesOf(exampleMessages)`, then
+ * `message("example.log.waved", { name })` gives the `MessageRef` an operation's `log`, a notification or an email
+ * stores. The key must exist in the catalog and the parameters must be exactly the ones its messages use, checked at
+ * build time from the compiled Paraglide functions; a renamed key or a forgotten parameter fails `tsc`, not a reader.
+ */
+export function messagesOf<C extends MessageCatalog>(_catalog: C) {
+  return <K extends MessageKeyOf<C>>(key: K, ...params: MessageParamsOf<C, K>): MessageRef =>
+    params[0] === undefined ? { key } : { key, params: { ...params[0] } };
+}

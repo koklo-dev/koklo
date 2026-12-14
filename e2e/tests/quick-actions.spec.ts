@@ -19,7 +19,7 @@ const arriving = {
           app: "sync",
           path: null,
           projectId: null,
-          message: { key: "web.notification.syncConflict", params: { item: "F-003" } },
+          message: { key: "kit.notification.syncConflict", params: { item: "F-003" } },
           detail: null,
           createdAt: new Date().toISOString(),
           read: false,

@@ -258,14 +258,5 @@
   "web.role.designer": "Designer",
   "web.role.client": "Client",
   "web.role.business": "Métier",
-  "web.account.detail": "{role} · {organization}",
-  "web.notification.memberJoined": "{person} a rejoint {organization}",
-  "web.notification.syncConflict": "Conflit à résoudre sur {item}",
-  "web.notification.githubExpired": "Le jeton GitHub a expiré",
-  "web.notification.projectShared": "{person} a partagé {project} avec vous",
-  "web.notification.welcome": "Bienvenue chez {organization}",
-  "web.notification.detail.team": "Réglages › Équipe",
-  "web.notification.detail.sync": "Synchronisation · modifié dans Koklo et sur GitHub",
-  "web.notification.detail.githubExpired": "Reconnectez GitHub dans Réglages, Koklo reprend ensuite",
-  "web.notification.detail.project": "Votre projet"
+  "web.account.detail": "{role} · {organization}"
 }

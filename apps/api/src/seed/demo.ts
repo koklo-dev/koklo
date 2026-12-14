@@ -14,6 +14,9 @@ import {
   clientSpace,
   type DemoPerson,
   type DemoPersonKey,
+  kitMessages,
+  type MessageRef,
+  messagesOf,
   productSpace,
   type SeedWorld,
 } from "@koklo/kit";
@@ -183,11 +186,13 @@ type DemoNotification = {
   readonly app: string;
   readonly minutesAgo: number;
   readonly read: boolean;
-  readonly message: { key: string; params?: Record<string, string> };
-  readonly detail?: { key: string; params?: Record<string, string> };
+  readonly message: MessageRef;
+  readonly detail?: MessageRef;
 };
 
-/** The bell of FinNotifications: message keys of the web catalog and their parameters, never sentences (KO-024). */
+const message = messagesOf(kitMessages);
+
+/** The bell of FinNotifications: message keys of the Kit catalog and their parameters, never sentences (KO-024). */
 const DEMO_NOTIFICATIONS: readonly DemoNotification[] = [
   {
     n: 1,
@@ -195,11 +200,11 @@ const DEMO_NOTIFICATIONS: readonly DemoNotification[] = [
     app: "settings",
     minutesAgo: 18,
     read: false,
-    message: {
-      key: "web.notification.memberJoined",
-      params: { person: DEMO_PEOPLE_SEED.lea.name, organization: DEMO_ORGANIZATION.name },
-    },
-    detail: { key: "web.notification.detail.team" },
+    message: message("kit.notification.memberJoined", {
+      person: DEMO_PEOPLE_SEED.lea.name,
+      organization: DEMO_ORGANIZATION.name,
+    }),
+    detail: message("kit.notification.detail.team"),
   },
   {
     n: 2,
@@ -207,8 +212,8 @@ const DEMO_NOTIFICATIONS: readonly DemoNotification[] = [
     app: "sync",
     minutesAgo: 55,
     read: false,
-    message: { key: "web.notification.syncConflict", params: { item: "F-003" } },
-    detail: { key: "web.notification.detail.sync" },
+    message: message("kit.notification.syncConflict", { item: "F-003" }),
+    detail: message("kit.notification.detail.sync"),
   },
   {
     n: 3,
@@ -216,8 +221,8 @@ const DEMO_NOTIFICATIONS: readonly DemoNotification[] = [
     app: "settings",
     minutesAgo: 140,
     read: false,
-    message: { key: "web.notification.githubExpired" },
-    detail: { key: "web.notification.detail.githubExpired" },
+    message: message("kit.notification.githubExpired"),
+    detail: message("kit.notification.detail.githubExpired"),
   },
   {
     n: 4,
@@ -225,11 +230,11 @@ const DEMO_NOTIFICATIONS: readonly DemoNotification[] = [
     app: "settings",
     minutesAgo: 60 * 26,
     read: true,
-    message: {
-      key: "web.notification.memberJoined",
-      params: { person: DEMO_PEOPLE_SEED.moussa.name, organization: DEMO_ORGANIZATION.name },
-    },
-    detail: { key: "web.notification.detail.team" },
+    message: message("kit.notification.memberJoined", {
+      person: DEMO_PEOPLE_SEED.moussa.name,
+      organization: DEMO_ORGANIZATION.name,
+    }),
+    detail: message("kit.notification.detail.team"),
   },
   {
     n: 5,
@@ -237,11 +242,11 @@ const DEMO_NOTIFICATIONS: readonly DemoNotification[] = [
     app: "features",
     minutesAgo: 32,
     read: false,
-    message: {
-      key: "web.notification.projectShared",
-      params: { person: DEMO_PEOPLE_SEED.awa.name, project: DEMO_PROJECT.name },
-    },
-    detail: { key: "web.notification.detail.project" },
+    message: message("kit.notification.projectShared", {
+      person: DEMO_PEOPLE_SEED.awa.name,
+      project: DEMO_PROJECT.name,
+    }),
+    detail: message("kit.notification.detail.project"),
   },
   {
     n: 6,
@@ -249,7 +254,7 @@ const DEMO_NOTIFICATIONS: readonly DemoNotification[] = [
     app: "settings",
     minutesAgo: 60 * 50,
     read: true,
-    message: { key: "web.notification.welcome", params: { organization: DEMO_ORGANIZATION.name } },
+    message: message("kit.notification.welcome", { organization: DEMO_ORGANIZATION.name }),
   },
 ];
 

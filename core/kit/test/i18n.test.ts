@@ -11,6 +11,7 @@ import {
   Invalid,
   interfaceLanguage,
   kitMessages,
+  messagesOf,
   NotFound,
   resolveLocale,
   textDirection,
@@ -103,6 +104,36 @@ describe("bound messages", () => {
     expectTypeOf(en["kit.error.notFound"]).toBeCallableWith();
     // @ts-expect-error: a key that is not in the catalog
     expect(en["kit.error.unknown"]).toBeUndefined();
+  });
+});
+
+describe("typed stored messages (KO-024)", () => {
+  const message = messagesOf(kitMessages);
+
+  it("builds the key and parameters a log entry, a notification or an email stores", () => {
+    expect(message("kit.log.agentTokenCreated", { name: "CI" })).toEqual({
+      key: "kit.log.agentTokenCreated",
+      params: { name: "CI" },
+    });
+    expect(message("kit.log.notificationsAllRead")).toEqual({
+      key: "kit.log.notificationsAllRead",
+    });
+    const t = createTranslator([kitMessages]);
+    const ref = message("kit.email.invitation.subject", { inviter: "Awa" });
+    expect(t.forLocale("fr")(ref)).toBe("Awa vous invite sur Koklo");
+    expect(t.forLocale("en")(ref)).toBe("Awa invites you to Koklo");
+  });
+
+  it("checks the key and the parameters against the compiled catalog at build time", () => {
+    expectTypeOf(message).toBeCallableWith("kit.message.missing", { module: "idea" });
+    // @ts-expect-error: a key that is not in the catalog
+    message("kit.log.unknown");
+    // @ts-expect-error: a parameter the message needs is missing
+    message("kit.message.missing", {});
+    // @ts-expect-error: the message needs parameters
+    message("kit.message.missing");
+    // @ts-expect-error: a stored parameter is a JSON scalar, never an object or a date
+    message("kit.message.missing", { module: new Date() });
   });
 });
 

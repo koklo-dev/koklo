@@ -187,7 +187,7 @@ describe("pnpm seed (KO-016)", () => {
     expect(unread(DEMO_PEOPLE_SEED.awa.id)).toBe(3);
     expect(unread(DEMO_PEOPLE_SEED.marie.id)).toBe(1);
     expect(data.notifications[4]).toMatchObject({
-      messageKey: "web.notification.projectShared",
+      messageKey: "kit.notification.projectShared",
       messageParams: { person: "Awa Diallo", project: "Portail de réservation" },
     });
 

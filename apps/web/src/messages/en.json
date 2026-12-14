@@ -258,14 +258,5 @@
   "web.role.designer": "Designer",
   "web.role.client": "Client",
   "web.role.business": "Business",
-  "web.account.detail": "{role} · {organization}",
-  "web.notification.memberJoined": "{person} joined {organization}",
-  "web.notification.syncConflict": "Conflict to resolve on {item}",
-  "web.notification.githubExpired": "The GitHub token has expired",
-  "web.notification.projectShared": "{person} shared {project} with you",
-  "web.notification.welcome": "Welcome to {organization}",
-  "web.notification.detail.team": "Settings › Team",
-  "web.notification.detail.sync": "Sync · changed in Koklo and on GitHub",
-  "web.notification.detail.githubExpired": "Reconnect GitHub in Settings, then Koklo carries on",
-  "web.notification.detail.project": "Your project"
+  "web.account.detail": "{role} · {organization}"
 }

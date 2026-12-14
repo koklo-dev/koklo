@@ -1,4 +1,5 @@
 import { defineOperation, z } from "@koklo/kit";
+import { message } from "../messages.ts";
 
 /**
  * An irreversible operation reserved to the owner and admins (the core's `project.manage`), so platform tests can
@@ -15,5 +16,5 @@ export const seal = defineOperation({
   async run() {
     return { sealed: true as const };
   },
-  log: ({ input }) => ({ key: "example.log.sealed", params: { name: input.name } }),
+  log: ({ input }) => message("example.log.sealed", { name: input.name }),
 });
