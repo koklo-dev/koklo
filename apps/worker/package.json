@@ -7,7 +7,7 @@
   "scripts": {
     "lint": "biome ci --config-path=../.. .",
     "typecheck": "tsc --noEmit",
-    "dev": "node --watch src/main.ts",
+    "dev": "node --watch src/dev.ts",
     "start": "node src/main.ts",
     "test": "vitest run --coverage"
   },

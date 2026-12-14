@@ -4,6 +4,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { magicLink, organization } from "better-auth/plugins";
 import { eq } from "drizzle-orm";
 import type { ApiConfig } from "./config.ts";
+import type { DevLinks } from "./dev-sign-in.ts";
 import { mayCreateOrganization, organizationAccessControl, organizationRoles } from "./roles.ts";
 import {
   grantLegacyRole,
@@ -28,7 +29,13 @@ export type Mailer = {
  * Better Auth, monté sur `/api/auth` : connexion avec GitHub (si configurée) ou par lien envoyé par e-mail, sessions
  * en cookie, organisations (rôles ci-dessus, organisation active portée par la session).
  */
-export function createAuth(config: ApiConfig, db: Database, mailer: Mailer) {
+export function createAuth(
+  config: ApiConfig,
+  db: Database,
+  mailer: Mailer,
+  /** Development only: catches the demo people's sign-in links (`/api/dev/sign-in`, KO-016). */
+  devLinks?: DevLinks,
+) {
   return betterAuth({
     appName: "Koklo",
     baseURL: config.publicUrl,
@@ -71,6 +78,7 @@ export function createAuth(config: ApiConfig, db: Database, mailer: Mailer) {
         expiresIn: MAGIC_LINK_EXPIRES_IN,
         storeToken: "hashed",
         sendMagicLink: async ({ email, url }) => {
+          if (devLinks?.capture(email, url)) return;
           await mailer.send({
             to: email,
             subject: "Votre lien de connexion à Koklo",

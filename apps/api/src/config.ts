@@ -5,6 +5,8 @@ import {
   keyRingFromEnv,
   parseEncryptionKey,
 } from "@koklo/github";
+import { type LlmMode, llmModeOf } from "@koklo/llm";
+import { devSignInEnabled } from "./dev-sign-in.ts";
 
 export type AppEnv = "development" | "test" | "staging" | "production";
 
@@ -23,6 +25,10 @@ export type ApiConfig = {
   readonly gitMode: "github" | "local";
   /** Porte-clés de chiffrement des secrets (`KOKLO_ENCRYPTION_KEY`) ; absent : aucune clé d'IA enregistrable. */
   readonly keyRing: KeyRingSettings | undefined;
+  /** `/api/dev/sign-in/<person>`: sign in as a demo person without email (development only, KO-016). */
+  readonly devSignIn: boolean;
+  /** `fake` (`KOKLO_LLM=fake`): the simulated AI answers with recorded replies, no key needed (KO-016). */
+  readonly llm: LlmMode;
 };
 
 const DEV_SECRET = "koklo-dev-secret-ne-pas-utiliser-en-production";
@@ -70,5 +76,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     webhookSecret: blank(env.GITHUB_WEBHOOK_SECRET),
     gitMode: env.GIT_MODE === "local" ? "local" : "github",
     keyRing,
+    devSignIn: devSignInEnabled(env),
+    llm: llmModeOf(env),
   };
 }

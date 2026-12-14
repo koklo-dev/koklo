@@ -7,10 +7,11 @@
   "scripts": {
     "lint": "biome ci --config-path=../.. .",
     "typecheck": "tsc --noEmit",
-    "dev": "node --watch src/main.ts",
+    "dev": "node --watch src/testing/dev-stack.ts",
     "start": "node src/main.ts",
     "test": "vitest run --coverage",
     "migrate": "node src/migrate-cli.ts",
+    "seed": "node src/seed/cli.ts",
     "db:generate": "node src/generate-cli.ts"
   },
   "dependencies": {

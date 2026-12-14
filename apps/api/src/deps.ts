@@ -1,5 +1,6 @@
 import type { Role } from "@koklo/contract";
 import type { Database } from "@koklo/db";
+import type { LlmProvider } from "@koklo/domain";
 import type { TokenCipher } from "@koklo/github";
 import type { CodecRegistry } from "@koklo/sync";
 import type { EventHub } from "./event-hub.ts";
@@ -29,4 +30,9 @@ export type ApiDeps = {
   readonly gitMode: "github" | "local";
   /** Application GitHub ; `undefined` si elle n'est pas configurée. */
   readonly github: GithubAccess | undefined;
+  /**
+   * The simulated AI in development (`KOKLO_LLM=fake`, recorded answers, KO-016). Absent otherwise: AI features go
+   * through the organization's keys and the provider router.
+   */
+  readonly llm?: LlmProvider;
 };

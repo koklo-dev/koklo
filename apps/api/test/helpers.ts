@@ -16,6 +16,7 @@ import { createApp } from "../src/app.ts";
 import { createAuth, type Mailer } from "../src/auth.ts";
 import type { ApiConfig } from "../src/config.ts";
 import type { Actor, ApiDeps } from "../src/deps.ts";
+import { createDevLinks, devSignIn } from "../src/dev-sign-in.ts";
 import type { EventHub } from "../src/event-hub.ts";
 import type { GithubAccess } from "../src/github-app.ts";
 import { sessionActorOf } from "../src/session.ts";
@@ -96,6 +97,8 @@ export function harness(
     github?: GithubAccess;
     gitMode?: "github" | "local";
     withCipher?: boolean;
+    /** Serves `/api/dev/sign-in/<person>`, as `pnpm dev` does (KO-016). */
+    devSignIn?: boolean;
   } = {},
 ): Harness {
   const mail: Harness["mail"] = [];
@@ -111,7 +114,8 @@ export function harness(
     authSecret: SECRET,
     githubLogin: undefined,
   } as unknown as ApiConfig;
-  const auth = createAuth(config, db, mailer);
+  const devLinks = options.devSignIn ? createDevLinks() : undefined;
+  const auth = createAuth(config, db, mailer, devLinks);
   const fromSession = sessionActorOf(auth, db);
   const deps: ApiDeps = {
     db,
@@ -132,6 +136,7 @@ export function harness(
     authSecret: SECRET,
     publicUrl: PUBLIC_URL,
     loginMethods: { github: false, magicLink: true },
+    ...(devLinks ? { devSignIn: devSignIn(auth, db, devLinks) } : {}),
   });
   return { app, mail, synced };
 }

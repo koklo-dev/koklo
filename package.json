@@ -16,7 +16,8 @@
     "test": "turbo run test --concurrency=2",
     "boundaries": "turbo boundaries",
     "db:migrate": "pnpm --filter @koklo/api migrate",
-    "db:generate": "pnpm --filter @koklo/api db:generate"
+    "db:generate": "pnpm --filter @koklo/api db:generate",
+    "seed": "turbo run build --filter=@koklo/api^... --output-logs=errors-only && pnpm --filter @koklo/api seed"
   },
   "devDependencies": {
     "@commitlint/cli": "21.3.0",

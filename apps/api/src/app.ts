@@ -21,6 +21,11 @@ export type AppOptions = {
   readonly publicUrl: string;
   /** Moyens de connexion proposés par l'écran de connexion. */
   readonly loginMethods: { github: boolean; magicLink: boolean };
+  /**
+   * Development only (KO-016): the sign-in link of a demo person (`awa`…), or undefined. Absent: the route
+   * `/api/dev/sign-in/<person>` does not exist.
+   */
+  readonly devSignIn?: (person: string) => Promise<string | undefined>;
 };
 
 export function createApp(deps: ApiDeps, options: AppOptions): Hono {
@@ -30,6 +35,15 @@ export function createApp(deps: ApiDeps, options: AppOptions): Hono {
   app.get("/health", (c) => c.json({ ok: true }));
 
   app.on(["GET", "POST"], "/api/auth/*", (c) => options.authHandler(c.req.raw));
+
+  const { devSignIn } = options;
+  if (devSignIn) {
+    app.get("/api/dev/sign-in/:person", async (c) => {
+      const link = await devSignIn(c.req.param("person"));
+      if (!link) return c.text("Unknown demo person, or no demo data: run pnpm seed.", 404);
+      return c.redirect(link);
+    });
+  }
 
   /** Ce que l'écran de connexion doit proposer, lisible sans session. */
   app.get("/api/config", (c) => c.json({ login: options.loginMethods, gitMode: deps.gitMode }));
