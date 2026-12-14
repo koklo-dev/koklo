@@ -28,6 +28,12 @@
   white-space: nowrap;
   direction: ltr;
   font-feature-settings: "liga";
+  /* The boards draw every icon at the 20 px optical size, outlined unless an icon asks to be filled. */
+  font-variation-settings:
+    "FILL" var(--ko-icon-fill, 0),
+    "wght" 400,
+    "GRAD" 0,
+    "opsz" 20;
   -webkit-font-smoothing: antialiased;
   user-select: none;
 }
