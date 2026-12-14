@@ -5,6 +5,12 @@ import { magicLink, organization } from "better-auth/plugins";
 import { eq } from "drizzle-orm";
 import type { ApiConfig } from "./config.ts";
 import { mayCreateOrganization, organizationAccessControl, organizationRoles } from "./roles.ts";
+import {
+  grantLegacyRole,
+  removeMemberAccess,
+  revokeLegacyRole,
+  setUpOrganization,
+} from "./spaces.ts";
 
 /** Durée de vie d'un lien de connexion (secondes) : 10 minutes, usage unique. */
 export const MAGIC_LINK_EXPIRES_IN = 600;
@@ -52,6 +58,7 @@ export function createAuth(config: ApiConfig, db: Database, mailer: Mailer) {
             .where(eq(members.userId, user.id));
           return mayCreateOrganization(rows.map((row) => row.role));
         },
+        organizationHooks: organizationHooksOf(db),
         sendInvitationEmail: async ({ id, email, organization, inviter }) => {
           await mailer.send({
             to: email,
@@ -76,6 +83,36 @@ export function createAuth(config: ApiConfig, db: Database, mailer: Mailer) {
 }
 
 export type Auth = ReturnType<typeof createAuth>;
+
+type MemberEvent = { member: { organizationId: string; userId: string; role: string } };
+
+/**
+ * Keeps spaces and grants (ADR 0006) in step with Better Auth's organizations and members: the Product space is
+ * created with the organization, led by its creator, and each member's legacy role becomes a scoped grant.
+ */
+function organizationHooksOf(db: Database) {
+  return {
+    afterCreateOrganization: async ({
+      organization,
+      user,
+    }: {
+      organization: { id: string };
+      user: { id: string };
+    }) => {
+      await setUpOrganization(db, { id: organization.id, creatorId: user.id });
+    },
+    afterAddMember: async ({ member }: MemberEvent) => grantLegacyRole(db, member),
+    afterAcceptInvitation: async ({ member }: MemberEvent) => grantLegacyRole(db, member),
+    afterUpdateMemberRole: async ({
+      member,
+      previousRole,
+    }: MemberEvent & { previousRole: string }) => {
+      await revokeLegacyRole(db, { ...member, role: previousRole });
+      await grantLegacyRole(db, member);
+    },
+    afterRemoveMember: async ({ member }: MemberEvent) => removeMemberAccess(db, member),
+  };
+}
 
 /** En développement, les e-mails s'affichent dans le terminal de l'API. */
 export function consoleMailer(): Mailer {

@@ -180,7 +180,7 @@ Languages, formats and time zones follow [ADR 0007](../adr/0007-languages-and-ti
 
 ### KO-006 · Set up organization, spaces, teams and scoped permissions
 
-**Module** `core/platform` · **Size** L · **Status** To do · **Depends on** KO-002
+**Module** `core/platform` · **Size** L · **Status** In review · **Depends on** KO-002
 
 **Screens**: `FinEquipeRoles` (role reference), `FinAgentsDroits` (same list for agents and apps). The space switcher
 and space management have no board yet: nothing is shown in this ticket.

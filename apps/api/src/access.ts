@@ -1,0 +1,251 @@
+import {
+  coreRoleGrants,
+  coreShares,
+  coreSpaceModules,
+  coreSpaces,
+  type Database,
+  members,
+  projects,
+} from "@koklo/db";
+import {
+  type AccessPath,
+  type AccessPolicy,
+  type AnyOperation,
+  Forbidden,
+  type Actor as KitActor,
+  type OperationContext,
+  type OperationInput,
+  type OperationOutput,
+  type RoleRef,
+  runOperation,
+} from "@koklo/kit";
+import { and, eq } from "drizzle-orm";
+
+/**
+ * `can(actor, permission, resource)` (ADR 0006): the union of the roles the actor holds on the scopes containing the
+ * resource (the organization, its space, the project, and the spaces a project is shared with), each limited to the
+ * modules enabled where it applies. The three doors ask it before running an operation (KO-003, KO-004, KO-005).
+ */
+export type AccessResource =
+  | { readonly type: "organization"; readonly id: string }
+  | { readonly type: "space"; readonly id: string }
+  | { readonly type: "project"; readonly id: string };
+
+type Grant = { readonly scope: string; readonly scopeId: string; readonly role: string };
+type SpaceFacts = { readonly template: string; readonly modules: ReadonlySet<string> };
+
+/** What the actor's access in one organization depends on, read in a few queries. */
+interface Facts {
+  readonly grants: readonly Grant[];
+  readonly spaces: ReadonlyMap<string, SpaceFacts>;
+  /** Project id → the spaces it is shared with. */
+  readonly projectShares: ReadonlyMap<string, readonly string[]>;
+}
+
+/** Where a resource sits: its space (none for the organization itself) and its project. */
+interface Location {
+  readonly organizationId: string;
+  readonly spaceId: string | null;
+  readonly projectId: string | null;
+}
+
+export interface Access {
+  can(actor: KitActor, permission: string, resource: AccessResource): Promise<boolean>;
+  /** Throws `Forbidden` when `can` says no. */
+  authorize(actor: KitActor, permission: string, resource: AccessResource): Promise<void>;
+  /** The projects of the organization the actor may read (`project.read`). */
+  visibleProjectIds(actor: KitActor, organizationId: string): Promise<ReadonlySet<string>>;
+  /** The spaces of the organization the actor may read (`space.read`); shared resources are not counted. */
+  accessibleSpaceIds(actor: KitActor, organizationId: string): Promise<ReadonlySet<string>>;
+}
+
+const intersect = (a: ReadonlySet<string>, b: ReadonlySet<string>) =>
+  new Set([...a].filter((value) => b.has(value)));
+
+async function loadSpaces(db: Database, organizationId: string) {
+  const [spaceRows, moduleRows] = await Promise.all([
+    db
+      .select({ id: coreSpaces.id, template: coreSpaces.template })
+      .from(coreSpaces)
+      .where(eq(coreSpaces.organizationId, organizationId)),
+    db
+      .select({ spaceId: coreSpaceModules.spaceId, moduleId: coreSpaceModules.moduleId })
+      .from(coreSpaceModules)
+      .where(eq(coreSpaceModules.organizationId, organizationId)),
+  ]);
+  const spaces = new Map<string, { template: string; modules: Set<string> }>();
+  for (const row of spaceRows) spaces.set(row.id, { template: row.template, modules: new Set() });
+  for (const row of moduleRows) spaces.get(row.spaceId)?.modules.add(row.moduleId);
+  return spaces;
+}
+
+async function loadFacts(db: Database, organizationId: string, userId: string): Promise<Facts> {
+  const [membership, grants, spaces, shares] = await Promise.all([
+    db
+      .select({ id: members.id })
+      .from(members)
+      .where(and(eq(members.organizationId, organizationId), eq(members.userId, userId))),
+    db
+      .select({
+        scope: coreRoleGrants.scope,
+        scopeId: coreRoleGrants.scopeId,
+        role: coreRoleGrants.role,
+      })
+      .from(coreRoleGrants)
+      .where(
+        and(eq(coreRoleGrants.organizationId, organizationId), eq(coreRoleGrants.userId, userId)),
+      ),
+    loadSpaces(db, organizationId),
+    db
+      .select({ projectId: coreShares.resourceId, spaceId: coreShares.toSpaceId })
+      .from(coreShares)
+      .where(
+        and(eq(coreShares.organizationId, organizationId), eq(coreShares.resourceKind, "project")),
+      ),
+  ]);
+  const projectShares = new Map<string, string[]>();
+  for (const share of shares) {
+    projectShares.set(share.projectId, [
+      ...(projectShares.get(share.projectId) ?? []),
+      share.spaceId,
+    ]);
+  }
+  // Someone who left the organization keeps no access, even if a grant was left behind.
+  return { grants: membership.length > 0 ? grants : [], spaces, projectShares };
+}
+
+function spaceRole(space: SpaceFacts, role: string): RoleRef {
+  return { scope: "space", template: space.template, role };
+}
+
+/** Roles held on the organization, on the resource's space or on the project itself. */
+function directPaths(facts: Facts, at: Location, home: SpaceFacts | undefined): AccessPath[] {
+  return facts.grants.flatMap((grant): AccessPath[] => {
+    if (grant.scope === "organization") {
+      const role: RoleRef = { scope: "organization", role: grant.role };
+      return [{ role, enabledModules: home?.modules ?? null }];
+    }
+    const reaches =
+      (grant.scope === "space" && grant.scopeId === at.spaceId) ||
+      (grant.scope === "project" && grant.scopeId === at.projectId);
+    return home && reaches
+      ? [{ role: spaceRole(home, grant.role), enabledModules: home.modules }]
+      : [];
+  });
+}
+
+/** Roles held on the spaces a project is shared with. */
+function sharedPaths(facts: Facts, at: Location, home: SpaceFacts | undefined): AccessPath[] {
+  if (home === undefined || at.projectId === null) return [];
+  return (facts.projectShares.get(at.projectId) ?? []).flatMap((target) => {
+    const shared = facts.spaces.get(target);
+    if (!shared) return [];
+    // The data lives in the home space and is used from the target space: the module must be on in both.
+    const enabledModules = intersect(home.modules, shared.modules);
+    return facts.grants
+      .filter((grant) => grant.scope === "space" && grant.scopeId === target)
+      .map((grant) => ({ role: spaceRole(shared, grant.role), enabledModules }));
+  });
+}
+
+/** Every role the actor holds that reaches the location, with the modules enabled where it applies. */
+function pathsTo(facts: Facts, at: Location): AccessPath[] {
+  const home = at.spaceId === null ? undefined : facts.spaces.get(at.spaceId);
+  return [...directPaths(facts, at, home), ...sharedPaths(facts, at, home)];
+}
+
+/** The platform itself (jobs) acts with every organization role, still limited to enabled modules. */
+function systemPaths(policy: AccessPolicy, facts: Facts, at: Location): AccessPath[] {
+  const enabledModules =
+    at.spaceId === null ? null : (facts.spaces.get(at.spaceId)?.modules ?? new Set());
+  return policy.organizationRoles.map((role) => ({
+    role: { scope: "organization", role: role.id },
+    enabledModules,
+  }));
+}
+
+async function locate(db: Database, resource: AccessResource): Promise<Location | undefined> {
+  if (resource.type === "organization") {
+    return { organizationId: resource.id, spaceId: null, projectId: null };
+  }
+  if (resource.type === "space") {
+    const [space] = await db
+      .select({ organizationId: coreSpaces.organizationId })
+      .from(coreSpaces)
+      .where(eq(coreSpaces.id, resource.id));
+    return space && { organizationId: space.organizationId, spaceId: resource.id, projectId: null };
+  }
+  const [project] = await db
+    .select({ organizationId: projects.organizationId, spaceId: projects.spaceId })
+    .from(projects)
+    .where(eq(projects.id, resource.id));
+  return project && { ...project, projectId: resource.id };
+}
+
+const isUuid = (value: string) =>
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+
+export function createAccess(db: Database, policy: AccessPolicy): Access {
+  const factsOf = async (actor: KitActor, organizationId: string): Promise<Facts> =>
+    actor.kind === "system"
+      ? { grants: [], spaces: await loadSpaces(db, organizationId), projectShares: new Map() }
+      : loadFacts(db, organizationId, actor.userId);
+  const allows = (actor: KitActor, facts: Facts, permission: string, at: Location) =>
+    policy.allows(
+      permission,
+      actor.kind === "system" ? systemPaths(policy, facts, at) : pathsTo(facts, at),
+    );
+
+  const access: Access = {
+    async can(actor, permission, resource) {
+      if (resource.type !== "organization" && !isUuid(resource.id)) return false;
+      const at = await locate(db, resource);
+      if (!at) return false;
+      return allows(actor, await factsOf(actor, at.organizationId), permission, at);
+    },
+    async authorize(actor, permission, resource) {
+      if (await access.can(actor, permission, resource)) return;
+      throw new Forbidden({ message: `${permission} refused on ${resource.type} ${resource.id}` });
+    },
+    async visibleProjectIds(actor, organizationId) {
+      const [facts, rows] = await Promise.all([
+        factsOf(actor, organizationId),
+        db
+          .select({ id: projects.id, spaceId: projects.spaceId })
+          .from(projects)
+          .where(eq(projects.organizationId, organizationId)),
+      ]);
+      const at = (row: (typeof rows)[number]) => ({
+        organizationId,
+        spaceId: row.spaceId,
+        projectId: row.id,
+      });
+      return new Set(
+        rows.filter((row) => allows(actor, facts, "project.read", at(row))).map((row) => row.id),
+      );
+    },
+    async accessibleSpaceIds(actor, organizationId) {
+      const facts = await factsOf(actor, organizationId);
+      const at = (spaceId: string) => ({ organizationId, spaceId, projectId: null });
+      return new Set(
+        [...facts.spaces.keys()].filter((id) => allows(actor, facts, "space.read", at(id))),
+      );
+    },
+  };
+  return access;
+}
+
+/**
+ * Runs an operation the way a door will (KO-003): the permission first, on the resource the call is about, then the
+ * Kit's `runOperation`. Nothing runs when the permission is refused.
+ */
+export async function callOperation<Op extends AnyOperation>(
+  access: Access,
+  operation: Op,
+  input: OperationInput<Op>,
+  ctx: OperationContext,
+  resource: AccessResource,
+): Promise<OperationOutput<Op>> {
+  await access.authorize(ctx.actor, operation.permission, resource);
+  return runOperation(operation, input, ctx);
+}

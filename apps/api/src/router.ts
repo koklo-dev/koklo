@@ -10,6 +10,7 @@ import {
   syncConflicts,
   verifications,
 } from "@koklo/db";
+import { productSpace } from "@koklo/kit";
 import {
   ConflictNotFoundError,
   EntityExistsError,
@@ -23,6 +24,7 @@ import {
 } from "@koklo/sync";
 import { implement, ORPCError } from "@orpc/server";
 import { and, asc, desc, eq, inArray, isNull, max } from "drizzle-orm";
+import { createAccess } from "./access.ts";
 import type { Actor, ApiDeps } from "./deps.ts";
 import { createStateSigner } from "./github-app.ts";
 import {
@@ -31,12 +33,16 @@ import {
   removeCredential,
   setCredential,
 } from "./llm-credentials.ts";
+import { accessPolicyOf } from "./modules.ts";
 import { MANAGER_ROLES, SPEC_WRITE_ROLES, STAFF_ROLES } from "./roles.ts";
+import { defaultSpaceOf } from "./spaces.ts";
 
 type Context = { deps: ApiDeps; actor: Actor | undefined; authSecret: string };
 type Member = Actor & { organizationId: string; role: Role };
 
 const os = implement(contract).$context<Context>();
+
+const accessPolicy = accessPolicyOf();
 
 const authed = os.use(({ context, next }) => {
   if (!context.actor) throw new ORPCError("UNAUTHORIZED");
@@ -206,13 +212,24 @@ export const router = os.router({
     }),
   },
   projects: {
-    list: member.projects.list.handler(async ({ context }) => {
-      const rows = await context.deps.db
+    list: authed.projects.list.handler(async ({ context }) => {
+      const { actor, deps } = context;
+      if (!actor.organizationId || !actor.role) {
+        throw new ORPCError("FORBIDDEN", { message: "Créez ou rejoignez une organisation." });
+      }
+      const rows = await deps.db
         .select()
         .from(projects)
-        .where(eq(projects.organizationId, context.actor.organizationId))
+        .where(eq(projects.organizationId, actor.organizationId))
         .orderBy(asc(projects.createdAt));
-      return rows.map(projectView);
+      // The team keeps its current view until routes move to `can` (KO-019); a client already sees only the
+      // projects shared with her space (ADR 0006).
+      if (STAFF_ROLES.includes(actor.role)) return rows.map(projectView);
+      const visible = await createAccess(deps.db, accessPolicy).visibleProjectIds(
+        { kind: "person", userId: actor.id },
+        actor.organizationId,
+      );
+      return rows.filter((row) => visible.has(row.id)).map(projectView);
     }),
     create: member.projects.create.handler(async ({ context, input, errors }) => {
       const { deps, actor } = context;
@@ -231,9 +248,10 @@ export const router = os.router({
         );
         if (!repo) throw errors.INSTALLATION_REQUIRED();
       }
+      const space = await defaultSpaceOf(deps.db, actor.organizationId, productSpace);
       const [row] = await deps.db
         .insert(projects)
-        .values({ ...input, organizationId: actor.organizationId })
+        .values({ ...input, organizationId: actor.organizationId, spaceId: space.id })
         .returning();
       if (!row) throw new ORPCError("INTERNAL_SERVER_ERROR");
       await deps.db.insert(projectSync).values({ projectId: row.id }).onConflictDoNothing();

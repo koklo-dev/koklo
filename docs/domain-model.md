@@ -49,6 +49,33 @@ vision §18.4).
 `roleSchema` in the contract). The creator is the only `owner`; `owner` is never assignable by
 invitation or `setRole`, and an organization always keeps at least one owner.
 
+### Spaces, teams and scoped roles (KO-006, ADR 0006)
+Drizzle schema `core/db/src/access-schema.ts`, migrations `0001_spaces_and_grants` to `0003_project_space_required`.
+
+| Table | Owns |
+|-------|------|
+| `core_spaces` | A space of an organization: `template` (`product`, `client`), optional `name` (`null` shows the template's name in the reader's language), optional `lead_id` |
+| `core_teams`, `core_team_members` | Optional sub-groups of a space, to assign and filter; they never grant permissions |
+| `core_role_grants` | A person's `role` on a `scope` (`organization`, `space`, `project`) and `scope_id` (no FK: three possible targets) |
+| `core_space_modules` | Modules enabled in a space (`module_id`); a permission only takes effect where its module is enabled |
+| `core_shares` | A resource (`resource_kind`, `resource_id`) of `from_space_id` shared with `to_space_id`, with its `view` (`client`) |
+
+`projects.space_id` (required) is the project's space: the organization's Product space at first.
+
+Roles come from `@koklo/kit` (`ORGANIZATION_ROLES`, space templates made with `defineSpaceTemplate`): Owner and Admin on
+the organization; Developer and Designer in a Product space; Client (reads, comments, validates) and Viewer (reads,
+"Suivi") in a Client space. A role holds permission patterns (`*`, `*.read`, `module.*`, `module.action`), so a module
+installed later is covered without touching the template. `can(actor, permission, resource)` (`apps/api/src/access.ts`)
+is the union of the roles held on the scopes containing the resource (organization, space, project, and the spaces a
+project is shared with), each limited to the modules enabled where it applies (on a share: in both spaces); the core's
+permissions (`project.read`, `space.manage`…) are never limited by modules.
+
+When an organization is created, its Product space is created and its creator becomes its lead. Until routes use
+`can` (KO-003, KO-019), `members.role` stays the source of the current checks and Better Auth's member hooks keep the
+grants in step: `owner`, `admin` → Owner, Admin on the organization; `dev`, `designer` → Developer, Designer in the
+Product space; `client`, `business` → Client, Viewer in the organization's first Client space. Migration
+`0002_legacy_roles_to_spaces` applies the same mapping to existing members.
+
 ### Spec entities (TK-40, `core/spec-format`)
 Distinct from the database tables above: these are the files of a project's spec repository,
 validated by `@koklo/schema` (not persisted by `core/db`). Feature `F-nnn` (status

@@ -1,4 +1,12 @@
-import { type AnyModule, type ValidatedModules, validateModules } from "@koklo/kit";
+import {
+  type AccessPolicy,
+  type AnyModule,
+  CORE_PERMISSIONS,
+  createAccessPolicy,
+  SHIPPED_SPACE_TEMPLATES,
+  type ValidatedModules,
+  validateModules,
+} from "@koklo/kit";
 
 /** The modules this API serves. Empty until the first module is written with the Kit. */
 export const installedModules: readonly AnyModule[] = [];
@@ -11,5 +19,11 @@ export function loadModules(
   modules: readonly AnyModule[] = installedModules,
   enabled?: Iterable<string>,
 ): ValidatedModules {
-  return validateModules(modules, enabled === undefined ? {} : { enabled });
+  const options = { corePermissions: CORE_PERMISSIONS, templates: SHIPPED_SPACE_TEMPLATES };
+  return validateModules(modules, enabled === undefined ? options : { ...options, enabled });
+}
+
+/** Roles, templates and permissions of this API (ADR 0006), read by `can`. */
+export function accessPolicyOf(modules: readonly AnyModule[] = installedModules): AccessPolicy {
+  return createAccessPolicy({ modules });
 }
