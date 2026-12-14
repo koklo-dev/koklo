@@ -48,6 +48,7 @@ describe("identité et dépendances de @koklo/llm", () => {
       "@ai-sdk/openai-compatible",
       "@koklo/domain",
       "@openrouter/ai-sdk-provider",
+      "@opentelemetry/api",
       "ai",
     ]);
     expect(pkg.dependencies["@koklo/domain"]).toBe("workspace:*");
@@ -116,7 +117,7 @@ describe("pureté des sources de production", () => {
     for (const file of productionSources) {
       for (const specifier of importsOf(readFileSync(file, "utf8"))) {
         expect(specifier, file).toMatch(
-          /^(\.\.?\/|@koklo\/domain$|ai$|@ai-sdk\/(anthropic|openai|google|mistral|openai-compatible)$|@openrouter\/ai-sdk-provider$|node:dns\/promises$)/,
+          /^(\.\.?\/|@koklo\/domain$|ai$|@ai-sdk\/(anthropic|openai|google|mistral|openai-compatible)$|@openrouter\/ai-sdk-provider$|@opentelemetry\/api$|node:dns\/promises$)/,
         );
       }
     }

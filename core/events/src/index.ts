@@ -15,6 +15,7 @@ export { type EventRuntime, type OperationCall, performOperation } from "./perfo
 export { type ActionScope, actorOfColumns, scopeColumns, scopeOf } from "./scope.ts";
 export {
   type DeliveryJob,
+  type DeliveryJobInfo,
   deliveryId,
   dispatchPendingEvents,
   SUBSCRIPTION_TRIES,

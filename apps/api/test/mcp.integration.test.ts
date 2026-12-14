@@ -25,12 +25,14 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { InMemorySpanExporter } from "@opentelemetry/sdk-trace";
 import { and, eq } from "drizzle-orm";
 import type pg from "pg";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Actor } from "../src/deps.ts";
 import { loadModules } from "../src/modules.ts";
 import { createSpace, defaultSpaceOf, grantLegacyRole } from "../src/spaces.ts";
+import { startTelemetry } from "../src/telemetry.ts";
 import { freshDatabase, harness, seedMember } from "./helpers.ts";
 
 let db: Database;
@@ -480,5 +482,55 @@ describe("the MCP door (KO-004)", () => {
     expect(hello.structuredContent).toEqual({ projectId: site.id, greeting: "Hello Léa!" });
     const refused = await call(local, "example_seal", { projectId: site.id, name: "Léa" });
     expect(textOf(refused)).toContain("belongs to: Owner and Admin.");
+  });
+});
+
+describe("traces of the MCP door (KO-017)", () => {
+  it("exports nothing without OTEL_EXPORTER_OTLP_ENDPOINT", () => {
+    expect(startTelemetry("koklo-api", { env: {} })).toBeUndefined();
+  });
+
+  it("gives an operation called over MCP a span with koklo.door=mcp and the operation id", async () => {
+    const exporter = new InMemorySpanExporter();
+    const telemetry = startTelemetry("koklo-api", {
+      env: { OTEL_EXPORTER_OTLP_ENDPOINT: "http://collector.invalid:4318" },
+      exporter,
+    });
+    if (!telemetry) throw new Error("telemetry should start when the endpoint is set");
+    try {
+      const { site } = await world();
+      const lea = await agent((await tokenOf("lea")).token);
+      const waved = await call(lea, "example_wave", { projectId: site.id, name: "Léa" });
+      expect(waved.isError).toBeFalsy();
+      expect((await call(lea, "example_seal", { projectId: site.id, name: "Léa" })).isError).toBe(
+        true,
+      );
+      await telemetry.flush();
+
+      const spans = exporter.getFinishedSpans();
+      const wave = spans.find((span) => span.attributes["koklo.operation"] === "example.wave");
+      expect(wave?.name).toBe("operation example.wave");
+      expect(wave?.attributes).toMatchObject({
+        "koklo.door": "mcp",
+        "koklo.operation": "example.wave",
+        "koklo.module": "example",
+        "koklo.result": "ok",
+      });
+      expect(wave?.attributes["koklo.duration_ms"]).toEqual(expect.any(Number));
+      expect(wave?.resource.attributes["service.name"]).toBe("koklo-api");
+      const seal = spans.find((span) => span.attributes["koklo.operation"] === "example.seal");
+      expect(seal?.attributes).toMatchObject({
+        "koklo.door": "mcp",
+        "koklo.result": "error",
+        "koklo.error": "FORBIDDEN",
+      });
+      // The token was created on the screen door: its span says so.
+      expect(
+        spans.find((span) => span.attributes["koklo.operation"] === "agents.createToken")
+          ?.attributes["koklo.door"],
+      ).toBe("screen");
+    } finally {
+      await telemetry.shutdown();
+    }
   });
 });

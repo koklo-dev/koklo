@@ -7,6 +7,7 @@ import {
   ListToolsRequestSchema,
   type Tool,
 } from "@modelcontextprotocol/sdk/types.js";
+import { logger } from "../logger.ts";
 import {
   ConfirmationPending,
   type OperationInvoker,
@@ -101,9 +102,7 @@ function failureOf(
       true,
     );
   }
-  console.error(
-    JSON.stringify({ level: "error", operation: operationId, door: "mcp", error: String(error) }),
-  );
+  logger.error({ operation: operationId, door: "mcp", error: String(error) }, "operation failed");
   const data = { code: "INTERNAL", key: "kit.error.unexpected", params: {} };
   return textResult(t(data.key), { error: data }, true);
 }

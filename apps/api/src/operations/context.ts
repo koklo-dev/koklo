@@ -3,10 +3,10 @@ import {
   type Actor,
   createFormatter,
   type KitCall,
-  type KitLogger,
   type OperationContext,
   type Translator,
 } from "@koklo/kit";
+import { kitLoggerOf, logger } from "../logger.ts";
 
 /** Where and for whom an operation runs, once the pre-call checks have passed. */
 export interface CallScope {
@@ -20,15 +20,6 @@ export interface CallScope {
 
 const unavailable = (what: string, ticket: string) => () =>
   Promise.reject(new Error(`${what} is not available to operations yet (${ticket}).`));
-
-/** Technical log for operators, in English; structured logs and traces arrive with KO-017. */
-function consoleLogger(operationId: string): KitLogger {
-  const write =
-    (level: "debug" | "info" | "warn" | "error") =>
-    (message: string, data?: Readonly<Record<string, unknown>>) =>
-      console[level](JSON.stringify({ level, operation: operationId, message, ...data }));
-  return { debug: write("debug"), info: write("info"), warn: write("warn"), error: write("error") };
-}
 
 /**
  * The context of the platform's own operations (agent tokens, confirmations, KO-004): the module context plus the
@@ -87,6 +78,7 @@ export function operationContext(
       delete: unavailable("ctx.vault", "connectors"),
     },
     mail: { send: unavailable("ctx.mail", "email sending") },
-    log: consoleLogger(operationId),
+    // Technical log for operators, in English: structured, with the trace ids (KO-017).
+    log: kitLoggerOf(logger.child({ operation: operationId })),
   };
 }

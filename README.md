@@ -58,6 +58,14 @@ The shipped image reads neither.
 - `KOKLO_DEV_SIGN_IN=1`: the `/api/dev/sign-in/<person>` links above. They exist only in development: with this flag
   and `NODE_ENV=production` or an `APP_ENV` other than `development`, the API refuses to start.
 
+- `LOG_LEVEL` (`info` by default): the API and the worker write structured JSON logs (pino) on stdout, in English,
+  with the trace and span ids when traces are exported. `debug` also logs every operation call and every job.
+- `OTEL_EXPORTER_OTLP_ENDPOINT` (unset by default): exports OpenTelemetry traces over OTLP/HTTP, e.g.
+  `http://localhost:4318`. Unset, nothing leaves the process. One span per operation call on every door
+  (`koklo.door`, `koklo.operation`, `koklo.module`, `koklo.duration_ms`, `koklo.result`, `koklo.error`), per pg-boss
+  job in the worker, and per AI call (provider, model, tokens, cost). `OTEL_EXPORTER_OTLP_HEADERS` and the other
+  standard `OTEL_*` exporter variables apply; `OTEL_SERVICE_NAME` overrides `koklo-api` or `koklo-worker`.
+
 Any other address can still sign in: in development, the sign-in link is printed in the API terminal. The first
 visit of a new account creates its organization, then its first project.
 

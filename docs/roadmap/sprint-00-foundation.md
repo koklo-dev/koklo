@@ -438,7 +438,7 @@ to another.
 
 ### KO-017 · Measure operations and queues
 
-**Module** `core/platform`, `apps/worker` · **Size** S · **Status** To do · **Depends on** KO-003
+**Module** `core/platform`, `apps/worker` · **Size** S · **Status** In review · **Depends on** KO-003
 
 **To build**
 - Structured logs (pino) and OpenTelemetry traces: one trace per operation (door, module, duration, result), per
