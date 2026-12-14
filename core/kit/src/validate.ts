@@ -22,6 +22,7 @@ import {
   tableNameIssue,
 } from "./naming.ts";
 import type { AnyOperation } from "./operation.ts";
+import { seedStateIssues } from "./seed.ts";
 import type { SpaceTemplate } from "./space.ts";
 
 export interface ValidateModulesOptions {
@@ -350,6 +351,9 @@ function analyse(modules: readonly AnyModule[], options: ValidateModulesOptions)
     ...templateIssues(enabledModules, options.templates),
     ...unknownEventIssues(parsedModules.valid),
     ...unknownPermissionIssues(uses, new Set(permissions)),
+    ...seedStateIssues(
+      modules.filter((module) => enabledModules.some((valid) => valid.id === module.id)),
+    ),
   ];
   return { issues, enabledIds: enabled, permissions };
 }

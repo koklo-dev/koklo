@@ -102,6 +102,19 @@ const table = z.object({
   personColumns: names,
 });
 
+const seedState = z.object({
+  name: z.string(),
+  summary: text,
+  extends: z.string().optional(),
+  run: fn,
+});
+
+const seed = z.object({
+  kind: made("seed", "defineSeed"),
+  run: fn.optional(),
+  states: z.array(seedState).optional(),
+});
+
 export const moduleShape = z.strictObject({
   kind: made("module", "defineModule"),
   id: z.string(),
@@ -119,6 +132,7 @@ export const moduleShape = z.strictObject({
   events: z.record(z.string(), zodSchema).optional(),
   subscriptions: z.array(subscription).optional(),
   requires: names.optional(),
+  seed: seed.optional(),
 });
 
 const auth = z.discriminatedUnion("type", [

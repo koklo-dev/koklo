@@ -99,6 +99,26 @@ export {
   runParsedOperation,
 } from "./operation.ts";
 export type {
+  DemoPerson,
+  DemoPersonKey,
+  KitSeed,
+  SeedArgs,
+  SeedDefinition,
+  SeedPlan,
+  SeedStateDefinition,
+  SeedStateEntry,
+  SeedStep,
+  SeedWorld,
+} from "./seed.ts";
+export {
+  CORE_SEED_STATES,
+  DEMO_PEOPLE,
+  defineSeed,
+  seedPlanOf,
+  seedStateIssues,
+  seedStatesOf,
+} from "./seed.ts";
+export type {
   GrantScope,
   RoleDefinition,
   SpaceTemplate,

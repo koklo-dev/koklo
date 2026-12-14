@@ -2,6 +2,7 @@ import type { z } from "zod";
 import type { App } from "./app.ts";
 import type { AnyJob } from "./job.ts";
 import type { AnyOperation } from "./operation.ts";
+import type { KitSeed } from "./seed.ts";
 import type { AnySubscription } from "./subscription.ts";
 import type { AnyTable } from "./table.ts";
 import type { Widget } from "./widget.ts";
@@ -42,6 +43,8 @@ export interface ModuleDefinition {
   readonly subscriptions?: readonly AnySubscription[];
   /** Modules that must be enabled for this one to work. */
   readonly requires?: readonly string[];
+  /** Demo data for `pnpm seed` and the named states that reproduce the boards, made with `defineSeed` (KO-016). */
+  readonly seed?: KitSeed;
 }
 
 export type KitModule<Definition extends ModuleDefinition = ModuleDefinition> = Definition & {
