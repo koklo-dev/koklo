@@ -12,6 +12,8 @@ export interface TopBarProps {
   appTitle: string | undefined;
   end: ReactNode;
   onHome(): void;
+  /** Opens search ⌘K; no button without it. */
+  onSearch?: () => void;
 }
 
 function CrumbStep({ crumb, current }: { crumb: Crumb; current: boolean }) {
@@ -66,7 +68,7 @@ export function TopBar(props: TopBarProps) {
       className={cx("ko-shell-bar", "ko-shell-top-bar", !props.shown && "is-hidden")}
       {...props.handlers}
     >
-      <nav aria-label={m["shell.topBar.breadcrumb"]()} className="ko-shell-island">
+      <div className="ko-shell-island">
         <button
           type="button"
           className="ko-shell-mark"
@@ -76,17 +78,39 @@ export function TopBar(props: TopBarProps) {
         >
           {m["shell.brand.mark"]()}
         </button>
-        <ol className="ko-shell-crumbs">
-          {steps.map((crumb, index) => (
-            <li key={crumb.id} className="ko-shell-crumbs__step">
-              {index > 0 ? (
-                <Icon name="chevron_right" size={18} directional className="ko-shell-crumbs__sep" />
-              ) : null}
-              <CrumbStep crumb={crumb} current={index === steps.length - 1} />
-            </li>
-          ))}
-        </ol>
-      </nav>
+        <nav aria-label={m["shell.topBar.breadcrumb"]()}>
+          <ol className="ko-shell-crumbs">
+            {steps.map((crumb, index) => (
+              <li key={crumb.id} className="ko-shell-crumbs__step">
+                {index > 0 ? (
+                  <Icon
+                    name="chevron_right"
+                    size={18}
+                    directional
+                    className="ko-shell-crumbs__sep"
+                  />
+                ) : null}
+                <CrumbStep crumb={crumb} current={index === steps.length - 1} />
+              </li>
+            ))}
+          </ol>
+        </nav>
+        {props.onSearch ? (
+          <>
+            <span aria-hidden="true" className="ko-shell-top-bar__divider" />
+            <button
+              type="button"
+              className="ko-shell-bar-button"
+              aria-label={m["shell.search.open"]()}
+              title={m["shell.search.open"]()}
+              aria-keyshortcuts="Meta+K Control+K"
+              onClick={props.onSearch}
+            >
+              <Icon name="search" />
+            </button>
+          </>
+        ) : null}
+      </div>
       <span className="ko-shell-top-bar__spacer" />
       {props.end ? <div className="ko-shell-island ko-shell-island--end">{props.end}</div> : null}
     </header>

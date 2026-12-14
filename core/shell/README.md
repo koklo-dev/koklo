@@ -21,6 +21,12 @@ import { Shell } from "@koklo/shell";
   settingsApp="settings"
   breadcrumb={[organizationCrumb, projectCrumb]}
   topBarEnd={<SyncIndicator />}
+  notifications={bell} // items rendered in the reader's language, unread count, the one that just arrived
+  account={me} // the avatar's quick actions; kind "client" drops Organization and My agents
+  search={searchModules} // the modules' `search` results; apps and "Ask Koklo" are added by the shell
+  searchScope={project.name}
+  theme={appearance}
+  onThemeChange={setAppearance}
 />;
 ```
 
@@ -31,6 +37,16 @@ import { Shell } from "@koklo/shell";
   until the API stores desktop preferences.
 - **Full screen.** The bars and the dock hide in the edges; they come back when the pointer is within 8 px of their
   edge or when keyboard focus reaches them, and stay as they are while a panel is open (`useShell().openPanel`).
+- **Search ⌘K** (FinRecherche). ⌘K / Ctrl+K or the button after the breadcrumb: the matching apps, then one group
+  per module that answered its `search` operation (`defineSearch`), then "Ask Koklo". Arrow keys choose, Enter opens
+  the result's app at its path, Escape closes and gives focus back.
+- **Notifications** (FinNotifications, FinToast). The bell counts unread ones; its panel lists them newest first
+  with "Mark all as read" and "Older". A new one shows a banner for a few seconds, never under Do not disturb.
+- **Quick actions** (FinActionsRapides, FinActionsRapidesMarie). The avatar opens four blocks: who; Do not disturb and
+  light / dark; the organizations (team only); Settings ⌘, / My agents / Sign out (a client: My account / Sign out).
+  Under Do not disturb a moon sits on the avatar and the bell is paused.
+- **Right-click on the desktop** (FinMenuBureau). Change wallpaper opens Settings at `/appearance`; then Settings
+  (My account for a client). Every panel and menu closes with Escape and gives focus back to its opener.
 - **Screens.** A route's or widget's file exports its component as `default`; it gets `AppWindowProps` or
   `WidgetProps`, and `useShell()` opens apps and panels.
 

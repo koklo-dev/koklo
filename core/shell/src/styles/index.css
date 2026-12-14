@@ -677,6 +677,503 @@ button.ko-shell-crumb:hover {
   animation: ko-shell-in var(--ko-duration-slow) var(--ko-ease) both;
 }
 
+/* Search, bell and avatar in the top bar (KO-011). */
+.ko-shell-top-bar__divider {
+  inline-size: 1px;
+  block-size: 20px;
+  margin-inline: var(--ko-space-1);
+  background: var(--ko-border);
+}
+
+.ko-shell-bar-button,
+.ko-shell-bell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 34px;
+  block-size: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 17px;
+  background: transparent;
+  color: var(--ko-muted);
+  cursor: pointer;
+}
+
+.ko-shell-bar-button:hover,
+.ko-shell-bell:hover,
+.ko-shell-bell[aria-expanded="true"] {
+  background: var(--ko-hover);
+}
+
+.ko-shell-bell__count {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: -3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 16px;
+  block-size: 16px;
+  padding-inline: 4px;
+  box-sizing: border-box;
+  border: 2px solid var(--ko-raised);
+  border-radius: 8px;
+  background: var(--ko-ink);
+  color: var(--ko-on-ink);
+  font-size: 11px;
+  font-weight: var(--ko-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.ko-shell-avatar-button {
+  position: relative;
+  display: inline-flex;
+  margin-inline-end: var(--ko-space-1);
+  padding: 0;
+  border: 0;
+  border-radius: 17px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.ko-shell-avatar {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 50%;
+  font-weight: var(--ko-weight-semibold);
+  inline-size: 30px;
+  block-size: 30px;
+  font-size: 13px;
+}
+
+.ko-shell-avatar[data-size="lg"] {
+  inline-size: 44px;
+  block-size: 44px;
+  font-size: 16px;
+}
+
+.ko-shell-avatar img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.ko-shell-avatar[data-tone="amber"] {
+  background: #f59e0b;
+  color: #16141f;
+}
+.ko-shell-avatar[data-tone="teal"] {
+  background: #0e7490;
+  color: #ffffff;
+}
+.ko-shell-avatar[data-tone="pink"] {
+  background: #db2777;
+  color: #ffffff;
+}
+.ko-shell-avatar[data-tone="blue"] {
+  background: #2563eb;
+  color: #ffffff;
+}
+.ko-shell-avatar[data-tone="green"] {
+  background: #15803d;
+  color: #ffffff;
+}
+.ko-shell-avatar[data-tone="orange"] {
+  background: #c2410c;
+  color: #ffffff;
+}
+
+/* Do not disturb: a moon on the avatar (FinActionsRapidesMarie). */
+.ko-shell-avatar__moon {
+  position: absolute;
+  inset-inline-end: -4px;
+  inset-block-end: -4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 16px;
+  block-size: 16px;
+  border-radius: 8px;
+  background: var(--ko-raised);
+  box-shadow: 0 0 0 1px var(--ko-border);
+  color: var(--ko-muted);
+}
+
+.ko-shell-avatar__moon-icon {
+  font-variation-settings: "FILL" 1;
+}
+
+/* Notifications panel (FinNotifications). */
+.ko-shell-notes {
+  inline-size: min(380px, calc(100vw - 24px));
+}
+
+.ko-shell-notes__head {
+  display: flex;
+  align-items: center;
+  gap: var(--ko-space-2);
+  padding: 2px 4px 10px;
+}
+
+.ko-shell-notes__title {
+  flex: 1;
+  font-size: var(--ko-text-title);
+  font-weight: var(--ko-weight-semibold);
+}
+
+.ko-shell-notes__mark {
+  block-size: 30px;
+  padding-inline: 10px;
+  border: 0;
+  border-radius: 15px;
+  background: transparent;
+  color: var(--ko-muted);
+  font-size: var(--ko-text-caption);
+  font-weight: var(--ko-weight-medium);
+  cursor: pointer;
+}
+
+.ko-shell-notes__mark:hover {
+  background: var(--ko-hover);
+}
+
+.ko-shell-notes__quiet {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-block-end: 6px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--ko-chip);
+  font-size: var(--ko-text-caption);
+}
+
+.ko-shell-notes__quiet-icon {
+  color: var(--ko-muted);
+}
+
+.ko-shell-notes__empty {
+  margin: 0;
+  padding: 18px 8px;
+  color: var(--ko-muted);
+  font-size: var(--ko-text-small);
+  text-align: center;
+}
+
+.ko-shell-notes__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ko-shell-notes__older {
+  margin-block-start: 6px;
+  color: var(--ko-muted);
+}
+
+.ko-shell-note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ko-space-3);
+  inline-size: 100%;
+  padding: 10px 8px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ko-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.ko-shell-note:hover {
+  background: var(--ko-hover);
+}
+
+.ko-shell-note__text,
+.ko-shell-banner__text,
+.ko-shell-search__text,
+.ko-shell-quick__text,
+.ko-shell-quick__identity {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-inline-size: 0;
+}
+
+.ko-shell-note__title {
+  font-size: var(--ko-text-small);
+  line-height: 1.35;
+}
+
+.ko-shell-note__title.is-unread {
+  font-weight: var(--ko-weight-semibold);
+}
+
+.ko-shell-note__detail,
+.ko-shell-banner__detail,
+.ko-shell-search__detail,
+.ko-shell-quick__detail,
+.ko-shell-quick__hint {
+  font-size: var(--ko-text-caption);
+  color: var(--ko-muted);
+}
+
+.ko-shell-note__meta {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  font-size: var(--ko-text-caption);
+  color: var(--ko-muted);
+}
+
+.ko-shell-note__dot {
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 4px;
+  background: var(--ko-ink);
+}
+
+/* Banner of a notification that just arrived (FinToast). */
+.ko-shell-banner {
+  position: absolute;
+  z-index: 47;
+  inset-block-start: 76px;
+  inset-inline-end: 20px;
+  display: flex;
+  align-items: center;
+  gap: var(--ko-space-3);
+  inline-size: min(440px, calc(100vw - 40px));
+  box-sizing: border-box;
+  padding-block: 12px;
+  padding-inline: 14px 12px;
+  border: 1px solid var(--ko-surface-edge);
+  border-radius: 18px;
+  background: var(--ko-raised);
+  color: var(--ko-text);
+  box-shadow: var(--ko-shadow-float);
+  animation: ko-shell-in var(--ko-duration-base) var(--ko-ease) both;
+}
+
+.ko-shell-banner__title {
+  font-size: var(--ko-text-small);
+  font-weight: var(--ko-weight-semibold);
+  line-height: 1.35;
+}
+
+.ko-shell-banner__close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 30px;
+  block-size: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 15px;
+  background: transparent;
+  color: var(--ko-muted);
+  cursor: pointer;
+}
+
+.ko-shell-banner__close:hover {
+  background: var(--ko-hover);
+}
+
+/* Quick actions under the avatar (FinActionsRapides). */
+.ko-shell-quick {
+  inline-size: min(340px, calc(100vw - 24px));
+}
+
+.ko-shell-quick__who {
+  display: flex;
+  align-items: center;
+  gap: var(--ko-space-3);
+  padding: 4px 4px 14px;
+}
+
+.ko-shell-quick__name {
+  font-size: var(--ko-text-body);
+  font-weight: var(--ko-weight-semibold);
+}
+
+.ko-shell-quick__block {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-block: 10px;
+  border-block-start: 1px solid var(--ko-border);
+}
+
+.ko-shell-quick__block:last-child {
+  padding-block-end: 0;
+}
+
+.ko-shell-quick__block-title {
+  padding: 2px 8px 6px;
+  font-size: var(--ko-text-caption);
+  color: var(--ko-muted);
+}
+
+.ko-shell-quick__row,
+.ko-shell-quick__appearance {
+  display: flex;
+  align-items: center;
+  gap: var(--ko-space-3);
+  padding: var(--ko-space-2);
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ko-text);
+  font: inherit;
+  text-align: start;
+}
+
+.ko-shell-quick__row {
+  cursor: pointer;
+}
+
+.ko-shell-quick__row:hover {
+  background: var(--ko-hover);
+}
+
+.ko-shell-quick__icon {
+  color: var(--ko-muted);
+}
+
+.ko-shell-quick__label {
+  flex: 1;
+  font-size: var(--ko-text-small);
+  font-weight: var(--ko-weight-medium);
+}
+
+.ko-shell-quick__text .ko-shell-quick__label {
+  flex: none;
+}
+
+.ko-shell-quick__org {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  inline-size: 30px;
+  block-size: 30px;
+  border-radius: 9px;
+  background: var(--ko-ink);
+  color: var(--ko-on-ink);
+  font-size: var(--ko-text-small);
+  font-weight: var(--ko-weight-semibold);
+}
+
+.ko-shell-quick__check {
+  color: var(--ko-text);
+}
+
+/* Search ⌘K (FinRecherche). */
+.ko-shell-search__field {
+  display: flex;
+  align-items: center;
+  gap: var(--ko-space-3);
+  padding: 16px 18px;
+  border-block-end: 1px solid var(--ko-border);
+}
+
+.ko-shell-search__icon {
+  color: var(--ko-muted);
+}
+
+.ko-shell-search__input {
+  flex: 1;
+  min-inline-size: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ko-text);
+  font: inherit;
+  font-size: 17px;
+}
+
+.ko-shell-search__input::placeholder {
+  color: var(--ko-muted);
+}
+
+.ko-shell-search__key {
+  padding: 2px 8px;
+  border: 1px solid var(--ko-border);
+  border-radius: 6px;
+  color: var(--ko-muted);
+  font-family: inherit;
+  font-size: var(--ko-text-caption);
+}
+
+.ko-shell-search__results {
+  display: flex;
+  flex-direction: column;
+  max-block-size: 420px;
+  overflow: auto;
+  padding: var(--ko-space-2);
+}
+
+.ko-shell-search__group {
+  display: flex;
+  flex-direction: column;
+}
+
+.ko-shell-search__group-title {
+  padding: 10px 10px 4px;
+  font-size: var(--ko-text-caption);
+  color: var(--ko-muted);
+}
+
+.ko-shell-search__option {
+  display: flex;
+  align-items: center;
+  gap: var(--ko-space-3);
+  padding: 8px 10px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.ko-shell-search__option.is-active {
+  background: var(--ko-chip);
+}
+
+.ko-shell-search__title {
+  overflow: hidden;
+  font-size: var(--ko-text-small);
+  font-weight: var(--ko-weight-medium);
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ko-shell-search__enter {
+  color: var(--ko-muted);
+}
+
+.ko-shell-search__footer {
+  display: flex;
+  gap: var(--ko-space-4);
+  padding: 10px 18px;
+  border-block-start: 1px solid var(--ko-border);
+  font-size: var(--ko-text-caption);
+  color: var(--ko-muted);
+}
+
+.ko-shell-search__spacer {
+  flex: 1;
+}
+
 @keyframes ko-shell-in {
   from {
     opacity: 0;
@@ -695,6 +1192,7 @@ button.ko-shell-crumb:hover {
   .ko-shell-dock__item > span:first-child,
   .ko-shell-grid__app > span:first-child,
   .ko-shell-panel,
+  .ko-shell-banner,
   .ko-shell-hint__pill {
     animation: none;
     transition: none;

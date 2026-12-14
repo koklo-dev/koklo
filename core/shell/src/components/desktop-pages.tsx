@@ -4,6 +4,7 @@ import { lazyComponent } from "../lazy-component.ts";
 import { useShellInternals } from "../shell-context.tsx";
 import type { DesktopApp, DesktopPageContent, DesktopWidget } from "../state/desktop-catalog.ts";
 import type { WidgetProps } from "../types.ts";
+import { DesktopMenu } from "./desktop-menu.tsx";
 import { ModuleTile } from "./module-tile.tsx";
 
 function AppGrid({ apps }: { apps: readonly DesktopApp[] }) {
@@ -120,32 +121,39 @@ function PageDots(props: {
 }
 
 /** The desktop in pages: journey apps first, other apps next, with dots above the dock. */
-export function DesktopPages({ current, onPage }: { current: number; onPage(page: number): void }) {
+export function DesktopPages(props: {
+  current: number;
+  onPage(page: number): void;
+  client: boolean;
+}) {
+  const { current, onPage } = props;
   const { m, catalog } = useShellInternals();
   const base = useId();
   const pages = catalog.pages;
   const page = Math.min(current, Math.max(0, pages.length - 1));
   const ids = pages.map((content) => `${base}-${content.page}`);
   return (
-    <main aria-label={m["shell.desktop.label"]()} className="ko-shell-desktop">
-      <div className="ko-shell-pages" style={{ "--ko-shell-page": page } as CSSProperties}>
-        {pages.map((content, index) => (
-          <section
-            key={content.page}
-            id={ids[index]}
-            role={pages.length > 1 ? "tabpanel" : undefined}
-            aria-label={m["shell.desktop.page"]({ page: index + 1, count: pages.length })}
-            data-page={content.page}
-            inert={index !== page}
-            className="ko-shell-page"
-          >
-            <PageContent content={content} />
-          </section>
-        ))}
-      </div>
-      {pages.length > 1 ? (
-        <PageDots count={pages.length} current={page} ids={ids} onSelect={onPage} />
-      ) : null}
-    </main>
+    <DesktopMenu client={props.client}>
+      <main aria-label={m["shell.desktop.label"]()} className="ko-shell-desktop">
+        <div className="ko-shell-pages" style={{ "--ko-shell-page": page } as CSSProperties}>
+          {pages.map((content, index) => (
+            <section
+              key={content.page}
+              id={ids[index]}
+              role={pages.length > 1 ? "tabpanel" : undefined}
+              aria-label={m["shell.desktop.page"]({ page: index + 1, count: pages.length })}
+              data-page={content.page}
+              inert={index !== page}
+              className="ko-shell-page"
+            >
+              <PageContent content={content} />
+            </section>
+          ))}
+        </div>
+        {pages.length > 1 ? (
+          <PageDots count={pages.length} current={page} ids={ids} onSelect={onPage} />
+        ) : null}
+      </main>
+    </DesktopMenu>
   );
 }

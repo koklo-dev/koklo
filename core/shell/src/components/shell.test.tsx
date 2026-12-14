@@ -216,7 +216,7 @@ describe("full screen: bars hide in the edges (KO-010)", () => {
   it("brings the top bar and the left bar back at their edges", () => {
     renderShell({ windows: { w: "idea" }, storage: fullScreenStorage() });
     const top = () =>
-      screen.getByRole("navigation", { name: "Where you are" }).parentElement as HTMLElement;
+      screen.getByRole("navigation", { name: "Where you are" }).closest("header") as HTMLElement;
     const left = () => screen.getByRole("navigation", { name: "In Idea" });
     pointerAt(2);
     expect(top().dataset.state).toBe("shown");
@@ -238,7 +238,8 @@ describe("full screen: bars hide in the edges (KO-010)", () => {
     expect(dock().dataset.state).toBe("shown");
     pointerAt(2);
     expect(
-      screen.getByRole("navigation", { name: "Where you are" }).parentElement?.dataset.state,
+      (screen.getByRole("navigation", { name: "Where you are" }).closest("header") as HTMLElement)
+        .dataset.state,
     ).toBe("hidden");
   });
 });

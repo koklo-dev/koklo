@@ -42,5 +42,81 @@ export interface Crumb {
   readonly ariaLabel?: string;
 }
 
-/** Extra layers a host or a later ticket plugs into the desktop (search, notifications, banners). */
+/** Extra layers a host plugs into the desktop. */
 export type ShellSlot = ReactNode;
+
+/** A notification as the bell shows it: the host renders its texts in the reader's language when it reads it. */
+export interface ShellNotification {
+  readonly id: string;
+  /** The app a click opens (its tile is shown), and the path inside its window. */
+  readonly app: string;
+  readonly path?: string | null;
+  readonly title: string;
+  readonly detail?: string | null;
+  /** ISO date; the shell writes it in the reader's locale ("10:42", "hier", "9 févr."). */
+  readonly createdAt: string;
+  readonly unread: boolean;
+}
+
+/** The bell, its panel and the banner (KO-011, boards FinNotifications and FinToast). */
+export interface ShellNotifications {
+  /** Newest first. */
+  readonly items: readonly ShellNotification[];
+  readonly unread: number;
+  /** Older ones can be loaded ("Plus ancien"). */
+  readonly hasMore?: boolean;
+  /** The notification that just arrived: a banner shows it, unless Do not disturb is on. */
+  readonly arrived?: ShellNotification | null;
+  /** The person opened it from the panel or the banner: the shell opens its app, the host marks it read. */
+  onRead(item: ShellNotification): void;
+  onMarkAllRead(): void;
+  onLoadOlder?(): void;
+  /** The banner went away (closed, opened, or after a few seconds). */
+  onArrivedDone?(): void;
+}
+
+export interface ShellOrganization {
+  readonly id: string;
+  readonly name: string;
+  /** "Propriétaire", "Invitée comme développeuse". */
+  readonly detail?: string;
+  readonly current: boolean;
+}
+
+/** The person signed in, for the avatar and its quick actions (boards FinActionsRapides, FinActionsRapidesMarie). */
+export interface ShellAccount {
+  readonly name: string;
+  readonly image?: string | null;
+  /** Under the name: "Propriétaire · Atelier Lumière". */
+  readonly detail: string;
+  /** A client sees neither Organization nor My agents, and Settings is "My account". */
+  readonly kind: "team" | "client";
+  readonly organizations?: readonly ShellOrganization[];
+  onOrganization?(id: string): void;
+  readonly doNotDisturb: boolean;
+  onDoNotDisturbChange(on: boolean): void;
+  /** Where My agents opens (team only): an app, and a path inside its window. */
+  readonly agents?: { readonly app: string; readonly path?: string };
+  onSignOut(): void;
+}
+
+/** One result of search ⌘K from a module's `search` operation, its texts already in the reader's language. */
+export interface ShellSearchItem {
+  readonly id: string;
+  readonly title: string;
+  readonly detail?: string | null;
+  readonly app: string;
+  readonly path?: string;
+}
+
+/** The results of one module: the shell titles the group with the module's app. */
+export interface ShellSearchGroup {
+  readonly module: string;
+  readonly items: readonly ShellSearchItem[];
+}
+
+/** The modules' results for a query; the shell adds the matching apps and "Ask Koklo". */
+export type ShellSearch = (
+  query: string,
+  signal: AbortSignal,
+) => Promise<readonly ShellSearchGroup[]>;

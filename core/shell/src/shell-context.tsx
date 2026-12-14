@@ -5,8 +5,8 @@ import type { DesktopCatalog } from "./state/desktop-catalog.ts";
 
 /** What apps, widgets and top bar slots can ask of the desktop. */
 export interface ShellApi {
-  /** Opens an app's window, or brings it back from the dock, and puts it in front. */
-  openApp(key: string): void;
+  /** Opens an app's window, or brings it back from the dock, and puts it in front; `path` goes to a page of it. */
+  openApp(key: string, path?: string): void;
   closeApp(key: string): void;
   /** Minimizes every window. */
   showDesktop(): void;
@@ -21,6 +21,11 @@ export interface ShellInternals extends ShellApi {
   readonly t: Translate;
   readonly catalog: DesktopCatalog;
   readonly direction: "ltr" | "rtl";
+  readonly locale: string;
+  /** Where panels and menus are mounted: inside the shell, so they follow its theme. */
+  readonly layer: HTMLElement | null;
+  /** The app of Settings (fixed at the end of the dock), opened by ⌘, and the quick actions. */
+  readonly settingsApp: string | undefined;
 }
 
 export const ShellContext = createContext<ShellInternals | null>(null);

@@ -1,6 +1,6 @@
 import { type AnyModule, type Translate, textDirection } from "@koklo/kit";
 import { cx } from "@koklo/ui";
-import { type ReactNode, useCallback, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useBarReveal } from "../hooks/use-bar-reveal.ts";
 import { useDesktopWindows } from "../hooks/use-desktop-windows.ts";
 import { useViewport } from "../hooks/use-viewport.ts";
@@ -15,13 +15,16 @@ import {
   writeFlag,
 } from "../state/placement-storage.ts";
 import type { WindowsParams } from "../state/window-state.ts";
-import type { Crumb } from "../types.ts";
+import type { Crumb, ShellAccount, ShellNotifications, ShellSearch } from "../types.ts";
 import { AppWindow } from "./app-window.tsx";
 import { DesktopPages } from "./desktop-pages.tsx";
 import { Dock } from "./dock.tsx";
 import { FullScreenHint } from "./full-screen-hint.tsx";
 import { KokloPanel } from "./koklo-panel.tsx";
 import { LeftBar } from "./left-bar.tsx";
+import { NotificationBanner, NotificationBell } from "./notifications.tsx";
+import { type Appearance, QuickActions } from "./quick-actions.tsx";
+import { SearchPalette } from "./search-palette.tsx";
 import { TopBar } from "./top-bar.tsx";
 
 export interface ShellProps {
@@ -43,11 +46,21 @@ export interface ShellProps {
   /** The app fixed at the end of the dock. */
   settingsApp?: string;
   breadcrumb?: readonly Crumb[];
-  /** The end of the top bar: sync state, notifications and avatar (KO-011). */
+  /** The start of the top bar's end island, before the bell and the avatar (the sync state). */
   topBarEnd?: ReactNode;
+  /** The bell, its panel and the banner (KO-011). */
+  notifications?: ShellNotifications;
+  /** The person signed in: the avatar and its quick actions (KO-011). */
+  account?: ShellAccount;
+  /** The modules' results of search ⌘K; the apps and "Ask Koklo" are always there (KO-011). */
+  search?: ShellSearch;
+  /** Where search looks, for its placeholder ("Portail de réservation"). */
+  searchScope?: string;
   /** Koklo's panel content, opened from the dock. */
   koklo?: ReactNode;
   theme?: "light" | "dark" | "system";
+  /** Light or dark, chosen in the quick actions; the host keeps it and gives it back as `theme`. */
+  onThemeChange?: (theme: Appearance) => void;
   /** Layers over the desktop (search, banners), rendered inside the shell so they can use `useShell`. */
   children?: ReactNode;
 }
@@ -72,6 +85,7 @@ function useShellState(props: ShellProps) {
   const viewport = useViewport();
   const windows = useDesktopWindows({ ...props, isKnown, storage, viewport, direction });
   const [panel, setPanel] = useState<string | null>(null);
+  const [layer, setLayer] = useState<HTMLElement | null>(null);
   const [paths, setPaths] = useState<Readonly<Record<string, string>>>({});
   const front = windows.front ? catalog.find(windows.front) : undefined;
   const fullScreen = front ? windows.placement(front.key).fullScreen : false;
@@ -86,14 +100,32 @@ function useShellState(props: ShellProps) {
     t: props.translate,
     catalog,
     direction,
-    openApp: windows.open,
+    locale: props.locale,
+    layer,
+    settingsApp:
+      props.settingsApp && catalog.find(props.settingsApp) ? props.settingsApp : undefined,
+    openApp: (key, path) => {
+      if (path !== undefined && catalog.find(key)) navigate(key, path);
+      windows.open(key);
+    },
     closeApp: windows.close,
     showDesktop: windows.showDesktop,
     panel,
     openPanel: setPanel,
     closePanel: () => setPanel(null),
   };
-  return { internals, windows, front, fullScreen, reveal, viewport, storage, pathOf, navigate };
+  return {
+    internals,
+    windows,
+    front,
+    fullScreen,
+    reveal,
+    viewport,
+    storage,
+    pathOf,
+    navigate,
+    setLayer,
+  };
 }
 
 type ShellState = ReturnType<typeof useShellState>;
@@ -124,6 +156,65 @@ function Windows({ state }: { state: ShellState }) {
   });
 }
 
+const appearanceOf = (theme: ShellProps["theme"]): Appearance =>
+  theme === "dark" ||
+  (theme === "system" &&
+    typeof window !== "undefined" &&
+    window.matchMedia?.("(prefers-color-scheme: dark)").matches)
+    ? "dark"
+    : "light";
+
+/** Sync state, then the bell and the avatar (FinNotifications, FinActionsRapides). */
+function TopBarEnd({ state, props }: { state: ShellState; props: ShellProps }) {
+  const { panel, openPanel, closePanel } = state.internals;
+  const toggle = (id: string) => (open: boolean) => (open ? openPanel(id) : closePanel());
+  if (!props.topBarEnd && !props.notifications && !props.account) return null;
+  return (
+    <>
+      {props.topBarEnd}
+      {props.notifications ? (
+        <NotificationBell
+          notifications={props.notifications}
+          doNotDisturb={props.account?.doNotDisturb ?? false}
+          open={panel === "notifications"}
+          onOpenChange={toggle("notifications")}
+        />
+      ) : null}
+      {props.account ? (
+        <QuickActions
+          account={props.account}
+          appearance={appearanceOf(props.theme)}
+          onAppearanceChange={props.onThemeChange}
+          open={panel === "account"}
+          onOpenChange={toggle("account")}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/** ⌘K (Ctrl+K) opens search, ⌘, (Ctrl+,) opens Settings, wherever focus is. */
+function useShortcuts(internals: ShellInternals) {
+  const latest = useRef(internals);
+  latest.current = internals;
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
+      const { openPanel, closePanel, openApp, settingsApp } = latest.current;
+      if (event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        openPanel("search");
+      } else if (event.key === "," && settingsApp) {
+        event.preventDefault();
+        closePanel();
+        openApp(settingsApp);
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, []);
+}
+
 function Bars({ state, props }: { state: ShellState; props: ShellProps }) {
   const { internals, windows, front, reveal, pathOf, navigate } = state;
   const { catalog, panel } = internals;
@@ -138,8 +229,9 @@ function Bars({ state, props }: { state: ShellState; props: ShellProps }) {
         handlers={reveal.handlers("top")}
         breadcrumb={props.breadcrumb ?? []}
         appTitle={front ? internals.t(front.app.title) : undefined}
-        end={props.topBarEnd}
+        end={<TopBarEnd state={state} props={props} />}
         onHome={internals.showDesktop}
+        onSearch={() => internals.openPanel("search")}
       />
       {front && front.app.sidebar.length > 0 ? (
         <LeftBar
@@ -176,14 +268,17 @@ export function Shell(props: ShellProps) {
   const [hintSeen, setHintSeen] = useState(() => readFlag(state.storage, hintKey));
   const { internals } = state;
   const { panel } = internals;
+  useShortcuts(internals);
+  const quiet = props.account?.doNotDisturb ?? false;
   return (
     <ShellContext.Provider value={internals}>
       <div
+        ref={state.setLayer}
         className={cx("ko-surface", "ko-shell", state.fullScreen && "is-full-screen")}
         data-theme={props.theme ?? "system"}
         dir={internals.direction}
       >
-        <DesktopPages current={page} onPage={setPage} />
+        <DesktopPages current={page} onPage={setPage} client={props.account?.kind === "client"} />
         <Windows state={state} />
         <Bars state={state} props={props} />
         {panel === "koklo" ? (
@@ -197,6 +292,16 @@ export function Shell(props: ShellProps) {
             }}
           />
         ) : null}
+        {props.notifications && !quiet ? (
+          <NotificationBanner notifications={props.notifications} />
+        ) : null}
+        <SearchPalette
+          open={panel === "search"}
+          onOpenChange={(open) => (open ? internals.openPanel("search") : internals.closePanel())}
+          search={props.search}
+          scope={props.searchScope}
+          onAskKoklo={() => internals.openPanel("koklo")}
+        />
         {props.children}
       </div>
     </ShellContext.Provider>

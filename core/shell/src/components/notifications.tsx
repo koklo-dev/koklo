@@ -1,0 +1,171 @@
+import { Button, cx, Icon, Popover } from "@koklo/ui";
+import { useEffect } from "react";
+import { useShellInternals } from "../shell-context.tsx";
+import { formatWhen } from "../state/people.ts";
+import type { ShellNotification, ShellNotifications } from "../types.ts";
+import { KokloTile, ModuleTile } from "./module-tile.tsx";
+
+/** How long a banner stays before it goes by itself. */
+export const BANNER_DURATION = 6_000;
+
+function NotificationTile({ app, size }: { app: string; size: number }) {
+  const { m, catalog } = useShellInternals();
+  const entry = catalog.find(app);
+  if (!entry) return <KokloTile size={size} letter={m["shell.brand.mark"]()} />;
+  return <ModuleTile color={entry.module.color} icon={entry.app.icon} size={size} />;
+}
+
+function NotificationRow({ item, onOpen }: { item: ShellNotification; onOpen(): void }) {
+  const { m, locale } = useShellInternals();
+  return (
+    <li>
+      <button type="button" className="ko-shell-note" onClick={onOpen}>
+        <NotificationTile app={item.app} size={32} />
+        <span className="ko-shell-note__text">
+          <span className={cx("ko-shell-note__title", item.unread && "is-unread")}>
+            {item.title}
+          </span>
+          {item.detail ? <span className="ko-shell-note__detail">{item.detail}</span> : null}
+        </span>
+        <span className="ko-shell-note__meta">
+          <time dateTime={item.createdAt}>{formatWhen(item.createdAt, locale)}</time>
+          {item.unread ? (
+            <span
+              role="img"
+              aria-label={m["shell.notifications.unread"]()}
+              className="ko-shell-note__dot"
+            />
+          ) : null}
+        </span>
+      </button>
+    </li>
+  );
+}
+
+export interface NotificationBellProps {
+  notifications: ShellNotifications;
+  doNotDisturb: boolean;
+  open: boolean;
+  onOpenChange(open: boolean): void;
+}
+
+/** The bell and its panel (FinNotifications): newest first, unread in bold with a dot, older ones in batches. */
+export function NotificationBell({
+  notifications,
+  doNotDisturb,
+  open,
+  onOpenChange,
+}: NotificationBellProps) {
+  const { m, layer, openApp } = useShellInternals();
+  const { items, unread } = notifications;
+  const openItem = (item: ShellNotification) => {
+    onOpenChange(false);
+    notifications.onRead(item);
+    openApp(item.app, item.path ?? undefined);
+  };
+  return (
+    <Popover
+      label={m["shell.notifications.label"]()}
+      open={open}
+      onOpenChange={onOpenChange}
+      container={layer}
+      className="ko-shell-notes"
+      trigger={
+        <button
+          type="button"
+          className="ko-shell-bell"
+          aria-label={m["shell.notifications.button"]({ count: unread })}
+        >
+          <Icon name={doNotDisturb ? "notifications_paused" : "notifications"} />
+          {unread > 0 && !open ? (
+            <span aria-hidden="true" className="ko-shell-bell__count">
+              {unread}
+            </span>
+          ) : null}
+        </button>
+      }
+    >
+      <div className="ko-shell-notes__head">
+        <span className="ko-shell-notes__title">{m["shell.notifications.label"]()}</span>
+        {unread > 0 ? (
+          <button
+            type="button"
+            className="ko-shell-notes__mark"
+            onClick={notifications.onMarkAllRead}
+          >
+            {m["shell.notifications.markAllRead"]()}
+          </button>
+        ) : null}
+      </div>
+      {doNotDisturb ? (
+        <div className="ko-shell-notes__quiet">
+          <Icon name="do_not_disturb_on" size={18} className="ko-shell-notes__quiet-icon" />
+          <span>{m["shell.notifications.quiet"]()}</span>
+        </div>
+      ) : null}
+      {items.length === 0 ? (
+        <p className="ko-shell-notes__empty">{m["shell.notifications.empty"]()}</p>
+      ) : (
+        <ul className="ko-shell-notes__list">
+          {items.map((item) => (
+            <NotificationRow key={item.id} item={item} onOpen={() => openItem(item)} />
+          ))}
+        </ul>
+      )}
+      {notifications.hasMore && notifications.onLoadOlder ? (
+        <Button
+          variant="quiet"
+          size="sm"
+          className="ko-shell-notes__older"
+          onClick={notifications.onLoadOlder}
+        >
+          {m["shell.notifications.older"]()}
+        </Button>
+      ) : null}
+    </Popover>
+  );
+}
+
+/**
+ * The banner of a notification that just arrived (FinToast), at the top right; it goes by itself after a few
+ * seconds. Never shown under Do not disturb: the bell still counts it.
+ */
+export function NotificationBanner({ notifications }: { notifications: ShellNotifications }) {
+  const { m, openApp } = useShellInternals();
+  const item = notifications.arrived;
+  const done = notifications.onArrivedDone;
+  useEffect(() => {
+    if (!item || !done) return;
+    const timer = setTimeout(done, BANNER_DURATION);
+    return () => clearTimeout(timer);
+  }, [item, done]);
+  if (!item) return null;
+  return (
+    <div role="status" aria-live="polite" className="ko-shell-banner">
+      <NotificationTile app={item.app} size={36} />
+      <span className="ko-shell-banner__text">
+        <span className="ko-shell-banner__title">{item.title}</span>
+        {item.detail ? <span className="ko-shell-banner__detail">{item.detail}</span> : null}
+      </span>
+      <Button
+        size="sm"
+        variant="primary"
+        onClick={() => {
+          done?.();
+          notifications.onRead(item);
+          openApp(item.app, item.path ?? undefined);
+        }}
+      >
+        {m["shell.banner.open"]()}
+      </Button>
+      <button
+        type="button"
+        className="ko-shell-banner__close"
+        aria-label={m["shell.banner.close"]()}
+        onClick={() => done?.()}
+      >
+        <Icon name="close" size={18} />
+      </button>
+    </div>
+  );
+}
