@@ -1,3 +1,5 @@
+import { daysBetween, type Formatter, relativeTimeFormat } from "@koklo/kit/format";
+
 /**
  * Up to two initials, as on the boards' avatar: "Awa Diallo" → "AD", "josias-koffi" → "JK". Any run of characters
  * that are neither letters nor digits separates words; one word gives its first letter.
@@ -22,23 +24,19 @@ export function avatarToneOf(name: string): AvatarTone {
 }
 
 /**
- * When a notification happened, in the reader's locale: the time today, "yesterday" (the locale's word), then the
- * day and month, with the year only when it is not this year.
+ * When a notification happened, in the reader's locale and time zone (KO-023): the time today, "yesterday" (the
+ * locale's word), then the day and month, with the year only when it is not this year. "Today" is the reader's day,
+ * not the browser's.
  */
-export function formatWhen(iso: string, locale: string, now: Date = new Date()): string {
-  const date = new Date(iso);
-  const dayOf = (value: Date) =>
-    new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
-  const days = Math.round((dayOf(now) - dayOf(date)) / 86_400_000);
-  if (days <= 0) {
-    return new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" }).format(date);
-  }
-  if (days === 1) {
-    return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-1, "day");
-  }
-  return new Intl.DateTimeFormat(locale, {
+export function formatWhen(iso: string, format: Formatter, now: Date = new Date()): string {
+  const day = format.calendarDateOf(iso);
+  const today = format.calendarDateOf(now);
+  const days = daysBetween(day, today);
+  if (days <= 0) return format.time(iso);
+  if (days === 1) return relativeTimeFormat(format.locale, { numeric: "auto" }).format(-1, "day");
+  return format.date(iso, {
     day: "numeric",
     month: "short",
-    ...(date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
-  }).format(date);
+    ...(day.slice(0, 4) === today.slice(0, 4) ? {} : { year: "numeric" }),
+  });
 }

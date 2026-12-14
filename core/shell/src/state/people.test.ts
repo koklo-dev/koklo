@@ -1,3 +1,4 @@
+import { createFormatter } from "@koklo/kit/format";
 import { describe, expect, it } from "vitest";
 import { AVATAR_TONES, avatarToneOf, formatWhen, initialsOf } from "./people.ts";
 import { foldText } from "./search-results.ts";
@@ -22,16 +23,23 @@ describe("avatar (KO-011)", () => {
   });
 });
 
-describe("formatWhen (KO-011)", () => {
-  const now = new Date(2026, 1, 12, 15, 0);
+describe("formatWhen (KO-011, KO-023)", () => {
+  const now = new Date("2026-02-12T14:00:00Z");
+  const marie = createFormatter("fr-FR", "Europe/Paris");
+  const toronto = createFormatter("en-US", "America/Toronto");
+
   it("writes the time today, yesterday in words, then the date", () => {
-    expect(formatWhen(new Date(2026, 1, 12, 10, 42).toISOString(), "fr-FR", now)).toBe("10:42");
-    expect(formatWhen(new Date(2026, 1, 11, 9, 0).toISOString(), "fr-FR", now)).toBe("hier");
-    expect(formatWhen(new Date(2026, 1, 11, 9, 0).toISOString(), "en-US", now)).toBe("yesterday");
-    expect(formatWhen(new Date(2026, 1, 9, 9, 0).toISOString(), "fr-FR", now)).toBe("9 févr.");
-    expect(formatWhen(new Date(2025, 11, 30, 9, 0).toISOString(), "en-US", now)).toBe(
-      "Dec 30, 2025",
-    );
+    expect(formatWhen("2026-02-12T09:42:00Z", marie, now)).toBe("10:42");
+    expect(formatWhen("2026-02-11T08:00:00Z", marie, now)).toBe("hier");
+    expect(formatWhen("2026-02-11T14:00:00Z", toronto, now)).toBe("yesterday");
+    expect(formatWhen("2026-02-09T08:00:00Z", marie, now)).toBe("9 févr.");
+    expect(formatWhen("2025-12-30T14:00:00Z", toronto, now)).toBe("Dec 30, 2025");
+  });
+
+  it("counts days in the reader's time zone, not the browser's", () => {
+    // 23:30 UTC on the 11th is already the 12th in Paris, still the 11th in Toronto.
+    expect(formatWhen("2026-02-11T23:30:00Z", marie, now)).toBe("00:30");
+    expect(formatWhen("2026-02-11T23:30:00Z", toronto, now)).toBe("yesterday");
   });
 });
 

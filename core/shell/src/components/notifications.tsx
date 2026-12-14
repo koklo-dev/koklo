@@ -1,4 +1,4 @@
-import { Button, cx, Icon, Popover } from "@koklo/ui";
+import { Button, cx, Icon, Popover, useFormat } from "@koklo/ui";
 import { useEffect } from "react";
 import { useShellInternals } from "../shell-context.tsx";
 import { formatWhen } from "../state/people.ts";
@@ -16,7 +16,8 @@ function NotificationTile({ app, size }: { app: string; size: number }) {
 }
 
 function NotificationRow({ item, onOpen }: { item: ShellNotification; onOpen(): void }) {
-  const { m, locale } = useShellInternals();
+  const { m } = useShellInternals();
+  const format = useFormat();
   return (
     <li>
       <button type="button" className="ko-shell-note" onClick={onOpen}>
@@ -28,7 +29,7 @@ function NotificationRow({ item, onOpen }: { item: ShellNotification; onOpen(): 
           {item.detail ? <span className="ko-shell-note__detail">{item.detail}</span> : null}
         </span>
         <span className="ko-shell-note__meta">
-          <time dateTime={item.createdAt}>{formatWhen(item.createdAt, locale)}</time>
+          <time dateTime={item.createdAt}>{formatWhen(item.createdAt, format)}</time>
           {item.unread ? (
             <span
               role="img"

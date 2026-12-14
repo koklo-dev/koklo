@@ -1,5 +1,5 @@
 import { type AnyModule, type Translate, textDirection } from "@koklo/kit";
-import { cx } from "@koklo/ui";
+import { cx, FormatProvider } from "@koklo/ui";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useBarReveal } from "../hooks/use-bar-reveal.ts";
 import { useDesktopWindows } from "../hooks/use-desktop-windows.ts";
@@ -30,6 +30,11 @@ import { TopBar } from "./top-bar.tsx";
 export interface ShellProps {
   /** The reader's locale (ADR 0007): the shell's texts and the layout direction follow it. */
   locale: string;
+  /**
+   * The reader's IANA time zone (ADR 0007): dates on the desktop and in the windows (`useFormat()`) follow it. The
+   * browser's by default.
+   */
+  timeZone?: string;
   /** The enabled modules: their apps and widgets are the desktop's content. */
   modules: readonly AnyModule[];
   /** Translates the modules' message keys (titles, sidebar labels) in the reader's locale. */
@@ -272,38 +277,43 @@ export function Shell(props: ShellProps) {
   const quiet = props.account?.doNotDisturb ?? false;
   return (
     <ShellContext.Provider value={internals}>
-      <div
-        ref={state.setLayer}
-        className={cx("ko-surface", "ko-shell", state.fullScreen && "is-full-screen")}
-        data-theme={props.theme ?? "system"}
-        dir={internals.direction}
+      <FormatProvider
+        locale={props.locale}
+        timeZone={props.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone}
       >
-        <DesktopPages current={page} onPage={setPage} client={props.account?.kind === "client"} />
-        <Windows state={state} />
-        <Bars state={state} props={props} />
-        {panel === "koklo" ? (
-          <KokloPanel onClose={internals.closePanel}>{props.koklo}</KokloPanel>
-        ) : null}
-        {state.fullScreen && !hintSeen ? (
-          <FullScreenHint
-            onDismiss={() => {
-              writeFlag(state.storage, hintKey);
-              setHintSeen(true);
-            }}
+        <div
+          ref={state.setLayer}
+          className={cx("ko-surface", "ko-shell", state.fullScreen && "is-full-screen")}
+          data-theme={props.theme ?? "system"}
+          dir={internals.direction}
+        >
+          <DesktopPages current={page} onPage={setPage} client={props.account?.kind === "client"} />
+          <Windows state={state} />
+          <Bars state={state} props={props} />
+          {panel === "koklo" ? (
+            <KokloPanel onClose={internals.closePanel}>{props.koklo}</KokloPanel>
+          ) : null}
+          {state.fullScreen && !hintSeen ? (
+            <FullScreenHint
+              onDismiss={() => {
+                writeFlag(state.storage, hintKey);
+                setHintSeen(true);
+              }}
+            />
+          ) : null}
+          {props.notifications && !quiet ? (
+            <NotificationBanner notifications={props.notifications} />
+          ) : null}
+          <SearchPalette
+            open={panel === "search"}
+            onOpenChange={(open) => (open ? internals.openPanel("search") : internals.closePanel())}
+            search={props.search}
+            scope={props.searchScope}
+            onAskKoklo={() => internals.openPanel("koklo")}
           />
-        ) : null}
-        {props.notifications && !quiet ? (
-          <NotificationBanner notifications={props.notifications} />
-        ) : null}
-        <SearchPalette
-          open={panel === "search"}
-          onOpenChange={(open) => (open ? internals.openPanel("search") : internals.closePanel())}
-          search={props.search}
-          scope={props.searchScope}
-          onAskKoklo={() => internals.openPanel("koklo")}
-        />
-        {props.children}
-      </div>
+          {props.children}
+        </div>
+      </FormatProvider>
     </ShellContext.Provider>
   );
 }
