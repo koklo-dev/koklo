@@ -7,6 +7,7 @@ import { orpc } from "../lib/api.ts";
 import { authClient } from "../lib/auth.ts";
 import { useProjectEvents } from "../lib/events.ts";
 import { useLocale, useMessages, useTranslate } from "../lib/i18n.tsx";
+import { initialsOf } from "../lib/initials.ts";
 import { DesktopContext, type DesktopContextValue } from "./desktop-context.tsx";
 import { SyncIndicator } from "./sync-indicator.tsx";
 import { accountModules, projectModules, settingsModule } from "./web-modules.ts";
@@ -72,10 +73,12 @@ function TopBarEnd({ me, projectId }: { me: Me; projectId: string | undefined })
       ) : null}
       <button
         type="button"
-        className="button-quiet menubar-button"
+        className="menubar-avatar"
+        aria-label={me.user.name}
+        title={me.user.name}
         onClick={() => onOpen("settings")}
       >
-        {me.user.name}
+        {me.user.image ? <img src={me.user.image} alt="" /> : initialsOf(me.user.name)}
       </button>
     </>
   );
