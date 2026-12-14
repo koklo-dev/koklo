@@ -1,0 +1,48 @@
+import type { Page } from "@playwright/test";
+
+export const PROJECT_ID = "44b71fe3-b0ee-489c-a505-3f4fe2f5f2e8";
+
+/** What the API answers, by oRPC procedure path: a signed-in owner with one project and no features yet. */
+const answers: Record<string, unknown> = {
+  "me/get": {
+    user: { id: "user-1", name: "josias-koffi", email: "josias@example.com", image: null },
+    organizations: [{ id: "org-1", name: "Koklo", slug: "koklo", role: "owner" }],
+    activeOrganizationId: "org-1",
+  },
+  "projects/list": [
+    {
+      id: PROJECT_ID,
+      name: "Koklo spec",
+      repoOwner: "koklo-dev",
+      repoName: "spec",
+      branch: "main",
+    },
+  ],
+  "spec/list": { items: [], lastChangeId: 0 },
+  "sync/status": {
+    status: "idle",
+    pending: 0,
+    conflicts: 0,
+    committedSha: null,
+    lastError: null,
+    retryAt: null,
+    repo: { owner: "koklo-dev", name: "spec", branch: "main" },
+  },
+  "conflicts/list": [],
+};
+
+/** Answers the API calls in the page, so the production build runs without a server or a database. */
+export async function mockApi(page: Page): Promise<void> {
+  await page.route("**/rpc/**", (route) => {
+    const path = new URL(route.request().url()).pathname.replace(/^\/rpc\//, "");
+    const body = answers[path];
+    if (body === undefined) {
+      const error = { defined: false, code: "NOT_FOUND", status: 404, message: path };
+      return route.fulfill({ status: 404, json: { json: error } });
+    }
+    return route.fulfill({ json: { json: body, meta: [] } });
+  });
+  await page.route("**/events?**", (route) =>
+    route.fulfill({ status: 200, contentType: "text/event-stream", body: "" }),
+  );
+}
