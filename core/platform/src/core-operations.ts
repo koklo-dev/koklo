@@ -1,8 +1,10 @@
 /**
- * The core's own operations (ADR 0005, KO-011): the person's bell and search ⌘K. They are served through the same
+ * The core's own operations (ADR 0005): the person's bell and search ⌘K (KO-011), her language and time zone and the
+ * organization's defaults (KO-022). They are served through the same
  * operations registry as modules' operations, so the three doors reach them (`/rpc/notifications/list`, MCP tool
  * `notifications_list`, the agent's tool). This file declares what they take and give; the API implements `run`.
  */
+import { formatRegionSchema, localeSchema, timeZoneSchema } from "@koklo/kit";
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 
@@ -49,11 +51,29 @@ export type SearchGroup = z.infer<typeof SearchGroup>;
 
 const unread = z.object({ unread: z.number().int() });
 
+/** Owner and Admin hold it (`organization.*`); roles held inside a space never do (ADR 0006). */
+export const ORGANIZATION_MANAGE_PERMISSION = "organization.manage";
+
+/** A person's saved language, format region and time zone (ADR 0007). */
+export const PersonPreferences = z.object({
+  locale: z.string(),
+  formatRegion: z.string().nullable(),
+  timeZone: z.string(),
+});
+export type PersonPreferences = z.infer<typeof PersonPreferences>;
+
+/** The organization's defaults, for its people who have not chosen yet. */
+export const OrganizationDefaults = z.object({
+  defaultLocale: z.string(),
+  defaultTimeZone: z.string(),
+});
+export type OrganizationDefaults = z.infer<typeof OrganizationDefaults>;
+
 /** What a core operation is, without its `run`: the API adds it (`defineOperation({ ...spec, run })`). */
 export interface CoreOperationSpec<Input extends z.ZodType, Output extends z.ZodType> {
   readonly id: string;
   readonly summary: string;
-  readonly permission: typeof SELF_PERMISSION;
+  readonly permission: typeof SELF_PERMISSION | typeof ORGANIZATION_MANAGE_PERMISSION;
   readonly effect: "read" | "write";
   readonly input: Input;
   readonly output: Output;
@@ -112,6 +132,29 @@ export const coreOperationSpecs = {
     }),
     output: z.object({ groups: z.array(SearchGroup) }),
   }),
+  accountSetPreferences: spec({
+    id: "account.setPreferences",
+    summary:
+      "Saves the signed-in person's interface language (BCP 47, e.g. fr-FR), IANA time zone (e.g. Africa/Lome) and optional format region (e.g. FR); used everywhere from then on.",
+    permission: SELF_PERMISSION,
+    effect: "write",
+    input: z.object({
+      locale: localeSchema,
+      timeZone: timeZoneSchema,
+      /** Formats of another region ("English, formats: France"); null removes it, absent keeps it. */
+      formatRegion: formatRegionSchema.nullable().optional(),
+    }),
+    output: PersonPreferences,
+  }),
+  organizationSetDefaults: spec({
+    id: "organization.setDefaults",
+    summary:
+      "Sets the active organization's default language (BCP 47) and IANA time zone, used for its people who have not chosen theirs and for organization-wide deadlines.",
+    permission: ORGANIZATION_MANAGE_PERMISSION,
+    effect: "write",
+    input: z.object({ defaultLocale: localeSchema, defaultTimeZone: timeZoneSchema }),
+    output: OrganizationDefaults,
+  }),
 } as const;
 
 const contractOf = <Input extends z.ZodType, Output extends z.ZodType>(
@@ -127,6 +170,12 @@ export const coreOperationsContract = {
   },
   search: {
     query: contractOf(coreOperationSpecs.searchQuery),
+  },
+  account: {
+    setPreferences: contractOf(coreOperationSpecs.accountSetPreferences),
+  },
+  organization: {
+    setDefaults: contractOf(coreOperationSpecs.organizationSetDefaults),
   },
 };
 export type CoreOperationsContract = typeof coreOperationsContract;
