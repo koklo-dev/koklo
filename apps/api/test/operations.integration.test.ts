@@ -9,9 +9,19 @@ import {
   projects,
 } from "@koklo/db";
 import { example, exampleMessages } from "@koklo/example";
-import { clientSpace, KitManifestError, productSpace } from "@koklo/kit";
+import {
+  type AnyModule,
+  clientSpace,
+  defineModule,
+  defineOperation,
+  defineTable,
+  KitManifestError,
+  productSpace,
+  text,
+  z,
+} from "@koklo/kit";
 import { RPCLink } from "@orpc/client/fetch";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type pg from "pg";
 import { afterAll, beforeEach, describe, expect, expectTypeOf, it } from "vitest";
 import type { Actor } from "../src/deps.ts";
@@ -49,11 +59,36 @@ function person(id: string, organizationId: string | null): Actor {
 }
 const byHeader = (request: Request) => people[request.headers.get("x-test-user") ?? ""];
 
+/** A test-only module with a table, to see what `ctx.db` lets an operation read. */
+const notes = defineTable("notes_items", { title: text() });
+const noteTitles = defineOperation({
+  id: "notes.titles",
+  summary: "Lists the titles of the notes the caller can see.",
+  permission: "notes.read",
+  input: z.object({ spaceId: z.uuid() }),
+  output: z.array(z.string()),
+  effect: "read",
+  async run({ ctx }) {
+    return (await ctx.db.select(notes, { orderBy: "title" })).map((note) => note.title);
+  },
+});
+const notesModule = defineModule({
+  id: "notes",
+  name: "Notes",
+  color: "#7c3aed",
+  spaces: ["product", "client"],
+  permissions: ["notes.read"],
+  tables: [notes],
+  // Never applied: the test creates the table itself.
+  migrations: new URL("./notes-migrations/", import.meta.url),
+  operations: [noteTitles],
+});
+
 const invocations: Invocation[] = [];
-function app(): Harness {
+function app(modules: readonly AnyModule[] = [example]): Harness {
   return harness(db, {
     as: byHeader,
-    modules: loadModules([example]),
+    modules: loadModules(modules),
     messages: [exampleMessages],
     middlewares: [
       (invocation, next) => {
@@ -140,7 +175,7 @@ async function organizations() {
   ] as const) {
     person(id, organizationId);
   }
-  return { product, site, intranet, elsewhere };
+  return { product, salon, sunny, site, intranet, elsewhere };
 }
 
 describe("operations as oRPC routes (KO-003)", () => {
@@ -229,6 +264,46 @@ describe("operations as oRPC routes (KO-003)", () => {
     expect(await failureOf(clientOf(h, "jo").example.hello(hello))).toMatchObject({
       code: "FORBIDDEN",
     });
+  });
+
+  it("gives operations a ctx.db scoped to the organization and the spaces the person can access", async () => {
+    const { product, salon, sunny } = await organizations();
+    await db.execute(sql`
+      create table notes_items (
+        id uuid primary key default gen_random_uuid(),
+        organization_id text not null references organizations(id),
+        space_id uuid not null references core_spaces(id),
+        title text not null,
+        created_at timestamptz not null default now(),
+        updated_at timestamptz not null default now()
+      )`);
+    await db.execute(sql`
+      insert into notes_items (organization_id, space_id, title) values
+        ('lune', ${product.id}, 'Product note'),
+        ('lune', ${salon.id}, 'Salon note'),
+        ('soleil', ${sunny.id}, 'Soleil note')`);
+    await db.insert(coreSpaceModules).values(
+      [product, salon, sunny].map((space) => ({
+        spaceId: space.id,
+        moduleId: "notes",
+        organizationId: space.organizationId,
+      })),
+    );
+    const h = app([example, notesModule]);
+    const titles = (user: string, spaceId: string) =>
+      h.app.request("/rpc/notes/titles", {
+        method: "POST",
+        headers: { "x-test-user": user, "content-type": "application/json" },
+        body: JSON.stringify({ json: { spaceId } }),
+      });
+
+    const owner = await titles("jo", product.id);
+    expect(owner.status).toBe(200);
+    expect(await owner.json()).toMatchObject({ json: ["Product note", "Salon note"] });
+    // Marie only reaches Salon Lumière's space: the Product space's note is out of her reach.
+    const client = await titles("marie", salon.id);
+    expect(client.status).toBe(200);
+    expect(await client.json()).toMatchObject({ json: ["Salon note"] });
   });
 
   it("keeps serving the hand-written routes until they are ported (KO-019)", async () => {

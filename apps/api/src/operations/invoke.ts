@@ -147,8 +147,13 @@ export function createOperationInvoker(options: OperationInvokerOptions): Operat
       const invocation: Invocation = { door, entry, session };
       return chain(middlewares, invocation, async () => {
         const scope = await checkCall(access, invocation, input);
+        let spaces: Promise<ReadonlySet<string>> | undefined;
         const ports = {
           translator,
+          spaces: () => {
+            spaces ??= access.accessibleSpaceIds(scope.actor, scope.organizationId);
+            return spaces;
+          },
           // Same actor, same door, same checks. The called operation runs in its own transaction for now.
           call: <T>(id: string, next: unknown) =>
             invoker.invoke(door, id, next, session) as Promise<T>,

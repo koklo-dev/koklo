@@ -1,12 +1,5 @@
-import type { Executor } from "@koklo/db";
-import type {
-  Actor,
-  KitCall,
-  KitDatabase,
-  KitLogger,
-  OperationContext,
-  Translator,
-} from "@koklo/kit";
+import { createKitDatabase, type Executor } from "@koklo/db";
+import type { Actor, KitCall, KitLogger, OperationContext, Translator } from "@koklo/kit";
 
 /** Where and for whom an operation runs, once the pre-call checks have passed. */
 export interface CallScope {
@@ -15,15 +8,6 @@ export interface CallScope {
   readonly spaceId: string | null;
   readonly projectId: string | null;
   readonly locale: string;
-}
-
-/**
- * Placeholder for `ctx.db` until module tables land (KO-008), which replaces this function with the scoped query API
- * (filtered by organization and accessible spaces). Kept in one place so that swap touches nothing else.
- */
-export function kitDatabaseOf(_executor: Executor, _scope: CallScope): KitDatabase {
-  const db: KitDatabase = { transaction: (work) => work(db), unscoped: () => db };
-  return db;
 }
 
 const unavailable = (what: string, ticket: string) => () =>
@@ -42,6 +26,8 @@ export interface ContextPorts {
   readonly translator: Translator;
   /** `ctx.call`: another operation, through the same pipeline, with the same actor and door. */
   readonly call: KitCall;
+  /** The spaces the person can access in the organization, loaded once per call for `ctx.db`. */
+  readonly spaces: () => Promise<ReadonlySet<string>>;
 }
 
 /** The operation's context on an executor; `emit` is replaced by the event runtime (KO-007). */
@@ -54,7 +40,12 @@ export function operationContext(
   return {
     ...scope,
     t: ports.translator.forLocale(scope.locale),
-    db: kitDatabaseOf(executor, scope),
+    // Scoped to the organization and the spaces the person can access (KO-008).
+    db: createKitDatabase(executor, {
+      organizationId: scope.organizationId,
+      spaceId: scope.spaceId,
+      spaces: ports.spaces,
+    }),
     call: ports.call,
     emit: unavailable("ctx.emit outside the event runtime", "KO-007"),
     jobs: { enqueue: unavailable("ctx.jobs", "module jobs") },
