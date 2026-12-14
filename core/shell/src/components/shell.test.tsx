@@ -295,6 +295,20 @@ describe("full screen: first time", () => {
     expect(screen.queryByRole("status")).toBeNull();
     expect(storage.getItem("koklo.shell.fullScreenHint.awa")).toBe("1");
   });
+
+  it("keeps a round Koklo button in the corner while the dock is away", () => {
+    renderShell({ windows: { w: "idea" }, storage: fullScreenStorage() });
+    const bubble = screen.getByRole("button", { name: "Write to Koklo (⌘J)" });
+    fireEvent.click(bubble);
+    expect(screen.queryByRole("button", { name: "Write to Koklo (⌘J)" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Close Koklo" })).toBeTruthy();
+  });
+
+  it("opens Koklo with ⌘J", () => {
+    renderShell();
+    fireEvent.keyDown(document, { key: "j", metaKey: true });
+    expect(screen.getByRole("button", { name: "Close Koklo" })).toBeTruthy();
+  });
 });
 
 describe("reload (KO-010)", () => {

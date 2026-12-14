@@ -20,7 +20,7 @@ import { AppWindow } from "./app-window.tsx";
 import type { DesktopMenuActions } from "./desktop-menu.tsx";
 import { DesktopPages } from "./desktop-pages.tsx";
 import { Dock } from "./dock.tsx";
-import { FullScreenHint } from "./full-screen-hint.tsx";
+import { FullScreenHint, KokloBubble } from "./full-screen-hint.tsx";
 import { KokloPanel } from "./koklo-panel.tsx";
 import { LeftBar } from "./left-bar.tsx";
 import { NotificationBanner, NotificationBell } from "./notifications.tsx";
@@ -211,7 +211,7 @@ function TopBarEnd({ state, props }: { state: ShellState; props: ShellProps }) {
   );
 }
 
-/** ⌘K (Ctrl+K) opens search, ⌘, (Ctrl+,) opens Settings, wherever focus is. */
+/** ⌘K (Ctrl+K) opens search, ⌘J (Ctrl+J) Koklo, ⌘, (Ctrl+,) Settings, wherever focus is. */
 function useShortcuts(internals: ShellInternals) {
   const latest = useRef(internals);
   latest.current = internals;
@@ -222,6 +222,9 @@ function useShortcuts(internals: ShellInternals) {
       if (event.key.toLowerCase() === "k") {
         event.preventDefault();
         openPanel("search");
+      } else if (event.key.toLowerCase() === "j") {
+        event.preventDefault();
+        openPanel("koklo");
       } else if (event.key === "," && settingsApp) {
         event.preventDefault();
         closePanel();
@@ -311,6 +314,9 @@ export function Shell(props: ShellProps) {
           <Bars state={state} props={props} />
           {panel === "koklo" ? (
             <KokloPanel onClose={internals.closePanel}>{props.koklo}</KokloPanel>
+          ) : null}
+          {state.fullScreen && !state.reveal.shown("bottom") && panel !== "koklo" ? (
+            <KokloBubble onOpen={() => internals.openPanel("koklo")} />
           ) : null}
           {state.fullScreen && !hintSeen ? (
             <FullScreenHint

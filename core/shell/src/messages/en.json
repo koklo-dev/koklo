@@ -20,6 +20,7 @@
   "shell.fullScreen.gotIt": "Got it",
   "shell.koklo.soon": "Koklo is coming to this desktop soon.",
   "shell.koklo.close": "Close Koklo",
+  "shell.koklo.write": "Write to Koklo (⌘J)",
   "shell.search.open": "Search (⌘K)",
   "shell.search.label": "Search",
   "shell.search.placeholder": "Search for an app or an item",

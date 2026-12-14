@@ -12,6 +12,11 @@
   --ko-shell-tile-shadow:
     inset 0 1px 0 rgb(255 255 255 / 35%), 0 1px 2px rgb(22 20 31 / 18%),
     0 6px 14px light-dark(rgb(22 20 31 / 14%), rgb(0 0 0 / 40%));
+  /* The floating bars and pills (FinBarres, FinPleinEcran). */
+  --ko-shell-bar-shadow:
+    0 0 0 1px light-dark(transparent, rgb(255 255 255 / 4%)),
+    0 1px 2px light-dark(rgb(40 30 90 / 6%), transparent),
+    0 10px 28px light-dark(rgb(40 30 90 / 12%), transparent);
   /* Panels and banners float higher than the bars (FinNotifications, FinActionsRapides, FinToast). */
   --ko-shell-panel-shadow:
     0 0 0 1px light-dark(transparent, rgb(255 255 255 / 5%)),
@@ -707,6 +712,14 @@ button.ko-shell-crumb:hover {
   pointer-events: none;
 }
 
+.ko-shell-hint__icon {
+  color: var(--ko-muted);
+}
+
+.ko-shell-hint__ok {
+  padding-inline: 14px;
+}
+
 .ko-shell-hint__pill {
   pointer-events: auto;
   display: flex;
@@ -718,7 +731,7 @@ button.ko-shell-crumb:hover {
   white-space: nowrap;
   background: var(--ko-raised);
   border: 1px solid var(--ko-border);
-  box-shadow: var(--ko-shadow-float);
+  box-shadow: var(--ko-shell-bar-shadow);
   animation: ko-shell-in var(--ko-duration-slow) var(--ko-ease) both;
 }
 
@@ -1282,4 +1295,32 @@ button.ko-shell-crumb:hover {
   inline-size: 240px;
   box-sizing: border-box;
   box-shadow: var(--ko-shell-panel-shadow);
+}
+
+/* Koklo's round button, in the corner while the dock is hidden in full screen (FinPleinEcran). */
+.ko-shell-koklo-bubble {
+  position: absolute;
+  z-index: 56;
+  inset-inline-end: 20px;
+  inset-block-end: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  background: var(--ko-koklo);
+  color: var(--ko-on-koklo);
+  font-size: 20px;
+  font-weight: 700;
+  opacity: 0.55;
+  box-shadow: var(--ko-shell-bar-shadow);
+  transition: opacity var(--ko-duration-fast) var(--ko-ease);
+}
+
+.ko-shell-koklo-bubble:hover,
+.ko-shell-koklo-bubble:focus-visible {
+  opacity: 1;
 }

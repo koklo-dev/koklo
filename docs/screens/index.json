@@ -167,9 +167,7 @@
           "y": 820,
           "width": 540,
           "height": 54,
-          "status": "drift",
-          "ticket": "follow-up",
-          "reason": "the mouse icon is heavier and the text starts 2 px further right than on the board"
+          "status": "compared"
         },
         {
           "name": "Koklo button, bottom right",
@@ -177,9 +175,7 @@
           "y": 830,
           "width": 60,
           "height": 60,
-          "status": "drift",
-          "ticket": "KO-206",
-          "reason": "the board keeps a round Koklo button in the bottom-right corner in full screen; not built"
+          "status": "compared"
         }
       ]
     },
