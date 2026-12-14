@@ -14,7 +14,7 @@ import {
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { z } from "zod";
-import { Gate } from "./account/Gate.tsx";
+import { Gate } from "./account/gate.tsx";
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: false } },

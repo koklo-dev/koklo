@@ -2,15 +2,15 @@ import type { Me } from "@koklo/contract";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { type ReactNode, useEffect } from "react";
-import { ConflictsApp } from "../apps/ConflictsApp.tsx";
-import { FeaturesApp } from "../apps/FeaturesApp.tsx";
-import { ProjectSetupApp } from "../apps/ProjectSetupApp.tsx";
-import { SettingsApp } from "../apps/SettingsApp.tsx";
+import { ConflictsApp } from "../apps/conflicts-app.tsx";
+import { FeaturesApp } from "../apps/features-app.tsx";
+import { ProjectSetupApp } from "../apps/project-setup-app.tsx";
+import { SettingsApp } from "../apps/settings-app.tsx";
 import { orpc } from "../lib/api.ts";
 import { authClient } from "../lib/auth.ts";
 import { useProjectEvents } from "../lib/events.ts";
-import { SyncIndicator } from "./SyncIndicator.tsx";
-import { Window } from "./Window.tsx";
+import { SyncIndicator } from "./sync-indicator.tsx";
+import { Window } from "./window.tsx";
 
 type AppContext = {
   projectId: string | undefined;

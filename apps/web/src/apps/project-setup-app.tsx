@@ -2,7 +2,7 @@ import type { GithubRepo } from "@koklo/contract";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { orpc } from "../lib/api.ts";
-import { InstallGithubButton } from "./SettingsApp.tsx";
+import { InstallGithubButton } from "./settings-app.tsx";
 
 /**
  * Nouveau projet : un dépôt de spec accessible à l'application GitHub de l'organisation. Avec des dépôts git locaux

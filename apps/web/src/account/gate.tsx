@@ -1,9 +1,9 @@
 import { ORPCError } from "@orpc/client";
 import { useQuery } from "@tanstack/react-query";
 import { orpc } from "../lib/api.ts";
-import { Desktop } from "../os/Desktop.tsx";
-import { CreateOrganization } from "./CreateOrganization.tsx";
-import { SignIn } from "./SignIn.tsx";
+import { Desktop } from "../os/desktop.tsx";
+import { CreateOrganization } from "./create-organization.tsx";
+import { SignIn } from "./sign-in.tsx";
 
 /** Qui est là : pas de session → connexion ; pas d'organisation → création ; sinon le bureau. */
 export function Gate() {
