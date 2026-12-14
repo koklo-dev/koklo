@@ -150,6 +150,12 @@ export const moduleShape = z.strictObject({
   availableWhen: availableWhen.optional(),
   requires: names.optional(),
   seed: seed.optional(),
+  privacy: z
+    .object(
+      { exportPerson: fn, erasePerson: fn, exportOrganization: fn },
+      { error: "must be made with definePrivacy" },
+    )
+    .optional(),
 });
 
 const auth = z.discriminatedUnion("type", [

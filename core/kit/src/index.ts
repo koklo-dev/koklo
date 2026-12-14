@@ -141,6 +141,22 @@ export {
   TIME_ZONE_HEADER,
   timeZoneSchema,
 } from "./preferences.ts";
+export type {
+  OrganizationPrivacyArgs,
+  PersonPrivacyArgs,
+  PrivacyContext,
+  PrivacyFiles,
+  PrivacyHandlers,
+  PrivacyPerson,
+} from "./privacy.ts";
+export {
+  definePrivacy,
+  holdsNoPersonData,
+  isPersonColumnName,
+  PERSON_COLUMN_NAME,
+  privacyIssues,
+  tablePrivacy,
+} from "./privacy.ts";
 export {
   isRequestId,
   newRequestId,

@@ -9,6 +9,7 @@ import {
   type NewRowOf,
   person,
   type RowOf,
+  tablePrivacy,
   text,
   timestamp,
   uuid,
@@ -89,12 +90,17 @@ describe("defineTable (KO-008)", () => {
     const tickets = moduleOf("tickets", {
       tables: [sprints, defineTable("sprints", {})],
       migrations: "migrations",
+      privacy: tablePrivacy([sprints]),
     });
     expect(manifestIssues([tickets])).toEqual(["Table sprints must start with tickets_."]);
   });
 
   it("asks a module with tables for its migrations folder", () => {
-    expect(manifestIssues([moduleOf("tickets", { tables: [sprints] })])).toEqual([
+    expect(
+      manifestIssues([
+        moduleOf("tickets", { tables: [sprints], privacy: tablePrivacy([sprints]) }),
+      ]),
+    ).toEqual([
       'Module tickets declares tables: it must give its migrations folder, migrations: new URL("./src/db/migrations/", import.meta.url).',
     ]);
   });
