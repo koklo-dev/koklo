@@ -3,6 +3,7 @@
  * their screens; `apps/web` renders `<Shell>` with the enabled modules.
  */
 
+export { ConflictList, type ConflictListProps } from "./components/conflict-list.tsx";
 export { APPEARANCE_PATH, type DesktopMenuActions } from "./components/desktop-menu.tsx";
 export { BANNER_DURATION } from "./components/notifications.tsx";
 export type { Appearance } from "./components/quick-actions.tsx";
@@ -26,6 +27,7 @@ export {
   placementsKey,
   savePlacements,
 } from "./state/placement-storage.ts";
+export { describeSync, type SyncView } from "./state/sync-view.ts";
 export {
   closeWindow,
   type Frame,
@@ -43,11 +45,14 @@ export type {
   Crumb,
   CrumbOption,
   ShellAccount,
+  ShellConflict,
   ShellNotification,
   ShellNotifications,
   ShellOrganization,
   ShellSearch,
   ShellSearchGroup,
   ShellSearchItem,
+  ShellSync,
+  ShellSyncStatus,
   WidgetProps,
 } from "./types.ts";

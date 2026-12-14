@@ -133,3 +133,44 @@ export type ShellSearch = (
   query: string,
   signal: AbortSignal,
 ) => Promise<readonly ShellSearchGroup[]>;
+
+/** A project's sync with git, as the top bar shows it (KO-019): the `sync.status` operation's answer. */
+export interface ShellSyncStatus {
+  readonly status: "idle" | "pending" | "syncing" | "retrying" | "blocked";
+  /** Changes saved in Koklo, not committed yet. */
+  readonly pending: number;
+  readonly conflicts: number;
+  readonly committedSha: string | null;
+  readonly lastError: string | null;
+  /** ISO 8601: when the next try happens, while retrying. */
+  readonly retryAt: string | null;
+  /** The last commit's page, linked once everything is up to date. */
+  readonly commitUrl?: string;
+}
+
+/** The open project's sync, given by the host; the shell shows it at the start of the top bar's end island. */
+export interface ShellSync {
+  /** Undefined while loading: nothing is shown. */
+  readonly status: ShellSyncStatus | undefined;
+  /** "Retry" after a failure: the host calls `sync.retry`. */
+  onRetry(): void;
+  /** The app whose window settles conflicts, opened by "Show" (its window renders `ConflictList`). */
+  readonly conflictsApp: string;
+}
+
+/** An item changed both in Koklo and in git: the `conflicts.list` operation's entries. */
+export interface ShellConflict {
+  readonly id: string;
+  /** The item's key, e.g. `F-003`. */
+  readonly key: string;
+  /** Its title, when the host can tell it. */
+  readonly title?: string;
+  /** The fields that differ; `*` for the whole item (created or deleted on one side). */
+  readonly fields: readonly string[];
+  /** Koklo's value, `null` when deleted in Koklo. */
+  readonly ours: Readonly<Record<string, unknown>> | null;
+  /** Git's value, `null` when deleted in git. */
+  readonly theirs: Readonly<Record<string, unknown>> | null;
+  /** The git commit the other value comes from. */
+  readonly theirsSha: string;
+}

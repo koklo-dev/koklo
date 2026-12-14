@@ -21,7 +21,7 @@ import { Shell } from "@koklo/shell";
   personId={me.user.id} // window positions are remembered per person
   settingsApp="settings"
   breadcrumb={[organizationCrumb, projectCrumb]}
-  topBarEnd={<SyncIndicator />}
+  sync={{ status, onRetry, conflictsApp: "sync" }} // the open project's `sync.status`; "Show" opens conflictsApp
   notifications={bell} // items rendered in the reader's language, unread count, the one that just arrived
   account={me} // the avatar's quick actions; kind "client" drops Organization and My agents
   search={searchModules} // the modules' `search` results; apps and "Ask Koklo" are added by the shell
@@ -52,6 +52,10 @@ import { Shell } from "@koklo/shell";
 - **Coming up** (KO-012, FinIdeeAppAVenir). No padlocks: an app whose module declares `availableWhen` opens, until
   its steps' events have happened (`happened`, given by the host), on a shared screen that says what it will be for,
   what is needed first, and opens the app that unlocks it. Its left bar shows the stage ("Après l’idée") and Home.
+- **Sync with git** (KO-019). `sync` puts the open project's state first in the top bar's end island: a dot and a
+  sentence (conflicts to resolve, blocked, retrying in N s, syncing, saved, up to date with the last commit as a link),
+  "Retry" after a failure (`onRetry`) and "Show" when conflicts wait, which opens `conflictsApp`. That app's window
+  renders `<ConflictList conflicts onResolve />`: each item, field by field, with "Keep Koklo" and "Keep GitHub".
 - **Keyboard and screen readers** (KO-025). Tab goes "Skip to content" → top bar → left bar → desktop or windows →
   dock. A window that opens takes focus; when it closes or goes to the dock, focus goes back to the tile or dock
   button that opened it (else the window now in front, else the desktop). ⌘K search, ⌘J Koklo, ⌘, Settings,
