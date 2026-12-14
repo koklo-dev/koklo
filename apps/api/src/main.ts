@@ -8,9 +8,12 @@ import { consoleMailer, createAuth, disabledMailer } from "./auth.ts";
 import { readConfig } from "./config.ts";
 import { EventHub } from "./event-hub.ts";
 import { githubAccess } from "./github-app.ts";
+import { loadModules } from "./modules.ts";
 import { sessionActorOf } from "./session.ts";
 
 const config = readConfig();
+// Before touching the database: an invalid module manifest must stop the API with a readable list of issues.
+loadModules();
 const pool = createPool(config.databaseUrl);
 const db = createDatabase(pool);
 await runMigrations(db);

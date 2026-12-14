@@ -1,0 +1,151 @@
+/**
+ * Structural schemas of manifests: they check that every field is there with the right type. Naming and
+ * cross-module rules live in `validate.ts`, which needs a well-formed manifest to give clear messages.
+ */
+import { z } from "zod";
+import { OPERATION_EFFECTS } from "./operation.ts";
+import { WIDGET_SIZES } from "./widget.ts";
+
+const zodSchema = z.custom<z.ZodType>(
+  (value) =>
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as { safeParse?: unknown }).safeParse === "function",
+  { error: "must be a zod schema" },
+);
+const fn = z.custom<() => unknown>((value) => typeof value === "function", {
+  error: "must be a function",
+});
+const text = z.string().min(1, { error: "must not be empty" });
+const names = z.array(z.string());
+
+function made(kind: string, helper: string) {
+  return z.literal(kind, { error: `must be created with ${helper}` });
+}
+
+const operation = z.object({
+  kind: made("operation", "defineOperation"),
+  id: z.string(),
+  summary: text,
+  permission: z.string(),
+  input: zodSchema,
+  output: zodSchema,
+  effect: z.enum(OPERATION_EFFECTS),
+  run: fn,
+});
+
+const route = z.object({ path: z.string(), load: fn, permission: z.string().optional() });
+const sidebarItem = z.object({
+  id: z.string(),
+  label: text,
+  icon: text,
+  route: z.string(),
+  permission: z.string().optional(),
+});
+const appView = { routes: z.array(route), sidebar: z.array(sidebarItem) };
+
+const app = z.object({
+  kind: made("app", "defineApp"),
+  id: z.string(),
+  title: text,
+  icon: text,
+  permission: z.string(),
+  ...appView,
+  clientView: z.object(appView).optional(),
+});
+
+const widget = z.object({
+  kind: made("widget", "defineWidget"),
+  id: z.string(),
+  title: text,
+  sizes: z.array(z.enum(WIDGET_SIZES)).min(1, { error: "must list at least one size" }),
+  defaultSize: z.enum(WIDGET_SIZES).optional(),
+  permissions: names,
+  emptyState: z.object({
+    message: text,
+    action: z.object({ label: text, route: z.string() }).optional(),
+  }),
+  load: fn,
+});
+
+const job = z.object({
+  kind: made("job", "defineJob"),
+  id: z.string(),
+  summary: text,
+  input: zodSchema,
+  schedule: z.string().optional(),
+  retries: z.int().nonnegative().optional(),
+  run: fn,
+});
+
+export const moduleShape = z.strictObject({
+  kind: made("module", "defineModule"),
+  id: z.string(),
+  name: text,
+  color: z.string(),
+  spaces: names.min(1, { error: "must list at least one space template, e.g. product" }),
+  permissions: names,
+  operations: z.array(operation),
+  apps: z.array(app).optional(),
+  widgets: z.array(widget).optional(),
+  entities: z.array(z.object({ kind: text })).optional(),
+  tables: z.array(z.object({ name: z.string() })).optional(),
+  jobs: z.array(job).optional(),
+  events: z.record(z.string(), zodSchema).optional(),
+  requires: names.optional(),
+});
+
+const auth = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("oauth2"),
+    authorizeUrl: z.url(),
+    tokenUrl: z.url(),
+    scopes: names,
+    pkce: z.boolean().optional(),
+  }),
+  z.object({
+    type: z.literal("apiKey"),
+    fields: z
+      .array(z.object({ name: text, label: text, secret: z.boolean() }))
+      .min(1, { error: "must list at least one field" }),
+  }),
+  z.object({ type: z.literal("none") }),
+]);
+
+const webhook = z.object({
+  id: z.string(),
+  summary: text,
+  payload: zodSchema,
+  verify: z.enum(["hmac-sha256", "none"]),
+  handle: fn,
+});
+
+const positive = z.int().positive().optional();
+
+export const connectorShape = z.strictObject({
+  kind: made("connector", "defineConnector"),
+  id: z.string(),
+  name: text,
+  auth,
+  permissions: names,
+  operations: z.array(operation),
+  webhooks: z.array(webhook).optional(),
+  limits: z
+    .strictObject({ requestsPerMinute: positive, concurrency: positive, retries: positive })
+    .optional(),
+});
+
+export type ModuleShape = z.output<typeof moduleShape>;
+export type ConnectorShape = z.output<typeof connectorShape>;
+
+/** `Module tickets: operations[0].effect: Invalid option…` */
+export function shapeIssues(owner: string, error: z.ZodError): string[] {
+  return error.issues.map((issue) => {
+    const path = issue.path
+      .map((key, index) =>
+        typeof key === "number" ? `[${key}]` : `${index === 0 ? "" : "."}${String(key)}`,
+      )
+      .join("");
+    return path === "" ? `${owner}: ${issue.message}` : `${owner}: ${path}: ${issue.message}`;
+  });
+}

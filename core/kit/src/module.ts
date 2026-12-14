@@ -1,0 +1,56 @@
+import type { z } from "zod";
+import type { App } from "./app.ts";
+import type { AnyJob } from "./job.ts";
+import type { AnyOperation } from "./operation.ts";
+import type { Widget } from "./widget.ts";
+
+/** A spec element kind (codec) brought by the module. Its full shape arrives with the codec registry. */
+export interface EntityKindRef {
+  readonly kind: string;
+}
+
+/** A business table of the module. `defineTable` (KO-008) produces richer values that still satisfy this shape. */
+export interface TableRef {
+  /** `module_name`, snake_case, plural, e.g. `tickets_sprints`. */
+  readonly name: string;
+}
+
+export interface ModuleDefinition {
+  /** kebab-case business name, e.g. `tickets`, `google-analytics`. */
+  readonly id: string;
+  /** Display name. */
+  readonly name: string;
+  /** The app's color, `#rrggbb`. Purple is reserved for Koklo, the agent. */
+  readonly color: string;
+  /** Space templates the module is made for, e.g. `["product"]`. */
+  readonly spaces: readonly string[];
+  /** Permissions the module declares: `module.read`, `module.write`, `module.<action>`. */
+  readonly permissions: readonly string[];
+  readonly operations: readonly AnyOperation[];
+  readonly apps?: readonly App[];
+  readonly widgets?: readonly Widget[];
+  readonly entities?: readonly EntityKindRef[];
+  readonly tables?: readonly TableRef[];
+  readonly jobs?: readonly AnyJob[];
+  /** Events the module emits (`module.pastTense`) and their payload schema. */
+  readonly events?: Readonly<Record<string, z.ZodType>>;
+  /** Modules that must be enabled for this one to work. */
+  readonly requires?: readonly string[];
+}
+
+export type KitModule<Definition extends ModuleDefinition = ModuleDefinition> = Definition & {
+  readonly kind: "module";
+};
+
+export type AnyModule = KitModule<ModuleDefinition>;
+
+/**
+ * Declares a module (`koklo.module.ts`). The literal types of the definition (ids, operations and their schemas) are
+ * kept, so the platform can derive typed routes and clients from it. Validation happens at startup, for all modules
+ * together, in `validateModules`.
+ */
+export function defineModule<const Definition extends ModuleDefinition>(
+  definition: Definition,
+): KitModule<Definition> {
+  return Object.freeze({ ...definition, kind: "module" as const });
+}

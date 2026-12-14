@@ -27,6 +27,13 @@
           ]
         }
       },
+      "kit": {
+        "dependencies": {
+          "allow": [
+            "config"
+          ]
+        }
+      },
       "domain": {
         "dependencies": {
           "allow": [

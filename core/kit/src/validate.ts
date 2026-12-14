@@ -1,0 +1,325 @@
+/**
+ * Startup validation of every manifest. The API (and the worker) call `validateModules` before serving anything:
+ * a wrong manifest stops the process with the full list of readable issues, rather than failing on the first call.
+ */
+import type { z } from "zod";
+import type { Connector } from "./connector.ts";
+import { KitManifestError } from "./errors.ts";
+import {
+  type ConnectorShape,
+  connectorShape,
+  type ModuleShape,
+  moduleShape,
+  shapeIssues,
+} from "./manifest-schema.ts";
+import type { AnyModule } from "./module.ts";
+import {
+  camelMemberIssue,
+  colorIssue,
+  duplicates,
+  jobIdIssue,
+  kebabCaseIssue,
+  tableNameIssue,
+} from "./naming.ts";
+import type { AnyOperation } from "./operation.ts";
+
+export interface ValidateModulesOptions {
+  /** Ids of the enabled modules. Defaults to every given module. */
+  readonly enabled?: Iterable<string>;
+  readonly connectors?: readonly Connector[];
+  /** Permissions declared by the core itself, e.g. `project.read`. */
+  readonly corePermissions?: readonly string[];
+}
+
+export interface ValidatedModules {
+  /** The enabled modules, in the given order. */
+  readonly modules: readonly AnyModule[];
+  readonly connectors: readonly Connector[];
+  /** Every operation served: those of enabled modules, then those of connectors. */
+  readonly operations: readonly AnyOperation[];
+  /** Every known permission: core, enabled modules and connectors. */
+  readonly permissions: readonly string[];
+}
+
+type Issue = string | undefined;
+
+function compact(issues: readonly Issue[]): string[] {
+  return issues.filter((issue): issue is string => issue !== undefined);
+}
+
+function duplicateIssues(owner: string, what: string, values: readonly string[]): string[] {
+  return duplicates(values).map((value) => `${owner} declares ${what} ${value} more than once.`);
+}
+
+function permissionIssue(ownerKind: string, ownerId: string, permission: string): Issue {
+  return camelMemberIssue("Permission", ownerId, permission, "read") === undefined
+    ? undefined
+    : `Permission ${permission} of ${ownerKind} ${ownerId} must be ${ownerId}.read, ${ownerId}.write or ${ownerId}.<action>.`;
+}
+
+function widgetIssues(owner: string, module: ModuleShape): Issue[] {
+  return (module.widgets ?? []).flatMap((widget) => [
+    kebabCaseIssue(`${owner}: widget id`, widget.id),
+    widget.defaultSize === undefined || widget.sizes.includes(widget.defaultSize)
+      ? undefined
+      : `${owner}: widget ${widget.id} has default size ${widget.defaultSize}, which is not one of its sizes.`,
+  ]);
+}
+
+function requiresIssues(owner: string, module: ModuleShape): Issue[] {
+  return (module.requires ?? []).map((required) =>
+    required === module.id
+      ? `${owner} cannot require itself.`
+      : kebabCaseIssue(`${owner}: required module`, required),
+  );
+}
+
+function namingIssues(owner: string, module: ModuleShape): Issue[] {
+  const { id } = module;
+  return [
+    kebabCaseIssue("Module id", id),
+    colorIssue(owner, module.color),
+    ...module.spaces.map((space) => kebabCaseIssue(`${owner}: space template`, space)),
+    ...module.permissions.map((permission) => permissionIssue("module", id, permission)),
+    ...module.operations.map((op) => camelMemberIssue("Operation", id, op.id, "move")),
+    ...Object.keys(module.events ?? {}).map((event) =>
+      camelMemberIssue("Event", id, event, "moved"),
+    ),
+    ...(module.jobs ?? []).map((job) => jobIdIssue(id, job.id)),
+    ...(module.tables ?? []).map((table) => tableNameIssue(id, table.name)),
+    ...(module.apps ?? []).map((app) => kebabCaseIssue(`${owner}: app id`, app.id)),
+    ...widgetIssues(owner, module),
+    ...requiresIssues(owner, module),
+  ];
+}
+
+function moduleIssues(module: ModuleShape): string[] {
+  const owner = `Module ${module.id}`;
+  return [
+    ...compact(namingIssues(owner, module)),
+    ...duplicateIssues(owner, "permission", module.permissions),
+    ...duplicateIssues(owner, "space template", module.spaces),
+    ...duplicateIssues(
+      owner,
+      "app",
+      (module.apps ?? []).map((app) => app.id),
+    ),
+    ...duplicateIssues(
+      owner,
+      "widget",
+      (module.widgets ?? []).map((widget) => widget.id),
+    ),
+    ...duplicateIssues(
+      owner,
+      "job",
+      (module.jobs ?? []).map((job) => job.id),
+    ),
+    ...duplicateIssues(
+      owner,
+      "table",
+      (module.tables ?? []).map((table) => table.name),
+    ),
+  ];
+}
+
+function connectorIssues(connector: ConnectorShape): string[] {
+  const { id } = connector;
+  const owner = `Connector ${id}`;
+  return [
+    ...compact([
+      kebabCaseIssue("Connector id", id),
+      ...connector.permissions.map((permission) => permissionIssue("connector", id, permission)),
+      ...connector.operations.map((op) => camelMemberIssue("Operation", id, op.id, "list")),
+      ...(connector.webhooks ?? []).map((hook) => kebabCaseIssue(`${owner}: webhook`, hook.id)),
+    ]),
+    ...duplicateIssues(owner, "permission", connector.permissions),
+    ...duplicateIssues(
+      owner,
+      "webhook",
+      (connector.webhooks ?? []).map((hook) => hook.id),
+    ),
+  ];
+}
+
+function idOf(value: unknown): string | undefined {
+  const id = (value as { id?: unknown } | null)?.id;
+  return typeof id === "string" ? id : undefined;
+}
+
+interface Parsed<T> {
+  readonly valid: T[];
+  readonly issues: string[];
+}
+
+function parseAll<T>(
+  values: readonly unknown[],
+  label: string,
+  parse: (value: unknown) => z.ZodSafeParseResult<T>,
+  check: (value: T) => string[],
+): Parsed<T> {
+  const valid: T[] = [];
+  const issues: string[] = [];
+  values.forEach((value, index) => {
+    const result = parse(value);
+    if (result.success) {
+      valid.push(result.data);
+      issues.push(...check(result.data));
+      return;
+    }
+    issues.push(...shapeIssues(`${label} ${idOf(value) ?? `#${index}`}`, result.error));
+  });
+  return { valid, issues };
+}
+
+function enabledIssues(
+  modules: readonly ModuleShape[],
+  installed: ReadonlySet<string>,
+  enabled: ReadonlySet<string>,
+): string[] {
+  const unknown = [...enabled]
+    .filter((id) => !installed.has(id))
+    .map((id) => `Enabled module ${id} is not installed.`);
+  const missing = modules
+    .filter((module) => enabled.has(module.id))
+    .flatMap((module) =>
+      (module.requires ?? [])
+        .filter((required) => required !== module.id && !enabled.has(required))
+        .map((required) =>
+          installed.has(required)
+            ? `Module ${module.id} requires ${required}, which is disabled.`
+            : `Module ${module.id} requires ${required}, which is not installed.`,
+        ),
+    );
+  return [...unknown, ...missing];
+}
+
+type PermissionUse = readonly [label: string, permission: string];
+
+function appPermissionUses(moduleId: string, app: NonNullable<ModuleShape["apps"]>[number]) {
+  const label = `App ${moduleId}/${app.id}`;
+  const views = app.clientView === undefined ? [app] : [app, app.clientView];
+  const items = views.flatMap((view) => [...view.routes, ...view.sidebar]);
+  return [app.permission, ...items.flatMap((item) => item.permission ?? [])].map(
+    (permission): PermissionUse => [label, permission],
+  );
+}
+
+/** Every place a manifest names a permission, with a label for the error message. */
+function permissionUses(module: ModuleShape): PermissionUse[] {
+  return [
+    ...module.operations.map((op): PermissionUse => [`Operation ${op.id}`, op.permission]),
+    ...(module.apps ?? []).flatMap((app) => appPermissionUses(module.id, app)),
+    ...(module.widgets ?? []).flatMap((widget) =>
+      widget.permissions.map(
+        (permission): PermissionUse => [`Widget ${module.id}/${widget.id}`, permission],
+      ),
+    ),
+  ];
+}
+
+function unknownPermissionIssues(
+  uses: readonly PermissionUse[],
+  known: ReadonlySet<string>,
+): string[] {
+  return uses
+    .filter(([, permission]) => !known.has(permission))
+    .map(
+      ([label, permission]) =>
+        `${label} needs permission ${permission}, which no enabled module declares.`,
+    );
+}
+
+function crossIssues(
+  modules: readonly ModuleShape[],
+  connectors: readonly ConnectorShape[],
+  operations: readonly { id: string }[],
+): string[] {
+  return [
+    ...duplicates(modules.map((module) => module.id)).map(
+      (id) => `Module ${id} is declared more than once.`,
+    ),
+    ...duplicates(connectors.map((connector) => connector.id)).map(
+      (id) => `Connector ${id} is declared more than once.`,
+    ),
+    ...modules
+      .filter((module) => connectors.some((connector) => connector.id === module.id))
+      .map((module) => `Module ${module.id} and connector ${module.id} share the same id.`),
+    ...duplicates(operations.map((op) => op.id)).map(
+      (id) => `Operation ${id} is declared more than once.`,
+    ),
+  ];
+}
+
+interface Analysis {
+  readonly issues: string[];
+  readonly enabledIds: ReadonlySet<string>;
+  readonly permissions: readonly string[];
+}
+
+function analyse(modules: readonly AnyModule[], options: ValidateModulesOptions): Analysis {
+  const parsedModules = parseAll(modules, "Module", (v) => moduleShape.safeParse(v), moduleIssues);
+  const parsedConnectors = parseAll(
+    options.connectors ?? [],
+    "Connector",
+    (v) => connectorShape.safeParse(v),
+    connectorIssues,
+  );
+  // Ids of malformed manifests count as installed, so their shape issues are not repeated as missing modules.
+  const installed = new Set(modules.map(idOf).filter((id) => id !== undefined));
+  const enabled = new Set(options.enabled ?? installed);
+  const enabledModules = parsedModules.valid.filter((module) => enabled.has(module.id));
+  const connectors = parsedConnectors.valid;
+  const owners = [...enabledModules, ...connectors];
+  const permissions = [
+    ...new Set([
+      ...(options.corePermissions ?? []),
+      ...owners.flatMap((owner) => owner.permissions),
+    ]),
+  ];
+  const uses = [
+    ...enabledModules.flatMap(permissionUses),
+    ...connectors.flatMap((connector) =>
+      connector.operations.map((op): PermissionUse => [`Operation ${op.id}`, op.permission]),
+    ),
+  ];
+  const issues = [
+    ...parsedModules.issues,
+    ...parsedConnectors.issues,
+    ...crossIssues(
+      parsedModules.valid,
+      connectors,
+      owners.flatMap((owner) => owner.operations),
+    ),
+    ...enabledIssues(parsedModules.valid, installed, enabled),
+    ...unknownPermissionIssues(uses, new Set(permissions)),
+  ];
+  return { issues, enabledIds: enabled, permissions };
+}
+
+/** Every readable issue of the given manifests; empty when they are all valid. */
+export function manifestIssues(
+  modules: readonly AnyModule[],
+  options: ValidateModulesOptions = {},
+): string[] {
+  return analyse(modules, options).issues;
+}
+
+/**
+ * Validates all manifests together (shape, naming, permissions, `requires`) and returns what the platform serves.
+ * Throws a `KitManifestError` listing every issue: the process must not start with an invalid manifest.
+ */
+export function validateModules(
+  modules: readonly AnyModule[],
+  options: ValidateModulesOptions = {},
+): ValidatedModules {
+  const { issues, enabledIds, permissions } = analyse(modules, options);
+  if (issues.length > 0) throw new KitManifestError(issues);
+  const connectors = options.connectors ?? [];
+  const enabledModules = modules.filter((module) => enabledIds.has(module.id));
+  return {
+    modules: enabledModules,
+    connectors,
+    operations: [...enabledModules, ...connectors].flatMap((owner) => owner.operations),
+    permissions,
+  };
+}

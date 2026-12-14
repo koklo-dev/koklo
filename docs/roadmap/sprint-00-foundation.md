@@ -71,7 +71,7 @@ Languages, formats and time zones follow [ADR 0007](../adr/0007-languages-and-ti
 
 ### KO-002 · Write the Kit: modules, operations, widgets, connectors
 
-**Module** `core/kit` · **Size** L · **Status** To do · **Depends on** KO-001
+**Module** `core/kit` · **Size** L · **Status** In review · **Depends on** KO-001
 
 **Screens**: none.
 

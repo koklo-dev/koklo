@@ -1,0 +1,106 @@
+/**
+ * The operation context: the only way an operation reaches the outside world. Everything here is a port (an
+ * interface); `core/platform` provides the implementations, and tests provide fakes. The Kit itself never imports
+ * a database driver, an HTTP framework or a UI library.
+ */
+import type { MessageParams } from "./errors.ts";
+
+/** Who acts. An agent or an app always acts for a person and never holds more than that person's permissions. */
+export type Actor =
+  | { readonly kind: "person"; readonly userId: string }
+  | { readonly kind: "agent"; readonly userId: string; readonly agentId: string }
+  | { readonly kind: "app"; readonly userId: string; readonly appId: string }
+  | { readonly kind: "system" };
+
+/** A stored text is a message key and its parameters, rendered in the reader's language (ADR 0007). */
+export interface MessageRef {
+  readonly key: string;
+  readonly params?: MessageParams;
+}
+
+/**
+ * Database access, filtered by organization and by the spaces the actor can access. Its query API arrives with
+ * module tables (KO-008): `core/platform` widens this interface through declaration merging, so the Kit keeps no
+ * dependency on the query builder.
+ */
+export interface KitDatabase {
+  /** Runs `work` in one transaction; the scoping filters still apply. */
+  transaction<T>(work: (db: KitDatabase) => Promise<T>): Promise<T>;
+  /** Drops the organization and space filters. Every call is flagged in review (KO-008). */
+  unscoped(): KitDatabase;
+}
+
+export interface EnqueueOptions {
+  /** Delay before the first run, in seconds. */
+  readonly delaySeconds?: number;
+  /** At most one waiting run per key (debounce). */
+  readonly singletonKey?: string;
+}
+
+export interface KitJobs {
+  /** Queues a background job declared by a module (`module.name`). Returns the run id, or null if deduplicated. */
+  enqueue(jobId: string, input: unknown, options?: EnqueueOptions): Promise<string | null>;
+}
+
+export interface StoredObject {
+  readonly body: Uint8Array;
+  readonly contentType: string;
+}
+
+/** Files of the organization (exports, uploads). Keys are scoped to the organization by the platform. */
+export interface KitStorage {
+  put(key: string, body: Uint8Array, options: { readonly contentType: string }): Promise<void>;
+  get(key: string): Promise<StoredObject | undefined>;
+  delete(key: string): Promise<void>;
+  /** A short-lived download link. */
+  signedUrl(key: string, options?: { readonly expiresInSeconds?: number }): Promise<string>;
+}
+
+/** The organization's encrypted key vault (connector credentials). Values never leave the server. */
+export interface KitVault {
+  read(name: string): Promise<string | undefined>;
+  write(name: string, value: string): Promise<void>;
+  delete(name: string): Promise<void>;
+}
+
+export interface MailMessage {
+  /** A person of the organization (rendered in their language and time zone) or a raw address. */
+  readonly to: { readonly userId: string } | { readonly email: string };
+  readonly subject: MessageRef;
+  readonly body: MessageRef;
+}
+
+export interface KitMail {
+  send(message: MailMessage): Promise<void>;
+}
+
+/** Technical log (English, for operators), not the activity log shown to people. */
+export interface KitLogger {
+  debug(message: string, data?: Readonly<Record<string, unknown>>): void;
+  info(message: string, data?: Readonly<Record<string, unknown>>): void;
+  warn(message: string, data?: Readonly<Record<string, unknown>>): void;
+  error(message: string, data?: Readonly<Record<string, unknown>>): void;
+}
+
+/** Calls another operation, by id, with the same actor and the same permission checks. */
+export type KitCall = <T = unknown>(operationId: string, input: unknown) => Promise<T>;
+
+/** Publishes a module event (`module.pastTense`), declared in the manifest's `events`. */
+export type KitEmit = (eventId: string, payload: unknown) => Promise<void>;
+
+export interface OperationContext {
+  readonly actor: Actor;
+  readonly organizationId: string;
+  /** The space the call happens in; null for organization-wide operations. */
+  readonly spaceId: string | null;
+  /** The project the call is about, when there is one. */
+  readonly projectId: string | null;
+  readonly db: KitDatabase;
+  readonly call: KitCall;
+  readonly emit: KitEmit;
+  readonly jobs: KitJobs;
+  readonly storage: KitStorage;
+  readonly vault: KitVault;
+  readonly mail: KitMail;
+  readonly log: KitLogger;
+}
