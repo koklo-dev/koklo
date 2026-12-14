@@ -11,10 +11,11 @@ import {
   Tabs,
 } from "@koklo/ui";
 import { useState } from "react";
-import { demoApps, text } from "./demo-content.ts";
+import { useDemoContent } from "./demo-content.ts";
 import { Section } from "./ui-section.tsx";
 
 export function StatesSection() {
+  const { text } = useDemoContent();
   return (
     <>
       <Section title={text.sections.empty}>
@@ -48,6 +49,7 @@ export function StatesSection() {
 }
 
 export function ProposalSection() {
+  const { text } = useDemoContent();
   const [done, setDone] = useState<string | null>(null);
   return (
     <Section title={text.sections.proposal}>
@@ -68,6 +70,7 @@ export function ProposalSection() {
 }
 
 export function DialogSection({ container }: { container: HTMLElement | null }) {
+  const { text } = useDemoContent();
   const [open, setOpen] = useState(false);
   return (
     <Section title={text.sections.dialog}>
@@ -91,6 +94,7 @@ export function DialogSection({ container }: { container: HTMLElement | null }) 
 }
 
 export function TabsSection() {
+  const { text } = useDemoContent();
   const [compare, setCompare] = useState("side");
   return (
     <Section title={text.sections.tabs}>
@@ -133,6 +137,7 @@ export function TabsSection() {
 }
 
 export function MenuSection({ container }: { container: HTMLElement | null }) {
+  const { text } = useDemoContent();
   const [env, setEnv] = useState("staging");
   const entries = [
     { id: "staging", label: text.menu.staging, icon: "cloud_done" },
@@ -145,7 +150,7 @@ export function MenuSection({ container }: { container: HTMLElement | null }) {
         <Menu
           container={container}
           trigger={
-            <Button trailingIcon="expand_more" aria-label={`${text.menu.environment} : ${current}`}>
+            <Button trailingIcon="expand_more" aria-label={text.menu.environment(current)}>
               {current}
             </Button>
           }
@@ -167,10 +172,11 @@ export function MenuSection({ container }: { container: HTMLElement | null }) {
 }
 
 export function AppsSection() {
+  const { text, apps } = useDemoContent();
   return (
     <Section title={text.sections.apps}>
       <ul className="dev-ui__apps">
-        {demoApps.map((app) => (
+        {apps.map((app) => (
           <li key={app.name} className="dev-ui__app">
             <AppTile color={app.color} icon={app.icon} />
             <span>{app.name}</span>

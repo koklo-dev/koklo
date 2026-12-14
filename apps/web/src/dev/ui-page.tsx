@@ -1,7 +1,7 @@
 import "@koklo/ui/styles.css";
 import "./ui-page.css";
 import { useState } from "react";
-import { text } from "./demo-content.ts";
+import { useDemoContent } from "./demo-content.ts";
 import { BadgesSection, ButtonsSection, SearchSection, TableSection } from "./ui-gallery.tsx";
 import {
   AppsSection,
@@ -15,6 +15,7 @@ import {
 type Theme = "light" | "dark";
 
 function ThemeColumn({ theme }: { theme: Theme }) {
+  const { text } = useDemoContent();
   // Dialogs and menus mount inside the column so they take its theme.
   const [container, setContainer] = useState<HTMLElement | null>(null);
   const name = theme === "light" ? text.light : text.dark;
@@ -37,6 +38,7 @@ function ThemeColumn({ theme }: { theme: Theme }) {
 
 /** /dev/ui, development only: every @koklo/ui component, in light and dark mode side by side. */
 export function UiPage() {
+  const { text } = useDemoContent();
   return (
     <main className="dev-ui" data-theme="light">
       <header className="dev-ui__header">

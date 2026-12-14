@@ -10,10 +10,11 @@ import {
   usePagination,
 } from "@koklo/ui";
 import { useMemo, useState } from "react";
-import { type DemoFeature, demoFeatures, text } from "./demo-content.ts";
+import { type DemoFeature, type DemoText, useDemoContent } from "./demo-content.ts";
 import { Section } from "./ui-section.tsx";
 
 export function ButtonsSection() {
+  const { text } = useDemoContent();
   return (
     <Section title={text.sections.buttons}>
       <div className="dev-ui__row">
@@ -41,6 +42,7 @@ export function ButtonsSection() {
 }
 
 export function BadgesSection() {
+  const { text } = useDemoContent();
   return (
     <Section title={text.sections.badges}>
       <div className="dev-ui__row">
@@ -53,34 +55,38 @@ export function BadgesSection() {
   );
 }
 
-const changeLabel = {
-  new: text.badges.new,
-  changed: text.badges.changed,
-  retired: text.badges.retired,
-};
-
-const columns: TableColumn<DemoFeature>[] = [
-  { id: "name", header: text.table.name, cell: (row) => row.name },
-  { id: "id", header: text.table.id, kind: "id", cell: (row) => row.id, width: "88px" },
-  {
-    id: "version",
-    header: text.table.version,
-    kind: "version",
-    cell: (row) => row.version,
-    width: "96px",
-  },
-  {
-    id: "change",
-    header: text.table.change,
-    width: "124px",
-    cell: (row) => (row.change ? <Badge tone={row.change}>{changeLabel[row.change]}</Badge> : null),
-  },
-];
+function featureColumns(text: DemoText): TableColumn<DemoFeature>[] {
+  const changeLabel = {
+    new: text.badges.new,
+    changed: text.badges.changed,
+    retired: text.badges.retired,
+  };
+  return [
+    { id: "name", header: text.table.name, cell: (row) => row.name },
+    { id: "id", header: text.table.id, kind: "id", cell: (row) => row.id, width: "88px" },
+    {
+      id: "version",
+      header: text.table.version,
+      kind: "version",
+      cell: (row) => row.version,
+      width: "96px",
+    },
+    {
+      id: "change",
+      header: text.table.change,
+      width: "124px",
+      cell: (row) =>
+        row.change ? <Badge tone={row.change}>{changeLabel[row.change]}</Badge> : null,
+    },
+  ];
+}
 
 /** `scope` names the theme column: two landmarks on one page need two names. */
 export function TableSection({ scope }: { scope: string }) {
+  const { text, features } = useDemoContent();
+  const columns = useMemo(() => featureColumns(text), [text]);
   const [opened, setOpened] = useState<string | null>(null);
-  const { rows, pagination } = usePagination(demoFeatures);
+  const { rows, pagination } = usePagination(features);
   return (
     <Section title={text.sections.table}>
       <Table
@@ -93,29 +99,26 @@ export function TableSection({ scope }: { scope: string }) {
       <Pagination
         {...pagination}
         formatRange={text.pagination.range}
-        labels={{ ...text.pagination, navigation: `${text.pagination.navigation} (${scope})` }}
+        labels={{ ...text.pagination, navigation: text.pagination.navigation(scope) }}
       />
-      {opened ? (
-        <p className="dev-ui__note">
-          {text.table.opened} : {opened}
-        </p>
-      ) : null}
+      {opened ? <p className="dev-ui__note">{text.table.opened(opened)}</p> : null}
     </Section>
   );
 }
 
 export function SearchSection({ scope }: { scope: string }) {
-  const [query, setQuery] = useState("fidélité client");
+  const { text, features } = useDemoContent();
+  const [query, setQuery] = useState(text.search.sample);
   const found = useMemo(
-    () => demoFeatures.filter((row) => row.name.toLowerCase().includes(query.toLowerCase())),
-    [query],
+    () => features.filter((row) => row.name.toLowerCase().includes(query.toLowerCase())),
+    [features, query],
   );
   return (
     <Section title={text.sections.search}>
       <SearchField
         value={query}
         onChange={setQuery}
-        label={`${text.search.label} (${scope})`}
+        label={text.search.label(scope)}
         placeholder={text.search.placeholder}
         clearLabel={text.search.clear}
         shortcut={null}

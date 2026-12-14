@@ -1,8 +1,10 @@
 import type { AppColor } from "@koklo/ui";
+import { useMemo } from "react";
+import { useMessages, type WebMessageKey, type WebMessages } from "../lib/i18n.tsx";
 
 /**
- * Sample data for the /dev/ui page, taken from the demo sheet (FinFiche). Development only: real screens get their
- * texts from the message catalogs (KO-013).
+ * Sample data for the /dev/ui page, taken from the demo sheet (FinFiche). Development only, but its texts still go
+ * through the web message catalogs (`web.devUi.*`), like every screen (KO-013).
  */
 export interface DemoFeature {
   id: string;
@@ -11,145 +13,194 @@ export interface DemoFeature {
   change: "new" | "changed" | "retired" | null;
 }
 
-const names = [
-  "Réserver un créneau",
-  "Payer un acompte",
-  "Annuler jusqu’à 24 h avant",
-  "Recevoir un rappel par SMS",
-  "Voir l’agenda du salon",
-  "Suivre le tableau de bord",
-  "Gagner des points de fidélité",
-  "Choisir le montant de l’acompte",
+const featureNames: WebMessageKey[] = [
+  "web.devUi.feature.sample1",
+  "web.devUi.feature.sample2",
+  "web.devUi.feature.sample3",
+  "web.devUi.feature.sample4",
+  "web.devUi.feature.sample5",
+  "web.devUi.feature.sample6",
+  "web.devUi.feature.sample7",
+  "web.devUi.feature.sample8",
 ];
 const changes: DemoFeature["change"][] = ["new", "changed", null, null, "retired", null];
 
-export const demoFeatures: DemoFeature[] = Array.from({ length: 24 }, (_, index) => ({
-  id: `F-${String(index + 1).padStart(3, "0")}`,
-  name: names[index % names.length] ?? "",
-  version: index < 18 ? "v0.1.0" : "v0.2.0",
-  change: changes[index % changes.length] ?? null,
-}));
-
-export const text = {
-  title: "Composants communs",
-  lead: "Ce que toutes les scènes réutilisent. Chaque composant à gauche en clair, à droite en sombre.",
-  light: "Clair",
-  dark: "Sombre",
-  sections: {
-    buttons: "Boutons",
-    badges: "Badges",
-    table: "Tableau et pagination",
-    search: "Recherche",
-    empty: "États vides",
-    error: "Erreurs",
-    loading: "Chargement",
-    proposal: "Carte de proposition",
-    dialog: "Dialogue de confirmation",
-    tabs: "Onglets et choix",
-    menu: "Menus et sélection",
-    apps: "Une couleur par app",
-  },
-  buttons: {
-    primary: "Valider la version 0.1.0",
-    koklo: "Proposer avec Koklo",
-    secondary: "Plus tard",
-    quiet: "Modifier",
-    danger: "Retirer Léa",
-    close: "Fermer",
-    more: "Plus d’actions",
-  },
-  badges: { new: "Nouveau", changed: "Modifié", retired: "Retiré", neutral: "en construction" },
-  table: {
-    label: "Fonctionnalités de v0.1.0",
-    id: "Id",
-    name: "Fonctionnalité",
-    version: "Version",
-    change: "Changement",
-    opened: "Ouverte",
-  },
-  pagination: {
-    navigation: "Pagination des fonctionnalités",
-    previous: "Page précédente",
-    next: "Page suivante",
-    page: (page: number) => `Page ${page}`,
-    range: ({ from, to, total }: { from: number; to: number; total: number }) =>
-      `${from}–${to} sur ${total}`,
-  },
-  search: {
-    label: "Rechercher une fonctionnalité",
-    placeholder: "Rechercher",
-    clear: "Effacer la recherche",
-    noResult: (query: string) => `Aucune fonctionnalité pour « ${query} »`,
-    noResultLead: "Elle n’est peut-être pas dans cette version.",
-    ask: "Demander à Koklo",
-    clearShort: "Effacer",
-  },
-  empty: {
-    title: "Pas encore de tickets",
-    description:
-      "Les tickets se créent à partir de la version signée. Koklo les découpe, vous les relisez.",
-    generate: "Générer les tickets",
-    manual: "Créer à la main",
-  },
-  error: {
-    title: "GitHub ne répond pas.",
-    description: "Koklo réessaie dans 30 s. Vos changements sont gardés.",
-    retry: "Réessayer",
-  },
-  loading: "Chargement des tickets",
-  proposal: {
-    context: "Fonctionnel › F-003 · Annuler un rendez-vous",
-    kind: "Nouveau critère",
-    body: "Après 24 h, le bouton explique pourquoi l’annulation est fermée et propose d’appeler le salon.",
-    reason: "Marie a posé la question pendant la relecture du Fonctionnel.",
-    note: "Rien ne change sans votre accord",
-    labels: {
-      dismiss: "Ignorer",
-      edit: "Modifier",
-      accept: "Appliquer",
-      why: "Pourquoi Koklo le propose",
-    },
-  },
-  dialog: {
-    open: "Figer le Fonctionnel",
-    title: "Figer le Fonctionnel pour v0.1.0 ?",
-    description:
-      "Les 7 fonctionnalités ne bougeront plus pour cette version. Un changement partira dans v0.2.0.",
-    confirm: "Figer",
-    cancel: "Annuler",
-  },
-  tabs: {
-    view: "Vue",
-    sheet: "Fiche",
-    yaml: "YAML",
-    sheetBody: "F-003 · Annuler un rendez-vous, prévue pour v0.1.0.",
-    yamlBody: "id: F-003\ntitle: Annuler un rendez-vous\nversion: 0.1.0",
-    ticket: "Parties du ticket",
-    build: "À construire",
-    session: "Session",
-    pullRequest: "Pull request",
-    history: "Historique",
-    compare: "Comparaison",
-    sideBySide: "Côte à côte",
-    overlay: "Superposé",
-  },
-  menu: {
-    environment: "Environnement",
-    staging: "Recette",
-    production: "Production",
-    local: "Développement local",
-    untracked: "non suivi",
-  },
-};
+function demoFeatures(m: WebMessages): DemoFeature[] {
+  return Array.from({ length: 24 }, (_, index) => {
+    const key = featureNames[index % featureNames.length];
+    return {
+      id: `F-${String(index + 1).padStart(3, "0")}`,
+      name: key ? m[key]() : "",
+      version: index < 18 ? "v0.1.0" : "v0.2.0",
+      change: changes[index % changes.length] ?? null,
+    };
+  });
+}
 
 /** One colour per app, as on the boards; purple stays with Koklo. */
-export const demoApps: { name: string; color: AppColor; icon: string }[] = [
-  { name: "Idée", color: "yellow", icon: "lightbulb" },
-  { name: "Relecture", color: "blue", icon: "rate_review" },
-  { name: "Versions", color: "red", icon: "sell" },
-  { name: "Tickets", color: "orange", icon: "confirmation_number" },
-  { name: "Recette", color: "green", icon: "rocket_launch" },
-  { name: "Livraison", color: "teal", icon: "cloud_done" },
-  { name: "Équipe", color: "pink", icon: "group" },
-  { name: "Qualité", color: "cyan", icon: "fact_check" },
+const apps: { name: WebMessageKey; color: AppColor; icon: string }[] = [
+  { name: "web.devUi.app.idea", color: "yellow", icon: "lightbulb" },
+  { name: "web.devUi.app.review", color: "blue", icon: "rate_review" },
+  { name: "web.devUi.app.versions", color: "red", icon: "sell" },
+  { name: "web.devUi.app.tickets", color: "orange", icon: "confirmation_number" },
+  { name: "web.devUi.app.acceptance", color: "green", icon: "rocket_launch" },
+  { name: "web.devUi.app.delivery", color: "teal", icon: "cloud_done" },
+  { name: "web.devUi.app.team", color: "pink", icon: "group" },
+  { name: "web.devUi.app.quality", color: "cyan", icon: "fact_check" },
 ];
+
+function pageText(m: WebMessages) {
+  return {
+    title: m["web.devUi.page.title"](),
+    lead: m["web.devUi.page.lead"](),
+    light: m["web.devUi.theme.light"](),
+    dark: m["web.devUi.theme.dark"](),
+    sections: {
+      buttons: m["web.devUi.section.buttons"](),
+      badges: m["web.devUi.section.badges"](),
+      table: m["web.devUi.section.table"](),
+      search: m["web.devUi.section.search"](),
+      empty: m["web.devUi.section.empty"](),
+      error: m["web.devUi.section.error"](),
+      loading: m["web.devUi.section.loading"](),
+      proposal: m["web.devUi.section.proposal"](),
+      dialog: m["web.devUi.section.dialog"](),
+      tabs: m["web.devUi.section.tabs"](),
+      menu: m["web.devUi.section.menu"](),
+      apps: m["web.devUi.section.apps"](),
+    },
+  };
+}
+
+function componentText(m: WebMessages) {
+  return {
+    buttons: {
+      primary: m["web.devUi.buttons.primary"](),
+      koklo: m["web.devUi.buttons.koklo"](),
+      secondary: m["web.devUi.buttons.secondary"](),
+      quiet: m["web.devUi.buttons.quiet"](),
+      danger: m["web.devUi.buttons.danger"](),
+      close: m["web.devUi.buttons.close"](),
+      more: m["web.devUi.buttons.more"](),
+    },
+    badges: {
+      new: m["web.devUi.badges.new"](),
+      changed: m["web.devUi.badges.changed"](),
+      retired: m["web.devUi.badges.retired"](),
+      neutral: m["web.devUi.badges.neutral"](),
+    },
+    table: {
+      label: m["web.devUi.table.label"](),
+      id: m["web.devUi.table.id"](),
+      name: m["web.devUi.table.name"](),
+      version: m["web.devUi.table.version"](),
+      change: m["web.devUi.table.change"](),
+      opened: (id: string) => m["web.devUi.table.opened"]({ id }),
+    },
+    pagination: {
+      navigation: (scope: string) => m["web.devUi.pagination.navigation"]({ scope }),
+      previous: m["web.devUi.pagination.previous"](),
+      next: m["web.devUi.pagination.next"](),
+      page: (page: number) => m["web.devUi.pagination.page"]({ page }),
+      range: ({ from, to, total }: { from: number; to: number; total: number }) =>
+        m["web.devUi.pagination.range"]({ from, to, total }),
+    },
+    search: {
+      label: (scope: string) => m["web.devUi.search.label"]({ scope }),
+      placeholder: m["web.devUi.search.placeholder"](),
+      clear: m["web.devUi.search.clear"](),
+      sample: m["web.devUi.search.sample"](),
+      noResult: (query: string) => m["web.devUi.search.noResult"]({ query }),
+      noResultLead: m["web.devUi.search.noResultLead"](),
+      ask: m["web.devUi.search.ask"](),
+      clearShort: m["web.devUi.search.clearShort"](),
+    },
+  };
+}
+
+function stateText(m: WebMessages) {
+  return {
+    empty: {
+      title: m["web.devUi.empty.title"](),
+      description: m["web.devUi.empty.description"](),
+      generate: m["web.devUi.empty.generate"](),
+      manual: m["web.devUi.empty.manual"](),
+    },
+    error: {
+      title: m["web.devUi.error.title"](),
+      description: m["web.devUi.error.description"](),
+      retry: m["web.devUi.error.retry"](),
+    },
+    loading: m["web.devUi.loading.tickets"](),
+    proposal: {
+      context: m["web.devUi.proposal.context"](),
+      kind: m["web.devUi.proposal.kind"](),
+      body: m["web.devUi.proposal.body"](),
+      reason: m["web.devUi.proposal.reason"](),
+      note: m["web.devUi.proposal.note"](),
+      labels: {
+        dismiss: m["web.devUi.proposal.dismiss"](),
+        edit: m["web.devUi.proposal.edit"](),
+        accept: m["web.devUi.proposal.accept"](),
+        why: m["web.devUi.proposal.why"](),
+      },
+    },
+  };
+}
+
+function overlayText(m: WebMessages) {
+  return {
+    dialog: {
+      open: m["web.devUi.dialog.open"](),
+      title: m["web.devUi.dialog.title"](),
+      description: m["web.devUi.dialog.description"](),
+      confirm: m["web.devUi.dialog.confirm"](),
+      cancel: m["web.devUi.dialog.cancel"](),
+    },
+    tabs: {
+      view: m["web.devUi.tabs.view"](),
+      sheet: m["web.devUi.tabs.sheet"](),
+      yaml: m["web.devUi.tabs.yaml"](),
+      sheetBody: m["web.devUi.tabs.sheetBody"](),
+      yamlBody: m["web.devUi.tabs.yamlBody"](),
+      ticket: m["web.devUi.tabs.ticket"](),
+      build: m["web.devUi.tabs.build"](),
+      session: m["web.devUi.tabs.session"](),
+      pullRequest: m["web.devUi.tabs.pullRequest"](),
+      history: m["web.devUi.tabs.history"](),
+      compare: m["web.devUi.tabs.compare"](),
+      sideBySide: m["web.devUi.tabs.sideBySide"](),
+      overlay: m["web.devUi.tabs.overlay"](),
+    },
+    menu: {
+      environment: (current: string) => m["web.devUi.menu.environment"]({ current }),
+      staging: m["web.devUi.menu.staging"](),
+      production: m["web.devUi.menu.production"](),
+      local: m["web.devUi.menu.local"](),
+      untracked: m["web.devUi.menu.untracked"](),
+    },
+  };
+}
+
+function demoText(m: WebMessages) {
+  return { ...pageText(m), ...componentText(m), ...stateText(m), ...overlayText(m) };
+}
+
+export type DemoText = ReturnType<typeof demoText>;
+
+/** The page's texts and sample rows in the reader's language. */
+export function useDemoContent(): {
+  text: DemoText;
+  features: DemoFeature[];
+  apps: { name: string; color: AppColor; icon: string }[];
+} {
+  const m = useMessages();
+  return useMemo(
+    () => ({
+      text: demoText(m),
+      features: demoFeatures(m),
+      apps: apps.map((app) => ({ ...app, name: m[app.name]() })),
+    }),
+    [m],
+  );
+}
