@@ -35,6 +35,12 @@ jobs:
   # Browser tests on the production build: what `vite build` changes (CSS lowering, chunks) only shows there.
   e2e:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Playwright's own image holds the browsers and their system libraries: no apt step, which could hang for
+    # minutes on the runner. Its tag must be the version of @playwright/test in e2e/package.json (checked below).
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-noble
+      options: --ipc=host
     env:
       TURBO_TELEMETRY_DISABLED: "1"
     steps:
@@ -45,8 +51,15 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Check the image's browsers match @playwright/test
+        shell: bash
+        run: |
+          dirs=$(pnpm --filter @koklo/e2e exec playwright install --dry-run chromium | awk '/Install location:/ { print $3 }')
+          test -n "$dirs"
+          for dir in $dirs; do
+            test -d "$dir" || { echo "::error::$dir is missing: set the container image to the version of @playwright/test."; exit 1; }
+          done
       - run: pnpm build
-      - run: pnpm --filter @koklo/e2e exec playwright install --with-deps chromium
       - run: pnpm --filter @koklo/e2e test:e2e
       - uses: actions/upload-artifact@v4
         if: failure()
