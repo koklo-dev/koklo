@@ -8,18 +8,10 @@ import {
 } from "@koklo/kit";
 
 /**
- * Top-level names of the hand-written routes, served until they are ported to operations (KO-019). A module may not
- * take one of them: its routes would shadow the old ones.
+ * The operations a person may call before she belongs to any organization: the screen asks who is signed in first
+ * (KO-019). They only ever read the caller's own rows.
  */
-export const HAND_WRITTEN_ROUTES = [
-  "me",
-  "settings",
-  "github",
-  "projects",
-  "spec",
-  "sync",
-  "conflicts",
-] as const;
+export const OPERATIONS_WITHOUT_ORGANIZATION: ReadonlySet<string> = new Set(["me.get"]);
 
 /**
  * The permission of the platform's own operations about the caller's own things (their agent tokens, the confirmations
@@ -81,7 +73,7 @@ export function createOperationRegistry(
   const own = platform.map((operation) => register(operation, true));
   const operations = [...fromModules, ...own];
   const owners = new Set(operations.map((entry) => entry.ownerId));
-  const reserved = new Set<string>([...HAND_WRITTEN_ROUTES, ...own.map((entry) => entry.ownerId)]);
+  const reserved = new Set<string>(own.map((entry) => entry.ownerId));
   const clashes = [...new Set(fromModules.map((entry) => entry.ownerId))].filter((id) =>
     reserved.has(id),
   );

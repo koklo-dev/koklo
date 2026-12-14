@@ -1,4 +1,4 @@
-import type { contract } from "@koklo/contract";
+import type { PlatformContract } from "@koklo/contract";
 import type { Database } from "@koklo/db";
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
@@ -92,7 +92,7 @@ describe("development sign-in as a demo person", () => {
       .map((value) => value.split(";")[0])
       .join("; ");
     expect(cookie).toContain("session_token");
-    const client: ContractRouterClient<typeof contract> = createORPCClient(
+    const client: ContractRouterClient<PlatformContract> = createORPCClient(
       new RPCLink({
         url: `${PUBLIC_URL}/rpc`,
         fetch: async (request) => h.app.fetch(request as Request),

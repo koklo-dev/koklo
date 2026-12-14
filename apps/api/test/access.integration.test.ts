@@ -1,4 +1,4 @@
-import type { contract, Role } from "@koklo/contract";
+import type { PlatformContract, Role } from "@koklo/contract";
 import {
   coreActivity,
   coreRoleGrants,
@@ -274,7 +274,7 @@ describe("can (KO-006)", () => {
   });
 });
 
-type Client = ContractRouterClient<typeof contract>;
+type Client = ContractRouterClient<PlatformContract>;
 
 function clientOf(h: Harness, headers: Record<string, string>): Client {
   return createORPCClient(

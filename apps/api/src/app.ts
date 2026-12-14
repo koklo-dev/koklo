@@ -30,12 +30,13 @@ import { mcpDoor } from "./mcp/server.ts";
 import { accessPolicyOf, loadModules } from "./modules.ts";
 import { coreOperations } from "./operations/core.ts";
 import { createOperationInvoker, type OperationMiddleware } from "./operations/invoke.ts";
+import { projectOperations } from "./operations/projects.ts";
 import { createOperationRegistry } from "./operations/registry.ts";
 import { operationsRouter, screenSessionOf } from "./operations/rpc.ts";
+import { temporaryModules } from "./operations/temporary-modules.ts";
 import { operationTracing } from "./operations/tracing.ts";
 import { preferencesResolverOf } from "./preferences.ts";
 import { requestIds } from "./request-id.ts";
-import { router } from "./router.ts";
 
 const HEARTBEAT_MS = 25_000;
 const REPLAY_LIMIT = 1_000;
@@ -77,9 +78,14 @@ function socketAddressOf(env: unknown): string | undefined {
  */
 export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
   const modules = options.modules ?? loadModules();
+  // The temporary modules (KO-019): their permissions go through `can` like any module's.
+  const ported = temporaryModules({ api: deps, authSecret: options.authSecret });
+  const access = createAccess(deps.db, accessPolicyOf([...modules.modules, ...ported]));
   const registry = createOperationRegistry(modules, [
     ...agentOperations,
     ...coreOperations({ db: deps.db, modules: modules.modules }),
+    ...projectOperations({ api: deps, access }),
+    ...ported.flatMap((module) => module.operations),
   ]);
   const translator = createTranslator([kitMessages, ...(options.messages ?? [])]);
   const limits = options.limits ?? readLimits();
@@ -87,7 +93,7 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
   const invoker = createOperationInvoker({
     db: deps.db,
     registry,
-    access: createAccess(deps.db, accessPolicyOf(modules.modules)),
+    access,
     translator,
     middlewares: [
       operationTracing(),
@@ -118,7 +124,6 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
 
 export function createApp(deps: ApiDeps, options: AppOptions): Hono {
   const app = new Hono();
-  const rpc = new RPCHandler(router);
   const operations = operationDoorsOf(deps, options);
 
   app.use(requestIds());
@@ -185,22 +190,16 @@ export function createApp(deps: ApiDeps, options: AppOptions): Hono {
   /** The MCP door (KO-004): every operation as a tool, for a local agent with a personal token. */
   app.all("/mcp", (c) => operations.mcp(c.req.raw));
 
+  /** The screen door (KO-003): one route per operation, `/rpc/<module>/<name>`; nothing else is served there. */
   app.all("/rpc/*", async (c) => {
-    if (operations.serves(c.req.path)) {
-      const actor = await deps.actorOf(c.req.raw);
-      const session = await screenSessionOf(actor, c.req.raw, operations.preferences);
-      const served = await operations.handler.handle(c.req.raw, {
-        prefix: "/rpc",
-        context: { session },
-      });
-      return served.matched ? c.newResponse(served.response.body, served.response) : c.notFound();
-    }
-    // Hand-written routes, served until they are ported to operations (KO-019).
-    const { matched, response } = await rpc.handle(c.req.raw, {
+    if (!operations.serves(c.req.path)) return c.notFound();
+    const actor = await deps.actorOf(c.req.raw);
+    const session = await screenSessionOf(actor, c.req.raw, operations.preferences);
+    const served = await operations.handler.handle(c.req.raw, {
       prefix: "/rpc",
-      context: { deps, actor: await deps.actorOf(c.req.raw), authSecret: options.authSecret },
+      context: { session },
     });
-    return matched ? c.newResponse(response.body, response) : c.notFound();
+    return served.matched ? c.newResponse(served.response.body, served.response) : c.notFound();
   });
 
   /**

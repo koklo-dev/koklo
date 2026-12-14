@@ -2,8 +2,9 @@ import type { Role } from "@koklo/contract";
 import { createAccessControl } from "better-auth/plugins/access";
 
 /**
- * Rôles d'une organisation. Gérer l'organisation, ses membres, ses clés d'IA et GitHub : propriétaire et admin. Les
- * routes de l'API décident avec les listes ci-dessous ; la table du plugin sert à ses contrôles internes (invitations).
+ * The six legacy roles of an organization, as Better Auth's organization plugin knows them: its table serves the
+ * plugin's own checks (invitations). Operations decide with `can` and the scoped grants these roles map to (ADR 0006,
+ * KO-019).
  */
 const statement = {
   organization: ["update", "delete"],
@@ -32,9 +33,6 @@ export const organizationRoles = {
 
 export { ac as organizationAccessControl };
 
-export const MANAGER_ROLES: readonly Role[] = ["owner", "admin"];
-/** Écrivent la spec : le client et le business lisent seulement (le client aura sa vue, à l'état commité). */
-export const SPEC_WRITE_ROLES: readonly Role[] = ["owner", "admin", "dev", "designer"];
 /** Voient toute l'organisation ; le client sera cloisonné à ses projets. */
 export const STAFF_ROLES: readonly Role[] = ["owner", "admin", "dev", "designer", "business"];
 

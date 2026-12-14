@@ -1,6 +1,8 @@
 import { defineModule, defineOperation, KitManifestError, z } from "@koklo/kit";
 import { describe, expect, it } from "vitest";
+import type { ApiDeps } from "../src/deps.ts";
 import { installedModules, loadModules } from "../src/modules.ts";
+import { temporaryModules } from "../src/operations/temporary-modules.ts";
 
 function moduleOf(id: string, operationId: string, requires: string[] = []) {
   return defineModule({
@@ -48,5 +50,17 @@ describe("API startup validates module manifests (KO-002)", () => {
       "tickets.list",
       "versions.list",
     ]);
+  });
+});
+
+describe("the temporary modules (KO-019)", () => {
+  it("pass the Kit's manifest rules, with permissions of their own module", () => {
+    const modules = temporaryModules({ api: {} as ApiDeps, authSecret: "unused" });
+    const validated = loadModules(modules);
+    expect(validated.modules.map((module) => module.id)).toEqual(["functional", "settings"]);
+    for (const operation of validated.operations) {
+      const module = operation.id.slice(0, operation.id.indexOf("."));
+      expect(operation.permission, operation.id).toBe(`${module}.${operation.effect}`);
+    }
   });
 });

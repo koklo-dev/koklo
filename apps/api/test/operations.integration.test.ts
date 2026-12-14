@@ -1,3 +1,4 @@
+import { coreOperationSpecs } from "@koklo/contract";
 import { createOperationsClient, operationErrorOf } from "@koklo/contract/client";
 import {
   coreActivity,
@@ -311,7 +312,7 @@ describe("operations as oRPC routes (KO-003)", () => {
     expect(await client.json()).toMatchObject({ json: ["Salon note"] });
   });
 
-  it("keeps serving the hand-written routes until they are ported (KO-019)", async () => {
+  it("serves who is signed in as an operation, ported from the hand-written routes (KO-019)", async () => {
     await organizations();
     const response = await app().app.request("/rpc/me/get", {
       method: "POST",
@@ -342,7 +343,12 @@ describe("operation registry (KO-003)", () => {
       modules: [me],
       operations: [{ ...example.operations[0], id: "me.hello" }],
     };
-    expect(() => createOperationRegistry(clashing)).toThrow(KitManifestError);
+    // `me` is the core's since KO-019 (`me.get`, ported from the hand-written routes).
+    const meGet = defineOperation({
+      ...coreOperationSpecs.meGet,
+      run: () => Promise.reject(new Error("not called")),
+    });
+    expect(() => createOperationRegistry(clashing, [meGet])).toThrow(KitManifestError);
     const agents = { ...validated, operations: [{ ...example.operations[0], id: "agents.hello" }] };
     expect(() => createOperationRegistry(agents, agentOperations)).toThrow(KitManifestError);
   });
