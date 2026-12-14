@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import * as webMessages from "../generated/paraglide/messages/_index.js";
 import { useLocale, useMessages } from "../lib/i18n.tsx";
 import { demoModules } from "./shell-demo.ts";
+import { useDemoLayers } from "./shell-page-layers.ts";
 import "./shell-page.css";
 
 const theme = () =>
@@ -21,6 +22,7 @@ export function ShellPage() {
     [locale],
   );
   const [windows, setWindows] = useState<WindowsParams>({});
+  const layers = useDemoLayers(m, translate, theme());
   const breadcrumb: Crumb[] = [
     { id: "organization", label: m["web.devShell.crumb.organization"]() },
     { id: "project", label: m["web.devShell.crumb.project"]() },
@@ -35,7 +37,12 @@ export function ShellPage() {
       personId="dev-shell"
       settingsApp="settings"
       breadcrumb={breadcrumb}
-      theme={theme()}
+      theme={layers.theme}
+      onThemeChange={layers.setTheme}
+      notifications={layers.notifications}
+      account={layers.account}
+      search={layers.search}
+      searchScope={m["web.devShell.crumb.project"]()}
     />
   );
 }

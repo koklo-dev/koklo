@@ -1,7 +1,7 @@
 import { LLM_PROVIDERS, type LlmProvider, type Me } from "@koklo/contract";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearch } from "@tanstack/react-router";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { client, orpc } from "../lib/api.ts";
 import { authClient } from "../lib/auth.ts";
 import { useErrorText, useMessages, type WebMessageKey, type WebMessages } from "../lib/i18n.tsx";
@@ -23,15 +23,27 @@ const SECTIONS = {
   ia: "web.settings.section.ai",
   github: "web.settings.section.github",
   compte: "web.settings.section.account",
+  apparence: "web.settings.section.appearance",
+  agents: "web.settings.section.agents",
 } as const satisfies Record<string, WebMessageKey>;
 type Section = keyof typeof SECTIONS;
 
+/** The window's path picks a section: the desktop's right-click opens `/appearance`, the avatar `/agents`. */
+const SECTION_OF_PATH: Readonly<Record<string, Section>> = {
+  "/appearance": "apparence",
+  "/agents": "agents",
+  "/account": "compte",
+};
+
 /** Réglages de l'organisation, façon macOS : une liste de sections à gauche, le détail à droite. */
-export function SettingsApp({ me }: { me: Me }) {
+export function SettingsApp({ me, path = "/" }: { me: Me; path?: string }) {
   const m = useMessages();
   const search = useSearch({ from: "/" });
-  const [section, setSection] = useState<Section>(search.github ? "github" : "ia");
   const organization = me.organizations.find((org) => org.id === me.activeOrganizationId);
+  const client = organization?.role === "client";
+  const initial = SECTION_OF_PATH[path] ?? (search.github ? "github" : client ? "compte" : "ia");
+  const [section, setSection] = useState<Section>(initial);
+  useEffect(() => setSection(initial), [initial]);
   const canManage = organization?.role === "owner" || organization?.role === "admin";
   return (
     <div className="split">
@@ -51,6 +63,18 @@ export function SettingsApp({ me }: { me: Me }) {
         {section === "ia" && <LlmKeys canManage={canManage} />}
         {section === "github" && <Github canManage={canManage} result={search.github} />}
         {section === "compte" && <Account me={me} />}
+        {section === "apparence" && (
+          <Upcoming
+            title={m["web.settings.section.appearance"]()}
+            text={m["web.settings.appearance.soon"]()}
+          />
+        )}
+        {section === "agents" && (
+          <Upcoming
+            title={m["web.settings.section.agents"]()}
+            text={m["web.settings.agents.soon"]()}
+          />
+        )}
       </section>
     </div>
   );
@@ -266,6 +290,16 @@ export function InstallGithubButton({ configured }: { configured: boolean }) {
         {m["web.settings.github.connect"]()}
       </button>
       {error && <p className="callout callout-error">{error}</p>}
+    </>
+  );
+}
+
+/** A section whose ticket has not landed yet: it says what it will be for (ux-rules.md, "No padlocks"). */
+function Upcoming({ title, text }: { title: string; text: string }) {
+  return (
+    <>
+      <h2>{title}</h2>
+      <p className="muted">{text}</p>
     </>
   );
 }

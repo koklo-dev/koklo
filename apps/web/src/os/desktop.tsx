@@ -7,23 +7,35 @@ import { orpc } from "../lib/api.ts";
 import { authClient } from "../lib/auth.ts";
 import { useProjectEvents } from "../lib/events.ts";
 import { useLocale, useMessages, useTranslate } from "../lib/i18n.tsx";
-import { initialsOf } from "../lib/initials.ts";
 import { DesktopContext, type DesktopContextValue } from "./desktop-context.tsx";
 import { SyncIndicator } from "./sync-indicator.tsx";
+import {
+  appearanceKey,
+  parseAppearance,
+  useAccount,
+  useModuleSearch,
+  useNotifications,
+  usePersonSetting,
+} from "./top-bar-services.ts";
 import { accountModules, projectModules, settingsModule } from "./web-modules.ts";
 import NewProjectWindow from "./windows/new-project-window.tsx";
 
 type Project = { id: string; name: string };
 
-function useBreadcrumb(me: Me, projects: Project[] | undefined, projectId: string | undefined) {
-  const m = useMessages();
+function useSwitchOrganization() {
   const navigate = useNavigate({ from: "/" });
   const queryClient = useQueryClient();
-  const switchOrganization = async (organizationId: string) => {
+  return async (organizationId: string) => {
     await authClient.organization.setActive({ organizationId });
     await navigate({ search: {} });
     await queryClient.invalidateQueries();
   };
+}
+
+function useBreadcrumb(me: Me, projects: Project[] | undefined, projectId: string | undefined) {
+  const m = useMessages();
+  const navigate = useNavigate({ from: "/" });
+  const switchOrganization = useSwitchOrganization();
   const organization = me.organizations.find((org) => org.id === me.activeOrganizationId);
   const project = projects?.find((item) => item.id === projectId);
   const crumbs: Crumb[] = [];
@@ -62,26 +74,10 @@ function useBreadcrumb(me: Me, projects: Project[] | undefined, projectId: strin
   return crumbs;
 }
 
-/** The end of the top bar until notifications and the avatar panel arrive (KO-011). */
-function TopBarEnd({ me, projectId }: { me: Me; projectId: string | undefined }) {
+/** The sync state, at the start of the top bar's end island; the bell and the avatar follow (KO-011). */
+function TopBarSync({ projectId }: { projectId: string }) {
   const { openApp } = useShell();
-  const onOpen = openApp;
-  return (
-    <>
-      {projectId ? (
-        <SyncIndicator projectId={projectId} onOpenConflicts={() => onOpen("sync")} />
-      ) : null}
-      <button
-        type="button"
-        className="menubar-avatar"
-        aria-label={me.user.name}
-        title={me.user.name}
-        onClick={() => onOpen("settings")}
-      >
-        {me.user.image ? <img src={me.user.image} alt="" /> : initialsOf(me.user.name)}
-      </button>
-    </>
-  );
+  return <SyncIndicator projectId={projectId} onOpenConflicts={() => openApp("sync")} />;
 }
 
 /** No project yet: the first screen creates one, as before the desktop existed. */
@@ -120,7 +116,15 @@ export function Desktop({ me }: { me: Me }) {
   const navigate = useNavigate({ from: "/" });
   const { data: projects } = useQuery(orpc.projects.list.queryOptions());
   const projectId = search.p ?? projects?.[0]?.id;
-  useProjectEvents(projectId);
+  const notifications = useNotifications();
+  useProjectEvents(projectId, notifications.arrive);
+  const switchOrganization = useSwitchOrganization();
+  const account = useAccount(me, {
+    switchOrganization: (id) => void switchOrganization(id),
+    agentsApp: settingsModule.id,
+  });
+  const [appearance, setAppearance] = usePersonSetting(appearanceKey(me.user.id), parseAppearance);
+  const moduleSearch = useModuleSearch(projectId);
   const organization = me.organizations.find((org) => org.id === me.activeOrganizationId);
   const canManage = organization?.role === "owner" || organization?.role === "admin";
   const { modules, can } = useDesktopModules(projectId, canManage);
@@ -162,8 +166,13 @@ export function Desktop({ me }: { me: Me }) {
         personId={me.user.id}
         settingsApp={settingsModule.id}
         breadcrumb={breadcrumb}
-        topBarEnd={<TopBarEnd me={me} projectId={projectId} />}
-        theme="light"
+        topBarEnd={projectId ? <TopBarSync projectId={projectId} /> : undefined}
+        notifications={notifications}
+        account={account}
+        search={moduleSearch}
+        searchScope={projects?.find((project) => project.id === projectId)?.name}
+        theme={appearance}
+        onThemeChange={setAppearance}
       />
     </DesktopContext.Provider>
   );

@@ -319,7 +319,7 @@ to another.
 
 ### KO-011 · Add search, notifications, banner, right-click and quick actions
 
-**Module** `core/shell` · **Size** M · **Status** To do · **Depends on** KO-010
+**Module** `core/shell` · **Size** M · **Status** In review · **Depends on** KO-010
 
 **Screens**: `FinRecherche`, `FinNotifications`, `FinToast`, `FinMenuBureau`, `FinActionsRapides`,
 `FinActionsRapidesMarie`.

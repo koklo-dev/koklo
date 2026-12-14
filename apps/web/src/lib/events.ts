@@ -1,6 +1,6 @@
 import type { ServerEvent, SyncStatus } from "@koklo/contract";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { orpc } from "./api.ts";
 
 /**
@@ -8,8 +8,14 @@ import { orpc } from "./api.ts";
  * les fenêtres qui affichent ces données se rafraîchissent ensemble. `EventSource` se reconnecte seul et renvoie
  * `Last-Event-ID` : le serveur rejoue ce qui a été manqué.
  */
-export function useProjectEvents(projectId: string | undefined): void {
+export function useProjectEvents(
+  projectId: string | undefined,
+  /** A new notification for the person signed in (KO-011). */
+  onNotification?: (notificationId: string) => void,
+): void {
   const queryClient = useQueryClient();
+  const notified = useRef(onNotification);
+  notified.current = onNotification;
   useEffect(() => {
     if (!projectId) return;
     const source = new EventSource(`/events?projects=${projectId}`);
@@ -44,6 +50,12 @@ export function useProjectEvents(projectId: string | undefined): void {
         queryKey: orpc.conflicts.list.queryKey({ input: { projectId } }),
       });
       void queryClient.invalidateQueries({ queryKey: orpc.spec.list.key() });
+    });
+    source.addEventListener("notification.created", (raw) => {
+      const event = parse(raw as MessageEvent<string>);
+      if (event.type !== "notification.created") return;
+      void queryClient.invalidateQueries({ queryKey: orpc.notifications.key() });
+      notified.current?.(event.notificationId);
     });
     source.addEventListener("reset", () => void queryClient.invalidateQueries());
     return () => source.close();

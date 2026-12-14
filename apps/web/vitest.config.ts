@@ -13,7 +13,7 @@ export default defineConfig({
       reporter: ["text-summary", "json-summary"],
       include: ["src/**/*.{ts,tsx}"],
       exclude: ["src/**/*.test.{ts,tsx}", "src/generated/**"],
-      thresholds: { lines: 14, branches: 3, functions: 20, statements: 13 },
+      thresholds: { lines: 24, branches: 10, functions: 30, statements: 24 },
     },
   },
 });

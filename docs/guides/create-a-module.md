@@ -88,6 +88,31 @@ export const rememberIdea = defineSubscription({
 // koklo.module.ts: subscriptions: [rememberIdea]
 ```
 
+To appear in search ⌘K, declare the module's `search` operation with `defineSearch`. It is optional; the desktop calls
+it only for people who hold its permission, in the spaces they can reach, and shows its results as one group titled
+with the module's app. Titles people typed stay as they are; the line under them is a message of the module:
+
+```ts
+export const searchNotes = defineSearch({
+  module: "notes",
+  permission: "notes.read",
+  async run({ input, ctx }) {
+    const rows = await ctx.db.select(notes, { limit: input.limit });
+    const found = rows.filter((row) => row.text.toLowerCase().includes(input.query.toLowerCase()));
+    return {
+      items: found.map((row) => ({
+        id: row.id,
+        title: row.text,
+        detail: { key: "notes.search.inProject" },
+        app: "notes",
+        path: `/notes/${row.id}`,
+      })),
+    };
+  },
+});
+// koklo.module.ts: operations: [addNote, searchNotes]
+```
+
 ## 3. Declare the tables
 
 Business data lives in plain module tables ([ADR 0004](../adr/0004-modules-and-kit.md)), declared with the Kit in
