@@ -306,6 +306,9 @@ importers:
 
   core/db:
     dependencies:
+      '@koklo/kit':
+        specifier: workspace:*
+        version: link:../kit
       drizzle-orm:
         specifier: 0.45.4
         version: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1)
