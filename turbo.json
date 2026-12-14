@@ -63,6 +63,7 @@
       "contract": {
         "dependencies": {
           "allow": [
+            "kit",
             "config"
           ]
         }

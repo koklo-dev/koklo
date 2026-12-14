@@ -8,15 +8,25 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./operations": {
+      "types": "./dist/operations.d.ts",
+      "default": "./dist/operations.js"
+    },
+    "./client": {
+      "types": "./dist/client.d.ts",
+      "default": "./dist/client.js"
     }
   },
   "scripts": {
     "lint": "biome ci --config-path=../.. .",
     "typecheck": "tsc --noEmit",
     "build": "tsc -p tsconfig.build.json",
-    "test": "echo 'aucun test'"
+    "test": "vitest run"
   },
   "dependencies": {
+    "@koklo/kit": "workspace:*",
+    "@orpc/client": "1.17.3",
     "@orpc/contract": "1.17.3",
     "zod": "4.6.7"
   },
@@ -24,6 +34,7 @@
     "@biomejs/biome": "2.6.6",
     "@koklo/config": "workspace:*",
     "@types/node": "24.19.2",
-    "typescript": "7.0.2"
+    "typescript": "7.0.2",
+    "vitest": "5.1.0"
   }
 }
