@@ -1,7 +1,11 @@
+import { type EventNotice, MODULE_EVENTS_CHANNEL } from "@koklo/events";
 import { EVENTS_CHANNEL, type KokloEvent } from "@koklo/sync";
 import pg from "pg";
 
-type Listener = (event: KokloEvent) => void;
+/** What the SSE stream relays: sync events, and module events (KO-007) as a notice without their payload. */
+export type RelayedEvent = KokloEvent | EventNotice;
+
+type Listener = (event: RelayedEvent) => void;
 
 /**
  * Une seule connexion Postgres en écoute (`LISTEN koklo_events`) pour tout le serveur ; chaque flux SSE s'abonne aux
@@ -21,13 +25,16 @@ export class EventHub {
     const client = new pg.Client({ connectionString: this.#databaseUrl });
     await client.connect();
     client.on("notification", (message) => {
-      if (message.channel !== EVENTS_CHANNEL || !message.payload) return;
-      let event: KokloEvent;
+      const known = message.channel === EVENTS_CHANNEL || message.channel === MODULE_EVENTS_CHANNEL;
+      if (!known || !message.payload) return;
+      let event: RelayedEvent;
       try {
-        event = JSON.parse(message.payload) as KokloEvent;
+        event = JSON.parse(message.payload) as RelayedEvent;
       } catch {
         return;
       }
+      // Streams follow projects: a module event outside any project is not relayed yet.
+      if (event.projectId === null) return;
       for (const listener of this.#listeners.get(event.projectId) ?? []) listener(event);
     });
     client.on("error", () => {
@@ -36,6 +43,7 @@ export class EventHub {
       setTimeout(() => void this.start().catch(() => undefined), 1_000);
     });
     await client.query(`listen ${EVENTS_CHANNEL}`);
+    await client.query(`listen ${MODULE_EVENTS_CHANNEL}`);
     this.#client = client;
   }
 

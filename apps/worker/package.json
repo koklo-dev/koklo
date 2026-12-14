@@ -14,7 +14,9 @@
   "dependencies": {
     "@koklo/db": "workspace:*",
     "@koklo/domain": "workspace:*",
+    "@koklo/events": "workspace:*",
     "@koklo/github": "workspace:*",
+    "@koklo/kit": "workspace:*",
     "@koklo/sync": "workspace:*",
     "drizzle-orm": "0.45.4",
     "kysely": "0.29.9",

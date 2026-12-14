@@ -1,6 +1,5 @@
 import { githubInstallations, projects, specChanges, verifications } from "@koklo/db";
 import { verifyWebhookSignature } from "@koklo/github";
-import type { KokloEvent } from "@koklo/sync";
 import { readSyncStatus } from "@koklo/sync";
 import { RPCHandler } from "@orpc/server/fetch";
 import { and, asc, eq, gt, inArray } from "drizzle-orm";
@@ -8,6 +7,7 @@ import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { z } from "zod";
 import type { ApiDeps } from "./deps.ts";
+import type { RelayedEvent } from "./event-hub.ts";
 import { createStateSigner } from "./github-app.ts";
 import { router } from "./router.ts";
 
@@ -86,6 +86,8 @@ export function createApp(deps: ApiDeps, options: AppOptions): Hono {
   /**
    * Flux temps réel : `GET /events?projects=<id>,<id>`. Un seul flux par onglet, quel que soit le nombre de fenêtres.
    * À la reconnexion, le navigateur renvoie `Last-Event-ID` (numéro de modification) et reçoit ce qu'il a manqué.
+   * Module events (KO-007) arrive as `module.event` notices (ids, no payload) for the followed projects; they are not
+   * replayed: a screen reloads what it shows when it reconnects.
    */
   app.get("/events", async (c) => {
     const actor = await deps.actorOf(c.req.raw);
@@ -110,10 +112,10 @@ export function createApp(deps: ApiDeps, options: AppOptions): Hono {
     const lastEventId = Number.isSafeInteger(Number(lastHeader)) ? Number(lastHeader ?? 0) : 0;
 
     return streamSSE(c, async (stream) => {
-      const buffer: KokloEvent[] = [];
+      const buffer: RelayedEvent[] = [];
       let live = false;
       let sentUpTo = lastEventId;
-      const send = async (event: KokloEvent) => {
+      const send = async (event: RelayedEvent) => {
         if (event.type === "entity.changed") {
           if (event.changeId <= sentUpTo) return;
           sentUpTo = event.changeId;

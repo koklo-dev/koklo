@@ -76,6 +76,27 @@ grants in step: `owner`, `admin` → Owner, Admin on the organization; `dev`, `d
 Product space; `client`, `business` → Client, Viewer in the organization's first Client space. Migration
 `0002_legacy_roles_to_spaces` applies the same mapping to existing members.
 
+### Events and activity log (KO-007, ADR 0004, ADR 0005)
+Drizzle schema `core/db/src/events-schema.ts`; runtime in `core/events` (`@koklo/events`), used by the API (doors)
+and the worker (subscribers).
+
+| Table | Owns |
+|-------|------|
+| `core_events` | A module event (`name` = `module.pastTense`, `payload` checked against the emitter's zod schema), where (`organization_id`, `space_id`, `project_id`), who (`actor_kind`, `user_id`, `actor_id`), `door`, `occurred_at`; `dispatched_at` once the worker queued it for its subscribers |
+| `core_activity` | One entry per write operation: who, `door` (`screen`, `mcp`, `agent`; `null` when the platform acts by itself), what (`operation_id`, `message_key`, `message_params`), when (`occurred_at`) and which project `version` |
+
+- **No rendered sentence** in either table (ADR 0007, KO-024): the log keeps the module's message key and parameters,
+  rendered in the reader's language when read; an event is a name and data.
+- **Same transaction**: `ctx.emit` inserts the event and calls `pg_notify('koklo_module_events', …)` in the
+  transaction of the write; the log entry is written in it too. A rolled back write leaves no event, no notification
+  and no entry. The notification carries ids only (8000-byte limit, no data a screen may not read).
+- **Subscribers** are declared in a module's manifest (`subscriptions`, `defineSubscription`: the declared form of
+  `ctx.on`). The worker moves pending events to one pg-boss queue per subscription (`subscription.<id>`), with a job
+  id derived from the event and the subscription so a second dispatch never runs a subscriber twice. A failing run is
+  retried with backoff, 5 tries in all, then the job is `failed`; other subscribers have their own queues and are
+  never held back.
+- The SSE stream `/events` relays module events of the followed projects as `module.event` notices.
+
 ### Spec entities (TK-40, `core/spec-format`)
 Distinct from the database tables above: these are the files of a project's spec repository,
 validated by `@koklo/schema` (not persisted by `core/db`). Feature `F-nnn` (status

@@ -1,12 +1,17 @@
 import { createDatabase, createPool, runMigrations } from "@koklo/db";
+import { eventCatalogOf, startSubscriptionWorker } from "@koklo/events";
 import { defaultCodecs, SYNC_QUEUE, type SyncJob } from "@koklo/sync";
 import { PgBoss } from "pg-boss";
 import { gitFactoryFromEnv } from "./git-factory.ts";
+import { loadModules } from "./modules.ts";
 import { runSync } from "./run-sync.ts";
+import { jsonLogger, subscriptionContext } from "./subscription-context.ts";
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error("DATABASE_URL manquante");
 
+// Before touching the database: an invalid module manifest must stop the worker with a readable list of issues.
+const modules = loadModules();
 const pool = createPool(databaseUrl);
 const db = createDatabase(pool);
 await runMigrations(db);
@@ -42,7 +47,18 @@ await boss.work<SyncJob>(
 );
 console.log("Worker de synchronisation prêt");
 
+// Module events (KO-007): each subscriber has its own queue, 5 tries, then the delivery is marked failed.
+const subscriptions = await startSubscriptionWorker({
+  db,
+  boss,
+  catalog: eventCatalogOf(modules),
+  contextFor: subscriptionContext,
+  log: jsonLogger,
+  databaseUrl,
+});
+
 const shutdown = async () => {
+  await subscriptions.stop();
   await boss.stop({ graceful: true });
   await pool.end();
   process.exit(0);

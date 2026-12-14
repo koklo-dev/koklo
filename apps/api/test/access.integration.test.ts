@@ -1,5 +1,6 @@
 import type { contract, Role } from "@koklo/contract";
 import {
+  coreActivity,
   coreRoleGrants,
   coreShares,
   coreSpaceModules,
@@ -7,6 +8,7 @@ import {
   type Database,
   projects,
 } from "@koklo/db";
+import { eventCatalogOf } from "@koklo/events";
 import {
   clientSpace,
   createTranslator,
@@ -62,6 +64,7 @@ const idea = defineModule({
         writes.push(input.text);
         return { ok: true };
       },
+      log: () => ({ key: "idea.log.pageUpdated" }),
     }),
   ],
 });
@@ -161,21 +164,27 @@ describe("can (KO-006)", () => {
     if (!operation) throw new Error("operation");
     writes.length = 0;
 
-    const paul = context(person("paul"), site.id);
-    expect(await errorCode(callOperation(access, operation, { text: "x" }, paul, resource))).toBe(
-      "FORBIDDEN",
-    );
+    const runtime = { db, catalog: eventCatalogOf([idea]) };
+    const call = (actor: KitActor, text: string) =>
+      callOperation(
+        access,
+        runtime,
+        { operation, input: { text }, door: "screen", contextFor: () => context(actor, site.id) },
+        resource,
+      );
+    expect(await errorCode(call(person("paul"), "x"))).toBe("FORBIDDEN");
     expect(writes).toEqual([]);
     expect(await access.can(person("paul"), "idea.read", resource)).toBe(true);
     expect(await access.can(person("paul"), "idea.comment", resource)).toBe(false);
     expect(await access.can(person("marie"), "idea.comment", resource)).toBe(true);
     expect(await access.can(person("marie"), "idea.write", resource)).toBe(false);
 
-    const lea = context(person("lea"), site.id);
-    expect(await callOperation(access, operation, { text: "hello" }, lea, resource)).toEqual({
-      ok: true,
-    });
+    expect(await call(person("lea"), "hello")).toEqual({ ok: true });
     expect(writes).toEqual(["hello"]);
+    // The write left its log entry (KO-007); the refused one left none.
+    expect(
+      (await db.select().from(coreActivity)).map((entry) => [entry.userId, entry.messageKey]),
+    ).toEqual([["lea", "idea.log.pageUpdated"]]);
   });
 
   it("shows Marie only the project shared with her space, and nothing else of the Product space", async () => {

@@ -48,10 +48,32 @@ export const addNote = defineOperation({
     await ctx.emit("notes.added", { noteId: note.id });
     return note;
   },
+  // The activity log entry: a message key and its parameters, never a sentence (KO-024).
+  log: ({ output }) => ({ key: "notes.log.added", params: { text: output.text } }),
 });
 ```
 
 The operation is immediately available on screen, over MCP (`notes_add`) and to Koklo. The parity test checks it.
+
+- A `write` or `irreversible` operation must give `log`: the platform writes the entry (who, door, when, version) in
+  the same transaction as the operation. Startup refuses a write without it.
+- `ctx.emit` only publishes events declared in the module's `events`, with a payload that matches their schema. The
+  event is written in the operation's transaction: if the operation fails afterwards, nobody hears of it.
+
+To react to another module's event, declare a subscription; the worker runs it, retries it (5 tries in all) and
+marks it failed without holding back the other subscribers, so `run` must be idempotent:
+
+```ts
+export const rememberIdea = defineSubscription({
+  id: "notes.remember-idea",
+  event: "idea.published",
+  summary: "Adds a note when an idea is published.",
+  async run({ event, ctx }) {
+    // event.payload was checked against the idea module's schema when it was emitted.
+  },
+});
+// koklo.module.ts: subscriptions: [rememberIdea]
+```
 
 ## 3. Build the window
 

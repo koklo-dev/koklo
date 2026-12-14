@@ -214,7 +214,7 @@ without reworking the model; one permission list for people, their agents and ca
 
 ### KO-007 · Emit events and keep the activity log
 
-**Module** `core/platform` · **Size** M · **Status** To do · **Depends on** KO-002
+**Module** `core/platform` · **Size** M · **Status** In review · **Depends on** KO-002
 
 **Screens**: `FinJournal` (shape of entries, built in sprint 11).
 

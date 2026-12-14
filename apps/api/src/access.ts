@@ -7,17 +7,15 @@ import {
   members,
   projects,
 } from "@koklo/db";
+import { type EventRuntime, type OperationCall, performOperation } from "@koklo/events";
 import {
   type AccessPath,
   type AccessPolicy,
   type AnyOperation,
   Forbidden,
   type Actor as KitActor,
-  type OperationContext,
-  type OperationInput,
   type OperationOutput,
   type RoleRef,
-  runOperation,
 } from "@koklo/kit";
 import { and, eq } from "drizzle-orm";
 
@@ -237,15 +235,17 @@ export function createAccess(db: Database, policy: AccessPolicy): Access {
 
 /**
  * Runs an operation the way a door will (KO-003): the permission first, on the resource the call is about, then the
- * Kit's `runOperation`. Nothing runs when the permission is refused.
+ * operation, which for a write commits together with its events and its activity log entry (KO-007). Nothing runs
+ * when the permission is refused.
  */
 export async function callOperation<Op extends AnyOperation>(
   access: Access,
-  operation: Op,
-  input: OperationInput<Op>,
-  ctx: OperationContext,
+  runtime: EventRuntime,
+  call: OperationCall<Op>,
   resource: AccessResource,
 ): Promise<OperationOutput<Op>> {
-  await access.authorize(ctx.actor, operation.permission, resource);
-  return runOperation(operation, input, ctx);
+  // The actor does not depend on the executor: the context is only built here to read it.
+  const { actor } = call.contextFor(runtime.db);
+  await access.authorize(actor, call.operation.permission, resource);
+  return performOperation(runtime, call);
 }

@@ -32,6 +32,9 @@ importers:
       '@koklo/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@koklo/events':
+        specifier: workspace:*
+        version: link:../../core/events
       '@koklo/github':
         specifier: workspace:*
         version: link:../../connectors/github
@@ -184,9 +187,15 @@ importers:
       '@koklo/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@koklo/events':
+        specifier: workspace:*
+        version: link:../../core/events
       '@koklo/github':
         specifier: workspace:*
         version: link:../../connectors/github
+      '@koklo/kit':
+        specifier: workspace:*
+        version: link:../../core/kit
       '@koklo/sync':
         specifier: workspace:*
         version: link:../../core/sync
@@ -310,6 +319,43 @@ importers:
       drizzle-kit:
         specifier: 0.31.11
         version: 0.31.11
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: 5.1.0
+        version: 5.1.0(@opentelemetry/api@1.10.0)(@types/node@24.19.2)(@vitest/coverage-v8@5.1.0)(jsdom@31.3.0(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+
+  core/events:
+    dependencies:
+      '@koklo/db':
+        specifier: workspace:*
+        version: link:../db
+      '@koklo/kit':
+        specifier: workspace:*
+        version: link:../kit
+      drizzle-orm:
+        specifier: 0.45.4
+        version: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1)
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
+      pg-boss:
+        specifier: 12.41.0
+        version: 12.41.0(@opentelemetry/api@1.10.0)
+    devDependencies:
+      '@biomejs/biome':
+        specifier: 2.6.6
+        version: 2.6.6
+      '@koklo/config':
+        specifier: workspace:*
+        version: link:../config
+      '@types/node':
+        specifier: 24.19.2
+        version: 24.19.2
+      '@types/pg':
+        specifier: 8.23.1
+        version: 8.23.1
       typescript:
         specifier: 7.0.2
         version: 7.0.2

@@ -50,6 +50,15 @@
           ]
         }
       },
+      "events": {
+        "dependencies": {
+          "allow": [
+            "kit",
+            "db",
+            "config"
+          ]
+        }
+      },
       "contract": {
         "dependencies": {
           "allow": [
