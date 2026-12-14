@@ -3,7 +3,7 @@ import { eventCatalogOf, startSubscriptionWorker } from "@koklo/events";
 import { defaultCodecs, SYNC_QUEUE, type SyncJob } from "@koklo/sync";
 import { PgBoss } from "pg-boss";
 import { gitFactoryFromEnv } from "./git-factory.ts";
-import { loadModules } from "./modules.ts";
+import { installedModules, loadModules } from "./modules.ts";
 import { runSync } from "./run-sync.ts";
 import { jsonLogger, subscriptionContext } from "./subscription-context.ts";
 
@@ -14,7 +14,7 @@ if (!databaseUrl) throw new Error("DATABASE_URL manquante");
 const modules = loadModules();
 const pool = createPool(databaseUrl);
 const db = createDatabase(pool);
-await runMigrations(db);
+await runMigrations(db, installedModules);
 const codecs = defaultCodecs();
 const gitFor = gitFactoryFromEnv();
 

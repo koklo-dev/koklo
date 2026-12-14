@@ -1,4 +1,4 @@
-import type { Executor } from "@koklo/db";
+import { createKitDatabase, type Executor } from "@koklo/db";
 import {
   createTranslator,
   type EmittedEvent,
@@ -23,15 +23,16 @@ export const jsonLogger: KitLogger = {
 };
 
 /**
- * A subscriber's context: the platform (`system`) acting in the event's organization, space and project. The ports
- * a subscriber cannot use yet arrive with their tickets: the scoped database (KO-008), `ctx.call` (KO-003), files,
- * vault and email. `emit` is replaced by `@koklo/events`.
+ * A subscriber's context: the platform (`system`) acting in the event's organization, space and project. Its
+ * `ctx.db` reaches every space of the event's organization (KO-008). The ports a subscriber cannot use yet arrive with
+ * their tickets: `ctx.call` (KO-003), files, vault and email. `emit` is replaced by `@koklo/events`.
  */
-export function subscriptionContext(_db: Executor, event: EmittedEvent): OperationContext {
-  const kitDb: OperationContext["db"] = {
-    transaction: unavailable("db.transaction"),
-    unscoped: () => kitDb,
-  };
+export function subscriptionContext(db: Executor, event: EmittedEvent): OperationContext {
+  const kitDb = createKitDatabase(db, {
+    organizationId: event.organizationId,
+    spaceId: event.spaceId,
+    spaces: "organization",
+  });
   return {
     actor: { kind: "system" },
     organizationId: event.organizationId,

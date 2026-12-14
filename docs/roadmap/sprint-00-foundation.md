@@ -237,7 +237,7 @@ without reworking the model; one permission list for people, their agents and ca
 
 ### KO-008 · Give modules their tables and migrations
 
-**Module** `core/kit`, `core/db` · **Size** M · **Status** To do · **Depends on** KO-002, KO-006
+**Module** `core/kit`, `core/db` · **Size** M · **Status** In review · **Depends on** KO-002, KO-006
 
 **Screens**: none.
 

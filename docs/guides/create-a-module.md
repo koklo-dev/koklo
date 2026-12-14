@@ -20,7 +20,7 @@ modules/notes/
 │  ├─ domain/             pure rules, no database or network
 │  ├─ operations/         one operation per file: add-note.ts
 │  ├─ entities/           spec entity kinds (if the module has any)
-│  ├─ db/                 notes_* tables and migrations
+│  ├─ db/                 notes_* tables (tables.ts) and migrations/
 │  ├─ jobs/               background jobs
 │  ├─ agent/              Koklo's instructions for this module (in English)
 │  ├─ ui/app/             the window
@@ -44,7 +44,7 @@ export const addNote = defineOperation({
   output: Note,
   effect: "write",
   async run({ input, ctx }) {
-    const note = await ctx.db.insert(notes).values({ projectId: input.projectId, text: input.text }).returning();
+    const note = await ctx.db.insert(notesItems, { projectId: input.projectId, text: input.text });
     await ctx.emit("notes.added", { noteId: note.id });
     return note;
   },
@@ -75,7 +75,74 @@ export const rememberIdea = defineSubscription({
 // koklo.module.ts: subscriptions: [rememberIdea]
 ```
 
-## 3. Build the window
+## 3. Declare the tables
+
+Business data lives in plain module tables ([ADR 0004](../adr/0004-modules-and-kit.md)), declared with the Kit in
+`src/db/tables.ts`:
+
+```ts
+import { date, defineTable, integer, person, text, uuid } from "@koklo/kit";
+
+export const notesItems = defineTable(
+  "notes_items",
+  {
+    projectId: uuid(),
+    text: text(),
+    pinnedOn: date().optional(),
+    votes: integer().default(0),
+    authorId: person(), // a person column: export and erasure must handle it (KO-027)
+  },
+  { indexes: [{ columns: ["projectId", "createdAt"] }] },
+);
+
+// Data shared by the whole organization, with no space: declare it as such.
+export const notesTags = defineTable("notes_tags", { name: text() }, { scope: "organization" });
+```
+
+- The name starts with the module id (`notes_`, `google_analytics_` for `google-analytics`), snake_case, plural:
+  startup refuses any other name. Columns are camelCase in code and snake_case in the database.
+- `defineTable` adds `id` (uuid), `organization_id`, `space_id` (unless `scope: "organization"`), `created_at` and
+  `updated_at`. Columns are `not null` unless `.optional()`; `.default(value)`, `.unique()`, `.person()` and
+  `.references(() => otherTable)` complete them. Column types: `text`, `integer`, `boolean`, `timestamp` (an instant),
+  `date` (a calendar date), `uuid`, `json<T>()` and `person()` (a user id).
+- List the tables and the migrations folder in the manifest:
+  `tables: [notesItems, notesTags], migrations: new URL("./src/db/migrations/", import.meta.url)`.
+
+**Migrations.** `pnpm db:generate add-tags` writes the next migration of every module whose tables changed, in
+`modules/<id>/src/db/migrations` (SQL, drizzle snapshot and journal, like drizzle-kit). Review the SQL and commit it.
+`pnpm db:migrate` (and the API and worker at startup) applies the core's migrations first, then each module's, a
+module after the modules it `requires`; each module records what it applied in its own table
+(`drizzle.__drizzle_migrations_<module>`). The migration test fails when a module's tables changed without a new
+migration, or when a migrated table misses `organization_id` or, for space data, `space_id`.
+
+**Queries.** `ctx.db` is scoped: it only sees the current organization, and in it the spaces the person can access
+plus the rows shared with those spaces (a `core_shares` row whose `resource_kind` is the table name and
+`resource_id` the row id). Writes reach only the person's own spaces; an insert lands in the current space unless it
+names another accessible one.
+
+```ts
+const pinned = await ctx.db.select(notesItems, {
+  where: { projectId: input.projectId, pinnedOn: null }, // equality, an array for "one of", null for "is null"
+  orderBy: [{ column: "createdAt", direction: "desc" }],
+  limit: 20,
+});
+const note = await ctx.db.get(notesItems, input.noteId); // undefined when it is out of reach
+if (!note) throw new NotFound();
+await ctx.db.update(notesItems, { id: input.noteId }, { votes: note.votes + 1 });
+await ctx.db.delete(notesItems, { id: input.noteId });
+```
+
+A query that must cross organizations or spaces calls `ctx.db.unscoped()` explicitly; every such call is flagged in
+review.
+
+**Why the Kit does not expose Drizzle.** A module imports only `@koklo/kit`, and the Kit's server entry depends on
+zod alone (purity test): modules must not be tied to a query builder, and their data access must stay scoped by
+construction. So the Kit describes tables with its own column builders and a small query port (`KitDatabase`), and
+`@koklo/db` materialises those declarations as Drizzle tables, generates migrations with drizzle-kit, and implements
+the scoped `ctx.db`. When a module needs a query this port cannot express, the port grows in the Kit rather than
+handing out Drizzle.
+
+## 4. Build the window
 
 - Use the components from `@koklo/ui` (table, pagination, search, empty states) and follow the
   [interface rules](ux-rules.md).
@@ -102,7 +169,7 @@ defineApp({
 A route's file exports its screen as `default`; it receives `AppWindowProps` (`path`, `params`, `navigate`) and can
 call `useShell()` to open another app's window. The `sidebar` entries become the floating left bar of the window.
 
-## 4. Write the texts
+## 5. Write the texts
 
 Koklo speaks French and English from v0.1.0, in the person's language ([ADR 0007](../adr/0007-languages-and-time-zones.md)).
 No text is written in code: each one is a message in the module's catalogs, compiled by
@@ -166,7 +233,7 @@ key and its parameters, never the rendered sentence (KO-024). Kit errors carry a
 **Adding a language** is one more `src/messages/<locale>.json` per package and the locale in each
 `project.inlang/settings.json` and in `LOCALES` (`core/kit/src/i18n.ts`); the parity test lists every missing key.
 
-## 5. Check
+## 6. Check
 
 ```bash
 pnpm build && pnpm typecheck && pnpm lint && pnpm test

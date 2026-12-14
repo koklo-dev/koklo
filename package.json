@@ -15,7 +15,8 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test --concurrency=2",
     "boundaries": "turbo boundaries",
-    "db:migrate": "pnpm --filter @koklo/db migrate"
+    "db:migrate": "pnpm --filter @koklo/api migrate",
+    "db:generate": "pnpm --filter @koklo/api db:generate"
   },
   "devDependencies": {
     "@commitlint/cli": "21.3.0",

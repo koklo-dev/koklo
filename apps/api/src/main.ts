@@ -8,7 +8,7 @@ import { consoleMailer, createAuth, disabledMailer } from "./auth.ts";
 import { readConfig } from "./config.ts";
 import { EventHub } from "./event-hub.ts";
 import { githubAccess } from "./github-app.ts";
-import { loadModules } from "./modules.ts";
+import { installedModules, loadModules } from "./modules.ts";
 import { sessionActorOf } from "./session.ts";
 
 const config = readConfig();
@@ -16,7 +16,8 @@ const config = readConfig();
 loadModules();
 const pool = createPool(config.databaseUrl);
 const db = createDatabase(pool);
-await runMigrations(db);
+// The core first, then every installed module, in dependency order (KO-008).
+await runMigrations(db, installedModules);
 
 const boss = new PgBoss(config.databaseUrl);
 await boss.start();

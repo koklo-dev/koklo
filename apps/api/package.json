@@ -9,7 +9,9 @@
     "typecheck": "tsc --noEmit",
     "dev": "node --watch src/main.ts",
     "start": "node src/main.ts",
-    "test": "vitest run --coverage"
+    "test": "vitest run --coverage",
+    "migrate": "node src/migrate-cli.ts",
+    "db:generate": "node src/generate-cli.ts"
   },
   "dependencies": {
     "@hono/node-server": "1.19.18",

@@ -8,6 +8,7 @@ import {
   users,
 } from "@koklo/db";
 import { createTokenCipher } from "@koklo/github";
+import type { AnyModule } from "@koklo/kit";
 import { defaultCodecs } from "@koklo/sync";
 import { sql } from "drizzle-orm";
 import pg from "pg";
@@ -35,14 +36,16 @@ async function ensureDatabase() {
   await admin.end();
 }
 
-export async function freshDatabase(): Promise<{ db: Database; pool: pg.Pool }> {
+export async function freshDatabase(
+  modules: readonly AnyModule[] = [],
+): Promise<{ db: Database; pool: pg.Pool }> {
   await ensureDatabase();
   const pool = createPool(TEST_URL);
   const db = createDatabase(pool);
   await db.execute(sql`drop schema if exists public cascade`);
   await db.execute(sql`drop schema if exists drizzle cascade`);
   await db.execute(sql`create schema public`);
-  await runMigrations(db);
+  await runMigrations(db, modules);
   return { db, pool };
 }
 
