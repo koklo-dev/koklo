@@ -45,7 +45,7 @@ export type {
   OperationContext,
   StoredObject,
 } from "./context.ts";
-export { DOORS } from "./context.ts";
+export { authorMessage, DOORS } from "./context.ts";
 export type { KitErrorCode, KitErrorOptions, MessageParams } from "./errors.ts";
 export {
   Conflict,

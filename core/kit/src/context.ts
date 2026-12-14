@@ -28,6 +28,19 @@ export interface MessageRef {
 }
 
 /**
+ * Who did something, as the activity log shows it (ADR 0005): "Léa", or "Léa, through their agent" when an agent acted
+ * for her (a local agent over MCP, or the Koklo agent), or Koklo itself for a subscription or a job.
+ */
+export function authorMessage(actor: Actor, door: Door | null, personName: string): MessageRef {
+  if (actor.kind === "system") return { key: "kit.actor.platform" };
+  const throughAgent = actor.kind === "agent" || door === "mcp" || door === "agent";
+  return {
+    key: throughAgent ? "kit.actor.throughAgent" : "kit.actor.person",
+    params: { person: personName },
+  };
+}
+
+/**
  * Access to the module tables (`defineTable`), filtered by organization and by the spaces the actor can access (KO-008):
  * reads see the rows of those spaces and the rows shared with them (`core_shares`, `resource_kind` = the table
  * name); writes reach only the rows of those spaces, and an insert lands in the current space unless it names another

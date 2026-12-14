@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import {
+  authorMessage,
   bindMessages,
   Conflict,
   createTranslator,
@@ -102,5 +103,22 @@ describe("bound messages", () => {
     expectTypeOf(en["kit.error.notFound"]).toBeCallableWith();
     // @ts-expect-error: a key that is not in the catalog
     expect(en["kit.error.unknown"]).toBeUndefined();
+  });
+});
+
+describe("activity authors (ADR 0005)", () => {
+  const t = createTranslator([kitMessages]).forLocale("en");
+  const lea = { kind: "person", userId: "lea" } as const;
+
+  it("names the person, and says when their agent acted for them", () => {
+    expect(t(authorMessage(lea, "screen", "Léa"))).toBe("Léa");
+    expect(t(authorMessage({ kind: "agent", userId: "lea", agentId: "t1" }, "mcp", "Léa"))).toBe(
+      "Léa, through their agent",
+    );
+    expect(t(authorMessage(lea, "agent", "Léa"))).toBe("Léa, through their agent");
+    expect(createTranslator([kitMessages]).forLocale("fr")(authorMessage(lea, "mcp", "Léa"))).toBe(
+      "Léa, via son agent",
+    );
+    expect(t(authorMessage({ kind: "system" }, null, ""))).toBe("Koklo");
   });
 });
