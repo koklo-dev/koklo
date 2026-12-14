@@ -349,3 +349,58 @@ describe("connectors", () => {
     ]);
   });
 });
+
+describe("availableWhen (KO-012)", () => {
+  const load = () => Promise.resolve({});
+  const appOf = (id: string) =>
+    defineApp({
+      id,
+      title: `${id}.app.title`,
+      icon: "apps",
+      permission: `${id}.read`,
+      routes: [{ path: "/", load }],
+      sidebar: [],
+    });
+  const idea = moduleOf("idea", {
+    apps: [appOf("idea")],
+    events: { "idea.published": z.object({ projectId: z.uuid() }) },
+  });
+  const step = {
+    event: "idea.published",
+    need: "tickets.comingUp.need",
+    stage: "tickets.comingUp.stage",
+    unlockedBy: "idea",
+    action: "tickets.comingUp.action",
+  };
+
+  it("accepts a module that waits for a declared event and points to an installed app", () => {
+    const tickets = moduleOf("tickets", {
+      apps: [appOf("tickets")],
+      availableWhen: { purpose: "tickets.comingUp.purpose", after: [step] },
+    });
+    expect(manifestIssues([idea, tickets])).toEqual([]);
+  });
+
+  it("refuses an event nobody declares and an app nobody has", () => {
+    const tickets = moduleOf("tickets", {
+      availableWhen: {
+        purpose: "tickets.comingUp.purpose",
+        after: [{ ...step, event: "idea.framed", unlockedBy: "ideas" }],
+      },
+    });
+    expect(manifestIssues([idea, tickets])).toEqual([
+      "Module tickets is available after idea.framed, which no installed module declares.",
+      "Module tickets points to app ideas to unlock it, which no installed module has.",
+    ]);
+  });
+
+  it("refuses an empty list of steps and a missing text", () => {
+    const tickets = moduleOf("tickets", {
+      availableWhen: untyped({ purpose: "", after: [] }),
+    });
+    expect(manifestIssues([tickets])).toEqual([
+      "Module tickets: availableWhen.purpose: must not be empty",
+      "Module tickets: availableWhen.after: must list at least one step",
+    ]);
+  });
+});

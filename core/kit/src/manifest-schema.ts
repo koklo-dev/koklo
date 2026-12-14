@@ -77,6 +77,21 @@ const widget = z.object({
   load: fn,
 });
 
+const availableWhen = z.strictObject({
+  purpose: text,
+  after: z
+    .array(
+      z.strictObject({
+        event: z.string(),
+        need: text,
+        stage: text,
+        unlockedBy: text,
+        action: text,
+      }),
+    )
+    .min(1, { error: "must list at least one step" }),
+});
+
 const job = z.object({
   kind: made("job", "defineJob"),
   id: z.string(),
@@ -132,6 +147,7 @@ export const moduleShape = z.strictObject({
   jobs: z.array(job).optional(),
   events: z.record(z.string(), zodSchema).optional(),
   subscriptions: z.array(subscription).optional(),
+  availableWhen: availableWhen.optional(),
   requires: names.optional(),
   seed: seed.optional(),
 });

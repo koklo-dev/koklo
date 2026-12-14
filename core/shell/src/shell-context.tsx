@@ -1,7 +1,7 @@
-import type { Translate } from "@koklo/kit";
+import type { AvailabilityStep, Translate } from "@koklo/kit";
 import { createContext, useContext } from "react";
 import type { ShellMessages } from "./i18n.ts";
-import type { DesktopCatalog } from "./state/desktop-catalog.ts";
+import type { DesktopApp, DesktopCatalog } from "./state/desktop-catalog.ts";
 
 /** What apps, widgets and top bar slots can ask of the desktop. */
 export interface ShellApi {
@@ -26,6 +26,8 @@ export interface ShellInternals extends ShellApi {
   readonly layer: HTMLElement | null;
   /** The app of Settings (fixed at the end of the dock), opened by ⌘, and the quick actions. */
   readonly settingsApp: string | undefined;
+  /** The step an app still waits for (it opens on its coming-up screen), `undefined` once it is available. */
+  comingUp(entry: DesktopApp): AvailabilityStep | undefined;
 }
 
 export const ShellContext = createContext<ShellInternals | null>(null);

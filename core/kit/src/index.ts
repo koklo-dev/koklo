@@ -99,6 +99,8 @@ export { defineJob } from "./job.ts";
 export { kitMessages } from "./messages.ts";
 export type {
   AnyModule,
+  AvailabilityStep,
+  AvailableWhen,
   EntityKindRef,
   KitModule,
   ModuleDefinition,

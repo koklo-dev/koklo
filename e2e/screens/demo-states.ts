@@ -68,6 +68,15 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
       await page.mouse.move(2, size.height / 2, { steps: 4 });
     },
   },
+  /** A project whose idea is not published yet: Acceptance opens on its coming-up screen (KO-012). */
+  "acceptance-coming-up": {
+    path: "/dev/shell?stage=idee",
+    steps: async (page) => {
+      await dock(page).getByRole("button", { name: "Recette", exact: true }).click();
+      await page.getByRole("button", { name: "Ouvrir l’Idée", exact: true }).waitFor();
+      await parkPointer(page);
+    },
+  },
   "search-annul": {
     path: "/dev/shell",
     steps: async (page) => {

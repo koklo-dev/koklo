@@ -16,6 +16,8 @@
   "shell.window.minimize": "Minimize to the dock",
   "shell.window.close": "Close",
   "shell.window.kokloBeside": "Put Koklo alongside",
+  "shell.comingUp.home": "Home",
+  "shell.comingUp.browse": "You can look around the app: it will fill up as the project goes.",
   "shell.fullScreen.hint": "Move the pointer to an edge to bring your bars back.",
   "shell.fullScreen.gotIt": "Got it",
   "shell.koklo.soon": "Koklo is coming to this desktop soon.",
