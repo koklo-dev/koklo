@@ -673,7 +673,7 @@ organization's AI budget. The hosted offer has to hold the load from the start.
 
 ### KO-027 · Let every module export and erase a person's data
 
-**Module** `core/kit`, `core/platform` · **Size** M · **Status** To do · **Depends on** KO-002, KO-008
+**Module** `core/kit`, `core/platform` · **Size** M · **Status** In review · **Depends on** KO-002, KO-008
 
 **Screens**: none in sprint 0. "Vos données" (`FinMarieReglages`) and the organization export come with Settings in
 sprint 12.

@@ -89,6 +89,7 @@ describe("koklo new module notes (KO-015)", () => {
         "project.inlang/settings.json",
         "src/domain/title.ts",
         "src/operations/check-title.ts",
+        "src/privacy.ts",
         "src/ui/app/notes-screen.tsx",
         "src/ui/widgets/notes-widget.tsx",
         "src/messages/fr.json",
@@ -110,7 +111,7 @@ describe("koklo new module notes (KO-015)", () => {
     const messages = run(dir, "paraglide-js", ["compile", "--outdir", outdir, "--silent"]);
     expect(messages).toEqual({ status: 0, output: "" });
     const tests = run(dir, "vitest", ["run", "--coverage"]);
-    expect(tests.output).toMatch(/Tests\s+9 passed/);
+    expect(tests.output).toMatch(/Tests\s+10 passed/);
     expect(tests.status).toBe(0);
     expect(run(dir, "tsc", ["--noEmit"])).toEqual({ status: 0, output: "" });
     const lint = run(dir, "biome", ["ci", `--config-path=${REPO_ROOT}`, "."]);
