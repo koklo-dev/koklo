@@ -29,6 +29,13 @@
       "when": 1797257254324,
       "tag": "0003_project_space_required",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797258067323,
+      "tag": "0004_events_and_activity",
+      "breakpoints": true
     }
   ]
 }
