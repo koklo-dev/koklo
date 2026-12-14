@@ -90,6 +90,21 @@ Each module adds its demo rows and its own states (`idea-published`…) with `de
 - **AI keys**: one per provider and per organization, encrypted with `KOKLO_ENCRYPTION_KEY`, never sent back to the
   screen (only the last four characters).
 
+### Local agents (MCP)
+
+Every operation is also an MCP tool (`tickets.move` → `tickets_move`, [ADR 0005](docs/adr/0005-one-operation-three-doors.md)),
+served on `/mcp` (streamable HTTP) with a personal agent token: `Authorization: Bearer koklo_pat_…`. A token acts
+with its person's permissions, never more, optionally in one space only; it is shown once when created
+(`agents.createToken`; the Agents app arrives in sprint 9) and can be revoked at any time. An irreversible action
+asked by an agent waits for its person's approval in Koklo, then runs on the agent's next identical call.
+
+For an agent that speaks stdio, `koklo mcp` (`apps/cli`) serves the same tools and relays to the API:
+
+```json
+{ "mcpServers": { "koklo": { "command": "node", "args": ["<repo>/apps/cli/src/main.ts", "mcp"],
+  "env": { "KOKLO_URL": "http://localhost:4000", "KOKLO_TOKEN": "koklo_pat_…" } } } }
+```
+
 ## Layout
 
 The repository follows a core, modules and connectors layout ([ADR 0004](docs/adr/0004-modules-and-kit.md)); the
@@ -98,8 +113,9 @@ only `@koklo/kit`, `@koklo/ui` and `@koklo/shell`, a connector only `@koklo/kit`
 
 | Folder | Role |
 | --- | --- |
-| `apps/api` | Hono API: oRPC contract, Better Auth, SSE stream `/events`, GitHub installation and webhook |
+| `apps/api` | Hono API: operations on `/rpc` and `/mcp`, Better Auth, SSE stream `/events`, GitHub installation and webhook |
 | `apps/worker` | pg-boss worker: sync with GitHub or a local git repository |
+| `apps/cli` | `koklo` command line: `koklo mcp` serves the MCP tools over stdio for a local agent |
 | `apps/web` | Vite, React, TanStack Router and Query screen: the Koklo OS desktop |
 | `core/sync` | the heart: database write, batched commit, import, merge, conflicts |
 | `core/db` | Drizzle schema and migrations |

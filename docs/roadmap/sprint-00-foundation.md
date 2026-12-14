@@ -131,7 +131,7 @@ Languages, formats and time zones follow [ADR 0007](../adr/0007-languages-and-ti
 
 ### KO-004 · Open the MCP server on the same operations
 
-**Module** `core/platform`, `apps/api`, `apps/cli` · **Size** L · **Status** To do · **Depends on** KO-003
+**Module** `core/platform`, `apps/api`, `apps/cli` · **Size** L · **Status** In review · **Depends on** KO-003
 
 **Screens**: none here; the "Connect an agent" screen comes in sprint 9 (`FinAgentsBrancher`).
 
