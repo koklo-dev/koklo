@@ -24,6 +24,13 @@ export const users = pgTable("users", {
   email: text("email").notNull().unique(),
   emailVerified: boolean("email_verified").notNull().default(false),
   image: text("image"),
+  /**
+   * Language and region (ADR 0007, KO-022): BCP 47 (`fr-FR`), IANA time zone and an optional format region (`FR`).
+   * Null until the person confirms them at onboarding (KO-110): detected values are never saved silently.
+   */
+  locale: text("locale"),
+  formatRegion: text("format_region"),
+  timeZone: text("time_zone"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -88,6 +95,9 @@ export const organizations = pgTable("organizations", {
   logo: text("logo"),
   createdAt: createdAt(),
   metadata: text("metadata"),
+  /** Defaults for its people who have not chosen (ADR 0007), copied from its creator's confirmed values. */
+  defaultLocale: text("default_locale"),
+  defaultTimeZone: text("default_time_zone"),
 });
 
 export const members = pgTable(
