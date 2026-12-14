@@ -33,4 +33,12 @@ export { LLM_MODES, type LlmMode, llmModeOf } from "./mode/llm-mode.ts";
 export * from "./proposals/index.ts";
 export * from "./qualification/index.ts";
 export * from "./router/index.ts";
+export {
+  type ExecuteOperationTool,
+  type LlmToolSet,
+  type OperationToolCall,
+  type OperationToolDescriptor,
+  type OperationToolInputSchema,
+  operationToolsOf,
+} from "./sdk/operation-tools.ts";
 export { createSdkProvider, SdkLlmProvider, type SdkProviderOptions } from "./sdk/sdk-provider.ts";
