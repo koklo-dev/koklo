@@ -190,6 +190,7 @@ function TopBarEnd({ state, props }: { state: ShellState; props: ShellProps }) {
         <NotificationBell
           notifications={props.notifications}
           doNotDisturb={props.account?.doNotDisturb ?? false}
+          doNotDisturbUntil={props.account?.doNotDisturbUntil}
           open={panel === "notifications"}
           onOpenChange={toggle("notifications")}
         />

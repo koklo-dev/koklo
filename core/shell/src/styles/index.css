@@ -1071,6 +1071,12 @@ button.ko-shell-crumb:hover {
   padding: 4px 4px 14px;
 }
 
+/* Name and detail sit flush, as on the boards. */
+.ko-shell-quick__identity,
+.ko-shell-quick__text {
+  gap: 0;
+}
+
 .ko-shell-quick__name {
   font-size: var(--ko-text-body);
   font-weight: var(--ko-weight-semibold);
@@ -1104,7 +1110,6 @@ button.ko-shell-crumb:hover {
   border-radius: 12px;
   background: transparent;
   color: var(--ko-text);
-  font: inherit;
   text-align: start;
 }
 
@@ -1135,13 +1140,13 @@ button.ko-shell-crumb:hover {
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  inline-size: 30px;
-  block-size: 30px;
+  inline-size: 32px;
+  block-size: 32px;
   border-radius: 9px;
-  background: var(--ko-ink);
-  color: var(--ko-on-ink);
+  background: var(--ko-shell-org, #16141f);
+  color: #ffffff;
   font-size: var(--ko-text-small);
-  font-weight: var(--ko-weight-semibold);
+  font-weight: 700;
 }
 
 .ko-shell-quick__check {

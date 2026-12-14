@@ -40,3 +40,9 @@ export function formatWhen(iso: string, format: Formatter, now: Date = new Date(
     ...(day.slice(0, 4) === today.slice(0, 4) ? {} : { year: "numeric" }),
   });
 }
+
+/** An hour of the day as people say it: "18 h" on the hour, "18:30" otherwise, in the reader's time zone. */
+export function formatHour(iso: string, format: Formatter): string {
+  const onTheHour = Number(format.time(iso, { minute: "numeric" })) === 0;
+  return onTheHour ? format.time(iso, { hour: "numeric" }) : format.time(iso);
+}

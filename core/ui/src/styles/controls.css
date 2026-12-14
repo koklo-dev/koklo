@@ -262,6 +262,7 @@
   background: transparent;
   color: var(--ko-text);
   font: inherit;
+  line-height: normal;
   text-align: start;
   cursor: pointer;
 }

@@ -152,12 +152,11 @@ export function useDemoLayers(m: WebMessages, t: Translate, initialTheme: Appear
   const account: ShellAccount = client
     ? {
         name: "Marie Lefèvre",
-        detail: m["web.account.detail"]({
-          role: m["web.role.client"](),
-          organization: "Salon Lumière",
-        }),
+        detail: m["web.devShell.account.marie"](),
         kind: "client",
+        tone: "teal",
         doNotDisturb: quiet,
+        doNotDisturbUntil: at(0, 18, 0),
         onDoNotDisturbChange: setQuiet,
         onSignOut: () => undefined,
       }
@@ -168,12 +167,25 @@ export function useDemoLayers(m: WebMessages, t: Translate, initialTheme: Appear
           organization: "Atelier Lumière",
         }),
         kind: "team",
+        tone: "amber",
         organizations: [
-          { id: "atelier", name: "Atelier Lumière", detail: m["web.role.owner"](), current: true },
-          { id: "nord", name: "Studio Nord", detail: m["web.role.dev"](), current: false },
+          {
+            id: "atelier",
+            name: "Atelier Lumière",
+            detail: m["web.devShell.account.atelier"](),
+            current: true,
+          },
+          {
+            id: "nord",
+            name: "Studio Nord",
+            detail: m["web.devShell.account.nord"](),
+            color: "#0e7490",
+            current: false,
+          },
         ],
         onOrganization: () => undefined,
         doNotDisturb: quiet,
+        doNotDisturbUntil: at(0, 18, 0),
         onDoNotDisturbChange: setQuiet,
         agents: { app: "agents" },
         onSignOut: () => undefined,

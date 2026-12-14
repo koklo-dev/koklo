@@ -1,5 +1,6 @@
 import type { WidgetSize } from "@koklo/kit";
 import type { ReactNode } from "react";
+import type { AvatarTone } from "./state/people.ts";
 
 /** Props of the component a module's route loads (`export default`), rendered inside its window. */
 export interface AppWindowProps {
@@ -84,6 +85,8 @@ export interface ShellOrganization {
   readonly name: string;
   /** "Propriétaire", "Invitée comme développeuse". */
   readonly detail?: string;
+  /** The colour of its logo, `#rrggbb`; near black when left out. */
+  readonly color?: string;
   readonly current: boolean;
 }
 
@@ -98,6 +101,10 @@ export interface ShellAccount {
   readonly organizations?: readonly ShellOrganization[];
   onOrganization?(id: string): void;
   readonly doNotDisturb: boolean;
+  /** When Do not disturb ends, ISO date: "Jusqu'à 18 h" in the quick actions and the bell's panel. */
+  readonly doNotDisturbUntil?: string | null;
+  /** The avatar's colour; one picked from the name when left out. */
+  readonly tone?: AvatarTone;
   onDoNotDisturbChange(on: boolean): void;
   /** Where My agents opens (team only): an app, and a path inside its window. */
   readonly agents?: { readonly app: string; readonly path?: string };

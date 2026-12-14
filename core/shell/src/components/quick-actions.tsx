@@ -1,8 +1,8 @@
-import { Icon, Popover, Segmented, Switch } from "@koklo/ui";
-import type { ReactNode } from "react";
+import { Icon, Popover, Segmented, Switch, useFormat } from "@koklo/ui";
+import type { CSSProperties, ReactNode } from "react";
 import { useIslandAnchor } from "../hooks/use-island-anchor.ts";
 import { useShellInternals } from "../shell-context.tsx";
-import { avatarToneOf, initialsOf } from "../state/people.ts";
+import { avatarToneOf, formatHour, initialsOf } from "../state/people.ts";
 import type { ShellAccount } from "../types.ts";
 
 export type Appearance = "light" | "dark";
@@ -13,7 +13,7 @@ function Avatar({ account, size }: { account: ShellAccount; size: "sm" | "lg" })
       aria-hidden="true"
       className="ko-shell-avatar"
       data-size={size}
-      data-tone={avatarToneOf(account.name)}
+      data-tone={account.tone ?? avatarToneOf(account.name)}
     >
       {account.image ? <img src={account.image} alt="" /> : initialsOf(account.name)}
     </span>
@@ -80,6 +80,7 @@ export function QuickActions({
 }: QuickActionsProps) {
   const { m, layer, openApp, settingsApp } = useShellInternals();
   const { trigger, anchor } = useIslandAnchor();
+  const format = useFormat();
   const team = account.kind === "team";
   const run = (action: () => void) => () => {
     onOpenChange(false);
@@ -132,7 +133,13 @@ export function QuickActions({
           <span className="ko-shell-quick__text">
             <span className="ko-shell-quick__label">{m["shell.account.dnd"]()}</span>
             <span className="ko-shell-quick__hint">
-              {account.doNotDisturb ? m["shell.account.dndOn"]() : m["shell.account.dndOff"]()}
+              {!account.doNotDisturb
+                ? m["shell.account.dndOff"]()
+                : account.doNotDisturbUntil
+                  ? m["shell.account.dndUntil"]({
+                      time: formatHour(account.doNotDisturbUntil, format),
+                    })
+                  : m["shell.account.dndOn"]()}
             </span>
           </span>
         </Switch>
@@ -162,7 +169,15 @@ export function QuickActions({
                 if (!organization.current) account.onOrganization?.(organization.id);
               })}
             >
-              <span aria-hidden="true" className="ko-shell-quick__org">
+              <span
+                aria-hidden="true"
+                className="ko-shell-quick__org"
+                style={
+                  organization.color
+                    ? ({ "--ko-shell-org": organization.color } as CSSProperties)
+                    : undefined
+                }
+              >
                 {initialsOf(organization.name).slice(0, 1)}
               </span>
               <span className="ko-shell-quick__text">

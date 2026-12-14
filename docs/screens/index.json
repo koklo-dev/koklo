@@ -944,9 +944,7 @@
           "y": 68,
           "width": 340,
           "height": 537,
-          "status": "drift",
-          "ticket": "follow-up",
-          "reason": "the panel starts at x 1070 and y 62 where the board has 1080 and 68, and its rows are taller (Réglages 10 px lower)"
+          "status": "compared"
         }
       ]
     },
@@ -979,9 +977,7 @@
           "y": 68,
           "width": 340,
           "height": 300,
-          "status": "drift",
-          "ticket": "follow-up",
-          "reason": "same offset as FinActionsRapides (x 1070, y 62 instead of 1080, 68)"
+          "status": "compared"
         }
       ]
     },

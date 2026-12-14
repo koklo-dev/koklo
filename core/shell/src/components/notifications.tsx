@@ -2,7 +2,7 @@ import { Button, cx, Icon, Popover, useFormat } from "@koklo/ui";
 import { useEffect } from "react";
 import { useIslandAnchor } from "../hooks/use-island-anchor.ts";
 import { useShellInternals } from "../shell-context.tsx";
-import { formatWhen } from "../state/people.ts";
+import { formatHour, formatWhen } from "../state/people.ts";
 import type { ShellNotification, ShellNotifications } from "../types.ts";
 import { KokloTile, ModuleTile } from "./module-tile.tsx";
 
@@ -49,6 +49,7 @@ function NotificationRow({ item, onOpen }: { item: ShellNotification; onOpen(): 
 export interface NotificationBellProps {
   notifications: ShellNotifications;
   doNotDisturb: boolean;
+  doNotDisturbUntil?: string | null;
   open: boolean;
   onOpenChange(open: boolean): void;
 }
@@ -57,10 +58,12 @@ export interface NotificationBellProps {
 export function NotificationBell({
   notifications,
   doNotDisturb,
+  doNotDisturbUntil,
   open,
   onOpenChange,
 }: NotificationBellProps) {
   const { m, layer, openApp } = useShellInternals();
+  const format = useFormat();
   const { trigger, anchor } = useIslandAnchor();
   const { items, unread } = notifications;
   const openItem = (item: ShellNotification) => {
@@ -107,7 +110,11 @@ export function NotificationBell({
       {doNotDisturb ? (
         <div className="ko-shell-notes__quiet">
           <Icon name="do_not_disturb_on" size={18} className="ko-shell-notes__quiet-icon" />
-          <span>{m["shell.notifications.quiet"]()}</span>
+          <span>
+            {doNotDisturbUntil
+              ? m["shell.notifications.quietUntil"]({ time: formatHour(doNotDisturbUntil, format) })
+              : m["shell.notifications.quiet"]()}
+          </span>
         </div>
       ) : null}
       {items.length === 0 ? (
