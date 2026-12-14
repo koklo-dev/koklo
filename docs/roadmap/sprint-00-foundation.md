@@ -576,7 +576,7 @@ write).
 
 ### KO-023 · Show dates, numbers and amounts in the person's locale and time zone
 
-**Module** `core/ui`, `core/kit` · **Size** M · **Status** To do · **Depends on** KO-022
+**Module** `core/ui`, `core/kit` · **Size** M · **Status** In review · **Depends on** KO-022
 
 **Screens**: `FinRegles` (dates in tables and the log), `FinJournal`, `FinNotifications`.
 

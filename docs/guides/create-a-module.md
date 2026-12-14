@@ -277,6 +277,27 @@ key and its parameters, never the rendered sentence (KO-024). Kit errors carry a
 the agent sends (`Accept-Language`, `koklo-time-zone`), else `en` and `UTC` (ADR 0007, KO-022). An agent acting for a
 person gets that person's values.
 
+**Dates, numbers and amounts** (KO-023) are written in the reader's locale and time zone, never the runtime's:
+`ctx.format` on the server, `useFormat()` and `<DateTime>`, `<RelativeTime>` (exact date in its tooltip), `<Money>`,
+`<Duration>` from `@koklo/ui` on the screen. Both are `@koklo/kit/format`, thin cached wrappers over `Intl`.
+
+```ts
+ctx.format.dateTime(row.createdAt);                     // "3 mars 2026 à 14:00", "Mar 3, 2026, 8:00 AM"
+ctx.format.calendarDate(sprint.endsOn);                 // "17 février 2026", the same day for every reader
+ctx.format.money({ amount: row.totalAmount, currency: row.totalCurrency }); // "1 234,50 €"
+ctx.format.relative(row.updatedAt);                     // "il y a 5 minutes"
+```
+
+- An instant is a `timestamp()`. A calendar date (a deadline, a sprint day) is a `date()` plus the time zone it
+  belongs to, never a midnight timestamp; `@koklo/kit/time` (Temporal, through `temporal-polyfill`) converts it:
+  `endOfCalendarDate("2026-02-17", "Africa/Lome")`, `nextWallClockTime(now, ctx.timeZone, { hour: 8 })`.
+- Money is `...money("total")` in `defineTable`: `totalAmount`, an integer in the currency's minor units, and
+  `totalCurrency`, its ISO 4217 code. Operations validate it with `moneySchema`.
+- The lint (`core/config/biome-plugins/no-local-time.grit`) refuses `toLocaleString()`, `toLocaleDateString()`,
+  `toLocaleTimeString()`, local `Date` getters and setters (`getHours()`, `setDate()`…), `setUTC*()`,
+  `getTimezoneOffset()` and `new Date(year, month, …)`. Durations between two instants (`b.getTime() - a.getTime()`)
+  stay allowed: they do not depend on a time zone.
+
 **Adding a language** is one more `src/messages/<locale>.json` per package and the locale in each
 `project.inlang/settings.json` and in `LOCALES` (`core/kit/src/i18n.ts`); the parity test lists every missing key.
 
