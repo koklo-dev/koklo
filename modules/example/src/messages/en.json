@@ -1,0 +1,4 @@
+{
+  "example.hello.greeting": "Hello {name}!",
+  "example.log.waved": "{name} waved"
+}
