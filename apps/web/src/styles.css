@@ -325,30 +325,3 @@ a {
 .settings-row + .settings-row {
   border-block-start: 1px solid var(--line);
 }
-
-/* The person's avatar at the end of the top bar (FinBureau*): initials on amber, or their picture. */
-.menubar-avatar {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  inline-size: 30px;
-  block-size: 30px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  overflow: hidden;
-  background: var(--ko-app-yellow-to);
-  color: #16141f;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.menubar-avatar img {
-  inline-size: 100%;
-  block-size: 100%;
-  object-fit: cover;
-}
-.menubar-avatar:focus-visible {
-  outline: 2px solid var(--ko-ring);
-  outline-offset: 2px;
-}

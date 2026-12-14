@@ -10,6 +10,12 @@ describe("avatar (KO-011)", () => {
     expect(initialsOf("")).toBe("");
   });
 
+  it("splits on any character that is not a letter or a digit", () => {
+    expect(initialsOf("josias-koffi")).toBe("JK");
+    expect(initialsOf("élodie")).toBe("É");
+    expect(initialsOf(" - ")).toBe("");
+  });
+
   it("gives the same tone to the same name", () => {
     expect(avatarToneOf("Awa Diallo")).toBe(avatarToneOf("Awa Diallo"));
     expect(AVATAR_TONES).toContain(avatarToneOf("Marie Lefèvre"));
