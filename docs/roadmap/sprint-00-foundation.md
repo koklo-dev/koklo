@@ -104,7 +104,7 @@ Languages, formats and time zones follow [ADR 0007](../adr/0007-languages-and-ti
 
 ### KO-003 · Mount operations as oRPC routes, with permissions and organization
 
-**Module** `core/platform`, `apps/api` · **Size** L · **Status** To do · **Depends on** KO-002, KO-006
+**Module** `core/platform`, `apps/api` · **Size** L · **Status** In review · **Depends on** KO-002, KO-006
 
 **Screens**: none.
 

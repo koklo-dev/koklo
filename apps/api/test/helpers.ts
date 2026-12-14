@@ -8,7 +8,7 @@ import {
   users,
 } from "@koklo/db";
 import { createTokenCipher } from "@koklo/github";
-import type { AnyModule } from "@koklo/kit";
+import type { AnyModule, MessageCatalog, ValidatedModules } from "@koklo/kit";
 import { defaultCodecs } from "@koklo/sync";
 import { sql } from "drizzle-orm";
 import pg from "pg";
@@ -19,6 +19,7 @@ import type { Actor, ApiDeps } from "../src/deps.ts";
 import { createDevLinks, devSignIn } from "../src/dev-sign-in.ts";
 import type { EventHub } from "../src/event-hub.ts";
 import type { GithubAccess } from "../src/github-app.ts";
+import type { OperationMiddleware } from "../src/operations/invoke.ts";
 import { sessionActorOf } from "../src/session.ts";
 
 /** Base propre aux tests de l'API (les tests de synchronisation ont la leur : turbo les lance en parallèle). */
@@ -99,6 +100,9 @@ export function harness(
     withCipher?: boolean;
     /** Serves `/api/dev/sign-in/<person>`, as `pnpm dev` does (KO-016). */
     devSignIn?: boolean;
+    modules?: ValidatedModules;
+    messages?: readonly MessageCatalog[];
+    middlewares?: readonly OperationMiddleware[];
   } = {},
 ): Harness {
   const mail: Harness["mail"] = [];
@@ -137,6 +141,9 @@ export function harness(
     publicUrl: PUBLIC_URL,
     loginMethods: { github: false, magicLink: true },
     ...(devLinks ? { devSignIn: devSignIn(auth, db, devLinks) } : {}),
+    ...(options.modules ? { modules: options.modules } : {}),
+    ...(options.messages ? { messages: options.messages } : {}),
+    ...(options.middlewares ? { middlewares: options.middlewares } : {}),
   });
   return { app, mail, synced };
 }

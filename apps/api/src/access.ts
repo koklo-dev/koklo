@@ -41,7 +41,7 @@ interface Facts {
 }
 
 /** Where a resource sits: its space (none for the organization itself) and its project. */
-interface Location {
+export interface ResourceLocation {
   readonly organizationId: string;
   readonly spaceId: string | null;
   readonly projectId: string | null;
@@ -49,6 +49,8 @@ interface Location {
 
 export interface Access {
   can(actor: KitActor, permission: string, resource: AccessResource): Promise<boolean>;
+  /** Where a resource sits (its organization, space and project); undefined when it does not exist. */
+  whereIs(resource: AccessResource): Promise<ResourceLocation | undefined>;
   /** Throws `Forbidden` when `can` says no. */
   authorize(actor: KitActor, permission: string, resource: AccessResource): Promise<void>;
   /** The projects of the organization the actor may read (`project.read`). */
@@ -117,7 +119,11 @@ function spaceRole(space: SpaceFacts, role: string): RoleRef {
 }
 
 /** Roles held on the organization, on the resource's space or on the project itself. */
-function directPaths(facts: Facts, at: Location, home: SpaceFacts | undefined): AccessPath[] {
+function directPaths(
+  facts: Facts,
+  at: ResourceLocation,
+  home: SpaceFacts | undefined,
+): AccessPath[] {
   return facts.grants.flatMap((grant): AccessPath[] => {
     if (grant.scope === "organization") {
       const role: RoleRef = { scope: "organization", role: grant.role };
@@ -133,7 +139,11 @@ function directPaths(facts: Facts, at: Location, home: SpaceFacts | undefined): 
 }
 
 /** Roles held on the spaces a project is shared with. */
-function sharedPaths(facts: Facts, at: Location, home: SpaceFacts | undefined): AccessPath[] {
+function sharedPaths(
+  facts: Facts,
+  at: ResourceLocation,
+  home: SpaceFacts | undefined,
+): AccessPath[] {
   if (home === undefined || at.projectId === null) return [];
   return (facts.projectShares.get(at.projectId) ?? []).flatMap((target) => {
     const shared = facts.spaces.get(target);
@@ -147,13 +157,13 @@ function sharedPaths(facts: Facts, at: Location, home: SpaceFacts | undefined): 
 }
 
 /** Every role the actor holds that reaches the location, with the modules enabled where it applies. */
-function pathsTo(facts: Facts, at: Location): AccessPath[] {
+function pathsTo(facts: Facts, at: ResourceLocation): AccessPath[] {
   const home = at.spaceId === null ? undefined : facts.spaces.get(at.spaceId);
   return [...directPaths(facts, at, home), ...sharedPaths(facts, at, home)];
 }
 
 /** The platform itself (jobs) acts with every organization role, still limited to enabled modules. */
-function systemPaths(policy: AccessPolicy, facts: Facts, at: Location): AccessPath[] {
+function systemPaths(policy: AccessPolicy, facts: Facts, at: ResourceLocation): AccessPath[] {
   const enabledModules =
     at.spaceId === null ? null : (facts.spaces.get(at.spaceId)?.modules ?? new Set());
   return policy.organizationRoles.map((role) => ({
@@ -162,7 +172,10 @@ function systemPaths(policy: AccessPolicy, facts: Facts, at: Location): AccessPa
   }));
 }
 
-async function locate(db: Database, resource: AccessResource): Promise<Location | undefined> {
+async function locate(
+  db: Database,
+  resource: AccessResource,
+): Promise<ResourceLocation | undefined> {
   if (resource.type === "organization") {
     return { organizationId: resource.id, spaceId: null, projectId: null };
   }
@@ -188,16 +201,19 @@ export function createAccess(db: Database, policy: AccessPolicy): Access {
     actor.kind === "system"
       ? { grants: [], spaces: await loadSpaces(db, organizationId), projectShares: new Map() }
       : loadFacts(db, organizationId, actor.userId);
-  const allows = (actor: KitActor, facts: Facts, permission: string, at: Location) =>
+  const allows = (actor: KitActor, facts: Facts, permission: string, at: ResourceLocation) =>
     policy.allows(
       permission,
       actor.kind === "system" ? systemPaths(policy, facts, at) : pathsTo(facts, at),
     );
 
   const access: Access = {
+    async whereIs(resource) {
+      if (resource.type !== "organization" && !isUuid(resource.id)) return undefined;
+      return locate(db, resource);
+    },
     async can(actor, permission, resource) {
-      if (resource.type !== "organization" && !isUuid(resource.id)) return false;
-      const at = await locate(db, resource);
+      const at = await access.whereIs(resource);
       if (!at) return false;
       return allows(actor, await factsOf(actor, at.organizationId), permission, at);
     },

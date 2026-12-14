@@ -1,14 +1,25 @@
 import { githubInstallations, projects, specChanges, verifications } from "@koklo/db";
 import { verifyWebhookSignature } from "@koklo/github";
+import {
+  createTranslator,
+  kitMessages,
+  type MessageCatalog,
+  type ValidatedModules,
+} from "@koklo/kit";
 import { readSyncStatus } from "@koklo/sync";
 import { RPCHandler } from "@orpc/server/fetch";
 import { and, asc, eq, gt, inArray } from "drizzle-orm";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { z } from "zod";
+import { createAccess } from "./access.ts";
 import type { ApiDeps } from "./deps.ts";
 import type { RelayedEvent } from "./event-hub.ts";
 import { createStateSigner } from "./github-app.ts";
+import { accessPolicyOf, loadModules } from "./modules.ts";
+import { createOperationInvoker, type OperationMiddleware } from "./operations/invoke.ts";
+import { createOperationRegistry } from "./operations/registry.ts";
+import { operationsRouter, screenSessionOf } from "./operations/rpc.ts";
 import { router } from "./router.ts";
 
 const HEARTBEAT_MS = 25_000;
@@ -26,11 +37,35 @@ export type AppOptions = {
    * `/api/dev/sign-in/<person>` does not exist.
    */
   readonly devSignIn?: (person: string) => Promise<string | undefined>;
+  /** The modules whose operations are served (KO-003); defaults to every installed module. */
+  readonly modules?: ValidatedModules;
+  /** The modules' message catalogs, for `ctx.t`; the Kit's own always comes first. */
+  readonly messages?: readonly MessageCatalog[];
+  /** Wrap every operation call, on every door: traces (KO-017), rate limits (KO-026). */
+  readonly middlewares?: readonly OperationMiddleware[];
 };
+
+/** The screen door of the operations: `/rpc/<module>/<name>`, generated from the enabled modules. */
+function operationsHandler(deps: ApiDeps, options: AppOptions) {
+  const modules = options.modules ?? loadModules();
+  const registry = createOperationRegistry(modules);
+  const invoker = createOperationInvoker({
+    db: deps.db,
+    registry,
+    access: createAccess(deps.db, accessPolicyOf(modules.modules)),
+    translator: createTranslator([kitMessages, ...(options.messages ?? [])]),
+    middlewares: options.middlewares ?? [],
+  });
+  const handler = new RPCHandler(operationsRouter(registry, invoker));
+  /** True when the path names a module with operations, e.g. `/rpc/example/hello`. */
+  const serves = (path: string) => registry.owners.has(path.split("/")[2] ?? "");
+  return { handler, serves };
+}
 
 export function createApp(deps: ApiDeps, options: AppOptions): Hono {
   const app = new Hono();
   const rpc = new RPCHandler(router);
+  const operations = operationsHandler(deps, options);
 
   app.get("/health", (c) => c.json({ ok: true }));
 
@@ -90,6 +125,15 @@ export function createApp(deps: ApiDeps, options: AppOptions): Hono {
   });
 
   app.all("/rpc/*", async (c) => {
+    if (operations.serves(c.req.path)) {
+      const session = screenSessionOf(await deps.actorOf(c.req.raw), c.req.raw);
+      const served = await operations.handler.handle(c.req.raw, {
+        prefix: "/rpc",
+        context: { session },
+      });
+      return served.matched ? c.newResponse(served.response.body, served.response) : c.notFound();
+    }
+    // Hand-written routes, served until they are ported to operations (KO-019).
     const { matched, response } = await rpc.handle(c.req.raw, {
       prefix: "/rpc",
       context: { deps, actor: await deps.actorOf(c.req.raw), authSecret: options.authSecret },

@@ -53,7 +53,20 @@ export const addNote = defineOperation({
 });
 ```
 
-The operation is immediately available on screen, over MCP (`notes_add`) and to Koklo. The parity test checks it.
+The operation is immediately available on screen (route `/rpc/notes/add`), over MCP (`notes_add`) and to Koklo. The
+parity test checks it. Before `run`, every door checks the same things: a session, an active organization, the
+project (`projectId` in the input) or space (`spaceId`) the call is about, which must be visible to the person
+(otherwise `NOT_FOUND`), then the operation's permission there (otherwise `FORBIDDEN`). The screen calls it with the
+client typed from the manifest, and translates the error's message key:
+
+```ts
+import { createOperationsClient, operationErrorOf } from "@koklo/contract/client";
+
+const client = createOperationsClient<[typeof notes]>(link);
+await client.notes.add({ projectId, text }); // typed from addNote's input and output schemas
+```
+
+`modules/example` is the smallest complete module (one read, one write) to copy from.
 
 - A `write` or `irreversible` operation must give `log`: the platform writes the entry (who, door, when, version) in
   the same transaction as the operation. Startup refuses a write without it.

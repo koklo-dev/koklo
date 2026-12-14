@@ -75,6 +75,9 @@ importers:
       '@koklo/config':
         specifier: workspace:*
         version: link:../../core/config
+      '@koklo/example':
+        specifier: workspace:*
+        version: link:../../modules/example
       '@orpc/client':
         specifier: 1.17.3
         version: 1.17.3(@opentelemetry/api@1.10.0)
@@ -457,6 +460,12 @@ importers:
 
   core/platform:
     dependencies:
+      '@koklo/kit':
+        specifier: workspace:*
+        version: link:../kit
+      '@orpc/client':
+        specifier: 1.17.3
+        version: 1.17.3(@opentelemetry/api@1.10.0)
       '@orpc/contract':
         specifier: 1.17.3
         version: 1.17.3(@opentelemetry/api@1.10.0)
@@ -476,6 +485,9 @@ importers:
       typescript:
         specifier: 7.0.2
         version: 7.0.2
+      vitest:
+        specifier: 5.1.0
+        version: 5.1.0(@opentelemetry/api@1.10.0)(@types/node@24.19.2)(@vitest/coverage-v8@5.1.0)(jsdom@31.3.0(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   core/shell:
     dependencies:
@@ -687,6 +699,37 @@ importers:
       typescript:
         specifier: 7.0.2
         version: 7.0.2
+
+  modules/example:
+    dependencies:
+      '@koklo/kit':
+        specifier: workspace:*
+        version: link:../../core/kit
+    devDependencies:
+      '@biomejs/biome':
+        specifier: 2.6.6
+        version: 2.6.6
+      '@inlang/paraglide-js':
+        specifier: 3.5.1
+        version: 3.5.1(typescript@7.0.2)(vite@8.4.2(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+      '@inlang/plugin-icu1':
+        specifier: 1.3.12
+        version: 1.3.12
+      '@koklo/config':
+        specifier: workspace:*
+        version: link:../../core/config
+      '@types/node':
+        specifier: 24.19.2
+        version: 24.19.2
+      '@vitest/coverage-v8':
+        specifier: 5.1.0
+        version: 5.1.0(vitest@5.1.0)
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: 5.1.0
+        version: 5.1.0(@opentelemetry/api@1.10.0)(@types/node@24.19.2)(@vitest/coverage-v8@5.1.0)(jsdom@31.3.0(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/domain:
     devDependencies:
