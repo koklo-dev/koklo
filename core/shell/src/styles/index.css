@@ -41,7 +41,6 @@
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-  font-size: 20px;
   font-weight: 700;
   color: var(--ko-on-koklo);
   background: linear-gradient(180deg, #7c65f0, var(--ko-koklo));
@@ -112,12 +111,14 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  inline-size: 32px;
-  block-size: 32px;
+  /* 28 px with 4 px before it, as on the boards (FinBarres, FinBureau*). */
+  inline-size: 28px;
+  block-size: 28px;
+  margin-inline-start: 4px;
   padding: 0;
   border: 0;
-  border-radius: 16px;
-  font-size: 17px;
+  border-radius: 14px;
+  font-size: 16px;
   font-weight: 700;
   background: var(--ko-koklo);
   color: var(--ko-on-koklo);
