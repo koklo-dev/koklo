@@ -606,7 +606,7 @@ write).
 
 ### KO-024 · Store messages, not sentences, in the log, notifications and emails
 
-**Module** `core/platform` · **Size** S · **Status** To do · **Depends on** KO-007, KO-011, KO-013
+**Module** `core/platform` · **Size** S · **Status** In review · **Depends on** KO-007, KO-011, KO-013
 
 **Why**: Moussa reads the log in English and Awa in French; a sentence frozen in the writer's language at writing time
 cannot be shown to both.

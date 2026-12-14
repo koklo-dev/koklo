@@ -49,7 +49,7 @@ export const addNote = defineOperation({
     return note;
   },
   // The activity log entry: a message key and its parameters, never a sentence (KO-024).
-  log: ({ output }) => ({ key: "notes.log.added", params: { text: output.text } }),
+  log: ({ output }) => message("notes.log.added", { text: output.text }),
 });
 ```
 
@@ -269,7 +269,20 @@ const m = bindMessages(messages, locale); // the locale comes from the shell
 
 **In an operation, a job or an email**, `ctx.t` translates in the actor's language (`ctx.locale`), with every
 loaded catalog: `ctx.t("notes.list.empty")`. What is stored to be read later (activity log, notifications) keeps the
-key and its parameters, never the rendered sentence (KO-024). Kit errors carry a message key (`new Conflict({ key:
+key and its parameters, never the rendered sentence (KO-024): build it with `messagesOf`, which checks the key and
+its parameters against the compiled catalog at build time, and keep names and titles typed by people as parameters:
+
+```ts
+// src/messages.ts
+export const message = messagesOf(notesMessages);
+// in an operation: a missing or misspelled parameter fails `tsc`
+log: ({ output }) => message("notes.log.added", { text: output.text }),
+```
+
+The log and the bell are rendered when read, in the reader's language (`activity.list`, `notifications.list` give
+the rendered `text` next to the stored message, for MCP and agents). A key whose module was removed since renders
+as "Action in {module}", never an error. Emails are rendered when sent, in the recipient's language and time zone.
+Kit errors carry a message key (`new Conflict({ key:
 "notes.sheet.editedMeanwhile" })`) that the reader's screen translates.
 
 `ctx.locale` and `ctx.timeZone` (IANA, e.g. `Africa/Lome`) are the actor's, on every door: the person's own settings
