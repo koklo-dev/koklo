@@ -12,6 +12,7 @@ import { EventHub } from "./event-hub.ts";
 import { githubAccess } from "./github-app.ts";
 import { logger } from "./logger.ts";
 import { installedModules, loadModules } from "./modules.ts";
+import { PRIVACY_QUEUE, prepareRequest } from "./privacy/jobs.ts";
 import { sessionActorOf } from "./session.ts";
 import { startTelemetry } from "./telemetry.ts";
 
@@ -34,7 +35,7 @@ export async function startApi(start: StartOptions = {}): Promise<void> {
     throw new Error("KOKLO_LLM=fake is served by the development stack only (pnpm dev).");
   }
   // Before touching the database: an invalid module manifest must stop the API with a readable list of issues.
-  loadModules();
+  const modules = loadModules();
   const pool = createPool(config.databaseUrl);
   const db = createDatabase(pool);
   // The core first, then every installed module, in dependency order (KO-008).
@@ -43,6 +44,10 @@ export async function startApi(start: StartOptions = {}): Promise<void> {
   const boss = new PgBoss(config.databaseUrl);
   await boss.start();
   await boss.createQueue(SYNC_QUEUE, { policy: "stately" }).catch(() => undefined);
+  // GDPR requests (KO-027): a request waits for its operation's commit, so a run that does not see it yet retries.
+  await boss
+    .createQueue(PRIVACY_QUEUE, { retryLimit: 8, retryDelay: 5, retryBackoff: true })
+    .catch(() => undefined);
 
   const hub = new EventHub(config.databaseUrl);
   await hub.start();
@@ -51,6 +56,14 @@ export async function startApi(start: StartOptions = {}): Promise<void> {
   const mailer = config.appEnv === "development" ? consoleMailer() : disabledMailer;
   const devLinks = config.devSignIn ? createDevLinks() : undefined;
   const auth = createAuth(config, db, mailer, devLinks);
+  // The privacy jobs run here, next to the mailer and the installed modules' privacy handlers.
+  await boss.work<{ requestId: string }>(PRIVACY_QUEUE, async ([job]) => {
+    if (!job) return;
+    await prepareRequest(
+      { db, modules: modules.modules, mailer, publicUrl: config.publicUrl },
+      job.data.requestId,
+    );
+  });
   const github = config.githubApp ? githubAccess(config.githubApp) : undefined;
   if (config.githubApp && !github) {
     console.warn(
@@ -69,6 +82,11 @@ export async function startApi(start: StartOptions = {}): Promise<void> {
       gitMode: config.gitMode,
       github,
       ...(start.llm ? { llm: start.llm } : {}),
+      privacyQueue: {
+        send: async ({ requestId }) => {
+          await boss.send(PRIVACY_QUEUE, { requestId });
+        },
+      },
       requestSync: async (projectId, options) => {
         const id = await boss.send(
           SYNC_QUEUE,

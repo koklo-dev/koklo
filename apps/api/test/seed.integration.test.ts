@@ -19,6 +19,7 @@ import {
   defineTable,
   integer,
   person,
+  tablePrivacy,
   text,
 } from "@koklo/kit";
 import { asc, sql } from "drizzle-orm";
@@ -57,6 +58,7 @@ const fixture = defineModule({
   operations: [],
   tables: [fixtureSprints, fixtureLabels],
   migrations: new URL("../../../core/db/test/fixtures/fixture/migrations/", import.meta.url),
+  privacy: tablePrivacy([fixtureSprints]),
   seed: defineSeed({
     async run({ db, world }) {
       await db.insert(fixtureSprints, {

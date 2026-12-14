@@ -36,6 +36,8 @@ import { operationsRouter, screenSessionOf } from "./operations/rpc.ts";
 import { temporaryModules } from "./operations/temporary-modules.ts";
 import { operationTracing } from "./operations/tracing.ts";
 import { preferencesResolverOf } from "./preferences.ts";
+import { downloadableArchive } from "./privacy/jobs.ts";
+import { privacyOperations } from "./privacy/operations.ts";
 import { requestIds } from "./request-id.ts";
 
 const HEARTBEAT_MS = 25_000;
@@ -85,6 +87,7 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
     ...agentOperations,
     ...coreOperations({ db: deps.db, modules: modules.modules }),
     ...projectOperations({ api: deps, access }),
+    ...privacyOperations({ access, queue: deps.privacyQueue }),
     ...ported.flatMap((module) => module.operations),
   ]);
   const translator = createTranslator([kitMessages, ...(options.messages ?? [])]);
@@ -185,6 +188,23 @@ export function createApp(deps: ApiDeps, options: AppOptions): Hono {
         },
       });
     return back("ok");
+  });
+
+  /**
+   * The archive of a GDPR export (KO-027), from the link sent by email: for its recipient, signed in, with the link's
+   * token, until it expires. Anything else is not found.
+   */
+  app.get("/api/privacy/exports/:id", async (c) => {
+    const actor = await deps.actorOf(c.req.raw);
+    if (!actor) return c.text("Not signed in", 401);
+    const requestId = c.req.param("id");
+    const token = c.req.query("token") ?? "";
+    if (!z.uuid().safeParse(requestId).success) return c.notFound();
+    const archive = await downloadableArchive(deps.db, { requestId, token, userId: actor.id });
+    if (!archive) return c.notFound();
+    c.header("Content-Disposition", `attachment; filename="koklo-export-${requestId}.json"`);
+    c.header("Cache-Control", "no-store");
+    return c.json(archive);
   });
 
   /** The MCP door (KO-004): every operation as a tool, for a local agent with a personal token. */

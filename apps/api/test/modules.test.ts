@@ -1,4 +1,12 @@
-import { defineModule, defineOperation, KitManifestError, z } from "@koklo/kit";
+import {
+  defineModule,
+  defineOperation,
+  defineTable,
+  KitManifestError,
+  tablePrivacy,
+  text,
+  z,
+} from "@koklo/kit";
 import { describe, expect, it } from "vitest";
 import type { ApiDeps } from "../src/deps.ts";
 import { installedModules, loadModules } from "../src/modules.ts";
@@ -25,6 +33,28 @@ function moduleOf(id: string, operationId: string, requires: string[] = []) {
     requires,
   });
 }
+
+describe("API startup refuses a module that holds person data without privacy handlers (KO-027)", () => {
+  const items = defineTable("notes_items", { title: text(), userId: text().optional() });
+  const notes = (withPrivacy: boolean) =>
+    defineModule({
+      ...moduleOf("notes", "notes.list"),
+      tables: [items],
+      migrations: new URL("./notes-migrations/", import.meta.url),
+      ...(withPrivacy ? { privacy: tablePrivacy([items]) } : {}),
+    });
+
+  it("refuses it and names the module and the table", () => {
+    expect(() => loadModules([notes(false)])).toThrow(KitManifestError);
+    expect(() => loadModules([notes(false)])).toThrow(
+      "Module notes has no privacy handler, but its table notes_items holds person data (user_id)",
+    );
+  });
+
+  it("starts once the module says how it exports and erases that data", () => {
+    expect(loadModules([notes(true)]).modules.map((module) => module.id)).toEqual(["notes"]);
+  });
+});
 
 describe("API startup validates module manifests (KO-002)", () => {
   it("starts with the installed modules", () => {

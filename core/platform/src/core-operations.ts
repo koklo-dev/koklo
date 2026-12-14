@@ -93,6 +93,19 @@ export const PROJECT_WRITE_PERMISSION = "project.write";
 /** Creating a project is managing the organization's projects: Owner and Admin (ADR 0006). */
 export const PROJECT_MANAGE_PERMISSION = "project.manage";
 
+/** Export everything the organization holds (KO-027): its Owner only, never an Admin or a space role. */
+export const ORGANIZATION_EXPORT_PERMISSION = "organization.export";
+
+/** Erase a member's account (KO-027): its Owner only. A person may always erase her own account. */
+export const ORGANIZATION_ERASE_PERMISSION = "organization.erase";
+
+/** A GDPR request just made (KO-027): a job prepares it; an export's link arrives by email. */
+export const PrivacyRequest = z.object({
+  requestId: z.uuid(),
+  status: z.enum(["pending", "ready"]),
+});
+export type PrivacyRequest = z.infer<typeof PrivacyRequest>;
+
 /** A person's saved language, format region and time zone (ADR 0007). */
 export const PersonPreferences = z.object({
   locale: z.string(),
@@ -117,8 +130,9 @@ export interface CoreOperationSpec<Input extends z.ZodType, Output extends z.Zod
     | typeof ORGANIZATION_MANAGE_PERMISSION
     | typeof PROJECT_READ_PERMISSION
     | typeof PROJECT_WRITE_PERMISSION
-    | typeof PROJECT_MANAGE_PERMISSION;
-  readonly effect: "read" | "write";
+    | typeof PROJECT_MANAGE_PERMISSION
+    | typeof ORGANIZATION_EXPORT_PERMISSION;
+  readonly effect: "read" | "write" | "irreversible";
   readonly input: Input;
   readonly output: Output;
 }
@@ -203,6 +217,38 @@ export const coreOperationSpecs = {
       formatRegion: formatRegionSchema.nullable().optional(),
     }),
     output: PersonPreferences,
+  }),
+  accountExportData: spec({
+    id: "account.exportData",
+    summary:
+      "Asks for a copy of everything Koklo holds about the signed-in person (an archive of JSON files, one folder per module); a job prepares it and a download link arrives by email.",
+    permission: SELF_PERMISSION,
+    effect: "write",
+    input: z.object({}).default({}),
+    output: PrivacyRequest,
+  }),
+  accountErase: spec({
+    id: "account.erase",
+    summary:
+      "Erases a person's account and personal data, irreversibly: the signed-in person's own, or, for the organization's Owner, a member's who belongs to no other organization. `confirmation` must be the account's email address. Past actions stay, by a former member.",
+    permission: SELF_PERMISSION,
+    effect: "irreversible",
+    input: z.object({
+      /** The person to erase; the signed-in person when left out. */
+      userId: z.string().min(1).optional(),
+      /** The email address of the account to erase, typed by the person who confirms. */
+      confirmation: z.string().trim().min(1),
+    }),
+    output: PrivacyRequest,
+  }),
+  organizationExport: spec({
+    id: "organization.export",
+    summary:
+      "Asks for an export of everything the active organization holds (an archive of JSON files, one folder per module), for its Owner; a job prepares it and a download link arrives by email.",
+    permission: ORGANIZATION_EXPORT_PERMISSION,
+    effect: "write",
+    input: z.object({}).default({}),
+    output: PrivacyRequest,
   }),
   organizationSetDefaults: spec({
     id: "organization.setDefaults",
@@ -305,9 +351,12 @@ export const coreOperationsContract = {
   },
   account: {
     setPreferences: contractOf(coreOperationSpecs.accountSetPreferences),
+    exportData: contractOf(coreOperationSpecs.accountExportData),
+    erase: contractOf(coreOperationSpecs.accountErase),
   },
   organization: {
     setDefaults: contractOf(coreOperationSpecs.organizationSetDefaults),
+    export: contractOf(coreOperationSpecs.organizationExport),
   },
   me: {
     get: contractOf(coreOperationSpecs.meGet),
