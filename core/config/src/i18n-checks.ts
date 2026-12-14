@@ -189,9 +189,11 @@ export function findScreenFiles(root: string): string[] {
   walk(join(root, "modules"), (path) => {
     if (path.endsWith(".tsx") && /[\\/]src[\\/]ui[\\/]/.test(path)) files.push(path);
   });
-  walk(join(root, "apps", "web", "src"), (path) => {
-    if (path.endsWith(".tsx")) files.push(path);
-  });
+  for (const dir of [join(root, "apps", "web", "src"), join(root, "core", "shell", "src")]) {
+    walk(dir, (path) => {
+      if (path.endsWith(".tsx")) files.push(path);
+    });
+  }
   return files.sort();
 }
 

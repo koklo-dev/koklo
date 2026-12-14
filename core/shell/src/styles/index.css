@@ -1,0 +1,706 @@
+/*
+ * The desktop (KO-010): pages, floating bars, dock and windows, after the boards FinBarres, FinPleinEcran*,
+ * FinBureau*. Import it after @koklo/ui/styles.css. Logical properties only (ADR 0007), every class prefixed ko-shell-,
+ * every animation stopped under prefers-reduced-motion (test/styles.test.ts).
+ */
+.ko-shell {
+  --ko-shell-island: light-dark(rgb(255 255 255 / 94%), rgb(27 26 34 / 92%));
+  --ko-shell-handle: light-dark(rgb(22 20 31 / 22%), rgb(255 255 255 / 28%));
+  --ko-shell-window-shadow:
+    0 2px 4px light-dark(rgb(40 30 90 / 6%), transparent),
+    0 24px 60px light-dark(rgb(40 30 90 / 16%), rgb(0 0 0 / 50%));
+  --ko-shell-tile-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 35%), 0 1px 2px rgb(22 20 31 / 18%),
+    0 6px 14px light-dark(rgb(22 20 31 / 14%), rgb(0 0 0 / 40%));
+  --ko-shell-content: min(960px, 100% - 48px);
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
+.ko-surface.ko-shell {
+  background:
+    radial-gradient(1100px 700px at 15% 0%, light-dark(#f1eefb, #1f1c2e) 0%, transparent 60%),
+    radial-gradient(900px 600px at 100% 100%, light-dark(#dfe6f3, transparent) 0%, transparent 60%),
+    light-dark(#e6e4ee, #121118);
+}
+
+:where(.ko-shell) button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* Tiles. */
+.ko-shell-tile {
+  box-shadow: var(--ko-shell-tile-shadow);
+}
+
+.ko-shell-koklo-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--ko-on-koklo);
+  background: linear-gradient(180deg, #7c65f0, var(--ko-koklo));
+  box-shadow: var(--ko-shell-tile-shadow);
+}
+
+.ko-shell-desktop-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 48px;
+  block-size: 48px;
+  border-radius: 14px;
+  color: var(--ko-text);
+  background: var(--ko-raised);
+  border: 1px solid var(--ko-border-strong);
+  box-sizing: border-box;
+  box-shadow: var(--ko-shell-tile-shadow);
+}
+
+/* Floating bars: in full screen they slide into their edge and come back on demand. */
+.ko-shell-bar {
+  transition:
+    transform var(--ko-duration-base) var(--ko-ease),
+    opacity var(--ko-duration-base) var(--ko-ease);
+}
+
+.ko-shell-bar.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ko-shell-island {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ko-space-1);
+  block-size: 44px;
+  padding-inline: 6px;
+  border-radius: 22px;
+  box-sizing: border-box;
+  background: var(--ko-shell-island);
+  backdrop-filter: blur(20px);
+  border: 1px solid var(--ko-surface-edge);
+  box-shadow: var(--ko-shadow-float);
+}
+
+.ko-shell-top-bar {
+  position: absolute;
+  z-index: 50;
+  inset-block-start: 16px;
+  inset-inline: 20px;
+  display: flex;
+  align-items: center;
+  gap: var(--ko-space-3);
+  pointer-events: none;
+}
+
+.ko-shell-top-bar.is-hidden {
+  transform: translateY(-80px);
+}
+
+.ko-shell-top-bar__spacer {
+  flex: 1;
+}
+
+.ko-shell-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 32px;
+  block-size: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  font-size: 17px;
+  font-weight: 700;
+  background: var(--ko-koklo);
+  color: var(--ko-on-koklo);
+}
+
+.ko-shell-crumbs {
+  display: flex;
+  align-items: center;
+  gap: var(--ko-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ko-shell-crumbs__step {
+  display: flex;
+  align-items: center;
+  gap: var(--ko-space-1);
+}
+
+.ko-shell-crumbs__sep {
+  color: var(--ko-muted);
+}
+
+.ko-shell-crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ko-space-1);
+  block-size: 34px;
+  padding-inline: var(--ko-space-2);
+  border: 0;
+  border-radius: 17px;
+  background: transparent;
+  font-size: var(--ko-text-body);
+  white-space: nowrap;
+  color: var(--ko-muted);
+}
+
+button.ko-shell-crumb:hover {
+  background: var(--ko-hover);
+}
+
+.ko-shell-crumb.is-current {
+  color: var(--ko-text);
+  font-weight: var(--ko-weight-semibold);
+}
+
+/* Left bar: the sections of the app in front. */
+.ko-shell-left-bar {
+  position: absolute;
+  z-index: 40;
+  inset-inline-start: 20px;
+  inset-block: 76px 100px;
+  inline-size: 256px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ko-space-3);
+  padding: 14px 12px;
+  border-radius: 22px;
+  background: var(--ko-raised);
+  border: 1px solid var(--ko-surface-edge);
+  box-shadow: var(--ko-shadow-float);
+}
+
+.ko-shell-left-bar.is-hidden {
+  transform: translateX(calc(-100% - 40px));
+}
+
+.ko-shell-left-bar.is-hidden:dir(rtl) {
+  transform: translateX(calc(100% + 40px));
+}
+
+.ko-shell-left-bar__app {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 6px;
+}
+
+.ko-shell-left-bar__title {
+  font-size: var(--ko-text-title);
+  font-weight: var(--ko-weight-semibold);
+}
+
+.ko-shell-left-bar__items {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ko-shell-left-bar__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  inline-size: 100%;
+  block-size: 38px;
+  padding-inline: 10px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  text-align: start;
+}
+
+.ko-shell-left-bar__item:hover {
+  background: var(--ko-hover);
+}
+
+.ko-shell-left-bar__item[aria-current="page"] {
+  background: var(--ko-selected);
+  font-weight: var(--ko-weight-semibold);
+}
+
+/* Dock: fixed at the bottom, centred. */
+.ko-shell-dock {
+  position: absolute;
+  z-index: 50;
+  inset-block-end: 16px;
+  inset-inline: 0;
+  margin-inline: auto;
+  inline-size: fit-content;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px 2px;
+  border-radius: 24px;
+  background: var(--ko-shell-island);
+  backdrop-filter: blur(20px);
+  border: 1px solid var(--ko-surface-edge);
+  box-shadow: var(--ko-shadow-float);
+}
+
+.ko-shell-dock.is-hidden {
+  transform: translateY(110px);
+}
+
+.ko-shell-dock__item {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  inline-size: 52px;
+  block-size: 60px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.ko-shell-dock__item > span:first-child,
+.ko-shell-grid__app > span:first-child {
+  transition: transform var(--ko-duration-fast) var(--ko-ease);
+}
+
+.ko-shell-dock__item:hover > span:first-child,
+.ko-shell-grid__app:hover > span:first-child {
+  transform: translateY(-2px);
+}
+
+.ko-shell-dock__dot {
+  position: absolute;
+  inset-block-end: 2px;
+  inset-inline-start: 24px;
+  inline-size: 4px;
+  block-size: 4px;
+  border-radius: 2px;
+  background: var(--ko-text);
+}
+
+.ko-shell-dock__separator {
+  inline-size: 1px;
+  block-size: 40px;
+  margin-inline: 4px;
+  margin-block-end: 6px;
+  background: var(--ko-border);
+}
+
+/* Desktop pages. */
+.ko-shell-desktop {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  overflow: hidden;
+}
+
+.ko-shell-pages {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  transform: translateX(calc(var(--ko-shell-page, 0) * -100%));
+  transition: transform 320ms var(--ko-ease);
+}
+
+.ko-shell-pages:dir(rtl) {
+  transform: translateX(calc(var(--ko-shell-page, 0) * 100%));
+}
+
+.ko-shell-page {
+  flex: 0 0 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--ko-space-6);
+  padding-block: 116px 140px;
+  overflow: auto;
+}
+
+.ko-shell-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  row-gap: var(--ko-space-4);
+  inline-size: var(--ko-shell-content);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ko-shell-grid__app {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  inline-size: 100%;
+  padding: 4px 0;
+  border: 0;
+  border-radius: var(--ko-radius-lg);
+  background: transparent;
+  min-inline-size: 0;
+}
+
+.ko-shell-grid__name {
+  margin-block-start: 4px;
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--ko-text-body);
+  font-weight: var(--ko-weight-medium);
+}
+
+.ko-shell-widgets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--ko-space-6);
+  inline-size: var(--ko-shell-content);
+}
+
+.ko-shell-widget {
+  grid-column: span 2;
+  box-sizing: border-box;
+  padding: 20px 22px;
+  border-radius: 26px;
+  background: var(--ko-raised);
+  border: 1px solid var(--ko-surface-edge);
+  box-shadow: var(--ko-shadow-raised);
+}
+
+.ko-shell-widget[data-size="small"] {
+  grid-column: span 1;
+}
+
+.ko-shell-widget[data-size="large"] {
+  grid-column: 1 / -1;
+}
+
+.ko-shell-widget__title {
+  margin: 0 0 var(--ko-space-3);
+  font-size: var(--ko-text-small);
+  font-weight: var(--ko-weight-regular);
+  color: var(--ko-muted);
+}
+
+.ko-shell-dots {
+  position: absolute;
+  z-index: 30;
+  inset-inline: 0;
+  inset-block-end: 98px;
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+}
+
+.ko-shell-dots__dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 24px;
+  block-size: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+}
+
+.ko-shell-dots__dot::after {
+  content: "";
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 4px;
+  background: var(--ko-border-strong);
+}
+
+.ko-shell-dots__dot[aria-selected="true"]::after {
+  background: var(--ko-ink);
+}
+
+/*
+ * Windows. They are placed in screen coordinates, like the pointer that moves them, so their origin is the physical
+ * top-left corner in every writing direction (the `inset` shorthand is physical on purpose).
+ */
+.ko-shell-window {
+  position: absolute;
+  inset: 0 auto auto 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: 22px;
+  background: var(--ko-raised);
+  border: 1px solid var(--ko-surface-edge);
+  box-shadow: var(--ko-shell-window-shadow);
+  transition:
+    transform var(--ko-duration-slow) var(--ko-ease),
+    inline-size var(--ko-duration-slow) var(--ko-ease),
+    block-size var(--ko-duration-slow) var(--ko-ease),
+    border-radius var(--ko-duration-slow) var(--ko-ease);
+}
+
+.ko-shell-window.is-dragging {
+  transition: none;
+}
+
+.ko-shell-window.is-full-screen {
+  inset: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.ko-shell-window__header {
+  display: flex;
+  align-items: center;
+  gap: var(--ko-space-3);
+  flex: 0 0 auto;
+  block-size: 56px;
+  padding-inline: 24px 18px;
+  border-block-end: 1px solid var(--ko-border);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.ko-shell-window.is-dragging .ko-shell-window__header {
+  cursor: grabbing;
+}
+
+.ko-shell-window.is-full-screen .ko-shell-window__header {
+  block-size: 64px;
+  padding-inline-start: 28px;
+  cursor: default;
+}
+
+.ko-shell-window__app {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  block-size: 28px;
+  padding-inline-end: var(--ko-space-4);
+  border-inline-end: 1px solid var(--ko-border);
+  font-size: var(--ko-text-body);
+  font-weight: var(--ko-weight-semibold);
+}
+
+.ko-shell-window__title {
+  flex: 1;
+  min-inline-size: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--ko-text-body);
+  font-weight: var(--ko-weight-semibold);
+}
+
+.ko-shell-window__lights {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--ko-space-2);
+}
+
+.ko-shell-light {
+  inline-size: 14px;
+  block-size: 14px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+}
+
+.ko-shell-light:focus-visible {
+  outline: 2px solid var(--ko-ring);
+  outline-offset: 2px;
+}
+
+.ko-shell-light--green {
+  background: #2fbf5b;
+}
+
+.ko-shell-light--yellow {
+  background: #f5b638;
+}
+
+.ko-shell-light--red {
+  background: #ef5350;
+}
+
+.ko-shell-window__body {
+  flex: 1;
+  min-block-size: 0;
+  overflow: auto;
+}
+
+.ko-shell-window__resize {
+  position: absolute;
+  z-index: 2;
+}
+
+.ko-shell-window__resize--inline {
+  inset-inline-end: 0;
+  inset-block: 16px;
+  inline-size: 8px;
+  cursor: ew-resize;
+}
+
+.ko-shell-window__resize--block {
+  inset-inline: 16px;
+  inset-block-end: 0;
+  block-size: 8px;
+  cursor: ns-resize;
+}
+
+.ko-shell-window__resize--corner {
+  inset-inline-end: 0;
+  inset-block-end: 0;
+  inline-size: 16px;
+  block-size: 16px;
+  cursor: nwse-resize;
+}
+
+.ko-shell-window__resize--corner:dir(rtl) {
+  cursor: nesw-resize;
+}
+
+/* Panels opened over the desktop. */
+.ko-shell-panel {
+  position: absolute;
+  z-index: 60;
+  inset-block: 76px 100px;
+  inset-inline-start: 20px;
+  inline-size: 380px;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  border-radius: 22px;
+  background: var(--ko-raised);
+  border: 1px solid var(--ko-surface-edge);
+  box-shadow: var(--ko-shadow-float);
+  animation: ko-shell-in var(--ko-duration-slow) var(--ko-ease) both;
+}
+
+.ko-shell-koklo__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 16px 12px;
+  border-block-end: 1px solid var(--ko-border);
+}
+
+.ko-shell-koklo__name {
+  flex: 1;
+  font-size: var(--ko-text-body);
+  font-weight: var(--ko-weight-semibold);
+}
+
+.ko-shell-koklo__body {
+  flex: 1;
+  min-block-size: 0;
+  overflow: auto;
+  padding: var(--ko-space-4);
+}
+
+.ko-shell-koklo__soon {
+  margin: 0;
+  color: var(--ko-muted);
+}
+
+/* First full screen: handles on the edges and a line that says how to bring the bars back. */
+.ko-shell-handle {
+  position: absolute;
+  z-index: 55;
+  border-radius: 2px;
+  background: var(--ko-shell-handle);
+}
+
+.ko-shell-handle--top,
+.ko-shell-handle--bottom {
+  inset-inline-start: 50%;
+  margin-inline-start: -28px;
+  inline-size: 56px;
+  block-size: 3px;
+}
+
+.ko-shell-handle--top {
+  inset-block-start: 4px;
+}
+
+.ko-shell-handle--bottom {
+  inset-block-end: 4px;
+}
+
+.ko-shell-handle--start {
+  inset-inline-start: 4px;
+  inset-block-start: 50%;
+  margin-block-start: -28px;
+  inline-size: 3px;
+  block-size: 56px;
+}
+
+.ko-shell-hint {
+  position: absolute;
+  z-index: 56;
+  inset-inline: 0;
+  inset-block-end: 28px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.ko-shell-hint__pill {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--ko-space-3);
+  padding-block: 8px;
+  padding-inline: 16px 8px;
+  border-radius: 24px;
+  white-space: nowrap;
+  background: var(--ko-raised);
+  border: 1px solid var(--ko-border);
+  box-shadow: var(--ko-shadow-float);
+  animation: ko-shell-in var(--ko-duration-slow) var(--ko-ease) both;
+}
+
+@keyframes ko-shell-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Reduced motion: nothing slides or grows; bars still fade, which moves nothing on screen. */
+@media (prefers-reduced-motion: reduce) {
+  .ko-shell-pages,
+  .ko-shell-window,
+  .ko-shell-dock__item > span:first-child,
+  .ko-shell-grid__app > span:first-child,
+  .ko-shell-panel,
+  .ko-shell-hint__pill {
+    animation: none;
+    transition: none;
+  }
+
+  .ko-shell-bar {
+    transition: opacity var(--ko-duration-base) linear;
+  }
+}

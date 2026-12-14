@@ -1,0 +1,38 @@
+import type { AppRoute, AppView } from "@koklo/kit";
+
+export interface MatchedRoute {
+  readonly route: AppRoute;
+  readonly params: Readonly<Record<string, string>>;
+}
+
+const segments = (path: string) => path.split("/").filter(Boolean);
+
+/** Matches a window's path against one route path, where `$name` segments capture a parameter. */
+export function matchPath(pattern: string, path: string): Record<string, string> | undefined {
+  const expected = segments(pattern);
+  const actual = segments(path);
+  if (expected.length !== actual.length) return undefined;
+  const params: Record<string, string> = {};
+  for (const [index, part] of expected.entries()) {
+    const value = actual[index] as string;
+    if (part.startsWith("$")) params[part.slice(1)] = decodeURIComponent(value);
+    else if (part !== value) return undefined;
+  }
+  return params;
+}
+
+/** Where a window opens: its first left bar entry, else its first route. */
+export function startPath(view: AppView): string {
+  return view.sidebar[0]?.route ?? view.routes[0]?.path ?? "/";
+}
+
+/** The route shown for a path; an unknown path falls back to the start route rather than an empty window. */
+export function resolveRoute(view: AppView, path: string): MatchedRoute | undefined {
+  for (const route of view.routes) {
+    const params = matchPath(route.path, path);
+    if (params) return { route, params };
+  }
+  const start = startPath(view);
+  const fallback = view.routes.find((route) => matchPath(route.path, start)) ?? view.routes[0];
+  return fallback ? { route: fallback, params: {} } : undefined;
+}

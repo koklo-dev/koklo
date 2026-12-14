@@ -133,6 +133,7 @@
             "kit",
             "contract",
             "ui",
+            "shell",
             "schema",
             "config"
           ]
@@ -141,6 +142,15 @@
       "ui": {
         "dependencies": {
           "allow": [
+            "config"
+          ]
+        }
+      },
+      "shell": {
+        "dependencies": {
+          "allow": [
+            "kit",
+            "ui",
             "config"
           ]
         }

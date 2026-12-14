@@ -1,0 +1,36 @@
+/**
+ * `@koklo/shell`: the desktop every module plugs into (KO-010). Modules import it for `useShell` and the props of
+ * their screens; `apps/web` renders `<Shell>` with the enabled modules.
+ */
+export { Shell, type ShellProps } from "./components/shell.tsx";
+export { type ShellMessages, shellMessages } from "./i18n.ts";
+export { type ShellApi, useShell } from "./shell-context.tsx";
+export { matchPath, resolveRoute, startPath } from "./state/app-routes.ts";
+export {
+  appKey,
+  type DesktopApp,
+  type DesktopCatalog,
+  type DesktopPageContent,
+  type DesktopWidget,
+  desktopCatalog,
+} from "./state/desktop-catalog.ts";
+export { BAR_EDGES, type BarEdge, EDGE_DISTANCE, edgeNear } from "./state/edges.ts";
+export {
+  type KeyValueStorage,
+  loadPlacements,
+  placementsKey,
+  savePlacements,
+} from "./state/placement-storage.ts";
+export {
+  closeWindow,
+  type Frame,
+  focusWindow,
+  formatWindows,
+  type OpenWindows,
+  openWindow,
+  type Placement,
+  type Placements,
+  parseWindows,
+  type WindowsParams,
+} from "./state/window-state.ts";
+export type { AppWindowProps, Crumb, CrumbOption, WidgetProps } from "./types.ts";

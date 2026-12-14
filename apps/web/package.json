@@ -18,6 +18,7 @@
     "@fontsource/jetbrains-mono": "5.3.1",
     "@koklo/contract": "workspace:*",
     "@koklo/kit": "workspace:*",
+    "@koklo/shell": "workspace:*",
     "@koklo/ui": "workspace:*",
     "@orpc/client": "1.17.3",
     "@orpc/contract": "1.17.3",

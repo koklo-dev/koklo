@@ -29,7 +29,11 @@ describe("message catalogs: same keys in every language (KO-013)", () => {
   it("finds the catalogs of the repository, the Kit's and the shell's included", () => {
     const dirs = findCatalogDirs(repoRoot).map((dir) => dir.slice(repoRoot.length));
     expect(dirs).toEqual(
-      expect.arrayContaining(["apps/web/src/messages", "core/kit/src/messages"]),
+      expect.arrayContaining([
+        "apps/web/src/messages",
+        "core/kit/src/messages",
+        "core/shell/src/messages",
+      ]),
     );
   });
 
@@ -77,7 +81,9 @@ describe("no hard-coded text in a screen (KO-013)", () => {
   });
 
   it("the screens of the repository have no hard-coded text", () => {
-    expect(findScreenFiles(repoRoot).length).toBeGreaterThan(5);
+    const files = findScreenFiles(repoRoot).map((file) => file.slice(repoRoot.length));
+    expect(files.length).toBeGreaterThan(5);
+    expect(files).toContain("core/shell/src/components/dock.tsx");
     expect(hardCodedTexts(repoRoot)).toEqual([]);
   });
 });

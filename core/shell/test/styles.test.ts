@@ -1,0 +1,42 @@
+// @vitest-environment node
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const css = readFileSync(join(import.meta.dirname, "../src/styles/index.css"), "utf8").replace(
+  /\/\*[\s\S]*?\*\//g,
+  "",
+);
+const REDUCED = "@media (prefers-reduced-motion: reduce)";
+
+function rules(text: string): { selectors: string[]; body: string }[] {
+  return [...text.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((match) => ({
+    selectors: (match[1] ?? "").split(",").map((selector) => selector.trim()),
+    body: match[2] ?? "",
+  }));
+}
+
+describe("shell stylesheet", () => {
+  it("stops every slide, growth and animation under prefers-reduced-motion", () => {
+    const [main = "", reducedBlock = ""] = css.split(REDUCED);
+    expect(reducedBlock).not.toBe("");
+    const reduced = new Set(rules(reducedBlock).flatMap((rule) => rule.selectors));
+    const animated = rules(main)
+      .filter((rule) => /(?:^|;)\s*(?:animation|transition)\s*:(?!\s*none)/.test(rule.body))
+      .flatMap((rule) => rule.selectors);
+    expect(animated.length).toBeGreaterThan(0);
+    expect(animated.filter((selector) => !reduced.has(selector))).toEqual([]);
+  });
+
+  it("prefixes every class with ko-shell- (or reuses a @koklo/ui one)", () => {
+    const classes = [...css.matchAll(/(?<![\w.-])\.([a-z][\w-]*)/gi)].map((match) => match[1]);
+    const foreign = classes.filter(
+      (name) =>
+        !name?.startsWith("ko-shell") &&
+        !["ko-surface", "is-hidden", "is-current", "is-dragging", "is-full-screen"].includes(
+          name ?? "",
+        ),
+    );
+    expect(foreign).toEqual([]);
+  });
+});

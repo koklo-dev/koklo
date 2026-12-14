@@ -1,0 +1,288 @@
+import { type AnyModule, defineApp, defineModule, defineWidget, type Translate } from "@koklo/kit";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { HIDE_DELAY } from "../hooks/use-bar-reveal.ts";
+import { placementsKey } from "../state/placement-storage.ts";
+import type { WindowsParams } from "../state/window-state.ts";
+import { Shell, type ShellProps } from "./shell.tsx";
+
+const TEXTS: Record<string, string> = {
+  "idea.app.title": "Idea",
+  "idea.sidebar.need": "The need",
+  "tickets.app.title": "Tickets",
+  "journal.app.title": "Journal",
+  "analytics.app.title": "Analytics",
+  "settings.app.title": "Settings",
+  "tickets.widget.title": "Current sprint",
+  "tickets.widget.empty": "No sprint yet",
+};
+const translate: Translate = (key) => (typeof key === "string" ? (TEXTS[key] ?? key) : key.key);
+
+const screenOf = (text: string) => () => Promise.resolve({ default: () => <p>{text}</p> });
+
+function moduleWithApp(id: string, page?: "journey" | "more", order?: number): AnyModule {
+  return defineModule({
+    id,
+    name: id,
+    color: "#2563eb",
+    spaces: ["product"],
+    permissions: [`${id}.read`],
+    operations: [],
+    apps: [
+      defineApp({
+        id,
+        title: `${id}.app.title`,
+        icon: "lightbulb",
+        permission: `${id}.read`,
+        routes: [{ path: "/", load: screenOf(`${id} screen`) }],
+        sidebar:
+          id === "idea"
+            ? [{ id: "need", label: "idea.sidebar.need", icon: "flag", route: "/" }]
+            : [],
+        ...(page ? { desktop: { page, ...(order === undefined ? {} : { order }) } } : {}),
+      }),
+    ],
+  });
+}
+
+const tickets: AnyModule = {
+  ...moduleWithApp("tickets", "journey", 2),
+  widgets: [
+    defineWidget({
+      id: "sprint",
+      title: "tickets.widget.title",
+      sizes: ["medium"],
+      permissions: ["tickets.read"],
+      emptyState: { message: "tickets.widget.empty" },
+      load: () =>
+        Promise.resolve({
+          default: ({ emptyState }: { emptyState: { message: string } }) => (
+            <p>{emptyState.message}</p>
+          ),
+        }),
+    }),
+  ],
+};
+const modules = [moduleWithApp("idea", "journey", 1), tickets, moduleWithApp("journal")];
+
+function memoryStorage(initial: Record<string, string> = {}) {
+  const values = new Map(Object.entries(initial));
+  return {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => void values.set(key, value),
+  };
+}
+
+function renderShell(overrides: Partial<ShellProps> = {}) {
+  let windows: WindowsParams = overrides.windows ?? {};
+  const onWindowsChange = vi.fn((next: WindowsParams) => {
+    windows = next;
+  });
+  const props = (): ShellProps => ({
+    locale: "en",
+    modules,
+    translate,
+    personId: "awa",
+    storage: memoryStorage(),
+    settingsApp: "settings",
+    ...overrides,
+    windows,
+    onWindowsChange,
+  });
+  const view = render(<Shell {...props()} />);
+  return {
+    ...view,
+    onWindowsChange,
+    rerenderShell: (more: Partial<ShellProps> = {}) =>
+      view.rerender(<Shell {...props()} {...more} />),
+  };
+}
+
+const page = (name: string) => document.querySelector(`[data-page="${name}"]`) as HTMLElement;
+const dock = () => screen.getByRole("navigation", { name: "Dock" });
+
+describe("desktop pages fed by module manifests (KO-010)", () => {
+  it("shows an enabled module's tile on the page its manifest asks for, without touching the shell", () => {
+    const { rerenderShell } = renderShell();
+    const names = page("journey").querySelectorAll(".ko-shell-grid__name");
+    expect([...names].map((name) => name.textContent)).toEqual(["Idea", "Tickets"]);
+    expect(within(page("more")).getByRole("button", { name: "Journal" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Analytics" })).toBeNull();
+
+    rerenderShell({ modules: [...modules, moduleWithApp("analytics", "more")] });
+    expect(within(page("more")).getByRole("button", { name: "Analytics" })).toBeTruthy();
+  });
+
+  it("keeps journey apps in the dock, in order, between the desktop and Settings", () => {
+    renderShell({ modules: [moduleWithApp("settings"), ...modules] });
+    const names = within(dock())
+      .getAllByRole("button")
+      .map((button) => button.getAttribute("aria-label"));
+    expect(names).toEqual(["Koklo", "Desktop", "Idea", "Tickets", "Settings"]);
+  });
+
+  it("leaves out apps the person may not use, and fills widget slots", async () => {
+    renderShell({ can: (permission) => permission !== "journal.read" });
+    expect(screen.queryByRole("button", { name: "Journal" })).toBeNull();
+    const widget = within(page("journey")).getByRole("region", { name: "Current sprint" });
+    expect(await within(widget).findByText("No sprint yet")).toBeTruthy();
+  });
+
+  it("switches pages with the dots", () => {
+    renderShell();
+    const dots = screen.getAllByRole("tab");
+    expect(dots.map((dot) => dot.getAttribute("aria-label"))).toEqual([
+      "Page 1 of 2",
+      "Page 2 of 2",
+    ]);
+    fireEvent.click(dots[1] as HTMLElement);
+    expect(screen.getAllByRole("tab")[1]?.getAttribute("aria-selected")).toBe("true");
+    expect(page("journey").hasAttribute("inert")).toBe(true);
+    fireEvent.keyDown(dots[1] as HTMLElement, { key: "ArrowRight" });
+    expect(screen.getAllByRole("tab")[0]?.getAttribute("aria-selected")).toBe("true");
+  });
+});
+
+describe("windows (KO-010)", () => {
+  it("opens a tile's window, writes it in the URL and shows the app's screen and left bar", async () => {
+    const { onWindowsChange, rerenderShell } = renderShell();
+    fireEvent.click(within(page("journey")).getByRole("button", { name: "Idea" }));
+    expect(onWindowsChange).toHaveBeenLastCalledWith({ w: "idea", f: "idea" });
+    rerenderShell();
+    expect(await screen.findByText("idea screen")).toBeTruthy();
+    expect(screen.getByRole("navigation", { name: "In Idea" })).toBeTruthy();
+    expect(
+      within(dock()).getByRole("button", { name: "Idea" }).querySelector(".ko-shell-dock__dot"),
+    ).toBeTruthy();
+  });
+
+  it("minimizes to the dock, comes back from it, and closes", async () => {
+    const { onWindowsChange, rerenderShell } = renderShell({ windows: { w: "idea", f: "idea" } });
+    await screen.findByText("idea screen");
+    fireEvent.click(screen.getByRole("button", { name: "Minimize to the dock" }));
+    rerenderShell();
+    expect(screen.queryByText("idea screen")).toBeNull();
+    fireEvent.click(within(dock()).getByRole("button", { name: "Idea" }));
+    rerenderShell();
+    expect(await screen.findByText("idea screen")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(onWindowsChange).toHaveBeenLastCalledWith({ w: undefined, f: undefined });
+  });
+
+  it("goes full screen with the green button and shows the app name in the header", async () => {
+    renderShell({ windows: { w: "idea" } });
+    await screen.findByText("idea screen");
+    fireEvent.click(screen.getByRole("button", { name: "Full screen" }));
+    const window = screen.getByRole("region", { name: "Idea" });
+    expect(window.className).toContain("is-full-screen");
+    expect(within(window).getByRole("button", { name: "Exit full screen" })).toBeTruthy();
+    expect(within(window.querySelector("header") as HTMLElement).getByText("Idea")).toBeTruthy();
+  });
+});
+
+const fullScreenStorage = () =>
+  memoryStorage({
+    [placementsKey("awa")]: JSON.stringify({
+      idea: { x: 300, y: 80, width: 800, height: 500, fullScreen: true, minimized: false },
+    }),
+    "koklo.shell.fullScreenHint.awa": "1",
+  });
+
+const pointerAt = (clientY: number, clientX = 600) =>
+  act(() => {
+    fireEvent.pointerMove(document, { clientX, clientY });
+  });
+
+describe("full screen: bars hide in the edges (KO-010)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("brings the dock back when the pointer gets within 8 px of the bottom edge", () => {
+    renderShell({ windows: { w: "idea" }, storage: fullScreenStorage() });
+    expect(dock().dataset.state).toBe("hidden");
+    pointerAt(window.innerHeight - 9);
+    expect(dock().dataset.state).toBe("hidden");
+    pointerAt(window.innerHeight - 8);
+    expect(dock().dataset.state).toBe("shown");
+    pointerAt(window.innerHeight / 2);
+    act(() => vi.advanceTimersByTime(HIDE_DELAY));
+    expect(dock().dataset.state).toBe("hidden");
+  });
+
+  it("brings the top bar and the left bar back at their edges", () => {
+    renderShell({ windows: { w: "idea" }, storage: fullScreenStorage() });
+    const top = () =>
+      screen.getByRole("navigation", { name: "Where you are" }).parentElement as HTMLElement;
+    const left = () => screen.getByRole("navigation", { name: "In Idea" });
+    pointerAt(2);
+    expect(top().dataset.state).toBe("shown");
+    pointerAt(400, 3);
+    expect(left().dataset.state).toBe("shown");
+    expect(top().dataset.state).toBe("hidden");
+  });
+
+  it("brings the dock back when keyboard focus reaches it, and keeps it while a panel is open", () => {
+    renderShell({ windows: { w: "idea" }, storage: fullScreenStorage() });
+    const koklo = within(dock()).getByRole("button", { name: "Koklo" });
+    act(() => koklo.focus());
+    expect(dock().dataset.state).toBe("shown");
+    fireEvent.click(koklo);
+    expect(screen.getByRole("complementary", { name: "Koklo" })).toBeTruthy();
+    act(() => (document.activeElement as HTMLElement).blur());
+    pointerAt(window.innerHeight / 2);
+    act(() => vi.advanceTimersByTime(HIDE_DELAY * 2));
+    expect(dock().dataset.state).toBe("shown");
+    pointerAt(2);
+    expect(
+      screen.getByRole("navigation", { name: "Where you are" }).parentElement?.dataset.state,
+    ).toBe("hidden");
+  });
+});
+
+describe("full screen: first time", () => {
+  it("shows the edge hint the first time, until the person dismisses it", () => {
+    const storage = fullScreenStorage();
+    storage.setItem("koklo.shell.fullScreenHint.awa", "0");
+    renderShell({ windows: { w: "idea" }, storage });
+    expect(screen.getByRole("status").textContent).toContain("Move the pointer to an edge");
+    fireEvent.click(screen.getByRole("button", { name: "Got it" }));
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(storage.getItem("koklo.shell.fullScreenHint.awa")).toBe("1");
+  });
+});
+
+describe("reload (KO-010)", () => {
+  it("restores open windows and their positions after a page reload", async () => {
+    const storage = memoryStorage();
+    const windows = { w: "idea,journal", f: "idea" };
+    const first = renderShell({ windows, storage });
+    const header = within(await screen.findByRole("region", { name: "Idea" })).getByRole("heading")
+      .parentElement as HTMLElement;
+    const before = screen.getByRole("region", { name: "Idea" }).style.transform;
+    fireEvent.pointerDown(header, { button: 0, clientX: 500, clientY: 100 });
+    fireEvent.pointerMove(header, { clientX: 560, clientY: 140 });
+    fireEvent.pointerUp(header, { clientX: 560, clientY: 140 });
+    const after = screen.getByRole("region", { name: "Idea" }).style.transform;
+    expect(after).not.toBe(before);
+    first.unmount();
+
+    renderShell({ windows, storage });
+    expect(screen.getByRole("region", { name: "Idea" }).style.transform).toBe(after);
+    expect(screen.getByRole("region", { name: "Journal" })).toBeTruthy();
+    expect(await screen.findByText("journal screen")).toBeTruthy();
+  });
+
+  it("keeps each person's positions apart", async () => {
+    const storage = memoryStorage({
+      [placementsKey("awa")]: JSON.stringify({
+        idea: { x: 444, y: 111, width: 800, height: 500, fullScreen: false, minimized: false },
+      }),
+    });
+    renderShell({ windows: { w: "idea" }, storage, personId: "moussa" });
+    expect(screen.getByRole("region", { name: "Idea" }).style.transform).not.toContain("444px");
+  });
+});

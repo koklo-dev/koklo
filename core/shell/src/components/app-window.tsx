@@ -1,0 +1,154 @@
+import { cx, SkeletonList } from "@koklo/ui";
+import { type CSSProperties, Suspense } from "react";
+import { type DragKind, useFrameDrag } from "../hooks/use-frame-drag.ts";
+import { lazyComponent } from "../lazy-component.ts";
+import { useShellInternals } from "../shell-context.tsx";
+import { resolveRoute } from "../state/app-routes.ts";
+import type { DesktopApp } from "../state/desktop-catalog.ts";
+import type { Frame, Placement, Size } from "../state/window-state.ts";
+import type { AppWindowProps } from "../types.ts";
+import { ModuleTile } from "./module-tile.tsx";
+
+export interface AppWindowFrameProps {
+  entry: DesktopApp;
+  placement: Placement;
+  z: number;
+  focused: boolean;
+  path: string;
+  viewport: Size;
+  onFocus(): void;
+  onClose(): void;
+  onMinimize(): void;
+  onToggleFullScreen(): void;
+  onFrame(frame: Frame): void;
+  onNavigate(path: string): void;
+}
+
+function WindowBody({
+  entry,
+  path,
+  onNavigate,
+}: Pick<AppWindowFrameProps, "entry" | "path" | "onNavigate">) {
+  const { t } = useShellInternals();
+  const matched = resolveRoute(entry.app, path);
+  if (!matched) return null;
+  const Screen = lazyComponent<AppWindowProps>(matched.route.load);
+  return (
+    <Suspense fallback={<SkeletonList label={t(entry.app.title)} />}>
+      <Screen appKey={entry.key} path={path} params={matched.params} navigate={onNavigate} />
+    </Suspense>
+  );
+}
+
+/** Green, yellow, red, as in the mockups: full screen, minimize to the dock, close. */
+function TrafficLights(
+  props: Pick<AppWindowFrameProps, "placement" | "onClose" | "onMinimize" | "onToggleFullScreen">,
+) {
+  const { m } = useShellInternals();
+  const fullLabel = props.placement.fullScreen
+    ? m["shell.window.exitFullScreen"]()
+    : m["shell.window.enterFullScreen"]();
+  const light = (tone: string, label: string, onClick: () => void) => (
+    <button
+      type="button"
+      className={`ko-shell-light ko-shell-light--${tone}`}
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+    />
+  );
+  return (
+    <fieldset aria-label={m["shell.window.controls"]()} className="ko-shell-window__lights">
+      {light("green", fullLabel, props.onToggleFullScreen)}
+      {light("yellow", m["shell.window.minimize"](), props.onMinimize)}
+      {light("red", m["shell.window.close"](), props.onClose)}
+    </fieldset>
+  );
+}
+
+function WindowHeader(
+  props: AppWindowFrameProps & {
+    onPointerHandlers: ReturnType<ReturnType<typeof useFrameDrag>["handlers"]>;
+  },
+) {
+  const { t } = useShellInternals();
+  const { entry, placement, path } = props;
+  const title = t(entry.app.title);
+  const section = entry.app.sidebar.find((item) => item.route === path);
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: dragging the title bar is a pointer shortcut; its actions are also buttons.
+    <header
+      className="ko-shell-window__header"
+      onDoubleClick={(event) => {
+        if (!(event.target as HTMLElement).closest("button")) props.onToggleFullScreen();
+      }}
+      {...(placement.fullScreen ? {} : props.onPointerHandlers)}
+    >
+      {placement.fullScreen ? (
+        <span className="ko-shell-window__app">
+          <ModuleTile color={entry.module.color} icon={entry.app.icon} size={24} />
+          <span>{title}</span>
+        </span>
+      ) : null}
+      <h2 className="ko-shell-window__title">
+        {placement.fullScreen ? (section ? t(section.label) : null) : title}
+      </h2>
+      <TrafficLights {...props} />
+    </header>
+  );
+}
+
+/** Physical sides each handle drags: the inline-end side is on the left in right-to-left languages. */
+function handleKinds(direction: "ltr" | "rtl"): [string, DragKind][] {
+  const end = direction === "rtl" ? { left: true } : { right: true };
+  return [
+    ["inline", end],
+    ["block", { bottom: true }],
+    ["corner", { ...end, bottom: true }],
+  ];
+}
+
+export function AppWindow(props: AppWindowFrameProps) {
+  const { t, direction } = useShellInternals();
+  const { entry, placement } = props;
+  const drag = useFrameDrag(placement, props.viewport, props.onFrame);
+  const { frame } = drag;
+  const style: CSSProperties = placement.fullScreen
+    ? { zIndex: props.z }
+    : {
+        transform: `translate(${frame.x}px, ${frame.y}px)`,
+        inlineSize: frame.width,
+        blockSize: frame.height,
+        zIndex: props.z,
+      };
+  return (
+    <section
+      aria-label={t(entry.app.title)}
+      data-app={entry.key}
+      className={cx(
+        "ko-shell-window",
+        props.focused && "is-focused",
+        placement.fullScreen && "is-full-screen",
+        drag.dragging && "is-dragging",
+      )}
+      style={style}
+      onPointerDownCapture={props.onFocus}
+      onFocusCapture={props.onFocus}
+    >
+      <WindowHeader {...props} onPointerHandlers={drag.handlers("move")} />
+      <div className="ko-shell-window__body">
+        <WindowBody entry={entry} path={props.path} onNavigate={props.onNavigate} />
+      </div>
+      {placement.fullScreen
+        ? null
+        : handleKinds(direction).map(([name, kind]) => (
+            <span
+              key={name}
+              aria-hidden="true"
+              className={`ko-shell-window__resize ko-shell-window__resize--${name}`}
+              {...drag.handlers(kind)}
+            />
+          ))}
+    </section>
+  );
+}

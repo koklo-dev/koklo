@@ -1,0 +1,22 @@
+{
+  "shell.brand.mark": "k",
+  "shell.desktop.label": "Desktop",
+  "shell.desktop.pages": "Desktop pages",
+  "shell.desktop.page": "Page {page} of {count}",
+  "shell.desktop.apps": "Apps",
+  "shell.dock.label": "Dock",
+  "shell.dock.koklo": "Koklo",
+  "shell.dock.desktop": "Desktop",
+  "shell.topBar.home": "Koklo, back to the desktop",
+  "shell.topBar.breadcrumb": "Where you are",
+  "shell.leftBar.label": "In {app}",
+  "shell.window.controls": "Window",
+  "shell.window.enterFullScreen": "Full screen",
+  "shell.window.exitFullScreen": "Exit full screen",
+  "shell.window.minimize": "Minimize to the dock",
+  "shell.window.close": "Close",
+  "shell.fullScreen.hint": "Move the pointer to an edge to bring your bars back.",
+  "shell.fullScreen.gotIt": "Got it",
+  "shell.koklo.soon": "Koklo is coming to this desktop soon.",
+  "shell.koklo.close": "Close Koklo"
+}

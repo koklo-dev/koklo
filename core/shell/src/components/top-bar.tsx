@@ -1,0 +1,94 @@
+import { cx, Icon, Menu } from "@koklo/ui";
+import type { ReactNode } from "react";
+import type { BarHandlers } from "../hooks/use-bar-reveal.ts";
+import { useShellInternals } from "../shell-context.tsx";
+import type { Crumb } from "../types.ts";
+
+export interface TopBarProps {
+  shown: boolean;
+  handlers: BarHandlers;
+  breadcrumb: readonly Crumb[];
+  /** The app of the window in front, last step of the breadcrumb. */
+  appTitle: string | undefined;
+  end: ReactNode;
+  onHome(): void;
+}
+
+function CrumbStep({ crumb, current }: { crumb: Crumb; current: boolean }) {
+  const className = cx("ko-shell-crumb", current && "is-current");
+  if (crumb.options && crumb.options.length > 0) {
+    return (
+      <Menu
+        trigger={
+          <button type="button" className={className} aria-label={crumb.ariaLabel}>
+            {crumb.label}
+            <Icon name="expand_more" size={18} />
+          </button>
+        }
+        entries={crumb.options.map((option) => ({
+          id: option.id,
+          label: option.label,
+          selected: option.selected,
+          onSelect: option.onSelect,
+        }))}
+      />
+    );
+  }
+  if (crumb.onSelect) {
+    return (
+      <button
+        type="button"
+        className={className}
+        aria-label={crumb.ariaLabel}
+        onClick={crumb.onSelect}
+      >
+        {crumb.label}
+      </button>
+    );
+  }
+  return (
+    <span className={className} aria-current={current ? "location" : undefined}>
+      {crumb.label}
+    </span>
+  );
+}
+
+/** The floating top bar: Koklo's mark, the breadcrumb from the organization to the project and app, then slots. */
+export function TopBar(props: TopBarProps) {
+  const { m } = useShellInternals();
+  const steps: Crumb[] = [
+    ...props.breadcrumb,
+    ...(props.appTitle ? [{ id: "app", label: props.appTitle }] : []),
+  ];
+  return (
+    <header
+      data-state={props.shown ? "shown" : "hidden"}
+      className={cx("ko-shell-bar", "ko-shell-top-bar", !props.shown && "is-hidden")}
+      {...props.handlers}
+    >
+      <nav aria-label={m["shell.topBar.breadcrumb"]()} className="ko-shell-island">
+        <button
+          type="button"
+          className="ko-shell-mark"
+          aria-label={m["shell.topBar.home"]()}
+          title={m["shell.topBar.home"]()}
+          onClick={props.onHome}
+        >
+          {m["shell.brand.mark"]()}
+        </button>
+        <ol className="ko-shell-crumbs">
+          {steps.map((crumb, index) => (
+            <li key={crumb.id} className="ko-shell-crumbs__step">
+              {index > 0 ? (
+                <Icon name="chevron_right" size={18} directional className="ko-shell-crumbs__sep" />
+              ) : null}
+              <CrumbStep crumb={crumb} current={index === steps.length - 1} />
+            </li>
+          ))}
+        </ol>
+      </nav>
+      <span className="ko-shell-top-bar__spacer" />
+      {props.end ? <div className="ko-shell-island ko-shell-island--end">{props.end}</div> : null}
+    </header>
+  );
+}

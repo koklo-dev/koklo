@@ -1,0 +1,161 @@
+/**
+ * Window state, as plain functions so it can be tested without a browser.
+ * Which windows are open, and which one is in front, lives in the URL (`w`, `f`): a link reopens the same desktop.
+ * Where each window sits, its size, full screen and minimized, is remembered per person (`placement-storage.ts`).
+ */
+
+export interface Size {
+  readonly width: number;
+  readonly height: number;
+}
+
+export interface Frame extends Size {
+  readonly x: number;
+  readonly y: number;
+}
+
+/** What the desktop remembers of one app's window for one person. */
+export interface Placement extends Frame {
+  readonly fullScreen: boolean;
+  readonly minimized: boolean;
+}
+
+export type Placements = Readonly<Record<string, Placement>>;
+
+/** Open windows, back to front: the last one is drawn on top. */
+export interface OpenWindows {
+  readonly order: readonly string[];
+  readonly focused: string | undefined;
+}
+
+/** The URL's view of the open windows. */
+export interface WindowsParams {
+  readonly w?: string | undefined;
+  readonly f?: string | undefined;
+}
+
+export const MIN_SIZE: Size = { width: 360, height: 240 };
+/** Room kept at the top for the floating top bar, so a window never hides under it. */
+export const TOP_INSET = 76;
+/** Room kept at the bottom for the dock. */
+export const BOTTOM_INSET = 100;
+/** Room kept on the start side for the floating left bar. */
+export const START_INSET = 288;
+/** Room kept on the end side, as on the boards. */
+const END_MARGIN = 20;
+/** How much of a window must stay on screen to be grabbed again. */
+const GRAB_MARGIN = 96;
+const CASCADE = 32;
+
+export function parseWindows(
+  params: WindowsParams,
+  isKnown: (key: string) => boolean,
+): OpenWindows {
+  const order = [...new Set((params.w ?? "").split(",").filter((key) => key && isKnown(key)))];
+  const focused = params.f && order.includes(params.f) ? params.f : order.at(-1);
+  return { order, focused };
+}
+
+export function formatWindows(state: OpenWindows): WindowsParams {
+  return {
+    w: state.order.length > 0 ? state.order.join(",") : undefined,
+    f: state.order.length > 0 ? state.focused : undefined,
+  };
+}
+
+/** Brings a window to the front, opening it if needed. */
+export function focusWindow(state: OpenWindows, key: string): OpenWindows {
+  return { order: [...state.order.filter((item) => item !== key), key], focused: key };
+}
+
+export const openWindow = focusWindow;
+
+export function closeWindow(state: OpenWindows, key: string): OpenWindows {
+  const order = state.order.filter((item) => item !== key);
+  const focused = state.focused === key ? order.at(-1) : state.focused;
+  return { order, focused };
+}
+
+/** The window people see on top: the focused one, unless it is minimized. */
+export function frontWindow(state: OpenWindows, placements: Placements): string | undefined {
+  const visible = state.order.filter((key) => !placements[key]?.minimized);
+  return state.focused && visible.includes(state.focused) ? state.focused : visible.at(-1);
+}
+
+/** Where a window opens the first time: cascaded beside the left bar (on the right in RTL), inside the screen. */
+export function defaultPlacement(
+  index: number,
+  viewport: Size,
+  direction: "ltr" | "rtl" = "ltr",
+): Placement {
+  // The first window fills the room between the bars and the dock (FinBarres); the next ones cascade inside it.
+  const step = (index % 6) * CASCADE;
+  const width = Math.max(MIN_SIZE.width, viewport.width - START_INSET - END_MARGIN - step);
+  const height = Math.max(MIN_SIZE.height, viewport.height - TOP_INSET - BOTTOM_INSET - step);
+  const fromStart = START_INSET + step;
+  const x = direction === "rtl" ? viewport.width - fromStart - width : fromStart;
+  const frame = clampFrame({ x, y: TOP_INSET + step, width, height }, viewport);
+  return { ...frame, fullScreen: false, minimized: false };
+}
+
+export function placementOf(
+  placements: Placements,
+  key: string,
+  index: number,
+  viewport: Size,
+  direction: "ltr" | "rtl" = "ltr",
+): Placement {
+  return placements[key] ?? defaultPlacement(index, viewport, direction);
+}
+
+/** Keeps a window at least its minimum size and grabbable: its title bar stays on screen. */
+export function clampFrame(frame: Frame, viewport: Size): Frame {
+  const width = Math.max(MIN_SIZE.width, Math.round(frame.width));
+  const height = Math.max(MIN_SIZE.height, Math.round(frame.height));
+  const x = clamp(Math.round(frame.x), GRAB_MARGIN - width, viewport.width - GRAB_MARGIN);
+  const y = clamp(Math.round(frame.y), 0, Math.max(0, viewport.height - 48));
+  return { x, y, width, height };
+}
+
+export function moveFrame(frame: Frame, dx: number, dy: number, viewport: Size): Frame {
+  return clampFrame({ ...frame, x: frame.x + dx, y: frame.y + dy }, viewport);
+}
+
+/** The physical sides a resize handle drags. */
+export interface ResizeEdges {
+  readonly left?: boolean;
+  readonly right?: boolean;
+  readonly bottom?: boolean;
+}
+
+/** Resizes from the dragged sides; dragging the left side moves the window so its right side stays put. */
+export function resizeFrame(
+  frame: Frame,
+  edges: ResizeEdges,
+  dx: number,
+  dy: number,
+  viewport: Size,
+): Frame {
+  let { x, width, height } = frame;
+  if (edges.right) width = Math.max(MIN_SIZE.width, width + dx);
+  if (edges.left) {
+    const next = Math.max(MIN_SIZE.width, width - dx);
+    x += width - next;
+    width = next;
+  }
+  if (edges.bottom) height = Math.max(MIN_SIZE.height, height + dy);
+  return clampFrame({ ...frame, x, width, height }, viewport);
+}
+
+export function updatePlacement(
+  placements: Placements,
+  key: string,
+  base: Placement,
+  change: Partial<Placement>,
+): Placements {
+  return { ...placements, [key]: { ...(placements[key] ?? base), ...change } };
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), Math.max(min, max));
+}

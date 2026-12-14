@@ -1,0 +1,151 @@
+import { Skeleton } from "@koklo/ui";
+import { type CSSProperties, type KeyboardEvent, Suspense, useId, useRef } from "react";
+import { lazyComponent } from "../lazy-component.ts";
+import { useShellInternals } from "../shell-context.tsx";
+import type { DesktopApp, DesktopPageContent, DesktopWidget } from "../state/desktop-catalog.ts";
+import type { WidgetProps } from "../types.ts";
+import { ModuleTile } from "./module-tile.tsx";
+
+function AppGrid({ apps }: { apps: readonly DesktopApp[] }) {
+  const { m, t, openApp } = useShellInternals();
+  if (apps.length === 0) return null;
+  return (
+    <ul aria-label={m["shell.desktop.apps"]()} className="ko-shell-grid">
+      {apps.map((entry) => (
+        <li key={entry.key}>
+          <button
+            type="button"
+            className="ko-shell-grid__app"
+            data-app={entry.key}
+            onClick={() => openApp(entry.key)}
+          >
+            <ModuleTile color={entry.module.color} icon={entry.app.icon} size={68} />
+            <span className="ko-shell-grid__name">{t(entry.app.title)}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** A module's widget in its slot. KO-028 wraps this slot in an error boundary, so one widget cannot break the rest. */
+function WidgetSlot({ entry }: { entry: DesktopWidget }) {
+  const { t, openApp } = useShellInternals();
+  const { widget } = entry;
+  const Content = lazyComponent<WidgetProps>(widget.load);
+  const action = widget.emptyState.action;
+  const emptyState = {
+    message: t(widget.emptyState.message),
+    ...(action ? { actionLabel: t(action.label) } : {}),
+  };
+  return (
+    <section aria-label={t(widget.title)} className="ko-shell-widget" data-size={entry.size}>
+      <h2 className="ko-shell-widget__title">{t(widget.title)}</h2>
+      <Suspense fallback={<Skeleton width="60%" />}>
+        <Content
+          size={entry.size}
+          emptyState={emptyState}
+          openEmptyStateAction={() => (action ? openApp(action.route) : undefined)}
+        />
+      </Suspense>
+    </section>
+  );
+}
+
+function PageContent({ content }: { content: DesktopPageContent }) {
+  const widgets =
+    content.widgets.length > 0 ? (
+      <div className="ko-shell-widgets">
+        {content.widgets.map((entry) => (
+          <WidgetSlot key={entry.key} entry={entry} />
+        ))}
+      </div>
+    ) : null;
+  // The journey page leads with what is going on; the second page leads with its apps (FinBureauPage2).
+  return content.page === "journey" ? (
+    <>
+      {widgets}
+      <AppGrid apps={content.apps} />
+    </>
+  ) : (
+    <>
+      <AppGrid apps={content.apps} />
+      {widgets}
+    </>
+  );
+}
+
+function PageDots(props: {
+  count: number;
+  current: number;
+  ids: string[];
+  onSelect(page: number): void;
+}) {
+  const { m, direction } = useShellInternals();
+  const dots = useRef<(HTMLButtonElement | null)[]>([]);
+  const onKeyDown = (event: KeyboardEvent) => {
+    const forward = direction === "rtl" ? "ArrowLeft" : "ArrowRight";
+    const backward = direction === "rtl" ? "ArrowRight" : "ArrowLeft";
+    const step = event.key === forward ? 1 : event.key === backward ? -1 : 0;
+    if (step === 0) return;
+    const next = (props.current + step + props.count) % props.count;
+    props.onSelect(next);
+    dots.current[next]?.focus();
+  };
+  return (
+    <div
+      role="tablist"
+      aria-label={m["shell.desktop.pages"]()}
+      className="ko-shell-dots"
+      onKeyDown={onKeyDown}
+    >
+      {props.ids.map((id, page) => (
+        <button
+          key={id}
+          ref={(element) => {
+            dots.current[page] = element;
+          }}
+          type="button"
+          role="tab"
+          aria-controls={id}
+          aria-selected={page === props.current}
+          aria-label={m["shell.desktop.page"]({ page: page + 1, count: props.count })}
+          tabIndex={page === props.current ? 0 : -1}
+          className="ko-shell-dots__dot"
+          onClick={() => props.onSelect(page)}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** The desktop in pages: journey apps first, other apps next, with dots above the dock. */
+export function DesktopPages({ current, onPage }: { current: number; onPage(page: number): void }) {
+  const { m, catalog } = useShellInternals();
+  const base = useId();
+  const pages = catalog.pages;
+  const page = Math.min(current, Math.max(0, pages.length - 1));
+  const ids = pages.map((content) => `${base}-${content.page}`);
+  return (
+    <main aria-label={m["shell.desktop.label"]()} className="ko-shell-desktop">
+      <div className="ko-shell-pages" style={{ "--ko-shell-page": page } as CSSProperties}>
+        {pages.map((content, index) => (
+          <section
+            key={content.page}
+            id={ids[index]}
+            role={pages.length > 1 ? "tabpanel" : undefined}
+            aria-label={m["shell.desktop.page"]({ page: index + 1, count: pages.length })}
+            data-page={content.page}
+            inert={index !== page}
+            className="ko-shell-page"
+          >
+            <PageContent content={content} />
+          </section>
+        ))}
+      </div>
+      {pages.length > 1 ? (
+        <PageDots count={pages.length} current={page} ids={ids} onSelect={onPage} />
+      ) : null}
+    </main>
+  );
+}
