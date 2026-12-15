@@ -9,9 +9,9 @@ const exec = promisify(execFile);
 const ZERO = "0".repeat(40);
 
 /**
- * Dépôt git local (nu), branché sur le même port que GitHub : développement et tests de bout en bout sans compte
- * GitHub. Les commits passent par la plomberie git et la référence est déplacée par comparaison-échange
- * (`update-ref <ref> <nouveau> <ancien>`) : une branche qui a bougé n'est jamais écrasée.
+ * Local (bare) git repository, wired to the same port as GitHub: development and end-to-end tests without a GitHub
+ * account. Commits go through git plumbing and the reference is moved by compare-and-swap
+ * (`update-ref <ref> <new> <old>`): a branch that has moved is never overwritten.
  */
 export class LocalGit implements SpecGit {
   readonly gitDir: string;
@@ -58,7 +58,7 @@ export class LocalGit implements SpecGit {
       const message = await this.#git(["log", "-1", "--format=%B", sha]);
       return { sha, message };
     } catch (error) {
-      throw new PermanentGitError(`Branche ${this.branch} introuvable`, { cause: error });
+      throw new PermanentGitError(`Branch ${this.branch} not found`, { cause: error });
     }
   }
 

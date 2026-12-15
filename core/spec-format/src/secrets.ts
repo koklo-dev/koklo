@@ -1,25 +1,25 @@
 import { escapePointerSegment } from "./pointer.ts";
 
 /**
- * Détecteur de valeurs de secret (TK-115, B724) : la spec ne contient jamais de secret, seulement le nom d'une variable et
- * son usage. Partagé par l'API et le worker. Pur ; il rend des pointeurs, jamais la valeur trouvée.
+ * Detector of secret values (TK-115, B724): the spec never contains a secret, only the name of a variable and
+ * its use. Shared by the API and the worker. Pure; it returns pointers, never the value found.
  */
 export const SECRET_VALUE_CODE = "SECRET_VALUE";
 export const SECRET_REFUSAL_MESSAGE =
   "Une valeur de secret ne peut pas entrer dans la spec : gardez seulement le nom de la variable.";
 
-/** Une valeur remplacée (`${VAR}`, `<…>`, `***`) n'est pas un secret. */
+/** A replaced value (`${VAR}`, `<…>`, `***`) is not a secret. */
 const NOT_A_PLACEHOLDER = "(?!\\$\\{|<|\\*{3})";
-/** Valeur affectée par `=` : six caractères au moins, hors valeur remplacée. */
+/** Value assigned with `=`: six characters at least, apart from a replaced value. */
 const ASSIGNED = `\\s*=\\s*["']?${NOT_A_PLACEHOLDER}[^\\s"',;]{6}`;
-/** Les répétitions suivies d'un autre motif sont bornées : un texte hostile se lit en temps linéaire. */
+/** Repetitions followed by another pattern are bounded: a hostile text is read in linear time. */
 const NAME_PART = "[A-Z0-9_]{0,80}";
 const SECRET_NAME = "(?:SECRET|TOKEN|PASSWORD|PASSWD|API_KEY|PRIVATE_KEY|ACCESS_KEY|DSN)";
 const URL_SCHEME = "[a-z][a-z0-9+.-]{0,30}";
 const URL_PART = "[^\\s/:@]{0,256}";
 const URL_PASSWORD = "[^\\s/@]{1,512}";
 
-/** Clés reconnaissables à leur préfixe, avec une longueur minimale ; jamais au milieu d'un mot (`task-…`). */
+/** Keys recognizable by their prefix, with a minimum length; never in the middle of a word (`task-…`). */
 const PREFIXED_KEYS: readonly string[] = [
   "sk-[A-Za-z0-9_-]{16,}",
   "(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}",
@@ -54,13 +54,13 @@ function collect(value: unknown, pointer: string, found: Set<string>): void {
   }
   if (typeof value !== "object" || value === null) return;
   for (const [key, child] of Object.entries(value)) {
-    // Une clé fautive désigne son objet : le pointeur ne la recopie pas.
+    // A faulty key names its object: the pointer does not copy it.
     if (holdsSecret(key)) found.add(pointer);
     else collect(child, `${pointer}/${escapePointerSegment(key)}`, found);
   }
 }
 
-/** Pointeurs JSON des textes (valeurs et clés, à toute profondeur) qui portent une valeur de secret. */
+/** JSON pointers of the texts (values and keys, at any depth) that carry a secret value. */
 export function findSecretPaths(value: unknown): string[] {
   const found = new Set<string>();
   collect(value, "", found);

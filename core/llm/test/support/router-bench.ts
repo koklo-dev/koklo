@@ -30,7 +30,7 @@ export const ALL_PROVIDERS: readonly LlmProviderId[] = [
   "openai_compatible",
 ];
 
-/** Un modèle qualifié par fournisseur, pour les quatre usages. */
+/** One qualified model per provider, for the four uses. */
 export const CATALOG: readonly QualifiedModel[] = ALL_PROVIDERS.map((provider) => ({
   provider,
   model: provider === "anthropic" ? "claude-sonnet-5-5" : `${provider}-qualifie`.replace("_", "-"),
@@ -110,7 +110,7 @@ export const bench = (options: BenchOptions = {}) => {
   return { router, routing, credentials, meter, events, fakes };
 };
 
-/** Fournisseur espion : garde la requête reçue et rend une réponse fixe. */
+/** Spy provider: keeps the received request and returns a fixed response. */
 export const spy = (reply: Partial<LlmResponse> = {}) => {
   const requests: LlmRequest[] = [];
   const provider: LlmProvider = {
@@ -137,7 +137,7 @@ export const drain = async <T>(iterable: AsyncIterable<T>): Promise<T[]> => {
   return out;
 };
 
-/** Fournisseur qui lève toujours cette instance d'erreur (identité conservée) et garde ses appels. */
+/** Provider that always throws this error instance (identity kept) and keeps its calls. */
 export const throwing = (error: Error) => {
   const calls: LlmRequest[] = [];
   const provider: LlmProvider & { readonly calls: LlmRequest[] } = {

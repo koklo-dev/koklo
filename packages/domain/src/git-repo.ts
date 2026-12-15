@@ -7,7 +7,7 @@ export type Visibility = "public" | "private";
 export type RepoRef = { readonly owner: GitOwner; readonly name: string };
 
 export type Repo = {
-  /** Identifiant du fournisseur, rendu en chaîne : stable au renommage, relie les webhooks. */
+  /** Identifier of the provider, returned as a string: stable on rename, links the webhooks. */
   readonly id: string;
   readonly ref: RepoRef;
   readonly visibility: Visibility;
@@ -15,7 +15,7 @@ export type Repo = {
   readonly htmlUrl: string;
 };
 
-/** Écriture d'un fichier texte UTF-8. */
+/** Write of a UTF-8 text file. */
 export type FileWrite = {
   readonly path: string;
   readonly content: string;
@@ -23,19 +23,19 @@ export type FileWrite = {
   readonly delete?: undefined;
 };
 
-/** Suppression d'un fichier : une entrée d'arbre sans contenu. */
+/** Deletion of a file: a tree entry without content. */
 export type FileDeletion = {
   readonly path: string;
   readonly delete: true;
 };
 
-/** Changement d'un commit : écriture ou suppression (discriminer sur `delete`). */
+/** Change of a commit: write or deletion (discriminate on `delete`). */
 export type FileChange = FileWrite | FileDeletion;
 
-/** Fichier d'un ref : `sha` est celui du blob (identique à `FileContent.sha`). */
+/** File of a ref: `sha` is the blob's (identical to `FileContent.sha`). */
 export type FileEntry = { readonly path: string; readonly sha: Sha };
 
-/** Liste récursive des fichiers d'un ref ; `ref` est le SHA du commit résolu. */
+/** Recursive list of a ref's files; `ref` is the SHA of the resolved commit. */
 export type FileListing = {
   readonly ref: Sha;
   readonly files: readonly FileEntry[];
@@ -60,10 +60,10 @@ export type Commit = {
 export type Branch = { readonly name: string; readonly sha: Sha };
 export type Tag = { readonly name: string; readonly sha: Sha };
 
-/** Rôle d'un repo dans un projet (CDC §4) : détermine ce qu'on y lit et y écrit. */
+/** Role of a repository in a project (CDC §4): decides what is read and written there. */
 export const REPO_ROLES = Object.freeze(["spec", "front", "back", "monorepo", "mobile"] as const);
 export type RepoRole = (typeof REPO_ROLES)[number];
 
-/** Origine d'un repo : créé par koklo (`new`) ou rattaché à un repo existant (`adopted`). */
+/** Origin of a repository: created by koklo (`new`) or attached to an existing repository (`adopted`). */
 export const REPO_MODES = Object.freeze(["new", "adopted"] as const);
 export type RepoMode = (typeof REPO_MODES)[number];

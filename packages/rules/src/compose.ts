@@ -6,8 +6,8 @@ import { applyWaivers } from "./compose-waiver.ts";
 import type { RuleLayer } from "./layer-types.ts";
 import type { RulesError } from "./rules-error.ts";
 
-/** Compose les couches (déjà triées par niveau) sur le catalogue : ajouts, surcharges, dérogations,
- *  puis verrous de la couche, qui ne valent que pour les couches suivantes. */
+/** Composes the layers (already sorted by level) over the catalog: additions, overrides, waivers,
+ *  then the layer's locks, which only apply to the following layers. */
 export const composeLayers = (
   ctx: Context,
   layers: readonly RuleLayer[],

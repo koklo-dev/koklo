@@ -1,16 +1,16 @@
 /**
- * Ce dont la synchronisation a besoin de GitHub, et rien de plus. Un adaptateur branche ce port sur le fournisseur
- * réel (`@koklo/github`), un faux en mémoire sert aux tests (`@koklo/sync/testing`).
+ * What synchronization needs from GitHub, and nothing more. An adapter wires this port to the real
+ * provider (`@koklo/github`), an in-memory fake serves the tests (`@koklo/sync/testing`).
  */
 export interface SpecGit {
-  /** Tête de la branche suivie : SHA et message complet (pour reconnaître un commit de Koklo). */
+  /** Head of the followed branch: SHA and full message (to recognize a Koklo commit). */
   head(): Promise<{ readonly sha: string; readonly message: string }>;
-  /** Fichiers d'un commit, chemins depuis la racine du dépôt, avec le SHA de leur blob. */
+  /** Files of a commit, paths from the repository's root, with the SHA of their blob. */
   listFiles(ref: string): Promise<readonly { readonly path: string; readonly sha: string }[]>;
   readFile(ref: string, path: string): Promise<string>;
   /**
-   * Un commit au-dessus de `expectedHeadSha`, sans forcer. `content: null` supprime le fichier.
-   * @throws HeadMovedError si la branche a bougé
+   * A commit on top of `expectedHeadSha`, without forcing. `content: null` deletes the file.
+   * @throws HeadMovedError if the branch has moved
    */
   commit(request: {
     readonly expectedHeadSha: string;
@@ -19,7 +19,7 @@ export interface SpecGit {
   }): Promise<string>;
 }
 
-/** La branche a bougé (push fait hors de Koklo) : importer puis recommencer. */
+/** The branch has moved (push made outside Koklo): import then start again. */
 export class HeadMovedError extends Error {
   constructor() {
     super("La branche a bougé pendant l'écriture.");
@@ -27,7 +27,7 @@ export class HeadMovedError extends Error {
   }
 }
 
-/** Panne passagère (5xx, quota, réseau) : nouvel essai à délai croissant, rien n'est défait. */
+/** Transient failure (5xx, quota, network): retry with increasing delay, nothing is undone. */
 export class TransientGitError extends Error {
   constructor(message: string, options?: { cause?: unknown }) {
     super(message, options);
@@ -35,7 +35,7 @@ export class TransientGitError extends Error {
   }
 }
 
-/** Panne durable (accès retiré, dépôt introuvable, branche protégée) : la synchronisation est bloquée. */
+/** Lasting failure (access removed, repository not found, protected branch): synchronization is blocked. */
 export class PermanentGitError extends Error {
   constructor(message: string, options?: { cause?: unknown }) {
     super(message, options);

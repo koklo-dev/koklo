@@ -7,9 +7,9 @@ export const APPEARANCE_PATH = "/appearance";
 
 /** What the host lets people do from the desktop's menu, beyond the wallpaper and Settings. */
 export interface DesktopMenuActions {
-  /** Modifier les widgets: the desktop's widgets become editable. */
+  /** "Modifier les widgets": the desktop's widgets become editable. */
   onEditWidgets?: () => void;
-  /** Ajouter une app: the catalog. */
+  /** "Ajouter une app": the catalog. */
   onAddApp?: () => void;
 }
 

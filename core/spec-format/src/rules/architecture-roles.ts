@@ -1,12 +1,12 @@
 /**
- * Rôles et applications d'entrée (TK-114d, B651, B652). Un rôle a une application d'entrée s'il est dans les `acteurs` d'un
- * composant `app`, ou s'il échange un message avec un composant `app` dans un flux technique. Un flux est direct quand un de
- * ses messages va d'un rôle vers un composant `service`, `store` ou `queue` (ou l'inverse), blocs `alt` compris ; un
- * composant `ext` ou `app`, ou une cible inconnue, n'en fait pas un flux direct. Pur ; partagé par la couverture, la reprise
- * des flux (worker) et les acteurs d'une zone (API).
+ * Roles and entry applications (TK-114d, B651, B652). A role has an entry application if it is in the `acteurs` of an
+ * `app` component, or if it exchanges a message with an `app` component in a technical flow. A flow is direct when one of
+ * its messages goes from a role to a `service`, `store` or `queue` component (or the reverse), `alt` blocks included; an
+ * `ext` or `app` component, or an unknown target, does not make it a direct flow. Pure; shared by coverage, the takeover
+ * of flows (worker) and the actors of a zone (API).
  */
 
-/** Élément d'un flux tel que le fichier l'écrit : message `de`/`vers`, bloc `alt` (ses messages), séparateur. */
+/** Flow item as the file writes it: `de`/`vers` message, `alt` block (its messages), separator. */
 export type FlowItemInput = {
   readonly de?: string;
   readonly vers?: string;
@@ -22,12 +22,12 @@ export type RoleFlow = { readonly id: string; readonly messages?: readonly FlowI
 
 export type Exchange = { readonly de: string; readonly vers: string };
 
-/** Types de composants qu'un rôle ne devrait jamais appeler directement (B652). */
+/** Component types a role should never call directly (B652). */
 export const DIRECT_COMPONENT_TYPES: ReadonlySet<string> = new Set(["service", "store", "queue"]);
 
 export const isRoleId = (id: string): boolean => id.startsWith("RL-");
 
-/** Messages d'un flux dans l'ordre, blocs `alt` compris ; un séparateur n'en porte pas. */
+/** Messages of a flow in order, `alt` blocks included; a separator carries none. */
 export function exchangesOf(items: readonly FlowItemInput[] | undefined): Exchange[] {
   return (items ?? []).flatMap((item): Exchange[] => {
     if (item.bloc !== undefined) return item.bloc === "alt" ? exchangesOf(item.messages) : [];
@@ -40,7 +40,7 @@ export function exchangesOf(items: readonly FlowItemInput[] | undefined): Exchan
 const typesOf = (components: readonly RoleComponent[]): Map<string, string> =>
   new Map(components.map((component) => [component.id, component.type ?? ""]));
 
-/** Le rôle et le composant d'un message qui relie un rôle à un composant, sinon `undefined`. */
+/** The role and the component of a message that links a role to a component, otherwise `undefined`. */
 export function roleSideOf(exchange: Exchange): { role: string; component: string } | undefined {
   if (isRoleId(exchange.de) && !isRoleId(exchange.vers))
     return { role: exchange.de, component: exchange.vers };
@@ -50,8 +50,8 @@ export function roleSideOf(exchange: Exchange): { role: string; component: strin
 }
 
 /**
- * Applications d'entrée de chaque rôle, dans l'ordre : celles qui le listent dans `acteurs` (ordre des composants), puis
- * celles avec lesquelles il échange dans un flux (ordre des flux).
+ * Entry applications of each role, in order: those that list it in `acteurs` (component order), then
+ * those it exchanges with in a flow (flow order).
  */
 export function entryAppsOf(
   components: readonly RoleComponent[],
@@ -77,7 +77,7 @@ export function entryAppsOf(
   return apps;
 }
 
-/** Vrai si un message du flux relie un rôle à un composant `service`, `store` ou `queue` connu (B652). */
+/** True if a message of the flow links a role to a known `service`, `store` or `queue` component (B652). */
 export function isDirectFlow(flow: RoleFlow, types: ReadonlyMap<string, string>): boolean {
   return exchangesOf(flow.messages).some((exchange) => {
     const side = roleSideOf(exchange);
@@ -85,7 +85,7 @@ export function isDirectFlow(flow: RoleFlow, types: ReadonlyMap<string, string>)
   });
 }
 
-/** Rôles sans application d'entrée (ordre de l'entrée) et flux directs (ordre des flux). */
+/** Roles without an entry application (input order) and direct flows (flow order). */
 export function roleCoverage(
   roles: readonly string[],
   components: readonly RoleComponent[],

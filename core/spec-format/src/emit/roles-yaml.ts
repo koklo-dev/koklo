@@ -2,7 +2,7 @@ import { stringify } from "yaml";
 import { type RolesFile, RolesFileSchema } from "../entities/index.ts";
 import { toPointer } from "../parse/zod-issues.ts";
 
-/** Erreur typée : `path` est le pointeur JSON de la valeur refusée. */
+/** Typed error: `path` is the JSON pointer of the refused value. */
 export class EmitRolesError extends Error {
   readonly path: string;
 
@@ -14,8 +14,8 @@ export class EmitRolesError extends Error {
 }
 
 /**
- * `domain/roles.yaml` canonique : rôles puis permissions, clés dans un ordre FIXE, objets neufs (aucune ancre). Les
- * restrictions gardent leur ordre d'insertion. Pure ; `parseSpecFiles(emit(f))` rend `f`, l'émission est idempotente.
+ * Canonical `domain/roles.yaml`: roles then permissions, keys in a FIXED order, new objects (no anchor). The
+ * restrictions keep their insertion order. Pure; `parseSpecFiles(emit(f))` returns `f`, emission is idempotent.
  */
 export function emitRolesYaml(file: RolesFile): string {
   const checked = RolesFileSchema.safeParse(file);

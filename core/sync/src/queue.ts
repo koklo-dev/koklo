@@ -1,7 +1,7 @@
 /**
- * File pg-boss de la synchronisation. Politique `stately` avec la clé du projet : au plus une tâche en attente et une
- * en cours par projet. Les écritures d'une rafale tombent sur la même tâche en attente, qui part
- * `SYNC_DEBOUNCE_SECONDS` après la première : c'est le regroupement des commits.
+ * pg-boss queue of synchronization. `stately` policy with the project key: at most one waiting job and one
+ * running job per project. The writes of a burst land on the same waiting job, which leaves
+ * `SYNC_DEBOUNCE_SECONDS` after the first one: that is how commits are grouped.
  */
 export const SYNC_QUEUE = "project-sync";
 export const SYNC_DEBOUNCE_SECONDS = 3;

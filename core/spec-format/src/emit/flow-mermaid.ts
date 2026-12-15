@@ -19,9 +19,9 @@ function messageLines(message: Message, indent: string): string[] {
 }
 
 /**
- * Flux technique -> `architecture/flows/<P-id>.mmd` : `sequenceDiagram` déterministe (participants et messages dans
- * l'ordre du fichier). `labels` donne le nom lisible d'un participant (composant ou acteur), à défaut son identifiant.
- * Un séparateur devient une note sur toute la largeur. Pure, sans I/O ; tout texte est échappé (`mermaidText`).
+ * Technical flow -> `architecture/flows/<P-id>.mmd`: deterministic `sequenceDiagram` (participants and messages in
+ * file order). `labels` gives the readable name of a participant (component or actor), otherwise its identifier.
+ * A separator becomes a note across the whole width. Pure, without I/O; all text is escaped (`mermaidText`).
  */
 export function emitFlowMermaid(
   flow: ArchFlow,

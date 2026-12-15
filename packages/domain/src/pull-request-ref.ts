@@ -1,4 +1,4 @@
-/** Référence d'une PR GitHub lue dans `Ticket.pullRequest` (format : URL de la PR). */
+/** Reference of a GitHub PR read in `Ticket.pullRequest` (format: URL of the PR). */
 export type ParsedPullRequestRef = {
   readonly owner: string;
   readonly name: string;
@@ -10,9 +10,9 @@ const PULL_REQUEST_URL =
   /^https:\/\/github\.com\/([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9._-]{1,100})\/pull\/([1-9][0-9]{0,9})$/;
 
 /**
- * Lit `https://github.com/<owner>/<repo>/pull/<n>`, rien d'autre : analyse ancrée, sans
- * normalisation, qui rend `undefined` (jamais d'exception) pour tout autre texte, afin qu'une
- * référence forgée ne désigne jamais un autre dépôt que celui qu'elle nomme.
+ * Reads `https://github.com/<owner>/<repo>/pull/<n>`, nothing else: anchored parsing, without
+ * normalization, which returns `undefined` (never an exception) for any other text, so that a
+ * forged reference never names a repository other than the one it names.
  */
 export function parsePullRequestRef(text: string): ParsedPullRequestRef | undefined {
   if (typeof text !== "string") return undefined;

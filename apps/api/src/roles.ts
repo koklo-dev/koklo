@@ -33,13 +33,13 @@ export const organizationRoles = {
 
 export { ac as organizationAccessControl };
 
-/** Voient toute l'organisation ; le client sera cloisonné à ses projets. */
+/** See the whole organization; the client will be limited to their projects. */
 export const STAFF_ROLES: readonly Role[] = ["owner", "admin", "dev", "designer", "business"];
 
 export const isRole = (value: unknown): value is Role =>
   typeof value === "string" && value in organizationRoles;
 
-/** Créer une organisation : premier compte, ou au moins un rôle d'équipe ailleurs (un client seul ne le peut pas). */
+/** Create an organization: first account, or at least one team role elsewhere (a client alone cannot). */
 export function mayCreateOrganization(roles: readonly string[]): boolean {
   return roles.length === 0 || roles.some((role) => STAFF_ROLES.some((staff) => staff === role));
 }

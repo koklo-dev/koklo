@@ -14,8 +14,8 @@ import { type ApiListedCommit, type ApiRepo, toListedCommit, toRepo } from "../m
 import { type Request, repoId, resolveCommitSha, target } from "./shared.ts";
 
 /**
- * Un compte personnel exige un jeton utilisateur (ADR 0009) : refus local, sans appel réseau.
- * Organisation : `/orgs/{org}/repos` ; utilisateur : `/user/repos` ; modèle : `/generate`.
+ * A personal account requires a user token (ADR 0009): local refusal, without a network call.
+ * Organization: `/orgs/{org}/repos`; user: `/user/repos`; template: `/generate`.
  */
 export async function createRepo(gw: Gateway, request: Request<"createRepo">): Promise<Repo> {
   const { auth, owner, name, visibility, template } = request;
@@ -50,7 +50,7 @@ export async function createRepo(gw: Gateway, request: Request<"createRepo">): P
   });
 }
 
-/** Lit un dépôt avec le jeton fourni ; 404 (absent ou hors installation) : `GitNotFoundError`. */
+/** Reads a repository with the given token; 404 (absent or outside the installation): `GitNotFoundError`. */
 export function getRepo(gw: Gateway, request: Request<"getRepo">): Promise<Repo> {
   const { auth, repo } = request;
   const operation = { operation: "getRepo", resource: "repository", identifier: repoId(repo) };
@@ -68,7 +68,7 @@ type ContentFile = {
   content?: string;
 };
 
-/** Fichier texte UTF-8 de moins de 1 Mo (H4) ; dossier ou contenu non inclus : introuvable. */
+/** UTF-8 text file under 1 MB (H4); folder or content not included: not found. */
 export function readFile(gw: Gateway, request: Request<"readFile">): Promise<FileContent> {
   const { auth, repo, ref, path } = request;
   const operation = {
@@ -108,8 +108,8 @@ type ApiTree = {
 };
 
 /**
- * Fichiers d'un ref : résolution du commit, puis UN arbre récursif. Un arbre tronqué par GitHub
- * est une erreur (jamais une liste partielle) ; les dossiers et sous-modules sont ignorés.
+ * Files of a ref: resolution of the commit, then ONE recursive tree. A tree truncated by GitHub
+ * is an error (never a partial list); folders and submodules are ignored.
  */
 export function listFiles(gw: Gateway, request: Request<"listFiles">): Promise<FileListing> {
   const { auth, repo, ref } = request;
@@ -138,7 +138,7 @@ export function listFiles(gw: Gateway, request: Request<"listFiles">): Promise<F
   });
 }
 
-/** Une seule requête bornée (jamais de page suivante) : du plus récent au plus ancien. */
+/** A single bounded request (never a next page): from the most recent to the oldest. */
 export function listCommits(
   gw: Gateway,
   request: Request<"listCommits">,

@@ -10,20 +10,20 @@ import {
 import { diagnosticOf, type ErrorContext, unavailable } from "./diagnostic.ts";
 
 const SECOND_MS = 1_000;
-/** Secondes décimales seulement (pas de date HTTP, de signe, de décimale ni d'exposant). */
+/** Decimal seconds only (no HTTP date, sign, decimal point or exponent). */
 const RETRY_AFTER = /^\d{1,15}$/;
 const OUT_OF_CREDIT =
   /credit balance is too low|insufficient_quota|exceeded your current quota|insufficient credits/i;
 const TOO_LONG =
   /prompt is too long|context length|context_length_exceeded|maximum context|too many tokens/i;
 
-/** `retry-after` en millisecondes ; toute valeur douteuse vaut 0 (le domaine plafonne à 1 h). */
+/** `retry-after` in milliseconds; any doubtful value counts as 0 (the domain caps it at 1 h). */
 export const retryAfterMs = (value: string | null | undefined): number =>
   typeof value === "string" && RETRY_AFTER.test(value) ? Number(value) * SECOND_MS : 0;
 
 const stringOf = (value: unknown): string => (typeof value === "string" ? value : "");
 
-/** Message d'un corps d'erreur (`error.message` ou `message`) ; sert à reconnaître une cause. */
+/** Message of an error body (`error.message` or `message`); used to recognize a cause. */
 export const errorMessageOf = (text: string): string => {
   try {
     const body = JSON.parse(text) as { error?: { message?: unknown }; message?: unknown } | null;
@@ -33,7 +33,7 @@ export const errorMessageOf = (text: string): string => {
   }
 };
 
-/** Un 400 n'est reconnu que pour le solde de crédit et le contexte trop long ; sinon indisponible. */
+/** A 400 is only recognized for the credit balance and the context that is too long; otherwise unavailable. */
 const badRequest = (context: ErrorContext, message: string): LlmProviderError => {
   if (OUT_OF_CREDIT.test(message)) {
     return new LlmQuotaExceededError(diagnosticOf(context, 400));
@@ -52,8 +52,8 @@ const rateLimited = (context: ErrorContext, retryAfter: string | undefined, mess
       });
 
 /**
- * Erreur typée d'un statut HTTP en échec. `body` (texte du corps) ne sert qu'à reconnaître une cause
- * (400, 429) ; `retryAfter` est l'en-tête brut. Aucun en-tête, corps ou message amont n'est repris.
+ * Typed error of a failed HTTP status. `body` (text of the body) only serves to recognize a cause
+ * (400, 429); `retryAfter` is the raw header. No upstream header, body or message is kept.
  */
 export const errorForStatus = (
   context: ErrorContext,

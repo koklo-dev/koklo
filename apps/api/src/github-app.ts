@@ -2,10 +2,10 @@ import { createHmac, hkdfSync, randomBytes, timingSafeEqual } from "node:crypto"
 import type { GithubRepo } from "@koklo/contract";
 import { type GithubAppSettings, listInstallationRepos } from "@koklo/github";
 
-/** Chemin du retour de GitHub après l'installation (« Setup URL » de l'application). */
+/** Path of the return from GitHub after installation (the app's "Setup URL"). */
 export const INSTALL_CALLBACK_PATH = "/api/github/callback";
 
-/** Un état d'installation vaut 15 minutes. */
+/** An installation state is valid for 15 minutes. */
 const STATE_TTL_MS = 15 * 60_000;
 const MAX_STATE_LENGTH = 1024;
 const MAX_REPO_PAGES = 10;
@@ -18,12 +18,12 @@ export type VerifiedInstallation = {
   accountType: "Organization" | "User";
 };
 
-/** Ce que l'API demande à GitHub ; un faux le remplace dans les tests. */
+/** What the API asks GitHub; a fake replaces it in tests. */
 export type GithubAccess = {
   installUrl(state: string): string;
   /**
-   * Prouve que la personne revenue de GitHub voit bien cette installation avec son propre jeton : sans cette preuve,
-   * n'importe qui pourrait rattacher l'installation d'un autre à son organisation et écrire dans ses dépôts.
+   * Proves that the person back from GitHub does see this installation with their own token: without this proof,
+   * anyone could attach someone else's installation to their organization and write to its repositories.
    */
   verifyInstallation(code: string, installationId: number): Promise<VerifiedInstallation | null>;
   listRepos(installationId: number): Promise<GithubRepo[]>;
@@ -31,7 +31,7 @@ export type GithubAccess = {
 
 const b64 = (value: Buffer | string) => Buffer.from(value).toString("base64url");
 
-/** État signé (HMAC-SHA256, clé dérivée du secret des sessions) ; l'usage unique est vérifié en base. */
+/** Signed state (HMAC-SHA256, key derived from the session secret); single use is checked in the database. */
 export function createStateSigner(secret: string, now: () => number = Date.now) {
   const key = Buffer.from(hkdfSync("sha256", secret, Buffer.alloc(0), "github-install-state", 32));
   const sign = (payload: string) => b64(createHmac("sha256", key).update(payload).digest());

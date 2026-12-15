@@ -19,7 +19,7 @@ const collect = async (events: AsyncIterable<LlmStreamEvent>): Promise<LlmStream
 };
 
 describe("TK-95 · FakeLlm.stream", () => {
-  it("rend des morceaux de texte puis un événement final (arrêt, jetons, fournisseur, modèle)", async () => {
+  it("returns text chunks then a final event (stop, tokens, provider, model)", async () => {
     const events = await collect(FakeLlm.replying("a".repeat(40)).stream(makeRequest()));
     const texts = events.filter((e) => e.type === "text");
     expect(texts.length).toBeGreaterThan(1);
@@ -35,7 +35,7 @@ describe("TK-95 · FakeLlm.stream", () => {
     expect((last as { usage: { outputTokens: number } }).usage.outputTokens).toBe(10);
   });
 
-  it("applique les mêmes gardes que complete : requête invalide, clé refusée, annulation", async () => {
+  it("applies the same guards as complete: invalid request, refused key, cancellation", async () => {
     await expect(
       collect(FakeLlm.replying("x").stream(makeRequest({ model: "../x" }))),
     ).rejects.toBeInstanceOf(InvalidLlmRequestError);
@@ -53,15 +53,15 @@ describe("TK-95 · FakeLlm.stream", () => {
     ).rejects.toBeInstanceOf(LlmAbortedError);
   });
 
-  it("refuse une sortie JSON en flux", async () => {
+  it("refuses a JSON output in a stream", async () => {
     await expect(
       collect(FakeLlm.replying("x").stream(makeRequest({ output: { kind: "json", schema: {} } }))),
     ).rejects.toMatchObject({ reason: "output" });
   });
 });
 
-describe("TK-95 · FakeLlm.stream : échec, annulation, journal", () => {
-  it("propage l'échec programmé et s'arrête à l'annulation en cours de flux", async () => {
+describe("TK-95 · FakeLlm.stream: failure, abort, log", () => {
+  it("propagates the programmed failure and stops on cancellation during the stream", async () => {
     await expect(
       collect(FakeLlm.failing(new LlmTimeoutError({ operation: "stream" })).stream(makeRequest())),
     ).rejects.toBeInstanceOf(LlmTimeoutError);
@@ -79,7 +79,7 @@ describe("TK-95 · FakeLlm.stream : échec, annulation, journal", () => {
     expect(seen).toHaveLength(1);
   });
 
-  it("enregistre l'appel sans la clé", async () => {
+  it("records the call without the key", async () => {
     const fake = FakeLlm.replying("ok");
     await collect(fake.stream(makeRequest()));
     expect(fake.calls).toHaveLength(1);

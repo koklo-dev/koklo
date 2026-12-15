@@ -9,8 +9,8 @@ import {
   oauthErrorCodeOf,
 } from "../src/index.ts";
 
-/** Diagnostic d'une erreur du fournisseur : statut HTTP et code OAuth public, rien d'autre. */
-describe("oauthErrorCodeOf : liste blanche des codes OAuth publics de GitHub", () => {
+/** Diagnostic of a provider error: HTTP status and public OAuth code, nothing else. */
+describe("oauthErrorCodeOf: allowlist of GitHub's public OAuth codes", () => {
   it.each([
     "bad_verification_code",
     "redirect_uri_mismatch",
@@ -22,7 +22,7 @@ describe("oauthErrorCodeOf : liste blanche des codes OAuth publics de GitHub", (
     "incorrect_device_code",
     "expired_token",
     "bad_refresh_token",
-  ])("%s est reconnu", (code) => {
+  ])("%s is recognized", (code) => {
     expect(OAUTH_ERROR_CODES).toContain(code);
     expect(oauthErrorCodeOf(code)).toBe(code);
   });
@@ -41,7 +41,7 @@ describe("oauthErrorCodeOf : liste blanche des codes OAuth publics de GitHub", (
 });
 
 describe("GitProviderError : diagnostic", () => {
-  it("porte status et oauthError filtré, sans les rendre énumérables dans la cause ni le message", () => {
+  it("carries status and filtered oauthError, without making them enumerable in the cause or the message", () => {
     const error = new GitProviderError("exchangeUserCode", undefined, {
       status: 200,
       oauthError: "redirect_uri_mismatch",
@@ -51,7 +51,7 @@ describe("GitProviderError : diagnostic", () => {
     expect(error.message).not.toContain("redirect_uri_mismatch");
   });
 
-  it("filtre un oauthError hors liste blanche et un statut invalide", () => {
+  it("filters an oauthError outside the allowlist and an invalid status", () => {
     const error = new GitProviderError("op", undefined, {
       status: 99_999,
       oauthError: "secret-canary" as never,
@@ -60,20 +60,20 @@ describe("GitProviderError : diagnostic", () => {
     expect(error.status).toBeUndefined();
   });
 
-  it("sans diagnostic : propriétés absentes (pas de clés undefined dans les journaux)", () => {
+  it("without a diagnostic: absent properties (no undefined keys in the logs)", () => {
     const error = new GitProviderError("op");
     expect(Object.keys(error)).not.toContain("status");
     expect(Object.keys(error)).not.toContain("oauthError");
   });
 
-  it("les sous-classes restent sans diagnostic par défaut", () => {
+  it("the subclasses stay without a diagnostic by default", () => {
     expect(new GitProviderUnavailableError({ operation: "op" }).status).toBeUndefined();
     expect(new InvalidUserCodeError({ operation: "op" }).oauthError).toBeUndefined();
   });
 });
 
-describe("denial : motif d'un refus 403, énumération fermée", () => {
-  it.each(GIT_DENIALS)("%s est reconnu", (denial) => {
+describe("denial: reason of a 403 refusal, closed enumeration", () => {
+  it.each(GIT_DENIALS)("%s is recognized", (denial) => {
     expect(gitDenialOf(denial)).toBe(denial);
   });
 
@@ -87,7 +87,7 @@ describe("denial : motif d'un refus 403, énumération fermée", () => {
     expect(gitDenialOf(value)).toBeUndefined();
   });
 
-  it("GitProviderError porte denial (non rendu dans le message) et filtre toute valeur hors liste", () => {
+  it("GitProviderError carries denial (not rendered in the message) and filters any value outside the list", () => {
     const error = new GitProviderError("op", undefined, { status: 403, denial: "app_blocked" });
     expect(error.denial).toBe("app_blocked");
     expect(error.message).not.toContain("app_blocked");

@@ -7,7 +7,7 @@ type Range = readonly [prefix: number, bits: number];
 const v4 = (a: number, b: number, c: number, d: number): number =>
   ((a << 24) | (b << 16) | (c << 8) | d) >>> 0;
 
-/** Plages IPv4 non publiques : privées, bouclage, lien local, partagées, documentation, réservées. */
+/** Non-public IPv4 ranges: private, loopback, link-local, shared, documentation, reserved. */
 const PRIVATE_V4: readonly Range[] = [
   [v4(0, 0, 0, 0), 8],
   [v4(10, 0, 0, 0), 8],
@@ -27,7 +27,7 @@ const PRIVATE_V4: readonly Range[] = [
 const inRange = (address: number, [prefix, bits]: Range): boolean =>
   bits === 0 || address >>> (32 - bits) === prefix >>> (32 - bits);
 
-/** Entier 32 bits d'une adresse IPv4 en notation pointée stricte, sinon `undefined`. */
+/** 32-bit integer of an IPv4 address in strict dotted notation, otherwise `undefined`. */
 const parseV4 = (text: string): number | undefined => {
   const match = IPV4.exec(text);
   if (match === null) {
@@ -51,7 +51,7 @@ const expandTail = (text: string): string | undefined => {
     : `${text.slice(0, colon + 1)}${(embedded >>> 16).toString(16)}:${(embedded & 0xffff).toString(16)}`;
 };
 
-/** Huit groupes de 16 bits d'une adresse IPv6 (compression et forme mappée comprises). */
+/** Eight 16-bit groups of an IPv6 address (compression and mapped form included). */
 const parseV6 = (text: string): number[] | undefined => {
   const expanded = expandTail(text);
   const halves = expanded?.split("::");
@@ -79,10 +79,10 @@ const isPrivateV6 = (g: number[]): boolean => {
   return (
     unspecifiedOrLoopback ||
     (a & 0xfe00) === 0xfc00 || // unique local fc00::/7
-    (a & 0xffc0) === 0xfe80 || // lien local fe80::/10
+    (a & 0xffc0) === 0xfe80 || // link-local fe80::/10
     (a & 0xffc0) === 0xfec0 || // site local (obsolète)
     (a & 0xff00) === 0xff00 || // multicast
-    (a === 0x64 && b === 0xff9b) || // NAT64 : l'adresse v4 embarquée n'est pas contrôlée
+    (a === 0x64 && b === 0xff9b) || // NAT64: the embedded v4 address is not checked
     a === 0x2002 || // 6to4
     (a === 0x2001 && (b === 0 || b === 0xdb8)) || // Teredo, documentation
     (a === 0 && b === 0 && c === 0 && d === 0 && e === 0 && f === 0) // IPv4 compatible
@@ -90,8 +90,8 @@ const isPrivateV6 = (g: number[]): boolean => {
 };
 
 /**
- * Vrai pour toute adresse non publique. Une chaîne qui n'est pas une adresse est traitée comme
- * privée : en cas de doute, on refuse.
+ * True for any non-public address. A string that is not an address is treated as
+ * private: when in doubt, refuse.
  */
 export const isPrivateAddress = (address: string): boolean => {
   const bare = address.replace(/^\[|\]$/g, "");
@@ -103,6 +103,6 @@ export const isPrivateAddress = (address: string): boolean => {
   return ipv6 === undefined ? true : isPrivateV6(ipv6);
 };
 
-/** Littéral IP (v4 pointé ou v6 entre crochets) tel que `URL.hostname` le normalise. */
+/** IP literal (dotted v4 or bracketed v6) as `URL.hostname` normalizes it. */
 export const isIpLiteral = (hostname: string): boolean =>
   parseV4(hostname) !== undefined || (hostname.startsWith("[") && hostname.endsWith("]"));

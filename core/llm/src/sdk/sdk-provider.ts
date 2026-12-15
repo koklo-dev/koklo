@@ -23,19 +23,19 @@ import { createModel } from "./create-model.ts";
 import { type FailureSignals, toPortError } from "./sdk-errors.ts";
 import { servedModelOf, stopOf, usageOf } from "./sdk-result.ts";
 
-// Le SDK écrit ses avertissements sur la console du processus : ils n'ont pas leur place dans nos journaux.
+// The SDK writes its warnings to the process console: they have no place in our logs.
 (globalThis as { AI_SDK_LOG_WARNINGS?: boolean }).AI_SDK_LOG_WARNINGS = false;
 
 export interface SdkProviderOptions {
-  /** Transport injectable ; par défaut `globalThis.fetch`, lu à chaque appel. */
+  /** Injectable transport; `globalThis.fetch` by default, read on each call. */
   readonly fetch?: FetchLike | undefined;
-  /** Résolution DNS de l'anti-rebond (défaut : le système) ; injectée par les tests. */
+  /** DNS resolution of the rebinding guard (default: the system); injected by tests. */
   readonly resolveHost?: HostResolver | undefined;
-  /** Test seulement, posé par le code : autorise `http://127.0.0.1` pour un faux serveur. */
+  /** Test only, set by the code: allows `http://127.0.0.1` for a fake server. */
   readonly allowInsecureLoopbackForTests?: boolean | undefined;
 }
 
-/** Fournisseurs dont le modèle n'entre pas dans le chemin de l'URL : `fournisseur/modèle` admis. */
+/** Providers whose model does not enter the URL path: `provider/model` allowed. */
 const SLASH_MODELS: ReadonlySet<LlmProviderId> = new Set(["openrouter", "openai_compatible"]);
 
 interface Prepared {
@@ -48,7 +48,7 @@ interface Prepared {
 
 const noop = (): void => undefined;
 
-/** Réponse du SDK avant sa mise en forme au port. */
+/** SDK response before it is shaped for the port. */
 interface Answer {
   readonly output: unknown;
   readonly stop: LlmStopReason;
@@ -57,8 +57,8 @@ interface Answer {
 }
 
 /**
- * Sortie JSON coupée par le plafond de jetons : le SDK la lève comme un objet illisible. Ce n'est pas une sortie
- * invalide : la réponse dit « max-tokens », avec la consommation et le modèle que l'erreur porte (TK-115b).
+ * JSON output cut by the token cap: the SDK throws it as an unreadable object. It is not an invalid
+ * output: the response says "max-tokens", with the usage and the model the error carries (TK-115b).
  */
 const truncatedOf = (error: unknown): Answer | undefined => {
   if (!NoObjectGeneratedError.isInstance(error) || error.finishReason !== "length") {
@@ -72,11 +72,11 @@ const truncatedOf = (error: unknown): Answer | undefined => {
   };
 };
 
-/** Sortie demandée : l'objet analysé (JSON), sinon le texte. */
+/** Requested output: the parsed object (JSON), otherwise the text. */
 const outputOf = (request: LlmRequest, result: { output: unknown; text: string }): unknown =>
   request.output.kind === "json" ? result.output : result.text;
 
-/** Adaptateur du port `LlmProvider` au-dessus du SDK : une classe, six fournisseurs. */
+/** Adapter of the `LlmProvider` port on top of the SDK: one class, six providers. */
 export class SdkLlmProvider implements LlmProvider {
   readonly id: LlmProviderId;
   readonly #options: SdkProviderOptions;
@@ -98,7 +98,7 @@ export class SdkLlmProvider implements LlmProvider {
             : Output.text(),
       });
       const stop = stopOf(result, call.context);
-      // Réponse JSON coupée : le SDK n'a pas de sortie (la lire lèverait), le texte partiel ne sert à rien.
+      // Cut JSON response: the SDK has no output (reading it would throw), the partial text is of no use.
       const cut = stop === "max-tokens" && snapshot.output.kind === "json";
       return this.#response(call.context, {
         output: cut ? undefined : outputOf(snapshot, result),
@@ -169,7 +169,7 @@ export class SdkLlmProvider implements LlmProvider {
     return snapshot.signal === undefined ? [deadline] : [snapshot.signal, deadline];
   }
 
-  /** Réglages communs de l'appel : un seul essai, sans outil ; la clé est lue ici, au dernier moment. */
+  /** Common call settings: a single attempt, without tools; the key is read here, at the last moment. */
   #settings({ snapshot, model }: Prepared, abortSignal: AbortSignal) {
     return {
       model,
@@ -206,7 +206,7 @@ export class SdkLlmProvider implements LlmProvider {
     }
   }
 
-  /** `baseUrl` : exigée et contrôlée pour `openai_compatible`, refusée ailleurs (anti-SSRF). */
+  /** `baseUrl`: required and checked for `openai_compatible`, refused elsewhere (anti-SSRF). */
   async #checkedBaseUrl(raw: string | undefined): Promise<string | undefined> {
     if ((this.id === "openai_compatible") !== (raw !== undefined)) {
       throw new InvalidLlmRequestError("baseUrl");

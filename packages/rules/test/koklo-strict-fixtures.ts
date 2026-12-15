@@ -18,12 +18,12 @@ export interface StrictSnapshotRule {
   readonly enforcement: Rule["enforcement"];
 }
 
-/** Liste figée des règles `strict.*` (vision §17.1 à 17.3) : toute dérive casse un test. */
+/** Frozen list of the `strict.*` rules (vision §17.1 to 17.3): any drift breaks a test. */
 export const strictSnapshot: readonly StrictSnapshotRule[] = JSON.parse(
   readFixture("koklo-strict-snapshot.json"),
 );
 
-/** Ids verrouillés par D3 : limites chiffrées, domain-purity, conventional-commits. */
+/** Ids locked by D3: numeric limits, domain-purity, conventional-commits. */
 export const LOCKED_STRICT_IDS: readonly string[] = [
   "strict.cognitive-complexity",
   "strict.conventional-commits",
@@ -38,7 +38,7 @@ export const LOCKED_STRICT_IDS: readonly string[] = [
 export const STRICT_IDS: readonly string[] = strictSnapshot.map((r) => r.id);
 export const strictCatalog = (): Catalog => withKokloStrict(loadBuiltInCatalog());
 
-/** Entrée de résolution sur le catalogue koklo ; `strict` active le profil par une couche projet. */
+/** Resolution input on the koklo catalog; `strict` enables the profile through a project layer. */
 export const strictInput = (extra: Partial<ResolveInput> = {}): ResolveInput => ({
   catalog: strictCatalog(),
   layers: [],
@@ -57,7 +57,7 @@ export const resolveStrict = (extra: Partial<ResolveInput> = {}): Resolution => 
   return result.value;
 };
 
-/** Catalogue sérialisé au format JSON d'entrée (snake_case) pour repasser par `parseCatalog`. */
+/** Catalog serialized in the input JSON format (snake_case) to go through `parseCatalog` again. */
 export const toCatalogJson = (catalog: Catalog): string =>
   JSON.stringify({
     schema_version: catalog.schemaVersion,

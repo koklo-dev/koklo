@@ -19,8 +19,8 @@ import {
 } from "./support/mock-github.ts";
 
 /**
- * TK-44a : `listFiles`, `listCommits` et `writeCommit` (avec `expectedHeadSha`) traduisent les
- * erreurs HTTP comme le reste de l'adaptateur et ne laissent fuiter ni jeton ni corps de réponse.
+ * TK-44a: `listFiles`, `listCommits` and `writeCommit` (with `expectedHeadSha`) translate
+ * HTTP errors like the rest of the adapter and leak neither a token nor a response body.
  */
 const auth: GitAuth = {
   kind: "installation",
@@ -59,7 +59,7 @@ const failEverywhere = (
   const mock = createMockGitHub();
   const record = mock.fetch;
   mock.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
-    await record(input, init); // enregistre la requête dans `mock.requests` (réponse ignorée)
+    await record(input, init); // records the request in `mock.requests` (response ignored)
     return new Response(
       JSON.stringify({ message, documentation_url: `https://x.test/${SENTINEL}` }),
       { status, headers: { "content-type": "application/json", ...headers } },
@@ -78,14 +78,14 @@ const surfaces = (error: Error): string[] => [
 
 afterEach(() => vi.restoreAllMocks());
 
-describe.each(calls)("TK-44a mapping des erreurs HTTP : %s", (operation, run) => {
-  it("401 : GitAuthExpiredError non rafraîchissable (jeton d'installation)", async () => {
+describe.each(calls)("TK-44a mapping of HTTP errors: %s", (operation, run) => {
+  it("401: non-refreshable GitAuthExpiredError (installation token)", async () => {
     const error = await caught(run(providerOn(failEverywhere(401))));
     expect(error).toBeInstanceOf(GitAuthExpiredError);
     expect(error).toMatchObject({ operation, kind: "installation", refreshable: false });
   });
 
-  it("401 avec jeton utilisateur et refreshToken : rafraîchissable", async () => {
+  it("401 with a user token and a refreshToken: refreshable", async () => {
     const error = await caught(
       run(providerOn(failEverywhere(401)), userAuth("uat-fake", "ref-fake")),
     );
@@ -98,7 +98,7 @@ describe.each(calls)("TK-44a mapping des erreurs HTTP : %s", (operation, run) =>
     expect(error).toMatchObject({ operation });
   });
 
-  it("429 avec retry-after : GitRateLimitedError en millisecondes, sans nouvelle tentative", async () => {
+  it("429 with retry-after: GitRateLimitedError in milliseconds, without a retry", async () => {
     const mock = failEverywhere(429, { "retry-after": "30" });
     const error = await caught(run(providerOn(mock)));
     expect(error).toBeInstanceOf(GitRateLimitedError);
@@ -106,7 +106,7 @@ describe.each(calls)("TK-44a mapping des erreurs HTTP : %s", (operation, run) =>
     expect(mock.requests).toHaveLength(1);
   });
 
-  it("403 de permission : GitProviderError de base", async () => {
+  it("permission 403: base GitProviderError", async () => {
     const error = await caught(run(providerOn(failEverywhere(403))));
     expect(error.constructor).toBe(GitProviderError);
     expect(error).toMatchObject({ operation });
@@ -119,8 +119,8 @@ describe.each(calls)("TK-44a mapping des erreurs HTTP : %s", (operation, run) =>
   });
 });
 
-describe("TK-44a aucune fuite de secret", () => {
-  describe.each([404, 403, 422, 500])("réponse %i dont le corps répète le secret", (status) => {
+describe("TK-44a no secret leak", () => {
+  describe.each([404, 403, 422, 500])("response %i whose body repeats the secret", (status) => {
     it.each(calls)("%s", async (_operation, run) => {
       const logged: unknown[] = [];
       const consoles = (["log", "warn", "error", "info", "debug"] as const).map((m) =>
@@ -142,7 +142,7 @@ describe("TK-44a aucune fuite de secret", () => {
     });
   });
 
-  it.each(calls)("%s : erreur réseau dont le message contient le secret", async (_o, run) => {
+  it.each(calls)("%s: network error whose message contains the secret", async (_o, run) => {
     const mock = createMockGitHub();
     mock.fetch = (async () => {
       throw new TypeError(`fetch failed for https://x.test/?access_token=${SENTINEL}-token`);
@@ -155,7 +155,7 @@ describe("TK-44a aucune fuite de secret", () => {
     expect(error.cause).toBeUndefined();
   });
 
-  it("le jeton n'apparaît dans aucune URL ni aucun corps de requête sortant", async () => {
+  it("the token appears in no outgoing URL or request body", async () => {
     const mock = failEverywhere(404);
     const provider = providerOn(mock);
     await caught(provider.listFiles({ auth, repo: repoRef, ref: "cadrage" }));

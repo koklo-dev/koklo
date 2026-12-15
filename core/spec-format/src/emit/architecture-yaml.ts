@@ -29,8 +29,8 @@ const dependency = (value: Component["depend_de"][number]) => ({
 });
 
 /**
- * Composant -> YAML canonique (`architecture/components/<slug>.yaml`) : clés dans un ordre FIXE, listes vides omises.
- * Pure ; ne lève que `EmitComponentError`. Relu par `parseSpecFiles`, l'émission est idempotente.
+ * Component -> canonical YAML (`architecture/components/<slug>.yaml`): keys in a FIXED order, empty lists omitted.
+ * Pure; only throws `EmitComponentError`. Read back by `parseSpecFiles`, emission is idempotent.
  */
 export const emitComponentYaml = (component: Component | ComponentInput): string =>
   emitYaml(ComponentSchema, component, EmitComponentError, (value) => ({
@@ -64,7 +64,7 @@ function item(value: Item): object {
   return { bloc: value.bloc, libelle: value.libelle, messages: value.messages.map(message) };
 }
 
-/** Flux technique -> YAML canonique (`architecture/flows/<P-id>.yaml`), ordre des messages conservé. Ne lève que `EmitArchFlowError`. */
+/** Technical flow -> canonical YAML (`architecture/flows/<P-id>.yaml`), order of messages kept. Only throws `EmitArchFlowError`. */
 export const emitArchFlowYaml = (flow: ArchFlow): string =>
   emitYaml(ArchFlowSchema, flow, EmitArchFlowError, (value) => ({
     id: value.id,

@@ -2,9 +2,9 @@ import { createMockGitHub, installationAuth, ORG, providerOn } from "../support/
 import { runGetRepoConformance } from "./get-repo-suite.ts";
 
 /**
- * Point d'entrée CI de l'adaptateur Octokit : la même suite que le faux, sur un transport
- * simulé à état minimal (POST crée le dépôt et attribue un identifiant numérique, GET le relit ;
- * un nom inconnu répond 404 comme GitHub).
+ * CI entry point of the Octokit adapter: the same suite as the fake, on a simulated transport
+ * with minimal state (POST creates the repository and assigns a numeric identifier, GET reads it back;
+ * an unknown name answers 404 like GitHub).
  */
 runGetRepoConformance("OctokitGitProvider (transport simulé)", async () => {
   let ids = 0;

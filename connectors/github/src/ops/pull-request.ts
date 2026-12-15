@@ -30,7 +30,7 @@ const describePull = (operation: string, pull: PullRequestRef) => ({
   identifier: pullId(pull),
 });
 
-/** Check-runs de la tête (les plus récents par nom), toutes pages confondues. */
+/** Check runs of the head (the most recent per name), across all pages. */
 async function checksOf(
   gw: Gateway,
   octokit: GitHubOctokit,
@@ -89,9 +89,9 @@ export function getPullRequestState(
 }
 
 /**
- * Compare la tête courante à `expectedHeadSha` AVANT toute écriture (stale-sha testé en
- * premier), puis fusionne avec le paramètre natif `sha` : GitHub répond 409 si la tête a
- * bougé entre-temps. Jamais rejoué automatiquement.
+ * Compares the current head to `expectedHeadSha` BEFORE any write (stale sha tested
+ * first), then merges with the native `sha` parameter: GitHub answers 409 if the head has
+ * moved meanwhile. Never replayed automatically.
  */
 export function mergePullRequest(
   gw: Gateway,
@@ -144,7 +144,7 @@ export function commentPullRequest(
   });
 }
 
-/** `queued` et `in_progress` ne sont pas des conclusions chez GitHub : elles ne sont pas envoyées. */
+/** `queued` and `in_progress` are not conclusions at GitHub: they are not sent. */
 const sendableConclusion = (check: CheckInput) =>
   check.conclusion === undefined ||
   check.conclusion === "queued" ||

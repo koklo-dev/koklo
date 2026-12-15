@@ -16,14 +16,14 @@ function biomeCi(file: string) {
   );
 }
 
-describe("règles Biome partagées", () => {
-  it("rejette une fonction de 51 lignes (noExcessiveLinesPerFunction)", () => {
+describe("shared Biome rules", () => {
+  it("rejects a 51-line function (noExcessiveLinesPerFunction)", () => {
     const result = biomeCi("function-51-lines.ts");
     expect(result.status).not.toBe(0);
     expect(result.stdout + result.stderr).toContain("noExcessiveLinesPerFunction");
   });
 
-  it("accepte une fonction de 50 lignes", () => {
+  it("accepts a 50-line function", () => {
     const result = biomeCi("function-50-lines.ts");
     expect(result.stdout + result.stderr).not.toContain("noExcessiveLinesPerFunction");
     expect(result.status).toBe(0);

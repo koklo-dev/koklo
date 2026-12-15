@@ -4,12 +4,12 @@ import { CONTROL_CHARACTERS, isSummaryText } from "../security/text.ts";
 import { dataFieldRef, featureId, PATTERNS, permissionId, roleId, threatId } from "./ids.ts";
 
 /**
- * Formats du livrable Sécurité (TK-117, passation 21 §2, B791) : `security/threats/SEC-Txx.yaml`, `security/data.yaml`,
- * `security/rights.yaml` (généré), `security/asvs.yaml` et `security/summary.md`. Objets fermés, clés françaises ; tout
- * texte tient sur une ligne, sauf le risque d'une menace et la protection d'une donnée. Tout est borné.
+ * Formats of the Security deliverable (TK-117, handover 21 §2, B791): `security/threats/SEC-Txx.yaml`, `security/data.yaml`,
+ * `security/rights.yaml` (generated), `security/asvs.yaml` and `security/summary.md`. Closed objects, French keys; every
+ * text fits on one line, except a threat's risk and a data item's protection. Everything is bounded.
  */
 
-/** Surface « API, secrets et intégrations » (B792), à côté des fonctionnalités exposées. */
+/** "API, secrets and integrations" surface (B792), next to the exposed features. */
 export const API_SURFACE = "api";
 export const THREAT_CATEGORIES = [
   "usurpation",
@@ -41,9 +41,9 @@ export const ASVS_CHAPTERS = [
   "api",
 ] as const;
 export const ASVS_LEVELS = [1, 2, 3] as const;
-/** Identifiant d'une exigence ASVS (« V2.1.1 ») : jamais un chemin. */
+/** Identifier of an ASVS requirement ("V2.1.1"): never a path. */
 export const ASVS_REQUIREMENT_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/;
-/** Longueur maximale des textes : le fichier généré les reprend sans les dépasser. */
+/** Maximum length of the texts: the generated file repeats them without exceeding it. */
 export const SECURITY_LIMITS = {
   label: 120,
   title: 200,
@@ -71,9 +71,9 @@ const THREAT_LINK_PATTERNS = [
   PATTERNS.screen,
   PATTERNS.rule,
 ] as const;
-/** Liens d'une menace : opération, table, champ, rôle, exigence, choix, environnement, écran ou règle. */
+/** Links of a threat: operation, table, field, role, requirement, choice, environment, screen or rule. */
 export const threatLink = anyOf(...THREAT_LINK_PATTERNS);
-/** Liens d'une exigence ASVS : ceux d'une menace, plus fonctionnalité, menace, décision, composant et permission. */
+/** Links of an ASVS requirement: those of a threat, plus feature, threat, decision, component and permission. */
 export const asvsLink = anyOf(
   ...THREAT_LINK_PATTERNS,
   PATTERNS.feature,
@@ -101,7 +101,7 @@ const multiline = (max: number) =>
 
 const distinct = <T>(items: readonly T[]): boolean => new Set(items).size === items.length;
 
-/** Menace `security/threats/SEC-Txx.yaml` ; sans parade, elle est « à traiter ». */
+/** Threat `security/threats/SEC-Txx.yaml`; without a mitigation, it is "to be handled". */
 export const ThreatSchema = z.strictObject({
   id: threatId,
   titre: oneLine(SECURITY_LIMITS.title),
@@ -126,14 +126,14 @@ export const ThreatSchema = z.strictObject({
   liens: z.array(threatLink).max(50).default([]),
 });
 
-/** Entrée de `security/data.yaml` ; son identité est son premier champ. */
+/** Entry of `security/data.yaml`; its identity is its first field. */
 export const DataEntrySchema = z.strictObject({
   donnee: oneLine(SECURITY_LIMITS.title),
   champs: z.array(dataFieldRef).min(1).max(200),
   categorie: z.enum(DATA_CATEGORIES),
-  /** Saisie humaine seule (A7). */
+  /** Human input only (A7). */
   conservation: oneLine(SECURITY_LIMITS.line).optional(),
-  /** Suggestion de l'agent : montrée en aide, jamais comptée (B796). */
+  /** The agent's suggestion: shown as help, never counted (B796). */
   conservation_proposee: oneLine(SECURITY_LIMITS.line).optional(),
   acces: z.array(oneLine(SECURITY_LIMITS.label)).max(30).default([]),
   protection: multiline(SECURITY_LIMITS.protection).optional(),
@@ -142,7 +142,7 @@ export const DataEntrySchema = z.strictObject({
 type Entries = readonly z.output<typeof DataEntrySchema>[];
 type Report = (path: (string | number)[]) => void;
 
-/** Un champ du modèle ne figure que dans une seule entrée, et une seule fois. */
+/** A model field appears in a single entry only, and only once. */
 function repeatedFields(entries: Entries, report: Report): void {
   const seen = new Set<string>();
   entries.forEach((entry, i) => {
@@ -153,7 +153,7 @@ function repeatedFields(entries: Entries, report: Report): void {
   });
 }
 
-/** `security/data.yaml` : données classées et transferts hors de l'Union européenne. */
+/** `security/data.yaml`: classified data and transfers outside the European Union. */
 export const SecurityDataSchema = z
   .strictObject({
     transferts: oneLine(SECURITY_LIMITS.answer).optional(),
@@ -171,14 +171,14 @@ const matrixCell = z.strictObject({
   restriction: oneLine(SECURITY_LIMITS.text).optional(),
 });
 
-/** Restriction ajoutée par la Sécurité : elle ne fait que restreindre une permission portée (B794). */
+/** Restriction added by Security: it only restricts a carried permission (B794). */
 export const RightRestrictionSchema = z.strictObject({
   role: roleId,
   permission: permissionId,
   restriction: oneLine(SECURITY_LIMITS.line),
 });
 
-/** `security/rights.yaml` (généré) : la matrice, plus les restrictions et règles de propriété conservées. */
+/** `security/rights.yaml` (generated): the matrix, plus the kept restrictions and ownership rules. */
 export const RightsFileSchema = z.strictObject({
   matrice: z
     .array(
@@ -205,7 +205,7 @@ export const AsvsRequirementSchema = z.strictObject({
   liens: z.array(asvsLink).max(30).optional(),
 });
 
-/** `security/asvs.yaml` : `niveau` n'est écrit que par un choix humain (A6). */
+/** `security/asvs.yaml`: `niveau` is only written by a human choice (A6). */
 export const AsvsFileSchema = z.strictObject({
   niveau: asvsLevel.optional(),
   exigences: z
@@ -229,7 +229,7 @@ const summaryText = multiline(SECURITY_LIMITS.text).refine(
   "texte simple, sans identifiant technique ni titre",
 );
 
-/** `security/summary.md` : les sept cartes du résumé client (B800). */
+/** `security/summary.md`: the seven cards of the client summary (B800). */
 export const SecuritySummarySchema = z.strictObject({
   donnees: summaryText,
   protection: summaryText,
@@ -242,7 +242,7 @@ export const SecuritySummarySchema = z.strictObject({
 
 export type SummaryKey = keyof z.output<typeof SecuritySummarySchema>;
 
-/** Titres fixes des sections du résumé, dans l'ordre du fichier et des cartes. */
+/** Fixed titles of the summary's sections, in the order of the file and of the cards. */
 export const SUMMARY_SECTIONS: readonly { readonly key: SummaryKey; readonly title: string }[] = [
   { key: "donnees", title: "Où sont les données" },
   { key: "protection", title: "Ce qui est protégé" },
@@ -259,7 +259,7 @@ export type DataCategory = (typeof DATA_CATEGORIES)[number];
 export type AsvsChapter = (typeof ASVS_CHAPTERS)[number];
 export type AsvsLevel = (typeof ASVS_LEVELS)[number];
 export type Threat = z.output<typeof ThreatSchema>;
-/** Entité avant les valeurs par défaut : ce que l'émission accepte. */
+/** Entity before the default values: what emission accepts. */
 export type ThreatInput = z.input<typeof ThreatSchema>;
 export type DataEntry = z.output<typeof DataEntrySchema>;
 export type SecurityData = z.output<typeof SecurityDataSchema>;

@@ -1,6 +1,6 @@
 import type { LlmProviderId } from "@koklo/domain";
 
-/** Corps de réponse par format de fournisseur (sans réseau, sans donnée réelle). */
+/** Response bodies per provider format (without network, without real data). */
 export type WireFormat = "anthropic" | "openai" | "google";
 
 export const FORMAT_OF: Readonly<Record<LlmProviderId, WireFormat>> = {
@@ -12,7 +12,7 @@ export const FORMAT_OF: Readonly<Record<LlmProviderId, WireFormat>> = {
   openai_compatible: "openai",
 };
 
-/** Hôte attendu par fournisseur (sauf `openai_compatible`, fourni par l'appelant). */
+/** Expected host per provider (except `openai_compatible`, given by the caller). */
 export const HOST_OF: Readonly<Record<LlmProviderId, string>> = {
   anthropic: "api.anthropic.com",
   openai: "api.openai.com",
@@ -79,7 +79,7 @@ export const completeBody = (format: WireFormat, text: string): unknown => {
 export const okResponse = (format: WireFormat, text: string): Response =>
   json(200, completeBody(format, text));
 
-/** Réponse coupée par le plafond de jetons de sortie (arrêt « length » du SDK), avec ou sans texte. */
+/** Response cut by the output token cap (the SDK's "length" stop), with or without text. */
 export const cutResponse = (format: WireFormat, text: string): Response =>
   json(
     200,
@@ -101,7 +101,7 @@ const sse = (events: readonly (readonly [string | undefined, unknown])[]): Respo
   return new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } });
 };
 
-/** Flux de texte : deux morceaux puis la fin avec les jetons. */
+/** Text stream: two chunks then the end with the tokens. */
 export const streamResponse = (
   format: WireFormat,
   chunks: readonly [string, string],
@@ -184,7 +184,7 @@ export const streamResponse = (
   });
   const usage = { prompt_tokens: USAGE.input, completion_tokens: USAGE.output, total_tokens: 7 };
   if (options.usageInFinishChunk) {
-    // Mistral : l'usage accompagne le dernier morceau, il n'envoie pas de morceau sans choix.
+    // Mistral: the usage comes with the last chunk, it does not send a chunk without a choice.
     return sse([
       [undefined, chunk({ role: "assistant", content: chunks[0] }, null)],
       [undefined, chunk({ content: chunks[1] }, null)],
@@ -214,7 +214,7 @@ export const streamResponse = (
 export const errorResponse = (status: number, message: string, headers = {}): Response =>
   json(status, { error: { type: "error", message, code: "x" } }, headers);
 
-/** Corps sans fin (octets tirés comptés) : l'adaptateur doit s'arrêter seul. */
+/** Endless body (pulled bytes counted): the adapter must stop by itself. */
 export const endlessResponse = (status: number, counter: { pulled: number }): Response =>
   new Response(
     new ReadableStream<Uint8Array>({

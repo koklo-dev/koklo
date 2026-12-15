@@ -32,7 +32,7 @@ const mermaidType = (type: string): string => {
   return MERMAID_TYPE[type] ?? "string";
 };
 
-/** Nom d'entité Mermaid : l'identifiant de la table, le tiret remplacé (non admis hors guillemets). */
+/** Mermaid entity name: the table's identifier, with the hyphen replaced (not allowed outside quotes). */
 const entity = (id: string): string => id.replaceAll("-", "_");
 
 function attribute(field: Field): string {
@@ -48,8 +48,8 @@ const byId = (a: TableV2, b: TableV2): number => (a.id < b.id ? -1 : a.id > b.id
 const REF = /^ref\((T-[a-z0-9-]+)\)$/;
 
 /**
- * Relations de la table : celles déclarées, puis une `n → 1` par clé étrangère `ref(T-…)` vers une table que la
- * table ne relie pas déjà (B476) : un modèle dont les relations ne sont portées que par ses clés se dessine relié.
+ * Relations of the table: the declared ones, then one `n → 1` per foreign key `ref(T-…)` to a table the
+ * table does not already link (B476): a model whose relations are only carried by its keys is drawn linked.
  */
 export function tableRelations(
   table: Pick<TableV2, "id"> & {
@@ -70,8 +70,8 @@ export function tableRelations(
 }
 
 /**
- * Tables -> `data/model.mmd` (B384) : diagramme `erDiagram` déterministe (tables triées par identifiant, relations dans
- * l'ordre déclaré puis celles des clés étrangères), une relation déclarée une seule fois, par la table qui porte la clé. Pure, sans I/O.
+ * Tables -> `data/model.mmd` (B384): deterministic `erDiagram` (tables sorted by identifier, relations in
+ * declared order then those of the foreign keys), a relation declared only once, by the table that carries the key. Pure, without I/O.
  */
 export function emitModelMermaid(tables: readonly TableV2[]): string {
   const sorted = [...tables].sort(byId);

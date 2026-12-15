@@ -14,7 +14,7 @@ const ROLES = Object.keys(ROLE_ORDER) as Role[];
 
 type Fault = { pointer: string; reason: string };
 
-/** Première faute d'un critère : étape mal placée, sinon rôle manquant ; `undefined` si complet. */
+/** First fault of a criterion: misplaced step, otherwise missing role; `undefined` if complete. */
 function firstFault(c: Criterion, base: string): Fault | undefined {
   const seen = new Set<Role>();
   let role: Role | undefined;
@@ -35,7 +35,7 @@ function firstFault(c: Criterion, base: string): Fault | undefined {
   return { pointer: base, reason: `étape manquante : ${missing.join(", ")}` };
 }
 
-/** Contrôle strict dès `specifiee` : une issue par critère incomplet ou mal ordonné. */
+/** Strict check from `specifiee` on: one issue per incomplete or misordered criterion. */
 export function checkCriteriaSteps(path: string, f: Feature): Issue[] {
   if (f.statut === "brouillon") return [];
   return f.criteres.flatMap((c, i) => {

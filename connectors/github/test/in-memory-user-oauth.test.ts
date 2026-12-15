@@ -2,7 +2,7 @@ import { GitAuthExpiredError, InvalidUserCodeError } from "@koklo/domain";
 import { describe, expect, it } from "vitest";
 import { InMemoryGitProvider } from "../src/testing/index.ts";
 
-/** TK-48a1 : comportement propre au faux (`fake-code-<login>`, installations injectables, déterminisme). */
+/** TK-48a1: behaviour specific to the fake (`fake-code-<login>`, injectable installations, determinism). */
 const REDIRECT = "https://app.koklo.test/api/github/callback";
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -28,7 +28,7 @@ const ADA = { externalId: "501", ownerKind: "user", ownerLogin: "ada" } as const
 const ACME = { externalId: "502", ownerKind: "organization", ownerLogin: "acme" } as const;
 
 describe("InMemoryGitProvider.exchangeUserCode", () => {
-  it("fake-code-<login> rend un jeton de 8 h avec rafraîchissement de 180 jours", async () => {
+  it("fake-code-<login> returns an 8 h token with a 180-day refresh", async () => {
     const { provider, nowMs } = make();
     const credentials = await exchange(provider, "ada");
     expect(credentials.token.length).toBeGreaterThan(0);
@@ -37,7 +37,7 @@ describe("InMemoryGitProvider.exchangeUserCode", () => {
     expect(credentials.refreshExpiresAt).toBe(new Date(nowMs() + 180 * 24 * HOUR_MS).toISOString());
   });
 
-  it("est déterministe : deux instances identiques rendent les mêmes jetons", async () => {
+  it("is deterministic: two identical instances return the same tokens", async () => {
     expect(await exchange(make().provider, "ada")).toEqual(await exchange(make().provider, "ada"));
   });
 
@@ -53,7 +53,7 @@ describe("InMemoryGitProvider.exchangeUserCode", () => {
     },
   );
 
-  it("redirectUri vide : InvalidUserCodeError (le fournisseur compare l'URI enregistrée)", async () => {
+  it("empty redirectUri: InvalidUserCodeError (the provider compares the registered URI)", async () => {
     const { provider } = make();
     const error = await provider
       .exchangeUserCode({ code: "fake-code-ada", redirectUri: "" })
@@ -64,7 +64,7 @@ describe("InMemoryGitProvider.exchangeUserCode", () => {
 });
 
 describe("InMemoryGitProvider.listUserInstallations", () => {
-  it("rend les installations injectées pour le compte du jeton, pas celles des autres", async () => {
+  it("returns the installations injected for the token's account, not those of others", async () => {
     const { provider } = make();
     provider.seedUserInstallation("ada", ADA);
     provider.seedUserInstallation("grace", ACME);
@@ -73,13 +73,13 @@ describe("InMemoryGitProvider.listUserInstallations", () => {
     expect(listed).toEqual([ADA]);
   });
 
-  it("aucune installation injectée : tableau vide", async () => {
+  it("no injected installation: empty array", async () => {
     const { provider } = make();
     const creds = await exchange(provider, "nobody");
     expect(await provider.listUserInstallations({ auth: { kind: "user", ...creds } })).toEqual([]);
   });
 
-  it("plusieurs installations : toutes rendues, dans l'ordre d'injection", async () => {
+  it("several installations: all returned, in injection order", async () => {
     const { provider } = make();
     provider.seedUserInstallation("ada", ADA);
     provider.seedUserInstallation("ada", ACME);
@@ -90,7 +90,7 @@ describe("InMemoryGitProvider.listUserInstallations", () => {
     ]);
   });
 
-  it("le jeton expire avec l'horloge : GitAuthExpiredError rafraîchissable", async () => {
+  it("the token expires with the clock: refreshable GitAuthExpiredError", async () => {
     const { provider, advance } = make();
     provider.seedUserInstallation("ada", ADA);
     const creds = await exchange(provider, "ada");
@@ -104,7 +104,7 @@ describe("InMemoryGitProvider.listUserInstallations", () => {
 });
 
 describe("InMemoryGitProvider.appSlug", () => {
-  it("défaut koklo-fake, remplaçable par l'option appSlug", async () => {
+  it("default koklo-fake, replaceable with the appSlug option", async () => {
     expect(await make().provider.appSlug()).toBe("koklo-fake");
     expect(await make({ appSlug: "koklo-e2e" }).provider.appSlug()).toBe("koklo-e2e");
   });
@@ -118,7 +118,7 @@ describe("InMemoryGitProvider.getUserOwnerRole", () => {
   }
   const org = (login: string): Owner => ({ kind: "organization", login });
 
-  it("seedOrgMembership : admin, member, pending (= none), sans lien (= none)", async () => {
+  it("seedOrgMembership: admin, member, pending (= none), no link (= none)", async () => {
     const { provider } = make();
     provider.seedOrgMembership("ada", "acme", "admin");
     provider.seedOrgMembership("ada", "beta", "member");
@@ -131,13 +131,13 @@ describe("InMemoryGitProvider.getUserOwnerRole", () => {
     expect(await role(org("delta"))).toBe("none");
   });
 
-  it("le rôle d'un compte n'est pas celui d'un autre", async () => {
+  it("one account's role is not another's", async () => {
     const { provider } = make();
     provider.seedOrgMembership("grace", "acme", "admin");
     expect(await (await rolesOf(provider, "ada"))(org("acme"))).toBe("none");
   });
 
-  it("compte personnel : self pour son login seulement", async () => {
+  it("personal account: self for its own login only", async () => {
     const { provider } = make();
     const role = await rolesOf(provider, "ada");
     expect(await role({ kind: "user", login: "ada" })).toBe("self");

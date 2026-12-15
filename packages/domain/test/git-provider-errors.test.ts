@@ -70,46 +70,46 @@ const CASES = [
 ] as const;
 
 describe.each(CASES)("CA6 $name", ({ name, error, ctor, fields }) => {
-  it("fixe son nom", () => {
+  it("sets its name", () => {
     expect(error.name).toBe(name);
   });
-  it("est une Error, une GitProviderError et sa propre classe", () => {
+  it("is an Error, a GitProviderError and its own class", () => {
     expect(error).toBeInstanceOf(Error);
     expect(error).toBeInstanceOf(GitProviderError);
     expect(error).toBeInstanceOf(ctor);
   });
-  it("expose ses champs", () => {
+  it("exposes its fields", () => {
     expect(error).toMatchObject(fields);
   });
-  it("porte un message non vide", () => {
+  it("carries a non-empty message", () => {
     expect(error.message.trim().length).toBeGreaterThan(0);
   });
-  it("ne porte aucun jeton ni secret", () => {
+  it("carries no token or secret", () => {
     const own = Object.keys(error);
     expect(own.filter((key) => /token|secret|password|credential/i.test(key))).toEqual([]);
     expect(error.message).not.toMatch(/ghs_|ghu_|iat-|uat-/);
   });
 });
 
-describe("CA6 champs en lecture seule et cas particuliers", () => {
-  it("les champs sont readonly pour le compilateur", () => {
+describe("CA6 read-only fields and special cases", () => {
+  it("the fields are readonly for the compiler", () => {
     const forbidden = new RepoCreationForbiddenError({
       operation: "createRepo",
       owner,
       reason: "missing-user-token",
     });
     const mutate = () => {
-      // @ts-expect-error champ readonly
+      // @ts-expect-error readonly field
       forbidden.reason = "resource-not-accessible";
-      // @ts-expect-error champ readonly
+      // @ts-expect-error readonly field
       forbidden.owner = owner;
-      // @ts-expect-error champ readonly
+      // @ts-expect-error readonly field
       forbidden.operation = "x";
     };
     expect(typeof mutate).toBe("function");
   });
 
-  it("RepoCreationForbiddenError accepte les deux motifs et donne une piste d'action", () => {
+  it("RepoCreationForbiddenError accepts both reasons and gives a hint for action", () => {
     for (const reason of ["missing-user-token", "resource-not-accessible"] as const) {
       const error = new RepoCreationForbiddenError({ operation: "createRepo", owner, reason });
       expect(error.reason).toBe(reason);
@@ -117,12 +117,12 @@ describe("CA6 champs en lecture seule et cas particuliers", () => {
     }
   });
 
-  it("GitRateLimitedError accepte une durée inconnue", () => {
+  it("GitRateLimitedError accepts an unknown duration", () => {
     const error = new GitRateLimitedError({ operation: "writeCommit", retryAfterMs: undefined });
     expect(error.retryAfterMs).toBeUndefined();
   });
 
-  it("GitProviderError est la racine commune et n'est pas une sous-classe de l'une d'elles", () => {
+  it("GitProviderError is the common root and is not a subclass of any of them", () => {
     const root = new GitProviderError("createRepo");
     expect(root).toBeInstanceOf(Error);
     expect(root.operation).toBe("createRepo");

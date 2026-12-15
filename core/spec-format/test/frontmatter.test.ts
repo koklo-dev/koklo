@@ -6,46 +6,46 @@ import { splitFrontMatter } from "../src/parse/frontmatter.ts";
 import { validFile } from "./helpers.ts";
 
 /**
- * TK-53a : `splitFrontMatter` quitte `parse/feature-markdown.ts` pour un module partagé
- * `src/parse/frontmatter.ts` (réutilisé par le futur parseur de règles métier, TK-53c).
- * Signature : `splitFrontMatter(content: string): { front: string; body: string[] } | undefined`.
- * Comportement IDENTIQUE à l'ancien : BOM retiré, séparateur de lignes `\r?\n`, délimiteurs `---`
- * tolérant les espaces de fin, `undefined` si absent ou non terminé, ne lève jamais.
+ * TK-53a: `splitFrontMatter` leaves `parse/feature-markdown.ts` for a shared module
+ * `src/parse/frontmatter.ts` (reused by the future business rule parser, TK-53c).
+ * Signature: `splitFrontMatter(content: string): { front: string; body: string[] } | undefined`.
+ * Behaviour IDENTICAL to the old one: BOM removed, line separator `\r?\n`, `---` delimiters
+ * tolerating trailing spaces, `undefined` if absent or not terminated, never throws.
  */
-describe("splitFrontMatter : comportement conservé", () => {
-  it("sépare le front matter du corps, ligne vide du corps conservée", () => {
+describe("splitFrontMatter: behaviour kept", () => {
+  it("separates the front matter from the body, empty body line kept", () => {
     expect(splitFrontMatter("---\nid: F-1\ntitre: T\n---\n\n## Description\nx\n")).toEqual({
       front: "id: F-1\ntitre: T",
       body: ["", "## Description", "x", ""],
     });
   });
 
-  it("accepte CRLF", () => {
+  it("accepts CRLF", () => {
     expect(splitFrontMatter("---\r\nid: x\r\n---\r\ncorps\r\n")).toEqual({
       front: "id: x",
       body: ["corps", ""],
     });
   });
 
-  it("retire un BOM initial", () => {
+  it("removes a leading BOM", () => {
     expect(splitFrontMatter("﻿---\nid: x\n---\ncorps")).toEqual({
       front: "id: x",
       body: ["corps"],
     });
   });
 
-  it("tolère des espaces après les délimiteurs", () => {
+  it("tolerates spaces after the delimiters", () => {
     expect(splitFrontMatter("---  \nid: x\n---\t\ncorps")).toEqual({
       front: "id: x",
       body: ["corps"],
     });
   });
 
-  it("front matter vide", () => {
+  it("empty front matter", () => {
     expect(splitFrontMatter("---\n---\ncorps")).toEqual({ front: "", body: ["corps"] });
   });
 
-  it("s'arrête au premier second délimiteur et garde les `---` suivants dans le corps", () => {
+  it("stops at the first closing delimiter and keeps the following `---` in the body", () => {
     expect(splitFrontMatter("---\na: 1\n---\ntexte\n---\nsuite")).toEqual({
       front: "a: 1",
       body: ["texte", "---", "suite"],
@@ -64,18 +64,18 @@ describe("splitFrontMatter : comportement conservé", () => {
     expect(splitFrontMatter(content)).toBeUndefined();
   });
 
-  it("ne lève jamais sur du contenu absurde", () => {
+  it("never throws on absurd content", () => {
     for (const junk of ["\u0000", "---\n\u0000\n---", "﻿", "---\r", "\r\n---\r\n---"]) {
       expect(() => splitFrontMatter(junk)).not.toThrow();
     }
   });
 });
 
-describe("splitFrontMatter : module partagé", () => {
+describe("splitFrontMatter: shared module", () => {
   const source = (file: string) =>
     readFileSync(resolve(import.meta.dirname, "../src", file), "utf8");
 
-  it("n'est plus défini dans feature-markdown.ts, qui l'importe du module partagé", () => {
+  it("is no longer defined in feature-markdown.ts, which imports it from the shared module", () => {
     const feature = source("parse/feature-markdown.ts");
     expect(feature).not.toMatch(/function\s+splitFrontMatter/);
     expect(feature).toMatch(
@@ -84,11 +84,11 @@ describe("splitFrontMatter : module partagé", () => {
   });
 });
 
-describe("non-régression de parseFeatureMarkdown (comportement inchangé par l'extraction)", () => {
+describe("non-regression of parseFeatureMarkdown (behaviour unchanged by the extraction)", () => {
   const PATH = "features/F-001-inscription.md";
   const fixture = validFile(PATH);
 
-  it("CRLF et BOM donnent la même feature que le LF", () => {
+  it("CRLF and BOM give the same feature as LF", () => {
     const lf = parseFeatureMarkdown(PATH, fixture);
     const crlf = parseFeatureMarkdown(PATH, fixture.replace(/\n/g, "\r\n"));
     const bom = parseFeatureMarkdown(PATH, `﻿${fixture}`);
@@ -97,7 +97,7 @@ describe("non-régression de parseFeatureMarkdown (comportement inchangé par l'
     expect(bom).toEqual(lf);
   });
 
-  it("front matter absent ou non terminé : STRUCT_FRONT_MATTER_MISSING sans pointeur", () => {
+  it("missing or unterminated front matter: STRUCT_FRONT_MATTER_MISSING without a pointer", () => {
     for (const content of ["## Description\nx\n", "---\nid: F-001\n## Description\nx\n"]) {
       const res = parseFeatureMarkdown(PATH, content);
       expect(res.ok).toBe(false);

@@ -3,11 +3,11 @@ import type { z } from "zod";
 import { toPointer } from "../parse/zod-issues.ts";
 import type { EmitError } from "./errors.ts";
 
-/** Liste omise quand elle est vide : un fichier minimal reste lisible (`undefined` n'est pas écrit). */
+/** List omitted when it is empty: a minimal file stays readable (`undefined` is not written). */
 export const listIf = <T>(items: readonly T[]): T[] | undefined =>
   items.length === 0 ? undefined : [...items];
 
-/** Table de champs omise quand elle est vide, valeurs remises dans la forme canonique. */
+/** Field table omitted when it is empty, values put back in canonical form. */
 export const recordIf = <T, U>(
   record: Readonly<Record<string, T>>,
   shape: (value: T) => U,
@@ -19,8 +19,8 @@ export const recordIf = <T, U>(
 };
 
 /**
- * Valeur revalidée puis écrite en YAML canonique : `shape` fixe l'ordre des clés, une valeur `undefined` est omise.
- * Ne lève que l'erreur d'émission donnée, avec le pointeur de la première valeur refusée.
+ * Value validated again then written as canonical YAML: `shape` sets the key order, an `undefined` value is omitted.
+ * Only throws the given emission error, with the pointer of the first refused value.
  */
 export function emitYaml<S extends z.ZodType>(
   schema: S,

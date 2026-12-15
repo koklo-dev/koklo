@@ -14,9 +14,9 @@ import { type AbuseCase, abuseCases } from "./rights.ts";
 import { oneLineOf } from "./text.ts";
 
 /**
- * Scénarios d'abus Gherkin générés (TK-117, B793) : un fichier par menace vérifiée par scénario, un par rôle pour les
- * cases « non » ou restreintes de la matrice. Chaque valeur tient sur sa ligne : aucun texte ne peut ouvrir une étape,
- * une étiquette ou un scénario. Non indexés ; fonctions pures.
+ * Generated Gherkin abuse scenarios (TK-117, B793): one file per threat verified by scenario, one per role for the
+ * "no" or restricted cells of the matrix. Each value fits on its line: no text can open a step,
+ * a tag or a scenario. Not indexed; pure functions.
  */
 export const ABUSE_SCENARIO_DIR = "quality/scenarios/abuse";
 export const API_SURFACE_TITLE = "API, secrets et intégrations";
@@ -25,16 +25,16 @@ const GENERATED = new RegExp(
   `^${ABUSE_SCENARIO_DIR}/(?:SEC-T\\d{2,}|droits-[a-z0-9][a-z0-9-]*)\\.feature$`,
 );
 
-/** Fichier écrit par ce générateur : les périmés se suppriment, tout autre fichier est laissé. */
+/** File written by this generator: stale ones are deleted, any other file is left. */
 export const isAbuseScenarioPath = (path: string): boolean => GENERATED.test(path);
 
 const line = (text: string): string => oneLineOf(text, STEP_MAX);
 const lines = (rows: readonly string[]): string => `${rows.join("\n")}\n`;
-/** Étiquettes : un identifiant de fonctionnalité ou « api », rien d'autre. */
+/** Tags: a feature identifier or "api", nothing else. */
 const tags = (ids: readonly string[]): string[] =>
   ids.filter((id) => id === API_SURFACE || PATTERNS.feature.test(id)).map((id) => `@${id}`);
 
-/** Scénario d'une menace ; sans « Quand / Alors » écrits, texte déterministe tiré du titre. */
+/** Scenario of a threat; without a written "When / Then", deterministic text taken from the title. */
 export function threatGherkin(threat: Threat, featureTitle: string): string {
   const when = threat.scenario?.quand ?? `quelqu'un tente : ${threat.titre}`;
   const then = threat.scenario?.alors ?? "l'action est refusée";
@@ -74,7 +74,7 @@ export interface AbuseScenarioInput {
   readonly operations: readonly Pick<Operation, "id" | "permission" | "sert">[];
 }
 
-/** Fonctionnalités servies par les opérations d'une permission : celles qui la déclarent ou qu'elle cite. */
+/** Features served by the operations of a permission: those that declare it or that it cites. */
 function featuresOf({ roles, operations }: AbuseScenarioInput, permission: string): string[] {
   const cited: readonly string[] =
     roles?.permissions.find((entry) => entry.id === permission)?.endpoints ?? [];
@@ -110,6 +110,6 @@ function rightsFiles(input: AbuseScenarioInput): SpecFile[] {
   });
 }
 
-/** Tous les fichiers de scénarios d'abus de la spec, triés par chemin. */
+/** All the abuse scenario files of the spec, sorted by path. */
 export const abuseScenarioFiles = (input: AbuseScenarioInput): SpecFile[] =>
   [...threatFiles(input), ...rightsFiles(input)].sort((a, b) => compare(a.path, b.path));

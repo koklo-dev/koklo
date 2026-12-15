@@ -14,7 +14,7 @@ import {
 } from "../src/index.ts";
 import { archFiles, FLOW_YAML } from "./architecture-helpers.ts";
 
-/** TK-111 lot A : émission YAML canonique et Mermaid déterministe (cas 3 de la fiche). */
+/** TK-111 batch A: canonical YAML emission and deterministic Mermaid (case 3 of the sheet). */
 const component = (id: string, extra: Partial<Component> = {}): Component =>
   ComponentSchema.parse({
     id,
@@ -26,13 +26,13 @@ const component = (id: string, extra: Partial<Component> = {}): Component =>
   });
 
 describe("emitComponentYaml", () => {
-  it("minimal : clés dans l'ordre fixe, listes vides omises", () => {
+  it("minimal: keys in the fixed order, empty lists omitted", () => {
     expect(emitComponentYaml(component("C-api"))).toBe(
       "id: C-api\nnom: API\ntype: service\nzone: Noyau\nresponsabilite: Fait son travail.\n",
     );
   });
 
-  it("complet : aller-retour par le parseur, idempotent", () => {
+  it("full: round trip through the parser, idempotent", () => {
     const full = component("C-api", {
       possede: ["T-user"],
       sert: ["F-001"],
@@ -54,7 +54,7 @@ describe("emitComponentYaml", () => {
     expect(emitComponentYaml(spec.components[0]?.value as Component)).toBe(text);
   });
 
-  it("un texte hostile reste un scalaire YAML : relu à l'identique", () => {
+  it("a hostile text stays a YAML scalar: read back identically", () => {
     const hostile = component("C-api", { nom: "a: b\n- c # d", responsabilite: "x\ny: z" });
     const { spec } = parseSpecFiles(
       archFiles({ "architecture/components/api.yaml": emitComponentYaml(hostile) }),
@@ -62,7 +62,7 @@ describe("emitComponentYaml", () => {
     expect(spec.components[0]?.value).toEqual(hostile);
   });
 
-  it("composant invalide : EmitComponentError avec pointeur", () => {
+  it("invalid component: EmitComponentError with pointer", () => {
     expect(() => emitComponentYaml({ ...component("C-api"), type: "lambda" as never })).toThrow(
       EmitComponentError,
     );
@@ -77,7 +77,7 @@ describe("emitArchFlowYaml", () => {
     return spec.archFlows[0]?.value as ArchFlow;
   };
 
-  it("aller-retour : relu à l'identique, idempotent", () => {
+  it("round trip: read back identically, idempotent", () => {
     const text = emitArchFlowYaml(flow());
     const { spec, issues } = parseSpecFiles(
       archFiles({ "architecture/flows/P-inscription.yaml": text }),
@@ -87,7 +87,7 @@ describe("emitArchFlowYaml", () => {
     expect(emitArchFlowYaml(spec.archFlows[0]?.value as ArchFlow)).toBe(text);
   });
 
-  it("flux invalide : EmitArchFlowError", () => {
+  it("invalid flow: EmitArchFlowError", () => {
     expect(() => emitArchFlowYaml({ ...flow(), messages: [] })).toThrow(EmitArchFlowError);
   });
 });
@@ -110,7 +110,7 @@ describe("emitSchemaMermaid", () => {
     component("C-stripe", { type: "ext", zone: "Externe" }),
   ];
 
-  it("flowchart : zones triées en sous-graphes, flèches synchrones et asynchrones, externe en tirets", () => {
+  it("flowchart: zones sorted into subgraphs, synchronous and asynchronous arrows, external dashed", () => {
     const out = emitSchemaMermaid(components);
     expect(out.split("\n")[0]).toMatch(/^%% Généré par koklo/);
     expect(out).toContain("flowchart LR");
@@ -124,26 +124,26 @@ describe("emitSchemaMermaid", () => {
     expect(out.endsWith("\n")).toBe(true);
   });
 
-  it("mêmes entrées, mêmes octets, quel que soit l'ordre d'entrée", () => {
+  it("same inputs, same bytes, whatever the input order", () => {
     const a = emitSchemaMermaid(components);
     expect(emitSchemaMermaid([...components].reverse())).toBe(a);
     expect(emitSchemaMermaid(components)).toBe(a);
   });
 
-  it("n'invente aucun nœud : une dépendance vers un composant absent est omise", () => {
+  it("invents no node: a dependency on a missing component is omitted", () => {
     const out = emitSchemaMermaid([
       component("C-api", { depend_de: [{ vers: "C-fantome", via: "SQL" }] }),
     ]);
     expect(out).not.toContain("C_fantome");
   });
 
-  it("aucun composant : un diagramme vide mais valide", () => {
+  it("no component: an empty but valid diagram", () => {
     expect(emitSchemaMermaid([])).toBe(
       "%% Généré par koklo depuis architecture/components : ne pas modifier à la main.\nflowchart LR\n",
     );
   });
 
-  it("injection : guillemets, point-virgule, balises et sauts de ligne neutralisés", () => {
+  it("injection: quotes, semicolon, tags and line breaks neutralized", () => {
     const evil = 'Évil"]; click C_api call alert()\n  C_x --> C_y <script>';
     const out = emitSchemaMermaid([
       component("C-api", { nom: evil, zone: evil, depend_de: [{ vers: "C-db", via: evil }] }),
@@ -180,7 +180,7 @@ describe("emitFlowMermaid", () => {
   });
   const labels = { "RL-visiteur": "Visiteur", "C-api": "API" };
 
-  it("sequenceDiagram : participants nommés, messages, retour, erreur, alt, séparateur", () => {
+  it("sequenceDiagram: named participants, messages, return, error, alt, separator", () => {
     expect(emitFlowMermaid(flow, labels)).toBe(
       [
         "%% Généré par koklo depuis architecture/flows/P-inscription.yaml : ne pas modifier à la main.",
@@ -201,13 +201,13 @@ describe("emitFlowMermaid", () => {
     );
   });
 
-  it("mêmes entrées, mêmes octets", () => {
+  it("same inputs, same bytes", () => {
     expect(emitFlowMermaid(flow, labels)).toBe(
       emitFlowMermaid(structuredClone(flow), { ...labels }),
     );
   });
 
-  it("injection : un texte ne peut ni ouvrir un participant ni une autre instruction", () => {
+  it("injection: a text can open neither a participant nor another statement", () => {
     const hostile = ArchFlowSchema.parse({
       ...flow,
       messages: [
@@ -238,7 +238,7 @@ describe("emitFlowMermaid", () => {
 });
 
 describe("emitComponentYaml, acteurs (TK-114d)", () => {
-  it("acteurs écrits après sert, omis vides, relus à l'identique", () => {
+  it("actors written after sert, omitted when empty, read back identically", () => {
     const app = component("C-web", { type: "app", sert: ["F-001"], acteurs: ["RL-visiteur"] });
     const text = emitComponentYaml(app);
     expect(text).toContain("acteurs:\n  - RL-visiteur\n");

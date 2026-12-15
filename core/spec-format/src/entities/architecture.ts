@@ -7,13 +7,13 @@ export const COMPONENT_TYPES = ["app", "service", "store", "queue", "ext"] as co
 
 const dependency = z.strictObject({
   vers: componentId,
-  /** Canal de la dépendance (`SQL`, `HTTP`, `AMQP`…). */
+  /** Channel of the dependency (`SQL`, `HTTP`, `AMQP`…). */
   via: line,
-  /** Absent : appel synchrone ; seul le mode asynchrone échappe à la détection de cycle. */
+  /** Absent: synchronous call; only the asynchronous mode escapes cycle detection. */
   mode: z.literal("asynchrone").optional(),
 });
 
-/** Composant `architecture/components/<slug>.yaml` (TK-111, passation 10 §4). */
+/** Component `architecture/components/<slug>.yaml` (TK-111, handover 10 §4). */
 export const ComponentSchema = z.strictObject({
   id: componentId,
   nom: line,
@@ -22,7 +22,7 @@ export const ComponentSchema = z.strictObject({
   responsabilite: line,
   possede: z.array(tableId).default([]),
   sert: z.array(featureId).default([]),
-  /** Rôles qui entrent par ce composant (TK-114d, B650) : lu pour `type: app` seulement. */
+  /** Roles that come in through this component (TK-114d, B650): read for `type: app` only. */
   acteurs: z.array(roleId).max(20).default([]),
   depend_de: z.array(dependency).default([]),
   decisions: z.array(adrId).default([]),
@@ -48,13 +48,13 @@ const item = z.union([message, altBlock, separator]);
 
 type Item = z.output<typeof item>;
 
-/** Messages d'un élément du flux, blocs `alt` compris. */
+/** Messages of a flow item, `alt` blocks included. */
 function messagesOf(entry: Item): z.output<typeof message>[] {
   if ("bloc" in entry) return entry.bloc === "alt" ? entry.messages : [];
   return [entry];
 }
 
-/** Flux technique `architecture/flows/<P-id>.yaml` : même identifiant que le parcours métier qu'il détaille. */
+/** Technical flow `architecture/flows/<P-id>.yaml`: same identifier as the business journey it details. */
 export const ArchFlowSchema = z
   .strictObject({
     id: flowId,
@@ -80,7 +80,7 @@ export const ArchFlowSchema = z
     });
   });
 
-/** `architecture/actors.yaml` : acteurs dérivés des rôles `RL-` (hors modèle, tolérant côté lecture). */
+/** `architecture/actors.yaml`: actors derived from the `RL-` roles (outside the model, tolerant when reading). */
 export const ActorsFileSchema = z.strictObject({
   acteurs: z.array(z.strictObject({ id: roleId, nom: line })).default([]),
 });
@@ -97,7 +97,7 @@ const adrLink = z
     ),
   );
 
-/** Front matter d'une décision `architecture/adr/ADR-<nnn>-<slug>.md`. */
+/** Front matter of a decision `architecture/adr/ADR-<nnn>-<slug>.md`. */
 export const AdrFrontSchema = z.strictObject({
   id: adrId,
   titre: line,
@@ -108,7 +108,7 @@ export const AdrFrontSchema = z.strictObject({
   liens: z.array(adrLink).default([]),
 });
 
-/** Décision complète : front matter plus sections Contexte, Décision, Conséquences, Alternatives, En clair. */
+/** Full decision: front matter plus the Contexte, Décision, Conséquences, Alternatives, En clair sections. */
 export const AdrSchema = AdrFrontSchema.extend({
   contexte: line,
   decision: line,
@@ -121,7 +121,7 @@ export const AdrSchema = AdrFrontSchema.extend({
 });
 
 export type Component = z.output<typeof ComponentSchema>;
-/** Composant avant les valeurs par défaut (listes facultatives) : ce que l'émission accepte. */
+/** Component before the default values (optional lists): what emission accepts. */
 export type ComponentInput = z.input<typeof ComponentSchema>;
 export type ComponentType = Component["type"];
 export type ArchFlow = z.output<typeof ArchFlowSchema>;

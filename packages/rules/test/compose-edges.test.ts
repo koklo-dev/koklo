@@ -12,34 +12,34 @@ import {
   waiver,
 } from "./compose-fixtures.ts";
 
-describe("sortie gelée et sans alias (Green)", () => {
-  it("la résolution est gelée en profondeur", () => {
+describe("frozen output without aliasing (Green)", () => {
+  it("the resolution is deeply frozen", () => {
     const r = resolveOk();
     expect(Object.isFrozen(r)).toBe(true);
     expect(Object.isFrozen(r.rules[0])).toBe(true);
     expect(Object.isFrozen(r.rules[0]?.enforcement)).toBe(true);
   });
-  it("ne gèle pas les objets de l'appelant", () => {
+  it("does not freeze the caller's objects", () => {
     const args = input();
     resolveEffectiveRules(args);
     expect(Object.isFrozen(args.catalog.rules[0])).toBe(false);
   });
 });
 
-describe("désactivations et dérogations hors périmètre (Green)", () => {
-  it("une désactivation visant un autre rôle n'est pas listée", () => {
+describe("deactivations and waivers out of scope (Green)", () => {
+  it("a deactivation targeting another role is not listed", () => {
     const layers = [layer("project", { override: [override("docs.only", { disabled: true })] })];
     expect(resolveOk({ layers }).disabled).toEqual([]);
     expect(resolveOk({ layers, role: "doc-writer" }).disabled).toHaveLength(1);
   });
-  it("une désactivation garde son expiration et la première gagne", () => {
+  it("a deactivation keeps its expiry and the first one wins", () => {
     const layers = [
       layer("group", { override: [override("node.esm", { disabled: true, expires: FUTURE })] }),
       layer("project", { override: [override("node.esm", { disabled: true })] }),
     ];
     expect(resolveOk({ layers }).disabled).toMatchObject([{ level: "group", expires: FUTURE }]);
   });
-  it("plusieurs dérogations sur la même règle sont toutes tracées", () => {
+  it("several waivers on the same rule are all recorded", () => {
     const layers = [
       layer("group", { waivers: [waiver("node.tests")] }),
       layer("project", { waivers: [waiver("node.tests", { file: "packages/**" })] }),
@@ -50,21 +50,21 @@ describe("désactivations et dérogations hors périmètre (Green)", () => {
   });
 });
 
-describe("surcharges sans effet réel et ajouts (Green)", () => {
-  it("une surcharge qui ne change rien n'ajoute pas de trace", () => {
+describe("overrides without a real effect and additions (Green)", () => {
+  it("an override that changes nothing adds no trace", () => {
     const layers = [
       layer("project", { override: [override("node.esm", { severity: "advisory" })] }),
     ];
     expect(ruleOf(resolveOk({ layers }), "node.esm")?.trace).toHaveLength(1);
   });
-  it("une exclusion est cumulée sans doublon", () => {
+  it("an exclusion is accumulated without duplicates", () => {
     const layers = [
       layer("group", { override: [override("node.esm", { excludePaths: ["a/**"] })] }),
       layer("project", { override: [override("node.esm", { excludePaths: ["a/**", "b/**"] })] }),
     ];
     expect(ruleOf(resolveOk({ layers }), "node.esm")?.excludePaths).toEqual(["a/**", "b/**"]);
   });
-  it("une règle peut se remplacer elle-même ; la cible inconnue est un conflit", () => {
+  it("a rule can replace itself; the unknown target is a conflict", () => {
     const self = layer("project", { add: [newRule("node.esm", { replaces: "node.esm" })] });
     expect(ruleOf(resolveOk({ layers: [self] }), "node.esm")?.origin).toBe("project");
     const unknown = layer("project", { add: [newRule("x.y", { replaces: "nope.nothing" })] });
@@ -72,7 +72,7 @@ describe("surcharges sans effet réel et ajouts (Green)", () => {
       { ruleId: "nope.nothing", attempted: "replace", reason: "unknown-rule" },
     ]);
   });
-  it("une couche sans auteur trace l'ajout et le verrou sans auteur", () => {
+  it("a layer without an author records the addition and the lock without an author", () => {
     const anonymous = { level: "organization", add: [newRule("x.y")], lock: ["x.y"] } as never;
     const r = resolveOk({ layers: [anonymous] });
     expect(ruleOf(r, "x.y")?.trace).toEqual([
@@ -80,7 +80,7 @@ describe("surcharges sans effet réel et ajouts (Green)", () => {
       { kind: "locked", level: "organization" },
     ]);
   });
-  it("now en date-heure invalide est refusé", () => {
+  it("now as an invalid date-time is refused", () => {
     expect(resolveEffectiveRules(input({ now: "2026-11-01Tnoon" }))).toMatchObject({
       ok: false,
       error: { code: "resolve.invalid-now" },

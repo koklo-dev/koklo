@@ -1,19 +1,19 @@
 import { DELIVERABLE_DEPENDENCIES, type DeliverableKey } from "./deliverables.ts";
 
 /**
- * Impact amont (TK-100 lot C, B1) : quand une source change, les livrables qui en dépendent, de proche en proche, sont à
- * revoir. Règles pures, sans lecture ni horloge.
+ * Upstream impact (TK-100 batch C, B1): when a source changes, the deliverables that depend on it, step by step, are to
+ * be reviewed. Pure rules, without reads or clock.
  */
 export type SourceNode = "idea" | DeliverableKey;
 
-/** Sources de chaque livrable : le Fonctionnel lit le dossier d'idée, les autres leur amont de B1 (une seule table). */
+/** Sources of each deliverable: the Features deliverable reads the idea folder, the others their B1 upstream (a single table). */
 export const DELIVERABLE_SOURCES: Readonly<Record<DeliverableKey, readonly SourceNode[]>> = {
   ...DELIVERABLE_DEPENDENCIES,
   functional: ["idea"],
 };
 
 /**
- * Livrables rendus périmés par le changement de ces sources : leurs dépendants, directs ou non, dans l'ordre du graphe.
+ * Deliverables made stale by the change of these sources: their dependents, direct or not, in graph order.
  */
 export function staleLivrables(changed: readonly SourceNode[]): DeliverableKey[] {
   const stale = new Set<SourceNode>();
@@ -34,18 +34,18 @@ export function staleLivrables(changed: readonly SourceNode[]): DeliverableKey[]
   return keys.filter((key) => stale.has(key));
 }
 
-/** Empreinte d'un dossier d'idée : version de chaque page (`idea_versions.pages_versions`), clé = identifiant de page. */
+/** Fingerprint of an idea folder: version of each page (`idea_versions.pages_versions`), key = page identifier. */
 export type PagesVersions = Readonly<Record<string, number>>;
 
 export interface IdeaPagesDiff {
   added: string[];
   modified: string[];
   removed: string[];
-  /** Pages ajoutées, modifiées ou retirées. */
+  /** Added, changed or removed pages. */
   changedPages: number;
 }
 
-/** Différence entre deux versions d'idée ; listes triées par identifiant de page. */
+/** Difference between two idea versions; lists sorted by page identifier. */
 export function ideaPagesDiff(from: PagesVersions, to: PagesVersions): IdeaPagesDiff {
   const has = (versions: PagesVersions, slug: string) => Object.hasOwn(versions, slug);
   const sorted = (list: string[]) => list.sort();

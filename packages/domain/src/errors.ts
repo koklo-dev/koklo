@@ -1,4 +1,4 @@
-/** Erreurs typées nommées du domaine (CDC §17.1 : pas d'exception générique). */
+/** Named typed errors of the domain (CDC §17.1: no generic exception). */
 
 export class InvalidTicketTransitionError extends Error {
   readonly from: unknown;
@@ -100,7 +100,7 @@ export class InvalidDependencyTypeError extends Error {
   }
 }
 
-/** Titulaire d'un bail ou d'un verrou : membre ou runner. */
+/** Holder of a lease or a lock: member or runner. */
 export interface LeaseHolderRef {
   readonly kind: "member" | "runner";
   readonly id: string;

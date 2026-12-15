@@ -29,8 +29,8 @@ const functionLengths = (text: string): number[] => {
   return lines.flatMap((line, start) => (OPENER.test(line) ? [bodyLength(lines, start)] : []));
 };
 
-describe("pureté de packages/rules", () => {
-  it("n'importe que du relatif ou zod (ni node:*, fs, Prisma, Nest, Octokit, @koklo/*)", () => {
+describe("purity of packages/rules", () => {
+  it("only imports relative files or zod (no node:*, fs, Prisma, Nest, Octokit, @koklo/*)", () => {
     expect(sources().length).toBeGreaterThan(0);
     for (const { file, text } of sources()) {
       for (const spec of importsOf(text)) {
@@ -38,14 +38,14 @@ describe("pureté de packages/rules", () => {
       }
     }
   });
-  it("n'utilise ni horloge, ni aléa, ni I/O, ni process", () => {
+  it("uses no clock, randomness, I/O or process", () => {
     const forbidden =
       /\b(Date\.now|new Date\(\)|Math\.random|performance\.now|crypto\.|process\.|console\.|fetch\(|setTimeout|setInterval|require\()/;
     for (const { file, text } of sources()) {
       expect(forbidden.test(text), `${file} contient un effet de bord`).toBe(false);
     }
   });
-  it("fichiers source <= 300 lignes, fonctions <= 50 lignes", () => {
+  it("source files <= 300 lines, functions <= 50 lines", () => {
     for (const { file, text } of sources()) {
       expect(text.split("\n").length, `${file} dépasse 300 lignes`).toBeLessThanOrEqual(300);
       for (const length of functionLengths(text)) {
@@ -53,39 +53,39 @@ describe("pureté de packages/rules", () => {
       }
     }
   });
-  it("un export principal par fichier : pas de fichier utils/helpers", () => {
+  it("one main export per file: no utils/helpers file", () => {
     for (const { file } of sources()) expect(file).not.toMatch(/^(utils?|helpers?|common)\./);
   });
 });
 
-describe("package.json et étiquette", () => {
+describe("package.json and tag", () => {
   const pkg = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8"));
   const zodVersions = ["core/spec-format", "core/platform", "apps/api", "apps/web"].map(
     (dir) =>
       JSON.parse(readFileSync(resolve(root, "../..", dir, "package.json"), "utf8")).dependencies
         .zod as string,
   );
-  it("nom @koklo/rules, module ESM, exports sur dist", () => {
+  it("name @koklo/rules, ESM module, exports on dist", () => {
     expect(pkg.name).toBe("@koklo/rules");
     expect(pkg.type).toBe("module");
     expect(pkg.exports["."]).toEqual({ types: "./dist/index.d.ts", default: "./dist/index.js" });
   });
-  it("seule dépendance d'exécution : zod, à la même version que le monorepo", () => {
+  it("only runtime dependency: zod, at the same version as the monorepo", () => {
     expect(Object.keys(pkg.dependencies ?? {})).toEqual(["zod"]);
     expect(new Set(zodVersions).size).toBe(1);
     expect(pkg.dependencies.zod).toBe(zodVersions[0]);
   });
-  it("expose les scripts lint, typecheck, test, build", () => {
+  it("exposes the lint, typecheck, test, build scripts", () => {
     for (const s of ["lint", "typecheck", "test", "build"]) expect(pkg.scripts).toHaveProperty(s);
   });
-  it("porte l'étiquette rules", () => {
+  it("carries the rules tag", () => {
     const turbo = JSON.parse(readFileSync(resolve(root, "turbo.json"), "utf8"));
     expect(turbo.tags).toEqual(["rules"]);
   });
 });
 
-describe("seuils de couverture", () => {
-  it("fixe branches 90 et lignes 80", () => {
+describe("coverage thresholds", () => {
+  it("sets branches 90 and lines 80", () => {
     expect(rulesCoverageThresholds).toEqual({ lines: 80, branches: 90 });
     const thresholds = (rulesVitestConfig as { test?: { coverage?: { thresholds?: unknown } } })
       .test?.coverage?.thresholds;
@@ -93,8 +93,8 @@ describe("seuils de couverture", () => {
   });
 });
 
-describe("API publique du lot A", () => {
-  it("exporte les points d'entrée", () => {
+describe("public API of batch A", () => {
+  it("exports the entry points", () => {
     for (const name of [
       "parseCatalog",
       "loadBuiltInCatalog",

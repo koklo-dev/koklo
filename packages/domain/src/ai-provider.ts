@@ -6,13 +6,13 @@ import type { LlmStreamEvent } from "./llm-provider.ts";
 import type { LlmProviderId } from "./llm-provider-id.ts";
 import type { LlmOutputSpec, LlmResponse, LlmTrace } from "./llm-request.ts";
 
-/** Appel d'IA du produit : un usage, jamais un fournisseur ni un modèle (le moteur les résout). */
+/** An AI call of the product: a use, never a provider or a model (the engine resolves them). */
 export interface AiRequest {
   readonly organizationId: string;
-  /** Utilisateur à l'origine de l'appel, si connu : il signe les lignes d'audit du moteur (jamais un contenu). */
+  /** User behind the call, if known: they sign the engine's audit rows (never a content). */
   readonly userId?: string;
   readonly usage: AiUsage;
-  /** Données à traiter en UE : écarte les fournisseurs non éligibles (A5, par appel). */
+  /** Data to be processed in the EU: drops ineligible providers (A5, per call). */
   readonly euOnly: boolean;
   readonly prompt: FramedPrompt;
   readonly output: LlmOutputSpec;
@@ -22,13 +22,13 @@ export interface AiRequest {
   readonly trace: LlmTrace;
 }
 
-/** Réponse : `provider` et `model` sont ceux réellement servis (secours compris). */
+/** Response: `provider` and `model` are the ones actually served (backup included). */
 export type AiResponse = LlmResponse & { readonly provider: LlmProviderId };
 
 export interface AiProvider {
   /**
-   * Contrôle préalable, sans appel au modèle ni comptage : plafond atteint ou aucun fournisseur utilisable
-   * (le moteur lève alors ses erreurs). Permet à l'appelant de refuser avant d'écrire son audit ou son quota.
+   * Preliminary check, without a call to the model or counting: cap reached or no usable provider
+   * (the engine then throws its errors). Lets the caller refuse before writing its audit or its quota.
    */
   preflight(request: AiRequest): Promise<void>;
   complete(request: AiRequest): Promise<AiResponse>;
@@ -40,15 +40,15 @@ export interface AiUsageModel {
   readonly model: string;
 }
 
-/** Réglages d'une organisation lus par le moteur. */
+/** Settings of an organization read by the engine. */
 export interface AiRouting {
   readonly primary?: LlmProviderId;
   readonly fallback?: LlmProviderId;
   readonly fallbackEnabled: boolean;
   readonly usageModels: Readonly<Partial<Record<AiUsage, AiUsageModel>>>;
-  /** Fournisseurs dont une clé valide existe (non retirée, non invalidée). */
+  /** Providers for which a valid key exists (not removed, not invalidated). */
   readonly availableProviders: readonly LlmProviderId[];
-  /** Plafond mensuel en micro-dollars ; absent = pas de plafond (A1). */
+  /** Monthly cap in micro-dollars; absent = no cap (A1). */
   readonly monthlyCapMicroUsd?: number;
 }
 
@@ -60,11 +60,11 @@ export interface ResolvedCredential {
   readonly credential: LlmCredential;
   readonly baseUrl?: string;
   readonly defaultModel?: string;
-  /** Révision de la clé stockée (opaque) : compare-and-swap du rejet d'une clé. */
+  /** Revision of the stored key (opaque): compare-and-swap of a key's rejection. */
   readonly revision?: string;
 }
 
-/** Seule porte vers une clé : n'est injectée que dans le moteur et le service de clés. */
+/** The only door to a key: injected only into the engine and the key service. */
 export interface AiCredentialSource {
   resolve(organizationId: string, provider: LlmProviderId): Promise<ResolvedCredential | undefined>;
 }
@@ -75,9 +75,9 @@ export interface AiMonthConsumption {
 }
 
 export interface AiUsageMeter {
-  /** Consommation du mois UTC courant, tous fournisseurs confondus. */
+  /** Consumption of the current UTC month, all providers together. */
   month(organizationId: string): Promise<AiMonthConsumption>;
-  /** Pose le marqueur d'alerte du mois ; vrai pour le seul appelant qui l'a posé (atomique). */
+  /** Sets the month's alert marker; true for the only caller that set it (atomic). */
   markCapWarned(organizationId: string): Promise<boolean>;
   record(entry: {
     readonly organizationId: string;
@@ -89,8 +89,8 @@ export interface AiUsageMeter {
 }
 
 /**
- * Vie des clés, signalée par le moteur (seul à savoir quel fournisseur a réellement servi). Meilleur
- * effort : une panne est ignorée par le moteur. `rejected` n'est appelé que sur un 401 explicite.
+ * Life of the keys, reported by the engine (the only one that knows which provider actually served). Best
+ * effort: a failure is ignored by the engine. `rejected` is only called on an explicit 401.
  */
 export interface AiKeyHooks {
   used(event: { readonly organizationId: string; readonly provider: LlmProviderId }): Promise<void>;
@@ -106,7 +106,7 @@ export interface QualifiedModel {
   readonly provider: LlmProviderId;
   readonly model: string;
   readonly usages: readonly AiUsage[];
-  /** Modèle économique (étiquette de l'écran, TK-98). */
+  /** Economical model (label on the screen, TK-98). */
   readonly economy: boolean;
 }
 
@@ -114,10 +114,10 @@ export interface QualifiedModelCatalog {
   list(): readonly QualifiedModel[];
 }
 
-/** Raisons (fermées) d'une bascule : jamais de texte libre ni de contenu. */
+/** (Closed) reasons of a fallback: never free text or content. */
 export type AiFallbackReason = "auth" | "rate_limited" | "quota" | "unavailable" | "timeout";
 
-/** Événements du moteur destinés au journal d'audit : sans contenu, sans clé, sans modèle. */
+/** Events of the engine meant for the audit log: without content, key or model. */
 export type AiEvent =
   | {
       readonly type: "llm.fallback";

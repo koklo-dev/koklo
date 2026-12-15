@@ -11,8 +11,8 @@ const fieldOf = (override: Record<string, unknown>) => {
   return "ok";
 };
 
-describe("H1 createdAt obligatoire (ancienneté)", () => {
-  it("conserve l'instant ISO-8601 UTC fourni", () => {
+describe("H1 createdAt required (seniority)", () => {
+  it("keeps the ISO-8601 UTC instant provided", () => {
     expect(makeTicket({ createdAt: "2026-03-04T05:06:07.000Z" }).createdAt).toBe(
       "2026-03-04T05:06:07.000Z",
     );
@@ -21,7 +21,7 @@ describe("H1 createdAt obligatoire (ancienneté)", () => {
     );
   });
 
-  it("est obligatoire : omis ou null, InvalidTicketError sur le champ createdAt", () => {
+  it("is mandatory: omitted or null, InvalidTicketError on the createdAt field", () => {
     const { createdAt: _omit, ...without } = baseInput;
     expect(() => createTicket(without as never)).toThrow(
       expect.objectContaining({ name: "InvalidTicketError", field: "createdAt" }),
@@ -29,7 +29,7 @@ describe("H1 createdAt obligatoire (ancienneté)", () => {
     expect(fieldOf({ createdAt: null })).toBe("createdAt");
   });
 
-  it("refuse les valeurs qui ne sont pas un instant ISO-8601 UTC valide", () => {
+  it("refuses values that are not a valid ISO-8601 UTC instant", () => {
     for (const bad of [
       "",
       "hier",

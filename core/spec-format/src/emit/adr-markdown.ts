@@ -41,9 +41,9 @@ function alternatives(items: Adr["alternatives"]): string[] {
 }
 
 /**
- * Décision -> Markdown canonique : front matter à ordre de clés FIXE (listes en style flux) puis `## Contexte`,
+ * Decision -> canonical Markdown: front matter with a FIXED key order (lists in flow style) then `## Contexte`,
  * `## Décision`, `## Conséquences` (### Positives, ### À accepter), `## Alternatives`, `## En clair`.
- * Pure ; ne lève que `EmitAdrError`. `parseAdrMarkdown(emit(a))` rend `a`, et l'émission est idempotente.
+ * Pure; only throws `EmitAdrError`. `parseAdrMarkdown(emit(a))` returns `a`, and emission is idempotent.
  */
 export function emitAdrMarkdown(adr: Adr): string {
   const checked = AdrSchema.safeParse(adr);

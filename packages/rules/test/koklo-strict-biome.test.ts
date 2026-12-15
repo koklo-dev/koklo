@@ -23,12 +23,12 @@ const mutated = (change: (c: Mutable) => void): unknown => {
   return copy;
 };
 
-describe("dérive entre le profil koklo-strict et core/config/biome.json", () => {
-  it("la configuration réelle respecte 50 lignes, complexité 15 et noExplicitAny", () => {
+describe("drift between the koklo-strict profile and core/config/biome.json", () => {
+  it("the real configuration follows 50 lines, complexity 15 and noExplicitAny", () => {
     expect(checkBiomeLimits(realConfig)).toEqual([]);
   });
 
-  it("le fichier réel porte bien les limites du profil (lecture directe)", () => {
+  it("the real file does carry the profile's limits (direct read)", () => {
     const c = realConfig as Mutable;
     const params = (id: string) =>
       kokloStrictProfile.rules.find((r) => r.id === id)?.enforcement.params;
@@ -41,7 +41,7 @@ describe("dérive entre le profil koklo-strict et core/config/biome.json", () =>
     expect(c.linter.rules.suspicious.noExplicitAny).toBe(params("strict.no-explicit-any")?.level);
   });
 
-  it("détecte maxLines modifié", () => {
+  it("detects a changed maxLines", () => {
     const drift = checkBiomeLimits(
       mutated((c) => {
         c.linter.rules.complexity.noExcessiveLinesPerFunction.options.maxLines = 80;
@@ -53,8 +53,8 @@ describe("dérive entre le profil koklo-strict et core/config/biome.json", () =>
   });
 });
 
-describe("dérive Biome : autres réglages et entrées invalides", () => {
-  it("détecte la complexité cognitive modifiée", () => {
+describe("Biome drift: other settings and invalid inputs", () => {
+  it("detects a changed cognitive complexity", () => {
     const drift = checkBiomeLimits(
       mutated((c) => {
         c.linter.rules.complexity.noExcessiveCognitiveComplexity.options.maxAllowedComplexity = 25;
@@ -70,7 +70,7 @@ describe("dérive Biome : autres réglages et entrées invalides", () => {
     ]);
   });
 
-  it("détecte noExplicitAny affaibli ou retiré", () => {
+  it("detects noExplicitAny weakened or removed", () => {
     const warn = checkBiomeLimits(
       mutated((c) => {
         c.linter.rules.suspicious.noExplicitAny = "warn";
@@ -95,8 +95,8 @@ describe("dérive Biome : autres réglages et entrées invalides", () => {
   });
 });
 
-describe("dérive Biome : cumul et entrées invalides", () => {
-  it("plusieurs dérives sont toutes signalées, triées par ruleId", () => {
+describe("Biome drift: accumulation and invalid inputs", () => {
+  it("several drifts are all reported, sorted by ruleId", () => {
     const drift = checkBiomeLimits(
       mutated((c) => {
         c.linter.rules.complexity.noExcessiveLinesPerFunction.options.maxLines = 70;
@@ -107,7 +107,7 @@ describe("dérive Biome : cumul et entrées invalides", () => {
   });
 
   it.each([[null], [undefined], [42], ["x"], [[]], [{}], [{ linter: null }]])(
-    "une configuration inexploitable (%j) signale les 3 réglages manquants sans lever",
+    "an unusable configuration (%j) reports the 3 missing settings without throwing",
     (config) => {
       const drift = checkBiomeLimits(config);
       expect(drift.map((d) => d.setting).sort()).toEqual([
@@ -119,7 +119,7 @@ describe("dérive Biome : cumul et entrées invalides", () => {
     },
   );
 
-  it("la sortie est sérialisable et n'altère pas l'entrée", () => {
+  it("the output is serializable and does not alter the input", () => {
     const copy = JSON.parse(JSON.stringify(realConfig));
     const drift = checkBiomeLimits(copy);
     expect(copy).toEqual(realConfig);

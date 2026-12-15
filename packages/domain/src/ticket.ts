@@ -39,7 +39,7 @@ export type CreateTicketInput = {
   readonly priority: TicketPriority;
   readonly pkg: TicketPackage;
   readonly sensitivity: Sensitivity;
-  /** Instant ISO-8601 UTC (`YYYY-MM-DDTHH:mm:ss[.sss]Z`), conservé tel quel. */
+  /** ISO-8601 UTC instant (`YYYY-MM-DDTHH:mm:ss[.sss]Z`), kept as is. */
   readonly createdAt: string;
   readonly description?: string;
   readonly status?: "backlog" | "todo";
@@ -60,7 +60,7 @@ const fail = (field: string, message: string): never => {
   throw new InvalidTicketError(field, message);
 };
 
-/** Convertit une erreur de valeur du domaine (clé, paquet, sensibilité) en erreur de champ. */
+/** Converts a domain value error (key, package, sensitivity) into a field error. */
 const asField = <T>(field: string, parse: () => T): T => {
   try {
     return parse();
@@ -103,7 +103,7 @@ const parseEstimate = (value: unknown): number | null => {
 
 const INSTANT_PATTERN = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{3})?Z$/;
 
-/** Instant ISO-8601 UTC dont la date calendaire existe réellement. */
+/** ISO-8601 UTC instant whose calendar date really exists. */
 const parseCreatedAt = (value: unknown): string => {
   const match = typeof value === "string" ? INSTANT_PATTERN.exec(value) : null;
   if (!match) return fail("createdAt", "instant ISO-8601 UTC requis");
@@ -161,6 +161,6 @@ export const createTicket = (input: CreateTicketInput): Ticket => {
   });
 };
 
-/** Copie gelée d'un ticket avec quelques champs remplacés (aucune mutation de l'entrée). */
+/** Frozen copy of a ticket with a few fields replaced (no mutation of the input). */
 export const withTicketChanges = (ticket: Ticket, changes: Partial<Ticket>): Ticket =>
   Object.freeze({ ...ticket, ...changes });

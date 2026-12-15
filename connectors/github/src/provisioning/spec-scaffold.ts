@@ -6,7 +6,7 @@ export interface SpecScaffoldInput {
   projectSlug: string;
 }
 
-/** Dossiers de l'arbre de spec (annexe A §4.0) qui n'ont aucun fichier au départ : Git ignore les dossiers vides. */
+/** Folders of the spec tree (appendix A §4.0) that have no file at first: Git ignores empty folders. */
 const EMPTY_DIRECTORIES = [
   "features",
   "architecture/adr",
@@ -27,7 +27,7 @@ const EMPTY_DIRECTORIES = [
   "quality/scenarios",
 ] as const;
 
-/** Chaîne YAML entre guillemets : un slug comme `null` ou `123` ne devient pas un autre type. */
+/** Quoted YAML string: a slug such as `null` or `123` does not become another type. */
 const quoted = (value: string): string => JSON.stringify(value);
 
 const readme = (name: string): string =>
@@ -51,9 +51,9 @@ const TECH = `# Cahier technique : objet
 `;
 
 /**
- * Structure initiale du dépôt de spec, posée en un seul commit : manifeste, squelettes et un
- * `.gitkeep` par dossier vide. Aucune entité d'exemple (elle polluerait l'index et les règles de
- * cohérence). Pure et déterministe : mêmes entrées, mêmes fichiers dans le même ordre.
+ * Initial structure of the spec repository, set in a single commit: manifest, skeletons and one
+ * `.gitkeep` per empty folder. No example entity (it would pollute the index and the consistency
+ * rules). Pure and deterministic: same inputs, same files in the same order.
  */
 export function buildInitialSpecFiles(input: SpecScaffoldInput): FileWrite[] {
   const name = input.projectName.trim();

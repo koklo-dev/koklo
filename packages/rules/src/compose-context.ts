@@ -10,20 +10,20 @@ import type {
   LayerRule,
 } from "./layer-types.ts";
 
-/** Une règle en cours de composition : désactivée ou dérogée, elle reste connue des couches suivantes. */
+/** A rule being composed: disabled or waived, it stays known to the following layers. */
 export interface Entry {
   readonly rule: EffectiveRule;
   readonly disabled?: DisabledRule;
   readonly waivers: readonly AppliedWaiver[];
 }
 
-/** État de travail interne d'une résolution (jamais exposé, jamais partagé entre appels). */
+/** Internal working state of a resolution (never exposed, never shared between calls). */
 export interface Context {
   readonly entries: Map<string, Entry>;
   readonly conflicts: Conflict[];
   readonly knownProfiles: ReadonlySet<string>;
   readonly path: string;
-  /** Jour de `now` (`YYYY-MM-DD`). */
+  /** Day of `now` (`YYYY-MM-DD`). */
   readonly today: string;
 }
 
@@ -45,7 +45,7 @@ export const updateRule = (ctx: Context, id: string, patch: Partial<EffectiveRul
   if (entry !== undefined) ctx.entries.set(id, { ...entry, rule: { ...entry.rule, ...patch } });
 };
 
-/** Règle du catalogue, verrouillée d'emblée si protégée (drapeau ou liste du catalogue). */
+/** Catalog rule, locked from the start if protected (flag or catalog list). */
 export const catalogEntry = (rule: Rule, catalog: Catalog): Entry => ({
   rule: {
     ...rule,
@@ -58,7 +58,7 @@ export const catalogEntry = (rule: Rule, catalog: Catalog): Entry => ({
   waivers: [],
 });
 
-/** Règle ajoutée par une couche (sans `replaces`) ; son éventuel verrou est posé en fin de couche. */
+/** Rule added by a layer (without `replaces`); its possible lock is set at the end of the layer. */
 export const addedEntry = (rule: LayerRule, level: LayerLevel, author?: string): Entry => {
   const { paths, excludePaths, replaces: _replaces, ...base } = rule;
   return {

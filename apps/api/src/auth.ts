@@ -15,21 +15,21 @@ import {
   setUpOrganization,
 } from "./spaces.ts";
 
-/** Durée de vie d'un lien de connexion (secondes) : 10 minutes, usage unique. */
+/** Lifetime of a sign-in link (seconds): 10 minutes, single use. */
 export const MAGIC_LINK_EXPIRES_IN = 600;
 
-/** Durée de vie d'une invitation (secondes) : 7 jours. */
+/** Lifetime of an invitation (seconds): 7 days. */
 export const INVITATION_EXPIRES_IN = 604_800;
 
 export type Mailer = {
-  /** `false` : aucun envoi d'e-mail configuré (le lien de connexion n'est pas proposé). */
+  /** `false`: no email sending configured (the sign-in link is not offered). */
   readonly enabled: boolean;
   send(message: { to: string; subject: string; text: string }): Promise<void>;
 };
 
 /**
- * Better Auth, monté sur `/api/auth` : connexion avec GitHub (si configurée) ou par lien envoyé par e-mail, sessions
- * en cookie, organisations (rôles ci-dessus, organisation active portée par la session).
+ * Better Auth, mounted on `/api/auth`: sign-in with GitHub (if configured) or with a link sent by email, sessions
+ * in a cookie, organizations (roles above, active organization carried by the session).
  */
 export function createAuth(
   config: ApiConfig,
@@ -116,7 +116,7 @@ function organizationHooksOf(db: Database) {
   };
 }
 
-/** En développement, les e-mails s'affichent dans le terminal de l'API. */
+/** In development, emails are printed in the API's terminal. */
 export function consoleMailer(): Mailer {
   return {
     enabled: true,
@@ -129,6 +129,6 @@ export function consoleMailer(): Mailer {
 export const disabledMailer: Mailer = {
   enabled: false,
   send: async () => {
-    throw new Error("Aucun envoi d'e-mail configuré.");
+    throw new Error("No e-mail sending configured.");
   },
 };

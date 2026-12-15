@@ -4,7 +4,7 @@ export type LlmCredentialUnavailableReason =
   | "undecryptable"
   | "no-encryption-key";
 
-/** `resolve` ne peut pas rendre de clé ; ne porte ni clé ni organisation. */
+/** `resolve` cannot return a key; carries neither key nor organization. */
 export class LlmCredentialUnavailableError extends Error {
   readonly reason: LlmCredentialUnavailableReason;
   constructor(reason: LlmCredentialUnavailableReason) {

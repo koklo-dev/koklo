@@ -12,7 +12,7 @@ import { statusOf } from "../errors-map.ts";
 import type { Gateway } from "../gateway.ts";
 
 const OPERATION = "authenticate";
-/** Sous ce délai restant, un jeton d'installation en cache est renouvelé avant d'être rendu. */
+/** Below this remaining time, a cached installation token is renewed before being returned. */
 const MIN_INSTALLATION_TTL_MS = 5 * 60 * 1000;
 const GITHUB_OAUTH_URL = "https://github.com";
 
@@ -28,9 +28,9 @@ type InstallationRequest = { id: string; owner: GitOwner };
 type ClientCredentials = { clientId: string; clientSecret: string };
 
 /**
- * `authenticate` : jeton d'installation (JWT de l'App via `@octokit/auth-app`, avec son cache)
- * ou jeton utilisateur validé auprès de GitHub puis rafraîchi s'il est expiré. L'appelant doit
- * persister le `GitAuth` rendu après un rafraîchissement (le refresh token change).
+ * `authenticate`: installation token (App JWT through `@octokit/auth-app`, with its cache)
+ * or user token validated with GitHub then refreshed if it has expired. The caller must
+ * persist the `GitAuth` returned after a refresh (the refresh token changes).
  */
 export class Authenticator {
   readonly #gateway: Gateway;
@@ -79,7 +79,7 @@ export class Authenticator {
     );
   }
 
-  /** JWT de l'App (10 minutes) pour les routes réservées à l'App, comme `GET /app`. */
+  /** App JWT (10 minutes) for the routes reserved to the App, such as `GET /app`. */
   async appJwt(octokit: GitHubOctokit): Promise<string> {
     return (await this.#appAuthFor(octokit)({ type: "app" })).token;
   }
@@ -95,7 +95,7 @@ export class Authenticator {
   ): Promise<GitAuth> {
     const client = this.#client();
     if (client === undefined) {
-      // Sans identifiants client, un jeton utilisateur ne peut être ni validé ni rafraîchi.
+      // Without client credentials, a user token can be neither validated nor refreshed.
       throw new UserTokenRequiredError({ operation: OPERATION, owner: installation.owner });
     }
     const expired = Date.parse(credentials.expiresAt) <= this.#gateway.now().getTime();
@@ -113,7 +113,7 @@ export class Authenticator {
       : { clientId, clientSecret };
   }
 
-  /** « Check a token » : exige le secret client, donc prouve que le jeton vient de notre App. */
+  /** "Check a token": requires the client secret, so proves that the token comes from our App. */
   #validate(credentials: GitUserCredentials, client: ClientCredentials): Promise<void> {
     const { clientId, clientSecret } = client;
     const basic = Buffer.from(`${clientId}:${clientSecret}`).toString("base64");
@@ -175,7 +175,7 @@ const userCredential = (credentials: GitUserCredentials) =>
 const expiredUserToken = (refreshable: boolean) =>
   new GitAuthExpiredError({ operation: OPERATION, kind: "user", refreshable });
 
-/** GitHub répond 200 même pour un refresh token invalide : l'absence de jeton est l'échec. */
+/** GitHub answers 200 even for an invalid refresh token: the missing token is the failure. */
 function fromRefresh(data: RefreshResponse, now: number): GitAuth {
   if (data.access_token === undefined || data.expires_in === undefined) {
     throw expiredUserToken(false);

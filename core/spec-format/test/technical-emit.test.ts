@@ -19,7 +19,7 @@ import {
   techFiles,
 } from "./technical-helpers.ts";
 
-/** TK-115 lot A (cas 1) : émetteurs déterministes ; émettre puis relire rend la même entité. */
+/** TK-115 batch A (case 1): deterministic emitters; emitting then reading back returns the same entity. */
 const { spec } = parseSpecFiles(techFiles());
 const stack = spec.stacks[0]?.value;
 const operation = spec.operations[0]?.value;
@@ -52,23 +52,26 @@ const CASES = [
   ],
 ] as const;
 
-describe("émission puis relecture", () => {
-  it.each(CASES)("%s : même entité, sans issue, idempotente", (_name, path, emit, _other, list) => {
-    const content = emit();
-    const read = reread(path, content);
-    expect(read.issues).toEqual([]);
-    expect(read.spec[list][0]?.value).toEqual(spec[list][0]?.value);
-    expect(content.endsWith("\n")).toBe(true);
-    expect(emit()).toBe(content);
-  });
+describe("emission then reread", () => {
+  it.each(CASES)(
+    "%s: same entity, without an issue, idempotent",
+    (_name, path, emit, _other, list) => {
+      const content = emit();
+      const read = reread(path, content);
+      expect(read.issues).toEqual([]);
+      expect(read.spec[list][0]?.value).toEqual(spec[list][0]?.value);
+      expect(content.endsWith("\n")).toBe(true);
+      expect(emit()).toBe(content);
+    },
+  );
 
-  it.each(CASES)("%s : l'ordre des clés ne dépend pas de l'entrée", (_n, _p, emit, other) => {
+  it.each(CASES)("%s: the order of keys does not depend on the input", (_n, _p, emit, other) => {
     expect(other()).toBe(emit());
   });
 });
 
 describe("forme canonique", () => {
-  it("ordre fixe des clés", () => {
+  it("fixed order of keys", () => {
     expect(keys(emitStackYaml(stack))).toEqual([
       "id",
       "couche",
@@ -109,7 +112,7 @@ describe("forme canonique", () => {
     ]);
   });
 
-  it("listes et objets vides omis", () => {
+  it("empty lists and objects omitted", () => {
     const text = emitOperationYaml({
       id: "avis.create",
       type: "ecriture",
@@ -122,14 +125,14 @@ describe("forme canonique", () => {
     expect(emitEnvironmentsYaml({})).toBe("{}\n");
   });
 
-  it("une valeur douteuse reste un texte à la relecture", () => {
+  it("a doubtful value stays a text when read back", () => {
     const content = emitStackYaml({ ...stack, options: ["Brevo", "null"], recommande: "null" });
     expect(reread(STACK_PATH, content).spec.stacks[0]?.value.options).toEqual(["Brevo", "null"]);
   });
 });
 
-describe("valeurs refusées", () => {
-  it("chaque émetteur lève sa propre erreur avec le pointeur", () => {
+describe("refused values", () => {
+  it("each emitter throws its own error with the pointer", () => {
     expect(() => emitStackYaml({ ...stack, options: [] })).toThrow(EmitStackError);
     expect(() => emitOperationYaml({ ...operation, id: "E-x" })).toThrow(EmitOperationError);
     expect(() => emitNfrYaml({ ...nfr, cible: "" })).toThrow(EmitNfrError);

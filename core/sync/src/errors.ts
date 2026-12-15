@@ -1,6 +1,6 @@
 import type { EntityData } from "./codecs.ts";
 
-/** L'élément a été modifié depuis la version que l'écran avait sous les yeux. */
+/** The item was changed since the version the screen had in front of it. */
 export class VersionConflictError extends Error {
   readonly current: { readonly version: number; readonly data: EntityData | null };
 

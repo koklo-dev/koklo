@@ -91,7 +91,7 @@ const bad: ReadonlyArray<[string, unknown, RulesErrorCode, string?]> = [
 ];
 
 describe("parseLayer", () => {
-  it("accepte une couche complète et la renvoie telle quelle", () => {
+  it("accepts a full layer and returns it as is", () => {
     const full = layer("project", {
       profiles: ["security"],
       add: [newRule("x.new", { paths: ["packages/**"], excludePaths: ["**/*.test.ts"] })],
@@ -101,36 +101,36 @@ describe("parseLayer", () => {
     });
     expect(parseLayer(full)).toEqual({ ok: true, value: full });
   });
-  it("accepte une couche minimale", () => {
+  it("accepts a minimal layer", () => {
     expect(parseLayer({ level: "group" })).toEqual({ ok: true, value: { level: "group" } });
   });
 });
 
-describe("parseLayer : refus", () => {
-  it.each(bad)("refuse : %s", (_n, value, expected, path) => {
+describe("parseLayer: refusals", () => {
+  it.each(bad)("refuses: %s", (_n, value, expected, path) => {
     const r = parseLayer(value);
     expect(r.ok).toBe(false);
     expect(code(r as never)).toBe(expected);
     if (path) expect((r as { error: { path?: string } }).error.path).toBe(path);
   });
-  it.each([[null], [42], ["x"], [[]], [undefined]])("ne lève jamais (%j)", (v) => {
+  it.each([[null], [42], ["x"], [[]], [undefined]])("never throws (%j)", (v) => {
     expect(parseLayer(v)).toMatchObject({ ok: false });
   });
 });
 
 describe("parseWaivers", () => {
-  it("accepte une liste valide (y compris vide)", () => {
+  it("accepts a valid list (including empty)", () => {
     expect(parseWaivers([waiver("a.b")])).toEqual({ ok: true, value: [waiver("a.b")] });
     expect(parseWaivers([])).toEqual({ ok: true, value: [] });
   });
-  it("refuse sans expires, avec le chemin de l'entrée fautive", () => {
+  it("refuses without expires, with the path of the faulty entry", () => {
     const r = parseWaivers([waiver("a.b"), { ...waiver("c.d"), expires: undefined }]);
     expect(r).toMatchObject({
       ok: false,
       error: { code: "waiver.missing-expires", path: "1.expires" },
     });
   });
-  it.each([[null], [{}], ["x"]])("refuse un non-tableau (%j)", (v) => {
+  it.each([[null], [{}], ["x"]])("refuses a non-array (%j)", (v) => {
     expect(parseWaivers(v)).toMatchObject({ ok: false, error: { code: "layer.invalid-shape" } });
   });
 });

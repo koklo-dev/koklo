@@ -8,7 +8,7 @@ const announcedTooLarge = (headers: Headers): boolean => {
   return Number.isFinite(announced) && announced > MAX_RESPONSE_BYTES;
 };
 
-/** Flux qui s'interrompt (erreur typée) dès que le plafond d'octets est dépassé. */
+/** Stream that stops (typed error) as soon as the byte cap is exceeded. */
 const capped = (
   body: ReadableStream<Uint8Array>,
   fail: () => Error,
@@ -35,8 +35,8 @@ const capped = (
 };
 
 /**
- * Réponse dont le corps est plafonné à `MAX_RESPONSE_BYTES` : une taille annoncée trop grande est
- * refusée sans lecture, un flux plus long est interrompu au plafond (succès comme erreur).
+ * Response whose body is capped at `MAX_RESPONSE_BYTES`: a size announced too large is
+ * refused without reading, a longer stream is interrupted at the cap (success as well as error).
  */
 export const boundedResponse = async (
   response: Response,

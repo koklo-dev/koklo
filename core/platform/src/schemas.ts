@@ -14,7 +14,7 @@ export const Entity = z.object({
   kind: z.string(),
   version: z.number().int(),
   data: EntityData,
-  /** `synced` : dans le dernier commit ; `pending` : pas encore sur GitHub ; `conflict` : à résoudre. */
+  /** `synced`: in the last commit; `pending`: not on GitHub yet; `conflict`: to be resolved. */
   sync: EntitySyncState,
   updatedAt: z.string(),
 });
@@ -27,7 +27,7 @@ export const SyncStatus = z.object({
   committedSha: z.string().nullable(),
   lastError: z.string().nullable(),
   retryAt: z.string().nullable(),
-  /** Dépôt et branche, pour le lien vers le commit. */
+  /** Repository and branch, for the link to the commit. */
   repo: z.object({ owner: z.string(), name: z.string(), branch: z.string() }),
 });
 export type SyncStatus = z.infer<typeof SyncStatus>;
@@ -53,7 +53,7 @@ export const Project = z.object({
 });
 export type Project = z.infer<typeof Project>;
 
-/** Rôles d'une organisation. Gèrent l'organisation, ses clés et GitHub : `owner` et `admin`. */
+/** Roles of an organization. `owner` and `admin` manage the organization, its keys and GitHub. */
 export const ROLES = ["owner", "admin", "dev", "designer", "client", "business"] as const;
 export const Role = z.enum(ROLES);
 export type Role = z.infer<typeof Role>;
@@ -72,7 +72,7 @@ export const Me = z.object({
 });
 export type Me = z.infer<typeof Me>;
 
-/** Fournisseurs d'IA acceptés (même liste que `LLM_PROVIDER_IDS` de `@koklo/domain`, vérifiée par l'API). */
+/** Accepted AI providers (same list as `LLM_PROVIDER_IDS` of `@koklo/domain`, checked by the API). */
 export const LLM_PROVIDERS = [
   "anthropic",
   "openai",
@@ -86,7 +86,7 @@ export type LlmProvider = z.infer<typeof LlmProvider>;
 
 export const LlmCredential = z.object({
   provider: LlmProvider,
-  /** Quatre derniers caractères de la clé ; la clé elle-même ne ressort jamais. */
+  /** Last four characters of the key; the key itself never comes out. */
   hint: z.string(),
   defaultModel: z.string().nullable(),
   baseUrl: z.string().nullable(),

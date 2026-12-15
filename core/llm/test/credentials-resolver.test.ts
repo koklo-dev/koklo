@@ -11,8 +11,8 @@ import {
 } from "../src/index.ts";
 
 /**
- * TK-99a lot B : le résolveur de clés BYOK vit dans `@koklo/llm` (l'API et le worker le partagent). Mêmes
- * refus, même ordre, aucune valeur de clé dans une erreur.
+ * TK-99a batch B: the BYOK key resolver lives in `@koklo/llm` (the API and the worker share it). Same
+ * refusals, same order, no key value in an error.
  */
 const ORG = "0198a000-0000-7000-8000-000000000001";
 const SECRET = "sk-ant-clair-de-test-0123456789";
@@ -40,13 +40,13 @@ const reason = async (work: Promise<unknown>) =>
   );
 
 describe("llmCredentialAad", () => {
-  it("lie la clé à l'organisation et au fournisseur", () => {
+  it("binds the key to the organization and the provider", () => {
     expect(llmCredentialAad(ORG, "anthropic")).toBe(`llm:v1:${ORG}:anthropic`);
   });
 });
 
 describe("LlmCredentialResolver", () => {
-  it("déchiffre avec l'AAD de l'organisation et rend la clé opaque", async () => {
+  it("decrypts with the organization's AAD and returns the opaque key", async () => {
     const aads: string[] = [];
     const resolved = await new LlmCredentialResolver(lookup(stored()), cipher(aads)).resolve(
       ORG,
@@ -58,7 +58,7 @@ describe("LlmCredentialResolver", () => {
     expect(JSON.stringify(resolved)).not.toContain(SECRET);
   });
 
-  it("refuse dans l'ordre : absente, invalidée, sans porte-clés, illisible", async () => {
+  it("refuses in order: missing, invalidated, without a key ring, unreadable", async () => {
     const resolve = (row: StoredCredential | null, c: CredentialCipher | null) =>
       reason(new LlmCredentialResolver(lookup(row), c).resolve(ORG, "anthropic"));
     expect(await resolve(null, cipher())).toBe("missing");
@@ -79,7 +79,7 @@ describe("ResolverCredentialSource", () => {
   const source = (row: StoredCredential | null) =>
     new ResolverCredentialSource(new LlmCredentialResolver(lookup(row), cipher()));
 
-  it("rend « pas de clé » pour une clé absente ou invalidée", async () => {
+  it('returns "no key" for a missing or invalidated key', async () => {
     const provider: LlmProviderId = "anthropic";
     expect(await source(null).resolve(ORG, provider)).toBeUndefined();
     expect(
@@ -87,12 +87,12 @@ describe("ResolverCredentialSource", () => {
     ).toBeUndefined();
   });
 
-  it("rejoue la garde anti-SSRF sur l'adresse de base", async () => {
+  it("replays the anti-SSRF guard on the base address", async () => {
     const row = stored({ baseUrl: "http://169.254.169.254/v1" });
     expect(await source(row).resolve(ORG, "openai_compatible")).toBeUndefined();
   });
 
-  it("rend modèle et révision, jamais de propriété indéfinie", async () => {
+  it("returns model and revision, never an undefined property", async () => {
     const found = await source(stored({ defaultModel: null })).resolve(ORG, "anthropic");
     expect(found).toBeDefined();
     expect(Object.keys(found ?? {}).sort()).toEqual(["credential", "revision"]);

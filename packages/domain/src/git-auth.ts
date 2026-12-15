@@ -1,7 +1,7 @@
 /**
- * Jeton utilisateur fourni par l'appelant ; les instants sont des ISO-8601 UTC.
- * ATTENTION : porte des secrets (`token`, `refreshToken`). Ne jamais le journaliser,
- * le sérialiser ni l'inclure dans une erreur.
+ * User token given by the caller; the instants are ISO-8601 UTC.
+ * WARNING: carries secrets (`token`, `refreshToken`). Never log it,
+ * serialize it or include it in an error.
  */
 export type GitUserCredentials = {
   readonly token: string;
@@ -11,9 +11,9 @@ export type GitUserCredentials = {
 };
 
 /**
- * Contexte d'authentification passé explicitement à chaque opération du port.
- * ATTENTION : porte des secrets (`token`). Ne jamais le journaliser, le sérialiser
- * ni l'inclure dans une erreur.
+ * Authentication context passed explicitly to each port operation.
+ * WARNING: carries secrets (`token`). Never log it, serialize it
+ * or include it in an error.
  */
 export type GitAuth =
   | { readonly kind: "installation"; readonly token: string; readonly expiresAt: string }

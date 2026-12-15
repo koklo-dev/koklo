@@ -8,8 +8,8 @@ import {
 } from "../src/forbidden-sdk-imports.ts";
 
 /**
- * TK-95 : les SDK d'IA (Vercel AI SDK, adaptateurs, SDK Anthropic) ne vivent que dans `core/llm`.
- * Aucun autre paquet ni application ne les déclare ni ne les importe.
+ * TK-95: the AI SDKs (Vercel AI SDK, adapters, Anthropic SDK) live only in `core/llm`.
+ * No other package or application declares or imports them.
  */
 const repoRoot = fileURLToPath(new URL("../../..", import.meta.url));
 const SOURCE = /\.(ts|tsx|mts|cts|js|mjs|cjs)$/;
@@ -34,8 +34,8 @@ function* walk(dir: string): Generator<string> {
   }
 }
 
-describe("aucun SDK d'IA hors core/llm", () => {
-  it("aucun package.json hors core/llm ne déclare un SDK d'IA", () => {
+describe("no AI SDK outside core/llm", () => {
+  it("no package.json outside core/llm declares an AI SDK", () => {
     const offenders = workspaces()
       .filter((ws) => ws !== OWNER)
       .flatMap((ws) => {
@@ -48,7 +48,7 @@ describe("aucun SDK d'IA hors core/llm", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("aucune source hors core/llm n'importe un SDK d'IA", () => {
+  it("no source outside core/llm imports an AI SDK", () => {
     const files = workspaces()
       .filter((ws) => ws !== OWNER)
       .map((ws) => join(repoRoot, ws, "src"))
@@ -61,13 +61,13 @@ describe("aucun SDK d'IA hors core/llm", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("core/llm déclare bien les sept paquets (la garde ne regarde pas dans le vide)", () => {
+  it("core/llm does declare the seven packages (the guard does not look at nothing)", () => {
     const manifest = JSON.parse(readFileSync(join(repoRoot, OWNER, "package.json"), "utf8"));
     expect(findForbiddenSdkDependencies(manifest)).toHaveLength(7);
   });
 });
 
-describe("détecteur d'imports de SDK d'IA", () => {
+describe("AI SDK import detector", () => {
   it.each([
     ['import { generateText } from "ai";', "ai"],
     ["import { generateText } from 'ai';", "ai"],
@@ -80,7 +80,7 @@ describe("détecteur d'imports de SDK d'IA", () => {
     ['import "ai";', "ai"],
     ['import { x } from "ai/test";', "ai/test"],
     ['import {\n  x,\n} from\n  "@ai-sdk/mistral";', "@ai-sdk/mistral"],
-  ])("détecte %j", (source, specifier) => {
+  ])("detects %j", (source, specifier) => {
     expect(findForbiddenSdkImports(source)).toEqual([specifier]);
   });
 
@@ -95,7 +95,7 @@ describe("détecteur d'imports de SDK d'IA", () => {
     expect(findForbiddenSdkImports(source)).toEqual([]);
   });
 
-  it("détecte la dépendance dans dependencies, devDependencies, peerDependencies et optionalDependencies", () => {
+  it("detects the dependency in dependencies, devDependencies, peerDependencies and optionalDependencies", () => {
     expect(
       findForbiddenSdkDependencies({
         dependencies: { ai: "7.0.163" },

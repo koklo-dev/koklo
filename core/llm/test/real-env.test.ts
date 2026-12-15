@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { missingRealEnv, REAL_ENV, realConfigOf } from "../scripts/real-env.ts";
 
-describe("test:real (mode manuel) : variables d'environnement", () => {
-  it("refuse de démarrer sans configuration", () => {
+describe("test:real (manual mode): environment variables", () => {
+  it("refuses to start without configuration", () => {
     expect(missingRealEnv({})).toHaveLength(3);
   });
-  it("refuse un fournisseur inconnu", () => {
+  it("refuses an unknown provider", () => {
     expect(
       missingRealEnv({ [REAL_ENV.provider]: "autre", [REAL_ENV.key]: "k", [REAL_ENV.model]: "m" }),
     ).toHaveLength(1);
   });
-  it("openai_compatible exige l'adresse de base", () => {
+  it("openai_compatible requires the base URL", () => {
     const env = {
       [REAL_ENV.provider]: "openai_compatible",
       [REAL_ENV.key]: "k",
@@ -21,7 +21,7 @@ describe("test:real (mode manuel) : variables d'environnement", () => {
       "https://x.test/v1",
     );
   });
-  it("accepte une configuration complète, sans adresse de base pour les autres", () => {
+  it("accepts a full configuration, without a base address for the others", () => {
     const env = { [REAL_ENV.provider]: "anthropic", [REAL_ENV.key]: "k", [REAL_ENV.model]: "m" };
     expect(missingRealEnv(env)).toEqual([]);
     expect(realConfigOf(env)).toEqual({ provider: "anthropic", key: "k", model: "m" });

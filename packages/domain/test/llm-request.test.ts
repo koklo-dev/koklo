@@ -13,8 +13,8 @@ import {
 import { BUDGET, makeRequest, PROMPT_TEXT, SECRET_KEY } from "./llm-helpers.ts";
 
 /**
- * TK-50b : `assertLlmRequest` est la garde unique d'un adaptateur avant tout appel réseau. Ordre :
- * forme (model, credential, prompt, output, temperature, signal, trace) -> budget -> annulation.
+ * TK-50b: `assertLlmRequest` is the single guard of an adapter before any network call. Order:
+ * shape (model, credential, prompt, output, temperature, signal, trace) -> budget -> cancellation.
  */
 const reasonOf = (request: unknown): string => {
   try {
@@ -27,12 +27,12 @@ const reasonOf = (request: unknown): string => {
 };
 const forge = (overrides: Record<string, unknown>) => ({ ...makeRequest(), ...overrides });
 
-describe("constantes du port", () => {
-  it("fixe la liste fermée des raisons d'arrêt", () => {
+describe("constants of the port", () => {
+  it("sets the closed list of stop reasons", () => {
     expect([...LLM_STOP_REASONS]).toEqual(["end", "max-tokens", "stop-sequence", "refusal"]);
   });
 
-  it("fixe la liste fermée des raisons de requête invalide", () => {
+  it("sets the closed list of invalid request reasons", () => {
     expect([...INVALID_LLM_REQUEST_REASONS]).toEqual([
       "model",
       "credential",
@@ -46,8 +46,8 @@ describe("constantes du port", () => {
   });
 });
 
-describe("assertLlmRequest : requête valide", () => {
-  it("accepte une requête texte, JSON, avec température et signal", () => {
+describe("assertLlmRequest: valid request", () => {
+  it("accepts a text or JSON request, with temperature and signal", () => {
     expect(reasonOf(makeRequest())).toBe("ok");
     expect(reasonOf(makeRequest({ output: { kind: "json", schema: { type: "object" } } }))).toBe(
       "ok",
@@ -58,20 +58,20 @@ describe("assertLlmRequest : requête valide", () => {
   });
 });
 
-describe("assertLlmRequest : garde de forme", () => {
-  it("refuse un prompt qui n'est pas un FramedPrompt (chaîne, objet de même forme)", () => {
+describe("assertLlmRequest: shape guard", () => {
+  it("refuses a prompt that is not a FramedPrompt (string, object with the same shape)", () => {
     expect(reasonOf(forge({ prompt: "system+user concaténés" }))).toBe("prompt");
     expect(reasonOf(forge({ prompt: { system: "s", user: PROMPT_TEXT } }))).toBe("prompt");
     expect(reasonOf(forge({ prompt: undefined }))).toBe("prompt");
   });
 
-  it("refuse une clé qui n'est pas une LlmCredential", () => {
+  it("refuses a key that is not an LlmCredential", () => {
     expect(reasonOf(forge({ credential: SECRET_KEY }))).toBe("credential");
     expect(reasonOf(forge({ credential: { reveal: () => SECRET_KEY } }))).toBe("credential");
     expect(reasonOf(forge({ credential: undefined }))).toBe("credential");
   });
 
-  it("refuse un modèle vide, trop long ou hors alphabet", () => {
+  it("refuses an empty, too long or out-of-alphabet model", () => {
     expect(LLM_MODEL_PATTERN.test("claude-sonnet-4.5")).toBe(true);
     for (const model of ["", " ", "a b", "x".repeat(129), "m\nodel", 5, undefined]) {
       expect(reasonOf(forge({ model }))).toBe("model");
@@ -79,7 +79,7 @@ describe("assertLlmRequest : garde de forme", () => {
     expect(reasonOf(forge({ model: "x".repeat(128) }))).toBe("ok");
   });
 
-  it("refuse une sortie voulue inconnue ou un schéma qui n'est pas un objet", () => {
+  it("refuses an unknown wanted output or a schema that is not an object", () => {
     for (const output of [
       undefined,
       { kind: "xml" },
@@ -92,25 +92,25 @@ describe("assertLlmRequest : garde de forme", () => {
     }
   });
 
-  it("borne la température à [0, 2] et refuse les valeurs non finies", () => {
+  it("bounds the temperature to [0, 2] and refuses non-finite values", () => {
     for (const temperature of [-0.1, 2.1, Number.NaN, Number.POSITIVE_INFINITY, "0.5"]) {
       expect(reasonOf(forge({ temperature }))).toBe("temperature");
     }
   });
 
-  it("refuse un signal qui n'est pas un AbortSignal", () => {
+  it("refuses a signal that is not an AbortSignal", () => {
     expect(reasonOf(forge({ signal: {} }))).toBe("signal");
     expect(reasonOf(forge({ signal: true }))).toBe("signal");
   });
 });
 
-describe("assertLlmRequest : trace sans contenu", () => {
-  it("fixe le motif de trace", () => {
+describe("assertLlmRequest: trace without content", () => {
+  it("sets the trace pattern", () => {
     expect(LLM_TRACE_PATTERN.test("brief-to-features")).toBe(true);
     expect(LLM_TRACE_PATTERN.test(PROMPT_TEXT)).toBe(false);
   });
 
-  it("refuse un purpose ou un correlationId qui ressemble à du contenu", () => {
+  it("refuses a purpose or a correlationId that looks like content", () => {
     const base = { purpose: "brief", correlationId: "req-1" };
     for (const trace of [
       { ...base, purpose: PROMPT_TEXT },
@@ -129,7 +129,7 @@ describe("assertLlmRequest : trace sans contenu", () => {
     ).toBe("ok");
   });
 
-  it("l'erreur ne reprend ni le contenu de la trace, ni le prompt, ni la clé", () => {
+  it("the error repeats neither the trace's content, nor the prompt, nor the key", () => {
     try {
       assertLlmRequest(forge({ trace: { purpose: PROMPT_TEXT, correlationId: "r" } }));
       expect.unreachable("la trace devait être refusée");
@@ -142,14 +142,14 @@ describe("assertLlmRequest : trace sans contenu", () => {
   });
 });
 
-describe("assertLlmRequest : budget et annulation", () => {
-  it("applique le budget avant tout appel", () => {
+describe("assertLlmRequest: budget and abort", () => {
+  it("applies the budget before any call", () => {
     expect(() =>
       assertLlmRequest(makeRequest({ budget: { ...BUDGET, maxPromptChars: 1 } })),
     ).toThrow(LlmBudgetExceededError);
   });
 
-  it("lève LlmAbortedError quand le signal est déjà annulé", () => {
+  it("throws LlmAbortedError when the signal is already aborted", () => {
     const controller = new AbortController();
     controller.abort();
     expect(() => assertLlmRequest(makeRequest({ signal: controller.signal }))).toThrow(
@@ -157,7 +157,7 @@ describe("assertLlmRequest : budget et annulation", () => {
     );
   });
 
-  it("la forme invalide l'emporte sur le budget, le budget sur l'annulation", () => {
+  it("an invalid shape wins over the budget, the budget over the cancellation", () => {
     const controller = new AbortController();
     controller.abort();
     const badBudget = { ...BUDGET, maxPromptChars: 1 };

@@ -8,9 +8,9 @@ import {
   parseDocSection,
 } from "../src/index.ts";
 
-/** TK-111 lot B (B508) : section du document d'architecture `architecture/overview/NN-<slug>.md`, sans index en base. */
-describe("chemins des sections", () => {
-  it("NN sur deux chiffres, slug du titre ; le slug se relit du chemin", () => {
+/** TK-111 batch B (B508): section of the architecture document `architecture/overview/NN-<slug>.md`, without a database index. */
+describe("section paths", () => {
+  it("two-digit NN, slug of the title; the slug is read back from the path", () => {
     expect(DOC_SECTION_DIR).toBe("architecture/overview");
     expect(docSectionPath(3, "contexte")).toBe("architecture/overview/03-contexte.md");
     expect(docSectionPath(12, "flux")).toBe("architecture/overview/12-flux.md");
@@ -24,8 +24,8 @@ describe("chemins des sections", () => {
   });
 });
 
-describe("sections du cahier technique (TK-115)", () => {
-  it("même format, dossier choisi par le livrable", () => {
+describe("sections of the technical specification (TK-115)", () => {
+  it("same format, folder chosen by the deliverable", () => {
     expect(DOC_SECTION_DIRS).toEqual({
       architecture: "architecture/overview",
       technical: "tech/cahier-technique",
@@ -41,8 +41,8 @@ describe("sections du cahier technique (TK-115)", () => {
   });
 });
 
-describe("lecture d'une section", () => {
-  it("sans front matter : titre du premier H1, statut brouillon, corps sans le titre", () => {
+describe("reading a section", () => {
+  it("without front matter: title of the first H1, brouillon status, body without the title", () => {
     const parsed = parseDocSection("# Architecture : contexte\n\nÀ compléter.\n");
     expect(parsed).toEqual({
       title: "Architecture : contexte",
@@ -51,25 +51,25 @@ describe("lecture d'une section", () => {
     });
   });
 
-  it("front matter : statut lu ; statut inconnu : brouillon", () => {
+  it("front matter: status read; unknown status: brouillon", () => {
     expect(parseDocSection("---\nstatut: validee\n---\n# T\n\nCorps.\n").status).toBe("validee");
     expect(parseDocSection("---\nstatut: a_relire\n---\n# T\n\nCorps.\n").status).toBe("a_relire");
     expect(parseDocSection("---\nstatut: nimporte\n---\n# T\n\nCorps.\n").status).toBe("brouillon");
   });
 
-  it("corps vide : « À rédiger », même avec un statut déclaré", () => {
+  it("empty body: « À rédiger », even with a declared status", () => {
     expect(parseDocSection("# Titre\n").status).toBe("a_rediger");
     expect(parseDocSection("---\nstatut: validee\n---\n# Titre\n\n").status).toBe("a_rediger");
   });
 
-  it("sans H1, le titre est vide ; un front matter illisible est ignoré", () => {
+  it("without an H1, the title is empty; an unreadable front matter is ignored", () => {
     expect(parseDocSection("Texte seul.\n").title).toBe("");
     expect(parseDocSection("---\nstatut: [\n---\n# T\n\nX\n").status).toBe("brouillon");
   });
 });
 
-describe("écriture d'une section", () => {
-  it("front matter fixe, titre, corps ; relecture identique, émission idempotente", () => {
+describe("writing a section", () => {
+  it("fixed front matter, title, body; identical reread, idempotent emission", () => {
     const text = emitDocSection({
       title: "Contexte",
       status: "a_relire",
@@ -84,13 +84,13 @@ describe("écriture d'une section", () => {
     expect(emitDocSection(parseDocSection(text))).toBe(text);
   });
 
-  it("section à rédiger : titre seul, sans front matter de statut", () => {
+  it("section to write: title alone, without a status front matter", () => {
     expect(emitDocSection({ title: "Plus tard", status: "a_rediger", markdown: "" })).toBe(
       "---\nstatut: brouillon\n---\n# Plus tard\n",
     );
   });
 
-  it("titre sur plusieurs lignes ou vide : refusé", () => {
+  it("title on several lines or empty: refused", () => {
     expect(() => emitDocSection({ title: "A\nB", status: "brouillon", markdown: "x" })).toThrow();
     expect(() => emitDocSection({ title: "", status: "brouillon", markdown: "x" })).toThrow();
   });

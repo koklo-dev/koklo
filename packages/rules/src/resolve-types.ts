@@ -10,32 +10,32 @@ import type {
 
 export interface ResolveInput {
   readonly catalog: Catalog;
-  /** Couches triées par force de niveau (org, groupe, projet) ; au plus une par niveau. */
+  /** Layers sorted by level strength (org, group, project); at most one per level. */
   readonly layers: readonly RuleLayer[];
   readonly role: AgentRole;
-  /** Chemin relatif à la racine ; `.` = racine. Rejeté : `..`, absolu, `\`, octet nul. */
+  /** Path relative to the root; `.` = root. Rejected: `..`, absolute, `\`, null byte. */
   readonly path: string;
-  /** Date ISO `YYYY-MM-DD` (ou date-heure ISO) injectée : aucune horloge dans le paquet. */
+  /** Injected ISO date `YYYY-MM-DD` (or ISO date-time): no clock in the package. */
   readonly now: string;
-  /** Profils sélectionnés à la racine (hors `core`, toujours présent). */
+  /** Profiles selected at the root (apart from `core`, always present). */
   readonly profiles?: readonly string[];
-  /** Profils par paquet ; le plus long préfixe de `path` remplace la sélection racine. */
+  /** Profiles per package; the longest prefix of `path` replaces the root selection. */
   readonly packages?: readonly PackageProfiles[];
 }
 
 export interface Resolution {
   readonly catalogVersion: string;
   readonly role: AgentRole;
-  /** Chemin normalisé. */
+  /** Normalized path. */
   readonly path: string;
   /** Profils effectifs, uniques, triés. */
   readonly profiles: readonly string[];
-  /** Règles effectives triées par id. */
+  /** Effective rules sorted by id. */
   readonly rules: readonly EffectiveRule[];
-  /** Triés par niveau (org, groupe, projet), puis ruleId, puis attempted. */
+  /** Sorted by level (org, group, project), then ruleId, then attempted. */
   readonly conflicts: readonly Conflict[];
-  /** Règles désactivées par surcharge tracée (non verrouillées), triées par ruleId. */
+  /** Rules disabled by a recorded override (not locked), sorted by ruleId. */
   readonly disabled: readonly DisabledRule[];
-  /** Dérogations valides qui visent `path`, triées par ruleId. */
+  /** Valid waivers that target `path`, sorted by ruleId. */
   readonly waivers: readonly AppliedWaiver[];
 }

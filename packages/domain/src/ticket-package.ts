@@ -25,7 +25,7 @@ const LABEL_PREFIX = "pkg:";
 
 const isTicketPackage = (value: unknown): value is TicketPackage => isOneOf(TICKET_PACKAGES, value);
 
-/** Un ticket porte exactement un paquet : aucun, plusieurs ou inconnu sont refusés. */
+/** A ticket carries exactly one package: none, several or unknown are refused. */
 export const parseTicketPackage = (value: unknown): TicketPackage => {
   if (value === undefined || value === "" || (Array.isArray(value) && value.length === 0)) {
     throw new TicketPackageError("none", value);
@@ -49,8 +49,8 @@ export const pkgFromLabels = (labels: readonly string[]): TicketPackage => {
 };
 
 /**
- * Le paquet d'un ticket est son champ `pkg`, jamais une étiquette : une étiquette `pkg:*`
- * créerait une seconde source de vérité (`pkgFromLabels` ne sert qu'à lire l'existant).
+ * A ticket's package is its `pkg` field, never a label: a `pkg:*` label
+ * would create a second source of truth (`pkgFromLabels` only serves to read what exists).
  */
 export const assertNoPackageLabel = (labels: readonly string[] | undefined): void => {
   if (labels?.some((label) => label.startsWith(LABEL_PREFIX))) {

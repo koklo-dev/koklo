@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { safeText } from "./ai-text-policy.ts";
 
-/** Champs communs des charges de proposition : textes de la sortie du modèle, liens par motif et vocabulaires. */
+/** Common fields of proposal payloads: texts of the model output, links by pattern and vocabularies. */
 
-/** Enum des mots anglais d'une table de vocabulaire (mot -> valeur du fichier). */
+/** Enum of the English words of a vocabulary table (word -> file value). */
 export const keysOf = <K extends string>(map: Readonly<Record<K, string>>) =>
   z.enum(Object.keys(map) as [K, ...K[]]);
 

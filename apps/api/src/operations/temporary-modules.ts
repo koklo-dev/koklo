@@ -205,7 +205,7 @@ function llmKeyOperations({ api }: PortedOperationsDeps) {
         });
       } catch (error) {
         if (error instanceof InvalidCredentialError) {
-          throw new Invalid({ key: "kit.error.invalidLlmKey", params: { reason: error.message } });
+          throw new Invalid({ key: error.key });
         }
         throw error;
       }

@@ -10,7 +10,7 @@ import {
 
 const COMMIT_MESSAGE = "chore: initialise la spec Koklo";
 
-/** Opération du port qui a échoué : le même conflit n'a pas le même sens selon l'étape. */
+/** Port operation that failed: the same conflict does not mean the same thing depending on the step. */
 export type ProviderStep =
   | "authenticate"
   | "createRepo"
@@ -19,15 +19,15 @@ export type ProviderStep =
   | "writeCommit"
   | "createBranch";
 
-/** Jetons nécessaires à la création d'un dépôt : `create` (utilisateur si disponible) puis `write`. */
+/** Tokens needed to create a repository: `create` (user if available) then `write`. */
 export interface CreationAuth {
   create: GitAuth;
   write: GitAuth;
 }
 
 /**
- * Échec d'une étape du provisionnement. `cause` est l'erreur du port, intacte : l'API la traduit en
- * erreur typée du contrat, le worker en code de création. Aucun message du fournisseur ne sort ici.
+ * Failure of a provisioning step. `cause` is the port error, intact: the API translates it into a
+ * typed contract error, the worker into a creation code. No provider message leaves here.
  */
 export class ProvisionError extends Error {
   readonly step: ProviderStep;
@@ -40,7 +40,7 @@ export class ProvisionError extends Error {
   }
 }
 
-/** Appelé quand le dépôt existe chez le fournisseur mais que la suite a échoué : journal de réparation. */
+/** Called when the repository exists at the provider but the rest failed: repair log. */
 export type OrphanReporter = (repo: RepoRef, failedStep: ProviderStep) => void;
 
 async function run<T>(name: ProviderStep, call: () => Promise<T>): Promise<T> {
@@ -66,9 +66,9 @@ async function afterCreation<T>(
 }
 
 /**
- * Trois appels au fournisseur, hors de toute transaction : dépôt privé, structure en un seul
- * commit sur la branche par défaut, puis branche `cadrage` posée sur ce commit. Toute panne lève
- * `ProvisionError` (étape + erreur du port) ; après `createRepo`, `onOrphan` signale le dépôt à réparer.
+ * Three calls to the provider, outside any transaction: private repository, structure in a single
+ * commit on the default branch, then a `cadrage` branch set on that commit. Any failure throws
+ * `ProvisionError` (step + port error); after `createRepo`, `onOrphan` reports the repository to repair.
  */
 export async function provisionSpecRepo(
   provider: GitProvider,

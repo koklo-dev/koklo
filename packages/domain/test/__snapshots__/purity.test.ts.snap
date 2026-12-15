@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`API publique du marquage des données non fiables (TK-50a) > n'exporte rien d'inattendu parmi les noms du port LLM (liste fermée des valeurs) 1`] = `
+exports[`public API of untrusted data marking (TK-50a) > exports nothing unexpected among the LLM port's names (closed list of values) 1`] = `
 [
   "FramedPrompt",
   "INVALID_LLM_BUDGET_FIELDS",

@@ -7,7 +7,7 @@ import {
   tableProposalSchema,
 } from "../src/index.ts";
 
-/** TK-107 lot B (B387) : charges des propositions `table`, `relations`, `fixtures` (sortie du modèle = donnée hostile). */
+/** TK-107 batch B (B387): payloads of the `table`, `relations`, `fixtures` proposals (model output = hostile data). */
 const TABLE = {
   name: "Réservation",
   description: "Une réservation de salle.",
@@ -30,7 +30,7 @@ const FIXTURES = {
 };
 
 describe("tableProposalSchema", () => {
-  it("accepte une table complète, chaque type du vocabulaire fermé", () => {
+  it("accepts a full table, each type of the closed vocabulary", () => {
     expect(tableProposalSchema.safeParse(TABLE).success).toBe(true);
     for (const type of [
       "uuid",
@@ -47,7 +47,7 @@ describe("tableProposalSchema", () => {
     }
   });
 
-  it("refuse un type hors vocabulaire, un enum sans valeurs, un champ inconnu, aucun champ", () => {
+  it("refuses a type outside the vocabulary, an enum without values, an unknown field, no field", () => {
     const bad = (fields: unknown) => tableProposalSchema.safeParse({ name: "T", fields }).success;
     expect(bad([{ name: "x", type: "varchar" }])).toBe(false);
     expect(bad([{ name: "x", type: "enum" }])).toBe(false);
@@ -56,7 +56,7 @@ describe("tableProposalSchema", () => {
     expect(tableProposalSchema.safeParse({ ...TABLE, id: "T-x" }).success).toBe(false);
   });
 
-  it("texte brut : lien, balise ou saut de ligne dans un nom refusés", () => {
+  it("plain text: link, tag or line break in a name refused", () => {
     expect(tableProposalSchema.safeParse({ ...TABLE, name: "voir https://x.fr" }).success).toBe(
       false,
     );
@@ -67,7 +67,7 @@ describe("tableProposalSchema", () => {
 });
 
 describe("tableProposalSchema : clientSummary", () => {
-  it("12 phrases simples au plus, sans lien ni balise ni saut de ligne", () => {
+  it("12 simple sentences at most, without a link, tag or line break", () => {
     const parse = (clientSummary: string[]) =>
       tableProposalSchema.safeParse({ ...TABLE, clientSummary }).success;
     expect(parse(["Le nom du client"])).toBe(true);
@@ -79,7 +79,7 @@ describe("tableProposalSchema : clientSummary", () => {
 });
 
 describe("relationsProposalSchema", () => {
-  it("accepte des relations entre identifiants de table avec une cardinalité du vocabulaire", () => {
+  it("accepts relations between table identifiers with a cardinality of the vocabulary", () => {
     expect(relationsProposalSchema.safeParse(RELATIONS).success).toBe(true);
     for (const cardinality of ["1 → 1", "1 → 0..1", "1 → n", "n → 1", "n ↔ n"]) {
       const relations = [{ from: "T-a", to: "T-b", cardinality }];
@@ -87,7 +87,7 @@ describe("relationsProposalSchema", () => {
     }
   });
 
-  it("refuse une cardinalité inconnue, un identifiant qui n'est pas une table, une liste vide", () => {
+  it("refuses an unknown cardinality, an identifier that is not a table, an empty list", () => {
     const parse = (relations: unknown) => relationsProposalSchema.safeParse({ relations }).success;
     expect(parse([{ from: "T-a", to: "T-b", cardinality: "1 - n" }])).toBe(false);
     expect(parse([{ from: "F-001", to: "T-b", cardinality: "1 → n" }])).toBe(false);
@@ -96,11 +96,11 @@ describe("relationsProposalSchema", () => {
 });
 
 describe("fixturesProposalSchema", () => {
-  it("accepte un jeu fictif d'une table", () => {
+  it("accepts a fictitious set of a table", () => {
     expect(fixturesProposalSchema.safeParse(FIXTURES).success).toBe(true);
   });
 
-  it("refuse un e-mail hors domaine réservé, plus de 200 lignes, une table qui n'en est pas une", () => {
+  it("refuses an email outside a reserved domain, more than 200 rows, a table that is not one", () => {
     const rows = [{ email: "vrai@gmail.com" }];
     expect(fixturesProposalSchema.safeParse({ ...FIXTURES, rows }).success).toBe(false);
     const many = Array.from({ length: 201 }, () => ({ id: "1" }));
@@ -112,8 +112,8 @@ describe("fixturesProposalSchema", () => {
   });
 });
 
-describe("vocabulaire des types de proposition", () => {
-  it("PROPOSAL_SCHEMAS porte les trois types, convertibles en schéma JSON strict", () => {
+describe("vocabulary of the proposal types", () => {
+  it("PROPOSAL_SCHEMAS carries the three types, convertible into a strict JSON schema", () => {
     for (const kind of ["table", "relations", "fixtures"] as const) {
       expect(jsonSchemaOf(PROPOSAL_SCHEMAS[kind])).toMatchObject({
         type: "object",

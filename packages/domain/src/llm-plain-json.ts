@@ -23,8 +23,8 @@ const check = (value: unknown, ancestors: readonly object[]): boolean => {
 };
 
 /**
- * Vrai si la valeur ne contient que du JSON : objets simples, tableaux, chaînes, nombres finis,
- * booléens, `null`. Refuse `undefined`, `Map`, `Set`, `Date`, instances de classe, `NaN`, `Infinity`,
- * cycles et profondeur excessive (TK-54a).
+ * True if the value contains only JSON: plain objects, arrays, strings, finite numbers,
+ * booleans, `null`. Refuses `undefined`, `Map`, `Set`, `Date`, class instances, `NaN`, `Infinity`,
+ * cycles and excessive depth (TK-54a).
  */
 export const isPlainJson = (value: unknown): boolean => check(value, []);

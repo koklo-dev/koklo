@@ -11,11 +11,11 @@ export interface FinishInfo {
   readonly rawFinishReason?: string | undefined;
 }
 
-/** Refus du modèle : `refusal` (Anthropic) ou filtre de contenu (autres). */
+/** Refusal by the model: `refusal` (Anthropic) or content filter (others). */
 const isRefusal = ({ finishReason, rawFinishReason }: FinishInfo): boolean =>
   finishReason === "content-filter" || rawFinishReason === "refusal";
 
-/** Raison d'arrêt du port ; un refus devient `LlmRefusedError`, toute autre raison inconnue est inutilisable. */
+/** Stop reason of the port; a refusal becomes `LlmRefusedError`, any other unknown reason is unusable. */
 export const stopOf = (finish: FinishInfo, context: ErrorContext): LlmStopReason => {
   if (isRefusal(finish)) {
     throw new LlmRefusedError(diagnosticOf(context));
@@ -43,7 +43,7 @@ export const usageOf = (usage: {
   outputTokens: count(usage.outputTokens),
 });
 
-/** Modèle réellement servi ; hors motif, la réponse est inutilisable. */
+/** Model actually served; outside the pattern, the response is unusable. */
 export const servedModelOf = (model: unknown, context: ErrorContext): string => {
   if (typeof model !== "string" || !LLM_MODEL_PATTERN.test(model)) {
     throw unavailable(context);

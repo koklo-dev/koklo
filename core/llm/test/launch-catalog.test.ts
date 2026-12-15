@@ -2,8 +2,8 @@ import { AI_USAGES } from "@koklo/domain";
 import { describe, expect, it } from "vitest";
 import { ANTHROPIC_DEFAULT_MODEL, launchCatalog } from "../src/index.ts";
 
-describe("TK-95 D · catalogue qualifié au lancement (A4)", () => {
-  it("un seul modèle : Anthropic Sonnet, pour les quatre usages, non économique", () => {
+describe("TK-95 D · catalog qualified at launch (A4)", () => {
+  it("a single model: Anthropic Sonnet, for the four uses, not economical", () => {
     expect(launchCatalog().list()).toEqual([
       {
         provider: "anthropic",
@@ -14,7 +14,7 @@ describe("TK-95 D · catalogue qualifié au lancement (A4)", () => {
     ]);
   });
 
-  it("le catalogue rendu n'est pas modifiable de l'extérieur", () => {
+  it("the returned catalog cannot be modified from outside", () => {
     const first = launchCatalog().list();
     expect(Object.isFrozen(first)).toBe(true);
     expect(launchCatalog().list()).toEqual(first);

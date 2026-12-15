@@ -1,9 +1,9 @@
 import type { Fixture, FixtureRule } from "./entities/index.ts";
 
 /**
- * Lignes générées d'un jeu d'exemple (TK-110, B485) : pure et déterministe. La ligne k (à partir de 1) est la k-ième ligne
- * stockée si k <= lignes.length, sinon la ligne produite par un PRNG mulberry32 amorcé par (graine, k) : accès direct,
- * une page coûte O(taille) quel que soit son rang. Mêmes lignes pour l'équipe et le client.
+ * Generated rows of an example set (TK-110, B485): pure and deterministic. Row k (from 1) is the k-th stored
+ * row if k <= lignes.length, otherwise the row produced by a mulberry32 PRNG seeded with (seed, k): direct access,
+ * a page costs O(size) whatever its rank. Same rows for the team and the client.
  */
 type Cell = string | number | boolean;
 export type FixtureRow = Record<string, Cell>;
@@ -40,7 +40,7 @@ const EMAIL_DOMAIN = "exemple.fr";
 
 type Random = () => number;
 
-/** mulberry32 : suite uniforme dans [0, 1) pour une amorce 32 bits. */
+/** mulberry32: uniform sequence in [0, 1) for a 32-bit seed. */
 function mulberry32(seed: number): Random {
   let state = seed >>> 0;
   return () => {
@@ -52,7 +52,7 @@ function mulberry32(seed: number): Random {
   };
 }
 
-/** Amorce de la ligne k : mélange de (graine, k), chaque rang a sa propre suite. */
+/** Seed of row k: mix of (seed, k), each rank has its own sequence. */
 const seedOf = (seed: number, rank: number): number =>
   Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(rank + 0x7f4a7c15, 0xc2b2ae35);
 
@@ -61,7 +61,7 @@ const pick = <T>(items: readonly T[], random: Random): T =>
 
 const ascii = (value: string): string => value.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-/** Jours depuis 1970-01-01 d'une date civile (calendrier grégorien proleptique, sans `Date`). */
+/** Days since 1970-01-01 of a civil date (proleptic Gregorian calendar, without `Date`). */
 function daysFromCivil(year: number, month: number, day: number): number {
   const y = month <= 2 ? year - 1 : year;
   const era = Math.floor(y / 400);
@@ -72,7 +72,7 @@ function daysFromCivil(year: number, month: number, day: number): number {
   return era * 146097 + dayOfEra - 719468;
 }
 
-/** Date civile `AAAA-MM-JJ` d'un nombre de jours depuis 1970-01-01. */
+/** Calendar date `YYYY-MM-DD` of a number of days since 1970-01-01. */
 function civilFromDays(days: number): string {
   const shifted = days + 719468;
   const era = Math.floor(shifted / 146097);
@@ -93,7 +93,7 @@ function civilFromDays(days: number): string {
   return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
-/** `start` (AAAA-MM-JJ) décalée de `offset` jours. */
+/** `start` (YYYY-MM-DD) shifted by `offset` days. */
 function isoDay(start: string, offset: number): string {
   const [year = 1970, month = 1, day = 1] = start.split("-").map(Number);
   return civilFromDays(daysFromCivil(year, month, day) + offset);
@@ -118,11 +118,11 @@ function cellOf(rule: FixtureRule, rank: number, random: Random): Cell {
   }
 }
 
-/** Nombre de lignes du jeu : `generation.total`, sinon les lignes stockées. */
+/** Number of rows of the set: `generation.total`, otherwise the stored rows. */
 export const fixtureRowCount = (fixture: Fixture): number =>
   fixture.generation?.total ?? fixture.lignes.length;
 
-/** Ligne de rang k (à partir de 1) ; `undefined` au-delà du jeu. */
+/** Row of rank k (from 1); `undefined` beyond the set. */
 export function generateFixtureRow(fixture: Fixture, rank: number): FixtureRow | undefined {
   if (!Number.isInteger(rank) || rank < 1 || rank > fixtureRowCount(fixture)) return undefined;
   const stored = fixture.lignes[rank - 1];
@@ -138,7 +138,7 @@ export function generateFixtureRow(fixture: Fixture, rank: number): FixtureRow |
   );
 }
 
-/** Page `page` (à partir de 1) de `size` lignes ; vide au-delà de la fin. */
+/** Page `page` (from 1) of `size` rows; empty beyond the end. */
 export function generateFixturePage(fixture: Fixture, page: number, size: number): FixtureRow[] {
   const first = (page - 1) * size + 1;
   const last = Math.min(first + size - 1, fixtureRowCount(fixture));

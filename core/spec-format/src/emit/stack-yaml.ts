@@ -15,7 +15,7 @@ const criterion = (value: Stack["criteres"][number]) => ({
   valeurs: [...value.valeurs],
 });
 
-/** Choix technique -> YAML canonique (`tech/stack/<slug>.yaml`). Relu par `parseSpecFiles`, l'émission est idempotente. */
+/** Technical choice -> canonical YAML (`tech/stack/<slug>.yaml`). Read back by `parseSpecFiles`, emission is idempotent. */
 export const emitStackYaml = (stack: Stack | StackInput): string =>
   emitYaml(StackSchema, stack, EmitStackError, (value) => ({
     id: value.id,

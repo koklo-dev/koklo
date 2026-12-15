@@ -18,7 +18,7 @@ import { makeRequest, PROMPT } from "./support/harness.ts";
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 const has = (v: unknown, ...keys: string[]): boolean => isRecord(v) && keys.every((k) => k in v);
 
-/** Contrats de sortie par usage (le vrai code branche les schémas Zod ; ici des gardes équivalentes). */
+/** Output contracts per use (the real code wires the Zod schemas; here equivalent guards). */
 const CONTRACTS: QualificationContracts = {
   idea_space: { jsonSchema: { type: "object" }, accepts: (v) => has(v, "title", "summary") },
   spec_deliverables: { jsonSchema: { type: "object" }, accepts: (v) => has(v, "deliverables") },
@@ -60,8 +60,8 @@ const run = (provider: LlmProvider) =>
     contracts: CONTRACTS,
   });
 
-describe("jeu de dossiers de référence", () => {
-  it.each(AI_USAGES)("%s : au moins trois dossiers en français, sans donnée réelle", (usage) => {
+describe("set of reference cases", () => {
+  it.each(AI_USAGES)("%s: at least three cases in French, without real data", (usage) => {
     const cases = QUALIFICATION_CASES[usage];
     expect(cases.length).toBeGreaterThanOrEqual(3);
     expect(new Set(cases.map((c) => c.id)).size).toBe(cases.length);
@@ -70,21 +70,21 @@ describe("jeu de dossiers de référence", () => {
       expect(c.brief).not.toMatch(/@|https?:\/\/|\b\d{10}\b/);
     }
   });
-  it("le jeu est gelé", () => {
+  it("the set is frozen", () => {
     expect(Object.isFrozen(QUALIFICATION_CASES)).toBe(true);
   });
   void PROMPT;
 });
 
-describe("suite de qualification par usage (faux modèle, aucun réseau)", () => {
-  it("un modèle conforme est qualifié pour les quatre usages", async () => {
+describe("qualification suite per use (fake model, no network)", () => {
+  it("a compliant model is qualified for the four uses", async () => {
     const report = await run(model(() => ({})));
     for (const usage of AI_USAGES) {
       expect(report.usages[usage]).toMatchObject({ qualified: true, failures: [] });
     }
   });
 
-  it("rejette un JSON hors schéma, une sortie tronquée et un refus, par usage", async () => {
+  it("rejects a JSON outside the schema, a truncated output and a refusal, per use", async () => {
     const report = await run(
       model((usage) => {
         if (usage === "idea_space") return { output: unvalidated({ autre: 1 }) };
@@ -103,7 +103,7 @@ describe("suite de qualification par usage (faux modèle, aucun réseau)", () =>
     expect(report.usages.idea_space.qualified).toBe(false);
   });
 
-  it("un seul dossier en échec suffit à disqualifier l'usage", async () => {
+  it("a single failing case is enough to disqualify the use", async () => {
     let n = 0;
     const report = await run(
       model((usage) =>
@@ -114,15 +114,15 @@ describe("suite de qualification par usage (faux modèle, aucun réseau)", () =>
     expect(report.usages.ticket_breakdown.failures).toHaveLength(1);
   });
 
-  it("n'imprime et ne conserve ni sortie ni clé dans le rapport", async () => {
+  it("neither prints nor keeps output or key in the report", async () => {
     const report = await run(model(() => ({})));
     const text = JSON.stringify(report);
     expect(text).not.toContain("SENTINELLE");
   });
 });
 
-describe("catalogue des modèles qualifiés", () => {
-  it("ne retient que les usages qualifiés, avec l'indicateur économique", async () => {
+describe("catalog of qualified models", () => {
+  it("keeps only the qualified uses, with the economical flag", async () => {
     const report = await run(
       model((usage) => (usage === "idea_space" ? { output: unvalidated({}) } : {})),
     );
@@ -136,7 +136,7 @@ describe("catalogue des modèles qualifiés", () => {
       },
     ]);
   });
-  it("un modèle qualifié pour aucun usage n'apparaît pas", async () => {
+  it("a model qualified for no use does not appear", async () => {
     const report = await run(model(() => ({ stop: "max-tokens" })));
     expect(buildCatalog([{ report, economy: true }])).toEqual([]);
   });

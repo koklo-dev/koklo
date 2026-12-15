@@ -18,11 +18,11 @@ import {
   withFiles,
 } from "./repository-state.ts";
 
-/** Fusion à blanc d'une PR ouverte ; `undefined` si elle ne l'est plus. */
+/** Dry-run merge of an open PR; `undefined` if it is no longer open. */
 export const tryMerge = (state: RepositoryState, pull: StoredPull) =>
   pull.status === "open" ? state.mergeTrees(state.sha(pull.base), state.sha(pull.head)) : undefined;
 
-/** État d'une PR tel que GitHub le rapporte : tête, fusionnabilité, checks de la tête. */
+/** State of a PR as GitHub reports it: head, mergeability, checks of the head. */
 export function pullState(state: RepositoryState, pull: StoredPull): PullRequestState {
   const merge = tryMerge(state, pull);
   const headSha = state.sha(pull.head);
@@ -45,7 +45,7 @@ export const describePull = (state: RepositoryState, pull: StoredPull): PullRequ
   htmlUrl: `${state.repo.htmlUrl}/pull/${pull.number}`,
 });
 
-/** Commit de fusion (squash ou merge commit), avance la base et marque la PR fusionnée. */
+/** Merge commit (squash or merge commit), advances the base and marks the PR merged. */
 export function completeMerge(
   state: RepositoryState,
   pull: StoredPull,
@@ -71,7 +71,7 @@ export function completeMerge(
   return commit;
 }
 
-/** Check-run tel que le port le rend : seuls les champs fournis sont présents. */
+/** Check run as the port returns it: only the given fields are present. */
 export const toStoredCheck = (sha: string, check: CheckInput): CheckRun => ({
   name: check.name,
   sha,
@@ -82,8 +82,8 @@ export const toStoredCheck = (sha: string, check: CheckInput): CheckRun => ({
 });
 
 /**
- * Fusion demandée : tête périmée ou non fusionnable -> raison du refus ; sinon le commit de fusion.
- * Le faux traduit la raison en `GitConflictError`.
+ * Requested merge: stale or unmergeable head -> reason of the refusal; otherwise the merge commit.
+ * The fake translates the reason into `GitConflictError`.
  */
 export function mergeOutcome(
   state: RepositoryState,
@@ -99,7 +99,7 @@ export function mergeOutcome(
   return { sha: completeMerge(state, pull, { files, method: request.method, headSha }, id).sha };
 }
 
-/** Ouvre une PR sur l'état ; refuse un doublon (même base et même tête déjà ouvertes). */
+/** Opens a PR on the state; refuses a duplicate (same base and same head already open). */
 export function openPull(
   state: RepositoryState,
   input: Pick<StoredPull, "base" | "head" | "title" | "body">,
@@ -118,7 +118,7 @@ export function openPull(
   return pull;
 }
 
-/** Enregistre un check, en remplaçant celui du même nom sur le même commit. */
+/** Records a check, replacing the one with the same name on the same commit. */
 export function recordCheck(state: RepositoryState, sha: string, check: CheckInput): CheckRun {
   const run = toStoredCheck(sha, check);
   const previous = state.checks.findIndex((c) => c.name === run.name && c.sha === sha);
@@ -127,7 +127,7 @@ export function recordCheck(state: RepositoryState, sha: string, check: CheckInp
   return run;
 }
 
-/** Écrit un commit en tête de `branch` ; refuse une branche inconnue ou une tête qui a bougé. */
+/** Writes a commit at the head of `branch`; refuses an unknown branch or a head that has moved. */
 export function writeOnBranch(
   state: RepositoryState,
   input: {

@@ -1,9 +1,9 @@
 import type { LlmProviderId } from "@koklo/domain";
 
 /**
- * Données associées du chiffrement d'une clé BYOK : `llm:v1:<organization_id>:<provider>`. Dérivées à
- * chaque appel, jamais stockées : une ligne copiée vers une autre organisation ou un autre
- * fournisseur devient illisible.
+ * Associated data of the encryption of a BYOK key: `llm:v1:<organization_id>:<provider>`. Derived on
+ * each call, never stored: a row copied to another organization or another
+ * provider becomes unreadable.
  */
 export function llmCredentialAad(organizationId: string, provider: LlmProviderId): string {
   return `llm:v1:${organizationId}:${provider}`;

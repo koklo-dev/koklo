@@ -1,4 +1,4 @@
-/** Éléments regroupés par clé, dans l'ordre de première apparition. */
+/** Items grouped by key, in order of first appearance. */
 export function groupedBy<T>(items: readonly T[], keyOf: (item: T) => string): Map<string, T[]> {
   const groups = new Map<string, T[]>();
   for (const item of items) {

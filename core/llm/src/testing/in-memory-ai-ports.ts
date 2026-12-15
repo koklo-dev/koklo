@@ -13,7 +13,7 @@ import {
   type ResolvedCredential,
 } from "@koklo/domain";
 
-/** Réglages en mémoire, identiques pour toute organisation. */
+/** In-memory settings, identical for every organization. */
 export class InMemoryRoutingStore implements AiRoutingStore {
   routing: AiRouting;
   constructor(routing: AiRouting) {
@@ -31,7 +31,7 @@ export interface InMemoryKey {
   readonly revision?: string | undefined;
 }
 
-/** Source de clés en mémoire ; garde l'ordre des résolutions demandées. */
+/** In-memory key source; keeps the order of the requested resolutions. */
 export class InMemoryCredentialSource implements AiCredentialSource {
   readonly resolved: LlmProviderId[] = [];
   readonly #keys: Partial<Record<string, InMemoryKey>>;
@@ -72,7 +72,7 @@ export interface InMemoryUsageMeterOptions {
 
 const monthOf = (date: Date): string => date.toISOString().slice(0, 7);
 
-/** Compteur en mémoire : mois UTC, un marqueur d'alerte par mois, échec programmable. */
+/** In-memory counter: UTC month, one alert marker per month, programmable failure. */
 export class InMemoryUsageMeter implements AiUsageMeter {
   readonly entries: MeterEntry[] = [];
   failing = false;
@@ -116,7 +116,7 @@ export class InMemoryUsageMeter implements AiUsageMeter {
     this.#months.push(monthOf(this.#now()));
   }
 
-  /** Cumul du mois courant pour un fournisseur. */
+  /** Total of the current month for a provider. */
   totals(provider: LlmProviderId) {
     const rows = this.entries.filter((e) => e.provider === provider);
     return {
@@ -128,7 +128,7 @@ export class InMemoryUsageMeter implements AiUsageMeter {
   }
 }
 
-/** Journal en mémoire ; `failing` simule une panne. */
+/** In-memory log; `failing` simulates a failure. */
 export class RecordingEvents implements AiEventSink {
   readonly events: AiEvent[] = [];
   failing = false;

@@ -7,11 +7,11 @@ import {
 } from "../src/index.ts";
 
 /**
- * TK-100 lot B (B325 b, c) : quelles entités composent un livrable et comment le statut se déduit des validations
- * de ses cibles (éléments, bloc, livrable entier). Règle pure.
+ * TK-100 batch B (B325 b, c): which entities make up a deliverable and how the status is deduced from the sign-offs
+ * of its targets (items, block, whole deliverable). Pure rule.
  */
-describe("entités d'un livrable (B325 c)", () => {
-  it("Fonctionnel = feature, rule, roles, flow ; Données = table, relations, fixture ; Architecture = component, archflow, adr ; Technique = stack, endpoint, nfr, environments ; Sécurité = threat, sensitive, rights, asvs, security_summary ; les autres sans entité indexée", () => {
+describe("entities of a deliverable (B325 c)", () => {
+  it("Features = feature, rule, roles, flow; Data = table, relations, fixture; Architecture = component, archflow, adr; Technical = stack, endpoint, nfr, environments; Security = threat, sensitive, rights, asvs, security_summary; the others without an indexed entity", () => {
     expect(DELIVERABLE_ENTITY_KINDS.functional).toEqual(["feature", "rule", "roles", "flow"]);
     expect(DELIVERABLE_ENTITY_KINDS.data).toEqual(["table", "relations", "fixture"]);
     expect(DELIVERABLE_ENTITY_KINDS.architecture).toEqual(["component", "archflow", "adr"]);
@@ -33,43 +33,43 @@ describe("entités d'un livrable (B325 c)", () => {
     }
   });
 
-  it("couvre exactement les sept clés du graphe B1", () => {
+  it("covers exactly the seven keys of the B1 graph", () => {
     expect(Object.keys(DELIVERABLE_ENTITY_KINDS)).toEqual(
       Object.keys(DELIVERABLE_DEPENDENCIES) as DeliverableKey[],
     );
   });
 });
 
-describe("statut d'un livrable d'après ses validations (B325)", () => {
+describe("status of a deliverable from its sign-offs (B325)", () => {
   const status = deliverableStatusOf;
 
-  it("« À faire » sans entité, quelles que soient les validations", () => {
+  it('"À faire" without an entity, whatever the sign-offs', () => {
     expect(status({ hasEntity: false, targets: [], whole: "to_validate" })).toBe("todo");
   });
 
-  it("« À valider » dès qu'il y a une entité et rien de validé", () => {
+  it('"À valider" as soon as there is an entity and nothing signed off', () => {
     expect(
       status({ hasEntity: true, targets: ["to_validate", "to_validate"], whole: "to_validate" }),
     ).toBe("pending");
   });
 
-  it("« Validé » quand toutes les cibles sont validées", () => {
+  it('"Validé" when all targets are signed off', () => {
     expect(
       status({ hasEntity: true, targets: ["validated", "validated"], whole: "to_validate" }),
     ).toBe("validated");
   });
 
-  it("« Validé » par le livrable entier même sans cible élément", () => {
+  it('"Validé" through the whole deliverable even without an item target', () => {
     expect(status({ hasEntity: true, targets: [], whole: "validated" })).toBe("validated");
   });
 
-  it("une cible validée sur deux : « À valider »", () => {
+  it('one target signed off out of two: "À valider"', () => {
     expect(
       status({ hasEntity: true, targets: ["validated", "to_validate"], whole: "to_validate" }),
     ).toBe("pending");
   });
 
-  it("une demande de changement : « À revoir », même si d'autres cibles sont validées", () => {
+  it('a change request: "À revoir", even if other targets are signed off', () => {
     expect(
       status({ hasEntity: true, targets: ["validated", "to_revise"], whole: "to_validate" }),
     ).toBe("revise");

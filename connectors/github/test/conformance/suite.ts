@@ -1,8 +1,8 @@
 /**
- * Suite de conformité UNIQUE du port GitProvider (incident 33, annexe C §C.5 de la vision).
- * Un seul corps de tests, deux points d'entrée : `fake.test.ts` (CI, InMemoryGitProvider) et
- * `../real/github.real.ts` (manuel, GitHub réel). Toute divergence découverte en réel devient
- * un cas ici ; le faux se corrige, jamais l'inverse sans preuve.
+ * The SINGLE conformance suite of the GitProvider port (incident 33, appendix C §C.5 of the vision).
+ * A single test body, two entry points: `fake.test.ts` (CI, InMemoryGitProvider) and
+ * `../real/github.real.ts` (manual, real GitHub). Any divergence found in real use becomes
+ * a case here; the fake gets fixed, never the reverse without proof.
  */
 import {
   type Deployment,
@@ -17,13 +17,13 @@ import {
 } from "@koklo/domain";
 import { describe, expect, it } from "vitest";
 
-/** Ce que l'exécution sait faire ; une capacité absente fait sauter le cas, avec sa raison affichée. */
+/** What the run can do; a missing capability skips the case, with its reason shown. */
 export type ConformanceCapabilities = {
-  /** Un déploiement peut être créé (le faux : seedDeployment ; en réel : workflow de déploiement). */
+  /** A deployment can be created (the fake: seedDeployment; real: deployment workflow). */
   readonly deployments: boolean;
-  /** `mergeable` est calculé de façon synchrone (faux) ; GitHub le rend `null` un moment. */
+  /** `mergeable` is computed synchronously (fake); GitHub returns `null` for a while. */
   readonly mergeableComputed: boolean;
-  /** `createRepo` depuis un modèle est possible (le dépôt modèle doit être marqué comme tel chez GitHub). */
+  /** `createRepo` from a template is possible (the template repository must be marked as such at GitHub). */
   readonly templates: boolean;
 };
 
@@ -31,14 +31,14 @@ export type ConformanceContext = {
   readonly provider: GitProvider;
   readonly owners: { readonly organization: GitOwner; readonly user: GitOwner };
   readonly installationId: { readonly organization: string; readonly user: string };
-  /** Jeton utilisateur valide pour `owners.user`. */
+  /** Valid user token for `owners.user`. */
   readonly userCredentials: {
     readonly token: string;
     readonly expiresAt: string;
     readonly refreshToken?: string;
   };
   readonly capabilities: ConformanceCapabilities;
-  /** Nom de dépôt unique à l'exécution (préfixe bac à sable en réel). */
+  /** Repository name unique to the run (sandbox prefix in real use). */
   readonly uniqueName: (prefix: string) => string;
   /** Requis si `capabilities.deployments`. */
   readonly seedDeployment?: (
@@ -95,7 +95,7 @@ export function runGitProviderConformance(label: string, factory: ConformanceFac
     };
 
     describe("authenticate", () => {
-      it("sans utilisateur : jeton d'installation avec expiration ISO UTC", async () => {
+      it("without a user: installation token with an ISO UTC expiry", async () => {
         const ctx = await factory();
         const auth = await ctx.provider.authenticate({
           installation: { id: ctx.installationId.organization, owner: ctx.owners.organization },
@@ -105,7 +105,7 @@ export function runGitProviderConformance(label: string, factory: ConformanceFac
         expect(auth.expiresAt).toMatch(ISO);
       });
 
-      it("avec utilisateur valide : jeton utilisateur", async () => {
+      it("with a valid user: user token", async () => {
         const ctx = await factory();
         const auth = await ctx.provider.authenticate({
           installation: { id: ctx.installationId.user, owner: ctx.owners.user },
@@ -116,7 +116,7 @@ export function runGitProviderConformance(label: string, factory: ConformanceFac
         expect(auth.expiresAt).toMatch(ISO);
       });
 
-      it("jeton utilisateur expiré sans refreshToken : GitAuthExpiredError non rafraîchissable", async () => {
+      it("expired user token without a refreshToken: non-refreshable GitAuthExpiredError", async () => {
         const ctx = await factory();
         const error = await rejection(
           ctx.provider.authenticate({
@@ -130,7 +130,7 @@ export function runGitProviderConformance(label: string, factory: ConformanceFac
     });
 
     describe("createRepo", () => {
-      it("organisation avec jeton d'installation : dépôt privé, branche par défaut, URL", async () => {
+      it("organization with an installation token: private repository, default branch, URL", async () => {
         const { created, ctx } = await withRepo();
         expect(created.ref.owner).toEqual(ctx.owners.organization);
         expect(created.visibility).toBe("private");
@@ -138,7 +138,7 @@ export function runGitProviderConformance(label: string, factory: ConformanceFac
         expect(created.htmlUrl).toContain(created.ref.name);
       });
 
-      it("compte personnel avec jeton utilisateur : dépôt créé", async () => {
+      it("personal account with a user token: repository created", async () => {
         const ctx = await factory();
         const auth = await ctx.provider.authenticate({
           installation: { id: ctx.installationId.user, owner: ctx.owners.user },
@@ -153,7 +153,7 @@ export function runGitProviderConformance(label: string, factory: ConformanceFac
         expect(repo.ref.owner).toEqual(ctx.owners.user);
       });
 
-      it("compte personnel avec jeton d'installation : UserTokenRequiredError", async () => {
+      it("personal account with an installation token: UserTokenRequiredError", async () => {
         const ctx = await factory();
         const auth = await ctx.provider.authenticate({
           installation: { id: ctx.installationId.user, owner: ctx.owners.user },
@@ -170,7 +170,7 @@ export function runGitProviderConformance(label: string, factory: ConformanceFac
         expect(error).toMatchObject({ owner: ctx.owners.user });
       });
 
-      it("deuxième création du même nom : GitConflictError exists", async () => {
+      it("second creation of the same name: GitConflictError exists", async () => {
         const { ctx, auth, repo, provider } = await withRepo();
         const error = await rejection(
           provider.createRepo({
@@ -184,10 +184,10 @@ export function runGitProviderConformance(label: string, factory: ConformanceFac
         expect(error).toMatchObject({ reason: "exists" });
       });
 
-      it("depuis un modèle : les fichiers du modèle sont présents", async (t) => {
+      it("from a template: the template's files are present", async (t) => {
         const s = await withRepo();
         if (!s.ctx.capabilities.templates) {
-          console.warn("[conformance] cas sauté : capacité templates non déclarée");
+          console.warn("[conformance] case skipped: templates capability not declared");
           t.skip("capacité templates non déclarée");
         }
         await s.provider.writeCommit({
@@ -215,8 +215,8 @@ export function runGitProviderConformance(label: string, factory: ConformanceFac
       });
     });
 
-    describe("fichiers, commits et branches", () => {
-      it("lecture d'un fichier absent : GitNotFoundError", async () => {
+    describe("files, commits and branches", () => {
+      it("reading a missing file: GitNotFoundError", async () => {
         const { auth, repo, provider } = await withRepo();
         const error = await rejection(
           provider.readFile({ auth, repo, ref: "main", path: "absent.txt" }),
@@ -224,7 +224,7 @@ export function runGitProviderConformance(label: string, factory: ConformanceFac
         expect(error).toBeInstanceOf(GitNotFoundError);
       });
 
-      it("lecture dans un dépôt inconnu : GitNotFoundError", async () => {
+      it("read in an unknown repository: GitNotFoundError", async () => {
         const { auth, repo, provider, ctx } = await withRepo();
         const error = await rejection(
           provider.readFile({
@@ -237,7 +237,7 @@ export function runGitProviderConformance(label: string, factory: ConformanceFac
         expect(error).toBeInstanceOf(GitNotFoundError);
       });
 
-      it("commit de deux fichiers puis relecture exacte (UTF-8)", async () => {
+      it("commit of two files then exact reread (UTF-8)", async () => {
         const { auth, repo, provider } = await withRepo();
         const commit = await provider.writeCommit({
           auth,
@@ -260,7 +260,7 @@ export function runGitProviderConformance(label: string, factory: ConformanceFac
         expect(a.sha.length).toBeGreaterThan(0);
       });
 
-      it("commit sur une branche inexistante : GitNotFoundError", async () => {
+      it("commit on a missing branch: GitNotFoundError", async () => {
         const { auth, repo, provider } = await withRepo();
         const error = await rejection(
           provider.writeCommit({
@@ -275,7 +275,7 @@ export function runGitProviderConformance(label: string, factory: ConformanceFac
         expect(error).toBeInstanceOf(GitNotFoundError);
       });
 
-      it("création de branche : même SHA que la base ; doublon : exists ; base inconnue : introuvable", async () => {
+      it("branch creation: same SHA as the base; duplicate: exists; unknown base: not found", async () => {
         const { auth, repo, provider } = await withRepo();
         const branch = await provider.createBranch({ auth, repo, base: "main", name: "feat-a" });
         expect(branch.name).toBe("feat-a");
@@ -309,7 +309,7 @@ export function runGitProviderConformance(label: string, factory: ConformanceFac
         return { commit, pr, ref: { repo: s.repo, number: pr.ref.number } };
       };
 
-      it("création puis état : ouverte, tête, branches, titre", async () => {
+      it("creation then state: open, head, branches, title", async () => {
         const s = await withRepo();
         const { commit, pr, ref } = await openPr(s);
         expect(pr.status).toBe("open");
@@ -325,7 +325,7 @@ export function runGitProviderConformance(label: string, factory: ConformanceFac
         expect(state).toMatchObject({ status: "open", headSha: commit.sha, checks: [] });
       });
 
-      it("PR d'un numéro inconnu : GitNotFoundError", async () => {
+      it("PR with an unknown number: GitNotFoundError", async () => {
         const s = await withRepo();
         const error = await rejection(
           s.provider.getPullRequestState({
@@ -336,7 +336,7 @@ export function runGitProviderConformance(label: string, factory: ConformanceFac
         expect(error).toBeInstanceOf(GitNotFoundError);
       });
 
-      it("commentaire : identifiant et URL", async () => {
+      it("comment: identifier and URL", async () => {
         const s = await withRepo();
         const { ref } = await openPr(s);
         const comment = await s.provider.commentPullRequest({
@@ -348,7 +348,7 @@ export function runGitProviderConformance(label: string, factory: ConformanceFac
         expect(comment.htmlUrl.length).toBeGreaterThan(0);
       });
 
-      it("commentaire sur une PR inconnue : GitNotFoundError", async () => {
+      it("comment on an unknown PR: GitNotFoundError", async () => {
         const s = await withRepo();
         const error = await rejection(
           s.provider.commentPullRequest({
@@ -360,7 +360,7 @@ export function runGitProviderConformance(label: string, factory: ConformanceFac
         expect(error).toBeInstanceOf(GitNotFoundError);
       });
 
-      it("check publié : visible dans l'état de la PR", async () => {
+      it("published check: visible in the PR state", async () => {
         const s = await withRepo();
         const { commit, ref } = await openPr(s);
         const check = await s.provider.publishCheck({
@@ -384,7 +384,7 @@ export function runGitProviderConformance(label: string, factory: ConformanceFac
         expect(state.checks.map((c) => c.name)).toContain("koklo/policy");
       });
 
-      it("fusion avec le bon expectedHeadSha : fusionnée, SHA rendu, état merged", async () => {
+      it("merge with the right expectedHeadSha: merged, SHA returned, state merged", async () => {
         const s = await withRepo();
         const { commit, ref } = await openPr(s);
         const result = await s.provider.mergePullRequest({
@@ -399,7 +399,7 @@ export function runGitProviderConformance(label: string, factory: ConformanceFac
         expect(state.mergedSha).toBe(result.sha);
       });
 
-      it("fusion avec un SHA périmé : stale-sha et la PR reste ouverte", async () => {
+      it("merge with a stale SHA: stale-sha and the PR stays open", async () => {
         const s = await withRepo();
         const { commit, ref } = await openPr(s);
         await s.provider.writeCommit({
@@ -424,7 +424,7 @@ export function runGitProviderConformance(label: string, factory: ConformanceFac
         expect(state.status).toBe("open");
       });
 
-      it("PR en conflit avec la base : not-mergeable (le SHA attendu étant correct)", async () => {
+      it("PR in conflict with the base: not-mergeable (the expected SHA being correct)", async () => {
         const s = await withRepo();
         const first = await openPr(s, "feat-one", "shared.txt");
         const second = await openPr(s, "feat-two", "shared.txt");
@@ -446,10 +446,10 @@ export function runGitProviderConformance(label: string, factory: ConformanceFac
         expect(error).toMatchObject({ reason: "not-mergeable" });
       });
 
-      it("mergeable calculé : faux pour la PR en conflit", async (t) => {
+      it("computed mergeable: false for the conflicting PR", async (t) => {
         const s = await withRepo();
         if (!s.ctx.capabilities.mergeableComputed) {
-          console.warn("[conformance] cas sauté : capacité mergeableComputed non déclarée");
+          console.warn("[conformance] case skipped: mergeableComputed capability not declared");
           t.skip("capacité mergeableComputed non déclarée");
         }
         const first = await openPr(s, "feat-one", "shared.txt");
@@ -468,8 +468,8 @@ export function runGitProviderConformance(label: string, factory: ConformanceFac
       });
     });
 
-    describe("tags, déploiements, webhooks", () => {
-      it("tag léger sur main : SHA de main ; doublon : exists", async () => {
+    describe("tags, deployments, webhooks", () => {
+      it("lightweight tag on main: SHA of main; duplicate: exists", async () => {
         const s = await withRepo();
         const head = await s.provider.writeCommit({
           auth: s.auth,
@@ -493,18 +493,18 @@ export function runGitProviderConformance(label: string, factory: ConformanceFac
         expect(error).toMatchObject({ reason: "exists" });
       });
 
-      it("déploiements : liste vide pour un dépôt neuf", async () => {
+      it("deployments: empty list for a new repository", async () => {
         const s = await withRepo();
         expect(
           await s.provider.listDeployments({ auth: s.auth, repo: s.repo, ref: "main" }),
         ).toEqual([]);
       });
 
-      it("déploiements : un déploiement créé apparaît (capacité deployments)", async (t) => {
+      it("deployments: a created deployment shows up (deployments capability)", async (t) => {
         const s = await withRepo();
         const seed = s.ctx.seedDeployment;
         if (!s.ctx.capabilities.deployments || seed === undefined) {
-          console.warn("[conformance] cas sauté : capacité deployments non déclarée");
+          console.warn("[conformance] case skipped: deployments capability not declared");
           t.skip("capacité deployments non déclarée");
           return;
         }
@@ -527,7 +527,7 @@ export function runGitProviderConformance(label: string, factory: ConformanceFac
         expect(list[0]?.createdAt).toMatch(ISO);
       });
 
-      it("abonnement aux webhooks : accepte tous les événements du port", async () => {
+      it("webhook subscription: accepts all the port's events", async () => {
         const s = await withRepo();
         await expect(
           s.provider.subscribeWebhooks({

@@ -2,9 +2,9 @@ import { z } from "zod";
 
 const slug = "[a-z0-9][a-z0-9-]*";
 const field = "[a-z_][a-z0-9_]*";
-/** Segment d'une opération `zone.verbe` (TK-115) : la camelCase et `_` sont admis après le premier caractère. */
+/** Segment of a `zone.verbe` operation (TK-115): camelCase and `_` are allowed after the first character. */
 const segment = "[a-z0-9][A-Za-z0-9_-]*";
-/** Opération `<zone>.<verbe>` : source partagée avec les motifs de chemin de `api/endpoints/`. */
+/** `<zone>.<verbe>` operation: source shared with the path patterns of `api/endpoints/`. */
 export const OPERATION_NAME = `${segment}\\.${segment}`;
 
 export const PATTERNS = {
@@ -14,11 +14,11 @@ export const PATTERNS = {
   fixture: new RegExp(`^FX-${slug}$`),
   /** Endpoint : `E-<slug>` (format v1) ou `<zone>.<verbe>` (format v2). */
   endpoint: new RegExp(`^(E-${slug}|${OPERATION_NAME})$`),
-  /** Opération du cahier technique (TK-115) : `<zone>.<verbe>` seul. */
+  /** Operation of the technical specification (TK-115): `<zone>.<verbe>` alone. */
   operation: new RegExp(`^${OPERATION_NAME}$`),
-  /** Choix technique `ST-<slug>` (TK-115). */
+  /** Technical choice `ST-<slug>` (TK-115). */
   stack: new RegExp(`^ST-${slug}$`),
-  /** Environnement `ENV-<slug>` (TK-115). */
+  /** Environment `ENV-<slug>` (TK-115). */
   environment: new RegExp(`^ENV-${slug}$`),
   screen: new RegExp(`^S-${slug}$`),
   role: new RegExp(`^RL-${slug}$`),
@@ -26,14 +26,14 @@ export const PATTERNS = {
   rule: /^R-\d{3,}$/,
   flow: new RegExp(`^P-${slug}$`),
   nfr: new RegExp(`^NFR-${slug}$`),
-  /** Composant d'architecture `C-<slug>` (TK-111). */
+  /** Architecture component `C-<slug>` (TK-111). */
   component: new RegExp(`^C-${slug}$`),
-  /** Décision d'architecture `ADR-<nnn>` (TK-111, compteur `adr`). */
+  /** Architecture decision `ADR-<nnn>` (TK-111, `adr` counter). */
   adr: /^ADR-\d{3,}$/,
   tableField: new RegExp(`^T-${slug}\\.${field}$`),
   /** Menace `SEC-T<nn>` (TK-117, compteur `threat`). */
   threat: /^SEC-T\d{2,}$/,
-  /** Champ du modèle classé par la Sécurité, `<slug de table>.<champ>` (TK-117), borné pour l'index. */
+  /** Model field classified by Security, `<table slug>.<field>` (TK-117), bounded for the index. */
   dataField: /^[a-z0-9][a-z0-9-]{0,62}\.[a-z_][a-z0-9_]{0,62}$/,
   fieldName: new RegExp(`^${field}$`),
 } as const;

@@ -35,7 +35,7 @@ const SECTION_OF_PATH: Readonly<Record<string, Section>> = {
   "/account": "compte",
 };
 
-/** Réglages de l'organisation, façon macOS : une liste de sections à gauche, le détail à droite. */
+/** Organization settings, macOS style: a list of sections on the left, the detail on the right. */
 export function SettingsApp({ me, path = "/" }: { me: Me; path?: string }) {
   const m = useMessages();
   const search = useSearch({ from: "/" });

@@ -9,9 +9,9 @@ import {
 } from "../src/index.ts";
 
 /**
- * TK-100 lot A (B1, B325 i) : disponibilité des sept livrables, règle pure. Fonctionnel dès `idea-v1` (ou des
- * fonctionnalités déjà indexées) ; Données et Design dès que le Fonctionnel contient une entité ; Architecture,
- * Technique, Sécurité et Qualité quand chaque amont est « Validé ». Un forçage ouvre sans rien valider.
+ * TK-100 batch A (B1, B325 i): availability of the seven deliverables, pure rule. Features from `idea-v1` on (or
+ * features already indexed); Data and Design as soon as the Features deliverable contains an entity; Architecture,
+ * Technical, Security and Quality when each upstream is "Validé". An override opens without signing anything off.
  */
 const KEYS = Object.keys(DELIVERABLE_DEPENDENCIES) as DeliverableKey[];
 const ALL_TODO = Object.fromEntries(KEYS.map((key) => [key, "todo"])) as Record<
@@ -40,7 +40,7 @@ const availableOf = (over: Parameters<typeof facts>[0]) =>
   );
 
 describe("TK-100 A graphe B1", () => {
-  it("sept livrables dans l'ordre de rédaction, Sécurité en 5e", () => {
+  it("seven deliverables in writing order, Security 5th", () => {
     expect(KEYS).toEqual([
       "functional",
       "data",
@@ -52,7 +52,7 @@ describe("TK-100 A graphe B1", () => {
     ]);
   });
 
-  it("amont de chaque livrable (B1, B325 h)", () => {
+  it("upstream of each deliverable (B1, B325 h)", () => {
     expect(DELIVERABLE_DEPENDENCIES).toEqual({
       functional: [],
       data: ["functional"],
@@ -64,7 +64,7 @@ describe("TK-100 A graphe B1", () => {
     });
   });
 
-  it("le texte « après » est repris du serveur actuel ; Fonctionnel attend l'idée", () => {
+  it('the "after" text is taken from the current server; the Features deliverable waits for the idea', () => {
     expect(deliverableAfterOf("data")).toBe("le fonctionnel");
     expect(deliverableAfterOf("architecture")).toBe("les données");
     expect(deliverableAfterOf("technical")).toBe("l'architecture");
@@ -74,18 +74,18 @@ describe("TK-100 A graphe B1", () => {
   });
 });
 
-describe("TK-100 A disponibilité : table de vérité", () => {
-  it("Fonctionnel : fermé sans idée figée, ouvert avec idea-v1", () => {
+describe("TK-100 A availability: truth table", () => {
+  it("Features: closed without a frozen idea, open with idea-v1", () => {
     expect(availableOf({ ideaFrozen: false }).functional).toBe(false);
     expect(availableOf({ ideaFrozen: true }).functional).toBe(true);
   });
 
-  it("Fonctionnel : ouvert pour un projet qui a déjà des fonctionnalités, même sans idée figée", () => {
+  it("Features: open for a project that already has features, even without a frozen idea", () => {
     expect(availableOf({ ideaFrozen: false, functionalHasEntity: true }).functional).toBe(true);
   });
 
   it.each(["data", "design"] as const)(
-    "%s : ouvert dès que le Fonctionnel contient une entité, sans qu'il soit validé",
+    "%s: open as soon as the Features deliverable contains an entity, without it being signed off",
     (key) => {
       expect(availableOf({ functionalHasEntity: false })[key]).toBe(false);
       expect(availableOf({ functionalHasEntity: true })[key]).toBe(true);
@@ -98,7 +98,7 @@ describe("TK-100 A disponibilité : table de vérité", () => {
     ["security", ["technical"]],
     ["quality", ["technical", "security", "design"]],
   ] as const)(
-    "%s : ouvert quand tout son amont est validé, fermé dès qu'un amont ne l'est pas",
+    "%s: open when all its upstream is signed off, closed as soon as one upstream is not",
     (key, upstream) => {
       expect(availableOf({ validated: [...upstream] })[key]).toBe(true);
       for (const missing of upstream) {
@@ -112,13 +112,13 @@ describe("TK-100 A disponibilité : table de vérité", () => {
     },
   );
 
-  it("un Fonctionnel validé sans entité n'ouvre pas Données (l'entité compte, pas le statut)", () => {
+  it("a signed-off Features deliverable without an entity does not open Data (the entity counts, not the status)", () => {
     expect(availableOf({ validated: ["functional"], functionalHasEntity: false }).data).toBe(false);
   });
 });
 
-describe("TK-100 A forçage et condition", () => {
-  it("un forçage ouvre le livrable sans toucher aux autres ni au statut", () => {
+describe("TK-100 A override and condition", () => {
+  it("an override opens the deliverable without touching the others or the status", () => {
     const result = deliverablesAvailabilityOf(facts({ ideaFrozen: false, forced: ["technical"] }));
     const byKey = Object.fromEntries(result.map((r) => [r.key, r]));
     expect(byKey.technical).toMatchObject({ available: true, forced: true });
@@ -126,12 +126,12 @@ describe("TK-100 A forçage et condition", () => {
     expect(byKey.technical?.status).toBe("todo");
   });
 
-  it("forcer un livrable déjà ouvert le marque forcé sans changer sa disponibilité", () => {
+  it("forcing an already open deliverable marks it forced without changing its availability", () => {
     const [functional] = deliverablesAvailabilityOf(facts({ forced: ["functional"] }));
     expect(functional).toMatchObject({ key: "functional", available: true, forced: true });
   });
 
-  it("condition : « Disponible après … » tant que le livrable est fermé, null sinon", () => {
+  it('condition: "Disponible après …" while the deliverable is closed, null otherwise', () => {
     expect(deliverableConditionOf("data")).toBe("Disponible après le fonctionnel");
     const result = deliverablesAvailabilityOf(facts({ functionalHasEntity: true }));
     const byKey = Object.fromEntries(result.map((r) => [r.key, r.condition]));
@@ -140,7 +140,7 @@ describe("TK-100 A forçage et condition", () => {
     expect(byKey.quality).toBe("Disponible après le technique, la sécurité et le design");
   });
 
-  it("sort les sept entrées dans l'ordre, avec le statut fourni", () => {
+  it("outputs the seven entries in order, with the given status", () => {
     const result = deliverablesAvailabilityOf(facts({ statuses: { functional: "pending" } }));
     expect(result.map((r) => r.key)).toEqual(KEYS);
     expect(result[0]?.status).toBe("pending");

@@ -41,11 +41,11 @@ import {
 } from "./repository-state.ts";
 
 export type InMemoryGitProviderOptions = {
-  /** Horloge injectée : expirations de jetons, dates de déploiement. */
+  /** Injected clock: token expirations, deployment dates. */
   readonly now: () => Date;
-  /** Générateur d'identifiants (jetons, commentaires, déploiements, SHA) : rend le faux déterministe. */
+  /** Identifier generator (tokens, comments, deployments, SHA): makes the fake deterministic. */
   readonly nextId: () => string;
-  /** Identifiant d'URL de l'App rendu par `appSlug` (défaut : `koklo-fake`). */
+  /** URL identifier of the App returned by `appSlug` (default: `koklo-fake`). */
   readonly appSlug?: string;
 };
 
@@ -56,11 +56,11 @@ const DEFAULT_APP_SLUG = "koklo-fake";
 const repoKey = (repo: RepoRef): string => `${repo.owner.login}/${repo.name}`;
 
 /**
- * Faux fournisseur Git en mémoire (incident 33) : à état, déterministe (horloge et identifiants
- * injectés), isolé par instance, sans réseau ni bibliothèque cliente HTTP. Il doit passer la même suite
- * de conformité que l'adaptateur GitHub réel ; en cas de divergence constatée en réel, c'est le
- * faux qui se corrige. À ne pas confondre avec le faux minimal et sans état de
- * `packages/domain/test`, qui prouve seulement que le port compile.
+ * In-memory fake Git provider (incident 33): stateful, deterministic (injected clock and
+ * identifiers), isolated per instance, with no network nor HTTP client library. It must pass the same
+ * conformance suite as the real GitHub adapter; when a divergence is seen in real use, it is the
+ * fake that gets fixed. Not to be confused with the minimal, stateless fake of
+ * `packages/domain/test`, which only proves that the port compiles.
  */
 export class InMemoryGitProvider implements GitProvider {
   readonly #repos = new Map<string, RepositoryState>();
@@ -74,7 +74,7 @@ export class InMemoryGitProvider implements GitProvider {
     this.#userOAuth = new FakeUserOAuth(options.now, options.nextId);
   }
 
-  /** Aide de test : crée un déploiement `success` sur la branche ou le SHA donné. */
+  /** Test helper: creates a `success` deployment on the given branch or SHA. */
   seedDeployment(repo: RepoRef, deployment: { environment: string; sha: string }): void {
     const state = this.#repo("seedDeployment", repo);
     state.addSuccessDeployment(deployment, this.#options.nextId(), this.#options.now());
@@ -85,12 +85,12 @@ export class InMemoryGitProvider implements GitProvider {
     return user === undefined ? this.#authority.installation() : this.#authority.user(user);
   }
 
-  /** Aide de test : rend `installation` visible des jetons obtenus pour le compte `login`. */
+  /** Test helper: makes `installation` visible to the tokens obtained for the account `login`. */
   seedUserInstallation(login: string, installation: GitUserInstallation): void {
     this.#userOAuth.seed(login, installation);
   }
 
-  /** Aide de test : lien du compte `login` avec l'organisation `org` (admin, member ou pending). */
+  /** Test helper: link of the account `login` with the organization `org` (admin, member or pending). */
   seedOrgMembership(login: string, org: string, role: OrgMembership): void {
     this.#userOAuth.seedMembership(login, org, role);
   }
@@ -256,7 +256,7 @@ export class InMemoryGitProvider implements GitProvider {
     return new GitNotFoundError({ operation, resource, identifier });
   }
 
-  /** Pose une branche ou une étiquette sur le commit de `from` ; le nom doit être libre. */
+  /** Sets a branch or a tag on the commit of `from`; the name must be free. */
   #addRef(
     operation: string,
     repo: RepoRef,

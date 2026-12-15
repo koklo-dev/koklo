@@ -20,10 +20,10 @@ import {
 import { PROMPT_TEXT, SECRET_KEY } from "./llm-helpers.ts";
 
 /**
- * TK-50b : 11 erreurs typées sous la racine `LlmProviderError { operation, provider?, status? }`.
- * Aucune ne porte clé, prompt, sortie ni `cause`. Le constructeur ne reprend que des champs connus
- * et valides (opération `/^[a-z][a-z0-9-]{0,39}$/`, fournisseur de la liste fermée, statut HTTP
- * entier 100..599), les autres sont ignorés (absents, pas `undefined`).
+ * TK-50b: 11 typed errors under the root `LlmProviderError { operation, provider?, status? }`.
+ * None carries a key, prompt, output or `cause`. The constructor only keeps known and valid
+ * fields (operation `/^[a-z][a-z0-9-]{0,39}$/`, provider from the closed list, integer HTTP status
+ * 100..599), the others are ignored (absent, not `undefined`).
  */
 const D = { operation: "complete", provider: "anthropic", status: 401 } as const;
 const BUILDERS: Record<LlmProviderErrorName, () => LlmProviderError> = {
@@ -40,7 +40,7 @@ const BUILDERS: Record<LlmProviderErrorName, () => LlmProviderError> = {
   LlmInvalidOutputError: () => new LlmInvalidOutputError("forme inattendue"),
 };
 
-/** Exhaustivité : ajouter un nom à la liste fermée casse la compilation ici. */
+/** Exhaustiveness: adding a name to the closed list breaks compilation here. */
 const describeKind = (name: LlmProviderErrorName): string => {
   switch (name) {
     case "LlmAuthError":
@@ -62,8 +62,8 @@ const describeKind = (name: LlmProviderErrorName): string => {
   }
 };
 
-describe("erreurs du port LLM : forme", () => {
-  it("liste fermée des 11 noms", () => {
+describe("LLM port errors: shape", () => {
+  it("closed list of the 11 names", () => {
     expect([...LLM_PROVIDER_ERROR_NAMES]).toEqual([
       "LlmAuthError",
       "LlmRateLimitedError",
@@ -80,17 +80,20 @@ describe("erreurs du port LLM : forme", () => {
     expect(LLM_PROVIDER_ERROR_NAMES.map(describeKind)).toHaveLength(11);
   });
 
-  it.each(LLM_PROVIDER_ERROR_NAMES)("%s : name, héritage de la racine, classe exportée", (name) => {
-    const error = BUILDERS[name]();
-    expect(error).toBeInstanceOf(Error);
-    expect(error).toBeInstanceOf(LlmProviderError);
-    expect(error).toBeInstanceOf((domain as unknown as Record<string, new () => Error>)[name]);
-    expect(error.name).toBe(name);
-    expect(error.message.length).toBeGreaterThan(10);
-    expect(error.message).toContain(" ");
-  });
+  it.each(LLM_PROVIDER_ERROR_NAMES)(
+    "%s: name, inheritance from the root, exported class",
+    (name) => {
+      const error = BUILDERS[name]();
+      expect(error).toBeInstanceOf(Error);
+      expect(error).toBeInstanceOf(LlmProviderError);
+      expect(error).toBeInstanceOf((domain as unknown as Record<string, new () => Error>)[name]);
+      expect(error.name).toBe(name);
+      expect(error.message.length).toBeGreaterThan(10);
+      expect(error.message).toContain(" ");
+    },
+  );
 
-  it("la racine porte operation, provider et status", () => {
+  it("the root carries operation, provider and status", () => {
     const e = new LlmAuthError(D);
     expect(e.operation).toBe("complete");
     expect(e.provider).toBe("anthropic");
@@ -98,7 +101,7 @@ describe("erreurs du port LLM : forme", () => {
     expect(new LlmProviderError({ operation: "complete" }).name).toBe("LlmProviderError");
   });
 
-  it("LlmRateLimitedError porte retryAfterMs (entier >= 0)", () => {
+  it("LlmRateLimitedError carries retryAfterMs (integer >= 0)", () => {
     expect((BUILDERS.LlmRateLimitedError() as LlmRateLimitedError).retryAfterMs).toBe(1500);
     for (const bad of [-5, Number.NaN, Number.POSITIVE_INFINITY, undefined, "12"]) {
       const e = new LlmRateLimitedError({ ...D, retryAfterMs: bad as number });
@@ -107,12 +110,12 @@ describe("erreurs du port LLM : forme", () => {
     expect(new LlmRateLimitedError({ ...D, retryAfterMs: 12.9 }).retryAfterMs).toBe(12);
   });
 
-  it("LlmBudgetExceededError porte la limite fermée", () => {
+  it("LlmBudgetExceededError carries the closed limit", () => {
     expect([...LLM_BUDGET_LIMITS]).toEqual(["output-tokens", "timeout", "cost", "prompt-chars"]);
     expect(BUDGET_ERR().limit).toBe("cost");
   });
 
-  it("LlmInvalidOutputError est rerootée sous la racine et garde son contrat de 50a", () => {
+  it("LlmInvalidOutputError is re-rooted under the root and keeps its 50a contract", () => {
     const e = new LlmInvalidOutputError("not-synchronous");
     expect(e).toBeInstanceOf(LlmProviderError);
     expect(e.reason).toBe("not-synchronous");
@@ -123,14 +126,14 @@ describe("erreurs du port LLM : forme", () => {
 
 const BUDGET_ERR = () => BUILDERS.LlmBudgetExceededError() as LlmBudgetExceededError;
 
-describe("erreurs du port LLM : diagnostic assaini", () => {
-  it("omet (n'écrit pas undefined) provider et status absents", () => {
+describe("LLM port errors: sanitized diagnosis", () => {
+  it("omits (does not write undefined) absent provider and status", () => {
     const e = new LlmTimeoutError({ operation: "complete" });
     expect("provider" in e).toBe(false);
     expect("status" in e).toBe(false);
   });
 
-  it("ignore un statut hors 100..599 ou non entier", () => {
+  it("ignores a status outside 100..599 or non-integer", () => {
     for (const status of [0, 99, 600, 401.5, Number.NaN, -1, "401" as unknown as number]) {
       expect("status" in new LlmAuthError({ ...D, status })).toBe(false);
     }
@@ -138,7 +141,7 @@ describe("erreurs du port LLM : diagnostic assaini", () => {
     expect(new LlmAuthError({ ...D, status: 599 }).status).toBe(599);
   });
 
-  it("ignore un fournisseur hors liste fermée et accepte fake", () => {
+  it("ignores a provider outside the closed list and accepts fake", () => {
     expect("provider" in new LlmAuthError({ ...D, provider: "evil" as never })).toBe(false);
     expect(new LlmAuthError({ ...D, provider: "fake" }).provider).toBe("fake");
     for (const provider of ["anthropic", "openai", "google"] as const) {
@@ -146,7 +149,7 @@ describe("erreurs du port LLM : diagnostic assaini", () => {
     }
   });
 
-  it("remplace une opération qui ressemble à du contenu par « unknown »", () => {
+  it('replaces an operation that looks like content with "unknown"', () => {
     for (const operation of [PROMPT_TEXT, SECRET_KEY, "", "A".repeat(5), "x".repeat(41), "a\nb"]) {
       expect(new LlmAuthError({ ...D, operation }).operation).toBe("unknown");
     }
@@ -155,7 +158,7 @@ describe("erreurs du port LLM : diagnostic assaini", () => {
   });
 });
 
-describe("erreurs du port LLM : non-fuite", () => {
+describe("LLM port errors: no leak", () => {
   const HOSTILE = {
     apiKey: SECRET_KEY,
     prompt: PROMPT_TEXT,
@@ -165,7 +168,7 @@ describe("erreurs du port LLM : non-fuite", () => {
   };
 
   it.each(LLM_PROVIDER_ERROR_NAMES)(
-    "%s : ni clé, ni prompt, ni cause, même avec des champs hostiles",
+    "%s: no key, no prompt, no cause, even with hostile fields",
     (name) => {
       const build: () => LlmProviderError =
         name === "LlmInvalidOutputError"

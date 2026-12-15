@@ -23,7 +23,7 @@ const issue5 = (
   message: string,
 ): Issue => ruleIssue(5, code, path, pointer, entityId, message);
 
-/** Critères couverts par au moins un scénario de test, par feature. */
+/** Criteria covered by at least one test scenario, per feature. */
 function testedCriteria(spec: ParsedSpec): Map<string, Set<string>> {
   const tested = new Map<string, Set<string>>();
   for (const { value: t } of spec.tests) {
@@ -67,8 +67,8 @@ function checkStatus(
   return [issue5("R5_SPECIFIED_WITHOUT_SCREEN_OR_ENDPOINT", path, "", f.id, message)];
 }
 
-/** Règle 5 : `specifiee` a un écran ou un endpoint ; `implementee` a un test par critère ;
- * dès `specifiee`, les étapes de chaque critère sont complètes et ordonnées. */
+/** Rule 5: `specifiee` has a screen or an endpoint; `implementee` has a test per criterion;
+ * from `specifiee` on, the steps of each criterion are complete and ordered. */
 export function checkRule5(spec: ParsedSpec, index: SpecIndex): Issue[] {
   const tested = testedCriteria(spec);
   return spec.features.flatMap(({ path, value: f }) => [

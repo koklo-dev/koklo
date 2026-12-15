@@ -22,7 +22,7 @@ const failure = (status: number, message: string, errors?: unknown[]) =>
   });
 const map = (error: unknown) => mapGitHubError(error, context, () => new Date(0));
 
-describe("denial d'un 403 : énumération fermée calculée dans l'adaptateur", () => {
+describe("denial of a 403: closed enumeration computed in the adapter", () => {
   it.each([
     ["Resource not accessible by integration", "resource_not_accessible"],
     ["This GitHub App is blocked by the organization", "app_blocked"],
@@ -37,19 +37,19 @@ describe("denial d'un 403 : énumération fermée calculée dans l'adaptateur", 
     expect(Object.keys(error)).not.toContain("denial");
   });
 
-  it("lit aussi les messages de validation", () => {
+  it("also reads the validation messages", () => {
     expect(map(failure(403, "Forbidden", [{ message: "SAML required" }]))).toMatchObject({
       denial: "saml_enforcement",
     });
   });
 
-  it("aucun denial hors 403", () => {
+  it("no denial outside 403", () => {
     for (const status of [404, 422, 500]) {
       expect(map(failure(status, "blocked saml permission"))).not.toHaveProperty("denial");
     }
   });
 
-  it("aucun texte brut du message ne sort dans l'erreur", () => {
+  it("no raw text of the message leaves in the error", () => {
     const error = map(failure(403, `Resource not accessible by integration ${CANARY}`));
     const dump = JSON.stringify([error.message, error.denial, { ...error }, error.cause]);
     expect(error.denial).toBe("resource_not_accessible");

@@ -1,7 +1,7 @@
 import { type DependencyGraph, dependenciesOf } from "./dependency-graph.ts";
 import type { Ticket } from "./ticket.ts";
 
-/** Toutes les dépendances `blocks` pointent vers un ticket `done` (cible absente : faux). */
+/** All `blocks` dependencies point to a `done` ticket (missing target: false). */
 export const areDependenciesSatisfied = (
   ticket: Ticket,
   graph: DependencyGraph,

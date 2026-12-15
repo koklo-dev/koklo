@@ -1,6 +1,6 @@
 import type { EntityData } from "./codecs.ts";
 
-/** Égalité de valeurs JSON, indépendante de l'ordre des clés. */
+/** Equality of JSON values, independent of key order. */
 export function sameJson(a: unknown, b: unknown): boolean {
   return stable(a) === stable(b);
 }
@@ -21,9 +21,9 @@ export type MergeResult =
   | { readonly ok: false; readonly fields: readonly string[] };
 
 /**
- * Fusion à trois voies, champ par champ (premier niveau). `null` = élément absent (supprimé ou jamais créé).
- * Un champ changé d'un seul côté prend la valeur de ce côté ; changé des deux côtés vers des valeurs différentes,
- * c'est un conflit. Une suppression d'un côté face à une modification de l'autre est un conflit sur `*`.
+ * Three-way merge, field by field (first level). `null` = absent item (deleted or never created).
+ * A field changed on one side only takes that side's value; changed on both sides to different values,
+ * it is a conflict. A deletion on one side against a change on the other is a conflict on `*`.
  */
 export function merge3(
   base: EntityData | null,

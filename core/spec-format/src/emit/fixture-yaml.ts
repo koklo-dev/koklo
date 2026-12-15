@@ -2,7 +2,7 @@ import { stringify } from "yaml";
 import { type Fixture, FixtureSchema } from "../entities/index.ts";
 import { toPointer } from "../parse/zod-issues.ts";
 
-/** Erreur typée : `path` est le pointeur JSON de la valeur refusée. */
+/** Typed error: `path` is the JSON pointer of the refused value. */
 export class EmitFixtureError extends Error {
   readonly path: string;
 
@@ -14,8 +14,8 @@ export class EmitFixtureError extends Error {
 }
 
 /**
- * Jeu d'exemple -> YAML canonique (`data/fixtures/FX-<slug>.yaml`) : clés dans un ordre FIXE. Pure ; ne lève que
- * `EmitFixtureError` (e-mail hors domaine réservé, plus de 200 lignes...).
+ * Example set -> canonical YAML (`data/fixtures/FX-<slug>.yaml`): keys in a FIXED order. Pure; only throws
+ * `EmitFixtureError` (email outside a reserved domain, more than 200 rows...).
  */
 export function emitFixtureYaml(fixture: Fixture): string {
   const checked = FixtureSchema.safeParse(fixture);

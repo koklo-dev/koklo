@@ -1,7 +1,7 @@
 import { sharedVitestConfig } from "@koklo/config/vitest";
 import { defineConfig, mergeConfig } from "vitest/config";
 
-/** CDC §19.2 : 90 % des branches pour packages/domain (lignes inchangées à 80 %). */
+/** CDC §19.2: 90% of branches for packages/domain (lines unchanged at 80%). */
 export const domainCoverageThresholds = { lines: 80, branches: 90 } as const;
 
 export default mergeConfig(

@@ -13,29 +13,29 @@ import { HeadMovedError, PermanentGitError, type SpecGit, TransientGitError } fr
 
 const BOT = { name: "Koklo", email: "bot@koklo.dev" };
 
-/** Classe une erreur du fournisseur : passagère (nouvel essai) ou durable (synchronisation bloquée). */
+/** Classifies a provider error: transient (retry) or lasting (synchronization blocked). */
 function classify(error: unknown): never {
   if (error instanceof GitConflictError && error.reason === "stale-sha") throw new HeadMovedError();
   if (error instanceof GitRateLimitedError || error instanceof GitProviderUnavailableError) {
     throw new TransientGitError(error.message, { cause: error });
   }
   if (error instanceof GitAuthExpiredError) {
-    throw new PermanentGitError("L'accès de l'application GitHub a expiré ou a été retiré.", {
+    throw new PermanentGitError("The GitHub App access expired or was revoked.", {
       cause: error,
     });
   }
   if (error instanceof GitNotFoundError) {
-    throw new PermanentGitError("Dépôt ou branche introuvable sur GitHub.", { cause: error });
+    throw new PermanentGitError("Repository or branch not found on GitHub.", { cause: error });
   }
   if (error instanceof GitConflictError) {
-    throw new PermanentGitError(`GitHub refuse l'écriture : ${error.message}`, { cause: error });
+    throw new PermanentGitError(`GitHub refuses the write: ${error.message}`, { cause: error });
   }
   throw new TransientGitError(error instanceof Error ? error.message : String(error), {
     cause: error,
   });
 }
 
-/** Le port de synchronisation branché sur l'application GitHub (jeton d'installation, gardé jusqu'à son expiration). */
+/** The synchronization port wired to the GitHub App (installation token, kept until it expires). */
 export function githubSpecGit(options: {
   provider: GitProvider;
   installation: GitInstallation;

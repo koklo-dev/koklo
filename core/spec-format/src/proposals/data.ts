@@ -5,10 +5,10 @@ import { PATTERNS } from "../entities/ids.ts";
 import { safeText } from "./ai-text-policy.ts";
 
 /**
- * Types `table`, `relations`, `fixtures` du livrable Données (TK-107, B387) : les noms des champs suivent ceux des opérations
- * `table.create`, `table.update` et `fixture.create` (anglais) ; le vocabulaire des types de champ et des cardinalités est
- * celui, fermé, du format v2. L'identifiant `T-<slug>` n'est jamais fourni : le serveur le pose d'après le nom. La zone est
- * celle de la proposition, pas du contenu.
+ * Types `table`, `relations`, `fixtures` of the Data deliverable (TK-107, B387): the field names follow those of the operations
+ * `table.create`, `table.update` and `fixture.create` (English); the vocabulary of field types and cardinalities is
+ * the closed one of the v2 format. The identifier `T-<slug>` is never given: the server sets it from the name. The zone is
+ * the proposal's, not the content's.
  */
 const oneLine = (max: number) => safeText({ min: 1, max });
 const sourceLink = z
@@ -42,7 +42,7 @@ export const tableProposalSchema = z
   })
   .strict();
 
-/** Relations du modèle : une proposition par lancement, chaque entrée devient une relation de la table `from`. */
+/** Relations of the model: one proposal per run, each entry becomes a relation of the `from` table. */
 export const relationsProposalSchema = z
   .object({
     relations: z

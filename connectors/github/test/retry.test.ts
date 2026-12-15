@@ -16,8 +16,8 @@ const attempt = (counter: { n: number }, ok: object) => () => {
   return counter.n === 1 ? { status: 502, body: { message: "bad gateway" } } : { body: ok };
 };
 
-describe("retry : lectures idempotentes seulement", () => {
-  it("un GET en 502 est rejoué puis réussit", async () => {
+describe("retry: idempotent reads only", () => {
+  it("a GET failing with 502 is replayed then succeeds", async () => {
     const counter = { n: 0 };
     const mock = createMockGitHub({
       [READ]: attempt(counter, file),
@@ -35,7 +35,7 @@ describe("retry : lectures idempotentes seulement", () => {
     expect(mock.count(READ)).toBe(2);
   });
 
-  it("un GET en 502 sans retry (retries: 0) : une seule requête, GitProviderUnavailableError", async () => {
+  it("a GET failing with 502 without retry (retries: 0): a single request, GitProviderUnavailableError", async () => {
     const mock = createMockGitHub({ [READ]: { status: 502, body: {} } });
     const error = await caught(
       providerOn(mock).readFile({
@@ -50,7 +50,7 @@ describe("retry : lectures idempotentes seulement", () => {
   });
 });
 
-describe("aucun retry automatique des écritures non idempotentes", () => {
+describe("no automatic retry of non-idempotent writes", () => {
   const options = { retries: 3, retryBaseDelayMs: 1 } as const;
   const auth = installationAuth();
   const failing = (key: string, extra: Record<string, never> = {}) =>
@@ -104,7 +104,7 @@ describe("aucun retry automatique des écritures non idempotentes", () => {
     expect(mock.count("POST /repos/acme/demo/check-runs")).toBe(1);
   });
 
-  it("une erreur réseau sur une écriture n'est pas rejouée", async () => {
+  it("a network error on a write is not replayed", async () => {
     const mock = createMockGitHub({
       "POST /repos/acme/demo/check-runs": new TypeError("fetch failed"),
     });

@@ -1,9 +1,9 @@
 /**
- * Point d'entrée MANUEL (incident 33) : la suite de conformité commune contre GitHub réel.
- * Lancé uniquement par `pnpm --filter @koklo/github test:real` (config `vitest.real.config.ts`,
- * garde `scripts/run-real.ts`) ; jamais collecté par la CI (suffixe `.real.ts`).
- * Les dépôts créés portent le préfixe `koklo-sandbox-` + horodatage et sont supprimés en fin
- * d'exécution (best-effort : sinon, suppression manuelle par ce préfixe).
+ * MANUAL entry point (incident 33): the common conformance suite against real GitHub.
+ * Run only by `pnpm --filter @koklo/github test:real` (config `vitest.real.config.ts`,
+ * guard `scripts/run-real.ts`); never collected by CI (`.real.ts` suffix).
+ * The created repositories carry the prefix `koklo-sandbox-` + timestamp and are deleted at the end
+ * of the run (best effort: otherwise, manual deletion by this prefix).
  */
 import { readFileSync } from "node:fs";
 import { afterAll } from "vitest";
@@ -44,7 +44,7 @@ runGitProviderConformance("GitHub réel (bac à sable)", async () => ({
     token: env("KOKLO_GH_USER_TOKEN"),
     expiresAt: env("KOKLO_GH_USER_TOKEN_EXPIRES_AT"),
   },
-  // GitHub calcule `mergeable` en asynchrone ; les déploiements exigent un workflow ; modèles : dépôt marqué is_template.
+  // GitHub computes `mergeable` asynchronously; deployments require a workflow; templates: repository marked is_template.
   capabilities: { deployments: false, mergeableComputed: false, templates: false },
   uniqueName: (name) => {
     const full = `${prefix}-${stamp}-${name}-${++counter}`;

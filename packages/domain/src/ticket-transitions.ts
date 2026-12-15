@@ -2,7 +2,7 @@ import { InvalidTicketStatusError, InvalidTicketTransitionError } from "./errors
 import { type Ticket, withTicketChanges } from "./ticket.ts";
 import { isTicketStatus, type TicketStatus } from "./ticket-status.ts";
 
-/** Table H1 : done et cancelled sont terminaux ; blocked ne reprend jamais en in_progress. */
+/** Table H1: done and cancelled are terminal; blocked never goes back to in_progress. */
 const TRANSITIONS: Readonly<Record<TicketStatus, readonly TicketStatus[]>> = {
   backlog: ["todo", "cancelled"],
   todo: ["in_progress", "backlog", "blocked", "cancelled"],

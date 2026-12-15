@@ -2,11 +2,11 @@ import type { AiMonthConsumption } from "@koklo/domain";
 
 export type AiCapState = "ok" | "warning" | "suspended";
 
-/** Seuil d'alerte : 80 % du plafond (4/5, en entiers pour éviter les flottants). */
+/** Alert threshold: 80% of the cap (4/5, in integers to avoid floats). */
 const WARN_NUM = 4;
 const WARN_DEN = 5;
 
-/** `cap` absent = pas de plafond (A1) ; au plafond exactement, les appels sont suspendus. */
+/** Absent `cap` = no cap (A1); exactly at the cap, calls are suspended. */
 export const capStateOf = (
   consumption: AiMonthConsumption,
   cap: number | undefined,

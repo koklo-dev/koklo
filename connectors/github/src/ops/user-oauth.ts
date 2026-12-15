@@ -26,9 +26,9 @@ type ApiInstallation = { id: number | string; account?: unknown };
 type ApiAccount = { login?: unknown; type?: unknown };
 
 /**
- * Échange le `code` du retour d'autorisation contre un jeton utilisateur (flux web de l'App).
- * GitHub répond 200 même quand le code est refusé : l'erreur est dans le corps. Jamais rejoué
- * (le code est à usage unique) ; ni le code ni le secret client ne sortent dans une erreur.
+ * Exchanges the `code` of the authorization return for a user token (the App's web flow).
+ * GitHub answers 200 even when the code is refused: the error is in the body. Never replayed
+ * (the code is single use); neither the code nor the client secret leaves in an error.
  */
 export function exchangeUserCode(
   gw: Gateway,
@@ -56,7 +56,7 @@ export function exchangeUserCode(
 }
 
 function fromGrant(data: TokenResponse, status: number, now: number): GitUserCredentials {
-  // Seul le code public de la liste blanche est gardé : ni `error_description`, ni le corps.
+  // Only the public code of the allowlist is kept: neither `error_description` nor the body.
   const diagnostic = { operation: EXCHANGE, status, oauthError: oauthErrorCodeOf(data.error) };
   if (data.error === "bad_verification_code") throw new InvalidUserCodeError(diagnostic);
   if (data.error !== undefined || typeof data.access_token !== "string") {
@@ -65,7 +65,7 @@ function fromGrant(data: TokenResponse, status: number, now: number): GitUserCre
   const at = (seconds: number) => new Date(now + seconds * 1000).toISOString();
   return {
     token: data.access_token,
-    // Un jeton sans expiration ne vient que d'une App qui ne l'a pas activée : on le traite comme valable 8 h.
+    // A token without expiry only comes from an App that did not enable it: treat it as valid for 8 h.
     expiresAt: at(data.expires_in ?? DEFAULT_TOKEN_TTL_SECONDS),
     ...(data.refresh_token === undefined ? {} : { refreshToken: data.refresh_token }),
     ...(data.refresh_token_expires_in === undefined
@@ -74,7 +74,7 @@ function fromGrant(data: TokenResponse, status: number, now: number): GitUserCre
   };
 }
 
-/** Installations de l'App visibles du jeton utilisateur ; celles sans compte lisible sont ignorées. */
+/** Installations of the App visible to the user token; those without a readable account are ignored. */
 export function listUserInstallations(
   gw: Gateway,
   request: Request<"listUserInstallations">,

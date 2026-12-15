@@ -29,8 +29,8 @@ const failingStream = (afterChunks: number): LlmProvider => ({
   },
 });
 
-describe("TK-95 B · flux de texte", () => {
-  it("rend les morceaux puis l'événement final au fournisseur servi, et compte à la fin", async () => {
+describe("TK-95 B · text stream", () => {
+  it("returns the chunks then the final event to the served provider, and counts at the end", async () => {
     const { router, meter } = bench({ providers: { anthropic: FakeLlm.replying("a".repeat(40)) } });
     const events = await drain(router.stream(REQUEST()));
     expect(events.filter((e) => e.type === "text")).toHaveLength(3);
@@ -43,7 +43,7 @@ describe("TK-95 B · flux de texte", () => {
     expect(meter.entries[0]?.provider).toBe("anthropic");
   });
 
-  it("rien n'est compté tant que le flux n'est pas terminé", async () => {
+  it("nothing is counted until the stream is finished", async () => {
     const { router, meter } = bench({ providers: { anthropic: FakeLlm.replying("a".repeat(40)) } });
     const iterator = router.stream(REQUEST())[Symbol.asyncIterator]();
     await iterator.next();
@@ -52,7 +52,7 @@ describe("TK-95 B · flux de texte", () => {
     expect(meter.entries).toEqual([]);
   });
 
-  it("échec avant tout morceau : un seul essai chez le secours, journalisé", async () => {
+  it("failure before any chunk: a single attempt at the backup, logged", async () => {
     const { router, events, meter } = bench({ providers: { anthropic: failingStream(0) } });
     const out = await drain(router.stream(REQUEST()));
     expect(out.at(-1)).toMatchObject({ type: "end", provider: "openai" });
@@ -60,7 +60,7 @@ describe("TK-95 B · flux de texte", () => {
     expect(meter.entries.map((e) => e.provider)).toEqual(["openai"]);
   });
 
-  it("échec après un morceau déjà rendu : pas de bascule, l'erreur est rendue", async () => {
+  it("failure after a chunk already returned: no fallback, the error is returned", async () => {
     const openai = FakeLlm.replying("x");
     const { router, events } = bench({ providers: { anthropic: failingStream(1), openai } });
     expect(await rejection(drain(router.stream(REQUEST())))).toBeInstanceOf(LlmAuthError);
@@ -68,14 +68,14 @@ describe("TK-95 B · flux de texte", () => {
     expect(events.events).toEqual([]);
   });
 
-  it("sortie JSON refusée en flux, rien n'est compté", async () => {
+  it("JSON output refused in a stream, nothing is counted", async () => {
     const { router, meter } = bench();
     const request = REQUEST({ output: { kind: "json", schema: { type: "object" } } });
     expect(await rejection(drain(router.stream(request)))).toBeInstanceOf(InvalidLlmRequestError);
     expect(meter.entries).toEqual([]);
   });
 
-  it("un flux sans événement final ne compte rien", async () => {
+  it("a stream without a final event counts nothing", async () => {
     const silent: LlmProvider = {
       ...failingStream(0),
       stream: async function* () {

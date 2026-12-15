@@ -11,7 +11,7 @@ const HEADING = /^##\s+(.*?)\s*$/;
 
 type Sections = { bodies: Map<string, string[]>; problems: string[] };
 
-/** Ouvre la section d'un titre `## …` : un titre inconnu ou répété est signalé et son corps écarté. */
+/** Opens the section of a `## …` title: an unknown or repeated title is reported and its body dropped. */
 function openSection(title: string, { bodies, problems }: Sections): string[] {
   const key = SUMMARY_SECTIONS.find((section) => section.title === title)?.key;
   const body: string[] = [];
@@ -38,7 +38,7 @@ function readSections(content: string): Sections {
   return sections;
 }
 
-/** Résumé client `security/summary.md` : les sept sections aux titres fixes. Ne lève jamais. */
+/** Client summary `security/summary.md`: the seven sections with fixed titles. Never throws. */
 export function parseSummaryMarkdown(path: string, content: string): EntityParse<SecuritySummary> {
   const big = tooLarge(path, content);
   if (big) return { ok: false, issues: [big] };

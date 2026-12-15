@@ -45,15 +45,15 @@ const sources = (dir: string): string[] =>
       })
     : [];
 
-describe("CA1 identité et dépendances de @koklo/github", () => {
+describe("CA1 identity and dependencies of @koklo/github", () => {
   const pkg = json(resolve(pkgDir, "package.json"));
 
-  it("est privé, ESM, et expose . et ./testing", () => {
+  it("is private, ESM, and exposes . and ./testing", () => {
     expect(pkg).toMatchObject({ name: "@koklo/github", private: true, type: "module" });
     expect(Object.keys(pkg.exports).sort()).toEqual([".", "./testing"]);
   });
 
-  it("dépend du seul domaine en production et des 7 paquets Octokit épinglés exactement", () => {
+  it("depends only on the domain in production and on the 7 Octokit packages pinned exactly", () => {
     const deps = pkg.dependencies;
     expect(Object.keys(deps).sort()).toEqual(["@koklo/domain", ...OCTOKIT_PACKAGES].sort());
     expect(deps["@koklo/domain"]).toBe("workspace:*");
@@ -71,7 +71,7 @@ describe("CA1 identité et dépendances de @koklo/github", () => {
     }
   });
 
-  it("les seules dépendances de workspace sont domain et config", () => {
+  it("the only workspace dependencies are domain and config", () => {
     const all = { ...pkg.dependencies, ...pkg.devDependencies, ...pkg.peerDependencies } as Record<
       string,
       string
@@ -80,11 +80,11 @@ describe("CA1 identité et dépendances de @koklo/github", () => {
     expect(internal.sort()).toEqual(["@koklo/config", "@koklo/domain"]);
   });
 
-  it("porte le tag turbo github", () => {
+  it("carries the github turbo tag", () => {
     expect(json(resolve(pkgDir, "turbo.json")).tags).toEqual(["github"]);
   });
 
-  it("le tag github de la racine n'autorise ni delivery, ni api, ni worker, ni db", () => {
+  it("the root's github tag allows neither delivery, nor api, nor worker, nor db", () => {
     const rules =
       json(resolve(repoRoot, "turbo.json")).boundaries.tags.github?.dependencies.allow ?? [];
     expect(rules).toEqual(expect.arrayContaining(["domain", "config"]));
@@ -93,7 +93,7 @@ describe("CA1 identité et dépendances de @koklo/github", () => {
     }
   });
 
-  it("les sources de production n'importent que domain et Octokit", () => {
+  it("the production sources only import domain and Octokit", () => {
     const files = sources(resolve(pkgDir, "src"));
     expect(files.length).toBeGreaterThan(0);
     for (const file of files) {
@@ -104,8 +104,8 @@ describe("CA1 identité et dépendances de @koklo/github", () => {
   });
 });
 
-describe("frontière : domain ne connaît pas github, Octokit reste dans connectors/github", () => {
-  it("aucun autre paquet ne dépend d'Octokit ni ne le déclare", () => {
+describe("boundary: domain does not know github, Octokit stays in connectors/github", () => {
+  it("no other package depends on Octokit or declares it", () => {
     for (const dir of workspacePackages().filter((d) => d !== pkgDir)) {
       const manifest = readFileSync(resolve(dir, "package.json"), "utf8");
       expect(manifest, dir).not.toMatch(/octokit/i);
@@ -113,7 +113,7 @@ describe("frontière : domain ne connaît pas github, Octokit reste dans connect
     expect(readFileSync(resolve(repoRoot, "package.json"), "utf8")).not.toMatch(/octokit/i);
   });
 
-  it("aucun fichier source hors connectors/github n'importe Octokit", () => {
+  it("no source file outside connectors/github imports Octokit", () => {
     for (const dir of workspacePackages().filter((d) => d !== pkgDir)) {
       for (const file of sources(dir)) {
         if (file.endsWith("git-provider-boundary.test.ts")) continue;
@@ -122,7 +122,7 @@ describe("frontière : domain ne connaît pas github, Octokit reste dans connect
     }
   });
 
-  it("domain ne dépend pas de @koklo/github", () => {
+  it("domain does not depend on @koklo/github", () => {
     const manifest = json(resolve(repoRoot, "packages/domain/package.json"));
     const all = { ...manifest.dependencies, ...manifest.devDependencies };
     expect(Object.keys(all)).not.toContain("@koklo/github");
@@ -132,7 +132,7 @@ describe("frontière : domain ne connaît pas github, Octokit reste dans connect
     expect(allowed).not.toContain("github");
   });
 
-  it("le port reste dans domain (git-provider.ts) sans dépendre de github", () => {
+  it("the port stays in domain (git-provider.ts) without depending on github", () => {
     for (const file of sources(resolve(repoRoot, "packages/domain/src"))) {
       expect(readFileSync(file, "utf8"), file).not.toMatch(/@koklo\/github/);
     }

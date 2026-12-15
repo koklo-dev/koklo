@@ -1,4 +1,4 @@
-/** Usages d'IA du produit : liste fermée ; un appelant donne un usage, jamais un fournisseur (TK-95). */
+/** AI uses of the product: closed list; a caller gives a use, never a provider (TK-95). */
 export const AI_USAGES = [
   "idea_space",
   "spec_deliverables",
@@ -8,6 +8,6 @@ export const AI_USAGES = [
 
 export type AiUsage = (typeof AI_USAGES)[number];
 
-/** Casse exacte, sans passer par le prototype. */
+/** Exact case, without going through the prototype. */
 export const isAiUsage = (value: unknown): value is AiUsage =>
   (AI_USAGES as readonly unknown[]).includes(value);

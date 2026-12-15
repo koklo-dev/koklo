@@ -2,28 +2,28 @@ import type { GitUserCredentials } from "@koklo/domain";
 import { type EncryptedSecret, type TokenCipher, TokenDecryptionError } from "./token-cipher.ts";
 
 /**
- * Forme stockée des jetons utilisateur du fournisseur (ADR 0009) : seule la part secrète est
- * chiffrée, les échéances restent lisibles en base. Partagée par l'API (qui les écrit) et le worker
- * (qui les lit pour créer un dépôt sur un compte personnel). Pure : aucune base, aucun journal.
+ * Stored form of the provider's user tokens (ADR 0009): only the secret part is
+ * encrypted, the expiry dates stay readable in the database. Shared by the API (which writes them) and the worker
+ * (which reads them to create a repository on a personal account). Pure: no database, no log.
  */
 type SecretPart = { token: string; refreshToken?: string };
 
-/** Les données associées lient le chiffré à son utilisateur et à son installation. */
+/** The associated data bind the ciphertext to its user and its installation. */
 export const credentialsAadOf = (userId: string, installationId: string): string =>
   `${userId}:${installationId}`;
 
-/** Le clair a passé l'authentification GCM : s'il n'a pas la forme écrite, c'est une corruption. Aucune citation du contenu. */
+/** The plaintext passed GCM authentication: if it does not have the written shape, it is corruption. No quote of the content. */
 function parseSecretPart(plaintext: string): SecretPart {
   try {
     const part = JSON.parse(plaintext) as Partial<SecretPart> | null;
     if (typeof part?.token === "string") return part as SecretPart;
   } catch {
-    // SyntaxError écartée : son message cite le début du clair.
+    // SyntaxError dropped: its message quotes the start of the plaintext.
   }
   throw new TokenDecryptionError();
 }
 
-/** Ligne `provider_user_credentials` telle que lue en base. */
+/** `provider_user_credentials` row as read from the database. */
 export interface StoredCredentialRow {
   ciphertext: Uint8Array<ArrayBuffer>;
   nonce: Uint8Array<ArrayBuffer>;
@@ -32,7 +32,7 @@ export interface StoredCredentialRow {
   refreshExpiresAt: Date | null;
 }
 
-/** Déchiffre une ligne ; un enregistrement illisible lève `TokenDecryptionError` (jamais « absent »). */
+/** Decrypts a row; an unreadable record throws `TokenDecryptionError` (never "absent"). */
 export function openUserCredentials(
   cipher: TokenCipher,
   userId: string,
@@ -57,7 +57,7 @@ export function openUserCredentials(
   };
 }
 
-/** Colonnes à écrire pour des identifiants : chiffré, nonce, version de clé et échéances. */
+/** Columns to write for credentials: ciphertext, nonce, key version and expiry dates. */
 export function sealUserCredentials(
   cipher: TokenCipher,
   userId: string,

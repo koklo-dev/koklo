@@ -37,13 +37,13 @@ export interface AiProviderRouterDeps {
   readonly meter: AiUsageMeter;
   readonly catalog: QualifiedModelCatalog;
   readonly events: AiEventSink;
-  /** Vie des clés (dernier usage, rejet) ; facultatif. */
+  /** Life of the keys (last use, rejection); optional. */
   readonly keys?: AiKeyHooks;
-  /** Fabrique de l'adaptateur d'un fournisseur (le moteur ne connaît aucun SDK). */
+  /** Factory of a provider's adapter (the engine knows no SDK). */
   readonly providerFor: (id: LlmProviderId) => LlmProvider;
 }
 
-/** Cible résolue : fournisseur, modèle, et les éléments de la clé nécessaires à l'appel. */
+/** Resolved target: provider, model, and the parts of the key needed for the call. */
 interface Attempt {
   readonly provider: LlmProviderId;
   readonly model: string;
@@ -58,11 +58,11 @@ interface Prepared {
   readonly main: Attempt;
 }
 
-/** L'utilisateur de l'appel, seulement s'il est connu (jamais de propriété indéfinie). */
+/** The user of the call, only if known (never an undefined property). */
 const userOf = (request: AiRequest): { userId?: string } =>
   request.userId === undefined ? {} : { userId: request.userId };
 
-/** Les champs absents ne sont pas transmis (jamais de propriété indéfinie). */
+/** Absent fields are not passed on (never an undefined property). */
 const llmRequestOf = (request: AiRequest, attempt: Attempt): LlmRequest => ({
   model: attempt.model,
   credential: attempt.credential,
@@ -76,8 +76,8 @@ const llmRequestOf = (request: AiRequest, attempt: Attempt): LlmRequest => ({
 });
 
 /**
- * Moteur `AiProvider` : résout l'usage en fournisseur + modèle, refuse au plafond avant tout appel,
- * bascule une fois sur le secours, compte les jetons et le coût réels. Pur : tout passe par des ports.
+ * `AiProvider` engine: resolves the use into provider + model, refuses at the cap before any call,
+ * falls back once to the backup, counts the real tokens and cost. Pure: everything goes through ports.
  */
 export class AiProviderRouter implements AiProvider {
   readonly #deps: AiProviderRouterDeps;
@@ -86,7 +86,7 @@ export class AiProviderRouter implements AiProvider {
     this.#deps = deps;
   }
 
-  /** État du plafond mensuel (`ok`, `warning`, `suspended`) ; TK-98 l'affichera. */
+  /** State of the monthly cap (`ok`, `warning`, `suspended`); TK-98 will display it. */
   async capState(organizationId: string): Promise<AiCapState> {
     const routing = await this.#deps.routing.load(organizationId);
     return capStateOf(await this.#deps.meter.month(organizationId), routing.monthlyCapMicroUsd);
@@ -136,7 +136,7 @@ export class AiProviderRouter implements AiProvider {
     }
   }
 
-  /** Réglages, plafond (refus avant tout réseau), puis première cible dont la clé se résout. */
+  /** Settings, cap (refusal before any network), then the first target whose key resolves. */
   async #prepare(request: AiRequest): Promise<Prepared> {
     const { organizationId, usage, euOnly } = request;
     const routing = await this.#deps.routing.load(organizationId);
@@ -173,7 +173,7 @@ export class AiProviderRouter implements AiProvider {
     };
   }
 
-  /** Cible de secours si l'erreur le justifie ; journalise la bascule. Jamais sur annulation. */
+  /** Backup target if the error justifies it; logs the fallback. Never on cancellation. */
   async #fallbackAfter(
     request: AiRequest,
     plan: PlanInput,
@@ -230,7 +230,7 @@ export class AiProviderRouter implements AiProvider {
     }
   }
 
-  /** Seul un 401 explicite rejette la clé ; un 403 ou un statut absent n'y touche pas. */
+  /** Only an explicit 401 rejects the key; a 403 or a missing status does not touch it. */
   async #reject(request: AiRequest, attempt: Attempt, error: unknown): Promise<void> {
     if (!(error instanceof LlmAuthError) || error.status !== 401) {
       return;
@@ -245,16 +245,16 @@ export class AiProviderRouter implements AiProvider {
     );
   }
 
-  /** Meilleur effort : la panne d'un signalement ne change ni la réponse ni l'erreur. */
+  /** Best effort: the failure of a report changes neither the response nor the error. */
   async #hook(call: () => Promise<void> | undefined): Promise<void> {
     try {
       await call();
     } catch {
-      // Journalisé par l'appelant s'il le souhaite ; jamais remonté.
+      // Logged by the caller if it wishes; never propagated.
     }
   }
 
-  /** Coût réel au tarif du modèle servi ; la panne du compteur est rendue (le plafond reste fiable). */
+  /** Real cost at the served model's price; the counter's failure is returned (the cap stays reliable). */
   async #count(
     request: AiRequest,
     attempt: Attempt,
@@ -277,7 +277,7 @@ export class AiProviderRouter implements AiProvider {
     await this.#hook(() => this.#deps.keys?.used({ organizationId, provider: attempt.provider }));
   }
 
-  /** Alerte à 80 % : une fois par mois (marqueur atomique), au mieux (n'échoue jamais l'appel). */
+  /** Alert at 80%: once a month (atomic marker), best effort (never fails the call). */
   async #warn(request: AiRequest, alreadyWarned: boolean): Promise<void> {
     const { organizationId } = request;
     try {
@@ -285,7 +285,7 @@ export class AiProviderRouter implements AiProvider {
         await this.#emit({ type: "ai.cap_warning", organizationId, ...userOf(request) });
       }
     } catch {
-      // Le marqueur n'est pas posé : l'alerte sera retentée à l'appel suivant.
+      // The marker is not set: the alert will be tried again on the next call.
     }
   }
 
@@ -293,7 +293,7 @@ export class AiProviderRouter implements AiProvider {
     try {
       await this.#deps.events.emit(event);
     } catch {
-      // Un journal en panne ne bloque ni la bascule ni l'appel.
+      // A failing log blocks neither the fallback nor the call.
     }
   }
 }

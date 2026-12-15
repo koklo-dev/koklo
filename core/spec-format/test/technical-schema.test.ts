@@ -8,7 +8,7 @@ import {
   stackLayerOf,
 } from "../src/index.ts";
 
-/** TK-115 lot A (fiche §3, cas 1) : formats `tech/stack`, `api/endpoints`, `nfr`, `tech/environments.yaml`. */
+/** TK-115 batch A (sheet §3, case 1): formats `tech/stack`, `api/endpoints`, `nfr`, `tech/environments.yaml`. */
 const STACK = {
   id: "ST-sms",
   couche: "externes",
@@ -49,8 +49,8 @@ const pointers = (value: unknown) => {
   return result.success ? [] : result.error.issues.map((i) => i.path.join("/"));
 };
 
-describe("identifiants du lot Technique", () => {
-  it("ST- et ENV- sont des slugs ; NFR- reste libre", () => {
+describe("identifiers of the Technical batch", () => {
+  it("ST- and ENV- are slugs; NFR- stays free", () => {
     expect(PATTERNS.stack.test("ST-sms")).toBe(true);
     expect(PATTERNS.stack.test("ST-Sms")).toBe(false);
     expect(PATTERNS.environment.test("ENV-recette")).toBe(true);
@@ -59,7 +59,7 @@ describe("identifiants du lot Technique", () => {
     expect(PATTERNS.nfr.test("NFR-perf")).toBe(true);
   });
 
-  it("zone.verbe accepte la camelCase et _ ; l'ancien E- reste lu comme endpoint", () => {
+  it("zone.verbe accepts camelCase and _; the old E- is still read as an endpoint", () => {
     for (const id of ["creneau.listAvailable", "liste_attente.list", "auth.creer", "E-auth"]) {
       expect(PATTERNS.endpoint.test(id), id).toBe(true);
     }
@@ -71,8 +71,8 @@ describe("identifiants du lot Technique", () => {
   });
 });
 
-describe("choix technique ST-", () => {
-  it("à trancher sans choix : valide, listes vides par défaut", () => {
+describe("technical choice ST-", () => {
+  it("open without a choice: valid, empty lists by default", () => {
     expect(StackSchema.parse(STACK)).toMatchObject({
       composants: [],
       criteres: [],
@@ -81,14 +81,14 @@ describe("choix technique ST-", () => {
     });
   });
 
-  it("choisi exige un choix ; à trancher n'en porte aucun", () => {
+  it("chosen requires a choice; open carries none", () => {
     expect(pointers({ ...STACK, statut: "choisi" })).toContain("choix");
     expect(pointers({ ...STACK, choix: "Brevo" })).toContain("choix");
     const chosen = { ...STACK, statut: "choisi", choix: "Next.js 15 · React 19" };
     expect(StackSchema.safeParse(chosen).success).toBe(true);
   });
 
-  it("deux options au moins, distinctes ; une valeur de critère par option", () => {
+  it("two options at least, distinct; one criterion value per option", () => {
     expect(refused(StackSchema, { ...STACK, options: ["Brevo"] })).toBe(true);
     expect(pointers({ ...STACK, options: ["Brevo", "Brevo"] })).toContain("options");
     const criteres = [{ nom: "Prix", valeurs: ["≈ 0,04 €"] }];
@@ -97,12 +97,12 @@ describe("choix technique ST-", () => {
     expect(StackSchema.safeParse({ ...STACK, criteres: ok }).success).toBe(true);
   });
 
-  it("l'option recommandée est l'une des options", () => {
+  it("the recommended option is one of the options", () => {
     expect(pointers({ ...STACK, recommande: "OVHcloud" })).toContain("recommande");
     expect(StackSchema.safeParse({ ...STACK, recommande: "Twilio" }).success).toBe(true);
   });
 
-  it("clé inconnue, couche, icône et références mal formées refusées", () => {
+  it("unknown key, malformed layer, icon and references refused", () => {
     for (const patch of [
       { pour: ["C-api"] },
       { couche: "reseau" },
@@ -115,7 +115,7 @@ describe("choix technique ST-", () => {
     }
   });
 
-  it("la couche se déduit du premier composant", () => {
+  it("the layer is deduced from the first component", () => {
     expect(stackLayerOf("app")).toBe("applications");
     expect(stackLayerOf("service")).toBe("services");
     expect(stackLayerOf("store")).toBe("donnees");
@@ -125,8 +125,8 @@ describe("choix technique ST-", () => {
   });
 });
 
-describe("opération zone.verbe", () => {
-  it("valide : champs minimaux, listes et objets vides par défaut", () => {
+describe("zone.verbe operation", () => {
+  it("valid: minimal fields, empty lists and objects by default", () => {
     expect(OperationSchema.parse(OPERATION)).toMatchObject({
       entree: {},
       sortie: {},
@@ -136,7 +136,7 @@ describe("opération zone.verbe", () => {
     });
   });
 
-  it("permission : public, interne ou PM-", () => {
+  it("permission: public, internal or PM-", () => {
     for (const permission of ["public", "interne", "PM-reservation.creer"]) {
       expect(OperationSchema.safeParse({ ...OPERATION, permission }).success, permission).toBe(
         true,
@@ -145,7 +145,7 @@ describe("opération zone.verbe", () => {
     expect(refused(OperationSchema, { ...OPERATION, permission: "admin" })).toBe(true);
   });
 
-  it("identifiant E-, type inconnu, champ d'entrée sans type et clé inconnue refusés", () => {
+  it("E- identifier, unknown type, input field without a type and unknown key refused", () => {
     for (const patch of [
       { id: "E-auth" },
       { type: "mutation" },
@@ -164,13 +164,13 @@ describe("opération zone.verbe", () => {
 });
 
 describe("exigence NFR-", () => {
-  it("valide ; liens C-, ST-, ADR-, R- seulement", () => {
+  it("valid; links C-, ST-, ADR-, R- only", () => {
     const liens = ["C-api", "ST-sms", "ADR-001", "R-003"];
     expect(NfrSchema.safeParse({ ...NFR, liens }).success).toBe(true);
     expect(refused(NfrSchema, { ...NFR, liens: ["F-001"] })).toBe(true);
   });
 
-  it("catégorie et mode de vérification fermés, clé inconnue refusée", () => {
+  it("closed category and verification mode, unknown key refused", () => {
     for (const patch of [
       { categorie: "autre" },
       { verification: { mode: "audit" } },
@@ -185,7 +185,7 @@ describe("exigence NFR-", () => {
 describe("environnements", () => {
   const file = (extra: object) => ({ environnements: [ENVIRONMENT], ...extra });
 
-  it("fichier vide ou complet valide", () => {
+  it("empty or complete file valid", () => {
     expect(EnvironmentsFileSchema.parse({})).toEqual({
       environnements: [],
       variables: [],
@@ -194,14 +194,14 @@ describe("environnements", () => {
     expect(EnvironmentsFileSchema.safeParse(file({})).success).toBe(true);
   });
 
-  it("une variable ne porte que son nom et son usage : la clé valeur est refusée", () => {
+  it("a variable only carries its name and its use: the value key is refused", () => {
     const variables = [{ nom: "AUTH_SECRET", usage: "Sessions", valeur: "x" }];
     expect(refused(EnvironmentsFileSchema, file({ variables }))).toBe(true);
     const named = [{ nom: "AUTH_SECRET", usage: "Sessions" }];
     expect(EnvironmentsFileSchema.safeParse(file({ variables: named })).success).toBe(true);
   });
 
-  it("nom de variable en majuscules, identifiants et noms uniques, vocabulaires fermés", () => {
+  it("uppercase variable name, unique identifiers and names, closed vocabularies", () => {
     const variable = { nom: "A_B", usage: "x" };
     for (const patch of [
       { variables: [{ nom: "auth_secret", usage: "x" }] },

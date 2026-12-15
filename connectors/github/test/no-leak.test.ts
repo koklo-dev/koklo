@@ -64,7 +64,7 @@ const calls: readonly Call[] = [
   ["commentPullRequest", (p) => p.commentPullRequest({ auth, pullRequest: prRef, body: "x" })],
 ];
 
-/** Toute réponse, quel que soit le chemin, échoue avec un corps qui répète le secret. */
+/** Every response, whatever the path, fails with a body that repeats the secret. */
 const failEverywhere = (status: number) => {
   const reply = {
     status,
@@ -94,8 +94,8 @@ const surfaces = (error: Error): string[] => [
 
 afterEach(() => vi.restoreAllMocks());
 
-describe("CA9 aucune fuite de secret dans les erreurs ni les journaux", () => {
-  describe.each([404, 403, 422, 500])("réponse %i dont le corps répète le secret", (status) => {
+describe("CA9 no secret leak in errors or logs", () => {
+  describe.each([404, 403, 422, 500])("response %i whose body repeats the secret", (status) => {
     it.each(calls)("%s", async (_name, run) => {
       const logged: unknown[] = [];
       const consoles = (["log", "warn", "error", "info", "debug"] as const).map((m) =>
@@ -114,7 +114,7 @@ describe("CA9 aucune fuite de secret dans les erreurs ni les journaux", () => {
     });
   });
 
-  it.each(calls)("%s : erreur réseau dont le message contient le secret", async (_name, run) => {
+  it.each(calls)("%s: network error whose message contains the secret", async (_name, run) => {
     const mock = createMockGitHub();
     mock.fetch = (async () => {
       throw new TypeError(`fetch failed for https://x.test/?access_token=${SENTINEL}-token`);
@@ -125,7 +125,7 @@ describe("CA9 aucune fuite de secret dans les erreurs ni les journaux", () => {
     expect(error.cause).toBeUndefined();
   });
 
-  it("le logger injecté ne reçoit que opération, statut et durée", async () => {
+  it("the injected logger only receives operation, status and duration", async () => {
     const logged: Array<Record<string, unknown>> = [];
     const provider = providerOn(failEverywhere(404), {
       logger: (entry) => logged.push({ ...entry }),

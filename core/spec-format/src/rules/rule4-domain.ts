@@ -76,7 +76,7 @@ const featureLink = (items: readonly string[], base: string, index: SpecIndex): 
 
 function checkResource(permission: Permission, index: SpecIndex, emit: Emit, i: number): void {
   const isTable = permission.ressource.startsWith("T-");
-  // Un nom métier (`agenda`) ne désigne ni table ni endpoint : rien à vérifier (B338 c).
+  // A business name (`agenda`) names neither a table nor an endpoint: nothing to check (B338 c).
   if (!isTable && !permission.ressource.startsWith("E-")) return;
   const known = isTable
     ? index.tables.has(permission.ressource)
@@ -115,7 +115,7 @@ function roleLinks(roles: readonly Role[], index: SpecIndex, path: string, at: C
   });
 }
 
-/** Règle 4 pour `domain/` : rôles, permissions et règles métier citent des entités existantes. */
+/** Rule 4 for `domain/`: roles, permissions and business rules cite existing entities. */
 export function checkDomainLinks(spec: ParsedSpec, index: SpecIndex, at: Collect): void {
   referencingLinks(spec, index, at);
   for (const { path, value: file } of spec.roles) {

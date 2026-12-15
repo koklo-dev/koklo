@@ -3,9 +3,9 @@ import { checkSpec, kindOf, parseSpecFiles } from "../src/index.ts";
 import { ADR_MD, archFiles, componentYaml, FLOW_YAML } from "./architecture-helpers.ts";
 import { codes } from "./helpers.ts";
 
-/** TK-111 lot A : `kindOf`, parse et indexation des trois nouveaux genres (cas 1). */
+/** TK-111 batch A: `kindOf`, parsing and indexing of the three new kinds (case 1). */
 describe("kindOf architecture", () => {
-  it("reconnaît component, archflow et adr ; le reste du dossier est ignoré", () => {
+  it("recognizes component, archflow and adr; the rest of the folder is ignored", () => {
     expect(kindOf("architecture/components/api.yaml")).toBe("component");
     expect(kindOf("architecture/components/C-api.yaml")).toBe("component");
     expect(kindOf("architecture/flows/P-inscription.yaml")).toBe("archflow");
@@ -33,7 +33,7 @@ describe("parseSpecFiles : architecture", () => {
     "architecture/adr/ADR-001-base.md": ADR_MD,
   });
 
-  it("range composants, flux techniques et décisions dans le snapshot", () => {
+  it("stores components, technical flows and decisions in the snapshot", () => {
     const { spec, issues } = parseSpecFiles(files);
     expect(issues).toEqual([]);
     expect(spec.components.map((c) => c.value.id)).toEqual(["C-api", "C-db"]);
@@ -42,14 +42,14 @@ describe("parseSpecFiles : architecture", () => {
     expect(spec.flows).toEqual([]);
   });
 
-  it("le slug seul suffit comme nom de fichier : C-api ↔ api.yaml", () => {
+  it("the slug alone is enough as a file name: C-api ↔ api.yaml", () => {
     const { issues } = parseSpecFiles(
       archFiles({ "architecture/components/api.yaml": componentYaml("C-api") }),
     );
     expect(issues).toEqual([]);
   });
 
-  it("identifiant différent du nom de fichier : STRUCT_ID_MISMATCH, entité exclue", () => {
+  it("identifier different from the file name: STRUCT_ID_MISMATCH, entity excluded", () => {
     const { spec, issues } = parseSpecFiles(
       archFiles({ "architecture/components/web.yaml": componentYaml("C-api") }),
     );
@@ -57,7 +57,7 @@ describe("parseSpecFiles : architecture", () => {
     expect(spec.components).toEqual([]);
   });
 
-  it("doublon d'identifiant (C-api.yaml et api.yaml) : STRUCT_DUPLICATE_ID", () => {
+  it("duplicate identifier (C-api.yaml and api.yaml): STRUCT_DUPLICATE_ID", () => {
     const { spec, issues } = parseSpecFiles(
       archFiles({
         "architecture/components/api.yaml": componentYaml("C-api"),
@@ -68,7 +68,7 @@ describe("parseSpecFiles : architecture", () => {
     expect(spec.components).toHaveLength(1);
   });
 
-  it("schéma violé : type hors liste signalé avec pointeur, composant exclu", () => {
+  it("schema violated: type outside the list reported with a pointer, component excluded", () => {
     const { spec, issues } = parseSpecFiles(
       archFiles({
         "architecture/components/api.yaml": componentYaml("C-api").replace("service", "lambda"),
@@ -79,7 +79,7 @@ describe("parseSpecFiles : architecture", () => {
     expect(spec.components).toEqual([]);
   });
 
-  it("un flux technique et un parcours de même P-id coexistent sans doublon", () => {
+  it("a technical flow and a journey with the same P-id coexist without a duplicate", () => {
     const withBoth = archFiles({
       "design/flows/P-inscription.yaml":
         "id: P-inscription\ntitre: Inscription\nacteur: Visiteur\ndepart: { libelle: Ouvre }\n",
@@ -90,7 +90,7 @@ describe("parseSpecFiles : architecture", () => {
     expect(parseSpecFiles(withBoth).issues).toEqual([]);
   });
 
-  it("fichiers tolérants : _zones.yaml, actors.yaml et .mmd ne produisent aucune issue", () => {
+  it("tolerant files: _zones.yaml, actors.yaml and .mmd produce no issue", () => {
     const tolerated = archFiles({
       "architecture/_zones.yaml": "zones: [{ nom: Noyau }]\n",
       "architecture/actors.yaml": "acteurs: []\n",

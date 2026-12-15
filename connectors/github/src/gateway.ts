@@ -7,7 +7,7 @@ import {
   type OctokitGitProviderOptions,
 } from "./options.ts";
 
-/** Description d'une opération du port : sert au mappage d'erreurs et au journal. */
+/** Description of a port operation: used for error mapping and for the log. */
 export type Operation = Omit<ErrorContext, "credential">;
 
 const credentialOf = (auth: GitAuth): ErrorContext["credential"] => ({
@@ -16,8 +16,8 @@ const credentialOf = (auth: GitAuth): ErrorContext["credential"] => ({
 });
 
 /**
- * Point de passage unique des appels HTTP : choisit le client, mesure, journalise (opération,
- * statut, durée, rien d'autre) et traduit toute erreur en erreur typée du port.
+ * Single passage point of HTTP calls: picks the client, measures, logs (operation,
+ * status, duration, nothing else) and translates any error into a typed port error.
  */
 export class Gateway {
   readonly now: () => Date;
@@ -37,7 +37,7 @@ export class Gateway {
     this.clientSecret = options.clientSecret;
   }
 
-  /** Appel authentifié par le jeton explicite du port. */
+  /** Call authenticated by the port's explicit token. */
   withAuth<T>(
     operation: Operation,
     auth: GitAuth,
@@ -46,7 +46,7 @@ export class Gateway {
     return this.#guard(operation, credentialOf(auth), () => call(this.#clients.forAuth(auth)));
   }
 
-  /** Appel sans jeton de port (authentification de l'application ou de l'utilisateur). */
+  /** Call without a port token (application or user authentication). */
   anonymous<T>(
     operation: Operation,
     credential: ErrorContext["credential"],

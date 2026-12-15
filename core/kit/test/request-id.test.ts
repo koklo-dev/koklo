@@ -15,7 +15,7 @@ describe("correlation ids (KO-028)", () => {
     expect(isRequestId(first)).toBe(true);
   });
 
-  it("refuse what a client could send to fill the logs", () => {
+  it("refuses what a client could send to fill the logs", () => {
     expect(isRequestId(undefined)).toBe(false);
     expect(isRequestId("7f3a")).toBe(false);
     expect(isRequestId(`${"a".repeat(31)}\n`)).toBe(false);

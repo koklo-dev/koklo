@@ -6,11 +6,11 @@ export const KOKLO_STRICT_PROFILE_ID = "koklo-strict";
 
 export interface KokloStrictProfile {
   readonly id: typeof KOKLO_STRICT_PROFILE_ID;
-  /** Kind `standard` : activé explicitement par une couche, jamais déduit (D2). */
+  /** Kind `standard`: explicitly enabled by a layer, never inferred (D2). */
   readonly profile: Profile;
-  /** Règles `strict.*` (vision §17.1 à 17.3), triées par id. */
+  /** `strict.*` rules (vision §17.1 to 17.3), sorted by id. */
   readonly rules: readonly Rule[];
-  /** Ids verrouillés (D3), tous des règles du profil, triés. */
+  /** Locked ids (D3), all rules of the profile, sorted. */
   readonly lockedRuleIds: readonly string[];
 }
 

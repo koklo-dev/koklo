@@ -9,19 +9,19 @@ import {
   parseArchLayout,
 } from "../src/index.ts";
 
-/** TK-112 lot A (B542) : `architecture/_layout.yaml`, positions des composants et des acteurs du schéma. */
+/** TK-112 batch A (B542): `architecture/_layout.yaml`, positions of the diagram's components and actors. */
 describe("architecture/_layout.yaml", () => {
-  it("chemin ; mêmes plafonds que data/_layout.yaml", () => {
+  it("path; same caps as data/_layout.yaml", () => {
     expect(ARCH_LAYOUT_PATH).toBe("architecture/_layout.yaml");
     expect(LAYOUT_MAX_ENTRIES).toBe(500);
     expect(LAYOUT_COORD_MAX).toBe(20000);
   });
 
-  it("n'est pas une entité du modèle : kindOf l'ignore", () => {
+  it("is not a model entity: kindOf ignores it", () => {
     expect(kindOf(ARCH_LAYOUT_PATH)).toBeUndefined();
   });
 
-  it("émet un YAML trié par identifiant (composants C-, acteurs RL-)", () => {
+  it("emits a YAML sorted by identifier (components C-, actors RL-)", () => {
     const text = emitArchLayoutYaml({
       "RL-client": { x: 0, y: 8 },
       "C-api": { x: 300, y: 40 },
@@ -34,7 +34,7 @@ describe("architecture/_layout.yaml", () => {
     );
   });
 
-  it("relit ce qu'il a émis ; aucune position : fichier valide", () => {
+  it("reads back what it emitted; no position: valid file", () => {
     const positions = { "C-a": { x: 1, y: 2 }, "RL-b": { x: 20000, y: 0 } };
     expect(parseArchLayout(emitArchLayoutYaml(positions))).toEqual({ ok: true, positions });
     expect(parseArchLayout(emitArchLayoutYaml({}))).toEqual({ ok: true, positions: {} });
@@ -47,18 +47,18 @@ describe("architecture/_layout.yaml", () => {
     ["identifiant de table", { "T-a": { x: 0, y: 0 } }],
     ["identifiant mal formé", { api: { x: 0, y: 0 } }],
     ["clé en trop", { "C-a": { x: 0, y: 0, z: 1 } }],
-  ])("refuse à l'émission : %s", (_label, positions) => {
+  ])("refuses on emission: %s", (_label, positions) => {
     expect(() => emitArchLayoutYaml(positions as never)).toThrow(EmitArchLayoutError);
   });
 
-  it("refuse 501 entrées, accepte 500", () => {
+  it("refuses 501 entries, accepts 500", () => {
     const many = (count: number) =>
       Object.fromEntries(Array.from({ length: count }, (_, i) => [`C-c${i}`, { x: i, y: i }]));
     expect(() => emitArchLayoutYaml(many(501))).toThrow(EmitArchLayoutError);
     expect(emitArchLayoutYaml(many(500))).toContain("C-c499");
   });
 
-  it("parseArchLayout : YAML invalide ou hors schéma : refus, sans exception", () => {
+  it("parseArchLayout: invalid or off-schema YAML: refused, without an exception", () => {
     expect(parseArchLayout("positions: [").ok).toBe(false);
     expect(parseArchLayout("positions:\n  C-a:\n    x: -3\n    y: 0\n").ok).toBe(false);
     expect(parseArchLayout("autre: 1\n").ok).toBe(false);

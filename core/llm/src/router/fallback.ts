@@ -10,9 +10,9 @@ import {
 type ErrorClass = abstract new (...args: never[]) => Error;
 
 /**
- * Les seules erreurs qui justifient une bascule : authentification, limite, quota, indisponibilité,
- * délai. Jamais l'annulation, le budget, le refus, le contexte trop long, la sortie invalide, le
- * prompt rejeté, le modèle introuvable ni une erreur non typée.
+ * The only errors that justify a fallback: authentication, limit, quota, unavailability,
+ * timeout. Never cancellation, budget, refusal, context too long, invalid output,
+ * rejected prompt, model not found or an untyped error.
  */
 const TRIGGERS: readonly (readonly [ErrorClass, AiFallbackReason])[] = [
   [LlmAuthError, "auth"],

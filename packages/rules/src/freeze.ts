@@ -1,4 +1,4 @@
-/** Copie profonde puis gel profond : la sortie n'alias jamais les entrées de l'appelant. */
+/** Deep copy then deep freeze: the output never aliases the caller's inputs. */
 export const frozenCopy = <T>(value: T): T => deepFreeze(structuredClone(value));
 
 const deepFreeze = <T>(value: T): T => {

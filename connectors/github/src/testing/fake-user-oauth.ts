@@ -17,8 +17,8 @@ const CODE_PREFIX = "fake-code-";
 export type OrgMembership = "admin" | "member" | "pending";
 
 /**
- * Flux d'autorisation du faux : le code `fake-code-<login>` (usage unique) donne un jeton lié au
- * compte `<login>`, qui ne voit que les installations injectées pour ce compte.
+ * Authorization flow of the fake: the code `fake-code-<login>` (single use) gives a token bound to the
+ * account `<login>`, which only sees the installations injected for that account.
  */
 export class FakeUserOAuth {
   readonly #now: () => Date;
@@ -37,7 +37,7 @@ export class FakeUserOAuth {
     this.#installations.set(login, [...(this.#installations.get(login) ?? []), installation]);
   }
 
-  /** Lien du compte `login` avec l'organisation `org` ; `pending` : invitation non acceptée. */
+  /** Link of the account `login` with the organization `org`; `pending`: invitation not accepted. */
   seedMembership(login: string, org: string, role: OrgMembership): void {
     this.#memberships.set(`${login.toLowerCase()}/${org.toLowerCase()}`, role);
   }

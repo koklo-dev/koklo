@@ -25,20 +25,20 @@ export interface LlmErrorDiagnostic {
 export const LLM_BUDGET_LIMITS = ["output-tokens", "timeout", "cost", "prompt-chars"] as const;
 export type LlmBudgetLimit = (typeof LLM_BUDGET_LIMITS)[number];
 
-/** Plafond de `retryAfterMs` (TK-50c) : une heure. */
+/** Cap of `retryAfterMs` (TK-50c): one hour. */
 export const LLM_MAX_RETRY_AFTER_MS = 3_600_000;
 
 const OPERATION_PATTERN = /^[a-z][a-z0-9-]{0,39}$/;
 const MIN_STATUS = 100;
 const MAX_STATUS = 599;
 
-/** Racine des erreurs du port LLM ; aucune ne porte clé, prompt, sortie ni `cause`. */
+/** Root of the LLM port errors; none carries a key, prompt, output or `cause`. */
 export class LlmProviderError extends Error {
   declare readonly operation: string;
   declare readonly provider?: LlmServingProviderId;
   declare readonly status?: number;
 
-  /** Ne reprend que des champs connus et valides ; tout autre champ passé est ignoré. */
+  /** Only keeps known and valid fields; any other given field is ignored. */
   constructor(diagnostic: LlmErrorDiagnostic, message = "Erreur du fournisseur LLM") {
     super(message);
     this.name = "LlmProviderError";

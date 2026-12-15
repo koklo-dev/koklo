@@ -14,7 +14,7 @@ const rootTurbo = JSON.parse(readFileSync(join(repoRoot, "turbo.json"), "utf8"))
 
 const workdirs: string[] = [];
 
-/** Copie la fixture hors du dépôt et lui applique les règles `boundaries` du turbo.json racine. */
+/** Copies the fixture outside the repository and applies the root turbo.json's `boundaries` rules to it. */
 function turboBoundaries(fixture: string) {
   const dir = mkdtempSync(join(tmpdir(), "koklo-boundaries-"));
   workdirs.push(dir);
@@ -35,14 +35,14 @@ afterAll(() => {
   for (const dir of workdirs) rmSync(dir, { recursive: true, force: true });
 });
 
-describe("frontières entre paquets (turbo boundaries)", () => {
-  it("accepte un workspace conforme au §16.4", () => {
+describe("boundaries between packages (turbo boundaries)", () => {
+  it("accepts a workspace that follows §16.4", () => {
     const result = turboBoundaries("valid");
     expect(result.output).not.toMatch(/error/i);
     expect(result.status).toBe(0);
   });
 
-  it("refuse que `domain` dépende de `db`", () => {
+  it("refuses that `domain` depends on `db`", () => {
     const result = turboBoundaries("domain-depends-on-db");
     expect(result.status).not.toBe(0);
     expect(result.output).toContain("@fixture/db");
@@ -77,7 +77,7 @@ describe("core, modules and connectors layout (KO-001, ADR 0004)", () => {
 });
 
 describe("imports profonds (check-deep-imports)", () => {
-  it("refuse un import profond (pkg/src/...) dans une fixture", () => {
+  it("refuses a deep import (pkg/src/...) in a fixture", () => {
     const result = spawnSync(
       process.execPath,
       [join(configDir, "src/check-deep-imports.ts"), join(fixtures, "deep-import")],
@@ -87,11 +87,11 @@ describe("imports profonds (check-deep-imports)", () => {
     expect(result.stderr).toContain('"@fixture/ui/src/button"');
   });
 
-  it("accepte un import via les exports déclarés", () => {
+  it("accepts an import through the declared exports", () => {
     expect(findDeepImports(join(fixtures, "valid"))).toEqual([]);
   });
 
-  it("refuse tout sous-chemin d'un paquet sans `exports`", () => {
+  it("refuses any subpath of a package without `exports`", () => {
     const violations = findDeepImports(join(fixtures, "deep-import"));
     expect(violations).toEqual([
       {
@@ -102,7 +102,7 @@ describe("imports profonds (check-deep-imports)", () => {
     ]);
   });
 
-  it("honore les motifs `*` des exports et ignore les dossiers sans paquet", () => {
+  it("honours the `*` patterns of exports and ignores folders without a package", () => {
     const dir = mkdtempSync(join(tmpdir(), "koklo-exports-"));
     workdirs.push(dir);
     const write = (path: string, content: string) => {
@@ -118,7 +118,7 @@ describe("imports profonds (check-deep-imports)", () => {
     expect(findDeepImports(dir).map((found) => found.specifier)).toEqual(["ui/src/a.ts"]);
   });
 
-  it("le dépôt réel ne contient aucun import profond", () => {
+  it("the real repository contains no deep import", () => {
     expect(main(repoRoot)).toBe(0);
   });
 });

@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * TK-45a : `verifyWebhookSignature` (connectors/github/src/webhook-signature.ts, exportée par index.ts).
+ * TK-45a: `verifyWebhookSignature` (connectors/github/src/webhook-signature.ts, exported by index.ts).
  *   verifyWebhookSignature(input: {
  *     secret: string | null | undefined; rawBody: Uint8Array; header: string | null | undefined;
  *   }): boolean
- * `true` seulement si `header` == `sha256=` + HMAC-SHA256 hex (casse indifférente) des octets BRUTS ;
- * sinon `false` (sans exception, sans distinguer les causes). Secret absent ou vide :
- * `WebhookSecretMissingError` levée AVANT tout calcul. Comparaison par `timingSafeEqual` sur deux
- * tampons de même longueur, jamais appelée avec des longueurs différentes.
+ * `true` only if `header` == `sha256=` + hex HMAC-SHA256 (case-insensitive) of the RAW bytes;
+ * otherwise `false` (without an exception, without telling the causes apart). Missing or empty secret:
+ * `WebhookSecretMissingError` thrown BEFORE any computation. Comparison with `timingSafeEqual` on two
+ * buffers of the same length, never called with different lengths.
  */
 const crypto = vi.hoisted(() => ({
   createHmac: vi.fn(),
@@ -23,8 +23,8 @@ vi.mock("node:crypto", async (importOriginal) => {
 
 import { verifyWebhookSignature, WebhookSecretMissingError } from "../src/index.ts";
 
-// L'aide `sign` doit utiliser le vrai HMAC : l'importer depuis "node:crypto" donnerait l'espion
-// ci-dessus et fausserait le décompte des appels de l'implémentation.
+// The `sign` helper must use the real HMAC: importing it from "node:crypto" would give the spy
+// above and would skew the count of the implementation's calls.
 const { createHmac: realCreateHmac } =
   await vi.importActual<typeof import("node:crypto")>("node:crypto");
 
@@ -43,39 +43,39 @@ beforeEach(() => {
 });
 
 describe("TK-45a signature valide", () => {
-  it("accepte sha256=<hex minuscule> du corps brut", () => {
+  it("accepts sha256=<lowercase hex> of the raw body", () => {
     expect(verify(sign(SECRET, BODY), BODY)).toBe(true);
   });
 
-  it("accepte l'hexadécimal en majuscules", () => {
+  it("accepts uppercase hexadecimal", () => {
     const header = `sha256=${sign(SECRET, BODY).slice(7).toUpperCase()}`;
     expect(verify(header, BODY)).toBe(true);
   });
 
-  it("accepte un Buffer et un Uint8Array pour le corps", () => {
+  it("accepts a Buffer and a Uint8Array for the body", () => {
     expect(verify(sign(SECRET, BODY), Buffer.from(BODY))).toBe(true);
     expect(verify(sign(SECRET, BODY), new Uint8Array(BODY))).toBe(true);
   });
 
-  it("accepte un corps vide si la signature correspond", () => {
+  it("accepts an empty body if the signature matches", () => {
     const empty = new Uint8Array(0);
     expect(verify(sign(SECRET, empty), empty)).toBe(true);
   });
 
-  it("signe les octets exacts : JSON non canonique (espaces, retours, clés non triées, non ASCII)", () => {
+  it("signs the exact bytes: non-canonical JSON (spaces, line breaks, unsorted keys, non-ASCII)", () => {
     const raw = utf8('{\n  "z": 1,\r\n  "a": "é — 日本語 \\u00e9",   "m": [1,\t2]\n}\n');
     expect(verify(sign(SECRET, raw), raw)).toBe(true);
     const reserialized = utf8(JSON.stringify(JSON.parse(new TextDecoder().decode(raw))));
     expect(verify(sign(SECRET, raw), reserialized)).toBe(false);
   });
 
-  it("accepte un corps de 4 Mio", () => {
+  it("accepts a 4 MiB body", () => {
     const big = new Uint8Array(4 * 1024 * 1024).fill(97);
     expect(verify(sign(SECRET, big), big)).toBe(true);
   });
 });
 
-describe("TK-45a signature refusée (false, jamais d'exception)", () => {
+describe("TK-45a signature refused (false, never an exception)", () => {
   const goodHex = () => sign(SECRET, BODY).slice(7);
   const rejected: ReadonlyArray<readonly [string, string | null | undefined]> = [
     ["en-tête absent (undefined)", undefined],
@@ -106,7 +106,7 @@ describe("TK-45a signature refusée (false, jamais d'exception)", () => {
     expect(verify(header, BODY)).toBe(false);
   });
 
-  it("corps modifié d'un seul octet après signature", () => {
+  it("body changed by a single byte after signing", () => {
     const header = sign(SECRET, BODY);
     for (const index of [0, 10, BODY.length - 1]) {
       const tampered = new Uint8Array(BODY);
@@ -117,23 +117,23 @@ describe("TK-45a signature refusée (false, jamais d'exception)", () => {
     expect(verify(header, BODY.subarray(0, BODY.length - 1))).toBe(false);
   });
 
-  it("secret différent d'un seul caractère", () => {
+  it("secret different by a single character", () => {
     expect(verify(sign(SECRET, BODY), BODY, `${SECRET}x`)).toBe(false);
     expect(verify(sign(SECRET, BODY), BODY, SECRET.slice(0, -1))).toBe(false);
   });
 
-  it("le corps d'une autre livraison avec la signature d'origine", () => {
+  it("the body of another delivery with the original signature", () => {
     expect(verify(sign(SECRET, BODY), utf8('{"zen":"other"}'))).toBe(false);
   });
 });
 
-describe("TK-45a secret absent ou vide : erreur typée, aucun calcul", () => {
+describe("TK-45a missing or empty secret: typed error, no computation", () => {
   it.each([
     ["chaîne vide", ""],
     ["undefined", undefined],
     ["null", null],
   ] as const)("%s", (_label, secret) => {
-    // Une « signature valide » calculée avec une clé vide ne doit JAMAIS être acceptée.
+    // A "valid signature" computed with an empty key must NEVER be accepted.
     const forged = sign("", BODY);
     crypto.createHmac.mockClear();
     expect(typeof WebhookSecretMissingError).toBe("function");
@@ -144,7 +144,7 @@ describe("TK-45a secret absent ou vide : erreur typée, aucun calcul", () => {
     expect(crypto.timingSafeEqual).not.toHaveBeenCalled();
   });
 
-  it("l'erreur est typée, nomme la variable et ne contient ni signature ni corps", () => {
+  it("the error is typed, names the variable and contains neither signature nor body", () => {
     const forged = sign("", BODY);
     let thrown: unknown;
     try {
@@ -161,7 +161,7 @@ describe("TK-45a secret absent ou vide : erreur typée, aucun calcul", () => {
     expect(error.message).not.toContain("zen");
   });
 
-  it("le secret est contrôlé avant l'en-tête : en-tête absent + secret vide lève aussi", () => {
+  it("the secret is checked before the header: missing header + empty secret throws too", () => {
     expect(typeof WebhookSecretMissingError).toBe("function");
     expect(() => verifyWebhookSignature({ secret: "", rawBody: BODY, header: undefined })).toThrow(
       WebhookSecretMissingError,
@@ -169,8 +169,8 @@ describe("TK-45a secret absent ou vide : erreur typée, aucun calcul", () => {
   });
 });
 
-describe("TK-45a comparaison en temps constant", () => {
-  it("passe par timingSafeEqual sur deux tampons de 32 octets (signature valide et fausse)", () => {
+describe("TK-45a constant-time comparison", () => {
+  it("goes through timingSafeEqual on two 32-byte buffers (valid and wrong signature)", () => {
     verify(sign(SECRET, BODY), BODY);
     verify(sign("autre", BODY), BODY);
 
@@ -181,7 +181,7 @@ describe("TK-45a comparaison en temps constant", () => {
     }
   });
 
-  it("n'appelle jamais timingSafeEqual avec des longueurs différentes (et ne lève pas)", () => {
+  it("never calls timingSafeEqual with different lengths (and does not throw)", () => {
     const headers = [
       "sha256=",
       "sha256=abcd",
@@ -197,18 +197,18 @@ describe("TK-45a comparaison en temps constant", () => {
     }
   });
 
-  it("ne repose pas sur une égalité de chaînes pour une signature de bonne forme mais fausse", () => {
+  it("does not rely on string equality for a well-formed but wrong signature", () => {
     expect(verify(`sha256=${"0".repeat(64)}`, BODY)).toBe(false);
     expect(crypto.timingSafeEqual).toHaveBeenCalledTimes(1);
   });
 
-  it("calcule un HMAC-SHA256 avec le secret et les octets bruts reçus", () => {
+  it("computes an HMAC-SHA256 with the secret and the raw received bytes", () => {
     verify(sign(SECRET, BODY), BODY);
     const algos = crypto.createHmac.mock.calls.map((call) => call[0]);
     expect(algos).toEqual(["sha256"]);
   });
 
-  it("n'accepte pas le SHA-1 : aucun HMAC sha1 n'est calculé", () => {
+  it("does not accept SHA-1: no sha1 HMAC is computed", () => {
     crypto.createHmac.mockClear();
     verify(sign(SECRET, BODY, "sha1"), BODY);
     expect(

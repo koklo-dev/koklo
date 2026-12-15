@@ -8,8 +8,8 @@ import {
 } from "../src/index.ts";
 
 /**
- * TK-114b (B616) : couverture de l'architecture, partagée par les avertissements et par la passe de couverture du worker.
- * Fonctionnalités non servies, parcours sans flux technique, tables sans propriétaire, et les compteurs couverts / total.
+ * TK-114b (B616): architecture coverage, shared by the warnings and by the worker's coverage pass.
+ * Unserved features, journeys without a technical flow, tables without an owner, and the covered / total counters.
  */
 const ids = (...values: string[]) => values.map((id) => ({ value: { id } }));
 const component = (id: string, possede: string[], sert: string[]) => ({
@@ -28,7 +28,7 @@ const INPUT: ArchitectureCoverageInput = {
 };
 
 describe("architectureCoverage", () => {
-  it("trous dans l'ordre de l'entrée et compteurs couverts / total", () => {
+  it("gaps in input order and covered / total counters", () => {
     expect(architectureCoverage(INPUT)).toEqual({
       unservedFeatures: ["F-001", "F-003"],
       missingFlows: ["P-a"],
@@ -46,7 +46,7 @@ describe("architectureCoverage", () => {
     });
   });
 
-  it("architecture vide : tout est un trou ; rien à couvrir : 0/0", () => {
+  it("empty architecture: everything is a gap; nothing to cover: 0/0", () => {
     const empty = { features: [], flows: [], tables: [], components: [], archFlows: [] };
     expect(architectureCoverage(empty).counts).toEqual({
       features: { covered: 0, total: 0 },
@@ -60,15 +60,15 @@ describe("architectureCoverage", () => {
     expect(architectureCoverage(bare).unownedTables).toEqual(["T-salle", "T-user", "T-log"]);
   });
 
-  it("un composant qui sert une fonctionnalité inconnue ne la compte pas", () => {
+  it("a component that serves an unknown feature does not count it", () => {
     const stray = { ...INPUT, components: [component("C-x", ["T-absente"], ["F-999"])] };
     expect(architectureCoverage(stray).counts.features).toEqual({ covered: 0, total: 3 });
     expect(architectureCoverage(stray).counts.tables).toEqual({ covered: 0, total: 3 });
   });
 });
 
-/** TK-114c (B633) : composant isolé = aucun lien vers ou depuis un autre composant connu ; jamais un `ext`. */
-describe("architectureCoverage, composants isolés", () => {
+/** TK-114c (B633): isolated component = no link to or from another known component; never an `ext`. */
+describe("architectureCoverage, isolated components", () => {
   const linked = (
     id: string,
     depend_de: { vers: string; mode?: string }[] = [],
@@ -79,7 +79,7 @@ describe("architectureCoverage, composants isolés", () => {
     components,
   });
 
-  it("lien sortant ou entrant : relié ; soi-même et cible inconnue : isolé ; ext exclu", () => {
+  it("outgoing or incoming link: linked; itself and unknown target: isolated; ext excluded", () => {
     const coverage = architectureCoverage(
       spec([
         linked("C-web", [{ vers: "C-api" }]),
@@ -94,7 +94,7 @@ describe("architectureCoverage, composants isolés", () => {
     expect(coverage.counts.links).toEqual({ covered: 3, total: 5 });
   });
 
-  it("composant sans depend_de (entrée réduite) : isolé", () => {
+  it("component without depend_de (reduced input): isolated", () => {
     expect(architectureCoverage(INPUT).isolatedComponents).toEqual(["C-api", "C-db"]);
   });
 });
@@ -107,12 +107,12 @@ describe("closesSyncCycle (B635)", () => {
     { id: "C-d", depend_de: [{ vers: "C-a", mode: "asynchrone" }] },
   ]);
 
-  it("un lien synchrone qui retourne à son origine ferme un cycle", () => {
+  it("a synchronous link that returns to its origin closes a cycle", () => {
     expect(closesSyncCycle(graph, "C-c", "C-a")).toBe(true);
     expect(closesSyncCycle(graph, "C-a", "C-a")).toBe(true);
   });
 
-  it("aucun chemin retour : pas de cycle ; une arête asynchrone n'en est pas une", () => {
+  it("no way back: no cycle; an asynchronous edge is not one", () => {
     expect(closesSyncCycle(graph, "C-a", "C-c")).toBe(false);
     expect(closesSyncCycle(graph, "C-a", "C-d")).toBe(false);
     expect(closesSyncCycle(graph, "C-x", "C-y")).toBe(false);
@@ -120,8 +120,8 @@ describe("closesSyncCycle (B635)", () => {
 });
 
 /**
- * TK-114d (B651, B652) : forme de Toto, 5 rôles sans application d'entrée et 22 flux qui appellent directement un service.
- * Données inventées.
+ * TK-114d (B651, B652): shape of Toto, 5 roles without an entry application and 22 flows that call a service directly.
+ * Made-up data.
  */
 const TOTO_ROLES = [
   "RL-colocataire",
@@ -159,8 +159,8 @@ const TOTO: ArchitectureCoverageInput = {
   ),
 };
 
-describe("architectureCoverage, rôles et flux directs (TK-114d)", () => {
-  it("Toto : 5 rôles sans application, 0/5, 22 flux directs", () => {
+describe("architectureCoverage, roles and direct flows (TK-114d)", () => {
+  it("Toto: 5 roles without an application, 0/5, 22 direct flows", () => {
     const coverage = architectureCoverage(TOTO);
     expect(coverage.rolesWithoutApp).toEqual(TOTO_ROLES);
     expect(coverage.counts.roles).toEqual({ covered: 0, total: 5 });
@@ -168,7 +168,7 @@ describe("architectureCoverage, rôles et flux directs (TK-114d)", () => {
     expect(coverage.directFlows[0]).toBe("P-flux-1");
   });
 
-  it("rôle dans les acteurs d'une app, ou qui échange avec une app dans un flux : couvert", () => {
+  it("role among the actors of an app, or that exchanges with an app in a flow: covered", () => {
     const [app, other, ...rest] = TOTO.components;
     const coverage = architectureCoverage({
       ...TOTO,
@@ -195,7 +195,7 @@ describe("architectureCoverage, rôles et flux directs (TK-114d)", () => {
     expect(coverage.counts.roles).toEqual({ covered: 2, total: 5 });
   });
 
-  it("acteurs d'un composant qui n'est pas une app : ignorés", () => {
+  it("actors of a component that is not an app: ignored", () => {
     const coverage = architectureCoverage({
       ...TOTO,
       components: [typed("C-courses", "service", ["RL-colocataire"])],
@@ -203,7 +203,7 @@ describe("architectureCoverage, rôles et flux directs (TK-114d)", () => {
     expect(coverage.rolesWithoutApp).toContain("RL-colocataire");
   });
 
-  it("un composant ext ou app, ou une cible inconnue, ne rend pas un flux direct", () => {
+  it("an ext or app component, or an unknown target, does not make a flow direct", () => {
     const flow = (id: string, to: string) => ({
       value: { id, messages: [{ de: "RL-visiteur", vers: to }] },
     });
@@ -220,7 +220,7 @@ describe("architectureCoverage, rôles et flux directs (TK-114d)", () => {
     expect(coverage.directFlows).toEqual(["P-d"]);
   });
 
-  it("architectureChecks : aucun nouveau code d'avertissement", () => {
+  it("architectureChecks: no new warning code", () => {
     const spec = {
       features: [],
       tables: [],

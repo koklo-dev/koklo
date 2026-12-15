@@ -25,7 +25,7 @@ const checkExpires = (expires: string | undefined, path: string, required: boole
     : rulesError("waiver.invalid-expires", `expires must be a YYYY-MM-DD date: "${expires}"`, path);
 };
 
-/** Contrôles de fond des dérogations (date obligatoire et valide, fichier valide). */
+/** Substantive checks of waivers (mandatory and valid date, valid file). */
 export const checkWaivers = (waivers: readonly RawWaiver[], prefix: string): Check => {
   for (const [index, waiver] of waivers.entries()) {
     const base = `${prefix}${index}`;
@@ -61,6 +61,6 @@ const checkOverrides = (layer: RawLayer): Check => {
   return undefined;
 };
 
-/** Contrôles de fond d'une couche déjà conforme au schéma. */
+/** Substantive checks of a layer that already follows the schema. */
 export const checkLayer = (layer: RawLayer): Check =>
   checkAdds(layer) ?? checkOverrides(layer) ?? checkWaivers(layer.waivers ?? [], "waivers.");

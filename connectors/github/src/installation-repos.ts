@@ -1,7 +1,7 @@
 import { createAppAuth } from "@octokit/auth-app";
 import { Octokit } from "@octokit/core";
 
-/** Dépôt accessible à une installation de l'application GitHub. */
+/** Repository reachable by an installation of the GitHub App. */
 export interface InstallationRepo {
   readonly owner: string;
   readonly ownerKind: "organization" | "user";
@@ -13,7 +13,7 @@ export interface InstallationRepo {
 const PER_PAGE = 100;
 const MAX_PAGES = 10;
 
-/** Les dépôts qu'une installation ouvre à l'application (1 000 au plus), avec un jeton d'installation. */
+/** The repositories an installation opens to the app (1,000 at most), with an installation token. */
 export async function listInstallationRepos(
   app: { readonly appId: string; readonly privateKey: string },
   installationId: number,

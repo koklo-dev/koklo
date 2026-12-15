@@ -9,9 +9,9 @@ import {
 import { anyOf, keysOf, link, links, oneLine, text } from "./fields.ts";
 
 /**
- * Types `stack`, `op`, `nfr`, `env` du livrable Technique (TK-115) : les noms des champs et les vocabulaires, en anglais,
- * suivent ceux des opérations `stack.*`, `op.*`, `nfr.*`, `env.*` ; `TECHNICAL_PROPOSAL_VOCABULARY` les traduit dans les
- * valeurs des fichiers. `specId` est posé par le code seul sur un élément repris.
+ * Types `stack`, `op`, `nfr`, `env` of the Technical deliverable (TK-115): the field names and the vocabularies, in English,
+ * follow those of the operations `stack.*`, `op.*`, `nfr.*`, `env.*`; `TECHNICAL_PROPOSAL_VOCABULARY` translates them into the
+ * file values. `specId` is set by the code alone on a taken-over item.
  */
 export const TECHNICAL_PROPOSAL_VOCABULARY = {
   layer: {

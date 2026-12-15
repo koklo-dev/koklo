@@ -1,6 +1,6 @@
 import type { RepoRef } from "./git-repo.ts";
 
-/** Événements auxquels le port s'abonne (vision §8.1). */
+/** Events the port subscribes to (vision §8.1). */
 export const WEBHOOK_EVENTS = Object.freeze([
   "installation",
   "push",

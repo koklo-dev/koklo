@@ -2,9 +2,9 @@ import { sharedVitestConfig } from "@koklo/config/vitest";
 import { defineConfig, mergeConfig } from "vitest/config";
 
 /**
- * Config de la CI : collecte uniquement `*.test.ts`. Les fichiers `*.real.ts` (GitHub réel,
- * manuels) ne le sont jamais ici : voir `vitest.real.config.ts`. L'outillage de test publié
- * (`src/testing/**`) est exclu de la couverture, comme dans `@koklo/db`.
+ * CI config: only collects `*.test.ts`. The `*.real.ts` files (real GitHub,
+ * manual) are never collected here: see `vitest.real.config.ts`. The published test tooling
+ * (`src/testing/**`) is excluded from coverage, as in `@koklo/db`.
  */
 export default mergeConfig(
   sharedVitestConfig,

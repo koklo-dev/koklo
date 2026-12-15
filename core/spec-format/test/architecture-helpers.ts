@@ -1,7 +1,7 @@
 import type { SpecFile } from "../src/index.ts";
 import { v2Files } from "./helpers.ts";
 
-/** Composant `C-api` valide (TK-111 lot A) ; `extra` remplace ou ajoute des clés au format YAML en ligne. */
+/** Valid `C-api` component (TK-111 batch A); `extra` replaces or adds keys in inline YAML format. */
 export const componentYaml = (id: string, extra = ""): string =>
   `id: ${id}\nnom: ${id.slice(2).toUpperCase()}\ntype: service\nzone: Noyau\nresponsabilite: Fait son travail.\n${extra}`;
 
@@ -48,7 +48,7 @@ regles: [R-003]
 decisions: [ADR-001]
 `;
 
-/** Spec v2 de test augmentée : `changes[path] = contenu` ajoute ou remplace, `null` retire. */
+/** Augmented test v2 spec: `changes[path] = content` adds or replaces, `null` removes. */
 export function archFiles(changes: Record<string, string | null> = {}): SpecFile[] {
   const byPath = new Map(v2Files().map((f) => [f.path, f.content]));
   for (const [path, content] of Object.entries(changes)) {

@@ -1,8 +1,8 @@
 /**
- * Point d'entrée de `pnpm --filter @koklo/llm test:real` : qualifie un vrai modèle sur les quatre
- * usages. Refuse de démarrer tant qu'une variable `KOKLO_LLM_REAL_*` manque (jamais « sauté = vert »).
- * Appelle le vrai fournisseur et coûte quelques centimes : jamais lancé en CI. N'imprime que le
- * verdict (ni clé, ni sortie du modèle).
+ * Entry point of `pnpm --filter @koklo/llm test:real`: qualifies a real model on the four
+ * uses. Refuses to start while a `KOKLO_LLM_REAL_*` variable is missing (never "skipped = green").
+ * Calls the real provider and costs a few cents: never run in CI. Prints only the
+ * verdict (neither key nor model output).
  */
 import { AI_USAGES, llmCredential } from "@koklo/domain";
 import { createSdkProvider, type QualificationContracts, runQualification } from "../src/index.ts";
@@ -10,7 +10,7 @@ import { missingRealEnv, realConfigOf } from "./real-env.ts";
 
 const isObject = (value: unknown): boolean => typeof value === "object" && value !== null;
 
-// Contrat minimal (un objet JSON) : le câblage des schémas Zod de chaque usage est fait par l'API.
+// Minimal contract (a JSON object): the wiring of each use's Zod schemas is done by the API.
 const CONTRACTS = Object.fromEntries(
   AI_USAGES.map((usage) => [usage, { jsonSchema: { type: "object" }, accepts: isObject }]),
 ) as unknown as QualificationContracts;

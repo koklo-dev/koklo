@@ -18,7 +18,7 @@ const messy = () =>
 describe("CA7 rapport", () => {
   const report = checkSpec(messy());
 
-  it("a la forme {ok, counts, issues[]} et chaque issue porte tous ses champs", () => {
+  it("has the shape {ok, counts, issues[]} and each issue carries all its fields", () => {
     expect(Object.keys(report).sort()).toEqual(["counts", "issues", "ok"]);
     expect(report.issues.length).toBeGreaterThanOrEqual(6);
     for (const issue of report.issues) {
@@ -32,7 +32,7 @@ describe("CA7 rapport", () => {
     }
   });
 
-  it("counts est exact, ok est faux ssi une erreur existe", () => {
+  it("counts is exact, ok is false iff an error exists", () => {
     const errors = report.issues.filter((i) => i.severity === "error").length;
     const warnings = report.issues.filter((i) => i.severity === "warning").length;
     expect(report.counts).toEqual({ error: errors, warning: warnings });
@@ -40,13 +40,13 @@ describe("CA7 rapport", () => {
     expect(report.ok).toBe(false);
   });
 
-  it("la sévérité suit la règle : 4, 5 et structure = error, 7 = warning", () => {
+  it("the severity follows the rule: 4, 5 and structure = error, 7 = warning", () => {
     for (const issue of report.issues) {
       expect(issue.severity).toBe(issue.rule === 7 ? "warning" : "error");
     }
   });
 
-  it("tri total : path, puis pointer, puis code, puis message (unités UTF-16)", () => {
+  it("total order: path, then pointer, then code, then message (UTF-16 units)", () => {
     const key = (i: { path: string; pointer: string; code: string; message: string }) => [
       i.path,
       i.pointer,
@@ -65,7 +65,7 @@ describe("CA7 rapport", () => {
     expect(report.issues).toEqual(sorted);
   });
 
-  it("même sortie quel que soit l'ordre des fichiers en entrée (permutations à graine fixe)", () => {
+  it("same output whatever the order of input files (fixed-seed permutations)", () => {
     const expected = canonicalize(report);
     const rand = seeded(40);
     for (let run = 0; run < 25; run++) {
@@ -78,12 +78,12 @@ describe("CA7 rapport", () => {
     }
   });
 
-  it("canonicalize(report) identique sur deux exécutions, entrée gelée comprise", () => {
+  it("canonicalize(report) identical over two runs, frozen input included", () => {
     const frozen = deepFreeze(messy());
     expect(canonicalize(checkSpec(frozen))).toBe(canonicalize(checkSpec(frozen)));
   });
 
-  it("le rapport sérialisé est lui-même stable à la double écriture", () => {
+  it("the serialized report is itself stable under double writing", () => {
     const once = canonicalize(report);
     expect(canonicalize(JSON.parse(once))).toBe(once);
   });

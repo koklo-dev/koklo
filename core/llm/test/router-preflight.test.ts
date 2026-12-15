@@ -5,11 +5,11 @@ import { rejection } from "./support/harness.ts";
 import { bench, ORG, REQUEST } from "./support/router-bench.ts";
 
 /**
- * TK-95 D : `preflight` refuse AVANT toute écriture d'audit ou de quota de l'appelant (plafond atteint,
- * aucun fournisseur utilisable), sans appel au modèle, sans comptage ni signalement de clé.
+ * TK-95 D: `preflight` refuses BEFORE any audit or quota write of the caller (cap reached,
+ * no usable provider), without a call to the model, without counting or key reporting.
  */
-describe("TK-95 D · contrôle préalable du moteur", () => {
-  it("plafond atteint : AiCapReachedError, aucun appel, aucune clé résolue", async () => {
+describe("TK-95 D · preliminary check of the engine", () => {
+  it("cap reached: AiCapReachedError, no call, no key resolved", async () => {
     const anthropic = FakeLlm.replying("x");
     const { router, credentials } = bench({
       costMicroUsd: 1_000_000,
@@ -21,12 +21,12 @@ describe("TK-95 D · contrôle préalable du moteur", () => {
     expect(anthropic.calls).toHaveLength(0);
   });
 
-  it("aucune clé utilisable : AiNotConfiguredError", async () => {
+  it("no usable key: AiNotConfiguredError", async () => {
     const { router } = bench({ keys: [], routing: { availableProviders: [] } });
     expect(await rejection(router.preflight(REQUEST()))).toBeInstanceOf(AiNotConfiguredError);
   });
 
-  it("appel possible : rien n'est appelé, compté ni signalé", async () => {
+  it("call possible: nothing is called, counted or reported", async () => {
     const anthropic = FakeLlm.replying("x");
     const used: string[] = [];
     const { router, meter } = bench({
@@ -39,7 +39,7 @@ describe("TK-95 D · contrôle préalable du moteur", () => {
     expect(used).toEqual([]);
   });
 
-  it("à 80 % : l'alerte est émise une seule fois, avec l'utilisateur de l'appel", async () => {
+  it("at 80%: the alert is emitted only once, with the call's user", async () => {
     const { router, events } = bench({
       costMicroUsd: 850_000,
       routing: { monthlyCapMicroUsd: 1_000_000 },

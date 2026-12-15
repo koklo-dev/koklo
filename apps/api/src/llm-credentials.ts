@@ -7,7 +7,19 @@ import { and, asc, eq } from "drizzle-orm";
 
 type Row = typeof llmCredentials.$inferSelect;
 
-export class InvalidCredentialError extends Error {}
+/** Why a credential is refused: the Kit message key the API answers with. */
+export type InvalidCredentialKey =
+  | "kit.error.llmBaseUrlRequired"
+  | "kit.error.llmBaseUrlNotAllowed"
+  | "kit.error.llmBaseUrlNotHttps";
+
+export class InvalidCredentialError extends Error {
+  readonly key: InvalidCredentialKey;
+  constructor(key: InvalidCredentialKey) {
+    super(key);
+    this.key = key;
+  }
+}
 
 const view = (row: Row): LlmCredential => ({
   provider: row.provider as LlmProvider,
@@ -28,9 +40,9 @@ export async function listCredentials(db: Database, organizationId: string) {
 }
 
 /**
- * Enregistre (ou remplace) la clé d'un fournisseur pour une organisation. La clé est chiffrée avant d'entrer en base,
- * liée à l'organisation et au fournisseur par les données associées : copiée sur une autre ligne, elle ne se déchiffre
- * pas. Seuls ses quatre derniers caractères sont gardés en clair.
+ * Saves (or replaces) a provider's key for an organization. The key is encrypted before it enters the database,
+ * bound to the organization and the provider by the associated data: copied to another row, it does not decrypt.
+ * Only its last four characters are kept in clear.
  */
 export async function setCredential(
   db: Database,
@@ -47,15 +59,13 @@ export async function setCredential(
 ): Promise<LlmCredential> {
   const { baseUrlRequired } = LLM_PROVIDER_TRAITS[input.provider];
   if (baseUrlRequired && !input.baseUrl) {
-    throw new InvalidCredentialError("Ce fournisseur demande une adresse de base.");
+    throw new InvalidCredentialError("kit.error.llmBaseUrlRequired");
   }
   if (!baseUrlRequired && input.baseUrl) {
-    throw new InvalidCredentialError(
-      "L'adresse de base est réservée aux points d'accès compatibles.",
-    );
+    throw new InvalidCredentialError("kit.error.llmBaseUrlNotAllowed");
   }
   if (input.baseUrl && !input.allowInsecureBaseUrl && !input.baseUrl.startsWith("https://")) {
-    throw new InvalidCredentialError("L'adresse de base doit être en https.");
+    throw new InvalidCredentialError("kit.error.llmBaseUrlNotHttps");
   }
   const secret = cipher.encrypt(
     input.apiKey,
@@ -84,7 +94,7 @@ export async function setCredential(
       set: values,
     })
     .returning();
-  if (!row) throw new Error("Clé non enregistrée");
+  if (!row) throw new Error("Key not saved");
   return view(row);
 }
 

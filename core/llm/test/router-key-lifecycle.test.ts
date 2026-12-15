@@ -5,8 +5,8 @@ import { rejection } from "./support/harness.ts";
 import { bench, ORG, REQUEST, throwing } from "./support/router-bench.ts";
 
 /**
- * TK-95 D : la vie d'une clé (dernier usage, rejet 401 avec compare-and-swap) est signalée par le moteur,
- * qui est seul à savoir quel fournisseur a réellement été servi (secours compris).
+ * TK-95 D: the life of a key (last use, 401 rejection with compare-and-swap) is reported by the engine,
+ * which alone knows which provider was actually served (backup included).
  */
 const recorder = () => {
   const used: { organizationId: string; provider: string }[] = [];
@@ -20,8 +20,8 @@ const recorder = () => {
 const auth = (status: number) =>
   new LlmAuthError({ operation: "complete", provider: "anthropic", status });
 
-describe("TK-95 D · signalement de la vie des clés par le moteur", () => {
-  it("succès : la clé du fournisseur servi est marquée utilisée, une seule fois", async () => {
+describe("TK-95 D · reporting of the keys' life by the engine", () => {
+  it("success: the served provider's key is marked used, only once", async () => {
     const { hooks, used, rejected } = recorder();
     const { router } = bench({ hooks });
     await router.complete(REQUEST());
@@ -29,7 +29,7 @@ describe("TK-95 D · signalement de la vie des clés par le moteur", () => {
     expect(rejected).toEqual([]);
   });
 
-  it("secours : seule la clé du fournisseur servi est marquée utilisée", async () => {
+  it("backup: only the served provider's key is marked used", async () => {
     const { hooks, used } = recorder();
     const { router } = bench({
       hooks,
@@ -49,7 +49,7 @@ describe("TK-95 D · signalement de la vie des clés par le moteur", () => {
     expect(used).toEqual([{ organizationId: ORG, provider: "openai" }]);
   });
 
-  it("401 : la clé rejetée est signalée avec sa révision et l'utilisateur de l'appel", async () => {
+  it("401: the rejected key is reported with its revision and the call's user", async () => {
     const { hooks, rejected } = recorder();
     const { router } = bench({
       hooks,
@@ -63,7 +63,7 @@ describe("TK-95 D · signalement de la vie des clés par le moteur", () => {
     ]);
   });
 
-  it("401 sans utilisateur : aucune clé `userId` dans le signalement", async () => {
+  it("401 without a user: no `userId` key in the report", async () => {
     const { hooks, rejected } = recorder();
     const { router } = bench({
       hooks,
@@ -75,7 +75,7 @@ describe("TK-95 D · signalement de la vie des clés par le moteur", () => {
   });
 
   it.each([403, undefined])(
-    "statut %s : la clé n'est pas rejetée (seul un 401 explicite l'est)",
+    "status %s: the key is not rejected (only an explicit 401 is)",
     async (status) => {
       const { hooks, rejected } = recorder();
       const error = new LlmAuthError({
@@ -93,7 +93,7 @@ describe("TK-95 D · signalement de la vie des clés par le moteur", () => {
     },
   );
 
-  it("401 chez le principal puis secours réussi : le principal est signalé, la réponse est rendue", async () => {
+  it("401 at the primary then a successful backup: the primary is reported, the response is returned", async () => {
     const { hooks, rejected, used } = recorder();
     const { router } = bench({
       hooks,
@@ -105,7 +105,7 @@ describe("TK-95 D · signalement de la vie des clés par le moteur", () => {
     expect(used.map((e) => e.provider)).toEqual(["openai"]);
   });
 
-  it("une panne des signalements ne casse pas l'appel", async () => {
+  it("a failure of the reports does not break the call", async () => {
     const hooks: AiKeyHooks = {
       used: async () => {
         throw new Error("base indisponible");
@@ -119,7 +119,7 @@ describe("TK-95 D · signalement de la vie des clés par le moteur", () => {
     expect(response.provider).toBe("anthropic");
   });
 
-  it("l'alerte de plafond et la bascule portent l'utilisateur de l'appel quand il est connu", async () => {
+  it("the cap alert and the fallback carry the call's user when it is known", async () => {
     const { router, events } = bench({
       costMicroUsd: 850_000,
       routing: { monthlyCapMicroUsd: 1_000_000 },
@@ -130,7 +130,7 @@ describe("TK-95 D · signalement de la vie des clés par le moteur", () => {
     ]);
   });
 
-  it("flux : la clé du fournisseur servi est marquée utilisée à l'événement final", async () => {
+  it("stream: the served provider's key is marked used at the final event", async () => {
     const { hooks, used } = recorder();
     const { router } = bench({ hooks });
     for await (const _event of router.stream(REQUEST())) {

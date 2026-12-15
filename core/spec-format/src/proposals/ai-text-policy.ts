@@ -1,18 +1,18 @@
 import { z } from "zod";
 
 /**
- * Politique de contenu d'une sortie du modèle (D6). La sortie est une donnée hostile : un champ de
- * texte ne doit contenir ni lien, ni balise, ni image, ni caractère de contrôle ou de direction.
- * Du texte ordinaire (« < » isolé entre espaces, crochets simples, guillemets français) reste accepté.
+ * Content policy of a model output (D6). The output is hostile data: a text
+ * field must contain no link, tag, image, control character or direction character.
+ * Ordinary text (a lone "<" between spaces, single brackets, French quotation marks) is still accepted.
  */
 const FORBIDDEN_CONTENT: readonly RegExp[] = [
-  /https?:\/\//i, // adresse web
+  /https?:\/\//i, // web address
   /<[a-z/!]/i, // balise ou commentaire HTML
   /!\[/, // image markdown
-  /\]\(/, // lien markdown
+  /\]\(/, // markdown link
 ];
 
-/** Contrôles C0 et C1 (le saut de ligne et la tabulation sont traités à part). */
+/** C0 and C1 controls (line feed and tab are handled separately). */
 const hasControlCharacter = (text: string): boolean =>
   Array.from(text).some((char) => {
     const code = char.codePointAt(0) ?? 0;
@@ -21,7 +21,7 @@ const hasControlCharacter = (text: string): boolean =>
 const DIRECTIONAL = /[\u061C\u200B-\u200F\u2028-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/;
 const LINE_BREAK = /[\n\r\t]/;
 
-/** Vrai si le texte respecte la politique ; la forme NFKC écarte les variantes pleine chasse. */
+/** True if the text follows the policy; the NFKC form drops full-width variants. */
 export function isSafeText(text: string, multiline: boolean): boolean {
   const folded = text.normalize("NFKC");
   if (hasControlCharacter(text) || DIRECTIONAL.test(text)) return false;
@@ -32,11 +32,11 @@ export function isSafeText(text: string, multiline: boolean): boolean {
 interface TextBounds {
   readonly min: number;
   readonly max: number;
-  /** Plusieurs lignes permises (description, problème…) ; sinon une seule ligne. */
+  /** Several lines allowed (description, problem…); otherwise a single line. */
   readonly multiline?: boolean;
 }
 
-/** Champ de texte d'une sortie du modèle : borné, sans contenu interdit. Le message n'en reprend rien. */
+/** Text field of a model output: bounded, without forbidden content. The message repeats none of it. */
 export const safeText = ({ min, max, multiline = false }: TextBounds) =>
   z
     .string()

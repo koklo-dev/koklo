@@ -1,7 +1,7 @@
 import type { LlmServingProviderId } from "./llm-provider-id.ts";
 import type { LlmRequest, LlmResponse, LlmStopReason, LlmUsage } from "./llm-request.ts";
 
-/** Événement d'un flux de texte : des morceaux `text`, puis un seul `end`. */
+/** Event of a text stream: `text` chunks, then a single `end`. */
 export type LlmStreamEvent =
   | { readonly type: "text"; readonly text: string }
   | {
@@ -12,10 +12,10 @@ export type LlmStreamEvent =
       readonly model: string;
     };
 
-/** Port multi-fournisseurs : sans état, sans outils ; `stream` ne rend que du texte (jamais du JSON). */
+/** Multi-provider port: stateless, without tools; `stream` only returns text (never JSON). */
 export interface LlmProvider {
   readonly id: LlmServingProviderId;
   complete(request: LlmRequest): Promise<LlmResponse>;
-  /** Mêmes gardes que `complete` (levées à la première lecture) ; sortie `json` refusée. */
+  /** Same guards as `complete` (thrown on the first read); `json` output refused. */
   stream(request: LlmRequest): AsyncIterable<LlmStreamEvent>;
 }

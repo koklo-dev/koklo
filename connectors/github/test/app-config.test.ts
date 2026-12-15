@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { githubAppFromEnv } from "../src/index.ts";
 
-// Assemblé : un PEM complet en littéral déclencherait la garde « aucun motif PEM » du paquet.
+// Assembled: a full PEM as a literal would trigger the package's "no PEM pattern" guard.
 const PEM = `${["-----BEGIN", "PRIVATE KEY-----"].join(" ")}\nABCDEF\n${["-----END", "PRIVATE KEY-----"].join(" ")}\n`;
 
 describe("githubAppFromEnv", () => {
-  it("rend undefined sans variable ou avec des valeurs vides", () => {
+  it("returns undefined without a variable or with empty values", () => {
     expect(githubAppFromEnv({})).toBeUndefined();
     expect(githubAppFromEnv({ GITHUB_APP_ID: "", GITHUB_APP_PRIVATE_KEY: "" })).toBeUndefined();
   });
 
-  it("décode la clé en base64 ou aux \\n littéraux, laisse un PEM intact", () => {
+  it("decodes the key from base64 or with literal \\n, leaves a PEM intact", () => {
     const base = { GITHUB_APP_ID: "1" };
     const encoded = Buffer.from(PEM).toString("base64");
     for (const value of [encoded, PEM.replaceAll("\n", "\\n"), PEM]) {
@@ -18,14 +18,14 @@ describe("githubAppFromEnv", () => {
     }
   });
 
-  it("garde une valeur qui n'est ni PEM ni base64 de PEM telle quelle", () => {
+  it("keeps a value that is neither PEM nor base64 of PEM as is", () => {
     expect(githubAppFromEnv({ GITHUB_APP_ID: "1", GITHUB_APP_PRIVATE_KEY: "opaque" })).toEqual({
       appId: "1",
       privateKey: "opaque",
     });
   });
 
-  it("ajoute la paire client quand elle est complète", () => {
+  it("adds the client pair when it is complete", () => {
     const app = githubAppFromEnv({
       GITHUB_APP_ID: "1",
       GITHUB_APP_PRIVATE_KEY: PEM,
@@ -43,7 +43,7 @@ describe("githubAppFromEnv", () => {
       { GITHUB_APP_ID: "1", GITHUB_APP_PRIVATE_KEY: PEM, GITHUB_APP_CLIENT_SECRET: "b" },
       "GITHUB_APP_CLIENT_ID",
     ],
-  ])("configuration partielle %#: l'erreur nomme la variable manquante", (env, missing) => {
+  ])("partial configuration %#: the error names the missing variable", (env, missing) => {
     expect(() => githubAppFromEnv(env)).toThrow(missing);
   });
 });

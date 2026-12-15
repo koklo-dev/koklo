@@ -10,7 +10,7 @@ const daysIn = (year: number, month: number): number => {
   return THIRTY_DAYS.includes(month) ? 30 : 31;
 };
 
-/** `YYYY-MM-DD` d'un vrai jour du calendrier grégorien. */
+/** `YYYY-MM-DD` of a real day of the Gregorian calendar. */
 export const isIsoDay = (value: string): boolean => {
   const match = DAY.exec(value);
   if (match === null) return false;
@@ -18,7 +18,7 @@ export const isIsoDay = (value: string): boolean => {
   return month >= 1 && month <= 12 && day >= 1 && day <= daysIn(year, month);
 };
 
-/** Jour (`YYYY-MM-DD`) d'une date ISO ou date-heure ISO ; `undefined` si invalide. */
+/** Day (`YYYY-MM-DD`) of an ISO date or ISO date-time; `undefined` if invalid. */
 export const dayOfIso = (value: string): string | undefined => {
   const day = value.slice(0, 10);
   const rest = value.slice(10);

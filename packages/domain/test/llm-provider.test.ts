@@ -17,9 +17,9 @@ import {
 import { makeRequest } from "./llm-helpers.ts";
 import { minimalProvider } from "./llm-provider.fake.ts";
 
-/** TK-50b : forme du port, liste fermée des fournisseurs, exports publics, frontière. */
-describe("LlmProvider : forme du port", () => {
-  it("un faux minimal respecte le port et rend une réponse complète", async () => {
+/** TK-50b: shape of the port, closed list of providers, public exports, boundary. */
+describe("LlmProvider: shape of the port", () => {
+  it("a minimal fake follows the port and returns a full response", async () => {
     const response = await minimalProvider.complete(makeRequest());
     expect(minimalProvider.id).toBe("fake");
     expect(response.stop).toBe("end");
@@ -28,9 +28,9 @@ describe("LlmProvider : forme du port", () => {
     expect(response.model).toBe("claude-test-1");
   });
 
-  it("la sortie d'une réponse est non fiable : seule validateLlmOutput la rend utilisable", async () => {
+  it("the output of a response is untrusted: only validateLlmOutput makes it usable", async () => {
     const response = await minimalProvider.complete(makeRequest());
-    // @ts-expect-error une sortie non validée n'est pas assignable à Validated
+    // @ts-expect-error an unvalidated output is not assignable to Validated
     const direct: Validated<string> = response.output;
     expect(direct).toBeDefined();
     const proposal = validateLlmOutput(response.output, (raw) => String(raw));
@@ -38,38 +38,38 @@ describe("LlmProvider : forme du port", () => {
     expect(proposal.value).toBe("ok");
   });
 
-  it("refuse à la compilation une requête sans budget", () => {
+  it("refuses at compile time a request without a budget", () => {
     const { budget: _omitted, ...withoutBudget } = makeRequest();
-    // @ts-expect-error le budget est obligatoire
+    // @ts-expect-error the budget is mandatory
     const request: LlmRequest = withoutBudget;
     expect(request).toBeDefined();
   });
 
-  it("refuse à la compilation une requête sans trace, sans clé enveloppée ou avec un prompt brut", () => {
+  it("refuses at compile time a request without a trace, without a wrapped key or with a raw prompt", () => {
     const { trace: _t, ...noTrace } = makeRequest();
-    // @ts-expect-error la trace est obligatoire
+    // @ts-expect-error the trace is mandatory
     const a: LlmRequest = noTrace;
-    // @ts-expect-error la clé doit être une LlmCredential, pas une chaîne
+    // @ts-expect-error the key must be an LlmCredential, not a string
     const b: LlmRequest = { ...makeRequest(), credential: "sk-brut" };
-    // @ts-expect-error le prompt doit être un FramedPrompt, pas une chaîne
+    // @ts-expect-error the prompt must be a FramedPrompt, not a string
     const c: LlmRequest = { ...makeRequest(), prompt: "prompt brut" };
-    // @ts-expect-error la sortie voulue est texte ou JSON avec schéma
+    // @ts-expect-error the wanted output is text or JSON with a schema
     const d: LlmRequest = { ...makeRequest(), output: { kind: "json" } };
     expect([a, b, c, d]).toHaveLength(4);
     expect(llmCredential("k")).toBeDefined();
   });
 
-  it("refuse à la compilation une réponse sans modèle servi ni usage", () => {
-    // @ts-expect-error provider, model et usage sont obligatoires
+  it("refuses at compile time a response without a served model or usage", () => {
+    // @ts-expect-error provider, model and usage are mandatory
     const bad: LlmResponse = { output: makeRequest(), stop: "end" };
-    // @ts-expect-error un fournisseur hors liste fermée
+    // @ts-expect-error a provider outside the closed list
     const unknown: LlmProvider = { id: "autre", complete: minimalProvider.complete };
     expect([bad, unknown]).toHaveLength(2);
   });
 });
 
-describe("fournisseurs : liste fermée", () => {
-  it("fixe les fournisseurs BYOK, sans le faux", () => {
+describe("providers: closed list", () => {
+  it("sets the BYOK providers, without the fake", () => {
     expect([...LLM_PROVIDER_IDS]).toEqual([
       "anthropic",
       "openai",
@@ -82,7 +82,7 @@ describe("fournisseurs : liste fermée", () => {
     expect(Object.isFrozen(LLM_PROVIDER_IDS) || Array.isArray(LLM_PROVIDER_IDS)).toBe(true);
   });
 
-  it("isLlmProviderId : seulement la liste BYOK, casse exacte", () => {
+  it("isLlmProviderId: only the BYOK list, exact case", () => {
     for (const id of LLM_PROVIDER_IDS) expect(isLlmProviderId(id)).toBe(true);
     for (const bad of [
       "fake",
@@ -100,7 +100,7 @@ describe("fournisseurs : liste fermée", () => {
     }
   });
 
-  it("isLlmServingProviderId : BYOK plus le faux", () => {
+  it("isLlmServingProviderId: BYOK plus the fake", () => {
     for (const id of [...LLM_PROVIDER_IDS, "fake"]) expect(isLlmServingProviderId(id)).toBe(true);
     for (const bad of ["Fake", "mock", "", "toString", {}, null]) {
       expect(isLlmServingProviderId(bad), String(bad)).toBe(false);
@@ -108,8 +108,8 @@ describe("fournisseurs : liste fermée", () => {
   });
 });
 
-describe("exports publics du port LLM", () => {
-  it("exporte valeurs, classes et gardes de 50b", () => {
+describe("public exports of the LLM port", () => {
+  it("exports the values, classes and guards of 50b", () => {
     for (const name of [
       "LLM_PROVIDER_IDS",
       "LLM_TEST_PROVIDER_ID",
@@ -154,20 +154,20 @@ describe("exports publics du port LLM", () => {
   });
 });
 
-describe("frontière : aucun fournisseur ni SDK dans le domaine", () => {
+describe("boundary: no provider or SDK in the domain", () => {
   const root = resolve(import.meta.dirname, "..");
   const srcDir = resolve(root, "src");
   const files = readdirSync(srcDir).filter((f) => f.endsWith(".ts"));
   const VENDOR = /anthropic|openai|gemini|@google|@ai-sdk|langchain/i;
 
-  it("seul llm-provider-id.ts nomme un fournisseur", () => {
+  it("only llm-provider-id.ts names a provider", () => {
     expect(files).toContain("llm-provider.ts");
     for (const file of files.filter((f) => f !== "llm-provider-id.ts")) {
       expect(readFileSync(resolve(srcDir, file), "utf8"), file).not.toMatch(VENDOR);
     }
   });
 
-  it("package.json n'a aucune dépendance d'exécution ni SDK LLM", () => {
+  it("package.json has no runtime dependency or LLM SDK", () => {
     const pkg = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8")) as Record<
       string,
       unknown

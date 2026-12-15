@@ -4,8 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 import * as rules from "../src/index.ts";
 import { layer, override, resolveOk } from "./compose-fixtures.ts";
 
-describe("API publique du lot B", () => {
-  it("exporte les points d'entrée", () => {
+describe("public API of batch B", () => {
+  it("exports the entry points", () => {
     for (const name of [
       "resolveEffectiveRules",
       "renderExplanation",
@@ -23,7 +23,7 @@ describe("API publique du lot B", () => {
       expect(rules, name).toHaveProperty(name);
     }
   });
-  it("niveaux et codes figés", () => {
+  it("frozen levels and codes", () => {
     expect(rules.LEVELS).toEqual(["catalog", "organization", "group", "project"]);
     expect(rules.CONFLICT_REASONS).toEqual([
       "locked",
@@ -35,13 +35,13 @@ describe("API publique du lot B", () => {
   });
 });
 
-describe("aucune horloge : `now` est un paramètre", () => {
+describe("no clock: `now` is a parameter", () => {
   const layers = [
     layer("project", {
       override: [override("node.esm", { disabled: true, expires: "2026-12-01" })],
     }),
   ];
-  it("le résultat ne dépend pas de l'heure système", () => {
+  it("the result does not depend on the system time", () => {
     vi.useFakeTimers();
     try {
       vi.setSystemTime(new Date("2000-01-01T00:00:00Z"));
@@ -52,13 +52,13 @@ describe("aucune horloge : `now` est un paramètre", () => {
       vi.useRealTimers();
     }
   });
-  it("seul `now` décide de l'expiration", () => {
+  it("only `now` decides expiry", () => {
     expect(resolveOk({ layers, now: "2026-12-01" }).disabled).toHaveLength(1);
     expect(resolveOk({ layers, now: "2026-12-02" }).conflicts).toMatchObject([
       { reason: "expired" },
     ]);
   });
-  it("les sources du lot B n'utilisent aucune horloge (en plus du contrôle de pureté global)", () => {
+  it("the batch B sources use no clock (on top of the global purity check)", () => {
     const srcDir = resolve(import.meta.dirname, "../src");
     for (const f of readdirSync(srcDir).filter((x) => x.endsWith(".ts"))) {
       expect(readFileSync(resolve(srcDir, f), "utf8"), f).not.toMatch(/new Date|Date\.now|Intl\./);

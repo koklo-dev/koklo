@@ -4,8 +4,8 @@ import type { Issue } from "../types.ts";
 export type AliasResult = { ok: true; data: unknown } | { ok: false; issues: Issue[] };
 
 /**
- * `domaine:` est un alias lu de `zone:` (B9) : renvoie la donnée avec `zone`, jamais `domaine`.
- * Les deux clés présentes et différentes sont une violation de schéma. La donnée n'est pas mutée.
+ * `domaine:` is an alias read for `zone:` (B9): returns the data with `zone`, never `domaine`.
+ * Both keys present and different are a schema violation. The data is not mutated.
  */
 export function applyZoneAlias(path: string, data: unknown, entityId?: string): AliasResult {
   if (data === null || typeof data !== "object" || Array.isArray(data) || !("domaine" in data)) {

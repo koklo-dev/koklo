@@ -2,15 +2,15 @@ import { z } from "zod";
 import type { Catalog, Enforcement, Profile, Rule } from "./catalog-types.ts";
 import { AGENT_ROLES, PROFILE_KINDS } from "./catalog-types.ts";
 
-/** Identifiant de règle : `domaine.nom` (minuscules, chiffres, tirets). */
+/** Rule identifier: `domaine.nom` (lower case, digits, hyphens). */
 export const RULE_ID_PATTERN = /^[a-z0-9]+(\.[a-z0-9-]+)+$/;
 
 export const nonEmptyText = z.string().min(1);
 
-/** Types d'enforcement acceptés (miroir de la union discriminée ci-dessous). */
+/** Accepted enforcement types (mirror of the discriminated union below). */
 export const ENFORCEMENT_KINDS = ["gate", "evidence", "instruction"] as const;
 
-/** Limites typées : scalaires seulement (z.number() refuse déjà NaN et Infinity). */
+/** Typed limits: scalars only (z.number() already refuses NaN and Infinity). */
 const paramsSchema = z.record(nonEmptyText, z.union([z.number(), z.string(), z.boolean()]));
 
 export const enforcementSchema: z.ZodType<Enforcement> = z.discriminatedUnion("kind", [
@@ -35,7 +35,7 @@ export const profileSchema: z.ZodType<Profile> = z.strictObject({
 
 const hasNoDuplicate = (items: readonly string[]): boolean => new Set(items).size === items.length;
 
-/** Champs d'une règle, partagés par le catalogue et les règles ajoutées par une couche. */
+/** Fields of a rule, shared by the catalog and the rules added by a layer. */
 export const ruleShape = {
   id: z.string().regex(RULE_ID_PATTERN),
   title: nonEmptyText,
@@ -50,7 +50,7 @@ export const ruleShape = {
   enforcement: enforcementSchema,
 };
 
-/** Une règle protégée est toujours bloquante. */
+/** A protected rule is always blocking. */
 export const isProtectedBlocking = (rule: Pick<Rule, "protected" | "severity">): boolean =>
   !rule.protected || rule.severity === "blocking";
 

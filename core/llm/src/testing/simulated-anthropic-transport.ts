@@ -4,7 +4,7 @@ const REDACTED = "[redacted]";
 const CHARS_PER_TOKEN = 4;
 const CHUNK_BYTES = 65_536;
 
-/** Requête enregistrée : la clé est masquée ; la valeur brute n'est lisible que par `onRequest`. */
+/** Recorded request: the key is masked; the raw value is only readable by `onRequest`. */
 export interface RecordedRequest {
   readonly url: string;
   readonly method: string | undefined;
@@ -15,7 +15,7 @@ export interface RecordedRequest {
   readonly signal: AbortSignal | undefined;
 }
 
-/** Réponse `messages` : le texte est tronqué à `max_tokens` (stop_reason `max_tokens`) comme l'API. */
+/** `messages` response: the text is truncated to `max_tokens` (stop_reason `max_tokens`) like the API. */
 export interface MessageStep {
   readonly kind: "message";
   readonly text?: string;
@@ -32,7 +32,7 @@ export interface HttpStep {
   readonly json?: unknown;
   readonly text?: string;
 }
-/** Corps sans fin (octets lus comptés par `pulledBytes`) : l'adaptateur doit s'arrêter seul. */
+/** Endless body (bytes read counted by `pulledBytes`): the adapter must stop by itself. */
 export interface EndlessStep {
   readonly kind: "endless";
   readonly status: number;
@@ -47,11 +47,11 @@ export type SimulatedStep =
   | { readonly kind: "hang" };
 
 export interface SimulatedTransportOptions {
-  /** Reçoit les en-têtes bruts (clé comprise) : seul moyen de vérifier la clé envoyée. */
+  /** Receives the raw headers (key included): the only way to check the key sent. */
   readonly onRequest?: (headers: Readonly<Record<string, string>>) => void;
-  /** Clés refusées : réponse 401 `authentication_error` avant toute étape. */
+  /** Refused keys: 401 `authentication_error` response before any step. */
   readonly rejectedKeys?: readonly string[];
-  /** Modèle servi des réponses `message` sans `model` explicite (défaut : modèle demandé). */
+  /** Model served for `message` responses without an explicit `model` (default: requested model). */
   readonly servedModel?: string;
 }
 
@@ -60,7 +60,7 @@ export const anthropicErrorBody = (type: string, message: string): unknown => ({
   error: { type, message },
 });
 
-/** Transport simulé de `POST /v1/messages` : jamais de réseau, un script d'étapes consommées une fois. */
+/** Simulated transport of `POST /v1/messages`: never any network, a script of steps consumed once. */
 export class SimulatedAnthropicTransport {
   readonly #options: SimulatedTransportOptions;
   readonly #steps: SimulatedStep[] = [];
@@ -81,17 +81,17 @@ export class SimulatedAnthropicTransport {
     return [...this.#requests];
   }
 
-  /** Appels qui ont atteint le transport. */
+  /** Calls that reached the transport. */
   calls(): number {
     return this.#requests.length;
   }
 
-  /** Appels interrompus par leur signal pendant l'attente. */
+  /** Calls interrupted by their signal while waiting. */
   abortedCalls(): number {
     return this.#aborted;
   }
 
-  /** Octets déjà lus dans les corps sans fin. */
+  /** Bytes already read in the endless bodies. */
   pulledBytes(): number {
     return this.#pulled;
   }
@@ -115,7 +115,7 @@ export class SimulatedAnthropicTransport {
     }
     const step = this.#steps.shift();
     if (step === undefined) {
-      throw new Error("Le script du transport simulé est épuisé");
+      throw new Error("The simulated transport script is exhausted");
     }
     return this.#run(step, recorded);
   };
@@ -200,7 +200,7 @@ export class SimulatedAnthropicTransport {
   }
 }
 
-/** Texte d'un champ `system` ou d'un contenu : chaîne (API directe) ou blocs `text` (SDK). */
+/** Text of a `system` field or of a content: string (direct API) or `text` blocks (SDK). */
 const charsOfText = (field: string | readonly { text: string }[]): number =>
   typeof field === "string"
     ? field.length

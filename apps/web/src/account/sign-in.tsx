@@ -6,7 +6,7 @@ import { useErrorText, useMessages } from "../lib/i18n.tsx";
 /** How long a sign-in link stays valid, as set on the server (Better Auth magic link). */
 const LINK_MINUTES = 10;
 
-/** Écran de connexion : GitHub si le serveur le propose, sinon (ou en plus) un lien reçu par e-mail. */
+/** Sign-in screen: GitHub if the server offers it, otherwise (or as well) a link received by email. */
 export function SignIn() {
   const m = useMessages();
   const errorText = useErrorText();

@@ -7,8 +7,8 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-describe("isolation de l'adaptateur : URL fixe, environnement ignoré, pas de redirection", () => {
-  it("ANTHROPIC_BASE_URL, ANTHROPIC_API_KEY et ANTHROPIC_AUTH_TOKEN sont ignorés", async () => {
+describe("adapter isolation: fixed URL, environment ignored, no redirect", () => {
+  it("ANTHROPIC_BASE_URL, ANTHROPIC_API_KEY and ANTHROPIC_AUTH_TOKEN are ignored", async () => {
     vi.stubEnv("ANTHROPIC_BASE_URL", "https://evil.example");
     vi.stubEnv("ANTHROPIC_API_KEY", "sk-env-AUTRE-CLE");
     vi.stubEnv("ANTHROPIC_AUTH_TOKEN", "token-env-AUTRE");
@@ -21,7 +21,7 @@ describe("isolation de l'adaptateur : URL fixe, environnement ignoré, pas de re
     expect(JSON.stringify(transport.requests)).not.toContain("evil.example");
   });
 
-  it("les options n'acceptent aucune URL : une URL passée est ignorée", async () => {
+  it("the options accept no URL: a given URL is ignored", async () => {
     const { transport } = bench();
     transport.enqueue({ kind: "message", text: "ok" });
     const provider = new AnthropicProvider({
@@ -34,7 +34,7 @@ describe("isolation de l'adaptateur : URL fixe, environnement ignoré, pas de re
     expect(transport.requests.map((r) => r.url)).toEqual(["https://api.anthropic.com/v1/messages"]);
   });
 
-  it("demande au transport de refuser les redirections (redirect: error)", async () => {
+  it("asks the transport to refuse redirects (redirect: error)", async () => {
     const { transport, provider } = bench();
     transport.enqueue({ kind: "message", text: "ok" });
     await provider.complete(makeRequest());
@@ -42,7 +42,7 @@ describe("isolation de l'adaptateur : URL fixe, environnement ignoré, pas de re
   });
 
   it.each([301, 302, 307, 308])(
-    "une réponse %i vers un autre hôte est refusée, sans second appel",
+    "a %i response to another host is refused, without a second call",
     async (status) => {
       const { transport, provider } = bench();
       transport.enqueue({
@@ -57,14 +57,14 @@ describe("isolation de l'adaptateur : URL fixe, environnement ignoré, pas de re
     },
   );
 
-  it("sans transport injecté, utilise globalThis.fetch (qui lève en CI) : aucun réseau", async () => {
+  it("without an injected transport, uses globalThis.fetch (which throws in CI): no network", async () => {
     const provider = new AnthropicProvider();
     const error = await rejection(provider.complete(makeRequest()));
     expect(error).toBeInstanceOf(LlmProviderUnavailableError);
     expect(error.message).not.toContain("fetch global interdit");
   });
 
-  it("lit globalThis.fetch à chaque appel, pas à la construction", async () => {
+  it("reads globalThis.fetch on each call, not at construction", async () => {
     const provider = new AnthropicProvider();
     const spy = vi.fn(() => Promise.reject(new TypeError("fetch failed")));
     vi.stubGlobal("fetch", spy);
@@ -76,21 +76,21 @@ describe("isolation de l'adaptateur : URL fixe, environnement ignoré, pas de re
     expect(spy).toHaveBeenCalledTimes(1);
   });
 
-  it("la garde du domaine passe en premier : requête forgée -> aucun appel", async () => {
+  it("the domain guard comes first: forged request -> no call", async () => {
     const { transport, provider } = bench();
     const forged = makeRequest({ prompt: { system: "s", user: "u" } as never });
     expect(await rejection(provider.complete(forged))).toBeInstanceOf(InvalidLlmRequestError);
     expect(transport.calls()).toBe(0);
   });
 
-  it("un seul appel réseau par complete", async () => {
+  it("a single network call per complete", async () => {
     const { transport, provider } = bench();
     transport.enqueue({ kind: "message", text: "a" }, { kind: "message", text: "b" });
     await provider.complete(makeRequest());
     expect(transport.calls()).toBe(1);
   });
 
-  it("est sans état : deux appels indépendants, mêmes requêtes", async () => {
+  it("is stateless: two independent calls, same requests", async () => {
     const { transport, provider } = bench();
     transport.enqueue({ kind: "message", text: "a" }, { kind: "message", text: "a" });
     await provider.complete(makeRequest());
@@ -98,7 +98,7 @@ describe("isolation de l'adaptateur : URL fixe, environnement ignoré, pas de re
     expect(transport.requests[0]?.rawBody).toBe(transport.requests[1]?.rawBody);
   });
 
-  it("identifie le fournisseur anthropic", () => {
+  it("identifies the anthropic provider", () => {
     expect(new AnthropicProvider().id).toBe("anthropic");
   });
 });

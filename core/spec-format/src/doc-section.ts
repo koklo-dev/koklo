@@ -4,10 +4,10 @@ import { isOneLine } from "./emit/yaml-inline.ts";
 import { splitFrontMatter } from "./parse/frontmatter.ts";
 
 /**
- * Sections d'un document en fichiers `NN-<slug>.md` : architecture (`architecture/overview/`, TK-111, B508), cahier
- * technique (`tech/cahier-technique/`, TK-115, B723) et dossier de sécurité (`security/dossier/`, TK-117). Jamais
- * indexées en base, lues en Git. Le statut vit dans le front matter (`statut: brouillon | a_relire | validee`) ; un corps vide est « À rédiger », quel que soit le statut déclaré.
- * Fonctions pures, sans I/O ; la lecture ne lève jamais.
+ * Sections of a document as `NN-<slug>.md` files: architecture (`architecture/overview/`, TK-111, B508), technical
+ * specification (`tech/cahier-technique/`, TK-115, B723) and security file (`security/dossier/`, TK-117). Never
+ * indexed in the database, read in Git. The status lives in the front matter (`statut: brouillon | a_relire | validee`); an empty body is "À rédiger", whatever the declared status.
+ * Pure functions, without I/O; reading never throws.
  */
 export const DOC_SECTION_DELIVERABLES = ["architecture", "technical", "security"] as const;
 export type DocSectionDeliverable = (typeof DOC_SECTION_DELIVERABLES)[number];
@@ -26,7 +26,7 @@ export interface DocSection {
   markdown: string;
 }
 
-/** Sections attendues du dossier de sécurité, dans l'ordre ; `proposed` : proposée, jamais exigée. */
+/** Expected sections of the security file, in order; `proposed`: proposed, never required. */
 export const SECURITY_DOSSIER_SECTIONS: readonly {
   readonly slug: string;
   readonly title: string;
@@ -57,7 +57,7 @@ export const docSectionPath = (
   deliverable: DocSectionDeliverable = "architecture",
 ): string => `${DOC_SECTION_DIRS[deliverable]}/${String(num).padStart(2, "0")}-${slug}.md`;
 
-/** Numéro d'ordre et slug d'un chemin de section du livrable, `undefined` pour tout autre chemin. */
+/** Order number and slug of a section path of the deliverable, `undefined` for any other path. */
 export function docSectionSlugOf(
   path: string,
   deliverable: DocSectionDeliverable = "architecture",
@@ -76,7 +76,7 @@ function storedStatus(front: string): (typeof STORED)[number] {
   }
 }
 
-/** Section lue : titre du premier `# `, statut, corps sans le titre (bordé). Ne lève jamais. */
+/** Section read: title of the first `# `, status, body without the title (trimmed). Never throws. */
 export function parseDocSection(content: string): DocSection {
   const parts = splitFrontMatter(content);
   const lines = parts === undefined ? content.split(/\r?\n/) : parts.body;
@@ -87,7 +87,7 @@ export function parseDocSection(content: string): DocSection {
   return { title, status, markdown: body };
 }
 
-/** Section -> fichier : front matter fixe, titre, corps. `parseDocSection(emit(s))` rend `s` ; l'émission est idempotente. */
+/** Section -> file: fixed front matter, title, body. `parseDocSection(emit(s))` returns `s`; emission is idempotent. */
 export function emitDocSection(section: DocSection): string {
   const title = section.title;
   if (title === "" || !isOneLine(title)) {

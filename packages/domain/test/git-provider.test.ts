@@ -44,15 +44,15 @@ const userAuth: GitAuth = { kind: "user", token: "uat", expiresAt: FAKE_EXPIRES_
 
 const provider: GitProvider = new FakeGitProvider();
 
-describe("CA3 forme du port GitProvider", () => {
-  it("expose exactement les 20 opérations (TK-44 : listFiles, listCommits ; TK-48 : exchangeUserCode, listUserInstallations, getUserOwnerRole, appSlug)", () => {
+describe("CA3 shape of the GitProvider port", () => {
+  it("exposes exactly the 20 operations (TK-44: listFiles, listCommits; TK-48: exchangeUserCode, listUserInstallations, getUserOwnerRole, appSlug)", () => {
     expectTypeOf<keyof GitProvider>().toEqualTypeOf<(typeof METHODS)[number]>();
     for (const method of METHODS) {
       expect(typeof provider[method], method).toBe("function");
     }
   });
 
-  it("toutes les opérations sont asynchrones", async () => {
+  it("all operations are asynchronous", async () => {
     const result = provider.subscribeWebhooks({
       auth: installationAuth,
       subscription: { repo: { owner: org, name: "spec" }, events: ["push"] },
@@ -62,12 +62,12 @@ describe("CA3 forme du port GitProvider", () => {
   });
 });
 
-describe("CA4 propriétaire", () => {
+describe("CA4 owner", () => {
   it("GitOwner.kind vaut exactement organization | user", () => {
     expectTypeOf<GitOwner["kind"]>().toEqualTypeOf<"organization" | "user">();
   });
 
-  it("createRepo sur une organisation avec un jeton d'installation réussit", async () => {
+  it("createRepo on an organization with an installation token succeeds", async () => {
     const repo = await provider.createRepo({
       auth: installationAuth,
       owner: org,
@@ -77,7 +77,7 @@ describe("CA4 propriétaire", () => {
     expect(repo.ref).toEqual({ owner: org, name: "spec" });
   });
 
-  it("createRepo sur un compte utilisateur avec un jeton utilisateur réussit", async () => {
+  it("createRepo on a user account with a user token succeeds", async () => {
     const repo = await provider.createRepo({
       auth: userAuth,
       owner: user,
@@ -87,7 +87,7 @@ describe("CA4 propriétaire", () => {
     expect(repo.ref.owner).toEqual(user);
   });
 
-  it("createRepo sur un compte utilisateur avec un jeton d'installation lève UserTokenRequiredError", async () => {
+  it("createRepo on a user account with an installation token throws UserTokenRequiredError", async () => {
     const attempt = provider.createRepo({
       auth: installationAuth,
       owner: user,
@@ -99,13 +99,13 @@ describe("CA4 propriétaire", () => {
   });
 });
 
-describe("CA5 authenticate et GitAuth", () => {
-  it("sans identifiants utilisateur rend un jeton d'installation", async () => {
+describe("CA5 authenticate and GitAuth", () => {
+  it("without user credentials returns an installation token", async () => {
     const auth = await provider.authenticate({ installation: installationOf(org) });
     expect(auth.kind).toBe("installation");
   });
 
-  it("avec identifiants utilisateur rend un jeton utilisateur", async () => {
+  it("with user credentials returns a user token", async () => {
     const auth = await provider.authenticate({
       installation: installationOf(user),
       user: { token: "uat", expiresAt: FAKE_EXPIRES_AT },
@@ -114,7 +114,7 @@ describe("CA5 authenticate et GitAuth", () => {
     expect(auth.token).toBe("uat");
   });
 
-  it("GitAuth est une union discriminée exhaustive", () => {
+  it("GitAuth is an exhaustive discriminated union", () => {
     const describeAuth = (auth: GitAuth): string => {
       switch (auth.kind) {
         case "installation":
@@ -133,8 +133,8 @@ describe("CA5 authenticate et GitAuth", () => {
   });
 });
 
-describe("CA7 types d'événements webhook", () => {
-  it("WebhookEventName couvre les 8 événements", () => {
+describe("CA7 webhook event types", () => {
+  it("WebhookEventName covers the 8 events", () => {
     expectTypeOf<WebhookEventName>().toEqualTypeOf<
       | "installation"
       | "push"

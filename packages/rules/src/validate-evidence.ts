@@ -18,7 +18,7 @@ const artifactSchema = z.strictObject({
   gates: z.array(z.strictObject({ ruleId, status: z.enum(["pass", "fail"]) })).optional(),
 });
 
-/** Erreur sans aucun texte de l'artefact : seul le chemin du champ fautif est repris. */
+/** Error without any text from the artefact: only the path of the faulty field is kept. */
 const invalidShape = (path: readonly PropertyKey[]): EvidenceError => {
   const joined = path.map(String).join(".");
   const base = {
@@ -66,8 +66,8 @@ const buildReport = (resolution: Resolution, artifact: EvidenceArtifact): Eviden
   };
 };
 
-/** Verdicts PASS / FAIL / UNVERIFIED des règles effectives (équivalent de `engineering-rules
- *  validate`). Pure, ne lève jamais, ne copie aucune référence dans le rapport. */
+/** PASS / FAIL / UNVERIFIED verdicts of the effective rules (equivalent of `engineering-rules
+ *  validate`). Pure, never throws, copies no reference into the report. */
 export const validateEvidence = (resolution: Resolution, artifact: unknown): EvidenceResult => {
   const parsed = parseArtifact(artifact);
   return parsed.ok

@@ -17,7 +17,7 @@ const parse = (content: string, path = RULE) => parseRuleMarkdown(path, content)
 const issuesOf = (r: ReturnType<typeof parse>) => (r.ok ? [] : r.issues);
 
 describe("kindOf : domain/rules", () => {
-  it("reconnaît R-*.md directement sous domain/rules", () => {
+  it("recognizes R-*.md directly under domain/rules", () => {
     expect(kindOf(RULE)).toBe("rule");
     expect(kindOf("domain/rules/R-1000-x.md")).toBe("rule");
     for (const other of [
@@ -31,8 +31,8 @@ describe("kindOf : domain/rules", () => {
   });
 });
 
-describe("parseRuleMarkdown : cas valides", () => {
-  it("fixture valide : tous les champs", () => {
+describe("parseRuleMarkdown: valid cases", () => {
+  it("valid fixture: all the fields", () => {
     const r = parse(validFile(RULE));
     expect(r).toEqual({
       ok: true,
@@ -51,7 +51,7 @@ describe("parseRuleMarkdown : cas valides", () => {
     });
   });
 
-  it("snapshot : la règle atterrit dans spec.rules, sans issue", () => {
+  it("snapshot: the rule lands in spec.rules, without an issue", () => {
     const { spec, issues } = parseSpecFiles(withFiles({}));
     expect(issues).toEqual([]);
     expect(spec.rules.map((r) => r.path)).toEqual([RULE]);
@@ -62,7 +62,7 @@ describe("parseRuleMarkdown : cas valides", () => {
     expect(parse(rule(`id: R-003\ntype: ${type}\n`)).ok).toBe(true);
   });
 
-  it("sans tables, endpoints ni exemples : défauts []", () => {
+  it("without tables, endpoints or examples: defaults []", () => {
     expect(parse(rule(FRONT))).toEqual({
       ok: true,
       value: {
@@ -76,12 +76,12 @@ describe("parseRuleMarkdown : cas valides", () => {
     });
   });
 
-  it("section Exemples présente mais vide : []", () => {
+  it("Exemples section present but empty: []", () => {
     const r = parse(rule(FRONT, "## Énoncé\nX.\n\n## Exemples\n"));
     expect(r.ok && r.value.exemples).toEqual([]);
   });
 
-  it("énoncé sur plusieurs lignes : joint par \\n, rogné ; autres sections ignorées ; puces * acceptées", () => {
+  it("statement on several lines: joined with \\n, trimmed; other sections ignored; * bullets accepted", () => {
     const body =
       "## Énoncé\n\nLigne un.\n\nLigne deux.\n\n## Divers\nignoré\n\n## Exemples\n* a\n- b\n";
     const r = parse(rule(FRONT, body));
@@ -89,12 +89,12 @@ describe("parseRuleMarkdown : cas valides", () => {
     expect(r.ok && r.value.exemples).toEqual(["a", "b"]);
   });
 
-  it("l'ordre des sections n'importe pas", () => {
+  it("the order of sections does not matter", () => {
     const r = parse(rule(FRONT, "## Exemples\n- a\n\n## Énoncé\nX.\n"));
     expect(r.ok && r.value.enonce).toBe("X.");
   });
 
-  it("titre `Enonce` sans accent accepté", () => {
+  it("title `Enonce` without an accent accepted", () => {
     expect(parse(rule(FRONT, "## Enonce\nX.\n")).ok).toBe(true);
   });
 
@@ -102,13 +102,13 @@ describe("parseRuleMarkdown : cas valides", () => {
     ["R-003-email-unique.md", "R-003"],
     ["R-003.md", "R-003"],
     ["R-1000-quatre-chiffres.md", "R-1000"],
-  ])("nom de fichier %s pour l'id %s", (name, id) => {
+  ])("file name %s for id %s", (name, id) => {
     const { spec, issues } = parseAt(`domain/rules/${name}`, rule(`id: ${id}\ntype: calcul\n`));
     expect(issues).toEqual([]);
     expect(spec.rules[0]?.value.id).toBe(id);
   });
 
-  it("CRLF, BOM et accents donnent la même valeur que LF", () => {
+  it("CRLF, BOM and accents give the same value as LF", () => {
     const lf = validFile(RULE);
     const ref = parse(lf);
     expect(parse(lf.replaceAll("\n", "\r\n"))).toEqual(ref);
@@ -116,7 +116,7 @@ describe("parseRuleMarkdown : cas valides", () => {
     expect(ref.ok && ref.value.enonce).toContain("même");
   });
 
-  it("déterministe et sans mutation d'entrée gelée", () => {
+  it("deterministic and without mutating a frozen input", () => {
     const files = deepFreeze(withFiles({}));
     expect(parseSpecFiles(files)).toEqual(parseSpecFiles(files));
   });
@@ -194,8 +194,8 @@ const BAD: Bad[] = [
   ),
 ];
 
-describe("parseRuleMarkdown : fichiers invalides", () => {
-  it.each(BAD)("$name : $code en '$pointer', règle exclue", ({ content, code, pointer, path }) => {
+describe("parseRuleMarkdown: invalid files", () => {
+  it.each(BAD)("$name: $code at '$pointer', rule excluded", ({ content, code, pointer, path }) => {
     const target = path ?? RULE;
     const { spec, issues } = parseAt(target, content);
     expect(issues.filter((i) => i.code === code && i.pointer === pointer)).toHaveLength(1);
@@ -204,17 +204,17 @@ describe("parseRuleMarkdown : fichiers invalides", () => {
     expect(spec.rules).toEqual([]);
   });
 
-  it("l'API directe renvoie les mêmes issues, sans lever", () => {
+  it("the direct API returns the same issues, without throwing", () => {
     expect(codes(issuesOf(parse(BAD[0]?.content ?? "")))).toEqual([SCHEMA]);
     expect(codes(issuesOf(parse("")))).toEqual(["STRUCT_FRONT_MATTER_MISSING"]);
   });
 
-  it("l'issue de schéma porte l'id brut en entityId", () => {
+  it("the schema issue carries the raw id in entityId", () => {
     const [issue] = issuesOf(parse(rule("id: R-003\ntype: invariant\n")));
     expect(issue?.entityId).toBe("R-003");
   });
 
-  it("deux fichiers pour R-003 : STRUCT_DUPLICATE_ID sur le second chemin, pointeur /id", () => {
+  it("two files for R-003: STRUCT_DUPLICATE_ID on the second path, pointer /id", () => {
     const second = "domain/rules/R-003-zzz.md";
     const { spec, issues } = parseSpecFiles(withFiles({ [second]: validFile(RULE) }));
     expect(issues).toHaveLength(1);
@@ -227,7 +227,7 @@ describe("parseRuleMarkdown : fichiers invalides", () => {
     expect(spec.rules.map((r) => r.path)).toEqual([RULE]);
   });
 
-  it("ne lève jamais sur du contenu absurde", () => {
+  it("never throws on absurd content", () => {
     for (const junk of [
       "",
       "\u0000",
@@ -241,13 +241,13 @@ describe("parseRuleMarkdown : fichiers invalides", () => {
   });
 });
 
-describe("réutilisation de splitFrontMatter", () => {
+describe("reuse of splitFrontMatter", () => {
   const source = readFileSync(
     resolve(import.meta.dirname, "../src/parse/rule-markdown.ts"),
     "utf8",
   );
 
-  it("rule-markdown.ts l'importe depuis ./frontmatter.ts et ne le redéfinit pas", () => {
+  it("rule-markdown.ts imports it from ./frontmatter.ts and does not redefine it", () => {
     expect(source).toMatch(
       /import\s*\{[^}]*splitFrontMatter[^}]*\}\s*from\s*"\.\/frontmatter\.ts"/,
     );

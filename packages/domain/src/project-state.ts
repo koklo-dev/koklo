@@ -11,7 +11,7 @@ const isVersion = (value: unknown): value is number =>
 export const createProjectState = <T>(content: T): ProjectState<T> =>
   Object.freeze({ version: 1, content });
 
-/** Écriture optimiste : remplacement complet du contenu, refusée si la version attendue est périmée. */
+/** Optimistic write: full replacement of the content, refused if the expected version is stale. */
 export const writeProjectState = <T, U = T>(
   current: ProjectState<T>,
   expectedVersion: number,

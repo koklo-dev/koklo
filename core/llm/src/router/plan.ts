@@ -9,8 +9,8 @@ import { ANTHROPIC_DEFAULT_MODEL } from "../anthropic/constants.ts";
 import type { AiNotConfiguredReason } from "./errors.ts";
 
 /**
- * Un fournisseur à essayer. `model` vient de la ligne d'usage ou du catalogue qualifié (secours) ;
- * `fallbackModel` sert quand la clé n'a pas de modèle par défaut.
+ * A provider to try. `model` comes from the use row or the qualified catalog (backup);
+ * `fallbackModel` serves when the key has no default model.
  */
 export interface Target {
   readonly provider: LlmProviderId;
@@ -25,12 +25,12 @@ export interface PlanInput {
   readonly euOnly: boolean;
 }
 
-/** Une clé existe, et le fournisseur est admis quand les données doivent rester en UE (A5). */
+/** A key exists, and the provider is allowed when the data must stay in the EU (A5). */
 const eligible = ({ routing, euOnly }: PlanInput, provider: LlmProviderId): boolean =>
   routing.availableProviders.includes(provider) &&
   (!euOnly || llmProviderTraits(provider).euEligible);
 
-/** Modèle qualifié du catalogue pour ce fournisseur et cet usage. */
+/** Qualified model of the catalog for this provider and this use. */
 export const qualifiedModel = (
   catalog: QualifiedModelCatalog,
   provider: LlmProviderId,
@@ -39,7 +39,7 @@ export const qualifiedModel = (
   catalog.list().find((entry) => entry.provider === provider && entry.usages.includes(usage))
     ?.model;
 
-/** Modèle par défaut d'un fournisseur : le qualifié du catalogue, sinon Sonnet chez Anthropic (A4). */
+/** Default model of a provider: the catalog's qualified one, otherwise Sonnet at Anthropic (A4). */
 const defaultModelOf = (input: PlanInput, provider: LlmProviderId): string | undefined =>
   qualifiedModel(input.catalog, provider, input.usage) ??
   (provider === "anthropic" ? ANTHROPIC_DEFAULT_MODEL : undefined);
@@ -53,7 +53,7 @@ const withDefault = (input: PlanInput, provider: LlmProviderId, model?: string):
   };
 };
 
-/** Ordre : ligne d'usage, principal, Anthropic (A4), seule clé quand il n'y a pas de principal. */
+/** Order: use row, primary, Anthropic (A4), the only key when there is no primary. */
 export const mainTargets = (input: PlanInput): Target[] => {
   const { routing, usage } = input;
   const row = routing.usageModels[usage];
@@ -74,7 +74,7 @@ export const mainTargets = (input: PlanInput): Target[] => {
   return ordered.filter((t, i) => ordered.findIndex((o) => o.provider === t.provider) === i);
 };
 
-/** Secours : un seul, activé, éligible, différent du servi, et avec un modèle qualifié pour l'usage. */
+/** Backup: a single one, enabled, eligible, different from the served one, and with a model qualified for the use. */
 export const fallbackTarget = (input: PlanInput, served: LlmProviderId): Target | undefined => {
   const { routing, catalog, usage } = input;
   const provider = routing.fallback;
@@ -85,7 +85,7 @@ export const fallbackTarget = (input: PlanInput, served: LlmProviderId): Target 
   return model === undefined ? undefined : { provider, model };
 };
 
-/** Raison de l'absence de cible : exclusion UE seulement quand elle est la cause. */
+/** Reason why there is no target: EU exclusion only when it is the cause. */
 export const notConfiguredReason = (input: PlanInput): AiNotConfiguredReason =>
   input.euOnly &&
   input.routing.availableProviders.some((provider) => !llmProviderTraits(provider).euEligible) &&

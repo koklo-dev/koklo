@@ -9,7 +9,7 @@ export type CommitChange = {
 
 const TRAILER = /^Koklo-Changes: ([0-9a-f-]{36}):(\d+)-(\d+)$/m;
 
-/** Message d'un commit groupé : un résumé, les éléments touchés, chaque auteur en `Co-authored-by`. */
+/** Message of a grouped commit: a summary, the touched items, each author as `Co-authored-by`. */
 export function commitMessage(projectId: string, changes: readonly CommitChange[]): string {
   const first = changes[0];
   const last = changes.at(-1);
@@ -33,7 +33,7 @@ export function commitMessage(projectId: string, changes: readonly CommitChange[
   ].join("\n");
 }
 
-/** Plage de modifications d'un commit écrit par Koklo pour ce projet, ou `undefined`. */
+/** Range of changes of a commit written by Koklo for this project, or `undefined`. */
 export function changesOfCommit(
   projectId: string,
   message: string,

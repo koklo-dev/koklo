@@ -28,8 +28,8 @@ import { okResponse } from "./support/sdk-bodies.ts";
 
 const ctx = { provider: "openai", operation: "complete" } as const;
 
-describe("erreurs HTTP communes", () => {
-  it("429 « quota épuisé » (facturation) est un quota, pas une limite de débit", () => {
+describe("common HTTP errors", () => {
+  it('429 "quota exhausted" (billing) is a quota, not a rate limit', () => {
     expect(
       errorForStatus(
         ctx,
@@ -41,13 +41,13 @@ describe("erreurs HTTP communes", () => {
     expect(errorForStatus(ctx, 429, "abc", "")).toBeInstanceOf(LlmRateLimitedError);
     expect(errorForStatus(ctx, 418, null, "")).toBeInstanceOf(LlmProviderUnavailableError);
   });
-  it("retry-after : secondes entières seulement", () => {
+  it("retry-after: whole seconds only", () => {
     expect(retryAfterMs("12")).toBe(12_000);
     for (const bad of ["-1", "1.5", "1e3", "Wed, 21 Oct", "", null, undefined]) {
       expect(retryAfterMs(bad)).toBe(0);
     }
   });
-  it("message d'erreur : error.message, puis message, sinon vide", () => {
+  it("error message: error.message, then message, otherwise empty", () => {
     expect(errorMessageOf('{"message":"m"}')).toBe("m");
     expect(errorMessageOf('{"error":{"message":"e"}}')).toBe("e");
     expect(errorMessageOf("pas du json")).toBe("");
@@ -55,8 +55,8 @@ describe("erreurs HTTP communes", () => {
   });
 });
 
-describe("transport gardé", () => {
-  it("lit globalThis.fetch à chaque appel, accepte URL et Request, force redirect error", async () => {
+describe("guarded transport", () => {
+  it("reads globalThis.fetch on each call, accepts URL and Request, forces redirect error", async () => {
     const seen: RequestInit[] = [];
     const inner = async (_url: string, init: RequestInit) => {
       seen.push(init);
@@ -70,7 +70,7 @@ describe("transport gardé", () => {
       "fetch global interdit",
     );
   });
-  it("un corps absent passe tel quel ; un corps annulé par le lecteur est libéré", async () => {
+  it("a missing body passes as is; a body cancelled by the reader is released", async () => {
     const empty = new Response(null, { status: 204 });
     expect(await boundedResponse(empty, ctx)).toBe(empty);
     const wrapped = await boundedResponse(new Response("abc"), ctx);
@@ -79,8 +79,8 @@ describe("transport gardé", () => {
   });
 });
 
-describe("résultats du SDK", () => {
-  it("raisons d'arrêt", () => {
+describe("SDK results", () => {
+  it("stop reasons", () => {
     expect(stopOf({ finishReason: "stop" }, ctx)).toBe("end");
     expect(stopOf({ finishReason: "stop", rawFinishReason: "stop_sequence" }, ctx)).toBe(
       "stop-sequence",
@@ -91,7 +91,7 @@ describe("résultats du SDK", () => {
       LlmRefusedError,
     );
   });
-  it("jetons : seuls les entiers sûrs positifs comptent ; modèle servi hors motif refusé", () => {
+  it("tokens: only positive safe integers count; served model outside the pattern refused", () => {
     expect(usageOf({ inputTokens: 3, outputTokens: undefined })).toEqual({
       inputTokens: 3,
       outputTokens: 0,
@@ -104,7 +104,7 @@ describe("résultats du SDK", () => {
     expect(() => servedModelOf("../x", ctx)).toThrow(LlmProviderUnavailableError);
     expect(() => servedModelOf(undefined, ctx)).toThrow(LlmProviderUnavailableError);
   });
-  it("erreurs du SDK : délai nommé TimeoutError, sortie invalide, inconnue", () => {
+  it("SDK errors: timeout named TimeoutError, invalid output, unknown", () => {
     const signals = { caller: undefined, deadline: new AbortController().signal };
     const timeout = Object.assign(new Error("x"), { name: "TimeoutError" });
     expect(toPortError(timeout, ctx, signals)).toBeInstanceOf(LlmTimeoutError);
@@ -122,8 +122,8 @@ describe("résultats du SDK", () => {
   });
 });
 
-describe("adaptateur : cas limites", () => {
-  it("un modèle « a/b » est refusé quand il entre dans l'URL, admis chez les intermédiaires", async () => {
+describe("adapter: edge cases", () => {
+  it('a model "a/b" is refused when it enters the URL, allowed at intermediaries', async () => {
     const t = scripted(() => okResponse("openai", "ok"));
     const slash = { model: "vendeur/modele" };
     for (const id of ["google", "openai", "anthropic", "mistral"] as const) {
@@ -134,12 +134,12 @@ describe("adaptateur : cas limites", () => {
     await providerFor("openrouter", t.fetch).complete(requestFor("openrouter", slash));
     expect(t.calls).toHaveLength(1);
   });
-  it("la température est transmise telle quelle", async () => {
+  it("the temperature is passed as is", async () => {
     const t = scripted(() => okResponse("openai", "ok"));
     await providerFor("openai", t.fetch).complete(requestFor("openai", { temperature: 0.25 }));
     expect(String(t.calls[0]?.init.body)).toContain('"temperature":0.25');
   });
-  it("un flux qui s'arrête sans raison finale est inutilisable", async () => {
+  it("a stream that stops without a final reason is unusable", async () => {
     const t = scripted(
       () =>
         new Response("data: [DONE]\n\n", {
@@ -154,7 +154,7 @@ describe("adaptateur : cas limites", () => {
     };
     expect(await rejection(run())).toBeInstanceOf(LlmProviderUnavailableError);
   });
-  it("erreur du flux (statut 500) -> erreur typée", async () => {
+  it("stream error (status 500) -> typed error", async () => {
     const t = scripted(() => new Response("boum", { status: 500 }));
     const run = async () => {
       for await (const _ of providerFor("anthropic", t.fetch).stream(requestFor("anthropic"))) {
@@ -165,8 +165,8 @@ describe("adaptateur : cas limites", () => {
   });
 });
 
-describe("anti-SSRF : résolution", () => {
-  it("le résolveur système voit localhost comme privé ; un nom en échec est refusé", async () => {
+describe("anti-SSRF: resolution", () => {
+  it("the system resolver sees localhost as private; a failing name is refused", async () => {
     const url = assertSafeBaseUrl("https://exemple.test");
     await expect(assertResolvesPublic(url, systemHostResolver)).rejects.toBeInstanceOf(
       UnsafeBaseUrlError,
@@ -182,7 +182,7 @@ describe("anti-SSRF : résolution", () => {
   });
 });
 
-describe("qualification : cas limites", () => {
+describe("qualification: edge cases", () => {
   const contracts = {
     idea_space: { jsonSchema: {}, accepts: () => true },
     spec_deliverables: { jsonSchema: {}, accepts: () => true },
@@ -205,7 +205,7 @@ describe("qualification : cas limites", () => {
     provider: "fake",
     model: "m",
   });
-  it("classe refus, JSON invalide, arrêt « refusal » et erreurs", async () => {
+  it('classifies refusal, invalid JSON, "refusal" stop and errors', async () => {
     const reasons = async (complete: () => Promise<unknown>) =>
       (await run(complete)).usages.idea_space.failures.map((f) => f.reason);
     expect(

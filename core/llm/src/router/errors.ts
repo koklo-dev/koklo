@@ -1,12 +1,12 @@
 /**
- * Erreurs du moteur `AiProvider` (TK-95). Aucune ne nomme un fournisseur, un modèle ni une clé : le
- * texte peut remonter tel quel jusqu'au client (le libellé à l'écran relève de TK-98).
+ * Errors of the `AiProvider` engine (TK-95). None names a provider, a model or a key: the
+ * text can go up as is to the client (the on-screen wording belongs to TK-98).
  */
 
 export const AI_NOT_CONFIGURED_REASONS = ["no-credential", "eu-restricted"] as const;
 export type AiNotConfiguredReason = (typeof AI_NOT_CONFIGURED_REASONS)[number];
 
-/** Aucun fournisseur utilisable pour cet appel (aucune clé, ou seuls des fournisseurs exclus par euOnly). */
+/** No usable provider for this call (no key, or only providers excluded by euOnly). */
 export class AiNotConfiguredError extends Error {
   readonly reason: AiNotConfiguredReason;
   constructor(reason: AiNotConfiguredReason) {
@@ -16,7 +16,7 @@ export class AiNotConfiguredError extends Error {
   }
 }
 
-/** Plafond mensuel atteint : l'appel est refusé avant tout appel réseau. */
+/** Monthly cap reached: the call is refused before any network call. */
 export class AiCapReachedError extends Error {
   constructor() {
     super("Le plafond mensuel des actions IA est atteint");

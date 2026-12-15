@@ -34,8 +34,8 @@ export type WriteResult = {
 };
 
 /**
- * Écrit une modification en base, dans la requête : contrôle de version de l'élément seul (deux éléments
- * différents ne se bloquent jamais), journal, notification. Aucun appel à GitHub : le worker synchronisera.
+ * Writes a change to the database, within the request: version check of the item alone (two different
+ * items never block each other), log, notification. No call to GitHub: the worker will synchronize.
  */
 export async function writeEntity(
   db: Database,

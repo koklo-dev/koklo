@@ -17,8 +17,8 @@ const waitForCall = async (transport: { calls(): number }) => {
   }
 };
 
-describe("annulation et délai", () => {
-  it("annulation par l'appelant pendant l'appel : LlmAbortedError, requête interrompue", async () => {
+describe("cancellation and timeout", () => {
+  it("cancellation by the caller during the call: LlmAbortedError, request interrupted", async () => {
     const { transport, provider } = bench();
     transport.enqueue({ kind: "hang" });
     const controller = new AbortController();
@@ -30,7 +30,7 @@ describe("annulation et délai", () => {
     expect(transport.requests[0]?.signal?.aborted).toBe(true);
   });
 
-  it("une annulation de l'appelant avec une raison TimeoutError reste une annulation", async () => {
+  it("a caller cancellation with a TimeoutError reason stays a cancellation", async () => {
     const { transport, provider } = bench();
     transport.enqueue({ kind: "hang" });
     const controller = new AbortController();
@@ -40,7 +40,7 @@ describe("annulation et délai", () => {
     expect(await pending).toBeInstanceOf(LlmAbortedError);
   });
 
-  it("signal déjà annulé : LlmAbortedError sans appel", async () => {
+  it("signal already aborted: LlmAbortedError without a call", async () => {
     const { transport, provider } = bench();
     const controller = new AbortController();
     controller.abort();
@@ -49,7 +49,7 @@ describe("annulation et délai", () => {
     expect(transport.calls()).toBe(0);
   });
 
-  it("délai du budget dépassé : LlmTimeoutError, requête interrompue", async () => {
+  it("budget timeout exceeded: LlmTimeoutError, request interrupted", async () => {
     const { transport, provider } = bench();
     transport.enqueue({ kind: "hang" });
     const started = Date.now();
@@ -59,7 +59,7 @@ describe("annulation et délai", () => {
     expect(transport.abortedCalls()).toBe(1);
   });
 
-  it("délai ET signal fournis : le délai donne LlmTimeoutError, pas LlmAbortedError", async () => {
+  it("timeout AND signal given: the timeout gives LlmTimeoutError, not LlmAbortedError", async () => {
     const { transport, provider } = bench();
     transport.enqueue({ kind: "hang" });
     const controller = new AbortController();
@@ -67,13 +67,13 @@ describe("annulation et délai", () => {
     expect(await rejection(provider.complete(request))).toBeInstanceOf(LlmTimeoutError);
   });
 
-  it("le transport lève une TimeoutError : LlmTimeoutError", async () => {
+  it("the transport throws a TimeoutError: LlmTimeoutError", async () => {
     const { transport, provider } = bench();
     transport.enqueue({ kind: "timeout" });
     expect(await rejection(provider.complete(makeRequest()))).toBeInstanceOf(LlmTimeoutError);
   });
 
-  it("réseau coupé : fournisseur indisponible, la cause réseau n'est pas reprise", async () => {
+  it("network down: provider unavailable, the network cause is not kept", async () => {
     const { transport, provider } = bench();
     transport.enqueue({ kind: "network-error", detail: `ECONNRESET ${KEY}` });
     const error = await rejection(provider.complete(makeRequest()));
@@ -81,7 +81,7 @@ describe("annulation et délai", () => {
     expect("cause" in error).toBe(false);
   });
 
-  it("n'attend rien après l'appel : le minuteur du délai est libéré", async () => {
+  it("waits for nothing after the call: the timeout timer is released", async () => {
     const { transport, provider } = bench();
     transport.enqueue({ kind: "message", text: "ok" });
     await provider.complete(makeRequest({ budget: budgetWith(60_000) }));

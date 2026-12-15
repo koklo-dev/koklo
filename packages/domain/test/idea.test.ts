@@ -23,8 +23,8 @@ import {
   uniqueIdeaSlug,
 } from "../src/index.ts";
 
-describe("idea : constantes de la décision 3, 4, 5", () => {
-  it("fige les bornes du lot", () => {
+describe("idea: constants of decisions 3, 4, 5", () => {
+  it("freezes the batch's bounds", () => {
     expect(IDEA_PAGE_LIMIT).toBe(50);
     expect(IDEA_TRASH_DAYS).toBe(30);
     expect(IDEA_CONTENT_MAX).toBe(50_000);
@@ -33,25 +33,25 @@ describe("idea : constantes de la décision 3, 4, 5", () => {
 });
 
 describe("ideaSlugOf", () => {
-  it("minuscules, sans accents, [a-z0-9-], 40 caractères, repli page", () => {
+  it("lowercase, without accents, [a-z0-9-], 40 characters, fallback page", () => {
     expect(ideaSlugOf("Été à Noël !")).toBe("ete-a-noel");
     expect(ideaSlugOf("Périmètre")).toBe("perimetre");
     expect(ideaSlugOf("x".repeat(80))).toHaveLength(40);
     expect(ideaSlugOf("!!!")).toBe("page");
     expect(ideaSlugOf("")).toBe("page");
   });
-  it("ne garde pas de tiret final après la coupe", () => {
+  it("does not keep a trailing hyphen after the cut", () => {
     expect(ideaSlugOf(`${"a".repeat(39)} b`)).toBe("a".repeat(39));
   });
 });
 
 describe("uniqueIdeaSlug", () => {
-  it("rend le slug tel quel s'il est libre, sinon suffixe -2, -3", () => {
+  it("returns the slug as is if it is free, otherwise suffix -2, -3", () => {
     expect(uniqueIdeaSlug("vision", [])).toBe("vision");
     expect(uniqueIdeaSlug("vision", ["vision"])).toBe("vision-2");
     expect(uniqueIdeaSlug("vision", ["vision", "vision-2"])).toBe("vision-3");
   });
-  it("reste dans 40 caractères avec le suffixe", () => {
+  it("stays within 40 characters with the suffix", () => {
     const base = "a".repeat(40);
     const slug = uniqueIdeaSlug(base, [base]);
     expect(slug).toHaveLength(40);
@@ -61,13 +61,13 @@ describe("uniqueIdeaSlug", () => {
 });
 
 describe("normalizeIdeaTitle", () => {
-  it("trim, une ligne, 1 à 120 caractères", () => {
+  it("trim, one line, 1 to 120 characters", () => {
     expect(normalizeIdeaTitle("  Vision  ")).toBe("Vision");
     expect(() => normalizeIdeaTitle("   ")).toThrow(InvalidIdeaError);
     expect(() => normalizeIdeaTitle("a".repeat(121))).toThrow(InvalidIdeaError);
     expect(normalizeIdeaTitle("a".repeat(120))).toHaveLength(120);
   });
-  it("refuse saut de ligne et caractères de contrôle", () => {
+  it("refuses line breaks and control characters", () => {
     expect(() => normalizeIdeaTitle("a\nb")).toThrow(InvalidIdeaError);
     expect(() => normalizeIdeaTitle("a\u0000b")).toThrow(InvalidIdeaError);
     expect(() => normalizeIdeaTitle("a\tb")).toThrow(InvalidIdeaError);
@@ -75,24 +75,24 @@ describe("normalizeIdeaTitle", () => {
 });
 
 describe("normalizeIdeaContent", () => {
-  it("accepte le Markdown multi-ligne, refuse NUL et plus de 50 000 caractères", () => {
+  it("accepts multi-line Markdown, refuses NUL and more than 50,000 characters", () => {
     expect(normalizeIdeaContent("# a\n\nb\tc")).toBe("# a\n\nb\tc");
     expect(() => normalizeIdeaContent("a\u0000b")).toThrow(InvalidIdeaError);
     expect(() => normalizeIdeaContent("a".repeat(50_001))).toThrow(InvalidIdeaError);
     expect(normalizeIdeaContent("a".repeat(50_000))).toHaveLength(50_000);
   });
-  it("refuse un substitut UTF-16 isolé", () => {
+  it("refuses a lone UTF-16 surrogate", () => {
     expect(() => normalizeIdeaContent("a\ud800b")).toThrow(InvalidIdeaError);
   });
 });
 
 describe("ideaPageStatusAfterSave", () => {
-  it("un contenu vide rend la page vide, un contenu sur une page vide la passe en brouillon", () => {
+  it("an empty content makes the page empty, a content on an empty page makes it a draft", () => {
     expect(ideaPageStatusAfterSave("draft", "   \n")).toBe("empty");
     expect(ideaPageStatusAfterSave("stable", "")).toBe("empty");
     expect(ideaPageStatusAfterSave("empty", "texte")).toBe("draft");
   });
-  it("garde le statut courant sinon", () => {
+  it("keeps the current status otherwise", () => {
     expect(ideaPageStatusAfterSave("review", "texte")).toBe("review");
     expect(ideaPageStatusAfterSave("stable", "texte")).toBe("stable");
   });
@@ -100,7 +100,7 @@ describe("ideaPageStatusAfterSave", () => {
 
 describe("isIdeaRestorable", () => {
   const now = new Date("2026-11-08T12:00:00Z");
-  it("restaurable jusqu'à 30 jours inclus, pas au-delà", () => {
+  it("restorable up to 30 days included, not beyond", () => {
     expect(isIdeaRestorable(new Date("2026-11-07T12:00:00Z"), now)).toBe(true);
     expect(isIdeaRestorable(new Date("2026-10-09T12:00:00Z"), now)).toBe(true);
     expect(isIdeaRestorable(new Date("2026-10-09T11:59:59Z"), now)).toBe(false);
@@ -108,7 +108,7 @@ describe("isIdeaRestorable", () => {
 });
 
 describe("isIdeaReorderComplete", () => {
-  it("exactement l'ensemble des pages actives, sans doublon ni inconnu", () => {
+  it("exactly the set of active pages, without duplicates or unknown pages", () => {
     expect(isIdeaReorderComplete(["a", "b", "c"], ["c", "a", "b"])).toBe(true);
     expect(isIdeaReorderComplete(["a", "b", "c"], ["a", "b"])).toBe(false);
     expect(isIdeaReorderComplete(["a", "b", "c"], ["a", "a", "b"])).toBe(false);
@@ -119,29 +119,29 @@ describe("isIdeaReorderComplete", () => {
 
 describe("isIdeaPresenceActive", () => {
   const now = new Date("2026-11-08T12:00:00Z");
-  it("actif si vu depuis moins de 45 s", () => {
+  it("active if seen less than 45 s ago", () => {
     expect(isIdeaPresenceActive(new Date("2026-11-08T11:59:30Z"), now)).toBe(true);
     expect(isIdeaPresenceActive(new Date("2026-11-08T11:59:14Z"), now)).toBe(false);
   });
 });
 
-describe("idea : étiquette de version idea-vN (TK-91)", () => {
-  it("construit idea-v<entier> de 1 à 9999 et réserve le slug _synthese", () => {
+describe("idea: version tag idea-vN (TK-91)", () => {
+  it("builds idea-v<integer> from 1 to 9999 and reserves the slug _synthese", () => {
     expect(IDEA_SYNTHESIS_SLUG).toBe("_synthese");
     expect(ideaVersionTag(1)).toBe("idea-v1");
     expect(ideaVersionTag(9999)).toBe("idea-v9999");
-    // Un slug de page ne contient jamais `_` : la Synthèse ne peut pas être une page.
+    // A page slug never contains `_`: the Summary cannot be a page.
     expect(ideaSlugOf(IDEA_SYNTHESIS_SLUG)).not.toBe(IDEA_SYNTHESIS_SLUG);
   });
 
   it.each([0, -1, 10_000, 1.5, Number.NaN, Number.POSITIVE_INFINITY])(
-    "refuse le numéro %s",
+    "refuses the number %s",
     (n) => {
       expect(() => ideaVersionTag(n)).toThrow(InvalidIdeaError);
     },
   );
 
-  it("reconnaît seulement les étiquettes construites par le serveur", () => {
+  it("only recognizes the labels built by the server", () => {
     expect(isIdeaVersionTag("idea-v1")).toBe(true);
     expect(isIdeaVersionTag("idea-v9999")).toBe(true);
     for (const bad of [
@@ -159,14 +159,14 @@ describe("idea : étiquette de version idea-vN (TK-91)", () => {
   });
 });
 
-describe("idea : seuil du passage au cadrage (TK-91, B258)", () => {
+describe("idea: threshold for moving on to framing (TK-91, B258)", () => {
   const page = (title: string, required: boolean, status: IdeaPageStatus) => ({
     title,
     required,
     status,
   });
 
-  it("3 pages requises stables sur 4 : il manque Périmètre", () => {
+  it("3 required pages stable out of 4: Périmètre is missing", () => {
     const readiness = framingReadiness([
       page("Vision", true, "stable"),
       page("Problème", true, "stable"),
@@ -177,7 +177,7 @@ describe("idea : seuil du passage au cadrage (TK-91, B258)", () => {
     expect(readiness).toEqual({ ready: false, stable: 3, total: 5, missing: ["Périmètre"] });
   });
 
-  it("toutes les requises stables : prêt, même si les autres pages ne le sont pas", () => {
+  it("all required pages stable: ready, even if the other pages are not", () => {
     const readiness = framingReadiness([
       page("Vision", true, "stable"),
       page("Mesure", false, "review"),
@@ -185,7 +185,7 @@ describe("idea : seuil du passage au cadrage (TK-91, B258)", () => {
     expect(readiness).toEqual({ ready: true, stable: 1, total: 2, missing: [] });
   });
 
-  it("une page requise renommée garde son drapeau : le titre courant est dit", () => {
+  it("a renamed required page keeps its flag: the current title is shown", () => {
     const readiness = framingReadiness([
       page("Cible", true, "review"),
       page("Vision", true, "stable"),
@@ -193,11 +193,11 @@ describe("idea : seuil du passage au cadrage (TK-91, B258)", () => {
     expect(readiness.missing).toEqual(["Cible"]);
   });
 
-  it("sans aucune page requise, le seuil est atteint (rien n'est exigé)", () => {
+  it("without any required page, the threshold is reached (nothing is required)", () => {
     expect(framingReadiness([]).ready).toBe(true);
   });
 
-  it("le libellé nomme les pages manquantes, accordé au nombre", () => {
+  it("the label names the missing pages, agreeing with the number", () => {
     expect(framingMissingLabel(["Périmètre"])).toBe("Périmètre stable");
     expect(framingMissingLabel(["Utilisateurs", "Périmètre"])).toBe(
       "Utilisateurs et Périmètre stables",
@@ -209,7 +209,7 @@ describe("idea : seuil du passage au cadrage (TK-91, B258)", () => {
 });
 
 describe("idea : questions ouvertes (TK-91, B258)", () => {
-  it("compte les tâches non cochées, pas les cochées ni les puces simples", () => {
+  it("counts the unchecked tasks, not the checked ones or plain bullets", () => {
     const md = [
       "# Hypothèses",
       "- [ ] Le client paiera-t-il ?",
@@ -224,30 +224,30 @@ describe("idea : questions ouvertes (TK-91, B258)", () => {
     expect(countOpenQuestions(md)).toBe(3);
   });
 
-  it("ignore les tâches dans un bloc de code et compte une tâche vide", () => {
+  it("ignores tasks in a code block and counts an empty task", () => {
     const md = "```\n- [ ] exemple\n```\n- [ ]\n";
     expect(countOpenQuestions(md)).toBe(1);
   });
 
-  it("une page vide n'a aucune question ouverte", () => {
+  it("an empty page has no open question", () => {
     expect(countOpenQuestions("")).toBe(0);
   });
 });
 
-describe("idea : modifié depuis la version figée (TK-91, B259)", () => {
+describe("idea: changed since the frozen version (TK-91, B259)", () => {
   const frozen = { vision: 2, probleme: 1 };
 
-  it("faux si les pages et leurs versions sont identiques", () => {
+  it("false if the pages and their versions are identical", () => {
     expect(ideaModifiedSince(frozen, { probleme: 1, vision: 2 })).toBe(false);
   });
 
-  it("vrai si une version de page a changé, si une page s'ajoute ou disparaît", () => {
+  it("true if a page version changed, if a page is added or disappears", () => {
     expect(ideaModifiedSince(frozen, { vision: 3, probleme: 1 })).toBe(true);
     expect(ideaModifiedSince(frozen, { vision: 2, probleme: 1, mesure: 1 })).toBe(true);
     expect(ideaModifiedSince(frozen, { vision: 2 })).toBe(true);
   });
 
-  it("une empreinte vide contre un dossier vide : pas de modification", () => {
+  it("an empty fingerprint against an empty folder: no change", () => {
     expect(ideaModifiedSince({}, {})).toBe(false);
   });
 });

@@ -2,9 +2,9 @@ import { AI_USAGES, type QualifiedModel, type QualifiedModelCatalog } from "@kok
 import { ANTHROPIC_DEFAULT_MODEL } from "../anthropic/constants.ts";
 
 /**
- * Catalogue qualifié au lancement (décision A4) : un seul modèle, Anthropic Sonnet, pour les quatre
- * usages. Toute autre entrée viendra d'une qualification réelle (`pnpm --filter @koklo/llm test:real`),
- * relevée par un humain : le code ne déclare jamais qualifié un modèle qu'il n'a pas vu passer.
+ * Catalog qualified at launch (decision A4): a single model, Anthropic Sonnet, for the four
+ * uses. Any other entry will come from a real qualification (`pnpm --filter @koklo/llm test:real`),
+ * recorded by a human: the code never declares qualified a model it has not seen pass.
  */
 const LAUNCH_MODELS: readonly QualifiedModel[] = Object.freeze([
   Object.freeze({

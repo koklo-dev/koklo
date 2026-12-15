@@ -8,19 +8,19 @@ export type ParseResult =
   | { readonly ok: false; readonly message: string };
 
 /**
- * Passage entre une ligne de la base et un fichier de la spec, pour un genre d'élément. Les fichiers ne sont plus la
- * forme de travail : ils sont produits à partir des lignes au moment du commit, et relus seulement pour importer un
- * push fait hors de Koklo.
+ * Passage between a database row and a spec file, for an item kind. Files are no longer the
+ * working form: they are produced from the rows at commit time, and read back only to import a
+ * push made outside Koklo.
  */
 export interface Codec {
   readonly kind: string;
-  /** Valide une valeur saisie et rend sa forme normalisée, ou un message lisible. */
+  /** Validates an entered value and returns its normalized form, or a readable message. */
   validate(data: unknown): { ok: true; data: EntityData } | { ok: false; message: string };
-  /** Clé stable de l'élément (son identifiant dans la spec). */
+  /** Stable key of the item (its identifier in the spec). */
   keyOf(data: EntityData): string;
-  /** Chemin d'un nouvel élément, relatif à la racine de la spec. */
+  /** Path of a new item, relative to the spec's root. */
   pathOf(key: string, data: EntityData): string;
-  /** Ce codec lit-il ce fichier (chemin relatif à la racine de la spec) ? */
+  /** Does this codec read this file (path relative to the spec's root)? */
   owns(path: string): boolean;
   emit(data: EntityData): string;
   parse(path: string, content: string): ParseResult;
@@ -73,5 +73,5 @@ export class CodecRegistry {
   }
 }
 
-/** Genres pris en charge : le livrable Fonctionnel d'abord, les autres s'ajoutent un par un. */
+/** Supported kinds: the Features deliverable first, the others are added one by one. */
 export const defaultCodecs = (): CodecRegistry => new CodecRegistry([featureCodec]);

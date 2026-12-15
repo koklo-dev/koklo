@@ -1,6 +1,6 @@
 import { escapePointerSegment } from "./pointer.ts";
 
-/** Erreur typée : `path` est le pointeur JSON de la valeur non sérialisable. */
+/** Typed error: `path` is the JSON pointer of the non-serializable value. */
 export class CanonicalizeError extends Error {
   readonly path: string;
 
@@ -57,9 +57,9 @@ function write(value: unknown, path: string, depth: number, ancestors: Set<objec
 }
 
 /**
- * JSON canonique : clés triées (unités de code UTF-16), tableaux dans l'ordre, 2 espaces,
- * un unique `\n` final. Une propriété `undefined` est omise ; ailleurs, toute valeur non JSON
- * est refusée par une `CanonicalizeError`.
+ * Canonical JSON: sorted keys (UTF-16 code units), arrays in order, 2 spaces,
+ * a single final `\n`. An `undefined` property is omitted; elsewhere, any non-JSON value
+ * is refused with a `CanonicalizeError`.
  */
 export function canonicalize(value: unknown): string {
   return `${write(value, "", 0, new Set())}\n`;

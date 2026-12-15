@@ -12,8 +12,8 @@ import type {
 import * as domain from "../src/index.ts";
 
 /**
- * TK-48a1 AC-48-01 : le port gagne l'échange `code -> jeton utilisateur`, la lecture des
- * installations visibles du jeton et l'identifiant d'URL de l'App (ADR 0009). Changement additif.
+ * TK-48a1 AC-48-01: the port gains the `code -> user token` exchange, the reading of the
+ * installations visible to the token and the URL identifier of the App (ADR 0009). Additive change.
  */
 const src = (file: string) => readFileSync(resolve(import.meta.dirname, "../src", file), "utf8");
 
@@ -42,7 +42,7 @@ describe("TK-48 port : exchangeUserCode, listUserInstallations, appSlug", () => 
     >();
   });
 
-  it("getUserOwnerRole({ auth, owner }) -> self | admin | member | none (B1, preuve de propriété)", () => {
+  it("getUserOwnerRole({ auth, owner }) -> self | admin | member | none (B1, proof of ownership)", () => {
     expectTypeOf<Parameters<GitProvider["getUserOwnerRole"]>[0]>().toEqualTypeOf<{
       auth: GitAuth;
       owner: GitOwner;
@@ -60,7 +60,7 @@ describe("TK-48 port : exchangeUserCode, listUserInstallations, appSlug", () => 
     expectTypeOf<ReturnType<GitProvider["appSlug"]>>().toEqualTypeOf<Promise<string>>();
   });
 
-  it("documente InvalidUserCodeError sur exchangeUserCode et GitAuthExpiredError sur la liste", () => {
+  it("documents InvalidUserCodeError on exchangeUserCode and GitAuthExpiredError on the list", () => {
     const port = src("git-provider.ts");
     expect(port).toMatch(/@throws InvalidUserCodeError[\s\S]*?exchangeUserCode\(/);
     expect(port).toMatch(/@throws GitAuthExpiredError\s*\*\/\s*listUserInstallations\(/);
@@ -74,11 +74,11 @@ describe("TK-48 InvalidUserCodeError", () => {
       }) => domain.GitProviderError)
     | undefined;
 
-  it("est exportée par le domaine", () => {
+  it("is exported by the domain", () => {
     expect(typeof ErrorClass).toBe("function");
   });
 
-  it("étend GitProviderError, nomme l'opération et ne porte aucune donnée reçue", () => {
+  it("extends GitProviderError, names the operation and carries no received data", () => {
     expect(typeof ErrorClass).toBe("function");
     const error = new (ErrorClass as NonNullable<typeof ErrorClass>)({
       operation: "exchangeUserCode",

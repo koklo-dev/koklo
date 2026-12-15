@@ -1,10 +1,10 @@
 /**
- * Charges de webhook normalisées (provider-neutres). Ce que le fournisseur envoie est réduit à ce
- * que les consommateurs lisent : aucun commit, auteur, e-mail, message ni expéditeur n'y figure,
- * si bien que la charge stockée ne porte aucune donnée personnelle de commit.
+ * Normalized webhook payloads (provider-neutral). What the provider sends is reduced to what
+ * the consumers read: no commit, author, email, message or sender appears in it,
+ * so the stored payload carries no personal commit data.
  */
 
-/** Actions de l'événement `installation` prises en compte. */
+/** Actions of the `installation` event that are taken into account. */
 export const INSTALLATION_WEBHOOK_ACTIONS = Object.freeze([
   "created",
   "deleted",
@@ -15,7 +15,7 @@ export const INSTALLATION_WEBHOOK_ACTIONS = Object.freeze([
 
 export type InstallationWebhookAction = (typeof INSTALLATION_WEBHOOK_ACTIONS)[number];
 
-/** Compte propriétaire d'une installation. */
+/** Owner account of an installation. */
 export type WebhookAccount = {
   readonly externalId: string;
   readonly login: string;
@@ -28,7 +28,7 @@ export type PushWebhook = {
   readonly installationId: string;
   readonly repositoryId: string;
   readonly ref: string;
-  /** Nom de la branche (après `refs/heads/`), `null` pour un tag ou une autre référence. */
+  /** Name of the branch (after `refs/heads/`), `null` for a tag or another reference. */
   readonly branch: string | null;
   readonly before: string;
   readonly after: string;
@@ -45,7 +45,7 @@ export type InstallationWebhook = {
   readonly account: WebhookAccount;
 };
 
-/** Enveloppe minimale des autres événements : aucun corps tant qu'aucun consommateur ne le lit. */
+/** Minimal envelope of the other events: no body as long as no consumer reads it. */
 export type OtherWebhook = {
   readonly event:
     | "pull_request"
@@ -62,15 +62,15 @@ export type OtherWebhook = {
 
 export type NormalizedWebhook = PushWebhook | InstallationWebhook | OtherWebhook;
 
-/** Charge d'un job de la file : l'identifiant de la ligne de livraison, rien d'autre. */
+/** Payload of a queue job: the identifier of the delivery row, nothing else. */
 export type WebhookDeliveryJob = { readonly deliveryId: string };
 
 export const WEBHOOK_DELIVERY_QUEUE = "webhook-delivery";
 export const WEBHOOK_PURGE_QUEUE = "webhook-purge";
 
 /**
- * Clé de sérialisation d'une livraison : une installation à la fois, un push à la fois par
- * dépôt et par référence (deux pushes de la même branche ne s'exécutent pas en parallèle).
+ * Serialization key of a delivery: one installation at a time, one push at a time per
+ * repository and per reference (two pushes of the same branch do not run in parallel).
  */
 export function webhookDeliverySingletonKey(webhook: PushWebhook | InstallationWebhook): string {
   return webhook.event === "installation"
@@ -78,13 +78,13 @@ export function webhookDeliverySingletonKey(webhook: PushWebhook | InstallationW
     : pushDeliveryKey(webhook.repositoryId, webhook.ref);
 }
 
-/** Clés de sérialisation à partir des seuls champs qui les composent (réconciliation d'une livraison stockée). */
+/** Serialization keys from only the fields that compose them (reconciliation of a stored delivery). */
 export const installationDeliveryKey = (installationId: string): string =>
   `installation:${installationId}`;
 export const pushDeliveryKey = (repositoryId: string, ref: string): string =>
   `push:${repositoryId}:${ref}`;
 
-/** Codes d'erreur d'une livraison en échec (liste fermée). */
+/** Error codes of a failed delivery (closed list). */
 export const WEBHOOK_DELIVERY_ERROR_CODES = Object.freeze([
   "invalid_payload",
   "unknown_installation",
@@ -99,10 +99,10 @@ export const WEBHOOK_DELIVERY_ERROR_CODES = Object.freeze([
 
 export type WebhookDeliveryErrorCode = (typeof WEBHOOK_DELIVERY_ERROR_CODES)[number];
 
-/** Rétention des livraisons, en jours. */
+/** Retention of deliveries, in days. */
 export const WEBHOOK_RETENTION_DAYS_DEFAULT = 30;
 export const WEBHOOK_RETENTION_DAYS_MIN = 1;
 export const WEBHOOK_RETENTION_DAYS_MAX = 365;
 
-/** Taille maximale du corps d'un webhook accepté (5 Mio). */
+/** Maximum size of an accepted webhook body (5 MiB). */
 export const WEBHOOK_MAX_BODY_BYTES = 5 * 1024 * 1024;

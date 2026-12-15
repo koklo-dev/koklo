@@ -6,8 +6,8 @@ const urlOf = (input: Parameters<typeof fetch>[0]): string =>
   typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
 
 /**
- * `fetch` donné au SDK : jamais de redirection, corps de réponse plafonné. `inner` est lu à chaque
- * appel (`globalThis.fetch` par défaut), pour que le transport simulé des tests s'y substitue.
+ * `fetch` given to the SDK: never a redirect, response body capped. `inner` is read on each
+ * call (`globalThis.fetch` by default), so that the tests' simulated transport replaces it.
  */
 export const guardedFetch =
   (inner: FetchLike | undefined, context: ErrorContext): typeof fetch =>

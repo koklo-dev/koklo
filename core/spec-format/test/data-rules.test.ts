@@ -3,8 +3,8 @@ import { checkSpec, type SpecFile } from "../src/index.ts";
 import { codes, v2Files } from "./helpers.ts";
 
 /**
- * TK-107 lot A (B386) : références R4 des tables et des jeux d'exemple, et règle 7 d'une table utilisée par un jeu.
- * Base : la spec v2 de test (F-001, F-004, R-003, T-user, T-session).
+ * TK-107 batch A (B386): R4 references of tables and example sets, and rule 7 of a table used by a set.
+ * Base: the test v2 spec (F-001, F-004, R-003, T-user, T-session).
  */
 const withV2 = (changes: Record<string, string | null>): SpecFile[] => {
   const byPath = new Map(v2Files().map((f) => [f.path, f.content]));
@@ -26,25 +26,25 @@ const errors = (files: SpecFile[]) =>
   checkSpec(files).issues.filter((issue) => issue.severity === "error");
 const used = { "data/tables/session.yaml": null };
 
-describe("R4 : références d'une table", () => {
-  it("source vers F-999 : R4_UNKNOWN_FEATURE avec message", () => {
+describe("R4: references of a table", () => {
+  it("source to F-999: R4_UNKNOWN_FEATURE with message", () => {
     const issues = errors(withV2({ [TABLE_PATH]: table("source: [F-999]\n") }));
     expect(codes(issues)).toEqual(["R4_UNKNOWN_FEATURE"]);
     expect(issues[0]?.message).toContain("F-999");
     expect(issues[0]?.pointer).toBe("/source/0");
   });
 
-  it("source vers R-999 : R4_UNKNOWN_RULE", () => {
+  it("source to R-999: R4_UNKNOWN_RULE", () => {
     const issues = errors(withV2({ [TABLE_PATH]: table("source: [R-999]\n") }));
     expect(codes(issues)).toEqual(["R4_UNKNOWN_RULE"]);
     expect(issues[0]?.pointer).toBe("/source/0");
   });
 
-  it("source vers F-001 et R-003 existants : accepté", () => {
+  it("source to existing F-001 and R-003: accepted", () => {
     expect(errors(withV2({ [TABLE_PATH]: table("source: [F-001, R-003]\n") }))).toEqual([]);
   });
 
-  it("regle d'un champ vers R-999 : R4_UNKNOWN_RULE", () => {
+  it("rule of a field to R-999: R4_UNKNOWN_RULE", () => {
     const champs = "  - { nom: id, type: uuid, cle: primaire, regle: R-999 }\n";
     const issues = errors(withV2({ [TABLE_PATH]: table("", champs) }));
     expect(codes(issues)).toEqual(["R4_UNKNOWN_RULE"]);
@@ -58,12 +58,12 @@ describe("R4 : références d'une table", () => {
     expect(issues[0]?.pointer).toBe("/champs/0/type");
   });
 
-  it("ref vers une table du même lot : accepté", () => {
+  it("ref to a table of the same batch: accepted", () => {
     const champs = "  - { nom: user_id, type: ref(T-user) }\n";
     expect(errors(withV2({ [TABLE_PATH]: table("", champs) }))).toEqual([]);
   });
 
-  it("vers inconnue : R4_UNKNOWN_TABLE ; table du même lot : accepté", () => {
+  it("unknown vers: R4_UNKNOWN_TABLE; table of the same batch: accepted", () => {
     const rel = (vers: string) => `relations:\n  - { vers: ${vers}, cardinalite: "n → 1" }\n`;
     const bad = errors(withV2({ [TABLE_PATH]: table(rel("T-absente")) }));
     expect(codes(bad)).toEqual(["R4_UNKNOWN_TABLE"]);
@@ -71,7 +71,7 @@ describe("R4 : références d'une table", () => {
     expect(errors(withV2({ [TABLE_PATH]: table(rel("T-user")) }))).toEqual([]);
   });
 
-  it("supprimer une table visée par une relation ou un champ ref est refusé", () => {
+  it("deleting a table targeted by a relation or a ref field is refused", () => {
     const issues = errors(withV2({ "data/tables/user.yaml": null }));
     expect(codes(issues)).toEqual(expect.arrayContaining(["R4_UNKNOWN_TABLE"]));
   });
@@ -85,25 +85,25 @@ describe("R4 : jeux d'exemple", () => {
       ...used,
     });
 
-  it("table inconnue : R4_UNKNOWN_TABLE", () => {
+  it("unknown table: R4_UNKNOWN_TABLE", () => {
     const issues = errors(files("  - { nom: Léa }\n", "T-absente"));
     expect(codes(issues)).toEqual(["R4_UNKNOWN_TABLE"]);
     expect(issues[0]?.pointer).toBe("/table");
   });
 
-  it("clé de ligne hors champs de la table : R4_UNKNOWN_FIELD", () => {
+  it("row key outside the table's fields: R4_UNKNOWN_FIELD", () => {
     const issues = errors(files("  - { nom: Léa, ville: Lyon }\n"));
     expect(codes(issues)).toEqual(["R4_UNKNOWN_FIELD"]);
     expect(issues[0]?.pointer).toBe("/lignes/0/ville");
   });
 
-  it("jeu valide : aucune erreur, et la table n'est pas orpheline (règle 7)", () => {
+  it("valid set: no error, and the table is not orphaned (rule 7)", () => {
     const report = checkSpec(files("  - { nom: Léa }\n"));
     expect(report.counts.error).toBe(0);
     expect(codes(report.issues)).not.toContain("R7_ORPHAN_TABLE");
   });
 
-  it("sans jeu ni référence, la même table est orpheline (R7_ORPHAN_TABLE)", () => {
+  it("without a set or a reference, the same table is orphaned (R7_ORPHAN_TABLE)", () => {
     const report = checkSpec(
       withV2({ [TABLE_PATH]: table("", "  - { nom: nom, type: texte(80) }\n"), ...used }),
     );

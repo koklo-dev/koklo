@@ -54,7 +54,7 @@ describe("a lower level cannot weaken a locked strict rule (D3)", () => {
   );
 
   it.each(matrix.map((m) => [`${m.id} | ${m.level} | ${m.a.name}`, m] as const))(
-    "%s : conflit `locked`, règle inchangée",
+    "%s: `locked` conflict, rule unchanged",
     (_label, { id, level, a }) => {
       const before = ruleOf(resolveStrict({ layers: profileOn(level) }), id);
       const result = resolveEffectiveRules(strictInput({ layers: profileOn(level, a.build(id)) }));
@@ -104,7 +104,7 @@ const limitCases: readonly [string, Enforcement, string][] = [
   ["strict.conventional-commits", { kind: "evidence", evidence: "x" }, "enforcement"],
 ];
 
-describe("les limites chiffrées ne se desserrent pas par un niveau inférieur", () => {
+describe("numeric limits are not loosened by a lower level", () => {
   it.each(limitCases.map((c) => [`${c[0]} -> ${JSON.stringify(c[1])}`, c] as const))(
     "%s",
     (_label, [id, enforcement, attempted]) => {
@@ -124,8 +124,8 @@ describe("les limites chiffrées ne se desserrent pas par un niveau inférieur",
   );
 });
 
-describe("durcir une limite chiffrée", () => {
-  it("reste permis et tracé (50 -> 40)", () => {
+describe("hardening a numeric limit", () => {
+  it("is still allowed and recorded (50 -> 40)", () => {
     const tighter: Enforcement = {
       kind: "gate",
       adapter: "biome",
@@ -147,8 +147,8 @@ describe("durcir une limite chiffrée", () => {
   });
 });
 
-describe("règles strict non verrouillées : dérogations et surcharges tracées", () => {
-  it.each(FREE_IDS.map((id) => [id] as const))("%s : surcharge advisory tracée", (id) => {
+describe("unlocked strict rules: recorded waivers and overrides", () => {
+  it.each(FREE_IDS.map((id) => [id] as const))("%s: traced advisory override", (id) => {
     const result = resolveEffectiveRules(
       strictInput({
         layers: profileOn("project", { override: [override(id, { severity: "advisory" })] }),
@@ -158,7 +158,7 @@ describe("règles strict non verrouillées : dérogations et surcharges tracées
     if (!result.ok) return;
     expect(result.value.conflicts).toEqual([]);
     const rule = ruleOf(result.value, id);
-    if (rule === undefined || rule.severity === "advisory") return; // déjà advisory : rien de plus faible
+    if (rule === undefined || rule.severity === "advisory") return; // already advisory: nothing weaker
     expect(rule.trace.at(-1)).toMatchObject({
       kind: "overridden",
       level: "project",
@@ -166,7 +166,7 @@ describe("règles strict non verrouillées : dérogations et surcharges tracées
     });
   });
 
-  it("une dérogation valide sur strict.no-dead-code-or-orphan-todo retire la règle pour ce fichier", () => {
+  it("a valid waiver on strict.no-dead-code-or-orphan-todo removes the rule for that file", () => {
     const id = "strict.no-dead-code-or-orphan-todo";
     const r = resolveStrict({
       layers: profileOn("project", { waivers: [waiver(id)] }),
@@ -178,7 +178,7 @@ describe("règles strict non verrouillées : dérogations et surcharges tracées
     expect(r.conflicts).toEqual([]);
   });
 
-  it("la même dérogation sur un autre fichier laisse la règle en place", () => {
+  it("the same waiver on another file leaves the rule in place", () => {
     const id = "strict.typed-errors";
     const r = resolveStrict({
       layers: profileOn("project", { waivers: [waiver(id, { file: "packages/other/x.ts" })] }),
@@ -187,7 +187,7 @@ describe("règles strict non verrouillées : dérogations et surcharges tracées
     expect(r.waivers).toEqual([]);
   });
 
-  it("une dérogation expirée est ignorée et signalée", () => {
+  it("an expired waiver is ignored and reported", () => {
     const id = "strict.structured-logs";
     const r = resolveStrict({
       layers: profileOn("project", { waivers: [waiver(id, { expires: "2026-01-15" })] }),
@@ -198,7 +198,7 @@ describe("règles strict non verrouillées : dérogations et surcharges tracées
     );
   });
 
-  it("désactiver une règle libre est tracé dans `disabled` (auteur, justification)", () => {
+  it("disabling a free rule is recorded in `disabled` (author, justification)", () => {
     const id = "strict.english-code-french-ui";
     const r = resolveStrict({
       layers: profileOn("project", { override: [override(id, { disabled: true })] }),
@@ -210,8 +210,8 @@ describe("règles strict non verrouillées : dérogations et surcharges tracées
   });
 });
 
-describe("le verrou d'un niveau supérieur sur une règle libre ne se lève pas", () => {
-  it("l'organisation verrouille strict.thin-controllers : le projet ne peut pas la désactiver", () => {
+describe("the lock of a higher level on a free rule is not lifted", () => {
+  it("the organization locks strict.thin-controllers: the project cannot disable it", () => {
     const id = "strict.thin-controllers";
     const r = resolveStrict({
       layers: [

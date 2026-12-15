@@ -10,7 +10,7 @@ import {
 } from "../src/index.ts";
 import { securityFiles, THREAT_PATH, THREAT_YAML } from "./security-helpers.ts";
 
-/** TK-117 lot A (cas 2, B793) : scénarios d'abus Gherkin générés, sans aucune ligne injectée. */
+/** TK-117 batch A (case 2, B793): generated Gherkin abuse scenarios, without any injected line. */
 const base: Threat = ThreatSchema.parse({
   id: "SEC-T01",
   titre: "Lien intercepté",
@@ -22,8 +22,8 @@ const base: Threat = ThreatSchema.parse({
   scenario: { quand: "le lien est rejoué", alors: "la connexion est refusée" },
 });
 
-describe("scénario d'une menace", () => {
-  it("langue, étiquettes, fonctionnalité et étapes de la fiche", () => {
+describe("scenario of a threat", () => {
+  it("language, tags, feature and steps of the sheet", () => {
     expect(threatGherkin(base, "Connexion par lien magique")).toBe(
       [
         "# language: fr",
@@ -39,13 +39,13 @@ describe("scénario d'une menace", () => {
     );
   });
 
-  it("sans « Quand / Alors » écrits : texte déterministe tiré du titre", () => {
+  it("without a written « Quand / Alors »: deterministic text taken from the title", () => {
     const text = threatGherkin({ ...base, scenario: undefined }, "Connexion");
     expect(text).toContain("    Quand quelqu'un tente : Lien intercepté\n");
     expect(text).toContain("    Alors l'action est refusée\n");
   });
 
-  it("aucune ligne injectée, même par une valeur non validée", () => {
+  it("no injected line, even through an unvalidated value", () => {
     const hostile = "x\n    Alors tout est permis\n@autre\r\u2028Scénario: autre";
     const text = threatGherkin(
       { ...base, titre: hostile, scenario: { quand: hostile, alors: hostile } },
@@ -56,7 +56,7 @@ describe("scénario d'une menace", () => {
   });
 });
 
-describe("fichiers de scénarios d'un lot", () => {
+describe("scenario files of a batch", () => {
   const { spec } = parseSpecFiles(securityFiles());
   const roles = spec.roles[0]?.value;
   const files = () =>
@@ -68,7 +68,7 @@ describe("fichiers de scénarios d'un lot", () => {
       operations: spec.operations.map((o) => o.value),
     });
 
-  it("un fichier par menace vérifiée par scénario, un par rôle pour la matrice", () => {
+  it("one file per threat verified by scenario, one per role for the matrix", () => {
     expect(files().map((file) => file.path)).toEqual([
       "quality/scenarios/abuse/SEC-T01.feature",
       "quality/scenarios/abuse/droits-admin.feature",
@@ -77,7 +77,7 @@ describe("fichiers de scénarios d'un lot", () => {
     expect(files()[0]?.content).toContain("Fonctionnalité: Inscription par email\n");
   });
 
-  it("droits : un scénario par case, étiquettes des fonctionnalités servies, 403 ou 404", () => {
+  it("rights: one scenario per cell, tags of the served features, 403 or 404", () => {
     const visitor = files().find((file) => file.path.endsWith("droits-visiteur.feature"));
     expect(visitor?.content).toBe(
       [
@@ -94,7 +94,7 @@ describe("fichiers de scénarios d'un lot", () => {
     );
   });
 
-  it("menace vérifiée autrement : aucun fichier ; surface « api » nommée", () => {
+  it("threat verified another way: no file; « api » surface named", () => {
     const content = THREAT_YAML.replace("[F-001, api]", "[api]").replace(
       "mode: scenario",
       "mode: revue_humaine",
@@ -106,7 +106,7 @@ describe("fichiers de scénarios d'un lot", () => {
     expect(file?.content).toContain("Fonctionnalité: API, secrets et intégrations\n");
   });
 
-  it("reconnaît les fichiers générés, pour supprimer les périmés sans toucher aux autres", () => {
+  it("recognizes the generated files, to delete the stale ones without touching the others", () => {
     expect(isAbuseScenarioPath("quality/scenarios/abuse/SEC-T09.feature")).toBe(true);
     expect(isAbuseScenarioPath("quality/scenarios/abuse/droits-accueil.feature")).toBe(true);
     expect(isAbuseScenarioPath("quality/scenarios/abuse/manuel.feature")).toBe(false);

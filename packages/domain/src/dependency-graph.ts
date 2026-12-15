@@ -22,9 +22,9 @@ const compareEdges = (a: Dependency, b: Dependency): number =>
   DEPENDENCY_TYPES.indexOf(a.type) - DEPENDENCY_TYPES.indexOf(b.type);
 
 /**
- * Index partagé en ajout seul : chaque entrée porte la version du graphe qui l'a introduite, et un
- * graphe de version v ne voit que les entrées de version <= v. Une branche (ajout sur un graphe
- * qui n'est plus la tête) reconstruit un index propre, sans jamais muter ce qu'un autre graphe voit.
+ * Append-only shared index: each entry carries the version of the graph that introduced it, and a
+ * graph of version v only sees the entries of version <= v. A branch (an addition on a graph
+ * that is no longer the head) rebuilds its own index, without ever mutating what another graph sees.
  */
 type SharedIndex = {
   head: number;
@@ -61,7 +61,7 @@ const indexOf = (graph: DependencyGraph): GraphIndex => {
   return built;
 };
 
-/** Index du graphe suivant : ajout en place si `index` est la tête, sinon copie d'une branche. */
+/** Index of the next graph: in-place addition if `index` is the head, otherwise a copy for a branch. */
 const extendIndex = (graph: DependencyGraph, index: GraphIndex, edge: Dependency): GraphIndex => {
   let { shared } = index;
   if (index.version !== shared.head) {
@@ -73,7 +73,7 @@ const extendIndex = (graph: DependencyGraph, index: GraphIndex, edge: Dependency
   return { shared, version: shared.head };
 };
 
-/** Insère `edge` à sa place dans une liste déjà triée (recherche dichotomique). */
+/** Inserts `edge` at its place in an already sorted list (binary search). */
 const insertSorted = (edges: readonly Dependency[], edge: Dependency): Dependency[] => {
   let low = 0;
   let high = edges.length;
@@ -94,7 +94,7 @@ const parseEdge = (edge: Dependency): Dependency => {
   return Object.freeze({ ticket: edge.ticket, dependsOn: edge.dependsOn, type: edge.type });
 };
 
-/** Chemin existant de `from` vers `to` (parcours en profondeur itératif), ou null. */
+/** Existing path from `from` to `to` (iterative depth-first walk), or null. */
 const findPath = (index: GraphIndex, from: string, to: string): string[] | null => {
   const parent = new Map<string, string>();
   const stack = [from];
@@ -124,7 +124,7 @@ const EMPTY_GRAPH = freezeGraph([], {
   version: 0,
 });
 
-/** Nouveau graphe avec l'arête, ou le même graphe si elle existe déjà ; refuse tout cycle. */
+/** New graph with the edge, or the same graph if it already exists; refuses any cycle. */
 export const addDependency = (graph: DependencyGraph, edge: Dependency): DependencyGraph => {
   const added = parseEdge(edge);
   const index = indexOf(graph);

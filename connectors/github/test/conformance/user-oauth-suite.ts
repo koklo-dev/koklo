@@ -1,8 +1,8 @@
 /**
- * Conformité de `exchangeUserCode`, `listUserInstallations` et `appSlug` (TK-48a1, AC-48-01).
- * Fichier séparé de `suite.ts` (déjà au-delà de 300 lignes) ; un seul corps de tests, exécuté
- * contre le faux en mémoire et contre l'adaptateur Octokit sur transport simulé (CI), puis, à la
- * main, contre GitHub réel (NEEDS-HUMAN du ticket, même procédure que TK-39).
+ * Conformance of `exchangeUserCode`, `listUserInstallations` and `appSlug` (TK-48a1, AC-48-01).
+ * A file separate from `suite.ts` (already over 300 lines); a single test body, run
+ * against the in-memory fake and against the Octokit adapter on a simulated transport (CI), then, by
+ * hand, against real GitHub (the ticket's NEEDS-HUMAN, same procedure as TK-39).
  */
 import {
   GitAuthExpiredError,
@@ -13,15 +13,15 @@ import {
 } from "@koklo/domain";
 import { describe, expect, it } from "vitest";
 
-/** Un consentement utilisateur : un code à usage unique et les installations qu'il rend visibles. */
+/** A user consent: a single-use code and the installations it makes visible. */
 export type UserGrant = {
   readonly code: string;
   readonly installations: readonly GitUserInstallation[];
 };
 
 /**
- * Un consentement dont le compte a des relations connues : l'organisation `adminOrg` (admin actif),
- * `memberOrg` (membre simple), `pendingOrg` (invitation en attente) et `strangerOrg` (aucun lien).
+ * A consent whose account has known relations: the organization `adminOrg` (active admin),
+ * `memberOrg` (plain member), `pendingOrg` (pending invitation) and `strangerOrg` (no link).
  */
 export type RoleGrant = {
   readonly code: string;
@@ -35,11 +35,11 @@ export type RoleGrant = {
 export type UserOAuthContext = {
   readonly provider: GitProvider;
   readonly redirectUri: string;
-  /** Fabrique un consentement neuf (code jamais utilisé). */
+  /** Makes a new consent (code never used). */
   readonly newGrant: () => Promise<UserGrant>;
-  /** Fabrique un consentement neuf dont les rôles sont connus (preuve de propriété, B1). */
+  /** Makes a new consent whose roles are known (proof of ownership, B1). */
   readonly newRoleGrant: () => Promise<RoleGrant>;
-  /** Un code que le fournisseur ne connaît pas. */
+  /** A code the provider does not know. */
   readonly unknownCode: string;
 };
 
@@ -58,7 +58,7 @@ const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
 
 export function runUserOAuthConformance(label: string, factory: UserOAuthFactory): void {
   describe(`GitProvider exchangeUserCode / listUserInstallations / appSlug : ${label}`, () => {
-    it("exchangeUserCode rend un jeton utilisateur : chaîne non vide, expiration ISO UTC", async () => {
+    it("exchangeUserCode returns a user token: non-empty string, ISO UTC expiry", async () => {
       const ctx = await factory();
       const grant = await ctx.newGrant();
       const credentials = await ctx.provider.exchangeUserCode({
@@ -74,7 +74,7 @@ export function runUserOAuthConformance(label: string, factory: UserOAuthFactory
       }
     });
 
-    it("code inconnu : InvalidUserCodeError, sans le code dans le message", async () => {
+    it("unknown code: InvalidUserCodeError, without the code in the message", async () => {
       const ctx = await factory();
       const error = await rejection(
         ctx.provider.exchangeUserCode({ code: ctx.unknownCode, redirectUri: ctx.redirectUri }),
@@ -85,7 +85,7 @@ export function runUserOAuthConformance(label: string, factory: UserOAuthFactory
       expect((error as Error).message).not.toContain(ctx.unknownCode);
     });
 
-    it("un code ne s'échange qu'une fois : le rejeu est refusé", async () => {
+    it("a code is exchanged only once: the replay is refused", async () => {
       const ctx = await factory();
       const grant = await ctx.newGrant();
       const request = { code: grant.code, redirectUri: ctx.redirectUri };
@@ -95,7 +95,7 @@ export function runUserOAuthConformance(label: string, factory: UserOAuthFactory
       expect(error).toBeInstanceOf(InvalidUserCodeError);
     });
 
-    it("listUserInstallations rend les installations du consentement, forme { externalId, ownerKind, ownerLogin }", async () => {
+    it("listUserInstallations returns the consent's installations, shape { externalId, ownerKind, ownerLogin }", async () => {
       const ctx = await factory();
       const grant = await ctx.newGrant();
       const credentials = await ctx.provider.exchangeUserCode({
@@ -115,7 +115,7 @@ export function runUserOAuthConformance(label: string, factory: UserOAuthFactory
       }
     });
 
-    it("listUserInstallations avec un jeton expiré ou inconnu : GitAuthExpiredError (kind user)", async () => {
+    it("listUserInstallations with an expired or unknown token: GitAuthExpiredError (kind user)", async () => {
       const ctx = await factory();
       const error = await rejection(
         ctx.provider.listUserInstallations({
@@ -126,7 +126,7 @@ export function runUserOAuthConformance(label: string, factory: UserOAuthFactory
       expect(error).toMatchObject({ kind: "user" });
     });
 
-    it("listUserInstallations avec un jeton d'installation : refusé (jeton utilisateur exigé)", async () => {
+    it("listUserInstallations with an installation token: refused (user token required)", async () => {
       const ctx = await factory();
       const error = await rejection(
         ctx.provider.listUserInstallations({
@@ -137,7 +137,7 @@ export function runUserOAuthConformance(label: string, factory: UserOAuthFactory
       expect(error).toMatchObject({ operation: "listUserInstallations" });
     });
 
-    describe("getUserOwnerRole (preuve de propriété)", () => {
+    describe("getUserOwnerRole (proof of ownership)", () => {
       async function roles() {
         const ctx = await factory();
         const grant = await ctx.newRoleGrant();
@@ -151,36 +151,36 @@ export function runUserOAuthConformance(label: string, factory: UserOAuthFactory
         return { ctx, grant, auth, role };
       }
 
-      it("compte personnel : son propre login -> self (casse ignorée)", async () => {
+      it("personal account: its own login -> self (case ignored)", async () => {
         const { grant, role } = await roles();
         expect(await role("user", grant.login)).toBe("self");
         expect(await role("user", grant.login.toUpperCase())).toBe("self");
       });
 
-      it("compte personnel d'un autre : none", async () => {
+      it("someone else's personal account: none", async () => {
         const { role } = await roles();
         expect(await role("user", "quelqu-un-d-autre")).toBe("none");
       });
 
-      it("organisation : admin actif -> admin, membre simple -> member", async () => {
+      it("organization: active admin -> admin, plain member -> member", async () => {
         const { grant, role } = await roles();
         expect(await role("organization", grant.adminOrg)).toBe("admin");
         expect(await role("organization", grant.memberOrg)).toBe("member");
       });
 
-      it("organisation : invitation en attente ou aucun lien -> none", async () => {
+      it("organization: pending invitation or no link -> none", async () => {
         const { grant, role } = await roles();
         expect(await role("organization", grant.pendingOrg)).toBe("none");
         expect(await role("organization", grant.strangerOrg)).toBe("none");
       });
 
-      it("un login d'organisation n'est pas un compte personnel (et inversement)", async () => {
+      it("an organization login is not a personal account (and vice versa)", async () => {
         const { grant, role } = await roles();
         expect(await role("organization", grant.login)).toBe("none");
         expect(await role("user", grant.adminOrg)).toBe("none");
       });
 
-      it("jeton expiré ou inconnu : GitAuthExpiredError (kind user)", async () => {
+      it("expired or unknown token: GitAuthExpiredError (kind user)", async () => {
         const ctx = await factory();
         const error = await rejection(
           ctx.provider.getUserOwnerRole({
@@ -192,7 +192,7 @@ export function runUserOAuthConformance(label: string, factory: UserOAuthFactory
         expect(error).toMatchObject({ kind: "user" });
       });
 
-      it("jeton d'installation : refusé (jeton utilisateur exigé)", async () => {
+      it("installation token: refused (user token required)", async () => {
         const ctx = await factory();
         const error = await rejection(
           ctx.provider.getUserOwnerRole({
@@ -205,7 +205,7 @@ export function runUserOAuthConformance(label: string, factory: UserOAuthFactory
       });
     });
 
-    it("appSlug rend un identifiant d'URL non vide et stable", async () => {
+    it("appSlug returns a non-empty, stable URL identifier", async () => {
       const ctx = await factory();
       const first = await ctx.provider.appSlug();
       expect(first).toMatch(/^[A-Za-z0-9][A-Za-z0-9-]*$/);

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { EmitAdrError, emitAdrMarkdown, parseAdrMarkdown } from "../src/index.ts";
 import { ADR_MD } from "./architecture-helpers.ts";
 
-/** TK-111 lot A : décision d'architecture Markdown (modèle `rule-markdown`). */
+/** TK-111 batch A: architecture decision in Markdown (model: `rule-markdown`). */
 const PATH = "architecture/adr/ADR-001-base.md";
 
 const parsed = () => {
@@ -12,7 +12,7 @@ const parsed = () => {
 };
 
 describe("parseAdrMarkdown", () => {
-  it("lit le front matter et les cinq sections", () => {
+  it("reads the front matter and the five sections", () => {
     const adr = parsed();
     expect(adr).toMatchObject({
       id: "ADR-001",
@@ -35,14 +35,14 @@ describe("parseAdrMarkdown", () => {
     ]);
   });
 
-  it("En clair est facultatif", () => {
+  it("En clair is optional", () => {
     const sans = ADR_MD.split("## En clair")[0] as string;
     const result = parseAdrMarkdown(PATH, sans);
     expect(result.ok && result.value.en_clair).toBeFalsy();
     expect(result.ok).toBe(true);
   });
 
-  it("front matter absent, section manquante, ligne d'alternative sans gras : issues structurées", () => {
+  it("missing front matter, missing section, alternative line without bold: structured issues", () => {
     const noFront = parseAdrMarkdown(PATH, "## Contexte\nx\n");
     expect(noFront.ok ? [] : noFront.issues.map((i) => i.code)).toEqual([
       "STRUCT_FRONT_MATTER_MISSING",
@@ -61,7 +61,7 @@ describe("parseAdrMarkdown", () => {
     expect(badAlt.ok ? [] : badAlt.issues.map((i) => i.code)).toEqual(["STRUCT_MARKDOWN_SYNTAX"]);
   });
 
-  it("statut inconnu : violation du schéma au pointeur /statut", () => {
+  it("unknown status: schema violation at pointer /statut", () => {
     const result = parseAdrMarkdown(PATH, ADR_MD.replace("statut: acceptee", "statut: refusee"));
     expect(result.ok).toBe(false);
     expect(result.ok ? "" : result.issues[0]?.pointer).toBe("/statut");
@@ -69,7 +69,7 @@ describe("parseAdrMarkdown", () => {
 });
 
 describe("emitAdrMarkdown", () => {
-  it("aller-retour exact et idempotent", () => {
+  it("exact and idempotent round trip", () => {
     const text = emitAdrMarkdown(parsed());
     expect(text).toBe(ADR_MD);
     const again = parseAdrMarkdown(PATH, text);
@@ -77,7 +77,7 @@ describe("emitAdrMarkdown", () => {
     expect(again.ok && again.value).toEqual(parsed());
   });
 
-  it("refuse une ligne structurelle dans un corps, un saut de ligne dans le titre, un ADR invalide", () => {
+  it("refuses a structural line in a body, a line break in the title, an invalid ADR", () => {
     const base = parsed();
     expect(() => emitAdrMarkdown({ ...base, contexte: "ok\n## Décision\nfaux" })).toThrow(
       EmitAdrError,
@@ -87,7 +87,7 @@ describe("emitAdrMarkdown", () => {
     expect(() => emitAdrMarkdown({ ...base, id: "X" as never })).toThrow(EmitAdrError);
   });
 
-  it("une alternative dont le nom contient ** ne casse pas la relecture", () => {
+  it("an alternative whose name contains ** does not break reading back", () => {
     const base = parsed();
     const hostile = { ...base, alternatives: [{ nom: "a ** b", raison: "x" }] };
     expect(() => emitAdrMarkdown(hostile)).toThrow(EmitAdrError);

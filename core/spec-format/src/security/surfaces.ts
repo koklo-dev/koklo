@@ -4,11 +4,11 @@ import { effectiveAsvsLevel } from "./asvs.ts";
 import { threatStateOf } from "./blockers.ts";
 
 /**
- * Ce que l'agent de la Sécurité a à traiter (TK-117, B806) : surfaces exposées à compléter et exigences ASVS sans
- * réponse. Partagé par l'API (comptes et refus d'un lancement) et le worker (étapes). Fonctions pures.
+ * What the Security agent has to handle (TK-117, B806): exposed surfaces to complete and ASVS requirements without
+ * an answer. Shared by the API (counts and refusal of a run) and the worker (steps). Pure functions.
  */
 
-/** Fonctionnalités servies par les opérations (sinon toutes les fonctionnalités), plus la surface « API ». */
+/** Features served by the operations (otherwise all features), plus the "API" surface. */
 export function exposedSurfaces(
   operations: readonly { readonly sert?: readonly string[] }[],
   features: readonly string[],
@@ -18,7 +18,7 @@ export function exposedSurfaces(
   return [...[...exposed].sort(compare), API_SURFACE];
 }
 
-/** Surfaces sans menace, ou portant une menace sans parade. */
+/** Surfaces without a threat, or carrying a threat without a mitigation. */
 export function surfacesToComplete(
   exposed: readonly string[],
   threats: readonly Pick<Threat, "surfaces" | "parades">[],
@@ -29,7 +29,7 @@ export function surfacesToComplete(
   });
 }
 
-/** Exigences du niveau effectif sans réponse. */
+/** Requirements of the effective level without an answer. */
 export function unansweredRequirements(
   file: Partial<Pick<AsvsFile, "niveau" | "exigences">> | undefined,
   entries: readonly Pick<DataEntry, "categorie">[],

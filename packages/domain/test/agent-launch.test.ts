@@ -17,14 +17,14 @@ import {
   SECURITY_MODES,
 } from "../src/index.ts";
 
-// biome-ignore lint/complexity/noExcessiveLinesPerFunction: suite de cas d'une même procédure, un test par comportement
-describe("TK-99a constantes et règles du lancement d'agent", () => {
-  it("file `agent-propose`, singleton par lancement", () => {
+// biome-ignore lint/complexity/noExcessiveLinesPerFunction: cases of one procedure, one test per behaviour
+describe("TK-99a constants and rules of the agent launch", () => {
+  it("`agent-propose` queue, singleton per launch", () => {
     expect(AGENT_PROPOSE_QUEUE).toBe("agent-propose");
     expect(agentProposeSingletonKey("abc")).toBe("abc");
   });
 
-  it("sept livrables dans l'ordre de rédaction", () => {
+  it("seven deliverables in writing order", () => {
     expect([...DELIVERABLES]).toEqual([
       "functional",
       "data",
@@ -36,7 +36,7 @@ describe("TK-99a constantes et règles du lancement d'agent", () => {
     ]);
   });
 
-  it("modes du Fonctionnel, statuts, types et plafonds de la fiche", () => {
+  it("modes of the Features deliverable, statuses, types and caps of the sheet", () => {
     expect([...FUNCTIONAL_MODES]).toEqual(["complete", "criteria", "update", "all"]);
     expect([...AGENT_LAUNCH_STATUSES]).toEqual(["queued", "running", "done", "failed", "canceled"]);
     expect([...AGENT_PROPOSAL_KINDS]).toEqual([
@@ -73,7 +73,7 @@ describe("TK-99a constantes et règles du lancement d'agent", () => {
     });
   });
 
-  it("TK-114b : motifs fermés de zone écartée et d'arrêt du lancement (B618)", () => {
+  it("TK-114b: closed reasons for a dropped zone and for stopping the launch (B618)", () => {
     expect([...LAUNCH_DISCARD_REASONS]).toEqual([
       "truncated",
       "output_invalid",
@@ -83,11 +83,11 @@ describe("TK-99a constantes et règles du lancement d'agent", () => {
     expect([...LAUNCH_STOP_REASONS]).toEqual(["completed", "cap", "deadline", "cancelled"]);
   });
 
-  it("modes de la Sécurité (TK-117, B806)", () => {
+  it("modes of Security (TK-117, B806)", () => {
     expect([...SECURITY_MODES]).toEqual(["threats", "classify", "asvs", "summary"]);
   });
 
-  it("L'agent lit, pour la Sécurité : fonctionnalités, rôles, tables, cahier technique, sécurité actuelle", () => {
+  it("What the agent reads for Security: features, roles, tables, technical specification, current security", () => {
     expect([...AGENT_READS.security]).toEqual([
       "functional.features",
       "functional.roles",
@@ -97,7 +97,7 @@ describe("TK-99a constantes et règles du lancement d'agent", () => {
     ]);
   });
 
-  it("L'agent lit, pour le Fonctionnel : dossier figé, Synthèse, risques, cahier actuel", () => {
+  it("What the agent reads for the Features deliverable: frozen folder, Summary, risks, current specification", () => {
     expect([...AGENT_READS.functional]).toEqual([
       "idea.frozen",
       "idea.synthesis",
@@ -106,7 +106,7 @@ describe("TK-99a constantes et règles du lancement d'agent", () => {
     ]);
   });
 
-  it("L'agent lit, pour les Données : cahier fonctionnel, règles, rôles, parcours, modèle actuel (TK-107)", () => {
+  it("What the agent reads for Data: functional specification, rules, roles, journeys, current model (TK-107)", () => {
     expect([...AGENT_READS.data]).toEqual([
       "functional.features",
       "functional.rules",
@@ -116,7 +116,7 @@ describe("TK-99a constantes et règles du lancement d'agent", () => {
     ]);
   });
 
-  it("L'agent lit, pour l'Architecture : Fonctionnel, tables, architecture actuelle, exigences connues (TK-111)", () => {
+  it("What the agent reads for Architecture: Features, tables, current architecture, known requirements (TK-111)", () => {
     expect([...AGENT_READS.architecture]).toEqual([
       "functional.features",
       "functional.rules",
@@ -128,7 +128,7 @@ describe("TK-99a constantes et règles du lancement d'agent", () => {
     ]);
   });
 
-  it("L'agent lit, pour le Technique : Fonctionnel, tables, architecture, exigences connues, cahier actuel (TK-115)", () => {
+  it("What the agent reads for Technical: Features, tables, architecture, known requirements, current specification (TK-115)", () => {
     expect([...AGENT_READS.technical]).toEqual([
       "functional.features",
       "functional.rules",
@@ -141,7 +141,7 @@ describe("TK-99a constantes et règles du lancement d'agent", () => {
     ]);
   });
 
-  it("un lancement actif est en file ou en cours ; périmé après 5 minutes sans signal", () => {
+  it("an active launch is queued or running; stale after 5 minutes without a signal", () => {
     expect(isActiveLaunch("queued")).toBe(true);
     expect(isActiveLaunch("running")).toBe(true);
     expect(isActiveLaunch("done")).toBe(false);
@@ -153,7 +153,7 @@ describe("TK-99a constantes et règles du lancement d'agent", () => {
     expect(isStaleLaunch("done", new Date(now.getTime() - 400_000), now)).toBe(false);
   });
 
-  it("l'utilisateur est parti après 30 secondes sans lecture", () => {
+  it("the user has left after 30 seconds without a read", () => {
     expect(PROPOSAL_NOTIFY_AFTER_MS).toBe(30_000);
   });
 });

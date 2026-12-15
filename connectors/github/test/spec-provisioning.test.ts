@@ -17,8 +17,8 @@ import {
 import { InMemoryGitProvider } from "../src/testing/index.ts";
 
 /**
- * TK-93 lot A (B302) : provisionnement du dépôt de spec et règles de nommage, extraits de l'API
- * pour être partagés avec le worker. Comportement inchangé ; les pannes lèvent `ProvisionError`.
+ * TK-93 batch A (B302): provisioning of the spec repository and naming rules, extracted from the API
+ * to be shared with the worker. Behaviour unchanged; failures throw `ProvisionError`.
  */
 const ORG = { kind: "organization", login: "acme" } as const;
 const REF: RepoRef = { owner: ORG, name: "portail-spec" };
@@ -36,7 +36,7 @@ const files = () =>
     organizationSlug: "acme",
     projectSlug: "portail",
   });
-/** Les trois seules opérations du provisionnement, déléguées au faux ; `over` en remplace certaines. */
+/** The only three provisioning operations, delegated to the fake; `over` replaces some of them. */
 const wrap = (
   provider: InMemoryGitProvider,
   over: Partial<Pick<GitProvider, "createRepo" | "writeCommit" | "createBranch">>,
@@ -52,8 +52,8 @@ const authOf = async (provider: GitProvider) => {
   return { create: auth, write: auth };
 };
 
-describe("TK-106 structure initiale au format v2", () => {
-  it("manifeste spec_version 2, sections 01-*, design/rules.yaml, quality/scenarios, sans relations.yaml", () => {
+describe("TK-106 initial structure in format v2", () => {
+  it("manifest spec_version 2, sections 01-*, design/rules.yaml, quality/scenarios, no relations.yaml", () => {
     const written = files();
     const paths = written.map((file) => file.path);
     expect(written.find((file) => file.path === "koklo.project.yaml")?.content).toContain(
@@ -73,8 +73,8 @@ describe("TK-106 structure initiale au format v2", () => {
   });
 });
 
-describe("TK-111 dossiers de l'architecture", () => {
-  it("composants, flux et décisions : dossiers vides gardés par un .gitkeep, aucune entité d'exemple", () => {
+describe("TK-111 architecture folders", () => {
+  it("components, flows and decisions: empty folders kept by a .gitkeep, no example entity", () => {
     const paths = files().map((file) => file.path);
     for (const directory of ["architecture/components", "architecture/flows", "architecture/adr"]) {
       expect(paths, directory).toContain(`${directory}/.gitkeep`);
@@ -87,8 +87,8 @@ describe("TK-111 dossiers de l'architecture", () => {
   });
 });
 
-describe("TK-117 dossier des menaces", () => {
-  it("security/threats vide gardé par un .gitkeep, aucune entité ni scénario d'exemple", () => {
+describe("TK-117 threats folder", () => {
+  it("empty security/threats kept by a .gitkeep, no example entity or scenario", () => {
     const paths = files().map((file) => file.path);
     expect(paths).toContain("security/threats/.gitkeep");
     expect(paths.filter((path) => path.startsWith("security/"))).toEqual([
@@ -98,8 +98,8 @@ describe("TK-117 dossier des menaces", () => {
   });
 });
 
-describe("TK-115 dossier des choix techniques", () => {
-  it("tech/stack vide gardé par un .gitkeep ; la section 01 du cahier est inchangée", () => {
+describe("TK-115 technical choices folder", () => {
+  it("empty tech/stack kept by a .gitkeep; section 01 of the specification is unchanged", () => {
     const written = files();
     const paths = written.map((file) => file.path);
     expect(paths).toContain("tech/stack/.gitkeep");
@@ -111,14 +111,14 @@ describe("TK-115 dossier des choix techniques", () => {
   });
 });
 
-describe("TK-93 noms de dépôt", () => {
-  it("par défaut : <slug du projet>-spec ; le slug est borné pour laisser place au suffixe", () => {
+describe("TK-93 repository names", () => {
+  it("by default: <project slug>-spec; the slug is bounded to leave room for the suffix", () => {
     expect(specRepoName("Refonte du Portail", undefined)).toBe("refonte-du-portail-spec");
     expect(projectSlugOf("---")).toBe("projet");
     expect(specRepoName("x".repeat(300), undefined).length).toBeLessThanOrEqual(100);
   });
 
-  it("nom demandé : accepté s'il est valide pour GitHub, sinon InvalidRepoNameError", () => {
+  it("requested name: accepted if it is valid for GitHub, otherwise InvalidRepoNameError", () => {
     expect(specRepoName("P", "mon_depot.v2")).toBe("mon_depot.v2");
     for (const bad of [".", "..", "a.git", "a b", "é", "", "x".repeat(101)]) {
       expect(isValidRepoName(bad), bad).toBe(false);
@@ -128,7 +128,7 @@ describe("TK-93 noms de dépôt", () => {
 });
 
 describe("TK-93 provisionSpecRepo", () => {
-  it("crée un dépôt privé, un commit de structure, puis la branche cadrage", async () => {
+  it("creates a private repository, a structure commit, then the cadrage branch", async () => {
     const provider = make();
     const created = await provisionSpecRepo(provider, await authOf(provider), {
       ref: REF,
@@ -145,7 +145,7 @@ describe("TK-93 provisionSpecRepo", () => {
     expect(onBranch.content).toContain("portail");
   });
 
-  it("une panne de createRepo lève ProvisionError(createRepo) avec l'erreur du port, sans dépôt orphelin signalé", async () => {
+  it("a createRepo failure throws ProvisionError(createRepo) with the port error, without an orphan repository reported", async () => {
     const provider = make();
     const failure = new GitProviderUnavailableError({ operation: "createRepo" });
     const broken = wrap(provider, { createRepo: async () => Promise.reject(failure) });
@@ -161,7 +161,7 @@ describe("TK-93 provisionSpecRepo", () => {
     expect(orphans).toEqual([]);
   });
 
-  it("une panne après createRepo signale le dépôt orphelin et nomme l'étape", async () => {
+  it("a failure after createRepo reports the orphan repository and names the step", async () => {
     const provider = make();
     const broken = wrap(provider, {
       writeCommit: async () =>
@@ -178,7 +178,7 @@ describe("TK-93 provisionSpecRepo", () => {
     expect(orphans).toEqual([["portail-spec", "writeCommit"]]);
   });
 
-  it("le message de ProvisionError ne cite jamais le message de l'erreur du port", async () => {
+  it("the ProvisionError message never quotes the port error's message", async () => {
     const secret = "ghs_SECRET_TOKEN_VALUE";
     const provider = make();
     const broken = wrap(provider, { createRepo: async () => Promise.reject(new Error(secret)) });

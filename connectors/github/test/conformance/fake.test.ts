@@ -3,7 +3,7 @@ import { runGitProviderConformance } from "./suite.ts";
 
 const NOW = Date.parse("2026-10-30T12:00:00.000Z");
 
-/** Point d'entrée CI : la suite commune contre le faux en mémoire (jamais de réseau). */
+/** CI entry point: the common suite against the in-memory fake (never any network). */
 runGitProviderConformance("InMemoryGitProvider", async () => {
   let ticks = 0;
   let ids = 0;

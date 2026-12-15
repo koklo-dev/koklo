@@ -1,13 +1,13 @@
 import { defineConfig } from "vitest/config";
 
-/** Seuils de couverture du CDC §19.2 : lignes ≥ 80 %, branches ≥ 70 %. */
+/** Coverage thresholds of CDC §19.2: lines ≥ 80 %, branches ≥ 70 %. */
 export const coverageThresholds = { lines: 80, branches: 70 } as const;
 
-/** Config Vitest partagée ; chaque paquet peut y greffer ses propres surcharges. */
+/** Shared Vitest config; each package can graft its own overrides onto it. */
 export const sharedVitestConfig = defineConfig({
   test: {
-    // Sous couverture v8 sur un runner partagé, les tests de composants dépassent parfois les 5 s par défaut
-    // sans qu'aucune assertion ne soit en cause (le test qui expire change d'un run à l'autre).
+    // Under v8 coverage on a shared runner, component tests sometimes exceed the default 5 s
+    // without any assertion being at fault (the test that times out changes from one run to the next).
     testTimeout: 20_000,
     include: ["src/**/*.test.ts", "test/**/*.test.ts"],
     coverage: {

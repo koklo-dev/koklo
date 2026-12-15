@@ -11,7 +11,7 @@ import {
 import { AnthropicProvider } from "../../src/index.ts";
 import { SimulatedAnthropicTransport } from "../../src/testing/index.ts";
 
-/** Sentinelles : tout test de non-fuite les cherche partout. */
+/** Sentinels: every no-leak test looks for them everywhere. */
 export const KEY = "sk-ant-api03-SENTINELLE-CLE-0123456789";
 export const PROMPT_SENTINEL = "PROMPT-SENTINELLE-ANTHROPIC";
 export const OUTPUT_SENTINEL = "OUTPUT-SENTINELLE-ANTHROPIC";
@@ -52,7 +52,7 @@ export const makeRequest = (overrides: Partial<LlmRequest> = {}): LlmRequest => 
 export interface Bench {
   readonly transport: SimulatedAnthropicTransport;
   readonly provider: AnthropicProvider;
-  /** Clés brutes vues par le transport (le seul endroit où la clé est lisible). */
+  /** Raw keys seen by the transport (the only place where the key is readable). */
   readonly sentKeys: string[];
 }
 
@@ -65,7 +65,7 @@ export const bench = (options: { servedModel?: string } = {}): Bench => {
   return { transport, provider: new AnthropicProvider({ fetch: transport.fetch }), sentKeys };
 };
 
-/** L'erreur levée par l'appel (l'appel doit échouer). */
+/** The error thrown by the call (the call must fail). */
 export const rejection = async (call: Promise<unknown>): Promise<Error> => {
   try {
     await call;
@@ -87,7 +87,7 @@ const ownValues = (value: unknown, seen: Set<unknown>): unknown[] => {
   return [value, ...own];
 };
 
-/** Rendus d'une erreur : message, stack, JSON, inspect profond, String, toutes propriétés propres. */
+/** Renderings of an error: message, stack, JSON, deep inspect, String, all own properties. */
 export const renderings = (error: unknown): string => {
   const failure = error as Error;
   const walked = ownValues(error, new Set()).map((v) => (typeof v === "string" ? v : String(v)));
@@ -101,7 +101,7 @@ export const renderings = (error: unknown): string => {
   ].join("\n");
 };
 
-/** Sentinelles retrouvées dans l'erreur ; une erreur non typée du port compte comme une fuite. */
+/** Sentinels found in the error; an untyped port error counts as a leak. */
 export const expectNoLeak = (error: unknown, secrets: readonly string[] = SECRETS): string[] =>
   error instanceof LlmProviderError
     ? secrets.filter((secret) => renderings(error).includes(secret))

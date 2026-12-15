@@ -105,7 +105,7 @@ export const input = (extra: Partial<ResolveInput> = {}): ResolveInput => ({
   ...extra,
 });
 
-/** Résout et exige un succès. */
+/** Resolves and requires a success. */
 export const resolveOk = (extra: Partial<ResolveInput> = {}): Resolution => {
   const result = resolveEffectiveRules(input(extra));
   if (!result.ok) throw new Error(`résolution refusée : ${result.error.code}`);

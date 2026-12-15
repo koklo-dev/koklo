@@ -15,9 +15,9 @@ import { afterAll, describe, expect, it } from "vitest";
 import { findForbiddenTestingImports } from "../src/forbidden-testing-imports.ts";
 
 /**
- * Garde des faux du port LLM (TK-54a, ADR 0011, review 50c n°1). `FakeLlm` (`@koklo/domain/testing`)
- * et le transport simulé (`@koklo/llm/testing`) ne sont branchés que par les tests et le lanceur
- * de pile e2e ; ils ne doivent jamais entrer dans le code livré. Modèle : `e2e-stack-guard.test.ts`.
+ * Guard of the LLM port's fakes (TK-54a, ADR 0011, review 50c no. 1). `FakeLlm` (`@koklo/domain/testing`)
+ * and the simulated transport (`@koklo/llm/testing`) are wired only by the tests and the e2e
+ * stack launcher; they must never enter the shipped code. Model: `e2e-stack-guard.test.ts`.
  */
 const repoRoot = fileURLToPath(new URL("../../..", import.meta.url));
 const SOURCE = /\.(ts|tsx|mts|cts|js|mjs|cjs)$/;
@@ -42,12 +42,12 @@ function* walk(dir: string): Generator<string> {
   }
 }
 
-/** Production = `src/` hors dossier `testing/` (outillage publié) et hors fichiers de test. */
+/** Production = `src/` outside the `testing/` folder (published tooling) and outside test files. */
 const isProduction = (file: string): boolean =>
   !/\/src\/(?:.*\/)?testing\//.test(file) && !TEST_FILE.test(file);
 
-describe("le faux LLM reste hors du code de production", () => {
-  it("aucun code de production n'importe @koklo/domain/testing ni @koklo/llm/testing", () => {
+describe("the fake LLM stays out of production code", () => {
+  it("no production code imports @koklo/domain/testing or @koklo/llm/testing", () => {
     const offenders = productionRoots()
       .flatMap((dir) => [...walk(dir)])
       .filter(isProduction)
@@ -56,7 +56,7 @@ describe("le faux LLM reste hors du code de production", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("scanne bien les sources (garde contre une garde vide)", () => {
+  it("does scan the sources (guard against an empty guard)", () => {
     const files = productionRoots()
       .flatMap((dir) => [...walk(dir)])
       .filter(isProduction);
@@ -67,10 +67,10 @@ describe("le faux LLM reste hors du code de production", () => {
   });
 });
 
-/** Évite que la garde des imports profonds ne lise ces exemples comme de vrais imports. */
+/** Keeps the deep import guard from reading these examples as real imports. */
 const importFrom = (specifier: string): string => `import { x } from "${specifier}";`;
 
-describe("détecteur d'imports interdits", () => {
+describe("forbidden imports detector", () => {
   it.each([
     ['import { FakeLlm } from "@koklo/domain/testing";', "@koklo/domain/testing"],
     ["import { FakeLlm } from '@koklo/domain/testing';", "@koklo/domain/testing"],
@@ -90,7 +90,7 @@ describe("détecteur d'imports interdits", () => {
     ],
     ['import { x } from "../../llm/dist/testing/index.js";', "../../llm/dist/testing/index.js"],
     [importFrom("@koklo/domain/dist/testing/index.js"), "@koklo/domain/dist/testing/index.js"],
-  ])("détecte %j", (source, specifier) => {
+  ])("detects %j", (source, specifier) => {
     expect(findForbiddenTestingImports(source)).toEqual([specifier]);
   });
 
@@ -105,7 +105,7 @@ describe("détecteur d'imports interdits", () => {
     expect(findForbiddenTestingImports(source)).toEqual([]);
   });
 
-  it("rapporte chaque occurrence d'un fichier qui en cumule plusieurs", () => {
+  it("reports each occurrence of a file that has several", () => {
     const source = [
       'import { FakeLlm } from "@koklo/domain/testing";',
       'import { SimulatedAnthropicTransport } from "@koklo/llm/testing";',
@@ -117,7 +117,7 @@ describe("détecteur d'imports interdits", () => {
   });
 });
 
-describe("règle Biome noRestrictedImports (second filet)", () => {
+describe("Biome rule noRestrictedImports (second net)", () => {
   const FAKE = 'import { FakeLlm } from "@koklo/domain/testing";\nexport const f = FakeLlm;\n';
   const SIM =
     'import { SimulatedAnthropicTransport } from "@koklo/llm/testing";\nexport const t = SimulatedAnthropicTransport;\n';
@@ -128,7 +128,7 @@ describe("règle Biome noRestrictedImports (second filet)", () => {
     for (const dir of workdirs) rmSync(dir, { recursive: true, force: true });
   });
 
-  /** Projet temporaire qui reprend la config Biome racine (l'héritage pointe vers le dépôt). */
+  /** Temporary project that reuses the root Biome config (the inheritance points to the repository). */
   function lint(path: string, source: string) {
     const dir = mkdtempSync(join(tmpdir(), "koklo-biome-guard-"));
     workdirs.push(dir);
@@ -146,7 +146,7 @@ describe("règle Biome noRestrictedImports (second filet)", () => {
     ["apps/api/src/llm/llm.module.ts", FAKE],
     ["apps/worker/src/main.ts", SIM],
     ["packages/delivery/src/runner.ts", FAKE],
-  ])("refuse l'import du faux dans %s", (path, source) => {
+  ])("refuses importing the fake in %s", (path, source) => {
     const result = lint(path, source);
     expect(result.output).toContain("noRestrictedImports");
     expect(result.status).not.toBe(0);
@@ -158,14 +158,14 @@ describe("règle Biome noRestrictedImports (second filet)", () => {
     ["packages/domain/src/testing/other.ts", FAKE],
     ["core/llm/src/testing/index.ts", SIM],
     ["e2e/scripts/stack.ts", FAKE],
-  ])("autorise l'import du faux dans %s", (path, source) => {
+  ])("allows importing the fake in %s", (path, source) => {
     const result = lint(path, source);
     expect(result.output).not.toMatch(/noRestrictedImports|configuration/);
     expect(result.status).toBe(0);
   });
 
-  it("garde la règle des icônes (lucide) en place", () => {
-    // Construit dynamiquement : le test de design interdit cette chaîne dans tout fichier du dépôt.
+  it("keeps the icon rule (lucide) in place", () => {
+    // Built dynamically: the design test forbids this string in every file of the repository.
     const icons = ["lucide", "react"].join("-");
     const result = lint(
       "apps/web/src/x.ts",

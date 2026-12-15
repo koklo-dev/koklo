@@ -1,4 +1,4 @@
-/** Erreur d'émission : `path` est le pointeur JSON de la valeur refusée (racine : chaîne vide). */
+/** Emission error: `path` is the JSON pointer of the refused value (root: empty string). */
 export class EmitError extends Error {
   readonly path: string;
 

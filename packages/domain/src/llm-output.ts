@@ -3,23 +3,23 @@ import { LlmInvalidOutputError } from "./llm-errors.ts";
 declare const unvalidatedBrand: unique symbol;
 declare const validatedBrand: unique symbol;
 
-/** Sortie brute d'un modèle : jamais fiable, jamais utilisable telle quelle. */
+/** Raw output of a model: never trusted, never usable as is. */
 export type Unvalidated<T> = { readonly [unvalidatedBrand]: T };
 
-/** Sortie validée : une proposition, jamais une décision. */
+/** Validated output: a proposal, never a decision. */
 export type Validated<T> = {
   readonly [validatedBrand]: true;
   readonly status: "proposal";
   readonly value: T;
 };
 
-/** Marque une valeur brute comme non validée (produit par les adaptateurs). */
+/** Marks a raw value as unvalidated (produced by the adapters). */
 export const unvalidated = <T>(raw: T): Unvalidated<T> => raw as unknown as Unvalidated<T>;
 
 const proposals = new WeakSet<object>();
 const noop = (): void => undefined;
 
-/** Vrai pour un thenable ; une vraie promesse est neutralisée (aucun rejet non géré). */
+/** True for a thenable; a real promise is neutralized (no unhandled rejection). */
 const isThenable = (value: unknown): boolean => {
   try {
     if (value instanceof Promise) {
@@ -38,8 +38,8 @@ const isThenable = (value: unknown): boolean => {
 };
 
 /**
- * Seul chemin de `Unvalidated` à `Validated` ; l'échec ne reprend ni la sortie ni le message de
- * `parse`. Un `parse` asynchrone ou thenable est refusé sans appeler `then`.
+ * The only path from `Unvalidated` to `Validated`; the failure repeats neither the output nor the message of
+ * `parse`. An asynchronous or thenable `parse` is refused without calling `then`.
  */
 export const validateLlmOutput = <T>(
   output: Unvalidated<unknown>,
@@ -59,6 +59,6 @@ export const validateLlmOutput = <T>(
   return proposal;
 };
 
-/** Garde d'exécution : vrai seulement pour une proposition produite par `validateLlmOutput`. */
+/** Runtime guard: true only for a proposal produced by `validateLlmOutput`. */
 export const isValidated = (value: unknown): value is Validated<unknown> =>
   typeof value === "object" && value !== null && proposals.has(value);

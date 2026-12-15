@@ -18,7 +18,7 @@ export const recordAttempt = (ticket: Ticket, limit: CounterLimit): Ticket =>
 export const recordReviewRound = (ticket: Ticket, limit: CounterLimit): Ticket =>
   increment(ticket, "reviewRounds", limit);
 
-/** Incidents 7 et 8 : seule l'escalade remet les compteurs à zéro. */
+/** Incidents 7 and 8: only escalation resets the counters. */
 export const escalate = (ticket: Ticket): Ticket =>
   withTicketChanges(ticket, {
     attempts: 0,

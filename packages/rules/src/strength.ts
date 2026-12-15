@@ -5,13 +5,13 @@ export type Strength = Pick<Rule, "severity" | "enforcement">;
 const SEVERITY_RANK = { advisory: 0, blocking: 1 } as const;
 const ENFORCEMENT_RANK = { instruction: 0, evidence: 1, gate: 2 } as const;
 
-/** Limite chiffrée `params.max` si c'est un nombre (les autres params n'influent pas sur la force). */
+/** Numeric limit `params.max` if it is a number (the other params do not affect the strength). */
 const maxOf = (enforcement: Strength["enforcement"]): number | undefined => {
   const max = enforcement.params?.max;
   return typeof max === "number" ? max : undefined;
 };
 
-/** Relever ou retirer une limite `max` affaiblit ; l'abaisser ou l'ajouter durcit. */
+/** Raising or removing a `max` limit weakens; lowering or adding it hardens. */
 const limitRaised = (from: Strength["enforcement"], to: Strength["enforcement"]): boolean => {
   const before = maxOf(from);
   if (before === undefined) return false;
@@ -19,9 +19,9 @@ const limitRaised = (from: Strength["enforcement"], to: Strength["enforcement"])
   return after === undefined || after > before;
 };
 
-/** `true` si `to` est strictement plus faible que `from` (D7 : gate > evidence > instruction ;
- *  blocking > advisory ; à adapter identique, une limite `max` relevée ou retirée). Plus faible
- *  sur un seul axe suffit ; deux gates restent de même force. */
+/** `true` if `to` is strictly weaker than `from` (D7: gate > evidence > instruction;
+ *  blocking > advisory; with an identical adapter, a `max` limit raised or removed). Weaker
+ *  on a single axis is enough; two gates stay of the same strength. */
 export const isWeaker = (from: Strength, to: Strength): boolean =>
   SEVERITY_RANK[to.severity] < SEVERITY_RANK[from.severity] ||
   ENFORCEMENT_RANK[to.enforcement.kind] < ENFORCEMENT_RANK[from.enforcement.kind] ||
@@ -36,7 +36,7 @@ const sameParamsExceptMax = (from: EnforcementParams, to: EnforcementParams): bo
   );
 };
 
-/** Nouvelle limite valide : entier ≥ 0, au plus égal à l'actuelle ; sans limite actuelle, aucune. */
+/** Valid new limit: integer ≥ 0, at most equal to the current one; without a current limit, none. */
 const limitKept = (from: EnforcementParams, to: EnforcementParams): boolean => {
   const before = from.max;
   const after = to.max;
@@ -52,8 +52,8 @@ const sameTarget = (from: Enforcement, to: Enforcement): boolean => {
   return from.kind === to.kind;
 };
 
-/** Sur une règle verrouillée, `to` n'est acceptable que s'il garde le même kind, adapter,
- *  command et preuve, les mêmes params hors `max`, et une limite `max` identique ou abaissée. */
+/** On a locked rule, `to` is only acceptable if it keeps the same kind, adapter,
+ *  command and evidence, the same params apart from `max`, and an identical or lowered `max` limit. */
 export const isLockedSafe = (from: Enforcement, to: Enforcement): boolean =>
   sameTarget(from, to) &&
   sameParamsExceptMax(from.params ?? {}, to.params ?? {}) &&

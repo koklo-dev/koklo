@@ -5,7 +5,7 @@ import type { Issue, ParsedSpec } from "../types.ts";
 const warn = (code: IssueCode, path: string, pointer: string, id: string, message: string) =>
   ruleIssue(7, code, path, pointer, id, message);
 
-/** Rôles, permissions et règles jamais utilisés (avertissements de la règle 7). */
+/** Roles, permissions and rules never used (rule 7 warnings). */
 export function checkDomainOrphans(spec: ParsedSpec): Issue[] {
   const citedRoles = new Set([
     ...spec.features.flatMap((f) => f.value.roles),

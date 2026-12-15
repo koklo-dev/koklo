@@ -7,7 +7,7 @@ export const readFixture = (name: string): string =>
 
 type Json = Record<string, unknown>;
 
-/** Catalogue minimal valide, au format JSON d'entrée (snake_case, schema_version 1). */
+/** Minimal valid catalog, in the input JSON format (snake_case, schema_version 1). */
 export const minimalCatalog = (): Json => ({
   schema_version: 1,
   catalog_version: "2026.11.0",
@@ -51,14 +51,14 @@ export const minimalCatalog = (): Json => ({
 });
 
 type Mutate = (c: Json & { rules: Json[] }) => void;
-/** Copie profonde du catalogue minimal, modifiée par `mutate`, sérialisée en JSON. */
+/** Deep copy of the minimal catalog, changed by `mutate`, serialized as JSON. */
 export const catalogJson = (mutate?: Mutate): string => {
   const c = minimalCatalog() as Json & { rules: Json[] };
   mutate?.(c);
   return JSON.stringify(c);
 };
 
-/** Une fixture INVALIDE par code d'erreur de parseCatalog (sauf too-large : voir parse-catalog). */
+/** One INVALID fixture per parseCatalog error code (except too-large: see parse-catalog). */
 export const INVALID_FIXTURES: ReadonlyArray<{
   code: string;
   name: string;

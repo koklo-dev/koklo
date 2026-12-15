@@ -24,7 +24,7 @@ import type {
   Threat,
 } from "./entities/index.ts";
 
-/** Un fichier du dépôt de spec, tel que fourni par l'appelant (aucune I/O ici). */
+/** A file of the spec repository, as given by the caller (no I/O here). */
 export type SpecFile = { path: string; content: string };
 
 export type Issue = {
@@ -50,7 +50,7 @@ export type ParsedSpec = {
   features: Parsed<Feature>[];
   tables: Parsed<Table>[];
   relations: Parsed<RelationsFile>[];
-  /** Endpoints au format REST seuls ; les opérations du cahier technique sont dans `operations`. */
+  /** Endpoints in REST format only; the technical specification's operations are in `operations`. */
   endpoints: Parsed<Endpoint>[];
   screens: Parsed<Screen>[];
   tests: Parsed<TestScenario>[];
@@ -65,7 +65,7 @@ export type ParsedSpec = {
   operations: Parsed<Operation>[];
   nfrs: Parsed<Nfr>[];
   environments: Parsed<EnvironmentsFile>[];
-  /** Livrable Sécurité (TK-117) : menaces, puis un fichier au plus pour chacun des quatre autres. */
+  /** Security deliverable (TK-117): threats, then at most one file for each of the four others. */
   threats: Parsed<Threat>[];
   securityData: Parsed<SecurityData>[];
   rights: Parsed<RightsFile>[];

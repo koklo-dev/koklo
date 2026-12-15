@@ -2,25 +2,25 @@ import { createHash } from "node:crypto";
 import { createMockGitHub, type MockGitHub, type RecordedRequest } from "./mock-github.ts";
 
 /**
- * Serveur Git simulé, à état, derrière le transport `fetch` de l'adaptateur (TK-44a). Il parle
- * le sous-ensemble de l'API REST GitHub nécessaire à l'écriture de spec par lots :
+ * Simulated, stateful Git server behind the adapter's `fetch` transport (TK-44a). It speaks
+ * the subset of the GitHub REST API needed for batched spec writes:
  *
- *   POST  /orgs/{o}/repos                          crée un dépôt (commit initial, branche main)
- *   GET   /repos/{o}/{r}                           lit le dépôt
- *   GET   /repos/{o}/{r}/commits/{ref}             un commit (branche, tag ou SHA)
- *   GET   /repos/{o}/{r}/commits?sha=&per_page=    liste (plus récent d'abord, Link rel=next)
- *   GET   /repos/{o}/{r}/git/ref/heads/{branche}   tête d'une branche
- *   POST  /repos/{o}/{r}/git/refs                  crée une branche
- *   PATCH /repos/{o}/{r}/git/refs/heads/{branche}  avance une branche (422 si pas fast-forward)
- *   GET   /repos/{o}/{r}/git/commits/{sha}         un commit Git (arbre, parents)
- *   POST  /repos/{o}/{r}/git/commits               crée un commit
- *   POST  /repos/{o}/{r}/git/trees                 crée un arbre (base_tree, content, sha: null = suppression)
- *   GET   /repos/{o}/{r}/git/trees/{sha|branche}   lit un arbre (`recursive` pour tout l'arbre)
- *   GET   /repos/{o}/{r}/contents/{chemin}?ref=    lit un fichier (base64)
+ *   POST  /orgs/{o}/repos                          creates a repository (initial commit, main branch)
+ *   GET   /repos/{o}/{r}                           reads the repository
+ *   GET   /repos/{o}/{r}/commits/{ref}             one commit (branch, tag or SHA)
+ *   GET   /repos/{o}/{r}/commits?sha=&per_page=    list (most recent first, Link rel=next)
+ *   GET   /repos/{o}/{r}/git/ref/heads/{branch}    head of a branch
+ *   POST  /repos/{o}/{r}/git/refs                  creates a branch
+ *   PATCH /repos/{o}/{r}/git/refs/heads/{branch}   advances a branch (422 if not fast-forward)
+ *   GET   /repos/{o}/{r}/git/commits/{sha}         one Git commit (tree, parents)
+ *   POST  /repos/{o}/{r}/git/commits               creates a commit
+ *   POST  /repos/{o}/{r}/git/trees                 creates a tree (base_tree, content, sha: null = deletion)
+ *   GET   /repos/{o}/{r}/git/trees/{sha|branch}    reads a tree (`recursive` for the whole tree)
+ *   GET   /repos/{o}/{r}/contents/{path}?ref=      reads a file (base64)
  *
- * Toute autre route répond 404 et est listée dans `unmatched` : un adaptateur qui sortirait de
- * ce sous-ensemble est donc visible dans les tests. Les fonctions de GitHub reproduites sont
- * celles dont dépend le comportement testé (voir le dossier TK-44, 03-red-44a.md).
+ * Any other route answers 404 and is listed in `unmatched`: an adapter that would leave
+ * this subset is thus visible in the tests. The reproduced GitHub features are
+ * those the tested behaviour depends on (see the TK-44 folder, 03-red-44a.md).
  */
 type Author = { name: string; email: string; date: string };
 type StoredCommit = {
@@ -36,27 +36,27 @@ type Repo = {
   name: string;
   branches: Map<string, string>;
   commits: Map<string, StoredCommit>;
-  /** arbre -> (chemin -> SHA de blob) ; seuls les fichiers sont stockés. */
+  /** tree -> (path -> blob SHA); only files are stored. */
   trees: Map<string, Map<string, { sha: string; mode: string }>>;
   blobs: Map<string, string>;
 };
 
 export type MockGitServerOptions = {
-  /** Appelé juste avant d'avancer une branche : permet de simuler une écriture concurrente. */
+  /** Called just before a branch is advanced: lets a test simulate a concurrent write. */
   readonly beforeRefUpdate?: (server: MockGitServer, repo: string, branch: string) => void;
-  /** Répond `truncated: true` à la lecture récursive d'un arbre. */
+  /** Answers `truncated: true` to the recursive read of a tree. */
   readonly truncatedTrees?: boolean;
 };
 
 export type MockGitServer = MockGitHub & {
-  /** Ajoute un commit (fichiers écrits ou, avec `null`, supprimés) en tête de la branche, hors adaptateur. */
+  /** Adds a commit (files written or, with `null`, deleted) at the head of the branch, outside the adapter. */
   readonly advance: (
     repo: string,
     branch: string,
     files: Readonly<Record<string, string | null>>,
   ) => string;
   readonly head: (repo: string, branch: string) => string | undefined;
-  /** Requêtes de lecture de la liste de commits. */
+  /** Requests reading the commit list. */
   readonly commitListRequests: () => RecordedRequest[];
   readonly options: { beforeRefUpdate?: MockGitServerOptions["beforeRefUpdate"] };
 };
@@ -184,7 +184,7 @@ export function createMockGitServer(initial: MockGitServerOptions = {}): MockGit
     sha?: string | null;
   };
 
-  /** Applique les entrées d'un POST /git/trees : `sha: null` supprime, `content` écrit. */
+  /** Applies the entries of a POST /git/trees: `sha: null` deletes, `content` writes. */
   function applyTreeEntries(
     repo: Repo,
     files: Map<string, { sha: string; mode: string }>,
@@ -207,7 +207,7 @@ export function createMockGitServer(initial: MockGitServerOptions = {}): MockGit
     return files;
   }
 
-  /** Entrées d'un GET /git/trees : tout l'arbre (récursif) ou le premier niveau seulement. */
+  /** Entries of a GET /git/trees: the whole tree (recursive) or only the first level. */
   function listTree(files: ReadonlyMap<string, { sha: string; mode: string }>, recursive: boolean) {
     const entries = new Map<string, { path: string; mode: string; type: string; sha: string }>();
     for (const [path, file] of files) {

@@ -37,7 +37,7 @@ describe("readFile", () => {
     body: { type: "file", path: "docs/a é.md", sha: "b1", encoding: "base64", content, ...extra },
   });
 
-  it("décode l'UTF-8 et résout la branche en SHA de commit", async () => {
+  it("decodes UTF-8 and resolves the branch into a commit SHA", async () => {
     const mock = createMockGitHub({
       [`GET ${REPO}/contents/docs/a%20%C3%A9.md`]: file(
         Buffer.from("bonjour é").toString("base64"),
@@ -54,7 +54,7 @@ describe("readFile", () => {
     expect(mock.requests[0]?.query.get("ref")).toBe("feat/x");
   });
 
-  it("un SHA complet n'est pas résolu une seconde fois", async () => {
+  it("a full SHA is not resolved a second time", async () => {
     const mock = createMockGitHub({
       [`GET ${REPO}/contents/a.txt`]: file("YQ==", { path: "a.txt" }),
     });
@@ -68,7 +68,7 @@ describe("readFile", () => {
     expect(mock.requests).toHaveLength(1);
   });
 
-  it("un dossier est introuvable", async () => {
+  it("a folder is not found", async () => {
     const mock = createMockGitHub({ [`GET ${REPO}/contents/docs`]: { body: [{ type: "file" }] } });
     const error = await caught(
       providerOn(mock).readFile({ auth, repo: repoRef, ref: "main", path: "docs" }),
@@ -76,7 +76,7 @@ describe("readFile", () => {
     expect(error).toBeInstanceOf(GitNotFoundError);
   });
 
-  it("un fichier sans contenu inclus (trop gros) : erreur explicite du port", async () => {
+  it("a file without included content (too big): explicit port error", async () => {
     const mock = createMockGitHub({
       [`GET ${REPO}/contents/big.bin`]: file("", { encoding: "none", content: undefined }),
     });
@@ -87,13 +87,13 @@ describe("readFile", () => {
   });
 });
 
-describe("branches et tags", () => {
+describe("branches and tags", () => {
   const routes = {
     [`GET ${REPO}/commits/main`]: { body: { sha: "c1" } },
     [`POST ${REPO}/git/refs`]: { status: 201, body: {} },
   };
 
-  it("createBranch : refs/heads/{nom} sur le SHA de la base", async () => {
+  it("createBranch: refs/heads/{name} on the base's SHA", async () => {
     const mock = createMockGitHub(routes);
     const branch = await providerOn(mock).createBranch({
       auth,
@@ -105,7 +105,7 @@ describe("branches et tags", () => {
     expect(mock.writes()[0]?.body).toMatchObject({ ref: "refs/heads/feat", sha: "c1" });
   });
 
-  it("createTag : tag léger refs/tags/{nom}", async () => {
+  it("createTag: lightweight tag refs/tags/{name}", async () => {
     const mock = createMockGitHub(routes);
     const tag = await providerOn(mock).createTag({ auth, repo: repoRef, ref: "main", name: "v1" });
     expect(tag).toEqual({ name: "v1", sha: "c1" });
@@ -114,7 +114,7 @@ describe("branches et tags", () => {
 });
 
 describe("pull requests", () => {
-  it("createPullRequest : non brouillon, état et checks de la tête", async () => {
+  it("createPullRequest: not a draft, state and checks of the head", async () => {
     const mock = createMockGitHub({
       [`POST ${REPO}/pulls`]: { status: 201, body: pull() },
       [`GET ${REPO}/commits/h1/check-runs`]: {
@@ -178,7 +178,7 @@ describe("pull requests", () => {
     expect(state.checks).toEqual([]);
   });
 
-  it("mergePullRequest : GitHub répond merged=false : not-mergeable", async () => {
+  it("mergePullRequest: GitHub answers merged=false: not-mergeable", async () => {
     const mock = createMockGitHub({
       [`GET ${REPO}/pulls/7`]: { body: pull() },
       [`PUT ${REPO}/pulls/7/merge`]: { body: { merged: false, sha: "" } },
@@ -194,7 +194,7 @@ describe("pull requests", () => {
     expect(error).toMatchObject({ reason: "not-mergeable" });
   });
 
-  it("commentPullRequest : identifiant en chaîne et URL", async () => {
+  it("commentPullRequest: identifier as a string and URL", async () => {
     const mock = createMockGitHub({
       [`POST ${REPO}/issues/7/comments`]: {
         status: 201,
@@ -217,7 +217,7 @@ describe("pull requests", () => {
 describe("publishCheck", () => {
   const created = { status: 201, body: checkRun("koklo/policy") };
 
-  it("envoie nom, SHA, statut, conclusion, lien et sortie", async () => {
+  it("sends name, SHA, status, conclusion, link and output", async () => {
     const mock = createMockGitHub({ [`POST ${REPO}/check-runs`]: created });
     const run = await providerOn(mock).publishCheck({
       auth,
@@ -243,7 +243,7 @@ describe("publishCheck", () => {
     });
   });
 
-  it("n'envoie pas de conclusion queued/in_progress ni de sortie vide", async () => {
+  it("does not send a queued/in_progress conclusion or an empty output", async () => {
     const mock = createMockGitHub({ [`POST ${REPO}/check-runs`]: created });
     await providerOn(mock).publishCheck({
       auth,
@@ -263,7 +263,7 @@ describe("subscribeWebhooks", () => {
       ReturnType<typeof providerOn>["subscribeWebhooks"]
     >[0]["subscription"];
 
-  it("accepte les événements du port sans aucun appel réseau", async () => {
+  it("accepts the port's events without any network call", async () => {
     const mock = createMockGitHub();
     await providerOn(mock).subscribeWebhooks({
       auth,
@@ -272,7 +272,7 @@ describe("subscribeWebhooks", () => {
     expect(mock.requests).toEqual([]);
   });
 
-  it("refuse un événement inconnu", async () => {
+  it("refuses an unknown event", async () => {
     const error = await caught(
       providerOn(createMockGitHub()).subscribeWebhooks({
         auth,
@@ -285,7 +285,7 @@ describe("subscribeWebhooks", () => {
 });
 
 describe("journal", () => {
-  it("une opération réussie journalise opération et durée, sans statut", async () => {
+  it("a successful operation logs operation and duration, without status", async () => {
     const entries: Array<Record<string, unknown>> = [];
     const mock = createMockGitHub({
       [`GET ${REPO}/commits/main`]: { body: { sha: "c1" } },

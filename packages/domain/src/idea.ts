@@ -1,6 +1,6 @@
 /**
- * Espace Idée (TK-89) : règles pures du dossier de pages, partagées par l'API. Aucune I/O.
- * Le slug miroite `slugOf` du worker (repli `page`), il n'est jamais modifié après création.
+ * Idea space (TK-89): pure rules of the page folder, shared by the API. No I/O.
+ * The slug mirrors the worker's `slugOf` (fallback `page`), it is never changed after creation.
  */
 
 export const IDEA_PAGE_LIMIT = 50;
@@ -8,12 +8,12 @@ export const IDEA_TRASH_DAYS = 30;
 export const IDEA_CONTENT_MAX = 50_000;
 export const IDEA_TITLE_MAX = 120;
 export const IDEA_SLUG_MAX = 40;
-/** Présence : une ligne vue depuis moins de 45 s compte comme active (décision 5). */
+/** Presence: a row seen less than 45 s ago counts as active (decision 5). */
 export const IDEA_PRESENCE_TTL_MS = 45_000;
 
 export type IdeaPageStatus = "empty" | "draft" | "review" | "stable";
 
-/** Entrée refusée (titre, contenu) : devient `VALIDATION` côté API. */
+/** Refused input (title, content): becomes `VALIDATION` on the API side. */
 export class InvalidIdeaError extends Error {
   readonly field: string;
   constructor(field: string, message: string) {
@@ -35,7 +35,7 @@ export function ideaSlugOf(title: string): string {
   return slug === "" ? "page" : slug;
 }
 
-/** Premier slug libre : le slug seul, puis `-2`, `-3`… (la base est coupée pour tenir en 40). */
+/** First free slug: the slug alone, then `-2`, `-3`… (the base is cut to fit in 40). */
 export function uniqueIdeaSlug(base: string, taken: Iterable<string>): string {
   const used = new Set(taken);
   if (!used.has(base)) return base;
@@ -48,7 +48,7 @@ export function uniqueIdeaSlug(base: string, taken: Iterable<string>): string {
 
 const isControl = (code: number): boolean => code < 0x20 || code === 0x7f;
 
-/** Substitut UTF-16 isolé : PostgreSQL refuserait l'écriture. */
+/** Lone UTF-16 surrogate: PostgreSQL would refuse the write. */
 function hasLoneSurrogate(text: string): boolean {
   for (let i = 0; i < text.length; i += 1) {
     const code = text.charCodeAt(i);
@@ -63,7 +63,7 @@ function hasLoneSurrogate(text: string): boolean {
   return false;
 }
 
-/** Titre : une ligne, sans caractère de contrôle, rogné, 1 à 120 caractères. */
+/** Title: one line, without a control character, trimmed, 1 to 120 characters. */
 export function normalizeIdeaTitle(raw: string): string {
   const title = raw.trim();
   if (title === "" || title.length > IDEA_TITLE_MAX) {
@@ -75,7 +75,7 @@ export function normalizeIdeaTitle(raw: string): string {
   return title;
 }
 
-/** Contenu Markdown : 50 000 caractères au plus, ni NUL ni substitut isolé. */
+/** Markdown content: 50,000 characters at most, neither NUL nor a lone surrogate. */
 export function normalizeIdeaContent(raw: string): string {
   if (raw.length > IDEA_CONTENT_MAX) {
     throw new InvalidIdeaError("contentMd", `Le contenu dépasse ${IDEA_CONTENT_MAX} caractères.`);
@@ -86,7 +86,7 @@ export function normalizeIdeaContent(raw: string): string {
   return raw;
 }
 
-/** Contenu vide : page vide ; texte sur une page vide : brouillon ; sinon le statut courant reste. */
+/** Empty content: empty page; text on an empty page: draft; otherwise the current status stays. */
 export function ideaPageStatusAfterSave(
   current: IdeaPageStatus,
   contentMd: string,
@@ -99,7 +99,7 @@ export function isIdeaRestorable(deletedAt: Date, now: Date): boolean {
   return now.getTime() - deletedAt.getTime() <= IDEA_TRASH_DAYS * 86_400_000;
 }
 
-/** `requested` est exactement l'ensemble des pages actives, une fois chacune. */
+/** `requested` is exactly the set of active pages, each once. */
 export function isIdeaReorderComplete(
   activeIds: readonly string[],
   requested: readonly string[],
@@ -115,12 +115,12 @@ export function isIdeaPresenceActive(seenAt: Date, now: Date): boolean {
 }
 
 /**
- * Versions figées de l'idée (TK-91). Le slug `_synthese` est réservé à la Synthèse (`idea/_synthese.md`) : un slug de
- * page ne contient jamais `_` (`ideaSlugOf`), donc aucune page ne peut le porter.
+ * Frozen versions of the idea (TK-91). The slug `_synthese` is reserved for the Summary (`idea/_synthese.md`): a page
+ * slug never contains `_` (`ideaSlugOf`), so no page can carry it.
  */
 export const IDEA_SYNTHESIS_SLUG = "_synthese";
 export const IDEA_VERSION_MAX = 9999;
-/** Étiquette construite par le serveur, jamais saisie : le worker la revalide avant de poser le tag. */
+/** Label built by the server, never entered: the worker validates it again before setting the tag. */
 export const IDEA_VERSION_TAG_PATTERN = /^idea-v[1-9][0-9]{0,3}$/;
 
 export function ideaVersionTag(number: number): string {
@@ -141,14 +141,14 @@ export interface FramingPage {
 
 export interface FramingReadiness {
   readonly ready: boolean;
-  /** Pages stables parmi les pages actives, et pages actives (la Synthèse n'est pas une page). */
+  /** Stable pages among the active pages, and active pages (the Summary is not a page). */
   readonly stable: number;
   readonly total: number;
-  /** Titres courants des pages requises pas encore stables, dans l'ordre du dossier. */
+  /** Current titles of the required pages not stable yet, in folder order. */
   readonly missing: readonly string[];
 }
 
-/** Seuil du passage au cadrage : toutes les pages requises (drapeau `required`, donc fidèle au renommage) sont stables. */
+/** Threshold for moving on to framing: all required pages (`required` flag, so stable across renames) are stable. */
 export function framingReadiness(pages: readonly FramingPage[]): FramingReadiness {
   const missing = pages
     .filter((page) => page.required && page.status !== "stable")
@@ -161,7 +161,7 @@ export function framingReadiness(pages: readonly FramingPage[]): FramingReadines
   };
 }
 
-/** « Périmètre stable », « Utilisateurs et Périmètre stables » : la raison dite à côté du bouton désactivé. */
+/** "Périmètre stable", "Utilisateurs et Périmètre stables": the reason shown next to the disabled button. */
 export function framingMissingLabel(missing: readonly string[]): string {
   const last = missing.at(-1) ?? "";
   if (missing.length <= 1) return `${last} stable`;
@@ -171,7 +171,7 @@ export function framingMissingLabel(missing: readonly string[]): string {
 const OPEN_TASK = /^[ \t]*[-*+][ \t]+\[ \](?:[ \t]|$)/;
 const FENCE = /^[ \t]*(?:```|~~~)/;
 
-/** Questions ouvertes d'une page : ses tâches Markdown non cochées (`- [ ]`), hors blocs de code. */
+/** Open questions of a page: its unchecked Markdown tasks (`- [ ]`), outside code blocks. */
 export function countOpenQuestions(contentMd: string): number {
   let inCode = false;
   let count = 0;
@@ -182,7 +182,7 @@ export function countOpenQuestions(contentMd: string): number {
   return count;
 }
 
-/** Vrai si une page s'ajoute, disparaît ou change de version depuis l'empreinte figée (version de contenu par slug). */
+/** True if a page is added, disappears or changes version since the frozen fingerprint (content version per slug). */
 export function ideaModifiedSince(
   frozen: Readonly<Record<string, number>>,
   current: Readonly<Record<string, number>>,

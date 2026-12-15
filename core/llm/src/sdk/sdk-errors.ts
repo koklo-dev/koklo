@@ -20,7 +20,7 @@ const isTimeout = (error: unknown): boolean =>
   error !== null &&
   (error as { name?: unknown }).name === "TimeoutError";
 
-/** Première erreur typée du port dans la chaîne des causes (le SDK emballe ce que `fetch` lève). */
+/** First typed port error in the chain of causes (the SDK wraps what `fetch` throws). */
 const typedCause = (error: unknown): LlmProviderError | undefined => {
   let current: unknown = error;
   for (let depth = 0; depth < MAX_CAUSE_DEPTH && current !== undefined; depth += 1) {
@@ -44,8 +44,8 @@ const headerOf = (error: APICallError, name: string): string | undefined => {
 };
 
 /**
- * Erreur typée du port pour tout échec du SDK : annulation de l'appelant, délai, erreur HTTP,
- * sortie invalide, sinon indisponible. Ni message, ni URL, ni en-tête, ni corps ne sont repris.
+ * Typed port error for any SDK failure: caller cancellation, timeout, HTTP error,
+ * invalid output, otherwise unavailable. Neither message, URL, header nor body is kept.
  */
 export const toPortError = (
   error: unknown,

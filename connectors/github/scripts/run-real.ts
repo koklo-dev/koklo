@@ -1,6 +1,6 @@
 /**
- * Point d'entrée de `pnpm --filter @koklo/github test:real` : refuse de démarrer tant qu'une
- * variable `KOKLO_GH_*` manque (jamais « sauté = vert »), puis lance les tests réels.
+ * Entry point of `pnpm --filter @koklo/github test:real`: refuses to start while a
+ * `KOKLO_GH_*` variable is missing (never "skipped = green"), then runs the real tests.
  */
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";

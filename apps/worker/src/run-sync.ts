@@ -3,7 +3,7 @@ import { type CodecRegistry, PermanentGitError, type SyncOutcome, syncProject } 
 import { eq } from "drizzle-orm";
 import type { GitFactory } from "./git-factory.ts";
 
-/** Une tâche de synchronisation : construit le port git du projet puis synchronise. */
+/** A synchronization job: builds the project's git port, then synchronizes. */
 export async function runSync(
   deps: { db: Database; codecs: CodecRegistry; gitFor: GitFactory },
   projectId: string,

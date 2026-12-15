@@ -11,7 +11,7 @@ const ruleLines = (rule: EffectiveRule): string[] => [
   `  enforcement: ${enforcementText(rule.enforcement)}`,
 ];
 
-/** Texte identique au `explain` de engineering-rules.sh (sans saut de ligne final), suivi des conflits. */
+/** Text identical to the `explain` of engineering-rules.sh (without a final line break), followed by the conflicts. */
 export const renderExplanation = (resolution: Resolution): string => {
   const lines = [
     `Agent: ${resolution.role}`,

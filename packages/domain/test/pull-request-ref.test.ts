@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 import { parsePullRequestRef } from "../src/index.ts";
 
 /**
- * TK-46b (H1) : `Ticket.pullRequest` est un texte libre ; le seul format reconnu est l'URL
- * `https://github.com/<owner>/<repo>/pull/<n>`. Analyse stricte et ancrée : tout autre texte rend
- * `undefined` (jamais d'exception), pour que la réconciliation ne lise jamais un dépôt forgé.
+ * TK-46b (H1): `Ticket.pullRequest` is free text; the only recognized format is the URL
+ * `https://github.com/<owner>/<repo>/pull/<n>`. Strict, anchored parsing: any other text returns
+ * `undefined` (never an exception), so that reconciliation never reads a forged repository.
  */
-describe("parsePullRequestRef : formats acceptés", () => {
-  it("lit l'URL d'une PR", () => {
+describe("parsePullRequestRef: accepted formats", () => {
+  it("reads the URL of a PR", () => {
     expect(parsePullRequestRef("https://github.com/acme/spec-demo/pull/12")).toEqual({
       owner: "acme",
       name: "spec-demo",
@@ -15,7 +15,7 @@ describe("parsePullRequestRef : formats acceptés", () => {
     });
   });
 
-  it("accepte les caractères usuels d'un dépôt (points, tirets, soulignés) et d'un compte (tirets)", () => {
+  it("accepts the usual characters of a repository (dots, hyphens, underscores) and of an account (hyphens)", () => {
     expect(parsePullRequestRef("https://github.com/my-org/repo.name_v2/pull/1")).toEqual({
       owner: "my-org",
       name: "repo.name_v2",
@@ -23,12 +23,12 @@ describe("parsePullRequestRef : formats acceptés", () => {
     });
   });
 
-  it("accepte le plus grand numéro entier 32 bits", () => {
+  it("accepts the largest 32-bit integer number", () => {
     expect(parsePullRequestRef("https://github.com/a/b/pull/2147483647")?.number).toBe(2147483647);
   });
 });
 
-describe("parsePullRequestRef : formats refusés", () => {
+describe("parsePullRequestRef: refused formats", () => {
   const rejected: [string, string][] = [
     ["vide", ""],
     ["texte libre", "PR 12"],
@@ -69,7 +69,7 @@ describe("parsePullRequestRef : formats refusés", () => {
     expect(parsePullRequestRef(text)).toBeUndefined();
   });
 
-  it("n'accepte que du texte : une valeur non chaîne ne lève pas", () => {
+  it("only accepts text: a non-string value does not throw", () => {
     expect(parsePullRequestRef(undefined as unknown as string)).toBeUndefined();
     expect(parsePullRequestRef(null as unknown as string)).toBeUndefined();
     expect(parsePullRequestRef(12 as unknown as string)).toBeUndefined();

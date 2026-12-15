@@ -1,6 +1,6 @@
 /**
- * Variables d'environnement des tests réels (`pnpm --filter @koklo/github test:real`).
- * Préfixe `KOKLO_GH_` : GitHub refuse les secrets commençant par `GITHUB_`.
+ * Environment variables of the real tests (`pnpm --filter @koklo/github test:real`).
+ * `KOKLO_GH_` prefix: GitHub refuses secrets starting with `GITHUB_`.
  */
 export const REAL_ENV_VARIABLES = Object.freeze([
   "KOKLO_GH_APP_ID",
@@ -22,8 +22,8 @@ const isSet = (env: Readonly<Record<string, string | undefined>>, name: string):
   (env[name] ?? "").trim() !== "";
 
 /**
- * Variables obligatoires absentes ou vides. La clé privée peut venir de
- * `KOKLO_GH_PRIVATE_KEY_PATH` à la place de `KOKLO_GH_PRIVATE_KEY`.
+ * Required variables that are missing or empty. The private key can come from
+ * `KOKLO_GH_PRIVATE_KEY_PATH` instead of `KOKLO_GH_PRIVATE_KEY`.
  */
 export function missingRealEnv(env: Readonly<Record<string, string | undefined>>): string[] {
   return REAL_ENV_VARIABLES.flatMap((name) => {

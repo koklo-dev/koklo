@@ -16,19 +16,19 @@ export type VerdictReason = (typeof VERDICT_REASONS)[number];
 export const EVIDENCE_ERROR_CODES = ["evidence.invalid-shape"] as const;
 export type EvidenceErrorCode = (typeof EVIDENCE_ERROR_CODES)[number];
 
-/** Preuve pour une règle `evidence` : `references` = renvois (fichier, URL, id), au moins un. */
+/** Evidence for an `evidence` rule: `references` = pointers (file, URL, id), at least one. */
 export interface EvidenceItem {
   readonly ruleId: string;
   readonly references: readonly string[];
 }
 
-/** Résultat d'un gate exécuté ailleurs (CI) : ce paquet n'exécute rien. */
+/** Result of a gate run elsewhere (CI): this package runs nothing. */
 export interface GateResult {
   readonly ruleId: string;
   readonly status: "pass" | "fail";
 }
 
-/** Artefact de preuve, entrée `unknown` de `validateEvidence` (JSON déjà lu). */
+/** Evidence artefact, `unknown` input of `validateEvidence` (JSON already read). */
 export interface EvidenceArtifact {
   readonly evidence?: readonly EvidenceItem[];
   readonly gates?: readonly GateResult[];
@@ -43,21 +43,21 @@ export interface RuleVerdict {
 }
 
 export interface EvidenceReport {
-  /** Un verdict par règle `gate` ou `evidence` de la résolution, triés par ruleId. */
+  /** One verdict per `gate` or `evidence` rule of the resolution, sorted by ruleId. */
   readonly verdicts: readonly RuleVerdict[];
-  /** Ids prouvés mais absents de la résolution (inconnus ou hors portée), triés, uniques. */
+  /** Ids proven but absent from the resolution (unknown or out of scope), sorted, unique. */
   readonly unknownRuleIds: readonly string[];
-  /** FAIL si une règle blocking est FAIL, sinon UNVERIFIED si une blocking est UNVERIFIED, sinon PASS. */
+  /** FAIL if a blocking rule is FAIL, otherwise UNVERIFIED if a blocking rule is UNVERIFIED, otherwise PASS. */
   readonly overall: Verdict;
-  /** `overall === "PASS"` ; les règles advisory n'y entrent jamais. */
+  /** `overall === "PASS"`; advisory rules never count. */
   readonly canPass: boolean;
 }
 
-/** Erreur d'entrée : ne reprend jamais le texte d'une preuve. */
+/** Input error: never repeats the text of an evidence. */
 export interface EvidenceError {
   readonly code: EvidenceErrorCode;
   readonly message: string;
-  /** Chemin dans l'artefact (ex. `evidence.0.references`). */
+  /** Path in the artefact (e.g. `evidence.0.references`). */
   readonly path?: string;
 }
 

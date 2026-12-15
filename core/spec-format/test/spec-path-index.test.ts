@@ -9,9 +9,9 @@ import {
 } from "../src/index.ts";
 
 /**
- * TK-114e (B671) : index par chemins de la tête, partagé par le worker et l'API, et conflits d'un lot. `conflictsOf` rend
- * chaque opération en conflit (create d'un identifiant pris, update/delete d'un absent, seconde création d'un même
- * identifiant) ; `isPresent` qui rend `undefined` laisse l'opération non vérifiée.
+ * TK-114e (B671): index of the head by paths, shared by the worker and the API, and conflicts of a batch. `conflictsOf` returns
+ * each conflicting operation (create of a taken identifier, update/delete of an absent one, second creation of the same
+ * identifier); an `isPresent` that returns `undefined` leaves the operation unchecked.
  */
 const PATHS = [
   "features/F-001-inscription.md",
@@ -42,7 +42,7 @@ const op = (kind: string, targetSpecId: string | null): SpecPathOperation => ({
 });
 
 describe("specPathIndex (TK-114e)", () => {
-  it("indexe chaque genre par son chemin ; un .json hérité occupe son parcours sans être modifiable", () => {
+  it("indexes each kind by its path; an inherited .json occupies its journey without being modifiable", () => {
     const index = specPathIndex(PATHS);
     expect([...index.features.keys()]).toEqual(["F-001"]);
     expect(index.rules.get("R-001")).toBe("domain/rules/R-001-age.md");
@@ -60,7 +60,7 @@ describe("specPathIndex (TK-114e)", () => {
     expect(docSectionIndex([]).last).toBe(0);
   });
 
-  it("presentAtHead : genres par chemin vérifiés, rôle et mise en page non vérifiés", () => {
+  it("presentAtHead: kinds by path checked, role and layout not checked", () => {
     const index = specPathIndex(PATHS);
     expect(presentAtHead(index, op("doc.section.create", "DOC-contexte"))).toBe(true);
     expect(presentAtHead(index, op("component.update", "C-base"))).toBe(false);
@@ -76,7 +76,7 @@ describe("specPathIndex (TK-114e)", () => {
 describe("cahier technique (TK-115)", () => {
   const index = specPathIndex(PATHS);
 
-  it("indexe les choix, les opérations (REST compris), les exigences et les sections du cahier", () => {
+  it("indexes the choices, the operations (REST included), the requirements and the sections of the specification", () => {
     expect(index.stacks.get("ST-sms")).toBe("tech/stack/sms.yaml");
     expect([...index.endpoints.keys()].sort()).toEqual(["E-auth", "creneau.listAvailable"]);
     expect([...index.nfr.keys()]).toEqual(["NFR-001"]);
@@ -86,7 +86,7 @@ describe("cahier technique (TK-115)", () => {
     expect(docSectionIndex(PATHS, "technical").last).toBe(4);
   });
 
-  it("presentAtHead : stack, op et nfr vérifiés ; les environnements ne le sont pas", () => {
+  it("presentAtHead: stack, op and nfr checked; environments are not", () => {
     expect(presentAtHead(index, op("stack.update", "ST-sms"))).toBe(true);
     expect(presentAtHead(index, op("stack.create", "ST-zzz"))).toBe(false);
     expect(presentAtHead(index, op("op.update", "creneau.listAvailable"))).toBe(true);
@@ -95,7 +95,7 @@ describe("cahier technique (TK-115)", () => {
     expect(presentAtHead(index, op("env.create", "ENV-recette"))).toBeUndefined();
   });
 
-  it("une section se cherche dans le dossier de son livrable (architecture par défaut)", () => {
+  it("a section is looked up in the folder of its deliverable (architecture by default)", () => {
     const section = (deliverable?: string): SpecPathOperation => ({
       ...op("doc.section.update", "DOC-objet"),
       payload: deliverable === undefined ? {} : { deliverable },
@@ -106,7 +106,7 @@ describe("cahier technique (TK-115)", () => {
     expect(presentAtHead(index, op("doc.section.update", "DOC-contexte"))).toBe(true);
   });
 
-  it("conflit : même section créée dans deux livrables n'est pas un doublon", () => {
+  it("conflict: the same section created in two deliverables is not a duplicate", () => {
     const create = (deliverable: string): SpecPathOperation => ({
       ...op("doc.section.create", "DOC-incidents"),
       payload: { deliverable },
@@ -123,7 +123,7 @@ describe("conflictsOf (TK-114e)", () => {
   const index = specPathIndex(PATHS);
   const isPresent = (operation: SpecPathOperation) => presentAtHead(index, operation);
 
-  it("exists : création d'un identifiant pris ; missing : update ou delete d'un absent", () => {
+  it("exists: creation of a taken identifier; missing: update or delete of an absent one", () => {
     const operations = [
       op("component.create", "C-base"),
       op("doc.section.create", "DOC-taches-modeles-de-taches-et-cycle-de-vie"),
@@ -138,7 +138,7 @@ describe("conflictsOf (TK-114e)", () => {
     ]);
   });
 
-  it("duplicate : la seconde création d'un même identifiant du même genre ; un autre genre ne compte pas", () => {
+  it("duplicate: the second creation of the same identifier of the same kind; another kind does not count", () => {
     const operations = [
       op("component.create", "C-base"),
       op("archflow.create", "P-a"),
@@ -148,7 +148,7 @@ describe("conflictsOf (TK-114e)", () => {
     expect(conflictsOf(operations, isPresent)).toEqual([{ position: 3, reason: "duplicate" }]);
   });
 
-  it("isPresent indéfini : opération non vérifiée, ni conflit ni doublon", () => {
+  it("isPresent undefined: operation not checked, neither conflict nor duplicate", () => {
     const operations = [
       op("role.create", "RL-client"),
       op("role.create", "RL-client"),

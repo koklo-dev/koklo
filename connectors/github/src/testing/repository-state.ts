@@ -14,7 +14,7 @@ import { byPath } from "../commit-rules.ts";
 export const BOT = { name: "GitHub", email: "noreply@github.com" } as const;
 
 export type FileEntry = { readonly content: string; readonly mode: string; readonly blob: string };
-/** Contenu complet d'un commit : chemin -> fichier. */
+/** Full content of a commit: path -> file. */
 export type Snapshot = ReadonlyMap<string, FileEntry>;
 
 export type StoredCommit = {
@@ -37,7 +37,7 @@ export type StoredPull = {
 
 const sha1 = (text: string): string => createHash("sha1").update(text).digest("hex");
 
-/** Empreinte de blob façon Git : identique pour un contenu identique. */
+/** Git-style blob fingerprint: identical for identical content. */
 const blobSha = (content: string): string => sha1(`blob ${Buffer.byteLength(content)}\0${content}`);
 
 export function withFiles(base: Snapshot, files: readonly FileChange[]): Snapshot {
@@ -56,17 +56,17 @@ export function withFiles(base: Snapshot, files: readonly FileChange[]): Snapsho
   return next;
 }
 
-/** Fichiers d'un instantané au format du port (`path`, SHA du blob), triés par chemin. */
+/** Files of a snapshot in the port's format (`path`, blob SHA), sorted by path. */
 export const fileEntries = (snapshot: Snapshot): ListedFile[] =>
   [...snapshot].map(([path, file]) => ({ path, sha: file.blob })).sort(byPath);
 
-/** Chemins ajoutés, modifiés ou supprimés dans `after` par rapport à `before`. */
+/** Paths added, changed or deleted in `after` compared with `before`. */
 const changedPaths = (before: Snapshot, after: Snapshot): string[] =>
   [...new Set([...before.keys(), ...after.keys()])].filter(
     (path) => before.get(path)?.blob !== after.get(path)?.blob,
   );
 
-/** Dépôt en mémoire : graphe de commits (chacun avec son contenu complet), refs, PR, checks. */
+/** In-memory repository: commit graph (each with its full content), refs, PRs, checks. */
 export class RepositoryState {
   readonly commits = new Map<string, StoredCommit>();
   readonly branches = new Map<string, string>();
@@ -81,7 +81,7 @@ export class RepositoryState {
     this.repo = repo;
   }
 
-  /** Dépôt avec son commit initial sur `main` (README par défaut, ou le contenu du gabarit). */
+  /** Repository with its initial commit on `main` (README by default, or the template's content). */
   static initialized(repo: Repo, files: Snapshot | undefined, id: string): RepositoryState {
     const state = new RepositoryState(repo);
     const initial = state.addCommit(
@@ -98,7 +98,7 @@ export class RepositoryState {
     return state;
   }
 
-  /** Le SHA mêle l'identifiant injecté : deux commits identiques restent distincts, et déterministes. */
+  /** The SHA mixes in the injected identifier: two identical commits stay distinct, and deterministic. */
   addCommit(input: Omit<StoredCommit, "sha">, id: string): StoredCommit {
     const tree = [...input.files].map(([path, file]) => `${file.mode} ${file.blob} ${path}`).sort();
     const sha = sha1(JSON.stringify([input.parents, tree, input.message, input.author, id]));
@@ -107,7 +107,7 @@ export class RepositoryState {
     return commit;
   }
 
-  /** Déploiement `success` sur la branche qui porte `sha` (sinon sur le SHA lui-même). */
+  /** `success` deployment on the branch that carries `sha` (otherwise on the SHA itself). */
   addSuccessDeployment(
     deployment: { environment: string; sha: string },
     id: string,
@@ -123,19 +123,19 @@ export class RepositoryState {
     });
   }
 
-  /** SHA de la tête d'une branche qui existe (les branches ne sont jamais supprimées). */
+  /** SHA of the head of a branch that exists (branches are never deleted). */
   sha(branch: string): string {
     const sha = this.branches.get(branch);
     if (sha === undefined) throw new Error(`branche inconnue : ${branch}`);
     return sha;
   }
 
-  /** Première branche dont la tête est ce SHA. */
+  /** First branch whose head is this SHA. */
   branchAt(sha: string): string | undefined {
     return [...this.branches].find(([, head]) => head === sha)?.[0];
   }
 
-  /** Branche, tag ou SHA complet -> SHA de commit. */
+  /** Branch, tag or full SHA -> commit SHA. */
   resolve(ref: string): string | undefined {
     return (
       this.branches.get(ref) ?? this.tags.get(ref) ?? (this.commits.has(ref) ? ref : undefined)
@@ -159,7 +159,7 @@ export class RepositoryState {
     return seen;
   }
 
-  /** Premier ancêtre de `head` (parcours en largeur) qui est aussi ancêtre de `base`. */
+  /** First ancestor of `head` (breadth-first walk) that is also an ancestor of `base`. */
   private mergeBase(base: string, head: string): string | undefined {
     const known = this.ancestors(base);
     const queue = [head];
@@ -173,7 +173,7 @@ export class RepositoryState {
     return undefined;
   }
 
-  /** Commits du plus récent au plus ancien (premier parent), au plus `limit`. */
+  /** Commits from the most recent to the oldest (first parent), at most `limit`. */
   history(headSha: string, limit: number): Commit[] {
     const commits: Commit[] = [];
     for (let sha: string | undefined = headSha; sha !== undefined && commits.length < limit; ) {
@@ -185,8 +185,8 @@ export class RepositoryState {
   }
 
   /**
-   * Fusion à trois voies par fichier : un chemin modifié des deux côtés avec des contenus
-   * différents est un conflit. Rend le contenu fusionné, ou la liste des chemins en conflit.
+   * Three-way merge per file: a path changed on both sides with different
+   * contents is a conflict. Returns the merged content, or the list of conflicting paths.
    */
   mergeTrees(baseSha: string, headSha: string): { files: Snapshot } | { conflicts: string[] } {
     const base = this.commit(baseSha).files;

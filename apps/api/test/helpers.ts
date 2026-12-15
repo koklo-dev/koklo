@@ -23,7 +23,7 @@ import type { Limits } from "../src/limits/config.ts";
 import type { OperationMiddleware } from "../src/operations/invoke.ts";
 import { sessionActorOf } from "../src/session.ts";
 
-/** Base propre aux tests de l'API (les tests de synchronisation ont la leur : turbo les lance en parallèle). */
+/** Database of the API tests (the sync tests have their own: turbo runs them in parallel). */
 const BASE_URL = process.env.TEST_DATABASE_URL ?? "postgres://postgres@localhost:5432/koklo_test";
 export const TEST_URL = BASE_URL.replace(/\/[^/?]+(\?|$)/, "/koklo_test_api$1");
 
@@ -57,7 +57,7 @@ export const PUBLIC_URL = "http://koklo.test";
 
 export const cipher = createTokenCipher(Buffer.alloc(32, 7));
 
-/** Faux hub : aucun LISTEN dans ces tests. */
+/** Fake hub: no LISTEN in these tests. */
 const hub = {
   subscribe: () => () => undefined,
   subscribePerson: () => () => undefined,
@@ -95,8 +95,8 @@ export type Harness = {
 };
 
 /**
- * L'application complète, avec la vraie authentification (Better Auth sur la base de test). `as` remplace la
- * session par une identité fixe, pour les tests de droits.
+ * The full application, with real authentication (Better Auth on the test database). `as` replaces the
+ * session with a fixed identity, for access tests.
  */
 export function harness(
   db: Database,

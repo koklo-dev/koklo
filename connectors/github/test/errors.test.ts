@@ -25,8 +25,8 @@ const read = (provider: ReturnType<typeof providerOn>, auth = installationAuth()
   provider.readFile({ auth, repo: repoRef, ref: "main", path: "README.md" });
 const READ = "GET /repos/acme/demo/contents/README.md";
 
-describe("CA5 mapping des erreurs GitHub vers les erreurs du port", () => {
-  it("401 avec jeton d'installation : GitAuthExpiredError non rafraîchissable", async () => {
+describe("CA5 mapping of GitHub errors to port errors", () => {
+  it("401 with an installation token: non-refreshable GitAuthExpiredError", async () => {
     const mock = createMockGitHub({
       [READ]: { status: 401, body: { message: "Bad credentials" } },
     });
@@ -39,7 +39,7 @@ describe("CA5 mapping des erreurs GitHub vers les erreurs du port", () => {
     });
   });
 
-  it("401 avec jeton utilisateur et refreshToken : rafraîchissable", async () => {
+  it("401 with a user token and a refreshToken: refreshable", async () => {
     const mock = createMockGitHub({
       [READ]: { status: 401, body: { message: "Bad credentials" } },
     });
@@ -47,7 +47,7 @@ describe("CA5 mapping des erreurs GitHub vers les erreurs du port", () => {
     expect(error).toMatchObject({ kind: "user", refreshable: true });
   });
 
-  it("401 avec jeton utilisateur sans refreshToken : non rafraîchissable", async () => {
+  it("401 with a user token without a refreshToken: non-refreshable", async () => {
     const mock = createMockGitHub({
       [READ]: { status: 401, body: { message: "Bad credentials" } },
     });
@@ -55,7 +55,7 @@ describe("CA5 mapping des erreurs GitHub vers les erreurs du port", () => {
     expect(error).toMatchObject({ kind: "user", refreshable: false });
   });
 
-  it("403 « Resource not accessible by integration » à la création : RepoCreationForbiddenError", async () => {
+  it('403 "Resource not accessible by integration" on creation: RepoCreationForbiddenError', async () => {
     const mock = createMockGitHub({
       "POST /orgs/acme/repos": {
         status: 403,
@@ -74,7 +74,7 @@ describe("CA5 mapping des erreurs GitHub vers les erreurs du port", () => {
     expect(error).toMatchObject({ reason: "resource-not-accessible", owner: ORG });
   });
 
-  it("403 de permission hors création : GitProviderError de base (ni sous-classe, ni quota)", async () => {
+  it("permission 403 outside creation: base GitProviderError (neither subclass nor quota)", async () => {
     const mock = createMockGitHub({ [READ]: { status: 403, body: { message: "Forbidden" } } });
     const error = await caught(read(providerOn(mock)));
     expect(error).toBeInstanceOf(GitProviderError);
@@ -82,14 +82,14 @@ describe("CA5 mapping des erreurs GitHub vers les erreurs du port", () => {
     expect(error).toMatchObject({ operation: "readFile" });
   });
 
-  it("404 : GitNotFoundError (dépôt privé inaccessible inclus)", async () => {
+  it("404: GitNotFoundError (inaccessible private repository included)", async () => {
     const mock = createMockGitHub({ [READ]: { status: 404, body: { message: "Not Found" } } });
     const error = await caught(read(providerOn(mock)));
     expect(error).toBeInstanceOf(GitNotFoundError);
     expect(error).toMatchObject({ operation: "readFile" });
   });
 
-  it("429 avec retry-after : GitRateLimitedError avec retryAfterMs en millisecondes", async () => {
+  it("429 with retry-after: GitRateLimitedError with retryAfterMs in milliseconds", async () => {
     const mock = createMockGitHub({
       [READ]: { status: 429, headers: { "retry-after": "30" }, body: { message: "rate limited" } },
     });
@@ -99,7 +99,7 @@ describe("CA5 mapping des erreurs GitHub vers les erreurs du port", () => {
     expect(mock.count(READ)).toBe(1);
   });
 
-  it("403 avec x-ratelimit-remaining 0 et x-ratelimit-reset : délai calculé sur l'horloge injectée", async () => {
+  it("403 with x-ratelimit-remaining 0 and x-ratelimit-reset: delay computed on the injected clock", async () => {
     const reset = Math.floor(Date.parse("2026-10-30T12:00:45.000Z") / 1000);
     const mock = createMockGitHub({
       [READ]: {
@@ -113,7 +113,7 @@ describe("CA5 mapping des erreurs GitHub vers les erreurs du port", () => {
     expect((error as GitRateLimitedError).retryAfterMs).toBe(45_000);
   });
 
-  it("403 « secondary rate limit » sans en-tête : GitRateLimitedError sans délai", async () => {
+  it('403 "secondary rate limit" without a header: GitRateLimitedError without a delay', async () => {
     const mock = createMockGitHub({
       [READ]: { status: 403, body: { message: "You have exceeded a secondary rate limit." } },
     });
@@ -122,7 +122,7 @@ describe("CA5 mapping des erreurs GitHub vers les erreurs du port", () => {
     expect((error as GitRateLimitedError).retryAfterMs).toBeUndefined();
   });
 
-  it("409 sur un commit : GitConflictError", async () => {
+  it("409 on a commit: GitConflictError", async () => {
     const mock = createMockGitHub({
       "GET /repos/acme/demo/git/ref/heads/main": { body: { object: { sha: "h1" } } },
       "GET /repos/acme/demo/git/commits/h1": { body: { sha: "h1", tree: { sha: "t0" } } },
@@ -144,7 +144,7 @@ describe("CA5 mapping des erreurs GitHub vers les erreurs du port", () => {
     expect(error).toBeInstanceOf(GitConflictError);
   });
 
-  it("422 « already exists » à la création du dépôt : GitConflictError exists", async () => {
+  it('422 "already exists" on repository creation: GitConflictError exists', async () => {
     const mock = createMockGitHub({
       "POST /orgs/acme/repos": {
         status: 422,
@@ -166,7 +166,7 @@ describe("CA5 mapping des erreurs GitHub vers les erreurs du port", () => {
     expect((error as GitConflictError).reason).toBe("exists");
   });
 
-  it("422 « Reference already exists » à la création de branche : exists", async () => {
+  it('422 "Reference already exists" on branch creation: exists', async () => {
     const mock = createMockGitHub({
       "GET /repos/acme/demo/git/ref/heads/main": { body: { object: { sha: "h1" } } },
       "GET /repos/acme/demo/commits/main": { body: { sha: "h1" } },
@@ -187,7 +187,7 @@ describe("CA5 mapping des erreurs GitHub vers les erreurs du port", () => {
     expect((error as GitConflictError).reason).toBe("exists");
   });
 
-  it("422 « Reference already exists » à la pose d'un tag : exists", async () => {
+  it('422 "Reference already exists" when setting a tag: exists', async () => {
     const mock = createMockGitHub({
       "GET /repos/acme/demo/git/ref/heads/main": { body: { object: { sha: "h1" } } },
       "GET /repos/acme/demo/commits/main": { body: { sha: "h1" } },
@@ -232,7 +232,7 @@ describe("CA5 mapping des erreurs GitHub vers les erreurs du port", () => {
     expect((error as GitConflictError).reason).toBe("exists");
   });
 
-  it("422 de validation autre : GitProviderError de base", async () => {
+  it("other validation 422: base GitProviderError", async () => {
     const mock = createMockGitHub({
       "POST /repos/acme/demo/pulls": {
         status: 422,
@@ -258,13 +258,13 @@ describe("CA5 mapping des erreurs GitHub vers les erreurs du port", () => {
     expect(error).toBeInstanceOf(GitProviderUnavailableError);
   });
 
-  it("erreur réseau (fetch failed) : GitProviderUnavailableError", async () => {
+  it("network error (fetch failed): GitProviderUnavailableError", async () => {
     const mock = createMockGitHub({ [READ]: new TypeError("fetch failed") });
     const error = await caught(read(providerOn(mock)));
     expect(error).toBeInstanceOf(GitProviderUnavailableError);
   });
 
-  it("jamais de RequestError en cause, quel que soit le statut", async () => {
+  it("never a RequestError as cause, whatever the status", async () => {
     for (const status of [401, 403, 404, 409, 422, 429, 500]) {
       const mock = createMockGitHub({ [READ]: { status, body: { message: "x" } } });
       const error = await caught(read(providerOn(mock)));
@@ -274,7 +274,7 @@ describe("CA5 mapping des erreurs GitHub vers les erreurs du port", () => {
     }
   });
 
-  it("une erreur typée du port n'expose que des champs fonctionnels", async () => {
+  it("a typed port error only exposes functional fields", async () => {
     const mock = createMockGitHub({
       "GET /repos/acme/demo/pulls/7": { status: 404, body: { message: "Not Found" } },
     });
@@ -285,7 +285,7 @@ describe("CA5 mapping des erreurs GitHub vers les erreurs du port", () => {
     expect(Object.keys(error).sort()).toEqual(["identifier", "operation", "resource"]);
   });
 
-  it("429 avec retry-after court et maxAutoRetryMs à 0 : aucune nouvelle tentative d'une écriture", async () => {
+  it("429 with a short retry-after and maxAutoRetryMs at 0: no retry of a write", async () => {
     const mock = createMockGitHub({
       "POST /user/repos": {
         status: 429,

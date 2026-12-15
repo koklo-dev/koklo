@@ -29,7 +29,7 @@ function applyChanges(files: readonly SpecFile[], changes: readonly MigrationCha
   return [...byPath].map(([path, content]) => ({ path, content }));
 }
 
-/** Refus d'entrée : manifeste absent, dépôt déjà v2, ou erreurs de la spec v1 (rien à réparer en silence). */
+/** Input refusal: missing manifest, repository already v2, or errors in the v1 spec (nothing to repair silently). */
 function sourceProblem(files: readonly SpecFile[]): Issue[] {
   const manifest = files.find((file) => file.path === MANIFEST);
   if (manifest === undefined) {
@@ -54,9 +54,9 @@ function sourceProblem(files: readonly SpecFile[]): Issue[] {
 }
 
 /**
- * Migration du format de spec v1 vers v2 (D6 à D8), pure : aucune E/S, mêmes fichiers en entrée, mêmes changements en
- * sortie. Tout ou rien : une issue (dépôt déjà v2, référence inconnue, cible existante, erreur dans la spec obtenue)
- * rend `changes` vide. Le résultat est vérifié par `checkSpec`.
+ * Migration of the spec format from v1 to v2 (D6 to D8), pure: no I/O, same files in, same changes
+ * out. All or nothing: an issue (repository already v2, unknown reference, existing target, error in the resulting spec)
+ * returns empty `changes`. The result is checked by `checkSpec`.
  */
 export function migrateSpecToV2(files: readonly SpecFile[]): MigrationResult {
   const problem = sourceProblem(files);

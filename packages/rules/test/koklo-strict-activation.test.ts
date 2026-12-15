@@ -22,7 +22,7 @@ import {
 const strictIn = (ids: readonly string[]) => ids.filter((id) => id.startsWith("strict."));
 
 describe("withKokloStrict : catalogue koklo = catalogue Shipyard + profil", () => {
-  it("ajoute le profil `koklo-strict` (kind standard) et les 17 règles", () => {
+  it("adds the `koklo-strict` profile (kind standard) and the 17 rules", () => {
     const c = strictCatalog();
     expect(c.profiles[KOKLO_STRICT_PROFILE_ID]).toEqual(kokloStrictProfile.profile);
     expect(c.profiles[KOKLO_STRICT_PROFILE_ID]?.kind).toBe("standard");
@@ -30,19 +30,19 @@ describe("withKokloStrict : catalogue koklo = catalogue Shipyard + profil", () =
     expect(c.rules).toHaveLength(loadBuiltInCatalog().rules.length + 17);
   });
 
-  it("verrouille les 8 règles D3 en plus des 4 protégées de Shipyard", () => {
+  it("locks the 8 D3 rules in addition to Shipyard's 4 protected ones", () => {
     const c = strictCatalog();
     expect([...c.protectedRuleIds].sort()).toEqual(
       [...loadBuiltInCatalog().protectedRuleIds, ...LOCKED_STRICT_IDS].sort(),
     );
   });
 
-  it("le résultat repasse parseCatalog (protégés cohérents, profils connus, params acceptés)", () => {
+  it("the result passes parseCatalog again (consistent protected rules, known profiles, accepted params)", () => {
     const parsed = parseCatalog(toCatalogJson(strictCatalog()));
     expect(parsed.ok, JSON.stringify(parsed)).toBe(true);
   });
 
-  it("ne modifie pas son entrée et est idempotente", () => {
+  it("does not modify its input and is idempotent", () => {
     const base = loadBuiltInCatalog();
     const snapshot = JSON.stringify(base);
     const once = withKokloStrict(base);
@@ -51,7 +51,7 @@ describe("withKokloStrict : catalogue koklo = catalogue Shipyard + profil", () =
     expect(base.profiles).not.toHaveProperty("koklo-strict");
   });
 
-  it("conserve la version du catalogue et les règles Shipyard intactes", () => {
+  it("keeps the catalog version and the Shipyard rules intact", () => {
     const base = loadBuiltInCatalog();
     const c = withKokloStrict(base);
     expect(c.catalogVersion).toBe(base.catalogVersion);
@@ -59,8 +59,8 @@ describe("withKokloStrict : catalogue koklo = catalogue Shipyard + profil", () =
   });
 });
 
-describe("profil `standard` : activé explicitement, jamais déduit (D2)", () => {
-  it("un projet sans le profil n'a aucune règle strict, pour tous les rôles", () => {
+describe("`standard` profile: explicitly enabled, never inferred (D2)", () => {
+  it("a project without the profile has no strict rule, for every role", () => {
     for (const role of ["developer", "qa-reviewer", "tech-lead"] as const) {
       const r = resolveStrict({ role });
       expect(strictIn(ruleIds(r)), role).toEqual([]);
@@ -68,21 +68,21 @@ describe("profil `standard` : activé explicitement, jamais déduit (D2)", () =>
     }
   });
 
-  it("les 13 profils Shipyard réunis ne déduisent pas koklo-strict", () => {
+  it("the 13 Shipyard profiles together do not infer koklo-strict", () => {
     const all = Object.keys(loadBuiltInCatalog().profiles);
     const r = resolveStrict({ profiles: all });
     expect(strictIn(ruleIds(r))).toEqual([]);
     expect(r.profiles).not.toContain("koklo-strict");
   });
 
-  it("une couche projet qui déclare le profil l'active", () => {
+  it("a project layer that declares the profile enables it", () => {
     const r = resolveStrict({ layers: [activated] });
     expect(r.profiles).toContain("koklo-strict");
     expect(strictIn(ruleIds(r))).toEqual(STRICT_IDS);
   });
 
   it.each(["organization", "group", "project"] as const)(
-    "déclaré par le niveau %s, le profil est actif",
+    "declared by the %s level, the profile is active",
     (level) => {
       const r = resolveStrict({ layers: [layer(level, { profiles: ["koklo-strict"] })] });
       expect(strictIn(ruleIds(r))).toEqual(STRICT_IDS);
@@ -90,8 +90,8 @@ describe("profil `standard` : activé explicitement, jamais déduit (D2)", () =>
   );
 });
 
-describe("profil `standard` : sélection racine, paquet et catalogue", () => {
-  it("la sélection racine ou paquet peut aussi le choisir explicitement", () => {
+describe("`standard` profile: root selection, package and catalog", () => {
+  it("the root or package selection can also choose it explicitly", () => {
     const root = resolveStrict({ profiles: ["node", "koklo-strict"] });
     expect(strictIn(ruleIds(root))).toEqual(STRICT_IDS);
     const pkg = resolveStrict({
@@ -108,7 +108,7 @@ describe("profil `standard` : sélection racine, paquet et catalogue", () => {
     expect(strictIn(ruleIds(other))).toEqual([]);
   });
 
-  it("sur le catalogue Shipyard seul (sans withKokloStrict), le profil est inconnu", () => {
+  it("on the Shipyard catalog alone (without withKokloStrict), the profile is unknown", () => {
     const base = resolveEffectiveRules(
       strictInput({ catalog: loadBuiltInCatalog(), profiles: ["koklo-strict"] }),
     );
@@ -131,7 +131,7 @@ describe("profil `standard` : sélection racine, paquet et catalogue", () => {
   });
 
   it.each(["developer", "qa-reviewer", "tech-lead"] as const)(
-    "profil activé : les 17 règles sont effectives pour %s",
+    "profile enabled: the 17 rules are effective for %s",
     (role) => {
       const r = resolveStrict({ layers: [activated], role });
       expect(strictIn(ruleIds(r))).toEqual(STRICT_IDS);
@@ -139,20 +139,20 @@ describe("profil `standard` : sélection racine, paquet et catalogue", () => {
   );
 });
 
-describe("profil `standard` : rôles et déterminisme", () => {
-  it("les rôles hors liste (designer, doc-writer) ne reçoivent pas les règles strict", () => {
+describe("`standard` profile: roles and determinism", () => {
+  it("roles outside the list (designer, doc-writer) do not receive the strict rules", () => {
     for (const role of ["designer", "doc-writer", "product-owner"] as const) {
       expect(strictIn(ruleIds(resolveStrict({ layers: [activated], role })))).toEqual([]);
     }
   });
 
-  it("les règles Shipyard déjà actives restent présentes à côté des strict", () => {
+  it("the Shipyard rules already active stay present next to the strict ones", () => {
     const without = ruleIds(resolveStrict());
     const withStrict = ruleIds(resolveStrict({ layers: [activated] }));
     for (const id of without) expect(withStrict).toContain(id);
   });
 
-  it("résolution déterministe, triée par id, sérialisable, tracée au catalogue", () => {
+  it("deterministic resolution, sorted by id, serializable, traced to the catalog", () => {
     const a = resolveStrict({ layers: [activated] });
     const b = resolveStrict({ layers: [activated] });
     expect(a).toEqual(b);
@@ -164,7 +164,7 @@ describe("profil `standard` : rôles et déterminisme", () => {
     expect(a.rules.find((x) => x.id === "strict.thin-controllers")?.locked).toBe(false);
   });
 
-  it("l'explication affiche les règles strict avec la source framework", () => {
+  it("the explanation shows the strict rules with the framework source", () => {
     const text = renderExplanation(resolveStrict({ layers: [activated] }));
     expect(text).toContain("[BLOCKING] strict.fn-lines");
     expect(text).toContain("gate/biome");

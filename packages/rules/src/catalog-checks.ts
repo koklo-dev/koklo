@@ -25,7 +25,7 @@ const checkRawEnforcement = (rule: Record<string, unknown>, index: number): Chec
   );
 };
 
-// Avant le schéma : une règle protégée hors liste est un désaccord, pas une forme invalide.
+// Before the schema: a protected rule outside the list is a disagreement, not an invalid shape.
 const checkRawProtected = (rule: Record<string, unknown>, index: number, listed: unknown): Check =>
   rule.protected === true && !(Array.isArray(listed) && listed.includes(rule.id))
     ? fail(
@@ -35,7 +35,7 @@ const checkRawProtected = (rule: Record<string, unknown>, index: number, listed:
       )
     : undefined;
 
-/** Contrôles sur le JSON brut, avant le schéma : version, puis protégées et enforcement par règle. */
+/** Checks on the raw JSON, before the schema: version, then protected rules and enforcement per rule. */
 export const checkRawDocument = (doc: unknown): Check => {
   if (!isRecord(doc)) return undefined;
   if ("schema_version" in doc && doc.schema_version !== 1) {
@@ -101,6 +101,6 @@ const checkProtected = (catalog: Catalog): Check => {
   return undefined;
 };
 
-/** Contrôles sémantiques sur le catalogue typé, dans l'ordre : doublons, profils, protégées. */
+/** Semantic checks on the typed catalog, in order: duplicates, profiles, protected rules. */
 export const checkSemantics = (catalog: Catalog): Check =>
   checkDuplicateIds(catalog) ?? checkProfiles(catalog) ?? checkProtected(catalog);

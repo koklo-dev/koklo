@@ -14,15 +14,15 @@ const dep = (ticket: string, dependsOn: string, type: "blocks" | "related" = "bl
   type,
 });
 
-describe("E1 sans dépendance", () => {
-  it("un ticket todo sans dépendance est éligible", () => {
+describe("E1 without a dependency", () => {
+  it("a todo ticket without a dependency is eligible", () => {
     const a = ticketIn("todo", { key: "TK-1" });
     expect(isEligible(a, createDependencyGraph(), byKey([a]))).toBe(true);
   });
 });
 
-describe("E2 une dépendance done", () => {
-  it("est éligible", () => {
+describe("E2 one done dependency", () => {
+  it("is eligible", () => {
     const a = ticketIn("todo", { key: "TK-1" });
     const b = ticketIn("done", { key: "TK-2" });
     const graph = createDependencyGraph([dep("TK-1", "TK-2")]);
@@ -30,8 +30,8 @@ describe("E2 une dépendance done", () => {
   });
 });
 
-describe("E3 toutes les dépendances bloquantes", () => {
-  it("done + in_review : non éligible", () => {
+describe("E3 all blocking dependencies", () => {
+  it("done + in_review: not eligible", () => {
     const a = ticketIn("todo", { key: "TK-1" });
     const b = ticketIn("done", { key: "TK-2" });
     const c = ticketIn("in_review", { key: "TK-3" });
@@ -40,9 +40,9 @@ describe("E3 toutes les dépendances bloquantes", () => {
   });
 });
 
-describe("E4 chacun des 7 statuts pour une dépendance blocks", () => {
+describe("E4 each of the 7 statuses for a blocks dependency", () => {
   it.each(TICKET_STATUSES.map((status) => [status] as [TicketStatus]))(
-    "dépendance en %s : éligible ssi done (cancelled ne satisfait pas, H5)",
+    "dependency in %s: eligible iff done (cancelled does not satisfy, H5)",
     (status) => {
       const a = ticketIn("todo", { key: "TK-1" });
       const b = ticketIn(status, { key: "TK-2" });
@@ -53,8 +53,8 @@ describe("E4 chacun des 7 statuts pour une dépendance blocks", () => {
   );
 });
 
-describe("E5 dépendance related", () => {
-  it("ne bloque pas, quel que soit le statut de la cible", () => {
+describe("E5 related dependency", () => {
+  it("does not block, whatever the status of the target", () => {
     for (const status of TICKET_STATUSES) {
       const a = ticketIn("todo", { key: "TK-1" });
       const b = ticketIn(status, { key: "TK-2" });
@@ -63,15 +63,15 @@ describe("E5 dépendance related", () => {
     }
   });
 
-  it("une related inconnue ne bloque pas non plus", () => {
+  it("an unknown related does not block either", () => {
     const a = ticketIn("todo", { key: "TK-1" });
     const graph = createDependencyGraph([dep("TK-1", "TK-77", "related")]);
     expect(isEligible(a, graph, byKey([a]))).toBe(true);
   });
 });
 
-describe("E6 dépendance vers une clé absente (fail-closed, H7)", () => {
-  it("n'est pas éligible et ne lève aucune exception", () => {
+describe("E6 dependency on a missing key (fail-closed, H7)", () => {
+  it("is not eligible and throws no exception", () => {
     const a = ticketIn("todo", { key: "TK-1" });
     const graph = createDependencyGraph([dep("TK-1", "TK-77")]);
     expect(() => isEligible(a, graph, byKey([a]))).not.toThrow();
@@ -80,24 +80,24 @@ describe("E6 dépendance vers une clé absente (fail-closed, H7)", () => {
   });
 });
 
-describe("E7 seul todo est éligible", () => {
+describe("E7 only todo is eligible", () => {
   it.each(TICKET_STATUSES.map((status) => [status] as [TicketStatus]))(
-    "ticket en %s sans dépendance : éligible ssi todo",
+    "ticket in %s without a dependency: eligible iff todo",
     (status) => {
       const a = ticketIn(status, { key: "TK-1" });
       expect(isEligible(a, createDependencyGraph(), byKey([a]))).toBe(status === "todo");
     },
   );
 
-  it("un ticket non todo dont les dépendances sont satisfaites reste satisfait mais inéligible", () => {
+  it("a non-todo ticket whose dependencies are satisfied stays satisfied but ineligible", () => {
     const a = ticketIn("backlog", { key: "TK-1" });
     expect(areDependenciesSatisfied(a, createDependencyGraph(), byKey([a]))).toBe(true);
     expect(isEligible(a, createDependencyGraph(), byKey([a]))).toBe(false);
   });
 });
 
-describe("E8 seule la dépendance directe compte", () => {
-  it("A->B->C, C done, B todo : A non éligible ; B éligible", () => {
+describe("E8 only the direct dependency counts", () => {
+  it("A->B->C, C done, B todo: A not eligible; B eligible", () => {
     const a = ticketIn("todo", { key: "TK-1" });
     const b = ticketIn("todo", { key: "TK-2" });
     const c = ticketIn("done", { key: "TK-3" });
@@ -107,7 +107,7 @@ describe("E8 seule la dépendance directe compte", () => {
     expect(isEligible(b, graph, all)).toBe(true);
   });
 
-  it("est pure : les entrées ne changent pas", () => {
+  it("is pure: the inputs do not change", () => {
     const a = makeTicket({ key: "TK-1", status: "todo" });
     const tickets = byKey([a]);
     isEligible(a, createDependencyGraph(), tickets);

@@ -20,10 +20,10 @@ function readTree(dir: string): SpecFile[] {
     .sort((a, b) => (a.path < b.path ? -1 : 1));
 }
 
-/** La spec valide complète (mini-spec Civinat de l'annexe A), lue du disque, triée par chemin. */
+/** The full valid spec (Civinat mini-spec of appendix A), read from disk, sorted by path. */
 export const validFiles = (): SpecFile[] => readTree(validDir);
 
-/** Équivalent au format v2 de la spec valide (tables `<slug>.yaml`, endpoints `zone.verbe`, sans `relations.yaml`). */
+/** Equivalent of the valid spec in v2 format (tables `<slug>.yaml`, endpoints `zone.verbe`, without `relations.yaml`). */
 export const v2Files = (): SpecFile[] => readTree(v2Dir);
 
 export function validFile(path: string): string {
@@ -33,8 +33,8 @@ export function validFile(path: string): string {
 }
 
 /**
- * Variante de la spec valide : `changes[path] = contenu` ajoute ou remplace un fichier,
- * `null` le supprime. Un seul défaut par fixture invalide.
+ * Variant of the valid spec: `changes[path] = content` adds or replaces a file,
+ * `null` deletes it. A single defect per invalid fixture.
  */
 export function withFiles(changes: Record<string, string | null>): SpecFile[] {
   const byPath = new Map(validFiles().map((f) => [f.path, f.content]));
@@ -45,7 +45,7 @@ export function withFiles(changes: Record<string, string | null>): SpecFile[] {
   return [...byPath].map(([path, content]) => ({ path, content }));
 }
 
-/** Remplace `from` par `to` dans une fixture valide (échoue si `from` est absent : pas de patch muet). */
+/** Replaces `from` with `to` in a valid fixture (fails if `from` is absent: no silent patch). */
 export function patch(path: string, from: string, to: string): string {
   const content = validFile(path);
   if (!content.includes(from)) throw new Error(`motif absent de ${path} : ${from}`);
@@ -62,7 +62,7 @@ export function deepFreeze<T>(value: T): T {
 
 export const codes = (issues: readonly Issue[]): string[] => issues.map((i) => i.code);
 
-/** Générateur pseudo-aléatoire déterministe (LCG), graine fixe : aucun `Math.random` dans les tests. */
+/** Deterministic pseudo-random generator (LCG), fixed seed: no `Math.random` in the tests. */
 export function seeded(seed: number): () => number {
   let state = seed >>> 0;
   return () => {

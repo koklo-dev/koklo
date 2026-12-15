@@ -1,3 +1,3 @@
-/** Échappe un segment de pointeur JSON (RFC 6901) : `~` puis `/`. */
+/** Escapes a JSON pointer segment (RFC 6901): `~` then `/`. */
 export const escapePointerSegment = (segment: string): string =>
   segment.replaceAll("~", "~0").replaceAll("/", "~1");

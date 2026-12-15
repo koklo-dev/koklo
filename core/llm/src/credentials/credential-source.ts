@@ -7,10 +7,10 @@ const isUnsafeBaseUrl = (error: unknown): boolean =>
   error instanceof Error && error.name === "UnsafeBaseUrlError";
 
 /**
- * Seule porte de clé du moteur d'IA : adapte le résolveur (clé déchiffrée à la demande, opaque) au port
- * `AiCredentialSource`. Une clé absente, invalidée ou illisible, ou une adresse de base devenue dangereuse
- * (garde anti-SSRF rejouée à l'appel), donne « pas de clé » : le moteur passe au candidat suivant.
- * Toute autre erreur (base indisponible) remonte.
+ * The AI engine's only key door: adapts the resolver (key decrypted on demand, opaque) to the
+ * `AiCredentialSource` port. A missing, invalidated or unreadable key, or a base address that has become dangerous
+ * (anti-SSRF guard replayed on the call), gives "no key": the engine moves on to the next candidate.
+ * Any other error (database unavailable) goes up.
  */
 export class ResolverCredentialSource implements AiCredentialSource {
   constructor(private readonly resolver: LlmCredentialResolver) {}

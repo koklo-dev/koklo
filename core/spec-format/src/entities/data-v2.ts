@@ -2,11 +2,11 @@ import { z } from "zod";
 import { FEATURE_ZONE_MAX_LENGTH } from "./feature.ts";
 import { featureId, PATTERNS, ruleId, tableId } from "./ids.ts";
 
-/** Types de champ du format v2 : `texte(n)`, `ref(T-slug)` et le vocabulaire fermé. */
+/** Field types of the v2 format: `texte(n)`, `ref(T-slug)` and the closed vocabulary. */
 export const FIELD_TYPE =
   /^(uuid|texte\(\d+\)|entier|decimal|booleen|horodatage|date|enum|json|ref\(T-[a-z0-9][a-z0-9-]*\))$/;
 
-/** Cardinalités d'une relation de table (la forme `n → 1` complète la liste de la passation). */
+/** Cardinalities of a table relation (the `n → 1` form completes the handover's list). */
 export const CARDINALITES_V2 = ["1 → 1", "1 → 0..1", "1 → n", "n → 1", "n ↔ n"] as const;
 
 const FieldV2Schema = z
@@ -34,7 +34,7 @@ export const TableV2Schema = z.strictObject({
   id: tableId,
   nom: z.string().min(1),
   description: z.string().optional(),
-  /** Phrases simples, lues telles quelles par le client (« Ce qu'on enregistre ») : aucun identifiant technique. */
+  /** Simple sentences, read as is by the client ("Ce qu'on enregistre"): no technical identifier. */
   resume_client: z.array(z.string().min(1).max(200)).max(12).optional(),
   source: z.array(z.union([featureId, ruleId])).optional(),
   zone: z.string().min(1).max(FEATURE_ZONE_MAX_LENGTH).optional(),

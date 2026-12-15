@@ -2,13 +2,13 @@ const MAX_BASE_LENGTH = 40;
 const FALLBACK = "organisation";
 
 export interface SlugOptions {
-  /** Borne de la longueur, pour laisser place à un suffixe (défaut 40). */
+  /** Length bound, to leave room for a suffix (default 40). */
   maxLength?: number;
-  /** Valeur de repli si le nom ne donne aucun slug exploitable (défaut `organisation`). */
+  /** Fallback value if the name gives no usable slug (default `organisation`). */
   fallback?: string;
 }
 
-/** Slug ASCII `[a-z0-9-]` dérivé d'un nom (accents retirés), borné pour laisser place à un suffixe. */
+/** ASCII slug `[a-z0-9-]` derived from a name (accents removed), bounded to leave room for a suffix. */
 export function slugify(name: string, options: SlugOptions = {}): string {
   const { maxLength = MAX_BASE_LENGTH, fallback = FALLBACK } = options;
   const slug = name

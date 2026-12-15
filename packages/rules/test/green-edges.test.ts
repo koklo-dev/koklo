@@ -4,12 +4,12 @@ import { catalogJson } from "./helpers.ts";
 
 type Rules = Record<string, unknown>[];
 
-describe("parseCatalog : cas limites (Green)", () => {
-  it("racine non objet : invalid-shape sans chemin", () => {
+describe("parseCatalog: edge cases (Green)", () => {
+  it("non-object root: invalid-shape without path", () => {
     const result = parseCatalog("[]");
     expect(result).toMatchObject({ ok: false, error: { code: "catalog.invalid-shape" } });
   });
-  it("règle non objet : invalid-shape", () => {
+  it("non-object rule: invalid-shape", () => {
     const json = catalogJson((c) => {
       (c.rules as unknown[])[1] = 42;
     });
@@ -18,7 +18,7 @@ describe("parseCatalog : cas limites (Green)", () => {
       error: { code: "catalog.invalid-shape" },
     });
   });
-  it("enforcement non objet : invalid-shape", () => {
+  it("non-object enforcement: invalid-shape", () => {
     const json = catalogJson((c) => {
       (c.rules as Rules)[1] = { ...(c.rules as Rules)[1], enforcement: "gate" };
     });
@@ -27,7 +27,7 @@ describe("parseCatalog : cas limites (Green)", () => {
       error: { code: "catalog.invalid-shape" },
     });
   });
-  it("protected_rule_ids absent et règle protégée : protected-mismatch", () => {
+  it("protected_rule_ids absent and protected rule: protected-mismatch", () => {
     const json = catalogJson((c) => {
       delete (c as Record<string, unknown>).protected_rule_ids;
     });
@@ -36,7 +36,7 @@ describe("parseCatalog : cas limites (Green)", () => {
       error: { code: "catalog.protected-mismatch", path: "rules.0.protected" },
     });
   });
-  it("règle listée mais non protégée : protected-mismatch", () => {
+  it("rule listed but not protected: protected-mismatch", () => {
     const json = catalogJson((c) => {
       c.protected_rule_ids = ["global.secrets", "node.esm"];
     });
@@ -45,7 +45,7 @@ describe("parseCatalog : cas limites (Green)", () => {
       error: { code: "catalog.protected-mismatch", path: "rules.1.protected" },
     });
   });
-  it("règle protégée advisory : invalid-shape sur severity", () => {
+  it("advisory protected rule: invalid-shape on severity", () => {
     const json = catalogJson((c) => {
       (c.rules as Rules)[0] = { ...(c.rules as Rules)[0], severity: "advisory" };
     });
@@ -56,8 +56,8 @@ describe("parseCatalog : cas limites (Green)", () => {
   });
 });
 
-describe("loadBuiltInCatalog : catalogue embarqué invalide", () => {
-  it("lève une erreur explicite", async () => {
+describe("loadBuiltInCatalog: invalid embedded catalog", () => {
+  it("throws an explicit error", async () => {
     vi.resetModules();
     vi.doMock("../src/catalog.json", () => ({ default: { schema_version: 2 } }));
     const { loadBuiltInCatalog } = await import("../src/builtin-catalog.ts");

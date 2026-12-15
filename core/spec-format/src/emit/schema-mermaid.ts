@@ -23,9 +23,9 @@ function edges(components: readonly Component[]): string[] {
 }
 
 /**
- * Composants -> `architecture/schema.mmd` : `flowchart` déterministe (composants triés par identifiant, un sous-graphe
- * par zone triée, flèche pleine synchrone, pointillée asynchrone, externes en tirets). Pure, sans I/O ; tout texte
- * est échappé (`mermaidText`). Une dépendance vers un composant absent est omise.
+ * Components -> `architecture/schema.mmd`: deterministic `flowchart` (components sorted by identifier, one subgraph
+ * per sorted zone, solid arrow for synchronous, dotted for asynchronous, external ones dashed). Pure, without I/O; all text
+ * is escaped (`mermaidText`). A dependency on a missing component is omitted.
  */
 export function emitSchemaMermaid(components: readonly Component[]): string {
   const sorted = [...components].sort((a, b) => compare(a.id, b.id));

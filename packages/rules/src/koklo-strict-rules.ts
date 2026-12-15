@@ -151,5 +151,5 @@ const toRule = ([id, title, description, enforcement, options]: Spec): Rule => (
   enforcement,
 });
 
-/** Règles `strict.*` dans l'ordre des ids (SPECS est déjà trié). */
+/** `strict.*` rules in id order (SPECS is already sorted). */
 export const STRICT_RULES: readonly Rule[] = SPECS.map(toRule);

@@ -7,12 +7,12 @@ import { type FramedPrompt, isFramedPrompt } from "./llm-prompt.ts";
 import { LlmAbortedError } from "./llm-provider-errors.ts";
 import type { LlmServingProviderId } from "./llm-provider-id.ts";
 
-/** Trace de journalisation : jamais de contenu (`/^[A-Za-z0-9._:-]{1,64}$/`). */
+/** Logging trace: never content (`/^[A-Za-z0-9._:-]{1,64}$/`). */
 export const LLM_TRACE_PATTERN = /^[A-Za-z0-9._:-]{1,64}$/;
 /**
- * Un modèle n'est jamais un chemin (TK-50c) : pas de `..`, pas de `/` initial ou final, au plus un
- * `/` entre deux segments (`fournisseur/modèle` des intermédiaires, TK-95). Les adaptateurs dont le
- * modèle entre dans l'URL refusent tout `/`.
+ * A model is never a path (TK-50c): no `..`, no leading or trailing `/`, at most one
+ * `/` between two segments (`provider/model` of intermediaries, TK-95). Adapters whose
+ * model enters the URL refuse any `/`.
  */
 export const LLM_MODEL_PATTERN = /^(?!.*\.\.)(?=.{1,128}$)[A-Za-z0-9._:-]+(?:\/[A-Za-z0-9._:-]+)?$/;
 
@@ -31,7 +31,7 @@ export interface LlmRequest {
   readonly prompt: FramedPrompt;
   readonly output: LlmOutputSpec;
   readonly budget: LlmBudget;
-  /** Adresse de base d'un point d'accès compatible ; contrôlée par l'adaptateur (anti-SSRF). */
+  /** Base address of a compatible endpoint; checked by the adapter (anti-SSRF). */
   readonly baseUrl?: string;
   readonly temperature?: number;
   readonly signal?: AbortSignal;
@@ -70,7 +70,7 @@ const isValidOutput = (output: unknown): boolean => {
   return output.kind === "json" && isRecord(output.schema) && !Array.isArray(output.schema);
 };
 
-/** Longueur maximale d'une adresse de base acceptée. */
+/** Maximum length of an accepted base address. */
 export const LLM_BASE_URL_MAX_LENGTH = 2048;
 
 const isValidBaseUrl = (value: unknown): boolean =>
@@ -88,7 +88,7 @@ const isValidTrace = (trace: unknown): boolean =>
   matches(LLM_TRACE_PATTERN, trace.purpose) &&
   matches(LLM_TRACE_PATTERN, trace.correlationId);
 
-/** Contrôles de forme dans l'ordre imposé ; le premier échec donne la raison. */
+/** Shape checks in the imposed order; the first failure gives the reason. */
 const SHAPE_CHECKS: readonly (readonly [
   InvalidLlmRequestReason,
   (request: LlmRequest) => boolean,
@@ -103,7 +103,7 @@ const SHAPE_CHECKS: readonly (readonly [
   ["baseUrl", (r) => isValidBaseUrl(r.baseUrl)],
 ];
 
-/** Lit chaque champ une seule fois (un accesseur ne peut pas répondre autrement à une 2e lecture). */
+/** Reads each field only once (an accessor cannot answer differently to a 2nd read). */
 const readFields = (request: LlmRequest): LlmRequest => {
   const source = (request ?? {}) as Partial<LlmRequest>;
   const { output, budget, trace } = source;
@@ -137,7 +137,7 @@ const deepFreeze = <T>(value: T): T => {
   return value;
 };
 
-/** Copie gelée de la sortie : le schéma est cloné (une valeur non clonable est refusée). */
+/** Frozen copy of the output: the schema is cloned (a non-clonable value is refused). */
 const freezeOutput = (output: LlmOutputSpec): LlmOutputSpec => {
   if (output.kind === "text") {
     return Object.freeze({ kind: "text" });
@@ -147,7 +147,7 @@ const freezeOutput = (output: LlmOutputSpec): LlmOutputSpec => {
       return deepFreeze({ kind: "json", schema: structuredClone(output.schema) });
     }
   } catch {
-    // une valeur non clonable est refusée comme une valeur qui n'est pas du JSON
+    // a non-clonable value is refused like a value that is not JSON
   }
   throw new InvalidLlmRequestError("output");
 };
@@ -168,9 +168,9 @@ const snapshotOf = (read: LlmRequest): LlmRequest => {
 };
 
 /**
- * Garde unique d'un adaptateur avant tout appel réseau (forme, trace, budget, annulation).
- * Retourne un instantané gelé en profondeur, chaque champ lu une seule fois : l'adaptateur n'utilise
- * que cet instantané, jamais la requête d'origine (TOCTOU, TK-50c).
+ * The single guard of an adapter before any network call (shape, trace, budget, cancellation).
+ * Returns a deeply frozen snapshot, each field read only once: the adapter only uses
+ * this snapshot, never the original request (TOCTOU, TK-50c).
  */
 export const assertLlmRequest = (
   request: LlmRequest,

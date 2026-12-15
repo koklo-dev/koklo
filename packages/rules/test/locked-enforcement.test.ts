@@ -83,10 +83,10 @@ const refused: readonly Case[] = [
   },
 ];
 
-describe("une règle verrouillée n'accepte qu'un enforcement équivalent ou durci (B1)", () => {
+describe("a locked rule only accepts an equivalent or hardened enforcement (B1)", () => {
   const matrix = refused.flatMap((c) => LEVELS.map((level) => ({ c, level })));
   it.each(matrix.map((m) => [`${m.c.id} | ${m.level} | ${m.c.name}`, m] as const))(
-    "%s : conflit `locked`, règle inchangée",
+    "%s: `locked` conflict, rule unchanged",
     (_label, { c, level }) => {
       const profiled = layer(level, { profiles: ["koklo-strict"] });
       const before = ruleOf(resolveStrict({ layers: [profiled] }), c.id);
@@ -104,7 +104,7 @@ describe("une règle verrouillée n'accepte qu'un enforcement équivalent ou dur
     },
   );
 
-  it("rejet en bloc : le reste de la surcharge ne s'applique pas, les autres surcharges si", () => {
+  it("rejected as a whole: the rest of the override does not apply, the other overrides do", () => {
     const bad: Override = override(FN, {
       enforcement: fnGate({ max: 50 }, { adapter: "noop" }),
       severity: "advisory",
@@ -118,7 +118,7 @@ describe("une règle verrouillée n'accepte qu'un enforcement équivalent ou dur
   });
 });
 
-describe("durcir ou répéter à l'identique reste permis", () => {
+describe("hardening or repeating identically is still allowed", () => {
   it.each([
     ["max abaissé", fnGate({ max: 40 }), true],
     ["max à 0", fnGate({ max: 0 }), true],
@@ -138,8 +138,8 @@ describe("durcir ou répéter à l'identique reste permis", () => {
   });
 });
 
-describe("une règle non verrouillée garde sa liberté d'enforcement de même force", () => {
-  it("strict.no-dead-code-or-orphan-todo : changer d'adapter n'est pas un conflit", () => {
+describe("an unlocked rule keeps its freedom of enforcement of the same strength", () => {
+  it("strict.no-dead-code-or-orphan-todo: changing adapter is not a conflict", () => {
     const id = "strict.no-dead-code-or-orphan-todo";
     const r = resolveStrict({
       layers: [
@@ -155,14 +155,14 @@ describe("une règle non verrouillée garde sa liberté d'enforcement de même f
 });
 
 describe("max NaN / infini", () => {
-  it("jamais accepté par isLockedSafe", () => {
+  it("never accepted by isLockedSafe", () => {
     const from = fnGate({ max: 50 });
     expect(isLockedSafe(from, fnGate({ max: Number.NaN }))).toBe(false);
     expect(isLockedSafe(from, fnGate({ max: Number.POSITIVE_INFINITY }))).toBe(false);
     expect(isLockedSafe(from, fnGate({ max: 49 }))).toBe(true);
   });
 
-  it("une couche portant NaN est refusée ou rejetée, la règle ne change pas", () => {
+  it("a layer carrying NaN is refused or rejected, the rule does not change", () => {
     const result = resolveEffectiveRules(
       strictInput({
         layers: [

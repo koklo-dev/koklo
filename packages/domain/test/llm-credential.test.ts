@@ -14,8 +14,8 @@ import {
 import { SECRET_KEY } from "./llm-helpers.ts";
 
 /**
- * TK-50b : la clé BYOK est opaque. Tout rendu (gabarit, String, JSON, inspect, console) donne
- * `[redacted]` ; seule `revealLlmCredential` (fonction de dernière minute) rend la clé.
+ * TK-50b: the BYOK key is opaque. Any rendering (template, String, JSON, inspect, console) gives
+ * `[redacted]`; only `revealLlmCredential` (last-minute function) returns the key.
  */
 const REDACTED = "[redacted]";
 const make = () => llmCredential(SECRET_KEY);
@@ -36,8 +36,8 @@ const consoleOutput = (value: unknown): string => {
   return out;
 };
 
-describe("LlmCredential : opacité", () => {
-  it("rend [redacted] dans un gabarit, String(), toString() et une concaténation", () => {
+describe("LlmCredential: opacity", () => {
+  it("renders [redacted] in a template, String(), toString() and a concatenation", () => {
     const c = make();
     expect(`${c}`).toBe(REDACTED);
     expect(String(c)).toBe(REDACTED);
@@ -46,7 +46,7 @@ describe("LlmCredential : opacité", () => {
     expect(c + "").toBe(REDACTED);
   });
 
-  it("rend [redacted] dans JSON.stringify, seul ou imbriqué", () => {
+  it("renders [redacted] in JSON.stringify, alone or nested", () => {
     const c = make();
     expect(JSON.stringify(c)).toBe(`"${REDACTED}"`);
     expect(JSON.stringify({ a: [c], b: { c } })).toBe(
@@ -54,7 +54,7 @@ describe("LlmCredential : opacité", () => {
     );
   });
 
-  it("rend [redacted] dans util.inspect et util.format, même détaillés", () => {
+  it("renders [redacted] in util.inspect and util.format, even detailed", () => {
     const c = make();
     expect(inspect(c)).toBe(REDACTED);
     expect(inspect(c, { showHidden: true, depth: 9, showProxy: true })).not.toContain(SECRET_KEY);
@@ -64,13 +64,13 @@ describe("LlmCredential : opacité", () => {
     }
   });
 
-  it("n'imprime jamais la clé via console (log, error, dir, table)", () => {
+  it("never prints the key through console (log, error, dir, table)", () => {
     const out = consoleOutput(make());
     expect(out).toContain(REDACTED);
     expect(out).not.toContain(SECRET_KEY);
   });
 
-  it("n'expose la clé par aucune propriété, énumérable ou non", () => {
+  it("exposes the key through no property, enumerable or not", () => {
     const c = make();
     expect(Object.keys(c)).toEqual([]);
     expect(Object.getOwnPropertyNames(c)).toEqual([]);
@@ -79,7 +79,7 @@ describe("LlmCredential : opacité", () => {
     expect(Object.isFrozen(c)).toBe(true);
   });
 
-  it("ne survit pas à un clonage structuré sous forme lisible", () => {
+  it("does not survive a structured clone in readable form", () => {
     const copy = (() => {
       try {
         return structuredClone(make());
@@ -92,21 +92,21 @@ describe("LlmCredential : opacité", () => {
   });
 });
 
-describe("LlmCredential : lecture de dernière minute", () => {
-  it("revealLlmCredential rend la clé exacte", () => {
+describe("LlmCredential: last-minute read", () => {
+  it("revealLlmCredential returns the exact key", () => {
     expect(revealLlmCredential(make())).toBe(SECRET_KEY);
   });
 
-  it("deux clés identiques restent des objets distincts", () => {
+  it("two identical keys stay distinct objects", () => {
     expect(make()).not.toBe(make());
   });
 
-  it("revealLlmCredential refuse un objet qui n'est pas une vraie clé", () => {
+  it("revealLlmCredential refuses an object that is not a real key", () => {
     expect(() => revealLlmCredential(Object.create(LlmCredential.prototype))).toThrow(TypeError);
     expect(() => revealLlmCredential({} as LlmCredential)).toThrow(TypeError);
   });
 
-  it("isLlmCredential ne reconnaît que les vraies clés", () => {
+  it("isLlmCredential only recognizes real keys", () => {
     expect(isLlmCredential(make())).toBe(true);
     expect(isLlmCredential(Object.create(LlmCredential.prototype))).toBe(false);
     expect(isLlmCredential({ reveal: () => "x" })).toBe(false);
@@ -114,14 +114,14 @@ describe("LlmCredential : lecture de dernière minute", () => {
     expect(isLlmCredential(null)).toBe(false);
   });
 
-  it("n'est pas constructible hors llmCredential", () => {
-    // @ts-expect-error constructeur privé
+  it("cannot be built outside llmCredential", () => {
+    // @ts-expect-error private constructor
     const build = () => new LlmCredential(SECRET_KEY);
     expect(build).toThrow(TypeError);
   });
 });
 
-describe("llmCredential : validation", () => {
+describe("llmCredential: validation", () => {
   const reasonOf = (value: unknown): string => {
     try {
       llmCredential(value as string);
@@ -132,7 +132,7 @@ describe("llmCredential : validation", () => {
     return "accepted";
   };
 
-  it("expose la liste fermée des raisons", () => {
+  it("exposes the closed list of reasons", () => {
     expect([...INVALID_LLM_CREDENTIAL_REASONS]).toEqual([
       "not-a-string",
       "empty",
@@ -141,31 +141,31 @@ describe("llmCredential : validation", () => {
     ]);
   });
 
-  it("refuse une clé vide ou blanche", () => {
+  it("refuses an empty or blank key", () => {
     expect(reasonOf("")).toBe("empty");
     expect(reasonOf("   ")).toBe("empty");
     expect(reasonOf("\t")).toBe("empty");
   });
 
-  it("refuse une valeur qui n'est pas une chaîne", () => {
+  it("refuses a value that is not a string", () => {
     for (const value of [undefined, null, 42, {}, ["k"], Symbol("k")]) {
       expect(reasonOf(value)).toBe("not-a-string");
     }
   });
 
-  it("borne la longueur : le maximum passe, +1 est refusé", () => {
+  it("bounds the length: the maximum passes, +1 is refused", () => {
     expect(LLM_CREDENTIAL_MAX_LENGTH).toBe(512);
     expect(reasonOf("k".repeat(LLM_CREDENTIAL_MAX_LENGTH))).toBe("accepted");
     expect(reasonOf("k".repeat(LLM_CREDENTIAL_MAX_LENGTH + 1))).toBe("too-long");
   });
 
-  it("refuse les caractères de contrôle et sauts de ligne (injection d'en-tête)", () => {
+  it("refuses control characters and line breaks (header injection)", () => {
     for (const bad of ["a\nb", "a\rb", "a\u0000b", "a\u007fb", "a\u0085b"]) {
       expect(reasonOf(bad)).toBe("control-characters");
     }
   });
 
-  it("l'erreur ne reprend jamais la valeur fournie", () => {
+  it("the error never repeats the given value", () => {
     const bad = `${SECRET_KEY}\nX`;
     try {
       llmCredential(bad);

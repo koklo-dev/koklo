@@ -13,7 +13,7 @@ export const baseInput = {
 export const makeTicket = (overrides: Record<string, unknown> = {}): Ticket =>
   createTicket({ ...baseInput, ...overrides } as Parameters<typeof createTicket>[0]);
 
-/** Ticket dans un statut donné, sans passer par la table de transitions. */
+/** Ticket in a given status, without going through the transitions table. */
 export const ticketIn = (
   status: TicketStatus,
   overrides: Record<string, unknown> = {},
@@ -22,7 +22,7 @@ export const ticketIn = (
   status,
 });
 
-/** Générateur pseudo-aléatoire déterministe (mulberry32) : jamais Math.random. */
+/** Deterministic pseudo-random generator (mulberry32): never Math.random. */
 export const seededRandom = (seed: number): (() => number) => {
   let state = seed >>> 0;
   return () => {
@@ -34,7 +34,7 @@ export const seededRandom = (seed: number): (() => number) => {
   };
 };
 
-/** Mélange de Fisher-Yates sur une copie, graine fixe. */
+/** Fisher-Yates shuffle on a copy, fixed seed. */
 export const shuffled = <T>(items: readonly T[], seed: number): T[] => {
   const random = seededRandom(seed);
   const copy = [...items];

@@ -15,7 +15,7 @@ const schema = {
 };
 
 export type Database = NodePgDatabase<typeof schema>;
-/** Base ou transaction en cours : les fonctions d'écriture acceptent les deux. */
+/** Database or current transaction: the write functions accept both. */
 export type Executor = Database | Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 export function createPool(url: string): pg.Pool {

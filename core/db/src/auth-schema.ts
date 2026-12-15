@@ -12,8 +12,8 @@ import {
 } from "drizzle-orm/pg-core";
 
 /**
- * Tables de Better Auth (utilisateurs, sessions, comptes liés, jetons de vérification) et de son plugin
- * `organization`. Les clés JS sont les noms de champs de Better Auth : l'adaptateur Drizzle les lit tels quels.
+ * Tables of Better Auth (users, sessions, linked accounts, verification tokens) and of its
+ * `organization` plugin. The JS keys are Better Auth's field names: the Drizzle adapter reads them as is.
  */
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 const updatedAt = () => timestamp("updated_at", { withTimezone: true }).notNull().defaultNow();
@@ -135,7 +135,7 @@ export const invitations = pgTable(
   (t) => [index("invitations_org_idx").on(t.organizationId)],
 );
 
-/** Les tables sous les noms de modèle de Better Auth, pour l'adaptateur Drizzle. */
+/** The tables under Better Auth's model names, for the Drizzle adapter. */
 export const authSchema = {
   user: users,
   session: sessions,
@@ -151,9 +151,9 @@ const bytea = customType<{ data: Buffer; driverData: Buffer }>({
 });
 
 /**
- * Installation de la GitHub App rattachée à une organisation Koklo. Le lien est prouvé au retour de GitHub : la
- * personne qui installe doit voir l'installation avec son propre jeton (sinon n'importe qui pourrait réclamer
- * l'installation d'un autre).
+ * Installation of the GitHub App attached to a Koklo organization. The link is proven on the return from GitHub: the
+ * person who installs must see the installation with their own token (otherwise anyone could claim
+ * someone else's installation).
  */
 export const githubInstallations = pgTable(
   "github_installations",
@@ -173,9 +173,9 @@ export const githubInstallations = pgTable(
 );
 
 /**
- * Clé d'API d'un fournisseur d'IA (une par fournisseur et par organisation), chiffrée en AES-256-GCM avec le
- * porte-clés `KOKLO_ENCRYPTION_KEY` ; données associées `llmCredentialAad(organisation, fournisseur)`. Le clair n'est
- * jamais relu par l'API, seulement par l'appel au fournisseur.
+ * API key of an AI provider (one per provider and per organization), encrypted with AES-256-GCM with the
+ * `KOKLO_ENCRYPTION_KEY` key ring; associated data `llmCredentialAad(organization, provider)`. The plaintext is
+ * never read back by the API, only by the call to the provider.
  */
 export const llmCredentials = pgTable(
   "llm_credentials",
@@ -188,7 +188,7 @@ export const llmCredentials = pgTable(
     ciphertext: bytea("ciphertext").notNull(),
     nonce: bytea("nonce").notNull(),
     keyVersion: integer("key_version").notNull(),
-    /** Quatre derniers caractères, pour reconnaître la clé à l'écran. */
+    /** Last four characters, to recognize the key on screen. */
     hint: text("hint").notNull(),
     defaultModel: text("default_model"),
     baseUrl: text("base_url"),

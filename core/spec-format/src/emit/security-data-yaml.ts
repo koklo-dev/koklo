@@ -17,7 +17,7 @@ const entry = (value: DataEntry) => ({
   protection: value.protection,
 });
 
-/** Données classées -> YAML canonique (`security/data.yaml`), ordre des entrées conservé. */
+/** Classified data -> canonical YAML (`security/data.yaml`), order of entries kept. */
 export const emitSecurityDataYaml = (file: SecurityData | SecurityDataInput): string =>
   emitYaml(SecurityDataSchema, file, EmitSecurityError, (value) => ({
     transferts: value.transferts,

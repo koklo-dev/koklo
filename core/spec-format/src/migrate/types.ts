@@ -1,11 +1,11 @@
 import type { Issue } from "../types.ts";
 
-/** Un changement de fichier : écriture (contenu complet) ou suppression. Chemins relatifs à la racine de la spec. */
+/** A file change: write (full content) or deletion. Paths relative to the spec's root. */
 export type MigrationChange =
   | { readonly path: string; readonly content: string }
   | { readonly path: string; readonly delete: true };
 
-/** Résultat d'une étape ou de la migration : jamais de changement s'il y a une issue (tout ou rien). */
+/** Result of a step or of the migration: never a change if there is an issue (all or nothing). */
 export interface MigrationResult {
   readonly changes: MigrationChange[];
   readonly issues: Issue[];

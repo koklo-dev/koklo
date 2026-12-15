@@ -7,7 +7,7 @@ import { type MigrationResult, writeOf } from "./types.ts";
 
 const SCREEN_ENDPOINT = /("endpoint"\s*:\s*")([^"]*)(")/g;
 
-/** Résolution des références d'endpoint : l'identifiant v1 `E-<slug>` devient `zone.verbe` ; inconnu = refus consigné. */
+/** Resolution of endpoint references: the v1 identifier `E-<slug>` becomes `zone.verbe`; unknown = recorded refusal. */
 class Resolver {
   readonly issues: Issue[] = [];
   constructor(private readonly ids: ReadonlyMap<string, string>) {}
@@ -79,7 +79,7 @@ function roleChanges(spec: ParsedSpec, resolver: Resolver, changes: MigrationRes
   }
 }
 
-/** Écrans JSON : seul le texte de l'annotation change, la mise en forme du fichier est conservée. */
+/** JSON screens: only the annotation's text changes, the file's formatting is kept. */
 function screenChanges(
   spec: ParsedSpec,
   files: readonly SpecFile[],
@@ -97,7 +97,7 @@ function screenChanges(
   }
 }
 
-/** Réécrit les références d'endpoint des fonctionnalités, règles, rôles et écrans ; un identifiant inconnu refuse la migration. */
+/** Rewrites the endpoint references of features, rules, roles and screens; an unknown identifier refuses the migration. */
 export function planReferences(
   spec: ParsedSpec,
   files: readonly SpecFile[],

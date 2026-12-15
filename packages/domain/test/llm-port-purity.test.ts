@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/** TK-50b : les fichiers du port sont purs (imports relatifs, ni horloge, ni aléa, ni I/O). */
+/** TK-50b: the port's files are pure (relative imports, no clock, no randomness, no I/O). */
 const srcDir = resolve(import.meta.dirname, "..", "src");
 const FILES = [
   "llm-budget.ts",
@@ -40,21 +40,21 @@ const codeOf = (file: string) =>
     })
     .join("\n");
 
-describe("pureté du port LLM", () => {
-  it.each(FILES)("%s : imports relatifs seulement", (file) => {
+describe("purity of the LLM port", () => {
+  it.each(FILES)("%s: relative imports only", (file) => {
     for (const spec of importsOf(readFileSync(resolve(srcDir, file), "utf8"))) {
       expect(spec.startsWith("./"), `${file} importe « ${spec} »`).toBe(true);
     }
   });
 
-  it.each(FILES)("%s : ni horloge, ni aléa, ni I/O, ni module node", (file) => {
+  it.each(FILES)("%s: no clock, no randomness, no I/O, no node module", (file) => {
     const code = codeOf(file);
     for (const pattern of FORBIDDEN) {
       expect(pattern.test(code), `${file} contient ${pattern}`).toBe(false);
     }
   });
 
-  it.each(FILES)("%s : au plus 300 lignes", (file) => {
+  it.each(FILES)("%s: at most 300 lines", (file) => {
     expect(readFileSync(resolve(srcDir, file), "utf8").split("\n").length).toBeLessThanOrEqual(300);
   });
 });

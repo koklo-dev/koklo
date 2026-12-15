@@ -30,7 +30,7 @@ const jsonObject = z.record(z.string(), z.unknown());
 
 export const EndpointSchema = z.strictObject({
   id: endpointId,
-  /** Zone du produit (format v2 : premier segment de l'identifiant `zone.verbe`). */
+  /** Product zone (v2 format: first segment of the `zone.verbe` identifier). */
   zone: z.string().min(1).max(FEATURE_ZONE_MAX_LENGTH).optional(),
   methode: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]),
   chemin: z.string().startsWith("/"),
@@ -40,12 +40,12 @@ export const EndpointSchema = z.strictObject({
   tables: z.array(tableId).optional(),
 });
 
-/** Un fichier `api/endpoints/*` au format REST porte `methode` : toujours lu, jamais écrit (TK-115, B720). */
+/** An `api/endpoints/*` file in REST format carries `methode`: always read, never written (TK-115, B720). */
 export const isRestEndpoint = (value: unknown): boolean =>
   typeof value === "object" && value !== null && "methode" in value;
 
 export type TableV1 = z.output<typeof TableSchema>;
-/** Table lue dans l'un ou l'autre format ; la v2 est définie dans `data-v2.ts`. */
+/** Table read in either format; v2 is defined in `data-v2.ts`. */
 export type Table = TableV1 | TableV2;
 export type Relation = z.output<typeof RelationSchema>;
 export type RelationsFile = z.output<typeof RelationsFileSchema>;

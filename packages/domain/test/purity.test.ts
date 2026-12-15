@@ -21,12 +21,12 @@ const importsOf = (source: string) =>
   [...source.matchAll(/(?:from|import)\s*\(?\s*["']([^"']+)["']/g)].map((m) => m[1] as string);
 const ALLOWED_EXTERNAL = new Set(["@koklo/contract", "@koklo/config"]);
 
-describe("F1 pureté des imports de src", () => {
-  it("contient les 9 fichiers attendus", () => {
+describe("F1 purity of the imports of src", () => {
+  it("holds the 9 expected files", () => {
     expect(readdirSync(srcDir).sort()).toEqual(expect.arrayContaining(FILES));
   });
 
-  it("n'importe que du relatif ou @koklo/contract | @koklo/config (ni Prisma, Nest, Octokit, fs, node:*)", () => {
+  it("only imports relative files or @koklo/contract | @koklo/config (no Prisma, Nest, Octokit, fs, node:*)", () => {
     const files = readdirSync(srcDir).filter((f) => f.endsWith(".ts"));
     expect(files.length).toBeGreaterThan(0);
     for (const file of files) {
@@ -38,8 +38,8 @@ describe("F1 pureté des imports de src", () => {
   });
 });
 
-describe("API publique du marquage des données non fiables (TK-50a)", () => {
-  it("exporte les noms du marquage, du cadrage et de la validation", () => {
+describe("public API of untrusted data marking (TK-50a)", () => {
+  it("exports the names of marking, framing and validation", () => {
     for (const name of [
       "UNTRUSTED_ORIGINS",
       "Untrusted",
@@ -58,7 +58,7 @@ describe("API publique du marquage des données non fiables (TK-50a)", () => {
     }
   });
 
-  it("n'exporte rien d'inattendu parmi les noms du port LLM (liste fermée des valeurs)", () => {
+  it("exports nothing unexpected among the LLM port's names (closed list of values)", () => {
     const llmValues = Object.keys(domain)
       .filter((name) => /llm|Llm|LLM|Untrusted|Trusted|trusted|FramedPrompt|framePrompt/.test(name))
       .sort();
@@ -66,20 +66,20 @@ describe("API publique du marquage des données non fiables (TK-50a)", () => {
   });
 });
 
-describe("F2 package.json et étiquette", () => {
+describe("F2 package.json and tag", () => {
   const pkg = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8"));
-  it("n'a aucune dépendance d'exécution tierce", () => {
+  it("has no third-party runtime dependency", () => {
     const deps = Object.keys(pkg.dependencies ?? {});
     expect(deps.filter((d) => !ALLOWED_EXTERNAL.has(d))).toEqual([]);
   });
-  it("porte l'étiquette domain", () => {
+  it("carries the domain tag", () => {
     const turbo = JSON.parse(readFileSync(resolve(root, "turbo.json"), "utf8"));
     expect(turbo.tags).toEqual(["domain"]);
   });
 });
 
-describe("CA2.c seuils de couverture", () => {
-  it("fixe branches 90 et lignes 80", () => {
+describe("CA2.c coverage thresholds", () => {
+  it("sets branches 90 and lines 80", () => {
     expect(domainCoverageThresholds).toEqual({ lines: 80, branches: 90 });
     const thresholds = (domainVitestConfig as { test?: { coverage?: { thresholds?: unknown } } })
       .test?.coverage?.thresholds;
@@ -87,8 +87,8 @@ describe("CA2.c seuils de couverture", () => {
   });
 });
 
-describe("API publique", () => {
-  it("exporte les points d'entrée du contrat", () => {
+describe("public API", () => {
+  it("exports the contract's entry points", () => {
     for (const name of [
       "TICKET_STATUSES",
       "isTicketStatus",

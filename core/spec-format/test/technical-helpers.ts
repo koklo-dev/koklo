@@ -1,7 +1,7 @@
 import type { SpecFile } from "../src/index.ts";
 import { ADR_MD, archFiles, componentYaml } from "./architecture-helpers.ts";
 
-/** TK-115 lot A : un cahier technique minimal et cohérent, posé sur la spec v2 de test (F-001, R-003, T-user). */
+/** TK-115 batch A: a minimal, consistent technical specification, set on the test v2 spec (F-001, R-003, T-user). */
 export const STACK_PATH = "tech/stack/sms.yaml";
 export const OPERATION_PATH = "api/endpoints/creneau.listAvailable.yaml";
 export const NFR_PATH = "nfr/NFR-001.yaml";
@@ -77,6 +77,6 @@ const BASE: Record<string, string> = {
   [ENVIRONMENTS_PATH]: ENVIRONMENTS_YAML,
 };
 
-/** Spec technique cohérente ; `changes[path] = contenu` ajoute ou remplace, `null` retire. */
+/** Consistent technical spec; `changes[path] = content` adds or replaces, `null` removes. */
 export const techFiles = (changes: Record<string, string | null> = {}): SpecFile[] =>
   archFiles({ ...BASE, ...changes });

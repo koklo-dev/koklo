@@ -5,8 +5,8 @@ import { collectPages, PAGE_SIZE } from "../pagination.ts";
 import { type Request, repoId, target } from "./shared.ts";
 
 /**
- * Liste complète des déploiements d'une référence : pagination interne bornée, puis dernier
- * statut de chacun (`per_page=1`, le plus récent d'abord). Sans statut : `pending`.
+ * Full list of a reference's deployments: bounded internal pagination, then the latest
+ * status of each one (`per_page=1`, most recent first). Without a status: `pending`.
  */
 export function listDeployments(
   gw: Gateway,

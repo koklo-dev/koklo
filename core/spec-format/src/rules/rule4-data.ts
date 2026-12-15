@@ -43,7 +43,7 @@ function checkRelations(table: TableV2, index: SpecIndex, emit: Emit): void {
   });
 }
 
-/** Règle 4 des tables v2 (`source`, `regle`, `ref(T-x)`, `vers`) et des jeux d'exemple (`table`, clés de `lignes`), B386. */
+/** Rule 4 of v2 tables (`source`, `regle`, `ref(T-x)`, `vers`) and of example sets (`table`, keys of `lignes`), B386. */
 export function checkDataLinks(spec: ParsedSpec, index: SpecIndex, at: Collect): void {
   for (const { path, value: table } of spec.tables) {
     if (!("nom" in table)) continue;

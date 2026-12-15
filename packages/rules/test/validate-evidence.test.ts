@@ -9,8 +9,8 @@ import {
 } from "../src/index.ts";
 import { layer, newRule, override, resolveOk } from "./compose-fixtures.ts";
 
-/** Résolution de référence (developer, profil node) : global.secrets (gate blocking verrouillée),
- *  global.scope (preuve blocking), node.tests (preuve blocking, qa-reviewer aussi), node.esm (consigne advisory). */
+/** Reference resolution (developer, node profile): global.secrets (locked blocking gate),
+ *  global.scope (blocking evidence), node.tests (blocking evidence, qa-reviewer too), node.esm (advisory instruction). */
 const resolution = (): Resolution =>
   resolveOk({
     layers: [
@@ -39,7 +39,7 @@ const proof = (ruleId: string, ...references: string[]) => ({ ruleId, references
 const pass = (ruleId: string) => ({ ruleId, status: "pass" });
 
 describe("constantes", () => {
-  it("trois verdicts, raisons et code d'erreur figés", () => {
+  it("three verdicts, reasons and error code frozen", () => {
     expect(VERDICTS).toEqual(["PASS", "FAIL", "UNVERIFIED"]);
     expect(VERDICT_REASONS).toEqual([
       "gate-passed",
@@ -53,8 +53,8 @@ describe("constantes", () => {
   });
 });
 
-describe("règle blocking sans preuve = UNVERIFIED, jamais PASS", () => {
-  it("artefact vide : toutes les règles bloquantes sont UNVERIFIED", () => {
+describe("blocking rule without evidence = UNVERIFIED, never PASS", () => {
+  it("empty artefact: all blocking rules are UNVERIFIED", () => {
     const report = ok({});
     for (const id of ["global.secrets", "global.scope", "node.tests"]) {
       expect(verdictOf(report, id), id).toMatchObject({
@@ -66,7 +66,7 @@ describe("règle blocking sans preuve = UNVERIFIED, jamais PASS", () => {
     expect(report.canPass).toBe(false);
   });
 
-  it("raisons : gate-not-run pour un gate, evidence-missing pour une preuve", () => {
+  it("reasons: gate-not-run for a gate, evidence-missing for an evidence", () => {
     const report = ok({});
     expect(verdictOf(report, "global.secrets")).toMatchObject({
       kind: "gate",
@@ -78,11 +78,11 @@ describe("règle blocking sans preuve = UNVERIFIED, jamais PASS", () => {
     });
   });
 
-  it("une règle verrouillée sans preuve ne passe pas non plus", () => {
+  it("a locked rule without evidence does not pass either", () => {
     expect(verdictOf(ok({}), "global.secrets")?.verdict).toBe("UNVERIFIED");
   });
 
-  it("l'id seul d'un gate dans les preuves ne vaut pas exécution du gate", () => {
+  it("the id of a gate alone in the evidence does not count as running the gate", () => {
     const report = ok({ evidence: [proof("global.secrets", "log")] });
     expect(verdictOf(report, "global.secrets")).toMatchObject({
       verdict: "UNVERIFIED",
@@ -90,19 +90,19 @@ describe("règle blocking sans preuve = UNVERIFIED, jamais PASS", () => {
     });
   });
 
-  it("un résultat de gate ne vaut pas preuve pour une règle `evidence`", () => {
+  it("a gate result does not count as evidence for an `evidence` rule", () => {
     const report = ok({ gates: [pass("global.scope")] });
     expect(verdictOf(report, "global.scope")?.verdict).toBe("UNVERIFIED");
   });
 });
 
-describe("PASS et FAIL", () => {
+describe("PASS and FAIL", () => {
   const full = {
     evidence: [proof("global.scope", "diff.txt"), proof("node.tests", "report.html", "ci/42")],
     gates: [pass("global.secrets")],
   };
 
-  it("toutes les règles bloquantes prouvées : PASS global", () => {
+  it("all blocking rules proven: global PASS", () => {
     const report = ok(full);
     expect(report.overall).toBe("PASS");
     expect(report.canPass).toBe(true);
@@ -116,7 +116,7 @@ describe("PASS et FAIL", () => {
     });
   });
 
-  it("un gate en échec : FAIL global, même si le reste est prouvé", () => {
+  it("a failing gate: global FAIL, even if the rest is proven", () => {
     const report = ok({ ...full, gates: [{ ruleId: "global.secrets", status: "fail" }] });
     expect(verdictOf(report, "global.secrets")).toMatchObject({
       verdict: "FAIL",
@@ -126,12 +126,12 @@ describe("PASS et FAIL", () => {
     expect(report.canPass).toBe(false);
   });
 
-  it("FAIL l'emporte sur UNVERIFIED", () => {
+  it("FAIL wins over UNVERIFIED", () => {
     const report = ok({ gates: [{ ruleId: "global.secrets", status: "fail" }] });
     expect(report.overall).toBe("FAIL");
   });
 
-  it("gate à la fois pass et fail : le pire gagne", () => {
+  it("gate both pass and fail: the worst wins", () => {
     const report = ok({
       ...full,
       gates: [pass("global.secrets"), { ruleId: "global.secrets", status: "fail" }],
@@ -139,7 +139,7 @@ describe("PASS et FAIL", () => {
     expect(verdictOf(report, "global.secrets")?.verdict).toBe("FAIL");
   });
 
-  it("preuve en double : toujours PASS", () => {
+  it("duplicate evidence: still PASS", () => {
     const report = ok({
       ...full,
       evidence: [...full.evidence, proof("global.scope", "autre.txt")],
@@ -147,14 +147,14 @@ describe("PASS et FAIL", () => {
     expect(verdictOf(report, "global.scope")?.verdict).toBe("PASS");
   });
 
-  it("une résolution sans aucune règle gate ni preuve : PASS vide", () => {
+  it("a resolution without any gate rule or evidence: empty PASS", () => {
     const empty: Resolution = { ...resolution(), rules: [] };
     const report = ok({}, empty);
     expect(report).toEqual({ verdicts: [], unknownRuleIds: [], overall: "PASS", canPass: true });
   });
 });
 
-describe("preuve incomplète", () => {
+describe("incomplete evidence", () => {
   it.each([
     ["références vides", proof("global.scope")],
     ["références blanches", proof("global.scope", "   ", "")],
@@ -167,14 +167,14 @@ describe("preuve incomplète", () => {
     expect(report.canPass).toBe(false);
   });
 
-  it("une preuve complète parmi des preuves incomplètes suffit", () => {
+  it("one complete evidence among incomplete ones is enough", () => {
     const report = ok({ evidence: [proof("global.scope"), proof("global.scope", "diff.txt")] });
     expect(verdictOf(report, "global.scope")?.verdict).toBe("PASS");
   });
 });
 
-describe("règles advisory", () => {
-  it("advisory evidence/gate sans preuve : UNVERIFIED, overall PASS, canPass vrai", () => {
+describe("advisory rules", () => {
+  it("advisory evidence/gate without evidence: UNVERIFIED, overall PASS, canPass true", () => {
     const res = resolution();
     const advisory = res.rules.filter(
       (r) => r.severity === "advisory" && r.enforcement.kind !== "instruction",
@@ -197,7 +197,7 @@ describe("règles advisory", () => {
     expect(report.canPass).toBe(true);
   });
 
-  it("advisory en échec : FAIL listé mais overall reste PASS", () => {
+  it("failing advisory: FAIL listed but overall stays PASS", () => {
     const report = ok({
       evidence: [proof("global.scope", "a"), proof("node.tests", "b")],
       gates: [pass("global.secrets"), { ruleId: "api.gate-lint", status: "fail" }],
@@ -209,13 +209,13 @@ describe("règles advisory", () => {
     expect(report.canPass).toBe(true);
   });
 
-  it("les règles `instruction` n'ont pas de verdict", () => {
+  it("`instruction` rules have no verdict", () => {
     expect(verdictOf(ok({}), "node.esm")).toBeUndefined();
   });
 });
 
-describe("preuve pour une règle inconnue", () => {
-  it("listée dans unknownRuleIds (triée, unique) sans changer les verdicts", () => {
+describe("evidence for an unknown rule", () => {
+  it("listed in unknownRuleIds (sorted, unique) without changing the verdicts", () => {
     const base = ok({});
     const report = ok({
       evidence: [proof("zzz.unknown", "a"), proof("aaa.ghost", "b"), proof("zzz.unknown", "c")],
@@ -226,11 +226,11 @@ describe("preuve pour une règle inconnue", () => {
     expect(report.overall).toBe(base.overall);
   });
 
-  it("une preuve pour une règle instruction ou hors rôle est aussi signalée", () => {
+  it("evidence for an instruction rule or one outside the role is reported too", () => {
     expect(ok({ evidence: [proof("node.esm", "a")] }).unknownRuleIds).toEqual(["node.esm"]);
   });
 
-  it("une règle désactivée par surcharge devient inconnue", () => {
+  it("a rule disabled by an override becomes unknown", () => {
     const res = resolveOk({
       layers: [layer("project", { override: [override("global.scope", { disabled: true })] })],
     });

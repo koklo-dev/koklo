@@ -1,7 +1,7 @@
 import { addConflict, type Context, updateRule } from "./compose-context.ts";
 import type { RuleLayer } from "./layer-types.ts";
 
-/** Verrou monotone : posé en fin de couche, il ne vaut que pour les niveaux strictement plus bas. */
+/** Monotonic lock: set at the end of the layer, it only applies to strictly lower levels. */
 export const applyLocks = (ctx: Context, layer: RuleLayer): void => {
   for (const rule of layer.add ?? []) {
     const entry = ctx.entries.get(rule.id);

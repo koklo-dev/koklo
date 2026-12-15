@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { assertSafeBaseUrl, isPrivateAddress, UnsafeBaseUrlError } from "../src/index.ts";
 
-describe("assertSafeBaseUrl (enregistrement d'une adresse de base)", () => {
+describe("assertSafeBaseUrl (saving a base URL)", () => {
   it.each([
     "https://llm.exemple.test/v1",
     "https://llm.exemple.test:443/v1/",
     "https://api.exemple.fr",
     "https://93.184.216.34/v1",
     "https://[2606:2800:220:1::1]/v1",
-  ])("accepte %s", (url) => {
+  ])("accepts %s", (url) => {
     expect(assertSafeBaseUrl(url).protocol).toBe("https:");
   });
 
@@ -42,7 +42,7 @@ describe("assertSafeBaseUrl (enregistrement d'une adresse de base)", () => {
     ["https://[64:ff9b::7f00:1]", "address"],
     ["n'importe quoi", "format"],
     [`https://${"a".repeat(2100)}.test`, "length"],
-  ])("refuse %s (%s)", (url, reason) => {
+  ])("refuses %s (%s)", (url, reason) => {
     try {
       assertSafeBaseUrl(url);
       expect.unreachable(url);
@@ -53,7 +53,7 @@ describe("assertSafeBaseUrl (enregistrement d'une adresse de base)", () => {
     }
   });
 
-  it("l'option de test accepte http://127.0.0.1 mais pas http://10.0.0.1", () => {
+  it("the test option accepts http://127.0.0.1 but not http://10.0.0.1", () => {
     expect(
       assertSafeBaseUrl("http://127.0.0.1:4010", { allowInsecureLoopbackForTests: true }).port,
     ).toBe("4010");
@@ -81,16 +81,16 @@ describe("isPrivateAddress", () => {
     "::ffff:192.168.0.1",
     "ff02::1",
     "2001:db8::1",
-  ])("%s est privée", (ip) => {
+  ])("%s is private", (ip) => {
     expect(isPrivateAddress(ip)).toBe(true);
   });
   it.each(["93.184.216.34", "8.8.8.8", "172.32.0.1", "2606:2800:220:1::1", "::ffff:8.8.8.8"])(
-    "%s est publique",
+    "%s is public",
     (ip) => {
       expect(isPrivateAddress(ip)).toBe(false);
     },
   );
-  it("une chaîne qui n'est pas une adresse est traitée comme privée (refus par défaut)", () => {
+  it("a string that is not an address is treated as private (refused by default)", () => {
     expect(isPrivateAddress("pas-une-ip")).toBe(true);
   });
 });

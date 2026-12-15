@@ -3,14 +3,14 @@ import { structIssue } from "../issue.ts";
 import { escapePointerSegment } from "../pointer.ts";
 import type { Issue } from "../types.ts";
 
-/** Chemin Zod -> pointeur JSON (RFC 6901) ; "" désigne la racine. */
+/** Zod path -> JSON pointer (RFC 6901); "" means the root. */
 export function toPointer(path: readonly PropertyKey[]): string {
   return path.map((segment) => `/${escapePointerSegment(String(segment))}`).join("");
 }
 
 export type EntityParse<T> = { ok: true; value: T } | { ok: false; issues: Issue[] };
 
-/** Valide `data` ; une issue STRUCT_SCHEMA_VIOLATION par erreur Zod. */
+/** Validates `data`; one STRUCT_SCHEMA_VIOLATION issue per Zod error. */
 export function parseWithSchema<S extends z.ZodType>(
   schema: S,
   path: string,
@@ -27,7 +27,7 @@ export function parseWithSchema<S extends z.ZodType>(
   return { ok: false, issues };
 }
 
-/** Identifiant brut d'une donnée non validée, pour étiqueter les issues. */
+/** Raw identifier of unvalidated data, to label the issues. */
 export function rawId(data: unknown, key = "id"): string | undefined {
   if (data === null || typeof data !== "object") return undefined;
   const value = (data as Record<string, unknown>)[key];

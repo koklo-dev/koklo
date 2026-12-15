@@ -9,8 +9,8 @@ type Project = typeof projects.$inferSelect;
 export type GitFactory = (project: Project) => Promise<SpecGit>;
 
 /**
- * `GIT_MODE=local` : un dépôt nu par projet sous `LOCAL_GIT_ROOT` (développement, contributeurs sans GitHub App).
- * Sinon l'application GitHub (`GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`), avec l'installation du projet.
+ * `GIT_MODE=local`: one bare repository per project under `LOCAL_GIT_ROOT` (development, contributors without a GitHub
+ * App). Otherwise the GitHub App (`GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`), with the project's installation.
  */
 export function gitFactoryFromEnv(env: NodeJS.ProcessEnv = process.env): GitFactory {
   if (env.GIT_MODE === "local") {
@@ -21,13 +21,13 @@ export function gitFactoryFromEnv(env: NodeJS.ProcessEnv = process.env): GitFact
   const app = githubAppFromEnv(env);
   if (!app)
     throw new Error(
-      "GitHub App non configurée : GITHUB_APP_ID et GITHUB_APP_PRIVATE_KEY, ou GIT_MODE=local",
+      "GitHub App not configured: GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY, or GIT_MODE=local",
     );
   const provider = createOctokitGitProvider({ ...app, now: () => new Date() });
   return async (project) => {
     if (project.installationId === null) {
       throw new PermanentGitError(
-        "Le projet n'est relié à aucune installation de l'application GitHub.",
+        "The project is not linked to any installation of the GitHub App.",
       );
     }
     const owner = { kind: project.repoOwnerKind, login: project.repoOwner };

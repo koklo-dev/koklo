@@ -3,15 +3,15 @@ import { z } from "zod";
 import { toPointer } from "../parse/zod-issues.ts";
 import { tableId } from "./ids.ts";
 
-/** Fichier de mise en page du diagramme du modèle de données (TK-108, B418) : hors modèle, `kindOf` l'ignore. */
+/** Layout file of the data model diagram (TK-108, B418): outside the model, `kindOf` ignores it. */
 export const LAYOUT_PATH = "data/_layout.yaml";
-/** Bornes : coordonnées entières de 0 à 20000, 500 tables au plus. */
+/** Bounds: integer coordinates from 0 to 20000, 500 tables at most. */
 export const LAYOUT_COORD_MAX = 20000;
 export const LAYOUT_MAX_ENTRIES = 500;
 
 const coordinate = z.number().int().min(0).max(LAYOUT_COORD_MAX);
 
-/** `data/_layout.yaml` : `positions` par identifiant de table (T-<slug>), jamais d'autre clé. */
+/** `data/_layout.yaml`: `positions` per table identifier (T-<slug>), never another key. */
 export const LayoutSchema = z.strictObject({
   positions: z
     .record(tableId, z.strictObject({ x: coordinate, y: coordinate }))
@@ -23,7 +23,7 @@ export const LayoutSchema = z.strictObject({
 export type Layout = z.output<typeof LayoutSchema>;
 export type LayoutPositions = Layout["positions"];
 
-/** Erreur typée : `path` est le pointeur JSON de la valeur refusée. */
+/** Typed error: `path` is the JSON pointer of the refused value. */
 export class EmitLayoutError extends Error {
   readonly path: string;
 
@@ -35,7 +35,7 @@ export class EmitLayoutError extends Error {
 }
 
 /**
- * Positions -> `data/_layout.yaml` canonique : tables triées par identifiant, `x` puis `y`, entiers. Pure ; ne lève que
+ * Positions -> canonical `data/_layout.yaml`: tables sorted by identifier, `x` then `y`, integers. Pure; only throws
  * `EmitLayoutError`.
  */
 export function emitLayoutYaml(positions: LayoutPositions): string {
@@ -56,7 +56,7 @@ export function emitLayoutYaml(positions: LayoutPositions): string {
   return stringify({ positions: Object.fromEntries(sorted) }, { lineWidth: 0 });
 }
 
-/** Relit `data/_layout.yaml` ; un texte illisible ou hors schéma est refusé sans exception. */
+/** Reads `data/_layout.yaml` back; an unreadable or off-schema text is refused without an exception. */
 export function parseLayout(
   text: string,
 ): { ok: true; positions: LayoutPositions } | { ok: false; message: string } {

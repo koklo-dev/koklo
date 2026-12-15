@@ -71,13 +71,13 @@ afterEach(() => {
   logs.length = 0;
 });
 
-// La même suite que le faux (TK-50c), exécutée sur l'adaptateur avec le transport simulé :
-// 11 cas existants + les cas renforcés (annulation en cours d'appel, un seul appel, pas de cause).
+// The same suite as the fake (TK-50c), run on the adapter with the simulated transport:
+// 11 existing cases + the reinforced cases (cancellation during the call, a single call, no cause).
 const factory: LlmConformanceFactory = () => subject();
 runLlmConformance("AnthropicProvider (transport simulé)", factory, { describe, it });
 
-describe("conformité renforcée : le sujet fournit les capacités facultatives", () => {
-  it("expose hangNext et capturedLogs (sinon les cas renforcés ne s'exerceraient pas)", () => {
+describe("reinforced conformance: the subject provides the optional capabilities", () => {
+  it("exposes hangNext and capturedLogs (otherwise the reinforced cases would not run)", () => {
     const s = subject();
     expect(typeof s.hangNext).toBe("function");
     expect(typeof s.capturedLogs).toBe("function");

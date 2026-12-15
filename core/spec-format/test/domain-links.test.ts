@@ -15,8 +15,8 @@ import {
 import { codes, deepFreeze, patch, validFile, validFiles, withFiles } from "./helpers.ts";
 
 /**
- * TK-53b : règle 4 (liens rôles / permissions / règles) et règle 7 (orphelins), compatibilité.
- * Décisions : .workflow/TK-53/03-decisions-53b.md §4 à §6 et §9.
+ * TK-53b: rule 4 (links roles / permissions / rules) and rule 7 (orphans), compatibility.
+ * Decisions: .workflow/TK-53/03-decisions-53b.md §4 to §6 and §9.
  */
 const FEATURE = "features/F-001-inscription.md";
 const F4 = "features/F-004-criteres-structures.md";
@@ -28,8 +28,8 @@ const SPEC_ROOT = resolve(import.meta.dirname, "../../..");
 const only = (files: ReturnType<typeof withFiles>, code: string): Issue[] =>
   checkSpec(files).issues.filter((i) => i.code === code);
 
-describe("compatibilité : la spec valide complète", () => {
-  it("reste valide, sans erreur ni avertissement (F-001 cite RL-visiteur et R-003, qui existent)", () => {
+describe("compatibility: the full valid spec", () => {
+  it("stays valid, without error or warning (F-001 cites RL-visiteur and R-003, which exist)", () => {
     expect(checkSpec(validFiles())).toEqual({
       ok: true,
       counts: { error: 0, warning: 0 },
@@ -37,7 +37,7 @@ describe("compatibilité : la spec valide complète", () => {
     });
   });
 
-  it("le snapshot expose roles et rules", () => {
+  it("the snapshot exposes roles and rules", () => {
     const { spec } = parseSpecFiles(validFiles());
     expect(spec.roles.map((r) => r.path)).toEqual([ROLES]);
     expect(spec.rules.map((r) => r.path)).toEqual([RULE]);
@@ -47,7 +47,7 @@ describe("compatibilité : la spec valide complète", () => {
     ]);
   });
 
-  it("une spec sans domain/ a roles et rules vides", () => {
+  it("a spec without domain/ has empty roles and rules", () => {
     const { spec } = parseSpecFiles([
       { path: "koklo.project.yaml", content: validFile("koklo.project.yaml") },
     ]);
@@ -55,7 +55,7 @@ describe("compatibilité : la spec valide complète", () => {
     expect(spec.rules).toEqual([]);
   });
 
-  it("F-004 (53a) n'a ni rôle ni règle ; l'émission d'une feature est inchangée", () => {
+  it("F-004 (53a) has neither role nor rule; the emission of a feature is unchanged", () => {
     const f4 = validFile(F4);
     expect(f4).toMatch(/^roles: \[\]$/m);
     expect(f4).toMatch(/^regles: \[\]$/m);
@@ -70,21 +70,21 @@ describe("compatibilité : la spec valide complète", () => {
     }
   });
 
-  it("ScreenSchema : roles optionnel (défaut []), motif RL-… exigé", () => {
+  it("ScreenSchema: optional roles (default []), RL-… pattern required", () => {
     const base = { id: "S-x", arbre: { composant: "C-page" } };
     expect(ScreenSchema.parse(base).roles).toEqual([]);
     expect(ScreenSchema.parse({ ...base, roles: ["RL-visiteur"] }).roles).toEqual(["RL-visiteur"]);
     expect(ScreenSchema.safeParse({ ...base, roles: ["RL-Bad"] }).success).toBe(false);
   });
 
-  it("l'ordre des fichiers n'a pas d'effet sur le rapport, les entrées gelées ne sont pas mutées", () => {
+  it("the order of files has no effect on the report, frozen inputs are not mutated", () => {
     const files = deepFreeze(withFiles({ [ROLES]: "roles: []\n" }));
     expect(checkSpec([...files].reverse())).toEqual(checkSpec(files));
     const { spec } = parseSpecFiles(validFiles());
     expect(validateSpec(deepFreeze(spec))).toEqual(checkSpec(validFiles()));
   });
 
-  it("ISSUE_CODES : 61 codes dont les six de TK-103, README et docs à jour", () => {
+  it("ISSUE_CODES: 61 codes including the six of TK-103, README and docs up to date", () => {
     expect(Object.keys(ISSUE_CODES)).toHaveLength(61);
     for (const code of [
       "R4_UNKNOWN_ROLE",
@@ -96,7 +96,7 @@ describe("compatibilité : la spec valide complète", () => {
     ])
       expect(ISSUE_CODES[code as keyof typeof ISSUE_CODES], code).toBe(code);
     const readme = readFileSync(resolve(import.meta.dirname, "../README.md"), "utf8");
-    expect(readme).toContain("Les 61 codes de `ISSUE_CODES`");
+    expect(readme).toContain("The 61 codes of `ISSUE_CODES`");
     for (const code of [
       "R4_UNKNOWN_ROLE",
       "R4_UNKNOWN_PERMISSION",
@@ -111,7 +111,7 @@ describe("compatibilité : la spec valide complète", () => {
     expect(domainDoc).not.toContain("the 27 issue codes");
   });
 
-  it("JSON Schema : roles et rule publiés, screen porte roles", () => {
+  it("JSON Schema: roles and rule published, screen carries roles", () => {
     expect(Object.keys(jsonSchemas)).toEqual(expect.arrayContaining(["roles", "rule"]));
     expect(JSON.stringify(jsonSchemas.screen)).toContain('"roles"');
   });
@@ -197,17 +197,17 @@ const LINKS: Link[] = [
   },
 ];
 
-describe("règle 4 : liens rôles, permissions et règles", () => {
-  it.each(LINKS)("$name : erreur $code, un seul diagnostic", ({ code, files, expected }) => {
+describe("rule 4: links of roles, permissions and rules", () => {
+  it.each(LINKS)("$name: error $code, a single diagnostic", ({ code, files, expected }) => {
     const report = checkSpec(files);
     expect(codes(report.issues)).toEqual([code]);
     expect(report.issues[0]).toMatchObject({ rule: 4, severity: "error", ...expected });
     expect(report.ok).toBe(false);
   });
 
-  it("D4 : sans domain/roles.yaml, chaque rôle cité est une erreur R4_UNKNOWN_ROLE", () => {
+  it("D4: without domain/roles.yaml, each cited role is an R4_UNKNOWN_ROLE error", () => {
     const issues = only(withFiles({ [ROLES]: null }), "R4_UNKNOWN_ROLE");
-    // Correction d'une erreur manifeste du Red : `.sort()` range `design/` avant `features/`.
+    // Fix of an obvious error of the Red: `.sort()` puts `design/` before `features/`.
     expect(issues.map((i) => `${i.path}${i.pointer}`).sort()).toEqual([
       "design/screens/S-register-success.json/roles/0",
       "design/screens/S-register-success.json/roles/1",
@@ -217,32 +217,32 @@ describe("règle 4 : liens rôles, permissions et règles", () => {
     expect(issues.every((i) => i.severity === "error")).toBe(true);
   });
 
-  it("D4 : le scaffold `roles: []` rend les rôles cités inconnus (erreurs)", () => {
+  it("D4: the `roles: []` scaffold makes the cited roles unknown (errors)", () => {
     const report = checkSpec(withFiles({ [ROLES]: "roles: []\n" }));
     expect(report.ok).toBe(false);
     expect(codes(report.issues).filter((c) => c === "R4_UNKNOWN_ROLE")).toHaveLength(4);
   });
 
-  it("sans fichier de règle, R-003 cité par la feature est inconnu", () => {
+  it("without a rule file, R-003 cited by the feature is unknown", () => {
     const issues = only(withFiles({ [RULE]: null }), "R4_UNKNOWN_RULE");
     expect(issues).toHaveLength(1);
     expect(issues[0]).toMatchObject({ path: FEATURE, pointer: "/regles/0", entityId: "F-001" });
   });
 
-  it("un fichier roles.yaml invalide ne cache pas les liens : rôles cités inconnus", () => {
+  it("an invalid roles.yaml file does not hide the links: cited roles unknown", () => {
     const report = checkSpec(withFiles({ [ROLES]: "roles: [\n" }));
     expect(codes(report.issues)).toContain("STRUCT_YAML_SYNTAX");
     expect(codes(report.issues)).toContain("R4_UNKNOWN_ROLE");
   });
 
-  it("une permission dont la ressource est un endpoint existant est valide", () => {
+  it("a permission whose resource is an existing endpoint is valid", () => {
     const files = withFiles(
       rolesPatch("ressource: T-user\n    conditions", "ressource: E-auth-register\n    conditions"),
     );
     expect(checkSpec(files).issues).toEqual([]);
   });
 
-  it("R-1000 (4 chiffres) cité par une feature se résout", () => {
+  it("R-1000 (4 digits) cited by a feature resolves", () => {
     const rule1000 = validFile(RULE).replace("id: R-003", "id: R-1000");
     const files = withFiles({
       "domain/rules/R-1000-quatre.md": rule1000,
@@ -283,18 +283,15 @@ const ORPHANS: Link[] = [
   },
 ];
 
-describe("règle 7 : rôles, permissions et règles orphelins", () => {
-  it.each(ORPHANS)(
-    "$name : avertissement $code, le rapport reste ok",
-    ({ code, files, expected }) => {
-      const report = checkSpec(files);
-      expect(codes(report.issues)).toEqual([code]);
-      expect(report.issues[0]).toMatchObject({ rule: 7, severity: "warning", ...expected });
-      expect(report).toMatchObject({ ok: true, counts: { error: 0, warning: 1 } });
-    },
-  );
+describe("rule 7: orphan roles, permissions and rules", () => {
+  it.each(ORPHANS)("$name: warning $code, the report stays ok", ({ code, files, expected }) => {
+    const report = checkSpec(files);
+    expect(codes(report.issues)).toEqual([code]);
+    expect(report.issues[0]).toMatchObject({ rule: 7, severity: "warning", ...expected });
+    expect(report).toMatchObject({ ok: true, counts: { error: 0, warning: 1 } });
+  });
 
-  it("un rôle cité seulement par une feature (plus par un écran) n'est pas orphelin", () => {
+  it("a role cited only by a feature (no longer by a screen) is not orphaned", () => {
     const files = withFiles({
       "design/screens/S-register-success.json": patch(
         "design/screens/S-register-success.json",
@@ -306,11 +303,11 @@ describe("règle 7 : rôles, permissions et règles orphelins", () => {
     expect(checkSpec(files).issues).toEqual([]);
   });
 
-  it("un rôle cité seulement par un écran (RL-admin) n'est pas orphelin", () => {
+  it("a role cited only by a screen (RL-admin) is not orphaned", () => {
     expect(only(withFiles({}), "R7_ORPHAN_ROLE")).toEqual([]);
   });
 
-  it("rôle, permission ou règle jamais cité(e) mais dans un fichier invalide : pas d'avertissement fantôme", () => {
+  it("role, permission or rule never cited but in an invalid file: no phantom warning", () => {
     const issues = checkSpec(withFiles({ [ROLES]: "roles: [\n" })).issues;
     expect(
       codes(issues).filter((c) => c.startsWith("R7_ORPHAN_ROLE") || c === "R7_ORPHAN_PERMISSION"),

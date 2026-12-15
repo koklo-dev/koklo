@@ -27,18 +27,18 @@ const checkLevel = (doc: unknown): RulesError | undefined => {
     : rulesError("layer.invalid-level", "a layer has no right at this level", "level");
 };
 
-/** Valide une couche (camelCase, strict) ; ne lève jamais. */
+/** Validates a layer (camelCase, strict); never throws. */
 export const parseLayer = (input: unknown): RulesResult<RuleLayer> => {
   const levelError = checkLevel(input);
   if (levelError !== undefined) return failure(levelError);
   const parsed = layerSchema.safeParse(input);
   if (!parsed.success) return failure(shapeError(parsed.error));
   const invalid = checkLayer(parsed.data);
-  // Après `checkLayer`, chaque dérogation porte une `expires` valide : le type optionnel du schéma se resserre.
+  // After `checkLayer`, each waiver carries a valid `expires`: the schema's optional type narrows.
   return invalid === undefined ? { ok: true, value: parsed.data as RuleLayer } : failure(invalid);
 };
 
-/** Valide une liste de dérogations (`expires` obligatoire) ; ne lève jamais. */
+/** Validates a list of waivers (`expires` mandatory); never throws. */
 export const parseWaivers = (input: unknown): RulesResult<readonly Waiver[]> => {
   const parsed = z.array(waiverSchema).safeParse(input);
   if (!parsed.success) return failure(shapeError(parsed.error));

@@ -1,17 +1,17 @@
 import { LlmProviderError } from "./llm-provider-errors.ts";
 
-/** Erreurs du marquage des données non fiables (TK-50a) et du port LLM (TK-50b). Aucune ne porte contenu ni clé. */
+/** Errors of untrusted data marking (TK-50a) and of the LLM port (TK-50b). None carries content or a key. */
 
-/** Origine hors de la liste fermée `UNTRUSTED_ORIGINS`. */
+/** Origin outside the closed list `UNTRUSTED_ORIGINS`. */
 export class InvalidUntrustedOriginError extends Error {
-  /** L'argument éventuel est ignoré : la valeur fautive n'est jamais reprise. */
+  /** The possible argument is ignored: the faulty value is never repeated. */
   constructor(_ignored?: unknown) {
     super("Origine de donnée non fiable inconnue");
     this.name = "InvalidUntrustedOriginError";
   }
 }
 
-/** Une consigne de confiance ne reçoit aucune interpolation. */
+/** A trusted instruction receives no interpolation. */
 export class TrustedInterpolationError extends Error {
   constructor() {
     super("Une consigne de confiance n'accepte aucune interpolation");
@@ -19,7 +19,7 @@ export class TrustedInterpolationError extends Error {
   }
 }
 
-/** Le nonce fourni par l'appelant est inutilisable (trop court ou hors alphabet). */
+/** The nonce given by the caller is unusable (too short or outside the alphabet). */
 export class InvalidPromptNonceError extends Error {
   constructor() {
     super("Nonce de cadrage de prompt invalide");
@@ -27,9 +27,9 @@ export class InvalidPromptNonceError extends Error {
   }
 }
 
-/** Une donnée contient le nonce ou une séquence de délimiteur : jamais d'échappement silencieux. */
+/** A data item contains the nonce or a delimiter sequence: never silent escaping. */
 export class UntrustedDelimiterCollisionError extends Error {
-  /** Rang (à partir de 1) de la donnée fautive ; jamais son contenu. */
+  /** Rank (from 1) of the faulty data item; never its content. */
   readonly index: number;
   constructor(index: number) {
     super(`La donnée ${index} contient un délimiteur de bloc`);
@@ -38,14 +38,14 @@ export class UntrustedDelimiterCollisionError extends Error {
   }
 }
 
-/** Raisons fermées d'une sortie invalide (TK-50c) ; la raison ne reprend jamais de texte libre. */
+/** Closed reasons of an invalid output (TK-50c); the reason never repeats free text. */
 export const LLM_INVALID_OUTPUT_REASONS = ["shape", "not-synchronous"] as const;
 export type LlmInvalidOutputReason = (typeof LLM_INVALID_OUTPUT_REASONS)[number];
 
-/** La sortie du modèle n'a pas passé la validation de l'appelant ; `reason` ne reprend pas la sortie. */
+/** The model output did not pass the caller's validation; `reason` does not repeat the output. */
 export class LlmInvalidOutputError extends LlmProviderError {
   readonly reason: LlmInvalidOutputReason;
-  /** Toute raison hors liste fermée est ramenée à `shape` (jamais de texte libre). */
+  /** Any reason outside the closed list is brought back to `shape` (never free text). */
   constructor(reason: string) {
     super({ operation: "validate" }, "Sortie du modèle invalide");
     this.name = "LlmInvalidOutputError";
@@ -63,7 +63,7 @@ export const INVALID_LLM_CREDENTIAL_REASONS = [
 ] as const;
 export type InvalidLlmCredentialReason = (typeof INVALID_LLM_CREDENTIAL_REASONS)[number];
 
-/** Clé inutilisable ; ne reprend jamais la valeur fournie. */
+/** Unusable key; never repeats the given value. */
 export class InvalidLlmCredentialError extends Error {
   readonly reason: InvalidLlmCredentialReason;
   constructor(reason: InvalidLlmCredentialReason) {
@@ -85,7 +85,7 @@ export const INVALID_LLM_REQUEST_REASONS = [
 ] as const;
 export type InvalidLlmRequestReason = (typeof INVALID_LLM_REQUEST_REASONS)[number];
 
-/** Requête mal formée (erreur de programmation de l'appelant) ; ne reprend aucun contenu. */
+/** Malformed request (programming error of the caller); repeats no content. */
 export class InvalidLlmRequestError extends Error {
   readonly reason: InvalidLlmRequestReason;
   constructor(reason: InvalidLlmRequestReason) {
@@ -104,7 +104,7 @@ export const INVALID_LLM_BUDGET_FIELDS = [
 ] as const;
 export type InvalidLlmBudgetField = (typeof INVALID_LLM_BUDGET_FIELDS)[number];
 
-/** Budget absent ou champ qui n'est pas un entier strictement positif. */
+/** Missing budget or a field that is not a strictly positive integer. */
 export class InvalidLlmBudgetError extends Error {
   readonly field: InvalidLlmBudgetField;
   constructor(field: InvalidLlmBudgetField) {

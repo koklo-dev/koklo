@@ -8,8 +8,8 @@ import {
 } from "../src/index.ts";
 
 /**
- * TK-50a : une sortie de modèle n'est jamais utilisable avant validation par l'appelant, et reste
- * une proposition ensuite (vision §6.3 : aucun ticket sans validation humaine).
+ * TK-50a: a model output is never usable before validation by the caller, and stays
+ * a proposal afterwards (vision §6.3: no ticket without human sign-off).
  */
 const parseCount = (raw: unknown): { count: number } => {
   if (
@@ -23,13 +23,13 @@ const parseCount = (raw: unknown): { count: number } => {
 };
 
 describe("validateLlmOutput", () => {
-  it("rend une proposition validée quand parse réussit", () => {
+  it("returns a validated proposal when parse succeeds", () => {
     const result = validateLlmOutput(unvalidated({ count: 3 }), parseCount);
     expect(result.status).toBe("proposal");
     expect(result.value).toEqual({ count: 3 });
   });
 
-  it("passe la valeur brute à parse, telle quelle", () => {
+  it("passes the raw value to parse, as is", () => {
     const seen: unknown[] = [];
     validateLlmOutput(unvalidated("texte brut"), (raw) => {
       seen.push(raw);
@@ -38,12 +38,12 @@ describe("validateLlmOutput", () => {
     expect(seen).toEqual(["texte brut"]);
   });
 
-  it("rend la valeur produite par parse, pas la valeur brute", () => {
+  it("returns the value produced by parse, not the raw value", () => {
     const result = validateLlmOutput(unvalidated({ count: 3, extra: "x" }), parseCount);
     expect(result.value).toStrictEqual({ count: 3 });
   });
 
-  it("lève LlmInvalidOutputError quand parse lève, sans reprendre la sortie", () => {
+  it("throws LlmInvalidOutputError when parse throws, without repeating the output", () => {
     const secret = "SORTIE-SENSIBLE-123";
     try {
       validateLlmOutput(unvalidated({ nope: secret }), parseCount);
@@ -58,7 +58,7 @@ describe("validateLlmOutput", () => {
     }
   });
 
-  it("transforme aussi une valeur lancée qui n'est pas une Error", () => {
+  it("also transforms a thrown value that is not an Error", () => {
     const call = () =>
       validateLlmOutput(unvalidated("x"), () => {
         throw "échec brut";
@@ -66,42 +66,42 @@ describe("validateLlmOutput", () => {
     expect(call).toThrow(LlmInvalidOutputError);
   });
 
-  it("rend une proposition gelée", () => {
+  it("returns a frozen proposal", () => {
     expect(Object.isFrozen(validateLlmOutput(unvalidated({ count: 1 }), parseCount))).toBe(true);
   });
 });
 
 describe("Unvalidated / Validated : types", () => {
-  it("une sortie non validée n'est pas assignable à Validated", () => {
-    // @ts-expect-error seule validateLlmOutput produit un Validated
+  it("an unvalidated output is not assignable to Validated", () => {
+    // @ts-expect-error only validateLlmOutput produces a Validated
     const v: Validated<string> = unvalidated("x");
     expect(v).toBeDefined();
   });
 
-  it("une valeur brute n'est pas assignable à Unvalidated", () => {
-    // @ts-expect-error seul unvalidated() marque une sortie
+  it("a raw value is not assignable to Unvalidated", () => {
+    // @ts-expect-error only unvalidated() marks an output
     const u: Unvalidated<string> = "x";
     expect(u).toBeDefined();
   });
 
-  it("aucune construction sauvage de Validated", () => {
-    // @ts-expect-error l'objet de même forme n'est pas un Validated (marque)
+  it("no wild construction of Validated", () => {
+    // @ts-expect-error the object with the same shape is not a Validated (brand)
     const v: Validated<string> = { status: "proposal", value: "x" };
     expect(v).toBeDefined();
   });
 
-  it("une sortie non validée ne se lit pas comme sa valeur", () => {
+  it("an unvalidated output is not read as its value", () => {
     const u = unvalidated("texte");
-    // @ts-expect-error aucune lecture directe de la valeur non validée
+    // @ts-expect-error no direct read of the unvalidated value
     const text: string = u;
     expect(text).toBeDefined();
   });
 
-  it("le statut d'une sortie validée est une proposition, jamais une décision", () => {
+  it("the status of a validated output is a proposal, never a decision", () => {
     const result = validateLlmOutput(unvalidated(1), (raw) => Number(raw));
     const status: "proposal" = result.status;
     expect(status).toBe("proposal");
-    // @ts-expect-error aucun autre statut n'existe
+    // @ts-expect-error no other status exists
     const approved: "approved" = result.status;
     expect(approved).toBeDefined();
   });
