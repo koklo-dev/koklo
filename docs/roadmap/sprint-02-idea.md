@@ -13,6 +13,7 @@ it. Koklo, the agent, takes its final shape (panel, small window, full screen) a
 | KO-206 | Talk to Koklo in its panel and in full screen | L |
 | KO-207 | Shrink Koklo into a small movable window | S |
 | KO-208 | Make "Propose with Koklo" available to every module | M |
+| KO-209 | Put Koklo beside the open app | M |
 
 ---
 
@@ -167,7 +168,7 @@ it. Koklo, the agent, takes its final shape (panel, small window, full screen) a
 **Acceptance criteria**
 - Given the small window moved to the top left, when the page reloads, then it comes back to the top left.
 
-**Out of scope**: putting Koklo side by side with an app (sprint 5, `FinKokloACote`).
+**Out of scope**: putting Koklo side by side with an app (KO-209).
 
 ---
 
@@ -188,3 +189,32 @@ sprint 4).
 
 **Acceptance criteria**
 - Given a new module declaring a proposal, then the dialog and cards work without module-specific screen code.
+
+---
+
+### KO-209 · Put Koklo beside the open app
+
+**Module** `core/shell` · **Size** M · **Status** To do · **Depends on** KO-206
+
+**Screens**: `FinKokloACote`, `FinKokloACoteSombre`.
+
+**Why**: the window's fourth, purple light promises "Koklo beside"; it has to keep that promise from the first app
+(moved forward from sprint 5, Jo's decision of 2026-12-14).
+
+**To build**
+- The purple light of a window (and its keyboard equivalent) puts Koklo's panel beside that window: the window
+  shrinks to leave the room, the panel is docked on the right at the window's height, its header reads
+  "À côté de <app>".
+- Koklo knows the app and the page open beside it and answers about them; bringing another window to the front
+  moves Koklo beside it.
+- Closing the panel, or pressing the light again, gives the window back its previous frame; in full screen, Koklo
+  stays beside the window inside the full-screen space.
+- Same conversation as the panel and the small window (KO-206, KO-207); light and dark.
+
+**Acceptance criteria**
+- Given the Idea window open, when pressing its purple light, then Koklo sits beside it, titled "À côté de Idée",
+  and no part of the window is covered.
+- Given Koklo beside a window, when closing Koklo, then the window gets back its exact previous frame.
+- Given the screen comparison (KO-014), then `FinKokloACote` and `FinKokloACoteSombre` are compared.
+
+**Out of scope**: Koklo beside the review of a deliverable (`FinKokloACoteRelecture`, sprint 5).

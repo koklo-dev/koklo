@@ -8,7 +8,7 @@ their reference screens.
 | Sprint | Content | Modules | Reference screens |
 | --- | --- | --- | --- |
 | 4 · Framing and Functional | Framing folder (free deliverables, "Suggéré ensuite", Freeze, "Pas pour cette version"), Functional spec in groups, features and criteria, list model, search, Planned for | `framing`, `functional` | `FinCadrage*` |
-| 5 · Review and validation | Review per deliverable then per group, Koklo side by side; Marie validates per group, opens each feature, requests a change, the team answers; "Comment l'agence le construit" summaries | `review`, `functional` | `FinRelecture*`, `FinKokloACote*`, `FinMarieValider*`, `FinMarieGroupeListe`, `FinMarieFonctionnalite`, `FinMarieChangement`, `FinMarieReponse` |
+| 5 · Review and validation | Review per deliverable then per group, Koklo beside the review (the generic side-by-side view is KO-209, sprint 2); Marie validates per group, opens each feature, requests a change, the team answers; "Comment l'agence le construit" summaries | `review`, `functional` | `FinRelecture*`, `FinKokloACoteRelecture`, `FinMarieValider*`, `FinMarieGroupeListe`, `FinMarieFonctionnalite`, `FinMarieChangement`, `FinMarieReponse` |
 | 6 · Versions | Parallel versions (ADR 0003), version selector, Planned for, submit, sign, `spec-vX.Y.Z` tag, Changes tab, "Ce qui change" for Marie | `versions` | `FinVersions*`, `FinPar*`, `FinChangements*`, `FinMarieToutValide`, `FinMarieSigner*`, `FinMarieCeQuiChange*` |
 
 ## v0.3.0 · Define the interface
