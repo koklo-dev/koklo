@@ -22,11 +22,11 @@ const nonBlank = (lines: Lines | undefined): string[] =>
 
 type Consequences = { positives: string[]; a_accepter: string[] };
 
-/** Liste qui reçoit les puces sous un titre `###` : Positives, À accepter, ou aucune (titre inconnu). */
+/** List that receives the bullets under a `###` title: Positives, À accepter, or none (unknown title). */
 const targetOf = (title: string, value: Consequences): string[] | undefined =>
   POSITIVES.test(title) ? value.positives : TO_ACCEPT.test(title) ? value.a_accepter : undefined;
 
-/** Puces de `### Positives` et `### À accepter` ; tout autre titre ou ligne hors puce est une erreur. */
+/** Bullets of `### Positives` and `### À accepter`; any other title or line outside a bullet is an error. */
 function parseConsequences(lines: Lines): Parsed<Consequences> {
   const value: Consequences = { positives: [], a_accepter: [] };
   const errors: Failure[] = [];
@@ -44,7 +44,7 @@ function parseConsequences(lines: Lines): Parsed<Consequences> {
   return { value, errors };
 }
 
-/** Une alternative par puce `- **Nom** : raison`. */
+/** One alternative per bullet `- **Name**: reason`. */
 function parseAlternatives(lines: Lines | undefined): Parsed<{ nom: string; raison: string }[]> {
   const value: { nom: string; raison: string }[] = [];
   const errors: Failure[] = [];
@@ -72,7 +72,7 @@ function missingSections(body: Lines): Failure[] {
   );
 }
 
-/** Décision d'architecture Markdown (front matter YAML puis cinq sections). Ne lève jamais. */
+/** Architecture decision in Markdown (YAML front matter then five sections). Never throws. */
 export function parseAdrMarkdown(path: string, content: string): EntityParse<Adr> {
   const big = tooLarge(path, content);
   if (big) return { ok: false, issues: [big] };

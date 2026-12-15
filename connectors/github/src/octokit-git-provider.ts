@@ -17,9 +17,9 @@ import { getUserOwnerRole } from "./ops/user-role.ts";
 import type { OctokitGitProviderOptions } from "./options.ts";
 
 /**
- * Adaptateur GitHub du port `GitProvider` (vision §8) : GitHub App, API REST via Octokit.
- * Chaque opération reçoit son `GitAuth` ; aucune n'a d'état hormis des clients mis en cache.
- * Les erreurs sont toutes des erreurs typées du port, sans jeton ni `RequestError` en cause.
+ * GitHub adapter of the `GitProvider` port (vision §8): GitHub App, REST API through Octokit.
+ * Each operation receives its `GitAuth`; none has state apart from cached clients.
+ * Errors are all typed port errors, without a token or a `RequestError` as cause.
  */
 export class OctokitGitProvider implements GitProvider {
   readonly #gateway: Gateway;
@@ -65,9 +65,9 @@ export class OctokitGitProvider implements GitProvider {
     commentPullRequest(this.#gateway, request);
 
   /**
-   * Pour une GitHub App, les événements et l'URL du webhook sont réglés dans l'App, pas par
-   * dépôt (pas de permission `repository_hooks`, §8.1) : l'abonnement se limite à vérifier que
-   * les événements demandés sont ceux du port. Aucun appel réseau.
+   * For a GitHub App, the events and the webhook URL are set in the App, not per
+   * repository (no `repository_hooks` permission, §8.1): subscribing only checks that
+   * the requested events are the port's. No network call.
    */
   subscribeWebhooks: GitProvider["subscribeWebhooks"] = async ({ subscription }) => {
     const known: readonly string[] = WEBHOOK_EVENTS;
@@ -81,6 +81,6 @@ export class OctokitGitProvider implements GitProvider {
   };
 }
 
-/** Fabrique de l'adaptateur, typée par le port. */
+/** Factory of the adapter, typed by the port. */
 export const createOctokitGitProvider = (options: OctokitGitProviderOptions): GitProvider =>
   new OctokitGitProvider(options);

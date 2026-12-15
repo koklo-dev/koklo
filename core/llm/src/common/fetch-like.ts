@@ -1,2 +1,2 @@
-/** Transport HTTP injectable : `fetch` en production, un transport simulé en test. */
+/** Injectable HTTP transport: `fetch` in production, a simulated transport in tests. */
 export type FetchLike = (url: string, init: RequestInit) => Promise<Response>;

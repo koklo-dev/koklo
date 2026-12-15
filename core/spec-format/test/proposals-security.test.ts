@@ -17,7 +17,7 @@ import {
   threatProposalSchema,
 } from "../src/index.ts";
 
-/** TK-117 lot A (cas 4, A7, B794, B796) : charges anglaises `threat`, `sensitive`, `right`, `asvs`, `summary`. */
+/** TK-117 batch A (case 4, A7, B794, B796): English payloads `threat`, `sensitive`, `right`, `asvs`, `summary`. */
 const THREAT = {
   title: "Lien intercepté",
   surfaces: ["F-009", "api"],
@@ -59,8 +59,8 @@ const refusesAll = (schema: Schema, base: object, patches: readonly object[]) =>
   }
 };
 
-describe("menace et donnée", () => {
-  it("menace valide, specId SEC-T facultatif posé par le code", () => {
+describe("threat and data", () => {
+  it("valid threat, optional SEC-T specId set by the code", () => {
     expect(accepts(threatProposalSchema, THREAT)).toBe(true);
     expect(accepts(threatProposalSchema, { ...THREAT, specId: "SEC-T08" })).toBe(true);
     refusesAll(threatProposalSchema, THREAT, [
@@ -74,7 +74,7 @@ describe("menace et donnée", () => {
     ]);
   });
 
-  it("donnée : conservation par défaut sur une ligne, jamais sous un autre nom (B887)", () => {
+  it("data: default retention period on one line, never under another name (B887)", () => {
     expect(accepts(sensitiveProposalSchema, SENSITIVE)).toBe(true);
     expect(accepts(sensitiveProposalSchema, { ...SENSITIVE, specId: "clients.telephone" })).toBe(
       true,
@@ -90,8 +90,8 @@ describe("menace et donnée", () => {
   });
 });
 
-describe("droit, ASVS, résumé", () => {
-  it("un droit ne fait que restreindre, ou énonce une règle de propriété (B794)", () => {
+describe("right, ASVS, summary", () => {
+  it("a right only restricts, or states an ownership rule (B794)", () => {
     expect(accepts(rightProposalSchema, RIGHT)).toBe(true);
     expect(accepts(rightProposalSchema, { ownershipRule: "Chacun ses données." })).toBe(true);
     for (const value of [
@@ -105,7 +105,7 @@ describe("droit, ASVS, résumé", () => {
     }
   });
 
-  it("ASVS : une exigence ou des faits, jamais le niveau du projet", () => {
+  it("ASVS: a requirement or facts, never the project's level", () => {
     expect(accepts(asvsProposalSchema, REQUIREMENT)).toBe(true);
     expect(accepts(asvsProposalSchema, { facts: [{ label: "Rotation", value: "90 j" }] })).toBe(
       true,
@@ -121,7 +121,7 @@ describe("droit, ASVS, résumé", () => {
     }
   });
 
-  it("résumé : six cartes, ni conservation, ni identifiant", () => {
+  it("summary: six cards, no retention, no identifier", () => {
     expect(accepts(summaryProposalSchema, SUMMARY)).toBe(true);
     refusesAll(summaryProposalSchema, SUMMARY, [
       { retention: "3 ans" },
@@ -132,8 +132,8 @@ describe("droit, ASVS, résumé", () => {
   });
 });
 
-describe("vocabulaires et schémas demandés au fournisseur", () => {
-  it("chaque mot anglais a sa valeur de fichier", () => {
+describe("vocabularies and schemas asked of the provider", () => {
+  it("each English word has its file value", () => {
     const values = (key: keyof typeof SECURITY_PROPOSAL_VOCABULARY) =>
       Object.values(SECURITY_PROPOSAL_VOCABULARY[key]);
     expect(values("category")).toEqual([...THREAT_CATEGORIES]);
@@ -144,7 +144,7 @@ describe("vocabulaires et schémas demandés au fournisseur", () => {
     expect(Object.keys(SECURITY_PROPOSAL_VOCABULARY.section)).toEqual(Object.keys(SUMMARY));
   });
 
-  it("seule la donnée propose une conservation par défaut (B887)", () => {
+  it("only the data entry proposes a default retention period (B887)", () => {
     for (const kind of ["threat", "sensitive", "right", "asvs", "summary"] as const) {
       const schema = JSON.stringify(jsonSchemaOf(PROPOSAL_SCHEMAS[kind]));
       expect(schema, kind).toContain("additionalProperties");
@@ -154,7 +154,7 @@ describe("vocabulaires et schémas demandés au fournisseur", () => {
     }
   });
 
-  it("une valeur de secret est repérée dans chaque charge (valeur fabriquée à l'exécution)", () => {
+  it("a secret value is spotted in each payload (value made at run time)", () => {
     const secret = ["ghp", "a".repeat(30)].join("_");
     for (const value of [
       { ...THREAT, risk: secret },
@@ -168,8 +168,8 @@ describe("vocabulaires et schémas demandés au fournisseur", () => {
   });
 });
 
-describe("TK-117 titres des propositions de la Sécurité", () => {
-  it("restriction ou règle, exigence ou faits, résumé ; les autres types gardent leur champ", () => {
+describe("TK-117 titles of the Security proposals", () => {
+  it("restriction or rule, requirement or facts, summary; the other types keep their field", () => {
     expect(securityProposalTitle("right", { restriction: "du jour" })).toBe("du jour");
     expect(securityProposalTitle("right", { ownershipRule: "Règle." })).toBe("Règle.");
     expect(securityProposalTitle("asvs", { requirement: { title: "Sessions" } })).toBe("Sessions");

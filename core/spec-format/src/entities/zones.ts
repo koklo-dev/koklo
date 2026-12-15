@@ -1,8 +1,8 @@
 import { parse } from "yaml";
 
-/** Libellé et icône des zones d'un dossier (modèle de données TK-110, B484 ; architecture TK-111) : hors modèle, `kindOf` l'ignore, jamais indexé. */
+/** Label and icon of a folder's zones (data model TK-110, B484; architecture TK-111): outside the model, `kindOf` ignores it, never indexed. */
 export const ZONES_PATH = "data/_zones.yaml";
-/** Zones et acteurs de l'architecture (TK-111, B513) : tolérants comme `data/_zones.yaml`, hors modèle, jamais indexés. */
+/** Zones and actors of the architecture (TK-111, B513): tolerant like `data/_zones.yaml`, outside the model, never indexed. */
 export const ARCH_ZONES_PATH = "architecture/_zones.yaml";
 export const ARCH_ACTORS_PATH = "architecture/actors.yaml";
 export const ZONE_ICON_DEFAULT = "folder_open";
@@ -24,7 +24,7 @@ function zoneOf(entry: unknown): ZoneStyle | undefined {
   return { nom, icone: typeof icone === "string" && ICON.test(icone) ? icone : ZONE_ICON_DEFAULT };
 }
 
-/** Relit `data/_zones.yaml`, tolérant : une entrée illisible est écartée ; seul un YAML illisible est refusé. */
+/** Reads `data/_zones.yaml` back, tolerantly: an unreadable entry is dropped; only unreadable YAML is refused. */
 export function parseZones(
   text: string,
 ): { ok: true; zones: ZoneStyle[] } | { ok: false; message: string } {

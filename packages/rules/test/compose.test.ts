@@ -16,8 +16,8 @@ import {
   WHY,
 } from "./compose-fixtures.ts";
 
-describe("composition par couches (table-driven)", () => {
-  it("sans couche : profils core + sélection, filtrés par rôle, triés par id", () => {
+describe("layered composition (table-driven)", () => {
+  it("without a layer: core profiles + selection, filtered by role, sorted by id", () => {
     const r = resolveOk();
     expect(ruleIds(r)).toEqual(["global.scope", "global.secrets", "node.esm", "node.tests"]);
     expect(r.profiles).toEqual(["core", "node"]);
@@ -29,7 +29,7 @@ describe("composition par couches (table-driven)", () => {
   });
 
   it.each([["organization"], ["group"], ["project"]] as const)(
-    "une couche %s ajoute une règle, tracée avec son niveau",
+    "a %s layer adds a rule, recorded with its level",
     (level) => {
       const r = resolveOk({ layers: [layer(level, { add: [newRule("x.added")] })] });
       expect(ruleOf(r, "x.added")).toMatchObject({ origin: level, locked: false });
@@ -37,7 +37,7 @@ describe("composition par couches (table-driven)", () => {
     },
   );
 
-  it("durcir (advisory -> blocking) est tracé 'hardened' avec auteur et justification", () => {
+  it("hardening (advisory -> blocking) is recorded as 'hardened' with author and justification", () => {
     const r = resolveOk({
       layers: [layer("project", { override: [override("node.esm", { severity: "blocking" })] })],
     });
@@ -51,8 +51,8 @@ describe("composition par couches (table-driven)", () => {
   });
 });
 
-describe("composition : assouplir et désactiver", () => {
-  it("assouplir une règle non verrouillée est possible et tracé avec l'expiration", () => {
+describe("composition: relax and disable", () => {
+  it("relaxing an unlocked rule is possible and recorded with the expiry", () => {
     const r = resolveOk({
       layers: [
         layer("project", {
@@ -71,7 +71,7 @@ describe("composition : assouplir et désactiver", () => {
     expect(r.conflicts).toEqual([]);
   });
 
-  it("désactiver une règle non verrouillée la retire et la liste dans `disabled`", () => {
+  it("disabling an unlocked rule removes it and lists it in `disabled`", () => {
     const r = resolveOk({
       layers: [layer("group", { override: [override("node.esm", { disabled: true })] })],
     });
@@ -81,7 +81,7 @@ describe("composition : assouplir et désactiver", () => {
     ]);
   });
 
-  it("durcir une règle verrouillée reste permis (le verrou n'empêche que d'affaiblir)", () => {
+  it("hardening a locked rule is still allowed (the lock only prevents weakening)", () => {
     const r = resolveOk({
       layers: [
         layer("organization", { lock: ["node.esm"] }),
@@ -93,8 +93,8 @@ describe("composition : assouplir et désactiver", () => {
   });
 });
 
-describe("composition : précédence et collisions", () => {
-  it("précédence org -> groupe -> projet : le niveau le plus bas gagne sur le non verrouillé", () => {
+describe("composition: precedence and collisions", () => {
+  it("precedence org -> group -> project: the lowest level wins on the unlocked rule", () => {
     const org = layer("organization", {
       override: [override("node.tests", { severity: "advisory" })],
     });
@@ -108,14 +108,14 @@ describe("composition : précédence et collisions", () => {
     ]);
   });
 
-  it("id d'ajout déjà pris par une règle non verrouillée sans `replaces` = erreur layer.collision", () => {
+  it("addition id already taken by an unlocked rule without `replaces` = layer.collision error", () => {
     const r = resolveEffectiveRules(
       input({ layers: [layer("project", { add: [newRule("node.esm")] })] }),
     );
     expect(r).toMatchObject({ ok: false, error: { code: "layer.collision" } });
   });
 
-  it("`replaces` sur une règle non verrouillée la remplace (tracé)", () => {
+  it("`replaces` on an unlocked rule replaces it (recorded)", () => {
     const r = resolveOk({
       layers: [layer("project", { add: [newRule("x.better-esm", { replaces: "node.esm" })] })],
     });
@@ -123,7 +123,7 @@ describe("composition : précédence et collisions", () => {
     expect(ruleIds(r)).not.toContain("node.esm");
   });
 
-  it("surcharge d'une règle inconnue : conflit unknown-rule, rien d'autre ne change", () => {
+  it("override of an unknown rule: unknown-rule conflict, nothing else changes", () => {
     const r = resolveOk({
       layers: [layer("project", { override: [override("nope.nothing", { disabled: true })] })],
     });
@@ -134,8 +134,8 @@ describe("composition : précédence et collisions", () => {
   });
 });
 
-describe("composition : surcharges expirées et inconnues", () => {
-  it("surcharge expirée : ignorée et signalée 'expired', règle inchangée", () => {
+describe("composition: expired and unknown overrides", () => {
+  it("expired override: ignored and reported 'expired', rule unchanged", () => {
     const r = resolveOk({
       layers: [
         layer("project", { override: [override("node.tests", { disabled: true, expires: PAST })] }),
@@ -147,7 +147,7 @@ describe("composition : surcharges expirées et inconnues", () => {
     ]);
   });
 
-  it("une surcharge qui expire le jour de `now` est encore valide (borne incluse)", () => {
+  it("an override that expires on the day of `now` is still valid (bound included)", () => {
     const r = resolveOk({
       layers: [
         layer("project", { override: [override("node.esm", { disabled: true, expires: NOW })] }),
@@ -156,7 +156,7 @@ describe("composition : surcharges expirées et inconnues", () => {
     expect(ruleIds(r)).not.toContain("node.esm");
   });
 
-  it("règle ajoutée dont le profil est inconnu du catalogue : conflit unknown-profile, non ajoutée", () => {
+  it("added rule whose profile is unknown to the catalog: unknown-profile conflict, not added", () => {
     const r = resolveOk({
       layers: [layer("project", { add: [newRule("x.odd", { profiles: ["ghost"] })] })],
     });
@@ -168,15 +168,15 @@ describe("composition : surcharges expirées et inconnues", () => {
 });
 
 describe("profils effectifs", () => {
-  it("`core` est toujours présent, même sans sélection", () => {
+  it("`core` is always present, even without a selection", () => {
     expect(resolveOk({ profiles: [] }).profiles).toEqual(["core"]);
     expect(ruleIds(resolveOk({ profiles: [] }))).toEqual(["global.scope", "global.secrets"]);
   });
-  it("un profil métier n'est jamais déduit : sans déclaration, ses règles sont absentes", () => {
+  it("a business profile is never inferred: without a declaration, its rules are absent", () => {
     const base = { role: "qa-reviewer", profiles: ["node"] } as const;
     expect(ruleIds(resolveOk(base))).not.toContain("sec.review");
   });
-  it("un profil déclaré par une couche active ses règles", () => {
+  it("a profile declared by a layer enables its rules", () => {
     const r = resolveOk({
       role: "qa-reviewer",
       layers: [layer("organization", { profiles: ["security"] })],
@@ -184,14 +184,14 @@ describe("profils effectifs", () => {
     expect(ruleIds(r)).toContain("sec.review");
     expect(r.profiles).toEqual(["core", "node", "security"]);
   });
-  it("profil déclaré inconnu : conflit unknown-profile, profil ignoré", () => {
+  it("unknown declared profile: unknown-profile conflict, profile ignored", () => {
     const r = resolveOk({ layers: [layer("group", { profiles: ["ghost"] })] });
     expect(r.profiles).toEqual(["core", "node"]);
     expect(r.conflicts).toEqual([
       { ruleId: "ghost", level: "group", attempted: "profile", reason: "unknown-profile" },
     ]);
   });
-  it("le paquet au plus long préfixe remplace la sélection racine", () => {
+  it("the package with the longest prefix replaces the root selection", () => {
     const packages = [
       { path: "packages", profiles: ["core"] },
       { path: "packages/api", profiles: ["core", "security"] },
@@ -201,7 +201,7 @@ describe("profils effectifs", () => {
     expect(resolveOk({ packages, path: "packages/apix/a.ts" }).profiles).toEqual(["core"]);
     expect(resolveOk({ packages, path: "apps/web" }).profiles).toEqual(["core", "node"]);
   });
-  it("profil inconnu dans la sélection racine ou un paquet : erreur resolve.unknown-profile", () => {
+  it("unknown profile in the root selection or a package: resolve.unknown-profile error", () => {
     for (const extra of [
       { profiles: ["ghost"] },
       { packages: [{ path: "packages/api", profiles: ["ghost"] }] },
@@ -214,13 +214,13 @@ describe("profils effectifs", () => {
   });
 });
 
-describe("résolution par rôle et par chemin", () => {
+describe("resolution by role and by path", () => {
   it.each([
     ["developer", ["global.scope", "global.secrets", "node.esm", "node.tests"]],
     ["qa-reviewer", ["global.secrets", "node.tests"]],
     ["doc-writer", ["docs.only"]],
     ["tech-lead", []],
-  ] as const)("rôle %s", (role, expected) => {
+  ] as const)("role %s", (role, expected) => {
     expect(ruleIds(resolveOk({ role }))).toEqual(expected);
   });
 
@@ -231,19 +231,19 @@ describe("résolution par rôle et par chemin", () => {
     ["packages/web/src/a.ts", false],
     ["packages/apix/a.ts", false],
     [".", false],
-  ])("règle ajoutée avec paths: chemin %s -> %s", (path, expected) => {
+  ])("rule added with paths: path %s -> %s", (path, expected) => {
     const r = resolveOk({ path, layers: [layer("project", { add: [scoped] })] });
     expect(ruleIds(r).includes("x.api-only")).toBe(expected);
   });
 
-  it("excludePaths d'une règle ajoutée l'écarte sur ces chemins", () => {
+  it("excludePaths of an added rule drops it on those paths", () => {
     const rule = newRule("x.no-tests", { excludePaths: ["**/*.test.ts"] });
     const l = [layer("project", { add: [rule] })];
     expect(ruleIds(resolveOk({ layers: l, path: "src/a.ts" }))).toContain("x.no-tests");
     expect(ruleIds(resolveOk({ layers: l, path: "src/a.test.ts" }))).not.toContain("x.no-tests");
   });
 
-  it("assouplir par excludePaths une règle non verrouillée est permis", () => {
+  it("relaxing an unlocked rule with excludePaths is allowed", () => {
     const l = [
       layer("project", { override: [override("node.esm", { excludePaths: ["legacy/**"] })] }),
     ];
@@ -251,7 +251,7 @@ describe("résolution par rôle et par chemin", () => {
     expect(ruleIds(resolveOk({ layers: l, path: "src/a.js" }))).toContain("node.esm");
   });
 
-  it("retirer un agent d'une règle non verrouillée est permis", () => {
+  it("removing an agent from an unlocked rule is allowed", () => {
     const l = [
       layer("project", { override: [override("node.tests", { agents: ["qa-reviewer"] })] }),
     ];
@@ -259,13 +259,13 @@ describe("résolution par rôle et par chemin", () => {
     expect(ruleIds(resolveOk({ layers: l, role: "qa-reviewer" }))).toContain("node.tests");
   });
 
-  it("normalise le chemin dans la résolution", () => {
+  it("normalizes the path in the resolution", () => {
     expect(resolveOk({ path: "./packages//api/" }).path).toBe("packages/api");
     expect(resolveOk({ path: "" }).path).toBe(".");
   });
 });
 
-describe("entrées invalides", () => {
+describe("invalid inputs", () => {
   it.each([
     ["role inconnu", { role: "ceo" }, "resolve.invalid-role"],
     ["chemin avec ..", { path: "a/../../etc" }, "resolve.invalid-path"],
@@ -281,11 +281,11 @@ describe("entrées invalides", () => {
     });
   });
 
-  it("deux couches du même niveau : layer.duplicate-level", () => {
+  it("two layers of the same level: layer.duplicate-level", () => {
     const r = resolveEffectiveRules(input({ layers: [layer("group"), layer("group")] }));
     expect(r).toMatchObject({ ok: false, error: { code: "layer.duplicate-level" } });
   });
-  it("une couche invalide (surcharge sans auteur) est refusée à la résolution", () => {
+  it("an invalid layer (override without an author) is refused at resolution", () => {
     const bad = layer("project", { override: [{ ruleId: "node.esm", disabled: true } as never] });
     expect(resolveEffectiveRules(input({ layers: [bad] }))).toMatchObject({
       ok: false,
@@ -294,7 +294,7 @@ describe("entrées invalides", () => {
   });
 });
 
-describe("déterminisme et immutabilité", () => {
+describe("determinism and immutability", () => {
   const layers = [
     layer("organization", { profiles: ["security"], lock: ["node.esm"] }),
     layer("group", { add: [newRule("x.group")] }),
@@ -302,7 +302,7 @@ describe("déterminisme et immutabilité", () => {
   ];
   const run = (over = {}): Resolution => resolveOk({ role: "qa-reviewer", layers, ...over });
 
-  it("toutes les permutations des couches donnent le même résultat", () => {
+  it("all permutations of the layers give the same result", () => {
     const [a, b, c] = layers;
     const perms = [
       [a, b, c],
@@ -312,17 +312,17 @@ describe("déterminisme et immutabilité", () => {
     ];
     for (const p of perms) expect(run({ layers: p })).toEqual(run());
   });
-  it("l'ordre des règles du catalogue n'influence pas la sortie (triée par id)", () => {
+  it("the order of the catalog's rules does not influence the output (sorted by id)", () => {
     const catalog = smallCatalog();
     const reversed = { ...catalog, rules: [...catalog.rules].reverse() };
     expect(run({ catalog: reversed })).toEqual(run());
     expect(ruleIds(run())).toEqual([...ruleIds(run())].sort());
   });
-  it("deux appels identiques donnent des résultats égaux et la sortie survit à JSON", () => {
+  it("two identical calls give equal results and the output survives JSON", () => {
     expect(run()).toEqual(run());
     expect(JSON.parse(JSON.stringify(run()))).toEqual(run());
   });
-  it("ne modifie pas ses entrées (gelées)", () => {
+  it("does not modify its (frozen) inputs", () => {
     const deepFreeze = <T>(o: T): T => {
       if (o && typeof o === "object") {
         for (const v of Object.values(o)) deepFreeze(v);

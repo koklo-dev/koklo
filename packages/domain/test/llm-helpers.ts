@@ -7,7 +7,7 @@ import {
   Untrusted,
 } from "../src/index.ts";
 
-/** Clé et prompt sentinelles : les tests de non-fuite les cherchent partout. */
+/** Sentinel key and prompt: the no-leak tests look for them everywhere. */
 export const SECRET_KEY = "sk-test-SENTINELLE-0123456789";
 export const PROMPT_TEXT = "Données sensibles PROMPT-SENTINELLE";
 export const NONCE = "k3Zq9TxW7mB2vLpD";
@@ -26,7 +26,7 @@ export const makePrompt = (text = PROMPT_TEXT) =>
     nonce: NONCE,
   });
 
-/** Requête valide ; chaque test en dérive une variante. */
+/** Valid request; each test derives a variant from it. */
 export const makeRequest = (overrides: Partial<LlmRequest> = {}): LlmRequest => ({
   model: "claude-test-1",
   credential: llmCredential(SECRET_KEY),

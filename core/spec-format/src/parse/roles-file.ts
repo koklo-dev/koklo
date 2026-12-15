@@ -15,7 +15,7 @@ function duplicatesOf(list: readonly { id: string }[], key: string, path: string
   return out;
 }
 
-/** Ids de rôle ou de permission répétés dans `domain/roles.yaml` (2e occurrence et suivantes). */
+/** Role or permission ids repeated in `domain/roles.yaml` (2nd occurrence and following). */
 export function duplicateIdIssues(path: string, file: RolesFile): Issue[] {
   return [
     ...duplicatesOf(file.roles, "roles", path),

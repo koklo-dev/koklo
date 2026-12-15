@@ -14,11 +14,11 @@ import {
   type LlmTrace,
 } from "../llm-request.ts";
 
-/** Approximation fixe : un token pour quatre caractères (déterministe, sans tokenizer). */
+/** Fixed approximation: one token per four characters (deterministic, without a tokenizer). */
 const CHARS_PER_TOKEN = 4;
 const tokensOf = (chars: number): number => Math.ceil(chars / CHARS_PER_TOKEN);
 
-/** Un appel enregistré : jamais la clé (`credential` est absent par construction). */
+/** A recorded call: never the key (`credential` is absent by construction). */
 export interface FakeLlmCall {
   readonly model: string;
   readonly prompt: FramedPrompt;
@@ -33,19 +33,19 @@ export type FakeLlmReply = {
   readonly stop?: LlmStopReason;
 };
 export type FakeLlmFailure = { readonly fail: LlmProviderError };
-/** `when` choisit l'étape (la première non consommée qui correspond) ; sans `when`, la suivante. */
+/** `when` picks the step (the first unconsumed one that matches); without `when`, the next one. */
 export type FakeLlmStep = (FakeLlmReply | FakeLlmFailure) & {
   readonly when?: (call: FakeLlmCall) => boolean;
 };
 
 export interface FakeLlmOptions {
-  /** Modèle servi renvoyé dans la réponse (défaut : le modèle demandé). */
+  /** Served model returned in the response (default: the requested model). */
   readonly servedModel?: string;
-  /** Clés que le faux refuse avec `LlmAuthError`. */
+  /** Keys the fake refuses with `LlmAuthError`. */
   readonly rejectedKeys?: readonly string[];
 }
 
-/** Le script est épuisé : l'appelant a fait plus d'appels que d'étapes (jamais de contenu). */
+/** The script is exhausted: the caller made more calls than there are steps (never any content). */
 export class FakeLlmScriptExhaustedError extends Error {
   constructor() {
     super("Le script du faux LLM est épuisé");
@@ -55,14 +55,14 @@ export class FakeLlmScriptExhaustedError extends Error {
 
 type FakeLlmOutcome = FakeLlmReply | (FakeLlmFailure & { readonly fresh?: true });
 
-/** Copie de l'erreur (même classe, mêmes propriétés propres) : une instance neuve par appel. */
+/** Copy of the error (same class, same own properties): a new instance per call. */
 const freshCopy = (error: LlmProviderError): LlmProviderError =>
   Object.defineProperties(
     Object.create(Object.getPrototypeOf(error)),
     Object.getOwnPropertyDescriptors(error),
   );
 
-/** Texte tronqué au budget de sortie : `[sortie, tronquée]` ; un JSON n'est jamais tronqué. */
+/** Text truncated to the output budget: `[sortie, tronquée]`; a JSON is never truncated. */
 const truncated = (reply: unknown, maxOutputTokens: number): [unknown, boolean] => {
   const limit = maxOutputTokens * CHARS_PER_TOKEN;
   return typeof reply === "string" && reply.length > limit
@@ -70,13 +70,13 @@ const truncated = (reply: unknown, maxOutputTokens: number): [unknown, boolean] 
     : [reply, false];
 };
 
-/** Taille d'un morceau de texte du flux simulé. */
+/** Size of a text chunk of the simulated stream. */
 const STREAM_CHUNK_CHARS = 16;
 
 const charsOf = (reply: unknown): number =>
   typeof reply === "string" ? reply.length : (JSON.stringify(reply) ?? "").length;
 
-/** Faux LLM scripté et déterministe : ni horloge, ni aléa, ni timer ; n'obéit jamais aux données. */
+/** Scripted, deterministic fake LLM: no clock, no randomness, no timer; never obeys the data. */
 export class FakeLlm implements LlmProvider {
   readonly id = "fake" as const;
 
@@ -85,7 +85,7 @@ export class FakeLlm implements LlmProvider {
   readonly #calls: FakeLlmCall[] = [];
   #always: FakeLlmOutcome | undefined;
 
-  /** `options` est copié et gelé, `rejectedKeys` aussi : une mutation ultérieure est sans effet. */
+  /** `options` is copied and frozen, `rejectedKeys` too: a later mutation has no effect. */
   constructor(options: FakeLlmOptions = {}) {
     this.options = Object.freeze({
       ...options,
@@ -95,21 +95,21 @@ export class FakeLlm implements LlmProvider {
     });
   }
 
-  /** Répond toujours la même sortie (texte ou JSON), sans épuisement. */
+  /** Always answers the same output (text or JSON), never exhausted. */
   static replying(output: unknown, options: FakeLlmOptions = {}): FakeLlm {
     const fake = new FakeLlm(options);
     fake.#always = { reply: structuredClone(output) };
     return fake;
   }
 
-  /** Échoue toujours avec cette erreur typée (`timingOut` = `failing(new LlmTimeoutError(...))`). */
+  /** Always fails with this typed error (`timingOut` = `failing(new LlmTimeoutError(...))`). */
   static failing(error: LlmProviderError, options: FakeLlmOptions = {}): FakeLlm {
     const fake = new FakeLlm(options);
     fake.#always = { fail: error, fresh: true };
     return fake;
   }
 
-  /** Étapes consommées une fois ; épuisé -> `FakeLlmScriptExhaustedError`. */
+  /** Steps consumed once; exhausted -> `FakeLlmScriptExhaustedError`. */
   script(steps: readonly FakeLlmStep[]): this {
     this.#steps.push(...steps);
     return this;
@@ -123,7 +123,7 @@ export class FakeLlm implements LlmProvider {
     return this.#answer(assertLlmRequest(request));
   }
 
-  /** Flux de texte : morceaux de 16 caractères puis `end` ; mêmes gardes que `complete`, JSON refusé. */
+  /** Text stream: 16-character chunks then `end`; same guards as `complete`, JSON refused. */
   async *stream(request: LlmRequest): AsyncGenerator<LlmStreamEvent> {
     const snapshot = assertLlmRequest(request, "stream");
     if (snapshot.output.kind !== "text") {
@@ -169,7 +169,7 @@ export class FakeLlm implements LlmProvider {
     return this.#respond(snapshot, outcome);
   }
 
-  /** Première étape non consommée dont `when` accepte l'appel, sinon la sortie permanente. */
+  /** First unconsumed step whose `when` accepts the call, otherwise the permanent output. */
   #next(call: FakeLlmCall): FakeLlmOutcome {
     const index = this.#steps.findIndex((step) => step.when?.(call) ?? true);
     if (index >= 0) {

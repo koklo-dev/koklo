@@ -4,7 +4,7 @@ import type { Issue, ParsedSpec } from "../types.ts";
 import type { SpecIndex } from "./index.ts";
 import type { Collect } from "./rule4-links.ts";
 
-/** Une référence d'un fichier technique : où elle est écrite et ce qu'elle désigne. */
+/** A reference of a technical file: where it is written and what it names. */
 interface Reference {
   readonly path: string;
   readonly entityId: string;
@@ -17,7 +17,7 @@ type Target = Readonly<{
   known: (index: SpecIndex) => { has(id: string): boolean };
   code: IssueCode;
   label: string;
-  /** Les exigences et les choix s'enregistrent dans un ordre libre (B721) : avertir sans bloquer. */
+  /** Requirements and choices are saved in any order (B721): warn without blocking. */
   warns?: true;
 }>;
 
@@ -96,7 +96,7 @@ const nfrReferences = (spec: ParsedSpec): Reference[] =>
     listed(referencesFrom(path, value.id), "/liens", value.liens),
   );
 
-/** Références du cahier technique qui ne désignent rien, avec la cible attendue d'après leur préfixe. */
+/** References of the technical specification that name nothing, with the target expected from their prefix. */
 function unknownReferences(spec: ParsedSpec, index: SpecIndex): [Reference, Target][] {
   const all = [...stackReferences(spec), ...operationReferences(spec), ...nfrReferences(spec)];
   return all.flatMap((reference) => {
@@ -109,7 +109,7 @@ function unknownReferences(spec: ParsedSpec, index: SpecIndex): [Reference, Targ
 
 const messageOf = ({ id }: Reference, { label }: Target): string => `${label} ${id} n'existe pas.`;
 
-/** Règle 4 appliquée au cahier technique (TK-115) : C-, ADR-, F- et R- inconnus sont des erreurs `TECH_UNKNOWN_*`. */
+/** Rule 4 applied to the technical specification (TK-115): unknown C-, ADR-, F- and R- are `TECH_UNKNOWN_*` errors. */
 export function checkTechnicalLinks(spec: ParsedSpec, index: SpecIndex, at: Collect): void {
   for (const [reference, target] of unknownReferences(spec, index)) {
     if (target.warns) continue;
@@ -118,7 +118,7 @@ export function checkTechnicalLinks(spec: ParsedSpec, index: SpecIndex, at: Coll
   }
 }
 
-/** Avertissements (règle 7) : une exigence ou un choix technique cité et pas encore enregistré. */
+/** Warnings (rule 7): a requirement or a technical choice cited and not saved yet. */
 export function checkTechnicalWarnings(spec: ParsedSpec, index: SpecIndex): Issue[] {
   return unknownReferences(spec, index)
     .filter(([, target]) => target.warns)

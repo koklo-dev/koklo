@@ -1,6 +1,6 @@
 /**
- * Charges de webhook GitHub réalistes et anonymisées (formes réelles, valeurs inventées), avec les
- * champs personnels (auteurs, e-mails, expéditeur) que la normalisation doit écarter.
+ * Realistic, anonymized GitHub webhook payloads (real shapes, made-up values), with the
+ * personal fields (authors, emails, sender) that normalization must drop.
  */
 export const PERSONAL = {
   authorEmail: "alice.durand.sentinel@example.invalid",

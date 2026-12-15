@@ -1,8 +1,8 @@
 import { type LlmProvider, type LlmRequest, type LlmResponse, unvalidated } from "../src/index.ts";
 
 /**
- * Faux minimal : sa compilation prouve la forme du port (propriété `id`, méthode `complete`).
- * Le vrai faux déterministe (`FakeLlm`) est livré par TK-50c.
+ * Minimal fake: its compilation proves the shape of the port (`id` property, `complete` method).
+ * The real deterministic fake (`FakeLlm`) is delivered by TK-50c.
  */
 export const minimalProvider: LlmProvider = {
   id: "fake",

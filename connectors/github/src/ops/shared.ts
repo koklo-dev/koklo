@@ -1,20 +1,20 @@
 import type { GitProvider, PullRequestRef, RepoRef } from "@koklo/domain";
 import type { GitHubOctokit } from "../client.ts";
 
-/** Paramètre d'une opération du port. */
+/** Parameter of a port operation. */
 export type Request<K extends keyof GitProvider> = Parameters<GitProvider[K]>[0];
 
 export const repoId = (repo: RepoRef): string => `${repo.owner.login}/${repo.name}`;
 export const pullId = (pull: PullRequestRef): string => `${repoId(pull.repo)}#${pull.number}`;
 
-/** Paramètres `owner`/`repo` d'un appel REST. */
+/** `owner`/`repo` parameters of a REST call. */
 export const target = (repo: RepoRef) => ({ owner: repo.owner.login, repo: repo.name });
 
 const FULL_SHA = /^[0-9a-f]{40}$/i;
 
 /**
- * Résout une branche, un tag ou un SHA en SHA de commit. `{+ref}` laisse passer les `/` des
- * noms de branche (`feat/x`).
+ * Resolves a branch, a tag or a SHA into a commit SHA. `{+ref}` lets the `/` of
+ * branch names through (`feat/x`).
  */
 export async function resolveCommitSha(
   octokit: GitHubOctokit,

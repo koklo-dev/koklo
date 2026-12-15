@@ -20,10 +20,10 @@ import type {
 } from "../src/index.ts";
 import { GitConflictError, UserTokenRequiredError } from "../src/index.ts";
 
-/** Instant fixe : le domaine ne lit jamais l'horloge. */
+/** Fixed instant: the domain never reads the clock. */
 export const FAKE_EXPIRES_AT = "2026-10-30T12:00:00.000Z";
 
-/** Tête courante de toute PR du faux. */
+/** Current head of every PR of the fake. */
 export const FAKE_HEAD_SHA = "sha-head";
 
 const repoOf = (owner: GitOwner, name: string): Repo => ({
@@ -35,8 +35,8 @@ const repoOf = (owner: GitOwner, name: string): Repo => ({
 });
 
 /**
- * Faux minimal : sa compilation prouve la forme du port (16 méthodes, types de
- * requête et de retour). Seul `createRepo` applique la règle de l'ADR 0009.
+ * Minimal fake: its compilation proves the shape of the port (16 methods, request and
+ * return types). Only `createRepo` applies the rule of ADR 0009.
  */
 export class FakeGitProvider implements GitProvider {
   private readonly mergeable: boolean;

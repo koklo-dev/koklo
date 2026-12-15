@@ -1,9 +1,9 @@
 import { TrustedInterpolationError } from "./llm-errors.ts";
 
-/** Jeton de module : seul `trusted` peut construire un `Trusted`. */
+/** Module token: only `trusted` can build a `Trusted`. */
 const TOKEN = Symbol("trusted");
 
-/** Consigne écrite par Koklo ; construite seulement par l'étiquette ``trusted`...` ``. */
+/** Instruction written by Koklo; built only by the ``trusted`...` `` tag. */
 export class Trusted {
   readonly #text: string;
 
@@ -22,7 +22,7 @@ export class Trusted {
 
 const build = Trusted as unknown as new (token: symbol, text: string) => Trusted;
 
-/** Forme exacte d'un appel d'étiquette : `strings` et `strings.raw` gelés, de même longueur. */
+/** Exact shape of a tag call: `strings` and `strings.raw` frozen, of the same length. */
 const isTemplateObject = (strings: unknown): boolean => {
   if (!Array.isArray(strings) || !Object.isFrozen(strings)) {
     return false;
@@ -37,7 +37,7 @@ const isTemplateObject = (strings: unknown): boolean => {
   );
 };
 
-/** Étiquette de gabarit sans interpolation : les valeurs sont typées `never`. */
+/** Template tag without interpolation: the values are typed `never`. */
 export const trusted = (strings: TemplateStringsArray, ...values: never[]): Trusted => {
   if (!isTemplateObject(strings)) {
     throw new TypeError("trusted s'utilise comme étiquette de gabarit");

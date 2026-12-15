@@ -2,7 +2,7 @@ import { stringify } from "yaml";
 import { type Flow, FlowSchema } from "../entities/index.ts";
 import { toPointer } from "../parse/zod-issues.ts";
 
-/** Erreur typée : `path` est le pointeur JSON de la valeur refusée. */
+/** Typed error: `path` is the JSON pointer of the refused value. */
 export class EmitFlowError extends Error {
   readonly path: string;
 
@@ -19,8 +19,8 @@ const step = (value: { libelle: string; ecran?: string | undefined }) => ({
 });
 
 /**
- * Parcours -> YAML canonique (`design/flows/P-<slug>.yaml`) : clés dans un ordre FIXE, objets neufs (aucune ancre).
- * Pure ; ne lève que `EmitFlowError`. `parseFlowFile(emit(f))` rend `f`, et l'émission est idempotente.
+ * Journey -> canonical YAML (`design/flows/P-<slug>.yaml`): keys in a FIXED order, new objects (no anchor).
+ * Pure; only throws `EmitFlowError`. `parseFlowFile(emit(f))` returns `f`, and emission is idempotent.
  */
 export function emitFlowYaml(flow: Flow): string {
   const checked = FlowSchema.safeParse(flow);

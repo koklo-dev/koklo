@@ -47,7 +47,7 @@ function fieldOf(field: TableV1["champs"][number]): FieldV2 {
   return joined === "" ? out : { ...out, contraintes: joined };
 }
 
-/** Zone d'une table : celle de la première fonctionnalité (par identifiant) qui la cite et en porte une. */
+/** Zone of a table: that of the first feature (by identifier) that cites it and carries one. */
 function zoneOf(tableId: string, features: readonly Parsed<Feature>[]): string | undefined {
   const sorted = [...features].sort((a, b) => compare(a.value.id, b.value.id));
   return sorted.find((f) => f.value.zone !== undefined && f.value.tables.includes(tableId))?.value
@@ -70,7 +70,7 @@ function unknown(path: string, message: string): Issue {
   return structIssue("STRUCT_MIGRATION_UNKNOWN_REFERENCE", path, message);
 }
 
-/** `data/relations.yaml` : chaque relation devient une relation de la table source, et son champ un `ref(T-cible)`. */
+/** `data/relations.yaml`: each relation becomes a relation of the source table, and its field a `ref(T-cible)`. */
 function applyRelations(
   drafts: Map<string, TableDraft>,
   relations: readonly Parsed<{ relations: Relation[] }>[],
@@ -97,7 +97,7 @@ function applyRelations(
   }
 }
 
-/** Tables `T-<slug>.yaml` -> `<slug>.yaml` au format v2 ; `data/relations.yaml` est supprimé. */
+/** Tables `T-<slug>.yaml` -> `<slug>.yaml` in v2 format; `data/relations.yaml` is deleted. */
 export function planTables(
   tables: readonly Parsed<TableV1>[],
   relations: readonly Parsed<{ relations: Relation[] }>[],

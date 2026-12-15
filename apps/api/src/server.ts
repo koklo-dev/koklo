@@ -52,7 +52,7 @@ export async function startApi(start: StartOptions = {}): Promise<void> {
   const hub = new EventHub(config.databaseUrl);
   await hub.start();
 
-  // Envoi d'e-mails réels : à brancher (SMTP ou fournisseur). En développement, ils s'affichent dans le terminal.
+  // Real email sending: to be wired (SMTP or provider). In development, emails are printed in the terminal.
   const mailer = config.appEnv === "development" ? consoleMailer() : disabledMailer;
   const devLinks = config.devSignIn ? createDevLinks() : undefined;
   const auth = createAuth(config, db, mailer, devLinks);
@@ -67,7 +67,7 @@ export async function startApi(start: StartOptions = {}): Promise<void> {
   const github = config.githubApp ? githubAccess(config.githubApp) : undefined;
   if (config.githubApp && !github) {
     console.warn(
-      "Application GitHub incomplète : GITHUB_APP_SLUG, GITHUB_APP_CLIENT_ID et GITHUB_APP_CLIENT_SECRET sont nécessaires pour l'installer depuis Koklo.",
+      "Incomplete GitHub App: GITHUB_APP_SLUG, GITHUB_APP_CLIENT_ID and GITHUB_APP_CLIENT_SECRET are needed to install it from Koklo.",
     );
   }
 
@@ -94,7 +94,7 @@ export async function startApi(start: StartOptions = {}): Promise<void> {
           { singletonKey: projectId, startAfter: options?.immediate ? 0 : SYNC_DEBOUNCE_SECONDS },
         );
         if (id !== null) return true;
-        // Une tâche attend déjà (regroupement en cours ou nouvel essai planifié) : on l'avance si c'est demandé.
+        // A job is already waiting (batching in progress or retry scheduled): move it forward if asked.
         if (options?.immediate) {
           await boss
             .update(SYNC_QUEUE, undefined, { singletonKey: projectId, startAfter: new Date() })
@@ -113,7 +113,7 @@ export async function startApi(start: StartOptions = {}): Promise<void> {
   );
 
   const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
-    console.log(`API Koklo sur http://localhost:${info.port}`);
+    console.log(`Koklo API on http://localhost:${info.port}`);
     if (devLinks) {
       console.log(
         `Development sign-in as a demo person: ${config.publicUrl}/api/dev/sign-in/awa (or moussa, karim, lea, marie)`,

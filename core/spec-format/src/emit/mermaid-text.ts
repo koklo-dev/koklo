@@ -1,10 +1,10 @@
-/** Caractères qui ont un sens pour Mermaid (délimiteurs, instructions, commentaires `%%`) : remplacés par leur entité `#<code>;`. */
+/** Characters that mean something to Mermaid (delimiters, statements, `%%` comments): replaced by their `#<code>;` entity. */
 const SPECIAL = /[#"&;<>|[\]{}()`%\\]/g;
 const BREAKS = /[\p{Cc}\u2028\u2029]+/gu;
 
 /**
- * Texte brut sûr pour un libellé Mermaid : sauts de ligne et contrôles ramenés à une espace, caractères spéciaux
- * remplacés par leur entité numérique. Le résultat tient sur une ligne, sans `;`, guillemet ni balise (hors entités).
+ * Safe plain text for a Mermaid label: line breaks and control characters brought down to a space, special characters
+ * replaced by their numeric entity. The result fits on one line, without `;`, quote or tag (apart from entities).
  */
 export const mermaidText = (value: string): string =>
   value
@@ -12,5 +12,5 @@ export const mermaidText = (value: string): string =>
     .replace(SPECIAL, (char) => `#${char.codePointAt(0)};`)
     .trim();
 
-/** Identifiant de nœud ou de participant : `C-api` -> `C_api` (le tiret n'est pas admis partout). */
+/** Node or participant identifier: `C-api` -> `C_api` (the hyphen is not allowed everywhere). */
 export const mermaidId = (id: string): string => id.replace(/[^A-Za-z0-9_]/g, "_");

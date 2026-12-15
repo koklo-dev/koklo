@@ -76,7 +76,7 @@ const ERRORS = {
   },
 } satisfies Record<LlmFailureTrigger, new () => Error>;
 
-/** Sujet de base : sa seule fonction est d'être corrigé ou rendu défectueux par chaque test. */
+/** Base subject: its only purpose is to be fixed or made faulty by each test. */
 interface Knobs {
   retries?: number;
   hangs?: "never-settles" | "generic-error" | "aborted";
@@ -160,8 +160,8 @@ const failureOf = async (name: string, factory: LlmConformanceFactory): Promise<
   );
 };
 
-describe("cas renforcés de la suite de conformité (TK-54a)", () => {
-  it("les cinq cas rejoignent la liste fermée, sans doublon", () => {
+describe("reinforced cases of the conformance suite (TK-54a)", () => {
+  it("the five cases join the closed list, without duplicates", () => {
     for (const name of LLM_CONFORMANCE_HARDENING_CASE_NAMES) {
       expect(LLM_CONFORMANCE_CASE_NAMES).toContain(name);
     }
@@ -169,61 +169,61 @@ describe("cas renforcés de la suite de conformité (TK-54a)", () => {
     expect(LLM_CONFORMANCE_CASE_NAMES.length).toBe(16);
   });
 
-  it.each(LLM_CONFORMANCE_HARDENING_CASE_NAMES)("%s : un bon sujet passe", async (name) => {
+  it.each(LLM_CONFORMANCE_HARDENING_CASE_NAMES)("%s: a good subject passes", async (name) => {
     expect(await failureOf(name, () => subjectWith())).toBeUndefined();
   });
 
   it.each(LLM_CONFORMANCE_HARDENING_CASE_NAMES)(
-    "%s : un sujet sans capacités facultatives passe sans les exercer",
+    "%s: a subject without optional capabilities passes without exercising them",
     async (name) => {
       expect(await failureOf(name, () => subjectWith({ withCapabilities: false }))).toBeUndefined();
     },
   );
 });
 
-describe("méta-tests : sujets défectueux détectés", () => {
-  it("annulation ignorée (l'appel ne se termine jamais) -> échec de conformité", async () => {
+describe("meta-tests: faulty subjects detected", () => {
+  it("cancellation ignored (the call never ends) -> conformance failure", async () => {
     const failure = await failureOf(ABORTED, () => subjectWith({ hangs: "never-settles" }));
     expect(failure).toBeInstanceOf(LlmConformanceFailure);
   });
 
-  it("annulation mappée sur une erreur générique -> échec de conformité", async () => {
+  it("cancellation mapped to a generic error -> conformance failure", async () => {
     const failure = await failureOf(ABORTED, () => subjectWith({ hangs: "generic-error" }));
     expect(failure).toBeInstanceOf(LlmConformanceFailure);
   });
 
-  it("annulation correcte -> passe, et exactement un appel a atteint le fournisseur", async () => {
+  it("correct cancellation -> passes, and exactly one call reached the provider", async () => {
     expect(await failureOf(ABORTED, () => subjectWith({ hangs: "aborted" }))).toBeUndefined();
   });
 
-  it("un adaptateur qui réessaie (deux appels par complete) -> échec de conformité", async () => {
+  it("an adapter that retries (two calls per complete) -> conformance failure", async () => {
     const failure = await failureOf(SINGLE_CALL, () => subjectWith({ retries: 1 }));
     expect(failure).toBeInstanceOf(LlmConformanceFailure);
   });
 
-  it("une clé dans `cause` -> échec de conformité", async () => {
+  it("a key in `cause` -> conformance failure", async () => {
     const failure = await failureOf(NO_CAUSE, () => subjectWith({ causeLeak: "cause" }));
     expect(failure).toBeInstanceOf(LlmConformanceFailure);
   });
 
-  it("une clé dans une propriété non énumérable imbriquée -> échec de conformité", async () => {
+  it("a key in a nested non-enumerable property -> conformance failure", async () => {
     const failure = await failureOf(NO_CAUSE, () => subjectWith({ causeLeak: "hidden" }));
     expect(failure).toBeInstanceOf(LlmConformanceFailure);
   });
 
-  it("une clé écrite dans le journal du sujet -> échec de conformité", async () => {
+  it("a key written in the subject's log -> conformance failure", async () => {
     const failure = await failureOf(NO_LOGS, () => subjectWith({ logs: [] }));
     expect(failure).toBeInstanceOf(LlmConformanceFailure);
   });
 
-  it("une sortie texte déjà validée -> échec de conformité", async () => {
+  it("an already validated text output -> conformance failure", async () => {
     const failure = await failureOf(TEXT_UNVALIDATED, () => subjectWith({ validatedText: true }));
     expect(failure).toBeInstanceOf(LlmConformanceFailure);
     expect(isValidated(validateLlmOutput(unvalidated("x"), (r) => r))).toBe(true);
   });
 });
 
-describe("garde de requête : le schéma JSON ne contient que du JSON", () => {
+describe("request guard: the JSON schema only contains JSON", () => {
   const schemaWith = (value: unknown) =>
     makeRequest({ output: { kind: "json", schema: { type: "object", default: value } } });
 
@@ -235,7 +235,7 @@ describe("garde de requête : le schéma JSON ne contient que du JSON", () => {
     ["NaN", () => Number.NaN],
     ["Infinity", () => Number.POSITIVE_INFINITY],
     ["undefined imbriqué dans un tableau", () => [undefined]],
-  ])("refuse %s dans le schéma (InvalidLlmRequestError « output »)", (_label, make) => {
+  ])('refuses %s in the schema (InvalidLlmRequestError "output")', (_label, make) => {
     expect(() => assertLlmRequest(schemaWith(make()))).toThrow(InvalidLlmRequestError);
     try {
       assertLlmRequest(schemaWith(make()));
@@ -244,14 +244,14 @@ describe("garde de requête : le schéma JSON ne contient que du JSON", () => {
     }
   });
 
-  it("accepte un schéma JSON ordinaire (objets, tableaux, chaînes, nombres, booléens, null)", () => {
+  it("accepts an ordinary JSON schema (objects, arrays, strings, numbers, booleans, null)", () => {
     const value = { a: [1, "x", true, null, { b: 2.5 }] };
     expect(() => assertLlmRequest(schemaWith(value))).not.toThrow();
   });
 });
 
-describe("FakeLlm : instances d'erreur et clés refusées", () => {
-  it("failing lève une NOUVELLE instance d'erreur à chaque appel", async () => {
+describe("FakeLlm: error instances and refused keys", () => {
+  it("failing throws a NEW error instance on each call", async () => {
     const fake = FakeLlm.failing(new LlmAuthError(OP));
     const first = await fake.complete(makeRequest()).catch((e: unknown) => e);
     const second = await fake.complete(makeRequest()).catch((e: unknown) => e);
@@ -260,7 +260,7 @@ describe("FakeLlm : instances d'erreur et clés refusées", () => {
     expect(first).not.toBe(second);
   });
 
-  it("rejectedKeys est gelé et copié : une mutation ultérieure n'a aucun effet", async () => {
+  it("rejectedKeys is frozen and copied: a later mutation has no effect", async () => {
     const keys = [SECRET_KEY];
     const fake = FakeLlm.replying("ok", { rejectedKeys: keys });
     expect(Object.isFrozen(fake.options.rejectedKeys)).toBe(true);

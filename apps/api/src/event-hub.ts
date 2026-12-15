@@ -14,8 +14,8 @@ type Listener = (event: RelayedEvent) => void;
 type PersonListener = (notice: NotificationNotice) => void;
 
 /**
- * Une seule connexion Postgres en écoute (`LISTEN koklo_events`) pour tout le serveur ; chaque flux SSE s'abonne aux
- * projets qu'il suit. Fonctionne tel quel avec plusieurs serveurs d'API : chacun écoute le même canal.
+ * A single listening Postgres connection (`LISTEN koklo_events`) for the whole server; each SSE stream subscribes to
+ * the projects it follows. Works as is with several API servers: each one listens to the same channel.
  */
 export class EventHub {
   readonly #listeners = new Map<string, Set<Listener>>();
@@ -49,7 +49,7 @@ export class EventHub {
       for (const listener of this.#listeners.get(event.projectId) ?? []) listener(event);
     });
     client.on("error", () => {
-      // Connexion perdue : on la rouvre ; les navigateurs rejouent ce qu'ils ont manqué par `Last-Event-ID`.
+      // Connection lost: reopen it; browsers replay what they missed through `Last-Event-ID`.
       this.#client = undefined;
       setTimeout(() => void this.start().catch(() => undefined), 1_000);
     });

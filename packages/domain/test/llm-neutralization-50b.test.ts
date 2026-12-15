@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { framePrompt, trusted, Untrusted } from "../src/index.ts";
 import { NONCE } from "./llm-helpers.ts";
 
-/** TK-50b : neutralisation étendue (revue 50a, point 4) vers U+FFFD. */
+/** TK-50b: extended neutralization (review 50a, item 4) to U+FFFD. */
 const userOf = (content: string) =>
   framePrompt({
     instructions: trusted`Résume.`,
@@ -25,14 +25,14 @@ const EXTRA: readonly (readonly [string, number])[] = [
   ["U+E007F tag annulation", 0xe007f],
 ];
 
-describe("framePrompt : neutralisation étendue", () => {
-  it.each(EXTRA)("remplace %s par U+FFFD", (_label, code) => {
+describe("framePrompt: extended neutralization", () => {
+  it.each(EXTRA)("replaces %s with U+FFFD", (_label, code) => {
     const user = userOf(`a${String.fromCodePoint(code)}b`);
     expect(user).toContain("a�b");
     expect(user).not.toContain(String.fromCodePoint(code));
   });
 
-  it("garde les caractères voisins des plages (U+2027, U+202F, U+2065, U+E0080, U+00AE)", () => {
+  it("keeps the characters next to the ranges (U+2027, U+202F, U+2065, U+E0080, U+00AE)", () => {
     for (const code of [0x2027, 0x202f, 0x2065, 0xe0080, 0x00ae]) {
       expect(userOf(`a${String.fromCodePoint(code)}b`)).toContain(
         `a${String.fromCodePoint(code)}b`,
@@ -40,7 +40,7 @@ describe("framePrompt : neutralisation étendue", () => {
     }
   });
 
-  it("garde \\n et \\t, neutralise \\r", () => {
+  it("keeps \\n and \\t, neutralizes \\r", () => {
     expect(userOf("a\n\tb")).toContain("a\n\tb");
     expect(userOf("a\rb")).toContain("a�b");
   });

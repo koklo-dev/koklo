@@ -13,7 +13,7 @@ const HEADING = /^###\s+(.*?)\s*$/;
 const CRITERION_HEADING = /^(AC-\d+)\s+[—–-]\s+(.+)$/;
 const STEP = /^[-*]\s+\*\*(.+?)\*\*\s+(.+?)\s*$/;
 
-/** Corps d'une section `## <titre>` : lignes jusqu'au prochain `## `. */
+/** Body of a `## <title>` section: lines up to the next `## `. */
 export function sectionLines(lines: readonly string[], title: RegExp): string[] | undefined {
   const start = lines.findIndex((line) => /^##\s/.test(line) && title.test(line.slice(2).trim()));
   if (start < 0) return undefined;
@@ -37,7 +37,7 @@ function parseStep(line: string, index: number, errors: SectionResult<unknown>["
 
 type Errors = SectionResult<unknown>["errors"];
 
-/** Ouvre un critère depuis un titre `### ...` ; signale un titre sans AC-n ou un doublon. */
+/** Opens a criterion from a `### ...` title; reports a title without AC-n or a duplicate. */
 function openCriterion(title: string, criteria: Criterion[], seen: Set<string>, errors: Errors) {
   const match = CRITERION_HEADING.exec(title);
   const id = match?.[1] ?? "";
@@ -51,7 +51,7 @@ function openCriterion(title: string, criteria: Criterion[], seen: Set<string>, 
   criteria.push({ id, titre: match?.[2] ?? "", etapes: [] });
 }
 
-/** Critères `### AC-n — titre` suivis de puces d'étapes. */
+/** Criteria `### AC-n — title` followed by step bullets. */
 export function parseCriteria(lines: readonly string[]): SectionResult<Criterion[]> {
   const errors: Errors = [];
   const criteria: Criterion[] = [];

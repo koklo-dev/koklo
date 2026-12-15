@@ -12,8 +12,8 @@ const fieldOf = (override: Record<string, unknown>) => {
   return "ok";
 };
 
-describe("E1 validation de createTicket", () => {
-  it("crée un ticket complet avec valeurs par défaut explicites", () => {
+describe("E1 validation of createTicket", () => {
+  it("creates a full ticket with explicit default values", () => {
     const ticket = makeTicket();
     expect(ticket).toEqual({
       key: "TK-1",
@@ -37,7 +37,7 @@ describe("E1 validation de createTicket", () => {
     });
   });
 
-  it("conserve les champs optionnels fournis", () => {
+  it("keeps the optional fields provided", () => {
     const ticket = makeTicket({
       description: "d",
       sprint: "sprint-006",
@@ -60,7 +60,7 @@ describe("E1 validation de createTicket", () => {
     });
   });
 
-  it("types et priorités : listes fermées", () => {
+  it("types and priorities: closed lists", () => {
     expect([...TICKET_TYPES]).toEqual(["feature", "bug", "task", "chore"]);
     expect([...TICKET_PRIORITIES]).toEqual(["low", "medium", "high", "critical"]);
     for (const type of TICKET_TYPES) expect(makeTicket({ type }).type).toBe(type);
@@ -70,7 +70,7 @@ describe("E1 validation de createTicket", () => {
 });
 
 describe("E1 champs invalides", () => {
-  it("nomme le champ invalide", () => {
+  it("names the invalid field", () => {
     expect(fieldOf({ title: "" })).toBe("title");
     expect(fieldOf({ title: "   " })).toBe("title");
     expect(fieldOf({ title: 3 })).toBe("title");
@@ -90,7 +90,7 @@ describe("E1 champs invalides", () => {
     expect(fieldOf({ estimateHours: 0 })).toBe("ok");
   });
 
-  it("S3 la sensibilité est obligatoire, sans défaut silencieux ni déduction du pkg", () => {
+  it("S3 the sensitivity is mandatory, without a silent default or inference from pkg", () => {
     const { sensitivity: _omit, ...withoutSensitivity } = baseInput;
     expect(() => createTicket(withoutSensitivity as never)).toThrow(
       expect.objectContaining({ field: "sensitivity" }),
@@ -100,8 +100,8 @@ describe("E1 champs invalides", () => {
   });
 });
 
-describe("E2 statut initial", () => {
-  it("vaut backlog par défaut, todo autorisé, le reste refusé", () => {
+describe("E2 initial status", () => {
+  it("defaults to backlog, todo allowed, the rest refused", () => {
     expect(makeTicket().status).toBe("backlog");
     expect(makeTicket({ status: "todo" }).status).toBe("todo");
     for (const status of ["in_progress", "in_review", "blocked", "done", "cancelled", "review"]) {
@@ -110,8 +110,8 @@ describe("E2 statut initial", () => {
   });
 });
 
-describe("E3 immutabilité", () => {
-  it("gèle le ticket et ses tableaux, sans aliaser l'entrée", () => {
+describe("E3 immutability", () => {
+  it("freezes the ticket and its arrays, without aliasing the input", () => {
     const labels = ["safe"];
     const linked = ["F-1"];
     const ticket = makeTicket({ labels, linkedFeatures: linked });

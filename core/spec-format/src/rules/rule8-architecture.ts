@@ -5,7 +5,7 @@ import { checkLinks, type Emit, emitterFor } from "./rule4-links.ts";
 
 type Links = Parameters<typeof checkLinks>[0];
 
-/** Liens F-, R-, ADR- partagés par les composants, les flux et les décisions. */
+/** F-, R-, ADR- links shared by components, flows and decisions. */
 const decisionLinks = (
   items: readonly string[],
   base: string,
@@ -90,7 +90,7 @@ function checkFlow(flow: ArchFlow, index: SpecIndex, emit: Emit): void {
   );
 }
 
-/** Cible d'un lien de décision d'après son préfixe : F-, T-, C-, R- ou P-. */
+/** Target of a decision link from its prefix: F-, T-, C-, R- or P-. */
 function adrTarget(id: string, index: SpecIndex): Pick<Links[number], "known" | "code" | "label"> {
   if (id.startsWith("T-"))
     return { known: index.tables, code: "ARCH_UNKNOWN_TABLE", label: "La table" };
@@ -118,9 +118,9 @@ function checkAdr(adr: Adr, index: SpecIndex, emit: Emit): void {
 }
 
 /**
- * Règle 4 appliquée à l'architecture (TK-111) : les références d'un composant, d'un flux technique et d'une décision pointent vers une table, une
- * fonctionnalité, un composant, une règle, une décision ou un parcours existants. Erreurs `ARCH_UNKNOWN_*`, vérifiées à
- * l'enregistrement. Les avertissements d'architecture (jamais bloquants) sont dans `architectureChecks`.
+ * Rule 4 applied to architecture (TK-111): the references of a component, a technical flow and a decision point to an existing table,
+ * feature, component, rule, decision or journey. `ARCH_UNKNOWN_*` errors, checked on
+ * saving. The architecture warnings (never blocking) are in `architectureChecks`.
  */
 export function checkRule8(spec: ParsedSpec, index: SpecIndex): Issue[] {
   const out: Issue[] = [];

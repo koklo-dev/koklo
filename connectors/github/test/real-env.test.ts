@@ -21,8 +21,8 @@ const full = (): Record<string, string> => ({
   KOKLO_GH_USER_TOKEN_EXPIRES_AT: "2099-01-01T00:00:00.000Z",
 });
 
-describe("CA10 garde du script test:real", () => {
-  it("missingRealEnv liste toutes les variables absentes", () => {
+describe("CA10 guard of the test:real script", () => {
+  it("missingRealEnv lists all the missing variables", () => {
     expect(missingRealEnv({})).toEqual(
       expect.arrayContaining(REAL_ENV_VARIABLES.filter((v) => v !== "KOKLO_GH_PRIVATE_KEY")),
     );
@@ -30,19 +30,19 @@ describe("CA10 garde du script test:real", () => {
     expect(missingRealEnv(full())).toEqual([]);
   });
 
-  it("une variable vide ou faite d'espaces compte comme manquante", () => {
+  it("an empty variable or one made of spaces counts as missing", () => {
     expect(missingRealEnv({ ...full(), KOKLO_GH_USER_TOKEN: "  " })).toEqual([
       "KOKLO_GH_USER_TOKEN",
     ]);
   });
 
-  it("la clé privée peut venir d'un chemin (KOKLO_GH_PRIVATE_KEY_PATH)", () => {
+  it("the private key can come from a path (KOKLO_GH_PRIVATE_KEY_PATH)", () => {
     const { KOKLO_GH_PRIVATE_KEY: _drop, ...rest } = full();
     expect(missingRealEnv(rest).some((v) => v.includes("KOKLO_GH_PRIVATE_KEY"))).toBe(true);
     expect(missingRealEnv({ ...rest, KOKLO_GH_PRIVATE_KEY_PATH: "/tmp/key.pem" })).toEqual([]);
   });
 
-  it("pnpm test:real sans variables : code de sortie non nul et liste des variables manquantes", () => {
+  it("pnpm test:real without variables: non-zero exit code and list of the missing variables", () => {
     const env = Object.fromEntries(
       Object.entries(process.env).filter(([k]) => !k.startsWith("KOKLO_GH_")),
     );
@@ -55,7 +55,7 @@ describe("CA10 garde du script test:real", () => {
     expect(`${run.stdout}${run.stderr}`).not.toMatch(/skipped|passed/i);
   });
 
-  it("une seule variable manquante suffit à échouer et seule celle-là est citée", () => {
+  it("a single missing variable is enough to fail and only that one is named", () => {
     const { KOKLO_GH_ORG_LOGIN: _drop, ...rest } = full();
     const run = spawnSync("node", ["scripts/run-real.ts"], {
       cwd: pkgDir,
@@ -68,11 +68,11 @@ describe("CA10 garde du script test:real", () => {
   });
 });
 
-describe("CA10 les tests réels ne sont jamais collectés par la CI", () => {
+describe("CA10 the real tests are never collected by CI", () => {
   const include = (config: unknown): string[] =>
     (config as { test?: { include?: string[] } }).test?.include ?? [];
 
-  it("vitest.config.ts (CI) ne collecte que des *.test.ts", () => {
+  it("vitest.config.ts (CI) only collects *.test.ts", () => {
     const patterns = include(ciConfig);
     expect(patterns.length).toBeGreaterThan(0);
     for (const pattern of patterns) {
@@ -81,17 +81,17 @@ describe("CA10 les tests réels ne sont jamais collectés par la CI", () => {
     }
   });
 
-  it("vitest.real.config.ts ne collecte que test/real/**/*.real.ts", () => {
+  it("vitest.real.config.ts only collects test/real/**/*.real.ts", () => {
     expect(include(realConfig)).toEqual(["test/real/**/*.real.ts"]);
   });
 
-  it("aucun fichier *.real.ts n'est nommé *.test.ts et tous vivent dans test/real", () => {
+  it("no *.real.ts file is named *.test.ts and all of them live in test/real", () => {
     const real = readdirSync(resolve(pkgDir, "test/real"));
     expect(real).toContain("github.real.ts");
     for (const file of real) expect(file).not.toMatch(/\.test\.ts$/);
   });
 
-  it("le script test:real utilise la config réelle et le script test ne l'appelle pas", () => {
+  it("the test:real script uses the real config and the test script does not call it", () => {
     const pkg = JSON.parse(readFileSync(resolve(pkgDir, "package.json"), "utf8")) as {
       scripts: Record<string, string>;
     };
@@ -102,7 +102,7 @@ describe("CA10 les tests réels ne sont jamais collectés par la CI", () => {
     expect(runner).toContain("missingRealEnv");
   });
 
-  it("turbo : la tâche test:real est sans cache et hors de la tâche test", () => {
+  it("turbo: the test:real task has no cache and is outside the test task", () => {
     const turbo = JSON.parse(readFileSync(resolve(pkgDir, "turbo.json"), "utf8")) as {
       tasks: Record<string, { cache?: boolean; passThroughEnv?: string[] }>;
     };

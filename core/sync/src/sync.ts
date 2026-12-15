@@ -35,9 +35,9 @@ export type SyncOutcome =
   | { readonly kind: "retry"; readonly delayMs: number; readonly error: string }
   | { readonly kind: "blocked"; readonly error: string };
 
-/** Délais entre deux essais après une panne passagère : de 5 s à 5 minutes. */
+/** Delays between two attempts after a transient failure: from 5 s to 5 minutes. */
 export const RETRY_DELAYS_MS = [5_000, 15_000, 60_000, 180_000, 300_000] as const;
-/** Au-delà, un groupe est coupé : le reste part au commit suivant. */
+/** Beyond this, a group is cut: the rest goes in the next commit. */
 export const MAX_CHANGES_PER_COMMIT = 2_000;
 const MAX_HEAD_MOVES = 3;
 
@@ -54,9 +54,9 @@ function specRelative(project: Project, path: string): string | undefined {
 }
 
 /**
- * Synchronise un projet avec sa branche : importe ce qui a été poussé hors de Koklo, puis écrit UN commit avec toutes
- * les modifications en attente. Une seule exécution à la fois par projet (clé unique de la file). Rien n'est jamais
- * défait dans la base : en cas de panne, les modifications restent visibles et en attente.
+ * Synchronizes a project with its branch: imports what was pushed outside Koklo, then writes ONE commit with all
+ * the pending changes. A single run at a time per project (unique queue key). Nothing is ever
+ * undone in the database: on failure, the changes stay visible and pending.
  */
 export async function syncProject(deps: SyncDeps, projectId: string): Promise<SyncOutcome> {
   const { db } = deps;
@@ -169,7 +169,7 @@ async function failTransient(
   return { kind: "retry", delayMs, error: message };
 }
 
-/** Plus rien à écrire : l'état redevient « à jour » (ou reste « en attente » si un conflit bloque des modifications). */
+/** Nothing left to write: the state is "up to date" again (or stays "pending" if a conflict blocks changes). */
 async function settle(deps: SyncDeps, projectId: string): Promise<void> {
   await deps.db
     .update(projectSync)
@@ -187,8 +187,8 @@ type PlannedFile = {
 };
 
 /**
- * Lit, dans un même instantané, les modifications en attente et l'état actuel des éléments touchés : le commit porte
- * l'état présent de chaque élément, et toutes les modifications jusqu'à la dernière lue passent `committed` ensemble.
+ * Reads, in one snapshot, the pending changes and the current state of the touched items: the commit carries
+ * the present state of each item, and all the changes up to the last one read become `committed` together.
  */
 async function planCommit(deps: SyncDeps, project: Project) {
   return deps.db.transaction(
@@ -299,7 +299,7 @@ async function finalizeCommit(
   });
 }
 
-/** La tête n'est pas celle que la base connaît : soit notre propre commit pas encore noté, soit un push étranger. */
+/** The head is not the one the database knows: either our own commit not recorded yet, or a foreign push. */
 async function reconcileHead(
   deps: SyncDeps,
   project: Project,
@@ -326,8 +326,8 @@ type Incoming = {
 };
 
 /**
- * Import d'un push fait hors de Koklo : seuls les fichiers dont le blob diffère de celui que la base connaît sont lus.
- * Chaque élément est ensuite fusionné à trois voies avec ce que l'équipe a modifié et pas encore commité.
+ * Import of a push made outside Koklo: only the files whose blob differs from the one the database knows are read.
+ * Each item is then merged three ways with what the team changed and has not committed yet.
  */
 async function importHead(deps: SyncDeps, project: Project, headSha: string): Promise<void> {
   const listing = await deps.git.listFiles(headSha);
@@ -486,7 +486,7 @@ async function applyIncoming(
     return;
   }
 
-  // Conflit : la valeur de l'équipe reste affichée, ses modifications attendent une décision.
+  // Conflict: the team's value stays displayed, its changes wait for a decision.
   await tx
     .update(specEntities)
     .set({ committedBlobSha: item.sha, committedData: theirs })

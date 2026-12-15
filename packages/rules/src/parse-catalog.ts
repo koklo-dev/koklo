@@ -2,7 +2,7 @@ import { checkRawDocument, checkSemantics } from "./catalog-checks.ts";
 import type { CatalogError, CatalogResult } from "./catalog-error.ts";
 import { catalogSchema } from "./catalog-schema.ts";
 
-/** Taille maximale acceptée (octets UTF-8) : 1 Mio. */
+/** Maximum accepted size (UTF-8 bytes): 1 MiB. */
 export const MAX_CATALOG_BYTES = 1_048_576;
 
 const failure = (error: CatalogError): CatalogResult => ({ ok: false, error });
@@ -15,7 +15,7 @@ const decode = (json: string): { doc: unknown } | { error: CatalogError } => {
   }
 };
 
-/** Analyse un catalogue JSON (snake_case) ; ne lève jamais. Ordre : taille, JSON, schéma, sémantique. */
+/** Parses a JSON catalog (snake_case); never throws. Order: size, JSON, schema, semantics. */
 export const parseCatalog = (json: string): CatalogResult => {
   if (new TextEncoder().encode(json).byteLength > MAX_CATALOG_BYTES) {
     return failure({ code: "catalog.too-large", message: "catalog exceeds 1 MiB" });

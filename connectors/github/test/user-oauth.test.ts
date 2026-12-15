@@ -16,7 +16,7 @@ import {
   userAuth,
 } from "./support/mock-github.ts";
 
-/** TK-48a1 AC-48-01 : forme des requêtes et des erreurs de l'adaptateur (transport simulé). */
+/** TK-48a1 AC-48-01: shape of the adapter's requests and errors (simulated transport). */
 const TOKEN_URL = "POST /login/oauth/access_token";
 const INSTALLATIONS = "GET /user/installations";
 const APP = "GET /app";
@@ -33,8 +33,8 @@ const exchange = (provider: ReturnType<typeof providerOn>, code = CODE) =>
   provider.exchangeUserCode({ code, redirectUri: REDIRECT });
 const asBody = (value: unknown) => value as Record<string, unknown>;
 
-describe("exchangeUserCode : requête", () => {
-  it("POST /login/oauth/access_token avec client_id, client_secret, code et redirect_uri", async () => {
+describe("exchangeUserCode: request", () => {
+  it("POST /login/oauth/access_token with client_id, client_secret, code and redirect_uri", async () => {
     const mock = createMockGitHub({ [TOKEN_URL]: { body: granted } });
     await exchange(providerOn(mock));
     expect(mock.count(TOKEN_URL)).toBe(1);
@@ -48,13 +48,13 @@ describe("exchangeUserCode : requête", () => {
     expect(request?.headers.accept).toContain("application/json");
   });
 
-  it("n'envoie ni le code ni le secret dans l'URL", async () => {
+  it("sends neither the code nor the secret in the URL", async () => {
     const mock = createMockGitHub({ [TOKEN_URL]: { body: granted } });
     await exchange(providerOn(mock));
     expect(mock.requests[0]?.query.toString()).toBe("");
   });
 
-  it("sans identifiants client : refus typé sans aucun appel réseau", async () => {
+  it("without client credentials: typed refusal without any network call", async () => {
     const mock = createMockGitHub({ [TOKEN_URL]: { body: granted } });
     const provider = providerOn(mock, { clientId: undefined, clientSecret: undefined });
     const error = await caught(exchange(provider));
@@ -65,8 +65,8 @@ describe("exchangeUserCode : requête", () => {
   });
 });
 
-describe("exchangeUserCode : réponse", () => {
-  it("convertit les durées relatives en instants ISO UTC depuis l'horloge injectée", async () => {
+describe("exchangeUserCode: response", () => {
+  it("converts relative durations into ISO UTC instants from the injected clock", async () => {
     const mock = createMockGitHub({ [TOKEN_URL]: { body: granted } });
     const credentials = await exchange(providerOn(mock));
     const at = (seconds: number) => new Date(Date.parse(NOW) + seconds * 1000).toISOString();
@@ -78,7 +78,7 @@ describe("exchangeUserCode : réponse", () => {
     });
   });
 
-  it("jeton sans expiration ni rafraîchissement : champs omis, pas undefined", async () => {
+  it("token without expiry or refresh: fields omitted, not undefined", async () => {
     const mock = createMockGitHub({ [TOKEN_URL]: { body: { access_token: "ghu_forever" } } });
     const credentials = await exchange(providerOn(mock)).catch((error: unknown) => error);
     expect(credentials).toMatchObject({ token: "ghu_forever" });
@@ -99,7 +99,7 @@ describe("exchangeUserCode : réponse", () => {
   it.each([
     ["incorrect_client_credentials", { error: "incorrect_client_credentials" }],
     ["réponse sans jeton ni erreur", {}],
-  ])("%s : GitProviderError générique, pas un code invalide", async (_label, body) => {
+  ])("%s: generic GitProviderError, not an invalid code", async (_label, body) => {
     const mock = createMockGitHub({ [TOKEN_URL]: { body } });
     const error = await caught(exchange(providerOn(mock)));
     expect(error).toBeInstanceOf(GitProviderError);
@@ -107,7 +107,7 @@ describe("exchangeUserCode : réponse", () => {
     expect(error).toMatchObject({ operation: "exchangeUserCode" });
   });
 
-  it("5xx : GitProviderUnavailableError, jamais rejoué (l'échange n'est pas idempotent)", async () => {
+  it("5xx: GitProviderUnavailableError, never replayed (the exchange is not idempotent)", async () => {
     const mock = createMockGitHub({ [TOKEN_URL]: { status: 502, body: {} } });
     const provider = providerOn(mock, { retries: 3 });
     const error = await caught(exchange(provider));
@@ -116,7 +116,7 @@ describe("exchangeUserCode : réponse", () => {
   });
 });
 
-describe("exchangeUserCode : aucun secret dans les erreurs ni le journal", () => {
+describe("exchangeUserCode: no secret in the errors or the log", () => {
   const failures: ReadonlyArray<readonly [string, Parameters<typeof createMockGitHub>[0]]> = [
     ["code refusé", { [TOKEN_URL]: { body: { error: "bad_verification_code" } } }],
     ["5xx", { [TOKEN_URL]: { status: 500, body: { message: `${CODE} ${SENTINEL}-secret` } } }],
@@ -126,7 +126,7 @@ describe("exchangeUserCode : aucun secret dans les erreurs ni le journal", () =>
     ],
   ];
 
-  it.each(failures)("%s : ni le code ni le secret client", async (_label, routes) => {
+  it.each(failures)("%s: neither the code nor the client secret", async (_label, routes) => {
     const entries: unknown[] = [];
     const provider = providerOn(createMockGitHub(routes), {
       clientSecret: `${SENTINEL}-secret`,
@@ -158,14 +158,14 @@ describe("listUserInstallations", () => {
       : ({} as Record<string, string>),
   });
 
-  it("GET /user/installations avec le jeton utilisateur, 100 par page", async () => {
+  it("GET /user/installations with the user token, 100 per page", async () => {
     const mock = createMockGitHub({ [INSTALLATIONS]: page([]) });
     await providerOn(mock).listUserInstallations({ auth: userAuth("uat-liste") });
     expect(mock.requests[0]?.headers.authorization).toContain("uat-liste");
     expect(mock.requests[0]?.query.get("per_page")).toBe("100");
   });
 
-  it("traduit id -> externalId (chaîne) et account.type -> ownerKind, sur toutes les pages", async () => {
+  it("translates id -> externalId (string) and account.type -> ownerKind, on every page", async () => {
     const mock = createMockGitHub({
       [INSTALLATIONS]: (request) =>
         Number(request.query.get("page") ?? "1") === 1
@@ -187,7 +187,7 @@ describe("listUserInstallations", () => {
     expect(mock.count(INSTALLATIONS)).toBe(2);
   });
 
-  it("ignore une installation sans compte lisible (jamais d'owner inventé)", async () => {
+  it("ignores an installation without a readable account (never an invented owner)", async () => {
     const mock = createMockGitHub({
       [INSTALLATIONS]: page([
         { id: 21, account: null },
@@ -199,12 +199,12 @@ describe("listUserInstallations", () => {
     expect(listed.map((i) => i.externalId)).toEqual(["22"]);
   });
 
-  it("aucune installation : tableau vide", async () => {
+  it("no installation: empty array", async () => {
     const mock = createMockGitHub({ [INSTALLATIONS]: page([]) });
     expect(await providerOn(mock).listUserInstallations({ auth: userAuth() })).toEqual([]);
   });
 
-  it("401 : GitAuthExpiredError de kind user", async () => {
+  it("401: GitAuthExpiredError of kind user", async () => {
     const mock = createMockGitHub({
       [INSTALLATIONS]: { status: 401, body: { message: "Bad credentials" } },
     });
@@ -213,7 +213,7 @@ describe("listUserInstallations", () => {
     expect(error).toMatchObject({ kind: "user", operation: "listUserInstallations" });
   });
 
-  it("jeton d'installation : refus avant tout appel réseau", async () => {
+  it("installation token: refused before any network call", async () => {
     const mock = createMockGitHub({ [INSTALLATIONS]: page([]) });
     const error = await caught(
       providerOn(mock).listUserInstallations({ auth: installationAuth() }),
@@ -223,7 +223,7 @@ describe("listUserInstallations", () => {
     expect(mock.requests).toHaveLength(0);
   });
 
-  it("le jeton utilisateur n'apparaît ni dans l'erreur ni dans le journal", async () => {
+  it("the user token appears neither in the error nor in the log", async () => {
     const entries: unknown[] = [];
     const mock = createMockGitHub({ [INSTALLATIONS]: { status: 500, body: {} } });
     const provider = providerOn(mock, { logger: (entry) => entries.push(entry) });
@@ -241,20 +241,20 @@ describe("listUserInstallations", () => {
 });
 
 describe("appSlug", () => {
-  it("GET /app authentifié en JWT d'App (bearer à trois segments)", async () => {
+  it("GET /app authenticated with an App JWT (three-segment bearer)", async () => {
     const mock = createMockGitHub({ [APP]: { body: { slug: "koklo-staging" } } });
     expect(await providerOn(mock).appSlug()).toBe("koklo-staging");
     expect(mock.requests[0]?.headers.authorization).toMatch(/^bearer [\w-]+\.[\w-]+\.[\w-]+$/i);
   });
 
-  it("mis en cache : un seul appel pour deux lectures", async () => {
+  it("cached: a single call for two reads", async () => {
     const mock = createMockGitHub({ [APP]: { body: { slug: "koklo-staging" } } });
     const provider = providerOn(mock);
     expect(await provider.appSlug()).toBe(await provider.appSlug());
     expect(mock.count(APP)).toBe(1);
   });
 
-  it("un échec n'est pas mis en cache : la lecture suivante réessaie", async () => {
+  it("a failure is not cached: the next read tries again", async () => {
     let calls = 0;
     const mock = createMockGitHub({
       [APP]: () =>
@@ -265,7 +265,7 @@ describe("appSlug", () => {
     expect(await provider.appSlug()).toBe("koklo-staging");
   });
 
-  it("réponse sans slug : GitProviderError, rien n'est inventé", async () => {
+  it("response without a slug: GitProviderError, nothing is invented", async () => {
     const mock = createMockGitHub({ [APP]: { body: { name: "Koklo" } } });
     const error = await caught(providerOn(mock).appSlug());
     expect(error).toBeInstanceOf(GitProviderError);
@@ -273,7 +273,7 @@ describe("appSlug", () => {
   });
 });
 
-describe("getUserOwnerRole : requêtes (preuve de propriété, B1)", () => {
+describe("getUserOwnerRole: requests (proof of ownership, B1)", () => {
   const MEMBERSHIP = "GET /orgs/acme/memberships/octo";
   const SELF = "GET /user";
   const me = { body: { login: "octo", type: "User" } };
@@ -281,7 +281,7 @@ describe("getUserOwnerRole : requêtes (preuve de propriété, B1)", () => {
   const role = (provider: ReturnType<typeof providerOn>, who: ReturnType<typeof owner>) =>
     provider.getUserOwnerRole({ auth: userAuth("uat-role"), owner: who });
 
-  it("organisation : GET /user puis GET /orgs/{org}/memberships/{login}, jeton utilisateur", async () => {
+  it("organization: GET /user then GET /orgs/{org}/memberships/{login}, user token", async () => {
     const mock = createMockGitHub({
       [SELF]: me,
       [MEMBERSHIP]: { body: { role: "admin", state: "active" } },
@@ -291,7 +291,7 @@ describe("getUserOwnerRole : requêtes (preuve de propriété, B1)", () => {
     expect(mock.requests.every((r) => r.headers.authorization?.includes("uat-role"))).toBe(true);
   });
 
-  it("organisation : /user sans login lisible -> erreur typée, membership non appelé", async () => {
+  it("organization: /user without a readable login -> typed error, membership not called", async () => {
     const mock = createMockGitHub({ [SELF]: { body: {} } });
     const error = await caught(role(providerOn(mock), owner("organization", "acme")));
     expect(error).toBeInstanceOf(GitProviderError);
@@ -305,7 +305,7 @@ describe("getUserOwnerRole : requêtes (preuve de propriété, B1)", () => {
     ["admin", "pending", "none"],
     ["member", "pending", "none"],
     ["admin", "inconnu", "none"],
-  ])("rôle %s, état %s -> %s", async (githubRole, state, expected) => {
+  ])("role %s, state %s -> %s", async (githubRole, state, expected) => {
     const mock = createMockGitHub({
       [SELF]: me,
       [MEMBERSHIP]: { body: { role: githubRole, state } },
@@ -313,7 +313,7 @@ describe("getUserOwnerRole : requêtes (preuve de propriété, B1)", () => {
     expect(await role(providerOn(mock), owner("organization", "acme"))).toBe(expected);
   });
 
-  it("404 (aucun lien avec l'organisation) : none", async () => {
+  it("404 (no link with the organization): none", async () => {
     const mock = createMockGitHub({
       [SELF]: me,
       [MEMBERSHIP]: { status: 404, body: { message: "Not Found" } },
@@ -325,27 +325,27 @@ describe("getUserOwnerRole : requêtes (preuve de propriété, B1)", () => {
     ["403 (App bloquée par l'organisation)", { status: 403, body: { message: "blocked" } }],
     ["500", { status: 500, body: {} }],
     ["corps sans rôle", { body: {} }],
-  ])("%s : erreur typée, jamais un rôle accordé", async (_label, reply) => {
+  ])("%s: typed error, never a granted role", async (_label, reply) => {
     const mock = createMockGitHub({ [SELF]: me, [MEMBERSHIP]: reply });
     const error = await caught(role(providerOn(mock), owner("organization", "acme")));
     expect(error).toBeInstanceOf(GitProviderError);
     expect(error).toMatchObject({ operation: "getUserOwnerRole" });
   });
 
-  it("compte personnel : GET /user, login comparé sans tenir compte de la casse", async () => {
+  it("personal account: GET /user, login compared ignoring case", async () => {
     const mock = createMockGitHub({ "GET /user": { body: { login: "Octo", type: "User" } } });
     expect(await role(providerOn(mock), owner("user", "octo"))).toBe("self");
     expect(await role(providerOn(mock), owner("user", "autre"))).toBe("none");
     expect(mock.requests.every((r) => r.path === "/user")).toBe(true);
   });
 
-  it("compte personnel : /user sans login lisible -> erreur typée", async () => {
+  it("personal account: /user without a readable login -> typed error", async () => {
     const mock = createMockGitHub({ "GET /user": { body: {} } });
     const error = await caught(role(providerOn(mock), owner("user", "octo")));
     expect(error).toBeInstanceOf(GitProviderError);
   });
 
-  it("le login est encodé dans le chemin (aucune injection de segment)", async () => {
+  it("the login is encoded in the path (no segment injection)", async () => {
     const mock = createMockGitHub({ [SELF]: me });
     await role(providerOn(mock), owner("organization", "a/../b")).catch(() => undefined);
     expect(mock.requests.every((r) => !r.path.includes("/../"))).toBe(true);

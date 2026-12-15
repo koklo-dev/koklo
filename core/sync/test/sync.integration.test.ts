@@ -26,7 +26,7 @@ beforeEach(async () => {
   ({ db, pool } = await freshDatabase());
   projectId = await createProject(db);
   git = new MemoryGit({ "README.md": "# demo\n" });
-  // Premier passage : la base apprend la tête du dépôt (rien à importer).
+  // First pass: the database learns the repository's head (nothing to import).
   await syncProject({ db, codecs, git }, projectId);
 });
 
@@ -65,8 +65,8 @@ const entity = async (key: string) =>
 const fileOf = (key: string, title = `Fonctionnalité ${key}`) =>
   `spec/${featureCodec.pathOf(key, { titre: title })}`;
 
-describe("écriture en base", () => {
-  it("répond sans appeler GitHub, avec la nouvelle version", async () => {
+describe("write to the database", () => {
+  it("answers without calling GitHub, with the new version", async () => {
     const before = { ...git.calls };
     const result = await create("F-001");
     expect(result.version).toBe(1);
@@ -75,7 +75,7 @@ describe("écriture en base", () => {
     expect(status).toMatchObject({ status: "pending", pending: 1 });
   });
 
-  it("refuse une version périmée sur le même élément, mais laisse passer un autre élément", async () => {
+  it("refuses a stale version on the same item, but lets another item through", async () => {
     await create("F-001");
     await create("F-002");
     await update("F-001", 1, { titre: "Alice" }, alice);
@@ -85,7 +85,7 @@ describe("écriture en base", () => {
     await expect(update("F-002", 1, { titre: "Bob" }, bob)).resolves.toMatchObject({ version: 2 });
   });
 
-  it("refuse une valeur invalide sans rien écrire", async () => {
+  it("refuses an invalid value without writing anything", async () => {
     await expect(
       writeEntity(db, codecs, {
         op: "create",
@@ -98,7 +98,7 @@ describe("écriture en base", () => {
     expect(await db.select().from(specChanges)).toHaveLength(0);
   });
 
-  it("tient moins de 100 ms au 95e centile sur 200 écritures", async () => {
+  it("stays under 100 ms at the 95th percentile over 200 writes", async () => {
     const durations: number[] = [];
     for (let i = 0; i < 200; i++) {
       const start = performance.now();
@@ -107,13 +107,13 @@ describe("écriture en base", () => {
     }
     durations.sort((a, b) => a - b);
     const p95 = durations[Math.floor(durations.length * 0.95)] ?? Infinity;
-    console.info(`écriture : médiane ${durations[100]?.toFixed(1)} ms, p95 ${p95.toFixed(1)} ms`);
+    console.info(`write: median ${durations[100]?.toFixed(1)} ms, p95 ${p95.toFixed(1)} ms`);
     expect(p95).toBeLessThan(100);
   });
 });
 
-describe("synchronisation groupée", () => {
-  it("une rafale de 50 modifications donne un seul commit", async () => {
+describe("grouped synchronization", () => {
+  it("a burst of 50 changes gives a single commit", async () => {
     for (let i = 1; i <= 10; i++) await create(`F-${String(i).padStart(3, "0")}`);
     for (let round = 0; round < 4; round++) {
       for (let i = 1; i <= 10; i++) {
@@ -134,7 +134,7 @@ describe("synchronisation groupée", () => {
     expect(status).toMatchObject({ status: "idle", pending: 0, committedSha: git.headSha });
   });
 
-  it("une suppression retire le fichier", async () => {
+  it("a deletion removes the file", async () => {
     await create("F-001");
     await sync();
     expect(git.files().has(fileOf("F-001"))).toBe(true);
@@ -150,7 +150,7 @@ describe("synchronisation groupée", () => {
     expect(git.files().has(fileOf("F-001"))).toBe(false);
   });
 
-  it("créer puis supprimer avant le commit n'écrit rien dans git", async () => {
+  it("creating then deleting before the commit writes nothing to git", async () => {
     await create("F-001");
     await writeEntity(db, codecs, {
       op: "delete",
@@ -165,13 +165,13 @@ describe("synchronisation groupée", () => {
     expect(git.calls.commit).toBe(commitsBefore);
   });
 
-  it("rien en attente : aucun commit", async () => {
+  it("nothing pending: no commit", async () => {
     expect(await sync()).toEqual({ kind: "idle" });
   });
 });
 
-describe("modifications faites hors de Koklo", () => {
-  it("un dépôt existant est importé au premier passage", async () => {
+describe("changes made outside Koklo", () => {
+  it("an existing repository is imported on the first pass", async () => {
     const other = new MemoryGit({
       "spec/features/F-010-import.md": featureCodec.emit(feature("F-010", { titre: "Import" })),
     });
@@ -185,7 +185,7 @@ describe("modifications faites hors de Koklo", () => {
     expect(row?.data).toMatchObject({ titre: "Import" });
   });
 
-  it("un élément changé seulement sur GitHub prend la valeur de GitHub", async () => {
+  it("an item changed only on GitHub takes GitHub's value", async () => {
     await create("F-001");
     await sync();
     const readsBefore = git.calls.readFile;
@@ -196,7 +196,7 @@ describe("modifications faites hors de Koklo", () => {
     expect(git.calls.readFile - readsBefore).toBe(1);
   });
 
-  it("fusionne deux champs différents et commite le résultat", async () => {
+  it("merges two different fields and commits the result", async () => {
     await create("F-001");
     await sync();
     git.push({ [fileOf("F-001")]: featureCodec.emit(feature("F-001", { priorite: "could" })) });
@@ -209,7 +209,7 @@ describe("modifications faites hors de Koklo", () => {
     expect(await db.select().from(syncConflicts)).toHaveLength(0);
   });
 
-  it("même champ des deux côtés : conflit, puis « garder Koklo »", async () => {
+  it('same field on both sides: conflict, then "keep Koklo"', async () => {
     await create("F-001");
     await sync();
     git.push({ [fileOf("F-001")]: featureCodec.emit(feature("F-001", { description: "GitHub" })) });
@@ -236,7 +236,7 @@ describe("modifications faites hors de Koklo", () => {
     });
   });
 
-  it("conflit résolu par « garder GitHub »", async () => {
+  it('conflict resolved with "keep GitHub"', async () => {
     await create("F-001");
     await sync();
     git.push({ [fileOf("F-001")]: featureCodec.emit(feature("F-001", { description: "GitHub" })) });
@@ -255,7 +255,7 @@ describe("modifications faites hors de Koklo", () => {
     expect(git.calls.commit).toBe(commitsBefore);
   });
 
-  it("la branche bouge entre la lecture de la tête et le commit : import puis commit", async () => {
+  it("the branch moves between reading the head and the commit: import then commit", async () => {
     await create("F-001");
     await create("F-002");
     await sync();
@@ -275,8 +275,8 @@ describe("modifications faites hors de Koklo", () => {
   });
 });
 
-describe("pannes et reprise", () => {
-  it("panne passagère : nouvel essai planifié, rien n'est défait", async () => {
+describe("failures and recovery", () => {
+  it("transient failure: retry scheduled, nothing is undone", async () => {
     await create("F-001");
     git.failures.push({ op: "commit", error: new TransientGitError("GitHub répond 502") });
     const outcome = await sync();
@@ -291,7 +291,7 @@ describe("pannes et reprise", () => {
     expect(await readSyncStatus(db, projectId)).toMatchObject({ status: "idle", lastError: null });
   });
 
-  it("les délais augmentent à chaque échec", async () => {
+  it("the delays increase on each failure", async () => {
     await create("F-001");
     const delays: number[] = [];
     for (let i = 0; i < 3; i++) {
@@ -302,7 +302,7 @@ describe("pannes et reprise", () => {
     expect(delays).toEqual([5_000, 15_000, 60_000]);
   });
 
-  it("panne durable : synchronisation bloquée, on continue d'écrire", async () => {
+  it("lasting failure: synchronization blocked, writing goes on", async () => {
     await create("F-001");
     git.failures.push({
       op: "head",
@@ -314,7 +314,7 @@ describe("pannes et reprise", () => {
     expect((await sync()).kind).toBe("committed");
   });
 
-  it("worker arrêté juste après le commit : finalisé sans second commit", async () => {
+  it("worker stopped right after the commit: finalized without a second commit", async () => {
     await create("F-001");
     git.failures.push({ op: "commit", error: new Error("worker tué"), afterWrite: true });
     expect((await sync()).kind).toBe("retry");

@@ -2,52 +2,52 @@ import { type LlmCredential, type LlmProviderId, llmCredential } from "@koklo/do
 import { llmCredentialAad } from "./aad.ts";
 import { LlmCredentialUnavailableError } from "./errors.ts";
 
-/** Valeur chiffrée stockée (forme de `EncryptedSecret` de `@koklo/github`, sans en dépendre). */
+/** Stored encrypted value (shape of `EncryptedSecret` from `@koklo/github`, without depending on it). */
 export interface StoredSecret {
   readonly ciphertext: Buffer;
   readonly nonce: Buffer;
   readonly keyVersion: number;
 }
 
-/** Porte-clés, typé structurellement : `TokenCipher` de `@koklo/github` y satisfait. */
+/** Key ring, structurally typed: `TokenCipher` from `@koklo/github` satisfies it. */
 export interface CredentialCipher {
   decrypt(secret: StoredSecret, aad: string): string;
 }
 
-/** Ligne chiffrée d'une clé BYOK, telle que le dépôt la rend au résolveur. */
+/** Encrypted row of a BYOK key, as the repository returns it to the resolver. */
 export interface StoredCredential {
   readonly id: string;
   readonly secret: StoredSecret;
   readonly defaultModel: string | null;
   readonly baseUrl: string | null;
   readonly invalidatedAt: string | null;
-  /** Hex du nonce AES-GCM, neuf à chaque écriture de la clé. */
+  /** Hex of the AES-GCM nonce, new on each write of the key. */
   readonly revision: string;
 }
 
-/** Port de lecture des clés (organisation en premier argument) : le dépôt de l'API et celui du worker le remplissent. */
+/** Key reading port (organization as first argument): the API's repository and the worker's fill it. */
 export interface CredentialLookup {
   find(organizationId: string, provider: LlmProviderId): Promise<StoredCredential | null>;
 }
 
 export interface ResolvedLlmCredential {
-  /** Identifiant de la ligne de la clé : cible de l'audit de `llmCredential.verify`. */
+  /** Identifier of the key's row: target of `llmCredential.verify`'s audit. */
   readonly credentialId: string;
   readonly credential: LlmCredential;
   readonly defaultModel: string | undefined;
-  /** Adresse de base du point d'accès compatible (déjà enregistrée sous garde anti-SSRF). */
+  /** Base address of the compatible endpoint (already saved under the anti-SSRF guard). */
   readonly baseUrl: string | undefined;
   /**
-   * Révision de la clé stockée (hex du nonce AES-GCM, neuf à chaque `set`) : sert de compare-and-swap
-   * à `invalidate` (D7, TK-54b). Sans lien avec la valeur de la clé.
+   * Revision of the stored key (hex of the AES-GCM nonce, new on each `set`): serves as compare-and-swap
+   * for `invalidate` (D7, TK-54b). Unrelated to the key's value.
    */
   readonly revision: string;
 }
 
 /**
- * Rend la clé BYOK d'une organisation sous forme de `LlmCredential` opaque, avec son modèle par
- * défaut. Ordre des refus : `missing`, `invalidated`, `no-encryption-key`, `undecryptable`. Ne
- * touche pas `last_used_at` (l'appelant le fait après un appel réussi, via `markUsed`).
+ * Returns an organization's BYOK key as an opaque `LlmCredential`, with its default
+ * model. Order of refusals: `missing`, `invalidated`, `no-encryption-key`, `undecryptable`. Does
+ * not touch `last_used_at` (the caller does it after a successful call, through `markUsed`).
  */
 export class LlmCredentialResolver {
   constructor(
@@ -70,8 +70,8 @@ export class LlmCredentialResolver {
         revision: stored.revision,
       };
     } catch {
-      // Version inconnue, autre clé ou AAD, chiffré altéré, ou clair que le domaine refuse : toute
-      // cause est écartée, elle pourrait citer des octets du message.
+      // Unknown version, another key or AAD, tampered ciphertext, or plaintext the domain refuses: any
+      // cause is dropped, it could quote bytes of the message.
       throw new LlmCredentialUnavailableError("undecryptable");
     }
   }

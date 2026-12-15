@@ -1,7 +1,7 @@
 import type { SpecFile } from "../src/index.ts";
 import { techFiles } from "./technical-helpers.ts";
 
-/** TK-117 lot A : un livrable Sécurité minimal et cohérent, posé sur le cahier technique de test (F-001, T-user). */
+/** TK-117 batch A: a minimal, consistent Security deliverable, set on the test technical specification (F-001, T-user). */
 export const THREAT_PATH = "security/threats/SEC-T01.yaml";
 export const DATA_PATH = "security/data.yaml";
 export const RIGHTS_PATH = "security/rights.yaml";
@@ -116,6 +116,6 @@ const BASE: Record<string, string> = {
   [SUMMARY_PATH]: SUMMARY_MD,
 };
 
-/** Spec avec sécurité cohérente ; `changes[path] = contenu` ajoute ou remplace, `null` retire. */
+/** Spec with consistent security; `changes[path] = content` adds or replaces, `null` removes. */
 export const securityFiles = (changes: Record<string, string | null> = {}): SpecFile[] =>
   techFiles({ ...BASE, ...changes });

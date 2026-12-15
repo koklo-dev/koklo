@@ -32,11 +32,11 @@ const parsed = () => {
   return result.value;
 };
 
-describe("import du catalogue Shipyard réel (copie versionnée 2026.08.3)", () => {
-  it("parse sans erreur", () => {
+describe("import of the real Shipyard catalog (versioned copy 2026.08.3)", () => {
+  it("parses without error", () => {
     expect(parseCatalog(readFixture("shipyard-catalog.json")).ok).toBe(true);
   });
-  it("contient 34 règles, 13 profils et 4 ids protégés", () => {
+  it("contains 34 rules, 13 profiles and 4 protected ids", () => {
     const c = parsed();
     expect(c.rules).toHaveLength(34);
     expect(Object.keys(c.profiles).sort()).toEqual([...PROFILES].sort());
@@ -44,30 +44,30 @@ describe("import du catalogue Shipyard réel (copie versionnée 2026.08.3)", () 
     expect(c.catalogVersion).toBe("2026.08.3");
     expect(c.schemaVersion).toBe(1);
   });
-  it("les règles protected:true sont exactement les ids protégés, toutes blocking", () => {
+  it("the protected:true rules are exactly the protected ids, all blocking", () => {
     const c = parsed();
     const flagged = c.rules.filter((r) => r.protected);
     expect(flagged.map((r) => r.id).sort()).toEqual([...PROTECTED].sort());
     expect(flagged.every((r) => r.severity === "blocking")).toBe(true);
   });
-  it("les trois types d'enforcement sont présents", () => {
+  it("the three enforcement types are present", () => {
     const kinds = new Set(parsed().rules.map((r) => r.enforcement.kind));
     expect([...kinds].sort()).toEqual(["evidence", "gate", "instruction"]);
   });
-  it("ids uniques et tous les profils référencés existent", () => {
+  it("unique ids and all referenced profiles exist", () => {
     const c = parsed();
     const ids = c.rules.map((r) => r.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const r of c.rules) for (const p of r.profiles) expect(c.profiles).toHaveProperty(p);
   });
-  it("est idempotent : deux parsings donnent le même résultat", () => {
+  it("is idempotent: two parsings give the same result", () => {
     expect(parsed()).toEqual(parsed());
   });
 });
 
 const VAULT = "/home/devops/perso/projets/MyVault/koklo-v2/rules/catalog.json";
-describe("dérive de la copie de test", () => {
-  it.skipIf(!existsSync(VAULT))("la copie versionnée est identique au fichier du vault", () => {
+describe("drift of the test copy", () => {
+  it.skipIf(!existsSync(VAULT))("the versioned copy is identical to the vault's file", () => {
     expect(readFixture("shipyard-catalog.json")).toBe(readFileSync(resolve(VAULT), "utf8"));
   });
 });

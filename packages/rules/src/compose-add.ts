@@ -4,7 +4,7 @@ import { type RulesError, rulesError } from "./rules-error.ts";
 
 type Verdict = "go" | "skip";
 
-/** `replaces` : la cible doit exister et ne pas être verrouillée. */
+/** `replaces`: the target must exist and not be locked. */
 const checkReplaced = (ctx: Context, level: LayerLevel, rule: LayerRule): Verdict => {
   const target = rule.replaces;
   if (target === undefined || target === rule.id) return "go";
@@ -34,7 +34,7 @@ const addOne = (ctx: Context, layer: RuleLayer, rule: LayerRule): RulesError | u
   return undefined;
 };
 
-/** Applique les règles ajoutées par la couche ; seule une collision d'id interrompt la résolution. */
+/** Applies the rules added by the layer; only an id collision stops the resolution. */
 export const applyAdds = (ctx: Context, layer: RuleLayer): RulesError | undefined => {
   for (const rule of layer.add ?? []) {
     const error = addOne(ctx, layer, rule);

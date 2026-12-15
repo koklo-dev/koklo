@@ -8,21 +8,21 @@ import {
   parseTicketKey,
 } from "../src/index.ts";
 
-describe("K1 format et analyse", () => {
-  it("formatTicketKey(45) donne TK-45 et parseTicketKey le relit", () => {
+describe("K1 format and parsing", () => {
+  it("formatTicketKey(45) gives TK-45 and parseTicketKey reads it back", () => {
     expect(formatTicketKey(45)).toBe("TK-45");
     expect(parseTicketKey("TK-45")).toBe(45);
     expect(parseTicketKey(formatTicketKey(Number.MAX_SAFE_INTEGER))).toBe(Number.MAX_SAFE_INTEGER);
   });
 
-  it("formatTicketKey refuse 0, négatifs, non entiers, hors plage sûre", () => {
+  it("formatTicketKey refuses 0, negatives, non-integers, outside the safe range", () => {
     for (const bad of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 53]) {
       expect(() => formatTicketKey(bad)).toThrow(InvalidTicketKeyError);
     }
   });
 });
 
-describe("K2 refus de clés mal formées", () => {
+describe("K2 refusal of malformed keys", () => {
   const bad: unknown[] = [
     "TK-0",
     "TK-",
@@ -42,19 +42,19 @@ describe("K2 refus de clés mal formées", () => {
     undefined,
   ];
   it.each(bad.map((v) => [JSON.stringify(v) ?? "undefined", v] as const))(
-    "refuse %s",
+    "refuses %s",
     (_label, value) => {
       expect(() => parseTicketKey(value)).toThrow(InvalidTicketKeyError);
     },
   );
 
-  it("porte la valeur refusée dans l'erreur", () => {
+  it("carries the refused value in the error", () => {
     expect(() => parseTicketKey("TK-01")).toThrow(expect.objectContaining({ value: "TK-01" }));
   });
 });
 
-describe("K3 générateur à partir d'un compteur", () => {
-  it("est pur et strictement croissant", () => {
+describe("K3 generator from a counter", () => {
+  it("is pure and strictly increasing", () => {
     expect(nextTicketKey(0)).toBe("TK-1");
     expect(nextTicketKey(24)).toBe("TK-25");
     expect(nextTicketKey(24)).toBe(nextTicketKey(24));
@@ -63,28 +63,28 @@ describe("K3 générateur à partir d'un compteur", () => {
     expect(keys.map(parseTicketKey)).toEqual([1, 2, 3, 4]);
   });
 
-  it("refuse un compteur négatif, non entier ou hors plage sûre", () => {
+  it("refuses a negative, non-integer or out-of-safe-range counter", () => {
     for (const bad of [-1, 0.5, Number.NaN, Number.MAX_SAFE_INTEGER, 2 ** 60, "3" as never]) {
       expect(() => nextTicketKey(bad)).toThrow(InvalidTicketKeyError);
     }
   });
 });
 
-describe("K4 unicité par projet", () => {
-  it("accepte un ensemble sans doublon, et le même ensemble dans un autre projet", () => {
+describe("K4 uniqueness per project", () => {
+  it("accepts a set without duplicates, and the same set in another project", () => {
     expect(() => assertUniqueKeys(["TK-1", "TK-2"])).not.toThrow();
     expect(() => assertUniqueKeys([])).not.toThrow();
     expect(() => assertUniqueKeys(["TK-1", "TK-2"])).not.toThrow();
   });
 
-  it("refuse un doublon avec DuplicateTicketKeyError portant la clé", () => {
+  it("refuses a duplicate with DuplicateTicketKeyError carrying the key", () => {
     expect(() => assertUniqueKeys(["TK-1", "TK-2", "TK-1"])).toThrow(DuplicateTicketKeyError);
     expect(() => assertUniqueKeys(["TK-1", "TK-2", "TK-1"])).toThrow(
       expect.objectContaining({ key: "TK-1" }),
     );
   });
 
-  it("refuse une clé mal formée dans l'ensemble", () => {
+  it("refuses a malformed key in the set", () => {
     expect(() => assertUniqueKeys(["TK-1", "oops"])).toThrow(InvalidTicketKeyError);
   });
 });

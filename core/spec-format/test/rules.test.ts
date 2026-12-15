@@ -11,8 +11,8 @@ const feature2 = (statut: string, extra = "") =>
   `---\nid: F-002\ntitre: Connexion\nstatut: ${statut}\npriorite: should\n${extra}---\n\n## Description\nSe connecter.\n\n## Critères d'acceptation\n`;
 const F2 = "features/F-002-connexion.md";
 
-describe("fixture valide complète (annexe A)", () => {
-  it("ne produit aucune issue : rapport ok, 0 erreur, 0 avertissement", () => {
+describe("complete valid fixture (appendix A)", () => {
+  it("produces no issue: report ok, 0 errors, 0 warnings", () => {
     expect(checkSpec(validFiles())).toEqual({
       ok: true,
       counts: { error: 0, warning: 0 },
@@ -20,7 +20,7 @@ describe("fixture valide complète (annexe A)", () => {
     });
   });
 
-  it("validateSpec(parseSpecFiles(f).spec) équivaut à checkSpec(f) et accepte une entrée gelée", () => {
+  it("validateSpec(parseSpecFiles(f).spec) is equivalent to checkSpec(f) and accepts a frozen input", () => {
     const { spec } = parseSpecFiles(validFiles());
     expect(validateSpec(deepFreeze(spec))).toEqual(checkSpec(validFiles()));
   });
@@ -128,35 +128,35 @@ const invalid: Fixture[] = [
   },
 ];
 
-describe.each(invalid)("fixture invalide $code", ({ code, changes, expected, severity }) => {
+describe.each(invalid)("invalid fixture $code", ({ code, changes, expected, severity }) => {
   const report = checkSpec(withFiles(changes));
   const issue = report.issues.find((i) => i.code === code);
 
-  it("signale le code attendu avec path, pointer et entityId exacts", () => {
+  it("reports the expected code with exact path, pointer and entityId", () => {
     expect(issue, JSON.stringify(report.issues)).toBeDefined();
     expect(issue).toMatchObject(expected);
   });
 
-  it("a la bonne règle et la bonne sévérité, et un message français non vide", () => {
+  it("has the right rule and the right severity, and a non-empty French message", () => {
     const rule = code.startsWith("R4") ? 4 : code.startsWith("R5") ? 5 : 7;
     expect(issue?.rule).toBe(rule);
     expect(issue?.severity).toBe(severity ?? "error");
     expect(issue?.message.length).toBeGreaterThan(15);
   });
 
-  it("un seul défaut : aucune autre issue que celle-ci", () => {
+  it("a single defect: no issue other than this one", () => {
     expect(codes(report.issues)).toEqual([code]);
   });
 
-  it("ok est faux ssi une issue de sévérité error existe, counts exact", () => {
+  it("ok is false iff an issue of severity error exists, exact counts", () => {
     const errors = severity === "warning" ? 0 : 1;
     expect(report.counts).toEqual({ error: errors, warning: 1 - errors });
     expect(report.ok).toBe(errors === 0);
   });
 });
 
-describe("CA4 règle 4 : cas complémentaires", () => {
-  it("le message nomme la valeur fautive", () => {
+describe("CA4 rule 4: additional cases", () => {
+  it("the message names the faulty value", () => {
     const report = checkSpec(
       withFiles({ [SCREEN]: patch(SCREEN, "T-user.email", "T-user.inexistant") }),
     );
@@ -176,7 +176,7 @@ describe("CA4 règle 4 : cas complémentaires", () => {
     ]);
   });
 
-  it("critère non vérifié quand la feature de l'annotation est inconnue (pas de cascade)", () => {
+  it("criterion not checked when the annotation's feature is unknown (no cascade)", () => {
     const changes = {
       [SCREEN]: patch(SCREEN, '"feature": "F-001", "critere"', '"feature": "F-999", "critere"'),
     };
@@ -184,20 +184,20 @@ describe("CA4 règle 4 : cas complémentaires", () => {
   });
 
   it.each(["T-user.a.b", "T-user.", ".email", "T-", "t-user.email"])(
-    "donnée mal formée %j",
+    "malformed data %j",
     (donnee) => {
       const report = checkSpec(withFiles({ [SCREEN]: patch(SCREEN, "T-user.email", donnee) }));
       expect(codes(report.issues)).toEqual(["R4_MALFORMED_DATA_REF"]);
     },
   );
 
-  it("une donnée T-user sans champ est bien formée et valide", () => {
+  it("a T-user data reference without a field is well formed and valid", () => {
     expect(
       checkSpec(withFiles({ [SCREEN]: patch(SCREEN, "T-user.email", "T-user") })).issues,
     ).toEqual([]);
   });
 
-  it("endpoint : lien table inconnu", () => {
+  it("endpoint: unknown table link", () => {
     const path = "api/endpoints/E-auth-register.yaml";
     const report = checkSpec(withFiles({ [path]: sharedTables("T-user, T-ghost") }));
     expect(report.issues).toMatchObject([
@@ -205,7 +205,7 @@ describe("CA4 règle 4 : cas complémentaires", () => {
     ]);
   });
 
-  it("écran : feature inconnue dans features[]", () => {
+  it("screen: unknown feature in features[]", () => {
     const report = checkSpec(
       withFiles({
         [SCREEN]: patch(SCREEN, '"features": ["F-001"]', '"features": ["F-001", "F-999"]'),
@@ -216,7 +216,7 @@ describe("CA4 règle 4 : cas complémentaires", () => {
     ]);
   });
 
-  it("feature : table et endpoint inconnus", () => {
+  it("feature: unknown table and endpoint", () => {
     const changes = {
       [FEATURE]: patch(FEATURE, "tables: [T-user]", "tables: [T-user, T-ghost]").replace(
         "endpoints: [E-auth-register]",
@@ -229,7 +229,7 @@ describe("CA4 règle 4 : cas complémentaires", () => {
     ]);
   });
 
-  it("relation : table inconnue et champ inconnu", () => {
+  it("relation: unknown table and unknown field", () => {
     const rel = "data/relations.yaml";
     const ghost = checkSpec(withFiles({ [rel]: patch(rel, "to: T-user.id", "to: T-ghost.id") }));
     expect(ghost.issues).toMatchObject([
@@ -243,7 +243,7 @@ describe("CA4 règle 4 : cas complémentaires", () => {
     ]);
   });
 
-  it("test : feature inconnue (avec orphelin R7) et critère inconnu", () => {
+  it("test: unknown feature (with R7 orphan) and unknown criterion", () => {
     const path = "tests/scenarios/F-001-inscription.yaml";
     const crit = checkSpec(
       withFiles({ [path]: patch(path, "[AC-1, AC-2, AC-3]", "[AC-1, AC-2, AC-3, AC-9]") }),
@@ -267,25 +267,25 @@ describe("CA4 règle 4 : cas complémentaires", () => {
   });
 });
 
-describe("CA5 règle 5 : couverture", () => {
+describe("CA5 rule 5: coverage", () => {
   const specifiee = (links: string) => ({ [F2]: feature2("specifiee", links) });
 
-  it("specifiee couverte par un écran seul : aucune issue", () => {
+  it("specifiee covered by a screen alone: no issue", () => {
     expect(checkSpec(withFiles(specifiee("ecrans: [S-register]\n"))).issues).toEqual([]);
   });
 
-  it("specifiee couverte par un endpoint seul : aucune issue", () => {
+  it("specifiee covered by an endpoint alone: no issue", () => {
     expect(checkSpec(withFiles(specifiee("endpoints: [E-auth-register]\n"))).issues).toEqual([]);
   });
 
-  it("specifiee couverte par Screen.features seul : aucune issue", () => {
+  it("specifiee covered by Screen.features alone: no issue", () => {
     const screen =
       '{"id":"S-login","features":["F-002"],"arbre":{"composant":"C-page"},"etats":[]}';
     const changes = { ...specifiee(""), "design/screens/S-login.json": screen };
     expect(checkSpec(withFiles(changes)).issues).toEqual([]);
   });
 
-  it("specifiee avec uniquement un lien mort : R4 et R5 (le lien mort ne couvre pas)", () => {
+  it("specifiee with only a dead link: R4 and R5 (the dead link does not cover)", () => {
     const report = checkSpec(withFiles(specifiee("ecrans: [S-ghost]\n")));
     expect(codes(report.issues).sort()).toEqual([
       "R4_UNKNOWN_SCREEN",
@@ -293,7 +293,7 @@ describe("CA5 règle 5 : couverture", () => {
     ]);
   });
 
-  it("implementee avec plusieurs critères non testés : une issue par critère, nommant AC-n", () => {
+  it("implementee with several untested criteria: one issue per criterion, naming AC-n", () => {
     const path = "tests/scenarios/F-001-inscription.yaml";
     const report = checkSpec(withFiles({ [path]: patch(path, "[AC-1, AC-2, AC-3]", "[AC-1]") }));
     expect(report.issues).toMatchObject([
@@ -304,12 +304,12 @@ describe("CA5 règle 5 : couverture", () => {
     expect(report.issues[1]?.message).toContain("AC-3");
   });
 
-  it("implementee sans aucun scénario de test : tous les critères signalés", () => {
+  it("implementee without any test scenario: all criteria reported", () => {
     const report = checkSpec(withFiles({ "tests/scenarios/F-001-inscription.yaml": null }));
     expect(codes(report.issues)).toEqual(Array(3).fill("R5_IMPLEMENTED_CRITERION_WITHOUT_TEST"));
   });
 
-  it("critères couverts par plusieurs scénarios cumulés : aucune issue", () => {
+  it("criteria covered by several cumulated scenarios: no issue", () => {
     const path = "tests/scenarios/F-001-inscription.yaml";
     const changes = {
       [path]: patch(path, "[AC-1, AC-2, AC-3]", "[AC-1]"),
@@ -319,13 +319,13 @@ describe("CA5 règle 5 : couverture", () => {
     expect(checkSpec(withFiles(changes)).issues).toEqual([]);
   });
 
-  it.each(["brouillon", "adoptee"])("%s sans lien : aucune issue de règle 5", (statut) => {
+  it.each(["brouillon", "adoptee"])("%s without a link: no rule 5 issue", (statut) => {
     expect(checkSpec(withFiles({ [F2]: feature2(statut) })).issues).toEqual([]);
   });
 });
 
-describe("CA6 règle 7 : orphelins", () => {
-  it("les avertissements n'invalident pas le rapport", () => {
+describe("CA6 rule 7: orphans", () => {
+  it("warnings do not invalidate the report", () => {
     const report = checkSpec(
       withFiles({ "data/tables/T-audit.yaml": "id: T-audit\nchamps: []\n" }),
     );
@@ -333,11 +333,11 @@ describe("CA6 règle 7 : orphelins", () => {
     expect(report.counts).toEqual({ error: 0, warning: 1 });
   });
 
-  it("une entité référencée une seule fois n'est pas orpheline (T-session par la relation seule)", () => {
+  it("an entity referenced only once is not orphaned (T-session through the relation alone)", () => {
     expect(checkSpec(validFiles()).issues.map((i) => i.entityId)).not.toContain("T-session");
   });
 
-  it("une table n'est référencée que par une annotation donnee : pas orpheline", () => {
+  it("a table referenced only by a donnee annotation: not orphaned", () => {
     const changes = {
       [FEATURE]: patch(FEATURE, "tables: [T-user]", "tables: []"),
       "api/endpoints/E-auth-register.yaml": sharedTables(""),
@@ -348,13 +348,13 @@ describe("CA6 règle 7 : orphelins", () => {
     expect(report.issues).toMatchObject([{ code: "R7_ORPHAN_TABLE", entityId: "T-session" }]);
   });
 
-  it("un écran citant une feature existante n'est pas orphelin, même sans que la feature le cite", () => {
+  it("a screen citing an existing feature is not orphaned, even if the feature does not cite it", () => {
     const screen =
       '{"id":"S-extra","features":["F-001"],"arbre":{"composant":"C-page"},"etats":[]}';
     expect(checkSpec(withFiles({ "design/screens/S-extra.json": screen })).issues).toEqual([]);
   });
 
-  it("une référence provenant d'une entité en échec de structure ne compte pas", () => {
+  it("a reference coming from an entity failing structure does not count", () => {
     const broken =
       "---\nid: F-003\ntitre: Cassée\nstatut: brouillon\npriorite: could\ntables: [T-extra]\ninconnue: 1\n---\n\n## Description\nx\n\n## Critères d'acceptation\n";
     const report = checkSpec(
@@ -367,7 +367,7 @@ describe("CA6 règle 7 : orphelins", () => {
     expect(report.ok).toBe(false);
   });
 
-  it("les règles 4/5/7 continuent sur le reste quand un fichier est en échec de structure", () => {
+  it("rules 4/5/7 go on with the rest when a file fails structure", () => {
     const changes = {
       "data/tables/T-bad.yaml": "id: [",
       "data/tables/T-audit.yaml": "id: T-audit\nchamps: []\n",

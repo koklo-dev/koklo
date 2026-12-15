@@ -14,9 +14,9 @@ import type {
 import * as domain from "../src/index.ts";
 
 /**
- * TK-45a : types de charges de webhook normalisées (provider-neutres, sans aucune donnée personnelle
- * de commit), constantes de file / clés / codes d'erreur / rétention. Fichier attendu :
- * `packages/domain/src/git-webhook-payload.ts`, ré-exporté par `index.ts`. `WEBHOOK_EVENTS` ne change pas.
+ * TK-45a: types of normalized webhook payloads (provider-neutral, without any personal commit
+ * data), constants of queue / keys / error codes / retention. Expected file:
+ * `packages/domain/src/git-webhook-payload.ts`, re-exported by `index.ts`. `WEBHOOK_EVENTS` does not change.
  */
 const srcFile = resolve(import.meta.dirname, "../src/git-webhook-payload.ts");
 
@@ -41,8 +41,8 @@ const installation: InstallationWebhook = {
   account: { externalId: "77", login: "acme", kind: "organization" },
 };
 
-describe("TK-45a fichier et exports du domaine", () => {
-  it("git-webhook-payload.ts existe et n'importe que du relatif (domaine pur)", () => {
+describe("TK-45a file and exports of the domain", () => {
+  it("git-webhook-payload.ts exists and only imports relative files (pure domain)", () => {
     const source = readFileSync(srcFile, "utf8");
     const imports = [...source.matchAll(/(?:from|import)\s*\(?\s*["']([^"']+)["']/g)].map(
       (m) => m[1] as string,
@@ -51,13 +51,13 @@ describe("TK-45a fichier et exports du domaine", () => {
     expect(source).not.toMatch(/node:crypto|createHmac|timingSafeEqual/);
   });
 
-  it("index.ts ré-exporte le fichier", () => {
+  it("index.ts re-exports the file", () => {
     expect(readFileSync(resolve(import.meta.dirname, "../src/index.ts"), "utf8")).toContain(
       'export * from "./git-webhook-payload.ts";',
     );
   });
 
-  it("WEBHOOK_EVENTS reste inchangé (8 événements, gelé)", () => {
+  it("WEBHOOK_EVENTS stays unchanged (8 events, frozen)", () => {
     expect([...domain.WEBHOOK_EVENTS]).toEqual([
       "installation",
       "push",
@@ -72,8 +72,8 @@ describe("TK-45a fichier et exports du domaine", () => {
   });
 });
 
-describe("TK-45a formes des charges normalisées (types)", () => {
-  it("PushWebhook : identifiants, ref, branche, avant/après, créé/supprimé/forcé", () => {
+describe("TK-45a shapes of the normalized payloads (types)", () => {
+  it("PushWebhook: identifiers, ref, branch, before/after, created/deleted/forced", () => {
     expectTypeOf(push).toHaveProperty("deliveryId").toEqualTypeOf<string>();
     expectTypeOf(push).toHaveProperty("installationId").toEqualTypeOf<string>();
     expectTypeOf(push).toHaveProperty("repositoryId").toEqualTypeOf<string>();
@@ -87,7 +87,7 @@ describe("TK-45a formes des charges normalisées (types)", () => {
     expect(push.event).toBe("push");
   });
 
-  it("PushWebhook ne porte ni commits, ni auteurs, ni e-mails, ni messages, ni expéditeur", () => {
+  it("PushWebhook carries no commits, authors, emails, messages or sender", () => {
     for (const key of [
       "commits",
       "head_commit",
@@ -117,8 +117,8 @@ describe("TK-45a formes des charges normalisées (types)", () => {
   });
 });
 
-describe("TK-45a formes des charges normalisées (types), suite", () => {
-  it("InstallationWebhook : action fermée, installation, compte propriétaire", () => {
+describe("TK-45a shapes of the normalized payloads (types), continued", () => {
+  it("InstallationWebhook: closed action, installation, owner account", () => {
     expectTypeOf<InstallationWebhookAction>().toEqualTypeOf<
       "created" | "deleted" | "suspend" | "unsuspend" | "new_permissions_accepted"
     >();
@@ -131,7 +131,7 @@ describe("TK-45a formes des charges normalisées (types), suite", () => {
     expectTypeOf<InstallationWebhook>().not.toHaveProperty("sender");
   });
 
-  it("OtherWebhook : enveloppe minimale, sans corps", () => {
+  it("OtherWebhook: minimal envelope, without body", () => {
     expectTypeOf<OtherWebhook>().toHaveProperty("action").toEqualTypeOf<string | null>();
     expectTypeOf<OtherWebhook>().toHaveProperty("installationId").toEqualTypeOf<string | null>();
     expectTypeOf<OtherWebhook>().toHaveProperty("repositoryId").toEqualTypeOf<string | null>();
@@ -146,29 +146,29 @@ describe("TK-45a formes des charges normalisées (types), suite", () => {
     >();
   });
 
-  it("NormalizedWebhook est l'union des trois formes, discriminée par event", () => {
+  it("NormalizedWebhook is the union of the three shapes, discriminated by event", () => {
     expectTypeOf<NormalizedWebhook>().toEqualTypeOf<
       PushWebhook | InstallationWebhook | OtherWebhook
     >();
   });
 
-  it("WebhookDeliveryJob ne porte que l'identifiant de ligne", () => {
+  it("WebhookDeliveryJob only carries the row identifier", () => {
     expectTypeOf<WebhookDeliveryJob>().toEqualTypeOf<{ readonly deliveryId: string }>();
   });
 });
 
-describe("TK-45a constantes de file, clés et codes d'erreur", () => {
-  it("noms des files", () => {
+describe("TK-45a queue constants, keys and error codes", () => {
+  it("queue names", () => {
     expect(domain.WEBHOOK_DELIVERY_QUEUE).toBe("webhook-delivery");
     expect(domain.WEBHOOK_PURGE_QUEUE).toBe("webhook-purge");
   });
 
-  it("clé de sérialisation : installation:<id> et push:<repo>:<ref>", () => {
+  it("serialization key: installation:<id> and push:<repo>:<ref>", () => {
     expect(domain.webhookDeliverySingletonKey(installation)).toBe("installation:4242");
     expect(domain.webhookDeliverySingletonKey(push)).toBe("push:9001:refs/heads/cadrage");
   });
 
-  it("deux branches ont deux clés, une même branche la même, deux dépôts deux clés", () => {
+  it("two branches have two keys, the same branch the same one, two repositories two keys", () => {
     const other = { ...push, ref: "refs/heads/feat/x", branch: "feat/x" };
     const otherRepo = { ...push, repositoryId: "9002" };
     expect(domain.webhookDeliverySingletonKey(other)).not.toBe(
@@ -183,8 +183,8 @@ describe("TK-45a constantes de file, clés et codes d'erreur", () => {
   });
 });
 
-describe("TK-45a codes d'erreur, actions et limites", () => {
-  it("codes d'erreur de livraison : liste fermée, gelée, dans l'ordre de l'analyse", () => {
+describe("TK-45a error codes, actions and limits", () => {
+  it("delivery error codes: closed list, frozen, in parsing order", () => {
     expect([...domain.WEBHOOK_DELIVERY_ERROR_CODES]).toEqual([
       "invalid_payload",
       "unknown_installation",
@@ -202,7 +202,7 @@ describe("TK-45a codes d'erreur, actions et limites", () => {
     >();
   });
 
-  it("actions d'installation connues : liste gelée", () => {
+  it("known installation actions: frozen list", () => {
     expect([...domain.INSTALLATION_WEBHOOK_ACTIONS]).toEqual([
       "created",
       "deleted",
@@ -213,13 +213,13 @@ describe("TK-45a codes d'erreur, actions et limites", () => {
     expect(Object.isFrozen(domain.INSTALLATION_WEBHOOK_ACTIONS)).toBe(true);
   });
 
-  it("rétention : 30 jours par défaut, bornes 1 à 365", () => {
+  it("retention: 30 days by default, bounds 1 to 365", () => {
     expect(domain.WEBHOOK_RETENTION_DAYS_DEFAULT).toBe(30);
     expect(domain.WEBHOOK_RETENTION_DAYS_MIN).toBe(1);
     expect(domain.WEBHOOK_RETENTION_DAYS_MAX).toBe(365);
   });
 
-  it("plafond du corps : 5 Mio", () => {
+  it("body cap: 5 MiB", () => {
     expect(domain.WEBHOOK_MAX_BODY_BYTES).toBe(5 * 1024 * 1024);
   });
 });

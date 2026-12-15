@@ -33,8 +33,8 @@ function applied(files: SpecFile[]): { after: SpecFile[]; written: Written; dele
   };
 }
 
-describe("cas 8 : migration pure v1 vers v2", () => {
-  it("déplace tables, endpoints, scénarios, règles de design et sections ; supprime relations.yaml", () => {
+describe("case 8: pure migration from v1 to v2", () => {
+  it("moves tables, endpoints, scenarios, design rules and sections; deletes relations.yaml", () => {
     const { written, deleted } = applied(v1());
     expect([...deleted].sort()).toEqual(
       [
@@ -66,7 +66,7 @@ describe("cas 8 : migration pure v1 vers v2", () => {
     expect(written.get("architecture/overview/01-contexte.md")).toBe("# Vue d'ensemble\n");
   });
 
-  it("tables : nom, types, contraintes, clé primaire, relation et ref", () => {
+  it("tables: name, types, constraints, primary key, relation and ref", () => {
     const { written } = applied(v1());
     expect(written.get("data/tables/user.yaml")).toBe(
       [
@@ -90,7 +90,7 @@ describe("cas 8 : migration pure v1 vers v2", () => {
     expect(session).toContain("relations:\n  - vers: T-user\n    cardinalite: n → 1");
   });
 
-  it("la zone d'une table vient de la première fonctionnalité qui la cite et en porte une", () => {
+  it("the zone of a table comes from the first feature that cites it and carries one", () => {
     const withZone = patch(
       "features/F-001-inscription.md",
       "tables: [T-user]",
@@ -101,7 +101,7 @@ describe("cas 8 : migration pure v1 vers v2", () => {
     expect(written.get("data/tables/session.yaml")).not.toContain("zone:");
   });
 
-  it("endpoints : zone.verbe, zone, et références réécrites partout", () => {
+  it("endpoints: zone.verbe, zone, and references rewritten everywhere", () => {
     const { written } = applied(v1());
     const endpoint = written.get("api/endpoints/auth.creer.yaml") ?? "";
     expect(endpoint).toContain("id: auth.creer");
@@ -114,13 +114,13 @@ describe("cas 8 : migration pure v1 vers v2", () => {
     expect([...written.values()].join("\n")).not.toContain("E-auth-register");
   });
 
-  it("le résultat est une spec v2 sans aucune erreur", () => {
+  it("the result is a v2 spec without any error", () => {
     const { after } = applied(v1());
     const report = checkSpec(after);
     expect(report.issues.filter((i) => i.severity === "error")).toEqual([]);
   });
 
-  it("collision de verbe : suffixe -2 dans l'ordre des anciens identifiants", () => {
+  it("verb collision: suffix -2 in the order of the old identifiers", () => {
     const second = [
       "id: E-auth-signup",
       "methode: POST",
@@ -133,7 +133,7 @@ describe("cas 8 : migration pure v1 vers v2", () => {
     expect(written.get("api/endpoints/auth.creer-2.yaml")).toContain("id: auth.creer-2");
   });
 
-  it("TK-115 : l'identifiant d'une opération du cahier technique est pris, son fichier n'est pas écrasé", () => {
+  it("TK-115: the identifier of a technical specification operation is taken, its file is not overwritten", () => {
     const operation = [
       "id: auth.creer",
       "type: ecriture",
@@ -161,7 +161,7 @@ describe("cas 8 : migration pure v1 vers v2", () => {
     expect(written.get("api/endpoints/auth.creer-2.yaml")).toContain("methode: POST");
   });
 
-  it("GET sans accolade : lister, avec accolade : lire ; segment à accolades ignoré", () => {
+  it("GET without braces: lister, with braces: lire; segment with braces ignored", () => {
     const get = (id: string, chemin: string) =>
       `id: ${id}\nmethode: GET\nchemin: ${chemin}\ntables: [T-user]\n`;
     const { written } = applied(
@@ -174,14 +174,14 @@ describe("cas 8 : migration pure v1 vers v2", () => {
     expect(written.has("api/endpoints/users.lire.yaml")).toBe(true);
   });
 
-  it("refuse un dépôt déjà v2", () => {
+  it("refuses a repository already in v2", () => {
     const manifest = "projet: a\norganisation: b\nspec_version: 2\nextends: []\nrepos: []\n";
     const result = migrateSpecToV2(v1({ "koklo.project.yaml": manifest }));
     expect(result.changes).toEqual([]);
     expect(result.issues[0]?.message).toContain("déjà au format v2");
   });
 
-  it("refuse une référence d'endpoint inconnue, sans réparation silencieuse", () => {
+  it("refuses an unknown endpoint reference, without silent repair", () => {
     const broken = patch(
       "features/F-001-inscription.md",
       "endpoints: [E-auth-register]",
@@ -192,13 +192,13 @@ describe("cas 8 : migration pure v1 vers v2", () => {
     expect(result.issues.length).toBeGreaterThan(0);
   });
 
-  it("refuse si un fichier cible existe déjà", () => {
+  it("refuses if a target file already exists", () => {
     const result = migrateSpecToV2(v1({ "design/rules.yaml": "version: 1\n" }));
     expect(result.changes).toEqual([]);
     expect(result.issues[0]?.path).toBe("design/rules.yaml");
   });
 
-  it("n'est pas idempotente : rejouée sur son résultat, elle refuse", () => {
+  it("is not idempotent: replayed on its result, it refuses", () => {
     const { after } = applied(v1());
     expect(migrateSpecToV2(after).issues[0]?.message).toContain("déjà au format v2");
   });

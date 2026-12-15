@@ -8,14 +8,14 @@ import {
 } from "../entities/index.ts";
 import { isPersonalData } from "./blockers.ts";
 
-/** Niveau ASVS (A6, B797) et couverture par chapitre (B798). Aucun catalogue embarqué ; fonctions pures. */
+/** ASVS level (A6, B797) and coverage per chapter (B798). No embedded catalog; pure functions. */
 type Categorized = readonly Pick<DataEntry, "categorie">[];
 
-/** Niveau recommandé : 2 dès qu'une donnée sur une personne est classée, sinon 1. */
+/** Recommended level: 2 as soon as data about a person is classified, otherwise 1. */
 export const recommendedAsvsLevel = (entries: Categorized): AsvsLevel =>
   entries.some((entry) => isPersonalData(entry.categorie)) ? 2 : 1;
 
-/** Niveau appliqué : la saisie humaine l'emporte sur la recommandation. */
+/** Applied level: human input wins over the recommendation. */
 export const effectiveAsvsLevel = (
   file: Pick<AsvsFile, "niveau"> | undefined,
   entries: Categorized,
@@ -25,9 +25,9 @@ export interface ChapterCoverage {
   readonly chapitre: AsvsChapter;
   readonly answered: number;
   readonly total: number;
-  /** Où c'est traité : les réponses du chapitre, sans doublon. */
+  /** Where it is handled: the chapter's answers, without duplicates. */
   readonly where: readonly string[];
-  /** `to_check` : aucune exigence listée, jamais « couvert ». */
+  /** `to_check`: no listed requirement, never "covered". */
   readonly state: "covered" | "missing" | "to_check";
 }
 
@@ -53,7 +53,7 @@ function chapterCoverage(
   };
 }
 
-/** Les neuf chapitres, sur les exigences de niveau inférieur ou égal au niveau effectif. */
+/** The nine chapters, over the requirements of a level lower than or equal to the effective level. */
 export function asvsCoverage(
   requirements: readonly AsvsRequirement[],
   level: AsvsLevel,

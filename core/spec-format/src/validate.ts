@@ -13,7 +13,7 @@ export function buildReport(issues: readonly Issue[]): ValidationReport {
   return { ok: error === 0, counts: { error, warning: sorted.length - error }, issues: sorted };
 }
 
-/** Règles 4 (références d'architecture comprises), 5 et 7 sur des entités déjà parsées. Pure, ne mute pas l'entrée. */
+/** Rules 4 (architecture references included), 5 and 7 on already parsed entities. Pure, does not mutate the input. */
 export function validateSpec(spec: ParsedSpec): ValidationReport {
   const index = buildIndex(spec);
   return buildReport([
@@ -24,7 +24,7 @@ export function validateSpec(spec: ParsedSpec): ValidationReport {
   ]);
 }
 
-/** Parse puis valide : rapport complet, structure comprise. */
+/** Parses then validates: full report, structure included. */
 export function checkSpec(files: readonly SpecFile[]): ValidationReport {
   const { spec, issues } = parseSpecFiles(files);
   return buildReport([...issues, ...validateSpec(spec).issues]);

@@ -29,7 +29,7 @@ const STATUSES: Record<Feature["statut"], WebMessageKey> = {
   adoptee: "web.features.status.adopted",
 };
 
-/** App Fonctionnel : la liste des fonctionnalités et leur fiche. Chaque modification est enregistrée en base aussitôt. */
+/** Features app: the list of features and their sheet. Each change is saved to the database at once. */
 export function FeaturesApp({ projectId }: { projectId: string }) {
   const m = useMessages();
   const input = { projectId, kind: "feature" };
@@ -132,9 +132,9 @@ function NewFeature({
 type Clash = { theirs: Feature | null; version: number; mine: Feature };
 
 /**
- * Fiche d'une fonctionnalité. La saisie est envoyée 600 ms après la dernière frappe, avec la version affichée ; la
- * valeur est appliquée tout de suite dans la liste (mise à jour optimiste). Si quelqu'un d'autre a modifié la fiche
- * entretemps, l'écran le dit et laisse choisir.
+ * Sheet of a feature. The input is sent 600 ms after the last keystroke, with the displayed version; the
+ * value is applied right away in the list (optimistic update). If someone else changed the sheet
+ * meanwhile, the screen says so and lets the person choose.
  */
 function FeatureSheet({ projectId, entity }: { projectId: string; entity: Entity }) {
   const m = useMessages();
@@ -147,7 +147,7 @@ function FeatureSheet({ projectId, entity }: { projectId: string; entity: Entity
   const [clash, setClash] = useState<Clash | undefined>();
   const [error, setError] = useState<string | undefined>();
 
-  // Une modification venue d'ailleurs (autre fenêtre, collègue, GitHub) remplace la fiche si on n'est pas en train d'écrire.
+  // A change from elsewhere (another window, a colleague, GitHub) replaces the sheet unless the person is typing.
   useEffect(() => {
     if (!dirty && entity.version !== version) {
       setDraft(entity.data as Feature);

@@ -9,7 +9,7 @@ import { checkDomainOrphans } from "./rule7-domain.ts";
 
 type Referenced = { tables: Set<string>; endpoints: Set<string> };
 
-/** Tables et endpoints cités par les annotations d'un arbre d'écran, descendants compris. */
+/** Tables and endpoints cited by the annotations of a screen tree, descendants included. */
 function collectFromNode(node: SpecNode, used: Referenced): void {
   for (const a of node.annotations ?? []) {
     const ref = a.donnee === undefined ? undefined : parseDataRef(a.donnee);
@@ -48,7 +48,7 @@ function collectReferences(spec: ParsedSpec): Referenced {
 const warn = (code: IssueCode, path: string, entityId: string, message: string): Issue =>
   ruleIssue(7, code, path, "", entityId, message);
 
-/** Règle 7 (avertissement) : table, endpoint, écran ou test jamais référencé ; référence souple citée et inconnue. */
+/** Rule 7 (warning): table, endpoint, screen or test never referenced; soft reference cited and unknown. */
 export function checkRule7(spec: ParsedSpec, index: SpecIndex): Issue[] {
   const used = collectReferences(spec);
   const cited = new Set(spec.features.flatMap((f) => f.value.ecrans));

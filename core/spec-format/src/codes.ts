@@ -1,4 +1,4 @@
-/** Codes de diagnostic : ils font partie du contrat public du paquet. */
+/** Diagnostic codes: they are part of the package's public contract. */
 export const ISSUE_CODES = {
   R4_UNKNOWN_FEATURE: "R4_UNKNOWN_FEATURE",
   R4_UNKNOWN_CRITERION: "R4_UNKNOWN_CRITERION",

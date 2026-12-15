@@ -8,7 +8,7 @@ import {
   rightsMatrix,
 } from "../src/index.ts";
 
-/** TK-117 lot A (cas 2, B794) : matrice des droits, fusion des restrictions, cases d'abus. */
+/** TK-117 batch A (case 2, B794): rights matrix, merge of restrictions, abuse cells. */
 const roles: RolesFile = RolesFileSchema.parse({
   roles: [
     {
@@ -28,14 +28,14 @@ const roles: RolesFile = RolesFileSchema.parse({
 const restrictions = [
   { role: "RL-cliente", permission: "PM-rdv.lire", restriction: "À venir seulement" },
   { role: "RL-gerante", permission: "PM-rdv.exporter", restriction: "Avec second facteur" },
-  /** Jamais un octroi : la cliente n'a pas la permission, la restriction ne la donne pas. */
+  /** Never a grant: the client does not have the permission, the restriction does not give it. */
   { role: "RL-cliente", permission: "PM-rdv.exporter", restriction: "Les siens" },
 ];
 
-describe("matrice des droits", () => {
+describe("rights matrix", () => {
   const matrix = rightsMatrix(roles, restrictions);
 
-  it("actions = permissions, colonnes = rôles, dans l'ordre du Fonctionnel", () => {
+  it("actions = permissions, columns = roles, in the order of the Features deliverable", () => {
     expect(matrix.map((row) => row.action)).toEqual([
       "PM-rdv.lire",
       "PM-rdv.annuler",
@@ -44,7 +44,7 @@ describe("matrice des droits", () => {
     expect(matrix[0]?.cases.map((c) => c.role)).toEqual(["RL-cliente", "RL-gerante"]);
   });
 
-  it("absente = non ; restriction du rôle et de la Sécurité fusionnées ; sinon oui", () => {
+  it("absent = non; restrictions of the role and of Security merged; otherwise oui", () => {
     expect(matrix.map((row) => row.cases.map((c) => [c.acces, c.restriction]))).toEqual([
       [
         ["restreint", "Les siens · À venir seulement"],
@@ -61,13 +61,13 @@ describe("matrice des droits", () => {
     ]);
   });
 
-  it("libellé de la permission, sinon action et ressource ; textes identiques non répétés", () => {
+  it("label of the permission, otherwise action and resource; identical texts not repeated", () => {
     expect(matrix[2]?.libelle).toBe("executer rdv");
     const twice = rightsMatrix(roles, [restrictions[0] as never, restrictions[0] as never]);
     expect(twice[0]?.cases[0]?.restriction).toBe("Les siens · À venir seulement");
   });
 
-  it("libellé ou restriction blancs : fichier toujours valide, case toujours restreinte", () => {
+  it("blank label or restriction: file still valid, cell still restricted", () => {
     const blank = RolesFileSchema.parse({
       roles: [
         {
@@ -88,7 +88,7 @@ describe("matrice des droits", () => {
     expect(RightsFileSchema.safeParse(file).success).toBe(true);
   });
 
-  it("un cas d'abus par case non ou restreinte", () => {
+  it("one abuse case per non or restricted cell", () => {
     expect(abuseCases(matrix).map((c) => `${c.role} ${c.action} ${c.acces}`)).toEqual([
       "RL-cliente PM-rdv.lire restreint",
       "RL-cliente PM-rdv.exporter non",
@@ -98,8 +98,8 @@ describe("matrice des droits", () => {
   });
 });
 
-describe("fichier des droits généré", () => {
-  it("régénère la matrice et conserve restrictions et propriété", () => {
+describe("generated rights file", () => {
+  it("regenerates the matrix and keeps restrictions and ownership", () => {
     const previous = RightsFileSchema.parse({
       matrice: [],
       restrictions,
@@ -112,13 +112,13 @@ describe("fichier des droits généré", () => {
     expect(RightsFileSchema.safeParse(file).success).toBe(true);
   });
 
-  it("sans fichier précédent : aucune restriction ni règle codée", () => {
+  it("without a previous file: no hard-coded restriction or rule", () => {
     const file = rightsFileOf(roles);
     expect(file.restrictions).toEqual([]);
     expect(file.propriete).toEqual([]);
   });
 
-  it("restrictions jointes bornées à la taille acceptée par le fichier", () => {
+  it("joined restrictions bounded to the size the file accepts", () => {
     const many = Array.from({ length: 12 }, (_, i) => ({
       role: "RL-gerante",
       permission: "PM-rdv.lire",

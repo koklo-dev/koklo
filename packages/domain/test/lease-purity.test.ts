@@ -5,10 +5,10 @@ import * as domain from "../src/index.ts";
 
 const srcDir = resolve(import.meta.dirname, "..", "src");
 
-describe("B9 horloge injectée : aucune lecture du temps système dans src", () => {
+describe("B9 injected clock: no read of system time in src", () => {
   const files = readdirSync(srcDir).filter((f) => f.endsWith(".ts"));
 
-  it("ne référence ni Date.now, ni new Date() sans argument, ni performance.now", () => {
+  it("references neither Date.now, nor new Date() without an argument, nor performance.now", () => {
     for (const file of files) {
       const source = readFileSync(resolve(srcDir, file), "utf8");
       expect(source, `${file} : Date.now`).not.toMatch(/Date\s*\.\s*now\b/);
@@ -17,11 +17,11 @@ describe("B9 horloge injectée : aucune lecture du temps système dans src", () 
     }
   });
 
-  it("sépare baux, verrous et état de projet en un fichier chacun", () => {
+  it("separates leases, locks and project state into one file each", () => {
     expect(files).toEqual(expect.arrayContaining(["lease.ts", "lock.ts", "project-state.ts"]));
   });
 
-  it("exporte l'API baux, verrous, état et erreurs typées", () => {
+  it("exports the API of leases, locks, state and typed errors", () => {
     for (const name of [
       "DEFAULT_LEASE_TTL_MS",
       "acquireLease",
@@ -49,7 +49,7 @@ describe("B9 horloge injectée : aucune lecture du temps système dans src", () 
     }
   });
 
-  it("toute fonction prenant le temps le reçoit en argument (arité)", () => {
+  it("every function that takes time receives it as an argument (arity)", () => {
     expect(domain.acquireLease.length).toBe(3);
     expect(domain.heartbeat.length).toBe(3);
     expect(domain.activeLeaseFor.length).toBe(3);

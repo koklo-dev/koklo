@@ -4,9 +4,9 @@ import { createMockGitServer, type MockGitServerOptions } from "./support/mock-g
 import { caught, installationAuth, ORG, providerOn } from "./support/mock-github.ts";
 
 /**
- * TK-44a, adaptateur Octokit : ce que la suite de conformité ne voit pas, c'est-à-dire ce qui
- * circule sur le fil. Mêmes contraintes que le reste de l'adaptateur : aucune écriture avec
- * `force`, aucun appel superflu, une liste bornée, jamais de résultat tronqué en silence.
+ * TK-44a, Octokit adapter: what the conformance suite does not see, that is what
+ * goes over the wire. Same constraints as the rest of the adapter: no write with
+ * `force`, no superfluous call, a bounded list, never a silently truncated result.
  */
 const AUTHOR = { name: "Koklo", email: "koklo-bot@users.noreply.invalid" } as const;
 const auth = installationAuth();
@@ -40,8 +40,8 @@ const writesSince = (server: ReturnType<typeof createMockGitServer>, from: numbe
     .slice(from)
     .map((r) => `${r.method} ${r.path}`);
 
-describe("TK-44a writeCommit : suppression sur le fil", () => {
-  it("une suppression est une entrée d'arbre `sha: null` sans contenu, une écriture porte son contenu", async () => {
+describe("TK-44a writeCommit: deletion on the wire", () => {
+  it("a deletion is a tree entry `sha: null` without content, a write carries its content", async () => {
     const { server, commit } = await setup();
     await commit([
       { path: "features/F-001-a.md", content: "a" },
@@ -68,7 +68,7 @@ describe("TK-44a writeCommit : suppression sur le fil", () => {
     expect(server.unmatched).toEqual([]);
   });
 
-  it("toujours un seul arbre, un seul commit et une mise à jour de référence sans force", async () => {
+  it("always a single tree, a single commit and a reference update without force", async () => {
     const { server, commit } = await setup();
     await commit([{ path: "a.md", content: "a" }]);
     const from = server.writes().length;
@@ -88,8 +88,8 @@ describe("TK-44a writeCommit : suppression sur le fil", () => {
   });
 });
 
-describe("TK-44a writeCommit : tête périmée sur le fil", () => {
-  it("expectedHeadSha périmé : refus avant toute écriture (aucun arbre, commit ni référence)", async () => {
+describe("TK-44a writeCommit: stale head on the wire", () => {
+  it("stale expectedHeadSha: refused before any write (no tree, commit or reference)", async () => {
     const { server, commit } = await setup();
     const stale = await commit([{ path: "a.md", content: "a" }]);
     await commit([{ path: "b.md", content: "b" }]);
@@ -104,7 +104,7 @@ describe("TK-44a writeCommit : tête périmée sur le fil", () => {
     expect(writesSince(server, from)).toEqual([]);
   });
 
-  it("la tête avance entre la lecture et la mise à jour de la référence : 422 non fast-forward = stale-sha", async () => {
+  it("the head moves between the read and the reference update: 422 non fast-forward = stale-sha", async () => {
     let raced = false;
     const { server, provider, commit } = await setup({
       beforeRefUpdate: (srv, repoKey, branch) => {
@@ -126,7 +126,7 @@ describe("TK-44a writeCommit : tête périmée sur le fil", () => {
     expect(server.head(REPO, "cadrage")).toBe(after.ref);
   });
 
-  it("même course sans expectedHeadSha : stale-sha aussi (la référence n'est jamais écrasée)", async () => {
+  it("same race without expectedHeadSha: stale-sha too (the reference is never overwritten)", async () => {
     let raced = false;
     const { commit } = await setup({
       beforeRefUpdate: (srv, repoKey, branch) => {
@@ -142,8 +142,8 @@ describe("TK-44a writeCommit : tête périmée sur le fil", () => {
   });
 });
 
-describe("TK-44a listFiles sur le fil", () => {
-  it("lit l'arbre en une fois (récursif) sans lire chaque fichier", async () => {
+describe("TK-44a listFiles on the wire", () => {
+  it("reads the tree at once (recursive) without reading each file", async () => {
     const { server, provider, commit } = await setup();
     await commit([
       { path: "features/F-001-a.md", content: "a" },
@@ -164,7 +164,7 @@ describe("TK-44a listFiles sur le fil", () => {
     expect(server.unmatched).toEqual([]);
   });
 
-  it("arbre tronqué par GitHub : GitProviderError (listFiles), jamais une liste partielle", async () => {
+  it("tree truncated by GitHub: GitProviderError (listFiles), never a partial list", async () => {
     const { provider } = await setup({ truncatedTrees: true });
 
     const error = await caught(provider.listFiles({ auth, repo, ref: "cadrage" }));
@@ -175,8 +175,8 @@ describe("TK-44a listFiles sur le fil", () => {
   });
 });
 
-describe("TK-44a listCommits sur le fil : pagination bornée", () => {
-  it("plus de 50 commits côté serveur (Link rel=next) : une seule requête, 50 résultats", async () => {
+describe("TK-44a listCommits on the wire: bounded pagination", () => {
+  it("more than 50 commits on the server (Link rel=next): a single request, 50 results", async () => {
     const { server, provider } = await setup();
     for (let i = 0; i < 60; i++) server.advance(REPO, "cadrage", { "n.md": String(i) });
     server.requests.length = 0;
@@ -191,7 +191,7 @@ describe("TK-44a listCommits sur le fil : pagination bornée", () => {
     expect(Number(listings[0]?.query.get("page") ?? "1")).toBe(1);
   });
 
-  it("limit: 5 : une requête, au plus 5 par page, 5 résultats", async () => {
+  it("limit: 5: one request, at most 5 per page, 5 results", async () => {
     const { server, provider } = await setup();
     for (let i = 0; i < 10; i++) server.advance(REPO, "cadrage", { "n.md": String(i) });
     server.requests.length = 0;
@@ -203,7 +203,7 @@ describe("TK-44a listCommits sur le fil : pagination bornée", () => {
     expect(Number(server.commitListRequests()[0]?.query.get("per_page"))).toBeLessThanOrEqual(5);
   });
 
-  it("limit: 500 est ramené à 50 avant l'appel réseau", async () => {
+  it("limit: 500 is brought down to 50 before the network call", async () => {
     const { server, provider } = await setup();
     server.requests.length = 0;
 
@@ -212,7 +212,7 @@ describe("TK-44a listCommits sur le fil : pagination bornée", () => {
     expect(Number(server.commitListRequests()[0]?.query.get("per_page"))).toBeLessThanOrEqual(50);
   });
 
-  it("aucune écriture, aucun appel hors du sous-ensemble connu", async () => {
+  it("no write, no call outside the known subset", async () => {
     const { server, provider } = await setup();
     server.requests.length = 0;
 

@@ -12,12 +12,12 @@ import {
   techFiles,
 } from "./technical-helpers.ts";
 
-/** TK-115 lot A (cas 1) : lecture des fichiers du cahier technique ; l'ancien REST reste lu. */
+/** TK-115 batch A (case 1): reading of the technical specification's files; the old REST format is still read. */
 const issuesOf = (changes: Record<string, string | null>) =>
   parseSpecFiles(techFiles(changes)).issues;
 
-describe("genres de fichiers", () => {
-  it("stack, endpoint, nfr, environnements ; le cahier rédigé n'est pas indexé", () => {
+describe("file kinds", () => {
+  it("stack, endpoint, nfr, environments; the written specification is not indexed", () => {
     expect(kindOf(STACK_PATH)).toBe("stack");
     expect(kindOf(OPERATION_PATH)).toBe("endpoint");
     expect(kindOf("api/endpoints/liste_attente.list.yaml")).toBe("endpoint");
@@ -29,8 +29,8 @@ describe("genres de fichiers", () => {
   });
 });
 
-describe("lecture du cahier technique", () => {
-  it("range chaque entité dans sa liste ; l'opération n'entre pas dans les endpoints REST", () => {
+describe("reading the technical specification", () => {
+  it("stores each entity in its list; the operation does not enter the REST endpoints", () => {
     const { spec, issues } = parseSpecFiles(techFiles());
     expect(issues).toEqual([]);
     expect(spec.stacks.map((s) => s.value.id)).toEqual(["ST-sms"]);
@@ -41,13 +41,13 @@ describe("lecture du cahier technique", () => {
     expect(spec.environments[0]?.value.variables[0]?.nom).toBe("DATABASE_URL");
   });
 
-  it("l'alias domaine reste lu sur une opération", () => {
+  it("the domaine alias is still read on an operation", () => {
     const content = OPERATION_YAML.replace("zone:", "domaine:");
     const { spec } = parseSpecFiles(techFiles({ [OPERATION_PATH]: content }));
     expect(spec.operations[0]?.value.zone).toBe("Prise de rendez-vous");
   });
 
-  it("clé inconnue refusée, entité exclue", () => {
+  it("unknown key refused, entity excluded", () => {
     const { spec, issues } = parseSpecFiles(
       techFiles({ [STACK_PATH]: `${STACK_YAML}pour: [C-api]\n` }),
     );
@@ -56,12 +56,12 @@ describe("lecture du cahier technique", () => {
     expect(spec.stacks).toEqual([]);
   });
 
-  it("une valeur de variable est refusée à la lecture", () => {
+  it("a variable value is refused on reading", () => {
     const content = "variables:\n  - { nom: AUTH_SECRET, usage: Sessions, valeur: x }\n";
     expect(codes(issuesOf({ [ENVIRONMENTS_PATH]: content }))).toEqual(["STRUCT_SCHEMA_VIOLATION"]);
   });
 
-  it("identifiant en désaccord avec le fichier : ST- (slug seul), NFR- et opération", () => {
+  it("identifier that disagrees with the file: ST- (slug alone), NFR- and operation", () => {
     expect(codes(issuesOf({ "tech/stack/autre.yaml": STACK_YAML, [STACK_PATH]: null }))).toEqual([
       "STRUCT_ID_MISMATCH",
     ]);
@@ -75,7 +75,7 @@ describe("lecture du cahier technique", () => {
     ).toEqual(["STRUCT_ID_MISMATCH"]);
   });
 
-  it("doublon d'exigence signalé, la première est gardée", () => {
+  it("duplicate requirement reported, the first one is kept", () => {
     const issues = issuesOf({ "nfr/NFR-001-copie.yaml": NFR_YAML });
     expect(codes(issues)).toEqual(["STRUCT_DUPLICATE_ID"]);
   });

@@ -2,14 +2,14 @@ import { InvalidLlmBudgetError } from "./llm-errors.ts";
 import { LlmBudgetExceededError, type LlmBudgetLimit } from "./llm-provider-errors.ts";
 import type { LlmRequest } from "./llm-request.ts";
 
-/** Plafonds du domaine : aucun budget ne peut les dépasser. */
+/** Caps of the domain: no budget can exceed them. */
 export const LLM_MAX_OUTPUT_TOKENS = 32_000;
 export const LLM_MAX_TIMEOUT_MS = 120_000;
 export const LLM_MAX_PROMPT_CHARS = 400_000;
-/** Coût maximal par appel, en millionièmes de dollar US (5 $). */
+/** Maximum cost per call, in millionths of a US dollar ($5). */
 export const LLM_MAX_COST_MICRO_USD = 5_000_000;
 
-/** Budget obligatoire de tout appel : aucune valeur implicite côté adaptateur. */
+/** Mandatory budget of every call: no implicit value on the adapter's side. */
 export interface LlmBudget {
   readonly maxOutputTokens: number;
   readonly timeoutMs: number;
@@ -19,7 +19,7 @@ export interface LlmBudget {
 
 type BudgetField = keyof LlmBudget;
 
-/** Champs examinés dans cet ordre, avec la limite et le plafond associés. */
+/** Fields examined in this order, with the associated limit and cap. */
 const BUDGET_RULES: readonly {
   readonly field: BudgetField;
   readonly limit: LlmBudgetLimit;
@@ -36,7 +36,7 @@ const isPositiveInteger = (value: unknown): boolean => Number.isInteger(value) &
 const exceeded = (limit: LlmBudgetLimit): LlmBudgetExceededError =>
   new LlmBudgetExceededError({ operation: "complete", limit });
 
-/** Vérifie le budget d'une requête avant tout appel réseau (forme, plafonds, taille du prompt). */
+/** Checks a request's budget before any network call (shape, caps, prompt size). */
 export const assertWithinBudget = ({
   prompt,
   budget,

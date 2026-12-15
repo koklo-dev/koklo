@@ -7,13 +7,13 @@ import {
   projectCreationSingletonKey,
 } from "../src/index.ts";
 
-describe("TK-93 règles de création de projet", () => {
-  it("file `project-creation`, singleton par création", () => {
+describe("TK-93 project creation rules", () => {
+  it("`project-creation` queue, singleton per creation", () => {
     expect(PROJECT_CREATION_QUEUE).toBe("project-creation");
     expect(projectCreationSingletonKey("abc")).toBe("abc");
   });
 
-  it("les 12 codes d'échec de la fiche, sans autre", () => {
+  it("the 12 failure codes of the sheet, and no other", () => {
     expect([...PROJECT_CREATION_ERROR_CODES].sort()).toEqual(
       [
         "no_account",
@@ -32,7 +32,7 @@ describe("TK-93 règles de création de projet", () => {
     );
   });
 
-  it("relance : seulement depuis failed ou skipped", () => {
+  it("retry: only from failed or skipped", () => {
     expect(canRetryCreation("failed")).toBe(true);
     expect(canRetryCreation("skipped")).toBe(true);
     expect(canRetryCreation("running")).toBe(false);
@@ -40,7 +40,7 @@ describe("TK-93 règles de création de projet", () => {
     expect(canRetryCreation("succeeded")).toBe(false);
   });
 
-  it("états réglés : succeeded, failed, skipped", () => {
+  it("settled states: succeeded, failed, skipped", () => {
     expect(["pending", "running"].map((s) => isSettledCreation(s as "pending"))).toEqual([
       false,
       false,

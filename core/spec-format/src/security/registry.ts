@@ -10,8 +10,8 @@ import { RETENTION_UNDECIDED } from "./summary.ts";
 import { oneLineOf } from "./text.ts";
 
 /**
- * Registre des traitements en Markdown (TK-117, B809) et contexte d'hébergement tiré du cahier technique (B800). Rien
- * d'inventé : aucune base légale, « À préciser » pour ce que la spec ne dit pas. Tout texte est échappé. Fonctions pures.
+ * Record of processing activities in Markdown (TK-117, B809) and hosting context taken from the technical specification (B800). Nothing
+ * invented: no legal basis, "À préciser" for what the spec does not say. All text is escaped. Pure functions.
  */
 const UNKNOWN = "À préciser";
 const CELL_MAX = 2000;
@@ -28,7 +28,7 @@ export interface SecurityContextFacts {
   readonly data?: Pick<SecurityData, "transferts"> | undefined;
 }
 
-/** Hébergeurs des environnements, services externes retenus et transferts déclarés. */
+/** Hosts of the environments, chosen external services and declared transfers. */
 export function securityContext(facts: SecurityContextFacts): SecurityContext {
   const hosting = facts.environments?.environnements.map((entry) => entry.hebergement) ?? [];
   const subprocessors = (facts.stacks ?? []).flatMap((stack) =>
@@ -43,7 +43,7 @@ export function securityContext(facts: SecurityContextFacts): SecurityContext {
   };
 }
 
-/** Texte rendu inerte : une ligne, sans balise, lien, mise en forme ni séparateur de cellule. */
+/** Text made inert: one line, without a tag, link, formatting or cell separator. */
 const escaped = (text: string): string =>
   oneLineOf(text, CELL_MAX)
     .replace(/&/g, "&amp;")

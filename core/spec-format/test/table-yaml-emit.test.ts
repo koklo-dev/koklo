@@ -9,7 +9,7 @@ import {
   type TableV2,
 } from "../src/index.ts";
 
-/** TK-107 lot A : émission YAML canonique des tables et des jeux (aller-retour, ordre des clés fixe, refus à l'émission). */
+/** TK-107 batch A: canonical YAML emission of tables and sets (round trip, fixed key order, refusal on emission). */
 const table: TableV2 = {
   id: "T-reservation",
   nom: "Réservation",
@@ -34,7 +34,7 @@ const fixture: Fixture = {
 };
 
 describe("emitTableYaml", () => {
-  it("aller-retour : parseSpecFiles(emit(t)) rend t", () => {
+  it("round trip: parseSpecFiles(emit(t)) returns t", () => {
     const content = emitTableYaml(table);
     const { spec, issues } = parseSpecFiles([
       { path: "koklo.project.yaml", content: "projet: p\norganisation: o\nspec_version: 2\n" },
@@ -44,7 +44,7 @@ describe("emitTableYaml", () => {
     expect(spec.tables[0]?.value).toEqual(table);
   });
 
-  it("idempotent et clés dans un ordre fixe", () => {
+  it("idempotent and keys in a fixed order", () => {
     const content = emitTableYaml(table);
     expect(emitTableYaml(table)).toBe(content);
     const order = [
@@ -61,7 +61,7 @@ describe("emitTableYaml", () => {
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
   });
 
-  it("resume_client : 12 phrases au plus, non vides, 200 caractères au plus", () => {
+  it("resume_client: 12 sentences at most, non-empty, 200 characters at most", () => {
     const refused = (resume_client: string[]) =>
       expect(() => emitTableYaml({ ...table, resume_client })).toThrow(EmitTableError);
     refused(Array.from({ length: 13 }, (_, i) => `Phrase ${i}`));
@@ -72,7 +72,7 @@ describe("emitTableYaml", () => {
     );
   });
 
-  it("table invalide : EmitTableError avec pointeur", () => {
+  it("invalid table: EmitTableError with pointer", () => {
     const bad = { ...table, champs: [{ nom: "s", type: "enum" }] } as unknown as TableV2;
     expect(() => emitTableYaml(bad)).toThrow(EmitTableError);
     try {
@@ -84,7 +84,7 @@ describe("emitTableYaml", () => {
 });
 
 describe("emitFixtureYaml", () => {
-  it("aller-retour", () => {
+  it("round trip", () => {
     const content = emitFixtureYaml(fixture);
     const { spec, issues } = parseSpecFiles([{ path: "data/fixtures/FX-clients.yaml", content }]);
     expect(issues).toEqual([]);
@@ -92,14 +92,14 @@ describe("emitFixtureYaml", () => {
     expect(emitFixtureYaml(fixture)).toBe(content);
   });
 
-  it("e-mail réel refusé à l'émission : EmitFixtureError", () => {
+  it("real email refused on emission: EmitFixtureError", () => {
     const bad: Fixture = { ...fixture, lignes: [{ email: "a@gmail.com" }] };
     expect(() => emitFixtureYaml(bad)).toThrow(EmitFixtureError);
   });
 });
 
 describe("parseTableFile", () => {
-  it("lit une table v2 émise ; un contenu invalide rend des issues sans lever", async () => {
+  it("reads an emitted v2 table; an invalid content returns issues without throwing", async () => {
     const { parseTableFile } = await import("../src/index.ts");
     const ok = parseTableFile("data/tables/reservation.yaml", emitTableYaml(table));
     expect(ok).toEqual({ ok: true, value: table });

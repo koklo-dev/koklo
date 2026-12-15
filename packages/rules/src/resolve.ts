@@ -13,7 +13,7 @@ import { normalizePath } from "./scope-match.ts";
 
 const fail = (error: RulesError): RulesResult<never> => ({ ok: false, error });
 
-/** Revalide chaque couche, refuse les doublons de niveau et les trie par rang (org < groupe < projet). */
+/** Validates each layer again, refuses duplicate levels and sorts them by rank (org < group < project). */
 const orderLayers = (layers: readonly unknown[]): RulesResult<readonly RuleLayer[]> => {
   const parsed: RuleLayer[] = [];
   for (const [index, raw] of layers.entries()) {
@@ -60,8 +60,8 @@ const initialContext = (catalog: Catalog, path: string, today: string): Context 
   today,
 });
 
-/** Règles effectives pour un rôle et un chemin ; pure, déterministe, ne lève jamais.
- *  `now` est injecté : aucune horloge dans le paquet. La sortie est gelée et ne partage rien avec l'entrée. */
+/** Effective rules for a role and a path; pure, deterministic, never throws.
+ *  `now` is injected: no clock in the package. The output is frozen and shares nothing with the input. */
 export const resolveEffectiveRules = (input: ResolveInput): RulesResult<Resolution> => {
   const invalid = checkInput(input);
   if (invalid !== undefined) return fail(invalid);

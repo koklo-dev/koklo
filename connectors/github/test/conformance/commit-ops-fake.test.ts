@@ -3,7 +3,7 @@ import { runCommitOpsConformance } from "./commit-ops-suite.ts";
 
 const NOW = Date.parse("2026-10-30T12:00:00.000Z");
 
-/** Point d'entrée CI : suppression, tête périmée, listFiles et listCommits contre le faux en mémoire. */
+/** CI entry point: deletion, stale head, listFiles and listCommits against the in-memory fake. */
 runCommitOpsConformance("InMemoryGitProvider", async () => {
   let ids = 0;
   let ticks = 0;

@@ -1,4 +1,4 @@
-# Image web (Dockerfile, cible web) : l'écran en fichiers statiques, toute route inconnue renvoie index.html.
+# Web image (Dockerfile, target web): the screen as static files, any unknown route returns index.html.
 {
 	admin off
 	auto_https off

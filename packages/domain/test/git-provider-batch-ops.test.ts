@@ -17,14 +17,14 @@ import type {
 import { FAKE_EXPIRES_AT, FakeGitProvider } from "./git-provider.fake.ts";
 
 /**
- * TK-44a : le port gagne ce qu'il faut à l'écriture de spec par lots (vision §5.2, §8.2).
- *  - `FileChange` sait supprimer un fichier (`feature.delete`) ;
- *  - `writeCommit` accepte la tête attendue (`expectedHeadSha`) et signale une tête périmée par
- *    `GitConflictError` `stale-sha` ;
- *  - `listFiles` liste les fichiers d'un ref (valider la spec entière) ;
- *  - `listCommits` liste les commits récents d'un ref (retrouver `Koklo-Ops` après un crash).
- * Le domaine ne compile pas les tests avec vitest : les assertions de type sont doublées de
- * lectures du source pour que l'étape Red échoue réellement.
+ * TK-44a: the port gains what batched spec writes need (vision §5.2, §8.2).
+ *  - `FileChange` can delete a file (`feature.delete`);
+ *  - `writeCommit` accepts the expected head (`expectedHeadSha`) and reports a stale head with
+ *    `GitConflictError` `stale-sha`;
+ *  - `listFiles` lists the files of a ref (to validate the whole spec);
+ *  - `listCommits` lists the recent commits of a ref (to find `Koklo-Ops` again after a crash).
+ * The domain does not compile the tests with vitest: the type assertions are doubled with
+ * reads of the source so that the Red step really fails.
  */
 const src = (file: string) => readFileSync(resolve(import.meta.dirname, "../src", file), "utf8");
 
@@ -32,8 +32,8 @@ const auth: GitAuth = { kind: "installation", token: "iat", expiresAt: FAKE_EXPI
 const repo: RepoRef = { owner: { kind: "organization", login: "acme" }, name: "spec" };
 const provider: GitProvider = new FakeGitProvider();
 
-describe("TK-44a FileChange : écriture ou suppression", () => {
-  it("FileChange est l'union FileWrite | FileDeletion", () => {
+describe("TK-44a FileChange: write or deletion", () => {
+  it("FileChange is the union FileWrite | FileDeletion", () => {
     expectTypeOf<FileChange>().toEqualTypeOf<FileWrite | FileDeletion>();
     expectTypeOf<FileDeletion>().toEqualTypeOf<{
       readonly path: string;
@@ -45,24 +45,24 @@ describe("TK-44a FileChange : écriture ou suppression", () => {
     expect(source).toMatch(/export type FileChange = FileWrite \| FileDeletion;/);
   });
 
-  it("une écriture existante reste un FileChange valide (compatibilité des appelants)", () => {
+  it("an existing write stays a valid FileChange (callers' compatibility)", () => {
     const write: FileChange = { path: "a.md", content: "a", mode: "100755" };
     const bare: FileChange = { path: "b.md", content: "b" };
     const deletion: FileChange = { path: "c.md", delete: true };
     expect([write.path, bare.path, deletion.path]).toEqual(["a.md", "b.md", "c.md"]);
   });
 
-  it("une suppression ne porte ni contenu ni mode", () => {
-    // @ts-expect-error une suppression n'a pas de contenu
+  it("a deletion carries neither content nor mode", () => {
+    // @ts-expect-error a deletion has no content
     const withContent: FileDeletion = { path: "c.md", delete: true, content: "x" };
-    // @ts-expect-error `delete: false` n'est pas une suppression
+    // @ts-expect-error `delete: false` is not a deletion
     const notDeletion: FileDeletion = { path: "c.md", delete: false };
     expect([withContent, notDeletion]).toHaveLength(2);
   });
 });
 
-describe("TK-44a writeCommit : tête attendue", () => {
-  it("accepte expectedHeadSha facultatif de type Sha", () => {
+describe("TK-44a writeCommit: expected head", () => {
+  it("accepts an optional expectedHeadSha of type Sha", () => {
     type Request = Parameters<GitProvider["writeCommit"]>[0];
     expectTypeOf<Request["expectedHeadSha"]>().toEqualTypeOf<Sha | undefined>();
     expect(src("git-provider.ts")).toMatch(
@@ -70,13 +70,13 @@ describe("TK-44a writeCommit : tête attendue", () => {
     );
   });
 
-  it("documente GitConflictError stale-sha pour une tête périmée", () => {
+  it("documents GitConflictError stale-sha for a stale head", () => {
     expect(src("git-provider.ts")).toMatch(
       /@throws GitConflictError `stale-sha`[\s\S]*?\*\/\s*writeCommit\(/,
     );
   });
 
-  it("une suppression passe par writeCommit sans autre changement de signature", async () => {
+  it("a deletion goes through writeCommit without any other signature change", async () => {
     const commit = await provider.writeCommit({
       auth,
       repo,
@@ -104,7 +104,7 @@ describe("TK-44a listFiles", () => {
     expect(src("git-provider.ts")).toMatch(/listFiles\(request: \{/);
   });
 
-  it("FileListing = { ref: Sha (commit résolu), files: FileEntry[] } ; FileEntry = { path, sha }", () => {
+  it("FileListing = { ref: Sha (resolved commit), files: FileEntry[] }; FileEntry = { path, sha }", () => {
     expectTypeOf<FileListing>().toEqualTypeOf<{
       readonly ref: Sha;
       readonly files: readonly FileEntry[];
@@ -115,7 +115,7 @@ describe("TK-44a listFiles", () => {
     expect(source).toMatch(/export type FileListing = \{/);
   });
 
-  it("documente GitNotFoundError pour un ref introuvable et la liste récursive des fichiers", () => {
+  it("documents GitNotFoundError for a ref not found and the recursive list of files", () => {
     expect(src("git-provider.ts")).toMatch(/@throws GitNotFoundError\s*\*\/\s*listFiles\(/);
   });
 });
@@ -134,7 +134,7 @@ describe("TK-44a listCommits", () => {
     expect(src("git-provider.ts")).toMatch(/listCommits\(request: \{/);
   });
 
-  it("documente le plafond de 50, l'ordre du plus récent au plus ancien et GitNotFoundError", () => {
+  it("documents the cap of 50, the order from most recent to oldest and GitNotFoundError", () => {
     const source = src("git-provider.ts");
     expect(source).toMatch(/plafonn\S* à 50|50 commits|limit[^\n]*50|50[^\n]*limit/i);
     expect(source).toMatch(/@throws GitNotFoundError\s*\*\/\s*listCommits\(/);

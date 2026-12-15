@@ -1,8 +1,8 @@
 import type { GitOwner } from "./git-owner.ts";
 
 /**
- * Installation de l'App visible d'un utilisateur (jeton utilisateur, ADR 0009). `externalId` est
- * l'identifiant du fournisseur ; `ownerKind` et `ownerLogin` sont lus chez lui, jamais déduits.
+ * Installation of the App visible to a user (user token, ADR 0009). `externalId` is
+ * the provider's identifier; `ownerKind` and `ownerLogin` are read from it, never inferred.
  */
 export type GitUserInstallation = {
   readonly externalId: string;
@@ -11,9 +11,9 @@ export type GitUserInstallation = {
 };
 
 /**
- * Lien de l'utilisateur authentifié par son jeton avec le propriétaire d'une installation :
- * `self` (compte personnel : c'est lui), `admin` (administrateur actif de l'organisation),
- * `member` (membre actif sans droit d'administration) ou `none` (aucun lien, invitation en attente
- * comprise). Seuls `self` et `admin` prouvent la propriété d'une installation.
+ * Link of the user authenticated by their token with the owner of an installation:
+ * `self` (personal account: it is them), `admin` (active administrator of the organization),
+ * `member` (active member without administration rights) or `none` (no link, pending invitation
+ * included). Only `self` and `admin` prove ownership of an installation.
  */
 export type UserOwnerRole = "self" | "admin" | "member" | "none";

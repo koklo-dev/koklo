@@ -36,7 +36,7 @@ describe("incident-04-nested-locks-refused", () => {
 });
 
 describe("CA3 verrous", () => {
-  it("le verrou pris porte son expiration (now + ttl)", () => {
+  it("the taken lock carries its expiry (now + ttl)", () => {
     const { lock } = acquireLock([], merge(), T0);
     expect(lock).toMatchObject({
       kind: "merge",
@@ -48,19 +48,19 @@ describe("CA3 verrous", () => {
     expect(Object.isFrozen(lock)).toBe(true);
   });
 
-  it("V2 : l'inverse (spec-write puis merge) est refusé", () => {
+  it("V2: the reverse (spec-write then merge) is refused", () => {
     const { locks } = acquireLock([], spec(), T0);
     throwsA(() => acquireLock(locks, merge(), at(1)), NestedLockError);
   });
 
-  it("V3 : ré-entrance refusée", () => {
+  it("V3: re-entrance refused", () => {
     const { locks } = acquireLock([], merge(), T0);
     throwsA(() => acquireLock(locks, merge(), at(1)), NestedLockError);
   });
 });
 
-describe("CA3 verrous : séquence, expiration, titulaires", () => {
-  it("V4 : séquentiel autorisé après libération", () => {
+describe("CA3 locks: sequence, expiry, holders", () => {
+  it("V4: sequential allowed after release", () => {
     const { locks } = acquireLock([], merge(), T0);
     const freed = releaseLock(locks, { kind: "merge", scope: "P" }, W);
     expect(freed).toEqual([]);
@@ -68,7 +68,7 @@ describe("CA3 verrous : séquence, expiration, titulaires", () => {
     expect(next.lock.kind).toBe("spec-write");
   });
 
-  it("V5 : un verrou expiré n'est plus tenu (ni imbrication, ni conflit)", () => {
+  it("V5: an expired lock is no longer held (neither nesting nor conflict)", () => {
     const { locks } = acquireLock([], merge(), T0);
     expect(isLockActive(locks[0] as Lock, at(9, 59))).toBe(true);
     expect(isLockActive(locks[0] as Lock, at(10))).toBe(false);
@@ -76,7 +76,7 @@ describe("CA3 verrous : séquence, expiration, titulaires", () => {
     expect(acquireLock(locks, merge(V), at(10)).lock.holder).toEqual(V);
   });
 
-  it("V6 : autre titulaire sur le même verrou : LockAlreadyHeldError ; autre projet accepté", () => {
+  it("V6: another holder on the same lock: LockAlreadyHeldError; another project accepted", () => {
     const { locks, lock } = acquireLock([], merge(), T0);
     try {
       acquireLock(locks, merge(V), at(1));
@@ -90,13 +90,13 @@ describe("CA3 verrous : séquence, expiration, titulaires", () => {
     expect(other.locks).toHaveLength(2);
   });
 
-  it("V7 : release par un non-titulaire ou d'un verrou absent refusé", () => {
+  it("V7: release by a non-holder or of a missing lock refused", () => {
     const { locks } = acquireLock([], merge(), T0);
     throwsA(() => releaseLock(locks, { kind: "merge", scope: "P" }, V), LockNotHeldByError);
     throwsA(() => releaseLock(locks, { kind: "merge", scope: "P2" }, W), LockNotHeldByError);
   });
 
-  it("entrées non mutées, listes gelées", () => {
+  it("inputs not mutated, lists frozen", () => {
     const input: readonly Lock[] = Object.freeze([]);
     const { locks } = acquireLock(input, merge(), T0);
     expect(input).toHaveLength(0);

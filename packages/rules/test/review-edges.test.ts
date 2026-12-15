@@ -10,7 +10,7 @@ import {
 import { input, layer, override, resolveOk } from "./compose-fixtures.ts";
 import { strictSnapshot } from "./koklo-strict-fixtures.ts";
 
-describe("withKokloStrict remplace une règle strict.* préexistante plus faible (a)", () => {
+describe("withKokloStrict replaces a weaker pre-existing strict.* rule (a)", () => {
   const weakCatalog = (): Catalog => {
     const base = loadBuiltInCatalog();
     const weak = {
@@ -26,7 +26,7 @@ describe("withKokloStrict remplace une règle strict.* préexistante plus faible
     return { ...base, rules: [...base.rules, weak] };
   };
 
-  it("la définition koklo-strict l'emporte et reste protégée", () => {
+  it("the koklo-strict definition wins and stays protected", () => {
     const merged = withKokloStrict(weakCatalog());
     const rules = merged.rules.filter((r) => r.id === "strict.fn-lines");
     expect(rules).toHaveLength(1);
@@ -44,15 +44,15 @@ describe("withKokloStrict remplace une règle strict.* préexistante plus faible
     expect(withKokloStrict(once)).toEqual(once);
   });
 
-  it("sans règle préexistante, le résultat reste idempotent et inchangé en forme", () => {
+  it("without a pre-existing rule, the result stays idempotent and unchanged in shape", () => {
     const once = withKokloStrict(loadBuiltInCatalog());
     expect(withKokloStrict(once)).toEqual(once);
   });
 });
 
-describe("les noms hérités d'Object ne sont pas des profils (b)", () => {
+describe("names inherited from Object are not profiles (b)", () => {
   it.each(["constructor", "toString", "__proto__", "hasOwnProperty"])(
-    "%s : profil inconnu",
+    "%s: unknown profile",
     (name) => {
       const result = resolveEffectiveRules(input({ profiles: [name] }));
       expect(result.ok).toBe(false);
@@ -61,7 +61,7 @@ describe("les noms hérités d'Object ne sont pas des profils (b)", () => {
   );
 
   it.each(["constructor", "__proto__"])(
-    "%s déclaré par une couche : conflit unknown-profile",
+    "%s declared by a layer: unknown-profile conflict",
     (name) => {
       const r = resolveOk({ layers: [layer("project", { profiles: [name] })] });
       expect(r.conflicts).toContainEqual(
@@ -71,7 +71,7 @@ describe("les noms hérités d'Object ne sont pas des profils (b)", () => {
     },
   );
 
-  it("paquet : profil hérité refusé", () => {
+  it("package: inherited profile refused", () => {
     const result = resolveEffectiveRules(
       input({ packages: [{ path: "packages/api", profiles: ["toString"] }] }),
     );
@@ -79,16 +79,16 @@ describe("les noms hérités d'Object ne sont pas des profils (b)", () => {
   });
 });
 
-describe("matchesPath ne lève jamais sur un chemin très profond (c)", () => {
+describe("matchesPath never throws on a very deep path (c)", () => {
   const deep = `${"a/".repeat(200_000)}x.ts`;
-  it("`**` sur 200 000 segments", () => {
+  it("`**` on 200,000 segments", () => {
     expect(matchesPath("**/x.ts", deep)).toBe(true);
     expect(matchesPath("**/y.ts", deep)).toBe(false);
     expect(matchesPath("a/**/*.ts", deep)).toBe(true);
   });
 });
 
-describe("références invisibles : pas une preuve (d)", () => {
+describe("invisible references: not evidence (d)", () => {
   const res = () => resolveOk();
   it.each([
     ["espace insécable", " "],
@@ -110,7 +110,7 @@ describe("références invisibles : pas une preuve (d)", () => {
     expect(out.value.canPass).toBe(false);
   });
 
-  it("une vraie référence entourée d'invisibles reste une preuve", () => {
+  it("a real reference surrounded by invisible characters is still evidence", () => {
     const out = validateEvidence(res(), {
       evidence: [{ ruleId: "global.scope", references: ["​docs/x.md"] }],
     });
@@ -120,7 +120,7 @@ describe("références invisibles : pas une preuve (d)", () => {
   });
 });
 
-describe("une surcharge expirée est signalée avec l'effet tenté (e)", () => {
+describe("an expired override is reported with the attempted effect (e)", () => {
   const expired = "2026-01-15";
   it.each([
     ["disable", { disabled: true }],

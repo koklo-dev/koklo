@@ -1,7 +1,7 @@
 import type { EvidenceArtifact, RuleVerdict, Verdict, VerdictReason } from "./evidence-types.ts";
 import type { EffectiveRule } from "./layer-types.ts";
 
-/** Espaces, contrôles, caractères de format (largeur nulle) et remplisseurs : aucune preuve visible. */
+/** Spaces, controls, format characters (zero width) and fillers: no visible evidence. */
 const INVISIBLE_ONLY = /^[\p{White_Space}\p{Cc}\p{Cf}\p{Zs}\u115f\u1160\u2800\u3164\uffa0]*$/u;
 
 type Outcome = readonly [verdict: Verdict, reason: VerdictReason];
@@ -19,7 +19,7 @@ const evidenceOutcome = (id: string, artifact: EvidenceArtifact): Outcome => {
   return complete ? ["PASS", "evidence-provided"] : ["UNVERIFIED", "evidence-incomplete"];
 };
 
-/** Verdict d'une règle effective ; `undefined` pour une `instruction` (rien à prouver). */
+/** Verdict of an effective rule; `undefined` for an `instruction` (nothing to prove). */
 export const verdictFor = (
   rule: EffectiveRule,
   artifact: EvidenceArtifact,

@@ -2,7 +2,7 @@ import { generateKeyPairSync } from "node:crypto";
 import type { GitAuth, GitOwner } from "@koklo/domain";
 import { createOctokitGitProvider, type OctokitGitProviderOptions } from "../../src/index.ts";
 
-/** Instant de l'horloge injectée dans l'adaptateur. */
+/** Instant of the clock injected into the adapter. */
 export const NOW = "2026-10-30T12:00:00.000Z";
 export const SENTINEL = "SECRET-SENTINEL-7f3a9c";
 
@@ -21,7 +21,7 @@ export const userAuth = (token = "uat-fake", refreshToken?: string): GitAuth => 
   ...(refreshToken === undefined ? {} : { refreshToken }),
 });
 
-/** Clé générée à l'exécution : aucun PEM n'est écrit dans le dépôt. */
+/** Key generated at run time: no PEM is written in the repository. */
 export const TEST_PRIVATE_KEY = generateKeyPairSync("rsa", {
   modulusLength: 2048,
   privateKeyEncoding: { type: "pkcs8", format: "pem" },
@@ -44,8 +44,8 @@ export type MockReply = {
 export type MockRoute = MockReply | Error | ((request: RecordedRequest) => MockReply | Error);
 
 /**
- * Transport HTTP simulé (aucune dépendance) : routes `"METHOD /chemin"`, requêtes enregistrées,
- * toute requête non routée répond 404 et est listée dans `unmatched`.
+ * Simulated HTTP transport (no dependency): `"METHOD /path"` routes, recorded requests,
+ * any unrouted request answers 404 and is listed in `unmatched`.
  */
 export function createMockGitHub(routes: Readonly<Record<string, MockRoute>> = {}) {
   const requests: RecordedRequest[] = [];
@@ -74,7 +74,7 @@ export function createMockGitHub(routes: Readonly<Record<string, MockRoute>> = {
     requests,
     unmatched,
     route: (key: string, route: MockRoute) => void table.set(key, route),
-    /** Requêtes d'écriture (tout sauf GET). */
+    /** Write requests (everything but GET). */
     writes: () => requests.filter((r) => r.method !== "GET"),
     count: (key: string) => requests.filter((r) => `${r.method} ${r.path}` === key).length,
   };
@@ -106,8 +106,8 @@ const json = (status: number, body: unknown, headers: Readonly<Record<string, st
   });
 
 /**
- * Un `Response` construit à la main a une `url` vide, alors que `fetch` la renseigne toujours :
- * `plugin-paginate-rest` relit `response.url` pour les listes à espace de noms (check-runs).
+ * A hand-built `Response` has an empty `url`, while `fetch` always sets it:
+ * `plugin-paginate-rest` reads `response.url` back for namespaced lists (check runs).
  */
 const withUrl = (response: Response, input: string | URL | Request): Response =>
   Object.defineProperty(response, "url", {
@@ -116,7 +116,7 @@ const withUrl = (response: Response, input: string | URL | Request): Response =>
 
 export type MockGitHub = ReturnType<typeof createMockGitHub>;
 
-/** Adaptateur branché sur le transport simulé ; pas de retry, d'attente ni d'espacement des écritures par défaut. */
+/** Adapter wired to the simulated transport; no retry, wait or write spacing by default. */
 export function providerOn(mock: MockGitHub, overrides: Partial<OctokitGitProviderOptions> = {}) {
   return createOctokitGitProvider({
     appId: "123456",
@@ -131,13 +131,13 @@ export function providerOn(mock: MockGitHub, overrides: Partial<OctokitGitProvid
   });
 }
 
-/** Récupère l'erreur levée par une promesse (échoue si elle se résout). */
+/** Gets the error thrown by a promise (fails if it resolves). */
 export async function caught(promise: Promise<unknown>): Promise<Error> {
   try {
     await promise;
   } catch (error) {
     if (error instanceof Error) return error;
-    throw new Error(`valeur levée non-Error : ${String(error)}`);
+    throw new Error(`thrown value is not an Error: ${String(error)}`);
   }
   throw new Error("la promesse s'est résolue alors qu'une erreur était attendue");
 }

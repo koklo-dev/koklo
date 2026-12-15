@@ -60,7 +60,7 @@ function generate(name: SchemaName): Record<string, unknown> {
   return { ...schema, $id: `${BASE}/${name}.schema.json` };
 }
 
-/** JSON Schema 2020-12 de chaque entité, générés depuis Zod (aucune dérive possible). */
+/** JSON Schema 2020-12 of each entity, generated from Zod (no drift possible). */
 export const jsonSchemas = Object.fromEntries(
   (Object.keys(entities) as SchemaName[]).map((name) => [name, generate(name)]),
 ) as Record<SchemaName, Record<string, unknown>>;

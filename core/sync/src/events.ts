@@ -1,7 +1,7 @@
 import type { Executor, SyncStatus } from "@koklo/db";
 import { sql } from "drizzle-orm";
 
-/** Canal Postgres unique : l'API l'écoute avec une seule connexion et répartit par projet. */
+/** Single Postgres channel: the API listens to it with a single connection and dispatches per project. */
 export const EVENTS_CHANNEL = "koklo_events";
 
 export type EntityChangedEvent = {
@@ -36,12 +36,12 @@ export type ConflictCreatedEvent = {
 
 export type KokloEvent = EntityChangedEvent | SyncStatusEvent | ConflictCreatedEvent;
 
-/** Publié à la validation de la transaction en cours (NOTIFY est transactionnel). */
+/** Published when the current transaction commits (NOTIFY is transactional). */
 export async function publish(db: Executor, event: KokloEvent): Promise<void> {
   await db.execute(sql`select pg_notify(${EVENTS_CHANNEL}, ${JSON.stringify(event)})`);
 }
 
-/** État de synchronisation lisible par l'écran, calculé en une requête. */
+/** Synchronization state readable by the screen, computed in one query. */
 export async function readSyncStatus(db: Executor, projectId: string): Promise<SyncStatusEvent> {
   const result = await db.execute<{
     status: SyncStatus | null;

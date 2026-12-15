@@ -1,9 +1,9 @@
 import type { LlmProviderId } from "@koklo/domain";
 
 /**
- * Adresses de base des API : constantes du code, jamais configurables (sauf `openai_compatible`,
- * dont l'adresse passe par la garde anti-SSRF). Toujours passées au SDK, qui lirait sinon
- * `ANTHROPIC_BASE_URL` / `OPENAI_BASE_URL` dans l'environnement.
+ * Base addresses of the APIs: constants in the code, never configurable (except `openai_compatible`,
+ * whose address goes through the anti-SSRF guard). Always passed to the SDK, which would otherwise read
+ * `ANTHROPIC_BASE_URL` / `OPENAI_BASE_URL` from the environment.
  */
 export const PROVIDER_BASE_URLS: Readonly<
   Record<Exclude<LlmProviderId, "openai_compatible">, string>

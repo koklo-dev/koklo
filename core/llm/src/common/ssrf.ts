@@ -13,7 +13,7 @@ export const UNSAFE_BASE_URL_REASONS = [
 ] as const;
 export type UnsafeBaseUrlReason = (typeof UNSAFE_BASE_URL_REASONS)[number];
 
-/** Adresse de base refusée : ne reprend jamais l'adresse (elle peut contenir un secret). */
+/** Refused base address: never repeats the address (it may contain a secret). */
 export class UnsafeBaseUrlError extends Error {
   readonly reason: UnsafeBaseUrlReason;
   constructor(reason: UnsafeBaseUrlReason) {
@@ -24,11 +24,11 @@ export class UnsafeBaseUrlError extends Error {
 }
 
 export interface BaseUrlPolicy {
-  /** Test seulement, posé par le code (jamais l'environnement) : autorise `http://127.0.0.1`. */
+  /** Test only, set by the code (never the environment): allows `http://127.0.0.1`. */
   readonly allowInsecureLoopbackForTests?: boolean;
 }
 
-/** Résout un nom en adresses (injecté : le défaut interroge le DNS, les tests un faux). */
+/** Resolves a name into addresses (injected: the default queries DNS, tests use a fake). */
 export type HostResolver = (hostname: string) => Promise<readonly string[]>;
 
 const MAX_LENGTH = 2048;
@@ -57,9 +57,9 @@ const isTestLoopback = (url: URL, policy: BaseUrlPolicy): boolean =>
   url.hostname === LOOPBACK_HOST;
 
 /**
- * Contrôle d'une adresse de base à l'enregistrement et à chaque appel : `https` seul, sans
- * identifiants, port 443, ni nom local, ni adresse privée (toutes les écritures numériques sont
- * normalisées par `URL`). Les redirections sont refusées plus loin (`redirect: "error"`).
+ * Check of a base address when it is saved and on each call: `https` only, without
+ * credentials, port 443, no local name, no private address (all numeric spellings are
+ * normalized by `URL`). Redirects are refused further on (`redirect: "error"`).
  */
 export const assertSafeBaseUrl = (raw: string, policy: BaseUrlPolicy = {}): URL => {
   const url = parse(raw);
@@ -85,8 +85,8 @@ export const assertSafeBaseUrl = (raw: string, policy: BaseUrlPolicy = {}): URL 
 };
 
 /**
- * Anti-rebond DNS : un nom doit résoudre uniquement vers des adresses publiques, à chaque appel.
- * Limite connue : la connexion refait sa propre résolution (voir questions.md).
+ * DNS rebinding guard: a name must resolve only to public addresses, on each call.
+ * Known limit: the connection does its own resolution again (see questions.md).
  */
 export const assertResolvesPublic = async (url: URL, resolve: HostResolver): Promise<void> => {
   if (isIpLiteral(url.hostname) || url.hostname === LOOPBACK_HOST) {

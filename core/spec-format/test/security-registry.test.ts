@@ -3,7 +3,7 @@ import { parseSpecFiles, rgpdRegistry, SecurityDataSchema, securityContext } fro
 import { securityFiles } from "./security-helpers.ts";
 import { STACK_PATH, STACK_YAML } from "./technical-helpers.ts";
 
-/** TK-117 lot A (cas 6, B809) : registre des traitements en Markdown, contexte tiré du cahier technique. */
+/** TK-117 batch A (case 6, B809): record of processing activities in Markdown, context taken from the technical specification. */
 const data = SecurityDataSchema.parse({
   donnees: [
     {
@@ -31,7 +31,7 @@ describe("registre RGPD", () => {
     context: { hosting: ["Scaleway · Paris"], subprocessors: [], transfers: undefined },
   });
 
-  it("nom de fichier sûr et mention de relecture juridique", () => {
+  it("safe file name and legal review notice", () => {
     expect(registry.filename).toBe("registre-rgpd-atelier-lumiere.md");
     expect(registry.markdown).toContain("à faire relire par un juriste");
     expect(registry.markdown).toContain("# Registre des traitements · Atelier Lumière");
@@ -44,26 +44,26 @@ describe("registre RGPD", () => {
     expect(hostile.filename).toBe("registre-rgpd-etoile-x.md");
   });
 
-  it("données personnelles, contact et sensibles seules, « À décider » sans durée", () => {
+  it("personal, contact and sensitive data only, « À décider » without a duration", () => {
     expect(registry.markdown).toContain("| E-mail | user.email | Contact | 3 ans |");
     expect(registry.markdown).toMatch(/\| user\.nom \| Personnelle \| À décider \| Gérante \|/);
     expect(registry.markdown).not.toContain("Jeton");
   });
 
-  it("échappe tout texte : aucune cellule ni balise injectée", () => {
+  it("escapes all text: no injected cell or tag", () => {
     expect(registry.markdown).toContain("Nom \\| &lt;script&gt;\\\\ \\[lien\\](x)");
     expect(registry.markdown).toContain("Chiffré masqué");
     expect(registry.markdown).not.toContain("<script>");
   });
 
-  it("hébergement du cahier technique ; ce qui manque est « À préciser », sans base légale inventée", () => {
+  it("hosting from the technical specification; what is missing is « À préciser », without an invented legal basis", () => {
     expect(registry.markdown).toContain("- Hébergement : Scaleway · Paris");
     expect(registry.markdown).toContain("- Sous-traitants : À préciser");
     expect(registry.markdown).toContain("- Transferts hors de l'Union européenne : À préciser");
     expect(registry.markdown).not.toMatch(/base légale/i);
   });
 
-  it("aucune donnée personnelle : le tableau le dit", () => {
+  it("no personal data: the table says so", () => {
     const empty = rgpdRegistry({
       projectName: "x",
       projectSlug: "x",
@@ -74,8 +74,8 @@ describe("registre RGPD", () => {
   });
 });
 
-describe("contexte d'hébergement", () => {
-  it("environnements et services externes retenus du cahier ; transferts du fichier de données", () => {
+describe("hosting context", () => {
+  it("environments and chosen external services from the specification; transfers from the data file", () => {
     const chosen = STACK_YAML.replace("statut: a_trancher", "statut: choisi\nchoix: Brevo");
     const { spec } = parseSpecFiles(securityFiles({ [STACK_PATH]: chosen }));
     expect(
@@ -91,7 +91,7 @@ describe("contexte d'hébergement", () => {
     });
   });
 
-  it("rien d'inventé : un choix à trancher n'est pas un sous-traitant", () => {
+  it("nothing invented: a choice still open is not a processor", () => {
     const { spec } = parseSpecFiles(securityFiles());
     const stacks = spec.stacks.map((s) => s.value);
     expect(securityContext({ stacks })).toEqual({

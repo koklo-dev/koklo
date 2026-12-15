@@ -1,13 +1,13 @@
 import { z } from "zod";
 import { fixtureId, PATTERNS, tableId } from "./ids.ts";
 
-/** Nombre de lignes d'un jeu écrit dans la spec (le volume réel est généré côté serveur, TK-110). */
+/** Number of rows of a set written in the spec (the real volume is generated on the server, TK-110). */
 export const FIXTURE_ROWS_MAX = 200;
-/** Avec un bloc `generation`, les lignes stockées sont l'amorce : 50 au plus (B485). */
+/** With a `generation` block, the stored rows are the seed: 50 at most (B485). */
 export const FIXTURE_GENERATED_STORED_MAX = 50;
 export const FIXTURE_TOTAL_MAX = 100000;
 
-/** Domaines réservés : les données d'un jeu sont toujours fictives (B383). */
+/** Reserved domains: the data of a set is always fictitious (B383). */
 export const RESERVED_EMAIL_DOMAINS = [
   "exemple.fr",
   "exemple.com",
@@ -18,19 +18,19 @@ export const RESERVED_EMAIL_DOMAINS = [
 
 const EMAIL_LIKE = /[^\s@]+@([^\s@]+)/g;
 
-/** Domaines des adresses qui ressemblent à un e-mail dans `value`, hors liste réservée. */
+/** Domains of the addresses that look like an email in `value`, outside the reserved list. */
 const foreignDomains = (value: string): string[] =>
   [...value.matchAll(EMAIL_LIKE)]
     .map((match) => (match[1] ?? "").toLowerCase().replace(/[.,;:!?)]+$/, ""))
     .filter((domain) => !(RESERVED_EMAIL_DOMAINS as readonly string[]).includes(domain));
 
-/** Vrai si `value` contient une adresse e-mail dont le domaine n'est pas réservé (données toujours fictives). */
+/** True if `value` contains an email address whose domain is not reserved (data always fictitious). */
 export const hasForeignEmailDomain = (value: string): boolean => foreignDomains(value).length > 0;
 
 const FIELD_KEY = z.string().regex(PATTERNS.fieldName);
 const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
-/** Règles fermées d'un champ généré : la valeur de la ligne k ne dépend que de (graine, k). */
+/** Closed rules of a generated field: the value of row k only depends on (seed, k). */
 export const FixtureRuleSchema = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("sequence"),
@@ -52,7 +52,7 @@ export const FixtureRuleSchema = z.discriminatedUnion("type", [
 ]);
 export type FixtureRule = z.output<typeof FixtureRuleSchema>;
 
-/** Bloc `generation` : `total` lignes au plus 100 000, les lignes au-delà de `lignes` sont générées à la demande. */
+/** `generation` block: `total` rows at most 100,000, the rows beyond `lignes` are generated on demand. */
 export const FixtureGenerationSchema = z.strictObject({
   graine: z.number().int().min(0),
   total: z.number().int().min(1).max(FIXTURE_TOTAL_MAX),
@@ -62,7 +62,7 @@ export type FixtureGeneration = z.output<typeof FixtureGenerationSchema>;
 
 const scalar = z.union([z.string(), z.number(), z.boolean()]);
 
-/** Jeu d'exemple `data/fixtures/FX-<slug>.yaml` (B383) : lignes typées d'après la table, valeurs fictives. */
+/** Example set `data/fixtures/FX-<slug>.yaml` (B383): rows typed after the table, fictitious values. */
 export const FixtureSchema = z
   .strictObject({
     id: fixtureId,

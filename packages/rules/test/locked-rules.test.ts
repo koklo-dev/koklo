@@ -23,7 +23,7 @@ import {
 const catalog = loadBuiltInCatalog();
 const PATH = "packages/api/src/a.ts";
 const LEVELS: readonly LayerLevel[] = ["organization", "group", "project"];
-/** Les règles verrouillées du catalogue réel : les protégées (au minimum les 4 de Shipyard). */
+/** The locked rules of the real catalog: the protected ones (at least Shipyard's 4). */
 const LOCKED = catalog.rules.filter((r) => r.protected);
 const real = (extra: Parameters<typeof input>[0] = {}) =>
   input({
@@ -36,7 +36,7 @@ const roleOf = (rule: Rule): AgentRole => rule.agents[0] as AgentRole;
 
 interface Attempt {
   readonly name: string;
-  /** `conflict` : résolution ok + Conflict(locked) ; `error` : résolution refusée. */
+  /** `conflict`: resolution ok + Conflict(locked); `error`: resolution refused. */
   readonly outcome: "conflict" | "error";
   readonly build: (rule: Rule, level: LayerLevel, role: AgentRole) => RuleLayer;
 }
@@ -107,8 +107,8 @@ const baseline = (rule: Rule): Resolution => {
   return r.value;
 };
 
-describe("catalogue réel : règles verrouillées", () => {
-  it("contient au moins les 4 protégées de Shipyard, effectives et verrouillées", () => {
+describe("real catalog: locked rules", () => {
+  it("contains at least Shipyard's 4 protected rules, effective and locked", () => {
     expect(LOCKED.map((r) => r.id).sort()).toEqual([
       "global.dependency-integrity",
       "global.secrets",
@@ -150,7 +150,7 @@ describe("a lower level cannot disable a locked rule", () => {
     },
   );
 
-  it("les trois niveaux qui attaquent ensemble : un conflit chacun, règle inchangée", () => {
+  it("the three levels attacking together: one conflict each, rule unchanged", () => {
     const rule = LOCKED[0] as Rule;
     const layers = LEVELS.map((l) =>
       layer(l, { override: [override(rule.id, { disabled: true })] }),
@@ -160,7 +160,7 @@ describe("a lower level cannot disable a locked rule", () => {
     expect(r.ok && ruleOf(r.value, rule.id)).toEqual(ruleOf(baseline(rule), rule.id));
   });
 
-  it("l'attaque qui échoue n'empêche pas les modifications légitimes de la même couche", () => {
+  it("the failing attack does not prevent the legitimate changes of the same layer", () => {
     const rule = LOCKED[0] as Rule;
     const l = layer("project", {
       add: [newRule("x.fine")],
@@ -171,11 +171,11 @@ describe("a lower level cannot disable a locked rule", () => {
   });
 });
 
-describe("verrou monotone posé par un niveau", () => {
+describe("monotonic lock set by a level", () => {
   const LOCKED_ID = "node.esm";
   const lock = layer("organization", { lock: [LOCKED_ID] });
 
-  it("l'organisation verrouille : groupe et projet ne peuvent plus l'affaiblir", () => {
+  it("the organization locks: group and project can no longer weaken it", () => {
     const base = ruleOf(resolveOk({ layers: [lock] }), LOCKED_ID);
     expect(base?.locked).toBe(true);
     for (const level of ["group", "project"] as const) {
@@ -189,7 +189,7 @@ describe("verrou monotone posé par un niveau", () => {
     }
   });
 
-  it("un niveau inférieur ne peut pas déverrouiller (protected:false ou liste vide)", () => {
+  it("a lower level cannot unlock (protected:false or empty list)", () => {
     const unlock = layer("project", {
       lock: [],
       override: [override(LOCKED_ID, { protected: false })],
@@ -201,7 +201,7 @@ describe("verrou monotone posé par un niveau", () => {
     ]);
   });
 
-  it("le verrou est tracé (kind 'locked', niveau)", () => {
+  it("the lock is recorded (kind 'locked', level)", () => {
     const r = resolveOk({ layers: [lock] });
     expect(ruleOf(r, LOCKED_ID)?.trace.at(-1)).toMatchObject({
       kind: "locked",
@@ -209,14 +209,14 @@ describe("verrou monotone posé par un niveau", () => {
     });
   });
 
-  it("verrouiller une règle inconnue : conflit unknown-rule", () => {
+  it("locking an unknown rule: unknown-rule conflict", () => {
     const r = resolveOk({ layers: [layer("organization", { lock: ["nope.nothing"] })] });
     expect(r.conflicts).toEqual([
       { ruleId: "nope.nothing", level: "organization", attempted: "lock", reason: "unknown-rule" },
     ]);
   });
 
-  it("une règle ajoutée avec protected:true est verrouillée pour les niveaux inférieurs", () => {
+  it("a rule added with protected:true is locked for the lower levels", () => {
     const org = layer("organization", { add: [newRule("org.must", { protected: true })] });
     const prj = layer("project", { override: [override("org.must", { severity: "advisory" })] });
     const r = resolveOk({ layers: [org, prj] });

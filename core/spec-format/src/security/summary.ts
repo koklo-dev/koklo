@@ -10,13 +10,13 @@ import { groupedBy } from "./group.ts";
 import { oneLineOf, technicalTraceIn } from "./text.ts";
 
 /**
- * Résumé client (TK-117, B796, B800). La carte « Combien de temps on garde » est composée par le code depuis les seules
- * durées saisies : ni durée par défaut, ni suggestion de l'agent (A7). Fonctions pures.
+ * Client summary (TK-117, B796, B800). The "Combien de temps on garde" card is composed by the code from the entered
+ * durations only: no default duration, no suggestion from the agent (A7). Pure functions.
  */
 export const RETENTION_UNDECIDED = "À décider";
 const NAMES_PER_SENTENCE = 5;
 
-/** Texte saisi repris au client : sur une ligne, remplacé s'il porte une trace technique. */
+/** Entered text repeated to the client: on one line, replaced if it carries a technical trace. */
 const plain = (text: string, fallback: string): string => {
   const line = oneLineOf(text, SECURITY_LIMITS.line).replace(/^[#\s]+/, "");
   return line === "" || technicalTraceIn(line) ? fallback : line;
@@ -29,7 +29,7 @@ function sentence(entries: readonly DataEntry[], value: string): string {
   return `${shown}${others > 0 ? ` et ${others} autres` : ""} : ${value.replace(/\.+$/, "")}.`;
 }
 
-/** Phrases tenant dans la place donnée, dans l'ordre. */
+/** Sentences that fit in the given room, in order. */
 function fitting(sentences: readonly string[], room: number): string[] {
   let used = 0;
   return sentences.filter((text) => {
@@ -38,7 +38,7 @@ function fitting(sentences: readonly string[], room: number): string[] {
   });
 }
 
-/** Durées saisies, regroupées ; les données sur une personne sans durée restent « à décider ». */
+/** Entered durations, grouped; data about a person without a duration stays "to be decided". */
 export function retentionText(entries: readonly DataEntry[]): string {
   const decided = entries.filter((entry) => entry.conservation !== undefined);
   if (decided.length === 0) return RETENTION_UNDECIDED;
@@ -60,7 +60,7 @@ export interface SummaryCard {
   readonly text: string;
 }
 
-/** Les sept cartes, dans l'ordre : le texte du fichier, sauf la conservation, recomposée à la lecture. */
+/** The seven cards, in order: the file's text, except retention, recomposed when read. */
 export const summaryCards = (
   summary: SecuritySummary,
   entries: readonly DataEntry[],

@@ -20,8 +20,8 @@ const repoBody = (owner: string, type: string) => ({
   },
 });
 
-describe("CA8 createRepo : propriétaire organisation ou utilisateur", () => {
-  it("utilisateur + jeton d'installation : UserTokenRequiredError sans aucune requête", async () => {
+describe("CA8 createRepo: organization or user owner", () => {
+  it("user + installation token: UserTokenRequiredError without any request", async () => {
     const mock = createMockGitHub();
     const error = await caught(
       providerOn(mock).createRepo({
@@ -36,7 +36,7 @@ describe("CA8 createRepo : propriétaire organisation ou utilisateur", () => {
     expect(mock.requests).toEqual([]);
   });
 
-  it("organisation : POST /orgs/{org}/repos, privé, avec un premier commit", async () => {
+  it("organization: POST /orgs/{org}/repos, private, with a first commit", async () => {
     const mock = createMockGitHub({ "POST /orgs/acme/repos": repoBody("acme", "Organization") });
     const repo = await providerOn(mock).createRepo({
       auth: installationAuth(),
@@ -55,7 +55,7 @@ describe("CA8 createRepo : propriétaire organisation ou utilisateur", () => {
     expect(request?.headers.authorization).toContain("iat-fake");
   });
 
-  it("utilisateur + jeton utilisateur : POST /user/repos avec ce jeton", async () => {
+  it("user + user token: POST /user/repos with that token", async () => {
     const mock = createMockGitHub({ "POST /user/repos": repoBody("octo", "User") });
     const repo = await providerOn(mock).createRepo({
       auth: userAuth("uat-fake"),
@@ -70,7 +70,7 @@ describe("CA8 createRepo : propriétaire organisation ou utilisateur", () => {
     expect(request?.headers.authorization).toContain("uat-fake");
   });
 
-  it("modèle fourni : POST /repos/{template}/generate", async () => {
+  it("template provided: POST /repos/{template}/generate", async () => {
     const mock = createMockGitHub({
       "POST /repos/acme/tpl/generate": repoBody("acme", "Organization"),
     });

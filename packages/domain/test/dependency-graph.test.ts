@@ -11,7 +11,7 @@ import {
   InvalidTicketKeyError,
 } from "../src/index.ts";
 
-/** "A>B" = A dépend de B ; type par défaut blocks. */
+/** "A>B" = A depends on B; default type blocks. */
 const edge = (ticket: string, dependsOn: string, type: "blocks" | "related" = "blocks") => ({
   ticket,
   dependsOn,
@@ -33,12 +33,12 @@ const cycleOf = (graph: DependencyGraph, added: ReturnType<typeof edge>): Depend
   throw new Error("DependencyCycleError attendue");
 };
 
-describe("contrat du graphe", () => {
-  it("DEPENDENCY_TYPES est la liste fermée blocks | related", () => {
+describe("contract of the graph", () => {
+  it("DEPENDENCY_TYPES is the closed list blocks | related", () => {
     expect([...DEPENDENCY_TYPES]).toEqual(["blocks", "related"]);
   });
 
-  it("un graphe vide n'a aucune arête ; addDependency enregistre l'arête orientée", () => {
+  it("an empty graph has no edge; addDependency records the directed edge", () => {
     expect(dependencyEdges(createDependencyGraph())).toEqual([]);
     const graph = build(edge("TK-1", "TK-2", "related"));
     expect(dependenciesOf(graph, "TK-1")).toEqual([edge("TK-1", "TK-2", "related")]);
@@ -46,7 +46,7 @@ describe("contrat du graphe", () => {
     expect(dependenciesOf(graph, "TK-99")).toEqual([]);
   });
 
-  it("createDependencyGraph(edges) construit un graphe validé et refuse un cycle", () => {
+  it("createDependencyGraph(edges) builds a validated graph and refuses a cycle", () => {
     const graph = createDependencyGraph([edge("TK-1", "TK-2"), edge("TK-2", "TK-3")]);
     expect(dependencyEdges(graph)).toHaveLength(2);
     expect(() => createDependencyGraph([edge("TK-1", "TK-2"), edge("TK-2", "TK-1")])).toThrow(
@@ -55,8 +55,8 @@ describe("contrat du graphe", () => {
   });
 });
 
-describe("C1 auto-dépendance", () => {
-  it("A -> A est refusé (cycle de longueur 1), graphe inchangé", () => {
+describe("C1 self-dependency", () => {
+  it("A -> A is refused (cycle of length 1), graph unchanged", () => {
     const graph = build(edge("TK-1", "TK-2"));
     const before = snapshot(graph);
     const error = cycleOf(graph, edge("TK-3", "TK-3"));
@@ -67,15 +67,15 @@ describe("C1 auto-dépendance", () => {
 });
 
 describe("C2 cycle direct", () => {
-  it("{A->B} + B->A est refusé, chemin B, A, B", () => {
+  it("{A->B} + B->A is refused, path B, A, B", () => {
     const error = cycleOf(build(edge("TK-1", "TK-2")), edge("TK-2", "TK-1"));
     expect(error.path).toEqual(["TK-2", "TK-1", "TK-2"]);
     expect(error.message).toContain("TK-1");
   });
 });
 
-describe("C3 cycle indirect à 3 nœuds", () => {
-  it("{A->B, B->C} + C->A est refusé, le chemin contient A, B, C et se referme", () => {
+describe("C3 indirect cycle with 3 nodes", () => {
+  it("{A->B, B->C} + C->A is refused, the path contains A, B, C and closes", () => {
     const error = cycleOf(build(edge("TK-1", "TK-2"), edge("TK-2", "TK-3")), edge("TK-3", "TK-1"));
     expect(error.path[0]).toBe(error.path.at(-1));
     expect(new Set(error.path)).toEqual(new Set(["TK-1", "TK-2", "TK-3"]));
@@ -84,7 +84,7 @@ describe("C3 cycle indirect à 3 nœuds", () => {
 });
 
 describe("C4 cycle indirect long", () => {
-  it("chaîne T1->...->T5 puis T5->T1 est refusé", () => {
+  it("chain T1->...->T5 then T5->T1 is refused", () => {
     const chain = build(
       edge("TK-1", "TK-2"),
       edge("TK-2", "TK-3"),
@@ -95,7 +95,7 @@ describe("C4 cycle indirect long", () => {
     expect(new Set(error.path)).toEqual(new Set(["TK-1", "TK-2", "TK-3", "TK-4", "TK-5"]));
   });
 
-  it("supporte une très longue chaîne sans débordement de pile (2000 nœuds)", () => {
+  it("supports a very long chain without a stack overflow (2000 nodes)", () => {
     let graph = createDependencyGraph();
     for (let i = 1; i < 2000; i++) graph = addDependency(graph, edge(`TK-${i}`, `TK-${i + 1}`));
     expect(() => addDependency(graph, edge("TK-2000", "TK-1"))).toThrow(DependencyCycleError);
@@ -107,15 +107,15 @@ describe("C5 losange", () => {
   const diamond = () =>
     build(edge("TK-1", "TK-2"), edge("TK-1", "TK-3"), edge("TK-2", "TK-4"), edge("TK-3", "TK-4"));
 
-  it("D->A est refusé", () => {
+  it("D->A is refused", () => {
     expect(() => addDependency(diamond(), edge("TK-4", "TK-1"))).toThrow(DependencyCycleError);
   });
 
-  it("D->B est refusé", () => {
+  it("D->B is refused", () => {
     expect(() => addDependency(diamond(), edge("TK-4", "TK-2"))).toThrow(DependencyCycleError);
   });
 
-  it("A->D est accepté (arête redondante mais acyclique)", () => {
+  it("A->D is accepted (redundant but acyclic edge)", () => {
     const graph = addDependency(diamond(), edge("TK-1", "TK-4"));
     expect(
       dependenciesOf(graph, "TK-1")
@@ -125,8 +125,8 @@ describe("C5 losange", () => {
   });
 });
 
-describe("C6 pas de faux positif", () => {
-  it("accepte diamant, deux racines et graphe non connexe", () => {
+describe("C6 no false positive", () => {
+  it("accepts a diamond, two roots and a disconnected graph", () => {
     const graph = build(
       edge("TK-1", "TK-2"),
       edge("TK-1", "TK-3"),
@@ -139,7 +139,7 @@ describe("C6 pas de faux positif", () => {
     expect(dependencyEdges(graph)).toHaveLength(7);
   });
 
-  it("deux ordres d'insertion donnent les mêmes arêtes", () => {
+  it("two insertion orders give the same edges", () => {
     const edges = [edge("TK-1", "TK-2"), edge("TK-2", "TK-3"), edge("TK-4", "TK-3")];
     const forward = snapshot(build(...edges));
     const backward = snapshot(build(...[...edges].reverse()));
@@ -147,15 +147,15 @@ describe("C6 pas de faux positif", () => {
   });
 });
 
-describe("C7 le DAG porte sur toutes les dépendances", () => {
-  it("un cycle fait d'arêtes related est refusé", () => {
+describe("C7 the DAG covers all dependencies", () => {
+  it("a cycle made of related edges is refused", () => {
     const graph = build(edge("TK-1", "TK-2", "related"));
     expect(() => addDependency(graph, edge("TK-2", "TK-1", "related"))).toThrow(
       DependencyCycleError,
     );
   });
 
-  it("un cycle mixte blocks/related est refusé", () => {
+  it("a mixed blocks/related cycle is refused", () => {
     const graph = build(edge("TK-1", "TK-2", "related"), edge("TK-2", "TK-3", "blocks"));
     expect(() => addDependency(graph, edge("TK-3", "TK-1", "related"))).toThrow(
       DependencyCycleError,
@@ -163,15 +163,15 @@ describe("C7 le DAG porte sur toutes les dépendances", () => {
   });
 });
 
-describe("C8 atomicité et immutabilité", () => {
-  it("un refus laisse le graphe d'entrée identique", () => {
+describe("C8 atomicity and immutability", () => {
+  it("a refusal leaves the input graph identical", () => {
     const graph = build(edge("TK-1", "TK-2"), edge("TK-2", "TK-3"));
     const before = snapshot(graph);
     expect(() => addDependency(graph, edge("TK-3", "TK-1"))).toThrow(DependencyCycleError);
     expect(snapshot(graph)).toBe(before);
   });
 
-  it("un succès renvoie un nouveau graphe sans muter l'ancien", () => {
+  it("a success returns a new graph without mutating the old one", () => {
     const graph = build(edge("TK-1", "TK-2"));
     const next = addDependency(graph, edge("TK-2", "TK-3"));
     expect(next).not.toBe(graph);
@@ -181,7 +181,7 @@ describe("C8 atomicité et immutabilité", () => {
     expect(Object.isFrozen(dependencyEdges(next))).toBe(true);
   });
 
-  it("l'arête passée en entrée n'est pas aliasée", () => {
+  it("the edge passed as input is not aliased", () => {
     const input = { ...edge("TK-1", "TK-2") };
     const graph = addDependency(createDependencyGraph(), input);
     input.dependsOn = "TK-9";
@@ -189,15 +189,15 @@ describe("C8 atomicité et immutabilité", () => {
   });
 });
 
-describe("C9 erreurs d'entrée", () => {
-  it("clé invalide : InvalidTicketKeyError (ticket ou dépendance)", () => {
+describe("C9 input errors", () => {
+  it("invalid key: InvalidTicketKeyError (ticket or dependency)", () => {
     const graph = createDependencyGraph();
     expect(() => addDependency(graph, edge("TK-x", "TK-2"))).toThrow(InvalidTicketKeyError);
     expect(() => addDependency(graph, edge("TK-1", "TK-0"))).toThrow(InvalidTicketKeyError);
     expect(() => addDependency(graph, edge("TK-1", 3 as never))).toThrow(InvalidTicketKeyError);
   });
 
-  it("type inconnu : InvalidDependencyTypeError", () => {
+  it("unknown type: InvalidDependencyTypeError", () => {
     const graph = createDependencyGraph();
     expect(() => addDependency(graph, edge("TK-1", "TK-2", "after" as never))).toThrow(
       InvalidDependencyTypeError,
@@ -213,7 +213,7 @@ describe("C9 erreurs d'entrée", () => {
     expect(error?.value).toBe("after");
   });
 
-  it("doublon exact : idempotent (H4), le même graphe est renvoyé", () => {
+  it("exact duplicate: idempotent (H4), the same graph is returned", () => {
     const graph = build(edge("TK-1", "TK-2"));
     expect(addDependency(graph, edge("TK-1", "TK-2"))).toBe(graph);
     expect(dependencyEdges(graph)).toHaveLength(1);
@@ -221,7 +221,7 @@ describe("C9 erreurs d'entrée", () => {
 });
 
 describe("DependencyCycleError", () => {
-  it("est une classe nommée portant le chemin", () => {
+  it("is a named class carrying the path", () => {
     const error = new DependencyCycleError(["TK-1", "TK-2", "TK-1"]);
     expect(error).toBeInstanceOf(Error);
     expect(error.name).toBe("DependencyCycleError");

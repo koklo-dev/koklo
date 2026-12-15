@@ -11,7 +11,7 @@ import {
   safeText,
 } from "../src/index.ts";
 
-/** TK-99a : schémas Zod par type de proposition (sortie du modèle = donnée hostile) et politique de texte brut. */
+/** TK-99a: Zod schemas per proposal type (model output = hostile data) and plain text policy. */
 const CRITERION = {
   title: "Affichage de la liste",
   steps: [
@@ -27,8 +27,8 @@ const FEATURE = {
   criteria: [CRITERION],
 };
 
-describe("politique de texte brut (déplacée depuis l'API)", () => {
-  it("refuse lien, balise, image, lien markdown, contrôle et direction", () => {
+describe("plain text policy (moved from the API)", () => {
+  it("refuses link, tag, image, markdown link, control and direction", () => {
     for (const bad of [
       "voir https://exemple.fr",
       "<a href=x>",
@@ -46,8 +46,8 @@ describe("politique de texte brut (déplacée depuis l'API)", () => {
   });
 });
 
-describe("schémas de proposition par type", () => {
-  it("expose un schéma par type, dans l'ordre du vocabulaire", () => {
+describe("proposal schemas per type", () => {
+  it("exposes one schema per type, in the order of the vocabulary", () => {
     expect(Object.keys(PROPOSAL_SCHEMAS)).toEqual([
       "feature",
       "criteria",
@@ -73,7 +73,7 @@ describe("schémas de proposition par type", () => {
     ]);
   });
 
-  it("feature : accepte une proposition valide et refuse champ inconnu, lien, balise, critères mal ordonnés", () => {
+  it("feature: accepts a valid proposal and refuses unknown field, link, tag, misordered criteria", () => {
     expect(featureProposalSchema.safeParse(FEATURE).success).toBe(true);
     expect(featureProposalSchema.safeParse({ ...FEATURE, extra: 1 }).success).toBe(false);
     expect(
@@ -92,7 +92,7 @@ describe("schémas de proposition par type", () => {
     expect(featureProposalSchema.safeParse({ ...FEATURE, criteria: [] }).success).toBe(false);
   });
 
-  it("feature : parité avec FeatureSchema du cahier (la proposition devient une fonctionnalité valide)", () => {
+  it("feature: parity with the specification's FeatureSchema (the proposal becomes a valid feature)", () => {
     const parsed = featureProposalSchema.parse(FEATURE);
     const asFeature = {
       id: "F-001",
@@ -109,7 +109,7 @@ describe("schémas de proposition par type", () => {
     expect(FeatureSchema.safeParse(asFeature).success).toBe(true);
   });
 
-  it("criteria : un identifiant de fonctionnalité F-nnn et des critères valides", () => {
+  it("criteria: an F-nnn feature identifier and valid criteria", () => {
     expect(
       criteriaProposalSchema.safeParse({ specId: "F-012", criteria: [CRITERION] }).success,
     ).toBe(true);
@@ -119,7 +119,7 @@ describe("schémas de proposition par type", () => {
     expect(criteriaProposalSchema.safeParse({ specId: "F-012", criteria: [] }).success).toBe(false);
   });
 
-  it("rule, role, flow : prêts (texte brut borné), champs inconnus refusés", () => {
+  it("rule, role, flow: ready (bounded plain text), unknown fields refused", () => {
     expect(
       ruleProposalSchema.safeParse({ title: "Annulation", statement: "Sous 24 h." }).success,
     ).toBe(true);

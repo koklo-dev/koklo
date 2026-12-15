@@ -1,2 +1,2 @@
-/** Plafond de lecture d'une réponse (octets) : au-delà, la lecture est interrompue. */
+/** Read cap of a response (bytes): beyond it, reading is interrupted. */
 export const MAX_RESPONSE_BYTES = 1_048_576;

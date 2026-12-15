@@ -7,4 +7,4 @@ mkdirSync(dir, { recursive: true });
 for (const [name, schema] of Object.entries(jsonSchemas)) {
   writeFileSync(resolve(dir, `${name}.schema.json`), canonicalize(schema), "utf8");
 }
-console.info(`${Object.keys(jsonSchemas).length} schémas écrits dans ${dir}`);
+console.info(`${Object.keys(jsonSchemas).length} schemas written to ${dir}`);

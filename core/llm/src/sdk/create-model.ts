@@ -8,10 +8,10 @@ import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import type { LanguageModel } from "ai";
 import { PROVIDER_BASE_URLS } from "../common/provider-urls.ts";
 
-/** Réglages communs : clé et adresse toujours passées (le SDK ne lit alors aucune variable d'environnement). */
+/** Common settings: key and address always passed (the SDK then reads no environment variable). */
 export interface ModelSettings {
   readonly apiKey: string;
-  /** Obligatoire pour `openai_compatible`, ignorée sinon (adresse constante). */
+  /** Required for `openai_compatible`, ignored otherwise (constant address). */
   readonly baseUrl?: string;
   readonly fetch: typeof fetch;
 }
@@ -37,7 +37,7 @@ const FACTORIES: Readonly<Record<LlmProviderId, ModelFactory>> = {
     }),
 };
 
-/** Modèle du SDK pour ce fournisseur. */
+/** SDK model for this provider. */
 export const createModel = (
   provider: LlmProviderId,
   settings: ModelSettings,

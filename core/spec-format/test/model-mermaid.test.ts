@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { emitModelMermaid, type TableV2 } from "../src/index.ts";
 
-/** TK-107 lot A (B384) : `data/model.mmd`, texte Mermaid déterministe généré depuis les tables. */
+/** TK-107 batch A (B384): `data/model.mmd`, deterministic Mermaid text generated from the tables. */
 const client: TableV2 = {
   id: "T-client",
   nom: "Client",
@@ -28,7 +28,7 @@ const reservation: TableV2 = {
 };
 
 describe("emitModelMermaid", () => {
-  it("rend un erDiagram avec types Mermaid et PK / FK", () => {
+  it("returns an erDiagram with Mermaid types and PK / FK", () => {
     const text = emitModelMermaid([client, reservation]);
     expect(text.startsWith("%%")).toBe(true);
     expect(text).toContain("erDiagram");
@@ -52,24 +52,24 @@ describe("emitModelMermaid", () => {
     ["1 → 1", "||--||"],
     ["1 → 0..1", "||--o|"],
     ["n ↔ n", "}o--o{"],
-  ] as const)("cardinalité %s : %s, étiquette = la cardinalité", (cardinalite, glyph) => {
+  ] as const)("cardinality %s: %s, label = the cardinality", (cardinalite, glyph) => {
     const a: TableV2 = { ...reservation, relations: [{ vers: "T-client", cardinalite }] };
     expect(emitModelMermaid([client, a])).toContain(
       `T_reservation ${glyph} T_client : "${cardinalite}"`,
     );
   });
 
-  it("sortie déterministe : indépendante de l'ordre d'entrée, idempotente", () => {
+  it("deterministic output: independent of the input order, idempotent", () => {
     const one = emitModelMermaid([client, reservation]);
     expect(emitModelMermaid([reservation, client])).toBe(one);
     expect(emitModelMermaid([client, reservation])).toBe(one);
   });
 
-  it("aucune table : diagramme vide valide", () => {
+  it("no table: valid empty diagram", () => {
     expect(emitModelMermaid([])).toContain("erDiagram");
   });
 
-  it("PK et FK sur un même champ : `PK, FK`", () => {
+  it("PK and FK on the same field: `PK, FK`", () => {
     const t: TableV2 = {
       id: "T-profil",
       nom: "Profil",
@@ -78,7 +78,7 @@ describe("emitModelMermaid", () => {
     expect(emitModelMermaid([t])).toContain("uuid client_id PK, FK");
   });
 
-  it("clé étrangère sans relation déclarée : relation n → 1 déduite, jamais en double (B476)", () => {
+  it("foreign key without a declared relation: n → 1 relation inferred, never twice (B476)", () => {
     const tache: TableV2 = {
       id: "T-tache",
       nom: "Tâche",

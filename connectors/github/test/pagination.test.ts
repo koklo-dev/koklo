@@ -22,8 +22,8 @@ const next = (page: number) => ({
   link: `<https://api.github.com/repos/acme/demo/deployments?ref=main&per_page=100&page=${page}>; rel="next"`,
 });
 
-describe("CA6 pagination interne de listDeployments", () => {
-  it("rend les éléments de 3 pages en un seul tableau, en 100 par page", async () => {
+describe("CA6 internal pagination of listDeployments", () => {
+  it("returns the items of 3 pages in a single array, 100 per page", async () => {
     const mock = createMockGitHub({
       [LIST]: (request) => {
         const page = Number(request.query.get("page") ?? "1");
@@ -56,7 +56,7 @@ describe("CA6 pagination interne de listDeployments", () => {
     expect(JSON.stringify(deployments)).not.toMatch(/page=|rel="next"/);
   });
 
-  it("borne de sécurité : au plus 50 pages lues, puis GitProviderError explicite", async () => {
+  it("safety bound: at most 50 pages read, then an explicit GitProviderError", async () => {
     const mock = createMockGitHub({
       [LIST]: (request) => ({
         body: [],
@@ -69,7 +69,7 @@ describe("CA6 pagination interne de listDeployments", () => {
     expect(mock.count(LIST)).toBe(50);
   });
 
-  it("la borne est configurable (maxPages)", async () => {
+  it("the bound is configurable (maxPages)", async () => {
     const mock = createMockGitHub({
       [LIST]: (request) => ({
         body: [],
@@ -80,7 +80,7 @@ describe("CA6 pagination interne de listDeployments", () => {
     expect(mock.count(LIST)).toBe(2);
   });
 
-  it("liste vide : tableau vide", async () => {
+  it("empty list: empty array", async () => {
     const mock = createMockGitHub({ [LIST]: { body: [] } });
     expect(await list(providerOn(mock))).toEqual([]);
   });

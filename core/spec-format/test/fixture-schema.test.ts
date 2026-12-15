@@ -13,8 +13,8 @@ import {
 import { codes } from "./helpers.ts";
 
 /**
- * TK-107 lot A (B383) : schéma des jeux d'exemple `data/fixtures/FX-<slug>.yaml` et des tables v2
- * (types, énumérations, cardinalités, identifiant `T-<slug>`).
+ * TK-107 batch A (B383): schema of the example sets `data/fixtures/FX-<slug>.yaml` and of the v2 tables
+ * (types, enumerations, cardinalities, identifier `T-<slug>`).
  */
 const FIXTURE = {
   id: "FX-clients",
@@ -24,27 +24,27 @@ const FIXTURE = {
 };
 
 describe("FixtureSchema", () => {
-  it("accepte un jeu valide ; la locale vaut fr-FR par défaut", () => {
+  it("accepts a valid set; the locale defaults to fr-FR", () => {
     const parsed = FixtureSchema.parse(FIXTURE);
     expect(parsed.locale).toBe("fr-FR");
     expect(parsed.lignes).toHaveLength(1);
   });
 
-  it("l'identifiant est FX-<slug>", () => {
+  it("the identifier is FX-<slug>", () => {
     expect(fixtureId.safeParse("FX-clients").success).toBe(true);
     expect(fixtureId.safeParse("FX-Clients").success).toBe(false);
     expect(fixtureId.safeParse("clients").success).toBe(false);
   });
 
   it.each(["lea@exemple.fr", "x@exemple.com", "x@example.com", "x@example.org", "x@example.net"])(
-    "e-mail à domaine réservé accepté : %s",
+    "email with a reserved domain accepted: %s",
     (email) => {
       expect(FixtureSchema.safeParse({ ...FIXTURE, lignes: [{ email }] }).success).toBe(true);
     },
   );
 
   it.each(["lea@gmail.com", "contact : jean@societe.fr", "x@exemple.fr.evil.com"])(
-    "e-mail hors domaine réservé refusé : %s",
+    "e-mail outside the reserved domain refused: %s",
     (email) => {
       const result = FixtureSchema.safeParse({ ...FIXTURE, lignes: [{ champ: email }] });
       expect(result.success).toBe(false);
@@ -55,13 +55,13 @@ describe("FixtureSchema", () => {
     },
   );
 
-  it("une clé de ligne n'est pas un nom de champ : refusée", () => {
+  it("a row key is not a field name: refused", () => {
     expect(FixtureSchema.safeParse({ ...FIXTURE, lignes: [{ "Nom Client": "x" }] }).success).toBe(
       false,
     );
   });
 
-  it("valeurs scalaires seulement (texte, nombre, booléen)", () => {
+  it("scalar values only (text, number, boolean)", () => {
     expect(
       FixtureSchema.safeParse({ ...FIXTURE, lignes: [{ a: "x", b: 1, c: true }] }).success,
     ).toBe(true);
@@ -69,33 +69,33 @@ describe("FixtureSchema", () => {
     expect(FixtureSchema.safeParse({ ...FIXTURE, lignes: [{ a: [1] }] }).success).toBe(false);
   });
 
-  it("200 lignes au plus", () => {
+  it("200 rows at most", () => {
     const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ n: i }));
     expect(FixtureSchema.safeParse({ ...FIXTURE, lignes: rows(200) }).success).toBe(true);
     expect(FixtureSchema.safeParse({ ...FIXTURE, lignes: rows(201) }).success).toBe(false);
   });
 
-  it("objet fermé : champ inconnu refusé", () => {
+  it("closed object: unknown field refused", () => {
     expect(FixtureSchema.safeParse({ ...FIXTURE, extra: 1 }).success).toBe(false);
   });
 
-  it("JSON Schema `fixture` exposé, $id stable", () => {
+  it("`fixture` JSON Schema exposed, stable $id", () => {
     const schema = jsonSchemas.fixture as { $id?: string; additionalProperties?: unknown };
     expect(schema.$id).toBe("https://koklo.dev/schemas/spec/v1/fixture.schema.json");
     expect(schema.additionalProperties).toBe(false);
   });
 });
 
-describe("fichier de jeu d'exemple", () => {
+describe("sample data file", () => {
   const yaml = (id: string) =>
     `id: ${id}\ntitre: Clients\ntable: T-client\nlignes:\n  - { nom: Léa }\n`;
 
-  it("kindOf reconnaît data/fixtures/FX-<slug>.yaml", () => {
+  it("kindOf recognizes data/fixtures/FX-<slug>.yaml", () => {
     expect(kindOf("data/fixtures/FX-clients.yaml")).toBe("fixture");
     expect(kindOf("data/fixtures/clients.yaml")).toBeUndefined();
   });
 
-  it("parseSpecFiles range le jeu dans spec.fixtures", () => {
+  it("parseSpecFiles stores the set in spec.fixtures", () => {
     const { spec, issues } = parseSpecFiles([
       { path: "data/fixtures/FX-clients.yaml", content: yaml("FX-clients") },
     ]);
@@ -103,14 +103,14 @@ describe("fichier de jeu d'exemple", () => {
     expect(spec.fixtures.map((f) => f.value.id)).toEqual(["FX-clients"]);
   });
 
-  it("identifiant en désaccord avec le nom : STRUCT_ID_MISMATCH", () => {
+  it("identifier that disagrees with the name: STRUCT_ID_MISMATCH", () => {
     const { issues } = parseSpecFiles([
       { path: "data/fixtures/FX-clients.yaml", content: yaml("FX-autre") },
     ]);
     expect(codes(issues)).toEqual(["STRUCT_ID_MISMATCH"]);
   });
 
-  it("e-mail hors domaine réservé : STRUCT_SCHEMA_VIOLATION", () => {
+  it("e-mail outside the reserved domain: STRUCT_SCHEMA_VIOLATION", () => {
     const content = `id: FX-clients\ntitre: C\ntable: T-client\nlignes:\n  - { email: a@gmail.com }\n`;
     const { issues } = parseSpecFiles([{ path: "data/fixtures/FX-clients.yaml", content }]);
     expect(codes(issues)).toEqual(["STRUCT_SCHEMA_VIOLATION"]);
@@ -139,28 +139,28 @@ describe("TableV2Schema", () => {
     expect(TableV2Schema.safeParse(table([{ nom: "c", type }])).success).toBe(true);
   });
 
-  it("enum exige `valeurs`", () => {
+  it("enum requires `valeurs`", () => {
     expect(TableV2Schema.safeParse(table([{ nom: "s", type: "enum" }])).success).toBe(false);
     expect(
       TableV2Schema.safeParse(table([{ nom: "s", type: "enum", valeurs: ["a", "b"] }])).success,
     ).toBe(true);
   });
 
-  it("type inconnu refusé", () => {
+  it("unknown type refused", () => {
     expect(TableV2Schema.safeParse(table([{ nom: "c", type: "varchar" }])).success).toBe(false);
   });
 
-  it.each(["1 → 1", "1 → 0..1", "1 → n", "n → 1", "n ↔ n"])("cardinalité %s", (cardinalite) => {
+  it.each(["1 → 1", "1 → 0..1", "1 → n", "n → 1", "n ↔ n"])("cardinality %s", (cardinalite) => {
     const relations = [{ vers: "T-client", cardinalite }];
     expect(TableV2Schema.safeParse(table([], { relations })).success).toBe(true);
   });
 
-  it("cardinalité inconnue refusée", () => {
+  it("unknown cardinality refused", () => {
     const relations = [{ vers: "T-client", cardinalite: "1-n" }];
     expect(TableV2Schema.safeParse(table([], { relations })).success).toBe(false);
   });
 
-  it("T-<slug> dans <slug>.yaml ; un fichier hors format est signalé", () => {
+  it("T-<slug> in <slug>.yaml; a file outside the format is reported", () => {
     const content = "id: T-reservation\nnom: R\nchamps: []\n";
     const manifest = {
       path: "koklo.project.yaml",
@@ -173,7 +173,7 @@ describe("TableV2Schema", () => {
   });
 });
 
-/** TK-110 lot A (B485) : bloc facultatif `generation`, lignes stockées d'abord, générées ensuite. */
+/** TK-110 batch A (B485): optional `generation` block, stored rows first, generated ones next. */
 describe("FixtureSchema, bloc generation", () => {
   const GENERATION = {
     graine: 1240,
@@ -189,16 +189,16 @@ describe("FixtureSchema, bloc generation", () => {
   };
   const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ n: i }));
 
-  it("accepte un jeu généré ; les six règles fermées sont reconnues", () => {
+  it("accepts a generated set; the six closed rules are recognized", () => {
     const parsed = FixtureSchema.safeParse({ ...FIXTURE, lignes: rows(3), generation: GENERATION });
     expect(parsed.success).toBe(true);
   });
 
-  it("generation facultatif : un jeu sans bloc reste valide", () => {
+  it("optional generation: a set without the block stays valid", () => {
     expect(FixtureSchema.parse(FIXTURE).generation).toBeUndefined();
   });
 
-  it("avec generation, 50 lignes stockées au plus ; sans, 200", () => {
+  it("with generation, 50 stored rows at most; without, 200", () => {
     expect(
       FixtureSchema.safeParse({ ...FIXTURE, lignes: rows(50), generation: GENERATION }).success,
     ).toBe(true);
@@ -211,13 +211,13 @@ describe("FixtureSchema, bloc generation", () => {
     if (!tooMany.success) expect(tooMany.error.issues[0]?.path).toEqual(["lignes"]);
   });
 
-  it.each([0, 100001, 1.5])("total hors bornes refusé : %s", (total) => {
+  it.each([0, 100001, 1.5])("total out of bounds refused: %s", (total) => {
     expect(
       FixtureSchema.safeParse({ ...FIXTURE, generation: { ...GENERATION, total } }).success,
     ).toBe(false);
   });
 
-  it("total 1 et 100 000 acceptés", () => {
+  it("total 1 and 100,000 accepted", () => {
     for (const total of [1, 100000]) {
       expect(
         FixtureSchema.safeParse({ ...FIXTURE, lignes: [], generation: { ...GENERATION, total } })
@@ -226,7 +226,7 @@ describe("FixtureSchema, bloc generation", () => {
     }
   });
 
-  it("le total ne peut pas être inférieur aux lignes stockées", () => {
+  it("the total cannot be lower than the stored rows", () => {
     const result = FixtureSchema.safeParse({
       ...FIXTURE,
       lignes: rows(5),
@@ -243,13 +243,13 @@ describe("FixtureSchema, bloc generation", () => {
     ["date mal formée", { x: { type: "date", debut: "01/01/2026", jours: 3 } }],
     ["clé en trop", { x: { type: "nom", extra: 1 } }],
     ["nom de champ invalide", { "Nom Client": { type: "nom" } }],
-  ])("règle refusée : %s", (_label, regles) => {
+  ])("rule refused: %s", (_label, regles) => {
     expect(
       FixtureSchema.safeParse({ ...FIXTURE, generation: { ...GENERATION, regles } }).success,
     ).toBe(false);
   });
 
-  it("graine négative ou décimale refusée", () => {
+  it("negative or decimal seed refused", () => {
     for (const graine of [-1, 1.5]) {
       expect(
         FixtureSchema.safeParse({ ...FIXTURE, generation: { ...GENERATION, graine } }).success,
@@ -257,7 +257,7 @@ describe("FixtureSchema, bloc generation", () => {
     }
   });
 
-  it("R4 : une clé de regles hors table est refusée avec son chemin", () => {
+  it("R4: a regles key outside the table is refused with its path", () => {
     const table = `id: T-client\nchamps:\n  - { nom: nom, type: text, nullable: false, unique: false }\n`;
     const fixture = `id: FX-clients\ntitre: C\ntable: T-client\nlignes: []\ngeneration:\n  graine: 1\n  total: 10\n  regles:\n    inconnu: { type: nom }\n`;
     const { issues } = checkSpec([
@@ -270,7 +270,7 @@ describe("FixtureSchema, bloc generation", () => {
     ]);
   });
 
-  it("emitFixtureYaml écrit generation après lignes et relit le même jeu", () => {
+  it("emitFixtureYaml writes generation after lignes and reads back the same set", () => {
     const fixture = FixtureSchema.parse({ ...FIXTURE, generation: GENERATION });
     const text = emitFixtureYaml(fixture);
     expect(text.indexOf("lignes:")).toBeLessThan(text.indexOf("generation:"));
@@ -278,7 +278,7 @@ describe("FixtureSchema, bloc generation", () => {
     expect(FixtureSchema.parse(parse(text))).toEqual(fixture);
   });
 
-  it("le JSON Schema expose generation", () => {
+  it("the JSON Schema exposes generation", () => {
     const schema = jsonSchemas.fixture as { properties?: Record<string, unknown> };
     expect(Object.keys(schema.properties ?? {})).toContain("generation");
   });

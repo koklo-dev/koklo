@@ -10,14 +10,14 @@ const reasonOf = async (call: Promise<unknown>) => {
   return (error as InvalidLlmRequestError).reason;
 };
 
-describe("baseUrl à l'appel (anti-SSRF)", () => {
-  it("openai_compatible : l'adresse de la requête est celle qui est appelée", async () => {
+describe("baseUrl on the call (anti-SSRF)", () => {
+  it("openai_compatible: the request's address is the one that is called", async () => {
     const t = scripted(() => okResponse("openai", "ok"));
     await providerFor("openai_compatible", t.fetch).complete(requestFor("openai_compatible"));
     expect(t.calls[0]?.url).toBe(`${COMPAT_BASE_URL}/chat/completions`);
   });
 
-  it("absente pour openai_compatible, présente pour un autre fournisseur : refusée", async () => {
+  it("absent for openai_compatible, present for another provider: refused", async () => {
     const t = scripted(() => okResponse("openai", "ok"));
     expect(
       await reasonOf(
@@ -54,7 +54,7 @@ describe("baseUrl à l'appel (anti-SSRF)", () => {
     "https://[fd00::1]/v1",
     "pas une url",
     "ftp://llm.exemple.test/v1",
-  ])("refuse %s sans aucun appel réseau", async (baseUrl) => {
+  ])("refuses %s without any network call", async (baseUrl) => {
     const t = scripted(() => okResponse("openai", "ok"));
     expect(
       await reasonOf(
@@ -66,7 +66,7 @@ describe("baseUrl à l'appel (anti-SSRF)", () => {
     expect(t.calls).toHaveLength(0);
   });
 
-  it("refuse un nom qui résout vers une adresse privée (anti-rebond DNS), à chaque appel", async () => {
+  it("refuses a name that resolves to a private address (DNS rebinding guard), on each call", async () => {
     const t = scripted(
       () => okResponse("openai", "ok"),
       () => okResponse("openai", "ok"),
@@ -81,7 +81,7 @@ describe("baseUrl à l'appel (anti-SSRF)", () => {
     expect(t.calls).toHaveLength(1);
   });
 
-  it("http://127.0.0.1 n'est accepté que par l'option injectée par le code (jamais par l'environnement)", async () => {
+  it("http://127.0.0.1 is only accepted through the option injected by the code (never through the environment)", async () => {
     process.env.KOKLO_LLM_ALLOW_LOOPBACK = "1";
     try {
       const t = scripted(() => okResponse("openai", "ok"));

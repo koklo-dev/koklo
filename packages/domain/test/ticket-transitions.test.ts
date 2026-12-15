@@ -70,8 +70,8 @@ const REFUSED: readonly (readonly [TicketStatus, TicketStatus])[] = [
   ["blocked", "done"],
 ];
 
-describe("CA1.d statuts (liste fermée)", () => {
-  it("expose exactement les 7 statuts, dans l'ordre stable", () => {
+describe("CA1.d statuses (closed list)", () => {
+  it("exposes exactly the 7 statuses, in the stable order", () => {
     expect([...TICKET_STATUSES]).toEqual([
       "backlog",
       "todo",
@@ -83,7 +83,7 @@ describe("CA1.d statuts (liste fermée)", () => {
     ]);
   });
 
-  it("isTicketStatus accepte les statuts et refuse le reste (CA1.a)", () => {
+  it("isTicketStatus accepts the statuses and refuses the rest (CA1.a)", () => {
     for (const status of TICKET_STATUSES) expect(isTicketStatus(status)).toBe(true);
     for (const bad of ["review", "", "BACKLOG", undefined, null, 3, {}]) {
       expect(isTicketStatus(bad)).toBe(false);
@@ -92,7 +92,7 @@ describe("CA1.d statuts (liste fermée)", () => {
 });
 
 describe("table exhaustive", () => {
-  it("compte 17 autorisés et 32 refusés, soit les 49 couples sans doublon ni oubli", () => {
+  it("counts 17 allowed and 32 refused, that is the 49 pairs without duplicates or omissions", () => {
     expect(ALLOWED).toHaveLength(17);
     expect(REFUSED).toHaveLength(32);
     const decided = [
@@ -105,8 +105,8 @@ describe("table exhaustive", () => {
   });
 });
 
-describe("transitions autorisées", () => {
-  it.each(ALLOWED)("%s : %s -> %s est autorisée", (_id, from, to) => {
+describe("allowed transitions", () => {
+  it.each(ALLOWED)("%s: %s -> %s is allowed", (_id, from, to) => {
     const ticket = ticketIn(from);
     const next = transitionTicket(ticket, to);
     expect(next.status).toBe(to);
@@ -114,8 +114,8 @@ describe("transitions autorisées", () => {
   });
 });
 
-describe("transitions refusées", () => {
-  it.each(REFUSED)("refuse %s -> %s avec InvalidTicketTransitionError(from, to)", (from, to) => {
+describe("refused transitions", () => {
+  it.each(REFUSED)("refuses %s -> %s with InvalidTicketTransitionError(from, to)", (from, to) => {
     const ticket = ticketIn(from);
     let caught: unknown;
     try {
@@ -130,8 +130,8 @@ describe("transitions refusées", () => {
   });
 });
 
-describe("cohérence et immutabilité", () => {
-  it("CA1.b canTransition et transitionTicket donnent le même verdict pour les 49 couples", () => {
+describe("consistency and immutability", () => {
+  it("CA1.b canTransition and transitionTicket give the same verdict for the 49 pairs", () => {
     for (const from of TICKET_STATUSES) {
       for (const to of TICKET_STATUSES) {
         let ok = true;
@@ -145,7 +145,7 @@ describe("cohérence et immutabilité", () => {
     }
   });
 
-  it("CA1.c ne modifie pas l'entrée et conserve clé, pkg et sensibilité", () => {
+  it("CA1.c does not modify the input and keeps key, pkg and sensitivity", () => {
     const ticket = makeTicket({ sensitivity: "sensitive", pkg: "api" });
     const next = transitionTicket(ticket, "todo");
     expect(next).not.toBe(ticket);
@@ -154,7 +154,7 @@ describe("cohérence et immutabilité", () => {
     expect(Object.isFrozen(next)).toBe(true);
   });
 
-  it("CA1.a refuse un statut cible hors liste (erreur InvalidTicketStatusError)", () => {
+  it("CA1.a refuses a target status outside the list (InvalidTicketStatusError)", () => {
     for (const bad of ["review", "", undefined]) {
       expect(() => transitionTicket(makeTicket(), bad as never)).toThrow(InvalidTicketStatusError);
     }

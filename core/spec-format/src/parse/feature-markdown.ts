@@ -26,7 +26,7 @@ function bodyIssues(path: string, id: string | undefined, body: readonly string[
   };
 }
 
-/** Feature Markdown (front matter YAML + `## Description` + critères AC-n). Jamais d'exception. */
+/** Feature in Markdown (YAML front matter + `## Description` + AC-n criteria). Never an exception. */
 export function parseFeatureMarkdown(path: string, content: string): EntityParse<Feature> {
   const big = tooLarge(path, content);
   if (big) return { ok: false, issues: [big] };

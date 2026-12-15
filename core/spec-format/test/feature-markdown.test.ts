@@ -5,10 +5,10 @@ import { validFile } from "./helpers.ts";
 const PATH = "features/F-001-inscription.md";
 const source = validFile(PATH);
 
-describe("CA10 parseur de feature Markdown", () => {
+describe("CA10 feature Markdown parser", () => {
   const result = parseFeatureMarkdown(PATH, source);
 
-  it("lit le front matter et la description de l'exemple F-001", () => {
+  it("reads the front matter and the description of the F-001 example", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.value).toMatchObject({
@@ -26,7 +26,7 @@ describe("CA10 parseur de feature Markdown", () => {
     });
   });
 
-  it("extrait 3 critères AC-1..AC-3 dans l'ordre du document", () => {
+  it("extracts 3 criteria AC-1..AC-3 in document order", () => {
     if (!result.ok) throw new Error("parse en échec");
     expect(result.value.criteres.map((c) => [c.id, c.titre])).toEqual([
       ["AC-1", "Email déjà utilisé"],
@@ -35,7 +35,7 @@ describe("CA10 parseur de feature Markdown", () => {
     ]);
   });
 
-  it("extrait les étapes Étant donné / Quand / Alors / Et de AC-1, dans l'ordre", () => {
+  it("extracts the Étant donné / Quand / Alors / Et steps of AC-1, in order", () => {
     if (!result.ok) throw new Error("parse en échec");
     expect(result.value.criteres[0]?.etapes).toEqual([
       { type: "etant_donne", texte: "un compte existant avec l'email `claire@example.org`" },
@@ -53,7 +53,7 @@ describe("CA10 parseur de feature Markdown", () => {
     ]);
   });
 
-  it("conserve l'ordre des critères même non numériques dans l'ordre (AC-2 avant AC-1)", () => {
+  it("keeps the order of criteria even when they are not in numeric order (AC-2 before AC-1)", () => {
     const swapped = source
       .replace("### AC-1 —", "### AC-9 —")
       .replace("### AC-2 —", "### AC-1 —")
@@ -75,12 +75,12 @@ describe("CA10 parseur de feature Markdown", () => {
     });
   });
 
-  it("front matter non terminé : STRUCT_FRONT_MATTER_MISSING", () => {
+  it("unterminated front matter: STRUCT_FRONT_MATTER_MISSING", () => {
     const res = parseFeatureMarkdown(PATH, "---\nid: F-001\n## Description\nx\n");
     expect(res.ok).toBe(false);
   });
 
-  it("critère sans identifiant AC-n : STRUCT_MARKDOWN_SYNTAX", () => {
+  it("criterion without an AC-n identifier: STRUCT_MARKDOWN_SYNTAX", () => {
     const res = parseFeatureMarkdown(
       PATH,
       source.replace("### AC-2 — Longueur du mot de passe", "### Longueur du mot de passe"),
@@ -91,7 +91,7 @@ describe("CA10 parseur de feature Markdown", () => {
     expect(res.issues[0]?.message).toContain("Longueur du mot de passe");
   });
 
-  it("numérotation AC dupliquée : STRUCT_MARKDOWN_SYNTAX nommant le doublon", () => {
+  it("duplicate AC numbering: STRUCT_MARKDOWN_SYNTAX naming the duplicate", () => {
     const res = parseFeatureMarkdown(PATH, source.replace("### AC-2 —", "### AC-1 —"));
     expect(res.ok).toBe(false);
     if (res.ok) return;
@@ -99,7 +99,7 @@ describe("CA10 parseur de feature Markdown", () => {
     expect(res.issues[0]?.message).toContain("AC-1");
   });
 
-  it("puce d'étape inconnue : STRUCT_MARKDOWN_SYNTAX", () => {
+  it("unknown step bullet: STRUCT_MARKDOWN_SYNTAX", () => {
     const res = parseFeatureMarkdown(
       PATH,
       source.replace("**Alors** l'inscription", "**Puis** l'inscription"),
@@ -109,7 +109,7 @@ describe("CA10 parseur de feature Markdown", () => {
     expect(res.issues.map((i) => i.code)).toEqual(["STRUCT_MARKDOWN_SYNTAX"]);
   });
 
-  it("front matter hors schéma : issue STRUCT_SCHEMA_VIOLATION avec pointeur", () => {
+  it("off-schema front matter: STRUCT_SCHEMA_VIOLATION issue with a pointer", () => {
     const res = parseFeatureMarkdown(PATH, source.replace("statut: implementee", "statut: fini"));
     expect(res.ok).toBe(false);
     if (res.ok) return;
@@ -118,7 +118,7 @@ describe("CA10 parseur de feature Markdown", () => {
     ]);
   });
 
-  it("ne lève jamais sur une entrée vide", () => {
+  it("never throws on an empty input", () => {
     expect(() => parseFeatureMarkdown(PATH, "")).not.toThrow();
   });
 });

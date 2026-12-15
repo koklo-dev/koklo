@@ -7,7 +7,7 @@ const SECRET = "SECRET-PROOF-TEXT-9f3a";
 const base = (): Resolution => resolveOk();
 const run = (artifact: unknown, res: Resolution = base()) => validateEvidence(res, artifact);
 
-describe("sortie triée, sérialisable, déterministe", () => {
+describe("sorted, serializable, deterministic output", () => {
   const artifact = {
     evidence: [
       { ruleId: "node.tests", references: ["r"] },
@@ -18,7 +18,7 @@ describe("sortie triée, sérialisable, déterministe", () => {
     gates: [{ ruleId: "global.secrets", status: "pass" }],
   };
 
-  it("verdicts triés par ruleId, inconnus triés", () => {
+  it("verdicts sorted by ruleId, unknown ones sorted", () => {
     const result = run(artifact);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -27,7 +27,7 @@ describe("sortie triée, sérialisable, déterministe", () => {
     expect(result.value.unknownRuleIds).toEqual(["a.unknown", "z.unknown"]);
   });
 
-  it("l'ordre des preuves en entrée est sans effet", () => {
+  it("the order of the input evidence has no effect", () => {
     const reversed = {
       evidence: [...artifact.evidence].reverse(),
       gates: [...artifact.gates].reverse(),
@@ -35,12 +35,12 @@ describe("sortie triée, sérialisable, déterministe", () => {
     expect(run(reversed)).toEqual(run(artifact));
   });
 
-  it("le rapport est identique après un aller-retour JSON", () => {
+  it("the report is identical after a JSON round trip", () => {
     const result = run(artifact);
     expect(JSON.parse(JSON.stringify(result))).toEqual(result);
   });
 
-  it("n'altère ni la résolution ni l'artefact", () => {
+  it("alters neither the resolution nor the artefact", () => {
     const res = base();
     const before = JSON.stringify(res);
     const input = JSON.parse(JSON.stringify(artifact));
@@ -49,7 +49,7 @@ describe("sortie triée, sérialisable, déterministe", () => {
     expect(input).toEqual(artifact);
   });
 
-  it("un jeu de règles strict (verrouillées) est évalué comme les autres", () => {
+  it("a set of strict (locked) rules is evaluated like the others", () => {
     const res = resolveStrict({ layers: [activated] });
     const result = validateEvidence(res, {
       gates: [{ ruleId: "strict.fn-lines", status: "fail" }],
@@ -64,7 +64,7 @@ describe("sortie triée, sérialisable, déterministe", () => {
   });
 });
 
-describe("artefact invalide : erreur typée qui ne répète aucun texte de preuve", () => {
+describe("invalid artefact: typed error that repeats no evidence text", () => {
   const invalid: readonly [string, unknown][] = [
     ["null", null],
     ["tableau", []],
@@ -88,21 +88,18 @@ describe("artefact invalide : erreur typée qui ne répète aucun texte de preuv
     }
   });
 
-  it.each(invalid)(
-    "%s : ni message ni chemin ne contiennent le texte de la preuve",
-    (_n, artifact) => {
-      const result = run(artifact);
-      expect(JSON.stringify(result)).not.toContain(SECRET);
-    },
-  );
+  it.each(invalid)("%s: neither message nor path contain the evidence text", (_n, artifact) => {
+    const result = run(artifact);
+    expect(JSON.stringify(result)).not.toContain(SECRET);
+  });
 
-  it("le chemin de l'erreur localise le champ fautif", () => {
+  it("the error's path locates the faulty field", () => {
     const result = run({ evidence: [{ ruleId: "global.scope", references: [1] }] });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error.path).toBe("evidence.0.references.0");
   });
 
-  it("ne lève jamais, même sur des entrées hostiles", () => {
+  it("never throws, even on hostile inputs", () => {
     const cyclic: Record<string, unknown> = {};
     cyclic.self = cyclic;
     for (const artifact of [cyclic, Symbol("x"), () => 1, 10n, Number.NaN, undefined]) {
@@ -111,7 +108,7 @@ describe("artefact invalide : erreur typée qui ne répète aucun texte de preuv
     }
   });
 
-  it("un artefact valide ne recopie aucune référence dans le rapport", () => {
+  it("a valid artefact copies no reference into the report", () => {
     const result = run({
       evidence: [{ ruleId: "global.scope", references: [SECRET] }],
     });
@@ -119,7 +116,7 @@ describe("artefact invalide : erreur typée qui ne répète aucun texte de preuv
     expect(JSON.stringify(result)).not.toContain(SECRET);
   });
 
-  it("un artefact vide ou partiel est valide", () => {
+  it("an empty or partial artefact is valid", () => {
     for (const artifact of [{}, { evidence: [] }, { gates: [] }])
       expect(run(artifact).ok).toBe(true);
   });

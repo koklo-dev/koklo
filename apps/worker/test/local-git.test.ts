@@ -14,8 +14,8 @@ beforeEach(async () => {
 });
 afterEach(() => rm(dir, { recursive: true, force: true }));
 
-describe("dépôt git local", () => {
-  it("écrit un commit, liste les fichiers avec le SHA de blob git", async () => {
+describe("local git repository", () => {
+  it("writes a commit, lists the files with the git blob SHA", async () => {
     const head = await git.head();
     const sha = await git.commit({
       expectedHeadSha: head.sha,
@@ -30,7 +30,7 @@ describe("dépôt git local", () => {
     expect(await git.readFile(sha, "spec/features/F-001-a.md")).toBe("bonjour\n");
   });
 
-  it("supprime un fichier", async () => {
+  it("deletes a file", async () => {
     const first = await git.commit({
       expectedHeadSha: (await git.head()).sha,
       message: "a",
@@ -44,7 +44,7 @@ describe("dépôt git local", () => {
     expect(await git.listFiles(second)).toEqual([]);
   });
 
-  it("refuse d'écraser une branche qui a bougé", async () => {
+  it("refuses to overwrite a branch that has moved", async () => {
     const base = (await git.head()).sha;
     await git.commit({
       expectedHeadSha: base,

@@ -19,9 +19,9 @@ import {
   THREAT_YAML,
 } from "./security-helpers.ts";
 
-/** TK-117 lot A (cas 1) : genres, lecture des fichiers `security/`, sections du dossier, index par chemins. */
-describe("genres des fichiers de la Sécurité", () => {
-  it("un genre par fichier ; les .feature restent hors modèle", () => {
+/** TK-117 batch A (case 1): kinds, reading of the `security/` files, sections of the file, index by paths. */
+describe("kinds of the Security files", () => {
+  it("one kind per file; the .feature files stay outside the model", () => {
     expect(
       [THREAT_PATH, DATA_PATH, RIGHTS_PATH, ASVS_PATH, SUMMARY_PATH].map((path) => kindOf(path)),
     ).toEqual(["threat", "security_data", "rights", "asvs", "security_summary"]);
@@ -36,7 +36,7 @@ describe("genres des fichiers de la Sécurité", () => {
     }
   });
 
-  it("lit les cinq fichiers sans erreur", () => {
+  it("reads the five files without an error", () => {
     const { spec, issues } = parseSpecFiles(securityFiles());
     expect(issues).toEqual([]);
     expect(spec.threats.map((t) => t.value.id)).toEqual(["SEC-T01"]);
@@ -51,14 +51,14 @@ describe("genres des fichiers de la Sécurité", () => {
     );
   });
 
-  it("identifiant en désaccord avec le fichier : menace exclue", () => {
+  it("identifier that disagrees with the file: threat excluded", () => {
     const content = THREAT_YAML.replace("SEC-T01", "SEC-T02");
     const { spec, issues } = parseSpecFiles(securityFiles({ [THREAT_PATH]: content }));
     expect(issues.map((i) => i.code)).toEqual(["STRUCT_ID_MISMATCH"]);
     expect(spec.threats).toEqual([]);
   });
 
-  it("clé inconnue : fichier refusé, jamais à moitié lu", () => {
+  it("unknown key: file refused, never half read", () => {
     const changes = { [DATA_PATH]: "donnees: []\nautre: 1\n" };
     const { spec, issues } = parseSpecFiles(securityFiles(changes));
     expect(issues.map((i) => i.code)).toEqual(["STRUCT_SCHEMA_VIOLATION"]);
@@ -66,13 +66,13 @@ describe("genres des fichiers de la Sécurité", () => {
   });
 });
 
-describe("résumé client en Markdown", () => {
+describe("client summary in Markdown", () => {
   const codesOf = (content: string) => {
     const result = parseSummaryMarkdown(SUMMARY_PATH, content);
     return result.ok ? [] : result.issues.map((i) => i.code);
   };
 
-  it("section manquante, inconnue, répétée ou texte hors section : refusé", () => {
+  it("missing, unknown or repeated section, or text outside a section: refused", () => {
     expect(codesOf(SUMMARY_MD)).toEqual([]);
     for (const content of [
       SUMMARY_MD.replace("## Qui voit quoi", "## Autre titre"),
@@ -85,17 +85,17 @@ describe("résumé client en Markdown", () => {
     }
   });
 
-  it("identifiant technique dans le texte : violation du schéma", () => {
+  it("technical identifier in the text: schema violation", () => {
     const content = SUMMARY_MD.replace("un compte.", "un compte (R-003).");
     expect(codesOf(content)).toEqual(["STRUCT_SCHEMA_VIOLATION"]);
   });
 
-  it("fichier démesuré : refusé avant lecture", () => {
+  it("oversized file: refused before reading", () => {
     expect(codesOf("a".repeat(1_048_577))).toEqual(["STRUCT_FILE_TOO_LARGE"]);
   });
 });
 
-describe("dossier de sécurité et index par chemins", () => {
+describe("security file and index by paths", () => {
   it("sections `security/dossier/NN-<slug>.md`", () => {
     expect(docSectionPath(2, "donnees", "security")).toBe("security/dossier/02-donnees.md");
     expect(docSectionSlugOf("security/dossier/02-donnees.md", "security")).toEqual({
@@ -105,7 +105,7 @@ describe("dossier de sécurité et index par chemins", () => {
     expect(docSectionSlugOf("security/dossier/02-donnees.md")).toBeUndefined();
   });
 
-  it("menaces et sections indexées ; une section se cherche dans son livrable", () => {
+  it("threats and sections indexed; a section is looked up in its deliverable", () => {
     const index = specPathIndex([THREAT_PATH, "security/dossier/01-objet.md", DATA_PATH]);
     expect([...index.threats]).toEqual([["SEC-T01", THREAT_PATH]]);
     expect([...index.securityDocs.byId.keys()]).toEqual(["DOC-objet"]);

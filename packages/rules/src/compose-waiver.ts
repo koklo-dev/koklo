@@ -15,7 +15,7 @@ const applyOne = (ctx: Context, layer: RuleLayer, waiver: Waiver): void => {
   }
 };
 
-/** Dérogations tracées : valables pour leur fichier seulement, jamais sur une règle verrouillée. */
+/** Recorded waivers: valid for their file only, never on a locked rule. */
 export const applyWaivers = (ctx: Context, layer: RuleLayer): void => {
   for (const waiver of layer.waivers ?? []) applyOne(ctx, layer, waiver);
 };

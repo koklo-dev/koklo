@@ -52,12 +52,12 @@ export type Kind =
   | "security_summary";
 
 const SLUG = "[a-z0-9][a-z0-9-]*";
-/** Table : `<slug>.yaml` (v2) ou `T-<slug>.yaml` (v1, toujours lu). */
+/** Table: `<slug>.yaml` (v2) or `T-<slug>.yaml` (v1, still read). */
 const TABLE_FILE = new RegExp(`^data/tables/(T-[^/]+|${SLUG})\\.yaml$`);
-/** Endpoint : `E-<slug>.yaml` (v1) ou `<zone>.<verbe>.yaml` (v2 REST et opération du cahier technique). */
+/** Endpoint: `E-<slug>.yaml` (v1) or `<zone>.<verbe>.yaml` (v2 REST and technical specification operation). */
 const ENDPOINT_FILE = new RegExp(`^api/endpoints/(E-[^/]*|${OPERATION_NAME})\\.yaml$`);
 
-/** Motif de chemin de chaque genre ; aucun chemin n'en vérifie deux. */
+/** Path pattern of each kind; no path matches two. */
 const KIND_FILES: readonly (readonly [RegExp, Kind])[] = [
   [/^koklo\.project\.yaml$/, "project"],
   [/^data\/relations\.yaml$/, "relations"],
@@ -83,18 +83,18 @@ const KIND_FILES: readonly (readonly [RegExp, Kind])[] = [
   [/^security\/summary\.md$/, "security_summary"],
 ];
 
-/** Type de fichier d'après son chemin ; `undefined` : hors modèle, ignoré. */
+/** File type from its path; `undefined`: outside the model, ignored. */
 export const kindOf = (path: string): Kind | undefined =>
   KIND_FILES.find(([pattern]) => pattern.test(path))?.[1];
 
 /**
- * Parcours `design/flows/P-*` : le `.yaml` est une entité du modèle (`kindOf`, TK-103) ; le `.json` hérité (B325 g) n'est
- * que lu par le worker, sans schéma, jamais validé ni réécrit.
+ * Journeys `design/flows/P-*`: the `.yaml` is a model entity (`kindOf`, TK-103); the inherited `.json` (B325 g) is
+ * only read by the worker, without a schema, never validated or rewritten.
  */
 export const isFlowPath = (path: string): boolean =>
   /^design\/flows\/P-[^/]*\.(yaml|json)$/.test(path);
 
-/** Fichier du dossier des tables : celui que `kindOf` ne reconnaît pas est signalé (hors `.gitkeep`). */
+/** File of the tables folder: one that `kindOf` does not recognize is reported (apart from `.gitkeep`). */
 export const isTableDirPath = (path: string): boolean =>
   path.startsWith("data/tables/") && path.split("/").pop() !== ".gitkeep";
 
@@ -123,8 +123,8 @@ export const SCHEMAS = {
 } as const satisfies Record<string, z.ZodType>;
 
 /**
- * Schéma d'un type de fichier : la table change de forme avec la version de spec ; un endpoint sans `methode` est une
- * opération du cahier technique, le format REST restant lu (B720).
+ * Schema of a file type: the table changes shape with the spec version; an endpoint without `methode` is an
+ * operation of the technical specification, the REST format still being read (B720).
  */
 export function schemaFor(kind: Kind, version: SpecVersion, data: unknown): z.ZodType {
   if (kind === "table" && version === 2) return TableV2Schema;
@@ -134,15 +134,15 @@ export function schemaFor(kind: Kind, version: SpecVersion, data: unknown): z.Zo
 
 export type SpecVersion = 1 | 2;
 
-/** Clé donnant l'identifiant d'une entité dans la donnée brute. */
+/** Key giving an entity's identifier in the raw data. */
 export function idKey(kind: Kind): string {
   return kind === "test" ? "feature" : "id";
 }
 
-/** Préfixes dont le fichier peut ne porter que le slug (`T-x` -> `x.yaml`). */
+/** Prefixes whose file may carry only the slug (`T-x` -> `x.yaml`). */
 const SLUG_NAMED = ["T-", "C-", "ST-"];
 
-/** Le nom de fichier doit être l'identifiant (ou commencer par `<id>-`) ; pour une table, un composant ou un choix technique, le slug suffit. */
+/** The file name must be the identifier (or start with `<id>-`); for a table, a component or a technical choice, the slug is enough. */
 export function idMatchesFile(path: string, id: string): boolean {
   const base = (path.split("/").pop() ?? "").replace(/\.[^.]+$/, "");
   const slugOnly = SLUG_NAMED.some((p) => id.startsWith(p) && base === id.slice(p.length));

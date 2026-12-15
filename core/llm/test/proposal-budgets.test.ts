@@ -7,8 +7,8 @@ import {
 import { describe, expect, it } from "vitest";
 import { PROPOSAL_BUDGETS } from "../src/index.ts";
 
-describe("PROPOSAL_BUDGETS (TK-99a lot B)", () => {
-  it("couvre les trois motifs de la génération de propositions", () => {
+describe("PROPOSAL_BUDGETS (TK-99a batch B)", () => {
+  it("covers the three purposes of proposal generation", () => {
     expect(Object.keys(PROPOSAL_BUDGETS).sort()).toEqual([
       "proposal-batch",
       "proposal-revise",
@@ -16,7 +16,7 @@ describe("PROPOSAL_BUDGETS (TK-99a lot B)", () => {
     ]);
   });
 
-  it("reste sous les plafonds du domaine et laisse plus de sortie à une zone qu'à la liste des zones", () => {
+  it("stays under the domain's caps and leaves more output to a zone than to the list of zones", () => {
     for (const budget of Object.values(PROPOSAL_BUDGETS)) {
       expect(budget.maxOutputTokens).toBeLessThanOrEqual(LLM_MAX_OUTPUT_TOKENS);
       expect(budget.timeoutMs).toBeLessThanOrEqual(LLM_MAX_TIMEOUT_MS);

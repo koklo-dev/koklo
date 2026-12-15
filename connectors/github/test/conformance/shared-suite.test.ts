@@ -9,7 +9,7 @@ const walk = (dir: string): string[] =>
     entry.isDirectory() ? walk(resolve(dir, entry.name)) : [resolve(dir, entry.name)],
   );
 
-describe("CA2 incident 33 : un faux et un réel vérifiés par la même suite", () => {
+describe("CA2 incident 33: a fake and a real provider checked by the same suite", () => {
   it("incident-33-fake-and-real-share-one-conformance-suite", () => {
     const suite = read("conformance/suite.ts");
     expect(suite).toMatch(/export function runGitProviderConformance\(/);
@@ -22,7 +22,7 @@ describe("CA2 incident 33 : un faux et un réel vérifiés par la même suite", 
     }
   });
 
-  it("la suite n'est définie qu'une fois dans test/", () => {
+  it("the suite is defined only once in test/", () => {
     const definitions = walk(testDir).filter(
       (file) =>
         file.endsWith(".ts") &&
@@ -32,14 +32,14 @@ describe("CA2 incident 33 : un faux et un réel vérifiés par la même suite", 
     expect(definitions.map((f) => f.replace(`${testDir}/`, ""))).toEqual(["conformance/suite.ts"]);
   });
 
-  it("le point d'entrée réel utilise le vrai adaptateur, le point d'entrée CI le faux", () => {
+  it("the real entry point uses the real adapter, the CI entry point the fake", () => {
     expect(read("real/github.real.ts")).toMatch(/createOctokitGitProvider/);
     expect(read("real/github.real.ts")).not.toMatch(/InMemoryGitProvider/);
     expect(read("conformance/fake.test.ts")).toMatch(/InMemoryGitProvider/);
     expect(read("conformance/fake.test.ts")).not.toMatch(/createOctokitGitProvider/);
   });
 
-  it("la suite couvre les 13 opérations du port", () => {
+  it("the suite covers the 13 operations of the port", () => {
     const suite = read("conformance/suite.ts");
     for (const op of [
       "authenticate",
@@ -60,7 +60,7 @@ describe("CA2 incident 33 : un faux et un réel vérifiés par la même suite", 
     }
   });
 
-  it("les cas sautés par capacité sont explicites, jamais silencieux", () => {
+  it("cases skipped by capability are explicit, never silent", () => {
     const suite = read("conformance/suite.ts");
     expect(suite.match(/t\.skip\(/g)?.length ?? 0).toBeGreaterThanOrEqual(3);
     expect(suite.match(/console\.warn\(/g)?.length ?? 0).toBe(

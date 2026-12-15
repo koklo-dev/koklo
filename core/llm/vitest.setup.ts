@@ -1,6 +1,6 @@
 /**
- * Aucun appel réseau en CI (TK-54) : tout `fetch` global non simulé échoue bruyamment. L'adaptateur
- * reçoit son transport simulé par injection ; un appel qui contournerait l'injection est détecté ici.
+ * No network call in CI (TK-54): any non-simulated global `fetch` fails loudly. The adapter
+ * receives its simulated transport by injection; a call that would bypass the injection is detected here.
  */
 globalThis.fetch = (() => {
   throw new Error("fetch global interdit en test : injecter un transport simulé");

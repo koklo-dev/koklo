@@ -35,8 +35,8 @@ function parsePrevious(raw: string): VersionedKey[] {
 }
 
 /**
- * Porte-clés des variables `KOKLO_ENCRYPTION_KEY[_VERSION]` et `KOKLO_ENCRYPTION_KEYS_PREVIOUS`
- * (vides = absentes). Les messages ne citent que des noms de variables, jamais une valeur.
+ * Key ring from the `KOKLO_ENCRYPTION_KEY[_VERSION]` and `KOKLO_ENCRYPTION_KEYS_PREVIOUS` variables
+ * (empty = absent). Messages only name variables, never a value.
  */
 export function keyRingFromEnv(
   currentKey: Buffer | undefined,

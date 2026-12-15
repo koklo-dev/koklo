@@ -8,9 +8,9 @@ import {
 } from "../src/credentials/token-cipher.ts";
 
 /**
- * TK-52a : porte-clés versionné derrière l'interface `TokenCipher`. `keyVersion` = version
- * courante ; `decrypt` choisit la clé par `secret.keyVersion` ; version inconnue : jamais de repli
- * sur une autre clé. Aucune erreur ne cite une clé ni un clair.
+ * TK-52a: versioned key ring behind the `TokenCipher` interface. `keyVersion` = current
+ * version; `decrypt` picks the key by `secret.keyVersion`; unknown version: never a fallback
+ * to another key. No error quotes a key or a plaintext.
  */
 const k1 = randomBytes(32);
 const k2 = randomBytes(32);
@@ -24,14 +24,14 @@ const ring = (current: number, key: Buffer, previous: Array<[number, Buffer]> = 
     previous: previous.map(([version, previousKey]) => ({ version, key: previousKey })),
   });
 
-describe("porte-clés : chiffrement", () => {
-  it("expose la version courante et chiffre avec elle", () => {
+describe("key ring: encryption", () => {
+  it("exposes the current version and encrypts with it", () => {
     const cipher = ring(2, k2, [[1, k1]]);
     expect(cipher.keyVersion).toBe(2);
     expect(cipher.encrypt(PLAIN, AAD).keyVersion).toBe(2);
   });
 
-  it("aller-retour avec la clé courante ; nonce de 12 octets, tag de 16, neuf à chaque appel", () => {
+  it("round trip with the current key; 12-byte nonce, 16-byte tag, new on each call", () => {
     const cipher = ring(1, k1);
     const a = cipher.encrypt(PLAIN, AAD);
     const b = cipher.encrypt(PLAIN, AAD);
@@ -42,13 +42,13 @@ describe("porte-clés : chiffrement", () => {
     expect(cipher.decrypt(a, AAD)).toBe(PLAIN);
   });
 
-  it("un porte-clés à une clé lit ce que createTokenCipher écrit, et inversement", () => {
+  it("a one-key ring reads what createTokenCipher writes, and vice versa", () => {
     const single = createTokenCipher(k1, { keyVersion: 1 });
     expect(ring(1, k1).decrypt(single.encrypt(PLAIN, AAD), AAD)).toBe(PLAIN);
     expect(single.decrypt(ring(1, k1).encrypt(PLAIN, AAD), AAD)).toBe(PLAIN);
   });
 
-  it("lit une ancienne version par sa clé (rotation)", () => {
+  it("reads an old version with its key (rotation)", () => {
     const old = createTokenCipher(k1, { keyVersion: 1 }).encrypt(PLAIN, AAD);
     const middle = createTokenCipher(k2, { keyVersion: 2 }).encrypt(PLAIN, AAD);
     const cipher = ring(3, k3, [
@@ -60,24 +60,24 @@ describe("porte-clés : chiffrement", () => {
     expect(cipher.decrypt(cipher.encrypt(PLAIN, AAD), AAD)).toBe(PLAIN);
   });
 
-  it("retirer l'ancienne clé : ce qui reste chiffré avec elle devient illisible", () => {
+  it("removing the old key: what stays encrypted with it becomes unreadable", () => {
     const old = createTokenCipher(k1, { keyVersion: 1 }).encrypt(PLAIN, AAD);
     expect(() => ring(2, k2).decrypt(old, AAD)).toThrow(TokenDecryptionError);
   });
 });
 
-describe("porte-clés : refus", () => {
-  it("version inconnue : TokenDecryptionError, sans repli sur la courante", () => {
+describe("key ring: refusals", () => {
+  it("unknown version: TokenDecryptionError, without a fallback to the current one", () => {
     const stranger = createTokenCipher(k3, { keyVersion: 9 }).encrypt(PLAIN, AAD);
     expect(() => ring(3, k3, [[2, k2]]).decrypt(stranger, AAD)).toThrow(TokenDecryptionError);
   });
 
-  it("version connue mais autre clé : TokenDecryptionError", () => {
+  it("known version but another key: TokenDecryptionError", () => {
     const forged = createTokenCipher(k3, { keyVersion: 1 }).encrypt(PLAIN, AAD);
     expect(() => ring(2, k2, [[1, k1]]).decrypt(forged, AAD)).toThrow(TokenDecryptionError);
   });
 
-  it("autre AAD ou chiffré altéré : TokenDecryptionError, message sans clair", () => {
+  it("other AAD or tampered ciphertext: TokenDecryptionError, message without plaintext", () => {
     const cipher = ring(1, k1);
     const secret = cipher.encrypt(PLAIN, AAD);
     const tampered = { ...secret, ciphertext: Buffer.from(secret.ciphertext) };
@@ -119,14 +119,14 @@ describe("porte-clés : refus", () => {
   );
 });
 
-describe("porte-clés : refus de construction", () => {
-  it("clé de 31 octets (courante ou précédente) : InvalidEncryptionKeyError", () => {
+describe("key ring: construction refusals", () => {
+  it("31-byte key (current or previous): InvalidEncryptionKeyError", () => {
     const short = randomBytes(31);
     expect(() => ring(2, short, [[1, k1]])).toThrow(InvalidEncryptionKeyError);
     expect(() => ring(2, k2, [[1, short]])).toThrow(InvalidEncryptionKeyError);
   });
 
-  it("aucune erreur de construction ne contient une clé", () => {
+  it("no construction error contains a key", () => {
     const attempts = [
       () => ring(1, k1, [[1, k2]]),
       () => ring(2, randomBytes(31), []),

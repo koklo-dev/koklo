@@ -14,7 +14,7 @@ import {
 } from "@koklo/domain";
 import { QUALIFICATION_CASES, type QualificationCase } from "./cases.ts";
 
-/** Contrat de sortie d'un usage : le schéma demandé au modèle et la validation qui fait foi (Zod côté API). */
+/** Output contract of a use: the schema asked of the model and the validation that is authoritative (Zod on the API side). */
 export interface UsageContract {
   readonly jsonSchema: Readonly<Record<string, unknown>>;
   accepts(raw: unknown): boolean;
@@ -33,7 +33,7 @@ export interface UsageQualification {
   readonly failures: readonly CaseFailure[];
 }
 
-/** Rapport : ni sortie du modèle, ni clé, ni prompt ; seulement le verdict par usage. */
+/** Report: no model output, no key, no prompt; only the verdict per use. */
 export interface QualificationReport {
   readonly provider: LlmProviderId;
   readonly model: string;
@@ -89,7 +89,7 @@ const reasonOfError = (error: unknown): FailureReason => {
   return error instanceof LlmInvalidOutputError ? "invalid-json" : "error";
 };
 
-/** Verdict d'un dossier : `undefined` si la sortie est conforme. */
+/** Verdict of a case: `undefined` if the output is compliant. */
 const judge = async (
   usage: AiUsage,
   input: QualificationInput,
@@ -120,7 +120,7 @@ const qualifyUsage = async (
   return { qualified: failures.length === 0, failures };
 };
 
-/** Passe chaque dossier de chaque usage au modèle ; un seul échec disqualifie l'usage. */
+/** Runs each case of each use through the model; a single failure disqualifies the use. */
 export const runQualification = async (input: QualificationInput): Promise<QualificationReport> => {
   const usages: Partial<Record<AiUsage, UsageQualification>> = {};
   for (const usage of AI_USAGES) {

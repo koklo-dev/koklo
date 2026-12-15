@@ -7,13 +7,13 @@ import {
   recommendedAsvsLevel,
 } from "../src/index.ts";
 
-/** TK-117 lot A (cas 4, A6, B797, B798) : niveau ASVS recommandé ou saisi, couverture par chapitre. */
+/** TK-117 batch A (case 4, A6, B797, B798): recommended or entered ASVS level, coverage per chapter. */
 const entry = (categorie: "personnelle" | "contact" | "sensible" | "secret" | "technique") => ({
   categorie,
 });
 
 describe("niveau (A6)", () => {
-  it("1 sans donnée personnelle, 2 dès une", () => {
+  it("1 without personal data, 2 as soon as there is one", () => {
     expect(recommendedAsvsLevel([])).toBe(1);
     expect(recommendedAsvsLevel([entry("secret"), entry("technique")])).toBe(1);
     for (const category of ["personnelle", "contact", "sensible"] as const) {
@@ -21,7 +21,7 @@ describe("niveau (A6)", () => {
     }
   });
 
-  it("la saisie humaine l'emporte, dans les deux sens", () => {
+  it("human input wins, both ways", () => {
     expect(effectiveAsvsLevel(undefined, [entry("contact")])).toBe(2);
     expect(effectiveAsvsLevel(AsvsFileSchema.parse({ niveau: 1 }), [entry("contact")])).toBe(1);
     expect(effectiveAsvsLevel(AsvsFileSchema.parse({ niveau: 3 }), [])).toBe(3);
@@ -29,7 +29,7 @@ describe("niveau (A6)", () => {
   });
 });
 
-describe("couverture par chapitre", () => {
+describe("coverage per chapter", () => {
   const requirement = (id: string, niveau: number, reponse?: string, chapitre = "sessions") => ({
     id,
     chapitre,
@@ -47,7 +47,7 @@ describe("couverture par chapitre", () => {
     ],
   });
 
-  it("neuf chapitres toujours là ; exigences de niveau inférieur ou égal au niveau effectif", () => {
+  it("nine chapters always there; requirements of a level lower than or equal to the effective level", () => {
     const report = asvsCoverage(exigences, 2);
     expect(report.chapters.map((c) => c.chapitre)).toEqual([...ASVS_CHAPTERS]);
     expect(report.chapters).toHaveLength(9);
@@ -65,7 +65,7 @@ describe("couverture par chapitre", () => {
     expect([report.answered, report.total]).toEqual([3, 4]);
   });
 
-  it("aucune exigence listée : « à vérifier », jamais « couvert »", () => {
+  it("no listed requirement: « à vérifier », never « couvert »", () => {
     const report = asvsCoverage([], 3);
     expect(report.chapters.every((c) => c.state === "to_check" && c.total === 0)).toBe(true);
     expect([report.answered, report.total]).toEqual([0, 0]);

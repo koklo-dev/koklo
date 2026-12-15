@@ -19,7 +19,7 @@ export const parseTicketKey = (value: unknown): number => {
   return n;
 };
 
-/** Clé suivante à partir du compteur du projet (le compteur transactionnel est à TK-28). */
+/** Next key from the project's counter (the transactional counter is in TK-28). */
 export const nextTicketKey = (counter: number): string => {
   if (typeof counter !== "number" || !Number.isSafeInteger(counter) || counter < 0) {
     throw new InvalidTicketKeyError(counter);

@@ -11,8 +11,8 @@ import {
   llmProviderTraits,
 } from "../src/index.ts";
 
-describe("TK-95 · identifiants de fournisseur", () => {
-  it("liste fermée de six fournisseurs", () => {
+describe("TK-95 · provider identifiers", () => {
+  it("closed list of six providers", () => {
     expect([...LLM_PROVIDER_IDS]).toEqual([
       "anthropic",
       "openai",
@@ -23,17 +23,17 @@ describe("TK-95 · identifiants de fournisseur", () => {
     ]);
   });
 
-  it.each(["mistral", "openrouter", "openai_compatible"])("reconnaît %s", (id) => {
+  it.each(["mistral", "openrouter", "openai_compatible"])("recognizes %s", (id) => {
     expect(isLlmProviderId(id)).toBe(true);
   });
 
-  it.each(["fake", "constructor", "__proto__", "OpenAI", ""])("refuse %j", (id) => {
+  it.each(["fake", "constructor", "__proto__", "OpenAI", ""])("refuses %j", (id) => {
     expect(isLlmProviderId(id)).toBe(false);
   });
 });
 
 describe("TK-95 · usages d'IA", () => {
-  it("quatre usages fermés", () => {
+  it("four closed usages", () => {
     expect([...AI_USAGES]).toEqual([
       "idea_space",
       "spec_deliverables",
@@ -42,7 +42,7 @@ describe("TK-95 · usages d'IA", () => {
     ]);
   });
 
-  it("isAiUsage refuse tout le reste, prototype compris", () => {
+  it("isAiUsage refuses everything else, prototype included", () => {
     expect(isAiUsage("idea_space")).toBe(true);
     for (const value of ["verify", "constructor", "__proto__", undefined, 3, null]) {
       expect(isAiUsage(value)).toBe(false);
@@ -50,8 +50,8 @@ describe("TK-95 · usages d'IA", () => {
   });
 });
 
-describe("TK-95 · traits des fournisseurs", () => {
-  it("une entrée par fournisseur, gelée", () => {
+describe("TK-95 · provider traits", () => {
+  it("one entry per provider, frozen", () => {
     expect(Object.keys(LLM_PROVIDER_TRAITS).sort()).toEqual([...LLM_PROVIDER_IDS].sort());
     expect(Object.isFrozen(LLM_PROVIDER_TRAITS)).toBe(true);
     for (const id of LLM_PROVIDER_IDS) {
@@ -59,22 +59,22 @@ describe("TK-95 · traits des fournisseurs", () => {
     }
   });
 
-  it("OpenRouter seul est un intermédiaire et seul il est écarté en mode UE (A5, lecture prudente)", () => {
+  it("only OpenRouter is an intermediary and only it is dropped in EU mode (A5, cautious reading)", () => {
     for (const id of LLM_PROVIDER_IDS) {
       expect(llmProviderTraits(id).intermediary, id).toBe(id === "openrouter");
       expect(llmProviderTraits(id).euEligible, id).toBe(id !== "openrouter");
     }
   });
 
-  it("seul le point d'accès compatible exige une adresse de base", () => {
+  it("only the compatible endpoint requires a base address", () => {
     for (const id of LLM_PROVIDER_IDS) {
       expect(llmProviderTraits(id).baseUrlRequired, id).toBe(id === "openai_compatible");
     }
   });
 });
 
-describe("TK-95 · forme du port AiProvider", () => {
-  it("un appelant donne un usage, jamais un fournisseur ni un modèle", () => {
+describe("TK-95 · shape of the AiProvider port", () => {
+  it("a caller gives a use, never a provider or a model", () => {
     const provider: AiProvider = {
       complete: async () => {
         throw new Error("non utilisé");
@@ -82,15 +82,15 @@ describe("TK-95 · forme du port AiProvider", () => {
       stream: async function* (): AsyncGenerator<LlmStreamEvent> {},
       preflight: async () => {},
     };
-    // @ts-expect-error une requête d'usage n'a pas de champ `provider`
+    // @ts-expect-error a use request has no `provider` field
     const bad: AiRequest = { provider: "anthropic" };
     expect(typeof provider.stream).toBe("function");
     expect(bad).toBeDefined();
   });
 });
 
-describe("TK-95 · baseUrl dans la requête", () => {
-  it("accepte une chaîne de 2048 caractères au plus, refuse le reste avec la raison baseUrl", async () => {
+describe("TK-95 · baseUrl in the request", () => {
+  it("accepts a string of 2048 characters at most, refuses the rest with the baseUrl reason", async () => {
     const { assertLlmRequest } = await import("../src/index.ts");
     const { makeRequest } = await import("./llm-helpers.ts");
     expect(assertLlmRequest(makeRequest({ baseUrl: "https://llm.exemple.test/v1" })).baseUrl).toBe(
@@ -105,8 +105,8 @@ describe("TK-95 · baseUrl dans la requête", () => {
   });
 });
 
-describe("TK-95 · modèle « fournisseur/modèle » des intermédiaires", () => {
-  it("accepte un seul / entre deux segments, refuse les chemins", async () => {
+describe('TK-95 · "provider/model" model of intermediaries', () => {
+  it("accepts a single / between two segments, refuses paths", async () => {
     const { LLM_MODEL_PATTERN } = await import("../src/index.ts");
     for (const ok of ["anthropic/claude-sonnet-5-5", "meta-llama/llama-3.1:free", "gpt-x"]) {
       expect(LLM_MODEL_PATTERN.test(ok), ok).toBe(true);

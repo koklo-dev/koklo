@@ -9,12 +9,12 @@ const NOT_FOUND = 404;
 type Membership = { role?: unknown; state?: unknown };
 
 /**
- * Lien de l'utilisateur du jeton avec le propriétaire d'une installation. Compte personnel :
- * `GET /user`, `self` si le login est le sien (GitHub ignore la casse). Organisation : `GET /user`
- * pour le login, puis `GET /orgs/{org}/memberships/{username}` (ouvert aux jetons utilisateur
- * d'App, permission d'organisation Members: read ; `GET /user/memberships/orgs/{org}` ne l'est pas :
- * 403 « Resource not accessible by integration ») ; 404 = aucun lien. Une invitation en attente ou un état inconnu ne prouve rien. Tout autre échec
- * (403 App bloquée, 5xx, corps illisible) est une erreur typée : jamais un rôle accordé par défaut.
+ * Link between the token's user and the owner of an installation. Personal account:
+ * `GET /user`, `self` if the login is theirs (GitHub ignores case). Organization: `GET /user`
+ * for the login, then `GET /orgs/{org}/memberships/{username}` (open to App user tokens,
+ * organization permission Members: read; `GET /user/memberships/orgs/{org}` is not:
+ * 403 "Resource not accessible by integration"); 404 = no link. A pending invitation or an unknown state proves nothing. Any other failure
+ * (403 App blocked, 5xx, unreadable body) is a typed error: never a role granted by default.
  */
 export function getUserOwnerRole(
   gw: Gateway,

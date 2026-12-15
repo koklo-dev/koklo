@@ -7,7 +7,7 @@ const NAME_PATTERN = /^[A-Za-z0-9._-]{1,100}$/;
 export const REPO_NAME_RULE =
   "Nom de dépôt invalide : 1 à 100 caractères parmi lettres, chiffres, '.', '_' et '-' (ni '.', '..' ni suffixe '.git').";
 
-/** Nom de dépôt refusé avant tout appel réseau : l'appelant le traduit (`VALIDATION`, `invalid_name`). */
+/** Repository name refused before any network call: the caller translates it (`VALIDATION`, `invalid_name`). */
 export class InvalidRepoNameError extends Error {
   constructor() {
     super(REPO_NAME_RULE);
@@ -15,17 +15,17 @@ export class InvalidRepoNameError extends Error {
   }
 }
 
-/** Slug du projet : sert au nom du dépôt et au manifeste (`projet`). */
+/** Slug of the project: used for the repository name and the manifest (`projet`). */
 export const projectSlugOf = (projectName: string): string =>
   slugify(projectName, { maxLength: MAX_NAME_LENGTH - SUFFIX.length, fallback: "projet" });
 
-/** Un nom de dépôt acceptable par GitHub : motif, ni `.` ni `..`, pas de suffixe `.git`. */
+/** A repository name GitHub accepts: pattern, neither `.` nor `..`, no `.git` suffix. */
 export const isValidRepoName = (name: string): boolean =>
   NAME_PATTERN.test(name) && name !== "." && name !== ".." && !name.endsWith(".git");
 
 /**
- * Nom du dépôt de spec : celui du client s'il est valide, sinon `InvalidRepoNameError` (avant tout
- * réseau) ; par défaut `<slug du projet>-spec`.
+ * Name of the spec repository: the client's if it is valid, otherwise `InvalidRepoNameError` (before any
+ * network); by default `<project slug>-spec`.
  */
 export function specRepoName(projectName: string, requested: string | undefined): string {
   if (requested === undefined) return `${projectSlugOf(projectName)}${SUFFIX}`;

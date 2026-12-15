@@ -6,7 +6,7 @@ import {
 import { toPointer } from "../parse/zod-issues.ts";
 import { EmitSecurityError } from "./security-error.ts";
 
-/** Résumé client -> Markdown canonique (`security/summary.md`). `parseSummaryMarkdown(emit(s))` rend `s`. */
+/** Client summary -> canonical Markdown (`security/summary.md`). `parseSummaryMarkdown(emit(s))` returns `s`. */
 export function emitSummaryMarkdown(summary: SecuritySummary): string {
   const checked = SecuritySummarySchema.safeParse(summary);
   if (!checked.success) {

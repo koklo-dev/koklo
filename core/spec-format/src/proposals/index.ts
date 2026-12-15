@@ -59,7 +59,7 @@ export {
   TECHNICAL_PROPOSAL_VOCABULARY,
 } from "./technical.ts";
 
-/** Un schéma de charge par type de proposition (ordre du vocabulaire `AGENT_PROPOSAL_KINDS`). */
+/** One payload schema per proposal type (order of the `AGENT_PROPOSAL_KINDS` vocabulary). */
 export const PROPOSAL_SCHEMAS = {
   feature: featureProposalSchema,
   criteria: criteriaProposalSchema,

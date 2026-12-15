@@ -1,11 +1,11 @@
 import { InvalidLlmCredentialError } from "./llm-errors.ts";
 
-/** Longueur maximale d'une clé acceptée. */
+/** Maximum length of an accepted key. */
 export const LLM_CREDENTIAL_MAX_LENGTH = 512;
 
 const REDACTED = "[redacted]";
 const INSPECT = Symbol.for("nodejs.util.inspect.custom");
-/** Jeton de module : seule `llmCredential` peut construire une clé. */
+/** Module token: only `llmCredential` can build a key. */
 const TOKEN = Symbol("llm-credential");
 
 const hasControlCharacter = (text: string): boolean => {
@@ -19,8 +19,8 @@ const hasControlCharacter = (text: string): boolean => {
 };
 
 /**
- * Clé BYOK opaque : jamais lisible sauf par `revealLlmCredential`. Le secret est un champ privé,
- * l'objet est gelé et sans propriété propre ; tout rendu donne `[redacted]`.
+ * Opaque BYOK key: never readable except through `revealLlmCredential`. The secret is a private field,
+ * the object is frozen and has no own property; any rendering gives `[redacted]`.
  */
 export class LlmCredential {
   readonly #secret: string;
@@ -60,7 +60,7 @@ export class LlmCredential {
 
 const build = LlmCredential as unknown as new (token: symbol, secret: string) => LlmCredential;
 
-/** Enveloppe une clé après validation ; l'erreur ne reprend jamais la valeur. */
+/** Wraps a key after validation; the error never repeats the value. */
 export const llmCredential = (secret: string): LlmCredential => {
   if (typeof secret !== "string") {
     throw new InvalidLlmCredentialError("not-a-string");
@@ -79,6 +79,6 @@ export const llmCredential = (secret: string): LlmCredential => {
 
 export const isLlmCredential = (value: unknown): value is LlmCredential => LlmCredential.is(value);
 
-/** Fonction de dernière minute, réservée à l'adaptateur. */
+/** Last-minute function, reserved to the adapter. */
 export const revealLlmCredential = (credential: LlmCredential): string =>
   LlmCredential.reveal(credential);

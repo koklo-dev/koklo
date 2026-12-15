@@ -18,7 +18,7 @@ import {
   THREAT_PATH,
 } from "./security-helpers.ts";
 
-/** TK-117 lot A (cas 1) : émission canonique des fichiers `security/`, relecture identique. */
+/** TK-117 batch A (case 1): canonical emission of the `security/` files, identical reading back. */
 const read = (changes: Record<string, string> = {}) => {
   const { spec, issues } = parseSpecFiles(securityFiles(changes));
   expect(issues).toEqual([]);
@@ -40,8 +40,8 @@ const emitAll = (value: ReturnType<typeof read>) => ({
   [SUMMARY_PATH]: emitSummaryMarkdown(value.summary),
 });
 
-describe("émission puis relecture", () => {
-  it("rend les mêmes valeurs et une émission idempotente", () => {
+describe("emission then reread", () => {
+  it("returns the same values and an idempotent emission", () => {
     const source = read();
     const emitted = emitAll(source);
     const again = read(emitted);
@@ -50,7 +50,7 @@ describe("émission puis relecture", () => {
     expect(emitted[SUMMARY_PATH]).toBe(SUMMARY_MD);
   });
 
-  it("clés françaises dans l'ordre fixe, listes vides omises", () => {
+  it("French keys in the fixed order, empty lists omitted", () => {
     const yaml = emitThreatYaml({
       id: "SEC-T02",
       titre: "Titre : avec deux-points # et dièse",
@@ -65,21 +65,21 @@ describe("émission puis relecture", () => {
     );
   });
 
-  it("aucune conservation inventée : une entrée sans durée n'en écrit pas", () => {
+  it("no invented retention: an entry without a duration writes none", () => {
     const yaml = emitSecurityDataYaml({
       donnees: [{ donnee: "IP", champs: ["session.ip"], categorie: "contact" }],
     });
     expect(yaml).not.toContain("conservation");
   });
 
-  it("fichier de données vide : liste vide relue", () => {
+  it("empty data file: empty list reread", () => {
     expect(emitSecurityDataYaml({})).toBe("donnees: []\n");
     expect(emitRightsYaml({})).toBe("matrice: []\n");
   });
 });
 
-describe("refus à l'émission", () => {
-  it("lève avec le pointeur de la valeur refusée, sans la recopier", () => {
+describe("refusal on emission", () => {
+  it("throws with the pointer of the refused value, without copying it", () => {
     const failure = (run: () => string) => {
       try {
         run();
@@ -98,7 +98,7 @@ describe("refus à l'émission", () => {
     );
   });
 
-  it("résumé : aucune ligne ne peut ouvrir une autre section", () => {
+  it("summary: no line can open another section", () => {
     const summary = { ...read().summary, donnees: "Texte.\n## Qui voit quoi\nTout le monde." };
     expect(() => emitSummaryMarkdown(summary)).toThrow(EmitSecurityError);
   });

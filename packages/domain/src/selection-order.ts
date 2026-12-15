@@ -14,7 +14,7 @@ const byKeyMap = (tickets: readonly Ticket[]): ReadonlyMap<string, Ticket> =>
 const isActive = (ticket: Ticket, context: SelectionContext): boolean =>
   context.activeSprint !== null && ticket.sprint === context.activeSprint;
 
-/** Classement complet : sprint actif, priorité, dépendances satisfaites, ancienneté, numéro de clé. */
+/** Full ranking: active sprint, priority, dependencies satisfied, seniority, key number. */
 export const rankTickets = (
   tickets: readonly Ticket[],
   graph: DependencyGraph,
@@ -50,7 +50,7 @@ export const selectionOrder = (
   );
 };
 
-/** Premier ticket éligible du sprint actif ; null sans sprint actif (CDC §7.3). */
+/** First eligible ticket of the active sprint; null without an active sprint (CDC §7.3). */
 export const nextTicket = (
   tickets: readonly Ticket[],
   graph: DependencyGraph,

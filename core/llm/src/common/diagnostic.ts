@@ -6,7 +6,7 @@ import {
 
 export type CallOperation = "complete" | "stream";
 
-/** Contexte d'une erreur : le fournisseur et l'opération, jamais de cause, d'en-tête ni de corps. */
+/** Context of an error: the provider and the operation, never a cause, a header or a body. */
 export interface ErrorContext {
   readonly provider: LlmProviderId;
   readonly operation: CallOperation;
@@ -18,6 +18,6 @@ export const diagnosticOf = (context: ErrorContext, status?: number): LlmErrorDi
   ...(status === undefined ? {} : { status }),
 });
 
-/** Réponse inexploitable ou refusée par l'adaptateur (taille, forme, bloc inattendu). */
+/** Response unusable or refused by the adapter (size, shape, unexpected block). */
 export const unavailable = (context: ErrorContext, status?: number): LlmProviderUnavailableError =>
   new LlmProviderUnavailableError(diagnosticOf(context, status));

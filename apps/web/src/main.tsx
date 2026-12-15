@@ -33,11 +33,11 @@ const desktopSearch = z.object({
   p: z.string().optional(),
   w: z.string().optional(),
   f: z.string().optional(),
-  /** Résultat du retour de GitHub après l'installation de l'application. */
+  /** Result of the return from GitHub after the app is installed. */
   github: z.string().optional(),
 });
 
-/** L'URL dit quel projet est ouvert, quelles fenêtres et laquelle a la main : un lien rouvre le même bureau. */
+/** The URL says which project is open, which windows and which one has focus: a link reopens the same desktop. */
 const desktopRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",

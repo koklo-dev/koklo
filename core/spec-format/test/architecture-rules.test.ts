@@ -9,7 +9,7 @@ import {
 import { ADR_MD, archFiles, componentYaml, FLOW_YAML, PARCOURS } from "./architecture-helpers.ts";
 import { codes, deepFreeze } from "./helpers.ts";
 
-/** TK-111 lot A : références vérifiées à l'enregistrement (erreurs ARCH_*) et avertissements non bloquants (cas 2 et 4). */
+/** TK-111 batch A: references checked on saving (ARCH_* errors) and non-blocking warnings (cases 2 and 4). */
 const BASE: Record<string, string> = {
   "design/flows/P-inscription.yaml": PARCOURS,
   "architecture/components/api.yaml": componentYaml(
@@ -32,14 +32,14 @@ const warningsOf = (files: SpecFile[]): ArchitectureWarning[] =>
 const only = (warnings: ArchitectureWarning[], code: string) =>
   warnings.filter((w) => w.code === code).map((w) => w.entityId);
 
-describe("références d'architecture : erreurs ARCH_*", () => {
-  it("une architecture cohérente n'a aucune erreur ni issue de structure", () => {
+describe("architecture references: ARCH_* errors", () => {
+  it("a consistent architecture has no error or structure issue", () => {
     const report = checkSpec(withArch());
     expect(report.issues.filter((i) => i.severity === "error")).toEqual([]);
     expect(report.ok).toBe(true);
   });
 
-  it("composant : T-, F-, C- et ADR- inconnus, chacun avec son code, son pointeur et la règle 4", () => {
+  it("component: unknown T-, F-, C- and ADR-, each with its code, its pointer and rule 4", () => {
     const issues = archErrors(
       withArch({
         "architecture/components/api.yaml": componentYaml(
@@ -66,7 +66,7 @@ describe("références d'architecture : erreurs ARCH_*", () => {
     }
   });
 
-  it("flux technique : P- sans parcours, participant C- inconnu, F-, R-, ADR- inconnus", () => {
+  it("technical flow: P- without a user flow, unknown C- participant, unknown F-, R-, ADR-", () => {
     const flow = FLOW_YAML.replace(
       "[RL-visiteur, C-api, C-db]",
       "[RL-visiteur, C-api, C-db, C-zzz]",
@@ -94,7 +94,7 @@ describe("références d'architecture : erreurs ARCH_*", () => {
     );
   });
 
-  it("décision : liens F-, T-, C-, R-, P- et remplacee_par vérifiés", () => {
+  it("decision: links F-, T-, C-, R-, P- and remplacee_par checked", () => {
     const adr = ADR_MD.replace(
       "liens: [F-001, T-user]",
       "liens: [F-999, T-absente, C-zzz, R-999, P-zzz]",
@@ -112,26 +112,26 @@ describe("références d'architecture : erreurs ARCH_*", () => {
   });
 });
 
-describe("architectureChecks : avertissements non bloquants", () => {
-  it("base cohérente : aucun avertissement", () => {
+describe("architectureChecks: non-blocking warnings", () => {
+  it("consistent base: no warning", () => {
     expect(warningsOf(withArch())).toEqual([]);
   });
 
-  it("table sans propriétaire", () => {
+  it("table without an owner", () => {
     const files = withArch({
       "architecture/components/db.yaml": componentYaml("C-db").replace("service", "store"),
     });
     expect(only(warningsOf(files), "ARCH_TABLE_UNOWNED")).toEqual(["T-session"]);
   });
 
-  it("table possédée par deux composants", () => {
+  it("table owned by two components", () => {
     const files = withArch({
       "architecture/components/db.yaml": componentYaml("C-db", "possede: [T-user, T-session]\n"),
     });
     expect(only(warningsOf(files), "ARCH_TABLE_MULTI_OWNER")).toEqual(["T-user"]);
   });
 
-  it("composant externe qui possède une table", () => {
+  it("external component that owns a table", () => {
     const files = withArch({
       "architecture/components/db.yaml": componentYaml("C-db", "possede: [T-session]\n").replace(
         "service",
@@ -141,7 +141,7 @@ describe("architectureChecks : avertissements non bloquants", () => {
     expect(only(warningsOf(files), "ARCH_EXT_OWNS_TABLE")).toEqual(["C-db"]);
   });
 
-  it("fonctionnalité non servie", () => {
+  it("feature not served", () => {
     const files = withArch({
       "architecture/components/api.yaml": componentYaml(
         "C-api",
@@ -151,7 +151,7 @@ describe("architectureChecks : avertissements non bloquants", () => {
     expect(only(warningsOf(files), "ARCH_FEATURE_UNSERVED")).toEqual(["F-004"]);
   });
 
-  it("parcours sans flux technique", () => {
+  it("user flow without a technical flow", () => {
     const files = withArch({ "architecture/flows/P-inscription.yaml": null });
     expect(only(warningsOf(files), "ARCH_FLOW_MISSING")).toEqual(["P-inscription"]);
   });
@@ -168,7 +168,7 @@ describe("architectureChecks : avertissements non bloquants", () => {
       ),
     });
 
-  it("cycle synchrone signalé une fois, avec ses membres", () => {
+  it("synchronous cycle reported once, with its members", () => {
     const warnings = warningsOf(cycle());
     expect(only(warnings, "ARCH_SYNC_CYCLE")).toEqual(["C-api"]);
     const message = warnings.find((w) => w.code === "ARCH_SYNC_CYCLE")?.message ?? "";
@@ -176,7 +176,7 @@ describe("architectureChecks : avertissements non bloquants", () => {
     expect(message).toContain("C-db");
   });
 
-  it("le cycle asynchrone est permis", () => {
+  it("the asynchronous cycle is allowed", () => {
     const files = withArch({
       "architecture/components/db.yaml": componentYaml(
         "C-db",
@@ -186,7 +186,7 @@ describe("architectureChecks : avertissements non bloquants", () => {
     expect(only(warningsOf(files), "ARCH_SYNC_CYCLE")).toEqual([]);
   });
 
-  it("une dépendance d'un composant vers lui-même est un cycle synchrone", () => {
+  it("a dependency of a component on itself is a synchronous cycle", () => {
     const files = withArch({
       "architecture/components/db.yaml": componentYaml(
         "C-db",
@@ -196,7 +196,7 @@ describe("architectureChecks : avertissements non bloquants", () => {
     expect(only(warningsOf(files), "ARCH_SYNC_CYCLE")).toEqual(["C-db"]);
   });
 
-  it("jamais bloquant : aucun avertissement dans le rapport de validation, qui reste ok", () => {
+  it("never blocking: no warning in the validation report, which stays ok", () => {
     const report = checkSpec(cycle());
     expect(report.ok).toBe(true);
     expect(report.issues.some((i) => i.code.startsWith("ARCH_") && i.severity === "error")).toBe(
@@ -204,7 +204,7 @@ describe("architectureChecks : avertissements non bloquants", () => {
     );
   });
 
-  it("pure et déterministe : n'altère pas l'entrée, triée par code puis identifiant", () => {
+  it("pure and deterministic: does not alter the input, sorted by code then identifier", () => {
     const { spec } = parseSpecFiles(cycle());
     const frozen = deepFreeze(spec);
     const first = architectureChecks(frozen);
@@ -214,8 +214,8 @@ describe("architectureChecks : avertissements non bloquants", () => {
   });
 });
 
-describe("acteurs d'un composant (TK-114d, B650)", () => {
-  it("un rôle inconnu de l'index est signalé comme dans sert, rôle connu admis", () => {
+describe("actors of a component (TK-114d, B650)", () => {
+  it("a role unknown to the index is reported as in sert, known role allowed", () => {
     const issues = checkSpec(
       withArch({
         "architecture/components/api.yaml": componentYaml(

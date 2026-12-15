@@ -18,8 +18,8 @@ const issued = (expiresAt: string) => ({
 });
 const valid: GitUserCredentials = { token: "uat-fake", expiresAt: "2026-10-30T20:00:00.000Z" };
 
-describe("authenticate : jeton d'installation", () => {
-  it("rend le jeton de GitHub avec son expiration ISO UTC", async () => {
+describe("authenticate: installation token", () => {
+  it("returns GitHub's token with its ISO UTC expiry", async () => {
     const mock = createMockGitHub({ [TOKEN]: issued("2026-10-30T13:00:00Z") });
     const auth = await providerOn(mock).authenticate({ installation });
     expect(auth).toEqual({
@@ -31,7 +31,7 @@ describe("authenticate : jeton d'installation", () => {
     expect(mock.requests[0]?.headers.authorization).toMatch(/^bearer /i);
   });
 
-  it("renouvelle un jeton qui expire dans moins de cinq minutes", async () => {
+  it("renews a token that expires in less than five minutes", async () => {
     let calls = 0;
     const mock = createMockGitHub({
       [TOKEN]: () => issued(calls++ === 0 ? "2026-10-30T12:02:00Z" : "2026-10-30T13:00:00Z"),
@@ -41,14 +41,14 @@ describe("authenticate : jeton d'installation", () => {
     expect(mock.count(TOKEN)).toBe(2);
   });
 
-  it("installation inconnue (404) : GitNotFoundError", async () => {
+  it("unknown installation (404): GitNotFoundError", async () => {
     const mock = createMockGitHub({ [TOKEN]: { status: 404, body: { message: "Not Found" } } });
     expect(await caught(providerOn(mock).authenticate({ installation }))).toBeInstanceOf(
       GitNotFoundError,
     );
   });
 
-  it("identifiant non numérique : GitNotFoundError sans requête", async () => {
+  it("non-numeric identifier: GitNotFoundError without a request", async () => {
     const mock = createMockGitHub();
     const error = await caught(
       providerOn(mock).authenticate({ installation: { id: "abc", owner: ORG } }),
@@ -58,8 +58,8 @@ describe("authenticate : jeton d'installation", () => {
   });
 });
 
-describe("authenticate : jeton utilisateur", () => {
-  it("jeton valide : validé auprès de GitHub avec le secret client, rendu tel quel", async () => {
+describe("authenticate: user token", () => {
+  it("valid token: validated with GitHub using the client secret, returned as is", async () => {
     const mock = createMockGitHub({ [CHECK]: { body: { token: "uat-fake" } } });
     const auth = await providerOn(mock).authenticate({ installation: personal, user: valid });
     expect(auth).toEqual({ kind: "user", ...valid });
@@ -68,7 +68,7 @@ describe("authenticate : jeton utilisateur", () => {
     expect(request?.headers.authorization).toMatch(/^basic /i);
   });
 
-  it("jeton refusé par GitHub (404) : GitAuthExpiredError non rafraîchissable", async () => {
+  it("token refused by GitHub (404): non-refreshable GitAuthExpiredError", async () => {
     const mock = createMockGitHub({ [CHECK]: { status: 404, body: { message: "Not Found" } } });
     const error = await caught(
       providerOn(mock).authenticate({ installation: personal, user: valid }),
@@ -77,7 +77,7 @@ describe("authenticate : jeton utilisateur", () => {
     expect(error).toMatchObject({ kind: "user", refreshable: false });
   });
 
-  it("jeton expiré avec refreshToken valide : rafraîchi, horodatages sur l'horloge injectée", async () => {
+  it("expired token with a valid refreshToken: refreshed, timestamps on the injected clock", async () => {
     const mock = createMockGitHub({
       [REFRESH]: {
         body: {
@@ -105,7 +105,7 @@ describe("authenticate : jeton utilisateur", () => {
     });
   });
 
-  it("refresh refusé par GitHub (200 avec error) : GitAuthExpiredError non rafraîchissable", async () => {
+  it("refresh refused by GitHub (200 with error): non-refreshable GitAuthExpiredError", async () => {
     const mock = createMockGitHub({ [REFRESH]: { body: { error: "bad_refresh_token" } } });
     const error = await caught(
       providerOn(mock).authenticate({
@@ -127,7 +127,7 @@ describe("authenticate : jeton utilisateur", () => {
         refreshExpiresAt: "2026-10-30T11:30:00.000Z",
       },
     ],
-  ] as const)("jeton expiré %s : GitAuthExpiredError sans requête", async (_label, user) => {
+  ] as const)("expired token %s: GitAuthExpiredError without a request", async (_label, user) => {
     const mock = createMockGitHub();
     const error = await caught(providerOn(mock).authenticate({ installation: personal, user }));
     expect(error).toBeInstanceOf(GitAuthExpiredError);
@@ -136,10 +136,10 @@ describe("authenticate : jeton utilisateur", () => {
   });
 });
 
-describe("authenticate : jeton utilisateur sans identifiants client (optionnels)", () => {
+describe("authenticate: user token without client credentials (optional)", () => {
   const without = { clientId: undefined, clientSecret: undefined };
 
-  it("jeton valide : UserTokenRequiredError, aucune requête (impossible à valider)", async () => {
+  it("valid token: UserTokenRequiredError, no request (impossible to validate)", async () => {
     const mock = createMockGitHub();
     const error = await caught(
       providerOn(mock, without).authenticate({ installation: personal, user: valid }),
@@ -148,7 +148,7 @@ describe("authenticate : jeton utilisateur sans identifiants client (optionnels)
     expect(mock.requests).toHaveLength(0);
   });
 
-  it("jeton expiré : UserTokenRequiredError, aucune requête, aucun secret dans le message", async () => {
+  it("expired token: UserTokenRequiredError, no request, no secret in the message", async () => {
     const mock = createMockGitHub();
     const expired = { ...valid, expiresAt: "2026-10-30T11:00:00.000Z", refreshToken: "ghr-secret" };
     const error = await caught(
@@ -159,7 +159,7 @@ describe("authenticate : jeton utilisateur sans identifiants client (optionnels)
     expect(mock.requests).toHaveLength(0);
   });
 
-  it("le jeton d'installation fonctionne sans identifiants client", async () => {
+  it("the installation token works without client credentials", async () => {
     const mock = createMockGitHub({ [TOKEN]: issued("2026-10-30T13:00:00Z") });
     const auth = await providerOn(mock, without).authenticate({ installation });
     expect(auth.kind).toBe("installation");

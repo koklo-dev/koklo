@@ -11,7 +11,7 @@ import { isLockedSafe, isWeaker } from "./strength.ts";
 
 type Effect = readonly [Attempt, (rule: EffectiveRule, override: Override) => boolean];
 
-/** Effets d'une surcharge qui affaiblissent la règle, par ordre de priorité d'affichage. */
+/** Effects of an override that weaken the rule, in display priority order. */
 const WEAKENING: readonly Effect[] = [
   ["disable", (_rule, o) => o.disabled === true],
   [
@@ -41,11 +41,11 @@ const ATTEMPTS: readonly (readonly [Attempt, (o: Override) => boolean])[] = [
   ["unlock", (o) => o.protected !== undefined],
 ];
 
-/** Premier effet affaiblissant de la surcharge sur la règle, s'il y en a un. */
+/** First weakening effect of the override on the rule, if there is one. */
 const weakeningOf = (rule: EffectiveRule, override: Override): Attempt | undefined =>
   WEAKENING.find(([, weakens]) => weakens(rule, override))?.[0];
 
-/** Effet tenté, pour les conflits `expired` (et `override` si la surcharge n'a pas d'effet nommé). */
+/** Attempted effect, for `expired` conflicts (and `override` if the override has no named effect). */
 const attemptOf = (override: Override): Attempt =>
   ATTEMPTS.find(([, present]) => present(override))?.[0] ?? "override";
 
@@ -99,7 +99,7 @@ const applyOne = (ctx: Context, level: LayerLevel, override: Override): void => 
   }
 };
 
-/** Applique les surcharges tracées ; une surcharge qui affaiblit une règle verrouillée est rejetée en bloc. */
+/** Applies the recorded overrides; an override that weakens a locked rule is rejected as a whole. */
 export const applyOverrides = (ctx: Context, layer: RuleLayer): void => {
   for (const override of layer.override ?? []) applyOne(ctx, layer.level, override);
 };

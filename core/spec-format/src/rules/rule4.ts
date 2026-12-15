@@ -7,7 +7,7 @@ import { type Collect, checkLinks, type Emit, emitterFor } from "./rule4-links.t
 import { checkSecurityLinks } from "./rule4-security.ts";
 import { checkTechnicalLinks } from "./rule4-technical.ts";
 
-/** `T-x` ou `T-x.champ` : la table puis le champ doivent exister. */
+/** `T-x` or `T-x.champ`: the table then the field must exist. */
 function checkDataRef(value: string, pointer: string, index: SpecIndex, emit: Emit): void {
   const ref = parseDataRef(value);
   if (!ref.ok) {
@@ -149,7 +149,7 @@ function testLinks(spec: ParsedSpec, index: SpecIndex, at: Collect): void {
   }
 }
 
-/** Règle 4 : tout lien pointe vers une feature, table/champ, endpoint, écran, critère, rôle, permission ou règle existant ; les références du cahier technique et de la Sécurité comprises. */
+/** Rule 4: every link points to an existing feature, table/field, endpoint, screen, criterion, role, permission or rule; the references of the technical specification and of Security included. */
 export function checkRule4(spec: ParsedSpec, index: SpecIndex): Issue[] {
   const out: Issue[] = [];
   const at: Collect = (path, entityId) => emitterFor(out, path, entityId);

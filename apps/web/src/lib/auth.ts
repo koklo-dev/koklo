@@ -1,7 +1,7 @@
 import { magicLinkClient, organizationClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 
-/** Client de Better Auth : connexion, déconnexion, organisations. Même origine que l'API (cookie de session). */
+/** Better Auth client: sign-in, sign-out, organizations. Same origin as the API (session cookie). */
 export const authClient = createAuthClient({
   baseURL: window.location.origin,
   basePath: "/api/auth",
@@ -19,7 +19,7 @@ export async function fetchServerConfig(): Promise<ServerConfig> {
   return (await response.json()) as ServerConfig;
 }
 
-/** Identifiant d'URL d'une organisation, tiré de son nom. */
+/** URL identifier of an organization, derived from its name. */
 export function slugOf(name: string): string {
   const base = name
     .normalize("NFD")

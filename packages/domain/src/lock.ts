@@ -25,7 +25,7 @@ export const isLockActive = (lock: Lock, now: string): boolean =>
 const sameTarget = (lock: Lock, kind: string, scope: string): boolean =>
   lock.kind === kind && lock.scope === scope;
 
-/** Un porteur ne tient jamais deux verrous à la fois ; ordre des refus : conflit, puis imbrication. */
+/** A holder never holds two locks at once; order of refusals: conflict, then nesting. */
 export const acquireLock = (
   held: readonly Lock[],
   request: LockRequest,

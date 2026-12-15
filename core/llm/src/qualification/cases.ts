@@ -1,6 +1,6 @@
 import type { AiUsage } from "@koklo/domain";
 
-/** Dossier de référence : un énoncé en français, inventé, sans donnée réelle. */
+/** Reference case: a statement in French, made up, without real data. */
 export interface QualificationCase {
   readonly id: string;
   readonly brief: string;
@@ -9,7 +9,7 @@ export interface QualificationCase {
 const cases = (...briefs: readonly string[]): readonly QualificationCase[] =>
   Object.freeze(briefs.map((brief, index) => Object.freeze({ id: `dossier-${index + 1}`, brief })));
 
-/** Jeu de dossiers par usage : au moins trois, déterministe, jamais de donnée réelle. */
+/** Set of cases per use: at least three, deterministic, never real data. */
 export const QUALIFICATION_CASES: Readonly<Record<AiUsage, readonly QualificationCase[]>> =
   Object.freeze({
     idea_space: cases(

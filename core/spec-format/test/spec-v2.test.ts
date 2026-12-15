@@ -30,21 +30,21 @@ const ids = (files: SpecFile[]) => {
   };
 };
 
-describe("cas 1 : v1 et v2 lus pendant la transition", () => {
-  it("la spec v1 et son équivalent v2 donnent les mêmes entités, sans erreur", () => {
+describe("case 1: v1 and v2 read during the transition", () => {
+  it("the v1 spec and its v2 equivalent give the same entities, without an error", () => {
     expect(checkSpec(validFiles()).counts.error).toBe(0);
     expect(checkSpec(v2Files()).counts.error).toBe(0);
     expect(ids(v2Files())).toEqual(ids(validFiles()));
   });
 
-  it("l'endpoint v2 porte l'identifiant zone.verbe", () => {
+  it("the v2 endpoint carries the zone.verbe identifier", () => {
     const { spec } = parseSpecFiles(v2Files());
     expect(spec.endpoints.map((e) => e.value.id)).toEqual(["auth.creer"]);
   });
 });
 
-describe("cas 2 : spec_version 1 | 2", () => {
-  it("accepte 2, refuse 3 (STRUCT_UNSUPPORTED_SPEC_VERSION)", () => {
+describe("case 2: spec_version 1 | 2", () => {
+  it("accepts 2, refuses 3 (STRUCT_UNSUPPORTED_SPEC_VERSION)", () => {
     const base = { projet: "p", organisation: "o" };
     expect(ProjectManifestSchema.safeParse({ ...base, spec_version: 2 }).success).toBe(true);
     expect(ProjectManifestSchema.safeParse({ ...base, spec_version: 3 }).success).toBe(false);
@@ -56,12 +56,12 @@ describe("cas 2 : spec_version 1 | 2", () => {
     expect(codes(issues)).toEqual(["STRUCT_UNSUPPORTED_SPEC_VERSION"]);
   });
 
-  it("le JSON Schema du manifeste liste 1 et 2", () => {
+  it("the manifest's JSON Schema lists 1 and 2", () => {
     const props = (jsonSchemas.project as { properties: Record<string, unknown> }).properties;
     expect(props.spec_version).toMatchObject({ enum: [1, 2] });
   });
 
-  it("l'absence de spec_version vaut 1 : une table v1 reste lue", () => {
+  it("a missing spec_version counts as 1: a v1 table is still read", () => {
     const files = validFiles().filter((f) => f.path !== MANIFEST);
     expect(checkSpec(files).counts.error).toBe(0);
   });
@@ -70,24 +70,24 @@ describe("cas 2 : spec_version 1 | 2", () => {
 const TABLE_V2 = (id: string) =>
   `id: ${id}\nnom: Réservation\nchamps:\n  - { nom: id, type: uuid, cle: primaire }\n`;
 
-describe("cas 3 : fichier de table", () => {
-  it("data/tables/reservation.yaml avec T-reservation est valide en v2", () => {
+describe("case 3: table file", () => {
+  it("data/tables/reservation.yaml with T-reservation is valid in v2", () => {
     const files = withV2({ "data/tables/reservation.yaml": TABLE_V2("T-reservation") });
     expect(ids(files).tables).toContain("T-reservation");
     expect(codes(parseSpecFiles(files).issues)).toEqual([]);
   });
 
-  it("id T-autre : STRUCT_ID_MISMATCH", () => {
+  it("id T-autre: STRUCT_ID_MISMATCH", () => {
     const files = withV2({ "data/tables/reservation.yaml": TABLE_V2("T-autre") });
     expect(codes(parseSpecFiles(files).issues)).toEqual(["STRUCT_ID_MISMATCH"]);
   });
 
-  it("T-reservation.yaml (nommage v1) reste lu", () => {
+  it("T-reservation.yaml (v1 naming) is still read", () => {
     const files = withV2({ "data/tables/T-reservation.yaml": TABLE_V2("T-reservation") });
     expect(codes(parseSpecFiles(files).issues)).toEqual([]);
   });
 
-  it("v2 : le schéma exige nom, types connus, valeurs pour un enum", () => {
+  it("v2: the schema requires a name, known types, values for an enum", () => {
     const bad = "id: T-x\nchamps:\n  - { nom: a, type: enum }\n  - { nom: b, type: varchar }\n";
     const { issues } = parseSpecFiles(withV2({ "data/tables/x.yaml": bad }));
     expect(codes(issues).every((c) => c === "STRUCT_SCHEMA_VIOLATION")).toBe(true);
@@ -97,13 +97,13 @@ describe("cas 3 : fichier de table", () => {
     expect(issues.length).toBeGreaterThanOrEqual(3);
   });
 
-  it("v2 : cardinalité hors liste refusée", () => {
+  it("v2: cardinality outside the list refused", () => {
     const content = `${TABLE_V2("T-x")}relations:\n  - { vers: T-user, cardinalite: "2 → 2" }\n`;
     const { issues } = parseSpecFiles(withV2({ "data/tables/x.yaml": content }));
     expect(codes(issues)).toEqual(["STRUCT_SCHEMA_VIOLATION"]);
   });
 
-  it("v2 : data/relations.yaml présent -> STRUCT_UNKNOWN_FILE", () => {
+  it("v2: data/relations.yaml present -> STRUCT_UNKNOWN_FILE", () => {
     const files = withV2({ "data/relations.yaml": "relations: []\n" });
     const { issues } = parseSpecFiles(files);
     expect(issues).toHaveLength(1);
@@ -111,10 +111,10 @@ describe("cas 3 : fichier de table", () => {
   });
 });
 
-describe("cas 4 : zone et alias domaine", () => {
+describe("case 4: zone and domaine alias", () => {
   const read = (files: SpecFile[]) => parseSpecFiles(files);
 
-  it("table : domaine lu comme zone", () => {
+  it("table: domaine read as zone", () => {
     const content = `${TABLE_V2("T-x")}domaine: Agenda\n`;
     const { spec, issues } = read(withV2({ "data/tables/x.yaml": content }));
     expect(issues).toEqual([]);
@@ -122,7 +122,7 @@ describe("cas 4 : zone et alias domaine", () => {
     expect(spec.tables.find((t) => t.value.id === "T-x")?.value).not.toHaveProperty("domaine");
   });
 
-  it("endpoint : zone et domaine équivalents", () => {
+  it("endpoint: zone and domaine equivalent", () => {
     const path = "api/endpoints/auth.creer.yaml";
     const base = v2Files().find((f) => f.path === path)?.content ?? "";
     const viaZone = read(withV2({ [path]: base })).spec.endpoints[0]?.value;
@@ -132,7 +132,7 @@ describe("cas 4 : zone et alias domaine", () => {
     expect(viaZone).toMatchObject({ zone: "auth" });
   });
 
-  it("fonctionnalité : domaine lu comme zone", () => {
+  it("feature: domaine read as zone", () => {
     const path = "features/F-001-inscription.md";
     const base = v2Files().find((f) => f.path === path)?.content ?? "";
     const { spec, issues } = read(
@@ -142,7 +142,7 @@ describe("cas 4 : zone et alias domaine", () => {
     expect(spec.features[0]?.value.zone).toBe("Comptes");
   });
 
-  it("les deux présents et différents : STRUCT_SCHEMA_VIOLATION", () => {
+  it("both present and different: STRUCT_SCHEMA_VIOLATION", () => {
     const content = `${TABLE_V2("T-x")}zone: A\ndomaine: B\n`;
     const { issues } = read(withV2({ "data/tables/x.yaml": content }));
     expect(codes(issues)).toEqual(["STRUCT_SCHEMA_VIOLATION"]);
@@ -151,8 +151,8 @@ describe("cas 4 : zone et alias domaine", () => {
   });
 });
 
-describe("cas 5 : fichier de table hors format", () => {
-  it("notes.txt et T-.yaml : STRUCT_UNKNOWN_TABLE_FILE avec le chemin", () => {
+describe("case 5: table file outside the format", () => {
+  it("notes.txt and T-.yaml: STRUCT_UNKNOWN_TABLE_FILE with the path", () => {
     const files = withV2({ "data/tables/notes.txt": "x", "data/tables/T-.yaml": "id: T-" });
     const { issues } = parseSpecFiles(files);
     expect(codes(issues)).toEqual(["STRUCT_UNKNOWN_TABLE_FILE", "STRUCT_UNKNOWN_TABLE_FILE"]);
@@ -163,11 +163,11 @@ describe("cas 5 : fichier de table hors format", () => {
     expect(issues[0]?.message).toContain("data/tables/");
   });
 
-  it(".gitkeep toléré", () => {
+  it(".gitkeep tolerated", () => {
     expect(parseSpecFiles(withV2({ "data/tables/.gitkeep": "" })).issues).toEqual([]);
   });
 
-  it("isTableDirPath et kindOf", () => {
+  it("isTableDirPath and kindOf", () => {
     expect(isTableDirPath("data/tables/notes.txt")).toBe(true);
     expect(isTableDirPath("data/tables/.gitkeep")).toBe(false);
     expect(isTableDirPath("data/other.txt")).toBe(false);
@@ -182,8 +182,8 @@ describe("cas 5 : fichier de table hors format", () => {
   });
 });
 
-describe("cas 6 : règles 4 et 7 sans relations.yaml", () => {
-  it("relations[].vers inconnu : R4_UNKNOWN_TABLE", () => {
+describe("case 6: rules 4 and 7 without relations.yaml", () => {
+  it("unknown relations[].vers: R4_UNKNOWN_TABLE", () => {
     const content = `${TABLE_V2("T-x")}relations:\n  - { vers: T-fantome, cardinalite: "1 → n" }\n`;
     const report = checkSpec(withV2({ "data/tables/x.yaml": content }));
     const r4 = report.issues.filter((i) => i.code === "R4_UNKNOWN_TABLE");
@@ -191,7 +191,7 @@ describe("cas 6 : règles 4 et 7 sans relations.yaml", () => {
     expect(r4[0]).toMatchObject({ path: "data/tables/x.yaml", pointer: "/relations/0/vers" });
   });
 
-  it("table citée seulement par une relation : pas orpheline (R7)", () => {
+  it("table cited only by a relation: not orphaned (R7)", () => {
     const only = "id: T-cible\nnom: Cible\nchamps:\n  - { nom: id, type: uuid, cle: primaire }\n";
     const source = `${TABLE_V2("T-source")}relations:\n  - { vers: T-cible, cardinalite: "1 → n" }\n`;
     const orphans = (files: SpecFile[]) =>
@@ -204,7 +204,7 @@ describe("cas 6 : règles 4 et 7 sans relations.yaml", () => {
     expect(orphans(withV2({ "data/tables/cible.yaml": only }))).toEqual(["T-cible"]);
   });
 
-  it("v1 inchangé : relations.yaml vers une table inconnue", () => {
+  it("v1 unchanged: relations.yaml to an unknown table", () => {
     const files = validFiles().map((f) =>
       f.path === "data/relations.yaml"
         ? { ...f, content: f.content.replace("T-user.id", "T-nope.id") }

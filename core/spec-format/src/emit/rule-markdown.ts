@@ -2,7 +2,7 @@ import { type BusinessRule, BusinessRuleSchema } from "../entities/index.ts";
 import { toPointer } from "../parse/zod-issues.ts";
 import { inlineList, isOneLine, yamlScalar } from "./yaml-inline.ts";
 
-/** Erreur typée : `path` est le pointeur JSON de la valeur refusée. */
+/** Typed error: `path` is the JSON pointer of the refused value. */
 export class EmitRuleError extends Error {
   readonly path: string;
 
@@ -29,8 +29,8 @@ function assertStatement(text: string): void {
 }
 
 /**
- * Règle -> Markdown canonique : front matter à ordre de clés FIXE (listes en style flux), `## Énoncé`, puis
- * `## Exemples` (une puce par exemple). Pure ; ne lève que `EmitRuleError`. `parseRuleMarkdown(emit(r))` rend `r`.
+ * Rule -> canonical Markdown: front matter with a FIXED key order (lists in flow style), `## Énoncé`, then
+ * `## Exemples` (one bullet per example). Pure; only throws `EmitRuleError`. `parseRuleMarkdown(emit(r))` returns `r`.
  */
 export function emitRuleMarkdown(rule: BusinessRule): string {
   const checked = BusinessRuleSchema.safeParse(rule);

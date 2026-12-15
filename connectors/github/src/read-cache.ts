@@ -7,15 +7,15 @@ import {
   type RepoRef,
 } from "@koklo/domain";
 
-/** Bornes par défaut du cache de lecture (TK-114f, B689) : mémoire, entrées, arbres de commit, durée de vie. */
+/** Default bounds of the read cache (TK-114f, B689): memory, entries, commit trees, lifetime. */
 export const GIT_READ_CACHE_MAX_BYTES = 32 * 1024 * 1024;
 export const GIT_READ_CACHE_MAX_ENTRIES = 5000;
 export const GIT_READ_CACHE_MAX_LISTINGS = 64;
 export const GIT_READ_CACHE_TTL_MS = 3_600_000;
-/** Un contenu plus long (en caractères) n'est jamais gardé. */
+/** A longer content (in characters) is never kept. */
 export const GIT_READ_CACHE_MAX_CONTENT_CHARS = 1024 * 1024;
 
-/** Frein d'une installation au quota épuisé (B690) : 60 s sans délai annoncé, 1 h au plus. */
+/** Brake of an installation whose quota is exhausted (B690): 60 s without an announced delay, 1 h at most. */
 const BRAKE_DEFAULT_MS = 60_000;
 const BRAKE_MAX_MS = 3_600_000;
 const BYTES_PER_CHAR = 2;
@@ -28,11 +28,11 @@ export type GitReadCacheOptions = {
   readonly maxEntries?: number;
   readonly maxListings?: number;
   readonly ttlMs?: number;
-  /** Horloge en millisecondes (tests). */
+  /** Clock in milliseconds (tests). */
   readonly now?: () => number;
 };
 
-/** `file` : chemin d'un commit vers son blob ; `missing` : chemin absent du commit (404 gardé). */
+/** `file`: path of a commit to its blob; `missing`: path absent from the commit (404 kept). */
 type Cached =
   | { readonly kind: "blob"; readonly content: string }
   | { readonly kind: "file"; readonly sha: string }
@@ -51,15 +51,15 @@ const sizeOf = (value: Cached): number => {
 const tooLarge = (value: Cached): boolean =>
   value.kind === "blob" && value.content.length > GIT_READ_CACHE_MAX_CONTENT_CHARS;
 
-/** Délai de frein borné ; absent, non fini ou nul : le délai par défaut. */
+/** Bounded brake delay; absent, non-finite or zero: the default delay. */
 const brakeOf = (retryAfterMs: number | undefined): number =>
   retryAfterMs !== undefined && Number.isFinite(retryAfterMs) && retryAfterMs > 0
     ? Math.min(retryAfterMs, BRAKE_MAX_MS)
     : BRAKE_DEFAULT_MS;
 
 /**
- * Mémoire des lectures git d'un processus (LRU sur `Map`), partagée par toutes les installations : la portée est dans la
- * clé (`cachedGitReads`). Une entrée expirée est absente. Garde aussi le frein par installation et les lectures en vol.
+ * Memory of a process's git reads (LRU on `Map`), shared by all installations: the scope is in the
+ * key (`cachedGitReads`). An expired entry is absent. Also keeps the brake per installation and the reads in flight.
  */
 export class GitReadCache {
   readonly #entries = new Map<string, Entry>();
@@ -81,7 +81,7 @@ export class GitReadCache {
     this.#now = options.now ?? Date.now;
   }
 
-  /** Entrée valide (remise en tête de l'ordre LRU), sinon `undefined`. */
+  /** Valid entry (moved back to the head of the LRU order), otherwise `undefined`. */
   get(key: string): Cached | undefined {
     const entry = this.#entries.get(key);
     if (entry === undefined) return undefined;
@@ -100,7 +100,7 @@ export class GitReadCache {
     this.#evict();
   }
 
-  /** Une seule requête réseau pour des lectures identiques simultanées. */
+  /** A single network request for identical simultaneous reads. */
   shared<T>(key: string, run: () => Promise<T>): Promise<T> {
     const pending = this.#inFlight.get(key);
     if (pending !== undefined) return pending as Promise<T>;
@@ -109,7 +109,7 @@ export class GitReadCache {
     return started;
   }
 
-  /** Délai restant du frein de l'installation, `undefined` quand elle n'est pas limitée. */
+  /** Remaining brake delay of the installation, `undefined` when it is not limited. */
   brakeRemaining(installationId: string): number | undefined {
     const until = this.#limitedUntil.get(installationId);
     if (until === undefined) return undefined;
@@ -153,7 +153,7 @@ type ListRequest = Parameters<GitProvider["listFiles"]>[0];
 const isFullSha = (ref: string): boolean => FULL_SHA.test(ref);
 const keyOf = (...parts: string[]): string => parts.join(SEPARATOR);
 
-/** Lectures d'une installation : seules les refs SHA complètes sont servies par le cache. */
+/** Reads of an installation: only full SHA refs are served by the cache. */
 class CachedReads {
   constructor(
     private readonly provider: GitProvider,
@@ -187,7 +187,7 @@ class CachedReads {
     return this.cache.shared(key, async () => this.#remember(base, await direct()));
   };
 
-  /** Blob d'un chemin au commit : par l'arbre gardé, sinon par une lecture gardée ; `null` : absent. */
+  /** Blob of a path at the commit: through the kept tree, otherwise through a kept read; `null`: absent. */
   #knownBlobSha(base: string, ref: string, path: string): string | null | undefined {
     const tree = this.cache.get(keyOf(base, `tree:${ref}`));
     if (tree?.kind === "listing") {
@@ -210,7 +210,7 @@ class CachedReads {
     }
   }
 
-  /** Un arbre lu (même par une branche) est rangé sous le SHA du commit que le fournisseur a rendu. */
+  /** A tree read (even through a branch) is stored under the SHA of the commit the provider returned. */
   #remember(base: string, listing: FileListing): FileListing {
     if (isFullSha(listing.ref)) {
       this.cache.set(keyOf(base, `tree:${listing.ref.toLowerCase()}`), {
@@ -221,7 +221,7 @@ class CachedReads {
     return listing;
   }
 
-  /** Appel réseau sous le frein de l'installation ; un quota épuisé le serre. */
+  /** Network call under the installation's brake; an exhausted quota tightens it. */
   async #network<T>(operation: string, run: () => Promise<T>): Promise<T> {
     const remaining = this.cache.brakeRemaining(this.installationId);
     if (remaining !== undefined)
@@ -249,8 +249,8 @@ const notFound = (request: ReadRequest): GitNotFoundError =>
   });
 
 /**
- * Fournisseur dont `readFile` et `listFiles` passent par `cache` pour l'installation `scope` (jamais `auth` dans une clé) ;
- * toutes les autres opérations, écritures comprises, sont déléguées telles quelles. Clé : installation, propriétaire, dépôt.
+ * Provider whose `readFile` and `listFiles` go through `cache` for the `scope` installation (never `auth` in a key);
+ * all the other operations, writes included, are delegated as is. Key: installation, owner, repository.
  */
 export function cachedGitReads(
   provider: GitProvider,

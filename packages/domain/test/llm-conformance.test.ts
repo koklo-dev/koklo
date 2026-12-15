@@ -34,7 +34,7 @@ const ERRORS = {
   "context-too-long": () => new LlmContextTooLongError(OP),
 };
 
-/** Sujet de conformité adossé à FakeLlm : le faux est le premier client de la suite. */
+/** Conformance subject backed by FakeLlm: the fake is the suite's first client. */
 const fakeSubject = (): LlmConformanceSubject => {
   let fake = new FakeLlm({ rejectedKeys: ["sk-refusee-0001"], servedModel: "fake-served-1" });
   let armed:
@@ -84,11 +84,11 @@ const fakeSubject = (): LlmConformanceSubject => {
   };
 };
 
-// La suite partagée s'exécute sur le faux ; TK-54 l'exécutera sur l'adaptateur.
+// The shared suite runs on the fake; TK-54 will run it on the adapter.
 runLlmConformance("FakeLlm", () => fakeSubject(), { describe, it });
 
-describe("suite de conformité : forme", () => {
-  it("expose la liste fermée de cas et de déclencheurs, sans doublon", () => {
+describe("conformance suite: shape", () => {
+  it("exposes the closed list of cases and triggers, without duplicates", () => {
     expect(new Set(LLM_CONFORMANCE_CASE_NAMES).size).toBe(LLM_CONFORMANCE_CASE_NAMES.length);
     expect(llmConformanceCases().map((c) => c.name)).toEqual([...LLM_CONFORMANCE_CASE_NAMES]);
     expect([...LLM_FAILURE_TRIGGERS].sort()).toEqual(Object.keys(ERRORS).sort());
@@ -103,7 +103,7 @@ const failureOf = async (name: string, factory: LlmConformanceFactory): Promise<
   );
 };
 
-/** Sujet défectueux : dérive du bon sujet en remplaçant le fournisseur. */
+/** Faulty subject: derived from the good subject by replacing the provider. */
 const broken =
   (
     wrap: (inner: LlmProvider, subject: LlmConformanceSubject) => LlmProvider,
@@ -113,16 +113,16 @@ const broken =
     return { ...subject, provider: wrap(subject.provider, subject) };
   };
 
-describe("suite de conformité : bon sujet", () => {
-  it("passe chaque cas sur un bon sujet", async () => {
+describe("conformance suite: good subject", () => {
+  it("passes each case on a good subject", async () => {
     for (const name of LLM_CONFORMANCE_CASE_NAMES) {
       expect(await failureOf(name, () => fakeSubject()), name).toBeUndefined();
     }
   });
 });
 
-describe("suite de conformité : détecte les adaptateurs défectueux", () => {
-  it("détecte une clé divulguée dans le message d'une erreur", async () => {
+describe("conformance suite: detects faulty adapters", () => {
+  it("detects a key disclosed in an error's message", async () => {
     const leaky = broken((inner) => ({
       id: "fake",
       stream: async function* () {},
@@ -137,7 +137,7 @@ describe("suite de conformité : détecte les adaptateurs défectueux", () => {
     );
   });
 
-  it("détecte un adaptateur qui ignore le budget", async () => {
+  it("detects an adapter that ignores the budget", async () => {
     const lax = broken((inner) => ({
       id: "fake",
       stream: async function* () {},
@@ -149,7 +149,7 @@ describe("suite de conformité : détecte les adaptateurs défectueux", () => {
     );
   });
 
-  it("détecte une sortie déjà validée ou un mauvais modèle servi", async () => {
+  it("detects an already validated output or a wrong served model", async () => {
     const wrong = broken((inner) => ({
       id: "fake",
       stream: async function* () {},
@@ -161,8 +161,8 @@ describe("suite de conformité : détecte les adaptateurs défectueux", () => {
   });
 });
 
-describe("suite de conformité : détecte les adaptateurs défectueux (suite)", () => {
-  it("détecte un adaptateur qui ne mappe pas la clé refusée sur LlmAuthError", async () => {
+describe("conformance suite: detects faulty adapters (continued)", () => {
+  it("detects an adapter that does not map the refused key to LlmAuthError", async () => {
     const generic = broken((inner) => ({
       id: "fake",
       stream: async function* () {},
@@ -176,7 +176,7 @@ describe("suite de conformité : détecte les adaptateurs défectueux (suite)", 
     );
   });
 
-  it("détecte un adaptateur qui ne plafonne pas retryAfterMs", async () => {
+  it("detects an adapter that does not cap retryAfterMs", async () => {
     const uncapped = broken((inner) => ({
       id: "fake",
       stream: async function* () {},

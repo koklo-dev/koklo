@@ -11,7 +11,7 @@ const BULLET = /^[-*]\s+(.+?)\s*$/;
 type Lines = readonly string[];
 type Examples = { value: string[]; errors: string[] };
 
-/** Un exemple par puce ; toute autre ligne non vide est une erreur. */
+/** One example per bullet; any other non-empty line is an error. */
 function parseExamples(lines: Lines | undefined): Examples {
   const out: Examples = { value: [], errors: [] };
   for (const line of (lines ?? []).filter((l) => l.trim() !== "")) {
@@ -22,7 +22,7 @@ function parseExamples(lines: Lines | undefined): Examples {
   return out;
 }
 
-/** Règle métier Markdown (front matter YAML + `## Énoncé` + `## Exemples`). Ne lève jamais. */
+/** Business rule in Markdown (YAML front matter + `## Énoncé` + `## Exemples`). Never throws. */
 export function parseRuleMarkdown(path: string, content: string): EntityParse<BusinessRule> {
   const big = tooLarge(path, content);
   if (big) return { ok: false, issues: [big] };

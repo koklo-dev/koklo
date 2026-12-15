@@ -3,7 +3,7 @@ import { type FormEvent, useState } from "react";
 import { authClient, slugOf } from "../lib/auth.ts";
 import { useMessages } from "../lib/i18n.tsx";
 
-/** Premier passage : l'organisation (agence, équipe, freelance) qui portera les projets, les clés et GitHub. */
+/** First visit: the organization (agency, team, freelancer) that will hold the projects, the keys and GitHub. */
 export function CreateOrganization({ userName }: { userName: string }) {
   const m = useMessages();
   const queryClient = useQueryClient();

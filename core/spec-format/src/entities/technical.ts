@@ -15,8 +15,8 @@ import {
 } from "./ids.ts";
 
 /**
- * Formats du cahier technique (TK-115, passation 12 §1, B719 à B723) : `tech/stack/<slug>.yaml`,
- * `api/endpoints/<zone.verbe>.yaml`, `nfr/NFR-nnn.yaml` et `tech/environments.yaml`. Objets fermés, clés françaises.
+ * Formats of the technical specification (TK-115, handover 12 §1, B719 to B723): `tech/stack/<slug>.yaml`,
+ * `api/endpoints/<zone.verbe>.yaml`, `nfr/NFR-nnn.yaml` and `tech/environments.yaml`. Closed objects, French keys.
  */
 const line = z.string().min(1);
 
@@ -60,9 +60,9 @@ export const INTEGRATION_STATUSES = [
   "configure",
   "connecte",
 ] as const;
-/** Nom d'une variable d'environnement : la spec n'en porte que le nom et l'usage, jamais la valeur. */
+/** Name of an environment variable: the spec only carries its name and use, never the value. */
 export const VARIABLE_NAME = /^[A-Z][A-Z0-9_]*$/;
-/** Champ d'entrée ou de sortie d'une opération (`serviceId`, `lignes[].id`). */
+/** Input or output field of an operation (`serviceId`, `lignes[].id`). */
 export const OPERATION_FIELD_NAME = /^[A-Za-z][A-Za-z0-9_.[\]]*$/;
 
 export type StackLayer = (typeof STACK_LAYERS)[number];
@@ -75,19 +75,19 @@ const LAYER_OF_COMPONENT: Readonly<Record<ComponentType, StackLayer>> = {
   ext: "externes",
 };
 
-/** Couche d'un choix créé sans elle : celle de son premier composant, « exploitation » sans composant (B719). */
+/** Layer of a choice created without one: that of its first component, "exploitation" without a component (B719). */
 export const stackLayerOf = (type: ComponentType | undefined): StackLayer =>
   type === undefined ? "exploitation" : LAYER_OF_COMPONENT[type];
 
 const criterion = z.strictObject({
   nom: line,
-  /** Valeurs chiffrées estimées par l'agent (B734). */
+  /** Numeric values estimated by the agent (B734). */
   estimation: z.boolean().optional(),
-  /** Une valeur par option, dans le même ordre ; « — » si inconnue. */
+  /** One value per option, in the same order; "—" if unknown. */
   valeurs: z.array(line),
 });
 
-/** Ce qui doit concorder dans un choix, quel que soit le nom des champs (fichier ou proposition). */
+/** What must agree in a choice, whatever the field names (file or proposal). */
 export interface StackCoherence {
   readonly chosen: boolean;
   readonly choice: string | undefined;
@@ -100,8 +100,8 @@ type StackKeys = Readonly<Record<"choice" | "recommended" | "criteria" | "values
 export type StackProblem = { message: string; path: (string | number)[] };
 
 /**
- * Incohérences d'un choix : choix selon le statut, options distinctes, recommandation parmi elles, une valeur de critère
- * par option. `keys` nomme les champs du pointeur dans la forme validée.
+ * Inconsistencies of a choice: choice depending on the status, distinct options, recommendation among them, one criterion value
+ * per option. `keys` names the pointer's fields in the validated shape.
  */
 export function stackProblems(stack: StackCoherence, keys: StackKeys): StackProblem[] {
   const problems: StackProblem[] = [];
@@ -130,7 +130,7 @@ const FILE_KEYS: StackKeys = {
   values: "valeurs",
 };
 
-/** Choix technique `tech/stack/<slug>.yaml` : un choix par rôle de l'architecture. */
+/** Technical choice `tech/stack/<slug>.yaml`: one choice per architecture role. */
 export const StackSchema = z
   .strictObject({
     id: stackId,
@@ -163,7 +163,7 @@ export const StackSchema = z
 
 const fieldName = z.string().regex(OPERATION_FIELD_NAME);
 
-/** Opération `api/endpoints/<zone.verbe>.yaml` : indépendante de tout langage ; le contrat en est généré. */
+/** Operation `api/endpoints/<zone.verbe>.yaml`: independent of any language; the contract is generated from it. */
 export const OperationSchema = z.strictObject({
   id: operationId,
   type: z.enum(OPERATION_TYPES),
@@ -193,7 +193,7 @@ const nfrLink = z
     ),
   );
 
-/** Exigence non fonctionnelle `nfr/NFR-nnn.yaml` : une cible mesurable et sa vérification. */
+/** Non-functional requirement `nfr/NFR-nnn.yaml`: a measurable target and its verification. */
 export const NfrSchema = z.strictObject({
   id: nfrId,
   categorie: z.enum(NFR_CATEGORIES),
@@ -213,14 +213,14 @@ export const EnvironmentSchema = z.strictObject({
   donnees: z.enum(ENVIRONMENT_DATA),
   deploiement: z.enum(ENVIRONMENT_DEPLOYMENTS).optional(),
   acces: line.optional(),
-  /** Lignes libres du tableau (ex. « SMS »). */
+  /** Free rows of the table (e.g. "SMS"). */
   lignes: z.array(z.strictObject({ libelle: line, valeur: line })).optional(),
 });
 
 const unique = <T>(items: readonly T[], keyOf: (item: T) => string): boolean =>
   new Set(items.map(keyOf)).size === items.length;
 
-/** `tech/environments.yaml` : environnements, variables (noms seulement) et intégrations externes. */
+/** `tech/environments.yaml`: environments, variables (names only) and external integrations. */
 export const EnvironmentsFileSchema = z.strictObject({
   environnements: z
     .array(EnvironmentSchema)
@@ -236,7 +236,7 @@ export const EnvironmentsFileSchema = z.strictObject({
 });
 
 export type Stack = z.output<typeof StackSchema>;
-/** Entité avant les valeurs par défaut : ce que l'émission accepte. */
+/** Entity before the default values: what emission accepts. */
 export type StackInput = z.input<typeof StackSchema>;
 export type Operation = z.output<typeof OperationSchema>;
 export type OperationInput = z.input<typeof OperationSchema>;

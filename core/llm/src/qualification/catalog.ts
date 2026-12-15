@@ -1,7 +1,7 @@
 import { AI_USAGES, type QualifiedModel } from "@koklo/domain";
 import type { QualificationReport } from "./run.ts";
 
-/** Catalogue des modèles qualifiés : un modèle n'y figure que pour les usages réussis. */
+/** Catalog of qualified models: a model appears in it only for the uses it passed. */
 export const buildCatalog = (
   entries: readonly { readonly report: QualificationReport; readonly economy: boolean }[],
 ): QualifiedModel[] =>

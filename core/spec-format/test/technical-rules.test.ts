@@ -11,7 +11,7 @@ import {
   techFiles,
 } from "./technical-helpers.ts";
 
-/** TK-115 lot A (cas 2) : références du cahier technique, erreurs `TECH_UNKNOWN_*` et avertissements. */
+/** TK-115 batch A (case 2): references of the technical specification, `TECH_UNKNOWN_*` errors and warnings. */
 const techIssues = (changes: Record<string, string | null> = {}) =>
   checkSpec(techFiles(changes)).issues.filter((i) => i.code.startsWith("TECH_"));
 const found = (changes: Record<string, string | null>) =>
@@ -19,14 +19,14 @@ const found = (changes: Record<string, string | null>) =>
     .map((i) => [i.code, i.pointer, i.severity, i.rule])
     .sort();
 
-describe("références du cahier technique", () => {
-  it("un cahier cohérent : aucune erreur, aucun avertissement TECH_", () => {
+describe("references of the technical specification", () => {
+  it("a consistent specification: no error, no TECH_ warning", () => {
     const report = checkSpec(techFiles());
     expect(report.issues.filter((i) => i.severity === "error")).toEqual([]);
     expect(techIssues()).toEqual([]);
   });
 
-  it("choix : composant et décision inconnus en erreur, exigence inconnue en avertissement", () => {
+  it("choice: unknown component and decision as errors, unknown requirement as a warning", () => {
     const content = STACK_YAML.replace("[C-api]", "[C-zzz]")
       .replace("[NFR-001]", "[NFR-999]")
       .replace("[ADR-001]", "[ADR-999]");
@@ -37,7 +37,7 @@ describe("références du cahier technique", () => {
     ]);
   });
 
-  it("opération : composant, règle (liste et erreurs) et fonctionnalité inconnus", () => {
+  it("operation: unknown component, rule (list and errors) and feature", () => {
     const content = OPERATION_YAML.replace("composant: C-api", "composant: C-zzz")
       .replace("regle: R-003", "regle: R-998")
       .replace("regles: [R-003]", "regles: [R-999]")
@@ -50,7 +50,7 @@ describe("références du cahier technique", () => {
     ]);
   });
 
-  it("exigence : C-, ADR-, R- inconnus en erreur, ST- inconnu en avertissement", () => {
+  it("requirement: unknown C-, ADR-, R- as errors, unknown ST- as a warning", () => {
     const content = NFR_YAML.replace(
       "[C-api, ST-sms, ADR-001, R-003]",
       "[C-zzz, ST-zzz, ADR-999, R-999]",
@@ -63,7 +63,7 @@ describe("références du cahier technique", () => {
     ]);
   });
 
-  it("chaque issue nomme son entité et son fichier", () => {
+  it("each issue names its entity and its file", () => {
     const content = STACK_YAML.replace("[C-api]", "[C-zzz]");
     expect(techIssues({ [STACK_PATH]: content })[0]).toMatchObject({
       path: STACK_PATH,
@@ -72,7 +72,7 @@ describe("références du cahier technique", () => {
     });
   });
 
-  it("une opération compte comme endpoint : la citer n'est pas une référence inconnue", () => {
+  it("an operation counts as an endpoint: citing it is not an unknown reference", () => {
     const feature = patch("features/F-001-inscription.md", "E-auth-register", "avis.create");
     const operation = OPERATION_YAML.replace("creneau.listAvailable", "avis.create");
     const report = checkSpec(

@@ -5,7 +5,7 @@ export type DataRef = { ok: true; table: string; field?: string } | { ok: false 
 
 const DATA_REF = /^(T-[a-z0-9][a-z0-9-]*)(?:\.([a-z_][a-z0-9_]*))?$/;
 
-/** `T-user` ou `T-user.email` ; toute autre forme est mal formée. */
+/** `T-user` or `T-user.email`; any other shape is malformed. */
 export function parseDataRef(value: string): DataRef {
   const match = DATA_REF.exec(value);
   if (!match?.[1]) return { ok: false };
@@ -14,7 +14,7 @@ export function parseDataRef(value: string): DataRef {
     : { ok: true, table: match[1], field: match[2] };
 }
 
-/** Index de résolution construit une fois pour les trois règles. */
+/** Resolution index built once for the three rules. */
 export type SpecIndex = {
   features: Map<
     string,
@@ -28,7 +28,7 @@ export type SpecIndex = {
   rules: Set<string>;
   components: Set<string>;
   adrs: Set<string>;
-  /** Parcours métier `P-` (`design/flows`) : un flux technique en porte l'identifiant. */
+  /** Business journey `P-` (`design/flows`): a technical flow carries its identifier. */
   flows: Set<string>;
   stacks: Set<string>;
   nfrs: Set<string>;

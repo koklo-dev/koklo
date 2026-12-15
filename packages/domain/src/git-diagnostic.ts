@@ -1,6 +1,6 @@
 /**
- * Codes d'erreur OAuth publics de GitHub (champ `error` des réponses de `/login/oauth/*`). Liste
- * blanche : seuls ces codes, qui ne contiennent jamais de secret, peuvent sortir dans un journal.
+ * Public OAuth error codes of GitHub (`error` field of the `/login/oauth/*` responses). An
+ * allowlist: only these codes, which never contain a secret, may leave in a log.
  */
 export const OAUTH_ERROR_CODES = [
   "access_denied",
@@ -24,14 +24,14 @@ export const OAUTH_ERROR_CODES = [
 
 export type OAuthErrorCode = (typeof OAUTH_ERROR_CODES)[number];
 
-/** Le code s'il est exactement l'un des codes publics connus, sinon `undefined`. */
+/** The code if it is exactly one of the known public codes, otherwise `undefined`. */
 export function oauthErrorCodeOf(value: unknown): OAuthErrorCode | undefined {
   return OAUTH_ERROR_CODES.find((code) => code === value);
 }
 
 /**
- * Motif d'un refus 403, énumération fermée calculée par l'adaptateur à partir du message de GitHub.
- * Jamais le texte lui-même : seule une de ces valeurs peut sortir dans un journal.
+ * Reason of a 403 refusal, closed enumeration computed by the adapter from GitHub's message.
+ * Never the text itself: only one of these values may leave in a log.
  */
 export const GIT_DENIALS = [
   "resource_not_accessible",
@@ -44,12 +44,12 @@ export const GIT_DENIALS = [
 
 export type GitDenial = (typeof GIT_DENIALS)[number];
 
-/** La valeur si elle est exactement l'un des motifs connus, sinon `undefined`. */
+/** The value if it is exactly one of the known reasons, otherwise `undefined`. */
 export function gitDenialOf(value: unknown): GitDenial | undefined {
   return GIT_DENIALS.find((denial) => denial === value);
 }
 
-/** Ce que l'on peut dire d'un échec fournisseur sans rien fuiter : statut, code OAuth public, motif de refus. */
+/** What can be said of a provider failure without leaking anything: status, public OAuth code, refusal reason. */
 export type GitErrorDiagnostic = {
   readonly status?: number | undefined;
   readonly oauthError?: OAuthErrorCode | undefined;
@@ -59,7 +59,7 @@ export type GitErrorDiagnostic = {
 const HTTP_MIN = 100;
 const HTTP_MAX = 599;
 
-/** Statut HTTP valide (entier 100-599) ou `undefined`. */
+/** Valid HTTP status (integer 100-599) or `undefined`. */
 export function httpStatusOf(value: unknown): number | undefined {
   return Number.isInteger(value) && (value as number) >= HTTP_MIN && (value as number) <= HTTP_MAX
     ? (value as number)

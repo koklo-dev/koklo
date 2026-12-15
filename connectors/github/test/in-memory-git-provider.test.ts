@@ -31,17 +31,17 @@ async function scenario(provider: GitProvider) {
 }
 
 describe("CA4 InMemoryGitProvider", () => {
-  it("exporte InMemoryGitProvider par le sous-chemin testing", () => {
+  it("exports InMemoryGitProvider through the testing subpath", () => {
     expect(testing).toHaveProperty("InMemoryGitProvider");
   });
 
-  it("est déterministe : deux instances identiques rejouent les mêmes SHA, jetons et dates", async () => {
+  it("is deterministic: two identical instances replay the same SHAs, tokens and dates", async () => {
     const [a, b] = [await scenario(make()), await scenario(make())];
     expect(a.commit).toEqual(b.commit);
     expect([a.token, a.expiresAt]).toEqual([b.token, b.expiresAt]);
   });
 
-  it("chaque instance part vide et reste isolée des autres", async () => {
+  it("each instance starts empty and stays isolated from the others", async () => {
     const first = make();
     const second = make();
     const { auth, repo } = await scenario(first);
@@ -52,14 +52,14 @@ describe("CA4 InMemoryGitProvider", () => {
     expect(error).toBeInstanceOf(GitNotFoundError);
   });
 
-  it("l'horloge injectée fixe l'expiration du jeton d'installation (pas d'horloge cachée)", async () => {
+  it("the injected clock sets the installation token's expiry (no hidden clock)", async () => {
     const provider = make();
     const auth = await provider.authenticate({ installation: { id: "1", owner: ORG } });
     expect(Date.parse(auth.expiresAt)).toBeGreaterThan(Date.parse("2026-10-30T12:00:00.000Z"));
     expect(Date.parse(auth.expiresAt)).toBeLessThanOrEqual(Date.parse("2026-10-30T13:00:00.000Z"));
   });
 
-  it("src/testing ne dépend pas d'Octokit (le sous-chemin se charge sans lui)", () => {
+  it("src/testing does not depend on Octokit (the subpath loads without it)", () => {
     const dir = resolve(import.meta.dirname, "../src/testing");
     const files = readdirSync(dir).filter((f) => f.endsWith(".ts"));
     expect(files).toContain("in-memory-git-provider.ts");

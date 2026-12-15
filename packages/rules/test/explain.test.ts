@@ -20,11 +20,11 @@ const cases = JSON.parse(readFileSync(resolve(dir, "cases.json"), "utf8")) as {
 const parsed = parseCatalog(readFixture("shipyard-catalog.json"));
 const shipyard: Catalog = parsed.ok ? parsed.value : (undefined as never);
 
-describe("équivalence avec engineering-rules.sh explain (sorties de référence figées)", () => {
-  it("le catalogue de référence est valide", () => {
+describe("equivalence with engineering-rules.sh explain (frozen reference outputs)", () => {
+  it("the reference catalog is valid", () => {
     expect(parsed.ok).toBe(true);
   });
-  it.each(cases.cases)("rôle $role, chemin $path", ({ role, path, expected }) => {
+  it.each(cases.cases)("role $role, path $path", ({ role, path, expected }) => {
     const r = resolveEffectiveRules({
       catalog: shipyard,
       layers: [],
@@ -46,7 +46,7 @@ describe("équivalence avec engineering-rules.sh explain (sorties de référence
 
 describe("renderExplanation", () => {
   const text = renderExplanation(resolveOk());
-  it("en-tête Agent / Scope / Profiles puis une entrée par règle", () => {
+  it("Agent / Scope / Profiles header then one entry per rule", () => {
     expect(
       text.startsWith("Agent: developer\nScope: packages/api/src/a.ts\nProfiles: core, node\n\n"),
     ).toBe(true);
@@ -59,11 +59,11 @@ describe("renderExplanation", () => {
     expect(text).toContain("enforcement: evidence\n");
     expect(text.endsWith("\n")).toBe(false);
   });
-  it("la source d'une règle ajoutée est son niveau", () => {
+  it("the source of an added rule is its level", () => {
     const r = resolveOk({ layers: [layer("group", { add: [newRule("x.added")] })] });
     expect(renderExplanation(r)).toContain("[BLOCKING] x.added — Titre x.added (group)");
   });
-  it("les conflits sont listés après les règles", () => {
+  it("conflicts are listed after the rules", () => {
     const r = resolveOk({
       layers: [layer("project", { override: [override("global.secrets", { disabled: true })] })],
     });
@@ -71,10 +71,10 @@ describe("renderExplanation", () => {
     expect(out).toContain("\n\nConflicts:\n  project global.secrets: disable refused (locked)");
     expect(out.indexOf("Conflicts:")).toBeGreaterThan(out.indexOf("[BLOCKING] node.tests"));
   });
-  it("sans conflit, pas de section Conflicts", () => {
+  it("without a conflict, no Conflicts section", () => {
     expect(text).not.toContain("Conflicts:");
   });
-  it("est déterministe", () => {
+  it("is deterministic", () => {
     expect(renderExplanation(resolveOk())).toBe(text);
   });
 });

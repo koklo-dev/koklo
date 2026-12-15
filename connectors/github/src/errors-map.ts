@@ -14,22 +14,22 @@ import {
 } from "@koklo/domain";
 import type { RequestError } from "@octokit/request-error";
 
-/** Ce que l'on sait de l'opération en échec ; rien de secret, rien venant de la réponse. */
+/** What is known about the failed operation; nothing secret, nothing from the response. */
 export type ErrorContext = {
   readonly operation: string;
-  /** Identité utilisée, pour `GitAuthExpiredError`. */
+  /** Identity used, for `GitAuthExpiredError`. */
   readonly credential: { readonly kind: GitAuth["kind"]; readonly refreshable: boolean };
   readonly resource: string;
   readonly identifier: string;
-  /** Renseigné par `createRepo` : propriétaire visé par un 403. */
+  /** Set by `createRepo`: owner targeted by a 403. */
   readonly owner?: GitOwner;
-  /** Raison d'un 409 (défaut : la cible a bougé). */
+  /** Reason of a 409 (default: the target moved). */
   readonly conflict?: GitConflictReason;
 };
 
 const KNOWN_STATUS_MIN = 100;
 
-/** Reconnaît une `RequestError` Octokit sans `instanceof` (plusieurs copies du paquet possibles). */
+/** Recognizes an Octokit `RequestError` without `instanceof` (several copies of the package are possible). */
 export function isRequestError(error: unknown): error is RequestError {
   return (
     typeof error === "object" &&
@@ -44,7 +44,7 @@ const header = (error: RequestError, name: string): string | undefined => {
   return value === undefined ? undefined : String(value);
 };
 
-/** Messages renvoyés par GitHub (message principal et erreurs de validation), en minuscules. */
+/** Messages returned by GitHub (main message and validation errors), in lowercase. */
 const messages = (error: RequestError): string => {
   const data = error.response?.data as
     | { message?: unknown; errors?: ReadonlyArray<unknown> }
@@ -63,7 +63,7 @@ const DENIAL_RULES: ReadonlyArray<readonly [RegExp, GitDenial]> = [
   [/permission|must have/, "permission_missing"],
 ];
 
-/** Motif d'un 403 : valeur de la liste fermée, jamais le texte de GitHub. */
+/** Reason of a 403: a value of the closed list, never GitHub's text. */
 function denialOf(error: RequestError): GitDenial {
   const text = messages(error);
   return DENIAL_RULES.find(([pattern]) => pattern.test(text))?.[1] ?? "other";
@@ -122,9 +122,9 @@ function mapForbidden(error: RequestError, context: ErrorContext): GitProviderEr
 }
 
 /**
- * Les classes du domaine posent `name` comme propriété propre énumérable : elle polluerait
- * `Object.keys`, `JSON.stringify` et les journaux structurés. Rendue non énumérable (comme
- * le `name` natif d'une `Error`), elle reste lisible.
+ * The domain classes set `name` as an enumerable own property: it would pollute
+ * `Object.keys`, `JSON.stringify` and structured logs. Made non-enumerable (like
+ * the native `name` of an `Error`), it stays readable.
  */
 const quiet = (error: GitProviderError): GitProviderError =>
   Object.defineProperty(error, "name", {
@@ -135,9 +135,9 @@ const quiet = (error: GitProviderError): GitProviderError =>
   });
 
 /**
- * Traduit une erreur HTTP GitHub en erreur typée du port. Fonction pure : ni la `RequestError`
- * (elle embarque la requête) ni le corps de la réponse ne sont conservés, ni en `cause` ni
- * dans le message. Les erreurs du port passent telles quelles.
+ * Translates a GitHub HTTP error into a typed port error. Pure function: neither the `RequestError`
+ * (it embeds the request) nor the response body are kept, neither as `cause` nor
+ * in the message. Port errors pass through as is.
  */
 export const mapGitHubError = (
   error: unknown,
@@ -146,8 +146,8 @@ export const mapGitHubError = (
 ): GitProviderError => quiet(withDiagnostic(translate(error, context, now), error));
 
 /**
- * Pose le statut HTTP, le code OAuth public et le motif de refus 403 (listes fermées) de la réponse fautive sur l'erreur
- * typée, sans jamais en garder le corps ni la cause. Ne remplace pas un diagnostic déjà présent.
+ * Sets the HTTP status, the public OAuth code and the 403 refusal reason (closed lists) of the faulty response on the
+ * typed error, without ever keeping its body or cause. Does not replace a diagnostic already present.
  */
 function withDiagnostic(mapped: GitProviderError, source: unknown): GitProviderError {
   if (!isRequestError(source)) return mapped;
@@ -207,6 +207,6 @@ function translate(error: unknown, context: ErrorContext, now: () => Date): GitP
   }
 }
 
-/** Statut HTTP d'une erreur, pour le journal ; `undefined` si ce n'est pas une erreur HTTP. */
+/** HTTP status of an error, for the log; `undefined` if it is not an HTTP error. */
 export const statusOf = (error: unknown): number | undefined =>
   isRequestError(error) ? error.status : undefined;

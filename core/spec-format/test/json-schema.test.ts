@@ -40,12 +40,12 @@ type JsonSchema = {
 };
 const schemas = jsonSchemas as unknown as Record<string, JsonSchema>;
 
-describe("CA2 JSON Schema généré", () => {
-  it("expose un schéma par entité", () => {
+describe("CA2 generated JSON Schema", () => {
+  it("exposes one schema per entity", () => {
     expect(Object.keys(jsonSchemas).sort()).toEqual(NAMES);
   });
 
-  it.each(NAMES)("%s : 2020-12, $id stable, objet fermé", (name) => {
+  it.each(NAMES)("%s: 2020-12, stable $id, closed object", (name) => {
     const schema = schemas[name] as JsonSchema;
     expect(schema.$schema).toBe("https://json-schema.org/draft/2020-12/schema");
     expect(schema.$id).toBe(`https://koklo.dev/schemas/spec/v1/${name}.schema.json`);
@@ -53,7 +53,7 @@ describe("CA2 JSON Schema généré", () => {
     expect(schema.additionalProperties).toBe(false);
   });
 
-  it("feature : parité avec Zod (required, enum, pattern)", () => {
+  it("feature: parity with Zod (required, enum, pattern)", () => {
     const feature = schemas.feature as JsonSchema;
     expect(feature.required).toEqual(
       expect.arrayContaining(["id", "titre", "statut", "priorite", "description", "criteres"]),
@@ -71,7 +71,7 @@ describe("CA2 JSON Schema généré", () => {
     expect(pattern.test("f-001")).toBe(false);
   });
 
-  it("table-v2 : resume_client facultatif, tableau de 12 phrases au plus", () => {
+  it("table-v2: optional resume_client, array of 12 sentences at most", () => {
     const table = schemas["table-v2"] as JsonSchema & {
       properties: Record<string, { type?: string; maxItems?: number }>;
     };
@@ -80,7 +80,7 @@ describe("CA2 JSON Schema généré", () => {
     expect(table.required).not.toContain("resume_client");
   });
 
-  it("roles : fichier fermé, listes facultatives, enum d'actions", () => {
+  it("roles: closed file, optional lists, enum of actions", () => {
     const roles = schemas.roles as JsonSchema;
     expect(Object.keys(roles.properties ?? {}).sort()).toEqual(["permissions", "roles"]);
     expect(roles.required ?? []).toEqual([]);
@@ -91,7 +91,7 @@ describe("CA2 JSON Schema généré", () => {
     expect(text).toContain("^RL-");
   });
 
-  it("rule : id R-nnn (3 chiffres au moins), type, énoncé requis", () => {
+  it("rule: id R-nnn (3 digits at least), type, statement required", () => {
     const rule = schemas.rule as JsonSchema;
     expect(rule.required).toEqual(expect.arrayContaining(["id", "type", "enonce"]));
     expect(rule.required).not.toContain("exemples");
@@ -102,13 +102,13 @@ describe("CA2 JSON Schema généré", () => {
     expect(pattern.test("R-03")).toBe(false);
   });
 
-  it("screen : roles facultatif, motif RL-…", () => {
+  it("screen: optional roles, RL-… pattern", () => {
     const screen = schemas.screen as JsonSchema;
     expect(screen.properties).toHaveProperty("roles");
     expect(screen.required).not.toContain("roles");
   });
 
-  it("project : spec_version vaut 1 ou 2", () => {
+  it("project: spec_version is 1 or 2", () => {
     const project = schemas.project as JsonSchema;
     expect(project.required).toEqual(
       expect.arrayContaining(["projet", "organisation", "spec_version"]),
@@ -116,7 +116,7 @@ describe("CA2 JSON Schema généré", () => {
     expect(JSON.stringify(project.properties?.spec_version)).toMatch(/"enum":\s*\[1,\s*2\]/);
   });
 
-  it("anti-dérive : les fichiers publiés dans schemas/ sont identiques à la génération, octet à octet", () => {
+  it("anti-drift: the files published in schemas/ are identical to the generation, byte for byte", () => {
     expect(readdirSync(schemasDir).sort()).toEqual(NAMES.map((n) => `${n}.schema.json`).sort());
     for (const name of NAMES) {
       const onDisk = readFileSync(resolve(schemasDir, `${name}.schema.json`), "utf8");
@@ -127,7 +127,7 @@ describe("CA2 JSON Schema généré", () => {
     }
   });
 
-  it("la génération est déterministe", () => {
+  it("generation is deterministic", () => {
     expect(canonicalize(jsonSchemas)).toBe(canonicalize(jsonSchemas));
   });
 });

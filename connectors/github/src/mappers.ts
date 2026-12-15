@@ -13,7 +13,7 @@ import type {
   RepoRef,
 } from "@koklo/domain";
 
-/** Formes minimales lues dans les réponses GitHub (le reste est ignoré). */
+/** Minimal shapes read from GitHub responses (the rest is ignored). */
 export type ApiRepo = {
   readonly id: number | bigint | string;
   readonly name: string;
@@ -58,7 +58,7 @@ export type ApiDeploymentStatus = {
   readonly environment_url?: string | null;
 };
 
-/** Le type du propriétaire est lu chez GitHub, jamais déduit (ADR 0009). */
+/** The owner's type is read from GitHub, never inferred (ADR 0009). */
 export const ownerOf = (owner: ApiRepo["owner"]): GitOwner => ({
   kind: owner.type === "Organization" ? "organization" : "user",
   login: owner.login,
@@ -90,7 +90,7 @@ const checkStatus = (status: string | null | undefined): CheckStatus =>
     ? (status as CheckStatus)
     : "queued";
 
-/** `skipped` et `stale` n'existent pas dans le port : ils valent « neutre ». */
+/** `skipped` and `stale` do not exist in the port: they count as "neutral". */
 const checkConclusion = (conclusion: string | null | undefined): CheckConclusion | undefined => {
   if (conclusion === null || conclusion === undefined) return undefined;
   return CHECK_CONCLUSIONS.has(conclusion) ? (conclusion as CheckConclusion) : "neutral";
@@ -148,7 +148,7 @@ const DEPLOYMENT_STATES: ReadonlySet<string> = new Set([
   "error",
 ]);
 
-/** Un déploiement sans statut, ou `queued`/`pending`, est `pending`. */
+/** A deployment without a status, or `queued`/`pending`, is `pending`. */
 const deploymentState = (status: ApiDeploymentStatus | undefined): DeploymentState =>
   status !== undefined && DEPLOYMENT_STATES.has(status.state)
     ? (status.state as DeploymentState)
@@ -167,7 +167,7 @@ export const toDeployment = (
   createdAt: new Date(data.created_at).toISOString(),
 });
 
-/** Commit tel que renvoyé par `GET /repos/{o}/{r}/commits` (le reste est ignoré). */
+/** Commit as returned by `GET /repos/{o}/{r}/commits` (the rest is ignored). */
 export type ApiListedCommit = {
   readonly sha: string;
   readonly commit: {

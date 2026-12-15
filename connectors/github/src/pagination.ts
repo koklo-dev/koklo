@@ -5,9 +5,9 @@ export const PAGE_SIZE = 100;
 type Iterator<T> = AsyncIterable<{ data: T[]; headers: { link?: string | undefined } }>;
 
 /**
- * Lit toutes les pages d'une liste (100 par page) avec une borne de sécurité : au-delà de
- * `maxPages` pages avec une suite, échec explicite plutôt que troncature silencieuse (H5).
- * Le port ne voit jamais de pagination.
+ * Reads all the pages of a list (100 per page) with a safety bound: beyond
+ * `maxPages` pages with a next one, an explicit failure rather than silent truncation (H5).
+ * The port never sees pagination.
  */
 export async function collectPages<T>(
   pages: Iterator<T>,

@@ -9,7 +9,7 @@ export const AnnotationSchema = z.strictObject({
   comportement: z.string().optional(),
 });
 
-/** Nœud d'arbre : seules les clés utiles aux règles sont typées, les autres passent (R7). */
+/** Tree node: only the keys useful to the rules are typed, the others pass (R7). */
 export const NodeSchema = z.looseObject({
   id: z.string().optional(),
   composant: z.string().min(1),

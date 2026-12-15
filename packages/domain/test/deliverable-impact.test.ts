@@ -9,11 +9,11 @@ import {
 } from "../src/index.ts";
 
 /**
- * TK-100 lot C (B1, B328) : graphe des sources des livrables, impact amont d'un changement (transitif, dans l'ordre du
- * graphe), diff de deux versions d'idée. Règles pures.
+ * TK-100 batch C (B1, B328): graph of the deliverables' sources, upstream impact of a change (transitive, in graph
+ * order), diff of two idea versions. Pure rules.
  */
-describe("graphe des sources", () => {
-  it("le Fonctionnel lit l'idée ; chaque autre livrable lit son amont de B1", () => {
+describe("graph of the sources", () => {
+  it("the Features deliverable reads the idea; each other deliverable reads its B1 upstream", () => {
     expect(DELIVERABLE_SOURCES.functional).toEqual(["idea"]);
     for (const [key, upstream] of Object.entries(DELIVERABLE_DEPENDENCIES)) {
       if (key !== "functional") {
@@ -24,7 +24,7 @@ describe("graphe des sources", () => {
 });
 
 describe("staleLivrables", () => {
-  it("un changement de l'idée touche les sept livrables, dans l'ordre du graphe", () => {
+  it("a change of the idea touches the seven deliverables, in graph order", () => {
     expect(staleLivrables(["idea"])).toEqual([
       "functional",
       "data",
@@ -36,23 +36,23 @@ describe("staleLivrables", () => {
     ]);
   });
 
-  it("transitivité : Données touche Architecture, Technique, Sécurité et Qualité, pas Données", () => {
+  it("transitivity: Data touches Architecture, Technical, Security and Quality, not Data", () => {
     expect(staleLivrables(["data"])).toEqual(["architecture", "technical", "security", "quality"]);
   });
 
-  it("Design ne touche que Qualité ; Qualité ne touche rien ; rien ne touche rien", () => {
+  it("Design only touches Quality; Quality touches nothing; nothing touches nothing", () => {
     expect(staleLivrables(["design"])).toEqual(["quality"]);
     expect(staleLivrables(["quality"])).toEqual([]);
     expect(staleLivrables([])).toEqual([]);
   });
 
-  it("plusieurs sources : union sans doublon", () => {
+  it("several sources: union without duplicates", () => {
     expect(staleLivrables(["design", "security"])).toEqual(["quality"]);
   });
 });
 
-describe("le forçage ne masque pas un livrable à revoir", () => {
-  it("un livrable forcé et à revoir reste « revise », ouvert et marqué forcé", () => {
+describe("the override does not hide a deliverable to review", () => {
+  it('a forced deliverable to review stays "revise", open and marked forced', () => {
     const todo = Object.fromEntries(
       Object.keys(DELIVERABLE_DEPENDENCIES).map((key) => [key, "todo"]),
     ) as Record<DeliverableKey, "todo" | "revise">;
@@ -67,7 +67,7 @@ describe("le forçage ne masque pas un livrable à revoir", () => {
 });
 
 describe("ideaPagesDiff", () => {
-  it("pages ajoutées, modifiées et retirées entre deux versions", () => {
+  it("pages added, changed and removed between two versions", () => {
     const diff = ideaPagesDiff(
       { vision: 1, personas: 1, old: 3 },
       { vision: 2, personas: 1, new: 1 },
@@ -80,7 +80,7 @@ describe("ideaPagesDiff", () => {
     });
   });
 
-  it("deux versions identiques : aucun changement", () => {
+  it("two identical versions: no change", () => {
     expect(ideaPagesDiff({ a: 1 }, { a: 1 })).toEqual({
       added: [],
       modified: [],
@@ -89,7 +89,7 @@ describe("ideaPagesDiff", () => {
     });
   });
 
-  it("listes triées par identifiant de page, indépendantes de l'ordre des clés", () => {
+  it("lists sorted by page identifier, independent of the order of keys", () => {
     const diff = ideaPagesDiff({}, { b: 1, a: 1 });
     expect(diff.added).toEqual(["a", "b"]);
   });

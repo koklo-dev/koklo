@@ -4,9 +4,9 @@ import { PATTERNS } from "../entities/ids.ts";
 import { safeText } from "./ai-text-policy.ts";
 
 /**
- * Types `component`, `archflow`, `adr`, `doc_section` du livrable Architecture (TK-111) : les noms des champs suivent ceux
- * des opérations `component.*`, `archflow.*`, `adr.*`, `doc.section.*` (anglais). Les identifiants `C-<slug>` et
- * `ADR-<nnn>` ne sont jamais fournis : le serveur les pose. Une charge invalide est écartée par le triage du worker.
+ * Types `component`, `archflow`, `adr`, `doc_section` of the Architecture deliverable (TK-111): the field names follow those
+ * of the operations `component.*`, `archflow.*`, `adr.*`, `doc.section.*` (English). The identifiers `C-<slug>` and
+ * `ADR-<nnn>` are never given: the server sets them. An invalid payload is dropped by the worker's triage.
  */
 const oneLine = (max: number) => safeText({ min: 1, max });
 const link = (pattern: RegExp) => z.string().regex(pattern);
@@ -23,10 +23,10 @@ const adrLink = z
     ),
   );
 
-/** Liens d'un composant (B615) : 200 au plus, comme les opérations `component.create|update`. */
+/** Links of a component (B615): 200 at most, like the `component.create|update` operations. */
 const LINKS_MAX = 200;
 
-/** Dépendance proposée d'un composant (TK-114c, B635) : partagée par `dependsOn` et les liens de la passe de couverture. */
+/** Proposed dependency of a component (TK-114c, B635): shared by `dependsOn` and the links of the coverage pass. */
 export const componentDependencySchema = z
   .object({
     to: link(PATTERNS.component),
@@ -36,8 +36,8 @@ export const componentDependencySchema = z
   .strict();
 
 /**
- * `specId` (TK-114b, B615) : posé par le code seul, quand la proposition complète les liens d'un composant déjà dans l'index ;
- * le schéma envoyé au modèle l'omet et le tri du worker écarte toute sortie qui en porte un.
+ * `specId` (TK-114b, B615): set by the code alone, when the proposal completes the links of a component already in the index;
+ * the schema sent to the model omits it and the worker's sort drops any output that carries one.
  */
 export const componentProposalSchema = z
   .object({
@@ -48,7 +48,7 @@ export const componentProposalSchema = z
     responsibility: oneLine(500),
     owns: z.array(link(PATTERNS.table)).max(LINKS_MAX).optional(),
     serves: z.array(link(PATTERNS.feature)).max(LINKS_MAX).optional(),
-    /** Rôles qui entrent par ce composant (TK-114d, B650) : `app` seulement, le tri du worker retire le reste. */
+    /** Roles that come in through this component (TK-114d, B650): `app` only, the worker's sort removes the rest. */
     actors: z.array(link(PATTERNS.role)).max(20).optional(),
     dependsOn: z.array(componentDependencySchema).max(30).optional(),
     decisions: z.array(link(PATTERNS.adr)).max(20).optional(),
@@ -75,8 +75,8 @@ const altBlock = z
 const separator = z.object({ block: z.literal("separator"), label: oneLine(200) }).strict();
 
 /**
- * `specId` (TK-114d, B655) : posé par le code seul sur un flux repris (identifiant du flux indexé qu'il remplace) ; le schéma
- * envoyé au modèle l'omet et le tri du worker écarte toute sortie qui en porte un.
+ * `specId` (TK-114d, B655): set by the code alone on a taken-over flow (identifier of the indexed flow it replaces); the schema
+ * sent to the model omits it and the worker's sort drops any output that carries one.
  */
 export const archflowProposalSchema = z
   .object({
@@ -109,7 +109,7 @@ export const adrProposalSchema = z
   })
   .strict();
 
-/** `specId` : posé par le code seul quand le brouillon remplit une section existante vide (TK-115, B723). */
+/** `specId`: set by the code alone when the draft fills an existing empty section (TK-115, B723). */
 export const docSectionProposalSchema = z
   .object({
     specId: link(/^DOC-[a-z0-9][a-z0-9-]*$/).optional(),

@@ -1,11 +1,11 @@
 /**
- * Conformité des opérations ajoutées au port par TK-44a (écriture de spec par lots) :
- * suppression de fichier dans un commit, `expectedHeadSha` de `writeCommit` (tête périmée =
- * `GitConflictError` `stale-sha`), `listFiles`, `listCommits`. Fichier séparé de `suite.ts`
- * (déjà au-delà de 300 lignes) ; un seul corps de tests, exécuté contre le faux en mémoire et
- * contre l'adaptateur Octokit sur le transport simulé (CI), puis à la main contre GitHub réel
- * (NEEDS-HUMAN, même procédure que TK-39 : `writeCommit` sur tête périmée, `listFiles` récursif
- * et `listCommits` ne sont pas vérifiés contre GitHub réel).
+ * Conformance of the operations TK-44a added to the port (batched spec writes):
+ * file deletion in a commit, `writeCommit`'s `expectedHeadSha` (stale head =
+ * `GitConflictError` `stale-sha`), `listFiles`, `listCommits`. A file separate from `suite.ts`
+ * (already over 300 lines); a single test body, run against the in-memory fake and
+ * against the Octokit adapter on the simulated transport (CI), then by hand against real GitHub
+ * (NEEDS-HUMAN, same procedure as TK-39: `writeCommit` on a stale head, recursive `listFiles`
+ * and `listCommits` are not checked against real GitHub).
  */
 import {
   type Commit,
@@ -22,9 +22,9 @@ import { describe, expect, it } from "vitest";
 export type CommitOpsContext = {
   readonly provider: GitProvider;
   readonly owner: GitOwner;
-  /** Jeton d'installation valide pour `owner`. */
+  /** Valid installation token for `owner`. */
   readonly auth: () => Promise<GitAuth>;
-  /** Nom de dépôt unique à l'exécution. */
+  /** Repository name unique to the run. */
   readonly uniqueName: (prefix: string) => string;
 };
 
@@ -43,8 +43,8 @@ async function rejection(promise: Promise<unknown>): Promise<unknown> {
 }
 
 export function runCommitOpsConformance(label: string, factory: CommitOpsFactory): void {
-  describe(`GitProvider écriture par lots (TK-44a) : ${label}`, () => {
-    /** Dépôt neuf (README.md sur main) et branche de travail `cadrage/lot` issue de main. */
+  describe(`GitProvider batched writes (TK-44a): ${label}`, () => {
+    /** New repository (README.md on main) and work branch `cadrage/lot` from main. */
     const fresh = async () => {
       const ctx = await factory();
       const auth = await ctx.auth();
@@ -78,8 +78,8 @@ export function runCommitOpsConformance(label: string, factory: CommitOpsFactory
       return { ctx, auth, repo: created.ref as RepoRef, commit, read, list, commits };
     };
 
-    describe("writeCommit : suppression de fichier", () => {
-      it("un commit écrit, remplace et supprime plusieurs fichiers d'un coup", async () => {
+    describe("writeCommit: file deletion", () => {
+      it("a commit writes, replaces and deletes several files at once", async () => {
         const s = await fresh();
         const first = await s.commit([
           { path: "features/F-001-a.md", content: "a" },
@@ -106,7 +106,7 @@ export function runCommitOpsConformance(label: string, factory: CommitOpsFactory
         expect((await s.read("README.md")).content).toContain("batch");
       });
 
-      it("la tête de la branche est le commit rendu, un seul commit est ajouté", async () => {
+      it("the branch head is the returned commit, a single commit is added", async () => {
         const s = await fresh();
         const before = await s.commits();
         const commit = await s.commit([{ path: "a.md", content: "a" }]);
@@ -116,7 +116,7 @@ export function runCommitOpsConformance(label: string, factory: CommitOpsFactory
         expect((await s.list()).ref).toBe(commit.sha);
       });
 
-      it("un commit composé uniquement de suppressions est valide", async () => {
+      it("a commit made only of deletions is valid", async () => {
         const s = await fresh();
         await s.commit([
           { path: "a.md", content: "a" },
@@ -133,7 +133,7 @@ export function runCommitOpsConformance(label: string, factory: CommitOpsFactory
         expect(await rejection(s.read("dir/b.md"))).toBeInstanceOf(GitNotFoundError);
       });
 
-      it("la suppression ne touche pas la branche d'origine", async () => {
+      it("the deletion does not touch the source branch", async () => {
         const s = await fresh();
         await s.commit([{ path: "a.md", content: "a" }]);
         await s.commit([{ path: "a.md", delete: true }]);
@@ -142,8 +142,8 @@ export function runCommitOpsConformance(label: string, factory: CommitOpsFactory
       });
     });
 
-    describe("writeCommit : tête attendue et tête périmée", () => {
-      it("expectedHeadSha égal à la tête : le commit est posé", async () => {
+    describe("writeCommit: expected head and stale head", () => {
+      it("expectedHeadSha equal to the head: the commit is set", async () => {
         const s = await fresh();
         const head = await s.commit([{ path: "a.md", content: "a" }]);
 
@@ -155,7 +155,7 @@ export function runCommitOpsConformance(label: string, factory: CommitOpsFactory
         expect((await s.read("a.md")).content).toBe("a2");
       });
 
-      it("expectedHeadSha périmé : GitConflictError stale-sha, la branche n'a pas bougé", async () => {
+      it("stale expectedHeadSha: GitConflictError stale-sha, the branch has not moved", async () => {
         const s = await fresh();
         const stale = await s.commit([{ path: "a.md", content: "a" }]);
         const head = await s.commit([{ path: "b.md", content: "b" }]);
@@ -170,7 +170,7 @@ export function runCommitOpsConformance(label: string, factory: CommitOpsFactory
         expect(await rejection(s.read("c.md"))).toBeInstanceOf(GitNotFoundError);
       });
 
-      it("expectedHeadSha qui n'est le SHA d'aucun commit : stale-sha, rien n'est écrit", async () => {
+      it("expectedHeadSha that is the SHA of no commit: stale-sha, nothing is written", async () => {
         const s = await fresh();
         const head = await s.commit([{ path: "a.md", content: "a" }]);
 
@@ -184,7 +184,7 @@ export function runCommitOpsConformance(label: string, factory: CommitOpsFactory
         expect((await s.list()).ref).toBe(head.sha);
       });
 
-      it("expectedHeadSha périmé avec une suppression : rien n'est supprimé", async () => {
+      it("stale expectedHeadSha with a deletion: nothing is deleted", async () => {
         const s = await fresh();
         const stale = await s.commit([{ path: "a.md", content: "a" }]);
         await s.commit([{ path: "b.md", content: "b" }]);
@@ -199,7 +199,7 @@ export function runCommitOpsConformance(label: string, factory: CommitOpsFactory
         expect((await s.read("a.md")).content).toBe("a");
       });
 
-      it("sans expectedHeadSha, le commit s'applique sur la tête courante (comportement historique)", async () => {
+      it("without expectedHeadSha, the commit applies on the current head (historical behaviour)", async () => {
         const s = await fresh();
         const first = await s.commit([{ path: "a.md", content: "a" }]);
         const second = await s.commit([{ path: "b.md", content: "b" }]);
@@ -207,7 +207,7 @@ export function runCommitOpsConformance(label: string, factory: CommitOpsFactory
         expect(second.parents).toEqual([first.sha]);
       });
 
-      it("deux écritures simultanées visant la même tête : une seule gagne, l'autre est stale-sha", async () => {
+      it("two simultaneous writes targeting the same head: only one wins, the other is stale-sha", async () => {
         const s = await fresh();
         const head = await s.commit([{ path: "a.md", content: "a" }]);
         const before = await s.commits();
@@ -230,7 +230,7 @@ export function runCommitOpsConformance(label: string, factory: CommitOpsFactory
     });
 
     describe("listFiles", () => {
-      it("liste récursivement les fichiers d'une branche, triés par chemin, sans dossiers", async () => {
+      it("lists the files of a branch recursively, sorted by path, without folders", async () => {
         const s = await fresh();
         await s.commit([
           { path: "features/F-002-b.md", content: "b" },
@@ -250,7 +250,7 @@ export function runCommitOpsConformance(label: string, factory: CommitOpsFactory
         ]);
       });
 
-      it("ref est le SHA du commit résolu, sha celui du fichier (le même que readFile)", async () => {
+      it("ref is the SHA of the resolved commit, sha the file's (the same as readFile)", async () => {
         const s = await fresh();
         const commit = await s.commit([{ path: "features/F-001-a.md", content: "a" }]);
 
@@ -262,7 +262,7 @@ export function runCommitOpsConformance(label: string, factory: CommitOpsFactory
         expect(listing.files.every((f) => f.sha.length > 0)).toBe(true);
       });
 
-      it("accepte un SHA de commit : rend l'état de ce commit, avant les suppressions suivantes", async () => {
+      it("accepts a commit SHA: returns the state of that commit, before the later deletions", async () => {
         const s = await fresh();
         const first = await s.commit([
           { path: "a.md", content: "a" },
@@ -278,7 +278,7 @@ export function runCommitOpsConformance(label: string, factory: CommitOpsFactory
         expect(now.files.map((f) => f.path)).toEqual(["README.md", "b.md"]);
       });
 
-      it("un fichier modifié change de sha, un fichier intact garde le sien", async () => {
+      it("a changed file changes sha, an untouched file keeps its own", async () => {
         const s = await fresh();
         await s.commit([
           { path: "a.md", content: "a" },
@@ -292,14 +292,14 @@ export function runCommitOpsConformance(label: string, factory: CommitOpsFactory
         expect(after.get("b.md")).toBe(before.get("b.md"));
       });
 
-      it("ref inconnu : GitNotFoundError (listFiles)", async () => {
+      it("unknown ref: GitNotFoundError (listFiles)", async () => {
         const s = await fresh();
         const error = await rejection(s.list("branche-absente"));
         expect(error).toBeInstanceOf(GitNotFoundError);
         expect(error).toMatchObject({ operation: "listFiles" });
       });
 
-      it("dépôt inconnu : GitNotFoundError (listFiles)", async () => {
+      it("unknown repository: GitNotFoundError (listFiles)", async () => {
         const s = await fresh();
         const error = await rejection(
           s.ctx.provider.listFiles({
@@ -314,7 +314,7 @@ export function runCommitOpsConformance(label: string, factory: CommitOpsFactory
     });
 
     describe("listCommits", () => {
-      it("rend les commits du plus récent au plus ancien, chaînés par leurs parents", async () => {
+      it("returns the commits from the most recent to the oldest, chained by their parents", async () => {
         const s = await fresh();
         const initial = (await s.commits("main"))[0] as Commit;
         const c1 = await s.commit([{ path: "a.md", content: "1" }], "spec: un");
@@ -337,7 +337,7 @@ export function runCommitOpsConformance(label: string, factory: CommitOpsFactory
         expect(commits[0]?.author).toEqual(BOT);
       });
 
-      it("conserve le message entier : les trailers Koklo-Ops et Co-authored-by restent lisibles", async () => {
+      it("keeps the whole message: the Koklo-Ops and Co-authored-by trailers stay readable", async () => {
         const s = await fresh();
         const batchId = "0198f3a2-7c1e-7d3b-9a55-2f6b8c1d4e90";
         const message = [
@@ -358,7 +358,7 @@ export function runCommitOpsConformance(label: string, factory: CommitOpsFactory
         expect(found?.message).toContain("Co-authored-by: Ada Lovelace <ada@example.org>");
       });
 
-      it("limite par défaut de 50 commits, les plus récents", async () => {
+      it("default limit of 50 commits, the most recent", async () => {
         const s = await fresh();
         const written: Commit[] = [];
         for (let i = 1; i <= 55; i++) {
@@ -372,7 +372,7 @@ export function runCommitOpsConformance(label: string, factory: CommitOpsFactory
         expect(commits[49]?.sha).toBe(written[5]?.sha);
       });
 
-      it("limit explicite : les N plus récents ; au-delà de 50, plafonné à 50", async () => {
+      it("explicit limit: the N most recent; beyond 50, capped at 50", async () => {
         const s = await fresh();
         const written: Commit[] = [];
         for (let i = 1; i <= 52; i++) {
@@ -393,7 +393,7 @@ export function runCommitOpsConformance(label: string, factory: CommitOpsFactory
         expect(huge).toHaveLength(50);
       });
 
-      it("accepte un SHA : l'historique remonte depuis ce commit", async () => {
+      it("accepts a SHA: the history goes back from that commit", async () => {
         const s = await fresh();
         const c1 = await s.commit([{ path: "a.md", content: "1" }], "spec: un");
         await s.commit([{ path: "a.md", content: "2" }], "spec: deux");
@@ -404,20 +404,20 @@ export function runCommitOpsConformance(label: string, factory: CommitOpsFactory
         expect(fromFirst).toHaveLength(2);
       });
 
-      it("une branche courte rend tout son historique, sans dépasser", async () => {
+      it("a short branch returns its whole history, without going beyond", async () => {
         const s = await fresh();
 
         expect(await s.commits("main")).toHaveLength(1);
       });
 
-      it("ref inconnu : GitNotFoundError (listCommits)", async () => {
+      it("unknown ref: GitNotFoundError (listCommits)", async () => {
         const s = await fresh();
         const error = await rejection(s.commits("branche-absente"));
         expect(error).toBeInstanceOf(GitNotFoundError);
         expect(error).toMatchObject({ operation: "listCommits" });
       });
 
-      it("dépôt inconnu : GitNotFoundError (listCommits)", async () => {
+      it("unknown repository: GitNotFoundError (listCommits)", async () => {
         const s = await fresh();
         const error = await rejection(
           s.ctx.provider.listCommits({

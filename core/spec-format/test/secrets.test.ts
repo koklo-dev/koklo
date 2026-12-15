@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { findSecretPaths, SECRET_REFUSAL_MESSAGE, SECRET_VALUE_CODE } from "../src/index.ts";
 
 /**
- * TK-115 lot A (cas 3, B724) : détecteur de valeurs de secret. Les valeurs sont fabriquées à l'exécution : aucun littéral
- * qu'un analyseur de dépôt prendrait pour un vrai secret.
+ * TK-115 batch A (case 3, B724): detector of secret values. The values are made at run time: no literal
+ * that a repository scanner would take for a real secret.
  */
 const x = (n: number, char = "x") => char.repeat(n);
 const PEM = `-----BEGIN ${"PRIVATE KEY"}-----\n${x(40, "A")}\n-----END ${"PRIVATE KEY"}-----`;
@@ -44,7 +44,7 @@ const SECRETS: readonly (readonly [string, string])[] = [
   ["token =", `token = ${x(9)}`],
 ];
 
-/** Textes de la maquette 14 et tournures voisines : aucun n'est une valeur de secret. */
+/** Texts of mockup 14 and similar phrasings: none of them is a secret value. */
 const HARMLESS: readonly string[] = [
   "DATABASE_URL : connexion",
   "Connexion à la base",
@@ -92,41 +92,41 @@ const HARMLESS: readonly string[] = [
   "eyJ.eyJ.x",
 ];
 
-describe("findSecretPaths : motifs trouvés", () => {
+describe("findSecretPaths: patterns found", () => {
   it.each(SECRETS)("%s", (_name, value) => {
     expect(findSecretPaths(value)).toEqual([""]);
     expect(findSecretPaths({ pourquoi: `Voir ${value} ici.` })).toEqual(["/pourquoi"]);
   });
 });
 
-describe("findSecretPaths : aucun faux positif", () => {
+describe("findSecretPaths: no false positive", () => {
   it.each(HARMLESS)("%s", (value) => {
     expect(findSecretPaths(value)).toEqual([]);
   });
 
-  it("valeurs non textuelles ignorées", () => {
+  it("non-text values ignored", () => {
     for (const value of [null, undefined, 12, true, [], {}]) {
       expect(findSecretPaths(value)).toEqual([]);
     }
   });
 });
 
-describe("findSecretPaths : temps borné sur un texte hostile", () => {
+describe("findSecretPaths: bounded time on a hostile text", () => {
   it.each([
     ["mots-clés répétés sans affectation", "TOKEN".repeat(40_000)],
     ["suite de points", "a.".repeat(100_000)],
     ["préfixes répétés", "eyJ.".repeat(50_000)],
-  ])("%s : moins d'une seconde", { timeout: 20_000 }, (_name, value) => {
+  ])("%s: under one second", { timeout: 20_000 }, (_name, value) => {
     const from = performance.now();
     expect(findSecretPaths(value)).toEqual([]);
     expect(performance.now() - from).toBeLessThan(1_000);
   });
 });
 
-describe("findSecretPaths : pointeurs, jamais la valeur", () => {
+describe("findSecretPaths: pointers, never the value", () => {
   const secret = `${"ghp"}_${x(36)}`;
 
-  it("récursif : un pointeur JSON par chaîne fautive, échappé", () => {
+  it("recursive: one JSON pointer per faulty string, escaped", () => {
     const value = {
       criteria: [{ values: ["ok", secret] }],
       "a/b~c": secret,
@@ -135,13 +135,13 @@ describe("findSecretPaths : pointeurs, jamais la valeur", () => {
     expect(findSecretPaths(value)).toEqual(["/criteria/0/values/1", "/a~1b~0c"]);
   });
 
-  it("une clé fautive rend le pointeur de son objet, sans la recopier", () => {
+  it("a faulty key returns the pointer of its object, without copying it", () => {
     const paths = findSecretPaths({ entree: { [secret]: { type: "texte" } } });
     expect(paths).toEqual(["/entree"]);
     expect(JSON.stringify(paths)).not.toContain(secret);
   });
 
-  it("le message et le code de refus sont partagés et ne recopient rien", () => {
+  it("the refusal message and code are shared and copy nothing", () => {
     expect(SECRET_VALUE_CODE).toBe("SECRET_VALUE");
     expect(SECRET_REFUSAL_MESSAGE).toBe(
       "Une valeur de secret ne peut pas entrer dans la spec : gardez seulement le nom de la variable.",

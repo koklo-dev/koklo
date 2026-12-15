@@ -15,7 +15,7 @@ export interface Seen {
 
 export type Responder = (seen: Seen) => Response | Promise<Response>;
 
-/** Transport scripté : une réponse par appel, tous les appels enregistrés. */
+/** Scripted transport: one response per call, all calls recorded. */
 export const scripted = (...responders: Responder[]) => {
   const calls: Seen[] = [];
   const queue = [...responders];
@@ -23,7 +23,7 @@ export const scripted = (...responders: Responder[]) => {
     const seen = { url: String(url), init };
     calls.push(seen);
     const next = queue.shift();
-    if (next === undefined) throw new Error("script épuisé");
+    if (next === undefined) throw new Error("script exhausted");
     return next(seen);
   };
   return { calls, fetch: fetch as unknown as NonNullable<SdkProviderOptions["fetch"]> };

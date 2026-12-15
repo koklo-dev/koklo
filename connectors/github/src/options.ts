@@ -1,4 +1,4 @@
-/** Entrée du journal injectable : jamais d'URL, d'en-tête ni de jeton (CA9). */
+/** Injectable log entry: never a URL, a header or a token (CA9). */
 export type GitProviderLogEntry = {
   readonly operation: string;
   readonly status?: number;
@@ -6,35 +6,35 @@ export type GitProviderLogEntry = {
 };
 
 /**
- * Options de l'adaptateur GitHub. Tout est injecté par l'appelant : la bibliothèque ne lit
- * jamais `process.env` ni de fichier (la clé privée arrive en PEM).
+ * Options of the GitHub adapter. Everything is injected by the caller: the library never reads
+ * `process.env` or a file (the private key arrives as PEM).
  */
 export type OctokitGitProviderOptions = {
   readonly appId: string;
   readonly privateKey: string;
   /**
-   * Identifiants client de l'App (distincts de l'OAuth App de connexion), facultatifs et fournis
-   * ensemble : ils ne servent qu'aux jetons utilisateur. Absents, ces jetons sont refusés par
-   * `UserTokenRequiredError` ; le jeton d'installation n'en a pas besoin.
+   * Client credentials of the App (distinct from the sign-in OAuth App), optional and given
+   * together: they only serve user tokens. When absent, these tokens are refused with
+   * `UserTokenRequiredError`; the installation token does not need them.
    */
   readonly clientId?: string | undefined;
   readonly clientSecret?: string | undefined;
-  /** Horloge injectée : calcul des délais de quota, des expirations et des dates de commit. */
+  /** Injected clock: computes rate-limit delays, expiries and commit dates. */
   readonly now: () => Date;
-  /** Transport HTTP (tests) ; `fetch` global par défaut. */
+  /** HTTP transport (tests); global `fetch` by default. */
   readonly fetch?: typeof fetch;
-  /** Nouvelles tentatives des lectures (GET) en 5xx ou erreur réseau ; jamais des écritures. */
+  /** Retries of reads (GET) on 5xx or network error; never of writes. */
   readonly retries?: number;
-  /** Base du délai entre deux tentatives (ms), multipliée par le carré du rang. */
+  /** Base of the delay between two attempts (ms), multiplied by the square of the rank. */
   readonly retryBaseDelayMs?: number;
-  /** Attente maximale acceptée pour rejouer une lecture limitée par quota ; 0 = jamais. */
+  /** Maximum accepted wait to replay a rate-limited read; 0 = never. */
   readonly maxAutoRetryMs?: number;
-  /** Borne de sécurité de la pagination interne (défaut 50 pages de 100). */
+  /** Safety bound of internal pagination (default 50 pages of 100). */
   readonly maxPages?: number;
   /**
-   * Espacement d'une seconde entre écritures imposé par le plugin de throttling (recommandation
-   * GitHub). `true` par défaut ; `false` réservé aux tests contre un transport simulé, où il
-   * ne protège rien et allonge la suite.
+   * One-second spacing between writes imposed by the throttling plugin (GitHub
+   * recommendation). `true` by default; `false` is reserved for tests against a simulated transport, where it
+   * protects nothing and lengthens the suite.
    */
   readonly spaceWrites?: boolean;
   readonly logger?: (entry: GitProviderLogEntry) => void;

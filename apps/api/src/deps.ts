@@ -12,7 +12,7 @@ export type Actor = {
   readonly name: string;
   readonly email: string;
   readonly image: string | null;
-  /** Organisation active et rôle qu'on y tient ; `null` : aucune organisation (premier compte). */
+  /** Active organization and the role held there; `null`: no organization (first account). */
   readonly organizationId: string | null;
   readonly role: Role | null;
 };
@@ -21,15 +21,15 @@ export type ApiDeps = {
   readonly db: Database;
   readonly codecs: CodecRegistry;
   readonly hub: EventHub;
-  /** Demande une synchronisation du projet ; `immediate` saute le délai de regroupement. */
+  /** Requests a synchronization of the project; `immediate` skips the batching delay. */
   readonly requestSync: (projectId: string, options?: { immediate?: boolean }) => Promise<boolean>;
   readonly webhookSecret: string | undefined;
-  /** Identité de la requête (session Better Auth en production, faux résolveur dans les tests). */
+  /** Identity of the request (Better Auth session in production, fake resolver in tests). */
   readonly actorOf: (request: Request) => Promise<Actor | undefined>;
-  /** Chiffrement des clés d'IA ; `null` sans `KOKLO_ENCRYPTION_KEY`. */
+  /** Encryption of AI keys; `null` without `KOKLO_ENCRYPTION_KEY`. */
   readonly cipher: TokenCipher | null;
   readonly gitMode: "github" | "local";
-  /** Application GitHub ; `undefined` si elle n'est pas configurée. */
+  /** GitHub App; `undefined` if it is not configured. */
   readonly github: GithubAccess | undefined;
   /**
    * The simulated AI in development (`KOKLO_LLM=fake`, recorded answers, KO-016). Absent otherwise: AI features go

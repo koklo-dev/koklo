@@ -33,7 +33,7 @@ const each = LLM_PROVIDER_IDS.map((id) => [id] as [LlmProviderId]);
 describe.each(each)("adaptateur SDK %s : complete", (id) => {
   const format = FORMAT_OF[id];
 
-  it("appelle l'hôte attendu, une seule fois, avec la clé passée et sans redirection", async () => {
+  it("calls the expected host, only once, with the given key and without redirect", async () => {
     const t = scripted(() => okResponse(format, "bonjour"));
     const response = await providerFor(id, t.fetch).complete(requestFor(id));
     expect(t.calls).toHaveLength(1);
@@ -42,7 +42,7 @@ describe.each(each)("adaptateur SDK %s : complete", (id) => {
     expect(JSON.stringify(t.calls[0]?.init.headers)).toContain(KEY);
     expect(response).toMatchObject({
       provider: id,
-      // Google ne renvoie pas le modèle servi : le SDK rend le modèle demandé.
+      // Google does not return the served model: the SDK returns the requested model.
       model: id === "google" ? "modele-demande-1" : SERVED,
       stop: "end",
       usage: { inputTokens: USAGE.input, outputTokens: USAGE.output },
@@ -50,7 +50,7 @@ describe.each(each)("adaptateur SDK %s : complete", (id) => {
     expect(response.output as unknown).toBe("bonjour");
   });
 
-  it("sortie JSON : analysée mais jamais validée ; JSON invalide -> LlmInvalidOutputError", async () => {
+  it("JSON output: parsed but never validated; invalid JSON -> LlmInvalidOutputError", async () => {
     const t = scripted(
       () => okResponse(format, '{"a":1}'),
       () => okResponse(format, "pas du json"),
@@ -61,7 +61,7 @@ describe.each(each)("adaptateur SDK %s : complete", (id) => {
     expect(await rejection(provider.complete(request))).toBeInstanceOf(LlmInvalidOutputError);
   });
 
-  it("n'effectue aucun nouvel essai implicite (maxRetries 0) sur 429, 500 et 529", async () => {
+  it("makes no implicit retry (maxRetries 0) on 429, 500 and 529", async () => {
     for (const status of [429, 500, 529]) {
       const t = scripted(
         () => errorResponse(status, "x"),
@@ -72,7 +72,7 @@ describe.each(each)("adaptateur SDK %s : complete", (id) => {
     }
   });
 
-  it("ne lit aucune variable d'environnement du SDK : la clé passée est toujours celle envoyée", async () => {
+  it("reads no SDK environment variable: the given key is always the one sent", async () => {
     const names = [
       "ANTHROPIC_API_KEY",
       "OPENAI_API_KEY",
@@ -105,7 +105,7 @@ describe.each(each)("adaptateur SDK %s : complete", (id) => {
     [500, LlmProviderUnavailableError],
     [503, LlmProviderUnavailableError],
   ] as const)(
-    "statut %i -> erreur typée, sans message ni corps du fournisseur",
+    "status %i -> typed error, without the provider's message or body",
     async (status, expected) => {
       const t = scripted(() =>
         errorResponse(status, "CORPS-ERREUR-SENTINELLE", {
@@ -123,7 +123,7 @@ describe.each(each)("adaptateur SDK %s : complete", (id) => {
     },
   );
 
-  it("un 400 « contexte trop long » est reconnu, tout autre 400 est indisponible", async () => {
+  it('a 400 "context too long" is recognized, any other 400 is unavailable', async () => {
     const t = scripted(
       () => errorResponse(400, "prompt is too long: 300000 tokens > 200000"),
       () => errorResponse(400, "maximum context length is 8192 tokens"),
@@ -141,11 +141,11 @@ describe.each(each)("adaptateur SDK %s : complete", (id) => {
     );
   });
 
-  it("majorant de coût : refusé avant tout appel réseau", async () => {
+  it("cost upper bound: refused before any network call", async () => {
     const t = scripted(() => okResponse(format, "ok"));
     const request = requestFor(id, { budget: { ...BUDGET, maxCostMicroUsd: 1 } });
     if (id === "openai_compatible") {
-      // prix saisi par l'organisation (B48) : majorant nul, l'appel a lieu
+      // price entered by the organization (B48): zero upper bound, the call happens
       await expect(providerFor(id, t.fetch).complete(request)).resolves.toBeDefined();
       expect(t.calls).toHaveLength(1);
       return;
@@ -155,7 +155,7 @@ describe.each(each)("adaptateur SDK %s : complete", (id) => {
     expect(t.calls).toHaveLength(0);
   });
 
-  it("annulation de l'appelant -> LlmAbortedError ; délai du budget -> LlmTimeoutError", async () => {
+  it("caller cancellation -> LlmAbortedError; budget timeout -> LlmTimeoutError", async () => {
     const hang = ({ init }: { init: RequestInit }) =>
       new Promise<Response>((_resolve, reject) => {
         init.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true });
@@ -175,9 +175,9 @@ describe.each(each)("adaptateur SDK %s : complete", (id) => {
     );
   });
 
-  // Mistral n'a aucune raison d'arrêt « filtre de contenu » : un refus n'y est pas observable.
+  // Mistral has no "content filter" stop reason: a refusal cannot be observed there.
   it.skipIf(id === "mistral")(
-    "refus du modèle (filtre de contenu) -> LlmRefusedError",
+    "refusal by the model (content filter) -> LlmRefusedError",
     async () => {
       const body =
         FORMAT_OF[id] === "anthropic"
@@ -236,7 +236,7 @@ const collect = async (events: AsyncIterable<LlmStreamEvent>) => {
 };
 
 describe.each(each)("adaptateur SDK %s : stream", (id) => {
-  it("rend les morceaux de texte puis un événement final (arrêt, jetons, modèle servi)", async () => {
+  it("returns the text chunks then a final event (stop, tokens, served model)", async () => {
     const t = scripted(() =>
       streamResponse(FORMAT_OF[id], ["Bon", "jour"], { usageInFinishChunk: id === "mistral" }),
     );
@@ -257,7 +257,7 @@ describe.each(each)("adaptateur SDK %s : stream", (id) => {
     expect(t.calls[0]?.init.redirect).toBe("error");
   });
 
-  it("refuse la sortie JSON en flux et applique le majorant de coût avant tout appel", async () => {
+  it("refuses JSON output in a stream and applies the cost upper bound before any call", async () => {
     const t = scripted(() => streamResponse(FORMAT_OF[id], ["a", "b"]));
     const provider = providerFor(id, t.fetch);
     expect(
@@ -274,7 +274,7 @@ describe.each(each)("adaptateur SDK %s : stream", (id) => {
     expect(t.calls).toHaveLength(0);
   });
 
-  it("annulation en cours de flux -> LlmAbortedError", async () => {
+  it("abort during the stream -> LlmAbortedError", async () => {
     const t = scripted(() => streamResponse(FORMAT_OF[id], ["Bon", "jour"]));
     const controller = new AbortController();
     const run = async () => {

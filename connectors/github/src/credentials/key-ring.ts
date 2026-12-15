@@ -1,6 +1,6 @@
 import { createTokenCipher, type TokenCipher, TokenDecryptionError } from "./token-cipher.ts";
 
-/** Une clé maître et sa version (stockée dans `key_version`). */
+/** A master key and its version (stored in `key_version`). */
 export interface VersionedKey {
   readonly version: number;
   readonly key: Buffer;
@@ -11,7 +11,7 @@ export interface KeyRingSettings {
   readonly previous: readonly VersionedKey[];
 }
 
-/** Configuration incohérente du porte-clés ; le message ne cite jamais une clé. */
+/** Inconsistent key ring configuration; the message never quotes a key. */
 export class KeyRingConfigError extends Error {
   constructor(message: string) {
     super(message);
@@ -24,21 +24,20 @@ function assertVersions(settings: KeyRingSettings): void {
   const seen = new Set<number>();
   for (const { version } of [current, ...previous]) {
     if (!Number.isInteger(version) || version < 1) {
-      throw new KeyRingConfigError("Version de clé invalide : entier >= 1 attendu");
+      throw new KeyRingConfigError("Invalid key version: integer >= 1 expected");
     }
-    if (seen.has(version))
-      throw new KeyRingConfigError("Version de clé dupliquée dans le porte-clés");
+    if (seen.has(version)) throw new KeyRingConfigError("Duplicate key version in the key ring");
     seen.add(version);
   }
   if (previous.some((entry) => entry.version > current.version)) {
-    throw new KeyRingConfigError("La version courante doit dépasser toute version précédente");
+    throw new KeyRingConfigError("The current version must exceed every previous version");
   }
 }
 
 /**
- * Porte-clés versionné : chiffre toujours avec la clé courante, déchiffre avec la clé de la version
- * portée par le chiffré. Version inconnue : `TokenDecryptionError`, jamais de repli sur une autre
- * clé. Aucune erreur ne cite une clé.
+ * Versioned key ring: always encrypts with the current key, decrypts with the key of the version
+ * carried by the ciphertext. Unknown version: `TokenDecryptionError`, never a fallback to another
+ * key. No error quotes a key.
  */
 export function createKeyRing(settings: KeyRingSettings): TokenCipher {
   assertVersions(settings);
@@ -60,8 +59,8 @@ export function createKeyRing(settings: KeyRingSettings): TokenCipher {
 }
 
 /**
- * Porte-clés de la configuration, ou `null` sans clé de chiffrement. Une configuration bâtie à la
- * main (tests) peut ne porter que `encryptionKey` : version 1, sans clé précédente.
+ * Key ring of the configuration, or `null` without an encryption key. A configuration built by
+ * hand (tests) may carry only `encryptionKey`: version 1, without a previous key.
  */
 export function keyRingOf(config: {
   readonly encryptionKey?: Buffer;

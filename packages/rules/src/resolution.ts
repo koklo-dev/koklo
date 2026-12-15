@@ -13,7 +13,7 @@ interface Scope {
   readonly path: string;
 }
 
-/** La règle vise-t-elle ce profil, ce rôle et ce chemin (portée `paths` / `excludePaths`) ? */
+/** Does the rule target this profile, this role and this path (scope `paths` / `excludePaths`)? */
 const applies = ({ rule }: Entry, scope: Scope): boolean =>
   rule.profiles.some((profile) => scope.profiles.has(profile)) &&
   rule.agents.includes(scope.role) &&
@@ -35,7 +35,7 @@ interface Parts {
   readonly path: string;
 }
 
-/** Assemble la `Resolution` : règles actives triées par id, conflits, désactivations et dérogations. */
+/** Assembles the `Resolution`: active rules sorted by id, conflicts, deactivations and waivers. */
 export const buildResolution = ({ input, ctx, selection, path }: Parts): Resolution => {
   const scope: Scope = { profiles: new Set(selection.profiles), role: input.role, path };
   const relevant = [...ctx.entries.values()].filter((entry) => applies(entry, scope));

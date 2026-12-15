@@ -19,8 +19,8 @@ import {
 } from "../src/index.ts";
 
 /**
- * TK-114f (B687 à B690) : lectures git au SHA complet gardées en mémoire par installation et dépôt, frein pendant un
- * quota épuisé. Le faux compte les appels réseau ; `token` désigne l'installation qui a lu.
+ * TK-114f (B687 to B690): git reads at a full SHA kept in memory per installation and repository, brake while a
+ * quota is exhausted. The fake counts network calls; `token` names the installation that read.
  */
 const SHA1 = "a".repeat(40);
 const SHA2 = "b".repeat(40);
@@ -107,14 +107,14 @@ const rejection = (promise: Promise<unknown>) =>
 const SPEC: Repos = { "A/acme/spec": { [SHA1]: { "a.yaml": "un", "b.yaml": "deux" } } };
 
 describe("GitReadCache (TK-114f, A1)", () => {
-  it("exporte les bornes par défaut (B689)", () => {
+  it("exports the default bounds (B689)", () => {
     expect(GIT_READ_CACHE_MAX_BYTES).toBe(32 * 1024 * 1024);
     expect(GIT_READ_CACHE_MAX_ENTRIES).toBe(5000);
     expect(GIT_READ_CACHE_MAX_LISTINGS).toBe(64);
     expect(GIT_READ_CACHE_TTL_MS).toBe(3_600_000);
   });
 
-  it("2e lecture même installation, dépôt, SHA et chemin : aucun appel", async () => {
+  it("2nd read with the same installation, repository, SHA and path: no call", async () => {
     const fake = fakeProvider(SPEC);
     const reads = cachedGitReads(fake.provider, new GitReadCache(), { installationId: "i1" });
     expect((await read(reads, "a.yaml")).content).toBe("un");
@@ -127,7 +127,7 @@ describe("GitReadCache (TK-114f, A1)", () => {
     expect(fake.calls.readFile).toBe(1);
   });
 
-  it("404 gardé : la 2e lecture lève GitNotFoundError sans appel", async () => {
+  it("404 kept: the 2nd read throws GitNotFoundError without a call", async () => {
     const fake = fakeProvider(SPEC);
     const reads = cachedGitReads(fake.provider, new GitReadCache(), { installationId: "i1" });
     expect(await rejection(read(reads, "absent.md"))).toBeInstanceOf(GitNotFoundError);
@@ -135,7 +135,7 @@ describe("GitReadCache (TK-114f, A1)", () => {
     expect(fake.calls.readFile).toBe(1);
   });
 
-  it("arbre du commit en cache : un chemin absent lève GitNotFoundError sans lecture", async () => {
+  it("commit tree in cache: a missing path throws GitNotFoundError without a read", async () => {
     const fake = fakeProvider(SPEC);
     const reads = cachedGitReads(fake.provider, new GitReadCache(), { installationId: "i1" });
     await reads.listFiles({ auth: A, repo: REPO, ref: SHA1 });
@@ -144,7 +144,7 @@ describe("GitReadCache (TK-114f, A1)", () => {
     expect(fake.calls).toMatchObject({ listFiles: 1, readFile: 0 });
   });
 
-  it("blob inchangé entre deux commits : un seul readFile", async () => {
+  it("blob unchanged between two commits: a single readFile", async () => {
     const repos: Repos = {
       "A/acme/spec": { [SHA1]: { "a.yaml": "un" }, [SHA2]: { "a.yaml": "un", "c.yaml": "neuf" } },
     };
@@ -157,7 +157,7 @@ describe("GitReadCache (TK-114f, A1)", () => {
     expect(fake.calls.readFile).toBe(1);
   });
 
-  it("ref de branche : jamais servi par le cache, mais l'arbre rendu est rangé sous son SHA", async () => {
+  it("branch ref: never served by the cache, but the returned tree is stored under its SHA", async () => {
     const fake = fakeProvider(SPEC);
     const reads = cachedGitReads(fake.provider, new GitReadCache(), { installationId: "i1" });
     await read(reads, "a.yaml", "main");
@@ -169,7 +169,7 @@ describe("GitReadCache (TK-114f, A1)", () => {
     expect(fake.calls.listFiles).toBe(2);
   });
 
-  it("une erreur autre que 404 n'est pas gardée", async () => {
+  it("an error other than 404 is not kept", async () => {
     const fake = fakeProvider(SPEC);
     const reads = cachedGitReads(fake.provider, new GitReadCache(), { installationId: "i1" });
     fake.fail(new GitProviderUnavailableError({ operation: "readFile" }));
@@ -179,7 +179,7 @@ describe("GitReadCache (TK-114f, A1)", () => {
     expect(fake.calls.readFile).toBe(2);
   });
 
-  it("une entrée expirée (TTL, horloge injectée) est relue", async () => {
+  it("an expired entry (TTL, injected clock) is read again", async () => {
     const time = clock();
     const fake = fakeProvider(SPEC);
     const cache = new GitReadCache({ ttlMs: 1000, now: time.now });
@@ -193,7 +193,7 @@ describe("GitReadCache (TK-114f, A1)", () => {
     expect(fake.calls.readFile).toBe(2);
   });
 
-  it("évince la plus ancienne entrée au-delà du nombre d'entrées", async () => {
+  it("evicts the oldest entry beyond the number of entries", async () => {
     const fake = fakeProvider(SPEC);
     const cache = new GitReadCache({ maxEntries: 2 });
     const reads = cachedGitReads(fake.provider, cache, { installationId: "i1" });
@@ -205,7 +205,7 @@ describe("GitReadCache (TK-114f, A1)", () => {
     expect(fake.calls.readFile).toBe(3);
   });
 
-  it("évince au-delà du budget d'octets (2 octets par caractère) et ne garde pas un contenu trop gros", async () => {
+  it("evicts beyond the byte budget (2 bytes per character) and does not keep a content that is too big", async () => {
     const big = "x".repeat(1024 * 1024 + 1);
     const repos: Repos = { "A/acme/spec": { [SHA1]: { "a.yaml": "un", "big.md": big } } };
     const fake = fakeProvider(repos);
@@ -220,7 +220,7 @@ describe("GitReadCache (TK-114f, A1)", () => {
     expect(fake.calls.readFile).toBe(4);
   });
 
-  it("garde au plus maxListings arbres", async () => {
+  it("keeps at most maxListings trees", async () => {
     const repos: Repos = { "A/acme/spec": { [SHA1]: { "a.yaml": "un" }, [SHA2]: {} } };
     const fake = fakeProvider(repos);
     const reads = cachedGitReads(fake.provider, new GitReadCache({ maxListings: 1 }), {
@@ -232,7 +232,7 @@ describe("GitReadCache (TK-114f, A1)", () => {
     expect(fake.calls.listFiles).toBe(3);
   });
 
-  it("lectures simultanées identiques : un seul appel", async () => {
+  it("identical simultaneous reads: a single call", async () => {
     const fake = fakeProvider(SPEC);
     const reads = cachedGitReads(fake.provider, new GitReadCache(), { installationId: "i1" });
     const release = fake.hold();
@@ -242,7 +242,7 @@ describe("GitReadCache (TK-114f, A1)", () => {
     expect(fake.calls.readFile).toBe(1);
   });
 
-  it("quota épuisé : plus aucun appel jusqu'à l'échéance, délai restant rendu, puis reprise", async () => {
+  it("quota exhausted: no more calls until the deadline, remaining delay returned, then resumption", async () => {
     const time = clock();
     const fake = fakeProvider(SPEC);
     const cache = new GitReadCache({ now: time.now });
@@ -265,7 +265,7 @@ describe("GitReadCache (TK-114f, A1)", () => {
     expect(fake.calls.readFile).toBe(3);
   });
 
-  it("frein : 60 s sans délai annoncé, 1 h au plus", async () => {
+  it("brake: 60 s without an announced delay, 1 h at most", async () => {
     const time = clock();
     const fake = fakeProvider(SPEC);
     const cache = new GitReadCache({ now: time.now });
@@ -281,7 +281,7 @@ describe("GitReadCache (TK-114f, A1)", () => {
     expect((capped as GitRateLimitedError).retryAfterMs).toBe(3_600_000);
   });
 
-  it("une entrée gardée reste servie pendant le frein", async () => {
+  it("a kept entry is still served during the brake", async () => {
     const fake = fakeProvider(SPEC);
     const reads = cachedGitReads(fake.provider, new GitReadCache(), { installationId: "i1" });
     await read(reads, "a.yaml");
@@ -290,7 +290,7 @@ describe("GitReadCache (TK-114f, A1)", () => {
     expect((await read(reads, "a.yaml")).content).toBe("un");
   });
 
-  it("les autres méthodes (écritures) sont déléguées telles quelles, sans frein", async () => {
+  it("the other methods (writes) are delegated as is, without a brake", async () => {
     const fake = fakeProvider(SPEC);
     const reads = cachedGitReads(fake.provider, new GitReadCache(), { installationId: "i1" });
     fake.fail(new GitRateLimitedError({ operation: "readFile", retryAfterMs: 60_000 }));
@@ -310,7 +310,7 @@ describe("GitReadCache, isolation (TK-114f, A2)", () => {
     "A/perso/spec": { [SHA1]: { "a.yaml": "autre propriétaire" } },
   };
 
-  it("installation B, même dépôt, SHA et chemin : appel réseau et contenu de B", async () => {
+  it("installation B, same repository, SHA and path: network call and B's content", async () => {
     const fake = fakeProvider(repos);
     const cache = new GitReadCache();
     const forA = cachedGitReads(fake.provider, cache, { installationId: "iA" });
@@ -320,7 +320,7 @@ describe("GitReadCache, isolation (TK-114f, A2)", () => {
     expect(fake.calls.readFile).toBe(2);
   });
 
-  it("même installation, autre dépôt ou autre propriétaire : pas de partage", async () => {
+  it("same installation, another repository or another owner: no sharing", async () => {
     const fake = fakeProvider(repos);
     const reads = cachedGitReads(fake.provider, new GitReadCache(), { installationId: "iA" });
     const other: RepoRef = { owner: ORG, name: "autre" };

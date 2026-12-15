@@ -6,9 +6,9 @@ import type { Actor } from "./deps.ts";
 import { isRole } from "./roles.ts";
 
 /**
- * Identité d'une requête : la session Better Auth (cookie), puis l'organisation active et le rôle qu'on y tient. Une
- * session sans organisation active prend la première de la personne ; une organisation dont elle n'est plus membre
- * ne compte pas (rôle relu en base à chaque requête, jamais pris dans la session).
+ * Identity of a request: the Better Auth session (cookie), then the active organization and the role held there. A
+ * session without an active organization takes the person's first one; an organization she is no longer a member of
+ * does not count (role read again from the database on each request, never taken from the session).
  */
 export function sessionActorOf(auth: Auth, db: Database) {
   return async (request: Request): Promise<Actor | undefined> => {
@@ -26,7 +26,7 @@ export function sessionActorOf(auth: Auth, db: Database) {
     const role: Role | null = active && isRole(active.role) ? active.role : null;
     return {
       id: session.user.id,
-      // Connexion par lien : pas de nom saisi, on montre le début de l'adresse.
+      // Sign-in by link: no name entered, show the start of the address.
       name: session.user.name.trim() || (session.user.email.split("@")[0] ?? session.user.email),
       email: session.user.email,
       image: session.user.image ?? null,

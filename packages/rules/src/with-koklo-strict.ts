@@ -2,9 +2,9 @@ import type { Catalog } from "./catalog-types.ts";
 import { frozenCopy } from "./freeze.ts";
 import { KOKLO_STRICT_PROFILE_ID, kokloStrictProfile } from "./koklo-strict.ts";
 
-/** Catalogue koklo = `catalog` + profil `koklo-strict` + règles `strict.*` + ids verrouillés
- *  ajoutés à `protectedRuleIds`. Une règle `strict.*` préexistante est remplacée par la
- *  définition koklo-strict (jamais gardée plus faible). Pure (entrée intacte, sortie gelée) et idempotente. */
+/** Koklo catalog = `catalog` + `koklo-strict` profile + `strict.*` rules + locked ids
+ *  added to `protectedRuleIds`. A pre-existing `strict.*` rule is replaced by the
+ *  koklo-strict definition (never kept weaker). Pure (input intact, output frozen) and idempotent. */
 export const withKokloStrict = (catalog: Catalog): Catalog => {
   const strictIds = new Set(kokloStrictProfile.rules.map((rule) => rule.id));
   const kept = catalog.rules.filter((rule) => !strictIds.has(rule.id));

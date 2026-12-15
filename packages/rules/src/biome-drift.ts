@@ -2,12 +2,12 @@ import { compareText } from "./compare.ts";
 import { kokloStrictProfile } from "./koklo-strict.ts";
 
 export interface BiomeDrift {
-  /** Règle `strict.*` concernée. */
+  /** The `strict.*` rule concerned. */
   readonly ruleId: string;
   /** Réglage Biome comparé (`maxLines`, `maxAllowedComplexity`, `noExplicitAny`). */
   readonly setting: "maxLines" | "maxAllowedComplexity" | "noExplicitAny";
   readonly expected: number | string;
-  /** Absent si le réglage manque dans la configuration. */
+  /** Absent if the setting is missing from the configuration. */
   readonly actual?: number | string;
 }
 
@@ -16,7 +16,7 @@ type Setting = BiomeDrift["setting"];
 interface Limit {
   readonly ruleId: string;
   readonly setting: Setting;
-  /** Groupe puis nom de la règle Biome, puis chemin de l'option dans sa configuration. */
+  /** Group then name of the Biome rule, then path of the option in its configuration. */
   readonly group: string;
   readonly rule: string;
   readonly option: string | undefined;
@@ -58,7 +58,7 @@ const child = (value: unknown, key: string): unknown =>
 const scalar = (value: unknown): number | string | undefined =>
   typeof value === "number" || typeof value === "string" ? value : undefined;
 
-/** Valeur lue : `options.<option>` pour une limite, sinon le niveau (texte ou `{ level }`). */
+/** Value read: `options.<option>` for a limit, otherwise the level (text or `{ level }`). */
 const actualOf = (config: unknown, limit: Limit): number | string | undefined => {
   const entry = child(child(child(child(config, "linter"), "rules"), limit.group), limit.rule);
   return limit.option === undefined
@@ -79,8 +79,8 @@ const driftOf = (config: unknown, limit: Limit): BiomeDrift | undefined => {
   return actual === undefined ? base : { ...base, actual };
 };
 
-/** Compare les limites du profil (50, 15, "error") à une configuration Biome déjà lue (`unknown`,
- *  jamais de fichier ici). Tableau vide = aucune dérive ; ne lève jamais, n'altère pas l'entrée. */
+/** Compares the profile's limits (50, 15, "error") with an already read Biome configuration (`unknown`,
+ *  never a file here). Empty array = no drift; never throws, does not alter the input. */
 export const checkBiomeLimits = (biomeConfig: unknown): readonly BiomeDrift[] =>
   LIMITS.map((limit) => driftOf(biomeConfig, limit))
     .filter((drift): drift is BiomeDrift => drift !== undefined)

@@ -100,21 +100,21 @@ const cases: Case[] = [
 ];
 
 describe.each(cases)("CA1 $name", ({ schema, valid }) => {
-  it("accepte l'exemple valide", () => {
+  it("accepts the valid example", () => {
     expect(schema.safeParse(valid).success).toBe(true);
   });
 
-  it("refuse une clé inconnue à la racine", () => {
+  it("refuses an unknown key at the root", () => {
     const result = schema.safeParse({ ...valid, inconnue: 1 });
     expect(result.success).toBe(false);
     expect(result.error?.issues[0]?.message).toContain("inconnue");
   });
 
-  it("refuse chaque champ requis manquant avec son chemin", () => {
+  it("refuses each missing required field with its path", () => {
     for (const key of Object.keys(valid)) {
       const { [key]: _removed, ...rest } = valid;
       const result = schema.safeParse(rest);
-      // Un champ optionnel ou à défaut peut manquer ; sinon l'erreur localise la clé.
+      // An optional or defaulted field may be missing; otherwise the error locates the key.
       if (!result.success) {
         expect(result.error?.issues.some((i) => i.path[0] === key)).toBe(true);
       }
@@ -122,7 +122,7 @@ describe.each(cases)("CA1 $name", ({ schema, valid }) => {
   });
 });
 
-describe("CA1 champs requis (liste exacte)", () => {
+describe("CA1 required fields (exact list)", () => {
   const required = (schema: Case["schema"], valid: Record<string, unknown>) =>
     Object.keys(valid)
       .filter((key) => {
@@ -131,7 +131,7 @@ describe("CA1 champs requis (liste exacte)", () => {
       })
       .sort();
 
-  it("Feature : id, titre, statut, priorite, description, criteres", () => {
+  it("Feature: id, titre, statut, priorite, description, criteres", () => {
     expect(required(FeatureSchema, feature)).toEqual([
       "criteres",
       "description",
@@ -141,75 +141,75 @@ describe("CA1 champs requis (liste exacte)", () => {
       "titre",
     ]);
   });
-  it("ProjectManifest : projet, organisation, spec_version", () => {
+  it("ProjectManifest: projet, organisation, spec_version", () => {
     const req = required(ProjectManifestSchema, project);
     for (const key of ["organisation", "projet", "spec_version"]) expect(req).toContain(key);
   });
-  it("Endpoint : id, methode, chemin", () => {
+  it("Endpoint: id, methode, chemin", () => {
     const req = required(EndpointSchema, endpoint);
     for (const key of ["chemin", "id", "methode"]) expect(req).toContain(key);
   });
 });
 
-describe("CA1 identifiants et énumérations", () => {
-  it.each(["F-1", "f-001", "F-001-x", "001", ""])("Feature refuse l'id %j", (id) => {
+describe("CA1 identifiers and enumerations", () => {
+  it.each(["F-1", "f-001", "F-001-x", "001", ""])("Feature refuses the id %j", (id) => {
     const result = FeatureSchema.safeParse({ ...feature, id });
     expect(result.success).toBe(false);
     expect(result.error?.issues[0]?.path).toEqual(["id"]);
   });
 
-  it("Feature accepte F-1234 (3 chiffres ou plus)", () => {
+  it("Feature accepts F-1234 (3 digits or more)", () => {
     expect(FeatureSchema.safeParse({ ...feature, id: "F-1234" }).success).toBe(true);
   });
 
   it.each(["brouillon", "specifiee", "implementee", "adoptee"])(
-    "Feature accepte le statut %s",
+    "Feature accepts the status %s",
     (statut) => {
       expect(FeatureSchema.safeParse({ ...feature, statut }).success).toBe(true);
     },
   );
 
-  it("Feature refuse un statut hors énumération, avec le chemin", () => {
+  it("Feature refuses a status outside the enumeration, with the path", () => {
     const result = FeatureSchema.safeParse({ ...feature, statut: "terminee" });
     expect(result.success).toBe(false);
     expect(result.error?.issues[0]?.path).toEqual(["statut"]);
   });
 
-  it("Feature refuse une priorité hors énumération", () => {
+  it("Feature refuses a priority outside the enumeration", () => {
     expect(FeatureSchema.safeParse({ ...feature, priorite: "urgent" }).success).toBe(false);
   });
 
-  it("Feature refuse un lien mal formé dans tables, endpoints et ecrans", () => {
+  it("Feature refuses a malformed link in tables, endpoints and ecrans", () => {
     expect(FeatureSchema.safeParse({ ...feature, tables: ["user"] }).success).toBe(false);
     expect(FeatureSchema.safeParse({ ...feature, endpoints: ["T-user"] }).success).toBe(false);
     expect(FeatureSchema.safeParse({ ...feature, ecrans: ["register"] }).success).toBe(false);
   });
 
-  it("Feature : les listes de liens valent [] par défaut", () => {
+  it("Feature: the link lists default to []", () => {
     const { tables, endpoints, ecrans, roles, regles, nfr, ...minimal } = feature;
     const result = FeatureSchema.safeParse(minimal);
     expect(result.success).toBe(true);
     expect(result.success && result.data.tables).toEqual([]);
   });
 
-  it("Critère : id AC-n obligatoire", () => {
+  it("Criterion: id AC-n required", () => {
     const criteres = [{ ...feature.criteres[0], id: "AC-x" }];
     expect(FeatureSchema.safeParse({ ...feature, criteres }).success).toBe(false);
   });
 
-  it("Critère : type d'étape hors étant_donne/quand/alors/et refusé", () => {
+  it("Criterion: step type outside étant_donne/quand/alors/et refused", () => {
     const criteres = [{ ...feature.criteres[0], etapes: [{ type: "puis", texte: "x" }] }];
     expect(FeatureSchema.safeParse({ ...feature, criteres }).success).toBe(false);
   });
 
-  it('ProjectManifest refuse spec_version 3 et la chaîne "1"', () => {
+  it('ProjectManifest refuses spec_version 3 and the string "1"', () => {
     const v3 = ProjectManifestSchema.safeParse({ ...project, spec_version: 3 });
     expect(v3.success).toBe(false);
     expect(v3.error?.issues[0]?.path).toEqual(["spec_version"]);
     expect(ProjectManifestSchema.safeParse({ ...project, spec_version: "1" }).success).toBe(false);
   });
 
-  it("ProjectManifest : extends et repos valent [] par défaut", () => {
+  it("ProjectManifest: extends and repos default to []", () => {
     const result = ProjectManifestSchema.safeParse({
       projet: "p",
       organisation: "o",
@@ -218,21 +218,21 @@ describe("CA1 identifiants et énumérations", () => {
     expect(result.success).toBe(true);
   });
 
-  it("Table : id T-slug, type de champ énuméré", () => {
+  it("Table: id T-slug, enumerated field type", () => {
     expect(TableSchema.safeParse({ ...table, id: "user" }).success).toBe(false);
     expect(TableSchema.safeParse({ ...table, id: "T-User" }).success).toBe(false);
     const champs = [{ nom: "x", type: "varchar", nullable: false, unique: false }];
     expect(TableSchema.safeParse({ ...table, champs }).success).toBe(false);
   });
 
-  it("Table : refuse une clé inconnue dans un champ, avec son chemin", () => {
+  it("Table: refuses an unknown key in a field, with its path", () => {
     const champs = [{ ...table.champs[0], defaut: 1 }];
     const result = TableSchema.safeParse({ ...table, champs });
     expect(result.success).toBe(false);
     expect(result.error?.issues[0]?.path).toEqual(["champs", 0]);
   });
 
-  it("Relation : from et to au format T-x.champ, cardinalité énumérée", () => {
+  it("Relation: from and to in the T-x.champ format, enumerated cardinality", () => {
     expect(RelationSchema.safeParse({ ...relation, from: "T-session" }).success).toBe(false);
     expect(RelationSchema.safeParse({ ...relation, cardinalite: "plusieurs" }).success).toBe(false);
     for (const cardinalite of ["1-1", "1-n", "n-1", "n-n"]) {
@@ -240,7 +240,7 @@ describe("CA1 identifiants et énumérations", () => {
     }
   });
 
-  it("Endpoint : méthode HTTP énumérée, chemin commençant par /", () => {
+  it("Endpoint: enumerated HTTP method, path starting with /", () => {
     expect(EndpointSchema.safeParse({ ...endpoint, methode: "FETCH" }).success).toBe(false);
     expect(EndpointSchema.safeParse({ ...endpoint, chemin: "auth/register" }).success).toBe(false);
     for (const methode of ["GET", "POST", "PUT", "PATCH", "DELETE"]) {
@@ -252,7 +252,7 @@ describe("CA1 identifiants et énumérations", () => {
     expect(EndpointSchema.safeParse({ ...endpoint, id: "auth-register" }).success).toBe(false);
   });
 
-  it("Screen : id S-slug ; le nœud accepte les clés inconnues, pas l'écran ni l'annotation", () => {
+  it("Screen: id S-slug; the node accepts unknown keys, not the screen or the annotation", () => {
     expect(ScreenSchema.safeParse({ ...screen, id: "register" }).success).toBe(false);
     const enfants = [{ composant: "C-input", interactions: [{ sur: "clic" }], props: { a: 1 } }];
     expect(
@@ -263,18 +263,18 @@ describe("CA1 identifiants et énumérations", () => {
     expect(bad.success).toBe(false);
   });
 
-  it("Screen : accepte l'exemple S-register de l'annexe A (arbre sans id racine)", () => {
+  it("Screen: accepts the S-register example of appendix A (tree without a root id)", () => {
     expect(ScreenSchema.safeParse(screen).success).toBe(true);
   });
 
-  it("Screen : la donnée d'une annotation est une chaîne libre (R4_MALFORMED_DATA_REF est une règle, pas un schéma)", () => {
+  it("Screen: the data of an annotation is a free string (R4_MALFORMED_DATA_REF is a rule, not a schema)", () => {
     const annotations = [{ feature: "F-001", donnee: "user.email" }];
     expect(
       ScreenSchema.safeParse({ ...screen, arbre: { composant: "C-page", annotations } }).success,
     ).toBe(true);
   });
 
-  it("TestScenario : type énuméré, critères AC-n", () => {
+  it("TestScenario: enumerated type, AC-n criteria", () => {
     expect(TestScenarioSchema.safeParse({ ...scenario, type: "unitaire" }).success).toBe(false);
     expect(TestScenarioSchema.safeParse({ ...scenario, criteres: ["1"] }).success).toBe(false);
     for (const type of ["e2e", "contrat", "visuel"]) {

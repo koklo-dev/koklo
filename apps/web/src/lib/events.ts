@@ -5,9 +5,9 @@ import { orpc } from "./api.ts";
 import { connection } from "./connection.ts";
 
 /**
- * Un seul flux SSE par onglet pour le projet ouvert. Chaque événement met à jour le cache de TanStack Query : toutes
- * les fenêtres qui affichent ces données se rafraîchissent ensemble. `EventSource` se reconnecte seul et renvoie
- * `Last-Event-ID` : le serveur rejoue ce qui a été manqué.
+ * A single SSE stream per tab for the open project. Each event updates the TanStack Query cache: all
+ * the windows that show this data refresh together. `EventSource` reconnects by itself and sends
+ * `Last-Event-ID`: the server replays what was missed.
  *
  * KO-028: a dropped stream makes the connection check the API; a stream the browser gave up on (the server
  * answered with an error page while it was down) is opened again once the connection is back, and everything shown
@@ -61,7 +61,7 @@ export function useProjectEvents(
           queryKey: orpc.conflicts.list.queryKey({ input: { projectId } }),
         });
       }
-      // Les badges « Pas encore sur GitHub » changent quand un commit part : on relit les listes ouvertes.
+      // The "Not on GitHub yet" badges change when a commit goes out: reload the open lists.
       if (event.pending === 0)
         void queryClient.invalidateQueries({ queryKey: orpc.functional.listEntities.key() });
     });

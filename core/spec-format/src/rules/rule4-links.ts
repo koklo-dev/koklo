@@ -25,7 +25,7 @@ function checkList(
 
 export type Collect = (path: string, entityId: string) => Emit;
 
-/** Liens de listes (`tables`, `endpoints`, ...) : un contrôle par couple (liste, règle). */
+/** List links (`tables`, `endpoints`, ...): one check per (list, rule) pair. */
 export function checkLinks(
   checks: readonly {
     items: readonly string[] | undefined;

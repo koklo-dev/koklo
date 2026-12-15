@@ -3,7 +3,7 @@ import { type Criterion, type Feature, FeatureSchema } from "../entities/index.t
 import { CRITERIA_TITLE, DESCRIPTION_TITLE, STEP_LABEL_BY_TYPE } from "../markdown-vocabulary.ts";
 import { toPointer } from "../parse/zod-issues.ts";
 
-/** Erreur typée : `path` est le pointeur JSON de la valeur refusée. */
+/** Typed error: `path` is the JSON pointer of the refused value. */
 export class EmitFeatureError extends Error {
   readonly path: string;
 
@@ -16,14 +16,14 @@ export class EmitFeatureError extends Error {
 
 const LINK_KEYS = ["tables", "endpoints", "ecrans", "roles", "regles", "nfr"] as const;
 
-/** Une seule ligne, sans caractère de contrôle de saut : sinon le texte sortirait de sa ligne. */
+/** A single line, without a line-break control character: otherwise the text would leave its line. */
 function assertSingleLine(value: string, path: string): void {
   if (value.includes("\r") || value.includes("\n") || value.includes("\0")) {
     throw new EmitFeatureError("saut de ligne ou caractère NUL interdit", path);
   }
 }
 
-/** Ligne de Markdown relue à l'identique : ni espace de bord (le parseur les retire). */
+/** Markdown line read back identically: no edge space (the parser strips them). */
 function assertTrimmedLine(value: string, path: string): void {
   assertSingleLine(value, path);
   if (value !== value.trim()) {
@@ -59,10 +59,10 @@ function assertCriteria(criteres: readonly Criterion[]): void {
   }
 }
 
-/** Scalaire YAML sûr (citations ajoutées si nécessaire), sur une ligne, sans ancre ni étiquette. */
+/** Safe YAML scalar (quotes added if needed), on one line, without an anchor or a tag. */
 function yamlScalar(value: string): string {
   const text = stringify(value, { lineWidth: 0 }).trimEnd();
-  // Bloc littéral (`|-`) pour un marqueur de document tel que `---` : on cite en JSON (YAML valide).
+  // Literal block (`|-`) for a document marker such as `---`: quote it as JSON (valid YAML).
   return text.includes("\n") ? JSON.stringify(value) : text;
 }
 
@@ -75,10 +75,10 @@ function criterionLines(criterion: Criterion): string[] {
 }
 
 /**
- * Feature -> Markdown canonique (annexe A §4.2) : front matter à ordre de clés FIXE, listes de
- * liens en style flux, `## Description`, puis les critères `### AC-n — titre` et leurs étapes.
- * Fonction pure ; ne lève que `EmitFeatureError`. L'ordre des listes et des critères est conservé.
- * `parseFeatureMarkdown(emit(f))` rend `f`, et l'émission est idempotente.
+ * Feature -> canonical Markdown (appendix A §4.2): front matter with a FIXED key order, lists of
+ * links in flow style, `## Description`, then the criteria `### AC-n — title` and their steps.
+ * Pure function; only throws `EmitFeatureError`. The order of lists and criteria is kept.
+ * `parseFeatureMarkdown(emit(f))` returns `f`, and emission is idempotent.
  */
 export function emitFeatureMarkdown(feature: Feature): string {
   const checked = FeatureSchema.safeParse(feature);

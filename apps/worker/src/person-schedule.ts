@@ -4,7 +4,7 @@ import { calendarDateIn, nextWallClockTime, type WallClockTime } from "@koklo/ki
 import type { SendOptions } from "pg-boss";
 
 /**
- * Jobs that target a person at a time of her day ("résumé du matin" at 8:00, KO-023): planned in her time zone, run
+ * Jobs that target a person at a time of her day (the morning summary at 8:00, KO-023): planned in her time zone, run
  * by pg-boss at the matching instant. Each run plans the next one with `schedulePersonJob` again, so the next run
  * reads the person's time zone anew (she moved, she changed it in Settings) and follows daylight saving time: 8:00 in
  * Paris is 7:00 UTC in winter and 6:00 UTC in summer. pg-boss's cron is not used: it runs one schedule for everyone.

@@ -37,8 +37,8 @@ const NEVER: readonly [string, () => Error][] = [
   ["erreur non typée", () => new Error("boom")],
 ];
 
-describe("TK-95 B · bascule de secours sur erreur du principal", () => {
-  it.each(TRIGGERS)("%s : un seul nouvel essai chez le secours", async (_n, make, reason) => {
+describe("TK-95 B · fallback to the backup on an error of the primary", () => {
+  it.each(TRIGGERS)("%s: a single new attempt at the backup", async (_n, make, reason) => {
     const anthropic = throwing(make() as LlmProviderError);
     const openai = FakeLlm.replying("secours");
     const { router, events } = bench({ providers: { anthropic, openai } });
@@ -59,7 +59,7 @@ describe("TK-95 B · bascule de secours sur erreur du principal", () => {
     ]);
   });
 
-  it.each(NEVER)("jamais de bascule sur %s : l'erreur d'origine est rendue", async (_n, make) => {
+  it.each(NEVER)("never a fallback on %s: the original error is returned", async (_n, make) => {
     const failure = make();
     const openai = FakeLlm.replying("secours");
     const { router, events } = bench({ providers: { anthropic: throwing(failure), openai } });
@@ -69,8 +69,8 @@ describe("TK-95 B · bascule de secours sur erreur du principal", () => {
   });
 });
 
-describe("TK-95 B · limites de la bascule", () => {
-  it("secours désactivé : l'erreur d'origine, aucun appel au secours", async () => {
+describe("TK-95 B · limits of the fallback", () => {
+  it("backup disabled: the original error, no call to the backup", async () => {
     const failure = new LlmAuthError(op);
     const openai = FakeLlm.replying("x");
     const { router } = bench({
@@ -81,7 +81,7 @@ describe("TK-95 B · limites de la bascule", () => {
     expect(openai.calls).toHaveLength(0);
   });
 
-  it("aucun secours désigné : l'erreur d'origine", async () => {
+  it("no designated backup: the original error", async () => {
     const failure = new LlmTimeoutError(op);
     const { router } = bench({
       providers: { anthropic: throwing(failure) },
@@ -90,7 +90,7 @@ describe("TK-95 B · limites de la bascule", () => {
     expect(await rejection(router.complete(REQUEST()))).toBe(failure);
   });
 
-  it("erreur du secours : l'erreur du secours, un seul essai, pas de boucle", async () => {
+  it("error of the backup: the backup's error, a single attempt, no loop", async () => {
     const anthropic = throwing(new LlmAuthError(op));
     const second = new LlmRateLimitedError({
       operation: "complete",
@@ -106,7 +106,7 @@ describe("TK-95 B · limites de la bascule", () => {
     expect(mistral.calls).toHaveLength(0);
   });
 
-  it("pas de secours sans modèle qualifié pour l'usage", async () => {
+  it("no backup without a model qualified for the use", async () => {
     const failure = new LlmAuthError(op);
     const openai = FakeLlm.replying("x");
     const { router } = bench({
@@ -125,7 +125,7 @@ describe("TK-95 B · limites de la bascule", () => {
     expect(openai.calls).toHaveLength(0);
   });
 
-  it("le secours est le fournisseur du principal : aucun nouvel essai", async () => {
+  it("the backup is the primary's provider: no new attempt", async () => {
     const failure = new LlmAuthError(op);
     const anthropic = throwing(failure);
     const { router } = bench({ providers: { anthropic }, routing: { fallback: "anthropic" } });
@@ -133,7 +133,7 @@ describe("TK-95 B · limites de la bascule", () => {
     expect(anthropic.calls).toHaveLength(1);
   });
 
-  it("clé du secours indisponible : l'erreur d'origine", async () => {
+  it("backup key unavailable: the original error", async () => {
     const failure = new LlmAuthError(op);
     const { router } = bench({
       providers: { anthropic: throwing(failure) },
@@ -143,7 +143,7 @@ describe("TK-95 B · limites de la bascule", () => {
     expect(await rejection(router.complete(REQUEST()))).toBe(failure);
   });
 
-  it("appel annulé pendant l'échec : pas de bascule", async () => {
+  it("call cancelled during the failure: no fallback", async () => {
     const failure = new LlmTimeoutError(op);
     const { provider: openai, requests } = spy();
     const controller = new AbortController();
@@ -153,7 +153,7 @@ describe("TK-95 B · limites de la bascule", () => {
     expect(requests).toHaveLength(0);
   });
 
-  it("le journal llm.fallback ne porte ni contenu, ni clé, ni modèle", async () => {
+  it("the llm.fallback log carries neither content, nor key, nor model", async () => {
     const { router, events } = bench({
       providers: { anthropic: throwing(new LlmAuthError(op)) },
     });
@@ -171,7 +171,7 @@ describe("TK-95 B · limites de la bascule", () => {
     ]);
   });
 
-  it("une panne du journal n'empêche pas la bascule", async () => {
+  it("a failing log does not prevent the fallback", async () => {
     const { router, events } = bench({
       providers: { anthropic: throwing(new LlmAuthError(op)) },
     });

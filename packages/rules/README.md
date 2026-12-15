@@ -1,27 +1,27 @@
 # @koklo/rules
 
-Catalogue des règles d'ingénierie Koklo : schémas zod, analyse (`parseCatalog`) et catalogue
-livré (`loadBuiltInCatalog`). Paquet privé, tag `rules`, **pur** : seule dépendance `zod`, ni
-horloge, ni aléa, ni E/S dans `src`. Lot A de TK-71 : catalogue ; lot B : composition en
-couches, règles verrouillées, dérogations, résolution et explication ; le lot C ajoute
-`koklo-strict` et `validateEvidence`.
+Catalog of the Koklo engineering rules: zod schemas, parsing (`parseCatalog`) and the shipped
+catalog (`loadBuiltInCatalog`). Private package, tag `rules`, **pure**: only dependency `zod`, no
+clock, no randomness, no I/O in `src`. Batch A of TK-71: catalog; batch B: layered
+composition, locked rules, waivers, resolution and explanation; batch C adds
+`koklo-strict` and `validateEvidence`.
 
 ## Usage
 
 ```ts
 import { loadBuiltInCatalog, parseCatalog } from "@koklo/rules";
 
-const result = parseCatalog(jsonText); // ne lève jamais
+const result = parseCatalog(jsonText); // never throws
 if (result.ok) console.log(result.value.rules.length);
 else console.error(result.error.code, result.error.path, result.error.message);
 
-const builtIn = loadBuiltInCatalog(); // 34 règles, 13 profils, 4 règles protégées
+const builtIn = loadBuiltInCatalog(); // 34 rules, 13 profiles, 4 protected rules
 ```
 
-L'entrée est en snake_case (`schema_version`, `catalog_version`, `protected_rule_ids`), la sortie
-en camelCase. Taille maximale : `MAX_CATALOG_BYTES` (1 Mio d'octets UTF-8).
+The input is in snake_case (`schema_version`, `catalog_version`, `protected_rule_ids`), the output
+in camelCase. Maximum size: `MAX_CATALOG_BYTES` (1 MiB of UTF-8 bytes).
 
-## Composition et résolution (lot B)
+## Composition and resolution (batch B)
 
 ```ts
 import { loadBuiltInCatalog, renderExplanation, resolveEffectiveRules } from "@koklo/rules";
@@ -33,56 +33,56 @@ const result = resolveEffectiveRules({
       level: "project",
       author: "jane",
       override: [
-        /* surcharges tracées */
+        /* traced overrides */
       ],
     },
   ],
   role: "developer",
   path: "packages/api/src/a.ts",
-  now: "2026-11-01", // injecté : aucune horloge dans le paquet
+  now: "2026-11-01", // injected: no clock in the package
   profiles: ["node", "typescript"],
 });
 if (result.ok) console.log(renderExplanation(result.value));
-else console.error(result.error.code); // ne lève jamais
+else console.error(result.error.code); // never throws
 ```
 
-- **Couches** : `organization` < `group` < `project`, au plus une par niveau, quel que soit
-  l'ordre du tableau. Le catalogue (niveau `catalog`) n'est jamais une couche : une couche de
-  niveau `catalog` ou inconnu est une erreur `layer.invalid-level`.
-- **Verrou monotone** : une règle protégée (ou listée dans `lock` d'un niveau supérieur, ou
-  ajoutée avec `protected: true`) ne peut plus être affaiblie par un niveau inférieur. Toute
-  surcharge qui l'affaiblit est rejetée en bloc (`Conflict` `locked`), la règle reste
-  strictement identique, trace comprise ; durcir reste permis. Sur une règle verrouillée, une
-  surcharge d'`enforcement` n'est acceptée que si elle garde le même kind, adapter, command et
-  preuve, les mêmes params hors `max`, et un `max` entier, ≥ 0 et au plus égal à l'actuel
-  (`isLockedSafe`) ; échanger l'adapter, changer `level`/`rule`/`scope` ou ajouter une
-  `command` est un conflit `locked`.
-- **Catalogue de base** : il DOIT provenir de `parseCatalog`, `loadBuiltInCatalog` ou
-  `withKokloStrict` ; `resolveEffectiveRules` ne le re-valide pas (cohérence `protectedRuleIds`
-  et `protected` comprise). `withKokloStrict` remplace une règle `strict.*` préexistante par la
-  définition koklo-strict (protégée) ; il est idempotent.
-- **`canPass`** est relatif à la résolution donnée : les règles `instruction` bloquantes ne sont
-  pas jugées (rien à prouver). `packages[].profiles` remplace la sélection racine : un paquet
-  avec `profiles: []` retire `koklo-strict` pour ce chemin, par conception.
-- **Limites connues** : une dérogation `file: "."` ou `**` couvre tout le dépôt et `expires`
-  n'a pas d'horizon maximal ; §17.2 demande « par fichier », à resserrer dans un ticket de suite.
-- **Surcharges et dérogations tracées** : auteur, justification, `expires` (`YYYY-MM-DD`,
-  borne incluse). Expirées, elles sont ignorées et signalées (`expired`). Une dérogation exige
-  `expires` et ne vaut que pour son fichier.
-- **`Resolution`** : JSON-sérialisable, gelée en profondeur, triée par id ; `rules`,
-  `conflicts`, `disabled`, `waivers`. Les entrées ne sont jamais modifiées.
-- **Matcher de chemins maison (D6)** : `*` dans un segment, `**` = 0..n segments, dotfiles
-  inclus, ni `?` ni `[]` ; un motif sans joker couvre le chemin et ses descendants.
-- **Sources de vérité (D5)** : le catalogue de koklo est la source de vérité ; il n'y a pas de
-  synchronisation automatique avec Shipyard (la copie est vérifiée par un test de dérive).
+- **Layers**: `organization` < `group` < `project`, at most one per level, whatever the
+  order of the array. The catalog (level `catalog`) is never a layer: a layer of
+  level `catalog` or unknown is a `layer.invalid-level` error.
+- **Monotonic lock**: a protected rule (or one listed in `lock` of a higher level, or
+  added with `protected: true`) can no longer be weakened by a lower level. Any
+  override that weakens it is rejected as a whole (`Conflict` `locked`), the rule stays
+  strictly identical, trace included; hardening is still allowed. On a locked rule, an
+  `enforcement` override is accepted only if it keeps the same kind, adapter, command and
+  evidence, the same params apart from `max`, and a `max` that is an integer, ≥ 0 and at most the current one
+  (`isLockedSafe`); swapping the adapter, changing `level`/`rule`/`scope` or adding a
+  `command` is a `locked` conflict.
+- **Base catalog**: it MUST come from `parseCatalog`, `loadBuiltInCatalog` or
+  `withKokloStrict`; `resolveEffectiveRules` does not validate it again (consistency of `protectedRuleIds`
+  and `protected` included). `withKokloStrict` replaces a pre-existing `strict.*` rule with the
+  koklo-strict definition (protected); it is idempotent.
+- **`canPass`** is relative to the given resolution: blocking `instruction` rules are
+  not judged (nothing to prove). `packages[].profiles` replaces the root selection: a package
+  with `profiles: []` removes `koklo-strict` for that path, by design.
+- **Known limits**: a `file: "."` or `**` waiver covers the whole repository and `expires`
+  has no maximum horizon; §17.2 asks for "per file", to be tightened in a follow-up ticket.
+- **Traced overrides and waivers**: author, justification, `expires` (`YYYY-MM-DD`,
+  bound included). Once expired, they are ignored and reported (`expired`). A waiver requires
+  `expires` and only applies to its file.
+- **`Resolution`**: JSON-serializable, deeply frozen, sorted by id; `rules`,
+  `conflicts`, `disabled`, `waivers`. The inputs are never modified.
+- **In-house path matcher (D6)**: `*` within a segment, `**` = 0..n segments, dotfiles
+  included, neither `?` nor `[]`; a pattern without a wildcard covers the path and its descendants.
+- **Sources of truth (D5)**: the koklo catalog is the source of truth; there is no
+  automatic synchronization with Shipyard (the copy is checked by a drift test).
 
-## Profil `koklo-strict` et preuves (lot C)
+## `koklo-strict` profile and evidence (batch C)
 
-`kokloStrictProfile` regroupe les 16 règles `strict.*` tirées de la vision §17.1 à 17.3. Le
-profil est de kind `standard` : il est activé explicitement (couche, sélection racine ou
-paquet), **jamais déduit** des autres profils. Les limites chiffrées sont des `params` typés de
-l'enforcement (`{ max: 50 }`), pas du texte : fn-lines 50, complexité cognitive 15, fichier
-source 300, fichier de test 500, paramètres 4, `noExplicitAny`.
+`kokloStrictProfile` groups the 16 `strict.*` rules taken from the vision §17.1 to 17.3. The
+profile is of kind `standard`: it is enabled explicitly (layer, root selection or
+package), **never inferred** from the other profiles. The numeric limits are typed `params` of
+the enforcement (`{ max: 50 }`), not text: fn-lines 50, cognitive complexity 15, source
+file 300, test file 500, parameters 4, `noExplicitAny`.
 
 ```ts
 import {
@@ -92,10 +92,10 @@ import {
   withKokloStrict,
 } from "@koklo/rules";
 
-const catalog = withKokloStrict(loadBuiltInCatalog()); // ajoute profil, règles et verrous
+const catalog = withKokloStrict(loadBuiltInCatalog()); // adds profile, rules and locks
 const resolution = resolveEffectiveRules({
   catalog,
-  layers: [{ level: "project", profiles: ["koklo-strict"] }], // activation explicite
+  layers: [{ level: "project", profiles: ["koklo-strict"] }], // explicit activation
   role: "developer",
   path: "packages/api/src/a.ts",
   now: "2026-11-01",
@@ -105,47 +105,47 @@ const report = validateEvidence(resolution.value, {
 });
 ```
 
-- **Verrous (D3)** : les limites chiffrées, `strict.domain-purity` et
-  `strict.conventional-commits` sont protégées ; un niveau inférieur ne peut ni les désactiver ni
-  les affaiblir (y compris relever un `max`) ; seul le durcissement est permis. Les autres règles
-  `strict.*` se surchargent ou se dérogent avec trace.
-- **`checkBiomeLimits(config)`** compare les `params` des gates Biome à une configuration
-  (`core/config/biome.json`, déjà lue par l'appelant) et renvoie les dérives.
-- **`validateEvidence(resolution, artefact)`** rend PASS, FAIL ou UNVERIFIED par règle `gate`
-  ou `evidence`. Une règle `blocking` sans preuve est UNVERIFIED, jamais PASS ; une preuve
-  incomplète (sans référence) ou un gate non exécuté l'est aussi. Les règles `advisory` ne
-  bloquent pas `canPass`. Rien n'est exécuté ici : les résultats de gates viennent de la CI, et
-  aucune erreur ne reprend le texte d'une preuve.
+- **Locks (D3)**: the numeric limits, `strict.domain-purity` and
+  `strict.conventional-commits` are protected; a lower level can neither disable nor
+  weaken them (including raising a `max`); only hardening is allowed. The other
+  `strict.*` rules can be overridden or waived with a trace.
+- **`checkBiomeLimits(config)`** compares the `params` of the Biome gates with a configuration
+  (`core/config/biome.json`, already read by the caller) and returns the drifts.
+- **`validateEvidence(resolution, artefact)`** returns PASS, FAIL or UNVERIFIED per `gate`
+  or `evidence` rule. A `blocking` rule without evidence is UNVERIFIED, never PASS; so is incomplete
+  evidence (without a reference) or a gate that did not run. `advisory` rules do not
+  block `canPass`. Nothing runs here: gate results come from CI, and
+  no error repeats the text of an evidence.
 
-- **Point ouvert (tech-lead)** : la vision §17.2 autorise une dérogation `waivers.yaml` sur les
-  limites ; ce paquet les traite comme verrouillées (une dérogation sur une règle verrouillée
-  donne un conflit `locked`). Décision tech-lead ou autre ticket.
-- **Adapters** : `check-size` et `check-todo` (gates `strict.file-size-*` et
-  `strict.no-dead-code-or-orphan-todo`) n'existent pas encore dans le dépôt ; tant qu'ils
-  manquent, ces gates restent UNVERIFIED.
-- **Fichiers** : `koklo-strict-rules.ts` (les 16 règles), `koklo-strict.ts` (profil, verrous),
-  `with-koklo-strict.ts`, `biome-drift.ts`, `verdict.ts` (verdict d'une règle),
+- **Open point (tech lead)**: the vision §17.2 allows a `waivers.yaml` waiver on the
+  limits; this package treats them as locked (a waiver on a locked rule
+  gives a `locked` conflict). Tech-lead decision or another ticket.
+- **Adapters**: `check-size` and `check-todo` (gates `strict.file-size-*` and
+  `strict.no-dead-code-or-orphan-todo`) do not exist in the repository yet; while they are
+  missing, these gates stay UNVERIFIED.
+- **Files**: `koklo-strict-rules.ts` (the 16 rules), `koklo-strict.ts` (profile, locks),
+  `with-koklo-strict.ts`, `biome-drift.ts`, `verdict.ts` (verdict of one rule),
   `validate-evidence.ts`, `evidence-types.ts`.
 
-## Codes d'erreur
+## Error codes
 
 `catalog.too-large`, `catalog.invalid-json`, `catalog.invalid-shape`, `catalog.unknown-version`,
 `catalog.duplicate-id`, `catalog.missing-enforcement`, `catalog.unknown-enforcement`,
 `catalog.unknown-profile`, `catalog.unknown-protected-id`, `catalog.protected-mismatch`
-(liste `CATALOG_ERROR_CODES`). Composition : `layer.invalid-shape`, `layer.invalid-level`,
+(list `CATALOG_ERROR_CODES`). Composition: `layer.invalid-shape`, `layer.invalid-level`,
 `layer.duplicate-level`, `layer.collision`, `layer.invalid-pattern`, `waiver.missing-expires`,
 `waiver.invalid-expires`, `resolve.invalid-role`, `resolve.invalid-path`, `resolve.invalid-now`,
-`resolve.unknown-profile` (`RULES_ERROR_CODES`). Preuves : `evidence.invalid-shape`
-(`EVIDENCE_ERROR_CODES`). Détail : `docs/domain-model.md`, sections
-« Rules catalog » et « Rules composition ».
+`resolve.unknown-profile` (`RULES_ERROR_CODES`). Evidence: `evidence.invalid-shape`
+(`EVIDENCE_ERROR_CODES`). Details: `docs/domain-model.md`, sections
+"Rules catalog" and "Rules composition".
 
-## Catalogue livré
+## Shipped catalog
 
-`src/catalog.json` est une copie du catalogue Shipyard 2026.08.3, importée avec
-`with { type: "json" }` ; `tsc` la copie dans `dist/`. Un test de dérive la compare au
-catalogue du vault quand celui-ci est présent.
+`src/catalog.json` is a copy of the Shipyard 2026.08.3 catalog, imported with
+`with { type: "json" }`; `tsc` copies it to `dist/`. A drift test compares it with the
+vault catalog when the vault is present.
 
-## Commandes
+## Commands
 
-`pnpm --filter @koklo/rules test` (couverture : branches 90 %, lignes 80 %), `lint`, `typecheck`,
+`pnpm --filter @koklo/rules test` (coverage: branches 90 %, lines 80 %), `lint`, `typecheck`,
 `build`.

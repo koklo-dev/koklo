@@ -28,8 +28,8 @@ const merge = (provider: ReturnType<typeof providerOn>, expectedHeadSha: string)
     expectedHeadSha,
   });
 
-describe("CA7 mergePullRequest compare la tête avant de fusionner", () => {
-  it("tête différente de expectedHeadSha : stale-sha et aucune écriture", async () => {
+describe("CA7 mergePullRequest compares the head before merging", () => {
+  it("head different from expectedHeadSha: stale-sha and no write", async () => {
     const mock = createMockGitHub({
       [PR]: openPr("aaa111"),
       [MERGE]: { body: { merged: true, sha: "m1" } },
@@ -40,7 +40,7 @@ describe("CA7 mergePullRequest compare la tête avant de fusionner", () => {
     expect(mock.writes()).toEqual([]);
   });
 
-  it("tête identique : PUT merge avec le paramètre natif sha et la méthode demandée", async () => {
+  it("identical head: PUT merge with the native sha parameter and the requested method", async () => {
     const mock = createMockGitHub({
       [PR]: openPr("aaa111"),
       [MERGE]: { body: { merged: true, sha: "m1" } },
@@ -52,7 +52,7 @@ describe("CA7 mergePullRequest compare la tête avant de fusionner", () => {
     expect(writes[0]?.body).toMatchObject({ sha: "aaa111", merge_method: "squash" });
   });
 
-  it("la lecture de la PR précède l'écriture", async () => {
+  it("reading the PR comes before the write", async () => {
     const mock = createMockGitHub({
       [PR]: openPr("aaa111"),
       [MERGE]: { body: { merged: true, sha: "m1" } },
@@ -63,7 +63,7 @@ describe("CA7 mergePullRequest compare la tête avant de fusionner", () => {
     expect(order.indexOf(PR)).toBeLessThan(order.indexOf(MERGE));
   });
 
-  it("409 de GitHub (tête déplacée entre la lecture et la fusion) : stale-sha", async () => {
+  it("409 from GitHub (head moved between the read and the merge): stale-sha", async () => {
     const mock = createMockGitHub({
       [PR]: openPr("aaa111"),
       [MERGE]: {
@@ -76,7 +76,7 @@ describe("CA7 mergePullRequest compare la tête avant de fusionner", () => {
     expect((error as GitConflictError).reason).toBe("stale-sha");
   });
 
-  it("405 de GitHub : not-mergeable", async () => {
+  it("GitHub 405: not-mergeable", async () => {
     const mock = createMockGitHub({
       [PR]: openPr("aaa111"),
       [MERGE]: { status: 405, body: { message: "Pull Request is not mergeable" } },
@@ -86,7 +86,7 @@ describe("CA7 mergePullRequest compare la tête avant de fusionner", () => {
     expect((error as GitConflictError).reason).toBe("not-mergeable");
   });
 
-  it("une écriture de merge en 502 n'est jamais rejouée, même avec des retries configurés", async () => {
+  it("a merge write failing with 502 is never replayed, even with retries configured", async () => {
     const mock = createMockGitHub({ [PR]: openPr("aaa111"), [MERGE]: { status: 502, body: {} } });
     await caught(merge(providerOn(mock, { retries: 3, retryBaseDelayMs: 1 }), "aaa111"));
     expect(mock.count(MERGE)).toBe(1);

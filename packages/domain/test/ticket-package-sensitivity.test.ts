@@ -29,16 +29,16 @@ const FIFTEEN = [
   "infra",
 ];
 
-describe("P1 paquet", () => {
-  it("liste fermée des 15 paquets", () => {
+describe("P1 package", () => {
+  it("closed list of the 15 packages", () => {
     expect([...TICKET_PACKAGES].sort()).toEqual([...FIFTEEN].sort());
   });
 
-  it.each(FIFTEEN)("accepte %s", (pkg) => {
+  it.each(FIFTEEN)("accepts %s", (pkg) => {
     expect(parseTicketPackage(pkg)).toBe(pkg);
   });
 
-  it("distingue inconnu, plusieurs et aucun", () => {
+  it("tells unknown, several and none apart", () => {
     const reason = (value: unknown) => {
       try {
         parseTicketPackage(value);
@@ -54,34 +54,34 @@ describe("P1 paquet", () => {
   });
 });
 
-describe("P2 extraction depuis les étiquettes", () => {
+describe("P2 extraction from the labels", () => {
   it("extrait l'unique pkg:*", () => {
     expect(pkgFromLabels(["pkg:web", "safe"])).toBe("web");
   });
-  it("refuse plusieurs pkg:*", () => {
+  it("refuses several pkg:*", () => {
     expect(() => pkgFromLabels(["pkg:web", "pkg:api"])).toThrow(
       expect.objectContaining({ reason: "multiple" }),
     );
   });
-  it("refuse aucun pkg:*", () => {
+  it("refuses no pkg:*", () => {
     expect(() => pkgFromLabels(["safe"])).toThrow(expect.objectContaining({ reason: "none" }));
   });
-  it("refuse un pkg:* inconnu", () => {
+  it("refuses an unknown pkg:*", () => {
     expect(() => pkgFromLabels(["pkg:mobile"])).toThrow(
       expect.objectContaining({ reason: "unknown" }),
     );
   });
 });
 
-describe("S1 S2 sensibilité", () => {
-  it("liste fermée safe | sensitive", () => {
+describe("S1 S2 sensitivity", () => {
+  it("closed list safe | sensitive", () => {
     expect([...SENSITIVITIES]).toEqual(["safe", "sensitive"]);
     expect(isSensitivity("safe")).toBe(true);
     expect(isSensitivity("sensitive")).toBe(true);
     for (const bad of ["Safe", "", "unsafe", undefined, null])
       expect(isSensitivity(bad)).toBe(false);
   });
-  it("parseSensitivity refuse toute autre valeur", () => {
+  it("parseSensitivity refuses any other value", () => {
     expect(parseSensitivity("safe")).toBe("safe");
     expect(() => parseSensitivity("critical")).toThrow(InvalidSensitivityError);
     expect(() => parseSensitivity(undefined)).toThrow(InvalidSensitivityError);

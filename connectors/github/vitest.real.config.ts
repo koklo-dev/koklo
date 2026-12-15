@@ -1,6 +1,6 @@
 import { defineConfig } from "vitest/config";
 
-/** Config manuelle (`pnpm --filter @koklo/github test:real`) : jamais utilisée par la CI. */
+/** Manual config (`pnpm --filter @koklo/github test:real`): never used by CI. */
 export default defineConfig({
   test: {
     include: ["test/real/**/*.real.ts"],

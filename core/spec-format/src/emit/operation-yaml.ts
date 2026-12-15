@@ -20,7 +20,7 @@ const failure = (value: Operation["erreurs"][number]) => ({
   regle: value.regle,
 });
 
-/** Opération -> YAML canonique (`api/endpoints/<zone.verbe>.yaml`), ordre des champs conservé. */
+/** Operation -> canonical YAML (`api/endpoints/<zone.verbe>.yaml`), order of fields kept. */
 export const emitOperationYaml = (operation: Operation | OperationInput): string =>
   emitYaml(OperationSchema, operation, EmitOperationError, (value) => ({
     id: value.id,

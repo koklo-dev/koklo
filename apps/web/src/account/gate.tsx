@@ -7,7 +7,7 @@ import { CreateOrganization } from "./create-organization.tsx";
 import { SignIn } from "./sign-in.tsx";
 
 /**
- * Qui est là : pas de session → connexion ; pas d'organisation → création ; sinon le bureau. A failed reload of who is
+ * Who is there: no session → sign-in; no organization → creation; otherwise the desktop. A failed reload of who is
  * signed in (the API went away for a moment) keeps the desktop and its windows: the connection banner says it (KO-028).
  */
 export function Gate() {

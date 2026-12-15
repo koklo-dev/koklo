@@ -12,12 +12,12 @@ import {
 } from "./support/webhook-payloads.ts";
 
 /**
- * TK-45a : `normalizeWebhook` (connectors/github/src/webhook-normalize.ts, exportée par index.ts).
+ * TK-45a: `normalizeWebhook` (connectors/github/src/webhook-normalize.ts, exported by index.ts).
  *   normalizeWebhook(event: string, deliveryId: string, payload: unknown): NormalizedWebhook
- * (types de `@koklo/domain`). Lève `InvalidWebhookPayloadError` (code "invalid_payload", champ
- * `reason`: "unsupported_event" | "malformed_payload") pour un événement hors `WEBHOOK_EVENTS`
- * (ping, star...) ou une forme invalide ; le message ne contient jamais de valeur de la charge.
- * Le résultat ne contient AUCUNE donnée personnelle : seulement les champs du contrat.
+ * (types from `@koklo/domain`). Throws `InvalidWebhookPayloadError` (code "invalid_payload", field
+ * `reason`: "unsupported_event" | "malformed_payload") for an event outside `WEBHOOK_EVENTS`
+ * (ping, star...) or an invalid shape; the message never contains a value of the payload.
+ * The result contains NO personal data: only the contract's fields.
  */
 const normalize = (event: string, payload: unknown, deliveryId = DELIVERY_ID) =>
   normalizeWebhook(event, deliveryId, payload);
@@ -31,7 +31,7 @@ const malformed = (event: string, payload: unknown) => {
 };
 
 describe("TK-45a push", () => {
-  it("normalise une charge réelle vers exactement les champs du contrat", () => {
+  it("normalizes a real payload to exactly the contract's fields", () => {
     expect(normalize("push", pushPayload())).toEqual({
       event: "push",
       deliveryId: DELIVERY_ID,
@@ -47,33 +47,33 @@ describe("TK-45a push", () => {
     });
   });
 
-  it("les identifiants numériques deviennent des chaînes ; repository.id, jamais full_name", () => {
+  it("numeric identifiers become strings; repository.id, never full_name", () => {
     const result = normalize("push", pushPayload());
     expect(result).toMatchObject({ repositoryId: "9001", installationId: "4242" });
     expect(JSON.stringify(result)).not.toContain("acme/specs");
   });
 
-  it("branche avec des barres : le nom complet après refs/heads/", () => {
+  it("branch with slashes: the full name after refs/heads/", () => {
     expect(normalize("push", pushPayload({ ref: "refs/heads/feat/tk-45/x" }))).toMatchObject({
       ref: "refs/heads/feat/tk-45/x",
       branch: "feat/tk-45/x",
     });
   });
 
-  it("un tag n'a pas de branche (branch = null), la ref est conservée", () => {
+  it("a tag has no branch (branch = null), the ref is kept", () => {
     expect(normalize("push", pushPayload({ ref: "refs/tags/v1.0.0" }))).toMatchObject({
       ref: "refs/tags/v1.0.0",
       branch: null,
     });
   });
 
-  it("une ref hors refs/heads/ et refs/tags/ n'a pas de branche non plus", () => {
+  it("a ref outside refs/heads/ and refs/tags/ has no branch either", () => {
     expect(normalize("push", pushPayload({ ref: "refs/pull/12/head" }))).toMatchObject({
       branch: null,
     });
   });
 
-  it("created, deleted et forced sont repris tels quels", () => {
+  it("created, deleted and forced are copied as is", () => {
     expect(
       normalize("push", pushPayload({ created: true, deleted: false, forced: false })),
     ).toMatchObject({ created: true, deleted: false, forced: false });
@@ -85,14 +85,14 @@ describe("TK-45a push", () => {
     ).toMatchObject({ created: false, deleted: false, forced: true });
   });
 
-  it("suppression de branche : after = 40 zéros accepté", () => {
+  it("branch deletion: after = 40 zeros accepted", () => {
     const zeros = "0".repeat(40);
     expect(
       normalize("push", pushPayload({ deleted: true, after: zeros, ref: "refs/heads/old" })),
     ).toMatchObject({ deleted: true, after: zeros });
   });
 
-  it("empreintes SHA-256 de 64 caractères acceptées", () => {
+  it("64-character SHA-256 fingerprints accepted", () => {
     const long = "ab".repeat(32);
     expect(normalize("push", pushPayload({ before: long, after: long }))).toMatchObject({
       before: long,
@@ -100,7 +100,7 @@ describe("TK-45a push", () => {
     });
   });
 
-  it("l'identifiant de livraison fourni est repris, pas celui d'un en-tête de la charge", () => {
+  it("the given delivery identifier is used, not one from a header of the payload", () => {
     expect(normalize("push", pushPayload(), "99999999-0000-4000-8000-000000000000")).toMatchObject({
       deliveryId: "99999999-0000-4000-8000-000000000000",
     });
@@ -121,7 +121,7 @@ describe("TK-45a installation", () => {
     },
   );
 
-  it("un compte utilisateur donne kind = user", () => {
+  it("a user account gives kind = user", () => {
     const payload = installationPayload("created");
     const installation = payload.installation as { account: Record<string, unknown> };
     installation.account = { login: "bob", id: 5, type: "User" };
@@ -130,7 +130,7 @@ describe("TK-45a installation", () => {
     });
   });
 
-  it("un type de compte inconnu est refusé", () => {
+  it("an unknown account type is refused", () => {
     const payload = installationPayload("created");
     (payload.installation as { account: Record<string, unknown> }).account = {
       login: "x",
@@ -140,22 +140,22 @@ describe("TK-45a installation", () => {
     expect(malformed("installation", payload)).toBeInstanceOf(InvalidWebhookPayloadError);
   });
 
-  it("une action inconnue est refusée", () => {
+  it("an unknown action is refused", () => {
     expect(malformed("installation", installationPayload("transferred"))).toBeInstanceOf(
       InvalidWebhookPayloadError,
     );
   });
 });
 
-describe("TK-45a autres événements : enveloppe minimale sans corps", () => {
+describe("TK-45a other events: minimal envelope without a body", () => {
   const others = WEBHOOK_EVENTS.filter((e) => e !== "push" && e !== "installation");
 
-  it("couvre les six autres événements stockés", () => {
+  it("covers the six other stored events", () => {
     expect(others).toHaveLength(6);
   });
 
   it.each(others)(
-    "%s : { event, deliveryId, action, installationId, repositoryId } seulement",
+    "%s: { event, deliveryId, action, installationId, repositoryId } only",
     (event) => {
       expect(normalize(event, otherPayload("opened"))).toEqual({
         event,
@@ -167,7 +167,7 @@ describe("TK-45a autres événements : enveloppe minimale sans corps", () => {
     },
   );
 
-  it("action, installation et dépôt absents donnent null", () => {
+  it("missing action, installation and repository give null", () => {
     expect(normalize("check_run", { check_run: { id: 1 } })).toEqual({
       event: "check_run",
       deliveryId: DELIVERY_ID,
@@ -179,7 +179,7 @@ describe("TK-45a autres événements : enveloppe minimale sans corps", () => {
   });
 });
 
-describe("TK-45a événements ignorés : refus typé", () => {
+describe("TK-45a ignored events: typed refusal", () => {
   it.each([
     "ping",
     "star",
@@ -189,7 +189,7 @@ describe("TK-45a événements ignorés : refus typé", () => {
     "",
     "PUSH",
     "push ",
-  ])("événement %j", (event) => {
+  ])("event %j", (event) => {
     const error = malformed(event, pushPayload()) as InvalidWebhookPayloadError;
     expect(error).toBeInstanceOf(InvalidWebhookPayloadError);
     expect(error.code).toBe("invalid_payload");
@@ -197,7 +197,7 @@ describe("TK-45a événements ignorés : refus typé", () => {
   });
 });
 
-describe("TK-45a payload mal formé : InvalidWebhookPayloadError", () => {
+describe("TK-45a malformed payload: InvalidWebhookPayloadError", () => {
   const without = (key: string, base = pushPayload()) => {
     const copy = { ...base };
     delete copy[key];
@@ -217,7 +217,7 @@ describe("TK-45a payload mal formé : InvalidWebhookPayloadError", () => {
     ["un nombre", 42],
     ["un tableau", [pushPayload()]],
     ["un booléen", true],
-  ])("charge qui n'est pas un objet (%s), pour chaque événement", (_label, payload) => {
+  ])("payload that is not an object (%s), for each event", (_label, payload) => {
     for (const event of WEBHOOK_EVENTS) {
       expect(malformed(event, payload), event).toBeInstanceOf(InvalidWebhookPayloadError);
     }
@@ -299,12 +299,12 @@ describe("TK-45a payload mal formé : InvalidWebhookPayloadError", () => {
     expect(error.event).toBe("installation");
   });
 
-  it("identifiant de livraison vide : refusé", () => {
+  it("empty delivery identifier: refused", () => {
     expect(typeof InvalidWebhookPayloadError).toBe("function");
     expect(() => normalizeWebhook("push", "", pushPayload())).toThrow(InvalidWebhookPayloadError);
   });
 
-  it("le message d'erreur ne répète aucune valeur de la charge", () => {
+  it("the error message repeats no value of the payload", () => {
     const payload = pushPayload({ ref: 12, secretish: "VALUE-SENTINEL-98765" });
     const error = malformed("push", payload) as Error;
     expect(error).toBeInstanceOf(InvalidWebhookPayloadError);
@@ -321,16 +321,16 @@ describe("TK-45a payload mal formé : InvalidWebhookPayloadError", () => {
   });
 });
 
-describe("TK-45a champs inattendus ignorés, charges énormes, aucune donnée personnelle", () => {
+describe("TK-45a unexpected fields ignored, huge payloads, no personal data", () => {
   const PERSONAL_VALUES = Object.values(PERSONAL);
 
-  it("aucun champ personnel (auteurs, e-mails, expéditeur, avatars) dans push", () => {
+  it("no personal field (authors, emails, sender, avatars) in push", () => {
     const text = JSON.stringify(normalize("push", pushPayload()));
     for (const value of PERSONAL_VALUES) expect(text).not.toContain(value);
     expect(text).not.toMatch(/@|avatar|author|committer|pusher|sender|message|commit/i);
   });
 
-  it("aucun champ personnel dans installation (le compte ne rend que id, login, type)", () => {
+  it("no personal field in installation (the account only gives id, login, type)", () => {
     const result = normalize("installation", installationPayload("suspend"));
     const text = JSON.stringify(result);
     for (const value of PERSONAL_VALUES) expect(text).not.toContain(value);
@@ -342,13 +342,13 @@ describe("TK-45a champs inattendus ignorés, charges énormes, aucune donnée pe
     expect(text).not.toMatch(/suspended_by|sender|permissions|repositories/);
   });
 
-  it("aucun champ personnel dans les autres événements", () => {
+  it("no personal field in the other events", () => {
     const text = JSON.stringify(normalize("pull_request", otherPayload()));
     for (const value of PERSONAL_VALUES) expect(text).not.toContain(value);
     expect(text).not.toContain("SENTINEL");
   });
 
-  it("des champs inconnus à tous les niveaux n'ont aucun effet sur le résultat", () => {
+  it("unknown fields at every level have no effect on the result", () => {
     const baseline = normalize("push", pushPayload());
     const noisy = pushPayload({
       surprise: { deep: [1, 2, 3] },
@@ -358,7 +358,7 @@ describe("TK-45a champs inattendus ignorés, charges énormes, aucune donnée pe
     expect(normalize("push", noisy)).toEqual(baseline);
   });
 
-  it("une charge énorme (20 000 commits, chaînes de 1 Mio) donne un résultat minuscule et vite", () => {
+  it("a huge payload (20,000 commits, 1 MiB strings) gives a tiny result, fast", () => {
     const huge = "x".repeat(1024 * 1024);
     const commits = Array.from({ length: 20_000 }, (_, i) => ({
       id: String(i),
@@ -374,14 +374,14 @@ describe("TK-45a champs inattendus ignorés, charges énormes, aucune donnée pe
     expect(JSON.stringify(result).length).toBeLessThan(1_000);
   });
 
-  it("ne modifie pas la charge reçue", () => {
+  it("does not modify the received payload", () => {
     const payload = pushPayload();
     const snapshot = JSON.stringify(payload);
     normalize("push", payload);
     expect(JSON.stringify(payload)).toBe(snapshot);
   });
 
-  it("une clé __proto__ ou constructor dans la charge ne pollue ni le résultat ni les prototypes", () => {
+  it("a __proto__ or constructor key in the payload pollutes neither the result nor the prototypes", () => {
     const payload = JSON.parse(
       `{"__proto__":{"polluted":true},"constructor":{"prototype":{"polluted":true}},` +
         `"ref":"refs/heads/cadrage","before":"${SHA_BEFORE}","after":"${SHA_AFTER}",` +
@@ -407,7 +407,7 @@ describe("TK-45a champs inattendus ignorés, charges énormes, aucune donnée pe
     );
   });
 
-  it("le résultat est indépendant de la charge (copie de valeurs, pas de référence)", () => {
+  it("the result is independent of the payload (copied values, no reference)", () => {
     const payload = installationPayload("created");
     const result = normalize("installation", payload) as { account: object };
     expect(result.account).not.toBe((payload.installation as { account: object }).account);

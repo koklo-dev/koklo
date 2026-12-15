@@ -1,54 +1,54 @@
 # @koklo/github
 
-Adaptateur GitHub du port `GitProvider` (vision §8, défini dans `@koklo/domain`) et faux en
-mémoire partagé par les tests des autres paquets. Privé au monorepo, aucune dépendance vers
+GitHub adapter of the `GitProvider` port (vision §8, defined in `@koklo/domain`) and in-memory
+fake shared by the tests of the other packages. Private to the monorepo, no dependency on
 `apps/*`.
 
-## Rôle
+## Role
 
-- **Adaptateur** `createOctokitGitProvider(options)` : les 16 opérations du port sur l'API REST
-  de GitHub (GitHub App). Octokit est utilisé comme bibliothèque (`@octokit/core` + plugins
-  `rest-endpoint-methods`, `paginate-rest`, `throttling`, `retry`, et `auth-app` pour le jeton
-  d'installation), jamais le métapaquet `octokit`.
-- **Faux** `InMemoryGitProvider` (import `@koklo/github/testing`) : même contrat, sans réseau.
-- **Suite de conformité** unique, exécutée contre les deux.
+- **Adapter** `createOctokitGitProvider(options)`: the 16 operations of the port on the GitHub REST
+  API (GitHub App). Octokit is used as a library (`@octokit/core` + plugins
+  `rest-endpoint-methods`, `paginate-rest`, `throttling`, `retry`, and `auth-app` for the
+  installation token), never the `octokit` metapackage.
+- **Fake** `InMemoryGitProvider` (import `@koklo/github/testing`): same contract, no network.
+- **One conformance suite**, run against both.
 
-L'adaptateur ne lit jamais `process.env` ni un fichier : tout (App ID, clé PEM, secret client,
-horloge `now`, `fetch`) est injecté par l'appelant.
+The adapter never reads `process.env` or a file: everything (App ID, PEM key, client secret,
+`now` clock, `fetch`) is injected by the caller.
 
 ## Layout
 
 ```text
 src/
-  index.ts                  exports publics : createOctokitGitProvider, OctokitGitProvider, options
-  octokit-git-provider.ts   la classe, une méthode par opération du port
-  client.ts                 client Octokit composé, politique de retry/quota, cache de clients
-  gateway.ts                point de passage unique : client, journal, traduction d'erreurs
-  errors-map.ts             HTTP -> erreurs typées du port (fonction pure)
-  mappers.ts, pagination.ts réponses d'API -> types du port, pagination bornée
+  index.ts                  public exports: createOctokitGitProvider, OctokitGitProvider, options
+  octokit-git-provider.ts   the class, one method per operation of the port
+  client.ts                 composed Octokit client, retry/quota policy, client cache
+  gateway.ts                single passage point: client, log, error translation
+  errors-map.ts             HTTP -> typed errors of the port (pure function)
+  mappers.ts, pagination.ts API responses -> port types, bounded pagination
   options.ts                OctokitGitProviderOptions
-  commit-rules.ts           règles communes adaptateur/faux : plafond de commits, tri, tête périmée
-  ops/                      une famille d'opérations par fichier (repository, git-data,
+  commit-rules.ts           rules shared by adapter and fake: commit cap, sorting, stale head
+  ops/                      one family of operations per file (repository, git-data,
                             pull-request, deployment, authentication) + shared.ts
-  testing/                  InMemoryGitProvider (export ./testing) : fake-authority,
+  testing/                  InMemoryGitProvider (export ./testing): fake-authority,
                             repository-state, pull-views
 test/
-  conformance/suite.ts      la suite commune (corps unique)
-  conformance/fake.test.ts  point d'entrée CI : la suite contre le faux
-  real/github.real.ts       point d'entrée MANUEL : la suite contre GitHub réel
-  support/mock-github.ts    transport HTTP simulé pour les tests de l'adaptateur
-scripts/                    real-env.ts (variables), run-real.ts (garde de test:real)
+  conformance/suite.ts      the shared suite (single body)
+  conformance/fake.test.ts  CI entry point: the suite against the fake
+  real/github.real.ts       MANUAL entry point: the suite against real GitHub
+  support/mock-github.ts    simulated HTTP transport for the adapter tests
+scripts/                    real-env.ts (variables), run-real.ts (guard of test:real)
 ```
 
-## Utiliser le faux dans un autre paquet
+## Using the fake in another package
 
 ```ts
 import { InMemoryGitProvider } from "@koklo/github/testing";
 
 let ids = 0;
 const git = new InMemoryGitProvider({
-  now: () => new Date("2026-10-30T12:00:00Z"), // horloge injectée : expirations de jetons
-  nextId: () => String(++ids), // identifiants déterministes (jetons, SHA, commentaires)
+  now: () => new Date("2026-10-30T12:00:00Z"), // injected clock: token expirations
+  nextId: () => String(++ids), // deterministic identifiers (tokens, SHAs, comments)
 });
 const auth = await git.authenticate({
   installation: { id: "1001", owner: { kind: "organization", login: "acme" } },
@@ -59,137 +59,137 @@ const { ref } = await git.createRepo({
   name: "demo",
   visibility: "private",
 });
-git.seedDeployment(ref, { environment: "staging", sha: "..." }); // aide de test
+git.seedDeployment(ref, { environment: "staging", sha: "..." }); // test helper
 ```
 
-Le faux est à état (graphe de commits avec contenu complet, branches, tags, PR, checks,
-fusion à trois voies par fichier), déterministe, isolé par instance et refuse les jetons
-expirés (401). Ajouter `@koklo/github` en `devDependencies` (`workspace:*`) du paquet
-consommateur ; l'export `./testing` est le seul point d'entrée autorisé (pas d'import profond).
-Ne pas le confondre avec le faux minimal de `packages/domain/test`, qui prouve seulement que
-le port compile.
+The fake is stateful (commit graph with full content, branches, tags, PRs, checks,
+three-way merge per file), deterministic, isolated per instance, and refuses expired
+tokens (401). Add `@koklo/github` to the `devDependencies` (`workspace:*`) of the consuming
+package; the `./testing` export is the only allowed entry point (no deep import).
+Do not confuse it with the minimal fake of `packages/domain/test`, which only proves that
+the port compiles.
 
-## Webhooks : signature et normalisation (TK-45a)
+## Webhooks: signature and normalization (TK-45a)
 
-Deux fonctions pures, sans réseau ni lecture d'environnement, exportées par l'index :
+Two pure functions, with no network and no environment reads, exported by the index:
 
-- `verifyWebhookSignature({ secret, rawBody, header })` : HMAC-SHA256 des octets bruts reçus,
-  comparé à `X-Hub-Signature-256` (`sha256=` + 64 hexadécimaux, casse indifférente) par
-  `timingSafeEqual` sur deux tampons de 32 octets. SHA-1 n'est jamais accepté. Un en-tête absent,
-  mal formé ou faux donne `false`. Un secret absent ou vide lève `WebhookSecretMissingError`
-  avant tout calcul (une « signature valide » d'une clé vide n'est jamais acceptée). Ni le secret,
-  ni la signature attendue, ni le corps ne figurent dans une erreur ou un journal.
-- `normalizeWebhook(event, deliveryId, payload)` : charge GitHub vers `NormalizedWebhook`
-  (`@koklo/domain`). `push` : identifiants (chaînes), `ref`, `branch`, `before`, `after`,
-  `created`, `deleted`, `forced`, jamais commits, auteurs, e-mails ni expéditeur.
-  `installation` : action, identifiant et compte (`externalId`, `login`, `kind`). Les six autres
-  événements : enveloppe minimale sans corps. Événement non géré ou forme invalide :
-  `InvalidWebhookPayloadError` (`code` `invalid_payload`, `reason` `unsupported_event` ou
-  `malformed_payload`), dont le message ne reprend aucune valeur de la charge.
+- `verifyWebhookSignature({ secret, rawBody, header })`: HMAC-SHA256 of the raw bytes received,
+  compared with `X-Hub-Signature-256` (`sha256=` + 64 hex digits, case-insensitive) by
+  `timingSafeEqual` on two 32-byte buffers. SHA-1 is never accepted. A missing, malformed or
+  wrong header gives `false`. A missing or empty secret throws `WebhookSecretMissingError`
+  before any computation (a "valid signature" from an empty key is never accepted). Neither the secret,
+  nor the expected signature, nor the body appear in an error or a log.
+- `normalizeWebhook(event, deliveryId, payload)`: GitHub payload to `NormalizedWebhook`
+  (`@koklo/domain`). `push`: identifiers (strings), `ref`, `branch`, `before`, `after`,
+  `created`, `deleted`, `forced`, never commits, authors, e-mails or sender.
+  `installation`: action, identifier and account (`externalId`, `login`, `kind`). The six other
+  events: minimal envelope without a body. Unhandled event or invalid shape:
+  `InvalidWebhookPayloadError` (`code` `invalid_payload`, `reason` `unsupported_event` or
+  `malformed_payload`), whose message repeats no value from the payload.
 
-## Suppression, tête attendue, listes (TK-44a)
+## Deletion, expected head, lists (TK-44a)
 
-- `writeCommit` accepte `FileChange = FileWrite | FileDeletion`. Une suppression est une entrée
-  d'arbre `{ path, mode: "100644", type: "blob", sha: null }` sans `content` ; la référence est
-  déplacée sans `force`. `expectedHeadSha` (facultatif) est comparé à la tête lue : écart =
-  `GitConflictError` `stale-sha` avant toute écriture ; une tête qui avance entre la lecture et la
-  mise à jour de la référence (422 non fast-forward) donne le même `stale-sha`.
-- `listFiles({ auth, repo, ref })` : résolution du ref en commit, puis UN `GET git/trees` récursif.
-  Fichiers seulement, triés par `path`, `sha` = blob. Un arbre `truncated` est un `GitProviderError`
-  (`listFiles`), jamais une liste partielle.
-- `listCommits({ auth, repo, ref, limit? })` : UNE requête `GET commits?sha=&per_page=`, du plus
-  récent au plus ancien, message complet, plafonné à 50 (aucune page suivante).
-- Le faux `InMemoryGitProvider` se comporte pareil. NEEDS-HUMAN : ces trois comportements restent
-  à vérifier contre GitHub réel (`test/conformance/commit-ops-suite.ts`, même procédure que
-  ci-dessous ; non branché dans `test/real/github.real.ts`).
+- `writeCommit` accepts `FileChange = FileWrite | FileDeletion`. A deletion is a tree entry
+  `{ path, mode: "100644", type: "blob", sha: null }` without `content`; the reference is
+  moved without `force`. `expectedHeadSha` (optional) is compared with the head read: a mismatch is a
+  `GitConflictError` `stale-sha` before any write; a head that moves between the read and the
+  reference update (422 non fast-forward) gives the same `stale-sha`.
+- `listFiles({ auth, repo, ref })`: resolves the ref to a commit, then ONE recursive `GET git/trees`.
+  Files only, sorted by `path`, `sha` = blob. A `truncated` tree is a `GitProviderError`
+  (`listFiles`), never a partial list.
+- `listCommits({ auth, repo, ref, limit? })`: ONE `GET commits?sha=&per_page=` request, from the most
+  recent to the oldest, full message, capped at 50 (no next page).
+- The `InMemoryGitProvider` fake behaves the same. NEEDS-HUMAN: these three behaviours still
+  have to be checked against real GitHub (`test/conformance/commit-ops-suite.ts`, same procedure as
+  below; not wired into `test/real/github.real.ts`).
 
-## Suite de conformité commune (incident 33)
+## Shared conformance suite (incident 33)
 
-`test/conformance/suite.ts` est un corps de tests unique, paramétré par une fabrique
-(fournisseur, propriétaires, identifiants d'installation, capacités). Deux points d'entrée :
-le faux en CI (`fake.test.ts`) et GitHub réel à la main (`github.real.ts`). Toute divergence
-constatée en réel devient un cas de la suite et c'est le faux qui se corrige, jamais l'inverse
-sans preuve. Les capacités (`deployments`, `mergeableComputed`, `templates`) font sauter, avec
-leur raison, les cas que le réel ne peut pas produire sans montage (workflow de déploiement,
-dépôt modèle).
+`test/conformance/suite.ts` is a single test body, parameterized by a factory
+(provider, owners, installation identifiers, capabilities). Two entry points:
+the fake in CI (`fake.test.ts`) and real GitHub by hand (`github.real.ts`). Any divergence
+seen on real GitHub becomes a case of the suite and the fake is the one that gets fixed, never the reverse
+without evidence. The capabilities (`deployments`, `mergeableComputed`, `templates`) skip, with
+their reason, the cases real GitHub cannot produce without setup (deployment workflow,
+template repository).
 
-## Mappage d'erreurs
+## Error mapping
 
-Toutes les erreurs sortantes sont des sous-classes de `GitProviderError`. Une `RequestError`
-Octokit n'est jamais relayée ni gardée en `cause` (elle embarque la requête).
+All outgoing errors are subclasses of `GitProviderError`. An Octokit `RequestError`
+is never passed on or kept as `cause` (it carries the request).
 
-| HTTP                                                                         | Erreur du port                                                                   |
-| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| 401                                                                          | `GitAuthExpiredError` (`refreshable` selon le jeton)                             |
-| 429, ou 403 avec `retry-after`, `x-ratelimit-remaining: 0` ou « rate limit » | `GitRateLimitedError` (`retryAfterMs`)                                           |
-| 403 sur `createRepo`                                                         | `RepoCreationForbiddenError` (`resource-not-accessible` ou `missing-user-token`) |
-| 403 ailleurs                                                                 | `GitProviderError`                                                               |
-| 404                                                                          | `GitNotFoundError`                                                               |
-| 405                                                                          | `GitConflictError` `not-mergeable`                                               |
-| 409                                                                          | `GitConflictError` (`stale-sha` par défaut, ou la raison de l'opération)         |
-| 422 « already exists » / « not a fast forward »                              | `GitConflictError` `exists` / `stale-sha`                                        |
-| autre 422, autre 4xx, erreur inconnue                                        | `GitProviderError`                                                               |
-| 5xx, réseau                                                                  | `GitProviderUnavailableError`                                                    |
+| HTTP                                                                       | Port error                                                                       |
+| -------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| 401                                                                        | `GitAuthExpiredError` (`refreshable` depending on the token)                     |
+| 429, or 403 with `retry-after`, `x-ratelimit-remaining: 0` or "rate limit" | `GitRateLimitedError` (`retryAfterMs`)                                           |
+| 403 on `createRepo`                                                        | `RepoCreationForbiddenError` (`resource-not-accessible` or `missing-user-token`) |
+| 403 elsewhere                                                              | `GitProviderError`                                                               |
+| 404                                                                        | `GitNotFoundError`                                                               |
+| 405                                                                        | `GitConflictError` `not-mergeable`                                               |
+| 409                                                                        | `GitConflictError` (`stale-sha` by default, or the operation's reason)           |
+| 422 "already exists" / "not a fast forward"                                | `GitConflictError` `exists` / `stale-sha`                                        |
+| other 422, other 4xx, unknown error                                        | `GitProviderError`                                                               |
+| 5xx, network                                                               | `GitProviderUnavailableError`                                                    |
 
-Un compte personnel sans jeton utilisateur est refusé localement (`UserTokenRequiredError`),
-sans appel réseau (ADR 0009). Retries : seules les lectures (GET) sont rejouées, sur 5xx ou
-erreur réseau ; jamais une écriture. Sur quota, une lecture est rejouée une fois si l'attente
-est courte (`maxAutoRetryMs`), sinon `GitRateLimitedError` remonte au worker.
+A personal account without a user token is refused locally (`UserTokenRequiredError`),
+with no network call (ADR 0009). Retries: only reads (GET) are replayed, on 5xx or
+network error; never a write. On quota, a read is replayed once if the wait
+is short (`maxAutoRetryMs`), otherwise `GitRateLimitedError` goes up to the worker.
 
-## Sécurité
+## Security
 
-- **Jamais de jeton dans les logs ni dans les erreurs.** Le journal injectable ne reçoit que
-  l'opération, le statut et la durée (jamais d'URL, d'en-tête, de corps). Les erreurs ne
-  portent que `operation` et des identifiants non secrets. Le logger d'Octokit est neutralisé.
-  Les clients sont mis en cache par empreinte SHA-256 du jeton, jamais par le jeton.
-- Aucune clé, aucun jeton ni secret dans le dépôt ni dans les fixtures
-  (`test/secrets-scan.test.ts`) ; `.env.real` est ignoré par git, `.env.real.example` (valeurs
-  vides) ne l'est pas.
-- Les fichiers `*.real.ts` ne sont jamais collectés par la CI.
+- **Never a token in logs or errors.** The injectable log only receives the
+  operation, the status and the duration (never a URL, header or body). Errors only
+  carry `operation` and non-secret identifiers. Octokit's logger is neutralized.
+  Clients are cached by the SHA-256 fingerprint of the token, never by the token.
+- No key, token or secret in the repository or in the fixtures
+  (`test/secrets-scan.test.ts`); `.env.real` is ignored by git, `.env.real.example` (empty
+  values) is not.
+- The `*.real.ts` files are never collected by CI.
 
-## Décision : pas d'ADR pour Octokit
+## Decision: no ADR for Octokit
 
-Octokit est une **bibliothèque** cliente HTTP, pas un framework : elle ne structure pas
-l'application, se remplace derrière le port `GitProvider` sans toucher au domaine, et reste
-confinée à ce paquet. La règle « pas de nouveau framework sans ADR » ne s'applique donc pas.
-Seule la décision structurante (création de dépôt sur compte personnel) a son ADR :
+Octokit is an HTTP client **library**, not a framework: it does not structure the
+application, can be replaced behind the `GitProvider` port without touching the domain, and stays
+confined to this package. The rule "no new framework without an ADR" therefore does not apply.
+Only the structuring decision (repository creation on a personal account) has its ADR:
 `docs/adr/0009-github-app-creation-repo-compte-personnel.md`.
 
-## Commandes
+## Commands
 
-| Commande                                                   | Effet                                                               |
-| ---------------------------------------------------------- | ------------------------------------------------------------------- |
-| `pnpm --filter @koklo/github test`                         | tests + couverture (seuils 80 % lignes, 70 % branches), environ 2 s |
-| `pnpm --filter @koklo/github typecheck` / `lint` / `build` | gates habituels                                                     |
-| `pnpm --filter @koklo/github test:real`                    | suite de conformité contre GitHub réel (manuel)                     |
+| Command                                                    | Effect                                                             |
+| ---------------------------------------------------------- | ------------------------------------------------------------------ |
+| `pnpm --filter @koklo/github test`                         | tests + coverage (thresholds 80 % lines, 70 % branches), about 2 s |
+| `pnpm --filter @koklo/github typecheck` / `lint` / `build` | usual gates                                                        |
+| `pnpm --filter @koklo/github test:real`                    | conformance suite against real GitHub (manual)                     |
 
-L'espacement d'une seconde entre écritures du plugin de throttling est coupé dans les tests
-par l'option `spaceWrites: false` de l'adaptateur (`test/support/mock-github.ts`). Par défaut
-(production) il reste actif.
+The one-second spacing between writes of the throttling plugin is turned off in the tests
+by the adapter's `spaceWrites: false` option (`test/support/mock-github.ts`). By default
+(production) it stays on.
 
-## Tests réels (procédure manuelle)
+## Real tests (manual procedure)
 
-Jamais en CI. À lancer par une personne disposant d'une App de test.
+Never in CI. To be run by a person who has a test App.
 
-1. **Montage** : une GitHub App de test (jamais celle de production), une organisation de
-   test et un compte personnel de test, l'App installée sur les deux, « user authorization »
-   activée avec jetons expirants.
-2. **Permissions de l'App de test** (repository) : _Repository creation_ (écriture),
-   _Contents_ (écriture), _Pull requests_ (écriture), _Checks_ (écriture), _Deployments_
-   (lecture), _Metadata_ (lecture), et **Administration (écriture) si l'on veut que le test
-   supprime les dépôts bac à sable** (la suppression d'un dépôt l'exige). Aucune permission
-   « account ».
-3. **Variables** : `cp connectors/github/.env.real.example connectors/github/.env.real`, renseigner
-   les 10 variables `KOKLO_GH_*` (la clé peut venir de `KOKLO_GH_PRIVATE_KEY_PATH`), puis
-   `set -a; . connectors/github/.env.real; set +a`. Le jeton utilisateur dure 8 h.
-4. **Lancement** : `pnpm --filter @koklo/github test:real`. Sans toutes les variables, le
-   script s'arrête en code 1 en les listant (jamais « sauté = vert »).
-5. **Bac à sable** : chaque dépôt créé s'appelle `koklo-sandbox-<horodatage>-<cas>-<n>` (préfixe
-   modifiable par `KOKLO_GH_SANDBOX_PREFIX`) et vit dans l'organisation de test.
-6. **Nettoyage** : en fin d'exécution le test tente de supprimer ces dépôts avec le jeton
-   d'installation de l'organisation (`DELETE /repos/...`, échecs ignorés). Cela réussit
-   seulement si l'App a la permission Administration (écriture) ; sinon les dépôts restent et
-   se suppriment à la main par leur préfixe `koklo-sandbox-`.
-7. **Preuve** : consigner dans l'ADR 0009 le statut HTTP, le corps d'erreur et l'en-tête
-   `x-accepted-github-permissions` des appels `createRepo` (organisation, puis compte
-   personnel avec et sans jeton utilisateur), pour la faire passer de « proposé » à « accepté ».
+1. **Setup**: a test GitHub App (never the production one), a test organization
+   and a test personal account, the App installed on both, "user authorization"
+   enabled with expiring tokens.
+2. **Permissions of the test App** (repository): _Repository creation_ (write),
+   _Contents_ (write), _Pull requests_ (write), _Checks_ (write), _Deployments_
+   (read), _Metadata_ (read), and **Administration (write) if the test should
+   delete the sandbox repositories** (deleting a repository requires it). No
+   "account" permission.
+3. **Variables**: `cp connectors/github/.env.real.example connectors/github/.env.real`, fill in
+   the 10 `KOKLO_GH_*` variables (the key can come from `KOKLO_GH_PRIVATE_KEY_PATH`), then
+   `set -a; . connectors/github/.env.real; set +a`. The user token lasts 8 h.
+4. **Run**: `pnpm --filter @koklo/github test:real`. Without all the variables, the
+   script stops with exit code 1 and lists them (never "skipped = green").
+5. **Sandbox**: each repository created is named `koklo-sandbox-<timestamp>-<case>-<n>` (prefix
+   configurable with `KOKLO_GH_SANDBOX_PREFIX`) and lives in the test organization.
+6. **Cleanup**: at the end of the run the test tries to delete these repositories with the
+   organization's installation token (`DELETE /repos/...`, failures ignored). This succeeds
+   only if the App has the Administration (write) permission; otherwise the repositories remain and
+   are deleted by hand by their `koklo-sandbox-` prefix.
+7. **Evidence**: record in ADR 0009 the HTTP status, the error body and the
+   `x-accepted-github-permissions` header of the `createRepo` calls (organization, then personal
+   account with and without a user token), to move it from "proposed" to "accepted".

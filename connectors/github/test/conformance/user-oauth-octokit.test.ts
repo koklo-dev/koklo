@@ -4,16 +4,16 @@ import { runUserOAuthConformance, type UserGrant } from "./user-oauth-suite.ts";
 type Issued = {
   readonly installations: UserGrant["installations"];
   readonly login?: string;
-  /** Appartenances : organisation (minuscules) -> rôle et état chez GitHub. */
+  /** Memberships: organization (lowercase) -> role and state at GitHub. */
   readonly memberships?: Readonly<Record<string, { role: string; state: string }>>;
 };
 const tokenOf = (request: { headers: Readonly<Record<string, string>> }) =>
   (request.headers.authorization ?? "").replace(/^(token|bearer) /i, "");
 
 /**
- * Point d'entrée CI de l'adaptateur Octokit : transport simulé à état minimal. GitHub répond 200
- * avec `error: bad_verification_code` pour un code inconnu ou déjà échangé, et 401 sur
- * `/user/installations` pour un jeton qu'il n'a pas émis.
+ * CI entry point of the Octokit adapter: simulated transport with minimal state. GitHub answers 200
+ * with `error: bad_verification_code` for an unknown or already exchanged code, and 401 on
+ * `/user/installations` for a token it did not issue.
  */
 runUserOAuthConformance("OctokitGitProvider (transport simulé)", async () => {
   let grants = 0;

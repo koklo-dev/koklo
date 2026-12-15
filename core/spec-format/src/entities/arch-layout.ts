@@ -4,13 +4,13 @@ import { toPointer } from "../parse/zod-issues.ts";
 import { componentId, roleId } from "./ids.ts";
 import { LAYOUT_COORD_MAX, LAYOUT_MAX_ENTRIES } from "./layout.ts";
 
-/** Mise en page du schéma d'architecture (TK-112, B542) : hors modèle, `kindOf` l'ignore, jamais indexée. */
+/** Layout of the architecture diagram (TK-112, B542): outside the model, `kindOf` ignores it, never indexed. */
 export const ARCH_LAYOUT_PATH = "architecture/_layout.yaml";
 
 const coordinate = z.number().int().min(0).max(LAYOUT_COORD_MAX);
 const nodeId = z.union([componentId, roleId]);
 
-/** `architecture/_layout.yaml` : `positions` par composant (C-<slug>) ou acteur (RL-<slug>), jamais d'autre clé. */
+/** `architecture/_layout.yaml`: `positions` per component (C-<slug>) or actor (RL-<slug>), never another key. */
 export const ArchLayoutSchema = z.strictObject({
   positions: z
     .record(nodeId, z.strictObject({ x: coordinate, y: coordinate }))
@@ -21,7 +21,7 @@ export const ArchLayoutSchema = z.strictObject({
 
 export type ArchLayoutPositions = z.output<typeof ArchLayoutSchema>["positions"];
 
-/** Erreur typée : `path` est le pointeur JSON de la valeur refusée. */
+/** Typed error: `path` is the JSON pointer of the refused value. */
 export class EmitArchLayoutError extends Error {
   readonly path: string;
 
@@ -32,7 +32,7 @@ export class EmitArchLayoutError extends Error {
   }
 }
 
-/** Positions -> `architecture/_layout.yaml` canonique : triées par identifiant, `x` puis `y`. Ne lève que `EmitArchLayoutError`. */
+/** Positions -> canonical `architecture/_layout.yaml`: sorted by identifier, `x` then `y`. Only throws `EmitArchLayoutError`. */
 export function emitArchLayoutYaml(positions: ArchLayoutPositions): string {
   const checked = ArchLayoutSchema.safeParse({ positions });
   if (!checked.success) {
@@ -51,7 +51,7 @@ export function emitArchLayoutYaml(positions: ArchLayoutPositions): string {
   return stringify({ positions: Object.fromEntries(sorted) }, { lineWidth: 0 });
 }
 
-/** Relit `architecture/_layout.yaml` ; un texte illisible ou hors schéma est refusé sans exception. */
+/** Reads `architecture/_layout.yaml` back; an unreadable or off-schema text is refused without an exception. */
 export function parseArchLayout(
   text: string,
 ): { ok: true; positions: ArchLayoutPositions } | { ok: false; message: string } {

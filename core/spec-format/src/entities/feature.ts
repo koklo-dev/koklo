@@ -22,7 +22,7 @@ export const CriterionSchema = z.strictObject({
 
 const links = <T extends z.ZodType>(item: T) => z.array(item).default([]);
 
-/** Zone du produit (texte brut, une ligne) : regroupe les fonctionnalités proposées par l'agent. */
+/** Product zone (plain text, one line): groups the features proposed by the agent. */
 export const FEATURE_ZONE_MAX_LENGTH = 80;
 
 export const FeatureSchema = z.strictObject({

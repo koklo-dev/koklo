@@ -6,7 +6,7 @@ const TABLE = "data/tables/T-bad.yaml";
 const parseOne = (path: string, content: string) => parseSpecFiles([{ path, content }]);
 
 describe("CA8 parseSpecFiles : fixture valide", () => {
-  it("transforme le texte en entités sans aucune issue", () => {
+  it("turns the text into entities without any issue", () => {
     const { spec, issues } = parseSpecFiles(validFiles());
     expect(issues).toEqual([]);
     expect(spec.project?.path).toBe("koklo.project.yaml");
@@ -25,7 +25,7 @@ describe("CA8 parseSpecFiles : fixture valide", () => {
     expect(spec.rules.map((r) => r.value.id)).toEqual(["R-003"]);
   });
 
-  it("ignore les fichiers hors modèle (tech, architecture) sans issue", () => {
+  it("ignores files outside the model (tech, architecture) without an issue", () => {
     const files = withFiles({
       "tech/cahier-technique.md": "# Cahier\n",
       "architecture/overview.md": "x: [",
@@ -33,7 +33,7 @@ describe("CA8 parseSpecFiles : fixture valide", () => {
     expect(parseSpecFiles(files).issues).toEqual([]);
   });
 
-  it("ne lève jamais, même sur du contenu absurde", () => {
+  it("never throws, even on absurd content", () => {
     const junk = ["", "\u0000\u0001", "---\n---\n", "{", "- - -", "﻿", "a: &a [*a]"];
     for (const path of [
       "koklo.project.yaml",
@@ -45,7 +45,7 @@ describe("CA8 parseSpecFiles : fixture valide", () => {
     }
   });
 
-  it("ne mute pas l'entrée gelée et reste déterministe", () => {
+  it("does not mutate the frozen input and stays deterministic", () => {
     const frozen = deepFreeze(validFiles());
     const a = parseSpecFiles(frozen);
     const b = parseSpecFiles(frozen);
@@ -54,7 +54,7 @@ describe("CA8 parseSpecFiles : fixture valide", () => {
 });
 
 describe("CA8 YAML durci", () => {
-  it("syntaxe invalide : STRUCT_YAML_SYNTAX avec ligne et colonne", () => {
+  it("invalid syntax: STRUCT_YAML_SYNTAX with line and column", () => {
     const { issues, spec } = parseOne(TABLE, "id: T-bad\nchamps: [\n  - nom: x\n");
     expect(codes(issues)).toEqual(["STRUCT_YAML_SYNTAX"]);
     expect(issues[0]).toMatchObject({
@@ -68,14 +68,14 @@ describe("CA8 YAML durci", () => {
     expect(spec.tables).toEqual([]);
   });
 
-  it("clé dupliquée : STRUCT_DUPLICATE_KEY (jamais la dernière gagne)", () => {
+  it("duplicate key: STRUCT_DUPLICATE_KEY (the last one never wins)", () => {
     const { issues, spec } = parseOne(TABLE, "id: T-bad\nid: T-bad2\nchamps: []\n");
     expect(codes(issues)).toEqual(["STRUCT_DUPLICATE_KEY"]);
     expect(issues[0]?.message).toContain("id");
     expect(spec.tables).toEqual([]);
   });
 
-  it("clé dupliquée dans un objet imbriqué", () => {
+  it("duplicate key in a nested object", () => {
     const content =
       "id: T-bad\nchamps:\n  - { nom: a, nom: b, type: text, nullable: false, unique: false }\n";
     expect(codes(parseOne(TABLE, content).issues)).toEqual(["STRUCT_DUPLICATE_KEY"]);
@@ -92,7 +92,7 @@ describe("CA8 YAML durci", () => {
     expect(spec.tables).toEqual([]);
   });
 
-  it("clé de fusion << sans alias : jamais fusionnée, refusée", () => {
+  it("merge key << without an alias: never merged, refused", () => {
     const { issues, spec } = parseOne(TABLE, "id: T-bad\nchamps: []\n<<: { description: x }\n");
     expect(issues.length).toBeGreaterThan(0);
     expect(issues.every((i) => i.code.startsWith("STRUCT_"))).toBe(true);
@@ -104,17 +104,17 @@ describe("CA8 YAML durci", () => {
     expect(codes(issues)).toEqual(["STRUCT_MULTIPLE_DOCUMENTS"]);
   });
 
-  it("fichier au-dessus de 1 Mio : STRUCT_FILE_TOO_LARGE, sans analyse", () => {
+  it("file above 1 MiB: STRUCT_FILE_TOO_LARGE, without parsing", () => {
     const huge = `id: T-bad\nchamps: []\n# ${"a".repeat(1_048_576)}\n`;
     expect(codes(parseOne(TABLE, huge).issues)).toEqual(["STRUCT_FILE_TOO_LARGE"]);
   });
 
-  it("fichier juste sous le plafond : accepté", () => {
+  it("file just under the cap: accepted", () => {
     const content = `id: T-ok\nchamps: []\n# ${"a".repeat(1_048_576 - 40)}\n`;
     expect(parseOne("data/tables/T-ok.yaml", content).issues).toEqual([]);
   });
 
-  it("schéma core YAML 1.2 : no/yes/on restent des chaînes, pas des booléens", () => {
+  it("YAML 1.2 core schema: no/yes/on stay strings, not booleans", () => {
     const content =
       "id: T-ok\nchamps:\n  - { nom: no, type: text, nullable: false, unique: false }\n";
     const { spec, issues } = parseOne("data/tables/T-ok.yaml", content);
@@ -126,7 +126,7 @@ describe("CA8 YAML durci", () => {
     expect(res.issues[0]?.pointer).toBe("/champs/0/nullable");
   });
 
-  it("une date YAML non guillemetée n'est pas convertie en objet Date", () => {
+  it("an unquoted YAML date is not converted into a Date object", () => {
     const content = "id: T-ok\ndescription: 2026-01-31\nchamps: []\n";
     const { spec } = parseOne("data/tables/T-ok.yaml", content);
     const description = (spec.tables[0]?.value as { description?: unknown } | undefined)
@@ -135,14 +135,14 @@ describe("CA8 YAML durci", () => {
   });
 });
 
-describe("CA8 structure : autres fichiers", () => {
-  it("JSON invalide : STRUCT_JSON_SYNTAX", () => {
+describe("CA8 structure: other files", () => {
+  it("invalid JSON: STRUCT_JSON_SYNTAX", () => {
     const { issues, spec } = parseOne("design/screens/S-x.json", '{"id": "S-x",');
     expect(codes(issues)).toEqual(["STRUCT_JSON_SYNTAX"]);
     expect(spec.screens).toEqual([]);
   });
 
-  it("spec_version 3 : STRUCT_UNSUPPORTED_SPEC_VERSION, refus net", () => {
+  it("spec_version 3: STRUCT_UNSUPPORTED_SPEC_VERSION, clear refusal", () => {
     const content = patch("koklo.project.yaml", "spec_version: 1", "spec_version: 3");
     const { issues, spec } = parseOne("koklo.project.yaml", content);
     expect(codes(issues)).toEqual(["STRUCT_UNSUPPORTED_SPEC_VERSION"]);
@@ -150,7 +150,7 @@ describe("CA8 structure : autres fichiers", () => {
     expect(spec.project).toBeUndefined();
   });
 
-  it("violation de schéma : une issue par erreur, pointeur JSON", () => {
+  it("schema violation: one issue per error, JSON pointer", () => {
     const content = patch("data/tables/T-user.yaml", "type: uuid", "type: varchar").replace(
       "nom: email,",
       "nom: 42,",
@@ -161,20 +161,20 @@ describe("CA8 structure : autres fichiers", () => {
     expect(issues.every((i) => i.entityId === "T-user")).toBe(true);
   });
 
-  it("clé inconnue : STRUCT_SCHEMA_VIOLATION nommant la clé", () => {
+  it("unknown key: STRUCT_SCHEMA_VIOLATION naming the key", () => {
     const content = `${validFile("data/tables/T-user.yaml")}inconnue: 1\n`;
     const { issues } = parseOne("data/tables/T-user.yaml", content);
     expect(codes(issues)).toEqual(["STRUCT_SCHEMA_VIOLATION"]);
     expect(issues[0]?.message).toContain("inconnue");
   });
 
-  it("id différent du nom de fichier : STRUCT_ID_MISMATCH", () => {
+  it("id different from the file name: STRUCT_ID_MISMATCH", () => {
     const { issues } = parseOne("data/tables/T-autre.yaml", validFile("data/tables/T-user.yaml"));
     expect(codes(issues)).toEqual(["STRUCT_ID_MISMATCH"]);
     expect(issues[0]).toMatchObject({ entityId: "T-user", path: "data/tables/T-autre.yaml" });
   });
 
-  it("id de feature différent du préfixe du fichier : STRUCT_ID_MISMATCH", () => {
+  it("feature id different from the file's prefix: STRUCT_ID_MISMATCH", () => {
     const { issues } = parseOne(
       "features/F-002-inscription.md",
       validFile("features/F-001-inscription.md"),
@@ -182,7 +182,7 @@ describe("CA8 structure : autres fichiers", () => {
     expect(codes(issues)).toEqual(["STRUCT_ID_MISMATCH"]);
   });
 
-  it("id dupliqué : le premier chemin gagne, le suivant est signalé et exclu", () => {
+  it("duplicate id: the first path wins, the next one is reported and excluded", () => {
     const content = validFile("features/F-001-inscription.md");
     const { issues, spec } = parseSpecFiles([
       { path: "features/F-001-zeta.md", content },
@@ -193,7 +193,7 @@ describe("CA8 structure : autres fichiers", () => {
     expect(spec.features.map((f) => f.path)).toEqual(["features/F-001-alpha.md"]);
   });
 
-  it("les issues de structure sont triées (path, pointer, code, message) quel que soit l'ordre d'entrée", () => {
+  it("structure issues are sorted (path, pointer, code, message) whatever the input order", () => {
     const files = [
       { path: "data/tables/T-b.yaml", content: "id: [" },
       { path: "data/tables/T-a.yaml", content: "id: [" },
@@ -206,7 +206,7 @@ describe("CA8 structure : autres fichiers", () => {
 });
 
 describe("ISSUE_CODES", () => {
-  it("expose les codes du contrat, constantes égales à leur clé", () => {
+  it("exposes the contract's codes, constants equal to their key", () => {
     const expected = [
       "R4_UNKNOWN_FEATURE",
       "R4_UNKNOWN_CRITERION",

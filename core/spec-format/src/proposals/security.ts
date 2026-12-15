@@ -12,9 +12,9 @@ import { isSummaryText } from "../security/text.ts";
 import { anyOf, keysOf, link, oneLine, text } from "./fields.ts";
 
 /**
- * Types `threat`, `sensitive`, `right`, `asvs`, `summary` du livrable Sécurité (TK-117, B806) : champs et vocabulaires
- * anglais, traduits par `SECURITY_PROPOSAL_VOCABULARY`. Jamais de conservation (A7 : seulement une suggestion), jamais
- * d'octroi de droit (B794), jamais le niveau ASVS du projet (A6), jamais d'identifiant dans le résumé.
+ * Types `threat`, `sensitive`, `right`, `asvs`, `summary` of the Security deliverable (TK-117, B806): English fields and
+ * vocabularies, translated by `SECURITY_PROPOSAL_VOCABULARY`. Never a retention period (A7: only a suggestion), never
+ * a granted right (B794), never the project's ASVS level (A6), never an identifier in the summary.
  */
 export const SECURITY_PROPOSAL_VOCABULARY = {
   category: {
@@ -87,14 +87,14 @@ export const sensitiveProposalSchema = z
     category: keysOf(VOCABULARY.dataCategory),
     access: z.array(oneLine(MAX.label)).max(30),
     protection: text(MAX.protection).optional(),
-    /** Durée par défaut proposée par l'agent (durées de référence RGPD) : relue, corrigée au besoin, puis enregistrée. */
+    /** Default duration proposed by the agent (GDPR reference durations): reviewed, corrected if needed, then saved. */
     retention: oneLine(MAX.line).optional(),
-    /** Ancienne forme (avant TK-117b) : devient `conservation_proposee`, et la conservation si aucune n'est donnée. */
+    /** Old shape (before TK-117b): becomes `conservation_proposee`, and the retention period if none is given. */
     retentionSuggestion: oneLine(MAX.line).optional(),
   })
   .strict();
 
-/** Exactement une des deux formes : les clés de l'une, aucune de l'autre. */
+/** Exactly one of the two shapes: the keys of one, none of the other. */
 const onlyOneForm = (
   value: Readonly<Record<string, unknown>>,
   forms: readonly (readonly string[])[],
@@ -105,7 +105,7 @@ const onlyOneForm = (
   );
 };
 
-/** Une restriction d'un rôle sur une permission, ou une règle de propriété. */
+/** A restriction of a role on a permission, or an ownership rule. */
 export const rightProposalSchema = z
   .object({
     role: link(PATTERNS.role).optional(),
@@ -130,7 +130,7 @@ const requirement = z
   })
   .strict();
 
-/** Une exigence (avec ou sans réponse), ou les faits « Secrets et dépendances ». */
+/** A requirement (with or without an answer), or the "Secrets and dependencies" facts. */
 export const asvsProposalSchema = z
   .object({
     requirement: requirement.optional(),
@@ -145,7 +145,7 @@ export const asvsProposalSchema = z
 
 const card = text(MAX.text).refine(isSummaryText, "contenu non autorisé");
 
-/** Six cartes : la conservation est composée par le code depuis les durées saisies. */
+/** Six cards: the retention card is composed by the code from the entered durations. */
 export const summaryProposalSchema = z
   .object({
     location: card,
@@ -157,7 +157,7 @@ export const summaryProposalSchema = z
   })
   .strict();
 
-/** Titre des types sans champ `title` : la restriction ou la règle, l'exigence ou les faits, le résumé client. */
+/** Title of the types without a `title` field: the restriction or the rule, the requirement or the facts, the client summary. */
 export function securityProposalTitle(
   kind: string,
   content: Readonly<Record<string, unknown>>,

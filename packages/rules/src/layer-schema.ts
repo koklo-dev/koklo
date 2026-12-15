@@ -9,7 +9,7 @@ import {
 import { AGENT_ROLES } from "./catalog-types.ts";
 import { LAYER_LEVELS } from "./layer-types.ts";
 
-/** Les motifs ne sont validés qu'après la forme (voir `layer-checks.ts`). */
+/** Patterns are only validated after the shape (see `layer-checks.ts`). */
 const patterns = z.array(nonEmptyText);
 
 export const layerRuleSchema = z
@@ -47,7 +47,7 @@ export const overrideSchema = z
     message: "an override must change at least one field",
   });
 
-/** `expires` est optionnel ici pour distinguer « absent » (waiver.missing-expires) de « mal formé ». */
+/** `expires` is optional here to tell an absent value (waiver.missing-expires) from a malformed one. */
 export const waiverSchema = z.strictObject({
   ruleId: nonEmptyText,
   file: nonEmptyText,

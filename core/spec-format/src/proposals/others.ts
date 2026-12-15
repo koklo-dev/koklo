@@ -3,9 +3,9 @@ import { PATTERNS } from "../entities/ids.ts";
 import { safeText } from "./ai-text-policy.ts";
 
 /**
- * Types `rule`, `role`, `flow` (TK-103, B342) : charges enrichies, tout champ ajouté est optionnel. Les noms des champs
- * suivent ceux des propositions de fonctionnalité (anglais) ; la conversion vers les opérations de spec se fait à
- * l'enregistrement (`rule.create`, `role.create`, `flow.create`).
+ * Types `rule`, `role`, `flow` (TK-103, B342): enriched payloads, every added field is optional. The field names
+ * follow those of the feature proposals (English); the conversion to spec operations happens on
+ * saving (`rule.create`, `role.create`, `flow.create`).
  */
 const featureLink = z.string().regex(PATTERNS.feature);
 const oneLine = (max: number) => safeText({ min: 1, max });
@@ -16,7 +16,7 @@ export const ruleProposalSchema = z
     statement: safeText({ min: 1, max: 2000, multiline: true }),
     type: z.enum(["contrainte", "calcul", "workflow"]).optional(),
     example: safeText({ min: 1, max: 1000, multiline: true }).optional(),
-    /** Noms des états d'un workflow ; le premier est l'état initial. */
+    /** Names of the states of a workflow; the first one is the initial state. */
     states: z.array(oneLine(120)).max(20).optional(),
     features: z.array(featureLink).max(20).optional(),
   })

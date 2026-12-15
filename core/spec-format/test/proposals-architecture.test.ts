@@ -9,7 +9,7 @@ import {
   PROPOSAL_SCHEMAS,
 } from "../src/index.ts";
 
-/** TK-111 lot A : charges des propositions `component`, `archflow`, `adr`, `doc_section` (sortie du modèle = donnée hostile). */
+/** TK-111 batch A: payloads of the `component`, `archflow`, `adr`, `doc_section` proposals (model output = hostile data). */
 const COMPONENT = {
   name: "API métier",
   type: "service",
@@ -53,7 +53,7 @@ const ADR = {
 const SECTION = { title: "Vue d'ensemble", markdown: "# Vue d'ensemble\n\nLe produit en bref." };
 
 describe("vocabulaire", () => {
-  it("quatre schémas de plus, dans l'ordre du vocabulaire", () => {
+  it("four more schemas, in the order of the vocabulary", () => {
     expect(Object.keys(PROPOSAL_SCHEMAS).slice(-13, -9)).toEqual([
       "component",
       "archflow",
@@ -64,12 +64,12 @@ describe("vocabulaire", () => {
 });
 
 describe("componentProposalSchema", () => {
-  it("accepte un composant complet ; l'identifiant C- n'est jamais fourni", () => {
+  it("accepts a full component; the C- identifier is never given", () => {
     expect(componentProposalSchema.safeParse(COMPONENT).success).toBe(true);
     expect(componentProposalSchema.safeParse({ ...COMPONENT, id: "C-api" }).success).toBe(false);
   });
 
-  it("refuse type hors liste, lien mal formé, champ inconnu, texte hostile", () => {
+  it("refuses type outside the list, malformed link, unknown field, hostile text", () => {
     const bad = (extra: object) =>
       componentProposalSchema.safeParse({ ...COMPONENT, ...extra }).success;
     expect(bad({ type: "lambda" })).toBe(false);
@@ -83,7 +83,7 @@ describe("componentProposalSchema", () => {
     expect(bad({ clientSummary: Array.from({ length: 13 }, (_, i) => `Phrase ${i}`) })).toBe(false);
   });
 
-  it("TK-114b (B615) : specId facultatif C-slug, owns et serves jusqu'à 200", () => {
+  it("TK-114b (B615): optional specId C-slug, owns and serves up to 200", () => {
     const parse = (extra: object) =>
       componentProposalSchema.safeParse({ ...COMPONENT, ...extra }).success;
     expect(parse({ specId: "C-api" })).toBe(true);
@@ -98,7 +98,7 @@ describe("componentProposalSchema", () => {
 });
 
 describe("componentDependencySchema (TK-114c, B635)", () => {
-  it("to C-slug, via texte brut 1 à 120, async facultatif, rien d'autre", () => {
+  it("to C-slug, via plain text 1 to 120, optional async, nothing else", () => {
     const ok = (value: object) => componentDependencySchema.safeParse(value).success;
     expect(ok({ to: "C-db", via: "SQL" })).toBe(true);
     expect(ok({ to: "C-db", via: "AMQP", async: true })).toBe(true);
@@ -111,11 +111,11 @@ describe("componentDependencySchema (TK-114c, B635)", () => {
 });
 
 describe("archflowProposalSchema", () => {
-  it("accepte messages, alt et séparateurs", () => {
+  it("accepts messages, alt and separators", () => {
     expect(archflowProposalSchema.safeParse(FLOW).success).toBe(true);
   });
 
-  it("refuse un identifiant de parcours mal formé, un participant inconnu du vocabulaire, aucun message, trop de messages", () => {
+  it("refuses a malformed journey identifier, a participant unknown to the vocabulary, no message, too many messages", () => {
     const bad = (extra: object) => archflowProposalSchema.safeParse({ ...FLOW, ...extra }).success;
     expect(bad({ flow: "inscription" })).toBe(false);
     expect(bad({ participants: ["T-user", "C-api"] })).toBe(false);
@@ -128,12 +128,12 @@ describe("archflowProposalSchema", () => {
 });
 
 describe("adrProposalSchema", () => {
-  it("accepte une décision complète", () => {
+  it("accepts a full decision", () => {
     expect(adrProposalSchema.safeParse(ADR).success).toBe(true);
     expect(adrProposalSchema.safeParse({ ...ADR, plain: undefined }).success).toBe(true);
   });
 
-  it("refuse alternative incomplète, lien hors vocabulaire, titre hostile, champ inconnu, aucune alternative", () => {
+  it("refuses an incomplete alternative, a link outside the vocabulary, a hostile title, an unknown field, no alternative", () => {
     const bad = (extra: object) => adrProposalSchema.safeParse({ ...ADR, ...extra }).success;
     expect(bad({ alternatives: [{ name: "x" }] })).toBe(false);
     expect(bad({ alternatives: [] })).toBe(false);
@@ -145,7 +145,7 @@ describe("adrProposalSchema", () => {
 });
 
 describe("docSectionProposalSchema", () => {
-  it("accepte un titre et un texte multiligne ; refuse lien, balise, vide, champ inconnu", () => {
+  it("accepts a title and a multi-line text; refuses link, tag, empty, unknown field", () => {
     expect(docSectionProposalSchema.safeParse(SECTION).success).toBe(true);
     const bad = (extra: object) =>
       docSectionProposalSchema.safeParse({ ...SECTION, ...extra }).success;
@@ -157,8 +157,8 @@ describe("docSectionProposalSchema", () => {
   });
 });
 
-describe("schéma JSON demandé au fournisseur", () => {
-  it.each(["component", "archflow", "adr", "doc_section"] as const)("%s : objet fermé", (kind) => {
+describe("JSON schema asked of the provider", () => {
+  it.each(["component", "archflow", "adr", "doc_section"] as const)("%s: closed object", (kind) => {
     const schema = jsonSchemaOf(PROPOSAL_SCHEMAS[kind]) as {
       type?: string;
       additionalProperties?: unknown;
@@ -168,8 +168,8 @@ describe("schéma JSON demandé au fournisseur", () => {
   });
 });
 
-describe("TK-114d : actors du composant, specId du flux repris (B650, B655)", () => {
-  it("actors : RL-slug, 20 au plus", () => {
+describe("TK-114d: actors of the component, specId of the taken-over flow (B650, B655)", () => {
+  it("actors: RL-slug, 20 at most", () => {
     const parse = (actors: unknown) =>
       componentProposalSchema.safeParse({ ...COMPONENT, actors }).success;
     expect(parse(["RL-colocataire", "RL-invite"])).toBe(true);
@@ -179,7 +179,7 @@ describe("TK-114d : actors du composant, specId du flux repris (B650, B655)", ()
     expect(parse(Array.from({ length: 21 }, (_, i) => `RL-r${i}`))).toBe(false);
   });
 
-  it("archflow : specId facultatif P-slug", () => {
+  it("archflow: optional specId P-slug", () => {
     const parse = (specId: unknown) =>
       archflowProposalSchema.safeParse({ ...FLOW, specId }).success;
     expect(parse("P-inscription")).toBe(true);

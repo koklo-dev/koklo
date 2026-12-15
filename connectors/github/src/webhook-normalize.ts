@@ -11,14 +11,14 @@ import {
 } from "@koklo/domain";
 
 const EVENT_NAME_MAX = 64;
-/** Longueur maximale de `ref` : elle entre dans la clé de file `push:<dépôt>:<ref>` du worker. */
+/** Maximum length of `ref`: it enters the worker's queue key `push:<repository>:<ref>`. */
 const REF_MAX = 255;
 const BRANCH_PREFIX = "refs/heads/";
 const SHA_PATTERN = /^(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64})$/;
 
 export type InvalidWebhookPayloadReason = "unsupported_event" | "malformed_payload";
 
-/** Événement ignoré ou charge invalide ; le message ne reprend aucune valeur de la charge. */
+/** Ignored event or invalid payload; the message repeats no value of the payload. */
 export class InvalidWebhookPayloadError extends Error {
   readonly code = "invalid_payload" as const;
   readonly reason: InvalidWebhookPayloadReason;
@@ -50,7 +50,7 @@ function child(source: Rec, key: string): Rec | undefined {
   return isRecord(value) ? value : undefined;
 }
 
-/** Entier sûr strictement positif rendu en chaîne, sinon `undefined`. */
+/** Strictly positive safe integer returned as a string, otherwise `undefined`. */
 function idOf(value: unknown): string | undefined {
   return typeof value === "number" && Number.isSafeInteger(value) && value > 0
     ? String(value)
@@ -62,7 +62,7 @@ function boolOf(source: Rec, key: string): boolean | undefined {
   return typeof value === "boolean" ? value : undefined;
 }
 
-/** Vrai si la chaîne est non vide et sans caractère de contrôle (dont NUL, refusé par jsonb). */
+/** True if the string is non-empty and has no control character (including NUL, refused by jsonb). */
 function isPrintable(value: unknown): value is string {
   if (typeof value !== "string" || value === "") return false;
   for (let i = 0; i < value.length; i += 1) {
@@ -160,9 +160,9 @@ function normalizeOther(event: OtherWebhook["event"], deliveryId: string, body: 
 }
 
 /**
- * Réduit la charge d'un webhook GitHub aux champs du contrat (`NormalizedWebhook`), sans aucune
- * donnée personnelle. Lève `InvalidWebhookPayloadError` pour un événement non géré ou une forme
- * invalide. La charge reçue n'est jamais modifiée.
+ * Reduces a GitHub webhook payload to the contract's fields (`NormalizedWebhook`), without any
+ * personal data. Throws `InvalidWebhookPayloadError` for an unhandled event or an invalid
+ * shape. The received payload is never modified.
  */
 export function normalizeWebhook(
   event: string,

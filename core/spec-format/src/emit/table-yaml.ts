@@ -2,7 +2,7 @@ import { stringify } from "yaml";
 import { type TableV2, TableV2Schema } from "../entities/index.ts";
 import { toPointer } from "../parse/zod-issues.ts";
 
-/** Erreur typée : `path` est le pointeur JSON de la valeur refusée. */
+/** Typed error: `path` is the JSON pointer of the refused value. */
 export class EmitTableError extends Error {
   readonly path: string;
 
@@ -28,8 +28,8 @@ const field = (value: Field) => ({
 });
 
 /**
- * Table -> YAML canonique (`data/tables/<slug>.yaml`) : clés dans un ordre FIXE, objets neufs. Pure ; ne lève que
- * `EmitTableError`. `parseSpecFiles` rend la table émise, et l'émission est idempotente.
+ * Table -> canonical YAML (`data/tables/<slug>.yaml`): keys in a FIXED order, new objects. Pure; only throws
+ * `EmitTableError`. `parseSpecFiles` returns the emitted table, and emission is idempotent.
  */
 export function emitTableYaml(table: TableV2): string {
   const checked = TableV2Schema.safeParse(table);

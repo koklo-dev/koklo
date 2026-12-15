@@ -31,15 +31,15 @@ const allSources = filesUnder(resolve(pkgDir, "src")).filter((f) => f.endsWith("
 const importsOf = (source: string): string[] =>
   [...source.matchAll(/(?:from|import)\s*\(?\s*["']([^"']+)["']/g)].map((m) => m[1] as string);
 
-describe("identité et dépendances de @koklo/llm", () => {
+describe("identity and dependencies of @koklo/llm", () => {
   const pkg = json(resolve(pkgDir, "package.json"));
 
-  it("est privé, ESM et expose . et ./testing", () => {
+  it("is private, ESM and exposes . and ./testing", () => {
     expect(pkg).toMatchObject({ name: "@koklo/llm", private: true, type: "module" });
     expect(Object.keys(pkg.exports).sort()).toEqual([".", "./testing"]);
   });
 
-  it("dépend de @koklo/domain et des sept paquets du SDK, en versions exactes (ADR 0015)", () => {
+  it("depends on @koklo/domain and the seven SDK packages, in exact versions (ADR 0015)", () => {
     expect(Object.keys(pkg.dependencies).sort()).toEqual([
       "@ai-sdk/anthropic",
       "@ai-sdk/google",
@@ -60,7 +60,7 @@ describe("identité et dépendances de @koklo/llm", () => {
     expect(pkg.peerDependencies).toBeUndefined();
   });
 
-  it("aucun SDK Anthropic officiel (@anthropic-ai/*) n'est déclaré dans le dépôt", () => {
+  it("no official Anthropic SDK (@anthropic-ai/*) is declared in the repository", () => {
     for (const dir of ["apps", "core", "modules", "connectors", "packages"].flatMap((g) =>
       readdirSync(resolve(repoRoot, g)).map((n) => resolve(repoRoot, g, n)),
     )) {
@@ -71,7 +71,7 @@ describe("identité et dépendances de @koklo/llm", () => {
     }
   });
 
-  it("les devDependencies sont l'outillage commun du monorepo, sans paquet de runtime", () => {
+  it("the devDependencies are the monorepo's common tooling, without a runtime package", () => {
     expect(Object.keys(pkg.devDependencies).sort()).toEqual([
       "@biomejs/biome",
       "@koklo/config",
@@ -82,7 +82,7 @@ describe("identité et dépendances de @koklo/llm", () => {
     ]);
   });
 
-  it("expose les scripts lint, typecheck, test, test:real (manuel) et build", () => {
+  it("exposes the lint, typecheck, test, test:real (manual) and build scripts", () => {
     expect(Object.keys(pkg.scripts).sort()).toEqual([
       "build",
       "lint",
@@ -93,7 +93,7 @@ describe("identité et dépendances de @koklo/llm", () => {
     expect(pkg.scripts["test:real"]).toContain("run-real");
   });
 
-  it("porte le tag turbo llm, qui n'autorise que domain et config", () => {
+  it("carries the llm turbo tag, which only allows domain and config", () => {
     expect(json(resolve(pkgDir, "turbo.json")).tags).toEqual(["core", "llm"]);
     const rules = json<{
       boundaries: { tags: Record<string, { dependencies: { allow: string[] } }> };
@@ -101,19 +101,19 @@ describe("identité et dépendances de @koklo/llm", () => {
     expect([...(rules.llm?.dependencies.allow ?? [])].sort()).toEqual(["config", "domain"]);
   });
 
-  it("seuils de couverture : branches 90, lignes 80", () => {
+  it("coverage thresholds: branches 90, lines 80", () => {
     const config = readFileSync(resolve(pkgDir, "vitest.config.ts"), "utf8");
     expect(config).toMatch(/lines:\s*80/);
     expect(config).toMatch(/branches:\s*90/);
   });
 });
 
-describe("pureté des sources de production", () => {
-  it("scanne bien des fichiers (garde contre une garde vide)", () => {
+describe("purity of the production sources", () => {
+  it("does scan files (guard against an empty guard)", () => {
     expect(productionSources.length).toBeGreaterThanOrEqual(4);
   });
 
-  it("n'importe que le domaine, des fichiers relatifs et les sept paquets du SDK", () => {
+  it("only imports the domain, relative files and the seven SDK packages", () => {
     for (const file of productionSources) {
       for (const specifier of importsOf(readFileSync(file, "utf8"))) {
         expect(specifier, file).toMatch(
@@ -123,7 +123,7 @@ describe("pureté des sources de production", () => {
     }
   });
 
-  it("les imports de SDK n'existent que sous src/sdk et src/anthropic ; node:dns que dans le résolveur", () => {
+  it("SDK imports only exist under src/sdk and src/anthropic; node:dns only in the resolver", () => {
     for (const file of productionSources) {
       const source = readFileSync(file, "utf8");
       const specifiers = importsOf(source);
@@ -136,7 +136,7 @@ describe("pureté des sources de production", () => {
     }
   });
 
-  it("l'outillage de test n'importe que le domaine, des relatifs et node:", () => {
+  it("the test tooling only imports the domain, relative files and node:", () => {
     for (const file of allSources.filter((f) => f.includes("/src/testing/"))) {
       for (const specifier of importsOf(readFileSync(file, "utf8"))) {
         expect(specifier, file).toMatch(/^(\.\.?\/|@koklo\/domain(\/testing)?$|node:[a-z/]+)/);
@@ -144,7 +144,7 @@ describe("pureté des sources de production", () => {
     }
   });
 
-  it("ne lit ni l'environnement, ni le système de fichiers, ni la console", () => {
+  it("reads neither the environment, nor the file system, nor the console", () => {
     for (const file of productionSources) {
       const code = readFileSync(file, "utf8")
         .split("\n")
@@ -162,7 +162,7 @@ describe("pureté des sources de production", () => {
     }
   });
 
-  it("les URL en dur sont les seules constantes d'adresse des fournisseurs (constants.ts)", () => {
+  it("the hard-coded URLs are the only provider address constants (constants.ts)", () => {
     const withUrl = productionSources.filter((f) =>
       /https?:\/\//.test(readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, "")),
     );
@@ -174,7 +174,7 @@ describe("pureté des sources de production", () => {
     );
   });
 
-  it("aucun fichier de plus de 300 lignes", () => {
+  it("no file over 300 lines", () => {
     for (const file of filesUnder(resolve(pkgDir, "src")).concat(
       filesUnder(resolve(pkgDir, "test")),
     )) {
@@ -182,7 +182,7 @@ describe("pureté des sources de production", () => {
     }
   });
 
-  it("aucune dérogation à la limite de 50 lignes par fonction dans src (config Biome partagée)", () => {
+  it("no exception to the 50-lines-per-function limit in src (shared Biome config)", () => {
     const biome = readFileSync(resolve(pkgDir, "biome.json"), "utf8");
     expect(biome).toContain('"extends": "//"');
     const overridden = json<{ overrides?: { includes: string[] }[] }>(

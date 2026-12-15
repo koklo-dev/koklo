@@ -487,7 +487,7 @@ to another.
 
 ### KO-020 · Translate the remaining French in the code to English
 
-**Module** repository · **Size** M · **Status** To do · **Depends on** KO-001, KO-013
+**Module** repository · **Size** M · **Status** In review · **Depends on** KO-001, KO-013
 
 **Why**: Koklo targets contributors worldwide; the repository is in English (Jo's rule, 2026-12-13).
 

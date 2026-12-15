@@ -4,7 +4,7 @@ import { staleHead } from "../commit-rules.ts";
 import type { Gateway } from "../gateway.ts";
 import { type Request, repoId, resolveCommitSha, target } from "./shared.ts";
 
-/** Suppression = entrée d'arbre sans contenu (`sha: null`) ; écriture = blob créé en ligne. */
+/** Deletion = tree entry without content (`sha: null`); write = blob created inline. */
 const treeEntry = (file: FileChange) =>
   file.delete === true
     ? { path: file.path, mode: "100644" as const, type: "blob" as const, sha: null }
@@ -16,8 +16,8 @@ const treeEntry = (file: FileChange) =>
       };
 
 /**
- * Un seul commit atomique pour N fichiers (API Git Data) : tête de branche, arbre, commit, puis
- * mise à jour de la référence SANS `force` (une branche qui a bougé est un conflit, jamais écrasée).
+ * A single atomic commit for N files (Git Data API): branch head, tree, commit, then
+ * reference update WITHOUT `force` (a branch that has moved is a conflict, never overwritten).
  */
 export function writeCommit(gw: Gateway, request: Request<"writeCommit">): Promise<Commit> {
   const { auth, repo, branch, files, author, message, expectedHeadSha } = request;
@@ -73,7 +73,7 @@ type NewRef = {
   readonly request: { auth: GitAuth; repo: RepoRef; base: string; name: string };
 };
 
-/** Crée `refs/heads/{name}` ou `refs/tags/{name}` sur le commit désigné par `base`. */
+/** Creates `refs/heads/{name}` or `refs/tags/{name}` on the commit named by `base`. */
 function createRef(gw: Gateway, { operation, prefix, request }: NewRef) {
   const { auth, repo, base, name } = request;
   const description = {
@@ -96,7 +96,7 @@ function createRef(gw: Gateway, { operation, prefix, request }: NewRef) {
 export const createBranch = (gw: Gateway, request: Request<"createBranch">): Promise<Branch> =>
   createRef(gw, { operation: "createBranch", prefix: "heads", request });
 
-/** Tag léger : le port n'a pas de message de tag (la release est faite par Release Please). */
+/** Lightweight tag: the port has no tag message (the release is made by Release Please). */
 export const createTag = (gw: Gateway, request: Request<"createTag">): Promise<Tag> =>
   createRef(gw, {
     operation: "createTag",

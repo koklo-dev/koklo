@@ -1,4 +1,4 @@
-/** Fournisseurs LLM pris en charge (BYOK) : liste fermée, source de la colonne `provider` (TK-51). */
+/** Supported LLM providers (BYOK): closed list, source of the `provider` column (TK-51). */
 export const LLM_PROVIDER_IDS = [
   "anthropic",
   "openai",
@@ -10,26 +10,26 @@ export const LLM_PROVIDER_IDS = [
 
 export type LlmProviderId = (typeof LLM_PROVIDER_IDS)[number];
 
-/** Identifiant du faux déterministe : jamais un fournisseur BYOK, jamais stocké en base. */
+/** Identifier of the deterministic fake: never a BYOK provider, never stored in the database. */
 export const LLM_TEST_PROVIDER_ID = "fake" as const;
 
-/** Fournisseur effectivement servi : un fournisseur BYOK ou le faux de test. */
+/** Provider actually served: a BYOK provider or the test fake. */
 export type LlmServingProviderId = LlmProviderId | typeof LLM_TEST_PROVIDER_ID;
 
-/** Casse exacte, sans passer par le prototype (`"constructor"` et `"__proto__"` sont refusés). */
+/** Exact case, without going through the prototype (`"constructor"` and `"__proto__"` are refused). */
 export const isLlmProviderId = (value: unknown): value is LlmProviderId =>
   (LLM_PROVIDER_IDS as readonly unknown[]).includes(value);
 
 export const isLlmServingProviderId = (value: unknown): value is LlmServingProviderId =>
   value === LLM_TEST_PROVIDER_ID || isLlmProviderId(value);
 
-/** Propriétés des fournisseurs que le moteur et l'écran des fournisseurs (TK-98) lisent. */
+/** Properties of the providers that the engine and the providers screen (TK-98) read. */
 export interface LlmProviderTraits {
-  /** Le fournisseur relaie vers d'autres : le prompt transite par un tiers de plus. */
+  /** The provider relays to others: the prompt goes through one more third party. */
   readonly intermediary: boolean;
-  /** Utilisable quand l'appel exige des données en UE (question A5 ouverte : lecture prudente). */
+  /** Usable when the call requires data in the EU (open question A5: cautious reading). */
   readonly euEligible: boolean;
-  /** Une adresse de base est obligatoire (et réservée à ce fournisseur). */
+  /** A base address is required (and reserved to this provider). */
   readonly baseUrlRequired: boolean;
 }
 

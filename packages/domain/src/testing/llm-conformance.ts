@@ -29,7 +29,7 @@ import {
   rejection,
 } from "./llm-conformance-hardening.ts";
 
-/** Chaque déclencheur de panne et l'erreur typée que tout adaptateur doit lever. */
+/** Each failure trigger and the typed error every adapter must throw. */
 const ERROR_FOR = {
   "rate-limited": LlmRateLimitedError,
   timeout: LlmTimeoutError,
@@ -42,19 +42,19 @@ const ERROR_FOR = {
 export type LlmFailureTrigger = keyof typeof ERROR_FOR;
 export const LLM_FAILURE_TRIGGERS = Object.keys(ERROR_FOR) as readonly LlmFailureTrigger[];
 
-/** Ce que la fabrique d'un adaptateur fournit : le fournisseur et ses déclencheurs. */
+/** What an adapter's factory provides: the provider and its triggers. */
 export interface LlmConformanceSubject extends LlmConformanceHardeningSubject {
   readonly provider: LlmProvider;
   readonly validKey: string;
-  /** Clé que le sujet refuse (-> `LlmAuthError`). */
+  /** Key the subject refuses (-> `LlmAuthError`). */
   readonly invalidKey: string;
-  /** Modèle servi attendu dans la réponse (peut différer du modèle demandé). */
+  /** Served model expected in the response (may differ from the requested model). */
   readonly servedModel: string;
-  /** Programme la prochaine réponse : texte ou JSON. */
+  /** Programs the next response: text or JSON. */
   replyWith(output: unknown): void | Promise<void>;
-  /** Programme le prochain appel en échec typé. */
+  /** Programs the next call as a typed failure. */
   failWith(trigger: LlmFailureTrigger): void | Promise<void>;
-  /** Nombre d'appels qui ont atteint le fournisseur (transport) : 0 si la garde a refusé. */
+  /** Number of calls that reached the provider (transport): 0 if the guard refused. */
   callsMade(): number;
 }
 export type LlmConformanceFactory = () => LlmConformanceSubject | Promise<LlmConformanceSubject>;
@@ -64,7 +64,7 @@ export interface LlmConformanceCase {
   run(factory: LlmConformanceFactory): Promise<void>;
 }
 
-/** Noms des cas, dans l'ordre (voir 03-red-50c.md). */
+/** Names of the cases, in order (see 03-red-50c.md). */
 export const LLM_CONFORMANCE_CASE_NAMES = [
   "returns text with usage, provider and served model",
   "returns json output as unvalidated, never validated",
@@ -249,7 +249,7 @@ const CASES: Record<CaseName, CaseBody> = {
   },
 };
 
-/** Une erreur inattendue du sujet devient un échec de conformité (nom seul, jamais le message). */
+/** An unexpected error of the subject becomes a conformance failure (name only, never the message). */
 const runCase = async (body: CaseBody, subject: LlmConformanceSubject): Promise<void> => {
   try {
     await body(subject);
@@ -268,13 +268,13 @@ export const llmConformanceCases = (): readonly LlmConformanceCase[] =>
     run: async (factory) => runCase(CASES[name], await factory()),
   }));
 
-/** Enveloppe de test (vitest ou autre) : le domaine n'importe aucun moteur de test. */
+/** Test wrapper (vitest or another): the domain imports no test engine. */
 export interface LlmConformanceHarness {
   describe(name: string, body: () => void): void;
   it(name: string, body: () => Promise<void>): void;
 }
 
-/** Enregistre tous les cas sous `describe(name)` ; partagée entre le faux et l'adaptateur (TK-54). */
+/** Registers all the cases under `describe(name)`; shared between the fake and the adapter (TK-54). */
 export const runLlmConformance = (
   name: string,
   factory: LlmConformanceFactory,

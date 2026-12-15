@@ -1,16 +1,16 @@
 import { GitConflictError } from "@koklo/domain";
 
-/** Plafond de `listCommits` : une seule page, jamais de page suivante (adaptateur ET faux). */
+/** Cap of `listCommits`: a single page, never a next page (adapter AND fake). */
 export const MAX_COMMITS = 50;
 
-/** `limit` demandé -> nombre de commits servis : défaut et plafond `MAX_COMMITS`, jamais moins de 1. */
+/** Requested `limit` -> number of commits served: default and cap `MAX_COMMITS`, never less than 1. */
 export const commitLimit = (requested: number | undefined): number =>
   Math.max(1, Math.min(Math.trunc(requested ?? MAX_COMMITS), MAX_COMMITS));
 
-/** Tri de `listFiles` : ordre des unités de code UTF-16 sur `path`, identique des deux côtés. */
+/** Sort of `listFiles`: UTF-16 code unit order on `path`, identical on both sides. */
 export const byPath = (a: { readonly path: string }, b: { readonly path: string }): number =>
   a.path < b.path ? -1 : a.path > b.path ? 1 : 0;
 
-/** Refus d'une écriture dont la tête de branche n'est plus celle attendue (rien n'a été écrit). */
+/** Refusal of a write whose branch head is no longer the expected one (nothing was written). */
 export const staleHead = (identifier: string): GitConflictError =>
   new GitConflictError({ operation: "writeCommit", reason: "stale-sha", identifier });

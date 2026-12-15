@@ -3,7 +3,7 @@ import { runUserOAuthConformance } from "./user-oauth-suite.ts";
 
 const NOW = Date.parse("2026-10-30T12:00:00.000Z");
 
-/** Point d'entrée CI : le faux en mémoire (jamais de réseau). */
+/** CI entry point: the in-memory fake (never any network). */
 runUserOAuthConformance("InMemoryGitProvider", async () => {
   let ids = 0;
   let grants = 0;

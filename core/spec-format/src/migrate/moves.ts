@@ -2,7 +2,7 @@ import { structIssue } from "../issue.ts";
 import type { SpecFile } from "../types.ts";
 import { deleteOf, type MigrationResult, writeOf } from "./types.ts";
 
-/** Déplacements de chemin sans changement de contenu (D8), hors scénarios traités par motif. */
+/** Path moves without a content change (D8), apart from the scenarios handled by pattern. */
 const FIXED_MOVES: readonly (readonly [string, string])[] = [
   [".koklo/rules.yaml", "design/rules.yaml"],
   ["architecture/overview.md", "architecture/overview/01-contexte.md"],
@@ -10,7 +10,7 @@ const FIXED_MOVES: readonly (readonly [string, string])[] = [
 ];
 const SCENARIO = /^tests\/scenarios\/([^/]+\.yaml)$/;
 
-/** Chemins, hors entités, que la migration lit (sources et cibles) : le worker les ajoute à la lecture de la spec. */
+/** Paths, outside entities, that the migration reads (sources and targets): the worker adds them to the spec read. */
 export const MIGRATION_EXTRA_PATHS: readonly string[] = FIXED_MOVES.flat();
 
 function scenarioMoves(files: readonly SpecFile[]): [string, string][] {
@@ -20,7 +20,7 @@ function scenarioMoves(files: readonly SpecFile[]): [string, string][] {
   });
 }
 
-/** Déplace scénarios, règles de design, vue d'ensemble et cahier technique ; une cible déjà présente refuse. */
+/** Moves scenarios, design rules, overview and technical specification; a target already present refuses. */
 export function planMoves(files: readonly SpecFile[]): MigrationResult {
   const content = new Map(files.map((file) => [file.path, file.content]));
   const result: MigrationResult = { changes: [], issues: [] };

@@ -11,7 +11,7 @@ import {
   ThreatSchema,
 } from "../src/index.ts";
 
-/** TK-117 lot A (cas 1) : formats fermés des fichiers `security/`, textes d'une ligne, bornes. */
+/** TK-117 batch A (case 1): closed formats of the `security/` files, one-line texts, bounds. */
 const THREAT = {
   id: "SEC-T01",
   titre: "Lien intercepté",
@@ -33,13 +33,13 @@ const refusesAll = (schema: Schema, base: object, patches: readonly object[]) =>
 };
 
 describe("menace", () => {
-  it("valide au minimum : parades et liens vides par défaut, surface « api » admise", () => {
+  it("valid at the minimum: mitigations and links empty by default, « api » surface allowed", () => {
     const parsed = ThreatSchema.parse({ ...THREAT, surfaces: ["api"] });
     expect(parsed.parades).toEqual([]);
     expect(parsed.liens).toEqual([]);
   });
 
-  it("identifiant, vocabulaires, surfaces et objet fermés", () => {
+  it("closed identifier, vocabularies, surfaces and object", () => {
     refusesAll(ThreatSchema, THREAT, [
       { id: "SEC-T1" },
       { id: "SEC-01" },
@@ -55,7 +55,7 @@ describe("menace", () => {
     ]);
   });
 
-  it("une ligne par champ sauf `risque` ; textes bornés", () => {
+  it("one line per field except `risque`; bounded texts", () => {
     refusesAll(ThreatSchema, THREAT, [
       { titre: "a\nb" },
       { parades: ["a\nb"] },
@@ -68,7 +68,7 @@ describe("menace", () => {
     ]);
   });
 
-  it("liens : opération, table, champ, rôle, exigence, choix, environnement, écran, règle", () => {
+  it("links: operation, table, field, role, requirement, choice, environment, screen, rule", () => {
     const liens = [
       "reservation.cancel",
       "T-user",
@@ -85,14 +85,14 @@ describe("menace", () => {
   });
 });
 
-describe("données sensibles", () => {
-  it("fichier vide accepté ; `protection` sur plusieurs lignes", () => {
+describe("sensitive data", () => {
+  it("empty file accepted; `protection` on several lines", () => {
     expect(SecurityDataSchema.parse({}).donnees).toEqual([]);
     const donnees = [{ ...ENTRY, protection: "a\nb", conservation: "1 an" }];
     expect(accepts(SecurityDataSchema, { donnees })).toBe(true);
   });
 
-  it("champs explicites `<table>.<champ>`, au moins un, une seule entrée par champ", () => {
+  it("explicit fields `<table>.<champ>`, at least one, a single entry per field", () => {
     const base = { donnees: [ENTRY] };
     refusesAll(SecurityDataSchema, base, [
       { donnees: [{ ...ENTRY, champs: [] }] },
@@ -107,11 +107,11 @@ describe("données sensibles", () => {
   });
 });
 
-describe("droits et ASVS", () => {
+describe("rights and ASVS", () => {
   const CELL = { role: "RL-admin", acces: "restreint", restriction: "les siens" };
   const ROW = { action: "PM-compte.creer", libelle: "Créer", cases: [CELL] };
 
-  it("matrice fermée : accès oui, non ou restreint", () => {
+  it("closed matrix: access oui, non or restreint", () => {
     expect(RightsFileSchema.parse({}).matrice).toEqual([]);
     expect(accepts(RightsFileSchema, { matrice: [ROW] })).toBe(true);
     refusesAll(RightsFileSchema, {}, [
@@ -122,7 +122,7 @@ describe("droits et ASVS", () => {
     ]);
   });
 
-  it("ASVS : niveau facultatif 1 à 3, neuf chapitres, identifiants uniques", () => {
+  it("ASVS: optional level 1 to 3, nine chapters, unique identifiers", () => {
     const requirement = { id: "V2.1.1", chapitre: "validation", titre: "t", niveau: 1 };
     expect(accepts(AsvsFileSchema, { exigences: [requirement] })).toBe(true);
     expect(AsvsFileSchema.parse({}).niveau).toBeUndefined();
@@ -137,8 +137,8 @@ describe("droits et ASVS", () => {
   });
 });
 
-describe("résumé client et dossier", () => {
-  it("sept sections fixes, toutes obligatoires", () => {
+describe("client summary and file", () => {
+  it("seven fixed sections, all required", () => {
     expect(SUMMARY_SECTIONS.map((s) => s.title)).toEqual([
       "Où sont les données",
       "Ce qui est protégé",
@@ -158,7 +158,7 @@ describe("résumé client et dossier", () => {
     ]);
   });
 
-  it("dossier de sécurité : sept sections et une proposée", () => {
+  it("security file: seven sections and one proposed", () => {
     expect(SECURITY_DOSSIER_SECTIONS.map((s) => [s.title, s.proposed ?? false])).toEqual([
       ["Objet et périmètre", false],
       ["Données personnelles et RGPD", false],
@@ -172,9 +172,9 @@ describe("résumé client et dossier", () => {
   });
 });
 
-describe("secrets (B724) : refusés dans chaque contenu de la Sécurité", () => {
-  it("le détecteur commun trouve la valeur dans une menace, une donnée, les droits, l'ASVS, le résumé", () => {
-    // Valeur fabriquée à l'exécution : rien qui ressemble à un secret dans le dépôt.
+describe("secrets (B724): refused in every Security content", () => {
+  it("the common detector finds the value in a threat, a data entry, the rights, the ASVS, the summary", () => {
+    // Value made at run time: nothing that looks like a secret in the repository.
     const secret = ["sk", "live", "a".repeat(24)].join("_");
     const contents = [
       { ...THREAT, parades: [secret] },

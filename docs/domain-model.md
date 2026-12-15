@@ -539,10 +539,10 @@ ticket of the active sprint, or `null` without an active sprint (CDC §7.3).
 
 ```mermaid
 flowchart LR
-  A[Sprint actif] --> B[Priorité décroissante]
-  B --> C[Dépendances satisfaites]
-  C --> D[createdAt croissant]
-  D --> E[Numéro de clé croissant]
+  A[Active sprint] --> B[Descending priority]
+  B --> C[Dependencies satisfied]
+  C --> D[Ascending createdAt]
+  D --> E[Ascending key number]
 ```
 
 ### Leases, locks and versioned project state (TK-27, `packages/domain`)

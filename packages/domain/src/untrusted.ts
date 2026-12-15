@@ -1,6 +1,6 @@
 import { InvalidUntrustedOriginError } from "./llm-errors.ts";
 
-/** Origines fermées d'une donnée non fiable (TK-50a). */
+/** Closed origins of an untrusted data item (TK-50a). */
 export const UNTRUSTED_ORIGINS = [
   "spec-file",
   "client-suggestion",
@@ -15,7 +15,7 @@ export const UNTRUSTED_ORIGINS = [
 
 export type UntrustedOrigin = (typeof UNTRUSTED_ORIGINS)[number];
 
-/** Garde publique de la liste fermée, casse exacte (revalidée par `framePrompt`). */
+/** Public guard of the closed list, exact case (validated again by `framePrompt`). */
 export const isUntrustedOrigin = (value: unknown): value is UntrustedOrigin =>
   (UNTRUSTED_ORIGINS as readonly unknown[]).includes(value);
 
@@ -23,8 +23,8 @@ const MASK = (origin: string): string => `[untrusted:${origin}]`;
 const INSPECT = Symbol.for("nodejs.util.inspect.custom");
 
 /**
- * Donnée non fiable immuable : le contenu est privé et ne se laisse pas interpoler
- * (gabarit, `String`, JSON, `util.inspect` rendent `[untrusted:<origine>]`).
+ * Immutable untrusted data item: the content is private and cannot be interpolated
+ * (template, `String`, JSON, `util.inspect` give `[untrusted:<origin>]`).
  */
 export class Untrusted {
   readonly origin: UntrustedOrigin;
@@ -51,7 +51,7 @@ export class Untrusted {
     return MASK(this.origin);
   }
 
-  /** Réservé au cadrage de prompt : passer par `revealUntrusted`. */
+  /** Reserved to prompt framing: go through `revealUntrusted`. */
   static reveal(untrusted: Untrusted): string {
     return untrusted.#value;
   }

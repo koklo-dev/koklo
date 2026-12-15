@@ -1,6 +1,6 @@
 import { LLM_PROVIDER_IDS, type LlmProviderId } from "@koklo/domain";
 
-/** Variables lues par `test:real` : lancé à la main, jamais en CI, jamais avec une clé du dépôt. */
+/** Variables read by `test:real`: run by hand, never in CI, never with a key from the repository. */
 export const REAL_ENV = {
   provider: "KOKLO_LLM_REAL_PROVIDER",
   key: "KOKLO_LLM_REAL_KEY",
@@ -15,7 +15,7 @@ export interface RealConfig {
   readonly baseUrl?: string;
 }
 
-/** Noms des variables manquantes ou invalides (liste vide = lancement autorisé). */
+/** Names of the missing or invalid variables (empty list = run allowed). */
 export const missingRealEnv = (env: Readonly<Record<string, string | undefined>>): string[] => {
   const problems: string[] = [];
   const provider = env[REAL_ENV.provider];

@@ -46,8 +46,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("aucune fuite de clé, de prompt, de sortie ni de corps d'erreur", () => {
-  it.each(STEPS)("erreur %s : aucun rendu ne contient de sentinelle", async (label, step) => {
+describe("no leak of key, prompt, output or error body", () => {
+  it.each(STEPS)("error %s: no rendering contains a sentinel", async (label, step) => {
     const { transport, provider } = bench();
     transport.enqueue(step);
     const output = label === "JSON invalide" ? { kind: "json" as const, schema: {} } : undefined;
@@ -56,7 +56,7 @@ describe("aucune fuite de clé, de prompt, de sortie ni de corps d'erreur", () =
     expect("cause" in error).toBe(false);
   });
 
-  it("une exception lancée par le transport (message contenant la clé) ne fuit pas", async () => {
+  it("an exception thrown by the transport (message containing the key) does not leak", async () => {
     const failing = new Error(`connexion refusée pour ${KEY} ${PROMPT_SENTINEL}`);
     Object.defineProperty(failing, "hidden", { value: KEY, enumerable: false });
     const provider = new AnthropicProvider({ fetch: () => Promise.reject(failing) });
@@ -65,14 +65,14 @@ describe("aucune fuite de clé, de prompt, de sortie ni de corps d'erreur", () =
     expect("cause" in error).toBe(false);
   });
 
-  it("un transport qui lève une valeur non Error (chaîne contenant la clé) ne fuit pas", async () => {
+  it("a transport that throws a non-Error value (string containing the key) does not leak", async () => {
     const provider = new AnthropicProvider({ fetch: () => Promise.reject(`échec ${KEY}`) });
     const error = await rejection(provider.complete(makeRequest()));
     expect(error).toBeInstanceOf(Error);
     expect(expectNoLeak(error)).toEqual([]);
   });
 
-  it("n'écrit rien dans console.* ni sur stdout/stderr, succès comme échec", async () => {
+  it("writes nothing to console.* or to stdout/stderr, on success as on failure", async () => {
     const spies = (["log", "info", "warn", "error", "debug"] as const).map((m) =>
       vi.spyOn(console, m).mockImplementation(() => undefined),
     );
@@ -88,14 +88,14 @@ describe("aucune fuite de clé, de prompt, de sortie ni de corps d'erreur", () =
     }
   });
 
-  it("la clé n'est pas dans l'objet fournisseur ni dans son rendu", () => {
+  it("the key is neither in the provider object nor in its rendering", () => {
     const { provider } = bench();
     expect(JSON.stringify(provider)).not.toContain(KEY);
     expect(Object.values(provider)).not.toContain(KEY);
     expect(String(llmCredential(KEY))).not.toContain(KEY);
   });
 
-  it("la clé n'est lue qu'au dernier moment : une requête refusée par la garde ne la révèle pas", async () => {
+  it("the key is read only at the last moment: a request refused by the guard does not reveal it", async () => {
     const { transport, provider, sentKeys } = bench();
     const error = await rejection(provider.complete(makeRequest({ model: "../mauvais" })));
     expect(error).toBeInstanceOf(InvalidLlmRequestError);

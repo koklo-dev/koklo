@@ -44,8 +44,8 @@ const reasonOf = (request: Parameters<typeof assertLlmRequest>[0]): string => {
   }
 };
 
-describe("TK-50c : la garde retourne un instantané gelé (TOCTOU)", () => {
-  it("retourne une requête gelée en profondeur : budget, trace, sortie JSON et schéma", () => {
+describe("TK-50c: the guard returns a frozen snapshot (TOCTOU)", () => {
+  it("returns a deeply frozen request: budget, trace, JSON output and schema", () => {
     const snapshot = assertLlmRequest(
       makeRequest({ output: { kind: "json", schema: { type: "object", props: { a: { b: 1 } } } } }),
     );
@@ -58,7 +58,7 @@ describe("TK-50c : la garde retourne un instantané gelé (TOCTOU)", () => {
     expect(Object.isFrozen(schema.props.a)).toBe(true);
   });
 
-  it("copie le budget : modifier l'original après la garde ne change pas l'instantané", () => {
+  it("copies the budget: changing the original after the guard does not change the snapshot", () => {
     const request = makeRequest({ budget: { ...BUDGET } });
     const snapshot = assertLlmRequest(request);
     expect(snapshot.budget).not.toBe(request.budget);
@@ -66,7 +66,7 @@ describe("TK-50c : la garde retourne un instantané gelé (TOCTOU)", () => {
     expect(snapshot.budget.maxOutputTokens).toBe(BUDGET.maxOutputTokens);
   });
 
-  it("garde le prompt, la clé et le signal (déjà opaques) et le modèle lus une seule fois", () => {
+  it("keeps the prompt, the key and the signal (already opaque) and the model read only once", () => {
     let reads = 0;
     const controller = new AbortController();
     const request = makeRequest({ signal: controller.signal });
@@ -84,7 +84,7 @@ describe("TK-50c : la garde retourne un instantané gelé (TOCTOU)", () => {
     expect(snapshot.signal).toBe(controller.signal);
   });
 
-  it("un budget relu à chaud et devenu invalide ne passe pas la garde sur une seconde lecture", () => {
+  it("a budget read again on the fly that became invalid does not pass the guard on a second read", () => {
     let reads = 0;
     const request = makeRequest();
     Object.defineProperty(request, "budget", {
@@ -102,8 +102,8 @@ describe("TK-50c : la garde retourne un instantané gelé (TOCTOU)", () => {
   });
 });
 
-describe("TK-50c : durcissement des erreurs", () => {
-  it("LlmInvalidOutputError.reason appartient à une liste fermée", () => {
+describe("TK-50c: error hardening", () => {
+  it("LlmInvalidOutputError.reason belongs to a closed list", () => {
     expect(LLM_INVALID_OUTPUT_REASONS).toEqual(["shape", "not-synchronous"]);
     const shape = (() => {
       try {
@@ -127,7 +127,7 @@ describe("TK-50c : durcissement des erreurs", () => {
     expect(sync?.reason).toBe("not-synchronous");
   });
 
-  it("une raison libre passée au constructeur est ramenée à « shape »", () => {
+  it('a free reason passed to the constructor is brought back to "shape"', () => {
     const error = new LlmInvalidOutputError("clé sk-SECRET dans la raison" as never);
     expect(error.reason).toBe("shape");
     expect(JSON.stringify(error)).not.toContain("SECRET");
@@ -144,7 +144,7 @@ describe("TK-50c : durcissement des erreurs", () => {
     ).toBe(0);
   });
 
-  it("tolère un diagnostic null ou absent, racine et sous-classes", () => {
+  it("tolerates a null or missing diagnostic, root and subclasses", () => {
     for (const bad of [null, undefined] as const) {
       expect(new LlmProviderError(bad as never).operation).toBe("unknown");
       const auth = new LlmAuthError(bad as never);
@@ -154,29 +154,32 @@ describe("TK-50c : durcissement des erreurs", () => {
   });
 });
 
-describe("TK-50c : durcissement de la requête", () => {
-  it("n'accepte qu'un vrai AbortSignal : un objet { aborted } est refusé", () => {
+describe("TK-50c: hardening of the request", () => {
+  it("only accepts a real AbortSignal: an { aborted } object is refused", () => {
     expect(reasonOf(makeRequest({ signal: { aborted: false } as never }))).toBe("signal");
     expect(reasonOf(makeRequest({ signal: { aborted: true } as never }))).toBe("signal");
     expect(reasonOf(makeRequest({ signal: new AbortController().signal }))).toBe("ok");
   });
 
-  it.each(["a/b/c", "../x", "claude..x", "x..", "/abs", "a//b"])("refuse le modèle %s", (model) => {
-    expect(reasonOf(makeRequest({ model }))).toBe("model");
-  });
+  it.each(["a/b/c", "../x", "claude..x", "x..", "/abs", "a//b"])(
+    "refuses the model %s",
+    (model) => {
+      expect(reasonOf(makeRequest({ model }))).toBe("model");
+    },
+  );
 
   it.each(["claude-sonnet-4.5", "gpt-4o:2024", "x".repeat(128)])(
-    "accepte le modèle %s",
+    "accepts the model %s",
     (model) => {
       expect(reasonOf(makeRequest({ model }))).toBe("ok");
     },
   );
 });
 
-describe("TK-50c : surrogates isolés neutralisés (toWellFormed)", () => {
+describe("TK-50c: lone surrogates neutralized (toWellFormed)", () => {
   const LONE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 
-  it("remplace un surrogate isolé d'une donnée par U+FFFD", () => {
+  it("replaces a lone surrogate of a data item with U+FFFD", () => {
     const prompt = framePrompt({
       instructions: trusted`Résume.`,
       data: [new Untrusted("brief", "avant \uD800 milieu \uDC00 après 😀")],
@@ -187,9 +190,9 @@ describe("TK-50c : surrogates isolés neutralisés (toWellFormed)", () => {
   });
 });
 
-describe("TK-50c : revealUntrusted reste interne au cadrage", () => {
-  // Seuls les dossiers `src` de chaque paquet sont parcourus : une lecture récursive depuis la
-  // racine traverserait `node_modules` et les sorties de build, et dépasserait le délai en CI.
+describe("TK-50c: revealUntrusted stays internal to framing", () => {
+  // Only the `src` folders of each package are walked: a recursive read from the
+  // root would go through `node_modules` and the build outputs, and would exceed the timeout in CI.
   const roots = ["packages", "core", "modules", "connectors", "apps"].flatMap((dir) => {
     const base = resolve(import.meta.dirname, "..", "..", "..", dir);
     return readdirSyncFlat(base)
@@ -203,11 +206,11 @@ describe("TK-50c : revealUntrusted reste interne au cadrage", () => {
       .filter((e) => e.isFile() && /\.tsx?$/.test(e.name))
       .map((e) => resolve(e.parentPath, e.name))
       .filter((file) => file.includes("/src/") && !/\/(node_modules|dist|coverage)\//.test(file))
-      // Les dossiers `src/testing/` (faux et suites de conformité) lisent le contenu non fiable pour
-      // y chercher des fuites ; ils ne sont exportés que par `./testing`, jamais par la production.
+      // The `src/testing/` folders (fakes and conformance suites) read the untrusted content to
+      // look for leaks in it; they are only exported by `./testing`, never by production code.
       .filter((file) => !file.includes("/src/testing/"));
 
-  it("n'est référencé en source de production que par untrusted.ts et llm-prompt.ts", () => {
+  it("is referenced in production source only by untrusted.ts and llm-prompt.ts", () => {
     const offenders = roots
       .flatMap(sources)
       .filter((file) => /\brevealUntrusted\b/.test(readFileSync(file, "utf8")))
@@ -216,7 +219,7 @@ describe("TK-50c : revealUntrusted reste interne au cadrage", () => {
   });
 });
 
-describe("TK-50c : ADR 0011 documente les limites restantes", () => {
+describe("TK-50c: ADR 0011 documents the remaining limits", () => {
   const adr = readFileSync(
     resolve(
       import.meta.dirname,
@@ -230,14 +233,14 @@ describe("TK-50c : ADR 0011 documente les limites restantes", () => {
     "utf8",
   );
 
-  it("décrit la forge de `trusted` par tableau gelé comme limite assumée", () => {
+  it("describes forging `trusted` with a frozen array as an accepted limit", () => {
     expect(adr).toMatch(/forge/i);
-    expect(adr).toMatch(/tableau gelé/i);
+    expect(adr).toMatch(/frozen array/i);
   });
 
-  it("décrit l'instantané gelé de la garde (TOCTOU) et le faux exporté par @koklo/domain/testing", () => {
+  it("describes the guard's frozen snapshot (TOCTOU) and the fake exported by @koklo/domain/testing", () => {
     expect(adr).toMatch(/TOCTOU/);
-    expect(adr).toMatch(/instantané/i);
+    expect(adr).toMatch(/snapshot/i);
     expect(adr).toContain("@koklo/domain/testing");
   });
 });

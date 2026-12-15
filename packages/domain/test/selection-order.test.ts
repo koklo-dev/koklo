@@ -26,21 +26,21 @@ const dep = (ticket: string, dependsOn: string, type: "blocks" | "related" = "bl
 const keys = (tickets: readonly Ticket[]) => tickets.map((t) => t.key);
 const none = createDependencyGraph();
 
-describe("H11 rang de priorité", () => {
-  it("dérive de TICKET_PRIORITIES : low=0 ... critical=3", () => {
+describe("H11 priority rank", () => {
+  it("derives from TICKET_PRIORITIES: low=0 ... critical=3", () => {
     expect(TICKET_PRIORITIES.map(priorityRank)).toEqual([0, 1, 2, 3]);
     expect(priorityRank("critical")).toBeGreaterThan(priorityRank("high"));
   });
 });
 
-describe("O1 sprint actif d'abord", () => {
-  it("un low du sprint actif passe avant un critical hors sprint actif", () => {
+describe("O1 active sprint first", () => {
+  it("a low ticket of the active sprint comes before a critical one outside the active sprint", () => {
     const low = todo("TK-1", { priority: "low" });
     const critical = todo("TK-2", { priority: "critical", sprint: "sprint-autre" });
     expect(keys(selectionOrder([critical, low], none, context))).toEqual(["TK-1", "TK-2"]);
   });
 
-  it("sans sprint (null) et sprint non actif ont le même rang, départagés par les critères suivants", () => {
+  it("no sprint (null) and an inactive sprint have the same rank, separated by the following criteria", () => {
     const other = todo("TK-1", { priority: "low", sprint: "sprint-autre" });
     const noSprint = todo("TK-2", { priority: "high", sprint: null });
     expect(keys(selectionOrder([other, noSprint], none, context))).toEqual(["TK-2", "TK-1"]);
@@ -49,7 +49,7 @@ describe("O1 sprint actif d'abord", () => {
   });
 });
 
-describe("O2 priorité décroissante", () => {
+describe("O2 descending priority", () => {
   it("critical, high, medium, low", () => {
     const tickets = [
       todo("TK-1", { priority: "low" }),
@@ -61,8 +61,8 @@ describe("O2 priorité décroissante", () => {
   });
 });
 
-describe("O3 dépendances satisfaites (classement complet)", () => {
-  it("à sprint et priorité égaux, le ticket aux dépendances satisfaites précède", () => {
+describe("O3 dependencies satisfied (full ranking)", () => {
+  it("with equal sprint and priority, the ticket with satisfied dependencies comes first", () => {
     const blocker = ticketIn("in_progress", { key: "TK-9", sprint: ACTIVE });
     const blocked = todo("TK-1", { createdAt: "2025-01-01T00:00:00.000Z" });
     const free = todo("TK-2", { createdAt: "2026-01-01T00:00:00.000Z" });
@@ -71,7 +71,7 @@ describe("O3 dépendances satisfaites (classement complet)", () => {
     expect(keys(ranked).filter((k) => k !== "TK-9")).toEqual(["TK-2", "TK-1"]);
   });
 
-  it("une related non done ne dégrade pas le rang", () => {
+  it("a non-done related does not lower the rank", () => {
     const other = ticketIn("todo", { key: "TK-9", sprint: ACTIVE });
     const a = todo("TK-1", { createdAt: "2025-01-01T00:00:00.000Z" });
     const b = todo("TK-2", { createdAt: "2026-01-01T00:00:00.000Z" });
@@ -83,8 +83,8 @@ describe("O3 dépendances satisfaites (classement complet)", () => {
   });
 });
 
-describe("O4 ancienneté", () => {
-  it("le plus ancien (createdAt le plus petit) d'abord, comparaison par instant", () => {
+describe("O4 seniority", () => {
+  it("the oldest (smallest createdAt) first, compared by instant", () => {
     const old = todo("TK-5", { createdAt: "2025-06-01T10:00:00.000Z" });
     const recent = todo("TK-1", { createdAt: "2025-06-01T10:00:01.000Z" });
     const sameInstantOtherFormat = todo("TK-3", { createdAt: "2025-06-01T10:00:00Z" });
@@ -96,8 +96,8 @@ describe("O4 ancienneté", () => {
   });
 });
 
-describe("O5 départage par numéro de clé", () => {
-  it("TK-9 avant TK-10 (numérique, pas lexical) et TK-2 avant TK-10 à dates égales", () => {
+describe("O5 tie-break by key number", () => {
+  it("TK-9 before TK-10 (numeric, not lexical) and TK-2 before TK-10 at equal dates", () => {
     const tickets = [todo("TK-10"), todo("TK-9"), todo("TK-100"), todo("TK-2")];
     expect(keys(selectionOrder(tickets, none, context))).toEqual([
       "TK-2",
@@ -108,14 +108,14 @@ describe("O5 départage par numéro de clé", () => {
   });
 });
 
-describe("O6 précédence des critères", () => {
-  it("sprint l'emporte sur priorité", () => {
+describe("O6 precedence of criteria", () => {
+  it("sprint wins over priority", () => {
     const a = todo("TK-1", { priority: "low" });
     const b = todo("TK-2", { priority: "critical", sprint: null });
     expect(keys(selectionOrder([b, a], none, context))[0]).toBe("TK-1");
   });
 
-  it("priorité l'emporte sur satisfaction des dépendances", () => {
+  it("priority wins over dependency satisfaction", () => {
     const blocker = ticketIn("in_progress", { key: "TK-9", sprint: ACTIVE, priority: "low" });
     const high = todo("TK-1", { priority: "high" });
     const lowFree = todo("TK-2", { priority: "low" });
@@ -126,7 +126,7 @@ describe("O6 précédence des critères", () => {
     ]);
   });
 
-  it("satisfaction l'emporte sur ancienneté", () => {
+  it("satisfaction wins over age", () => {
     const blocker = ticketIn("in_progress", { key: "TK-9", sprint: ACTIVE });
     const olderBlocked = todo("TK-1", { createdAt: "2020-01-01T00:00:00.000Z" });
     const newerFree = todo("TK-2", { createdAt: "2026-01-01T00:00:00.000Z" });
@@ -135,7 +135,7 @@ describe("O6 précédence des critères", () => {
     expect(ranked.indexOf("TK-2")).toBeLessThan(ranked.indexOf("TK-1"));
   });
 
-  it("ancienneté l'emporte sur le numéro de clé", () => {
+  it("age wins over key number", () => {
     const olderHighKey = todo("TK-50", { createdAt: "2020-01-01T00:00:00.000Z" });
     const newerLowKey = todo("TK-1", { createdAt: "2026-01-01T00:00:00.000Z" });
     expect(keys(selectionOrder([newerLowKey, olderHighKey], none, context))).toEqual([
@@ -145,7 +145,7 @@ describe("O6 précédence des critères", () => {
   });
 });
 
-/** Jeu de 10 tickets exerçant tous les critères, avec dépendances. */
+/** Set of 10 tickets exercising all criteria, with dependencies. */
 const fixture = () => {
   const tickets: Ticket[] = [
     todo("TK-1", { priority: "critical", createdAt: "2026-01-05T00:00:00.000Z" }),
@@ -174,29 +174,29 @@ const fixture = () => {
 const graphFrom = (edges: ReturnType<typeof dep>[]): DependencyGraph =>
   createDependencyGraph(edges);
 
-describe("O7 indépendance de l'ordre d'insertion", () => {
+describe("O7 independence from insertion order", () => {
   const { tickets, edges } = fixture();
   const reference = selectionOrder(tickets, graphFrom(edges), context);
 
-  it("le résultat de référence est celui attendu (ordre explicite)", () => {
+  it("the reference result is the expected one (explicit order)", () => {
     expect(keys(reference)).toEqual([
-      "TK-2", // critical, sprint actif, plus ancien
+      "TK-2", // critical, active sprint, oldest
       "TK-1", // critical, sprint actif
       "TK-3", // high, satisfait (TK-11 done)
       "TK-5", // medium
       "TK-6", // low
       "TK-7", // hors sprint actif
-      "TK-8", // sans sprint
+      "TK-8", // without a sprint
     ]);
   });
 
-  it("ordre inverse des tickets", () => {
+  it("reverse order of the tickets", () => {
     expect(keys(selectionOrder([...tickets].reverse(), graphFrom(edges), context))).toEqual(
       keys(reference),
     );
   });
 
-  it("22 permutations pseudo-aléatoires à graine fixe (tickets et arêtes)", () => {
+  it("22 pseudo-random permutations with a fixed seed (tickets and edges)", () => {
     for (let seed = 1; seed <= 22; seed++) {
       const order = selectionOrder(
         shuffled(tickets, seed),
@@ -210,7 +210,7 @@ describe("O7 indépendance de l'ordre d'insertion", () => {
     }
   });
 
-  it("rankTickets (classement complet) est aussi indépendant de l'ordre", () => {
+  it("rankTickets (full ranking) is also independent of the order", () => {
     const ranked = keys(rankTickets(tickets, graphFrom(edges), context));
     for (let seed = 1; seed <= 20; seed++) {
       expect(
@@ -221,8 +221,8 @@ describe("O7 indépendance de l'ordre d'insertion", () => {
   });
 });
 
-describe("O8 inéligibles et nextTicket", () => {
-  it("selectionOrder exclut les inéligibles ; rankTickets les conserve", () => {
+describe("O8 ineligible tickets and nextTicket", () => {
+  it("selectionOrder excludes ineligible tickets; rankTickets keeps them", () => {
     const { tickets, edges } = fixture();
     const queue = keys(selectionOrder(tickets, graphFrom(edges), context));
     for (const excluded of ["TK-4", "TK-10", "TK-11", "TK-12", "TK-13"]) {
@@ -231,7 +231,7 @@ describe("O8 inéligibles et nextTicket", () => {
     expect(keys(rankTickets(tickets, graphFrom(edges), context))).toContain("TK-4");
   });
 
-  it("nextTicket renvoie null : ensemble vide, que des done, que des bloqués", () => {
+  it("nextTicket returns null: empty set, only done, only blocked", () => {
     expect(nextTicket([], none, context)).toBeNull();
     expect(
       nextTicket([ticketIn("done", { key: "TK-1", sprint: ACTIVE })], none, context),
@@ -243,26 +243,26 @@ describe("O8 inéligibles et nextTicket", () => {
     ).toBeNull();
   });
 
-  it("nextTicket renvoie le premier de selectionOrder appartenant au sprint actif", () => {
+  it("nextTicket returns the first of selectionOrder that belongs to the active sprint", () => {
     const { tickets, edges } = fixture();
     expect(nextTicket(tickets, graphFrom(edges), context)?.key).toBe("TK-2");
   });
 
-  it("nextTicket ne propose jamais un ticket hors sprint actif (§7.3)", () => {
+  it("nextTicket never proposes a ticket outside the active sprint (§7.3)", () => {
     const outside = todo("TK-1", { priority: "critical", sprint: "sprint-autre" });
     const noSprint = todo("TK-2", { sprint: null });
     expect(nextTicket([outside, noSprint], none, context)).toBeNull();
   });
 
-  it("H8 sans sprint actif (null) : file de livraison vide", () => {
+  it("H8 without an active sprint (null): empty delivery queue", () => {
     const a = todo("TK-1");
     const noSprint = todo("TK-2", { sprint: null });
     expect(nextTicket([a, noSprint], none, { activeSprint: null })).toBeNull();
   });
 });
 
-describe("O9 pureté", () => {
-  it("ne mute ni le tableau d'entrée ni les tickets, et deux appels donnent le même résultat", () => {
+describe("O9 purity", () => {
+  it("mutates neither the input array nor the tickets, and two calls give the same result", () => {
     const { tickets, edges } = fixture();
     const input = shuffled(tickets, 3);
     const copy = [...input];
@@ -281,8 +281,8 @@ describe("O9 pureté", () => {
   });
 });
 
-describe("O10 aucune horloge", () => {
-  it("le résultat ne dépend pas de la date du jour", () => {
+describe("O10 no clock", () => {
+  it("the result does not depend on today's date", () => {
     const { tickets, edges } = fixture();
     const before = keys(selectionOrder(tickets, graphFrom(edges), context));
     const realNow = Date.now;
@@ -294,7 +294,7 @@ describe("O10 aucune horloge", () => {
     }
   });
 
-  it("le ticket makeTicket par défaut est utilisable (createdAt fourni par les helpers)", () => {
+  it("the default makeTicket ticket is usable (createdAt given by the helpers)", () => {
     expect(makeTicket().createdAt).toBe("2026-01-01T00:00:00.000Z");
   });
 });

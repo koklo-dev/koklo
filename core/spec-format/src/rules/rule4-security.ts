@@ -5,13 +5,13 @@ import type { Issue, ParsedSpec } from "../types.ts";
 import type { SpecIndex } from "./index.ts";
 import type { Collect } from "./rule4-links.ts";
 
-/** Une référence d'un fichier de la Sécurité : où elle est écrite et ce qu'elle désigne. */
+/** A reference of a Security file: where it is written and what it names. */
 interface Reference {
   readonly path: string;
   readonly entityId: string;
   readonly pointer: string;
   readonly id: string;
-  /** Champ du modèle classé par une donnée : inconnu, il a « disparu ». */
+  /** Model field classified by a data entry: when unknown, it has "disappeared". */
   readonly field?: boolean;
 }
 
@@ -62,7 +62,7 @@ const asvsReferences = (spec: ParsedSpec): Reference[] =>
   );
 
 type Known = (index: SpecIndex) => { has(id: string): boolean };
-/** Cible attendue d'après le préfixe ; sans préfixe connu : opération ou champ. */
+/** Expected target from the prefix; without a known prefix: operation or field. */
 const BY_PREFIX: readonly (readonly [string, Known])[] = [
   ["F-", (index) => index.features],
   ["RL-", (index) => index.roles],
@@ -92,7 +92,7 @@ function isKnown({ id, field }: Reference, index: SpecIndex): boolean {
 interface Problem {
   readonly code: IssueCode;
   readonly message: string;
-  /** Fonctionnalité et rôle inconnus bloquent ; le reste avertit. */
+  /** Unknown feature and role block; the rest warns. */
   readonly blocking?: true;
 }
 
@@ -111,7 +111,7 @@ function problemOf({ id, field }: Reference, index: SpecIndex): Problem {
   return { code: "SEC_UNKNOWN_LINK", message: `La référence ${id} ne désigne rien.` };
 }
 
-/** Références de la Sécurité qui ne désignent rien, avec le problème signalé. */
+/** Security references that name nothing, with the reported problem. */
 function unknownReferences(spec: ParsedSpec, index: SpecIndex): [Reference, Problem][] {
   return [
     ...threatReferences(spec),
@@ -123,7 +123,7 @@ function unknownReferences(spec: ParsedSpec, index: SpecIndex): [Reference, Prob
     .map((reference) => [reference, problemOf(reference, index)]);
 }
 
-/** Règle 4 appliquée à la Sécurité (TK-117) : F- et RL- inconnus sont des erreurs `SEC_UNKNOWN_*`. */
+/** Rule 4 applied to Security (TK-117): unknown F- and RL- are `SEC_UNKNOWN_*` errors. */
 export function checkSecurityLinks(spec: ParsedSpec, index: SpecIndex, at: Collect): void {
   for (const [reference, problem] of unknownReferences(spec, index)) {
     if (!problem.blocking) continue;
@@ -131,7 +131,7 @@ export function checkSecurityLinks(spec: ParsedSpec, index: SpecIndex, at: Colle
   }
 }
 
-/** Avertissements (règle 7) : tout autre lien inconnu, et un champ classé disparu du modèle. */
+/** Warnings (rule 7): any other unknown link, and a classified field gone from the model. */
 export function checkSecurityWarnings(spec: ParsedSpec, index: SpecIndex): Issue[] {
   return unknownReferences(spec, index)
     .filter(([, problem]) => !problem.blocking)

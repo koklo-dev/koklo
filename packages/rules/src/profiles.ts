@@ -14,7 +14,7 @@ export interface ProfileSelection {
 const isUnder = (packagePath: string, path: string): boolean =>
   packagePath === "." || path === packagePath || path.startsWith(`${packagePath}/`);
 
-/** Sélection du paquet au plus long préfixe de `path`, sinon sélection racine. */
+/** Selection of the package with the longest prefix of `path`, otherwise the root selection. */
 const selectionFor = (input: ResolveInput, path: string): readonly string[] => {
   const best = (input.packages ?? [])
     .filter((pkg) => isUnder(pkg.path, path))
@@ -33,7 +33,7 @@ const unknownProfile = (catalog: Catalog, profiles: readonly string[], where: st
       );
 };
 
-/** Refuse un profil inconnu dans la sélection racine ou dans un paquet. */
+/** Refuses an unknown profile in the root selection or in a package. */
 export const checkSelections = (input: ResolveInput): RulesError | undefined => {
   const root = unknownProfile(input.catalog, input.profiles ?? [], "profiles");
   if (root !== undefined) return root;
@@ -54,7 +54,7 @@ const declaredBy = (catalog: Catalog, layer: RuleLayer): Conflict[] =>
       reason: "unknown-profile",
     }));
 
-/** `core` + sélection + profils déclarés par les couches ; un profil déclaré inconnu est un conflit. */
+/** `core` + selection + profiles declared by the layers; an unknown declared profile is a conflict. */
 export const effectiveProfiles = (
   input: ResolveInput,
   layers: readonly RuleLayer[],

@@ -3,7 +3,7 @@ const ANY_DEPTH = "**";
 
 const segmentsOf = (path: string): string[] => path.split("/").filter((s) => s !== "" && s !== ".");
 
-/** Normalise un chemin relatif ; `undefined` si invalide (`..`, absolu, `\`, octet nul). */
+/** Normalizes a relative path; `undefined` if invalid (`..`, absolute, `\`, null byte). */
 export const normalizePath = (path: string): string | undefined => {
   if (path.includes("\\") || path.includes("\0") || path.startsWith("/")) return undefined;
   const segments = segmentsOf(path);
@@ -11,11 +11,11 @@ export const normalizePath = (path: string): string | undefined => {
   return segments.length === 0 ? "." : segments.join("/");
 };
 
-/** Motif valide : relatif, sans segment `..`, non vide. */
+/** Valid pattern: relative, without a `..` segment, not empty. */
 export const isValidPattern = (pattern: string): boolean =>
   pattern !== "" && normalizePath(pattern) !== undefined;
 
-/** Joker `*` dans un seul segment (algorithme à deux pointeurs, sans expression régulière). */
+/** `*` wildcard in a single segment (two-pointer algorithm, without a regular expression). */
 const matchSegment = (pattern: string, text: string): boolean => {
   let p = 0;
   let t = 0;
@@ -39,8 +39,8 @@ const matchSegment = (pattern: string, text: string): boolean => {
   return p === pattern.length;
 };
 
-/** Correspondance segment par segment ; `**` absorbe 0..n segments. Programmation dynamique
- *  itérative (aucune récursion : un chemin très profond ne peut pas faire déborder la pile). */
+/** Segment-by-segment matching; `**` absorbs 0..n segments. Iterative dynamic
+ *  programming (no recursion: a very deep path cannot overflow the stack). */
 const matchSegments = (pattern: readonly string[], path: readonly string[]): boolean => {
   const n = path.length;
   let next = Array.from({ length: n + 1 }, (_, j) => j === n);
@@ -58,9 +58,9 @@ const matchSegments = (pattern: readonly string[], path: readonly string[]): boo
   return next[0] as boolean;
 };
 
-/** Motif minimal (D6) : `*` dans un segment, segment `**` = 0..n segments, reste littéral,
- *  sensible à la casse, dotfiles inclus, ni `?` ni `[]` ; sans joker le motif couvre le chemin
- *  et ses descendants. Motif ou chemin invalide : jamais de correspondance. */
+/** Minimal pattern (D6): `*` in a segment, segment `**` = 0..n segments, the rest literal,
+ *  case-sensitive, dotfiles included, neither `?` nor `[]`; without a wildcard the pattern covers the path
+ *  and its descendants. Invalid pattern or path: never a match. */
 export const matchesPath = (pattern: string, path: string): boolean => {
   const normalizedPattern = pattern === "" ? undefined : normalizePath(pattern);
   const normalizedPath = normalizePath(path);
@@ -71,6 +71,6 @@ export const matchesPath = (pattern: string, path: string): boolean => {
   return patternSegments.every((segment, index) => segment === pathSegments[index]);
 };
 
-/** `true` si au moins un motif correspond ; indépendant de l'ordre des motifs. */
+/** `true` if at least one pattern matches; independent of the order of patterns. */
 export const matchesAny = (patterns: readonly string[], path: string): boolean =>
   patterns.some((pattern) => matchesPath(pattern, path));

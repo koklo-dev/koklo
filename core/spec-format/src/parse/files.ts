@@ -28,7 +28,7 @@ function checkVersion(path: string, data: unknown): Issue | undefined {
   return structIssue("STRUCT_UNSUPPORTED_SPEC_VERSION", path, message, "/spec_version");
 }
 
-/** Version du format, lue du manifeste : 2 seulement si `spec_version: 2`, sinon 1 (absente, invalide ou refusée plus loin). */
+/** Version of the format, read from the manifest: 2 only if `spec_version: 2`, otherwise 1 (absent, invalid or refused further on). */
 function specVersionOf(files: readonly SpecFile[]): SpecVersion {
   const manifest = files.find((file) => file.path === "koklo.project.yaml");
   const loaded = manifest ? loadYaml(manifest.path, manifest.content) : undefined;
@@ -41,7 +41,7 @@ function specVersionOf(files: readonly SpecFile[]): SpecVersion {
     : 1;
 }
 
-/** Entité décrite par un fichier YAML ou JSON : alias `domaine`, schéma selon la version. */
+/** Entity described by a YAML or JSON file: alias `domaine`, schema depending on the version. */
 function parseData(file: SpecFile, kind: Kind, version: SpecVersion): FileResult {
   const loaded =
     kind === "screen" ? loadJson(file.path, file.content) : loadYaml(file.path, file.content);
@@ -82,7 +82,7 @@ function parseOne(file: SpecFile, kind: Kind, version: SpecVersion): FileResult 
   return { ok: true, value: result.value, id };
 }
 
-/** Fichier du dossier des tables hors format, ou `data/relations.yaml` en v2 : signalé, jamais ignoré. */
+/** File of the tables folder outside the format, or `data/relations.yaml` in v2: reported, never ignored. */
 function unknownFileIssue(
   path: string,
   kind: Kind | undefined,
@@ -100,7 +100,7 @@ function unknownFileIssue(
 }
 
 const stem = (path: string) => path.replace(/\.[^./]*$/, "");
-/** Ordre stable : chemin sans extension, puis chemin complet (S-register avant S-register-success). */
+/** Stable order: path without extension, then full path (S-register before S-register-success). */
 const byPath = (a: SpecFile, b: SpecFile) =>
   compare(stem(a.path), stem(b.path)) || compare(a.path, b.path);
 
@@ -145,7 +145,7 @@ const empty = (): ParsedSpec => ({
   securitySummaries: [],
 });
 
-/** Liste du snapshot qui reçoit chaque genre d'entité (`project` est un champ à part). */
+/** List of the snapshot that receives each entity kind (`project` is a separate field). */
 const LIST_OF = {
   feature: "features",
   table: "tables",
@@ -170,7 +170,7 @@ const LIST_OF = {
   security_summary: "securitySummaries",
 } as const satisfies Record<Exclude<Kind, "project">, keyof ParsedSpec>;
 
-/** Range une entité valide dans la bonne liste du snapshot. */
+/** Stores a valid entity in the right list of the snapshot. */
 function place(spec: ParsedSpec, kind: Kind, path: string, value: unknown): void {
   const entry = { path, value } as Parsed<never>;
   if (kind === "project") spec.project = entry;
@@ -178,7 +178,7 @@ function place(spec: ParsedSpec, kind: Kind, path: string, value: unknown): void
   else spec[LIST_OF[kind]].push(entry);
 }
 
-/** Identifiant en désaccord avec le nom du fichier, ou déjà pris : l'entité est exclue. Sinon réserve l'identifiant. */
+/** Identifier that disagrees with the file name, or already taken: the entity is excluded. Otherwise reserves the identifier. */
 function identityIssue(
   path: string,
   kind: Kind,
@@ -200,8 +200,8 @@ function identityIssue(
 }
 
 /**
- * Texte -> entités. Fichiers traités par chemin croissant ; une entité en échec est exclue de
- * `spec` et signalée ; le premier identifiant rencontré gagne, les doublons sont signalés.
+ * Text -> entities. Files processed by increasing path; a failing entity is excluded from
+ * `spec` and reported; the first identifier met wins, duplicates are reported.
  */
 export function parseSpecFiles(files: readonly SpecFile[]): { spec: ParsedSpec; issues: Issue[] } {
   const spec = empty();

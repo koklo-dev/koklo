@@ -20,7 +20,7 @@ const slugify = (text: string): string =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 
-/** Premier segment du chemin sans accolade, en slug ; `api` quand le chemin n'en a aucun. */
+/** First segment of the path without braces, as a slug; `api` when the path has none. */
 export function zoneOfPath(chemin: string): string {
   const segment = chemin.split("/").find((part) => part !== "" && !part.includes("{"));
   return (segment === undefined ? "" : slugify(segment)) || "api";
@@ -31,14 +31,14 @@ export function verbOf(endpoint: Pick<Endpoint, "methode" | "chemin">): string {
   return VERBS[endpoint.methode];
 }
 
-/** Ancien identifiant -> nouvel identifiant `zone.verbe`, plus les fichiers à écrire et à supprimer. */
+/** Old identifier -> new `zone.verbe` identifier, plus the files to write and to delete. */
 export interface EndpointMigration extends MigrationResult {
   readonly ids: Map<string, string>;
 }
 
 /**
- * Réécrit les endpoints REST `E-<slug>` en `<zone>.<verbe>` ; une collision prend le suffixe `-2`, `-3`, dans l'ordre des
- * anciens identifiants. `reserved` : identifiants des opérations du cahier technique, jamais écrasées ni converties.
+ * Rewrites the REST endpoints `E-<slug>` as `<zone>.<verbe>`; a collision takes the suffix `-2`, `-3`, in the order of the
+ * old identifiers. `reserved`: identifiers of the technical specification's operations, never overwritten or converted.
  */
 export function planEndpoints(
   endpoints: readonly Parsed<Endpoint>[],

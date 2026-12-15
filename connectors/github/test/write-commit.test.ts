@@ -7,8 +7,8 @@ import {
   repoRef,
 } from "./support/mock-github.ts";
 
-describe("writeCommit : un seul commit atomique via l'API Git Data", () => {
-  it("N fichiers = 1 arbre, 1 commit, 1 mise à jour de référence sans force", async () => {
+describe("writeCommit: a single atomic commit through the Git Data API", () => {
+  it("N files = 1 tree, 1 commit, 1 reference update without force", async () => {
     const mock = createMockGitHub({
       "GET /repos/acme/demo/git/ref/heads/main": { body: { object: { sha: "h1" } } },
       "GET /repos/acme/demo/git/commits/h1": { body: { sha: "h1", tree: { sha: "t0" } } },

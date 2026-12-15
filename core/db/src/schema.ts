@@ -15,8 +15,8 @@ import { coreSpaces } from "./access-schema.ts";
 import { organizations } from "./auth-schema.ts";
 
 /**
- * Projet : un dépôt de spec sur GitHub, une branche suivie. La base fait foi pour l'édition (ADR 0001) ;
- * le dépôt est une copie synchronisée par le worker.
+ * Project: a spec repository on GitHub, a followed branch. The database is the source of truth for editing (ADR 0001);
+ * the repository is a copy synchronized by the worker.
  */
 export const projects = pgTable("projects", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -34,15 +34,15 @@ export const projects = pgTable("projects", {
     .default("organization"),
   repoName: text("repo_name").notNull(),
   branch: text("branch").notNull().default("main"),
-  /** Dossier de la spec dans le dépôt (`null` : racine). */
+  /** Folder of the spec in the repository (`null`: root). */
   specPath: text("spec_path"),
   installationId: bigint("installation_id", { mode: "number" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 /**
- * Un élément de la spec (fonctionnalité, table, composant…). `data` est validé par le schéma zod du genre ;
- * `version` augmente à chaque écriture et sert de verrou optimiste par élément.
+ * An item of the spec (feature, table, component…). `data` is validated by the kind's zod schema;
+ * `version` increases on each write and serves as an optimistic lock per item.
  */
 export const specEntities = pgTable(
   "spec_entities",
@@ -53,13 +53,13 @@ export const specEntities = pgTable(
       .references(() => projects.id, { onDelete: "cascade" }),
     kind: text("kind").notNull(),
     key: text("key").notNull(),
-    /** Chemin du fichier dans la spec, stable même si le titre change. */
+    /** Path of the file in the spec, stable even if the title changes. */
     path: text("path").notNull(),
     data: jsonb("data").$type<Record<string, unknown>>().notNull(),
     version: integer("version").notNull().default(1),
-    /** SHA du blob git du fichier tel qu'il est dans le dernier commit connu (`null` : jamais commité). */
+    /** SHA of the file's git blob as it is in the last known commit (`null`: never committed). */
     committedBlobSha: text("committed_blob_sha"),
-    /** Contenu de ce blob : la base commune d'une fusion à trois voies. */
+    /** Content of that blob: the common base of a three-way merge. */
     committedData: jsonb("committed_data").$type<Record<string, unknown>>(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -75,8 +75,8 @@ export const CHANGE_SYNC_STATES = ["pending", "committed", "conflict", "imported
 export type ChangeSyncState = (typeof CHANGE_SYNC_STATES)[number];
 
 /**
- * Journal : une ligne par modification, dans l'ordre (`id` croissant). Il sert à la fois au commit groupé, au rejeu
- * du temps réel (`Last-Event-ID`) et à l'historique.
+ * Log: one row per change, in order (increasing `id`). It serves at once the grouped commit, the replay
+ * of real time (`Last-Event-ID`) and the history.
  */
 export const specChanges = pgTable(
   "spec_changes",
@@ -97,7 +97,7 @@ export const specChanges = pgTable(
     authorId: text("author_id").notNull(),
     authorName: text("author_name").notNull(),
     authorEmail: text("author_email").notNull(),
-    /** `koklo` : écrit dans Koklo ; `git` : importé d'un push fait hors de Koklo. */
+    /** `koklo`: written in Koklo; `git`: imported from a push made outside Koklo. */
     origin: text("origin", { enum: ["koklo", "git"] })
       .notNull()
       .default("koklo"),
@@ -125,27 +125,27 @@ export type InflightCommit = {
   }[];
 };
 
-/** État de la synchronisation d'un projet avec sa branche GitHub. */
+/** State of a project's synchronization with its GitHub branch. */
 export const projectSync = pgTable("project_sync", {
   projectId: uuid("project_id")
     .primaryKey()
     .references(() => projects.id, { onDelete: "cascade" }),
   committedSha: text("committed_sha"),
-  /** Dernière modification du journal présente dans git. */
+  /** Last log change present in git. */
   committedChangeId: bigint("committed_change_id", { mode: "number" }).notNull().default(0),
   status: text("status", { enum: SYNC_STATUSES }).notNull().default("idle"),
   lastError: text("last_error"),
   attempts: integer("attempts").notNull().default(0),
   retryAt: timestamp("retry_at", { withTimezone: true }),
   /**
-   * Commit en cours d'écriture : posé AVANT l'appel à GitHub. Si le worker s'arrête après la création du commit mais
-   * avant d'avoir noté le résultat, la tâche suivante reconnaît son commit (trailer `Koklo-Changes`) et le finalise.
+   * Commit being written: set BEFORE the call to GitHub. If the worker stops after creating the commit but
+   * before recording the result, the next job recognizes its commit (`Koklo-Changes` trailer) and finalizes it.
    */
   inflight: jsonb("inflight").$type<InflightCommit | null>(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-/** Un élément modifié à la fois dans Koklo et hors de Koklo, sur les mêmes champs. */
+/** An item changed both in Koklo and outside Koklo, on the same fields. */
 export const syncConflicts = pgTable(
   "sync_conflicts",
   {

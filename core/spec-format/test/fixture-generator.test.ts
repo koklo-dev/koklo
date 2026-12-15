@@ -7,7 +7,7 @@ import {
   generateFixtureRow,
 } from "../src/index.ts";
 
-/** TK-110 lot A (B485) : lignes générées déterministes par (graine, rang), accès direct, page en O(taille). */
+/** TK-110 batch A (B485): deterministic generated rows by (seed, rank), direct access, page in O(size). */
 const fixture = (generation: Record<string, unknown> = {}, lignes: unknown[] = []): Fixture =>
   FixtureSchema.parse({
     id: "FX-rdv",
@@ -30,20 +30,20 @@ const fixture = (generation: Record<string, unknown> = {}, lignes: unknown[] = [
   });
 
 describe("generateFixtureRow", () => {
-  it("mêmes (graine, rang) : même ligne, quel que soit l'ordre d'appel", () => {
+  it("same (seed, rank): same row, whatever the call order", () => {
     const f = fixture();
     const first = generateFixtureRow(f, 777);
     generateFixtureRow(f, 1);
     expect(generateFixtureRow(f, 777)).toEqual(first);
   });
 
-  it("une autre graine change les lignes", () => {
+  it("another seed changes the rows", () => {
     expect(generateFixtureRow(fixture({ graine: 7 }), 10)).not.toEqual(
       generateFixtureRow(fixture(), 10),
     );
   });
 
-  it("applique chaque règle : séquence, choix, entier borné, date, nom, e-mail exemple.fr", () => {
+  it("applies each rule: sequence, choice, bounded integer, date, name, exemple.fr email", () => {
     const f = fixture();
     for (let k = 1; k <= 200; k++) {
       const row = generateFixtureRow(f, k);
@@ -57,24 +57,24 @@ describe("generateFixtureRow", () => {
     }
   });
 
-  it("séquence sans préfixe : nombre ; début personnalisé", () => {
+  it("sequence without a prefix: number; custom start", () => {
     const f = fixture({ regles: { n: { type: "sequence", debut: 100 } } });
     expect(generateFixtureRow(f, 3)).toEqual({ n: 102 });
   });
 
-  it("date : jusqu'à début + jours, au plus", () => {
+  it("date: up to start + days, at most", () => {
     const f = fixture({ regles: { d: { type: "date", debut: "2026-12-30", jours: 2 } } });
     const days = new Set(Array.from({ length: 60 }, (_, i) => generateFixtureRow(f, i + 1)?.d));
     expect([...days].sort()).toEqual(["2026-12-30", "2026-12-31", "2027-01-01"]);
   });
 
-  it("les lignes stockées passent d'abord, la génération reprend au rang suivant", () => {
+  it("the stored rows come first, generation resumes at the next rank", () => {
     const f = fixture({ total: 5 }, [{ id: "A" }, { id: "B" }]);
     expect(generateFixtureRow(f, 2)).toEqual({ id: "B" });
     expect(generateFixtureRow(f, 3)?.id).toBe("RDV-3");
   });
 
-  it("hors du jeu (0, total + 1, sans generation) : undefined", () => {
+  it("outside the set (0, total + 1, without generation): undefined", () => {
     const f = fixture();
     expect(generateFixtureRow(f, 0)).toBeUndefined();
     expect(generateFixtureRow(f, 1241)).toBeUndefined();
@@ -89,8 +89,8 @@ describe("generateFixtureRow", () => {
   });
 });
 
-describe("fixtureRowCount et generateFixturePage", () => {
-  it("total du bloc generation, sinon nombre de lignes stockées", () => {
+describe("fixtureRowCount and generateFixturePage", () => {
+  it("total of the generation block, otherwise number of stored rows", () => {
     expect(fixtureRowCount(fixture())).toBe(1240);
     expect(
       fixtureRowCount(
@@ -99,7 +99,7 @@ describe("fixtureRowCount et generateFixturePage", () => {
     ).toBe(2);
   });
 
-  it.each([25, 50, 100])("pages de %i lignes cohérentes entre elles", (size) => {
+  it.each([25, 50, 100])("pages of %i rows consistent with each other", (size) => {
     const f = fixture();
     const all = Array.from({ length: 1240 }, (_, i) => generateFixtureRow(f, i + 1));
     const pages = Math.ceil(1240 / size);
@@ -109,7 +109,7 @@ describe("fixtureRowCount et generateFixturePage", () => {
     expect(joined).toEqual(all);
   });
 
-  it("page 25 de 50 : lignes 1 201 à 1 240 ; au-delà de la fin : vide", () => {
+  it("page 25 of 50: rows 1,201 to 1,240; beyond the end: empty", () => {
     const f = fixture();
     const page = generateFixturePage(f, 25, 50);
     expect(page).toHaveLength(40);

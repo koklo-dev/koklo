@@ -10,7 +10,7 @@ import {
   userAuth,
 } from "./support/mock-github.ts";
 
-/** TK-43 (QB1) : `Repo.id` (GitHub `id` numérique rendu en chaîne) et `getRepo` de l'adaptateur. */
+/** TK-43 (QB1): the adapter's `Repo.id` (numeric GitHub `id` returned as a string) and `getRepo`. */
 const apiRepo = (over: Record<string, unknown> = {}) => ({
   id: 1234567890,
   name: "demo",
@@ -21,8 +21,8 @@ const apiRepo = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-describe("Repo.id : identifiant GitHub rendu en chaîne", () => {
-  it("createRepo (organisation) : id numérique converti en chaîne", async () => {
+describe("Repo.id: GitHub identifier returned as a string", () => {
+  it("createRepo (organization): numeric id converted to a string", async () => {
     const mock = createMockGitHub({ "POST /orgs/acme/repos": { status: 201, body: apiRepo() } });
     const repo = await providerOn(mock).createRepo({
       auth: installationAuth(),
@@ -33,7 +33,7 @@ describe("Repo.id : identifiant GitHub rendu en chaîne", () => {
     expect(repo.id).toBe("1234567890");
   });
 
-  it("createRepo (compte personnel) et modèle : id lu aussi", async () => {
+  it("createRepo (personal account) and template: id read too", async () => {
     const person = apiRepo({ id: 77, owner: { login: "octo", type: "User" } });
     const mock = createMockGitHub({
       "POST /user/repos": { status: 201, body: person },
@@ -56,7 +56,7 @@ describe("Repo.id : identifiant GitHub rendu en chaîne", () => {
     expect([personal.id, generated.id]).toEqual(["77", "78"]);
   });
 
-  it("l'identifiant ne dépend pas du nom : un renommage ne le change pas", async () => {
+  it("the identifier does not depend on the name: a rename does not change it", async () => {
     const mock = createMockGitHub({
       "GET /repos/acme/avant": { body: apiRepo({ name: "avant" }) },
       "GET /repos/acme/apres": { body: apiRepo({ name: "apres" }) },
@@ -76,7 +76,7 @@ describe("Repo.id : identifiant GitHub rendu en chaîne", () => {
 });
 
 describe("getRepo", () => {
-  it("GET /repos/{owner}/{repo} avec le jeton fourni, aucune écriture", async () => {
+  it("GET /repos/{owner}/{repo} with the given token, no write", async () => {
     const mock = createMockGitHub({ "GET /repos/acme/demo": { body: apiRepo() } });
     const repo = await providerOn(mock).getRepo({
       auth: installationAuth("iat-lecture"),
@@ -94,7 +94,7 @@ describe("getRepo", () => {
     expect(mock.writes()).toEqual([]);
   });
 
-  it("le type du propriétaire est lu chez GitHub (compte personnel) et la visibilité publique", async () => {
+  it("the owner's type is read from GitHub (personal account) and the visibility public", async () => {
     const mock = createMockGitHub({
       "GET /repos/octo/demo": {
         body: apiRepo({ private: false, owner: { login: "octo", type: "User" } }),
@@ -108,7 +108,7 @@ describe("getRepo", () => {
     expect(repo.visibility).toBe("public");
   });
 
-  it("dépôt introuvable ou hors installation (404) : GitNotFoundError, opération getRepo", async () => {
+  it("repository not found or outside the installation (404): GitNotFoundError, operation getRepo", async () => {
     const mock = createMockGitHub();
     const error = await caught(
       providerOn(mock).getRepo({ auth: installationAuth(), repo: { owner: ORG, name: "absent" } }),
@@ -117,7 +117,7 @@ describe("getRepo", () => {
     expect(error).toMatchObject({ operation: "getRepo" });
   });
 
-  it("quota atteint (429) : GitRateLimitedError, jeton absent du message", async () => {
+  it("quota reached (429): GitRateLimitedError, token absent from the message", async () => {
     const mock = createMockGitHub({
       "GET /repos/acme/demo": {
         status: 429,

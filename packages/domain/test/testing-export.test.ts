@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import * as domain from "../src/index.ts";
 import * as testing from "../src/testing/index.ts";
 
-/** TK-50c : sous-chemin `@koklo/domain/testing`, hors de l'API de production, pur comme le reste. */
+/** TK-50c: `@koklo/domain/testing` subpath, outside the production API, pure like the rest. */
 const root = resolve(import.meta.dirname, "..");
 const testingDir = resolve(root, "src", "testing");
 const pkg = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8"));
@@ -36,7 +36,7 @@ const codeOf = (path: string) =>
 const files = readdirSync(testingDir).filter((f) => f.endsWith(".ts"));
 
 describe("export ./testing", () => {
-  it("déclare le sous-chemin ./testing dans package.json (types et default vers dist/testing)", () => {
+  it("declares the ./testing subpath in package.json (types and default to dist/testing)", () => {
     expect(pkg.exports["./testing"]).toEqual({
       types: "./dist/testing/index.d.ts",
       default: "./dist/testing/index.js",
@@ -44,13 +44,13 @@ describe("export ./testing", () => {
     expect(pkg.exports["."]).toEqual({ types: "./dist/index.d.ts", default: "./dist/index.js" });
   });
 
-  it("est compilé par tsconfig.build.json (src entier, sans exclure testing)", () => {
+  it("is compiled by tsconfig.build.json (all of src, without excluding testing)", () => {
     const build = JSON.parse(readFileSync(resolve(root, "tsconfig.build.json"), "utf8"));
     expect(build.include).toContain("src");
     expect(JSON.stringify(build.exclude)).not.toMatch(/testing/);
   });
 
-  it("exporte le faux, la suite et ses erreurs", () => {
+  it("exports the fake, the suite and its errors", () => {
     for (const name of [
       "FakeLlm",
       "FakeLlmScriptExhaustedError",
@@ -64,7 +64,7 @@ describe("export ./testing", () => {
     }
   });
 
-  it("garde le faux hors de l'index public de production", () => {
+  it("keeps the fake out of the public production index", () => {
     for (const name of Object.keys(testing)) {
       expect(domain, name).not.toHaveProperty(name);
     }
@@ -72,8 +72,8 @@ describe("export ./testing", () => {
   });
 });
 
-describe("pureté de src/testing", () => {
-  it("contient les fichiers attendus", () => {
+describe("purity of src/testing", () => {
+  it("holds the expected files", () => {
     expect(files.sort()).toEqual([
       "fake-llm.ts",
       "index.ts",
@@ -84,7 +84,7 @@ describe("pureté de src/testing", () => {
   });
 
   it.each(["fake-llm.ts", "index.ts", "llm-conformance.ts"])(
-    "%s : imports relatifs seulement",
+    "%s: relative imports only",
     (file) => {
       for (const spec of importsOf(readFileSync(resolve(testingDir, file), "utf8"))) {
         expect(spec.startsWith("./") || spec.startsWith("../"), `${file} importe « ${spec} »`).toBe(
@@ -95,7 +95,7 @@ describe("pureté de src/testing", () => {
   );
 
   it.each(["fake-llm.ts", "index.ts", "llm-conformance.ts"])(
-    "%s : ni horloge, ni aléa, ni timer, ni I/O, ni moteur de test",
+    "%s: no clock, no randomness, no timer, no I/O, no test engine",
     (file) => {
       const code = codeOf(resolve(testingDir, file));
       for (const pattern of FORBIDDEN) {
@@ -104,13 +104,13 @@ describe("pureté de src/testing", () => {
     },
   );
 
-  it.each(["fake-llm.ts", "index.ts", "llm-conformance.ts"])("%s : au plus 300 lignes", (file) => {
+  it.each(["fake-llm.ts", "index.ts", "llm-conformance.ts"])("%s: at most 300 lines", (file) => {
     expect(readFileSync(resolve(testingDir, file), "utf8").split("\n").length).toBeLessThanOrEqual(
       300,
     );
   });
 
-  it("le test de pureté racine est étendu : aucun sous-dossier de src n'échappe au contrôle", () => {
+  it("the root purity test is extended: no subfolder of src escapes the check", () => {
     const walk = (dir: string): string[] =>
       readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
         e.isDirectory()

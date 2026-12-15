@@ -26,7 +26,7 @@ const environment = (value: Environment) => ({
   lignes: listIf((value.lignes ?? []).map((row) => ({ libelle: row.libelle, valeur: row.valeur }))),
 });
 
-/** Environnements -> YAML canonique (`tech/environments.yaml`), ordre des listes conservé. */
+/** Environments -> canonical YAML (`tech/environments.yaml`), order of lists kept. */
 export const emitEnvironmentsYaml = (file: EnvironmentsFile | EnvironmentsFileInput): string =>
   emitYaml(EnvironmentsFileSchema, file, EmitEnvironmentsError, (value) => ({
     environnements: listIf(value.environnements.map(environment)),

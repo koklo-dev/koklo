@@ -18,7 +18,7 @@ describe("enforcementSchema (gate | evidence | instruction)", () => {
     [{ kind: "gate", adapter: "biome", command: "pnpm lint" }],
     [{ kind: "evidence", evidence: "Liste des fichiers modifiés" }],
     [{ kind: "instruction" }],
-  ])("accepte %j", (value) => {
+  ])("accepts %j", (value) => {
     expect(enforcementSchema.safeParse(value).success).toBe(true);
   });
 
@@ -35,12 +35,12 @@ describe("enforcementSchema (gate | evidence | instruction)", () => {
 });
 
 describe("profileSchema", () => {
-  it("accepte chaque kind connu", () => {
+  it("accepts each known kind", () => {
     for (const kind of PROFILE_KINDS) {
       expect(profileSchema.safeParse({ kind, description: "d" }).success).toBe(true);
     }
   });
-  it("liste fermée des kinds, dont `standard` (D2)", () => {
+  it("closed list of kinds, including `standard` (D2)", () => {
     expect([...PROFILE_KINDS]).toEqual([
       "global",
       "language",
@@ -50,17 +50,17 @@ describe("profileSchema", () => {
       "standard",
     ]);
   });
-  it("rejette un kind inconnu ou une clé en trop", () => {
+  it("rejects an unknown kind or an extra key", () => {
     expect(profileSchema.safeParse({ kind: "other", description: "d" }).success).toBe(false);
     expect(profileSchema.safeParse({ kind: "global", description: "d", x: 1 }).success).toBe(false);
   });
 });
 
 describe("ruleSchema", () => {
-  it("accepte une règle valide au format JSON d'entrée", () => {
+  it("accepts a valid rule in the input JSON format", () => {
     expect(ruleSchema.safeParse(rule()).success).toBe(true);
   });
-  it("liste fermée des 8 rôles d'agent", () => {
+  it("closed list of the 8 agent roles", () => {
     expect([...AGENT_ROLES].sort()).toEqual(
       [
         "analyst",
@@ -87,19 +87,19 @@ describe("ruleSchema", () => {
   ])("rejette : %s", (_name, patch) => {
     expect(ruleSchema.safeParse({ ...rule(), ...patch }).success).toBe(false);
   });
-  it("protected vaut false par défaut", () => {
+  it("protected defaults to false", () => {
     const { protected: _p, ...rest } = rule();
     const parsed = ruleSchema.safeParse(rest);
     expect(parsed.success && parsed.data.protected).toBe(false);
   });
-  it("une règle protégée est toujours blocking", () => {
+  it("a protected rule is always blocking", () => {
     const r = { ...rule(), protected: true, severity: "advisory" };
     expect(ruleSchema.safeParse(r).success).toBe(false);
   });
 });
 
-describe("catalogSchema : snake_case en entrée, camelCase en sortie", () => {
-  it("transforme les clés de premier niveau", () => {
+describe("catalogSchema: snake_case in input, camelCase in output", () => {
+  it("transforms the first-level keys", () => {
     const parsed = catalogSchema.safeParse(minimalCatalog());
     expect(parsed.success).toBe(true);
     if (!parsed.success) return;
@@ -116,7 +116,7 @@ describe("catalogSchema : snake_case en entrée, camelCase en sortie", () => {
   it("rejette schema_version != 1", () => {
     expect(catalogSchema.safeParse({ ...minimalCatalog(), schema_version: 2 }).success).toBe(false);
   });
-  it("rejette un catalogue sans règle ou sans profil", () => {
+  it("rejects a catalog without a rule or without a profile", () => {
     expect(catalogSchema.safeParse({ ...minimalCatalog(), rules: [] }).success).toBe(false);
     expect(catalogSchema.safeParse({ ...minimalCatalog(), profiles: {} }).success).toBe(false);
   });

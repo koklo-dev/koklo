@@ -10,17 +10,17 @@ import {
 import { oneLineOf } from "./text.ts";
 
 /**
- * Matrice des droits (TK-117, B794) : actions = permissions de `domain/roles.yaml`, colonnes = rôles. La Sécurité
- * n'accorde ni ne retire jamais une permission : elle ajoute des restrictions à celles qu'un rôle porte. Fonctions pures.
+ * Rights matrix (TK-117, B794): actions = permissions of `domain/roles.yaml`, columns = roles. Security
+ * never grants or removes a permission: it adds restrictions to those a role carries. Pure functions.
  */
 type Permission = RolesFile["permissions"][number];
 
-/** Libellé d'une permission, sinon (absent ou blanc) son action et sa ressource. */
+/** Label of a permission, otherwise (absent or blank) its action and its resource. */
 export const permissionLabel = (permission: Permission): string =>
   oneLineOf(permission.libelle ?? "", SECURITY_LIMITS.line) ||
   oneLineOf(`${permission.action} ${permission.ressource}`, SECURITY_LIMITS.line);
 
-/** Absente : « non » ; portée et restreinte (par le rôle ou la Sécurité) : « restreint » ; sinon « oui ». */
+/** Absent: "non"; carried and restricted (by the role or by Security): "restreint"; otherwise "oui". */
 function cellOf(
   role: Role,
   permission: string,
@@ -37,7 +37,7 @@ function cellOf(
   if (declared.length === 0) return { role: role.id, acces: "oui" };
   const texts = [...new Set(declared)].join(" · ");
   const restriction = oneLineOf(texts, SECURITY_LIMITS.text);
-  /** Une restriction déclarée mais blanche restreint quand même. */
+  /** A declared but blank restriction still restricts. */
   return { role: role.id, acces: "restreint", ...(restriction && { restriction }) };
 }
 
@@ -51,7 +51,7 @@ export const rightsMatrix = (
     cases: roles.roles.map((role) => cellOf(role, permission.id, restrictions)),
   }));
 
-/** Contenu de `security/rights.yaml` : matrice régénérée, restrictions et règles de propriété conservées. */
+/** Content of `security/rights.yaml`: regenerated matrix, restrictions and ownership rules kept. */
 export function rightsFileOf(roles: RolesFile, previous?: RightsFile): RightsFile {
   const restrictions = previous?.restrictions ?? [];
   return {
@@ -69,7 +69,7 @@ export interface AbuseCase {
   readonly restriction?: string | undefined;
 }
 
-/** Cases « non » et restreintes, rôle par rôle : un scénario d'abus chacune. */
+/** "No" and restricted cells, role by role: one abuse scenario each. */
 export function abuseCases(matrix: readonly MatrixRow[]): AbuseCase[] {
   const cases = matrix.flatMap(({ action, libelle, cases }) =>
     cases.flatMap(({ role, acces, restriction }) =>

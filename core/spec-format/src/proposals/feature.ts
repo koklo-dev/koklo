@@ -4,7 +4,7 @@ import { featureId } from "../entities/ids.ts";
 import { checkCriteriaSteps } from "../rules/rule5-criteria.ts";
 import { safeText } from "./ai-text-policy.ts";
 
-/** Bornes du contrat 0.9.0 (schemas-ai du contrat) : la sortie du modèle a la même forme. */
+/** Bounds of contract 0.9.0 (the contract's schemas-ai): the model output has the same shape. */
 export const CRITERIA_MAX = 12;
 
 const stepSchema = z
@@ -24,8 +24,8 @@ const criterionSchema = z
 type Criterion = z.output<typeof criterionSchema>;
 
 /**
- * Ordre Étant donné -> Quand -> Alors : la règle 5 de ce paquet (rendue stricte par le statut
- * `specifiee`), jamais une copie. Toute issue refuse la sortie.
+ * Order Given -> When -> Then: rule 5 of this package (made strict by the
+ * `specifiee` status), never a copy. Any issue refuses the output.
  */
 function hasOrderedSteps(criteria: readonly Criterion[]): boolean {
   const feature = {
@@ -55,7 +55,7 @@ export const criteriaListSchema = z
   .max(CRITERIA_MAX)
   .refine(hasOrderedSteps, "ordre des étapes");
 
-/** Proposition `feature` : une fonctionnalité à créer (`feature.create`), sans statut ni lien. */
+/** `feature` proposal: a feature to create (`feature.create`), without status or link. */
 export const featureProposalSchema = z
   .object({
     title: safeText({ min: 1, max: 200 }),
@@ -65,7 +65,7 @@ export const featureProposalSchema = z
   })
   .strict();
 
-/** Proposition `criteria` : des critères pour une fonctionnalité existante (`feature.update`). */
+/** `criteria` proposal: criteria for an existing feature (`feature.update`). */
 export const criteriaProposalSchema = z
   .object({ specId: featureId, criteria: criteriaListSchema })
   .strict();

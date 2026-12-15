@@ -39,7 +39,7 @@ function fromError(path: string, content: string, error: YAMLError): Issue {
   return structIssue("STRUCT_YAML_SYNTAX", path, `YAML invalide (${where}) : ${first}`);
 }
 
-/** Premier alias, ancre ou étiquette explicite rencontré, s'il y en a un. */
+/** First alias, anchor or explicit tag met, if there is one. */
 function forbiddenFeature(doc: Document.Parsed): string | undefined {
   let found: string | undefined;
   visit(doc, (_key, node) => {
@@ -52,8 +52,8 @@ function forbiddenFeature(doc: Document.Parsed): string | undefined {
 }
 
 /**
- * Lecture YAML durcie : YAML 1.2 schéma core, clé dupliquée refusée, aucun alias,
- * ancre ni étiquette, pas de fusion `<<`, un seul document, taille plafonnée.
+ * Hardened YAML reading: YAML 1.2 core schema, duplicate key refused, no alias,
+ * anchor or tag, no `<<` merge, a single document, capped size.
  */
 export function loadYaml(path: string, content: string): Loaded {
   const big = tooLarge(path, content);
@@ -76,7 +76,7 @@ export function loadYaml(path: string, content: string): Loaded {
   return { ok: true, data: doc.toJS({ maxAliasCount: 0 }) };
 }
 
-/** Lecture JSON : jamais d'exception. */
+/** JSON reading: never an exception. */
 export function loadJson(path: string, content: string): Loaded {
   const big = tooLarge(path, content);
   if (big) return fail(big);

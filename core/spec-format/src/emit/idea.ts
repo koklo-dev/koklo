@@ -1,19 +1,19 @@
 import { Document, stringify, visit } from "yaml";
 
-/** Statut d'une page d'idée tel que la base le porte (miroir de l'enum `IdeaPageStatus`). */
+/** Status of an idea page as the database carries it (mirror of the `IdeaPageStatus` enum). */
 export type IdeaPageFileStatus = "empty" | "draft" | "review" | "stable";
 export type IdeaPageFileOrigin = "template" | "user" | "agent";
 
-/** Une page d'idée à écrire dans `idea/<slug>.md` (passation 02 §4). */
+/** An idea page to write to `idea/<slug>.md` (handover 02 §4). */
 export interface IdeaPageFile {
   readonly slug: string;
   readonly title: string;
   readonly status: IdeaPageFileStatus;
   readonly required: boolean;
   readonly origin: IdeaPageFileOrigin;
-  /** Instant ISO 8601 ; seule la date est écrite (`mis_a_jour: 2026-11-05`). */
+  /** ISO 8601 instant; only the date is written (`mis_a_jour: 2026-11-05`). */
   readonly updatedAt: string;
-  /** Noms d'affichage des contributeurs, jamais d'e-mail. */
+  /** Display names of the contributors, never an email. */
   readonly contributors: readonly string[];
   readonly contentMd: string;
 }
@@ -26,13 +26,13 @@ export interface IdeaIndexPage {
   readonly origin: IdeaPageFileOrigin;
 }
 
-/** Contenu de `idea/_index.yaml` : l'ordre des pages est porté par `position`. */
+/** Content of `idea/_index.yaml`: the order of pages is carried by `position`. */
 export interface IdeaIndex {
   readonly structure: string;
   readonly pages: readonly IdeaIndexPage[];
 }
 
-/** Erreur typée : `path` est le pointeur JSON de la valeur refusée. */
+/** Typed error: `path` is the JSON pointer of the refused value. */
 export class EmitIdeaError extends Error {
   readonly path: string;
 
@@ -52,7 +52,7 @@ const STATUS_LABEL: Record<IdeaPageFileStatus, string> = {
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}(?:T|$)/;
 const FORBIDDEN_IN_LINE = /[\p{Cc}\u2028\u2029]/u;
 
-/** Une ligne, sans caractère de contrôle ni séparateur de ligne Unicode : sinon le texte sortirait de sa ligne. */
+/** One line, without a control character or a Unicode line separator: otherwise the text would leave its line. */
 function assertLine(value: string, path: string): void {
   if (FORBIDDEN_IN_LINE.test(value)) {
     throw new EmitIdeaError("saut de ligne ou caractère de contrôle interdit", path);
@@ -70,7 +70,7 @@ function assertPage(page: IdeaPageFile): void {
     throw new EmitIdeaError("caractère NUL interdit", "/contentMd");
 }
 
-/** Fichier `idea/<slug>.md` : en-tête YAML, titre h1, puis le contenu Markdown tel quel. */
+/** File `idea/<slug>.md`: YAML header, h1 title, then the Markdown content as is. */
 export function emitIdeaPage(page: IdeaPageFile): string {
   assertPage(page);
   const header = stringify(
@@ -100,7 +100,7 @@ function assertIndex(index: IdeaIndex): void {
   });
 }
 
-/** Fichier `idea/_index.yaml` : pages triées par position, `requise` si vraie, `origine` hors gabarit. */
+/** File `idea/_index.yaml`: pages sorted by position, `requise` if true, `origine` outside the template. */
 export function emitIdeaIndex(index: IdeaIndex): string {
   assertIndex(index);
   const pages = [...index.pages]
@@ -121,11 +121,11 @@ export function emitIdeaIndex(index: IdeaIndex): string {
   return doc.toString({ lineWidth: 0, flowCollectionPadding: true });
 }
 
-/** Synthèse de l'idée à écrire dans `idea/_synthese.md` (TK-91) : texte généré, jamais une page du dossier. */
+/** Summary of the idea to write to `idea/_synthese.md` (TK-91): generated text, never a page of the folder. */
 export interface IdeaSynthesisFile {
-  /** Étiquette de la version qui la porte (`idea-vN`). */
+  /** Label of the version that carries it (`idea-vN`). */
   readonly source: string;
-  /** Instant ISO 8601 ; seule la date est écrite. */
+  /** ISO 8601 instant; only the date is written. */
   readonly updatedAt: string;
   readonly contentMd: string;
 }
@@ -133,7 +133,7 @@ export interface IdeaSynthesisFile {
 const SYNTHESIS_SOURCE = /^idea-v[1-9][0-9]{0,3}$/;
 const SYNTHESIS_TITLE = "Synthèse";
 
-/** Fichier `idea/_synthese.md` : en-tête signalé `genere: true`, titre h1, puis le contenu généré. */
+/** File `idea/_synthese.md`: header flagged `genere: true`, h1 title, then the generated content. */
 export function emitIdeaSynthesis(synthesis: IdeaSynthesisFile): string {
   if (!SYNTHESIS_SOURCE.test(synthesis.source)) {
     throw new EmitIdeaError("étiquette de version invalide", "/source");

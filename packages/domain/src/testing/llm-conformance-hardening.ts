@@ -3,7 +3,7 @@ import { LlmAbortedError } from "../llm-provider-errors.ts";
 import type { LlmRequest } from "../llm-request.ts";
 import type { LlmConformanceSubject, LlmFailureTrigger } from "./llm-conformance.ts";
 
-/** Échec d'un cas de conformité (le domaine n'a pas de bibliothèque d'assertion). */
+/** Failure of a conformance case (the domain has no assertion library). */
 export class LlmConformanceFailure extends Error {
   constructor(message: string) {
     super(message);
@@ -15,7 +15,7 @@ export const check = (ok: boolean, message: string): void => {
   if (!ok) throw new LlmConformanceFailure(message);
 };
 
-/** L'erreur levée par l'appel, ou un échec de conformité si l'appel réussit. */
+/** The error thrown by the call, or a conformance failure if the call succeeds. */
 export const rejection = async (call: Promise<unknown>): Promise<unknown> => {
   try {
     await call;
@@ -36,14 +36,14 @@ export const expectRejection = async <T extends Error>(
 };
 
 /**
- * Renforcement de la suite de conformité (TK-54a, non bloquants de la review 50c). Les capacités
- * du sujet sont FACULTATIVES : un sujet qui ne les fournit pas (le faux) passe les cas qui en
- * dépendent sans les exercer.
+ * Hardening of the conformance suite (TK-54a, non-blocking items of review 50c). The subject's
+ * capabilities are OPTIONAL: a subject that does not provide them (the fake) passes the cases that
+ * depend on them without exercising them.
  */
 export interface LlmConformanceHardeningSubject {
-  /** Le prochain appel reste en attente jusqu'à l'annulation de son signal (transport bloqué). */
+  /** The next call stays pending until its signal is aborted (blocked transport). */
   hangNext?(): void | Promise<void>;
-  /** Lignes écrites par le sujet (console, journal) depuis sa création ; jamais de secret. */
+  /** Lines written by the subject (console, log) since its creation; never a secret. */
   capturedLogs?(): readonly string[];
 }
 
@@ -57,15 +57,15 @@ export const LLM_CONFORMANCE_HARDENING_CASE_NAMES = [
 
 type Body = (subject: LlmConformanceSubject) => Promise<void>;
 
-/** Outils de la suite principale, passés en paramètre (évite l'import circulaire). */
+/** Tools of the main suite, passed as a parameter (avoids the circular import). */
 export interface LlmConformanceKit {
   readonly triggers: readonly LlmFailureTrigger[];
-  /** Chaînes qui ne doivent apparaître nulle part : clés et sentinelle du prompt. */
+  /** Strings that must appear nowhere: keys and the prompt's sentinel. */
   readonly secrets: (subject: LlmConformanceSubject) => readonly string[];
   requestFor(subject: LlmConformanceSubject, overrides?: Partial<LlmRequest>): LlmRequest;
 }
 
-/** Délai de grâce après l'annulation : un appel qui l'ignore reste en attente au-delà. */
+/** Grace delay after cancellation: a call that ignores it stays pending beyond. */
 const ABORT_GRACE_MS = 1_000;
 
 const graceElapsed = (): Promise<"grace"> =>
@@ -75,7 +75,7 @@ const graceElapsed = (): Promise<"grace"> =>
     });
   });
 
-/** Chaînes (clés de propriété comprises) de toutes les propriétés propres, non énumérables incluses. */
+/** Strings (property keys included) of all own properties, non-enumerable ones included. */
 const strings = (value: unknown, seen = new Set<unknown>()): string[] => {
   if (typeof value === "string") return [value];
   if (typeof value !== "object" || value === null || seen.has(value)) return [];

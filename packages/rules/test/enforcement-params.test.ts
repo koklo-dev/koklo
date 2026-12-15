@@ -12,7 +12,7 @@ const s = (enforcement: Strength["enforcement"]): Strength => ({
   enforcement,
 });
 
-describe("enforcement.params : schéma", () => {
+describe("enforcement.params: schema", () => {
   it.each([
     ["gate avec max", { kind: "gate", adapter: "biome", params: { max: 50 } }],
     [
@@ -22,7 +22,7 @@ describe("enforcement.params : schéma", () => {
     ["instruction avec max", { kind: "instruction", params: { max: 4 } }],
     ["evidence avec params", { kind: "evidence", evidence: "x", params: { min: 1 } }],
     ["params vide", { kind: "instruction", params: {} }],
-  ])("accepte : %s", (_n, value) => {
+  ])("accepts: %s", (_n, value) => {
     expect(enforcementSchema.safeParse(value).success).toBe(true);
   });
 
@@ -39,7 +39,7 @@ describe("enforcement.params : schéma", () => {
     expect(enforcementSchema.safeParse(value).success).toBe(false);
   });
 
-  it("parseCatalog conserve les params d'une règle", () => {
+  it("parseCatalog keeps the params of a rule", () => {
     const json = catalogJson((c) => {
       (c.rules[1] as Record<string, unknown>).enforcement = {
         kind: "gate",
@@ -58,7 +58,7 @@ describe("enforcement.params : schéma", () => {
     }
   });
 
-  it("parseCatalog refuse des params imbriqués avec un code nommé", () => {
+  it("parseCatalog refuses nested params with a named code", () => {
     const json = catalogJson((c) => {
       (c.rules[1] as Record<string, unknown>).enforcement = {
         kind: "gate",
@@ -72,7 +72,7 @@ describe("enforcement.params : schéma", () => {
   });
 });
 
-describe("isWeaker et limites chiffrées `max` (D3)", () => {
+describe("isWeaker and numeric `max` limits (D3)", () => {
   it.each([
     ["max relevé 50 -> 80", s(gate({ max: 50 })), s(gate({ max: 80 })), true],
     ["max relevé d'une unité", s(gate({ max: 50 })), s(gate({ max: 51 })), true],

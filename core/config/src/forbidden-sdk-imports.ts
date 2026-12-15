@@ -1,6 +1,6 @@
 /**
- * Garde des SDK d'IA (TK-95, ADR 0015) : le Vercel AI SDK, ses adaptateurs et le SDK Anthropic ne
- * vivent que dans `core/llm`. Ce module détecte leurs imports et leurs déclarations.
+ * Guard of the AI SDKs (TK-95, ADR 0015): the Vercel AI SDK, its adapters and the Anthropic SDK
+ * live only in `core/llm`. This module detects their imports and their declarations.
  */
 const SDK_NAME = /^(?:ai|@ai-sdk\/[^/]+|@openrouter\/[^/]+|@anthropic-ai\/[^/]+)$/;
 const SDK_SPECIFIER = /^(?:ai|@ai-sdk\/[^/]+|@openrouter\/[^/]+|@anthropic-ai\/[^/]+)(?:\/.*)?$/;
@@ -18,7 +18,7 @@ const IMPORT_FORMS: readonly RegExp[] = [
   /\b(?:import|require)\s*\(\s*(['"`])([^'"`]+)\1\s*\)/g,
 ];
 
-/** Spécificateurs de SDK d'IA trouvés dans une source (import statique, dynamique, require, export-from). */
+/** AI SDK specifiers found in a source (static import, dynamic import, require, export-from). */
 export function findForbiddenSdkImports(source: string): string[] {
   const code = withoutComments(source);
   return IMPORT_FORMS.flatMap((form) =>
@@ -36,7 +36,7 @@ const DEPENDENCY_FIELDS = [
   "optionalDependencies",
 ] as const;
 
-/** Noms de SDK d'IA déclarés dans un `package.json`, tous champs de dépendances confondus. */
+/** AI SDK names declared in a `package.json`, across all dependency fields. */
 export function findForbiddenSdkDependencies(
   manifest: Partial<Record<(typeof DEPENDENCY_FIELDS)[number], Record<string, string>>>,
 ): string[] {

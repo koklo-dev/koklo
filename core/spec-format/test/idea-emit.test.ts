@@ -12,9 +12,9 @@ import {
 import { deepFreeze, validFiles } from "./helpers.ts";
 
 /**
- * TK-89 lot B (T3) : émetteurs purs des fichiers `idea/<slug>.md` et `idea/_index.yaml`
- * (passation 02 §4). Les valeurs sont sérialisées par `yaml` : un titre avec `:`, `#` ou des
- * guillemets se relit à l'identique ; un saut de ligne ou un caractère de contrôle est refusé.
+ * TK-89 batch B (T3): pure emitters of the files `idea/<slug>.md` and `idea/_index.yaml`
+ * (handover 02 §4). The values are serialized by `yaml`: a title with `:`, `#` or
+ * quotes reads back identically; a line break or a control character is refused.
  */
 const page = (over: Partial<IdeaPageFile> = {}): IdeaPageFile => ({
   slug: "perimetre",
@@ -35,7 +35,7 @@ const frontmatterOf = (text: string): Record<string, unknown> => {
 };
 
 describe("emitIdeaPage", () => {
-  it("écrit l'en-tête de la passation puis le titre et le contenu", () => {
+  it("writes the handover's header then the title and the content", () => {
     const text = emitIdeaPage(page());
     expect(frontmatterOf(text)).toEqual({
       id: "perimetre",
@@ -49,25 +49,25 @@ describe("emitIdeaPage", () => {
     expect(text.endsWith("---\n# Périmètre\n\n## Dans le périmètre\n\n- Une chose\n")).toBe(true);
   });
 
-  it("traduit les statuts : empty vide, draft brouillon, review a-relire, stable stable", () => {
+  it("translates the statuses: empty vide, draft brouillon, review a-relire, stable stable", () => {
     const statuts = (["empty", "draft", "review", "stable"] as const).map(
       (status) => frontmatterOf(emitIdeaPage(page({ status }))).statut,
     );
     expect(statuts).toEqual(["vide", "brouillon", "a-relire", "stable"]);
   });
 
-  it("page vide : titre seul, aucune ligne en trop", () => {
+  it("empty page: title alone, no extra line", () => {
     expect(
       emitIdeaPage(page({ contentMd: "", contributors: [] })).endsWith("---\n# Périmètre\n"),
     ).toBe(true);
   });
 
-  it("un titre avec deux-points, dièse et guillemets se relit à l'identique", () => {
+  it("a title with a colon, a hash and quotes reads back identically", () => {
     const title = `Risque: "coût" # 2 'x' - [a]`;
     expect(frontmatterOf(emitIdeaPage(page({ title }))).titre).toBe(title);
   });
 
-  it("refuse un saut de ligne ou un caractère de contrôle dans le titre, le slug ou un contributeur", () => {
+  it("refuses a line break or a control character in the title, the slug or a contributor", () => {
     for (const over of [
       { title: "a\nb" },
       { title: "a\rb" },
@@ -80,12 +80,12 @@ describe("emitIdeaPage", () => {
     }
   });
 
-  it("refuse une date mal formée et un NUL dans le contenu", () => {
+  it("refuses a malformed date and a NUL in the content", () => {
     expect(() => emitIdeaPage(page({ updatedAt: "hier" }))).toThrow(EmitIdeaError);
     expect(() => emitIdeaPage(page({ contentMd: "a\u0000b" }))).toThrow(EmitIdeaError);
   });
 
-  it("est pure : l'entrée figée n'est pas modifiée, deux appels donnent le même texte", () => {
+  it("is pure: the frozen input is not modified, two calls give the same text", () => {
     const input = deepFreeze(page());
     expect(emitIdeaPage(input)).toBe(emitIdeaPage(input));
   });
@@ -109,7 +109,7 @@ const index = (over: Partial<IdeaIndex> = {}): IdeaIndex => ({
 });
 
 describe("emitIdeaIndex", () => {
-  it("range les pages par position, requise seulement quand vraie, origine seulement hors gabarit", () => {
+  it("sorts the pages by position, requise only when true, origine only outside the template", () => {
     const parsed = parse(emitIdeaIndex(index())) as { structure: string; pages: unknown[] };
     expect(parsed.structure).toBe("cadrage-par-defaut");
     expect(parsed.pages).toEqual([
@@ -120,13 +120,13 @@ describe("emitIdeaIndex", () => {
     ]);
   });
 
-  it("une page par ligne, en notation compacte, sous un commentaire de chemin", () => {
+  it("one page per line, in compact notation, under a path comment", () => {
     const text = emitIdeaIndex(index());
     expect(text.startsWith("# idea/_index.yaml\n")).toBe(true);
     expect(text).toContain("  - { slug: vision, titre: Vision, requise: true }");
   });
 
-  it("refuse un titre sur plusieurs lignes ou un slug en double", () => {
+  it("refuses a title on several lines or a duplicate slug", () => {
     expect(() =>
       emitIdeaIndex(
         index({
@@ -141,8 +141,8 @@ describe("emitIdeaIndex", () => {
   });
 });
 
-describe("checkSpec et le dossier idea/", () => {
-  it("ne signale rien de plus quand idea/ est ajouté à une spec valide", () => {
+describe("checkSpec and the idea/ folder", () => {
+  it("reports nothing more when idea/ is added to a valid spec", () => {
     const before = checkSpec(validFiles()).issues;
     const files = [
       ...validFiles(),
@@ -160,7 +160,7 @@ describe("emitIdeaSynthesis (TK-91) : idea/_synthese.md", () => {
     contentMd: "## Résumé\n\nUn outil de cadrage.\n",
   };
 
-  it("écrit un en-tête signalé généré (genere: true), la source, la date, puis le contenu", () => {
+  it("writes a header flagged as generated (genere: true), the source, the date, then the content", () => {
     const text = emitIdeaSynthesis(input);
     expect(text.startsWith("---\n")).toBe(true);
     expect(text).toContain("genere: true");
@@ -176,13 +176,13 @@ describe("emitIdeaSynthesis (TK-91) : idea/_synthese.md", () => {
     expect(text).toContain("# Synthèse\n\n## Résumé\n\nUn outil de cadrage.\n");
   });
 
-  it("est pure : même entrée, même texte, entrée gelée non modifiée", () => {
+  it("is pure: same input, same text, frozen input not modified", () => {
     const frozen = deepFreeze({ ...input });
     expect(emitIdeaSynthesis(frozen)).toBe(emitIdeaSynthesis(input));
   });
 
   it.each(["idea-v0", "idea-v1\nx: y", "v1", "idea-v10000", ""])(
-    "refuse la source %j (EmitIdeaError, pointeur /source)",
+    "refuses the source %j (EmitIdeaError, pointer /source)",
     (source) => {
       expect(() => emitIdeaSynthesis({ ...input, source })).toThrow(EmitIdeaError);
       try {
@@ -193,16 +193,16 @@ describe("emitIdeaSynthesis (TK-91) : idea/_synthese.md", () => {
     },
   );
 
-  it("refuse une date invalide et un NUL dans le contenu", () => {
+  it("refuses an invalid date and a NUL in the content", () => {
     expect(() => emitIdeaSynthesis({ ...input, updatedAt: "demain" })).toThrow(EmitIdeaError);
     expect(() => emitIdeaSynthesis({ ...input, contentMd: "a\0b" })).toThrow(EmitIdeaError);
   });
 
-  it("un contenu vide n'écrit que le titre", () => {
+  it("an empty content only writes the title", () => {
     expect(emitIdeaSynthesis({ ...input, contentMd: "  " }).endsWith("# Synthèse\n")).toBe(true);
   });
 
-  it("checkSpec ne dit rien de plus quand idea/_synthese.md est ajouté", () => {
+  it("checkSpec says nothing more when idea/_synthese.md is added", () => {
     const before = checkSpec(validFiles()).issues;
     const files = [
       ...validFiles(),

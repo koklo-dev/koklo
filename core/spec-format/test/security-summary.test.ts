@@ -10,12 +10,12 @@ import {
   technicalTraceIn,
 } from "../src/index.ts";
 
-/** TK-117 lot A (cas 1 et 4, A7, B796, B800) : résumé sans trace technique, conservation composée par le code. */
+/** TK-117 batch A (cases 1 and 4, A7, B796, B800): summary without a technical trace, retention composed by the code. */
 const entry = (donnee: string, conservation?: string, categorie = "contact"): DataEntry =>
   ({ donnee, champs: ["user.email"], categorie, conservation, acces: [] }) as DataEntry;
 
-describe("aucune trace technique dans le résumé", () => {
-  it("refuse tout identifiant, chemin et empreinte de commit", () => {
+describe("no technical trace in the summary", () => {
+  it("refuses any identifier, path and commit fingerprint", () => {
     for (const text of [
       "F-009",
       "(R-003)",
@@ -41,7 +41,7 @@ describe("aucune trace technique dans le résumé", () => {
     }
   });
 
-  it("accepte un texte ordinaire", () => {
+  it("accepts an ordinary text", () => {
     for (const text of [
       "Chez un hébergeur à Paris, en France.",
       "Nous vous prévenons sous 24 heures ; la CNIL sous 72 heures (RGPD).",
@@ -54,8 +54,8 @@ describe("aucune trace technique dans le résumé", () => {
   });
 });
 
-describe("combien de temps on garde (A7)", () => {
-  it("« À décider » sans aucune durée saisie", () => {
+describe("how long we keep it (A7)", () => {
+  it("« À décider » without any entered duration", () => {
     expect(retentionText([])).toBe("À décider");
     expect(retentionText([entry("E-mail")])).toBe("À décider");
     expect(retentionText([{ ...entry("E-mail"), conservation_proposee: "3 ans" }])).toBe(
@@ -63,7 +63,7 @@ describe("combien de temps on garde (A7)", () => {
     );
   });
 
-  it("durées saisies regroupées ; une donnée sans durée reste « à décider »", () => {
+  it("entered durations grouped; a data entry without a duration stays « à décider »", () => {
     const entries = [
       entry("E-mail", "3 ans"),
       entry("Téléphone", "3 ans"),
@@ -73,7 +73,7 @@ describe("combien de temps on garde (A7)", () => {
     expect(retentionText(entries)).toBe("E-mail, Téléphone : 3 ans. Note : à décider.");
   });
 
-  it("reste bornée et sans trace technique, quel que soit le volume ou le libellé", () => {
+  it("stays bounded and without a technical trace, whatever the volume or the label", () => {
     const many = Array.from({ length: 3000 }, (_, i) => entry(`Donnée ${i}`, `${i} mois`));
     const text = retentionText(many);
     expect(text.length).toBeLessThanOrEqual(2000);
@@ -81,7 +81,7 @@ describe("combien de temps on garde (A7)", () => {
     expect(technicalTraceIn(dirty)).toBe(false);
   });
 
-  it("les cartes remplacent la section écrite par la durée composée", () => {
+  it("the cards replace the written section with the composed duration", () => {
     const summary = SecuritySummarySchema.parse(
       Object.fromEntries(SUMMARY_SECTIONS.map(({ key }) => [key, `Texte ${key}`])),
     );
@@ -96,8 +96,8 @@ describe("combien de temps on garde (A7)", () => {
   });
 });
 
-describe("aucune durée par défaut codée (A7)", () => {
-  it("le code de la Sécurité ne porte aucune constante de durée", () => {
+describe("no hard-coded default duration (A7)", () => {
+  it("the Security code carries no duration constant", () => {
     const root = resolve(import.meta.dirname, "../src");
     const files = [
       ...readdirSync(join(root, "security")).map((name) => join(root, "security", name)),

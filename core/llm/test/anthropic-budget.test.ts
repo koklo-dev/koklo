@@ -11,10 +11,10 @@ import { BUDGET, bench, makeRequest, PROMPT, rejection } from "./support/harness
 const PROMPT_CHARS = PROMPT.system.length + PROMPT.user.length;
 const UNKNOWN = "claude-modele-inconnu-9";
 
-describe("table de prix", () => {
+describe("price table", () => {
   const prices = Object.values(ANTHROPIC_PRICES);
 
-  it("contient le modèle par défaut et des prix finis et positifs", () => {
+  it("contains the default model and finite, positive prices", () => {
     expect(ANTHROPIC_PRICES).toHaveProperty([ANTHROPIC_DEFAULT_MODEL]);
     expect(prices.length).toBeGreaterThan(0);
     for (const { inputUsdPerMTok, outputUsdPerMTok } of prices) {
@@ -23,11 +23,11 @@ describe("table de prix", () => {
     }
   });
 
-  it("un modèle connu a son prix", () => {
+  it("a known model has its price", () => {
     expect(priceOf(ANTHROPIC_DEFAULT_MODEL)).toEqual(ANTHROPIC_PRICES[ANTHROPIC_DEFAULT_MODEL]);
   });
 
-  it("un modèle inconnu prend le tarif le plus élevé, composante par composante", () => {
+  it("an unknown model takes the highest price, component by component", () => {
     expect(priceOf(UNKNOWN)).toEqual({
       inputUsdPerMTok: Math.max(...prices.map((p) => p.inputUsdPerMTok)),
       outputUsdPerMTok: Math.max(...prices.map((p) => p.outputUsdPerMTok)),
@@ -35,21 +35,21 @@ describe("table de prix", () => {
   });
 
   it.each(["__proto__", "constructor", "toString", "hasOwnProperty"])(
-    "%s n'est pas un modèle connu (pas de lecture par le prototype)",
+    "%s is not a known model (no read through the prototype)",
     (name) => {
       expect(priceOf(name)).toEqual(priceOf(UNKNOWN));
     },
   );
 });
 
-describe("majorant de coût", () => {
-  it("vaut caractères x prix d'entrée + tokens de sortie x prix de sortie, arrondi au-dessus", () => {
+describe("cost upper bound", () => {
+  it("equals characters x input price + output tokens x output price, rounded up", () => {
     const { inputUsdPerMTok, outputUsdPerMTok } = priceOf(UNKNOWN);
     const expected = Math.ceil(PROMPT_CHARS * inputUsdPerMTok + 1_000 * outputUsdPerMTok);
     expect(costUpperBoundMicroUsd(UNKNOWN, PROMPT_CHARS, 1_000)).toBe(expected);
   });
 
-  it("est monotone en caractères et en tokens de sortie", () => {
+  it("is monotonic in characters and in output tokens", () => {
     expect(costUpperBoundMicroUsd(UNKNOWN, 200, 100)).toBeGreaterThan(
       costUpperBoundMicroUsd(UNKNOWN, 100, 100),
     );
@@ -59,11 +59,11 @@ describe("majorant de coût", () => {
   });
 });
 
-describe("budget : refus avant l'appel", () => {
+describe("budget: refusal before the call", () => {
   const withCost = (maxCostMicroUsd: number) => ({ ...BUDGET, maxCostMicroUsd });
   const bound = costUpperBoundMicroUsd(UNKNOWN, PROMPT_CHARS, BUDGET.maxOutputTokens);
 
-  it("majorant au-dessus du plafond : LlmBudgetExceededError{cost}, aucun appel", async () => {
+  it("upper bound above the cap: LlmBudgetExceededError{cost}, no call", async () => {
     const { transport, provider } = bench();
     const request = makeRequest({ model: UNKNOWN, budget: withCost(bound - 1) });
     const error = await rejection(provider.complete(request));
@@ -72,27 +72,27 @@ describe("budget : refus avant l'appel", () => {
     expect(transport.calls()).toBe(0);
   });
 
-  it("majorant égal au plafond : l'appel part", async () => {
+  it("upper bound equal to the cap: the call goes out", async () => {
     const { transport, provider } = bench();
     transport.enqueue({ kind: "message", text: "ok" });
     await provider.complete(makeRequest({ model: UNKNOWN, budget: withCost(bound) }));
     expect(transport.calls()).toBe(1);
   });
 
-  it("un modèle inconnu est facturé au pire tarif : un plafond juste pour un modèle connu le refuse", async () => {
+  it("an unknown model is billed at the worst price: a cap just right for a known model refuses it", async () => {
     const known = costUpperBoundMicroUsd(
       ANTHROPIC_DEFAULT_MODEL,
       PROMPT_CHARS,
       BUDGET.maxOutputTokens,
     );
-    if (known === bound) return; // table à tarif unique : rien à distinguer
+    if (known === bound) return; // single-price table: nothing to tell apart
     const { transport, provider } = bench();
     const request = makeRequest({ model: UNKNOWN, budget: withCost(known) });
     expect(await rejection(provider.complete(request))).toBeInstanceOf(LlmBudgetExceededError);
     expect(transport.calls()).toBe(0);
   });
 
-  it("budget invalide ou au-dessus des plafonds du domaine : refus avant l'appel", async () => {
+  it("invalid budget or above the domain's caps: refused before the call", async () => {
     const { transport, provider } = bench();
     const invalid = { ...BUDGET, timeoutMs: 0 };
     expect(await rejection(provider.complete(makeRequest({ budget: invalid })))).toBeInstanceOf(
@@ -105,7 +105,7 @@ describe("budget : refus avant l'appel", () => {
     expect(transport.calls()).toBe(0);
   });
 
-  it("la garde du domaine passe avant le coût : prompt trop long -> prompt-chars", async () => {
+  it("the domain guard comes before the cost: prompt too long -> prompt-chars", async () => {
     const { transport, provider } = bench();
     const budget = { ...BUDGET, maxPromptChars: PROMPT_CHARS - 1 };
     const error = await rejection(provider.complete(makeRequest({ budget })));

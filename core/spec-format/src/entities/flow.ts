@@ -3,7 +3,7 @@ import { featureId, flowId, screenId } from "./ids.ts";
 
 const step = z.strictObject({ libelle: z.string().min(1), ecran: screenId.optional() });
 
-/** Parcours métier `design/flows/P-<slug>.yaml` (TK-103, B7 et B338 a). L'étape 1 est le point de départ. */
+/** Business journey `design/flows/P-<slug>.yaml` (TK-103, B7 and B338 a). Step 1 is the starting point. */
 export const FlowSchema = z.strictObject({
   id: flowId,
   titre: z.string().min(1),

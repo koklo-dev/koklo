@@ -16,7 +16,7 @@ import {
 } from "../src/index.ts";
 import { codes, withFiles } from "./helpers.ts";
 
-/** TK-103 lot A : règles enrichies, rôles à restrictions, parcours YAML, références de la règle 4, charges de l'agent. */
+/** TK-103 batch A: enriched rules, roles with restrictions, YAML journeys, rule 4 references, agent payloads. */
 const FLOW_PATH = "design/flows/P-inscription.yaml";
 const flowYaml = (extra = "") => `id: P-inscription
 titre: Inscription
@@ -35,8 +35,8 @@ erreurs:
 fonctionnalites: [F-001]
 ${extra}`;
 
-describe("parcours : chemins et genre", () => {
-  it("kindOf reconnaît design/flows/P-*.yaml ; isFlowPath accepte .yaml et .json", () => {
+describe("user flows: paths and kind", () => {
+  it("kindOf recognizes design/flows/P-*.yaml; isFlowPath accepts .yaml and .json", () => {
     expect(kindOf(FLOW_PATH)).toBe("flow");
     expect(kindOf("design/flows/P-001.json")).toBeUndefined();
     expect(isFlowPath(FLOW_PATH)).toBe(true);
@@ -45,8 +45,8 @@ describe("parcours : chemins et genre", () => {
   });
 });
 
-describe("parcours : lecture, émission, références", () => {
-  it("un parcours YAML valide est lu dans spec.flows", () => {
+describe("user flows: reading, emission, references", () => {
+  it("a valid YAML journey is read into spec.flows", () => {
     const { spec, issues } = parseSpecFiles([{ path: FLOW_PATH, content: flowYaml() }]);
     expect(issues).toEqual([]);
     expect(spec.flows[0]?.value).toMatchObject({
@@ -57,7 +57,7 @@ describe("parcours : lecture, émission, références", () => {
     expect(spec.flows[0]?.value.etapes).toHaveLength(2);
   });
 
-  it("un parcours invalide est écarté avec un diagnostic, jamais une exception", () => {
+  it("an invalid journey is dropped with a diagnostic, never an exception", () => {
     const { spec, issues } = parseSpecFiles([
       { path: FLOW_PATH, content: "id: P-inscription\ntitre: x\n" },
     ]);
@@ -65,7 +65,7 @@ describe("parcours : lecture, émission, références", () => {
     expect(codes(issues)).toContain("STRUCT_SCHEMA_VIOLATION");
   });
 
-  it("emitFlowYaml est relu à l'identique et idempotent", () => {
+  it("emitFlowYaml is read back identically and idempotent", () => {
     const flow = parseSpecFiles([{ path: FLOW_PATH, content: flowYaml() }]).spec.flows[0]
       ?.value as Flow;
     const text = emitFlowYaml(flow);
@@ -74,7 +74,7 @@ describe("parcours : lecture, émission, références", () => {
     expect(emitFlowYaml(again as Flow)).toBe(text);
   });
 
-  it("référence : un parcours citant S-absent ou F-999 est refusé par la règle 4", () => {
+  it("reference: a journey citing S-absent or F-999 is refused by rule 4", () => {
     const bad = flowYaml().replace("S-register-success", "S-absent").replace("F-001", "F-999");
     const report = checkSpec(withFiles({ [FLOW_PATH]: bad }));
     expect(codes(report.issues)).toEqual(
@@ -83,13 +83,13 @@ describe("parcours : lecture, émission, références", () => {
     expect(report.ok).toBe(false);
   });
 
-  it("un parcours aux références connues ne produit aucune erreur", () => {
+  it("a journey with known references produces no error", () => {
     const report = checkSpec(withFiles({ [FLOW_PATH]: flowYaml() }));
     expect(report.issues.filter((i) => i.severity === "error")).toEqual([]);
   });
 });
 
-describe("règles : titre, états, fonctionnalités", () => {
+describe("rules: title, states, features", () => {
   const rule: BusinessRule = {
     id: "R-010",
     titre: "Annulation tardive",
@@ -102,31 +102,31 @@ describe("règles : titre, états, fonctionnalités", () => {
     exemples: ["Brouillon puis Validée."],
   };
 
-  it("emitRuleMarkdown est relu à l'identique et idempotent", () => {
+  it("emitRuleMarkdown is read back identically and idempotent", () => {
     const text = emitRuleMarkdown(rule);
     const parsed = parseRuleMarkdown("domain/rules/R-010-annulation-tardive.md", text);
     expect(parsed).toEqual({ ok: true, value: rule });
     expect(emitRuleMarkdown(rule)).toBe(text);
   });
 
-  it("une règle ancienne (sans titre, états ni fonctionnalités) reste valide", () => {
+  it("an old rule (without title, states or features) stays valid", () => {
     const { issues } = parseSpecFiles(withFiles({}));
     expect(issues).toEqual([]);
   });
 
-  it("référence : une règle citant F-999 est refusée (R4_UNKNOWN_FEATURE)", () => {
+  it("reference: a rule citing F-999 is refused (R4_UNKNOWN_FEATURE)", () => {
     const path = "domain/rules/R-010-annulation-tardive.md";
     const text = emitRuleMarkdown({ ...rule, fonctionnalites: ["F-999"] });
     const report = checkSpec(withFiles({ [path]: text }));
     expect(codes(report.issues)).toContain("R4_UNKNOWN_FEATURE");
   });
 
-  it("emitRuleMarkdown refuse un énoncé qui ouvre une section", () => {
+  it("emitRuleMarkdown refuses a statement that opens a section", () => {
     expect(() => emitRuleMarkdown({ ...rule, enonce: "a\n## Exemples\nb" })).toThrow();
   });
 });
 
-describe("rôles : restrictions, libellé, noms métier", () => {
+describe("roles: restrictions, label, business names", () => {
   const roles = `roles:
   - id: RL-gestionnaire
     nom: Gestionnaire
@@ -144,7 +144,7 @@ permissions:
     action: modifier
 `;
 
-  it("lit restrictions, libelle et une ressource ou action métier ; la règle 4 ne vérifie pas T-/E- sans préfixe", () => {
+  it("reads restrictions, libelle and a business resource or action; rule 4 does not check T-/E- without a prefix", () => {
     const files = withFiles({ "domain/roles.yaml": roles });
     const parsed = parseSpecFiles(files);
     expect(parsed.issues).toEqual([]);
@@ -157,19 +157,19 @@ permissions:
     expect(own).toEqual([]);
   });
 
-  it("une ressource T-absent reste refusée", () => {
+  it("a T-absent resource is still refused", () => {
     const bad = roles.replace("ressource: agenda", "ressource: T-absent");
     const report = checkSpec(withFiles({ "domain/roles.yaml": bad }));
     expect(codes(report.issues)).toContain("R4_UNKNOWN_TABLE");
   });
 
-  it("un rôle citant une permission non définie est refusé", () => {
+  it("a role citing an undefined permission is refused", () => {
     const bad = roles.replace("PM-agenda.modifier]", "PM-agenda.modifier, PM-absente.lire]");
     const report = checkSpec(withFiles({ "domain/roles.yaml": bad }));
     expect(codes(report.issues)).toContain("R4_UNKNOWN_PERMISSION");
   });
 
-  it("emitRolesYaml est relu à l'identique et idempotent, sans écraser les champs existants", () => {
+  it("emitRolesYaml is read back identically and idempotent, without overwriting existing fields", () => {
     const file = parseSpecFiles([{ path: "domain/roles.yaml", content: roles }]).spec.roles[0]
       ?.value;
     if (!file) throw new Error("fixture");
@@ -181,14 +181,14 @@ permissions:
   });
 });
 
-describe("charges de l'agent enrichies, tout ajout optionnel", () => {
-  it("accepte les charges minimales d'avant", () => {
+describe("enriched agent payloads, every addition optional", () => {
+  it("accepts the minimal payloads of before", () => {
     expect(ruleProposalSchema.safeParse({ title: "T", statement: "E" }).success).toBe(true);
     expect(roleProposalSchema.safeParse({ name: "N", description: "" }).success).toBe(true);
     expect(flowProposalSchema.safeParse({ title: "T", steps: ["a"] }).success).toBe(true);
   });
 
-  it("accepte les champs enrichis et refuse les mauvaises valeurs", () => {
+  it("accepts the enriched fields and refuses wrong values", () => {
     expect(
       ruleProposalSchema.safeParse({
         title: "T",
@@ -225,7 +225,7 @@ describe("charges de l'agent enrichies, tout ajout optionnel", () => {
     ).toBe(true);
   });
 
-  it("refuse une URL dans un texte enrichi (texte brut)", () => {
+  it("refuses a URL in an enriched text (plain text)", () => {
     expect(
       ruleProposalSchema.safeParse({ title: "T", statement: "E", example: "voir https://x.org" })
         .success,

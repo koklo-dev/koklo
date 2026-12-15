@@ -11,8 +11,8 @@ export class ConflictNotFoundError extends Error {
 }
 
 /**
- * Résout un conflit. `ours` : la valeur de l'équipe repart vers GitHub. `theirs` : la valeur de GitHub remplace celle
- * de l'équipe, dont les modifications en conflit sont closes sans être commitées.
+ * Resolves a conflict. `ours`: the team's value goes back to GitHub. `theirs`: GitHub's value replaces
+ * the team's, whose conflicting changes are closed without being committed.
  */
 export async function resolveConflict(
   db: Database,

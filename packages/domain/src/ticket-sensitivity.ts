@@ -13,6 +13,6 @@ export const parseSensitivity = (value: unknown): Sensitivity => {
   return value;
 };
 
-/** CDC §11.3 : un ticket sensible exige une approbation humaine avant fusion. */
+/** CDC §11.3: a sensitive ticket requires human approval before merge. */
 export const requiresHumanApproval = (sensitivity: Sensitivity): boolean =>
   sensitivity === "sensitive";

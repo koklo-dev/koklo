@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-/** Mots-clés de contrainte que la sortie structurée du fournisseur ne gère pas : le Zod strict les applique. */
+/** Constraint keywords the provider's structured output does not handle: strict Zod applies them. */
 const UNSUPPORTED = new Set([
   "$schema",
   "minLength",
@@ -23,7 +23,7 @@ function withoutConstraints(node: unknown): unknown {
   );
 }
 
-/** Schéma JSON demandé au fournisseur : la structure seulement ; les bornes sont revérifiées par Zod. */
+/** JSON schema asked of the provider: the structure only; the bounds are checked again by Zod. */
 export function jsonSchemaOf(schema: z.ZodType): Readonly<Record<string, unknown>> {
   return withoutConstraints(z.toJSONSchema(schema, { io: "output" })) as Record<string, unknown>;
 }

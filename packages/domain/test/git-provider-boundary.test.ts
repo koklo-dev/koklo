@@ -7,8 +7,8 @@ const root = resolve(import.meta.dirname, "..");
 const srcDir = resolve(root, "src");
 const OCTOKIT = /octokit/i;
 
-describe("CA1 aucune dépendance à Octokit dans domain", () => {
-  it("aucun fichier de src ne mentionne octokit ni @octokit/*", () => {
+describe("CA1 no dependency on Octokit in domain", () => {
+  it("no file of src mentions octokit or @octokit/*", () => {
     const files = readdirSync(srcDir).filter((f) => f.endsWith(".ts"));
     expect(files.length).toBeGreaterThan(0);
     for (const file of files) {
@@ -16,17 +16,17 @@ describe("CA1 aucune dépendance à Octokit dans domain", () => {
     }
   });
 
-  it("package.json ne référence pas octokit", () => {
+  it("package.json does not reference octokit", () => {
     expect(readFileSync(resolve(root, "package.json"), "utf8")).not.toMatch(OCTOKIT);
   });
 
-  it("le port est livré dans src (git-provider.ts)", () => {
+  it("the port ships in src (git-provider.ts)", () => {
     expect(readdirSync(srcDir)).toContain("git-provider.ts");
   });
 });
 
-describe("CA8 exports publics du port", () => {
-  it("exporte les valeurs : WEBHOOK_EVENTS et les 8 erreurs", () => {
+describe("CA8 public exports of the port", () => {
+  it("exports the values: WEBHOOK_EVENTS and the 8 errors", () => {
     for (const name of [
       "WEBHOOK_EVENTS",
       "GitProviderError",

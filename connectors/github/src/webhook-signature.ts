@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-/** Le secret de signature n'est pas configuré : aucune livraison ne peut être authentifiée. */
+/** The signing secret is not configured: no delivery can be authenticated. */
 export class WebhookSecretMissingError extends Error {
   constructor() {
     super("GITHUB_WEBHOOK_SECRET is not configured: webhook signatures cannot be verified");
@@ -17,10 +17,10 @@ export type VerifyWebhookSignatureInput = {
 };
 
 /**
- * Vérifie `X-Hub-Signature-256` : HMAC-SHA256 des octets bruts reçus, comparé en temps constant
- * (deux tampons de 32 octets). Seul SHA-256 est accepté. Un secret absent lève
- * `WebhookSecretMissingError` avant tout calcul ; une signature absente, mal formée ou fausse
- * renvoie `false`. Rien n'est journalisé.
+ * Checks `X-Hub-Signature-256`: HMAC-SHA256 of the raw received bytes, compared in constant time
+ * (two 32-byte buffers). Only SHA-256 is accepted. A missing secret throws
+ * `WebhookSecretMissingError` before any computation; a missing, malformed or wrong signature
+ * returns `false`. Nothing is logged.
  */
 export function verifyWebhookSignature(input: VerifyWebhookSignatureInput): boolean {
   const { secret, rawBody, header } = input;

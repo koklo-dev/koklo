@@ -13,9 +13,9 @@ import {
 import { BUDGET, makePrompt } from "./llm-helpers.ts";
 
 /**
- * TK-50b : le budget est obligatoire (tokens, durée, coût, taille de prompt), plafonné par le
- * domaine, et vérifié par `assertWithinBudget` avant tout appel réseau. Égal passe, +1 est refusé.
- * Longueur du prompt = `system.length + user.length`.
+ * TK-50b: the budget is mandatory (tokens, duration, cost, prompt size), capped by the
+ * domain, and checked by `assertWithinBudget` before any network call. Equal passes, +1 is refused.
+ * Prompt length = `system.length + user.length`.
  */
 const promptOfLength = (length: number) => {
   const base = makePrompt("");
@@ -36,25 +36,25 @@ const limitOf = (budget: unknown, prompt = makePrompt()): string => {
   return "ok";
 };
 
-describe("plafonds du domaine", () => {
-  it("fixe les plafonds", () => {
+describe("domain caps", () => {
+  it("sets the caps", () => {
     expect(LLM_MAX_OUTPUT_TOKENS).toBe(32_000);
     expect(LLM_MAX_TIMEOUT_MS).toBe(120_000);
     expect(LLM_MAX_PROMPT_CHARS).toBe(400_000);
     expect(LLM_MAX_COST_MICRO_USD).toBe(5_000_000);
   });
 
-  it("expose la liste fermée des limites", () => {
+  it("exposes the closed list of limits", () => {
     expect([...LLM_BUDGET_LIMITS]).toEqual(["output-tokens", "timeout", "cost", "prompt-chars"]);
   });
 });
 
 describe("assertWithinBudget : bornes", () => {
-  it("accepte un budget courant", () => {
+  it("accepts an ordinary budget", () => {
     expect(() => check(BUDGET)).not.toThrow();
   });
 
-  it("accepte les plafonds exacts", () => {
+  it("accepts the exact caps", () => {
     const max = {
       maxOutputTokens: LLM_MAX_OUTPUT_TOKENS,
       timeoutMs: LLM_MAX_TIMEOUT_MS,
@@ -69,18 +69,18 @@ describe("assertWithinBudget : bornes", () => {
     ["timeoutMs", LLM_MAX_TIMEOUT_MS, "timeout"],
     ["maxPromptChars", LLM_MAX_PROMPT_CHARS, "prompt-chars"],
     ["maxCostMicroUsd", LLM_MAX_COST_MICRO_USD, "cost"],
-  ])("refuse %s au-dessus du plafond (+1)", (field, ceiling, limit) => {
+  ])("refuses %s above the cap (+1)", (field, ceiling, limit) => {
     expect(limitOf({ ...BUDGET, [field]: ceiling + 1 })).toBe(limit);
   });
 
-  it("accepte un prompt de la longueur exacte du budget, refuse +1", () => {
+  it("accepts a prompt of the exact length of the budget, refuses +1", () => {
     const prompt = promptOfLength(2_000);
     const length = prompt.system.length + prompt.user.length;
     expect(limitOf({ ...BUDGET, maxPromptChars: length }, prompt)).toBe("ok");
     expect(limitOf({ ...BUDGET, maxPromptChars: length - 1 }, prompt)).toBe("prompt-chars");
   });
 
-  it("l'erreur de dépassement ne reprend ni le prompt ni les valeurs", () => {
+  it("the overrun error repeats neither the prompt nor the values", () => {
     try {
       check({ ...BUDGET, maxPromptChars: 1 });
       expect.unreachable("le budget devait être dépassé");
@@ -92,7 +92,7 @@ describe("assertWithinBudget : bornes", () => {
   });
 });
 
-describe("assertWithinBudget : budget invalide", () => {
+describe("assertWithinBudget: invalid budget", () => {
   const fieldOf = (budget: unknown): string => {
     try {
       check(budget);
@@ -103,14 +103,14 @@ describe("assertWithinBudget : budget invalide", () => {
     return "ok";
   };
 
-  it("refuse un budget absent", () => {
+  it("refuses a missing budget", () => {
     expect(fieldOf(undefined)).toBe("budget");
     expect(fieldOf(null)).toBe("budget");
     expect(fieldOf({})).toBe("maxOutputTokens");
   });
 
   it.each(["maxOutputTokens", "timeoutMs", "maxPromptChars", "maxCostMicroUsd"])(
-    "refuse %s absent, nul, négatif, non entier ou non fini",
+    "refuses %s missing, zero, negative, non-integer or non-finite",
     (field) => {
       const without = { ...BUDGET } as Record<string, unknown>;
       delete without[field];

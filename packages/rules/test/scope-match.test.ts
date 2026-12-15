@@ -27,12 +27,12 @@ describe("matchesPath (matcher minimal maison, D6)", () => {
     ["a+b", "a+b", true],
     ["a[1]", "a1", false],
     ["a[1]", "a[1]", true],
-  ])("motif %s sur %s -> %s", (pattern, path, expected) => {
+  ])("pattern %s on %s -> %s", (pattern, path, expected) => {
     expect(matchesPath(pattern, path)).toBe(expected);
   });
 });
 
-describe("matchesPath : dotfiles et invalides", () => {
+describe("matchesPath: dotfiles and invalid ones", () => {
   it.each([
     ["**", ".github/workflows/ci.yml", true],
     ["*", ".env", true],
@@ -40,41 +40,38 @@ describe("matchesPath : dotfiles et invalides", () => {
     ["**/*.yml", ".github/workflows/ci.yml", true],
     [".env", ".env", true],
     [".env", "env", false],
-  ])("dotfiles : %s sur %s -> %s", (pattern, path, expected) => {
+  ])("dotfiles: %s on %s -> %s", (pattern, path, expected) => {
     expect(matchesPath(pattern, path)).toBe(expected);
   });
 
   it.each([["../x"], ["a/../b"], ["/abs/**"], [""], ["a\\b"], ["a/../.."]])(
-    "motif invalide %j : jamais de correspondance",
+    "invalid pattern %j: never a match",
     (pattern) => {
       expect(isValidPattern(pattern)).toBe(false);
       expect(matchesPath(pattern, "a/b")).toBe(false);
       expect(matchesPath(pattern, ".")).toBe(false);
     },
   );
-  it.each([["../a"], ["/a"], ["a/../b"]])(
-    "chemin invalide %j : jamais de correspondance",
-    (path) => {
-      expect(matchesPath("**", path)).toBe(false);
-    },
-  );
+  it.each([["../a"], ["/a"], ["a/../b"]])("invalid path %j: never a match", (path) => {
+    expect(matchesPath("**", path)).toBe(false);
+  });
   it.each([["**"], ["a/b"], [".github/**"], ["*.ts"], ["..hidden/x"]])("motif valide %j", (p) => {
     expect(isValidPattern(p)).toBe(true);
   });
 });
 
-describe("matchesAny : ordre sans effet", () => {
+describe("matchesAny: order has no effect", () => {
   const patterns = ["docs/**", "packages/api/**", "*.md", "src/*/x.ts"];
   const perms = [
     patterns,
     [...patterns].reverse(),
     [patterns[2], patterns[0], patterns[3], patterns[1]],
   ] as string[][];
-  it.each(["packages/api/a.ts", "README.md", "zzz/none.ts", "src/q/x.ts"])("chemin %s", (path) => {
+  it.each(["packages/api/a.ts", "README.md", "zzz/none.ts", "src/q/x.ts"])("path %s", (path) => {
     const results = perms.map((p) => matchesAny(p, path));
     expect(new Set(results).size).toBe(1);
   });
-  it("liste vide : faux ; correspondance sur n'importe quel motif : vrai", () => {
+  it("empty list: false; match on any pattern: true", () => {
     expect(matchesAny([], "a")).toBe(false);
     expect(matchesAny(patterns, "docs/a/b.md")).toBe(true);
     expect(matchesAny(patterns, "other/b.ts")).toBe(false);
@@ -96,7 +93,7 @@ describe("normalizePath", () => {
     expect(normalizePath(path)).toBe(expected);
   });
   it.each([["../a"], ["a/../b"], ["a/b/.."], ["/abs"], ["a\\b"], ["a\0b"], [".."]])(
-    "%j est invalide",
+    "%j is invalid",
     (path) => {
       expect(normalizePath(path)).toBeUndefined();
     },

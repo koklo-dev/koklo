@@ -1,6 +1,6 @@
 export type FrontMatterParts = { front: string; body: string[] };
 
-/** Sépare le front matter (entre deux lignes `---`) du corps. Ne lève jamais. */
+/** Separates the front matter (between two `---` lines) from the body. Never throws. */
 export function splitFrontMatter(content: string): FrontMatterParts | undefined {
   const lines = content.replace(/^﻿/, "").split(/\r?\n/);
   if (lines[0]?.trimEnd() !== "---") return undefined;

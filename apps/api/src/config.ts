@@ -14,16 +14,16 @@ export type ApiConfig = {
   readonly databaseUrl: string;
   readonly port: number;
   readonly appEnv: AppEnv;
-  /** Adresse publique de l'écran (même origine que l'API derrière le proxy) : base des cookies et des retours OAuth. */
+  /** Public address of the screen (same origin as the API behind the proxy): base of cookies and OAuth returns. */
   readonly publicUrl: string;
   readonly authSecret: string;
-  /** Connexion avec GitHub (OAuth App de Better Auth) ; absente : seul le lien par e-mail reste. */
+  /** Sign-in with GitHub (Better Auth OAuth App); absent: only the email link remains. */
   readonly githubLogin: { clientId: string; clientSecret: string } | undefined;
-  /** Application GitHub qui écrit dans les dépôts de spec ; absente : `GIT_MODE=local` uniquement. */
+  /** GitHub App that writes to the spec repositories; absent: `GIT_MODE=local` only. */
   readonly githubApp: (GithubAppSettings & { slug: string | undefined }) | undefined;
   readonly webhookSecret: string | undefined;
   readonly gitMode: "github" | "local";
-  /** Porte-clés de chiffrement des secrets (`KOKLO_ENCRYPTION_KEY`) ; absent : aucune clé d'IA enregistrable. */
+  /** Encryption key ring for secrets (`KOKLO_ENCRYPTION_KEY`); absent: no AI key can be saved. */
   readonly keyRing: KeyRingSettings | undefined;
   /** `/api/dev/sign-in/<person>`: sign in as a demo person without email (development only, KO-016). */
   readonly devSignIn: boolean;
@@ -44,7 +44,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
 
   const authSecret = blank(env.BETTER_AUTH_SECRET) ?? (deployed ? undefined : DEV_SECRET);
   if (!authSecret || authSecret.length < 32) {
-    throw new Error("Configuration invalide (BETTER_AUTH_SECRET : 32 caractères au moins)");
+    throw new Error("Invalid configuration (BETTER_AUTH_SECRET: at least 32 characters)");
   }
   const publicUrl = (blank(env.PUBLIC_URL) ?? "http://localhost:5173").replace(/\/+$/, "");
 

@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { InvalidWebhookPayloadError, normalizeWebhook } from "../src/index.ts";
 import { DELIVERY_ID, installationPayload, pushPayload } from "./support/webhook-payloads.ts";
 
-/** TK-45a refactor : un caractère de contrôle (dont NUL, que jsonb refuse) rend la charge invalide. */
-describe("TK-45a caractères de contrôle", () => {
+/** TK-45a refactor: a control character (including NUL, which jsonb refuses) makes the payload invalid. */
+describe("TK-45a control characters", () => {
   it.each(["refs/heads/a\u0000b", "refs/heads/a\nb", "refs/heads/a\u007fb"])(
-    "refuse la ref %j",
+    "refuses the ref %j",
     (ref) => {
       expect(() => normalizeWebhook("push", DELIVERY_ID, pushPayload({ ref }))).toThrow(
         InvalidWebhookPayloadError,
@@ -13,7 +13,7 @@ describe("TK-45a caractères de contrôle", () => {
     },
   );
 
-  it("refuse un login de compte contenant un caractère de contrôle", () => {
+  it("refuses an account login containing a control character", () => {
     const payload = installationPayload("created") as {
       installation: { account: { login: string } };
     };

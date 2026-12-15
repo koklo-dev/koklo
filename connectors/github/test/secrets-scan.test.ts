@@ -11,7 +11,7 @@ const walk = (dir: string): string[] =>
     return statSync(path).isDirectory() ? walk(path) : [path];
   });
 
-/** Motifs assemblés en morceaux : ce fichier ne contient lui-même aucun motif complet. */
+/** Patterns assembled in pieces: this file itself contains no full pattern. */
 const PATTERNS: ReadonlyArray<readonly [string, RegExp]> = [
   ["PEM", new RegExp(`-----BEGIN [A-Z ]*${"PRIVATE"} KEY-----`)],
   ["jeton gh", new RegExp(`\\b(?:gh[pousr]_|github_${"pat"}_)[A-Za-z0-9_]{20,}`)],
@@ -22,20 +22,20 @@ const PATTERNS: ReadonlyArray<readonly [string, RegExp]> = [
   ["Authorization en dur", /Authorization["']?\s*[:=]\s*["'](?:token|bearer) [A-Za-z0-9_]{20,}/i],
 ];
 
-describe("CA10 aucun secret en dur dans connectors/github", () => {
+describe("CA10 no hard-coded secret in connectors/github", () => {
   const files = walk(pkgDir).filter(
     (f) => !f.endsWith("secrets-scan.test.ts") && !/\.(png|jpg|ico|lock)$/.test(f),
   );
 
-  it("scanne un jeu de fichiers non vide", () => {
+  it("scans a non-empty set of files", () => {
     expect(files.length).toBeGreaterThan(10);
   });
 
-  it.each(PATTERNS)("aucun motif %s", (_label, pattern) => {
+  it.each(PATTERNS)("no %s pattern", (_label, pattern) => {
     for (const file of files) expect(readFileSync(file, "utf8"), file).not.toMatch(pattern);
   });
 
-  it("le .env.real.example, s'il existe, ne contient que des valeurs vides", () => {
+  it("the .env.real.example, if it exists, only contains empty values", () => {
     const example = resolve(pkgDir, ".env.real.example");
     if (!existsSync(example)) return;
     for (const line of readFileSync(example, "utf8").split("\n")) {

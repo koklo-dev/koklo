@@ -15,7 +15,7 @@ import {
   parseZones,
 } from "../src/index.ts";
 
-/** TK-111 lot A : entités `component`, `archflow`, `adr` et leurs identifiants (cas 1 de la fiche). */
+/** TK-111 batch A: entities `component`, `archflow`, `adr` and their identifiers (case 1 of the sheet). */
 const COMPONENT = {
   id: "C-api",
   nom: "API",
@@ -39,8 +39,8 @@ const ADR = {
   alternatives: [{ nom: "Documentaire", raison: "Trop de liens" }],
 };
 
-describe("identifiants C- et ADR-", () => {
-  it("C-<slug> et ADR-<nnn>", () => {
+describe("C- and ADR- identifiers", () => {
+  it("C-<slug> and ADR-<nnn>", () => {
     expect(PATTERNS.component.test("C-api")).toBe(true);
     expect(PATTERNS.component.test("C-api-web")).toBe(true);
     expect(PATTERNS.component.test("C-Api")).toBe(false);
@@ -53,7 +53,7 @@ describe("identifiants C- et ADR-", () => {
 });
 
 describe("ComponentSchema", () => {
-  it("accepte un composant minimal (listes vides par défaut) et complet", () => {
+  it("accepts a minimal component (empty lists by default) and a full one", () => {
     const minimal = ComponentSchema.parse(COMPONENT);
     expect(minimal.possede).toEqual([]);
     expect(minimal.sert).toEqual([]);
@@ -73,7 +73,7 @@ describe("ComponentSchema", () => {
     expect(full.success).toBe(true);
   });
 
-  it("le vocabulaire des types est fermé", () => {
+  it("the vocabulary of types is closed", () => {
     expect(COMPONENT_TYPES).toEqual(["app", "service", "store", "queue", "ext"]);
     for (const type of COMPONENT_TYPES) {
       expect(ComponentSchema.safeParse({ ...COMPONENT, type }).success, type).toBe(true);
@@ -81,7 +81,7 @@ describe("ComponentSchema", () => {
     expect(ComponentSchema.safeParse({ ...COMPONENT, type: "lambda" }).success).toBe(false);
   });
 
-  it("refuse clé inconnue, champ vide, lien mal formé, mode inconnu", () => {
+  it("refuses unknown key, empty field, malformed link, unknown mode", () => {
     const bad = (extra: object) => ComponentSchema.safeParse({ ...COMPONENT, ...extra }).success;
     expect(bad({ extra: 1 })).toBe(false);
     expect(bad({ nom: "" })).toBe(false);
@@ -97,7 +97,7 @@ describe("ComponentSchema", () => {
 });
 
 describe("ArchFlowSchema", () => {
-  it("accepte messages, retour, erreur, blocs alt et séparateurs", () => {
+  it("accepts messages, return, error, alt blocks and separators", () => {
     const flow = {
       ...FLOW,
       messages: [
@@ -117,7 +117,7 @@ describe("ArchFlowSchema", () => {
     expect(ArchFlowSchema.parse(FLOW).fonctionnalites).toEqual([]);
   });
 
-  it("refuse un message vers un participant non déclaré, un flux sans message, un id non P-", () => {
+  it("refuses a message to an undeclared participant, a flow without a message, a non-P- id", () => {
     const bad = (extra: object) => ArchFlowSchema.safeParse({ ...FLOW, ...extra }).success;
     expect(bad({ messages: [{ de: "RL-visiteur", vers: "C-inconnu", texte: "x" }] })).toBe(false);
     expect(bad({ messages: [] })).toBe(false);
@@ -133,8 +133,8 @@ describe("ArchFlowSchema", () => {
   });
 });
 
-describe("AdrSchema et AdrFrontSchema", () => {
-  it("accepte un ADR complet ; en clair facultatif ; front sans corps", () => {
+describe("AdrSchema and AdrFrontSchema", () => {
+  it("accepts a full ADR; en clair optional; front without a body", () => {
     expect(AdrSchema.safeParse(ADR).success).toBe(true);
     expect(AdrSchema.safeParse({ ...ADR, en_clair: "Pour tous." }).success).toBe(true);
     const front = AdrFrontSchema.parse({
@@ -148,7 +148,7 @@ describe("AdrSchema et AdrFrontSchema", () => {
     expect(front.liens).toEqual([]);
   });
 
-  it("statut fermé, date ISO, remplacee_par en ADR-, alternatives avec nom et raison", () => {
+  it("closed status, ISO date, remplacee_par as ADR-, alternatives with name and reason", () => {
     const bad = (extra: object) => AdrSchema.safeParse({ ...ADR, ...extra }).success;
     expect(bad({ statut: "refusee" })).toBe(false);
     expect(bad({ date: "21/11/2026" })).toBe(false);
@@ -159,8 +159,8 @@ describe("AdrSchema et AdrFrontSchema", () => {
   });
 });
 
-describe("fichiers tolérants de l'architecture", () => {
-  it("_zones.yaml et actors.yaml ne sont pas des entités ; parseZones sert aux deux dossiers", () => {
+describe("tolerant files of the architecture", () => {
+  it("_zones.yaml and actors.yaml are not entities; parseZones serves both folders", () => {
     expect(ARCH_ZONES_PATH).toBe("architecture/_zones.yaml");
     expect(ARCH_ACTORS_PATH).toBe("architecture/actors.yaml");
     expect(kindOf(ARCH_ZONES_PATH)).toBeUndefined();
@@ -171,7 +171,7 @@ describe("fichiers tolérants de l'architecture", () => {
     });
   });
 
-  it("actors.yaml : acteurs RL- avec nom", () => {
+  it("actors.yaml: RL- actors with a name", () => {
     const ok = ActorsFileSchema.safeParse({ acteurs: [{ id: "RL-visiteur", nom: "Visiteur" }] });
     expect(ok.success).toBe(true);
     expect(ActorsFileSchema.parse({}).acteurs).toEqual([]);
@@ -182,7 +182,7 @@ describe("fichiers tolérants de l'architecture", () => {
 });
 
 describe("ComponentSchema.acteurs (TK-114d, B650)", () => {
-  it("vide par défaut, RL- seuls, 20 au plus", () => {
+  it("empty by default, RL- only, 20 at most", () => {
     expect(ComponentSchema.parse(COMPONENT).acteurs).toEqual([]);
     const parse = (acteurs: unknown) =>
       ComponentSchema.safeParse({ ...COMPONENT, acteurs }).success;

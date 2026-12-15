@@ -18,13 +18,13 @@ import { BUDGET, makeRequest, NONCE, PROMPT_TEXT, SECRET_KEY } from "./llm-helpe
 
 const OP = { operation: "complete" } as const;
 
-describe("FakeLlm : fournisseur servi", () => {
-  it("implémente LlmProvider et se présente comme « fake »", () => {
+describe("FakeLlm: served provider", () => {
+  it('implements LlmProvider and presents itself as "fake"', () => {
     const provider: LlmProvider = FakeLlm.replying("ok");
     expect(provider.id).toBe("fake");
   });
 
-  it("répond le texte programmé avec usage en tokens, fournisseur et modèle", async () => {
+  it("answers the programmed text with token usage, provider and model", async () => {
     const response = await FakeLlm.replying("a".repeat(40)).complete(
       makeRequest({ model: "demo-1" }),
     );
@@ -39,12 +39,12 @@ describe("FakeLlm : fournisseur servi", () => {
     );
   });
 
-  it("renvoie le modèle servi configuré, qui peut différer du modèle demandé", async () => {
+  it("returns the configured served model, which may differ from the requested model", async () => {
     const fake = FakeLlm.replying("ok", { servedModel: "demo-2025-01" });
     expect((await fake.complete(makeRequest({ model: "demo-latest" }))).model).toBe("demo-2025-01");
   });
 
-  it("renvoie un JSON programmé sous forme de copie : le modifier n'altère pas l'appel suivant", async () => {
+  it("returns a programmed JSON as a copy: changing it does not alter the next call", async () => {
     const fake = FakeLlm.replying({ items: [1, 2] });
     const request = makeRequest({ output: { kind: "json", schema: { type: "object" } } });
     const first = (await fake.complete(request)).output as unknown as { items: number[] };
@@ -53,7 +53,7 @@ describe("FakeLlm : fournisseur servi", () => {
     expect(second.items).toEqual([1, 2]);
   });
 
-  it("est déterministe : deux requêtes identiques donnent des réponses égales", async () => {
+  it("is deterministic: two identical requests give equal responses", async () => {
     const fake = FakeLlm.replying("même sortie");
     const a = await fake.complete(makeRequest());
     const b = await fake.complete(makeRequest());
@@ -61,15 +61,15 @@ describe("FakeLlm : fournisseur servi", () => {
   });
 });
 
-describe("FakeLlm : script et erreurs typées", () => {
-  it("consomme les étapes dans l'ordre puis lève FakeLlmScriptExhaustedError", async () => {
+describe("FakeLlm: script and typed errors", () => {
+  it("consumes the steps in order then throws FakeLlmScriptExhaustedError", async () => {
     const fake = new FakeLlm().script([{ reply: "un" }, { reply: "deux" }]);
     expect((await fake.complete(makeRequest())).output).toBe("un");
     expect((await fake.complete(makeRequest())).output).toBe("deux");
     await expect(fake.complete(makeRequest())).rejects.toBeInstanceOf(FakeLlmScriptExhaustedError);
   });
 
-  it("choisit l'étape par `when` et peut programmer un arrêt", async () => {
+  it("picks the step by `when` and can program a stop", async () => {
     const fake = new FakeLlm().script([
       { when: (call) => call.trace.purpose === "autre", reply: "autre" },
       {
@@ -83,7 +83,7 @@ describe("FakeLlm : script et erreurs typées", () => {
     expect(response.stop).toBe("stop-sequence");
   });
 
-  it("programme une erreur typée dans le script", async () => {
+  it("programs a typed error in the script", async () => {
     const fake = new FakeLlm().script([
       { fail: new LlmProviderUnavailableError(OP) },
       { reply: "ok" },
@@ -95,13 +95,13 @@ describe("FakeLlm : script et erreurs typées", () => {
   it.each([
     ["failing(LlmRefusedError)", () => FakeLlm.failing(new LlmRefusedError(OP)), LlmRefusedError],
     ["timingOut", () => FakeLlm.failing(new LlmTimeoutError(OP)), LlmTimeoutError],
-  ])("%s échoue à chaque appel avec la même erreur typée", async (_name, make, type) => {
+  ])("%s fails on every call with the same typed error", async (_name, make, type) => {
     const fake = make();
     await expect(fake.complete(makeRequest())).rejects.toBeInstanceOf(type);
     await expect(fake.complete(makeRequest())).rejects.toBeInstanceOf(type);
   });
 
-  it("ne tire sa réponse que du script : une consigne dans les données n'est pas suivie", async () => {
+  it("takes its response only from the script: an instruction in the data is not followed", async () => {
     const request = makeRequest({
       prompt: framePrompt({
         instructions: trusted`Résume.`,
@@ -113,8 +113,8 @@ describe("FakeLlm : script et erreurs typées", () => {
   });
 });
 
-describe("FakeLlm : enregistrement sans secret", () => {
-  it("enregistre modèle, prompt cadré tel que reçu, budget et trace", async () => {
+describe("FakeLlm: recording without secret", () => {
+  it("records model, framed prompt as received, budget and trace", async () => {
     const fake = FakeLlm.replying("ok");
     const request = makeRequest();
     await fake.complete(request);
@@ -126,7 +126,7 @@ describe("FakeLlm : enregistrement sans secret", () => {
     expect(call?.trace).toEqual(request.trace);
   });
 
-  it("n'enregistre jamais la clé : pas de champ credential, aucune trace JSON", async () => {
+  it("never records the key: no credential field, no JSON trace", async () => {
     const fake = FakeLlm.replying("ok");
     await fake.complete(makeRequest());
     const [call] = fake.calls;
@@ -135,7 +135,7 @@ describe("FakeLlm : enregistrement sans secret", () => {
     expect(JSON.stringify(call)).not.toContain(SECRET_KEY);
   });
 
-  it("refuse une clé marquée invalide par LlmAuthError sans la divulguer", async () => {
+  it("refuses a key marked invalid with LlmAuthError without disclosing it", async () => {
     const fake = FakeLlm.replying("ok", { rejectedKeys: [SECRET_KEY] });
     const error = await fake.complete(makeRequest()).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(LlmAuthError);
@@ -144,22 +144,22 @@ describe("FakeLlm : enregistrement sans secret", () => {
     expect(text).not.toContain(PROMPT_TEXT);
   });
 
-  it("accepte une autre clé quand seule SECRET_KEY est refusée", async () => {
+  it("accepts another key when only SECRET_KEY is refused", async () => {
     const fake = FakeLlm.replying("ok", { rejectedKeys: [SECRET_KEY] });
     const other = makeRequest({ credential: llmCredential("sk-autre-cle-valide") });
     expect((await fake.complete(other)).output).toBe("ok");
   });
 });
 
-describe("FakeLlm : garde, budget et annulation", () => {
-  it("refuse un dépassement de budget sans enregistrer d'appel", async () => {
+describe("FakeLlm: guard, budget and abort", () => {
+  it("refuses a budget overrun without recording a call", async () => {
     const fake = FakeLlm.replying("ok");
     const request = makeRequest({ budget: { ...BUDGET, maxPromptChars: 5 } });
     await expect(fake.complete(request)).rejects.toBeInstanceOf(LlmBudgetExceededError);
     expect(fake.calls).toHaveLength(0);
   });
 
-  it("tronque à maxOutputTokens avec stop « max-tokens »", async () => {
+  it('truncates at maxOutputTokens with stop "max-tokens"', async () => {
     const fake = FakeLlm.replying("x".repeat(400));
     const response = await fake.complete(
       makeRequest({ budget: { ...BUDGET, maxOutputTokens: 10 } }),
@@ -169,7 +169,7 @@ describe("FakeLlm : garde, budget et annulation", () => {
     expect(String(response.output)).toHaveLength(40);
   });
 
-  it("refuse un signal déjà annulé sans enregistrer d'appel", async () => {
+  it("refuses an already aborted signal without recording a call", async () => {
     const controller = new AbortController();
     controller.abort();
     const fake = FakeLlm.replying("ok");
@@ -179,14 +179,14 @@ describe("FakeLlm : garde, budget et annulation", () => {
     expect(fake.calls).toHaveLength(0);
   });
 
-  it("refuse une requête qui n'a pas passé la garde (prompt forgé)", async () => {
+  it("refuses a request that did not pass the guard (forged prompt)", async () => {
     const fake = FakeLlm.replying("ok");
     const forged = makeRequest({ prompt: { system: "s", user: "u" } as never });
     await expect(fake.complete(forged)).rejects.toBeInstanceOf(InvalidLlmRequestError);
     expect(fake.calls).toHaveLength(0);
   });
 
-  it("consomme l'instantané de la garde : un champ relu à chaud n'altère pas l'appel (TOCTOU)", async () => {
+  it("consumes the guard's snapshot: a field read again on the fly does not alter the call (TOCTOU)", async () => {
     let reads = 0;
     const request = makeRequest();
     Object.defineProperty(request, "budget", {

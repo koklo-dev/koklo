@@ -6,14 +6,14 @@ import { cutResponse, FORMAT_OF, SERVED, USAGE } from "./support/sdk-bodies.ts";
 const each = LLM_PROVIDER_IDS.map((id) => [id] as [LlmProviderId]);
 
 /**
- * TK-115b (B844) : une réponse coupée par le plafond de jetons n'est ni une sortie invalide ni une panne : elle dit
- * « max-tokens », sans sortie, avec la consommation à compter.
+ * TK-115b (B844): a response cut by the token cap is neither an invalid output nor a failure: it says
+ * "max-tokens", without output, with the usage to count.
  */
-describe.each(each)("adaptateur SDK %s : réponse coupée", (id) => {
+describe.each(each)("SDK adapter %s: truncated response", (id) => {
   it.each([
     ["texte JSON coupé", '{"proposals":[{"kind":"sta'],
     ["texte vide", ""],
-  ])("arrêt « length » (%s) : réponse max-tokens sans sortie, usage rendu", async (_n, text) => {
+  ])('stop "length" (%s): max-tokens response without output, usage returned', async (_n, text) => {
     const t = scripted(() => cutResponse(FORMAT_OF[id], text));
     const request = requestFor(id, { output: { kind: "json", schema: { type: "object" } } });
     const response = await providerFor(id, t.fetch).complete(request);
@@ -27,7 +27,7 @@ describe.each(each)("adaptateur SDK %s : réponse coupée", (id) => {
     expect(t.calls).toHaveLength(1);
   });
 
-  it("sortie texte coupée : le texte partiel est rendu avec « max-tokens »", async () => {
+  it('cut text output: the partial text is returned with "max-tokens"', async () => {
     const t = scripted(() => cutResponse(FORMAT_OF[id], "début"));
     const response = await providerFor(id, t.fetch).complete(requestFor(id));
     expect(response).toMatchObject({ stop: "max-tokens", output: "début" });

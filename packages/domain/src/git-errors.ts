@@ -11,14 +11,14 @@ import type { GitOwner } from "./git-owner.ts";
 
 export type RepoCreationForbiddenReason = "missing-user-token" | "resource-not-accessible";
 
-/** Racine des erreurs du port Git ; aucune ne porte de jeton ni de secret. */
+/** Root of the Git port errors; none carries a token or a secret. */
 export class GitProviderError extends Error {
   readonly operation: string;
-  /** Statut HTTP de l'appel fautif, quand il existe. Absent (pas `undefined`) sinon. */
+  /** HTTP status of the faulty call, when there is one. Absent (not `undefined`) otherwise. */
   declare readonly status?: number;
-  /** Code OAuth public de GitHub (liste blanche), jamais le corps de la réponse. */
+  /** Public OAuth code of GitHub (allowlist), never the response body. */
   declare readonly oauthError?: OAuthErrorCode;
-  /** Motif d'un refus 403 (liste fermée), jamais le message de GitHub. */
+  /** Reason of a 403 refusal (closed list), never GitHub's message. */
   declare readonly denial?: GitDenial;
   constructor(operation: string, message?: string, diagnostic?: GitErrorDiagnostic) {
     super(message ?? `Échec de l'opération Git ${operation}`);
@@ -89,8 +89,8 @@ export class GitNotFoundError extends GitProviderError {
 }
 
 /**
- * Cause d'un conflit : `exists` (dépôt, branche ou tag déjà présent), `stale-sha`
- * (la tête de la PR n'est plus `expectedHeadSha`), `not-mergeable` (fusion refusée).
+ * Cause of a conflict: `exists` (repository, branch or tag already present), `stale-sha`
+ * (the PR's head is no longer `expectedHeadSha`), `not-mergeable` (merge refused).
  */
 export type GitConflictReason = "exists" | "stale-sha" | "not-mergeable";
 
@@ -126,7 +126,7 @@ export class GitProviderUnavailableError extends GitProviderError {
   }
 }
 
-/** Le `code` d'autorisation est refusé, expiré ou déjà utilisé ; il n'est pas repris dans l'erreur. */
+/** The authorization `code` is refused, expired or already used; it is not repeated in the error. */
 export class InvalidUserCodeError extends GitProviderError {
   constructor(input: { operation: string } & GitErrorDiagnostic) {
     super(input.operation, "Le code d'autorisation GitHub est invalide ou expiré.", input);

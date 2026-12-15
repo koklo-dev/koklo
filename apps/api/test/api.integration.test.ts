@@ -26,7 +26,7 @@ function clientOf(h: Harness, headers: Record<string, string> = {}): Client {
   );
 }
 
-/** Identité fixe choisie par l'en-tête `x-test-user` (les tests de droits ne passent pas par la connexion). */
+/** Fixed identity chosen by the `x-test-user` header (access tests do not go through sign-in). */
 const people: Record<string, Actor> = {};
 function person(id: string, organizationId: string | null, role: Role | null): Actor {
   const actor = { id, name: id, email: `${id}@example.com`, image: null, organizationId, role };
@@ -40,7 +40,9 @@ const byHeader = (request: Request) => people[request.headers.get("x-test-user")
  * message key (KO-019).
  */
 const REFUSALS_BY_KEY: Record<string, string> = {
-  "kit.error.invalidLlmKey": "INVALID",
+  "kit.error.llmBaseUrlRequired": "INVALID",
+  "kit.error.llmBaseUrlNotAllowed": "INVALID",
+  "kit.error.llmBaseUrlNotHttps": "INVALID",
   "kit.error.encryptionUnavailable": "ENCRYPTION_UNAVAILABLE",
   "kit.error.installationRequired": "INSTALLATION_REQUIRED",
 };
@@ -80,8 +82,8 @@ afterAll(async () => {
   await pool?.end();
 });
 
-describe("connexion (Better Auth)", () => {
-  it("lien par e-mail, session en cookie, création d'une organisation dont on est propriétaire", async () => {
+describe("sign-in (Better Auth)", () => {
+  it("email link, cookie session, creation of an organization one owns", async () => {
     const h = harness(db);
     const sent = await h.app.fetch(
       new Request(`${PUBLIC_URL}/api/auth/sign-in/magic-link`, {
@@ -124,7 +126,7 @@ describe("connexion (Better Auth)", () => {
     expect(await client.projects.list()).toEqual([]);
   });
 
-  it("sans session : 401 sur l'API et sur le flux temps réel", async () => {
+  it("without a session: 401 on the API and on the real-time stream", async () => {
     const h = harness(db);
     expect(await codeOf(clientOf(h).projects.list())).toBe("UNAUTHORIZED");
     const events = await h.app.fetch(new Request(`${PUBLIC_URL}/events?projects=x`));
@@ -132,8 +134,8 @@ describe("connexion (Better Auth)", () => {
   });
 });
 
-describe("cloisonnement par organisation et rôles", () => {
-  it("un projet d'une autre organisation est introuvable, y compris en temps réel", async () => {
+describe("isolation by organization and roles", () => {
+  it("a project of another organization is not found, in real time too", async () => {
     await seedMemberWithGrant({ id: "alice", name: "Alice" }, { id: "org-a", role: "owner" });
     await seedMemberWithGrant({ id: "bob", name: "Bob" }, { id: "org-b", role: "owner" });
     person("alice", "org-a", "owner");
@@ -168,7 +170,7 @@ describe("cloisonnement par organisation et rôles", () => {
     expect(events.status).toBe(404);
   });
 
-  it("le développeur écrit la spec mais ne crée pas de projet ; le client n'a pas accès", async () => {
+  it("the developer writes the spec but does not create a project; the client has no access", async () => {
     await seedMemberWithGrant({ id: "alice", name: "Alice" }, { id: "org-a", role: "owner" });
     await seedMemberWithGrant({ id: "dev", name: "Dev" }, { id: "org-a", role: "dev" });
     await seedMemberWithGrant({ id: "client", name: "Client" }, { id: "org-a", role: "client" });
@@ -198,8 +200,8 @@ describe("cloisonnement par organisation et rôles", () => {
   });
 });
 
-describe("clés d'IA", () => {
-  it("chiffrées en base, liées à l'organisation et au fournisseur, jamais renvoyées", async () => {
+describe("AI keys", () => {
+  it("encrypted in the database, bound to the organization and the provider, never sent back", async () => {
     await seedMemberWithGrant({ id: "alice", name: "Alice" }, { id: "org-a", role: "owner" });
     await seedMemberWithGrant({ id: "dev", name: "Dev" }, { id: "org-a", role: "dev" });
     person("alice", "org-a", "owner");
@@ -240,7 +242,7 @@ describe("clés d'IA", () => {
     expect(await owner.settings.listLlmKeys()).toEqual([]);
   });
 
-  it("sans clé de chiffrement sur le serveur : refus explicite", async () => {
+  it("without an encryption key on the server: explicit refusal", async () => {
     await seedMemberWithGrant({ id: "alice", name: "Alice" }, { id: "org-a", role: "owner" });
     person("alice", "org-a", "owner");
     const h = harness(db, { as: byHeader, withCipher: false });
@@ -251,7 +253,7 @@ describe("clés d'IA", () => {
   });
 });
 
-describe("application GitHub", () => {
+describe("GitHub App", () => {
   const fakeGithub = (ownedBy: Record<number, string>): GithubAccess => ({
     installUrl: (state) => `https://github.com/apps/koklo/installations/new?state=${state}`,
     verifyInstallation: async (code, installationId) =>
@@ -278,7 +280,7 @@ describe("application GitHub", () => {
     return new URL(response.headers.get("location") ?? "").searchParams.get("github");
   }
 
-  it("installation prouvée par le code de la personne, état à usage unique, puis création du projet", async () => {
+  it("installation proven by the person's code, single-use state, then project creation", async () => {
     await seedMemberWithGrant({ id: "alice", name: "Alice" }, { id: "org-a", role: "owner" });
     await seedMemberWithGrant({ id: "mallory", name: "Mallory" }, { id: "org-m", role: "owner" });
     person("alice", "org-a", "owner");
@@ -296,18 +298,18 @@ describe("application GitHub", () => {
 
     const { url } = await alice.settings.startGithubInstall();
     const state = new URL(url).searchParams.get("state") ?? "";
-    // L'état d'Alice ne sert pas à Mallory.
+    // Alice's state is no use to Mallory.
     expect(await callback(h, "mallory", `state=${state}&installation_id=42&code=code-alice`)).toBe(
       "etat-invalide",
     );
     expect(await callback(h, "alice", `state=${state}&installation_id=42&code=code-alice`)).toBe(
       "ok",
     );
-    // Rejoué : refusé.
+    // Replayed: refused.
     expect(await callback(h, "alice", `state=${state}&installation_id=42&code=code-alice`)).toBe(
       "etat-invalide",
     );
-    // Mallory ne peut pas réclamer l'installation 42 sans le code d'une personne qui la voit.
+    // Mallory cannot claim installation 42 without the code of a person who sees it.
     const mallory = clientOf(h, { "x-test-user": "mallory" });
     const other = new URL((await mallory.settings.startGithubInstall()).url).searchParams.get(
       "state",

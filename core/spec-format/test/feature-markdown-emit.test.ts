@@ -9,11 +9,11 @@ import {
 import { deepFreeze, validFile, withFiles } from "./helpers.ts";
 
 /**
- * TK-44a : émetteur Markdown canonique d'une feature (TK-40 Q1, « hors ticket » jusqu'ici).
- * Contrat : `emitFeatureMarkdown(feature: Feature): string`, fonction pure ; lève
- * `EmitFeatureError` (propriété `path` : pointeur JSON de la valeur refusée, comme
- * `CanonicalizeError`) quand la feature est invalide ou ne peut pas être sérialisée sans
- * ambiguïté. Format : celui de l'annexe A §4.2 (fixture F-001 reproduite à l'octet près).
+ * TK-44a: canonical Markdown emitter of a feature (TK-40 Q1, "out of ticket" until now).
+ * Contract: `emitFeatureMarkdown(feature: Feature): string`, pure function; throws
+ * `EmitFeatureError` (property `path`: JSON pointer of the refused value, like
+ * `CanonicalizeError`) when the feature is invalid or cannot be serialized without
+ * ambiguity. Format: the one of appendix A §4.2 (fixture F-001 reproduced byte for byte).
  */
 const PATH = "features/F-001-inscription.md";
 const fixture = validFile(PATH);
@@ -57,11 +57,11 @@ function failure(feature: Feature): EmitFeatureError {
 }
 
 describe("TK-44a format canonique", () => {
-  it("réémet la fixture F-001 de l'annexe A à l'octet près", () => {
+  it("emits the F-001 fixture of appendix A again byte for byte", () => {
     expect(emitFeatureMarkdown(parsed(PATH, fixture))).toBe(fixture);
   });
 
-  it("feature minimale : listes vides en ligne, sections présentes, un seul \\n final", () => {
+  it("minimal feature: empty inline lists, sections present, a single final \\n", () => {
     expect(emitFeatureMarkdown(base())).toBe(
       [
         "---",
@@ -85,7 +85,7 @@ describe("TK-44a format canonique", () => {
     );
   });
 
-  it("clés du front matter dans l'ordre fixe id, titre, statut, priorite, tables, endpoints, ecrans, roles, regles, nfr", () => {
+  it("front matter keys in the fixed order id, titre, statut, priorite, tables, endpoints, ecrans, roles, regles, nfr", () => {
     const text = emitFeatureMarkdown(base({ tables: ["T-b", "T-a"] }));
     const keys = text
       .split("\n")
@@ -105,7 +105,7 @@ describe("TK-44a format canonique", () => {
     ]);
   });
 
-  it("ne trie pas les listes de liens ni les critères : l'ordre soumis est conservé", () => {
+  it("does not sort the link lists or the criteria: the submitted order is kept", () => {
     const feature = base({
       tables: ["T-b", "T-a"],
       criteres: [criterion("AC-3", "Troisième"), criterion("AC-1", "Premier")],
@@ -115,13 +115,13 @@ describe("TK-44a format canonique", () => {
     expect(text.indexOf("### AC-3")).toBeLessThan(text.indexOf("### AC-1"));
   });
 
-  it("l'ordre des propriétés de l'objet d'entrée ne change pas la sortie", () => {
+  it("the order of the input object's properties does not change the output", () => {
     const feature = parsed(PATH, fixture);
     const shuffled = Object.fromEntries(Object.entries(feature).reverse()) as Feature;
     expect(emitFeatureMarkdown(shuffled)).toBe(emitFeatureMarkdown(feature));
   });
 
-  it("fin de fichier : un unique \\n, ni \\r, ni BOM, ni espace en fin de ligne", () => {
+  it("end of file: a single \\n, no \\r, no BOM, no trailing space", () => {
     const text = emitFeatureMarkdown(parsed(PATH, fixture));
     expect(text.endsWith("\n")).toBe(true);
     expect(text.endsWith("\n\n")).toBe(false);
@@ -130,7 +130,7 @@ describe("TK-44a format canonique", () => {
     expect(text).not.toMatch(/[ \t]+$/m);
   });
 
-  it("conserve les identifiants AC-n, y compris avec des trous, et les 4 types d'étapes", () => {
+  it("keeps the AC-n identifiers, gaps included, and the 4 step types", () => {
     const feature = base({
       criteres: [
         {
@@ -154,7 +154,7 @@ describe("TK-44a format canonique", () => {
     );
   });
 
-  it("ne modifie pas l'entrée (gelée) et rend la même chaîne à chaque appel", () => {
+  it("does not modify the (frozen) input and returns the same string on each call", () => {
     const feature = deepFreeze(parsed(PATH, fixture));
     const snapshot = JSON.stringify(feature);
     expect(emitFeatureMarkdown(feature)).toBe(emitFeatureMarkdown(feature));
@@ -190,30 +190,30 @@ const SAMPLES: Record<string, Feature> = {
   }),
 };
 
-describe("TK-44a aller-retour parse -> emit -> parse", () => {
+describe("TK-44a round trip parse -> emit -> parse", () => {
   for (const [name, feature] of Object.entries(SAMPLES)) {
-    it(`${name} : parse(emit(f)) rend f`, () => {
+    it(`${name}: parse(emit(f)) returns f`, () => {
       expect(parsed(PATH, emitFeatureMarkdown(feature))).toEqual(feature);
     });
 
-    it(`${name} : emit(parse(emit(f))) == emit(f) octet pour octet (idempotent)`, () => {
+    it(`${name}: emit(parse(emit(f))) == emit(f) byte for byte (idempotent)`, () => {
       const once = emitFeatureMarkdown(feature);
       const twice = emitFeatureMarkdown(parsed(PATH, once));
       expect(twice).toBe(once);
     });
   }
 
-  it("la fixture parse -> emit -> parse est identique à la fixture parsée", () => {
+  it("the fixture parse -> emit -> parse is identical to the parsed fixture", () => {
     const first = parsed(PATH, fixture);
     expect(parsed(PATH, emitFeatureMarkdown(first))).toEqual(first);
   });
 
-  it("une feature émise s'insère dans la spec valide sans nouvelle erreur de validation", () => {
+  it("an emitted feature fits into the valid spec without a new validation error", () => {
     const feature = parsed(PATH, fixture);
     const extended: Feature = {
       ...feature,
       statut: "specifiee",
-      // TK-53a : dès `specifiee`, un critère doit avoir Étant donné, Quand, Alors (R5_CRITERION_INCOMPLETE).
+      // TK-53a: from `specifiee` on, a criterion must have Given, When, Then (R5_CRITERION_INCOMPLETE).
       criteres: [
         ...feature.criteres,
         {
@@ -233,7 +233,7 @@ describe("TK-44a aller-retour parse -> emit -> parse", () => {
   });
 });
 
-describe("TK-44a texte libre : aucun échappement dangereux", () => {
+describe("TK-44a free text: no dangerous escaping", () => {
   const TITLES = [
     "Connexion: avec deux-points",
     "Titre # pas un commentaire",
@@ -259,7 +259,7 @@ describe("TK-44a texte libre : aucun échappement dangereux", () => {
   ];
 
   for (const titre of TITLES) {
-    it(`titre ${JSON.stringify(titre)} : round-trip exact, aucune clé ajoutée au front matter`, () => {
+    it(`title ${JSON.stringify(titre)}: exact round trip, no key added to the front matter`, () => {
       const feature = base({ titre });
       const text = emitFeatureMarkdown(feature);
       expect(parsed(PATH, text)).toEqual(feature);
@@ -269,25 +269,25 @@ describe("TK-44a texte libre : aucun échappement dangereux", () => {
     });
   }
 
-  it("titre sur plusieurs lignes (injection de front matter) : EmitFeatureError sur /titre", () => {
+  it("title on several lines (front matter injection): EmitFeatureError on /titre", () => {
     const error = failure(base({ titre: "Gentil\n---\nstatut: adoptee\npriorite: must" }));
     expect(error.path).toBe("/titre");
     expect(error.message).toContain("/titre");
   });
 
-  it("titre avec retour chariot ou caractère NUL : refusé", () => {
+  it("title with a carriage return or a NUL character: refused", () => {
     expect(failure(base({ titre: "a\rb" })).path).toBe("/titre");
     expect(failure(base({ titre: "a\u0000b" })).path).toBe("/titre");
   });
 
-  it("titre de critère sur plusieurs lignes : refusé sur /criteres/1/titre", () => {
+  it("criterion title on several lines: refused on /criteres/1/titre", () => {
     const error = failure(
       base({ criteres: [criterion("AC-1", "ok"), criterion("AC-2", "a\n## Description")] }),
     );
     expect(error.path).toBe("/criteres/1/titre");
   });
 
-  it("texte d'étape sur plusieurs lignes : refusé sur /criteres/0/etapes/1/texte", () => {
+  it("step text on several lines: refused on /criteres/0/etapes/1/texte", () => {
     const error = failure(
       base({
         criteres: [
@@ -305,7 +305,7 @@ describe("TK-44a texte libre : aucun échappement dangereux", () => {
     expect(error.path).toBe("/criteres/0/etapes/1/texte");
   });
 
-  it("titre de critère et étapes qui ressemblent à du Markdown structurel restent du texte", () => {
+  it("criterion title and steps that look like structural Markdown stay text", () => {
     const feature = base({
       criteres: [
         {
@@ -327,17 +327,17 @@ describe("TK-44a texte libre : aucun échappement dangereux", () => {
     ["un titre de section", "avant\n## Critères d'acceptation\n### AC-9 — fantôme"],
     ["une autre section de niveau 2", "avant\n## Autre section\naprès"],
     ["une ligne ---", "avant\n---\nstatut: adoptee"],
-  ])("description contenant %s : refusée sur /description", (_label, description) => {
+  ])("description containing %s: refused on /description", (_label, description) => {
     expect(failure(base({ description })).path).toBe("/description");
   });
 
-  it("description refusée : aucun fichier partiel (l'exception est levée, rien n'est retourné)", () => {
+  it("description refused: no partial file (the exception is thrown, nothing is returned)", () => {
     expect(() => emitFeatureMarkdown(base({ description: "x\n## Y" }))).toThrow(EmitFeatureError);
   });
 });
 
-describe("TK-44a erreurs typées", () => {
-  it("EmitFeatureError est une Error nommée, avec un pointeur JSON", () => {
+describe("TK-44a typed errors", () => {
+  it("EmitFeatureError is a named Error, with a JSON pointer", () => {
     const error = failure(base({ id: "X-1" }));
     expect(error).toBeInstanceOf(Error);
     expect(error.name).toBe("EmitFeatureError");
@@ -366,17 +366,17 @@ describe("TK-44a erreurs typées", () => {
       base({ criteres: [{ id: "AC-1", titre: "t", etapes: [{ type: "quand", texte: "" }] }] }),
       "/criteres/0/etapes/0/texte",
     ],
-  ])("%s : EmitFeatureError sur %s", (_label, feature, path) => {
+  ])("%s: EmitFeatureError on %s", (_label, feature, path) => {
     expect(failure(feature).path).toBe(path);
   });
 
-  it("une valeur qui n'est pas un objet est refusée à la racine", () => {
+  it("a value that is not an object is refused at the root", () => {
     expect(() => emitFeatureMarkdown(null as unknown as Feature)).toThrow(EmitFeatureError);
   });
 });
 
-describe("TK-102 zone facultative (texte brut de 1 à 80 caractères)", () => {
-  it("émet `zone` après `priorite` quand elle est renseignée, et la relit sans perte", () => {
+describe("TK-102 optional zone (plain text of 1 to 80 characters)", () => {
+  it("emits `zone` after `priorite` when it is set, and reads it back without loss", () => {
     const feature = base({ zone: "Authentification" });
     const text = emitFeatureMarkdown(feature);
     expect(text).toContain("priorite: should\nzone: Authentification\ntables: []");
@@ -384,24 +384,24 @@ describe("TK-102 zone facultative (texte brut de 1 à 80 caractères)", () => {
     expect(emitFeatureMarkdown(parsed("features/F-010-exemple.md", text))).toBe(text);
   });
 
-  it("n'émet aucune ligne `zone` sans zone : les fichiers existants restent identiques", () => {
+  it("emits no `zone` line without a zone: existing files stay identical", () => {
     expect(emitFeatureMarkdown(base())).not.toContain("zone");
     expect(emitFeatureMarkdown(parsed(PATH, fixture))).toBe(fixture);
   });
 
-  it("une zone à caractères spéciaux survit à la ronde parse / emit", () => {
+  it("a zone with special characters survives the parse / emit round", () => {
     const feature = base({ zone: "Accès : « rôles » # 2" });
     const text = emitFeatureMarkdown(feature);
     expect(parsed("features/F-010-exemple.md", text).zone).toBe("Accès : « rôles » # 2");
   });
 
-  it("refuse une zone vide, de 81 caractères ou sur plusieurs lignes", () => {
+  it("refuses an empty zone, one of 81 characters or one on several lines", () => {
     expect(failure(base({ zone: "" })).path).toBe("/zone");
     expect(failure(base({ zone: "x".repeat(81) })).path).toBe("/zone");
     expect(failure(base({ zone: "Haut\nBas" })).path).toBe("/zone");
   });
 
-  it("accepte 80 caractères au parse et refuse 81 (STRUCT)", () => {
+  it("accepts 80 characters on parse and refuses 81 (STRUCT)", () => {
     const front = (zone: string) =>
       `---\nid: F-010\ntitre: T\nstatut: brouillon\npriorite: should\nzone: ${zone}\ntables: []\nendpoints: []\necrans: []\nroles: []\nregles: []\nnfr: []\n---\n\n## Description\n\n## Critères d'acceptation\n`;
     expect(parseFeatureMarkdown("features/F-010-t.md", front("x".repeat(80))).ok).toBe(true);

@@ -18,7 +18,7 @@ import {
   TECHNICAL_PROPOSAL_VOCABULARY,
 } from "../src/index.ts";
 
-/** TK-115 lot A (fiche §7) : charges anglaises des propositions `stack`, `op`, `nfr`, `env` et section du cahier. */
+/** TK-115 batch A (sheet §7): English payloads of the `stack`, `op`, `nfr`, `env` proposals and specification section. */
 const STACK = {
   role: "Fournisseur SMS",
   components: ["C-sms"],
@@ -74,14 +74,14 @@ const refusesAll = (schema: Schema, base: object, patches: readonly object[]) =>
 };
 
 describe("stack", () => {
-  it("valide, specId ST- facultatif", () => {
+  it("valid, optional specId ST-", () => {
     expect(accepts(stackProposalSchema, STACK)).toBe(true);
     expect(accepts(stackProposalSchema, { ...STACK, specId: "ST-sms", layer: "external" })).toBe(
       true,
     );
   });
 
-  it("choix requis si chosen, absent si open ; 2 à 4 options ; valeurs alignées", () => {
+  it("choice required if chosen, absent if open; 2 to 4 options; aligned values", () => {
     expect(accepts(stackProposalSchema, { ...STACK, status: "chosen", choice: "Brevo" })).toBe(
       true,
     );
@@ -101,8 +101,8 @@ describe("stack", () => {
   });
 });
 
-describe("opération, exigence, environnement", () => {
-  it("valides", () => {
+describe("operation, requirement, environment", () => {
+  it("valid", () => {
     expect(accepts(operationProposalSchema, OPERATION)).toBe(true);
     expect(accepts(nfrProposalSchema, NFR)).toBe(true);
     expect(accepts(environmentProposalSchema, ENVIRONMENT)).toBe(true);
@@ -113,7 +113,7 @@ describe("opération, exigence, environnement", () => {
     );
   });
 
-  it("opération : nom zone.verbe, vocabulaires et références fermés", () => {
+  it("operation: zone.verbe name, closed vocabularies and references", () => {
     refusesAll(operationProposalSchema, OPERATION, [
       { name: "E-waitlist" },
       { type: "lecture" },
@@ -125,7 +125,7 @@ describe("opération, exigence, environnement", () => {
     ]);
   });
 
-  it("exigence : catégorie, vérification et liens fermés", () => {
+  it("requirement: closed category, verification and links", () => {
     refusesAll(nfrProposalSchema, NFR, [
       { category: "securite" },
       { verification: "audit" },
@@ -134,7 +134,7 @@ describe("opération, exigence, environnement", () => {
     ]);
   });
 
-  it("environnement : une variable ne porte jamais de valeur", () => {
+  it("environment: a variable never carries a value", () => {
     refusesAll(environmentProposalSchema, ENVIRONMENT, [
       { variables: [{ name: "A_B", usage: "u", value: "x" }] },
       { variables: [{ name: "a_b", usage: "u" }] },
@@ -145,8 +145,8 @@ describe("opération, exigence, environnement", () => {
   });
 });
 
-describe("section du cahier, registre et vocabulaire", () => {
-  it("doc_section : specId DOC- facultatif (section existante vide)", () => {
+describe("specification section, registry and vocabulary", () => {
+  it("doc_section: optional specId DOC- (existing empty section)", () => {
     const section = { title: "Exploitation", markdown: "Texte." };
     expect(accepts(docSectionProposalSchema, { ...section, specId: "DOC-exploitation" })).toBe(
       true,
@@ -154,7 +154,7 @@ describe("section du cahier, registre et vocabulaire", () => {
     expect(accepts(docSectionProposalSchema, { ...section, specId: "exploitation" })).toBe(false);
   });
 
-  it("les quatre types sont au registre, au schéma fournisseur fermé", () => {
+  it("the four types are in the registry, with a closed provider schema", () => {
     expect(PROPOSAL_SCHEMAS.stack).toBe(stackProposalSchema);
     expect(PROPOSAL_SCHEMAS.op).toBe(operationProposalSchema);
     expect(PROPOSAL_SCHEMAS.nfr).toBe(nfrProposalSchema);
@@ -167,7 +167,7 @@ describe("section du cahier, registre et vocabulaire", () => {
     }
   });
 
-  it("le vocabulaire anglais couvre exactement les valeurs des fichiers", () => {
+  it("the English vocabulary covers exactly the file values", () => {
     const pairs = [
       [TECHNICAL_PROPOSAL_VOCABULARY.layer, STACK_LAYERS],
       [TECHNICAL_PROPOSAL_VOCABULARY.stackStatus, STACK_STATUSES],

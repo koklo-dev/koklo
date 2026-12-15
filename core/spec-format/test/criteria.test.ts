@@ -10,13 +10,13 @@ import {
 import { codes, validFile, withFiles } from "./helpers.ts";
 
 /**
- * TK-53a : `R5_CRITERION_INCOMPLETE` (règle 5, erreur) — contrôle de l'ordre et de la présence des
- * étapes d'un critère. Décisions : .workflow/TK-53/02-decisions-53a.md.
- * Grammaire : une étape `et` prend le rôle de l'étape précédente ; la suite des rôles doit être
- * croissante (etant_donne < quand < alors) et contenir au moins un de chaque. Tolérant en
- * `brouillon`, strict dès `specifiee` (specifiee, implementee, adoptee). Une seule issue par critère
- * (la première faute), pointeur `/criteres/<i>/etapes/<j>` pour une étape mal placée,
- * `/criteres/<i>/etapes` pour une étape manquante ou une liste vide. Aucune contrainte Zod ajoutée.
+ * TK-53a: `R5_CRITERION_INCOMPLETE` (rule 5, error) — check of the order and presence of the
+ * steps of a criterion. Decisions: .workflow/TK-53/02-decisions-53a.md.
+ * Grammar: an `et` step takes the role of the previous step; the sequence of roles must be
+ * increasing (etant_donne < quand < alors) and contain at least one of each. Tolerant in
+ * `brouillon`, strict from `specifiee` on (specifiee, implementee, adoptee). A single issue per criterion
+ * (the first fault), pointer `/criteres/<i>/etapes/<j>` for a misplaced step,
+ * `/criteres/<i>/etapes` for a missing step or an empty list. No Zod constraint added.
  */
 const CODE = "R5_CRITERION_INCOMPLETE";
 const F5 = "features/F-005-criteres.md";
@@ -66,29 +66,29 @@ const invalid: { name: string; steps: Steps; pointer: string }[] = [
   },
 ];
 
-describe("R5_CRITERION_INCOMPLETE : critères valides", () => {
+describe("R5_CRITERION_INCOMPLETE: valid criteria", () => {
   it.each([
     ["forme minimale", [GD, Q, A]],
     ["Et après chaque étape", [GD, ET, ET, Q, ET, A, ET]],
     ["étapes répétées du même type", [GD, GD, Q, Q, A, A]],
-  ] as [string, Steps][])("%s : aucune issue dès specifiee", (_name, steps) => {
+  ] as [string, Steps][])("%s: no issue from specifiee on", (_name, steps) => {
     for (const statut of STRICT) expect(r5(statut, [steps])).toEqual([]);
   });
 
-  it("la fixture F-004 (cas limites valides) ne produit aucune issue", () => {
+  it("the F-004 fixture (valid edge cases) produces no issue", () => {
     const report = checkSpec(withFiles({}));
     expect(report).toEqual({ ok: true, counts: { error: 0, warning: 0 }, issues: [] });
     expect(parseSpecFiles(withFiles({})).spec.features.map((f) => f.value.id)).toContain("F-004");
   });
 
-  it("la fixture F-004 est réémise à l'octet près (émission inchangée)", () => {
+  it("the F-004 fixture is emitted again byte for byte (emission unchanged)", () => {
     const path = "features/F-004-criteres-structures.md";
     const parsed = parseFeatureMarkdown(path, validFile(path));
     expect(parsed.ok).toBe(true);
     if (parsed.ok) expect(emitFeatureMarkdown(parsed.value)).toBe(validFile(path));
   });
 
-  it("F-001 (fixture de référence) reste valide", () => {
+  it("F-001 (reference fixture) stays valid", () => {
     const features = parseSpecFiles(withFiles({})).spec.features;
     expect(features.find((f) => f.value.id === "F-001")?.value.criteres).toHaveLength(3);
     expect(checkSpec(withFiles({})).ok).toBe(true);
@@ -96,7 +96,7 @@ describe("R5_CRITERION_INCOMPLETE : critères valides", () => {
 });
 
 describe.each(invalid)("R5_CRITERION_INCOMPLETE : $name", ({ steps, pointer }) => {
-  it.each(STRICT)("signale le critère dès %s, avec le pointeur exact", (statut) => {
+  it.each(STRICT)("reports the criterion from %s on, with the exact pointer", (statut) => {
     const issues = r5(statut, [steps]);
     expect(issues).toHaveLength(1);
     expect(issues[0]).toMatchObject({
@@ -110,27 +110,27 @@ describe.each(invalid)("R5_CRITERION_INCOMPLETE : $name", ({ steps, pointer }) =
     expect(issues[0]?.message).toContain("AC-1");
   });
 
-  it("est toléré en brouillon : aucune issue R5_CRITERION_INCOMPLETE, rapport ok", () => {
+  it("is tolerated in brouillon: no R5_CRITERION_INCOMPLETE issue, report ok", () => {
     const report = checkSpec(withFiles({ [F5]: feature("brouillon", [steps]) }));
     expect(codes(report.issues)).not.toContain(CODE);
     expect(report.ok).toBe(true);
   });
 });
 
-describe("R5_CRITERION_INCOMPLETE : portée et rapport", () => {
-  it("invalide le rapport dès specifiee", () => {
+describe("R5_CRITERION_INCOMPLETE: scope and report", () => {
+  it("invalidates the report from specifiee on", () => {
     const report = checkSpec(withFiles({ [F5]: feature("specifiee", [[GD, Q]]) }));
     expect(report.ok).toBe(false);
     expect(report.counts.error).toBe(1);
   });
 
-  it("le même contenu passe de toléré (brouillon) à refusé (specifiee) sans autre différence", () => {
+  it("the same content goes from tolerated (brouillon) to refused (specifiee) with no other difference", () => {
     const bad: Steps = [A, Q];
     expect(r5("brouillon", [bad])).toEqual([]);
     expect(r5("specifiee", [bad])).toHaveLength(1);
   });
 
-  it("une issue par critère fautif, pointeur au bon indice, critères valides ignorés", () => {
+  it("one issue per faulty criterion, pointer at the right index, valid criteria ignored", () => {
     const issues = r5("specifiee", [
       [GD, Q, A],
       [GD, Q],
@@ -146,34 +146,34 @@ describe("R5_CRITERION_INCOMPLETE : portée et rapport", () => {
     expect(issues.map((i) => i.message.match(/AC-\d+/)?.[0])).toEqual(["AC-2", "AC-4", "AC-5"]);
   });
 
-  it("au plus une issue par critère : la première faute (étape mal placée avant étape manquante)", () => {
+  it("at most one issue per criterion: the first fault (misplaced step before missing step)", () => {
     const issues = r5("specifiee", [[ET, A, GD]]);
     expect(issues).toHaveLength(1);
     expect(issues[0]?.pointer).toBe("/criteres/0/etapes/0");
   });
 
-  it("une feature sans critère n'est pas concernée (pas de R5_CRITERION_INCOMPLETE)", () => {
+  it("a feature without criteria is not concerned (no R5_CRITERION_INCOMPLETE)", () => {
     expect(r5("specifiee", [])).toEqual([]);
   });
 
-  it("implementee : cumule avec l'absence de test sans se confondre", () => {
+  it("implementee: adds up with the missing test without being confused with it", () => {
     const report = checkSpec(withFiles({ [F5]: feature("implementee", [[GD, Q]]) }));
     expect(codes(report.issues).sort()).toEqual([CODE, "R5_IMPLEMENTED_CRITERION_WITHOUT_TEST"]);
   });
 
-  it("validateSpec(parseSpecFiles(f).spec) donne le même rapport que checkSpec(f)", () => {
+  it("validateSpec(parseSpecFiles(f).spec) gives the same report as checkSpec(f)", () => {
     const files = withFiles({ [F5]: feature("specifiee", [[A, Q]]) });
     expect(validateSpec(parseSpecFiles(files).spec)).toEqual(checkSpec(files));
   });
 });
 
-describe("R5_CRITERION_INCOMPLETE : le parseur et le schéma Zod restent tolérants", () => {
-  it("parseSpecFiles n'émet aucune issue de structure pour des étapes mal ordonnées", () => {
+describe("R5_CRITERION_INCOMPLETE: the parser and the Zod schema stay tolerant", () => {
+  it("parseSpecFiles emits no structure issue for misordered steps", () => {
     const files = withFiles({ [F5]: feature("specifiee", [[A, Q], []]) });
     expect(parseSpecFiles(files).issues).toEqual([]);
   });
 
-  it("FeatureSchema accepte etapes vide ou désordonnées (la règle 5 contrôle, pas Zod)", () => {
+  it("FeatureSchema accepts empty or misordered etapes (rule 5 checks, not Zod)", () => {
     const base = {
       id: "F-005",
       titre: "t",

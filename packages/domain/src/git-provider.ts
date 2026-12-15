@@ -28,12 +28,12 @@ import type { GitUserInstallation, UserOwnerRole } from "./git-user-installation
 import type { WebhookSubscription } from "./git-webhook.ts";
 
 /**
- * Port FournisseurGit (vision §8). Toutes les opérations sont asynchrones et
- * signalent l'échec par une exception typée (sous-classe de `GitProviderError`).
- * `auth` est explicite : le port n'a pas d'état. Seul `createRepo` sur un
- * propriétaire `user` exige `auth.kind === "user"` (ADR 0009).
+ * GitProvider port (vision §8). All operations are asynchronous and
+ * report failure with a typed exception (subclass of `GitProviderError`).
+ * `auth` is explicit: the port has no state. Only `createRepo` on a
+ * `user` owner requires `auth.kind === "user"` (ADR 0009).
  *
- * Noms français du §8 : authentifier = authenticate, creerRepo = createRepo, lireRepo = getRepo,
+ * Original names in §8: authentifier = authenticate, creerRepo = createRepo, lireRepo = getRepo,
  * lireFichier = readFile, ecrireCommit = writeCommit, creerBranche = createBranch,
  * creerPR = createPullRequest, etatPR = getPullRequestState, fusionner =
  * mergePullRequest, poserTag = createTag, lireDeploiements = listDeployments,
@@ -41,30 +41,30 @@ import type { WebhookSubscription } from "./git-webhook.ts";
  * abonnerWebhooks = subscribeWebhooks.
  */
 export interface GitProvider {
-  /** Sans `user` : jeton d'installation ; avec `user` : jeton utilisateur validé. @throws GitAuthExpiredError */
+  /** Without `user`: installation token; with `user`: validated user token. @throws GitAuthExpiredError */
   authenticate(request: {
     installation: GitInstallation;
     user?: GitUserCredentials;
   }): Promise<GitAuth>;
   /**
-   * Échange le `code` du retour d'autorisation contre un jeton utilisateur (ADR 0009).
-   * @throws InvalidUserCodeError code refusé, expiré ou déjà utilisé (le code n'est jamais repris)
+   * Exchanges the `code` of the authorization return for a user token (ADR 0009).
+   * @throws InvalidUserCodeError code refused, expired or already used (the code is never repeated)
    */
   exchangeUserCode(request: { code: string; redirectUri: string }): Promise<GitUserCredentials>;
   /**
-   * Installations de l'App visibles du jeton utilisateur.
+   * Installations of the App visible to the user token.
    * @throws GitAuthExpiredError
    */
   listUserInstallations(request: { auth: GitAuth }): Promise<readonly GitUserInstallation[]>;
   /**
-   * Lien de l'utilisateur du jeton avec `owner` : `GET /user` pour un compte personnel,
-   * `GET /user` puis `GET /orgs/{org}/memberships/{username}` pour une organisation (permission
-   * d'organisation de l'App : Members, lecture ; jeton utilisateur). Preuve de propriété d'une installation, que
-   * `listUserInstallations` seule ne donne pas.
+   * Link between the token's user and `owner`: `GET /user` for a personal account,
+   * `GET /user` then `GET /orgs/{org}/memberships/{username}` for an organization (the App's organization
+   * permission: Members, read; user token). Proof of ownership of an installation, which
+   * `listUserInstallations` alone does not give.
    * @throws GitAuthExpiredError
    */
   getUserOwnerRole(request: { auth: GitAuth; owner: GitOwner }): Promise<UserOwnerRole>;
-  /** Identifiant d'URL de l'App (`https://github.com/apps/<slug>`). */
+  /** URL identifier of the App (`https://github.com/apps/<slug>`). */
   appSlug(): Promise<string>;
   /** @throws UserTokenRequiredError @throws RepoCreationForbiddenError @throws GitConflictError */
   createRepo(request: {
@@ -74,7 +74,7 @@ export interface GitProvider {
     visibility: Visibility;
     template?: RepoRef;
   }): Promise<Repo>;
-  /** Lit un dépôt existant (identifiant, propriétaire, branche par défaut). @throws GitNotFoundError */
+  /** Reads an existing repository (identifier, owner, default branch). @throws GitNotFoundError */
   getRepo(request: { auth: GitAuth; repo: RepoRef }): Promise<Repo>;
   /** @throws GitNotFoundError */
   readFile(request: {
@@ -84,9 +84,9 @@ export interface GitProvider {
     path: string;
   }): Promise<FileContent>;
   /**
-   * Un seul commit (parent = tête de la branche) ; une entrée `{ path, delete: true }` supprime
-   * le fichier. Si `expectedHeadSha` est fourni et diffère de la tête, rien n'est écrit.
-   * @throws GitConflictError `stale-sha` (tête périmée, y compris perdue en cours d'écriture)
+   * A single commit (parent = head of the branch); an entry `{ path, delete: true }` deletes
+   * the file. If `expectedHeadSha` is given and differs from the head, nothing is written.
+   * @throws GitConflictError `stale-sha` (stale head, including one lost during the write)
    * @throws GitNotFoundError
    */
   writeCommit(request: {
@@ -99,13 +99,13 @@ export interface GitProvider {
     expectedHeadSha?: Sha;
   }): Promise<Commit>;
   /**
-   * Fichiers (hors dossiers) d'un ref, récursifs, triés par `path` ; ref : branche, tag ou SHA.
+   * Files (not folders) of a ref, recursive, sorted by `path`; ref: branch, tag or SHA.
    * @throws GitNotFoundError
    */
   listFiles(request: { auth: GitAuth; repo: RepoRef; ref: GitRef }): Promise<FileListing>;
   /**
-   * Commits atteignables depuis `ref`, du plus récent au plus ancien (premier parent), message
-   * complet. `limit` vaut 50 par défaut et est plafonné à 50 commits.
+   * Commits reachable from `ref`, from the most recent to the oldest (first parent), full
+   * message. `limit` defaults to 50 and is capped at 50 commits.
    * @throws GitNotFoundError
    */
   listCommits(request: {
@@ -136,9 +136,9 @@ export interface GitProvider {
     pullRequest: PullRequestRef;
   }): Promise<PullRequestState>;
   /**
-   * Fusionne uniquement si la tête courante de la PR vaut `expectedHeadSha`, la tête
-   * dont la politique a été évaluée (vision §10.5) : l'adaptateur compare avant de fusionner.
-   * @throws GitConflictError `stale-sha` (la tête a changé, testé en premier) ou `not-mergeable`
+   * Merges only if the PR's current head equals `expectedHeadSha`, the head
+   * whose policy was evaluated (vision §10.5): the adapter compares before merging.
+   * @throws GitConflictError `stale-sha` (the head changed, tested first) or `not-mergeable`
    */
   mergePullRequest(request: {
     auth: GitAuth;
@@ -148,7 +148,7 @@ export interface GitProvider {
   }): Promise<MergeResult>;
   /** @throws GitConflictError */
   createTag(request: { auth: GitAuth; repo: RepoRef; ref: GitRef; name: string }): Promise<Tag>;
-  /** Liste complète, sans pagination exposée. */
+  /** Full list, without exposed pagination. */
   listDeployments(request: {
     auth: GitAuth;
     repo: RepoRef;

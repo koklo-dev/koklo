@@ -44,11 +44,11 @@ const HEARTBEAT_MS = 25_000;
 const REPLAY_LIMIT = 1_000;
 
 export type AppOptions = {
-  /** Gestionnaire de Better Auth (`auth.handler`), monté sur `/api/auth/*`. */
+  /** Better Auth handler (`auth.handler`), mounted on `/api/auth/*`. */
   readonly authHandler: (request: Request) => Promise<Response>;
   readonly authSecret: string;
   readonly publicUrl: string;
-  /** Moyens de connexion proposés par l'écran de connexion. */
+  /** Sign-in methods offered by the sign-in screen. */
   readonly loginMethods: { github: boolean; magicLink: boolean };
   /**
    * Development only (KO-016): the sign-in link of a demo person (`awa`…), or undefined. Absent: the route
@@ -146,12 +146,12 @@ export function createApp(deps: ApiDeps, options: AppOptions): Hono {
     });
   }
 
-  /** Ce que l'écran de connexion doit proposer, lisible sans session. */
+  /** What the sign-in screen must offer, readable without a session. */
   app.get("/api/config", (c) => c.json({ login: options.loginMethods, gitMode: deps.gitMode }));
 
   /**
-   * Retour de GitHub après l'installation de l'application. L'état signé désigne la personne et l'organisation ; il
-   * ne sert qu'une fois. Le `code` prouve que la personne connectée voit l'installation avec son propre compte.
+   * Return from GitHub after the app is installed. The signed state names the person and the organization; it
+   * works only once. The `code` proves that the signed-in person sees the installation with their own account.
    */
   app.get("/api/github/callback", async (c) => {
     const back = (result: string) =>
@@ -223,8 +223,8 @@ export function createApp(deps: ApiDeps, options: AppOptions): Hono {
   });
 
   /**
-   * Flux temps réel : `GET /events?projects=<id>,<id>`. Un seul flux par onglet, quel que soit le nombre de fenêtres.
-   * À la reconnexion, le navigateur renvoie `Last-Event-ID` (numéro de modification) et reçoit ce qu'il a manqué.
+   * Real-time stream: `GET /events?projects=<id>,<id>`. One stream per tab, whatever the number of windows.
+   * On reconnection, the browser sends `Last-Event-ID` (change number) back and receives what it missed.
    * Module events (KO-007) arrive as `module.event` notices (ids, no payload) for the followed projects; they are not
    * replayed: a screen reloads what it shows when it reconnects.
    */
@@ -237,7 +237,7 @@ export function createApp(deps: ApiDeps, options: AppOptions): Hono {
       .max(20)
       .safeParse((c.req.query("projects") ?? "").split(",").filter(Boolean));
     if (!ids.success) return c.text("Paramètre projects invalide", 400);
-    // Seulement les projets de l'organisation active.
+    // Only the projects of the active organization.
     const allowed = actor.organizationId
       ? await deps.db
           .select({ id: projects.id })
@@ -320,7 +320,7 @@ export function createApp(deps: ApiDeps, options: AppOptions): Hono {
     });
   });
 
-  /** Push sur une branche suivie : synchronisation immédiate (import des modifications faites hors de Koklo). */
+  /** Push on a followed branch: immediate synchronization (imports the changes made outside Koklo). */
   app.post("/webhooks/github", async (c) => {
     const raw = new Uint8Array(await c.req.arrayBuffer());
     let valid = false;
@@ -331,9 +331,9 @@ export function createApp(deps: ApiDeps, options: AppOptions): Hono {
         header: c.req.header("x-hub-signature-256"),
       });
     } catch {
-      return c.text("Secret des webhooks non configuré", 503);
+      return c.text("Webhook secret not configured", 503);
     }
-    if (!valid) return c.text("Signature invalide", 401);
+    if (!valid) return c.text("Invalid signature", 401);
     if (c.req.header("x-github-event") !== "push") return c.body(null, 204);
     const payload = JSON.parse(new TextDecoder().decode(raw)) as {
       ref?: string;

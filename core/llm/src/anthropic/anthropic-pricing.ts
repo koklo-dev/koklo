@@ -1,13 +1,13 @@
-/** Prix d'un modèle en dollars US par million de tokens (= micro-dollars par token). */
+/** Price of a model in US dollars per million tokens (= micro-dollars per token). */
 export interface ModelPrice {
   readonly inputUsdPerMTok: number;
   readonly outputUsdPerMTok: number;
 }
 
 /**
- * Table des prix par modèle, relevée le 2026-10-06 (tarifs publics, API directe). À revalider à
- * chaque changement de grille (NEEDS-HUMAN) : un prix trop bas affaiblit le garde-fou de coût.
- * Haiku 5.5 : tarif au-delà de 100 000 tokens de prompt (le majorant suppose le pire cas).
+ * Price table per model, taken on 2026-10-06 (public prices, direct API). To be checked again on
+ * each price change (NEEDS-HUMAN): a price that is too low weakens the cost guard.
+ * Haiku 5.5: price beyond 100,000 prompt tokens (the upper bound assumes the worst case).
  */
 export const ANTHROPIC_PRICES: Readonly<Record<string, ModelPrice>> = Object.freeze({
   "claude-fable-5-1": { inputUsdPerMTok: 10, outputUsdPerMTok: 50 },
@@ -25,17 +25,17 @@ export const ANTHROPIC_PRICES: Readonly<Record<string, ModelPrice>> = Object.fre
 });
 
 const prices = Object.values(ANTHROPIC_PRICES);
-/** Maximum composante par composante de la table : tarif des modèles inconnus. */
+/** Component-wise maximum of the table: price of unknown models. */
 export const HIGHEST_PRICE: ModelPrice = {
   inputUsdPerMTok: Math.max(...prices.map((price) => price.inputUsdPerMTok)),
   outputUsdPerMTok: Math.max(...prices.map((price) => price.outputUsdPerMTok)),
 };
 
-/** Prix du modèle ; modèle inconnu = maximum composante par composante de la table. */
+/** Price of the model; unknown model = component-wise maximum of the table. */
 export const priceOf = (model: string): ModelPrice =>
   Object.hasOwn(ANTHROPIC_PRICES, model) ? (ANTHROPIC_PRICES[model] as ModelPrice) : HIGHEST_PRICE;
 
-/** Majorant du coût en micro-dollars : 1 token <= 1 caractère en entrée, `maxOutputTokens` en sortie. */
+/** Upper bound of the cost in micro-dollars: 1 token <= 1 character in input, `maxOutputTokens` in output. */
 export const costUpperBoundMicroUsd = (
   model: string,
   promptChars: number,

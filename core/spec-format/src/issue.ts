@@ -15,7 +15,7 @@ export function structIssue(
   return issue;
 }
 
-/** Émet une issue de règle : la règle 7 est un avertissement, les règles 4 et 5 des erreurs. */
+/** Emits a rule issue: rule 7 is a warning, rules 4 and 5 are errors. */
 export function ruleIssue(
   rule: 4 | 5 | 7,
   code: IssueCode,
@@ -36,10 +36,10 @@ export function ruleIssue(
   return issue;
 }
 
-/** Comparaison lexicographique en unités de code UTF-16 (indépendante de la locale). */
+/** Lexicographic comparison in UTF-16 code units (independent of the locale). */
 export const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
-/** Tri total et stable : path, pointer, code, message (unités de code UTF-16). */
+/** Total and stable sort: path, pointer, code, message (UTF-16 code units). */
 export function sortIssues(issues: readonly Issue[]): Issue[] {
   return [...issues].sort(
     (a, b) =>

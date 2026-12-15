@@ -3,7 +3,7 @@ import { runGetRepoConformance } from "./get-repo-suite.ts";
 
 const NOW = Date.parse("2026-10-30T12:00:00.000Z");
 
-/** Point d'entrée CI : `Repo.id` et `getRepo` contre le faux en mémoire (jamais de réseau). */
+/** CI entry point: `Repo.id` and `getRepo` against the in-memory fake (never any network). */
 runGetRepoConformance("InMemoryGitProvider", async () => {
   let ids = 0;
   const provider = new InMemoryGitProvider({

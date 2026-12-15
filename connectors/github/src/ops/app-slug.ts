@@ -5,8 +5,8 @@ import type { Authenticator } from "./authentication.ts";
 const OPERATION = "appSlug";
 
 /**
- * Identifiant d'URL de l'App, lu par `GET /app` (JWT d'App) puis gardé pour la durée de vie du
- * processus : il ne change pas. Un échec n'est pas mis en cache.
+ * URL identifier of the App, read through `GET /app` (App JWT) then kept for the lifetime of the
+ * process: it does not change. A failure is not cached.
  */
 export class AppSlug {
   readonly #gateway: Gateway;

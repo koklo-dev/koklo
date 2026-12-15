@@ -5,8 +5,8 @@ import { AiNotConfiguredError } from "../src/index.ts";
 import { rejection } from "./support/harness.ts";
 import { bench, ORG, REQUEST, spy } from "./support/router-bench.ts";
 
-describe("TK-95 B · résolution usage vers fournisseur et modèle", () => {
-  it("sans ligne d'usage : le principal avec son modèle qualifié (A4, Anthropic Sonnet)", async () => {
+describe("TK-95 B · resolution of use to provider and model", () => {
+  it("without a use row: the primary with its qualified model (A4, Anthropic Sonnet)", async () => {
     const anthropic = FakeLlm.replying("ok");
     const { router } = bench({ providers: { anthropic } });
     const response = await router.complete(REQUEST());
@@ -15,7 +15,7 @@ describe("TK-95 B · résolution usage vers fournisseur et modèle", () => {
     expect(response.model).toBe("claude-sonnet-5-5");
   });
 
-  it("sans ligne, sans principal, sans catalogue : Anthropic en Sonnet quand sa clé existe", async () => {
+  it("without a row, a primary or a catalog: Anthropic with Sonnet when its key exists", async () => {
     const anthropic = FakeLlm.replying("ok");
     const { router } = bench({
       providers: { anthropic },
@@ -28,7 +28,7 @@ describe("TK-95 B · résolution usage vers fournisseur et modèle", () => {
   });
 
   it.each(["idea_space", "spec_deliverables", "baseline_summary", "ticket_breakdown"] as AiUsage[])(
-    "ligne présente pour %s : son fournisseur et son modèle",
+    "row present for %s: its provider and its model",
     async (usage) => {
       const openai = FakeLlm.replying("ok");
       const anthropic = FakeLlm.replying("ok");
@@ -43,7 +43,7 @@ describe("TK-95 B · résolution usage vers fournisseur et modèle", () => {
     },
   );
 
-  it("la ligne d'un usage ne change pas les autres usages", async () => {
+  it("the row of one use does not change the other uses", async () => {
     const anthropic = FakeLlm.replying("ok");
     const { router } = bench({
       providers: { anthropic },
@@ -54,8 +54,8 @@ describe("TK-95 B · résolution usage vers fournisseur et modèle", () => {
   });
 });
 
-describe("TK-95 B · fournisseur retiré, principal absent, aucune clé", () => {
-  it("fournisseur de la ligne retiré : modèle par défaut de la clé du principal", async () => {
+describe("TK-95 B · removed provider, missing primary, no key", () => {
+  it("provider of the row removed: default model of the primary's key", async () => {
     const anthropic = FakeLlm.replying("ok");
     const { router } = bench({
       providers: { anthropic },
@@ -70,7 +70,7 @@ describe("TK-95 B · fournisseur retiré, principal absent, aucune clé", () => 
     expect(anthropic.calls.map((c) => c.model)).toEqual(["claude-defaut-cle"]);
   });
 
-  it("fournisseur retiré, clé du principal sans modèle par défaut : modèle qualifié du catalogue", async () => {
+  it("provider removed, primary's key without a default model: qualified model of the catalog", async () => {
     const openai = FakeLlm.replying("ok");
     const { router } = bench({
       providers: { openai },
@@ -86,7 +86,7 @@ describe("TK-95 B · fournisseur retiré, principal absent, aucune clé", () => 
     expect(openai.calls.map((c) => c.model)).toEqual(["openai-qualifie"]);
   });
 
-  it("aucun principal et une seule clé : cette clé", async () => {
+  it("no primary and a single key: that key", async () => {
     const mistral = FakeLlm.replying("ok");
     const { router } = bench({
       providers: { mistral },
@@ -98,7 +98,7 @@ describe("TK-95 B · fournisseur retiré, principal absent, aucune clé", () => 
     expect(mistral.calls.map((c) => c.model)).toEqual(["mistral-qualifie"]);
   });
 
-  it("aucune clé : AiNotConfiguredError, sans aucun appel", async () => {
+  it("no key: AiNotConfiguredError, without any call", async () => {
     const { router, credentials, fakes } = bench({
       keys: [],
       routing: { availableProviders: [] },
@@ -110,7 +110,7 @@ describe("TK-95 B · fournisseur retiré, principal absent, aucune clé", () => 
     expect((fakes.anthropic as FakeLlm).calls).toHaveLength(0);
   });
 
-  it("clé déclarée disponible mais non déchiffrable : on passe au candidat suivant", async () => {
+  it("key declared available but not decryptable: move on to the next candidate", async () => {
     const anthropic = FakeLlm.replying("ok");
     const { router, credentials } = bench({
       providers: { anthropic },
@@ -122,15 +122,15 @@ describe("TK-95 B · fournisseur retiré, principal absent, aucune clé", () => 
     expect(response.provider).toBe("anthropic");
   });
 
-  it("l'erreur de non-configuration ne nomme aucun fournisseur", async () => {
+  it("the not-configured error names no provider", async () => {
     const { router } = bench({ keys: [], routing: { availableProviders: [] } });
     const error = await rejection(router.complete(REQUEST()));
     expect(error.message).not.toMatch(/anthropic|openai|google|mistral|openrouter/i);
   });
 });
 
-describe("TK-95 B · requête transmise au fournisseur", () => {
-  it("clé révélée au dernier moment, adresse de base, budget, trace, température, annulation", async () => {
+describe("TK-95 B · request passed to the provider", () => {
+  it("key revealed at the last moment, base address, budget, trace, temperature, cancellation", async () => {
     const { provider, requests } = spy();
     const controller = new AbortController();
     const { router } = bench({
@@ -159,7 +159,7 @@ describe("TK-95 B · requête transmise au fournisseur", () => {
     expect(ORG).toBe(request.organizationId);
   });
 
-  it("sans adresse de base ni température, aucune propriété indéfinie n'est transmise", async () => {
+  it("without a base address or temperature, no undefined property is passed", async () => {
     const { provider, requests } = spy();
     const { router } = bench({ providers: { anthropic: provider } });
     await router.complete(REQUEST());

@@ -17,7 +17,7 @@ export type CatalogErrorCode = (typeof CATALOG_ERROR_CODES)[number];
 export interface CatalogError {
   readonly code: CatalogErrorCode;
   readonly message: string;
-  /** Chemin dans le document (ex. `rules.3.enforcement`), absent si non applicable. */
+  /** Path in the document (e.g. `rules.3.enforcement`), absent if not applicable. */
   readonly path?: string;
 }
 

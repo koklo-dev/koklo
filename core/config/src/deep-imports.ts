@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
-/** Import profond (`pkg/src/...`) hors des points d'entrée déclarés dans `exports` (CDC §16.4). */
+/** Deep import (`pkg/src/...`) outside the entry points declared in `exports` (CDC §16.4). */
 export interface DeepImport {
   file: string;
   specifier: string;
@@ -25,7 +25,7 @@ function subdirectories(dir: string): string[] {
     .map((entry) => join(dir, entry.name));
 }
 
-/** Lit les globs `dir/*` ou `dir` de `pnpm-workspace.yaml` (aucune dépendance YAML nécessaire). */
+/** Reads the `dir/*` or `dir` globs of `pnpm-workspace.yaml` (no YAML dependency needed). */
 function workspaceDirs(root: string): string[] {
   const yaml = readFileSync(join(root, "pnpm-workspace.yaml"), "utf8");
   const globs = [...yaml.matchAll(/^\s*-\s*["']?([^"'\s#]+)["']?/gm)].flatMap((match) =>
@@ -73,7 +73,7 @@ function isDeclared(pkg: WorkspacePackage, specifier: string): boolean {
   return exportedSubpaths(pkg.exports).some((key) => matchesExport(key, subpath));
 }
 
-/** Retourne tous les imports qui contournent les `exports` d'un paquet du workspace. */
+/** Returns all the imports that bypass the `exports` of a workspace package. */
 export function findDeepImports(root: string): DeepImport[] {
   const packages = workspaceDirs(root)
     .map(readPackage)

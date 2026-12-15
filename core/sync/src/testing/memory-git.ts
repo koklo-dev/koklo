@@ -4,13 +4,13 @@ import { HeadMovedError, type SpecGit } from "../git-port.ts";
 type Commit = { sha: string; message: string; files: Map<string, string>; parent: string | null };
 
 /**
- * Dépôt git en mémoire, fidèle à ce que le port promet : commits sans forcer, SHA de blob réels. Permet de simuler un
- * push étranger, une panne, ou un arrêt du worker juste après la création du commit.
+ * In-memory git repository, faithful to what the port promises: commits without forcing, real blob SHAs. Lets a test
+ * simulate a foreign push, a failure, or the worker stopping right after the commit is created.
  */
 export class MemoryGit implements SpecGit {
   readonly commits = new Map<string, Commit>();
   headSha: string;
-  /** Erreurs à lever, dans l'ordre, au prochain appel de l'opération nommée. */
+  /** Errors to throw, in order, on the next call of the named operation. */
   readonly failures: { op: "head" | "commit" | "listFiles"; error: Error; afterWrite?: boolean }[] =
     [];
   calls = { head: 0, listFiles: 0, readFile: 0, commit: 0 };
@@ -39,7 +39,7 @@ export class MemoryGit implements SpecGit {
     return commit.files;
   }
 
-  /** Push fait hors de Koklo. */
+  /** Push made outside Koklo. */
   push(changes: Record<string, string | null>, message = "push étranger"): string {
     const files = new Map(this.files());
     for (const [path, content] of Object.entries(changes)) {

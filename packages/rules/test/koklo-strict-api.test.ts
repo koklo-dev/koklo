@@ -6,8 +6,8 @@ import * as rules from "../src/index.ts";
 const root = resolve(import.meta.dirname, "..");
 const read = (file: string) => readFileSync(resolve(root, file), "utf8");
 
-describe("API publique du lot C", () => {
-  it("exporte profil, verrouillage, dérive Biome et preuves", () => {
+describe("public API of batch C", () => {
+  it("exports profile, locking, Biome drift and evidence", () => {
     for (const name of [
       "kokloStrictProfile",
       "KOKLO_STRICT_PROFILE_ID",
@@ -22,7 +22,7 @@ describe("API publique du lot C", () => {
     }
   });
 
-  it("un fichier source par export principal, en kebab-case", () => {
+  it("one source file per main export, in kebab-case", () => {
     for (const file of [
       "koklo-strict.ts",
       "with-koklo-strict.ts",
@@ -34,7 +34,7 @@ describe("API publique du lot C", () => {
     }
   });
 
-  it("les fichiers du lot C restent purs (pas de fs, d'horloge ni d'effet)", () => {
+  it("the batch C files stay pure (no fs, clock or side effect)", () => {
     for (const file of [
       "koklo-strict.ts",
       "with-koklo-strict.ts",
@@ -46,12 +46,12 @@ describe("API publique du lot C", () => {
     }
   });
 
-  it("aucune dépendance ajoutée : zod seulement", () => {
+  it("no added dependency: zod only", () => {
     expect(Object.keys(JSON.parse(read("package.json")).dependencies)).toEqual(["zod"]);
   });
 });
 
-describe("README du lot C", () => {
+describe("batch C README", () => {
   const readme = read("README.md");
   it.each([
     "kokloStrictProfile",
@@ -61,11 +61,11 @@ describe("README du lot C", () => {
     "UNVERIFIED",
     "koklo-strict",
     "standard",
-  ])("documente %s", (term) => {
+  ])("documents %s", (term) => {
     expect(readme).toContain(term);
   });
-  it("précise que l'activation est explicite et que les verrous D3 existent", () => {
-    expect(readme).toMatch(/jamais déduit/);
+  it("states that activation is explicit and that the D3 locks exist", () => {
+    expect(readme).toMatch(/never inferred/);
     expect(readme).toMatch(/strict\.domain-purity/);
     expect(readme).toMatch(/strict\.conventional-commits/);
   });

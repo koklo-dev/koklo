@@ -6,8 +6,8 @@ import { useErrorText, useMessages } from "../lib/i18n.tsx";
 import { InstallGithubButton } from "./settings-app.tsx";
 
 /**
- * Nouveau projet : un dépôt de spec accessible à l'application GitHub de l'organisation. Avec des dépôts git locaux
- * (développement), le propriétaire et le nom suffisent.
+ * New project: a spec repository the organization's GitHub App can reach. With local git repositories
+ * (development), the owner and the name are enough.
  */
 export function ProjectSetupApp({
   canManage,

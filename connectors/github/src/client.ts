@@ -12,21 +12,21 @@ import {
   type OctokitGitProviderOptions,
 } from "./options.ts";
 
-/** Client Octokit composé (core + plugins) : une bibliothèque, pas le métapaquet `octokit`. */
+/** Composed Octokit client (core + plugins): a library, not the `octokit` metapackage. */
 export const GitHubOctokit = Octokit.plugin(restEndpointMethods, paginateRest, throttling, retry);
 export type GitHubOctokit = InstanceType<typeof GitHubOctokit>;
 
-/** Statuts jamais rejoués : seuls les 5xx et les erreurs réseau le sont (et les GET seulement). */
+/** Statuses never retried: only 5xx and network errors are (and only GETs). */
 const NEVER_RETRIED = [400, 401, 403, 404, 405, 409, 410, 422, 429, 451];
 
-/** Options passées à chaque écriture : le plugin de retry ne la rejoue jamais. */
+/** Options passed to each write: the retry plugin never replays it. */
 export const WRITE = { request: { retries: 0 } } as const;
 
 const SILENT_LOG = { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} };
 
 /**
- * Sur quota, seule une lecture est rejouée, une fois, et si l'attente est courte ; sinon l'erreur
- * remonte (`GitRateLimitedError`) pour que le worker replanifie.
+ * On rate limiting, only a read is replayed, once, and if the wait is short; otherwise the error
+ * goes up (`GitRateLimitedError`) so the worker reschedules.
  */
 function quotaPolicy(maxAutoRetryMs: number) {
   return (retryAfterSeconds: number, request: { method: string }, _: unknown, retryCount: number) =>
@@ -37,14 +37,14 @@ function quotaPolicy(maxAutoRetryMs: number) {
 }
 
 /**
- * Limiteur sans attente, au contrat minimal que le plugin utilise (`key(id).schedule(opts, fn)`).
- * Évite d'importer Bottleneck juste pour désactiver l'espacement des écritures.
+ * Limiter without waiting, with the minimal contract the plugin uses (`key(id).schedule(opts, fn)`).
+ * Avoids importing Bottleneck just to disable the spacing of writes.
  */
 const PASS_THROUGH = {
   key: () => ({ schedule: (_job: unknown, fn: () => unknown) => Promise.resolve(fn()) }),
 } as never;
 
-/** Client sans authentification applicative (l'appelant fournit l'`auth`). */
+/** Client without application authentication (the caller provides the `auth`). */
 export function createClient(options: OctokitGitProviderOptions, auth?: string): GitHubOctokit {
   const shouldRetry = quotaPolicy(options.maxAutoRetryMs ?? DEFAULT_MAX_AUTO_RETRY_MS);
   return new GitHubOctokit({
@@ -69,8 +69,8 @@ export function createClient(options: OctokitGitProviderOptions, auth?: string):
 const MAX_CACHED_CLIENTS = 64;
 
 /**
- * Un client par identité de jeton : le throttling est par instance. La clé est une empreinte du
- * jeton, jamais le jeton ; le cache est borné (le plus ancien sort en premier).
+ * One client per token identity: throttling is per instance. The key is a fingerprint of the
+ * token, never the token; the cache is bounded (the oldest leaves first).
  */
 export class ClientCache {
   readonly #clients = new Map<string, GitHubOctokit>();

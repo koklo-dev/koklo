@@ -1,7 +1,7 @@
 /**
- * Disponibilité des sept livrables de la spec (TK-100, B1 et B325 i), règle pure. La liste ordonnée des clés vit dans
- * `@koklo/contract` (`DELIVERABLE_KEYS`), que le domaine n'importe pas : ce graphe en porte les clés dans le même ordre
- * (Sécurité en 5e), et un test de parité de l'API vérifie l'égalité des deux.
+ * Availability of the seven deliverables of the spec (TK-100, B1 and B325 i), pure rule. The ordered list of keys lives in
+ * `@koklo/contract` (`DELIVERABLE_KEYS`), which the domain does not import: this graph carries the keys in the same order
+ * (Security 5th), and a parity test of the API checks that both are equal.
  */
 export type DeliverableKey =
   | "functional"
@@ -14,7 +14,7 @@ export type DeliverableKey =
 
 export type DeliverableStatus = "todo" | "pending" | "revise" | "validated";
 
-/** Amont de chaque livrable (B1) : ce qui doit être prêt pour qu'il s'ouvre. */
+/** Upstream of each deliverable (B1): what must be ready for it to open. */
 export const DELIVERABLE_DEPENDENCIES: Readonly<Record<DeliverableKey, readonly DeliverableKey[]>> =
   {
     functional: [],
@@ -26,7 +26,7 @@ export const DELIVERABLE_DEPENDENCIES: Readonly<Record<DeliverableKey, readonly 
     quality: ["technical", "security", "design"],
   };
 
-/** Livrables que le Fonctionnel suffit à ouvrir dès qu'il contient une entité (comportement de B77). */
+/** Deliverables the Features deliverable alone opens as soon as it contains an entity (B77 behaviour). */
 const OPENED_BY_ENTITY: readonly DeliverableKey[] = ["data", "design"];
 
 const AFTER: Readonly<Record<DeliverableKey, string>> = {
@@ -39,20 +39,20 @@ const AFTER: Readonly<Record<DeliverableKey, string>> = {
   quality: "le technique, la sécurité et le design",
 };
 
-/** Ce qui précède un livrable, dit à l'utilisateur quand il est verrouillé (« Disponible après … »). */
+/** What comes before a deliverable, told to the user when it is locked ("Disponible après …"). */
 export const deliverableAfterOf = (key: DeliverableKey): string => AFTER[key];
 
 export const deliverableConditionOf = (key: DeliverableKey): string =>
   `Disponible après ${AFTER[key]}`;
 
 export interface DeliverableFacts {
-  /** Une version `idea-vN` est commitée. */
+  /** An `idea-vN` version is committed. */
   ideaFrozen: boolean;
-  /** Le Fonctionnel contient au moins une entité indexée. */
+  /** The Features deliverable contains at least one indexed entity. */
   functionalHasEntity: boolean;
-  /** Statut de chaque livrable, fourni par la source de statuts (lot B : validation par élément). */
+  /** Status of each deliverable, given by the status source (batch B: sign-off per item). */
   statuses: Readonly<Record<DeliverableKey, DeliverableStatus>>;
-  /** Livrables ouverts par un forçage (owner ou admin) : ouverts, jamais validés. */
+  /** Deliverables opened by an override (owner or admin): open, never signed off. */
   forced: readonly DeliverableKey[];
 }
 
@@ -61,7 +61,7 @@ export interface DeliverableAvailability {
   status: DeliverableStatus;
   available: boolean;
   forced: boolean;
-  /** « Disponible après … » tant que le livrable est fermé, `null` sinon. */
+  /** "Disponible après …" while the deliverable is closed, `null` otherwise. */
   condition: string | null;
 }
 
@@ -73,7 +73,7 @@ function openByRule(key: DeliverableKey, facts: DeliverableFacts): boolean {
   );
 }
 
-/** Les sept livrables dans l'ordre du graphe, avec disponibilité et condition ; un forçage ouvre sans valider. */
+/** The seven deliverables in graph order, with availability and condition; an override opens without signing off. */
 export function deliverablesAvailabilityOf(facts: DeliverableFacts): DeliverableAvailability[] {
   return (Object.keys(DELIVERABLE_DEPENDENCIES) as DeliverableKey[]).map((key) => {
     const forced = facts.forced.includes(key);
@@ -88,7 +88,7 @@ export function deliverablesAvailabilityOf(facts: DeliverableFacts): Deliverable
   });
 }
 
-/** Genres d'entités indexées (`spec_entities.kind`) qui composent chaque livrable (B325 c) ; les autres zones n'ont encore rien d'indexé. */
+/** Kinds of indexed entities (`spec_entities.kind`) that make up each deliverable (B325 c); the other zones have nothing indexed yet. */
 export const DELIVERABLE_ENTITY_KINDS: Readonly<Record<DeliverableKey, readonly string[]>> = {
   functional: ["feature", "rule", "roles", "flow"],
   data: ["table", "relations", "fixture"],
@@ -99,22 +99,22 @@ export const DELIVERABLE_ENTITY_KINDS: Readonly<Record<DeliverableKey, readonly 
   quality: [],
 };
 
-/** Validation d'une cible au regard de son contenu courant (même vocabulaire que l'espace client). */
+/** Sign-off of a target with regard to its current content (same vocabulary as the client space). */
 export type TargetValidation = "validated" | "to_validate" | "to_revise";
 
 export interface DeliverableValidationFacts {
-  /** Le livrable contient au moins une entité indexée. */
+  /** The deliverable contains at least one indexed entity. */
   hasEntity: boolean;
-  /** Validation de chaque cible élément ou bloc du livrable (feature, parcours, règles, rôles). */
+  /** Sign-off of each item or block target of the deliverable (feature, journey, rules, roles). */
   targets: readonly TargetValidation[];
-  /** Validation de la cible « livrable entier ». */
+  /** Validation of the "whole deliverable" target. */
   whole: TargetValidation;
 }
 
 /**
- * Statut d'un livrable d'après ses validations : « À faire » sans entité ; « À revoir » si une demande de changement
- * est encore d'actualité ; « Validé » quand le livrable entier, ou toutes ses cibles, sont validés sur le contenu
- * courant ; « À valider » sinon.
+ * Status of a deliverable from its sign-offs: "À faire" without an entity; "À revoir" if a change request
+ * is still current; "Validé" when the whole deliverable, or all its targets, are signed off on the current
+ * content; "À valider" otherwise.
  */
 export function deliverableStatusOf(facts: DeliverableValidationFacts): DeliverableStatus {
   if (!facts.hasEntity) return "todo";
