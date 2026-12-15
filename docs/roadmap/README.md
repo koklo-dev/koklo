@@ -42,7 +42,7 @@ A sprint lasts about a week (sprint 0 takes three). Sprints are detailed one spr
 | --- | --- | --- | --- |
 | 0 · Extensible foundation | [sprint-00-foundation.md](sprint-00-foundation.md) | `FinRegles`, `FinBarres`, `FinPleinEcran*`, `FinRecherche`, `FinNotifications`, `FinToast`, `FinMenuBureau`, `FinPagination`, `FinActionsRapides*`, `FinBureauPage2`, `FinIdeeAppAVenir` | To do |
 | 1 · Getting into Koklo | [sprint-01-onboarding.md](sprint-01-onboarding.md) | `FinConnexion*`, `FinMiseEnRoute*`, `FinOrg*`, `FinProjet*`, `FinBureauCadrage` | To do |
-| 2 · Idea and Koklo | [sprint-02-idea.md](sprint-02-idea.md) | `FinIdee*`, `FinKokloPleinEcran`, `FinKokloPetite*` | To do |
+| 2 · Idea and Koklo | [sprint-02-idea.md](sprint-02-idea.md) | `FinIdee*`, `FinKokloPleinEcran`, `FinKokloPetite*`, `FinKokloACote`, `FinKokloACoteSombre` | To do |
 | 3 · Team and client | [sprint-03-team-and-client.md](sprint-03-team-and-client.md) | `FinEquipe*`, `FinInvitation*`, `FinArriveeLea`, `FinMarie*` (access), `FinMarieIdee*`, `FinMarieKokloPetite` | To do |
 | 4 to 14 | [later-sprints.md](later-sprints.md) | See the file | Overview |
 
