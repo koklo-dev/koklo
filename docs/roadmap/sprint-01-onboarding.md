@@ -22,7 +22,7 @@ ports it to the Kit and builds the screens from the mockups.
 
 ### KO-101 · Sign in with an email link or with GitHub
 
-**Module** `core/platform` (auth), `apps/web` · **Size** M · **Status** In review · **Depends on** KO-009, KO-108
+**Module** `core/platform` (auth), `apps/web` · **Size** M · **Status** Done · **Depends on** KO-009, KO-108
 
 **Screens**: `FinConnexion`, `FinConnexionLien`, `FinConnexionEmailLien`, `FinConnexionLienExpire`,
 `FinConnexionRedirection`, `FinConnexionAnnulee`, `FinConnexionErreur`, `FinConnexionSombre`.
@@ -70,7 +70,7 @@ offer.
 
 ### KO-102 · Welcome on first sign-in and pick an organization on return
 
-**Module** `core/platform`, `apps/web` · **Size** S · **Status** In review · **Depends on** KO-101
+**Module** `core/platform`, `apps/web` · **Size** S · **Status** Done · **Depends on** KO-101
 
 **Screens**: `FinConnexionBienvenue`, `FinConnexionRetour`.
 
@@ -92,7 +92,7 @@ offer.
 
 ### KO-103 · Create the organization during onboarding
 
-**Module** `team` · **Size** M · **Status** In review · **Depends on** KO-110, KO-006
+**Module** `team` · **Size** M · **Status** Done · **Depends on** KO-110, KO-006
 
 **Screens**: `FinMiseEnRouteOrganisation`, `FinMiseEnRouteAdresse`, `FinMiseEnRouteSombre`.
 
@@ -115,7 +115,7 @@ offer.
 
 ### KO-104 · Connect an AI key during onboarding
 
-**Module** `settings` · **Size** M · **Status** In review · **Depends on** KO-103
+**Module** `settings` · **Size** M · **Status** Done · **Depends on** KO-103
 
 **Screens**: `FinMiseEnRouteIA`, `FinMiseEnRouteCleRefusee`, `FinMiseEnRouteCleOK`, `FinMiseEnRoutePrete`.
 
@@ -140,7 +140,7 @@ offer.
 
 ### KO-105 · Land on the organization's desktop
 
-**Module** `core/shell`, `team`, `project-info` · **Size** L · **Status** In review · **Depends on** KO-010, KO-104
+**Module** `core/shell`, `team`, `project-info` · **Size** L · **Status** Done · **Depends on** KO-010, KO-104
 
 **Screens**: `FinOrgPremierJour`, `FinOrg`, `FinOrgActions`, `FinOrgNotifications`, `FinOrgSombre`.
 
@@ -162,7 +162,7 @@ offer.
 
 ### KO-106 · Create a project and its repository
 
-**Module** `project-info` · **Size** L · **Status** In review · **Depends on** KO-105
+**Module** `project-info` · **Size** L · **Status** Done · **Depends on** KO-105
 
 **Screens**: `FinProjetNouveau`, `FinProjetCreation`, `FinProjetPret`, `FinProjetSansClient`, `FinProjetSombre`.
 
@@ -195,7 +195,7 @@ client side's `*.read` does not match): a Client does not see the app, and its p
 
 ### KO-107 · Open the project desktop and its information
 
-**Module** `core/shell`, `project-info` · **Size** M · **Status** In review · **Depends on** KO-106
+**Module** `core/shell`, `project-info` · **Size** M · **Status** Done · **Depends on** KO-106
 
 **Screens**: `FinBureauCadrage`, `FinProjetPersonnes`.
 
@@ -230,7 +230,7 @@ while its window is open.
 
 ### KO-108 · Send Koklo's emails
 
-**Module** `core/platform` (`mail` port) · **Size** M · **Status** In review · **Depends on** KO-002
+**Module** `core/platform` (`mail` port) · **Size** M · **Status** Done · **Depends on** KO-002
 
 **To build**
 - `mail` port in the Kit; SMTP adapter (nodemailer); React Email templates (sign-in link, invitation, client code),
@@ -245,7 +245,7 @@ while its window is open.
 
 ### KO-110 · Confirm language, time zone and formats during onboarding
 
-**Module** `core/platform`, `apps/web` · **Size** S · **Status** In review · **Depends on** KO-022, KO-023, KO-102
+**Module** `core/platform`, `apps/web` · **Size** S · **Status** Done · **Depends on** KO-022, KO-023, KO-102
 
 **Screens**: `FinMiseEnRouteLangue`, `FinMiseEnRouteFuseau`, `FinInvitationLangue` (KO-303), `FinMarieLangue`
 (KO-305).
