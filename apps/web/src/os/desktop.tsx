@@ -80,7 +80,7 @@ function useBreadcrumb(me: Me, projects: Project[] | undefined, projectId: strin
 function FirstProject({ onSettings }: { onSettings(): void }) {
   const m = useMessages();
   return (
-    <main className="setup">
+    <main className="setup" tabIndex={-1}>
       <section className="card signin stack">
         <h1>{m["web.desktop.firstProject"]()}</h1>
         <NewProjectWindow />

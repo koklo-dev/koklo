@@ -6,7 +6,16 @@ export const PROJECT_ID = "44b71fe3-b0ee-489c-a505-3f4fe2f5f2e8";
 const answers: Record<string, unknown> = {
   "me/get": {
     user: { id: "user-1", name: "josias-koffi", email: "josias@example.com", image: null },
-    organizations: [{ id: "org-1", name: "Koklo", slug: "koklo", role: "owner", projectCount: 0 }],
+    organizations: [
+      {
+        id: "org-1",
+        name: "Koklo",
+        slug: "koklo",
+        role: "owner",
+        projectCount: 0,
+        lastOpenedAt: null,
+      },
+    ],
     activeOrganizationId: "org-1",
   },
   "projects/list": [
