@@ -22,6 +22,7 @@ import type {
   ShellAccount,
   ShellAppStatus,
   ShellNotifications,
+  ShellProjects,
   ShellSearch,
   ShellSync,
 } from "../types.ts";
@@ -88,6 +89,11 @@ export interface ShellProps {
   appStatus?: Readonly<Record<string, ShellAppStatus>>;
   /** What the desktop's right-click menu offers besides the wallpaper and Settings (FinMenuBureau). */
   desktopMenu?: DesktopMenuActions;
+  /**
+   * The organization's projects as icons and the "Nouveau projet" tile, on the page of the `organization` modules
+   * (KO-105); none on a project's desktop.
+   */
+  projects?: ShellProjects;
   /** Koklo's panel content, opened from the dock. */
   koklo?: ReactNode;
   theme?: "light" | "dark" | "system";
@@ -332,7 +338,7 @@ function ShellDock({ state, props }: { state: ShellState; props: ShellProps }) {
   const settings = props.settingsApp ? catalog.find(props.settingsApp) : undefined;
   const others = windows.state.order
     .map((key) => catalog.find(key))
-    .filter((entry) => entry && entry.page !== "journey" && entry !== settings);
+    .filter((entry) => entry && !catalog.dock.includes(entry) && entry !== settings);
   return (
     <Dock
       shown={reveal.shown("bottom")}
@@ -396,6 +402,7 @@ export function Shell(props: ShellProps) {
               client={props.account?.kind === "client"}
               covered={state.windowShown}
               menu={props.desktopMenu}
+              projects={props.projects}
             />
             <Windows state={state} />
             <ShellDock state={state} props={props} />

@@ -23,6 +23,27 @@ export interface WidgetProps {
   openEmptyStateAction(): void;
 }
 
+/** A project as the organization's desktop shows it: an icon with its monogram, its name and a line under it. */
+export interface ShellProject {
+  readonly id: string;
+  readonly name: string;
+  /** Under the name ("v0.1.0 · construction"). */
+  readonly detail?: string | null;
+  /** The colour of its monogram, `#rrggbb`; one picked from the name when left out. */
+  readonly color?: string;
+}
+
+/**
+ * The organization's projects as icons, after its widgets, and the "Nouveau projet" tile (KO-105, boards FinOrg and
+ * FinOrgPremierJour). Shown on the page of the `organization` modules only.
+ */
+export interface ShellProjects {
+  readonly items: readonly ShellProject[];
+  onOpen(id: string): void;
+  /** The "Nouveau projet" tile; none for someone who may not create projects. */
+  onNew?(): void;
+}
+
 /** An option of a breadcrumb step that switches (another organization, another project). */
 export interface CrumbOption {
   readonly id: string;
