@@ -110,7 +110,7 @@ export async function buildPersonArchive(
       .where(eq(specChanges.authorId, userId))
       .orderBy(asc(specChanges.id)),
   };
-  const person = { userId: profile.id, email: profile.email.toLowerCase() };
+  const person = { userId: profile.id, email: profile.email.toLowerCase(), name: profile.name };
   for (const module of modules) {
     if (!module.privacy) continue;
     for (const { organizationId } of memberships) {

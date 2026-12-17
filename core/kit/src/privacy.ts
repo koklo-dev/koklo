@@ -29,6 +29,8 @@ export interface PrivacyPerson {
   readonly userId: string;
   /** Her address, for columns that hold an email. */
   readonly email: string;
+  /** Her name as she gave it, for text that quotes it (a parameter, a free comment). */
+  readonly name: string;
 }
 
 export interface PersonPrivacyArgs {
