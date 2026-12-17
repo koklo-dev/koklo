@@ -8,6 +8,7 @@ import {
   type Executor,
   invitations,
   members,
+  projectCreations,
   specChanges,
   specEntities,
   users,
@@ -139,8 +140,8 @@ async function deleteQueuedMail(tx: Executor, person: PrivacyPerson): Promise<vo
  * Erases a person (KO-027), irreversibly, in one transaction:
  * 1. each module's `privacy.erasePerson`, in every organization she belongs to;
  * 2. her authorship of spec changes and items, replaced by a former member's;
- * 3. her address and her name in stored parameters, payloads and pending inputs, her invitations and her email
- *    codes;
+ * 3. her address and her name in stored parameters, payloads and pending inputs, the client noted when a project
+ *    was created, her invitations and her email codes;
  * 4. her emails still waiting in the queue (`core.mail` jobs not yet sent: they hold her address and name);
  * 5. her `users` row, which takes with it her sessions, accounts, memberships, grants, tokens, notifications and
  *    requests, and leaves her log entries without her (`user_id` set to null: "Former member").
@@ -198,6 +199,11 @@ export async function erasePerson(
       person,
     );
     await scrubJson(tx, coreAgentConfirmations, [coreAgentConfirmations.input], person);
+    // A client noted when a project was created (KO-106) is a person's name and address held without her account.
+    await tx
+      .update(projectCreations)
+      .set({ clientName: null, clientEmail: null })
+      .where(sql`lower(${projectCreations.clientEmail}) = ${person.email}`);
     await tx.delete(invitations).where(sql`lower(${invitations.email}) = ${person.email}`);
     await tx
       .delete(verifications)

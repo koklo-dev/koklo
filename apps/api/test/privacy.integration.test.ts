@@ -5,6 +5,7 @@ import {
   coreSpaceModules,
   type Database,
   invitations,
+  projectCreations,
   projects,
   sessions,
   specChanges,
@@ -215,11 +216,21 @@ describe("account.exportData (KO-027)", () => {
 
 describe("organization.export (KO-027)", () => {
   it("is the Owner's: Léa is refused, Marie gets the whole organization", async () => {
-    const { h, spaceId } = await world();
+    const { h, spaceId, projectId } = await world();
     await db.execute(
       sql`insert into fixture_sprints (organization_id, space_id, name, starts_on, owner_id)
           values ('lune', ${spaceId}, 'Sprint 1', '2026-12-14', 'lea')`,
     );
+    await db
+      .update(projects)
+      .set({ description: "Un site pour le salon.", contentLocale: "fr" })
+      .where(eq(projects.id, projectId));
+    await db.insert(projectCreations).values({
+      projectId,
+      mode: "create",
+      clientName: "Jeanne",
+      clientEmail: "jeanne@salon.fr",
+    });
     expect((await call(h, "lea", "organization/export", {})).status).toBe(403);
 
     const asked = await screen<{ requestId: string }>(h, "marie", "organization/export", {});
@@ -230,6 +241,13 @@ describe("organization.export (KO-027)", () => {
     expect(response.status).toBe(200);
     const archive = (await response.json()) as Record<string, unknown>;
     expect(archive["koklo/members.json"]).toHaveLength(2);
+    // What the form of a new project held (KO-106): its sentence, its language, the client named.
+    expect(archive["koklo/projects.json"]).toEqual([
+      expect.objectContaining({ description: "Un site pour le salon.", contentLocale: "fr" }),
+    ]);
+    expect(archive["koklo/project-creations.json"]).toEqual([
+      expect.objectContaining({ clientName: "Jeanne", clientEmail: "jeanne@salon.fr" }),
+    ]);
     expect(archive["fixture/fixture_sprints.json"]).toHaveLength(1);
     expect(archive["fixture/fixture_labels.json"]).toEqual([]);
     const [row] = await db
@@ -320,6 +338,10 @@ describe("account.erase (KO-027)", () => {
     const { h, projectId, spaceId } = await world();
     await leaEverywhere(projectId, spaceId);
     await screen(h, "lea", "example/wave", { projectId, name: "Léa" });
+    // She was the client named in the form of a project (KO-106): her name and address are not kept.
+    await db
+      .insert(projectCreations)
+      .values({ projectId, mode: "create", clientName: "Léa", clientEmail: LEA_EMAIL });
     // Her address typed into a log parameter by someone else: the entry stays, the address goes.
     await screen(h, "marie", "example/wave", { projectId, name: `Bonjour ${LEA_EMAIL}` });
     // Her name quoted by someone else: it goes as a whole word, never inside another one.

@@ -7,6 +7,7 @@ import {
   type Database,
   members,
   organizations,
+  projectCreations,
   projects,
   specChanges,
   users,
@@ -167,8 +168,25 @@ export async function buildOrganizationArchive(
         repoOwner: projects.repoOwner,
         repoName: projects.repoName,
         branch: projects.branch,
+        description: projects.description,
+        contentLocale: projects.contentLocale,
       })
       .from(projects)
+      .where(eq(projects.organizationId, organizationId)),
+    // How each project was made, with the client named in the form (KO-106).
+    "koklo/project-creations.json": await db
+      .select({
+        projectId: projectCreations.projectId,
+        mode: projectCreations.mode,
+        repository: projectCreations.repository,
+        spec: projectCreations.spec,
+        clientName: projectCreations.clientName,
+        clientEmail: projectCreations.clientEmail,
+        createdBy: projectCreations.createdBy,
+        createdAt: projectCreations.createdAt,
+      })
+      .from(projectCreations)
+      .innerJoin(projects, eq(projects.id, projectCreations.projectId))
       .where(eq(projects.organizationId, organizationId)),
     "koklo/activity.json": await db
       .select({
