@@ -7,9 +7,15 @@
   justify-content: safe center;
   padding-block: 20px 36px;
 }
-/* The board's footer sits under the card; while the time zone list is open the card is taller, so the footer waits. */
-.signin-page:has(.langstep-search) > .signin-foot {
-  display: none;
+
+/*
+ * With the list open the card is taller. On a screen shorter than the board's 900 px the room under it keeps the footer
+ * clear (the page scrolls; the card never moves). At 900 px the card already clears it, as on the board.
+ */
+@media (max-height: 899px) {
+  .signin-page:has(.langstep-search) {
+    padding-block-end: 72px;
+  }
 }
 
 .signin-card.langstep-card {
@@ -250,7 +256,19 @@ button.langstep-control:hover,
   font-size: 12px;
   color: var(--ko-muted);
 }
+.langstep-search-bar input::placeholder {
+  color: var(--ko-muted);
+  opacity: 1;
+}
+.langstep-empty {
+  margin: 0;
+  padding: 18px 16px;
+  font-size: 14px;
+  color: var(--ko-muted);
+  overflow-wrap: anywhere;
+}
 .langstep-options {
+  position: relative;
   max-block-size: 232px;
   margin: 0;
   padding: 6px;

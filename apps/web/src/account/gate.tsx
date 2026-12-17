@@ -110,7 +110,11 @@ function ConfirmLanguage({ me }: { me: Me }) {
     <LanguageStep
       variant="owner"
       person={me.user}
-      detected={{ locale: browserLocale(), timeZone: browserTimeZone() }}
+      detected={{
+        locale: browserLocale(),
+        timeZone: browserTimeZone(),
+        formatLocale: navigator.language,
+      }}
       saving={save.isPending}
       error={save.isError ? m["web.langStep.saveFailed"]() : undefined}
       onConfirm={(values: LanguageStepValues) => {

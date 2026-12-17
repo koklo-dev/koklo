@@ -57,6 +57,22 @@ describe("search", () => {
     expect(found("gmt-3")).toContain("America/Sao_Paulo");
   });
 
+  it("finds a zone by its former, local or French name", () => {
+    expect(found("calcutta")[0]).toMatch(/^Asia\/(Kolkata|Calcutta)$/);
+    expect(found("kolkata")[0]).toMatch(/^Asia\/(Kolkata|Calcutta)$/);
+    expect(found("kiev")[0]).toMatch(/^Europe\/(Kyiv|Kiev)$/);
+    expect(found("kyiv")[0]).toMatch(/^Europe\/(Kyiv|Kiev)$/);
+    expect(found("saigon")[0]).toMatch(/^Asia\/(Saigon|Ho_Chi_Minh)$/);
+    expect(found("ho chi minh")[0]).toMatch(/^Asia\/(Saigon|Ho_Chi_Minh)$/);
+    expect(found("katmandu")[0]).toMatch(/^Asia\/(Kathmandu|Katmandu)$/);
+    expect(found("montréal")).toContain("America/Toronto");
+    expect(found("bruxelles")).toContain("Europe/Brussels");
+    expect(found("londres")).toContain("Europe/London");
+    expect(found("alger")).toContain("Africa/Algiers");
+    expect(found("ivoire")).toContain("Africa/Abidjan");
+    expect(found("côte d'ivoire")).toContain("Africa/Abidjan");
+  });
+
   it("answers nothing to an empty search or to text that matches nothing", () => {
     expect(found("")).toEqual([]);
     expect(found("zzzzqq")).toEqual([]);
@@ -92,6 +108,8 @@ describe("offsets, names and local time", () => {
   it("shows the local time in the reader's formats", () => {
     expect(localTime("Europe/Paris", MARCH, "fr-FR")).toBe("09:41");
     expect(localTime("Africa/Lome", MARCH, "fr-FR")).toBe("08:41");
+    // The locale's own short time: no leading zero in English.
+    expect(localTime("Europe/Paris", MARCH, "en-US")).toMatch(/^9:41\sAM$/);
     expect(localTime("Asia/Colombo", MARCH, "fr-FR")).toBe("14:11");
   });
 });

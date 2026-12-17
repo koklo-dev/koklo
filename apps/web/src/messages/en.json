@@ -387,8 +387,14 @@
   "web.langStep.note": "Taken from your browser. You can change everything in Settings › Language and region.",
   "web.langStep.noteClient": "Taken from your browser. You can change them in My account.",
   "web.langStep.continue": "Continue",
-  "web.langStep.continueMember": "All good, open my desk",
+  "web.langStep.continueMember": "All good, open my desktop",
   "web.langStep.continueClient": "All good, continue",
   "web.langStep.saving": "Saving…",
-  "web.langStep.saveFailed": "Could not save right now. Try again."
+  "web.langStep.saveFailed": "Could not save right now. Try again.",
+  "web.langStep.placeholder": "City, country or offset (UTC+2)",
+  "web.langStep.resultsCapped": "More than {count} results: narrow your search",
+  "web.langStep.noResult": "No time zone for “{query}”. Try a nearby city, a country or an offset like UTC+2.",
+  "web.langStep.withOffset": "· {offset}",
+  "web.langStep.placeAndOffset": "{place} · {offset}",
+  "web.langStep.dateAndAmount": "{date} · {amount}"
 }
