@@ -68,6 +68,7 @@ describe("the owner's step (FinMiseEnRouteLangue)", () => {
       locale: "fr-FR",
       timeZone: "Europe/Paris",
       formatRegion: "FR",
+      timeZoneAutomatic: true,
     });
   });
 
@@ -95,7 +96,9 @@ describe("the owner's step (FinMiseEnRouteLangue)", () => {
     expect(zoneButton().textContent).toContain("Lomé");
     expect(document.activeElement).toBe(zoneButton());
     fireEvent.click(screen.getByRole("button", { name: "Continuer" }));
-    expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ timeZone: "Africa/Lome" }));
+    expect(onConfirm).toHaveBeenCalledWith(
+      expect.objectContaining({ timeZone: "Africa/Lome", timeZoneAutomatic: false }),
+    );
   });
 
   it("is driven by the keyboard: arrows move, Enter picks, Escape closes without picking", () => {
@@ -123,7 +126,33 @@ describe("the owner's step (FinMiseEnRouteLangue)", () => {
     fireEvent.click(zoneButton());
     fireEvent.change(searchField(), { target: { value: "zzzqq" } });
     expect(screen.getByRole("status").textContent).toBe("Aucun résultat");
-    expect(screen.queryByRole("listbox")?.children).toHaveLength(0);
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(screen.getByText(/Aucun fuseau pour « zzzqq »/)).toBeTruthy();
+  });
+
+  it("counts 50+ when the list is capped, and Tab clears the search", () => {
+    step("owner");
+    fireEvent.click(zoneButton());
+    fireEvent.change(searchField(), { target: { value: "a" } });
+    expect(screen.getByRole("status").textContent).toMatch(/^Plus de 50 résultats/);
+    expect(within(screen.getByRole("listbox")).getAllByRole("option")).toHaveLength(50);
+    fireEvent.blur(searchField(), { relatedTarget: document.body });
+    fireEvent.click(zoneButton());
+    expect((searchField() as HTMLInputElement).value).toBe("");
+    expect(searchField().getAttribute("placeholder")).toBe("Ville, pays ou décalage (UTC+2)");
+  });
+
+  it("marks the active option as selected, and finds the old and French names", () => {
+    step("owner");
+    fireEvent.click(zoneButton());
+    fireEvent.change(searchField(), { target: { value: "calcutta" } });
+    const [first] = within(screen.getByRole("listbox")).getAllByRole("option");
+    expect(first?.textContent).toContain("Kolkata");
+    expect(first?.getAttribute("aria-selected")).toBe("true");
+    fireEvent.change(searchField(), { target: { value: "bruxelles" } });
+    expect(within(screen.getByRole("listbox")).getAllByRole("option")[0]?.textContent).toContain(
+      "Brussels",
+    );
   });
 
   it("turning automatic on again puts the browser's zone back", () => {
@@ -150,6 +179,7 @@ describe("the owner's step (FinMiseEnRouteLangue)", () => {
       locale: "en-FR",
       timeZone: "Europe/Paris",
       formatRegion: "FR",
+      timeZoneAutomatic: true,
     });
   });
 
@@ -157,10 +187,13 @@ describe("the owner's step (FinMiseEnRouteLangue)", () => {
     step("owner");
     fireEvent.change(screen.getByLabelText("Région et formats"), { target: { value: "US" } });
     expect(screen.getByText(/Dates, heures et montants :/).textContent).toMatch(/1\s234,56\s\$US/);
-    expect(formatExample("fr", "FR")).toMatch(/^mardi 3 mars 2026 à 14:30 · 1\s234,56\s€$/);
-    expect(formatExample("en", "GB")).toContain("£1,234.56");
+    expect(formatExample("fr", "FR").date).toBe("mardi 3 mars 2026 à 14:30");
+    expect(formatExample("fr", "FR").amount).toMatch(/^1\s234,56\s€$/);
+    expect(formatExample("en", "GB").amount).toBe("£1,234.56");
+    // No leading zero in English: 2:30 PM.
+    expect(formatExample("en", "US").date).toMatch(/at 2:30\s?PM$/);
     // A region with no known currency shows the date alone.
-    expect(formatExample("fr", "AQ")).not.toContain("·");
+    expect(formatExample("fr", "AQ").amount).toBeUndefined();
   });
 
   it("falls back to UTC for a zone the browser cannot name, and to English for an unknown language", () => {
@@ -171,6 +204,7 @@ describe("the owner's step (FinMiseEnRouteLangue)", () => {
       locale: "en-DE",
       timeZone: "UTC",
       formatRegion: "DE",
+      timeZoneAutomatic: true,
     });
   });
 
@@ -211,6 +245,7 @@ describe("the invited member's step (FinInvitationLangue)", () => {
       locale: "fr-FR",
       timeZone: "Europe/Paris",
       formatRegion: "FR",
+      timeZoneAutomatic: true,
     });
   });
 });
@@ -237,13 +272,21 @@ describe("the client's short version (FinMarieLangue)", () => {
     expect(screen.queryByLabelText("Région et formats")).toBeNull();
     expect(screen.queryByText(/Dates, heures et montants/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "C’est bon, continuer" }));
-    expect(onConfirm).toHaveBeenCalledWith({ locale: "fr-FR", timeZone: "Europe/Paris" });
+    expect(onConfirm).toHaveBeenCalledWith({
+      locale: "fr-FR",
+      timeZone: "Europe/Paris",
+      timeZoneAutomatic: true,
+    });
   });
 
   it("saves the bare language when she changes it", () => {
     const { onConfirm } = step("client");
     fireEvent.change(screen.getByLabelText("Langue"), { target: { value: "en" } });
     fireEvent.click(screen.getByRole("button", { name: "All good, continue" }));
-    expect(onConfirm).toHaveBeenCalledWith({ locale: "en", timeZone: "Europe/Paris" });
+    expect(onConfirm).toHaveBeenCalledWith({
+      locale: "en-FR",
+      timeZone: "Europe/Paris",
+      timeZoneAutomatic: true,
+    });
   });
 });

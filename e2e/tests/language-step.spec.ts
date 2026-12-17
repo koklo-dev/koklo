@@ -16,14 +16,19 @@ const AWA = { id: "awa", name: "Awa Diallo", email: "awa@atelier-lumiere.fr", im
 interface Saved {
   locale: string;
   timeZone: string;
+  timeZoneAutomatic?: boolean;
   formatRegion?: string;
 }
 
 /** `me.get` for Awa with no organization; `account.setPreferences` saves what she confirms and `me.get` reports it. */
 async function awaAtTheStep(page: Page) {
   const saved: Saved[] = [];
-  let preferences: { locale: string | null; timeZone: string | null; formatRegion: string | null } =
-    { locale: null, timeZone: null, formatRegion: null };
+  let preferences: {
+    locale: string | null;
+    timeZone: string | null;
+    timeZoneAutomatic: boolean;
+    formatRegion: string | null;
+  } = { locale: null, timeZone: null, timeZoneAutomatic: true, formatRegion: null };
   await mockApi(page);
   await page.route("**/rpc/me/get", (route) =>
     route.fulfill({
@@ -39,6 +44,7 @@ async function awaAtTheStep(page: Page) {
     preferences = {
       locale: json.locale,
       timeZone: json.timeZone,
+      timeZoneAutomatic: json.timeZoneAutomatic ?? true,
       formatRegion: json.formatRegion ?? null,
     };
     return route.fulfill({
@@ -97,7 +103,9 @@ test("Awa finds French, Paris and France selected, and Continuer saves them", as
 
   await expect
     .poll(() => saved)
-    .toEqual([{ locale: "fr-FR", timeZone: "Europe/Paris", formatRegion: "FR" }]);
+    .toEqual([
+      { locale: "fr-FR", timeZone: "Europe/Paris", timeZoneAutomatic: true, formatRegion: "FR" },
+    ]);
   // Her choices are saved, so the onboarding goes on with the organization, and the focus follows.
   await expect(page.getByRole("button", { name: "Créer l'organisation" })).toBeVisible();
   expect(await focusedTag(page)).toMatchObject({ tag: "input" });
@@ -130,7 +138,63 @@ test("searching lom and picking Lomé turns the switch off and stores Africa/Lom
   await page.getByRole("button", { name: "Continuer" }).press("Enter");
   await expect
     .poll(() => saved)
-    .toEqual([{ locale: "fr-FR", timeZone: "Africa/Lome", formatRegion: "FR" }]);
+    .toEqual([
+      { locale: "fr-FR", timeZone: "Africa/Lome", timeZoneAutomatic: false, formatRegion: "FR" },
+    ]);
+});
+
+test("the arrow keys keep the active option inside the list, which scrolls", async ({ page }) => {
+  await awaAtTheStep(page);
+  await openTheStep(page);
+  await page.getByRole("button", { name: /Fuseau horaire/ }).click();
+  await page.keyboard.type("a");
+  const list = page.getByRole("listbox", { name: "Fuseaux horaires" });
+  await expect(page.getByRole("status").filter({ hasText: "Plus de 50 résultats" })).toBeVisible();
+  const inside = async () => {
+    const boxes = await page.evaluate(() => {
+      const box = (element: Element | null | undefined) => element?.getBoundingClientRect();
+      const listbox = document.querySelector('[role="listbox"]');
+      const option = document.getElementById(
+        document.querySelector('[role="combobox"]')?.getAttribute("aria-activedescendant") ?? "",
+      );
+      return { list: box(listbox), option: box(option), scroll: listbox?.scrollTop ?? 0 };
+    });
+    expect(boxes.option && boxes.list).toBeTruthy();
+    expect(boxes.option?.top).toBeGreaterThanOrEqual((boxes.list?.top ?? 0) - 1);
+    expect(boxes.option?.bottom).toBeLessThanOrEqual((boxes.list?.bottom ?? 0) + 1);
+    return boxes.scroll;
+  };
+  await inside();
+  for (let step = 0; step < 30; step += 1) await page.keyboard.press("ArrowDown");
+  expect(await inside()).toBeGreaterThan(0);
+  await page.keyboard.press("End");
+  await inside();
+  await page.keyboard.press("Home");
+  expect(await inside()).toBe(0);
+  await expect(list.getByRole("option").first()).toHaveAttribute("aria-selected", "true");
+});
+
+test("a search with no match says so and Tab clears the search", async ({ page }) => {
+  await awaAtTheStep(page);
+  await openTheStep(page);
+  const trigger = page.getByRole("button", { name: /Fuseau horaire/ });
+  await trigger.click();
+  const search = page.getByRole("combobox", { name: "Chercher une ville ou un pays" });
+  await expect(search).toHaveAttribute("placeholder", /Ville, pays ou décalage/);
+  await page.keyboard.type("zzzqq");
+  await expect(page.getByText(/Aucun fuseau pour « zzzqq »/)).toBeVisible();
+  // The footer stays under the card while the list is open.
+  const footer = page.getByRole("link", { name: "Code source sur GitHub" });
+  await expect(footer).toBeVisible();
+  const [card, link] = await Promise.all([
+    page.locator("section.signin-card").boundingBox(),
+    footer.boundingBox(),
+  ]);
+  expect(link?.y ?? 0).toBeGreaterThanOrEqual((card?.y ?? 0) + (card?.height ?? 0));
+  await page.keyboard.press("Tab");
+  await expect(trigger).toBeVisible();
+  await trigger.click();
+  await expect(search).toHaveValue("");
 });
 
 test("an offset finds its zones, Escape closes the list and automatic restores the browser's zone", async ({

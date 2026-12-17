@@ -1,4 +1,4 @@
-import { interfaceLanguage, isSupportedTimeZone, LOCALES } from "@koklo/kit";
+import { canonicalTimeZone, interfaceLanguage, LOCALES } from "@koklo/kit";
 import { createFormatter } from "@koklo/kit/format";
 import { avatarToneOf } from "@koklo/shell";
 import { FormatProvider, Icon } from "@koklo/ui";
@@ -30,15 +30,25 @@ export type LanguageStepVariant = "owner" | "member" | "client";
 export interface LanguageStepValues {
   readonly locale: string;
   readonly timeZone: string;
+  /** The zone follows the browser (the switch is on) or stays the chosen one wherever the browser goes. */
+  readonly timeZoneAutomatic: boolean;
   /** Absent for the client's short version, which has no formats: her saved region stays as it is. */
   readonly formatRegion?: string;
 }
 
 /** What the browser says: the starting point of the step. */
 export interface DetectedPreferences {
+  /** The interface language the browser's languages negotiate to. */
   readonly locale: string;
   readonly timeZone: string;
+  /** The browser's own first language tag (`navigator.language`, `fr-FR`): the format region comes from it. */
+  readonly formatLocale?: string | undefined;
 }
+
+/** The most results the list shows; one more found means the search is capped. */
+const RESULT_LIMIT = 50;
+/** The list's inner padding in px (language-step.css), kept around the active option when it scrolls. */
+const LIST_PADDING = 6;
 
 /** The step the owner is on in the onboarding. */
 export const OWNER_STEP = { step: 2, total: 4 } as const;
@@ -115,19 +125,21 @@ function localeOf(language: string, region: string | null): string {
 }
 
 /** The example under the region: a date, a time and an amount in the formats the person would get. */
-export function formatExample(language: string, region: string | null): string {
+export function formatExample(
+  language: string,
+  region: string | null,
+): { date: string; amount?: string } {
   const format = createFormatter(localeOf(language, region), "UTC");
   const date = format.dateTime(SAMPLE_INSTANT, {
     weekday: "long",
     day: "numeric",
     month: "long",
     year: "numeric",
-    hour: "2-digit",
+    hour: "numeric",
     minute: "2-digit",
   });
   const currency = region ? REGION_CURRENCIES[region] : undefined;
-  if (!currency) return date;
-  return `${date} · ${format.money({ amount: SAMPLE_AMOUNT, currency })}`;
+  return currency ? { date, amount: format.money({ amount: SAMPLE_AMOUNT, currency }) } : { date };
 }
 
 function useNow(fixed: Date | undefined): Date {
@@ -198,13 +210,29 @@ function TimeZonePicker({
   const skipFocus = useRef(initialQuery !== undefined);
   const listId = useId();
   const zones = useMemo(() => allZones(now), [now]);
-  const results = useMemo(() => {
+  const found = useMemo(() => {
     if (query.trim() === "") {
       const first = [zone, detected].filter((id, index, ids) => ids.indexOf(id) === index);
       return zones.filter((entry) => first.includes(entry.id));
     }
-    return searchZones(zones, query, locale);
+    return searchZones(zones, query, locale, RESULT_LIMIT + 1);
   }, [zones, query, zone, detected, locale]);
+  const capped = found.length > RESULT_LIMIT;
+  const results = capped ? found.slice(0, RESULT_LIMIT) : found;
+
+  // The active option stays in view when the keys move it down or up the list.
+  const activeKey = results[active]?.id;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the list changing is what brings the active option back.
+  useEffect(() => {
+    const option = activeKey ? document.getElementById(`${listId}-${activeKey}`) : null;
+    const box = option?.parentElement;
+    if (!(option && box)) return;
+    // Like scrollIntoView({ block: "nearest" }), but only the list moves: the page never jumps.
+    const margin = option.offsetTop - box.scrollTop;
+    if (margin < 0) box.scrollTop = option.offsetTop - LIST_PADDING;
+    else if (margin + option.offsetHeight > box.clientHeight)
+      box.scrollTop = option.offsetTop + option.offsetHeight - box.clientHeight + LIST_PADDING;
+  }, [activeKey, found, listId]);
 
   useEffect(() => {
     if (open) {
@@ -222,7 +250,7 @@ function TimeZonePicker({
     setQuery("");
   };
   const pick = (entry: ZoneEntry) => {
-    onPick(entry);
+    onPick({ ...entry, id: canonicalTimeZone(entry.id) ?? entry.id });
     close();
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -271,7 +299,8 @@ function TimeZonePicker({
         >
           <span className="langstep-control-value" id={`${labelId}-field-value`}>
             <span className="langstep-control-text">
-              {cityOf(zone)} <span className="langstep-muted">· {offset}</span>
+              {cityOf(zone)}{" "}
+              <span className="langstep-muted">{m["web.langStep.withOffset"]({ offset })}</span>
             </span>
             <span className="langstep-clock">
               {m["web.langStep.itIs"]({ time: localTime(zone, now, locale) })}
@@ -296,7 +325,8 @@ function TimeZonePicker({
           role="combobox"
           aria-label={label}
           aria-expanded="true"
-          aria-controls={listId}
+          aria-controls={results.length > 0 ? listId : undefined}
+          placeholder={m["web.langStep.placeholder"]()}
           aria-autocomplete="list"
           aria-activedescendant={activeId}
           aria-describedby={`${listId}-hint`}
@@ -310,19 +340,29 @@ function TimeZonePicker({
           onKeyDown={onKeyDown}
           onBlur={(event) => {
             // Leaving the field by Tab or a click elsewhere closes the list, keeping the zone as it was.
-            if (!event.currentTarget.closest(".langstep-search")?.contains(event.relatedTarget))
+            if (!event.currentTarget.closest(".langstep-search")?.contains(event.relatedTarget)) {
               setOpen(false);
+              setQuery("");
+            }
           }}
         />
         <span className="langstep-count" role="status">
-          {query.trim() === "" ? "" : m["web.langStep.results"]({ count: results.length })}
+          {query.trim() === ""
+            ? ""
+            : capped
+              ? m["web.langStep.resultsCapped"]({ count: RESULT_LIMIT })
+              : m["web.langStep.results"]({ count: results.length })}
         </span>
       </div>
+      {results.length === 0 ? (
+        <p className="langstep-empty">{m["web.langStep.noResult"]({ query: query.trim() })}</p>
+      ) : null}
       <div
         className="langstep-options"
         role="listbox"
         id={listId}
         aria-label={m["web.langStep.zoneList"]()}
+        hidden={results.length === 0}
       >
         {results.map((entry, index) => {
           const country = countryName(entry.country, locale);
@@ -332,7 +372,7 @@ function TimeZonePicker({
               key={entry.id}
               id={`${listId}-${entry.id}`}
               role="option"
-              aria-selected={entry.id === zone}
+              aria-selected={index === active}
               className={
                 index === active ? "langstep-option langstep-option--active" : "langstep-option"
               }
@@ -343,8 +383,12 @@ function TimeZonePicker({
               <span className="langstep-option-text">
                 <span className="langstep-option-city">{entry.city}</span>
                 <span className="langstep-option-sub">
-                  {country ? `${country} · ` : ""}
-                  {offsetLabel(entry.offset)}
+                  {country
+                    ? m["web.langStep.placeAndOffset"]({
+                        place: country,
+                        offset: offsetLabel(entry.offset),
+                      })
+                    : offsetLabel(entry.offset)}
                 </span>
               </span>
               <span className="langstep-option-time">{localTime(entry.id, now, locale)}</span>
@@ -380,9 +424,10 @@ export interface LanguageStepProps {
 /** The step: its choices are a draft until the button confirms them; changing the language re-renders it at once. */
 export function LanguageStep(props: LanguageStepProps) {
   const { detected, variant } = props;
-  const detectedZone = isSupportedTimeZone(detected.timeZone) ? detected.timeZone : "UTC";
+  const detectedZone = canonicalTimeZone(detected.timeZone) ?? "UTC";
   const detectedLanguage = interfaceLanguage(detected.locale) ?? "en";
-  const detectedRegion = regionOfTag(detected.locale);
+  // The region of the formats is the browser's own (`fr-FR`), not the one the negotiated interface language implies.
+  const detectedRegion = regionOfTag(detected.formatLocale ?? detected.locale);
   const [language, setLanguage] = useState<string>(detectedLanguage);
   const [region, setRegion] = useState<string | null>(detectedRegion);
   const [zone, setZone] = useState(detectedZone);
@@ -465,15 +510,27 @@ function StepView({
       .sort((a, b) => a.name.localeCompare(b.name, draftLocale));
   }, [detectedRegion, region, draftLocale]);
 
+  const example = formatExample(language, region);
+  const exampleText =
+    example.amount === undefined
+      ? example.date
+      : m["web.langStep.dateAndAmount"]({ date: example.date, amount: example.amount });
+
   const confirm = () => {
     if (saving) return;
     onConfirm(
       client
         ? {
-            locale: language === detectedLanguage ? localeOf(language, detectedRegion) : language,
+            locale: localeOf(language, detectedRegion),
             timeZone: zone,
+            timeZoneAutomatic: automatic,
           }
-        : { locale: draftLocale, timeZone: zone, ...(region ? { formatRegion: region } : {}) },
+        : {
+            locale: draftLocale,
+            timeZone: zone,
+            timeZoneAutomatic: automatic,
+            ...(region ? { formatRegion: region } : {}),
+          },
     );
   };
 
@@ -628,7 +685,7 @@ function StepView({
                 </span>
               </div>
               <span className="langstep-help langstep-help--example" id={`${ids}-example`}>
-                {m["web.langStep.example"]({ example: formatExample(language, region) })}
+                {m["web.langStep.example"]({ example: exampleText })}
               </span>
             </div>
           )}

@@ -390,5 +390,11 @@
   "web.langStep.continueMember": "C’est bon, ouvrir mon bureau",
   "web.langStep.continueClient": "C’est bon, continuer",
   "web.langStep.saving": "Enregistrement…",
-  "web.langStep.saveFailed": "Impossible d’enregistrer pour le moment. Réessayez."
+  "web.langStep.saveFailed": "Impossible d’enregistrer pour le moment. Réessayez.",
+  "web.langStep.placeholder": "Ville, pays ou décalage (UTC+2)",
+  "web.langStep.resultsCapped": "Plus de {count} résultats : précisez votre recherche",
+  "web.langStep.noResult": "Aucun fuseau pour « {query} ». Essayez une ville proche, un pays ou un décalage comme UTC+2.",
+  "web.langStep.withOffset": "· {offset}",
+  "web.langStep.placeAndOffset": "{place} · {offset}",
+  "web.langStep.dateAndAmount": "{date} · {amount}"
 }

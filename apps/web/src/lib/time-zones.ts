@@ -1,4 +1,4 @@
-import { isSupportedTimeZone } from "@koklo/kit";
+import { canonicalTimeZone, isSupportedTimeZone } from "@koklo/kit";
 
 /**
  * The time zones a person can pick at onboarding (ADR 0007, KO-110): every IANA zone the browser knows, found by city,
@@ -37,17 +37,51 @@ const CITY_NAMES: Readonly<Record<string, string>> = {
   Maceio: "Maceió",
   Goiania: "Goiânia",
   Chisinau: "Chișinău",
+  // The former spellings some runtimes still list.
+  Calcutta: "Kolkata",
+  Saigon: "Hô Chi Minh-Ville",
+  Kiev: "Kyiv",
+  Katmandu: "Kathmandu",
+  Rangoon: "Yangon",
 };
 
-/** Lower case, without accents or apostrophes: what a search compares. */
+/**
+ * Other names a person types for a zone, by the zone's last identifier part (or the whole identifier): the former or
+ * the local spelling of the city, and the French name of cities English names differently. Compared like the city.
+ */
+const ALIASES: Readonly<Record<string, readonly string[]>> = {
+  Kolkata: ["Calcutta"],
+  Calcutta: ["Calcutta"],
+  Kyiv: ["Kiev"],
+  Kiev: ["Kiev"],
+  Ho_Chi_Minh: ["Saigon"],
+  Saigon: ["Saigon", "Ho Chi Minh"],
+  Kathmandu: ["Katmandu"],
+  Katmandu: ["Katmandu"],
+  Yangon: ["Rangoon"],
+  Rangoon: ["Rangoon"],
+  "America/Toronto": ["Montréal", "Montreal"],
+  Brussels: ["Bruxelles"],
+  London: ["Londres"],
+  Algiers: ["Alger"],
+};
+
+/** Lower case, without accents; apostrophes and hyphens are word breaks (`Côte d’Ivoire` is found by `ivoire`). */
 export function plain(text: string): string {
   return text
     .normalize("NFD")
     .replace(/\p{M}/gu, "")
-    .replace(/[’']/g, "")
     .toLowerCase()
-    .replace(/[_-]+/g, " ")
+    .replace(/[’'_-]+/g, " ")
+    .replace(/\s+/g, " ")
     .trim();
+}
+
+/** The names a zone is searched under: its city, then its aliases. */
+function namesOf(zone: ZoneEntry): string[] {
+  const last = zone.id.split("/").pop() ?? zone.id;
+  const aliases = [...(ALIASES[zone.id] ?? []), ...(ALIASES[last] ?? [])];
+  return [zone.city, ...aliases].map(plain);
 }
 
 /** The place a zone is named after: the last part of the identifier, with its accents. */
@@ -75,12 +109,11 @@ export function offsetLabel(minutes: number): string {
   return `UTC${sign}${Math.floor(total / 60)}${rest ? `:${String(rest).padStart(2, "0")}` : ""}`;
 }
 
-/** The local time in a zone, in the reader's formats: `09:41`, `9:41 AM`. */
+/** The local time in a zone, in the reader's formats: `9:41 AM`, `09:41`. */
 export function localTime(zone: string, at: Date, locale: string): string {
   return new Intl.DateTimeFormat(locale, {
     timeZone: zone,
-    hour: "2-digit",
-    minute: "2-digit",
+    timeStyle: "short",
   }).format(at);
 }
 
@@ -127,7 +160,13 @@ let zoneIds: readonly string[] | undefined;
 
 /** Every zone with its offset at an instant. `UTC` is added: the fallback of ADR 0007 is a zone too. */
 export function allZones(at: Date): ZoneEntry[] {
-  zoneIds ??= [...Intl.supportedValuesOf("timeZone"), "UTC"].filter(isSupportedTimeZone);
+  zoneIds ??= [
+    ...new Set(
+      [...Intl.supportedValuesOf("timeZone"), "UTC"]
+        .map((id) => canonicalTimeZone(id))
+        .filter((id): id is string => id !== undefined),
+    ),
+  ];
   const countryOf = countries();
   return zoneIds.map((id) => ({
     id,
@@ -136,6 +175,9 @@ export function allZones(at: Date): ZoneEntry[] {
     offset: offsetMinutes(id, at),
   }));
 }
+
+/** Without spaces: `ndjamena` finds `N’Djamena`. */
+const squash = (text: string) => text.replace(/ /g, "");
 
 /** An offset typed by the person: `UTC+2`, `+2`, `gmt-3:30`, `+0530`; undefined when the text is not one. */
 export function parseOffset(query: string): number | undefined {
@@ -167,11 +209,12 @@ export function searchZones(
   if (needle === "") return [];
   const ranked: { zone: ZoneEntry; rank: number }[] = [];
   for (const zone of zones) {
-    const city = plain(zone.city);
+    const names = namesOf(zone);
     const country = plain(countryName(zone.country, locale) ?? "");
     let rank = -1;
-    if (city.startsWith(needle)) rank = 0;
-    else if (city.includes(needle)) rank = 1;
+    if (names.some((name) => name.startsWith(needle))) rank = 0;
+    else if (names.some((name) => name.includes(needle) || squash(name).includes(squash(needle))))
+      rank = 1;
     else if (
       country.startsWith(needle) ||
       country.split(" ").some((word) => word.startsWith(needle))

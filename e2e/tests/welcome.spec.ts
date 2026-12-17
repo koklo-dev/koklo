@@ -73,7 +73,12 @@ async function inOrganizations(
             lastOpenedAt: openedAt[org.id] ?? null,
           })),
           activeOrganizationId: active,
-          preferences: { locale: null, timeZone: null, formatRegion: null },
+          preferences: {
+            locale: null,
+            timeZone: null,
+            timeZoneAutomatic: true,
+            formatRegion: null,
+          },
         },
         meta: [],
       },
