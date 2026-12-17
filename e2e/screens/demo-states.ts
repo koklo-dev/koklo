@@ -40,7 +40,8 @@ async function fullScreen(page: Page) {
 }
 
 async function openPeople(page: Page) {
-  await page.getByRole("button", { name: "Personnes", exact: true }).click();
+  // The left bar counts the people on the project after the page's name ("Personnes 4").
+  await page.getByRole("button", { name: /^Personnes\b/ }).click();
   await page.getByRole("heading", { name: "Personnes du projet" }).waitFor();
   await parkPointer(page);
 }
@@ -214,6 +215,11 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
     path: "/dev/shell?open=project-info",
     steps: openPeople,
   },
+  /** FinProjetPersonnes: the client's code is sent (KO-107). */
+  "project-people-sent": {
+    path: "/dev/shell?open=project-info&people=sent",
+    steps: openPeople,
+  },
   "project-people-dark": {
     path: "/dev/shell?open=project-info&people=joined&theme=dark",
     steps: openPeople,
@@ -244,7 +250,8 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
     },
   },
   "search-annul": {
-    path: "/dev/shell",
+    // The search board shows the project being built: Tickets and Versions are its current apps (KO-107).
+    path: "/dev/shell?status=build",
     steps: async (page) => {
       await page.getByRole("button", { name: "Rechercher (⌘K)" }).click();
       await page.getByRole("combobox", { name: "Rechercher" }).fill("annul");

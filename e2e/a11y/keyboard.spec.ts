@@ -46,7 +46,7 @@ test.beforeEach(async ({ page }) => {
 test("a person opens Idea, writes, closes it and is back on its tile, with the keyboard alone", async ({
   page,
 }) => {
-  const tile = desktop(page).getByRole("button", { name: "Idée", exact: true });
+  const tile = desktop(page).getByRole("button", { name: /^Idée\b/ });
   await tabTo(page, tile);
   await page.keyboard.press("Enter");
 
@@ -95,7 +95,7 @@ test("Skip to content goes straight to the desktop, or to the window in front", 
 test("⌘K opens search and Escape closes it; ⌘J opens Koklo and Escape closes it, focus back", async ({
   page,
 }) => {
-  const tile = desktop(page).getByRole("button", { name: "Idée", exact: true });
+  const tile = desktop(page).getByRole("button", { name: /^Idée\b/ });
   await tabTo(page, tile);
   await page.keyboard.press("Control+k");
   await expect(page.getByRole("combobox", { name: "Rechercher" })).toBeFocused();
@@ -142,7 +142,7 @@ for (const [theme, ring] of [
     await page.goto(`/dev/shell?theme=${theme}`);
     await dock(page).waitFor();
     for (const target of [
-      desktop(page).getByRole("button", { name: "Idée", exact: true }),
+      desktop(page).getByRole("button", { name: /^Idée\b/ }),
       dock(page).getByRole("button", { name: "Koklo", exact: true }),
       page.getByRole("button", { name: "Koklo, revenir au bureau" }),
     ]) {

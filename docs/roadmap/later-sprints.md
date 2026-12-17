@@ -148,6 +148,63 @@ ticket can settle page by page.
 
 ---
 
+### KO-1206 · Make the breadcrumb's version badge a version switcher
+
+**Module** `core/shell`, `versions` · **Size** S · **Status** To do · **Depends on** KO-107, sprint 6 (Versions)
+
+**Screens**: `FinBureauCadrage`, `FinProjetPersonnes`, `FinProjetSansClient`, `FinProjetSombre`.
+
+**Why**: KO-107 shows the project's version and stage after its name as text ("v0.1.0 · en cadrage"). A project has
+one version until the Versions app exists, so an arrow that opens a list of one would promise a switch that does not
+exist. The boards end the badge with that arrow.
+
+**To build**
+- When a project has several versions (ADR 0003), the badge opens the list of its open versions, the one in
+  progress selected, and picking one moves the desktop and the Versions app to it. The client side still sees no
+  version number.
+
+**Acceptance criteria**
+- Given a project with two open versions, then the badge lists them, and the drift of the breadcrumb region of the
+  boards above is removed from `docs/screens/index.json`.
+
+---
+
+### KO-1207 · Fill the project desktop from the modules
+
+**Module** `core/shell`, each module's `widgets` · **Size** M · **Status** To do · **Depends on** KO-107, sprints 2 to 6
+
+**Screens**: `FinBureauCadrage`.
+
+**Why**: the project desktop (KO-107) is the shell: the journey apps, the line under each tile where the module gives
+one (a stage not reached yet says "Après la validation" by itself) and the apps of the project's stage. What the board
+puts in its widgets and in the lines of the apps that have started ("Publiée", "3 figés sur 6", "3 à relire", "5
+personnes", "v0.1.0 en cadrage") is each module's own content, which exists only when the module does.
+
+**To build**
+- Each module brings its widget and its `appStatus` line with its ticket (Idea, Framing, Review, Versions, Team); the
+  tokens widget comes with KO-1202. The desktop's widgets then match the board, and the `widgets` and `app grid`
+  regions of `FinBureauCadrage` become compared.
+
+**Acceptance criteria**
+- Given the modules built, then `FinBureauCadrage` compares its widgets and its app grid with no pending region.
+
+---
+
+### KO-1208 · Settle the dark colours of the project tiles
+
+**Module** `core/shell` · **Size** S · **Status** To do · **Depends on** KO-105
+
+**Screens**: `FinOrgSombre`.
+
+**Why**: the board draws the project monograms in dark mode with the light mode's colours; the violet one reaches 2.5:1
+on the dark tile, under the 3:1 that large text needs, so the shell lightens it. One of the two has to change.
+
+**Acceptance criteria**
+- Given the choice, then the board or the shell is changed and the drift of `FinOrgSombre` is removed from
+  `docs/screens/index.json`.
+
+---
+
 The projects' Architecture deliverable has no board in the final mockups: it stays dismissable and will join the
 shared deliverable engine once its board exists.
 
