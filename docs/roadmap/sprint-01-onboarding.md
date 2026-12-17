@@ -162,7 +162,7 @@ offer.
 
 ### KO-106 · Create a project and its repository
 
-**Module** `project-info` · **Size** L · **Status** To do · **Depends on** KO-105
+**Module** `project-info` · **Size** L · **Status** In review · **Depends on** KO-105
 
 **Screens**: `FinProjetNouveau`, `FinProjetCreation`, `FinProjetPret`, `FinProjetSansClient`, `FinProjetSombre`.
 
@@ -182,7 +182,10 @@ offer.
 - Given a GitHub outage during creation, then the failed step is flagged with "Réessayer" and nothing is lost.
 
 **Operations**: `projects.create` (permission `projects.create`), `projects.creationStatus` (read). The project
-belongs to the person's Product space.
+belongs to the person's Product space. Built with them: `projects.retryCreation` ("Réessayer"),
+`projects.setContentLanguage` (the MCP door for the content language) and `projects.people` (read), which feeds the
+Personnes page of Project info. A client named in the window is kept with the creation and shown as "à inviter"; the
+invitation itself is KO-304.
 
 **Data**: existing `projects` table; job `project-info.create-repository`.
 
@@ -206,7 +209,11 @@ belongs to the person's Product space.
 **Acceptance criteria**
 - Given a click on the project name, then Project info opens on the overview.
 
-**Operations**: `projects.get`, `projects.update`, `projects.people`.
+**Operations**: `projects.get`, `projects.update` (`projects.people` exists since KO-106, read only).
+
+**Also from KO-106's boards**: Project info's left bar shows the subtitle "Le projet en bref" and a count on
+"Personnes"; the top bar shows the version badge next to the project name; the dock does not list Project info's tile
+while its window is open.
 
 **Out of scope**: inviting a client (KO-304); the rest of Project info waits for its mockup.
 
