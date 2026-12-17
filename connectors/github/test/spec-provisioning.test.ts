@@ -52,6 +52,30 @@ const authOf = async (provider: GitProvider) => {
   return { create: auth, write: auth };
 };
 
+describe("the skeleton's texts follow the project's content language (ADR 0007)", () => {
+  const textsIn = (contentLocale?: "fr" | "en") =>
+    buildInitialSpecFiles({
+      projectName: "Portail",
+      organizationSlug: "acme",
+      projectSlug: "portail",
+      ...(contentLocale ? { contentLocale } : {}),
+    });
+  const read = (files: ReturnType<typeof textsIn>, path: string) =>
+    files.find((file) => file.path === path)?.content ?? "";
+
+  it("writes French for fr and by default, English for en, with the same files", () => {
+    const fr = textsIn("fr");
+    const en = textsIn("en");
+    expect(read(fr, "README.md")).toContain("Dépôt de spécification géré par Koklo");
+    expect(read(textsIn(), "README.md")).toBe(read(fr, "README.md"));
+    expect(read(en, "README.md")).toContain("Specification repository managed by Koklo");
+    expect(read(en, "architecture/overview/01-contexte.md")).toContain("Architecture: context");
+    expect(read(en, "tech/cahier-technique/01-objet.md")).toContain("Technical file");
+    expect(en.map((file) => file.path)).toEqual(fr.map((file) => file.path));
+    expect(read(en, "koklo.project.yaml")).toBe(read(fr, "koklo.project.yaml"));
+  });
+});
+
 describe("TK-106 initial structure in format v2", () => {
   it("manifest spec_version 2, sections 01-*, design/rules.yaml, quality/scenarios, no relations.yaml", () => {
     const written = files();

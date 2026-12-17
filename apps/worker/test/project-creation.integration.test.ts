@@ -181,6 +181,28 @@ describe("creating a project's repository with GIT_MODE=local (KO-106)", () => {
     );
   });
 
+  it("names the idea's contributor Koklo when the author has no name, and writes the spec in the project's language", async () => {
+    // Someone who signed up with an e-mail address has an empty name until she gives one.
+    await db.update(users).set({ name: "  " }).where(eq(users.id, "awa"));
+    const id = await newProject();
+    await db.update(projects).set({ contentLocale: "en" }).where(eq(projects.id, id));
+    await createProjectRepository(deps(localRepositoryHost(root)), id);
+    const path = localRepositoryPath(root, "atelier-lumiere", "portail-de-reservation");
+    const show = async (file: string) =>
+      (await exec("git", ["--git-dir", path, "show", `main:${file}`])).stdout;
+    expect(await show("idea/vision.md")).toContain("Koklo");
+    expect(await show("README.md")).toContain("Specification repository managed by Koklo");
+  });
+
+  it("writes the spec's texts in French for a French project", async () => {
+    const id = await newProject();
+    await db.update(projects).set({ contentLocale: "fr" }).where(eq(projects.id, id));
+    await createProjectRepository(deps(localRepositoryHost(root)), id);
+    const path = localRepositoryPath(root, "atelier-lumiere", "portail-de-reservation");
+    const readme = (await exec("git", ["--git-dir", path, "show", "main:README.md"])).stdout;
+    expect(readme).toContain("Dépôt de spécification géré par Koklo");
+  });
+
   it("does nothing for a project that has no creation record", async () => {
     expect(
       await createProjectRepository(deps(localRepositoryHost(root)), crypto.randomUUID()),
@@ -291,6 +313,63 @@ describe("a GitHub outage while a project is created (KO-106)", () => {
     );
     const [row] = await db.select().from(projects).where(eq(projects.id, id));
     expect(row?.repoName).toBe("portail-de-reservation-2");
+  });
+
+  it("adopts the untouched repository an earlier run made before it crashed, and numbers nothing", async () => {
+    const { provider, inner } = outage();
+    const owner = { kind: "organization", login: "atelier-lumiere" } as const;
+    const auth = await inner.authenticate({ installation: { id: "42", owner } });
+    // The earlier run: GitHub made the repository, the job died before writing that down.
+    await inner.createRepo({ auth, owner, name: "portail-de-reservation", visibility: "private" });
+    const id = await newProject({ installationId: 42 });
+    await db
+      .update(projectCreations)
+      .set({ attempts: 1, repository: "running" })
+      .where(eq(projectCreations.projectId, id));
+    expect(await createProjectRepository(deps(githubRepositoryHost({ provider })), id)).toBe(
+      "done",
+    );
+    const [row] = await db.select().from(projects).where(eq(projects.id, id));
+    expect(row?.repoName).toBe("portail-de-reservation");
+    expect(
+      (
+        await inner.listFiles({
+          auth,
+          repo: { owner, name: "portail-de-reservation" },
+          ref: "main",
+        })
+      ).files.map((file) => file.path),
+    ).toContain("koklo.project.yaml");
+    await expect(
+      inner.getRepo({ auth, repo: { owner, name: "portail-de-reservation-2" } }),
+    ).rejects.toThrow();
+  });
+
+  it("never adopts a repository that holds files, and skips a name another project holds", async () => {
+    const { provider, inner } = outage();
+    const owner = { kind: "organization", login: "atelier-lumiere" } as const;
+    const auth = await inner.authenticate({ installation: { id: "42", owner } });
+    await inner.createRepo({ auth, owner, name: "portail-de-reservation", visibility: "private" });
+    await inner.writeCommit({
+      auth,
+      repo: { owner, name: "portail-de-reservation" },
+      branch: "main",
+      files: [{ path: "README.md", content: "someone's" }],
+      author: { name: "x", email: "x@example.com" },
+      message: "init",
+    });
+    // Another project already holds the second name.
+    await newProject({ repoName: "portail-de-reservation-2" });
+    const id = await newProject({ installationId: 42 });
+    await db
+      .update(projectCreations)
+      .set({ attempts: 1 })
+      .where(eq(projectCreations.projectId, id));
+    expect(await createProjectRepository(deps(githubRepositoryHost({ provider })), id)).toBe(
+      "done",
+    );
+    const [row] = await db.select().from(projects).where(eq(projects.id, id));
+    expect(row?.repoName).toBe("portail-de-reservation-3");
   });
 
   it("says the access was refused when GitHub does not let Koklo create the repository", async () => {

@@ -27,10 +27,18 @@ export interface RepositoryHost {
   /**
    * Makes the repository of a `create` project and tells the branch it follows and the name it ended up with (a name
    * GitHub already holds gets a number). `alreadyMade`: an earlier run of this job made it, so it is only reached.
+   * `retried`: an earlier run started and may have crashed right after GitHub made the repository, so an untouched
+   * repository (GitHub's first commit only) under the recorded name is that run's and is adopted. `record` writes the name about to be tried into
+   * the project before the repository is made, so a crash never leaves a repository nobody knows; it answers `false`
+   * when another project already holds that name (then the next one is tried).
    */
   create(
     project: CreationProject,
-    alreadyMade: boolean,
+    context: {
+      readonly alreadyMade: boolean;
+      readonly retried: boolean;
+      readonly record: (name: string) => Promise<boolean>;
+    },
   ): Promise<{ readonly name: string; readonly branch: string }>;
   /** Reaches the repository of a `link` project: it is there and the access works. */
   check(project: CreationProject): Promise<void>;

@@ -80,8 +80,31 @@ export function githubRepositoryHost(options: {
     owner: ownerOf(project),
     name,
   });
+  /**
+   * A repository nobody has touched since GitHub made it: one commit (the one `auto_init` makes) and only the files
+   * GitHub puts in a new repository. Koklo's own earlier run is the only one that can have left it so.
+   */
+  const untouched = (project: CreationProject) => async (auth: GitAuth, name: string) => {
+    const ref = refOf(project, name);
+    const repo = await provider.getRepo({ auth, repo: ref });
+    try {
+      const commits = await provider.listCommits({
+        auth,
+        repo: ref,
+        ref: repo.defaultBranch,
+        limit: 2,
+      });
+      if (commits.length > 1) return false;
+      const listing = await provider.listFiles({ auth, repo: ref, ref: repo.defaultBranch });
+      return listing.files.every((file) => /^(README|LICENSE|\.gitignore)/i.test(file.path));
+    } catch (error) {
+      // No commit at all: nothing was ever put in it.
+      if (error instanceof GitNotFoundError) return true;
+      throw error;
+    }
+  };
   return {
-    async create(project, alreadyMade) {
+    async create(project, { alreadyMade, retried, record }) {
       try {
         const auth = await authenticate(project);
         if (alreadyMade) {
@@ -91,6 +114,8 @@ export function githubRepositoryHost(options: {
         for (let attempt = 1; attempt <= NAME_ATTEMPTS; attempt += 1) {
           const name =
             attempt === 1 ? project.repoName : `${project.repoName.slice(0, 90)}-${attempt}`;
+          // The name is written before GitHub makes the repository: a crash in between leaves a name to find again.
+          if (!(await record(name))) continue;
           try {
             const repo = await provider.createRepo({
               auth,
@@ -100,8 +125,13 @@ export function githubRepositoryHost(options: {
             });
             return { name: repo.ref.name, branch: repo.defaultBranch };
           } catch (error) {
-            // The name is taken, by a repository that is not Koklo's: another name, never someone else's repository.
             if (!(error instanceof GitConflictError && error.reason === "exists")) throw error;
+            // A retry meets the repository its own earlier run just made (still untouched): it is adopted, never doubled.
+            if (retried && (await untouched(project)(auth, name))) {
+              const repo = await provider.getRepo({ auth, repo: refOf(project, name) });
+              return { name: repo.ref.name, branch: repo.defaultBranch };
+            }
+            // Otherwise a repository that is not Koklo's holds the name: another name, never someone else's repository.
           }
         }
         throw new CreationFailureError("unexpected");
