@@ -95,6 +95,8 @@ export const organizations = pgTable("organizations", {
   name: text("name").notNull(),
   slug: text("slug").notNull().unique(),
   logo: text("logo"),
+  /** The colour of its mark (`#rrggbb`, taken from the logo); null: the theme's ink (KO-103). */
+  logoColor: text("logo_color"),
   createdAt: createdAt(),
   metadata: text("metadata"),
   /** Defaults for its people who have not chosen (ADR 0007), copied from its creator's confirmed values. */

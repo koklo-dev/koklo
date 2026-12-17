@@ -11,7 +11,10 @@ import {
  * The operations a person may call before she belongs to any organization: the screen asks who is signed in first
  * (KO-019). They only ever read the caller's own rows.
  */
-export const OPERATIONS_WITHOUT_ORGANIZATION: ReadonlySet<string> = new Set(["me.get"]);
+export const OPERATIONS_WITHOUT_ORGANIZATION: ReadonlySet<string> = new Set([
+  "me.get",
+  "team.checkSlug",
+]);
 
 /**
  * The operations about an organization the person picks, not the one active in her session (KO-102): she may be in
@@ -20,6 +23,15 @@ export const OPERATIONS_WITHOUT_ORGANIZATION: ReadonlySet<string> = new Set(["me
  */
 export const OPERATIONS_ACROSS_ORGANIZATIONS: ReadonlySet<string> = new Set([
   "team.setActiveOrganization",
+]);
+
+/**
+ * The operation that creates an organization (KO-103): the caller belongs to none yet. The invoker allocates the id of
+ * the organization to come as the call's organization, so the call's log entry and events land in it, and refuses a
+ * person who already belongs to one.
+ */
+export const OPERATIONS_CREATING_ORGANIZATION: ReadonlySet<string> = new Set([
+  "team.createOrganization",
 ]);
 
 /**

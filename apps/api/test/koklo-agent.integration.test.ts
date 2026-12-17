@@ -137,6 +137,8 @@ describe("the Koklo agent's tools (KO-005)", () => {
       "account_setPreferences",
       "organization_setDefaults",
       "team_setActiveOrganization",
+      "team_checkSlug",
+      "team_createOrganization",
       "me_get",
       "projects_list",
       "projects_create",
