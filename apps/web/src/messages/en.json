@@ -357,5 +357,10 @@
   "web.back.detail": "{role} · {count, plural, one {# project} other {# projects}}",
   "web.back.notYou": "Not you?",
   "web.back.otherAddress": "Use another address",
+  "web.back.detailOpened": "{detail} · {opened}",
+  "web.back.opened": "opened {when}",
+  "web.back.openedOn": "opened on {date}",
+  "web.back.opening": "Opening {name}…",
+  "web.back.signOutFailed": "Could not sign out. Try again.",
   "web.back.pickFailed": "This organization could not be opened. Try again."
 }

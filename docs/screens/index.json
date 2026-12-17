@@ -1699,15 +1699,42 @@
           "status": "compared"
         },
         {
-          "name": "organization rows",
-          "x": 531,
-          "y": 391,
-          "width": 378,
-          "height": 140,
+          "name": "most recent organization text",
+          "x": 600,
+          "y": 404,
+          "width": 262,
+          "height": 40,
+          "status": "compared"
+        },
+        {
+          "name": "organization chevrons",
+          "x": 870,
+          "y": 404,
+          "width": 28,
+          "height": 114,
+          "status": "compared"
+        },
+        {
+          "name": "organization logo, first row",
+          "x": 546,
+          "y": 404,
+          "width": 40,
+          "height": 40,
+          "status": "drift",
+          "tolerance": 0.002,
+          "ticket": "KO-103",
+          "reason": "The board paints the first logo in the ink colour of its own mark; the pick derives the colour from the organization id until the organization's own logo and colour are created (KO-103)."
+        },
+        {
+          "name": "role label, second row",
+          "x": 600,
+          "y": 478,
+          "width": 262,
+          "height": 40,
           "status": "drift",
           "tolerance": 0.002,
           "ticket": "KO-105",
-          "reason": "The board adds \"ouvert hier\" (last opened, not tracked yet) and writes the role in the feminine (\"Développeuse\"); the catalog's role labels are neutral."
+          "reason": "The board writes the role in the feminine (\"Développeuse\"); the role labels of the catalog are neutral (\"Développeur\"), an interface decision awaiting Jo."
         }
       ]
     }

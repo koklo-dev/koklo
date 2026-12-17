@@ -89,7 +89,7 @@
   background: var(--ko-hover);
 }
 
-.signin-me {
+.signin-me.ko-shell-avatar {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -97,8 +97,6 @@
   block-size: 32px;
   margin-inline-end: 2px;
   border-radius: 16px;
-  background: #f59e0b;
-  color: #16141f;
   font-size: 13px;
   font-weight: 600;
 }
@@ -567,7 +565,7 @@
   align-items: center;
   gap: 14px;
 }
-.signin-avatar {
+.signin-avatar.ko-shell-avatar {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
@@ -575,8 +573,6 @@
   inline-size: 56px;
   block-size: 56px;
   border-radius: 28px;
-  background: #f59e0b;
-  color: #16141f;
   font-size: 20px;
   font-weight: 600;
 }
@@ -689,7 +685,7 @@
   cursor: default;
   opacity: 0.75;
 }
-.signin-org-logo {
+.signin-org-logo.ko-shell-avatar {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
@@ -697,7 +693,6 @@
   inline-size: 40px;
   block-size: 40px;
   border-radius: 11px;
-  color: #fff;
   font-size: 16px;
   font-weight: 700;
 }
@@ -718,6 +713,32 @@
 }
 .signin-org-chevron {
   color: var(--ko-muted);
+}
+.signin-org-chevron--busy {
+  animation: signin-spin 1s linear infinite;
+}
+@keyframes signin-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .signin-org-chevron--busy {
+    animation: none;
+  }
+}
+.signin-opening {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ko-muted);
+  text-align: center;
+}
+.signin-opening:not(:empty) {
+  margin-block-start: 12px;
+}
+.signin-who-title:focus {
+  /* A heading takes the focus when the screen opens, for the keyboard and screen readers; it is not a control. */
+  outline: none;
 }
 
 @media (max-width: 520px) {

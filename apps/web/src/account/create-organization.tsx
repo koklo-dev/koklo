@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { authClient, slugOf } from "../lib/auth.ts";
 import { useMessages } from "../lib/i18n.tsx";
 
@@ -9,6 +9,11 @@ export function CreateOrganization({ userName }: { userName: string }) {
   const queryClient = useQueryClient();
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
+  // Coming from "Start setting up": the keyboard and screen readers land on the first field.
+  const nameInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    nameInput.current?.focus();
+  }, []);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -27,7 +32,12 @@ export function CreateOrganization({ userName }: { userName: string }) {
         <p className="muted">{m["web.organization.intro"]()}</p>
         <label className="field">
           <span>{m["web.organization.nameLabel"]()}</span>
-          <input name="name" required placeholder={m["web.organization.namePlaceholder"]()} />
+          <input
+            ref={nameInput}
+            name="name"
+            required
+            placeholder={m["web.organization.namePlaceholder"]()}
+          />
         </label>
         <button type="submit" className="button" disabled={pending}>
           {m["web.organization.create"]()}
