@@ -192,6 +192,28 @@ describe("a person's language and time zone (KO-022)", () => {
     });
   });
 
+  it("tells in me.get what she confirmed, never what the browser said (the onboarding step, KO-110)", async () => {
+    const { h } = await world();
+    await setDefaults("fr-FR", "Africa/Lome");
+    // The request says English and Toronto, her organization French and Lomé: neither is hers until she confirms.
+    const before = await screen(h, "lea", "me/get", {}, browser);
+    expect(before.json).toMatchObject({
+      preferences: { locale: null, timeZone: null, formatRegion: null },
+    });
+    await screen(h, "lea", "account/setPreferences", {
+      locale: "fr-FR",
+      timeZone: "Europe/Paris",
+      formatRegion: "FR",
+    });
+    expect((await screen(h, "lea", "me/get", {}, browser)).json).toMatchObject({
+      preferences: { locale: "fr-FR", timeZone: "Europe/Paris", formatRegion: "FR" },
+    });
+    // Another person's stay empty.
+    expect((await screen(h, "awa", "me/get", {}, browser)).json).toMatchObject({
+      preferences: { locale: null, timeZone: null, formatRegion: null },
+    });
+  });
+
   it("lets Owner and Admin set the organization's defaults, and nobody else", async () => {
     const { h, spaceId } = await world();
     const input = { defaultLocale: "fr-TG", defaultTimeZone: "Africa/Lome" };

@@ -82,6 +82,14 @@ function meGet({ api, access }: ProjectOperationsDeps) {
     ...coreOperationSpecs.meGet,
     async run({ ctx }) {
       const person = await personOf(api, ctx);
+      const [saved] = await api.db
+        .select({
+          locale: users.locale,
+          timeZone: users.timeZone,
+          formatRegion: users.formatRegion,
+        })
+        .from(users)
+        .where(eq(users.id, person.id));
       const rows = await api.db
         .select({
           id: organizations.id,
@@ -107,6 +115,12 @@ function meGet({ api, access }: ProjectOperationsDeps) {
         })),
         // An empty organization id: someone who has none yet (`me.get` runs without one).
         activeOrganizationId: ctx.organizationId === "" ? null : ctx.organizationId,
+        // Saved values only: what the request detected is never shown as confirmed (KO-110).
+        preferences: {
+          locale: saved?.locale ?? null,
+          timeZone: saved?.timeZone ?? null,
+          formatRegion: saved?.formatRegion ?? null,
+        },
       };
     },
   });

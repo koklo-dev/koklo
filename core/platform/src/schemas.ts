@@ -78,6 +78,15 @@ export const Me = z.object({
     }),
   ),
   activeOrganizationId: z.string().nullable(),
+  /**
+   * What she confirmed at onboarding or in Settings (ADR 0007); null for each until she does: the "Langue et heure"
+   * step shows while the language or the time zone is null (KO-110).
+   */
+  preferences: z.object({
+    locale: z.string().nullable(),
+    timeZone: z.string().nullable(),
+    formatRegion: z.string().nullable(),
+  }),
 });
 export type Me = z.infer<typeof Me>;
 
