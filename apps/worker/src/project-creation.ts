@@ -52,14 +52,23 @@ async function initialFiles(
       projectName: project.name,
       organizationSlug: organization?.slug ?? project.organizationId,
       projectSlug: projectSlugOf(project.name),
+      // The spec is written in the project's content language (ADR 0007), whoever's interface language it was made in.
+      contentLocale: project.contentLocale.toLowerCase().startsWith("fr") ? "fr" : "en",
     }),
     ...ideaFiles({
       sentence: project.description,
-      author: author?.name ?? "Koklo",
+      // A person who signed up with an e-mail address may have no name: "Koklo" is the contributor then.
+      author: author?.name.trim() || "Koklo",
       at: (deps.now ?? (() => new Date()))(),
     }),
   ];
 }
+
+/** Another project holds the repository name (the unique index of the projects). */
+const isUniqueViolation = (error: unknown): boolean => {
+  const { code, cause } = error as { code?: string; cause?: { code?: string } };
+  return code === "23505" || cause?.code === "23505";
+};
 
 const codeOf = (error: unknown): CreationFailure =>
   error instanceof CreationFailureError ? error.code : "unexpected";
@@ -116,7 +125,24 @@ export async function createProjectRepository(
         await deps.host.check(target());
         return undefined;
       }
-      const made = await deps.host.create(target(), creation.repositoryCreated);
+      const made = await deps.host.create(target(), {
+        alreadyMade: creation.repositoryCreated,
+        // An earlier run started: it may have crashed right after the repository was made.
+        retried: creation.attempts > 0,
+        record: async (name) => {
+          try {
+            await deps.db
+              .update(projects)
+              .set({ repoName: name })
+              .where(eq(projects.id, projectId));
+          } catch (error) {
+            if (isUniqueViolation(error)) return false;
+            throw error;
+          }
+          row.project = { ...row.project, repoName: name };
+          return true;
+        },
+      });
       // The repository may carry another name than the one asked (GitHub already held it): the project follows it.
       await deps.db
         .update(projects)
