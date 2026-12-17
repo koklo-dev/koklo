@@ -8,6 +8,9 @@ import { oc } from "@orpc/contract";
 import { z } from "zod";
 import type { CoreOperationsContract } from "./core-operations.ts";
 import {
+  AiKeyCheck,
+  AiKeySaved,
+  AiModelName,
   Entity,
   EntityData,
   GithubInstallation,
@@ -22,8 +25,11 @@ export const SETTINGS_MODULE_ID = "settings";
 
 /** Read a project's spec items; write them (create, edit, delete). */
 export const FUNCTIONAL_PERMISSIONS = ["functional.read", "functional.write"] as const;
-/** Read the organization's settings (AI keys without their secret, the GitHub app); change them. */
-export const SETTINGS_PERMISSIONS = ["settings.read", "settings.write"] as const;
+/**
+ * Read the organization's settings (the GitHub app); change them. `settings.manage` is for its AI keys (KO-104): try,
+ * save, list (without their secret) and remove them.
+ */
+export const SETTINGS_PERMISSIONS = ["settings.read", "settings.write", "settings.manage"] as const;
 
 type TemporaryPermission =
   | (typeof FUNCTIONAL_PERMISSIONS)[number]
@@ -52,6 +58,14 @@ export const EntityWritten = z.object({
 export type EntityWritten = z.infer<typeof EntityWritten>;
 
 const entityKind = z.string().min(1);
+
+/** An AI key to try or save: the model and the address are optional (the compatible server needs both). */
+const AiKeyInput = z.object({
+  provider: LlmProvider,
+  apiKey: z.string().trim().min(8).max(500),
+  defaultModel: AiModelName.nullable().default(null),
+  baseUrl: z.url().max(2048).nullable().default(null),
+});
 
 export const temporaryOperationSpecs = {
   functionalListEntities: spec({
@@ -99,33 +113,37 @@ export const temporaryOperationSpecs = {
     }),
     output: EntityWritten,
   }),
-  settingsListLlmKeys: spec({
-    id: "settings.listLlmKeys",
+  settingsListAiKeys: spec({
+    id: "settings.listAiKeys",
     summary:
       "Lists the organization's AI provider keys: provider, last four characters, default model; never the key itself.",
-    permission: "settings.read",
+    permission: "settings.manage",
     effect: "read",
     input: z.object({}).default({}),
     output: z.array(LlmCredential),
   }),
-  settingsSaveLlmKey: spec({
-    id: "settings.saveLlmKey",
+  settingsVerifyAiKey: spec({
+    id: "settings.verifyAiKey",
     summary:
-      "Saves the organization's key for an AI provider, encrypted, replacing the previous one; an OpenAI-compatible provider needs its base URL.",
-    permission: "settings.write",
-    effect: "write",
-    input: z.object({
-      provider: LlmProvider,
-      apiKey: z.string().trim().min(8).max(500),
-      defaultModel: z.string().trim().min(1).max(200).nullable().default(null),
-      baseUrl: z.url().nullable().default(null),
-    }),
-    output: LlmCredential,
+      "Tries an AI provider key with a test sentence, without saving it; answers with the model that wrote it, or a plain sentence saying why the key does not work.",
+    permission: "settings.manage",
+    effect: "read",
+    input: AiKeyInput,
+    output: AiKeyCheck,
   }),
-  settingsRemoveLlmKey: spec({
-    id: "settings.removeLlmKey",
+  settingsSetAiKey: spec({
+    id: "settings.setAiKey",
+    summary:
+      "Tries the key, then saves it for the organization, encrypted, replacing the previous one of that provider; a key that does not work is not saved. An OpenAI-compatible provider needs its base URL and a model.",
+    permission: "settings.manage",
+    effect: "write",
+    input: AiKeyInput,
+    output: AiKeySaved,
+  }),
+  settingsRemoveAiKey: spec({
+    id: "settings.removeAiKey",
     summary: "Removes the organization's key for an AI provider.",
-    permission: "settings.write",
+    permission: "settings.manage",
     effect: "write",
     input: z.object({ provider: LlmProvider }),
     output: z.object({ ok: z.literal(true) }),
@@ -175,9 +193,10 @@ export const temporaryModulesContract = {
     deleteEntity: contractOf(temporaryOperationSpecs.functionalDeleteEntity),
   },
   settings: {
-    listLlmKeys: contractOf(temporaryOperationSpecs.settingsListLlmKeys),
-    saveLlmKey: contractOf(temporaryOperationSpecs.settingsSaveLlmKey),
-    removeLlmKey: contractOf(temporaryOperationSpecs.settingsRemoveLlmKey),
+    listAiKeys: contractOf(temporaryOperationSpecs.settingsListAiKeys),
+    verifyAiKey: contractOf(temporaryOperationSpecs.settingsVerifyAiKey),
+    setAiKey: contractOf(temporaryOperationSpecs.settingsSetAiKey),
+    removeAiKey: contractOf(temporaryOperationSpecs.settingsRemoveAiKey),
     getGithub: contractOf(temporaryOperationSpecs.settingsGetGithub),
     startGithubInstall: contractOf(temporaryOperationSpecs.settingsStartGithubInstall),
     listGithubRepos: contractOf(temporaryOperationSpecs.settingsListGithubRepos),

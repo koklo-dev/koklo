@@ -86,14 +86,13 @@ function LlmKeys({ canManage }: { canManage: boolean }) {
   const m = useMessages();
   const queryClient = useQueryClient();
   const { data: keys = [] } = useQuery({
-    ...orpc.settings.listLlmKeys.queryOptions(),
-    // `settings.read` belongs to the Owner and Admin (KO-019): nobody else asks.
+    ...orpc.settings.listAiKeys.queryOptions(),
+    // `settings.manage` belongs to the Owner and Admin (KO-104): nobody else asks.
     enabled: canManage,
   });
   const [editing, setEditing] = useState<LlmProvider>();
-  const refresh = () =>
-    queryClient.invalidateQueries({ queryKey: orpc.settings.listLlmKeys.key() });
-  const remove = useMutation(orpc.settings.removeLlmKey.mutationOptions({ onSuccess: refresh }));
+  const refresh = () => queryClient.invalidateQueries({ queryKey: orpc.settings.listAiKeys.key() });
+  const remove = useMutation(orpc.settings.removeAiKey.mutationOptions({ onSuccess: refresh }));
 
   return (
     <>
@@ -170,12 +169,22 @@ function KeyForm({
 }) {
   const m = useMessages();
   const errorText = useErrorText();
-  const save = useMutation(orpc.settings.saveLlmKey.mutationOptions({ onSuccess: onDone }));
+  /** A key that does not work is not saved: the sentence says why, and the form stays open. */
+  const [refusal, setRefusal] = useState<string>();
+  const save = useMutation(
+    orpc.settings.setAiKey.mutationOptions({
+      onSuccess: (answer) => {
+        if (answer.ok) onDone();
+        else setRefusal(answer.message);
+      },
+    }),
+  );
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const model = String(form.get("model") ?? "").trim();
     const baseUrl = String(form.get("baseUrl") ?? "").trim();
+    setRefusal(undefined);
     save.mutate({
       provider,
       apiKey: String(form.get("apiKey")),
@@ -213,6 +222,11 @@ function KeyForm({
           {m["web.common.cancel"]()}
         </button>
       </div>
+      {refusal && (
+        <p className="callout callout-error" role="alert">
+          {refusal}
+        </p>
+      )}
       {save.error && <p className="callout callout-error">{errorText(save.error)}</p>}
     </form>
   );

@@ -2,6 +2,7 @@ import type { Role } from "@koklo/contract";
 import type { Database } from "@koklo/db";
 import type { LlmProvider } from "@koklo/domain";
 import type { TokenCipher } from "@koklo/github";
+import type { AiKeyCheck, AiKeyCheckInput } from "@koklo/llm";
 import type { MailQueue } from "@koklo/mail";
 import type { CodecRegistry } from "@koklo/sync";
 import type { EventHub } from "./event-hub.ts";
@@ -39,6 +40,11 @@ export type ApiDeps = {
    * through the organization's keys and the provider router.
    */
   readonly llm?: LlmProvider;
+  /**
+   * How an AI key is tried before it is saved (KO-104): the provider's own API by default; tests give a fake
+   * provider, the development stack with `KOKLO_LLM=fake` the simulated one.
+   */
+  readonly aiKeyCheck?: (input: AiKeyCheckInput) => Promise<AiKeyCheck>;
   /**
    * Where GDPR requests go to be prepared (KO-027): pg-boss in the API, a list in tests. Absent, the privacy
    * operations refuse to take a request nobody would prepare.

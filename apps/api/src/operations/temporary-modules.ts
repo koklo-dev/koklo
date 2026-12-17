@@ -1,6 +1,8 @@
 import {
+  type AiKeyCheck,
   FUNCTIONAL_MODULE_ID,
   FUNCTIONAL_PERMISSIONS,
+  type LlmProvider,
   SETTINGS_MODULE_ID,
   SETTINGS_PERMISSIONS,
   temporaryOperationSpecs,
@@ -15,6 +17,7 @@ import {
   NotFound,
   type OperationContext,
 } from "@koklo/kit";
+import { checkAiKey } from "@koklo/llm";
 import {
   EntityExistsError,
   EntityNotFoundError,
@@ -185,24 +188,67 @@ function functionalOperations(deps: PortedOperationsDeps) {
   return [listEntities(deps), create, update, remove];
 }
 
-function llmKeyOperations({ api }: PortedOperationsDeps) {
-  const listLlmKeys = defineOperation({
-    ...temporaryOperationSpecs.settingsListLlmKeys,
+/**
+ * The organization's AI keys (KO-104). A key is tried with one bounded call to the provider (`checkAiKey`: one attempt,
+ * a deadline, no redirect, the answer capped), and the provider's own words never come out: the check gives a reason
+ * from a closed list and `ctx.t` turns it into a plain sentence in the reader's language. The key is held in memory
+ * for the length of the call, never logged, and never returned: the screens only get its last four characters.
+ */
+function aiKeyOperations({ api }: PortedOperationsDeps) {
+  const check = api.aiKeyCheck ?? checkAiKey;
+
+  /** Tries the key; a refusal is an answer, not an error, so the screen can show it where the person typed. */
+  const tryKey = async (
+    input: {
+      provider: LlmProvider;
+      apiKey: string;
+      defaultModel: string | null;
+      baseUrl: string | null;
+    },
+    ctx: OperationContext,
+  ): Promise<AiKeyCheck> => {
+    const result = await check({
+      provider: input.provider,
+      apiKey: input.apiKey,
+      model: input.defaultModel,
+      baseUrl: input.baseUrl,
+    });
+    if (result.ok) return result;
+    return {
+      ok: false,
+      reason: result.reason,
+      message: ctx.t(`kit.aiKey.${result.reason}`, {
+        provider: ctx.t(`kit.aiProvider.${input.provider}`),
+      }),
+    };
+  };
+
+  const listAiKeys = defineOperation({
+    ...temporaryOperationSpecs.settingsListAiKeys,
     run: ({ ctx }) => listCredentials(api.db, ctx.organizationId),
   });
 
-  const saveLlmKey = defineOperation({
-    ...temporaryOperationSpecs.settingsSaveLlmKey,
+  const verifyAiKey = defineOperation({
+    ...temporaryOperationSpecs.settingsVerifyAiKey,
+    run: ({ input, ctx }) => tryKey(input, ctx),
+  });
+
+  const setAiKey = defineOperation({
+    ...temporaryOperationSpecs.settingsSetAiKey,
     async run({ input, ctx }) {
       if (!api.cipher) throw new Invalid({ key: "kit.error.encryptionUnavailable" });
+      // A key that does not work is not saved: the previous one, if any, stays.
+      const checked = await tryKey(input, ctx);
+      if (!checked.ok) return checked;
       const person = await personOf(api, ctx);
       try {
-        return await setCredential(api.db, api.cipher, {
+        const credential = await setCredential(api.db, api.cipher, {
           ...input,
           organizationId: ctx.organizationId,
           userId: person.id,
           allowInsecureBaseUrl: api.gitMode === "local",
         });
+        return { ok: true as const, model: checked.model, sentence: checked.sentence, credential };
       } catch (error) {
         if (error instanceof InvalidCredentialError) {
           throw new Invalid({ key: error.key });
@@ -213,8 +259,8 @@ function llmKeyOperations({ api }: PortedOperationsDeps) {
     log: ({ input }) => kitMessage("kit.log.llmKeySaved", { provider: input.provider }),
   });
 
-  const removeLlmKey = defineOperation({
-    ...temporaryOperationSpecs.settingsRemoveLlmKey,
+  const removeAiKey = defineOperation({
+    ...temporaryOperationSpecs.settingsRemoveAiKey,
     async run({ input, ctx }) {
       await removeCredential(api.db, ctx.organizationId, input.provider);
       return { ok: true as const };
@@ -222,7 +268,7 @@ function llmKeyOperations({ api }: PortedOperationsDeps) {
     log: ({ input }) => kitMessage("kit.log.llmKeyRemoved", { provider: input.provider }),
   });
 
-  return [listLlmKeys, saveLlmKey, removeLlmKey];
+  return [listAiKeys, verifyAiKey, setAiKey, removeAiKey];
 }
 
 function githubOperations({ api, authSecret }: PortedOperationsDeps) {
@@ -307,7 +353,7 @@ export function temporaryModules(deps: PortedOperationsDeps): readonly AnyModule
       color: "#5b6472",
       spaces: ["product"],
       permissions: [...SETTINGS_PERMISSIONS],
-      operations: [...llmKeyOperations(deps), ...githubOperations(deps)],
+      operations: [...aiKeyOperations(deps), ...githubOperations(deps)],
     }),
   ];
 }

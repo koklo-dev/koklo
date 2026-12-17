@@ -1,5 +1,5 @@
 import type { PlatformContract, Role } from "@koklo/contract";
-import { type Database, githubInstallations, llmCredentials } from "@koklo/db";
+import { coreActivity, type Database, githubInstallations, llmCredentials } from "@koklo/db";
 import { llmCredentialAad } from "@koklo/llm";
 import { createORPCClient, ORPCError } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
@@ -206,24 +206,37 @@ describe("isolation by organization and roles", () => {
 });
 
 describe("AI keys", () => {
-  it("encrypted in the database, bound to the organization and the provider, never sent back", async () => {
+  async function ownerAndDev() {
     await seedMemberWithGrant({ id: "alice", name: "Alice" }, { id: "org-a", role: "owner" });
     await seedMemberWithGrant({ id: "dev", name: "Dev" }, { id: "org-a", role: "dev" });
     person("alice", "org-a", "owner");
     person("dev", "org-a", "dev");
     const h = harness(db, { as: byHeader });
-    const owner = clientOf(h, { "x-test-user": "alice" });
+    return {
+      h,
+      owner: clientOf(h, { "x-test-user": "alice" }),
+      dev: clientOf(h, { "x-test-user": "dev" }),
+    };
+  }
 
-    const saved = await owner.settings.saveLlmKey({
+  it("encrypted in the database, bound to the organization and the provider, never sent back", async () => {
+    const { owner, dev } = await ownerAndDev();
+
+    const saved = await owner.settings.setAiKey({
       provider: "anthropic",
       apiKey: "sk-ant-secret-1234",
       defaultModel: "claude-opus-5-5",
     });
-    expect(saved).toMatchObject({ provider: "anthropic", hint: "1234", invalidated: false });
-    expect(JSON.stringify(await owner.settings.listLlmKeys())).not.toContain("secret");
+    expect(saved).toMatchObject({
+      ok: true,
+      model: "claude-opus-5-5",
+      credential: { provider: "anthropic", hint: "1234", invalidated: false },
+    });
+    expect(JSON.stringify(saved)).not.toContain("secret");
+    expect(JSON.stringify(await owner.settings.listAiKeys())).not.toContain("secret");
 
     const [row] = await db.select().from(llmCredentials);
-    if (!row) throw new Error("ligne absente");
+    if (!row) throw new Error("row missing");
     expect(row.ciphertext.toString("utf8")).not.toContain("sk-ant");
     const secret = { ciphertext: row.ciphertext, nonce: row.nonce, keyVersion: row.keyVersion };
     expect(cipher.decrypt(secret, llmCredentialAad("org-a", "anthropic"))).toBe(
@@ -231,20 +244,164 @@ describe("AI keys", () => {
     );
     expect(() => cipher.decrypt(secret, llmCredentialAad("org-b", "anthropic"))).toThrow();
 
-    await owner.settings.saveLlmKey({ provider: "anthropic", apiKey: "sk-ant-autre-9999" });
-    expect((await owner.settings.listLlmKeys()).map((key) => key.hint)).toEqual(["9999"]);
+    await owner.settings.setAiKey({ provider: "anthropic", apiKey: "sk-ant-autre-9999" });
+    expect((await owner.settings.listAiKeys()).map((key) => key.hint)).toEqual(["9999"]);
 
-    const dev = clientOf(h, { "x-test-user": "dev" });
     expect(
-      await codeOf(dev.settings.saveLlmKey({ provider: "openai", apiKey: "sk-openai-0000" })),
+      await codeOf(dev.settings.setAiKey({ provider: "openai", apiKey: "sk-openai-0000" })),
     ).toBe("FORBIDDEN");
     expect(
       await codeOf(
-        owner.settings.saveLlmKey({ provider: "openai_compatible", apiKey: "sk-xxxx-0000" }),
+        owner.settings.setAiKey({ provider: "openai_compatible", apiKey: "sk-xxxx-0000" }),
       ),
-    ).toBe("INVALID");
-    await owner.settings.removeLlmKey({ provider: "anthropic" });
-    expect(await owner.settings.listLlmKeys()).toEqual([]);
+    ).toBe("OK");
+    await owner.settings.removeAiKey({ provider: "anthropic" });
+    expect(await owner.settings.listAiKeys()).toEqual([]);
+  });
+
+  it("an invalid key is refused with a plain sentence and is not saved", async () => {
+    const { h, owner } = await ownerAndDev();
+    await owner.settings.setAiKey({ provider: "anthropic", apiKey: "sk-ant-good-1111" });
+
+    const refused = await owner.settings.setAiKey({
+      provider: "anthropic",
+      apiKey: "sk-ant-refused-2222",
+    });
+    expect(refused).toEqual({
+      ok: false,
+      reason: "refused",
+      message: expect.stringContaining("Anthropic"),
+    });
+    if (refused.ok) throw new Error("expected a refusal");
+    // One plain sentence, not the provider's words or the key.
+    expect(refused.message).toBe(
+      "Anthropic refuses this key. Check that it is copied in full, or create a new one.",
+    );
+    expect(refused.message).not.toContain("2222");
+
+    // Nothing new was saved: the previous key is still the only one, and still decrypts to itself.
+    const rows = await db.select().from(llmCredentials);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.hint).toBe("1111");
+    expect(h.keyChecks.map((check) => check.apiKey)).toEqual([
+      "sk-ant-good-1111",
+      "sk-ant-refused-2222",
+    ]);
+  });
+
+  it("an invalid first key saves nothing at all", async () => {
+    const { owner } = await ownerAndDev();
+    const refused = await owner.settings.setAiKey({
+      provider: "openai",
+      apiKey: "sk-refused-0001",
+    });
+    expect(refused.ok).toBe(false);
+    expect(await db.select().from(llmCredentials)).toEqual([]);
+    expect(await owner.settings.listAiKeys()).toEqual([]);
+  });
+
+  it("says in plain words why each failure happened, and never the provider's words", async () => {
+    const { owner } = await ownerAndDev();
+    const sentence = async (apiKey: string) => {
+      const answer = await owner.settings.verifyAiKey({ provider: "mistral", apiKey });
+      if (answer.ok) throw new Error("expected a refusal");
+      return [answer.reason, answer.message];
+    };
+    expect(await sentence("sk-quota-00000")).toEqual([
+      "quota",
+      "Mistral recognizes this key, but the account has no credit left. Add credit with your provider, then try again.",
+    ]);
+    expect(await sentence("sk-slow-000000")).toEqual([
+      "timeout",
+      "Mistral did not answer in time. Try again in a moment.",
+    ]);
+  });
+
+  it("verify tries a key without saving it", async () => {
+    const { h, owner } = await ownerAndDev();
+    expect(
+      await owner.settings.verifyAiKey({ provider: "openai", apiKey: "sk-openai-7777" }),
+    ).toEqual({ ok: true, model: "gpt-5-mini", sentence: "I am ready to help." });
+    expect(h.keyChecks).toHaveLength(1);
+    expect(await db.select().from(llmCredentials)).toEqual([]);
+  });
+
+  it("a server of her own needs a model, and gets the address it was given", async () => {
+    const { h, owner } = await ownerAndDev();
+    const compatible = { provider: "openai_compatible", apiKey: "sk-local-0000" } as const;
+    expect(await owner.settings.verifyAiKey(compatible)).toMatchObject({
+      ok: false,
+      reason: "invalid",
+    });
+    expect(h.keyChecks).toHaveLength(0);
+    expect(
+      await owner.settings.setAiKey({
+        ...compatible,
+        defaultModel: "local-1",
+        baseUrl: "https://llm.example.test/v1",
+      }),
+    ).toMatchObject({ ok: true, model: "local-1", credential: { hint: "0000" } });
+    expect(h.keyChecks[0]).toMatchObject({
+      baseUrl: "https://llm.example.test/v1",
+      model: "local-1",
+    });
+  });
+
+  it("validates every input on the server", async () => {
+    const { owner } = await ownerAndDev();
+    const bad = [
+      { provider: "anthropic", apiKey: "short" },
+      { provider: "anthropic", apiKey: "x".repeat(501) },
+      { provider: "nobody", apiKey: "sk-ant-secret-1234" },
+      { provider: "anthropic", apiKey: "sk-ant-secret-1234", defaultModel: "../../etc/passwd" },
+      { provider: "anthropic", apiKey: "sk-ant-secret-1234", defaultModel: "a/b/c" },
+      { provider: "openai_compatible", apiKey: "sk-ant-secret-1234", baseUrl: "not a url" },
+    ];
+    for (const input of bad) {
+      // biome-ignore lint/suspicious/noExplicitAny: malformed input is the point
+      expect(await codeOf(owner.settings.setAiKey(input as any)), JSON.stringify(input)).toBe(
+        "BAD_REQUEST",
+      );
+    }
+    // A key with a control character passes the shape but is refused by the check, never thrown.
+    expect(
+      await owner.settings.verifyAiKey({ provider: "openai", apiKey: "sk-\n-bad-key-0" }),
+    ).toMatchObject({ ok: false, reason: "invalid" });
+    expect(await db.select().from(llmCredentials)).toEqual([]);
+  });
+
+  it("the key is nowhere in the activity log", async () => {
+    const { owner } = await ownerAndDev();
+    await owner.settings.setAiKey({ provider: "anthropic", apiKey: "sk-ant-LOGSENTINEL-4321" });
+    await owner.settings.setAiKey({ provider: "anthropic", apiKey: "sk-ant-refused-LOGSENTINEL" });
+    const log = await db.select().from(coreActivity);
+    expect(JSON.stringify(log)).not.toContain("LOGSENTINEL");
+    expect(log.some((entry) => entry.operationId === "settings.setAiKey")).toBe(true);
+  });
+
+  it("only the Owner and Admin try, save, list or remove keys", async () => {
+    const { dev } = await ownerAndDev();
+    for (const call of [
+      () => dev.settings.listAiKeys(),
+      () => dev.settings.verifyAiKey({ provider: "openai", apiKey: "sk-openai-0000" }),
+      () => dev.settings.setAiKey({ provider: "openai", apiKey: "sk-openai-0000" }),
+      () => dev.settings.removeAiKey({ provider: "openai" }),
+    ]) {
+      expect(await codeOf(call())).toBe("FORBIDDEN");
+    }
+  });
+
+  it("me.get tells whether the organization has a key, so Koklo can say it needs one", async () => {
+    const { owner, dev } = await ownerAndDev();
+    const hasKey = async (client: typeof owner) =>
+      (await client.me.get()).organizations.map((org) => org.hasAiKey);
+    // "Plus tard": no key was ever set, and both people are told so.
+    expect(await hasKey(owner)).toEqual([false]);
+    expect(await hasKey(dev)).toEqual([false]);
+    await owner.settings.setAiKey({ provider: "anthropic", apiKey: "sk-ant-good-1111" });
+    expect(await hasKey(dev)).toEqual([true]);
+    await owner.settings.removeAiKey({ provider: "anthropic" });
+    expect(await hasKey(dev)).toEqual([false]);
   });
 
   it("without an encryption key on the server: explicit refusal", async () => {
@@ -253,7 +410,7 @@ describe("AI keys", () => {
     const h = harness(db, { as: byHeader, withCipher: false });
     const owner = clientOf(h, { "x-test-user": "alice" });
     expect(
-      await codeOf(owner.settings.saveLlmKey({ provider: "openai", apiKey: "sk-openai-0000" })),
+      await codeOf(owner.settings.setAiKey({ provider: "openai", apiKey: "sk-openai-0000" })),
     ).toBe("ENCRYPTION_UNAVAILABLE");
   });
 });

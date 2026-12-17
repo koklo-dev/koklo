@@ -101,5 +101,18 @@
   "kit.role.developer": "Developer",
   "kit.role.designer": "Designer",
   "kit.role.client": "Client",
-  "kit.role.viewer": "Viewer"
+  "kit.role.viewer": "Viewer",
+  "kit.aiProvider.anthropic": "Anthropic",
+  "kit.aiProvider.openai": "OpenAI",
+  "kit.aiProvider.google": "Google Gemini",
+  "kit.aiProvider.mistral": "Mistral",
+  "kit.aiProvider.openrouter": "OpenRouter",
+  "kit.aiProvider.openai_compatible": "Your server",
+  "kit.aiKey.refused": "{provider} refuses this key. Check that it is copied in full, or create a new one.",
+  "kit.aiKey.quota": "{provider} recognizes this key, but the account has no credit left. Add credit with your provider, then try again.",
+  "kit.aiKey.rate_limited": "{provider} asks you to wait a moment. Try again in a minute.",
+  "kit.aiKey.model_not_found": "{provider} does not know this model with this key. Check its name, or leave the field empty.",
+  "kit.aiKey.timeout": "{provider} did not answer in time. Try again in a moment.",
+  "kit.aiKey.unreachable": "Koklo could not reach {provider}. Check the connection and the address, then try again.",
+  "kit.aiKey.invalid": "This key, model or address does not have the expected shape. Check them, then try again."
 }

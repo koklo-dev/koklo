@@ -16,6 +16,7 @@ const answers: Record<string, unknown> = {
         role: "owner",
         projectCount: 0,
         lastOpenedAt: null,
+        hasAiKey: true,
       },
     ],
     activeOrganizationId: "org-1",

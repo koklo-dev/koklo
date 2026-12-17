@@ -78,6 +78,8 @@ export const Me = z.object({
       projectCount: z.number().int(),
       /** When she last opened it (ISO 8601), null if never: the pick lists the most recent first. */
       lastOpenedAt: z.string().nullable(),
+      /** Whether the organization has an AI key that works: Koklo, when opened, says it needs one otherwise (KO-104). */
+      hasAiKey: z.boolean(),
     }),
   ),
   activeOrganizationId: z.string().nullable(),
@@ -117,6 +119,47 @@ export const LlmCredential = z.object({
   updatedAt: z.string(),
 });
 export type LlmCredential = z.infer<typeof LlmCredential>;
+
+/** Why a key was not accepted: a closed list, each with one plain sentence for the person (KO-104). */
+export const AI_KEY_REFUSALS = [
+  "refused",
+  "quota",
+  "rate_limited",
+  "model_not_found",
+  "timeout",
+  "unreachable",
+  "invalid",
+] as const;
+export const AiKeyRefusal = z.enum(AI_KEY_REFUSALS);
+export type AiKeyRefusal = z.infer<typeof AiKeyRefusal>;
+
+/** A model name as the providers write it: letters, digits and `. _ : -`, at most one `/` (never a path). */
+export const AiModelName = z
+  .string()
+  .trim()
+  .regex(/^(?!.*\.\.)[A-Za-z0-9._:-]{1,128}(?:\/[A-Za-z0-9._:-]{1,128})?$/);
+
+/**
+ * What trying a key tells: it wrote the test sentence with that model, or it did not and the person reads why in a
+ * plain sentence in her language (`message`; the provider's own words are never passed on).
+ */
+export const AiKeyCheck = z.discriminatedUnion("ok", [
+  z.object({ ok: z.literal(true), model: z.string(), sentence: z.string() }),
+  z.object({ ok: z.literal(false), reason: AiKeyRefusal, message: z.string() }),
+]);
+export type AiKeyCheck = z.infer<typeof AiKeyCheck>;
+
+/** What saving a key gives: the stored key (last four characters only) once it was checked, or why it was not saved. */
+export const AiKeySaved = z.discriminatedUnion("ok", [
+  z.object({
+    ok: z.literal(true),
+    model: z.string(),
+    sentence: z.string(),
+    credential: LlmCredential,
+  }),
+  z.object({ ok: z.literal(false), reason: AiKeyRefusal, message: z.string() }),
+]);
+export type AiKeySaved = z.infer<typeof AiKeySaved>;
 
 export const GithubInstallation = z.object({
   installationId: z.number().int(),

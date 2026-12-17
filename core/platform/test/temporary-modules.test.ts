@@ -20,12 +20,24 @@ describe("temporary modules (KO-019)", () => {
     );
   });
 
-  it("gives each operation a permission of its own module, read for reads and write for writes", () => {
+  it("gives each operation a permission of its own module: read for reads, write for writes, or manage (the AI keys, KO-104)", () => {
     const declared: readonly string[] = [...FUNCTIONAL_PERMISSIONS, ...SETTINGS_PERMISSIONS];
     for (const spec of Object.values(temporaryOperationSpecs)) {
       const module = operationRoute(spec.id).module;
       expect(declared, spec.id).toContain(spec.permission);
-      expect(spec.permission, spec.id).toBe(`${module}.${spec.effect}`);
+      expect([`${module}.${spec.effect}`, `${module}.manage`], spec.id).toContain(spec.permission);
     }
+  });
+
+  it("keeps the AI keys to settings.manage, and the GitHub app to read and write", () => {
+    const manage = Object.values(temporaryOperationSpecs)
+      .filter((spec) => spec.permission === "settings.manage")
+      .map((spec) => spec.id);
+    expect(manage).toEqual([
+      "settings.listAiKeys",
+      "settings.verifyAiKey",
+      "settings.setAiKey",
+      "settings.removeAiKey",
+    ]);
   });
 });

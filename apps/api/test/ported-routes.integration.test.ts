@@ -144,7 +144,7 @@ describe("the operations ported from the hand-written routes (KO-019)", () => {
     expect(await keyOf(clientOf(h, "jo").settings.startGithubInstall())).toBe(
       "kit.error.githubNotConfigured",
     );
-    expect(await keyOf(clientOf(h, "moussa").settings.listLlmKeys())).toBe(
+    expect(await keyOf(clientOf(h, "moussa").settings.listAiKeys())).toBe(
       "kit.error.permissionHeldBy",
     );
   });
