@@ -24,7 +24,11 @@ import { kokloAgentToolsOf } from "./koklo-agent/tools.ts";
 import { aiBudgetOf } from "./limits/ai-usage-meter.ts";
 import { limitedAuthHandler } from "./limits/auth-limits.ts";
 import { type Limits, readLimits } from "./limits/config.ts";
-import { aiBudgetRefusals, operationRateLimits } from "./limits/operation-limits.ts";
+import {
+  aiBudgetRefusals,
+  aiKeyCheckLimits,
+  operationRateLimits,
+} from "./limits/operation-limits.ts";
 import { pgRateLimitStore, type RateLimitStore } from "./limits/rate-limit-store.ts";
 import { mcpDoor } from "./mcp/server.ts";
 import { accessPolicyOf, loadModules } from "./modules.ts";
@@ -103,6 +107,7 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
     middlewares: [
       operationTracing(),
       operationRateLimits(rateLimits, limits),
+      aiKeyCheckLimits(rateLimits, limits),
       aiBudgetRefusals(),
       ...(options.middlewares ?? []),
     ],

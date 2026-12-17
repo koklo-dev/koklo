@@ -235,11 +235,16 @@ function aiKeyOperations({ api }: PortedOperationsDeps) {
 
   const setAiKey = defineOperation({
     ...temporaryOperationSpecs.settingsSetAiKey,
-    async run({ input, ctx }) {
+    // The provider call (up to 15 s) runs before the transaction opens, so no pooled connection waits on a network.
+    async prepare({ input, ctx }) {
       if (!api.cipher) throw new Invalid({ key: "kit.error.encryptionUnavailable" });
       // A key that does not work is not saved: the previous one, if any, stays.
-      const checked = await tryKey(input, ctx);
+      return tryKey(input, ctx);
+    },
+    async run({ input, ctx, prepared }) {
+      const checked = prepared as AiKeyCheck;
       if (!checked.ok) return checked;
+      if (!api.cipher) throw new Invalid({ key: "kit.error.encryptionUnavailable" });
       const person = await personOf(api, ctx);
       try {
         const credential = await setCredential(api.db, api.cipher, {
@@ -256,7 +261,9 @@ function aiKeyOperations({ api }: PortedOperationsDeps) {
         throw error;
       }
     },
-    log: ({ input }) => kitMessage("kit.log.llmKeySaved", { provider: input.provider }),
+    // A refused key changed nothing, so it says nothing: never "saved".
+    log: ({ input, output }) =>
+      output.ok ? kitMessage("kit.log.llmKeySaved", { provider: input.provider }) : null,
   });
 
   const removeAiKey = defineOperation({

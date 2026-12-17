@@ -52,11 +52,20 @@ export async function performOperation<Op extends AnyOperation>(
       emit: readOnlyEmit,
     });
   }
+  // Slow work (a provider call) happens here, before a pooled connection is held by the transaction.
+  const prepared = operation.prepare
+    ? await operation.prepare({
+        input,
+        ctx: { ...call.contextFor(runtime.db), emit: readOnlyEmit },
+      })
+    : undefined;
   return runtime.db.transaction(async (tx) => {
     const base = call.contextFor(tx);
     const scope = scopeOf(base, call.door);
     const emit = createEmit(tx, runtime.catalog, scope, moduleIdOf(operation.id));
-    const output = await runParsedOperation(operation, input, { ...base, emit });
+    const output = await runParsedOperation(operation, input, { ...base, emit }, prepared);
+    // A log that answers null says the call changed nothing worth a line (a refused key is not "saved").
+    if (operation.log?.({ input, output }) === null) return output;
     const message = activityMessageOf(operation, input, output);
     await tx.insert(coreActivity).values({
       ...scopeColumns(scope),

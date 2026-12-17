@@ -397,13 +397,19 @@ describe("the PostgreSQL rate limit store (KO-026)", () => {
       organization: { limit: 1200, windowSeconds: 60 },
       auth: { limit: 20, windowSeconds: 900 },
       authEmailAddress: { limit: 5, windowSeconds: 3600 },
+      aiKeyChecks: { limit: 10, windowSeconds: 60 },
+      aiKeyChecksConcurrent: 2,
       aiMonthlyBudgetMicroUsd: undefined,
     });
     const custom = readLimits({
       KOKLO_RATE_LIMIT_AGENT_TOKEN_PER_MINUTE: "10",
       KOKLO_RATE_LIMIT_AUTH_PER_15_MINUTES: "0",
       KOKLO_AI_MONTHLY_BUDGET_USD: "25.5",
+      KOKLO_RATE_LIMIT_AI_KEY_CHECKS_PER_MINUTE: "3",
+      KOKLO_AI_KEY_CHECKS_CONCURRENT: "1",
     });
+    expect(custom.aiKeyChecks.limit).toBe(3);
+    expect(custom.aiKeyChecksConcurrent).toBe(1);
     expect(custom.agentToken.limit).toBe(10);
     expect(custom.auth.limit).toBe(0);
     expect(custom.aiMonthlyBudgetMicroUsd).toBe(25_500_000);

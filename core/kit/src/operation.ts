@@ -14,6 +14,8 @@ export interface OperationRunArgs<Input, Context = OperationContext> {
   /** The input, already parsed by the operation's `input` schema. */
   readonly input: Input;
   readonly ctx: Context;
+  /** What the operation's `prepare` returned, when it has one (never set for an operation without). */
+  readonly prepared?: unknown;
 }
 
 /**
@@ -37,10 +39,17 @@ export interface OperationDefinition<
   // Method syntax on purpose: it keeps every concrete operation assignable to `AnyOperation`.
   run(args: OperationRunArgs<z.output<Input>>): Promise<z.input<Output>>;
   /**
-   * The activity log entry of a `write` or `irreversible` operation: a message key of the module and its parameters,
-   * rendered in each reader's language (KO-024). Names and titles typed by people stay parameters.
+   * Work that must not hold the write's transaction (a slow call to a provider): it runs BEFORE the transaction opens,
+   * with a read-only context, and its result reaches `run` as `prepared`. A write that waits on the network would
+   * keep a pooled database connection for as long as the network takes.
    */
-  log?(args: OperationLogArgs<z.output<Input>, z.output<Output>>): MessageRef;
+  prepare?(args: OperationRunArgs<z.output<Input>>): Promise<unknown>;
+  /**
+   * The activity log entry of a `write` or `irreversible` operation: a message key of the module and its parameters,
+   * rendered in each reader's language (KO-024). Names and titles typed by people stay parameters. Returns null when
+   * the call changed nothing and so says nothing (a refused key is not "saved").
+   */
+  log?(args: OperationLogArgs<z.output<Input>, z.output<Output>>): MessageRef | null;
 }
 
 export interface OperationLogArgs<Input, Output> {
@@ -92,8 +101,9 @@ export async function runParsedOperation<Op extends AnyOperation>(
   operation: Op,
   input: z.output<Op["input"]>,
   ctx: OperationContext,
+  prepared?: unknown,
 ): Promise<OperationOutput<Op>> {
-  const output = await operation.run({ input, ctx });
+  const output = await operation.run({ input, ctx, prepared });
   return (await operation.output.parseAsync(output)) as OperationOutput<Op>;
 }
 
@@ -119,6 +129,7 @@ export function activityMessageOf<Op extends AnyOperation>(
   input: z.output<Op["input"]>,
   output: OperationOutput<Op>,
 ): MessageRef {
-  if (operation.log) return operation.log({ input, output });
+  const own = operation.log?.({ input, output });
+  if (own) return own;
   return { key: "kit.message.missing", params: { module: operation.id.split(".")[0] ?? "" } };
 }
