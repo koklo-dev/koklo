@@ -14,6 +14,8 @@ export interface ShellApi {
   readonly panel: string | null;
   openPanel(id: string): void;
   closePanel(): void;
+  /** Where windows of the host (a dialog over the desktop) are mounted: inside the shell, so they follow its theme. */
+  readonly layer: HTMLElement | null;
 }
 
 export interface ShellInternals extends ShellApi {
@@ -22,8 +24,6 @@ export interface ShellInternals extends ShellApi {
   readonly catalog: DesktopCatalog;
   readonly direction: "ltr" | "rtl";
   readonly locale: string;
-  /** Where panels and menus are mounted: inside the shell, so they follow its theme. */
-  readonly layer: HTMLElement | null;
   /** The app of Settings (fixed at the end of the dock), opened by ⌘, and the quick actions. */
   readonly settingsApp: string | undefined;
   /** The step an app still waits for (it opens on its coming-up screen), `undefined` once it is available. */
