@@ -28,7 +28,12 @@ function at(daysAgo: number, hour: number, minute: number): string {
  * The bell of FinNotifications and the banner of FinToast, with the boards' notifications. The client's are the demo
  * data of `pnpm seed`.
  */
-function demoNotifications(m: WebMessages, t: Translate, client: boolean): ShellNotification[] {
+function demoNotifications(
+  m: WebMessages,
+  t: Translate,
+  client: boolean,
+  org: boolean,
+): ShellNotification[] {
   if (client) {
     return [
       {
@@ -52,6 +57,21 @@ function demoNotifications(m: WebMessages, t: Translate, client: boolean): Shell
     ];
   }
   return [
+    ...(org
+      ? [
+          {
+            // The worker saw GitHub refuse the token (FinOrgNotifications).
+            id: "g1",
+            app: "settings",
+            path: "/github",
+            icon: "key_off",
+            title: t("kit.notification.githubExpired"),
+            detail: t("kit.notification.detail.githubExpired"),
+            createdAt: at(0, 9, 2),
+            unread: true,
+          },
+        ]
+      : []),
     {
       id: "a1",
       app: "tickets",
@@ -79,7 +99,7 @@ function demoNotifications(m: WebMessages, t: Translate, client: boolean): Shell
       title: m["web.devShell.note.tests"](),
       detail: m["web.devShell.note.testsDetail"](),
       createdAt: at(0, 9, 15),
-      unread: true,
+      unread: !org,
     },
     {
       id: "a4",
@@ -164,7 +184,7 @@ const demoAppStatus = (m: WebMessages): Record<string, ShellAppStatus> => ({
  * Search, bell, banner and quick actions of /dev/shell (FinRecherche, FinNotifications, FinToast,
  * FinActionsRapides). `?who=marie` shows the client, `?dnd=1` starts under Do not disturb, `?toast=1` shows a banner.
  */
-export function useDemoLayers(m: WebMessages, t: Translate, initialTheme: Appearance) {
+export function useDemoLayers(m: WebMessages, t: Translate, initialTheme: Appearance, org = false) {
   const client = params().get("who") === "marie";
   const [quiet, setQuiet] = useState(params().get("dnd") === "1");
   const [theme, setTheme] = useState<Appearance>(initialTheme);
@@ -172,11 +192,11 @@ export function useDemoLayers(m: WebMessages, t: Translate, initialTheme: Appear
   const [toast, setToast] = useState(params().get("toast") === "1");
   const items = useMemo(
     () =>
-      demoNotifications(m, t, client).map((item) => ({
+      demoNotifications(m, t, client, org).map((item) => ({
         ...item,
         unread: item.unread && !read.has(item.id),
       })),
-    [m, t, client, read],
+    [m, t, client, org, read],
   );
   const notifications: ShellNotifications = {
     items,
@@ -217,7 +237,7 @@ export function useDemoLayers(m: WebMessages, t: Translate, initialTheme: Appear
           {
             id: "nord",
             name: "Studio Nord",
-            detail: m["web.devShell.account.nord"](),
+            detail: m["web.role.dev"](),
             color: "#0e7490",
             current: false,
           },

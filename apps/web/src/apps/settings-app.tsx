@@ -33,10 +33,13 @@ const SECTION_OF_PATH: Readonly<Record<string, Section>> = {
   "/appearance": "apparence",
   "/agents": "agents",
   "/account": "compte",
+  "/github": "github",
 };
 
 /** Organization settings, macOS style: a list of sections on the left, the detail on the right. */
 const GITHUB_NAME = "GitHub";
+/** The button that renews an expired token: the same GitHub flow, another label. */
+const RENEW: WebMessageKey = "web.settings.github.renew";
 
 export function SettingsApp({ me, path = "/" }: { me: Me; path?: string }) {
   const m = useMessages();
@@ -270,7 +273,15 @@ function Github({ canManage, result }: { canManage: boolean; result: string | un
                       ? m["web.settings.github.personalAccount"]()
                       : m["web.settings.github.organizationAccount"]()}
                   </div>
+                  {installation.tokenExpiredAt && (
+                    <div className="callout callout-error" role="alert">
+                      {m["web.settings.github.expired"]()}
+                    </div>
+                  )}
                 </div>
+                {installation.tokenExpiredAt && canManage && (
+                  <InstallGithubButton configured={data?.configured ?? false} label={RENEW} />
+                )}
               </li>
             ))}
             {data && data.installations.length === 0 && (
@@ -288,7 +299,13 @@ function Github({ canManage, result }: { canManage: boolean; result: string | un
   );
 }
 
-export function InstallGithubButton({ configured }: { configured: boolean }) {
+export function InstallGithubButton({
+  configured,
+  label = "web.settings.github.connect",
+}: {
+  configured: boolean;
+  label?: WebMessageKey;
+}) {
   const m = useMessages();
   const [error, setError] = useState<string>();
   if (!configured) {
@@ -308,7 +325,7 @@ export function InstallGithubButton({ configured }: { configured: boolean }) {
           }
         }}
       >
-        {m["web.settings.github.connect"]()}
+        {m[label]()}
       </button>
       {error && <p className="callout callout-error">{error}</p>}
     </>
