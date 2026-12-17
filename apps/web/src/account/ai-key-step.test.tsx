@@ -74,6 +74,28 @@ describe("the providers", () => {
     expect((screen.getByLabelText("Clé API OpenAI") as HTMLInputElement).value).toBe("");
   });
 
+  it("forgets the server's address and model when the provider changes, and sends them for a server only", async () => {
+    const { onSave } = step();
+    fireEvent.click(screen.getByRole("radio", { name: /Votre serveur/ }));
+    type(screen.getByLabelText("Adresse du serveur"), "https://llm.example.test/v1");
+    type(screen.getByLabelText("Modèle"), "local-1");
+    fireEvent.click(screen.getByRole("radio", { name: "OpenAI" }));
+    fireEvent.click(screen.getByRole("radio", { name: /Votre serveur/ }));
+    expect((screen.getByLabelText("Adresse du serveur") as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText("Modèle") as HTMLInputElement).value).toBe("");
+    fireEvent.click(screen.getByRole("radio", { name: "OpenAI" }));
+    type(screen.getByLabelText("Clé API OpenAI"), "sk-openai-0000-9999");
+    verify();
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+    // Nothing of the server leaks to OpenAI.
+    expect(onSave).toHaveBeenCalledWith({
+      provider: "openai",
+      apiKey: "sk-openai-0000-9999",
+      defaultModel: null,
+      baseUrl: null,
+    });
+  });
+
   it("asks a server of her own for its address and model, and sends them", async () => {
     const { onSave } = step();
     fireEvent.click(screen.getByRole("radio", { name: /Votre serveur/ }));
@@ -143,8 +165,11 @@ describe("a saved key (FinMiseEnRouteCleOK)", () => {
     type(key(), KEY);
     verify();
     await screen.findByText("Vérifiée");
-    expect(key().value).toBe("••••••••••••••••4f2a");
-    expect(key().readOnly).toBe(true);
+    // The last four characters are text, not a scrolling value, and a screen reader hears them.
+    expect(screen.getByTestId("ai-key-hint").textContent).toBe("4f2a");
+    expect(key().getAttribute("aria-describedby")).toContain(
+      screen.getByText("Se termine par 4f2a").id,
+    );
     // Nothing of the key stays on the page, in the markup or in a field.
     expect(container.innerHTML).not.toContain("SECRETKEY");
     expect(container.innerHTML).not.toContain("sk-ant");
@@ -165,9 +190,11 @@ describe("a saved key (FinMiseEnRouteCleOK)", () => {
     type(key(), KEY);
     verify();
     await screen.findByText("Vérifiée");
-    expect(screen.getByRole("status").textContent).toBe(
+    // The saved key's own box is an <output> (a status role, kept silent with aria-live off): the announcement is the other.
+    const announced = screen.getAllByRole("status").filter((node) => node.tagName === "SPAN");
+    expect(announced.map((node) => node.textContent)).toEqual([
       "Clé vérifiée. Anthropic répond avec le modèle claude-sonnet-5-5.",
-    );
+    ]);
   });
 
   it("the key goes to the API once, with the provider chosen", async () => {

@@ -161,7 +161,8 @@ test("a good key is checked and saved with the keyboard, then the ready screen o
     page.getByText("Koklo a pu écrire une phrase de test avec cette clé."),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Terminer" })).toBeFocused();
-  await expect(keyField(page)).toHaveValue("••••••••••••••••4f2a");
+  await expect(page.getByTestId("ai-key-hint")).toHaveText("4f2a");
+  await expect(keyField(page)).toHaveAccessibleDescription(/Se termine par 4f2a/);
   expect(await page.content()).not.toContain("GOODKEY");
   await expect(page.getByText("claude-sonnet-5-5", { exact: true })).toBeVisible();
   expect(await seriousViolations(page)).toEqual([]);
@@ -355,8 +356,28 @@ test("dark and on a phone, the step and the ready screen stay readable without s
 
   await keyField(page).fill(GOOD_KEY);
   await page.getByRole("button", { name: "Vérifier la clé" }).click();
+  await expect(page.getByRole("button", { name: "Terminer" })).toBeVisible();
+  // The last four characters are in view on a phone, inside the key's box (no scrolling value).
+  const hint = page.getByTestId("ai-key-hint");
+  await expect(hint).toHaveText("4f2a");
+  await expect(hint).toBeInViewport({ ratio: 1 });
+  expect(await overflow()).toBeLessThanOrEqual(0);
   await page.getByRole("button", { name: "Terminer" }).click();
   await expect(page.getByRole("heading", { name: "Atelier Lumière est prête" })).toBeVisible();
   expect(await seriousViolations(page)).toEqual([]);
   expect(await overflow()).toBeLessThanOrEqual(0);
+});
+
+test("a server of her own: the card grows the page and the footer follows it, never overlapping", async ({
+  page,
+}) => {
+  await awaCreatingHerOrganization(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openTheStep(page);
+  await page.locator("label", { hasText: "Votre serveur" }).click();
+  await expect(page.getByLabel("Adresse du serveur")).toBeVisible();
+  const card = await page.locator(".aistep-card").boundingBox();
+  const footer = await page.locator(".signin-foot").boundingBox();
+  if (!card || !footer) throw new Error("card or footer not found");
+  expect(footer.y).toBeGreaterThanOrEqual(card.y + card.height);
 });

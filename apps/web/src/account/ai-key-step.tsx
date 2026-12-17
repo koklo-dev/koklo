@@ -57,7 +57,23 @@ type Phase =
   | { readonly kind: "saved"; readonly saved: SavedAiKey };
 
 /** The key as the screen shows it once it is saved: dots, then the last four characters. */
-const MASK = "••••••••••••••••";
+const MASK = "••••••••••••";
+
+/** Phones: the box has no room for the model next to the badge, so the model goes to the help line. */
+const NARROW = "(max-width: 520px)";
+
+function useNarrow(): boolean {
+  const [narrow, setNarrow] = useState(() => window.matchMedia?.(NARROW).matches ?? false);
+  useEffect(() => {
+    const query = window.matchMedia?.(NARROW);
+    if (!query) return;
+    const update = () => setNarrow(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  return narrow;
+}
 
 export function AiKeyStep({ person, onSave, onLater, onFinish }: AiKeyStepProps) {
   const m = useMessages();
@@ -67,6 +83,7 @@ export function AiKeyStep({ person, onSave, onLater, onFinish }: AiKeyStepProps)
   const urlInput = useRef<HTMLInputElement>(null);
   const modelInput = useRef<HTMLInputElement>(null);
   const finishButton = useRef<HTMLButtonElement>(null);
+  const narrow = useNarrow();
 
   const [provider, setProvider] = useState<LlmProvider>("anthropic");
   const [apiKey, setApiKey] = useState("");
@@ -89,8 +106,10 @@ export function AiKeyStep({ person, onSave, onLater, onFinish }: AiKeyStepProps)
   const pick = (next: LlmProvider) => {
     if (next === provider || checking || saved) return;
     setProvider(next);
-    // Another provider, another key: what was typed or refused does not carry over.
+    // Another provider, another key: what was typed or refused does not carry over, nor the server's address or model.
     setApiKey("");
+    setBaseUrl("");
+    setModel("");
     setPhase({ kind: "idle" });
     setMissing(null);
   };
@@ -114,7 +133,8 @@ export function AiKeyStep({ person, onSave, onLater, onFinish }: AiKeyStepProps)
       const answer = await onSave({
         provider,
         apiKey: apiKey.trim(),
-        defaultModel: model.trim() || null,
+        // The model and the address belong to a server of her own only; the other providers use their own.
+        defaultModel: server ? model.trim() || null : null,
         baseUrl: server ? baseUrl.trim() : null,
       });
       if (answer.ok) {
@@ -149,7 +169,14 @@ export function AiKeyStep({ person, onSave, onLater, onFinish }: AiKeyStepProps)
 
   return (
     <SignInFrame person={personOf(person)}>
-      <section className="signin-card langstep-card aistep-card" aria-labelledby={`${ids}-title`}>
+      <section
+        className={
+          server
+            ? "signin-card langstep-card aistep-card aistep-card--server"
+            : "signin-card langstep-card aistep-card"
+        }
+        aria-labelledby={`${ids}-title`}
+      >
         <header className="langstep-head">
           <div className="langstep-bars" aria-hidden="true">
             {BARS.map((bar) => (
@@ -253,7 +280,7 @@ export function AiKeyStep({ person, onSave, onLater, onFinish }: AiKeyStepProps)
           ) : null}
 
           <div className="langstep-field aistep-key">
-            <label className="langstep-label" htmlFor={`${ids}-key`}>
+            <label className="langstep-label" id={`${ids}-key-label`} htmlFor={`${ids}-key`}>
               {server
                 ? m["web.aiStep.keyLabelServer"]()
                 : m["web.aiStep.keyLabel"]({ provider: name })}
@@ -267,28 +294,45 @@ export function AiKeyStep({ person, onSave, onLater, onFinish }: AiKeyStepProps)
                     : "aistep-keybox"
               }
             >
-              <input
-                ref={keyInput}
-                id={`${ids}-key`}
-                type={saved ? "text" : "password"}
-                value={saved ? `${MASK}${saved.hint}` : apiKey}
-                readOnly={saved !== null}
-                autoCapitalize="none"
-                autoComplete="off"
-                autoCorrect="off"
-                spellCheck={false}
-                aria-invalid={keyProblem ? "true" : "false"}
-                aria-describedby={keyHelpId}
-                onChange={(event: ChangeEvent<HTMLInputElement>) => {
-                  setApiKey(event.target.value);
-                  if (phase.kind === "refused" || phase.kind === "failed")
-                    setPhase({ kind: "idle" });
-                  if (missing === "key") setMissing(null);
-                }}
-              />
+              {saved ? (
+                // Text, not an input value: the last four characters stay in view whatever the width.
+                <output
+                  id={`${ids}-key`}
+                  className="aistep-keyvalue"
+                  aria-live="off"
+                  aria-describedby={`${keyHelpId} ${ids}-key-ends`}
+                >
+                  <span aria-hidden="true">{MASK}</span>
+                  <span className="aistep-hint" data-testid="ai-key-hint">
+                    {saved.hint}
+                  </span>
+                  <span id={`${ids}-key-ends`} className="ko-visually-hidden">
+                    {m["web.aiStep.keyEnds"]({ hint: saved.hint })}
+                  </span>
+                </output>
+              ) : (
+                <input
+                  ref={keyInput}
+                  id={`${ids}-key`}
+                  type="password"
+                  value={apiKey}
+                  autoCapitalize="none"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  aria-invalid={keyProblem ? "true" : "false"}
+                  aria-describedby={keyHelpId}
+                  onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                    setApiKey(event.target.value);
+                    if (phase.kind === "refused" || phase.kind === "failed")
+                      setPhase({ kind: "idle" });
+                    if (missing === "key") setMissing(null);
+                  }}
+                />
+              )}
               {saved ? (
                 <span className="aistep-verified">
-                  <span className="aistep-model">{saved.model}</span>
+                  {narrow ? null : <span className="aistep-model">{saved.model}</span>}
                   <Icon name="check_circle" size={18} className="aistep-verified-icon" />
                   {m["web.aiStep.verifiedBadge"]()}
                 </span>
@@ -298,7 +342,10 @@ export function AiKeyStep({ person, onSave, onLater, onFinish }: AiKeyStepProps)
               {keyMessage ? (
                 <span className="aistep-problem">{keyMessage}</span>
               ) : saved ? (
-                <span className="langstep-help">{m["web.aiStep.verifiedHelp"]()}</span>
+                <span className="langstep-help">
+                  {m["web.aiStep.verifiedHelp"]()}
+                  {narrow ? <span className="aistep-model-help"> {saved.model}</span> : null}
+                </span>
               ) : (
                 <span className="langstep-help">
                   {server

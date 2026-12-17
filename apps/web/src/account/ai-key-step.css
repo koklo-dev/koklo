@@ -113,6 +113,22 @@
 .langstep-card .aistep-keybox input:focus-visible {
   outline: none;
 }
+.aistep-keyvalue {
+  flex: 1;
+  min-inline-size: 0;
+  display: flex;
+  align-items: center;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  outline: none;
+}
+.aistep-hint {
+  margin-inline-start: 2px;
+}
+.aistep-model-help {
+  color: var(--ko-muted);
+}
 .aistep-verified {
   display: flex;
   align-items: center;
@@ -177,6 +193,16 @@
   text-align: end;
   font-size: 13px;
   color: var(--ko-muted);
+}
+
+/*
+ * A server of her own adds two fields: the card ends at about 883 px on a 900 px screen, where the absolute footer
+ * starts. The room under the card lets the frame grow, so the footer follows the card instead of lying over it.
+ */
+@media (min-width: 521px) {
+  .signin-page:has(.aistep-card--server) {
+    padding-block-end: 80px;
+  }
 }
 
 @media (max-width: 520px) {

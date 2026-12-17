@@ -439,7 +439,7 @@
   "web.aiStep.serverRequired": "Donnez l’adresse du serveur et le nom du modèle.",
   "web.aiStep.verifiedBadge": "Vérifiée",
   "web.aiStep.verifiedHelp": "Koklo a pu écrire une phrase de test avec cette clé.",
-  "web.aiStep.modelShown": "Modèle {model}",
+  "web.aiStep.keyEnds": "Se termine par {hint}",
   "web.aiStep.checkFailed": "La vérification n’a pas pu avoir lieu. Réessayez dans un instant.",
   "web.aiStep.lock": "Chiffrée, visible seulement par les propriétaires. Vos agents de code gardent leurs propres accès, sur vos machines.",
   "web.aiStep.verify": "Vérifier la clé",
