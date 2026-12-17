@@ -2288,8 +2288,8 @@
           "height": 52,
           "status": "drift",
           "tolerance": 0.002,
-          "ticket": "KO-104",
-          "reason": "The board has a Retour button that goes back to the organization step; the organization already exists when this step shows, and no operation edits it yet, so the screen has none. Follow-up: edit the organization from Settings, then offer Retour (no ticket yet)."
+          "ticket": "KO-1201",
+          "reason": "The board has a Retour button that goes back to the organization step; the organization already exists when this step shows, and no operation edits it yet, so the screen has none. Follow-up: KO-1201 (edit the organization in Settings, then offer Retour)."
         },
         {
           "name": "later note",
@@ -2406,8 +2406,8 @@
           "height": 52,
           "status": "drift",
           "tolerance": 0.002,
-          "ticket": "KO-104",
-          "reason": "The board has a Retour button that goes back to the organization step; the organization already exists when this step shows, and no operation edits it yet, so the screen has none. Follow-up: edit the organization from Settings, then offer Retour (no ticket yet)."
+          "ticket": "KO-1201",
+          "reason": "The board has a Retour button that goes back to the organization step; the organization already exists when this step shows, and no operation edits it yet, so the screen has none. Follow-up: KO-1201 (edit the organization in Settings, then offer Retour)."
         },
         {
           "name": "later note",
@@ -2524,8 +2524,8 @@
           "height": 52,
           "status": "drift",
           "tolerance": 0.002,
-          "ticket": "KO-104",
-          "reason": "The board has a Retour button that goes back to the organization step; the organization already exists when this step shows, and no operation edits it yet, so the screen has none. Follow-up: edit the organization from Settings, then offer Retour (no ticket yet)."
+          "ticket": "KO-1201",
+          "reason": "The board has a Retour button that goes back to the organization step; the organization already exists when this step shows, and no operation edits it yet, so the screen has none. Follow-up: KO-1201 (edit the organization in Settings, then offer Retour)."
         },
         {
           "name": "later note",
@@ -2661,8 +2661,8 @@
           "height": 52,
           "status": "drift",
           "tolerance": 0.002,
-          "ticket": "KO-104",
-          "reason": "The board has a Retour button that goes back to the organization step; the organization already exists when this step shows, and no operation edits it yet, so the screen has none. Follow-up: edit the organization from Settings, then offer Retour (no ticket yet)."
+          "ticket": "KO-1201",
+          "reason": "The board has a Retour button that goes back to the organization step; the organization already exists when this step shows, and no operation edits it yet, so the screen has none. Follow-up: KO-1201 (edit the organization in Settings, then offer Retour)."
         },
         {
           "name": "footer",
