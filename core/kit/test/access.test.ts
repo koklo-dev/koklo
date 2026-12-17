@@ -60,6 +60,7 @@ describe("roles of the shipped templates (ADR 0006)", () => {
 
   it("lets the Client read, comment and validate, and the Viewer only read", () => {
     expect(policy.rolePermissions(client)).toEqual([
+      "team.read",
       "space.read",
       "project.read",
       "tickets.read",
@@ -69,6 +70,7 @@ describe("roles of the shipped templates (ADR 0006)", () => {
       "versions.validate",
     ]);
     expect(policy.rolePermissions(viewer)).toEqual([
+      "team.read",
       "space.read",
       "project.read",
       "tickets.read",
