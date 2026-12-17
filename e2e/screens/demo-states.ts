@@ -84,6 +84,33 @@ const organizationStep = (state: string): DemoState => ({
   },
 });
 
+/**
+ * The AI key step and the ready screen (KO-104) open on `/dev/ai-key`, outside the desktop too. The boards show a key
+ * typed in (idle), refused, or checked: the browser types one (the key's dots are masked in the comparison) and presses
+ * the button, like a person does.
+ */
+const aiKeyStep = (state: "idle" | "refused" | "saved" | "ready"): DemoState => ({
+  path: `/dev/ai-key?state=${state === "ready" ? "ready" : "idle"}`,
+  ready: (page) => page.locator("section.signin-card").waitFor(),
+  steps: async (page) => {
+    if (state !== "ready") {
+      const key = page.getByLabel("Clé API Anthropic");
+      await key.fill(
+        state === "refused"
+          ? "sk-ant-refused-0000000000004f2a"
+          : "sk-ant-api03-demo0000000000004f2a",
+      );
+      if (state !== "idle") {
+        await page.getByRole("button", { name: "Vérifier la clé" }).click();
+        await (state === "refused"
+          ? page.getByText("Anthropic refuse cette clé.").waitFor()
+          : page.getByText("Koklo a pu écrire une phrase de test avec cette clé.").waitFor());
+      }
+    }
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  },
+});
+
 export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
   /** FinConnexion and its states: the address typed, the link sent, the email, expired, GitHub's three states. */
   signin: signIn("idle"),
@@ -105,6 +132,11 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
   /** FinMiseEnRouteOrganisation, FinMiseEnRouteAdresse. */
   "organization-step": organizationStep("free"),
   "organization-taken": organizationStep("taken"),
+  /** FinMiseEnRouteIA, FinMiseEnRouteCleRefusee, FinMiseEnRouteCleOK, FinMiseEnRoutePrete, FinMiseEnRouteSombre. */
+  "ai-key-step": aiKeyStep("idle"),
+  "ai-key-refused": aiKeyStep("refused"),
+  "ai-key-saved": aiKeyStep("saved"),
+  "ai-key-ready": aiKeyStep("ready"),
   /** The project desktop, page 1, team member, light. */
   desktop: { path: "/dev/shell" },
   "desktop-dark": { path: "/dev/shell?theme=dark" },

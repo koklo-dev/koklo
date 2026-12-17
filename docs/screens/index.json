@@ -2211,10 +2211,535 @@
       "variants": [
         "dark"
       ],
-      "status": "pending",
-      "reason": "The board is the AI key step in dark; that step is built by KO-104. The organization step's dark captures are the dark variants of FinMiseEnRouteOrganisation and FinMiseEnRouteAdresse.",
-      "ticket": "KO-104",
-      "tolerance": 0.002
+      "demoState": "ai-key-step",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.002,
+      "regions": [
+        {
+          "name": "theme switch and avatar",
+          "x": 1336,
+          "y": 16,
+          "width": 84,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "header",
+          "x": 460,
+          "y": 152,
+          "width": 520,
+          "height": 150,
+          "status": "compared"
+        },
+        {
+          "name": "providers",
+          "x": 478,
+          "y": 321,
+          "width": 484,
+          "height": 136,
+          "status": "compared"
+        },
+        {
+          "name": "key label",
+          "x": 478,
+          "y": 473,
+          "width": 200,
+          "height": 22,
+          "status": "compared"
+        },
+        {
+          "name": "key field frame",
+          "x": 478,
+          "y": 498,
+          "width": 484,
+          "height": 48,
+          "status": "compared"
+        },
+        {
+          "name": "key help",
+          "x": 478,
+          "y": 552,
+          "width": 484,
+          "height": 22,
+          "status": "compared"
+        },
+        {
+          "name": "encryption note",
+          "x": 478,
+          "y": 580,
+          "width": 484,
+          "height": 42,
+          "status": "compared"
+        },
+        {
+          "name": "later and check",
+          "x": 690,
+          "y": 642,
+          "width": 276,
+          "height": 52,
+          "status": "compared"
+        },
+        {
+          "name": "back button",
+          "x": 484,
+          "y": 642,
+          "width": 100,
+          "height": 52,
+          "status": "drift",
+          "tolerance": 0.002,
+          "ticket": "KO-104",
+          "reason": "The board has a Retour button that goes back to the organization step; the organization already exists when this step shows, and no operation edits it yet, so the screen has none. Follow-up: edit the organization from Settings, then offer Retour (no ticket yet)."
+        },
+        {
+          "name": "later note",
+          "x": 478,
+          "y": 700,
+          "width": 484,
+          "height": 24,
+          "status": "compared"
+        },
+        {
+          "name": "footer",
+          "x": 480,
+          "y": 850,
+          "width": 480,
+          "height": 40,
+          "status": "compared"
+        }
+      ],
+      "masks": [
+        {
+          "x": 490,
+          "y": 508,
+          "width": 420,
+          "height": 28,
+          "reason": "the board shows a key typed in with its first characters; the screen masks everything it is typed with, so the dots differ"
+        }
+      ]
+    },
+    "FinMiseEnRouteIA": {
+      "title": "Mise en route, clé d’IA",
+      "module": "apps/web",
+      "tickets": [
+        "KO-104"
+      ],
+      "source": "static",
+      "variants": [
+        "light",
+        "dark"
+      ],
+      "demoState": "ai-key-step",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.002,
+      "regions": [
+        {
+          "name": "theme switch and avatar",
+          "x": 1336,
+          "y": 16,
+          "width": 84,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "header",
+          "x": 460,
+          "y": 152,
+          "width": 520,
+          "height": 150,
+          "status": "compared"
+        },
+        {
+          "name": "providers",
+          "x": 478,
+          "y": 321,
+          "width": 484,
+          "height": 136,
+          "status": "compared"
+        },
+        {
+          "name": "key label",
+          "x": 478,
+          "y": 473,
+          "width": 200,
+          "height": 22,
+          "status": "compared"
+        },
+        {
+          "name": "key field frame",
+          "x": 478,
+          "y": 498,
+          "width": 484,
+          "height": 48,
+          "status": "compared"
+        },
+        {
+          "name": "key help",
+          "x": 478,
+          "y": 552,
+          "width": 484,
+          "height": 22,
+          "status": "compared"
+        },
+        {
+          "name": "encryption note",
+          "x": 478,
+          "y": 580,
+          "width": 484,
+          "height": 42,
+          "status": "compared"
+        },
+        {
+          "name": "later and check",
+          "x": 690,
+          "y": 642,
+          "width": 276,
+          "height": 52,
+          "status": "compared"
+        },
+        {
+          "name": "back button",
+          "x": 484,
+          "y": 642,
+          "width": 100,
+          "height": 52,
+          "status": "drift",
+          "tolerance": 0.002,
+          "ticket": "KO-104",
+          "reason": "The board has a Retour button that goes back to the organization step; the organization already exists when this step shows, and no operation edits it yet, so the screen has none. Follow-up: edit the organization from Settings, then offer Retour (no ticket yet)."
+        },
+        {
+          "name": "later note",
+          "x": 478,
+          "y": 700,
+          "width": 484,
+          "height": 24,
+          "status": "compared"
+        },
+        {
+          "name": "footer",
+          "x": 480,
+          "y": 850,
+          "width": 480,
+          "height": 40,
+          "status": "compared"
+        }
+      ],
+      "masks": [
+        {
+          "x": 490,
+          "y": 508,
+          "width": 420,
+          "height": 28,
+          "reason": "the board shows a key typed in with its first characters; the screen masks everything it is typed with, so the dots differ"
+        }
+      ]
+    },
+    "FinMiseEnRouteCleRefusee": {
+      "title": "Mise en route, clé refusée",
+      "module": "apps/web",
+      "tickets": [
+        "KO-104"
+      ],
+      "source": "static",
+      "variants": [
+        "light",
+        "dark"
+      ],
+      "demoState": "ai-key-refused",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.002,
+      "regions": [
+        {
+          "name": "theme switch and avatar",
+          "x": 1336,
+          "y": 16,
+          "width": 84,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "header",
+          "x": 460,
+          "y": 142,
+          "width": 520,
+          "height": 150,
+          "status": "compared"
+        },
+        {
+          "name": "providers",
+          "x": 478,
+          "y": 311,
+          "width": 484,
+          "height": 136,
+          "status": "compared"
+        },
+        {
+          "name": "key label",
+          "x": 478,
+          "y": 463,
+          "width": 200,
+          "height": 22,
+          "status": "compared"
+        },
+        {
+          "name": "key field frame",
+          "x": 478,
+          "y": 488,
+          "width": 484,
+          "height": 48,
+          "status": "compared"
+        },
+        {
+          "name": "key help",
+          "x": 478,
+          "y": 542,
+          "width": 484,
+          "height": 40,
+          "status": "compared"
+        },
+        {
+          "name": "encryption note",
+          "x": 478,
+          "y": 588,
+          "width": 484,
+          "height": 42,
+          "status": "compared"
+        },
+        {
+          "name": "later and check",
+          "x": 690,
+          "y": 650,
+          "width": 276,
+          "height": 52,
+          "status": "compared"
+        },
+        {
+          "name": "back button",
+          "x": 484,
+          "y": 650,
+          "width": 100,
+          "height": 52,
+          "status": "drift",
+          "tolerance": 0.002,
+          "ticket": "KO-104",
+          "reason": "The board has a Retour button that goes back to the organization step; the organization already exists when this step shows, and no operation edits it yet, so the screen has none. Follow-up: edit the organization from Settings, then offer Retour (no ticket yet)."
+        },
+        {
+          "name": "later note",
+          "x": 478,
+          "y": 708,
+          "width": 484,
+          "height": 24,
+          "status": "compared"
+        },
+        {
+          "name": "footer",
+          "x": 480,
+          "y": 850,
+          "width": 480,
+          "height": 40,
+          "status": "compared"
+        }
+      ],
+      "masks": [
+        {
+          "x": 490,
+          "y": 498,
+          "width": 420,
+          "height": 28,
+          "reason": "the board shows a key typed in with its first characters; the screen masks everything it is typed with, so the dots differ"
+        }
+      ]
+    },
+    "FinMiseEnRouteCleOK": {
+      "title": "Mise en route, clé vérifiée",
+      "module": "apps/web",
+      "tickets": [
+        "KO-104"
+      ],
+      "source": "static",
+      "variants": [
+        "light",
+        "dark"
+      ],
+      "demoState": "ai-key-saved",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.002,
+      "regions": [
+        {
+          "name": "theme switch and avatar",
+          "x": 1336,
+          "y": 16,
+          "width": 84,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "header",
+          "x": 460,
+          "y": 168,
+          "width": 520,
+          "height": 150,
+          "status": "compared"
+        },
+        {
+          "name": "providers",
+          "x": 478,
+          "y": 337,
+          "width": 484,
+          "height": 136,
+          "status": "compared"
+        },
+        {
+          "name": "key label",
+          "x": 478,
+          "y": 489,
+          "width": 200,
+          "height": 22,
+          "status": "compared"
+        },
+        {
+          "name": "key field, left",
+          "x": 478,
+          "y": 514,
+          "width": 268,
+          "height": 48,
+          "status": "compared"
+        },
+        {
+          "name": "key field, badge",
+          "x": 870,
+          "y": 514,
+          "width": 92,
+          "height": 48,
+          "status": "compared"
+        },
+        {
+          "name": "model beside the badge",
+          "x": 746,
+          "y": 524,
+          "width": 124,
+          "height": 28,
+          "status": "drift",
+          "tolerance": 0.002,
+          "ticket": "KO-104",
+          "reason": "The ticket asks to show the default model once the key is accepted; the board does not show it. The model is written in the field, before the badge. Follow-up: add it to the board."
+        },
+        {
+          "name": "key help",
+          "x": 478,
+          "y": 568,
+          "width": 484,
+          "height": 22,
+          "status": "compared"
+        },
+        {
+          "name": "encryption note",
+          "x": 478,
+          "y": 596,
+          "width": 484,
+          "height": 42,
+          "status": "compared"
+        },
+        {
+          "name": "actions",
+          "x": 820,
+          "y": 658,
+          "width": 146,
+          "height": 52,
+          "status": "compared"
+        },
+        {
+          "name": "back button",
+          "x": 484,
+          "y": 658,
+          "width": 100,
+          "height": 52,
+          "status": "drift",
+          "tolerance": 0.002,
+          "ticket": "KO-104",
+          "reason": "The board has a Retour button that goes back to the organization step; the organization already exists when this step shows, and no operation edits it yet, so the screen has none. Follow-up: edit the organization from Settings, then offer Retour (no ticket yet)."
+        },
+        {
+          "name": "footer",
+          "x": 480,
+          "y": 850,
+          "width": 480,
+          "height": 40,
+          "status": "compared"
+        }
+      ],
+      "masks": [
+        {
+          "x": 490,
+          "y": 524,
+          "width": 250,
+          "height": 28,
+          "reason": "the board types the first characters of the key; the screen shows only the last four, by design (a saved key is never shown again)"
+        }
+      ]
+    },
+    "FinMiseEnRoutePrete": {
+      "title": "Mise en route, organisation prête",
+      "module": "apps/web",
+      "tickets": [
+        "KO-104"
+      ],
+      "source": "static",
+      "variants": [
+        "light",
+        "dark"
+      ],
+      "demoState": "ai-key-ready",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.002,
+      "regions": [
+        {
+          "name": "theme switch and avatar",
+          "x": 1336,
+          "y": 16,
+          "width": 84,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "mark and title",
+          "x": 500,
+          "y": 270,
+          "width": 440,
+          "height": 170,
+          "status": "compared"
+        },
+        {
+          "name": "recap",
+          "x": 520,
+          "y": 470,
+          "width": 400,
+          "height": 140,
+          "status": "compared"
+        },
+        {
+          "name": "open button",
+          "x": 520,
+          "y": 610,
+          "width": 400,
+          "height": 60,
+          "status": "compared"
+        },
+        {
+          "name": "footer",
+          "x": 480,
+          "y": 850,
+          "width": 480,
+          "height": 40,
+          "status": "compared"
+        }
+      ]
     }
   }
 }

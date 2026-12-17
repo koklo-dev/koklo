@@ -101,6 +101,7 @@ async function awaAtTheStep(page: Page, options: { raceOnCreate?: boolean } = {}
         role: "owner",
         projectCount: 0,
         lastOpenedAt: null,
+        hasAiKey: false,
       },
     ];
     return route.fulfill({
@@ -167,9 +168,8 @@ test("the address follows the name, and a free one creates the organization with
   await page.keyboard.press("Enter");
 
   await expect.poll(() => created).toEqual([{ name: "Atelier Nord", slug: "atelier-nord" }]);
-  // The organization exists: the desktop opens and takes the focus.
-  await expect(page.getByRole("navigation", { name: "Dock" })).toBeVisible();
-  await expect(page.locator("main[tabindex='-1']")).toBeFocused();
+  // The organization exists: the onboarding goes on with the AI key (KO-104), its title takes the focus.
+  await expect(page.getByRole("heading", { name: "Une clé d’IA pour Koklo" })).toBeFocused();
 });
 
 test("an address already taken is flagged with a suggestion that one key press accepts", async ({

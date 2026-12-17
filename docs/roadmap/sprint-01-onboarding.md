@@ -115,7 +115,7 @@ offer.
 
 ### KO-104 · Connect an AI key during onboarding
 
-**Module** `settings` · **Size** M · **Status** To do · **Depends on** KO-103
+**Module** `settings` · **Size** M · **Status** In review · **Depends on** KO-103
 
 **Screens**: `FinMiseEnRouteIA`, `FinMiseEnRouteCleRefusee`, `FinMiseEnRouteCleOK`, `FinMiseEnRoutePrete`.
 
@@ -132,8 +132,9 @@ offer.
 - Given "Plus tard", then the person lands on the desktop, and Koklo, when opened, says it needs a key.
 - Given a saved key, then the screen only shows its last four characters.
 
-**Operations**: `settings.aiKeys.set`, `settings.aiKeys.verify`, `settings.aiKeys.list`, `settings.aiKeys.remove`
-(permission `settings.manage`), taken from `settings.llm.*`.
+**Operations**: `settings.setAiKey`, `settings.verifyAiKey`, `settings.listAiKeys`, `settings.removeAiKey`
+(permission `settings.manage`), taken from `settings.saveLlmKey`, `settings.listLlmKeys` and `settings.removeLlmKey`
+(operation ids are `module.camelCase`, so the dotted names of the first draft became these).
 
 ---
 
