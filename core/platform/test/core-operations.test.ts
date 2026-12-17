@@ -13,6 +13,7 @@ import {
   TEAM_READ_PERMISSION,
 } from "../src/core-operations.ts";
 import { operationRoute } from "../src/operations.ts";
+import { projectColorOf } from "../src/schemas.ts";
 
 describe("core operations (KO-011)", () => {
   it("keys the screen contract exactly like the operations' routes", () => {
@@ -33,6 +34,8 @@ describe("core operations (KO-011)", () => {
       organizationExport,
       activityList,
       projectsCreate,
+      projectsGet,
+      projectsUpdate,
       projectsCreationStatus,
       projectsRetryCreation,
       projectsSetContentLanguage,
@@ -76,6 +79,13 @@ describe("core operations (KO-011)", () => {
       projectsRetryCreation.permission,
       projectsSetContentLanguage.permission,
     ]).toEqual([PROJECT_MANAGE_PERMISSION, PROJECT_MANAGE_PERMISSION, PROJECT_MANAGE_PERMISSION]);
+    // KO-107: opening a project follows `project.read` (every role that sees it); changing its name and sentence is
+    // managing it, like its creation.
+    expect([projectsGet.permission, projectsGet.effect]).toEqual([PROJECT_READ_PERMISSION, "read"]);
+    expect([projectsUpdate.permission, projectsUpdate.effect]).toEqual([
+      PROJECT_MANAGE_PERMISSION,
+      "write",
+    ]);
     expect([projectsCreationStatus.effect, projectsPeople.effect]).toEqual(["read", "read"]);
     expect(projectsPeople.permission).toBe(TEAM_MEMBERS_PERMISSION);
     // KO-102: picking among her organizations is for every member, checked on the organization picked.
@@ -88,6 +98,37 @@ describe("core operations (KO-011)", () => {
       "read",
       "read",
     ]);
+  });
+
+  it("changes a project's name and sentence in one line, and nothing else (KO-107)", () => {
+    const input = coreOperationSpecs.projectsUpdate.input;
+    const projectId = "0f4d1f0e-6f0e-4f0e-8f0e-0f4d1f0e6f0e";
+    expect(
+      input.parse({ projectId, name: "  Portail \n de   réservation ", description: "" }),
+    ).toEqual({
+      projectId,
+      name: "Portail de réservation",
+      description: null,
+    });
+    // Absent keeps, null removes.
+    expect(input.parse({ projectId, description: null })).toEqual({ projectId, description: null });
+    expect(input.safeParse({ projectId }).success).toBe(false);
+    expect(input.safeParse({ projectId, name: "   " }).success).toBe(false);
+    expect(input.safeParse({ projectId, name: "x".repeat(101) }).success).toBe(false);
+    expect(input.safeParse({ projectId, description: "x".repeat(501) }).success).toBe(false);
+    expect(input.safeParse({ projectId, name: "no", repoName: "other" }).data).not.toHaveProperty(
+      "repoName",
+    );
+    expect(input.safeParse({ projectId: "nope", name: "a" }).success).toBe(false);
+  });
+
+  it("give every project the same colour, never one that changes with its name (KO-107)", () => {
+    const id = "0f4d1f0e-6f0e-4f0e-8f0e-0f4d1f0e6f0e";
+    expect(projectColorOf(id)).toBe(projectColorOf(id));
+    expect(projectColorOf(id)).toMatch(/^#[0-9a-f]{6}$/);
+    expect(new Set(["a", "b", "c", "d", "e", "f", "g"].map(projectColorOf)).size).toBeGreaterThan(
+      1,
+    );
   });
 
   it("take no argument for who is signed in and the project list", () => {

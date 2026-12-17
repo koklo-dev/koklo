@@ -77,6 +77,7 @@
   "kit.log.organizationDefaultsSet": "Langue et fuseau horaire par défaut de l'organisation : {locale}, {timeZone}",
   "kit.log.projectCreated": "Projet {name} créé",
   "kit.log.projectContentLanguageChanged": "Langue du projet changée : {language}",
+  "kit.log.projectUpdated": "Projet {name} mis à jour",
   "kit.log.projectCreationRetried": "Création du projet reprise",
   "kit.log.syncRetried": "Synchronisation relancée",
   "kit.log.conflictResolved": "Conflit résolu : {choice, select, ours {la valeur de Koklo est gardée} other {la valeur de GitHub est gardée}}",
