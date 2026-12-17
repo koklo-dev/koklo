@@ -30,7 +30,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { InMemorySpanExporter } from "@opentelemetry/sdk-trace";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type pg from "pg";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Actor } from "../src/deps.ts";
@@ -573,7 +573,7 @@ describe("the MCP door (KO-004)", () => {
   });
 
   it("lists a project's people for the agency and tells the client named at creation (KO-106)", async () => {
-    await world();
+    const { site } = await world();
     const awa = await agent((await tokenOf("awa")).token);
     const lea = await agent((await tokenOf("lea")).token);
     const created = (
@@ -595,6 +595,11 @@ describe("the MCP door (KO-004)", () => {
     expect(await screen("lea", "projects/people", { projectId: created.id })).toEqual(
       people.structuredContent,
     );
+    // A project shared with a Client space counts that space's members on the client side, as arrived.
+    const shared = await call(lea, "projects_people", { projectId: site.id });
+    expect(shared.structuredContent).toMatchObject({
+      clients: [{ name: "Marie", email: "marie@example.com", state: "joined" }],
+    });
   });
 
   it("opens a project for every role that sees it and changes its name and sentence for its managers only (KO-107)", async () => {
@@ -640,10 +645,33 @@ describe("the MCP door (KO-004)", () => {
         (await call(inSalon, tool, { projectId: site.id, name: "X" })).structuredContent,
       ).toMatchObject({ error: { key: "kit.error.outsideTokenSpace" } });
     }
-    // Another organization's project, or one that does not exist, is not found.
-    expect(
-      (await call(awa, "projects_get", { projectId: crypto.randomUUID() })).structuredContent,
-    ).toMatchObject({ error: { key: expect.any(String) } });
+    // A project of another organization, or one that does not exist, is not found, and nothing of it changes.
+    await seedMember(db, { id: "zoe", name: "Zoé" }, { id: "nord", role: "owner" });
+    const nordSpace = await defaultSpaceOf(db, "nord", productSpace, "zoe");
+    const [foreign] = await db
+      .insert(projects)
+      .values({
+        organizationId: "nord",
+        spaceId: nordSpace.id,
+        name: "portail-nord",
+        repoOwner: "nord",
+        repoName: "portail-nord",
+      })
+      .returning();
+    if (!foreign) throw new Error("project");
+    for (const projectId of [foreign.id, crypto.randomUUID()]) {
+      for (const [tool, extra] of [
+        ["projects_get", {}],
+        ["projects_update", { name: "Pris" }],
+      ] as const) {
+        expect(
+          (await call(awa, tool, { projectId, ...extra })).structuredContent,
+          `${tool} ${projectId}`,
+        ).toMatchObject({ error: { key: "kit.error.notFound" } });
+      }
+    }
+    const [untouched] = await db.select().from(projects).where(eq(projects.id, foreign.id));
+    expect(untouched?.name).toBe("portail-nord");
     expect((await call(awa, "projects_get", { projectId: "nope" })).isError).toBe(true);
 
     // The idea published moves the stage, for the agency only.
@@ -687,9 +715,16 @@ describe("the MCP door (KO-004)", () => {
       null,
       "site-salon",
     ]);
-    expect(
-      await db.select().from(coreActivity).where(eq(coreActivity.operationId, "projects.update")),
-    ).toHaveLength(2);
+    const lines = await db
+      .select()
+      .from(coreActivity)
+      .where(eq(coreActivity.operationId, "projects.update"))
+      .orderBy(asc(coreActivity.occurredAt));
+    // The rename keeps the name the project had; a sentence alone is "updated".
+    expect(lines.map((line) => [line.messageKey, line.messageParams])).toEqual([
+      ["kit.log.projectRenamed", { old: "site-salon", name: "Salon Lumière" }],
+      ["kit.log.projectUpdated", { name: "Salon Lumière" }],
+    ]);
 
     // A designer, a client and a space-limited token neither rename nor rewrite; nothing changes.
     for (const refused of [lea, marie]) {
