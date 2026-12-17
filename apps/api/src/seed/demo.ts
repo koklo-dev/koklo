@@ -4,6 +4,7 @@ import {
   coreRoleGrants,
   coreShares,
   type Executor,
+  githubInstallations,
   members,
   organizations,
   projectSync,
@@ -33,6 +34,34 @@ export const DEMO_ORGANIZATION = {
   // An agency in Lomé (ADR 0007), copied from Awa's confirmed values when she created it.
   defaultLocale: "fr-FR",
   defaultTimeZone: "Africa/Lome",
+  // The mark of the boards: the theme's ink, in light and dark.
+  logoColor: "#16141f",
+} as const;
+
+/**
+ * The second organization of Awa's sign-in pick (FinConnexionRetour): Studio Nord, where she was invited as a
+ * developer, with one project of its own.
+ */
+export const DEMO_STUDIO_NORD = {
+  id: "demo-studio-nord",
+  name: "Studio Nord",
+  slug: "studio-nord",
+  defaultLocale: "fr-FR",
+  defaultTimeZone: "Europe/Paris",
+  logoColor: "#0e7490",
+  space: "0d1e0000-0000-4000-8000-000000000003",
+  project: {
+    id: "0d1e0000-0000-4000-8000-000000000013",
+    name: "Refonte du site",
+    repoOwner: "studio-nord",
+    repoName: "refonte-site",
+  },
+} as const;
+
+/** The GitHub App installation of Atelier Lumière, whose token expired this morning (FinOrg, FinOrgNotifications). */
+export const DEMO_GITHUB_INSTALLATION = {
+  installationId: 4_242_001,
+  accountLogin: "atelier-lumiere",
 } as const;
 
 export const DEMO_CLIENT_COMPANY = "Salon Lumière";
@@ -103,6 +132,26 @@ export const DEMO_PROJECT = {
   repoName: "portail-reservation",
 } as const;
 
+/**
+ * The organization's three projects, as FinOrg shows them: the booking portal (shared with Salon Lumière), the loyalty
+ * application and the showcase site.
+ */
+export const DEMO_PROJECTS = [
+  DEMO_PROJECT,
+  {
+    id: "0d1e0000-0000-4000-8000-000000000011",
+    name: "Application fidélité",
+    repoOwner: "atelier-lumiere",
+    repoName: "application-fidelite",
+  },
+  {
+    id: "0d1e0000-0000-4000-8000-000000000012",
+    name: "Site vitrine",
+    repoOwner: "atelier-lumiere",
+    repoName: "site-vitrine",
+  },
+] as const;
+
 const person = ({ id, name, email }: DemoPersonSeed): DemoPerson => ({ id, name, email });
 
 const PEOPLE = Object.values(DEMO_PEOPLE_SEED);
@@ -140,6 +189,10 @@ async function seedOrganization(db: Executor, organizationId: string): Promise<v
       organizationId,
       userId: member.id,
       role: member.role,
+      // Awa opened it yesterday: the pick lists it first, "ouvert hier" (FinConnexionRetour).
+      ...(member.id === DEMO_PEOPLE_SEED.awa.id
+        ? { lastOpenedAt: new Date(Date.now() - 24 * 3_600_000) }
+        : {}),
     })),
   );
   // The same grants as an invitation accepted with that role (`grantLegacyRole`).
@@ -158,17 +211,19 @@ async function seedOrganization(db: Executor, organizationId: string): Promise<v
   );
 }
 
-/** The booking project, in the Product space, shared with the Client space. */
+/** The projects, in the Product space; only the booking project is shared with the Client space. */
 async function seedProject(db: Executor, organizationId: string): Promise<void> {
-  await db.insert(projects).values({
-    id: DEMO_PROJECT.id,
-    organizationId,
-    spaceId: DEMO_SPACES.product,
-    name: DEMO_PROJECT.name,
-    repoOwner: DEMO_PROJECT.repoOwner,
-    repoName: DEMO_PROJECT.repoName,
-  });
-  await db.insert(projectSync).values({ projectId: DEMO_PROJECT.id });
+  for (const project of DEMO_PROJECTS) {
+    await db.insert(projects).values({
+      id: project.id,
+      organizationId,
+      spaceId: DEMO_SPACES.product,
+      name: project.name,
+      repoOwner: project.repoOwner,
+      repoName: project.repoName,
+    });
+    await db.insert(projectSync).values({ projectId: project.id });
+  }
   await db.insert(coreShares).values({
     organizationId,
     resourceKind: "project",
@@ -178,12 +233,59 @@ async function seedProject(db: Executor, organizationId: string): Promise<void> 
     view: "client",
     createdBy: DEMO_PEOPLE_SEED.awa.id,
   });
+  await db.insert(githubInstallations).values({
+    organizationId,
+    installationId: DEMO_GITHUB_INSTALLATION.installationId,
+    accountLogin: DEMO_GITHUB_INSTALLATION.accountLogin,
+    accountType: "Organization",
+    installedBy: DEMO_PEOPLE_SEED.awa.id,
+    // This morning, as the notification says (the bell's third notification).
+    tokenExpiredAt: new Date(Date.now() - 140 * 60_000),
+  });
+}
+
+/** Studio Nord: Awa is a developer there, with one project (the second row of the organization pick). */
+async function seedStudioNord(db: Executor): Promise<void> {
+  const nord = DEMO_STUDIO_NORD;
+  await db.insert(organizations).values({
+    id: nord.id,
+    name: nord.name,
+    slug: nord.slug,
+    defaultLocale: nord.defaultLocale,
+    defaultTimeZone: nord.defaultTimeZone,
+    logoColor: nord.logoColor,
+  });
+  await createSpace(db, { id: nord.space, organizationId: nord.id, template: productSpace });
+  const awa = DEMO_PEOPLE_SEED.awa;
+  await db.insert(members).values({
+    id: "demo-member-awa-nord",
+    organizationId: nord.id,
+    userId: awa.id,
+    role: "dev",
+  });
+  await db.insert(coreRoleGrants).values({
+    organizationId: nord.id,
+    userId: awa.id,
+    scope: "space",
+    scopeId: nord.space,
+    role: LEGACY_ROLES.dev.role,
+  });
+  await db.insert(projects).values({
+    id: nord.project.id,
+    organizationId: nord.id,
+    spaceId: nord.space,
+    name: nord.project.name,
+    repoOwner: nord.project.repoOwner,
+    repoName: nord.project.repoName,
+  });
+  await db.insert(projectSync).values({ projectId: nord.project.id });
 }
 
 type DemoNotification = {
   readonly n: number;
   readonly to: DemoPersonKey;
   readonly app: string;
+  readonly path?: string;
   readonly minutesAgo: number;
   readonly read: boolean;
   readonly message: MessageRef;
@@ -219,6 +321,8 @@ const DEMO_NOTIFICATIONS: readonly DemoNotification[] = [
     n: 3,
     to: "awa",
     app: "settings",
+    // Settings › GitHub, where the app is installed again.
+    path: "/github",
     minutesAgo: 140,
     read: false,
     message: message("kit.notification.githubExpired"),
@@ -270,6 +374,7 @@ async function seedNotifications(db: Executor, organizationId: string): Promise<
         userId: DEMO_PEOPLE_SEED[item.to].id,
         projectId: DEMO_PROJECT.id,
         app: item.app,
+        path: item.path ?? null,
         messageKey: item.message.key,
         messageParams: item.message.params ?? {},
         detailKey: item.detail?.key ?? null,
@@ -286,6 +391,7 @@ export async function seedWorld(db: Executor): Promise<SeedWorld> {
   const organizationId = DEMO_ORGANIZATION.id;
   await seedOrganization(db, organizationId);
   await seedProject(db, organizationId);
+  await seedStudioNord(db);
   await seedNotifications(db, organizationId);
   return {
     organizationId,

@@ -1,5 +1,14 @@
 import type { PlatformContract, Role } from "@koklo/contract";
-import { coreActivity, type Database, githubInstallations, llmCredentials } from "@koklo/db";
+import {
+  coreActivity,
+  coreAiUsage,
+  type Database,
+  githubInstallations,
+  llmCredentials,
+  projects,
+} from "@koklo/db";
+import { markGithubTokenExpired } from "@koklo/events";
+import { productSpace } from "@koklo/kit";
 import { llmCredentialAad } from "@koklo/llm";
 import { createORPCClient, ORPCError } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
@@ -8,7 +17,7 @@ import type pg from "pg";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Actor } from "../src/deps.ts";
 import type { GithubAccess } from "../src/github-app.ts";
-import { grantLegacyRole } from "../src/spaces.ts";
+import { defaultSpaceOf, grantLegacyRole } from "../src/spaces.ts";
 import {
   cipher,
   createOrganizationAs,
@@ -527,7 +536,12 @@ describe("GitHub App", () => {
     expect(await db.select().from(githubInstallations)).toHaveLength(1);
 
     expect((await alice.settings.getGithub()).installations).toEqual([
-      { installationId: 42, accountLogin: "acme", accountType: "Organization" },
+      {
+        installationId: 42,
+        accountLogin: "acme",
+        accountType: "Organization",
+        tokenExpiredAt: null,
+      },
     ]);
     expect(await codeOf(mallory.settings.listGithubRepos({ installationId: 42 }))).toBe(
       "NOT_FOUND",
@@ -550,5 +564,163 @@ describe("GitHub App", () => {
     });
     expect(project.repoName).toBe("spec");
     expect(h.synced).toContain(project.id);
+  });
+});
+
+describe("the organization's desktop (KO-105)", () => {
+  /** Awa owns Atelier Lumière with Moussa (dev), Léa (designer) and Marie (client); two projects. */
+  async function atelier() {
+    await seedMemberWithGrant({ id: "awa", name: "Awa Diallo" }, { id: "org-a", role: "owner" });
+    await seedMemberWithGrant(
+      { id: "marie", name: "Marie Lefèvre" },
+      { id: "org-a", role: "client" },
+    );
+    await seedMemberWithGrant({ id: "moussa", name: "Moussa Keita" }, { id: "org-a", role: "dev" });
+    await seedMemberWithGrant({ id: "lea", name: "Léa Martin" }, { id: "org-a", role: "designer" });
+    for (const [id, role] of [
+      ["awa", "owner"],
+      ["marie", "client"],
+      ["moussa", "dev"],
+      ["lea", "designer"],
+    ] as const)
+      person(id, "org-a", role);
+    const h = harness(db, { as: byHeader });
+    return {
+      h,
+      awa: clientOf(h, { "x-test-user": "awa" }),
+      lea: clientOf(h, { "x-test-user": "lea" }),
+      marie: clientOf(h, { "x-test-user": "marie" }),
+    };
+  }
+
+  it("team.summary counts the agency's people, the Owner first, and keeps the client side apart", async () => {
+    const { awa, lea, marie } = await atelier();
+    const summary = await awa.team.summary();
+    expect(summary.count).toBe(3);
+    expect(summary.people.map((who) => [who.name, who.role])).toEqual([
+      ["Awa Diallo", "owner"],
+      ["Moussa Keita", "dev"],
+      ["Léa Martin", "designer"],
+    ]);
+    expect(summary.clients).toEqual([{ id: "marie", name: "Marie Lefèvre", role: "client" }]);
+    expect(summary.clientCount).toBe(1);
+    // Every person of the agency may see it, a designer too; the client is not shown the agency's team.
+    expect((await lea.team.summary()).count).toBe(3);
+    expect(await codeOf(marie.team.summary())).toBe("FORBIDDEN");
+  });
+
+  it("agent.monthlyUsage tells the month's usage and the key's provider, to the Owner and Admin only", async () => {
+    const { awa, lea } = await atelier();
+    expect(await awa.agent.monthlyUsage()).toMatchObject({
+      tokens: 0,
+      calls: 0,
+      keyProvider: null,
+      capMicroUsd: null,
+      plannedTokens: null,
+      leadingProject: null,
+    });
+    await awa.settings.setAiKey({ provider: "anthropic", apiKey: "sk-ant-good-1111" });
+    const month = new Date().toISOString().slice(0, 7);
+    await db.insert(coreAiUsage).values({
+      organizationId: "org-a",
+      month,
+      calls: 12,
+      inputTokens: 900_000,
+      outputTokens: 300_000,
+      costMicroUsd: 4_200_000,
+    });
+    // Another month is not this one's.
+    await db.insert(coreAiUsage).values({
+      organizationId: "org-a",
+      month: "2020-01",
+      calls: 1,
+      inputTokens: 5,
+      outputTokens: 5,
+      costMicroUsd: 1,
+    });
+    expect(await awa.agent.monthlyUsage()).toMatchObject({
+      month,
+      tokens: 1_200_000,
+      inputTokens: 900_000,
+      outputTokens: 300_000,
+      calls: 12,
+      costMicroUsd: 4_200_000,
+      keyProvider: "anthropic",
+    });
+    expect(await codeOf(lea.agent.monthlyUsage())).toBe("FORBIDDEN");
+  });
+
+  it("an expired GitHub token puts a notification in the bell of the Owner and Admin, until it is renewed", async () => {
+    const { h, awa, lea } = await atelier();
+    await db.insert(githubInstallations).values({
+      organizationId: "org-a",
+      installationId: 42,
+      accountLogin: "acme",
+      accountType: "Organization",
+    });
+    expect((await awa.notifications.list({ limit: 20 })).items).toHaveLength(0);
+    expect(await markGithubTokenExpired(db, { organizationId: "org-a", installationId: 42 })).toBe(
+      true,
+    );
+    const bell = await awa.notifications.list({ limit: 20 });
+    expect(bell.unread).toBe(1);
+    expect(bell.items[0]).toMatchObject({
+      app: "settings",
+      path: "/github",
+      read: false,
+      message: { key: "kit.notification.githubExpired" },
+    });
+    // Settings says which installation to renew; a designer is not told.
+    expect((await awa.settings.getGithub()).installations[0]?.tokenExpiredAt).toEqual(
+      expect.any(String),
+    );
+    expect((await lea.notifications.list({ limit: 20 })).items).toHaveLength(0);
+    // Installing the app again, back from GitHub, clears it.
+    const github: GithubAccess = {
+      installUrl: (state) => `https://github.com/apps/koklo/installations/new?state=${state}`,
+      verifyInstallation: async (_code, installationId) => ({
+        installationId,
+        accountLogin: "acme",
+        accountType: "Organization",
+      }),
+      listRepos: async () => [],
+    };
+    const renewing = harness(db, { as: byHeader, gitMode: "github", github });
+    const { url } = await clientOf(renewing, {
+      "x-test-user": "awa",
+    }).settings.startGithubInstall();
+    const state = new URL(url).searchParams.get("state") ?? "";
+    const back = await renewing.app.fetch(
+      new Request(`${PUBLIC_URL}/api/github/callback?state=${state}&installation_id=42&code=c`, {
+        headers: { "x-test-user": "awa" },
+      }),
+    );
+    expect(new URL(back.headers.get("location") ?? "").searchParams.get("github")).toBe("ok");
+    expect(
+      (await clientOf(h, { "x-test-user": "awa" }).settings.getGithub()).installations[0]
+        ?.tokenExpiredAt,
+    ).toBeNull();
+    // A later expiry tells again.
+    expect(await markGithubTokenExpired(db, { organizationId: "org-a", installationId: 42 })).toBe(
+      true,
+    );
+  });
+
+  it("projects.list gives the Owner and the designer the Product space's projects, and the client none", async () => {
+    const { awa, lea, marie } = await atelier();
+    const space = await defaultSpaceOf(db, "org-a", productSpace);
+    await db.insert(projects).values(
+      ["Portail de réservation", "Site vitrine"].map((name, index) => ({
+        organizationId: "org-a",
+        spaceId: space.id,
+        name,
+        repoOwner: "atelier",
+        repoName: `repo-${index}`,
+      })),
+    );
+    const names = ["Portail de réservation", "Site vitrine"];
+    expect((await awa.projects.list()).map((project) => project.name)).toEqual(names);
+    expect((await lea.projects.list()).map((project) => project.name)).toEqual(names);
+    expect(await marie.projects.list()).toEqual([]);
   });
 });

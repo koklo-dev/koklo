@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { coreOperationSpecs } from "@koklo/contract";
+import { coreOperationSpecs, ROLES, type Role } from "@koklo/contract";
 import { coreRoleGrants, type Executor, members, organizations, sessions, users } from "@koklo/db";
 import {
   type Actor,
@@ -15,7 +15,7 @@ import {
   SLUG_MAX,
   slugFromName,
 } from "@koklo/kit";
-import { and, eq, gt, sql } from "drizzle-orm";
+import { and, asc, eq, gt, sql } from "drizzle-orm";
 import { kitMessage } from "../messages.ts";
 import { createSpace } from "../spaces.ts";
 import { executorOf, sessionIdOf } from "./context.ts";
@@ -194,5 +194,58 @@ const createOrganization = defineOperation({
   log: ({ output }) => kitMessage("kit.log.organizationCreated", { name: output.name }),
 });
 
-/** The operations about creating one's organization (KO-103). */
-export const organizationOperations: readonly AnyOperation[] = [checkSlug, createOrganization];
+/** The roles of the client side: the agency's customers and, in a company, its business people (ADR 0006). */
+const CLIENT_SIDE: ReadonlySet<string> = new Set(["client", "business"]);
+
+/** The faces on the desktop: enough to see the team, few enough to stay on one line. */
+const FACES = 6;
+
+const isRole = (value: string): value is Role => (ROLES as readonly string[]).includes(value);
+
+/**
+ * Who is in the organization (KO-105, the Team widget): the agency's people and the client side apart, the Owner
+ * first, then by arrival. Names and roles only; the screen draws the faces from the names.
+ */
+const teamSummary = defineOperation({
+  ...coreOperationSpecs.teamSummary,
+  async run({ ctx }) {
+    const db = executorOf(ctx);
+    const [caller] = await db
+      .select({ role: members.role })
+      .from(members)
+      .where(
+        and(
+          eq(members.organizationId, ctx.organizationId),
+          eq(members.userId, personIdOf(ctx.actor)),
+        ),
+      );
+    // The agency's people see each other; a client is not shown the agency's team.
+    if (!caller || CLIENT_SIDE.has(caller.role)) throw new Forbidden({ key: "kit.error.teamOnly" });
+    const rows = await db
+      .select({ id: users.id, name: users.name, role: members.role, joined: members.createdAt })
+      .from(members)
+      .innerJoin(users, eq(users.id, members.userId))
+      .where(eq(members.organizationId, ctx.organizationId))
+      .orderBy(asc(members.createdAt), asc(users.name));
+    const people = rows.flatMap((row) =>
+      isRole(row.role) ? [{ id: row.id, name: row.name, role: row.role }] : [],
+    );
+    const agency = people.filter((person) => !CLIENT_SIDE.has(person.role));
+    const clients = people.filter((person) => CLIENT_SIDE.has(person.role));
+    const owners = agency.filter((person) => person.role === "owner");
+    const others = agency.filter((person) => person.role !== "owner");
+    return {
+      count: agency.length,
+      people: [...owners, ...others].slice(0, FACES),
+      clients: clients.slice(0, FACES),
+      clientCount: clients.length,
+    };
+  },
+});
+
+/** The operations about the organization itself: creating it (KO-103) and seeing its people (KO-105). */
+export const organizationOperations: readonly AnyOperation[] = [
+  checkSlug,
+  createOrganization,
+  teamSummary,
+];

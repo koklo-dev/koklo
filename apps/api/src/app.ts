@@ -39,6 +39,7 @@ import { createOperationRegistry } from "./operations/registry.ts";
 import { operationsRouter, screenSessionOf } from "./operations/rpc.ts";
 import { temporaryModules } from "./operations/temporary-modules.ts";
 import { operationTracing } from "./operations/tracing.ts";
+import { usageOperations } from "./operations/usage.ts";
 import { preferencesResolverOf } from "./preferences.ts";
 import { downloadableArchive } from "./privacy/jobs.ts";
 import { privacyOperations } from "./privacy/operations.ts";
@@ -89,15 +90,16 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
   // The temporary modules (KO-019): their permissions go through `can` like any module's.
   const ported = temporaryModules({ api: deps, authSecret: options.authSecret });
   const access = createAccess(deps.db, accessPolicyOf([...modules.modules, ...ported]));
+  const limits = options.limits ?? readLimits();
   const registry = createOperationRegistry(modules, [
     ...agentOperations,
     ...coreOperations({ db: deps.db, modules: modules.modules }),
     ...projectOperations({ api: deps, access }),
+    ...usageOperations({ capMicroUsd: limits.aiMonthlyBudgetMicroUsd }),
     ...privacyOperations({ access, queue: deps.privacyQueue }),
     ...ported.flatMap((module) => module.operations),
   ]);
   const translator = createTranslator([kitMessages, ...(options.messages ?? [])]);
-  const limits = options.limits ?? readLimits();
   const rateLimits = options.rateLimits ?? pgRateLimitStore(deps.db);
   const invoker = createOperationInvoker({
     db: deps.db,
@@ -199,6 +201,8 @@ export function createApp(deps: ApiDeps, options: AppOptions): Hono {
           accountLogin: verified.accountLogin,
           accountType: verified.accountType,
           suspendedAt: null,
+          // Installing the app again renews the access the worker found refused (KO-105).
+          tokenExpiredAt: null,
         },
       });
     return back("ok");
