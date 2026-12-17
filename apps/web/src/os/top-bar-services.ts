@@ -15,7 +15,7 @@ import { useMessages, useTranslate, type WebMessageKey } from "../lib/i18n.tsx";
 /** Notifications loaded at a time; "Plus ancien" loads the next batch (ux-rules.md: batches of 20). */
 export const NOTIFICATIONS_BATCH = 20;
 
-const ROLE_LABELS: Readonly<Record<Role, WebMessageKey>> = {
+export const ROLE_LABELS: Readonly<Record<Role, WebMessageKey>> = {
   owner: "web.role.owner",
   admin: "web.role.admin",
   dev: "web.role.dev",

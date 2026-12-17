@@ -70,7 +70,7 @@ offer.
 
 ### KO-102 · Welcome on first sign-in and pick an organization on return
 
-**Module** `core/platform`, `apps/web` · **Size** S · **Status** To do · **Depends on** KO-101
+**Module** `core/platform`, `apps/web` · **Size** S · **Status** In review · **Depends on** KO-101
 
 **Screens**: `FinConnexionBienvenue`, `FinConnexionRetour`.
 

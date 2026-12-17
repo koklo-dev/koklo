@@ -73,6 +73,11 @@ const devRoutes =
           path: "/dev/sign-in",
           component: lazyRouteComponent(() => import("./dev/sign-in-page.tsx"), "SignInPage"),
         }),
+        createRoute({
+          getParentRoute: () => rootRoute,
+          path: "/dev/welcome",
+          component: lazyRouteComponent(() => import("./dev/welcome-page.tsx"), "WelcomePage"),
+        }),
       ]
     : [];
 

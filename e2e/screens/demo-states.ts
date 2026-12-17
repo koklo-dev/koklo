@@ -61,6 +61,12 @@ const signIn = (state: string, extra = ""): DemoState => ({
   },
 });
 
+/** The welcome and the organization pick (KO-102) open on `/dev/welcome`, outside the desktop too. */
+const welcome = (state: string): DemoState => ({
+  path: `/dev/welcome?state=${state}`,
+  ready: (page) => page.locator("section.signin-card").waitFor(),
+});
+
 export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
   /** FinConnexion and its states: the address typed, the link sent, the email, expired, GitHub's three states. */
   signin: signIn("idle"),
@@ -71,6 +77,9 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
   "signin-cancelled": signIn("cancelled"),
   "signin-error": signIn("error"),
   "signin-dark": signIn("idle", "&blank=1"),
+  /** FinConnexionBienvenue and FinConnexionRetour, light and dark. */
+  welcome: welcome("first"),
+  "welcome-back": welcome("back"),
   /** The project desktop, page 1, team member, light. */
   desktop: { path: "/dev/shell" },
   "desktop-dark": { path: "/dev/shell?theme=dark" },
