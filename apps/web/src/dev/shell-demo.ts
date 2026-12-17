@@ -8,6 +8,7 @@ import {
   z,
 } from "@koklo/kit";
 import type { WebMessageKey } from "../lib/i18n.tsx";
+import { noEventsYet, organizationApps, organizationModule } from "../os/org/org-modules.ts";
 
 /**
  * Demo modules for /dev/shell: the journey apps and the second page of the boards FinBureau*, declared like real
@@ -23,7 +24,7 @@ function demoModule(
   title: WebMessageKey,
   icon: string,
   color: string,
-  desktop: { page: "journey" | "more"; order: number },
+  desktop: { page: "journey" | "more" | "organization" | "hidden"; order: number },
   {
     sidebar = [],
     folder,
@@ -177,3 +178,34 @@ export const demoModules: readonly AnyModule[] = [
   demoModule("journal", "web.devShell.app.journal", "history", "#8d6748", more(3)),
   demoModule("settings", "web.devShell.app.settings", "tune", "#5b6472", more(9)),
 ];
+
+const PROJECT_APPS: Record<string, readonly [WebMessageKey, string, string]> = {
+  tickets: ["web.devShell.app.tickets", "confirmation_number", "#e8590c"],
+  review: ["web.devShell.app.review", "rate_review", "#2563eb"],
+  versions: ["web.devShell.app.versions", "sell", "#d9363e"],
+};
+
+const demoProjectApp = (id: string) => {
+  const [title, icon, color] = PROJECT_APPS[id] ?? PROJECT_APPS.tickets!;
+  return demoModule(id, title, icon, color, { page: "hidden", order: 0 });
+};
+
+/**
+ * The organization's desktop (`?view=org`, boards FinOrg*): its widgets and dock as the real desktop declares them, with
+ * a demo Settings app. `first` is the first day, before any project (FinOrgPremierJour).
+ */
+export function demoOrganizationModules(first: boolean): readonly AnyModule[] {
+  return [
+    organizationModule(first ? "first" : "busy"),
+    ...organizationApps,
+    demoModule("settings", "web.devShell.app.settings", "tune", "#5b6472", {
+      page: "organization",
+      order: 90,
+    }),
+    // The projects' apps give their tiles to the notifications that come from them; none opens from here.
+    ...Object.keys(PROJECT_APPS).map(demoProjectApp),
+  ];
+}
+
+/** Nothing of the organization's apps has happened yet: they open on their coming-up screens. */
+export const demoOrganizationHappened = noEventsYet;

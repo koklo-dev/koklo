@@ -1,4 +1,4 @@
-import { type AnyModule, defineApp, defineModule } from "@koklo/kit";
+import { type AnyModule, type DesktopPage, defineApp, defineModule } from "@koklo/kit";
 
 /**
  * The web app's own screens, declared as modules so the desktop shows them like any other app. They move into real
@@ -12,7 +12,7 @@ function screenModule(options: {
   color: string;
   permission: string;
   load: () => Promise<unknown>;
-  desktop: { page: "journey" | "more"; order?: number };
+  desktop: { page: DesktopPage; order?: number };
 }): AnyModule {
   const { id, name, title, icon, color, permission, load, desktop } = options;
   return defineModule({
@@ -58,28 +58,43 @@ export const syncModule = screenModule({
   desktop: { page: "more", order: 10 },
 });
 
-export const newProjectModule = screenModule({
-  id: "projects",
-  name: "Projects",
-  title: "web.apps.newProject.title",
-  icon: "add",
-  color: "#2563eb",
-  permission: "projects.create",
-  load: () => import("./windows/new-project-window.tsx"),
-  desktop: { page: "more", order: 80 },
-});
+const newProjectOn = (desktop: { page: DesktopPage; order?: number }) =>
+  screenModule({
+    id: "projects",
+    name: "Projects",
+    title: "web.apps.newProject.title",
+    icon: "add",
+    color: "#2563eb",
+    permission: "projects.create",
+    load: () => import("./windows/new-project-window.tsx"),
+    desktop,
+  });
 
-export const settingsModule = screenModule({
-  id: "settings",
-  name: "Settings",
-  title: "web.apps.settings.title",
-  icon: "tune",
-  color: "#5b6472",
-  permission: "settings.read",
-  load: () => import("./windows/settings-window.tsx"),
-  desktop: { page: "more", order: 90 },
-});
+const settingsOn = (desktop: { page: DesktopPage; order?: number }) =>
+  screenModule({
+    id: "settings",
+    name: "Settings",
+    title: "web.apps.settings.title",
+    icon: "tune",
+    color: "#5b6472",
+    permission: "settings.read",
+    load: () => import("./windows/settings-window.tsx"),
+    desktop,
+  });
+
+export const newProjectModule = newProjectOn({ page: "more", order: 80 });
+export const settingsModule = settingsOn({ page: "more", order: 90 });
+/**
+ * The same two apps on the organization's desktop (KO-105): Settings ends the dock; New project has no tile, the
+ * "Nouveau projet" tile and "Créer" open it.
+ */
+export const organizationSettingsModule = settingsOn({ page: "organization", order: 90 });
+export const organizationNewProjectModule = newProjectOn({ page: "hidden" });
 
 /** Apps that need an open project; without one, only Settings and New project make sense. */
 export const projectModules: readonly AnyModule[] = [featuresModule, syncModule];
 export const accountModules: readonly AnyModule[] = [newProjectModule, settingsModule];
+export const organizationAccountModules: readonly AnyModule[] = [
+  organizationNewProjectModule,
+  organizationSettingsModule,
+];
