@@ -17,3 +17,6 @@ export function repositoryNameOf(projectName: string): string {
     .replaceAll(/-+$/g, "");
   return slug.length >= 2 ? slug : "projet";
 }
+
+/** The branch a repository Koklo creates follows: the same as the API's and the worker's. */
+export const NEW_REPOSITORY_BRANCH = "main";

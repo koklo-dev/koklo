@@ -217,6 +217,7 @@
 }
 .np-step[data-state="waiting"] .np-step__label {
   color: var(--ko-muted);
+  font-weight: 500;
 }
 .np-step__detail {
   font-size: 13px;
