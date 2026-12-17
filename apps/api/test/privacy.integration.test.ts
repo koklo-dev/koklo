@@ -24,15 +24,24 @@ import {
   tablePrivacy,
   text,
 } from "@koklo/kit";
+import { createMailQueue, MAIL_QUEUE } from "@koklo/mail";
 import { eq, sql } from "drizzle-orm";
 import type pg from "pg";
+import { PgBoss } from "pg-boss";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { Actor } from "../src/deps.ts";
 import { loadModules } from "../src/modules.ts";
 import { FORMER_MEMBER_AUTHOR } from "../src/privacy/erase.ts";
 import { prepareRequest } from "../src/privacy/jobs.ts";
 import { defaultSpaceOf, grantLegacyRole } from "../src/spaces.ts";
-import { freshDatabase, type Harness, harness, PUBLIC_URL, seedMember } from "./helpers.ts";
+import {
+  freshDatabase,
+  type Harness,
+  harness,
+  PUBLIC_URL,
+  seedMember,
+  TEST_URL,
+} from "./helpers.ts";
 
 /**
  * GDPR export and erasure (KO-027), on the real app: Marie (Owner, fr) and Léa (Developer, en) at Studio Lune. The
@@ -359,6 +368,47 @@ describe("account.erase (KO-027)", () => {
     expect(await db.select({ id: coreActivity.id }).from(coreActivity)).toHaveLength(4);
     const params = await db.select({ params: coreActivity.messageParams }).from(coreActivity);
     expect(JSON.stringify(params)).not.toMatch(/Léa\b|LÉA/);
+  });
+
+  it("deletes Léa's emails still waiting in the queue, and only those", async () => {
+    await db.execute(sql`drop schema if exists pgboss cascade`);
+    const boss = new PgBoss(TEST_URL);
+    boss.on("error", () => undefined);
+    await boss.start();
+    try {
+      await createMailQueue(boss);
+      const { h } = await world();
+      const notice = {
+        template: "clientCode",
+        organization: "Lune",
+        code: "1",
+        expiresInMinutes: 5,
+      };
+      const send = (data: object) => boss.send(MAIL_QUEUE, data);
+      await send({ to: { email: "Lea@Example.com" }, content: notice });
+      await send({ to: { userId: "lea" }, content: notice });
+      await send({
+        to: { email: "marie@example.com" },
+        content: { ...notice, template: "invitation", inviter: "Léa", url: "x", expiresAt: "x" },
+      });
+      await send({ to: { email: "marie@example.com" }, content: notice });
+      // Not Léa's, and another queue.
+      await boss.createQueue("other");
+      await boss.send("other", { to: { email: LEA_EMAIL } });
+      await call(h, "lea", "account/erase", { confirmation: LEA_EMAIL });
+      await runJobs(h);
+
+      const left = await db.execute<{ name: string; data: { to: { email?: string } } }>(
+        sql`select name, data from pgboss.job order by name, created_on`,
+      );
+      expect(left.rows.map((row) => [row.name, row.data.to.email])).toEqual([
+        [MAIL_QUEUE, "marie@example.com"],
+        ["other", LEA_EMAIL],
+      ]);
+    } finally {
+      await boss.stop({ graceful: false });
+      await db.execute(sql`drop schema if exists pgboss cascade`);
+    }
   });
 
   it("lets the Owner erase a member who belongs nowhere else, never a member of other organizations", async () => {

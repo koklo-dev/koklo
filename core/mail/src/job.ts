@@ -1,4 +1,4 @@
-import type { Executor } from "@koklo/db";
+import { type Executor, invitations } from "@koklo/db";
 import {
   type KitLogger,
   type KitMail,
@@ -7,6 +7,7 @@ import {
   type RequestPreferences,
   z,
 } from "@koklo/kit";
+import { eq } from "drizzle-orm";
 import type { PgBoss, QueueOptions } from "pg-boss";
 import { organizationBrand, recipientOf, recipientPreferences } from "./recipient.ts";
 import { renderMail } from "./render.tsx";
@@ -24,7 +25,7 @@ export const MAIL_QUEUE_OPTIONS = {
   retryDelay: 30,
   retryBackoff: true,
   retryDelayMax: 3600,
-  expireInSeconds: 60,
+  expireInSeconds: 120,
   deleteAfterSeconds: 3600,
 } as const;
 
@@ -46,6 +47,8 @@ const content = z.discriminatedUnion("template", [
     organization: z.string(),
     url: z.string(),
     expiresAt: z.string(),
+    /** Checked again when the job runs: a cancelled, accepted or erased invitation is not announced. */
+    invitationId: z.string().optional(),
   }),
   z.object({
     template: z.literal("clientCode"),
@@ -57,7 +60,16 @@ const content = z.discriminatedUnion("template", [
     template: z.literal("notice"),
     subject: messageRef,
     body: messageRef,
-    action: z.object({ label: messageRef, url: z.string() }).optional(),
+    action: z
+      .object({
+        label: messageRef,
+        // A button leads to a page: never `javascript:` or `data:`, whatever a module passes.
+        url: z
+          .string()
+          .url()
+          .refine((url) => /^https?:\/\//i.test(url), "The button's address must be http or https"),
+      })
+      .optional(),
   }),
 ]);
 
@@ -125,11 +137,14 @@ export function pgBossMailQueue(boss: Pick<PgBoss, "send">): MailQueue {
 
 /** Creates the queue with its retry policy; the API and the worker both call it, whichever starts first wins. */
 export async function createMailQueue(
-  boss: Pick<PgBoss, "createQueue">,
+  boss: Pick<PgBoss, "createQueue" | "updateQueue">,
   /** Tests shorten the delays. */
   overrides: Partial<QueueOptions> = {},
 ): Promise<void> {
-  await boss.createQueue(MAIL_QUEUE, { ...MAIL_QUEUE_OPTIONS, ...overrides });
+  const options = { ...MAIL_QUEUE_OPTIONS, ...overrides };
+  await boss.createQueue(MAIL_QUEUE, options);
+  // `createQueue` leaves an existing queue as it is: this applies a changed policy on the next start.
+  await boss.updateQueue(MAIL_QUEUE, options);
 }
 
 export interface MailDeps {
@@ -155,6 +170,16 @@ export async function deliverMail(deps: MailDeps, data: MailJobData): Promise<"s
     });
     return "dropped";
   }
+  if (job.content.template === "invitation" && job.content.invitationId) {
+    const [invitation] = await db
+      .select({ status: invitations.status })
+      .from(invitations)
+      .where(eq(invitations.id, job.content.invitationId));
+    if (invitation?.status !== "pending") {
+      log.info("Email dropped: the invitation is no longer pending", { template: "invitation" });
+      return "dropped";
+    }
+  }
   const recipient = await recipientOf(db, job.to);
   if (!recipient) {
     log.info("Email dropped: the recipient no longer exists", { template: job.content.template });
@@ -175,6 +200,21 @@ export async function deliverMail(deps: MailDeps, data: MailJobData): Promise<"s
   return "sent";
 }
 
+/** What may be logged of a failure: never its message, which can hold an address or a fragment of the email. */
+function safeErrorFields(error: unknown): Record<string, string | number> {
+  if (typeof error !== "object" || error === null) return { errorName: typeof error };
+  const { name, code, responseCode } = error as {
+    name?: unknown;
+    code?: unknown;
+    responseCode?: unknown;
+  };
+  return {
+    errorName: typeof name === "string" ? name : "Error",
+    ...(typeof code === "string" || typeof code === "number" ? { errorCode: code } : {}),
+    ...(typeof responseCode === "number" ? { errorResponseCode: responseCode } : {}),
+  };
+}
+
 export interface MailWorkerOptions extends MailDeps {
   /** The queue's retry policy; tests shorten the delays. */
   readonly queue?: Partial<QueueOptions>;
@@ -187,7 +227,7 @@ export interface MailWorkerOptions extends MailDeps {
 
 /** Starts the worker that sends the queued emails. A failed send fails the job, and pg-boss retries it. */
 export async function startMailWorker(
-  boss: Pick<PgBoss, "createQueue" | "work">,
+  boss: Pick<PgBoss, "createQueue" | "updateQueue" | "work">,
   options: MailWorkerOptions,
 ): Promise<string> {
   await createMailQueue(boss, options.queue);
@@ -199,7 +239,7 @@ export async function startMailWorker(
     } catch (error) {
       options.log.warn("Email not sent, it will be tried again", {
         retryCount: job.retryCount,
-        error: String(error),
+        ...safeErrorFields(error),
       });
       throw error;
     }

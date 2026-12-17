@@ -116,11 +116,13 @@ export function harness(
     /** Rate limits and AI budget (KO-026); the small-instance defaults otherwise. */
     limits?: Limits;
     /**
-     * The mail server behind the queue. The harness plays the worker at once, so a test reads `mail` right after the
-     * request; a transport that throws is a mail server that is down (the job would be retried, the request is not
-     * affected).
+     * The mail server behind the queue. With it, the harness only queues (`queuedMail`): nothing is sent until the test
+     * plays the worker itself (`deliverMail`), as a request never does. Without it, the harness plays the worker at
+     * once, so a test reads `mail` right after the request.
      */
     mailTransport?: MailTransport;
+    /** Replaces the harness's own queue, to run the real path (`pgBossMailQueue`) behind Better Auth. */
+    mailQueue?: MailQueue;
   } = {},
 ): Harness {
   const mail: Harness["mail"] = [];
@@ -135,10 +137,10 @@ export function harness(
   const queuedMail: MailJobData[] = [];
   const transport: MailTransport = options.mailTransport ?? mailer;
   const quiet: KitLogger = { debug: noop, info: noop, warn: noop, error: noop };
-  const mailQueue: MailQueue = {
+  const mailQueue: MailQueue = options.mailQueue ?? {
     enqueue: async (job) => {
       queuedMail.push(job);
-      await deliverMail({ db, transport, log: quiet }, job).catch(noop);
+      if (!options.mailTransport) await deliverMail({ db, transport, log: quiet }, job).catch(noop);
     },
   };
   const config = {

@@ -14,6 +14,7 @@ import {
   verifications,
 } from "@koklo/db";
 import type { AnyModule, PrivacyContext, PrivacyPerson } from "@koklo/kit";
+import { MAIL_QUEUE } from "@koklo/mail";
 import { eq, or, type SQL, sql } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import { kitLoggerOf, logger } from "../logger.ts";
@@ -116,12 +117,32 @@ async function scrubJson(
 }
 
 /**
+ * Deletes the emails to or about her that wait in the queue (KO-108): the jobs of `core.mail` that are not finished
+ * (created, retrying or running) and whose data holds her address or her name, or is addressed to her account. A
+ * finished job is deleted by pg-boss within the hour (`deleteAfterSeconds`); a running one that already left the
+ * building cannot be recalled. Nothing to do where pg-boss never ran (its schema is not there).
+ */
+async function deleteQueuedMail(tx: Executor, person: PrivacyPerson): Promise<void> {
+  const present = await tx.execute(sql`select to_regclass('pgboss.job') as name`);
+  if (!(present.rows[0] as { name: string | null } | undefined)?.name) return;
+  const needles = [person.email, person.name.trim()].filter((needle) => needle !== "");
+  const matches = needles.map((needle) => sql`data::text ilike ${containing(needle)}`);
+  await tx.execute(sql`
+    delete from pgboss.job
+    where name = ${MAIL_QUEUE}
+      and state in ('created', 'retry', 'active')
+      and (data->'to'->>'userId' = ${person.userId} or ${sql.join(matches, sql` or `)})
+  `);
+}
+
+/**
  * Erases a person (KO-027), irreversibly, in one transaction:
  * 1. each module's `privacy.erasePerson`, in every organization she belongs to;
  * 2. her authorship of spec changes and items, replaced by a former member's;
  * 3. her address and her name in stored parameters, payloads and pending inputs, her invitations and her email
  *    codes;
- * 4. her `users` row, which takes with it her sessions, accounts, memberships, grants, tokens, notifications and
+ * 4. her emails still waiting in the queue (`core.mail` jobs not yet sent: they hold her address and name);
+ * 5. her `users` row, which takes with it her sessions, accounts, memberships, grants, tokens, notifications and
  *    requests, and leaves her log entries without her (`user_id` set to null: "Former member").
  * Erasing someone already erased does nothing.
  */
@@ -186,6 +207,7 @@ export async function erasePerson(
           sql`${verifications.value} ilike ${containing(person.email)}`,
         ),
       );
+    await deleteQueuedMail(tx, person);
     await tx.delete(users).where(eq(users.id, userId));
     return true;
   });
