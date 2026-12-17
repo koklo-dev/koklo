@@ -205,8 +205,15 @@ export const MonthlyUsage = z.object({
 });
 export type MonthlyUsage = z.infer<typeof MonthlyUsage>;
 
-/** A name is a line of text: no control character, no line break (it ends up in a repository's files and in emails). */
+/** A name is a line of text: no control character left once the whitespace is normalised (it ends up in files and emails). */
 const noControl = (value: string) => !/\p{Cc}/u.test(value);
+
+/**
+ * Text typed by a person that must be one line: every run of whitespace (a line break pasted into the field, a tab, a
+ * no-break space) becomes one space, then the ends are trimmed. The server does it, whatever the door: a form never
+ * fails for a line break it cannot show.
+ */
+export const oneLine = (value: string) => value.replaceAll(/\s+/g, " ").trim();
 
 /** A repository's owner or name: a safe path segment (it becomes a folder under `.koklo/git/` in local mode). */
 export const repositorySegment = z
@@ -233,14 +240,15 @@ export const branchName = z
 /** A project's name, as the person typed it (KO-106). */
 export const ProjectName = z
   .string()
-  .trim()
-  .min(1)
-  .max(100)
-  .refine(noControl, { message: "A name is one line" });
+  .transform(oneLine)
+  .pipe(z.string().min(1).max(100).refine(noControl, { message: "A name is one line" }));
 
 /** The client the person names when she creates a project: invited later (KO-304), not by the creation itself. */
 export const ProjectClientInput = z.object({
-  name: z.string().trim().min(1).max(100).refine(noControl, { message: "A name is one line" }),
+  name: z
+    .string()
+    .transform(oneLine)
+    .pipe(z.string().min(1).max(100).refine(noControl, { message: "A name is one line" })),
   email: z.email().max(254),
 });
 export type ProjectClientInput = z.infer<typeof ProjectClientInput>;
@@ -293,6 +301,8 @@ export const ProjectCreationStatus = z.object({
   mode: z.enum(["create", "link"]),
   /** The person gave a sentence, so the idea's first page is written from it. */
   idea: z.boolean(),
+  /** Still running, but nothing moved for a long time: `projects.retryCreation` hands it to the worker again. */
+  stalled: z.boolean(),
   client: z.object({ name: z.string(), email: z.string() }).nullable(),
 });
 export type ProjectCreationStatus = z.infer<typeof ProjectCreationStatus>;
@@ -540,9 +550,8 @@ export const coreOperationSpecs = {
       /** The idea in one sentence; an empty one is none. */
       description: z
         .string()
-        .trim()
-        .max(500)
-        .refine(noControl, { message: "A sentence is one line" })
+        .transform(oneLine)
+        .pipe(z.string().max(500).refine(noControl, { message: "A sentence is one line" }))
         .nullable()
         .default(null)
         .transform((value) => (value === "" ? null : value)),
@@ -563,7 +572,7 @@ export const coreOperationSpecs = {
   projectsRetryCreation: spec({
     id: "projects.retryCreation",
     summary:
-      "Takes up a project's creation where it stopped, after a failed step (GitHub unavailable, access refused). What was done stays done.",
+      "Takes up a project's creation where it stopped, after a failed step (GitHub unavailable, access refused) or when it stays stuck, waiting or running with no sign of life. What was done stays done.",
     permission: PROJECT_MANAGE_PERMISSION,
     effect: "write",
     input: ProjectInput,

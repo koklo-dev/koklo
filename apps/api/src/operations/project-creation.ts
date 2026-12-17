@@ -43,10 +43,10 @@ type RepositoryTarget = {
   readonly installationId: number | null;
 };
 
-/** Whether a repository is already the spec of a project (of any organization: two projects never share one). */
-async function isLinked(api: ApiDeps, owner: string, name: string): Promise<boolean> {
+/** The project that already has this repository as its spec, if any (of any organization: two never share one). */
+async function linkOf(api: ApiDeps, owner: string, name: string) {
   const [row] = await api.db
-    .select({ id: projects.id })
+    .select({ id: projects.id, organizationId: projects.organizationId })
     .from(projects)
     .where(
       and(
@@ -55,8 +55,14 @@ async function isLinked(api: ApiDeps, owner: string, name: string): Promise<bool
       ),
     )
     .limit(1);
-  return row !== undefined;
+  return row;
 }
+
+/** A unique constraint refused the row: another project took the repository between the check and the insert. */
+const isUniqueViolation = (error: unknown): boolean => {
+  const { code, cause } = error as { code?: string; cause?: { code?: string } };
+  return code === "23505" || cause?.code === "23505";
+};
 
 /** The installation of the GitHub app that holds the new repository: the one asked for, else the organization's first. */
 async function installationFor(
@@ -83,14 +89,21 @@ async function installationFor(
   return installation;
 }
 
-/** A repository name nobody uses yet under `owner`: the project's slug, then `-2`, `-3`... Reads the database only. */
-async function freeRepositoryName(api: ApiDeps, owner: string, projectName: string) {
+/**
+ * A repository name nobody uses yet under `owner`, from the `first`th candidate on: the project's slug, then `-2`,
+ * `-3`... Reads the database only; a concurrent creation may take it before the insert, which the unique index of the
+ * repositories refuses and the caller answers with the next candidate.
+ */
+async function freeRepositoryName(api: ApiDeps, owner: string, projectName: string, first: number) {
   const slug = projectSlugOf(projectName);
-  for (let attempt = 1; attempt <= NAME_ATTEMPTS; attempt += 1) {
+  for (let attempt = first; attempt <= NAME_ATTEMPTS; attempt += 1) {
     const candidate = attempt === 1 ? slug : `${slug.slice(0, 90)}-${attempt}`;
-    if (!(await isLinked(api, owner, candidate))) return candidate;
+    if (!(await linkOf(api, owner, candidate))) return { name: candidate, attempt };
   }
-  return `${slug.slice(0, 80)}-${crypto.randomUUID().slice(0, 8)}`;
+  return {
+    name: `${slug.slice(0, 80)}-${crypto.randomUUID().slice(0, 8)}`,
+    attempt: NAME_ATTEMPTS,
+  };
 }
 
 /**
@@ -103,15 +116,24 @@ async function targetOf(
   organization: { id: string; slug: string },
   name: string,
   choice: RepositoryChoice,
-): Promise<RepositoryTarget> {
+  firstName: number,
+): Promise<RepositoryTarget & { readonly attempt: number }> {
   if (choice.mode === "link") {
     if (api.gitMode === "github") {
       await installationFor(api, organization.id, choice.installationId);
     }
-    if (await isLinked(api, choice.repoOwner, choice.repoName)) {
-      throw new Invalid({ key: "kit.error.repositoryAlreadyLinked" });
+    const linked = await linkOf(api, choice.repoOwner, choice.repoName);
+    if (linked) {
+      // Only a project of her own organization is named: another tenant's link is not hers to learn.
+      throw new Invalid({
+        key:
+          linked.organizationId === organization.id
+            ? "kit.error.repositoryAlreadyLinked"
+            : "kit.error.repositoryNotUsable",
+      });
     }
     return {
+      attempt: 1,
       repoOwner: choice.repoOwner,
       repoOwnerKind: choice.repoOwnerKind,
       repoName: choice.repoName,
@@ -124,20 +146,24 @@ async function targetOf(
     };
   }
   if (api.gitMode === "local") {
+    const free = await freeRepositoryName(api, organization.slug, name, firstName);
     return {
+      attempt: free.attempt,
       repoOwner: organization.slug,
       repoOwnerKind: "organization",
-      repoName: await freeRepositoryName(api, organization.slug, name),
+      repoName: free.name,
       branch: "main",
       specPath: null,
       installationId: null,
     };
   }
   const installation = await installationFor(api, organization.id, choice.installationId);
+  const free = await freeRepositoryName(api, installation.accountLogin, name, firstName);
   return {
+    attempt: free.attempt,
     repoOwner: installation.accountLogin,
     repoOwnerKind: installation.accountType === "User" ? "user" : "organization",
-    repoName: await freeRepositoryName(api, installation.accountLogin, name),
+    repoName: free.name,
     branch: "main",
     specPath: null,
     installationId: installation.installationId,
@@ -147,6 +173,49 @@ async function targetOf(
 /** The language a new project's spec is written in: the organization's, else the person's (ADR 0007). */
 const contentLocaleOf = (organization: { defaultLocale: string | null }, ctx: OperationContext) =>
   interfaceLanguage(organization.defaultLocale ?? "") ?? interfaceLanguage(ctx.locale) ?? "en";
+
+/** The project, its sync row and its creation record, in one transaction. */
+async function insertProject(
+  api: ApiDeps,
+  args: {
+    input: {
+      name: string;
+      description: string | null;
+      repository: RepositoryChoice;
+      client: { name: string; email: string } | null;
+    };
+    person: { id: string };
+    space: { id: string };
+    organization: { id: string };
+    locale: string;
+    target: RepositoryTarget;
+  },
+) {
+  const { input, person, space, organization, locale, target } = args;
+  return api.db.transaction(async (tx) => {
+    const [created] = await tx
+      .insert(projects)
+      .values({
+        name: input.name,
+        description: input.description,
+        contentLocale: locale,
+        organizationId: organization.id,
+        spaceId: space.id,
+        ...target,
+      })
+      .returning();
+    if (!created) throw new Error("Project not created");
+    await tx.insert(projectSync).values({ projectId: created.id }).onConflictDoNothing();
+    await tx.insert(projectCreations).values({
+      projectId: created.id,
+      mode: input.repository.mode,
+      clientName: input.client?.name ?? null,
+      clientEmail: input.client?.email.toLowerCase() ?? null,
+      createdBy: person.id,
+    });
+    return created;
+  });
+}
 
 /**
  * A new project in the person's Product space (KO-106). It answers at once: the project exists, with a creation record
@@ -167,31 +236,37 @@ function projectsCreate(api: ApiDeps, queue: CreationQueue) {
         .from(organizations)
         .where(eq(organizations.id, ctx.organizationId));
       if (!organization) throw new NotFound({ message: "Organization not found" });
-      const target = await targetOf(api, organization, input.name, input.repository);
       const space = await defaultSpaceOf(api.db, ctx.organizationId, productSpace, person.id);
-      const row = await api.db.transaction(async (tx) => {
-        const [created] = await tx
-          .insert(projects)
-          .values({
-            name: input.name,
-            description: input.description,
-            contentLocale: contentLocaleOf(organization, ctx),
-            organizationId: ctx.organizationId,
-            spaceId: space.id,
-            ...target,
-          })
-          .returning();
-        if (!created) throw new Error("Project not created");
-        await tx.insert(projectSync).values({ projectId: created.id }).onConflictDoNothing();
-        await tx.insert(projectCreations).values({
-          projectId: created.id,
-          mode: input.repository.mode,
-          clientName: input.client?.name ?? null,
-          clientEmail: input.client?.email.toLowerCase() ?? null,
-          createdBy: person.id,
-        });
-        return created;
-      });
+      // Two creations of the same name at once pick the same free name: the unique index refuses the second, which
+      // takes the next one (`portail`, `portail-2`, `portail-3`).
+      let row: typeof projects.$inferSelect | undefined;
+      for (let first = 1; !row; ) {
+        const { attempt, ...target } = await targetOf(
+          api,
+          organization,
+          input.name,
+          input.repository,
+          first,
+        );
+        try {
+          row = await insertProject(api, {
+            input,
+            person,
+            space,
+            organization,
+            locale: contentLocaleOf(organization, ctx),
+            target,
+          });
+        } catch (error) {
+          if (!isUniqueViolation(error)) throw error;
+          // A repository she linked is held by a project that appeared meanwhile; a free name is only tried again.
+          if (input.repository.mode === "link") {
+            throw new Invalid({ key: "kit.error.repositoryNotUsable" });
+          }
+          if (attempt >= NAME_ATTEMPTS) throw error;
+          first = attempt + 1;
+        }
+      }
       // After the commit: the worker must find the project when it takes the job.
       await queue.send({ projectId: row.id });
       return projectView(row);
@@ -212,20 +287,24 @@ function projectsCreationStatus(api: ApiDeps) {
   });
 }
 
-/** The retry button: the worker takes the creation up where it stopped. Only a failed creation is queued again. */
+/**
+ * The retry button: the worker takes the creation up where it stopped. A failed creation is queued again, and so is one
+ * stuck (`stalled`: waiting or running with no sign of life, a job lost); one that moves is left alone.
+ */
 function projectsRetryCreation(api: ApiDeps, queue: CreationQueue) {
   return defineOperation({
     ...coreOperationSpecs.projectsRetryCreation,
     async run({ input }) {
       const status = await readCreation(api.db, input.projectId);
       if (!status) throw new NotFound({ message: `Project ${input.projectId} not found` });
-      if (status.state !== "failed") return { queued: false };
+      if (status.state !== "failed" && !status.stalled) return { queued: false };
       // Back to waiting before the job: the screen shows the step running again at once.
       await api.db
         .update(projectCreations)
         .set({
-          repository: sql`case when ${projectCreations.repository} = 'failed' then 'waiting' else ${projectCreations.repository} end`,
-          spec: sql`case when ${projectCreations.spec} = 'failed' then 'waiting' else ${projectCreations.spec} end`,
+          // A step that was running when the worker stopped starts again from the beginning.
+          repository: sql`case when ${projectCreations.repository} in ('failed', 'running') then 'waiting' else ${projectCreations.repository} end`,
+          spec: sql`case when ${projectCreations.spec} in ('failed', 'running') then 'waiting' else ${projectCreations.spec} end`,
           failure: null,
           updatedAt: new Date(),
         })
@@ -284,7 +363,7 @@ function projectsPeople(api: ApiDeps) {
           .from(coreRoleGrants)
           .where(eq(coreRoleGrants.organizationId, ctx.organizationId)),
         api.db
-          .select({ id: users.id, name: users.name, role: members.role })
+          .select({ id: users.id, name: users.name, email: users.email, role: members.role })
           .from(members)
           .innerJoin(users, eq(users.id, members.userId))
           .where(eq(members.organizationId, ctx.organizationId))
@@ -301,7 +380,12 @@ function projectsPeople(api: ApiDeps) {
       );
       const agency = rows
         .filter((row) => AGENCY_ROLES.has(row.role) && here.has(row.id))
-        .map((row) => ({ id: row.id, name: row.name, role: row.role as Role }))
+        // A person who signed up with her e-mail address has no name yet: the part before the @ stands for it.
+        .map((row) => ({
+          id: row.id,
+          name: row.name.trim() || row.email.split("@")[0] || row.email,
+          role: row.role as Role,
+        }))
         // The Owner first, then by arrival: the order the rows already have.
         .sort((a, b) => Number(b.role === "owner") - Number(a.role === "owner"));
       const noted = creation[0];

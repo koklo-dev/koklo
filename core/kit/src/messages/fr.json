@@ -30,6 +30,7 @@
   "kit.error.githubNotConfigured": "Application GitHub non configurée.",
   "kit.error.installationRequired": "Choisissez un dépôt d'une installation de l'application GitHub.",
   "kit.error.repositoryAlreadyLinked": "Ce dépôt est déjà celui d’un autre projet.",
+  "kit.error.repositoryNotUsable": "Ce dépôt ne peut pas servir à un projet. Choisissez-en un autre.",
   "kit.error.eraseConfirmation": "Pour confirmer, saisissez l'adresse e-mail du compte à effacer.",
   "kit.error.eraseOtherOrganizations": "Cette personne fait aussi partie d'autres organisations : elle seule peut effacer son compte.",
   "kit.error.lastOwner": "Confiez d'abord le rôle de Propriétaire à quelqu'un d'autre : l'organisation resterait sans Propriétaire.",

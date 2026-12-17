@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "projects_repository_key" ON "projects" USING btree (lower("repo_owner"),lower("repo_name"));

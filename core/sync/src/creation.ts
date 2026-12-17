@@ -36,6 +36,11 @@ export interface CreationStatus {
   readonly mode: "create" | "link";
   /** The person gave a sentence: the idea's first page is written from it. */
   readonly idea: boolean;
+  /**
+   * Still running, but nothing moved for a long time (the worker was stopped, the job lost): the screen offers the retry,
+   * which hands the creation to the worker again.
+   */
+  readonly stalled: boolean;
   readonly client: { readonly name: string; readonly email: string } | null;
 }
 
@@ -45,10 +50,14 @@ type ProjectRow = typeof projects.$inferSelect;
 const isFailure = (value: string | null): value is CreationFailure =>
   CREATION_FAILURES.some((code) => code === value);
 
+/** How long a creation may stay `running` without a sign of life before it is offered a retry. */
+export const STALLED_AFTER_MS = 2 * 60 * 1000;
+
 /** The steps of a creation, from its row. The client's step follows the spec: it is noted once the project is laid down. */
 export function creationStatusOf(
   project: Pick<ProjectRow, "id" | "name" | "repoOwner" | "repoName" | "branch" | "description">,
   creation: CreationRow,
+  now: Date = new Date(),
 ): CreationStatus {
   const client =
     creation.clientName !== null && creation.clientEmail !== null
@@ -64,6 +73,8 @@ export function creationStatusOf(
     ...(client ? [{ id: "client" as const, state: clientStep }] : []),
   ];
   const done = creation.repository === "done" && creation.spec === "done";
+  const stalled =
+    !failed && !done && now.getTime() - creation.updatedAt.getTime() > STALLED_AFTER_MS;
   return {
     projectId: project.id,
     name: project.name,
@@ -75,6 +86,7 @@ export function creationStatusOf(
     repo: { owner: project.repoOwner, name: project.repoName, branch: project.branch },
     mode: creation.mode,
     idea: (project.description ?? "").trim() !== "",
+    stalled,
     client,
   };
 }
@@ -110,6 +122,7 @@ export async function readCreation(
       },
       mode: "link",
       idea: (row.project.description ?? "").trim() !== "",
+      stalled: false,
       client: null,
     };
   }

@@ -19,34 +19,45 @@ import { organizations, users } from "./auth-schema.ts";
  * Project: a spec repository on GitHub, a followed branch. The database is the source of truth for editing (ADR 0001);
  * the repository is a copy synchronized by the worker.
  */
-export const projects = pgTable("projects", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  organizationId: text("organization_id")
-    .notNull()
-    .references(() => organizations.id, { onDelete: "cascade" }),
-  /** The space the project belongs to (the organization's Product space at first, ADR 0006). */
-  spaceId: uuid("space_id")
-    .notNull()
-    .references(() => coreSpaces.id),
-  name: text("name").notNull(),
-  repoOwner: text("repo_owner").notNull(),
-  repoOwnerKind: text("repo_owner_kind", { enum: ["organization", "user"] })
-    .notNull()
-    .default("organization"),
-  repoName: text("repo_name").notNull(),
-  branch: text("branch").notNull().default("main"),
-  /** Folder of the spec in the repository (`null`: root). */
-  specPath: text("spec_path"),
-  installationId: bigint("installation_id", { mode: "number" }),
-  /** The idea in one sentence, as the person typed it when she created the project (KO-106); null when she left it out. */
-  description: text("description"),
-  /**
-   * The language Koklo writes the spec in, a BCP 47 tag (ADR 0007): the organization's default language when the
-   * project is created, whatever each reader's interface language. Changed over MCP (`projects.setContentLanguage`).
-   */
-  contentLocale: text("content_locale").notNull().default("en"),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+export const projects = pgTable(
+  "projects",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    /** The space the project belongs to (the organization's Product space at first, ADR 0006). */
+    spaceId: uuid("space_id")
+      .notNull()
+      .references(() => coreSpaces.id),
+    name: text("name").notNull(),
+    repoOwner: text("repo_owner").notNull(),
+    repoOwnerKind: text("repo_owner_kind", { enum: ["organization", "user"] })
+      .notNull()
+      .default("organization"),
+    repoName: text("repo_name").notNull(),
+    branch: text("branch").notNull().default("main"),
+    /** Folder of the spec in the repository (`null`: root). */
+    specPath: text("spec_path"),
+    installationId: bigint("installation_id", { mode: "number" }),
+    /** The idea in one sentence, as the person typed it when she created the project (KO-106); null when she left it out. */
+    description: text("description"),
+    /**
+     * The language Koklo writes the spec in, a BCP 47 tag (ADR 0007): the organization's default language when the
+     * project is created, whatever each reader's interface language. Changed over MCP (`projects.setContentLanguage`).
+     */
+    contentLocale: text("content_locale").notNull().default("en"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    // Two projects never share a repository, whatever the case (GitHub names are case-insensitive): concurrent creations
+    // that pick the same name meet this index and the loser takes the next free one (KO-106).
+    uniqueIndex("projects_repository_key").on(
+      sql`lower(${t.repoOwner})`,
+      sql`lower(${t.repoName})`,
+    ),
+  ],
+);
 
 /** Where one step of a project's creation stands (KO-106). */
 export const CREATION_STEP_STATES = ["waiting", "running", "done", "failed"] as const;

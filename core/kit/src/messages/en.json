@@ -30,6 +30,7 @@
   "kit.error.githubNotConfigured": "The GitHub app is not configured.",
   "kit.error.installationRequired": "Choose a repository from an installation of the GitHub app.",
   "kit.error.repositoryAlreadyLinked": "This repository is already the spec of another project.",
+  "kit.error.repositoryNotUsable": "This repository cannot be used for a project. Pick another one.",
   "kit.error.eraseConfirmation": "To confirm, type the email address of the account to erase.",
   "kit.error.eraseOtherOrganizations": "This person also belongs to other organizations: only they can erase their account.",
   "kit.error.lastOwner": "Give the Owner role to someone else first: the organization would be left without an Owner.",
