@@ -17,6 +17,8 @@ export interface DemoState {
   readonly path: string;
   /** What a person does to reach the board, once the page is loaded. */
   readonly steps?: (page: Page) => Promise<void>;
+  /** What shows the page is ready; the desktop's dock when absent (a screen outside the desktop says its own). */
+  readonly ready?: (page: Page) => Promise<void>;
 }
 
 const dock = (page: Page) => page.getByRole("navigation", { name: "Dock" });
@@ -47,7 +49,22 @@ async function fullScreenRevealed(page: Page, edge: "bottom" | "left") {
   else await page.mouse.move(2, size.height / 2, { steps: 4 });
 }
 
+/** The sign-in screens (KO-101) open on `/dev/sign-in`, no desktop around them: their card is what shows they are ready. */
+const signIn = (state: string, extra = ""): DemoState => ({
+  path: `/dev/sign-in?state=${state}${extra}`,
+  ready: (page) => page.locator("section.signin-card").waitFor(),
+});
+
 export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
+  /** FinConnexion and its states: the address typed, the link sent, the email, expired, GitHub's three states. */
+  signin: signIn("idle"),
+  "signin-sent": signIn("sent"),
+  "signin-email": signIn("email"),
+  "signin-expired": signIn("expired"),
+  "signin-redirect": signIn("redirect"),
+  "signin-cancelled": signIn("cancelled"),
+  "signin-error": signIn("error"),
+  "signin-dark": signIn("idle", "&blank=1"),
   /** The project desktop, page 1, team member, light. */
   desktop: { path: "/dev/shell" },
   "desktop-dark": { path: "/dev/shell?theme=dark" },
@@ -152,7 +169,7 @@ export async function openBoardState(
   await page.clock.setFixedTime(BOARD_NOW);
   await page.mouse.move(POINTER_PARK.x, POINTER_PARK.y);
   await page.goto(state.path);
-  await dock(page).waitFor();
+  await (state.ready ?? ((current: Page) => dock(current).waitFor()))(page);
   await page.evaluate(() => document.fonts.ready);
   await state.steps?.(page);
   // Nothing should still be moving: transitions are short and reduced motion is on.

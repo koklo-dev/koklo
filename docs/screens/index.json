@@ -1262,6 +1262,327 @@
       "reason": "the Settings app is not built yet",
       "ticket": "sprint 12 (Settings)",
       "tolerance": 0.01
+    },
+    "FinConnexion": {
+      "title": "Connexion, à jouer",
+      "module": "apps/web",
+      "tickets": [
+        "KO-101"
+      ],
+      "source": "static",
+      "variants": [
+        "light"
+      ],
+      "demoState": "signin",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.002,
+      "regions": [
+        {
+          "name": "theme switch",
+          "x": 1374,
+          "y": 16,
+          "width": 46,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "card",
+          "x": 400,
+          "y": 100,
+          "width": 640,
+          "height": 700,
+          "status": "compared"
+        },
+        {
+          "name": "footer",
+          "x": 480,
+          "y": 850,
+          "width": 480,
+          "height": 40,
+          "status": "compared"
+        }
+      ],
+      "masks": [
+        {
+          "x": 300,
+          "y": 12,
+          "width": 840,
+          "height": 54,
+          "reason": "the mockup's own picker of states, not part of the screen"
+        }
+      ]
+    },
+    "FinConnexionLien": {
+      "title": "Connexion, lien envoyé",
+      "module": "apps/web",
+      "tickets": [
+        "KO-101"
+      ],
+      "source": "static",
+      "variants": [
+        "light"
+      ],
+      "demoState": "signin-sent",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.002,
+      "regions": [
+        {
+          "name": "theme switch",
+          "x": 1374,
+          "y": 16,
+          "width": 46,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "card",
+          "x": 400,
+          "y": 100,
+          "width": 640,
+          "height": 700,
+          "status": "compared"
+        }
+      ]
+    },
+    "FinConnexionEmailLien": {
+      "title": "Connexion, e-mail avec le lien et le code",
+      "module": "apps/web",
+      "tickets": [
+        "KO-101"
+      ],
+      "source": "static",
+      "variants": [
+        "light"
+      ],
+      "demoState": "signin-email",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.002,
+      "regions": [
+        {
+          "name": "theme switch",
+          "x": 1374,
+          "y": 16,
+          "width": 46,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "card",
+          "x": 400,
+          "y": 100,
+          "width": 640,
+          "height": 700,
+          "status": "compared"
+        }
+      ]
+    },
+    "FinConnexionLienExpire": {
+      "title": "Connexion, lien expiré",
+      "module": "apps/web",
+      "tickets": [
+        "KO-101"
+      ],
+      "source": "static",
+      "variants": [
+        "light"
+      ],
+      "demoState": "signin-expired",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.002,
+      "regions": [
+        {
+          "name": "theme switch",
+          "x": 1374,
+          "y": 16,
+          "width": 46,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "card",
+          "x": 400,
+          "y": 100,
+          "width": 640,
+          "height": 700,
+          "status": "compared"
+        },
+        {
+          "name": "footer",
+          "x": 480,
+          "y": 850,
+          "width": 480,
+          "height": 40,
+          "status": "compared"
+        }
+      ]
+    },
+    "FinConnexionRedirection": {
+      "title": "Connexion, vers GitHub",
+      "module": "apps/web",
+      "tickets": [
+        "KO-101"
+      ],
+      "source": "static",
+      "variants": [
+        "light"
+      ],
+      "demoState": "signin-redirect",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.002,
+      "regions": [
+        {
+          "name": "theme switch",
+          "x": 1374,
+          "y": 16,
+          "width": 46,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "card",
+          "x": 400,
+          "y": 100,
+          "width": 640,
+          "height": 700,
+          "status": "compared"
+        },
+        {
+          "name": "footer",
+          "x": 480,
+          "y": 850,
+          "width": 480,
+          "height": 40,
+          "status": "compared"
+        }
+      ]
+    },
+    "FinConnexionAnnulee": {
+      "title": "Connexion, annulée sur GitHub",
+      "module": "apps/web",
+      "tickets": [
+        "KO-101"
+      ],
+      "source": "static",
+      "variants": [
+        "light"
+      ],
+      "demoState": "signin-cancelled",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.002,
+      "regions": [
+        {
+          "name": "theme switch",
+          "x": 1374,
+          "y": 16,
+          "width": 46,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "card",
+          "x": 400,
+          "y": 100,
+          "width": 640,
+          "height": 700,
+          "status": "compared"
+        },
+        {
+          "name": "footer",
+          "x": 480,
+          "y": 850,
+          "width": 480,
+          "height": 40,
+          "status": "compared"
+        }
+      ]
+    },
+    "FinConnexionErreur": {
+      "title": "Connexion, GitHub ne répond pas",
+      "module": "apps/web",
+      "tickets": [
+        "KO-101"
+      ],
+      "source": "static",
+      "variants": [
+        "light"
+      ],
+      "demoState": "signin-error",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.002,
+      "regions": [
+        {
+          "name": "theme switch",
+          "x": 1374,
+          "y": 16,
+          "width": 46,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "card",
+          "x": 400,
+          "y": 100,
+          "width": 640,
+          "height": 700,
+          "status": "compared"
+        },
+        {
+          "name": "footer",
+          "x": 480,
+          "y": 850,
+          "width": 480,
+          "height": 40,
+          "status": "compared"
+        }
+      ]
+    },
+    "FinConnexionSombre": {
+      "title": "Connexion, sombre",
+      "module": "apps/web",
+      "tickets": [
+        "KO-101"
+      ],
+      "source": "static",
+      "variants": [
+        "dark"
+      ],
+      "demoState": "signin-dark",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.002,
+      "regions": [
+        {
+          "name": "theme switch",
+          "x": 1374,
+          "y": 16,
+          "width": 46,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "card",
+          "x": 400,
+          "y": 100,
+          "width": 640,
+          "height": 700,
+          "status": "compared"
+        },
+        {
+          "name": "footer",
+          "x": 480,
+          "y": 850,
+          "width": 480,
+          "height": 40,
+          "status": "compared"
+        }
+      ]
     }
   }
 }
