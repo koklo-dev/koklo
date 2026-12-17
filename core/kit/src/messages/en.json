@@ -11,6 +11,7 @@
   "kit.error.permissionHeldBy": "This needs the permission {permission}, which belongs to: {roles}.",
   "kit.error.personOnly": "Only the person can do this, in Koklo, not their agent.",
   "kit.error.outsideTokenSpace": "This agent token is limited to another space.",
+  "kit.error.outsideTokenOrganization": "This agent token belongs to another organization.",
   "kit.error.confirmationDenied": "The person refused this action in Koklo.",
   "kit.error.rateLimited": "Too many requests in a short time. Try again in {seconds, plural, one {# second} other {# seconds}}.",
   "kit.error.aiBudgetReached": "Your organization has reached its AI budget for this month. Koklo can propose again next month.",

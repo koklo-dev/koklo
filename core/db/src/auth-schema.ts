@@ -112,6 +112,8 @@ export const members = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     role: text("role").notNull(),
     createdAt: createdAt(),
+    /** When the person last picked this organization to work in (KO-102); null until she has. */
+    lastOpenedAt: timestamp("last_opened_at", { withTimezone: true }),
   },
   (t) => [uniqueIndex("members_org_user_idx").on(t.organizationId, t.userId)],
 );

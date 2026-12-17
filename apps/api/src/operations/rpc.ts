@@ -67,12 +67,23 @@ export function operationsRouter(
  * saved, else the organization's, else the browser's (`Accept-Language`, `koklo-time-zone`), used but not saved.
  */
 export async function screenSessionOf(
-  actor: { readonly id: string; readonly organizationId: string | null } | undefined,
+  actor:
+    | {
+        readonly id: string;
+        readonly organizationId: string | null;
+        readonly sessionId?: string;
+      }
+    | undefined,
   request: Request,
   preferences: PreferencesResolver,
 ): Promise<OperationSession | undefined> {
   if (!actor) return undefined;
   const { id: userId, organizationId } = actor;
   const resolved = await preferences({ userId, organizationId }, requestPreferencesOf(request));
-  return { actor: { kind: "person", userId }, organizationId, ...resolved };
+  return {
+    actor: { kind: "person", userId },
+    organizationId,
+    ...resolved,
+    ...(actor.sessionId ? { sessionId: actor.sessionId } : {}),
+  };
 }

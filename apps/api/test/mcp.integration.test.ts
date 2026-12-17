@@ -11,6 +11,7 @@ import {
   type Database,
   members,
   projects,
+  sessions,
 } from "@koklo/db";
 import { notifyPerson } from "@koklo/events";
 import { example, exampleMessages } from "@koklo/example";
@@ -353,6 +354,43 @@ describe("the MCP door (KO-004)", () => {
     expect(inside.structuredContent).toEqual({ projectId: site.id, greeting: "Hello Awa!" });
     // Marie cannot restrict a token to a space she does not reach: it does not exist for her.
     await expect(tokenOf("marie", { spaceId: product.id })).rejects.toThrow(/NOT_FOUND/);
+  });
+
+  it("lets a token pick its own organization without touching the person's browser sessions (KO-102)", async () => {
+    const { salon } = await world();
+    await seedMember(db, { id: "awa", name: "Awa" }, { id: "autre", role: "owner" });
+    const inAwaSession = {
+      id: "session-awa",
+      userId: "awa",
+      token: "token-awa",
+      expiresAt: new Date(Date.now() + 3_600_000),
+      activeOrganizationId: null,
+    };
+    await db.insert(sessions).values(inAwaSession);
+    const open = await agent((await tokenOf("awa")).token);
+    const restricted = await agent((await tokenOf("awa", { spaceId: salon.id })).token);
+
+    // A real call: the token's own organization is accepted and moves nobody's screen.
+    const own = await call(open, "team_setActiveOrganization", { organizationId: "lune" });
+    expect(own.isError).toBeFalsy();
+    expect(own.structuredContent).toEqual({ activeOrganizationId: "lune" });
+    // Another of her organizations is not what this token is for.
+    const other = await call(open, "team_setActiveOrganization", { organizationId: "autre" });
+    expect(other.structuredContent).toMatchObject({
+      error: { key: "kit.error.outsideTokenOrganization" },
+    });
+    // A token limited to one space is refused outright.
+    const narrow = await call(restricted, "team_setActiveOrganization", { organizationId: "lune" });
+    expect(narrow.structuredContent).toMatchObject({
+      error: { key: "kit.error.outsideTokenSpace" },
+    });
+    const [kept] = await db.select().from(sessions).where(eq(sessions.id, "session-awa"));
+    expect(kept?.activeOrganizationId).toBeNull();
+    const [membership] = await db
+      .select()
+      .from(members)
+      .where(and(eq(members.userId, "awa"), eq(members.organizationId, "lune")));
+    expect(membership?.lastOpenedAt).toBeNull();
   });
 
   it("gives an agent its person's bell and search ⌘K, and nobody else's (KO-011)", async () => {

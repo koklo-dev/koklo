@@ -33,6 +33,7 @@ export function sessionActorOf(auth: Auth, db: Database) {
       image: session.user.image ?? null,
       organizationId: role ? (active?.organizationId ?? null) : null,
       role,
+      sessionId: session.session.id,
     };
   };
 }

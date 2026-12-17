@@ -11,6 +11,7 @@ import {
 import { kitMailOf, type MailQueue } from "@koklo/mail";
 import { and, eq } from "drizzle-orm";
 import type { Access, AccessResource, ResourceLocation } from "../access.ts";
+import { isRole } from "../roles.ts";
 import { type CallScope, operationContext } from "./context.ts";
 import {
   OPERATIONS_ACROSS_ORGANIZATIONS,
@@ -34,6 +35,11 @@ export interface OperationSession {
   readonly timeZone: string;
   /** An agent token restricted to one space reaches that space only (KO-004). */
   readonly onlySpaceId?: string | null;
+  /**
+   * The browser session the call comes from: the screen's, or the one the Koklo agent chats in. Never over MCP. The only
+   * session a pick of organization changes.
+   */
+  readonly sessionId?: string | null;
 }
 
 /** No session: the caller must sign in. Not a Kit error, since an operation never throws it. */
@@ -201,8 +207,13 @@ interface CheckedCall {
 
 /**
  * The organization a "pick one of mine" call (`team.setActiveOrganization`) is about: the one in its input, if the
- * actor belongs to it. Any other, existing or not, is `NotFound`, so nobody learns which organizations exist. Being a
- * member is what `team.read` means: every role holds it.
+ * actor belongs to it with one of the six roles (as `sessionActorOf` requires, so a pick can never lead to a session
+ * with no role). Any other, existing or not, is `NotFound`, so nobody learns which organizations exist. Being a member
+ * is what `team.read` means: every role holds it.
+ *
+ * What the pick changes is the calling browser session only. A call that comes from none (a local agent over MCP, with
+ * a token that is bound to one organization) can only name its token's organization, and a token limited to one space
+ * is refused: neither may move a person's screen.
  */
 async function pickedOrganization(
   db: Database,
@@ -210,11 +221,25 @@ async function pickedOrganization(
   input: unknown,
 ): Promise<string> {
   const { organizationId } = input as { readonly organizationId: string };
+  if (session.onlySpaceId) {
+    throw new Forbidden({
+      key: "kit.error.outsideTokenSpace",
+      message: `Token limited to space ${session.onlySpaceId}`,
+    });
+  }
+  if (!session.sessionId && organizationId !== session.organizationId) {
+    throw new Forbidden({
+      key: "kit.error.outsideTokenOrganization",
+      message: "Token belongs to another organization",
+    });
+  }
   const [membership] = await db
-    .select({ id: members.id })
+    .select({ role: members.role })
     .from(members)
     .where(and(eq(members.organizationId, organizationId), eq(members.userId, personOf(session))));
-  if (!membership) throw new NotFound({ message: `organization ${organizationId} not found` });
+  if (!membership || !isRole(membership.role)) {
+    throw new NotFound({ message: `organization ${organizationId} not found` });
+  }
   return organizationId;
 }
 
@@ -240,9 +265,17 @@ async function checkCall(
   const input = await parseOperationInput(operation, rawInput);
   if (across) {
     const organizationId = await pickedOrganization(db, session, input);
-    const { actor, locale, timeZone } = session;
+    const { actor, locale, timeZone, sessionId } = session;
     return {
-      scope: { actor, organizationId, spaceId: null, projectId: null, locale, timeZone },
+      scope: {
+        actor,
+        organizationId,
+        spaceId: null,
+        projectId: null,
+        locale,
+        timeZone,
+        sessionId: sessionId ?? null,
+      },
       input,
     };
   }
