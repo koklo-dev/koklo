@@ -36,6 +36,30 @@ When v0.4.0 ships, Koklo's own tracking moves into Koklo: this folder is frozen 
 | 13 · Other deliverables | Shared deliverable engine (sections, groups, table, sheet, YAML), then Data, Technical, Security, Quality; summaries for Marie | `data`, `technical`, `security`, `quality` | `FinDonnees*`, `FinTechnique*`, `FinSecurite*`, `FinQualite*`, `FinLivrablesSombre`, `FinMarieTechnique`, `FinMarieDonnees` |
 | 14 · Catalog and opening | App catalog, `koklo-app.json` standard, `@koklo/app-sdk` and `npm create koklo-app`, isolated frame, `google-analytics` connector and Analytics app, `mcp-remote` connector, hardening of the hosted offer (RLS, per-organization limits) | `catalog`, connectors | `FinCatalogue*`, `FinAnalytics*`, `FinBureauAnalytics` |
 
+### KO-1201 · Edit the organization in Settings, then offer Retour on the onboarding steps
+
+**Module** `settings` · **Size** M · **Status** To do · **Depends on** KO-104
+
+**Screens**: `FinReglages*` (Organization, General and brand), `FinMiseEnRouteIA` and the other onboarding boards
+(their Retour button).
+
+**Why**: the onboarding boards have a Retour button, but the organization exists from the organization step on and no
+operation edits it, so the steps have none; a person who typed the wrong name has no way to fix it.
+
+**To build**
+- An operation that edits the organization's name, address and logo, on the three doors (permission
+  `settings.manage`), and its Settings screen.
+- Retour on the AI key step (and the language step) goes back to the organization step, which now edits.
+
+**Acceptance criteria**
+- Given a created organization, when the Owner edits its name in Settings, then every screen shows the new name.
+- Given the AI key step, when the person presses Retour, then the organization step shows her values and saving them
+  edits the organization.
+
+**Out of scope**: deleting an organization.
+
+---
+
 The projects' Architecture deliverable has no board in the final mockups: it stays dismissable and will join the
 shared deliverable engine once its board exists.
 
