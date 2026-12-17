@@ -76,3 +76,48 @@ export function aiBudgetRefusals(now: () => Date = () => new Date()): OperationM
     }
   };
 }
+
+/** The operations that call a provider with a key the person typed (KO-104). */
+const KEY_CHECKING_OPERATIONS: ReadonlySet<string> = new Set([
+  "settings.verifyAiKey",
+  "settings.setAiKey",
+]);
+
+/**
+ * A small limit of its own for checking AI keys (KO-104), on top of the general ones: each check holds a socket and a
+ * provider call for up to 15 seconds, and a key someone pastes can be tried against a provider as often as she likes.
+ * Per organization, at most `aiKeyChecks` a window and `aiKeyChecksConcurrent` at the same time on this process; a
+ * check over either is refused before anything runs, so nothing waits on the provider for it.
+ */
+export function aiKeyCheckLimits(store: RateLimitStore, limits: Limits): OperationMiddleware {
+  const running = new Map<string, number>();
+  return async ({ entry, session }, next) => {
+    if (!KEY_CHECKING_OPERATIONS.has(entry.operation.id) || session.organizationId === null) {
+      return next();
+    }
+    const key = `ai-key-checks:${session.organizationId}`;
+    const hit = await store.hit(key, limits.aiKeyChecks);
+    if (!hit.allowed) {
+      throw new RateLimited({
+        retryAfterSeconds: hit.retryAfterSeconds,
+        message: "Too many AI key checks for the organization",
+      });
+    }
+    const max = limits.aiKeyChecksConcurrent;
+    const now = running.get(key) ?? 0;
+    if (max > 0 && now >= max) {
+      throw new RateLimited({
+        retryAfterSeconds: 5,
+        message: "AI key checks already running for the organization",
+      });
+    }
+    running.set(key, now + 1);
+    try {
+      return await next();
+    } finally {
+      const left = (running.get(key) ?? 1) - 1;
+      if (left <= 0) running.delete(key);
+      else running.set(key, left);
+    }
+  };
+}

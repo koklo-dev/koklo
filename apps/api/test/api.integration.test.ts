@@ -5,7 +5,7 @@ import { createORPCClient, ORPCError } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import type { ContractRouterClient } from "@orpc/contract";
 import type pg from "pg";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Actor } from "../src/deps.ts";
 import type { GithubAccess } from "../src/github-app.ts";
 import { grantLegacyRole } from "../src/spaces.ts";
@@ -321,7 +321,7 @@ describe("AI keys", () => {
     const { h, owner } = await ownerAndDev();
     expect(
       await owner.settings.verifyAiKey({ provider: "openai", apiKey: "sk-openai-7777" }),
-    ).toEqual({ ok: true, model: "gpt-5-mini", sentence: "I am ready to help." });
+    ).toEqual({ ok: true, model: "gpt-5.4-mini", sentence: "I am ready to help." });
     expect(h.keyChecks).toHaveLength(1);
     expect(await db.select().from(llmCredentials)).toEqual([]);
   });
@@ -376,7 +376,52 @@ describe("AI keys", () => {
     await owner.settings.setAiKey({ provider: "anthropic", apiKey: "sk-ant-refused-LOGSENTINEL" });
     const log = await db.select().from(coreActivity);
     expect(JSON.stringify(log)).not.toContain("LOGSENTINEL");
-    expect(log.some((entry) => entry.operationId === "settings.setAiKey")).toBe(true);
+    // The accepted key is logged as saved once; the refused one leaves no row at all, and never one that says "saved".
+    const saved = log.filter((entry) => entry.operationId === "settings.setAiKey");
+    expect(saved).toHaveLength(1);
+    expect(saved[0]?.messageKey).toBe("kit.log.llmKeySaved");
+  });
+
+  it("a refused key leaves nothing in the activity log", async () => {
+    const { owner } = await ownerAndDev();
+    const refused = await owner.settings.setAiKey({
+      provider: "anthropic",
+      apiKey: "sk-ant-refused-2222",
+    });
+    expect(refused.ok).toBe(false);
+    expect(
+      (await db.select().from(coreActivity)).filter(
+        (entry) => entry.operationId === "settings.setAiKey",
+      ),
+    ).toEqual([]);
+  });
+
+  it("key checks of one organization run two at a time and never hold the pool", async () => {
+    await seedMemberWithGrant({ id: "alice", name: "Alice" }, { id: "org-a", role: "owner" });
+    person("alice", "org-a", "owner");
+    const release: (() => void)[] = [];
+    const h = harness(db, {
+      as: byHeader,
+      aiKeyCheck: () =>
+        new Promise((resolve) => {
+          release.push(() => resolve({ ok: true, model: "m", sentence: "ready" }));
+        }),
+    });
+    const owner = clientOf(h, { "x-test-user": "alice" });
+    const attempts = Array.from({ length: 6 }, (_, index) =>
+      owner.settings.setAiKey({ provider: "anthropic", apiKey: `sk-ant-never-000${index}` }),
+    );
+    const settled = attempts.map((attempt) => codeOf(attempt));
+    // Two reach the server that never answers; the rest are refused at once.
+    await vi.waitFor(() => expect(release).toHaveLength(2));
+    // The pool is free while they wait: an ordinary read answers.
+    expect(await owner.settings.listAiKeys()).toEqual([]);
+    for (const open of release) open();
+    const codes = await Promise.all(settled);
+    expect(codes.filter((code) => code === "OK")).toHaveLength(2);
+    expect(
+      codes.filter((code) => code === "RATE_LIMITED" || code === "TOO_MANY_REQUESTS"),
+    ).toHaveLength(4);
   });
 
   it("only the Owner and Admin try, save, list or remove keys", async () => {

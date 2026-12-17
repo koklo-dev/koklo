@@ -68,7 +68,9 @@ The shipped image reads neither.
 
 - Rate limits (KO-026), counted in PostgreSQL and shared by every API process: operation calls per minute per person
   (`KOKLO_RATE_LIMIT_PERSON_PER_MINUTE`, 300), per agent token (`KOKLO_RATE_LIMIT_AGENT_TOKEN_PER_MINUTE`, 120) and per
-  organization (`KOKLO_RATE_LIMIT_ORGANIZATION_PER_MINUTE`, 1200), on all three doors; sign-in, email code and
+  organization (`KOKLO_RATE_LIMIT_ORGANIZATION_PER_MINUTE`, 1200), on all three doors; AI key checks (KO-104) per
+  organization per minute (`KOKLO_RATE_LIMIT_AI_KEY_CHECKS_PER_MINUTE`, 10) and at once on a process
+  (`KOKLO_AI_KEY_CHECKS_CONCURRENT`, 2); sign-in, email code and
   invitation routes per client address (`KOKLO_RATE_LIMIT_AUTH_PER_15_MINUTES`, 20, read from the last
   `X-Forwarded-For` entry, so keep the API behind the bundled Caddy) and sign-in emails per email address, whoever
   asks (`KOKLO_RATE_LIMIT_AUTH_EMAIL_PER_HOUR`, 5). `0` turns a limit off. A refused call gets HTTP

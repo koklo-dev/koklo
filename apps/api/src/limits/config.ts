@@ -19,6 +19,10 @@ export interface Limits {
   readonly auth: RateLimitRule;
   /** Sign-in emails one email address may ask for, whoever asks (on top of `auth`); 0 turns it off. */
   readonly authEmailAddress: RateLimitRule;
+  /** AI key checks (each one calls a provider for up to 15 s) per organization; 0 turns it off. */
+  readonly aiKeyChecks: RateLimitRule;
+  /** AI key checks of one organization running at the same time on this process; 0 turns it off. */
+  readonly aiKeyChecksConcurrent: number;
   /** AI budget per organization and UTC month, in micro-dollars; undefined: no ceiling. */
   readonly aiMonthlyBudgetMicroUsd: number | undefined;
 }
@@ -64,6 +68,8 @@ export function readLimits(env: NodeJS.ProcessEnv = process.env): Limits {
       limit: countOf(env, "KOKLO_RATE_LIMIT_AUTH_EMAIL_PER_HOUR", 5),
       windowSeconds: HOUR,
     },
+    aiKeyChecks: perMinute("KOKLO_RATE_LIMIT_AI_KEY_CHECKS_PER_MINUTE", 10),
+    aiKeyChecksConcurrent: countOf(env, "KOKLO_AI_KEY_CHECKS_CONCURRENT", 2),
     aiMonthlyBudgetMicroUsd: budgetOf(env),
   };
 }
