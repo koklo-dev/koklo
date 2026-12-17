@@ -62,6 +62,10 @@ export interface Crumb {
   readonly options?: readonly CrumbOption[];
   /** Accessible name when the label alone is not enough ("Atelier Lumière, change organization"). */
   readonly ariaLabel?: string;
+  /** The step stays in the text's colour and weight even when something follows it: the project (FinProjetPersonnes). */
+  readonly strong?: boolean;
+  /** A badge after the step ("v0.1.0 · en cadrage"): the project's version and stage, for the agency only. */
+  readonly badge?: string;
 }
 
 /** Extra layers a host plugs into the desktop. */
@@ -159,13 +163,23 @@ export type ShellSearch = (
 ) => Promise<readonly ShellSearchGroup[]>;
 
 /**
- * Where an app stands in the project, under its name in search ⌘K ("Sprint 2 · 9 sur 14 terminés"). `current` marks
+ * Where an app stands in the project, under its tile on the project's desktop and under its name in search ⌘K ("Sprint
+ * 2 · 9 sur 14 terminés"). `current` marks
  * the apps of the project's stage (Tickets and Versions while it is built): search suggests them when the query
  * names no app.
  */
 export interface ShellAppStatus {
-  readonly line: string;
+  /** The line under the app's tile and in search; none when the app has nothing to say yet. */
+  readonly line?: string;
   readonly current?: boolean;
+}
+
+/** What the left bar adds to an app's sections, given by the host (KO-107, board FinProjetPersonnes). */
+export interface ShellAppInfo {
+  /** Under the app's name (the app's one-line purpose). */
+  readonly subtitle?: string;
+  /** A count at the end of a section, by sidebar item id ("Personnes", 4). */
+  readonly counts?: Readonly<Record<string, number>>;
 }
 
 /** A project's sync with git, as the top bar shows it (KO-019): the `sync.status` operation's answer. */

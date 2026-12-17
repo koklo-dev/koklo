@@ -17,8 +17,43 @@ export interface TopBarProps {
 }
 
 function CrumbStep({ crumb, current }: { crumb: Crumb; current: boolean }) {
-  const className = cx("ko-shell-crumb", current && "is-current");
+  const { m } = useShellInternals();
+  const className = cx("ko-shell-crumb", current ? "is-current" : crumb.strong && "is-strong");
   if (crumb.options && crumb.options.length > 0) {
+    const entries = crumb.options.map((option) => ({
+      id: option.id,
+      label: option.label,
+      selected: option.selected,
+      onSelect: option.onSelect,
+    }));
+    // A step that opens something and also switches (the project: its info, and the other projects) keeps the two
+    // apart: the name opens, the arrow beside it switches.
+    if (crumb.onSelect) {
+      return (
+        <span className="ko-shell-crumb-split">
+          <button
+            type="button"
+            className={className}
+            aria-label={crumb.ariaLabel}
+            onClick={crumb.onSelect}
+          >
+            {crumb.label}
+          </button>
+          <Menu
+            trigger={
+              <button
+                type="button"
+                className="ko-shell-crumb ko-shell-crumb--arrow"
+                aria-label={m["shell.topBar.switch"]({ name: crumb.label })}
+              >
+                <Icon name="expand_more" size={18} />
+              </button>
+            }
+            entries={entries}
+          />
+        </span>
+      );
+    }
     return (
       <Menu
         trigger={
@@ -27,12 +62,7 @@ function CrumbStep({ crumb, current }: { crumb: Crumb; current: boolean }) {
             <Icon name="expand_more" size={18} />
           </button>
         }
-        entries={crumb.options.map((option) => ({
-          id: option.id,
-          label: option.label,
-          selected: option.selected,
-          onSelect: option.onSelect,
-        }))}
+        entries={entries}
       />
     );
   }
@@ -85,12 +115,18 @@ export function TopBar(props: TopBarProps) {
                 {index > 0 ? (
                   <Icon
                     name="chevron_right"
-                    size={18}
+                    size={16}
                     directional
                     className="ko-shell-crumbs__sep"
                   />
                 ) : null}
                 <CrumbStep crumb={crumb} current={index === steps.length - 1} />
+                {crumb.badge ? (
+                  <span className="ko-shell-crumb-badge">
+                    <Icon name="sell" size={16} />
+                    {crumb.badge}
+                  </span>
+                ) : null}
               </li>
             ))}
           </ol>
