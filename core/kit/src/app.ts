@@ -6,9 +6,11 @@ export type LoadComponent = () => Promise<unknown>;
 
 /**
  * The desktop's pages: `journey` is page 1, the apps of the project's journey in their order, also kept in the dock;
- * `more` is page 2, the other apps and the catalog.
+ * `more` is page 2, the other apps and the catalog; `organization` is the organization's only page (KO-105): its
+ * widgets and the projects as icons, its apps (Team, Agents, Activity) in the dock only; `hidden` apps have no tile and
+ * no place in the dock: a button on the desktop, search ⌘K or a notification opens them.
  */
-export const DESKTOP_PAGES = ["journey", "more"] as const;
+export const DESKTOP_PAGES = ["journey", "more", "organization", "hidden"] as const;
 export type DesktopPage = (typeof DESKTOP_PAGES)[number];
 
 /** Where the shell puts a tile or a widget. The module says it; the shell never lists apps by name. */

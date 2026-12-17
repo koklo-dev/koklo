@@ -394,6 +394,28 @@ describe("availableWhen (KO-012)", () => {
     ]);
   });
 
+  it("accepts a step no app unlocks, which has no button", () => {
+    const { event, need, stage } = step;
+    const tickets = moduleOf("tickets", {
+      apps: [appOf("tickets")],
+      availableWhen: { purpose: "tickets.comingUp.purpose", after: [{ event, need, stage }] },
+    });
+    expect(manifestIssues([idea, tickets])).toEqual([]);
+  });
+
+  it("refuses an app to open without the text of its button", () => {
+    const { event, need, stage, unlockedBy } = step;
+    const tickets = moduleOf("tickets", {
+      availableWhen: {
+        purpose: "tickets.comingUp.purpose",
+        after: [{ event, need, stage, unlockedBy }],
+      },
+    });
+    expect(manifestIssues([idea, tickets])).toEqual([
+      "Module tickets points to app idea without the text of its button.",
+    ]);
+  });
+
   it("refuses an empty list of steps and a missing text", () => {
     const tickets = moduleOf("tickets", {
       availableWhen: untyped({ purpose: "", after: [] }),

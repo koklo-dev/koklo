@@ -23,10 +23,13 @@ export interface AvailabilityStep {
   readonly need: string;
   /** Message key: when the app's stage comes, under its name in the left bar ("Après l’idée"). */
   readonly stage: string;
-  /** The app that unlocks the step, by its desktop key: a module id, or `module.app` for a second window. */
-  readonly unlockedBy: string;
-  /** Message key of the button that opens that app ("Ouvrir l’Idée"). */
-  readonly action: string;
+  /**
+   * The app that unlocks the step, by its desktop key: a module id, or `module.app` for a second window. Left out
+   * (with `action`) when no app does: the step is a release, and the coming-up screen has no button.
+   */
+  readonly unlockedBy?: string;
+  /** Message key of the button that opens that app ("Ouvrir l’Idée"); needed with `unlockedBy`. */
+  readonly action?: string;
 }
 
 /**

@@ -314,12 +314,15 @@ function availabilityIssues(modules: readonly ModuleShape[]): string[] {
   );
   return modules.flatMap((module) =>
     (module.availableWhen?.after ?? []).flatMap((step) => [
+      ...(step.unlockedBy !== undefined && step.action === undefined
+        ? [`Module ${module.id} points to app ${step.unlockedBy} without the text of its button.`]
+        : []),
       ...(declared.has(step.event)
         ? []
         : [
             `Module ${module.id} is available after ${step.event}, which no installed module declares.`,
           ]),
-      ...(apps.has(step.unlockedBy)
+      ...(step.unlockedBy === undefined || apps.has(step.unlockedBy)
         ? []
         : [
             `Module ${module.id} points to app ${step.unlockedBy} to unlock it, which no installed module has.`,

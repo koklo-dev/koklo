@@ -66,6 +66,7 @@ const widget = z.object({
   kind: made("widget", "defineWidget"),
   id: z.string(),
   title: text,
+  icon: z.string().optional(),
   sizes: z.array(z.enum(WIDGET_SIZES)).min(1, { error: "must list at least one size" }),
   defaultSize: z.enum(WIDGET_SIZES).optional(),
   permissions: names,
@@ -85,8 +86,8 @@ const availableWhen = z.strictObject({
         event: z.string(),
         need: text,
         stage: text,
-        unlockedBy: text,
-        action: text,
+        unlockedBy: text.optional(),
+        action: text.optional(),
       }),
     )
     .min(1, { error: "must list at least one step" }),
