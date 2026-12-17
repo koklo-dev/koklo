@@ -89,7 +89,11 @@ async function openDesktop(
       "settings/getGithub":
         mode === "local"
           ? { mode, configured: false, installations: [] }
-          : { mode, configured: true, installations: [{ installationId: 1, accountLogin: "atelier" }] },
+          : {
+              mode,
+              configured: true,
+              installations: [{ installationId: 1, accountLogin: "atelier" }],
+            },
       "projects/people": {
         agency: [{ id: "u1", name: "Awa Diallo", role: "owner" }],
         clients: [],
