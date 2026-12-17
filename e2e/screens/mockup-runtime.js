@@ -112,10 +112,16 @@ function setAttribute(element, attribute, value) {
   element.setAttribute(attribute, value === true ? "" : String(value));
 }
 
+const SVG_NS = "http://www.w3.org/2000/svg";
+// The HTML parser lowercases attribute names; an SVG element wants these two as written.
+const SVG_ATTRIBUTES = { viewbox: "viewBox", preserveaspectratio: "preserveAspectRatio" };
+
 function buildElement(node, name, scope, parent) {
-  const element = document.createElement(name);
-  for (const { name: attribute, value: raw } of node.attributes) {
-    if (attribute.startsWith("hint-")) continue;
+  const inSvg = name === "svg" || parent.namespaceURI === SVG_NS;
+  const element = inSvg ? document.createElementNS(SVG_NS, name) : document.createElement(name);
+  for (const { name: written, value: raw } of node.attributes) {
+    if (written.startsWith("hint-")) continue;
+    const attribute = inSvg ? (SVG_ATTRIBUTES[written] ?? written) : written;
     const value = raw.includes("{{") ? evaluate(raw, scope) : raw;
     if (EVENTS[attribute]) listen(element, attribute, value);
     else setAttribute(element, attribute, value);
@@ -127,8 +133,14 @@ function buildElement(node, name, scope, parent) {
 
 function build(node, scope, parent) {
   if (node.nodeType === Node.TEXT_NODE) {
+    // Text keeps the spaces around a binding ("<b>Title</b> {{ detail }}"): only an attribute takes the raw value.
     const text = node.nodeValue;
-    const value = text.includes("{{") ? String(evaluate(text, scope) ?? "") : text;
+    const value = text.includes("{{")
+      ? text.replace(ANY, (_, path) => {
+          const found = lookup(scope, path);
+          return blank(found) ? "" : String(found);
+        })
+      : text;
     parent.appendChild(document.createTextNode(value));
     return;
   }
