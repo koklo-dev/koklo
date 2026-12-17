@@ -70,10 +70,13 @@ export function SignInFrame({
   children,
   footer = true,
   forcedTheme,
+  person,
 }: {
   children?: ReactNode;
   footer?: boolean;
   forcedTheme?: "light" | "dark";
+  /** Who is signed in, once she is (the welcome and the organization pick): her avatar sits next to the switch. */
+  person?: { readonly name: string; readonly initials: string };
 }) {
   const m = useMessages();
   const { choice, effective, toggle } = useTheme(forcedTheme);
@@ -89,6 +92,11 @@ export function SignInFrame({
         >
           <Icon name={effective === "dark" ? "light_mode" : "dark_mode"} />
         </button>
+        {person ? (
+          <span className="signin-me" role="img" aria-label={person.name}>
+            {person.initials}
+          </span>
+        ) : null}
       </div>
       {children}
       {footer ? (
