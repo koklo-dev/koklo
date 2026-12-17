@@ -202,6 +202,11 @@
   color: var(--ko-on-koklo);
 }
 
+/* The boards pad the breadcrumb by 4px on each side and set the divider flush against it and the search. */
+.ko-shell-island nav {
+  padding-inline: 4px;
+}
+
 .ko-shell-crumbs {
   display: flex;
   align-items: center;
@@ -231,6 +236,7 @@
   border-radius: 17px;
   background: transparent;
   font-size: var(--ko-text-body);
+  line-height: normal;
   white-space: nowrap;
   color: var(--ko-muted);
 }
@@ -488,11 +494,132 @@ button.ko-shell-crumb:hover {
   grid-column: 1 / -1;
 }
 
+.ko-shell-widget {
+  position: relative;
+}
+
 .ko-shell-widget__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0 0 var(--ko-space-3);
   font-size: var(--ko-text-small);
   font-weight: var(--ko-weight-regular);
   color: var(--ko-muted);
+}
+
+/* The figure a widget sets at the end of its header ("3", "2 sur 5"). */
+.ko-shell-widget__count {
+  position: absolute;
+  inset-block-start: 20px;
+  inset-inline-end: 22px;
+  font-size: var(--ko-text-small);
+  font-weight: var(--ko-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  color: var(--ko-text);
+}
+
+/*
+ * The organization's page (KO-105, FinOrg): three cards of 1.45, 1 and 1 shares on one row, the same height; the
+ * projects as icons under them. Phones stack the cards and wrap the icons.
+ */
+.ko-shell-widgets[data-page="organization"] {
+  grid-template-columns: minmax(0, 1.45fr) repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.ko-shell-widgets[data-page="organization"] > .ko-shell-widget {
+  grid-column: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+@media (max-width: 720px) {
+  .ko-shell-widgets[data-page="organization"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.ko-shell-projects {
+  inline-size: var(--ko-shell-content);
+}
+
+.ko-shell-projects__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ko-shell-projects__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding: 4px 0;
+  border: 0;
+  border-radius: var(--ko-radius-lg);
+  background: transparent;
+}
+
+.ko-shell-projects__tile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  inline-size: 68px;
+  block-size: 68px;
+  border-radius: 20px;
+  background: var(--ko-raised);
+  /* Lightened in dark mode: the boards' violet on the dark tile is 2.5:1, under the 3:1 large text needs. */
+  color: light-dark(
+    var(--ko-project-color),
+    color-mix(in srgb, var(--ko-project-color) 62%, white)
+  );
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  box-shadow:
+    inset 0 0 0 1px var(--ko-border),
+    0 1px 2px rgb(22 20 31 / 8%),
+    0 8px 18px rgb(22 20 31 / 10%);
+  transition: transform var(--ko-duration-fast) var(--ko-ease);
+}
+
+.ko-shell-projects__tile.is-new {
+  background: transparent;
+  color: var(--ko-muted);
+  border: 1.5px dashed var(--ko-border-strong);
+  box-shadow: none;
+}
+
+.ko-shell-projects__item:hover > .ko-shell-projects__tile {
+  transform: translateY(-2px);
+}
+
+.ko-shell-projects__name {
+  margin-block-start: 4px;
+  max-inline-size: 112px;
+  font-size: var(--ko-text-body);
+  font-weight: var(--ko-weight-medium);
+  line-height: 1.25;
+  text-align: center;
+}
+
+.ko-shell-projects__detail {
+  max-inline-size: 140px;
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--ko-muted);
+  text-align: center;
+}
+
+.ko-shell-projects__detail.is-start {
+  color: var(--ko-text);
+  font-weight: var(--ko-weight-semibold);
 }
 
 .ko-shell-dots {
@@ -870,7 +997,6 @@ button.ko-shell-crumb:hover {
 .ko-shell-top-bar__divider {
   inline-size: 1px;
   block-size: 20px;
-  margin-inline: var(--ko-space-1);
   background: var(--ko-border);
 }
 
@@ -1556,6 +1682,7 @@ a.ko-shell-sync__label:hover {
   .ko-shell-window,
   .ko-shell-dock__item > span:first-child,
   .ko-shell-grid__app > span:first-child,
+  .ko-shell-projects__tile,
   .ko-shell-panel,
   .ko-shell-banner,
   .ko-shell-hint__pill {

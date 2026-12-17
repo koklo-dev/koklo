@@ -127,6 +127,34 @@ describe("an app opened before its stage (KO-012)", () => {
     expect(await screen.findByText("tickets screen")).toBeTruthy();
   });
 
+  it("shows no button when no app unlocks the step (the organization's apps, KO-105)", () => {
+    const release: AvailabilityStep = {
+      event: "tickets.shipped",
+      need: "idea.comingUp.need",
+      stage: "idea.comingUp.stage",
+    };
+    render(
+      <Shell
+        locale="en"
+        modules={[
+          moduleOf("tickets", 1, {
+            availableWhen: { purpose: "tickets.comingUp.purpose", after: [release] },
+          }),
+        ]}
+        translate={translate}
+        happened={() => false}
+        windows={{ w: "tickets", f: "tickets" }}
+        onWindowsChange={vi.fn()}
+        personId="awa"
+        storage={null}
+      />,
+    );
+    const window = screen.getByRole("region", { name: "Tickets" });
+    expect(within(window).getByText("The idea needs to be framed first.")).toBeTruthy();
+    const comingUp = window.querySelector(".ko-shell-coming-up") as HTMLElement;
+    expect(within(comingUp).queryByRole("button")).toBeNull();
+  });
+
   it("never shows a padlock", () => {
     renderShell([], { w: "tickets", f: "tickets" });
     const icons = [...document.querySelectorAll(".ko-icon, .material-symbols-rounded")].map(
