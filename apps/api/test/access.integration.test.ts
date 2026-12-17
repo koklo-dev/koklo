@@ -31,7 +31,14 @@ import { type AccessResource, callOperation, createAccess } from "../src/access.
 import type { Actor } from "../src/deps.ts";
 import { accessPolicyOf } from "../src/modules.ts";
 import { createSpace, defaultSpaceOf, grantLegacyRole } from "../src/spaces.ts";
-import { freshDatabase, type Harness, harness, PUBLIC_URL, seedMember } from "./helpers.ts";
+import {
+  createOrganizationAs,
+  freshDatabase,
+  type Harness,
+  harness,
+  PUBLIC_URL,
+  seedMember,
+} from "./helpers.ts";
 
 let db: Database;
 let pool: pg.Pool;
@@ -322,12 +329,7 @@ describe("organization life (KO-006)", () => {
   it("creates the Product space with the organization, led by its creator", async () => {
     const h = harness(db);
     const jo = await signIn(h, "jo@example.com");
-    const created = await post(
-      h,
-      "/organization/create",
-      { name: "Agence Lune", slug: "lune" },
-      jo,
-    );
+    const created = await createOrganizationAs(h, jo, { name: "Agence Lune", slug: "lune" });
     const organization = (await created.json()) as { id: string };
     const spaces = await db.select().from(coreSpaces);
     expect(spaces).toEqual([
@@ -372,7 +374,7 @@ describe("organization life (KO-006)", () => {
     const h = harness(db);
     const jo = await signIn(h, "jo@example.com");
     const organization = (await (
-      await post(h, "/organization/create", { name: "Agence Lune", slug: "lune" }, jo)
+      await createOrganizationAs(h, jo, { name: "Agence Lune", slug: "lune" })
     ).json()) as { id: string };
     const [product] = await db.select().from(coreSpaces);
 

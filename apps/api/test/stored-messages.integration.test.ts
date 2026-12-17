@@ -18,7 +18,14 @@ import { operationDoorsOf } from "../src/app.ts";
 import type { Actor, ApiDeps } from "../src/deps.ts";
 import { loadModules } from "../src/modules.ts";
 import { defaultSpaceOf, grantLegacyRole } from "../src/spaces.ts";
-import { freshDatabase, type Harness, harness, PUBLIC_URL, seedMember } from "./helpers.ts";
+import {
+  createOrganizationAs,
+  freshDatabase,
+  type Harness,
+  harness,
+  PUBLIC_URL,
+  seedMember,
+} from "./helpers.ts";
 
 /**
  * Messages, not sentences (ADR 0007, KO-024): the activity log and the bell store a message key and its parameters,
@@ -361,12 +368,10 @@ describe("emails, rendered when sent in the recipient's language and time zone (
   it("writes an invitation in the invitee's language, its expiry in her time zone", async () => {
     const h = harness(db);
     const awa = await signIn(h, "awa@example.com", "Awa");
-    const created = await post(
-      h,
-      "/organization/create",
-      { name: "Atelier Lumière", slug: "lumiere" },
-      { cookie: awa },
-    );
+    const created = await createOrganizationAs(h, awa, {
+      name: "Atelier Lumière",
+      slug: "lumiere",
+    });
     const organization = (await created.json()) as { id: string };
     await db
       .update(organizations)

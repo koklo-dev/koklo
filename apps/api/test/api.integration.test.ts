@@ -9,7 +9,15 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { Actor } from "../src/deps.ts";
 import type { GithubAccess } from "../src/github-app.ts";
 import { grantLegacyRole } from "../src/spaces.ts";
-import { cipher, freshDatabase, type Harness, harness, PUBLIC_URL, seedMember } from "./helpers.ts";
+import {
+  cipher,
+  createOrganizationAs,
+  freshDatabase,
+  type Harness,
+  harness,
+  PUBLIC_URL,
+  seedMember,
+} from "./helpers.ts";
 
 type Client = ContractRouterClient<PlatformContract>;
 
@@ -110,13 +118,10 @@ describe("sign-in (Better Auth)", () => {
     expect(me.organizations).toEqual([]);
     expect(await codeOf(client.projects.list())).toBe("FORBIDDEN");
 
-    const created = await h.app.fetch(
-      new Request(`${PUBLIC_URL}/api/auth/organization/create`, {
-        method: "POST",
-        headers: { "content-type": "application/json", origin: PUBLIC_URL, cookie },
-        body: JSON.stringify({ name: "Atelier Jo", slug: "atelier-jo" }),
-      }),
-    );
+    const created = await createOrganizationAs(h, cookie, {
+      name: "Atelier Jo",
+      slug: "atelier-jo",
+    });
     expect(created.status).toBe(200);
     const after = await client.me.get();
     expect(after.organizations).toEqual([

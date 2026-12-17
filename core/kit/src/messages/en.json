@@ -6,6 +6,7 @@
   "kit.error.invalidInput": "Some of the values entered are not valid.",
   "kit.error.signedOut": "Your session has expired. Sign in again.",
   "kit.error.noOrganization": "Create or join an organization to continue.",
+  "kit.error.noPerson": "This action is done for a person; the platform cannot do it for itself.",
   "kit.error.alreadyInOrganization": "You already belong to an organization.",
   "kit.error.slugTaken": "This address is already taken.",
   "kit.error.confirmationRequired": "This action must be confirmed by a person in Koklo.",

@@ -201,3 +201,24 @@ export function harness(
 }
 
 function noop() {}
+
+/**
+ * Creates the organization of the person holding `cookie` the way the screen does (`team.createOrganization`): the
+ * plugin's own `/organization/create` route is closed (KO-103). Answers like that route did: 200 and the organization
+ * (its `id`), or the status of the refusal.
+ */
+export async function createOrganizationAs(
+  h: Harness,
+  cookie: string,
+  input: { name: string; slug: string; defaultLocale?: string },
+): Promise<Response> {
+  const response = await h.app.fetch(
+    new Request(`${PUBLIC_URL}/rpc/team/createOrganization`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: PUBLIC_URL, cookie },
+      body: JSON.stringify({ json: input }),
+    }),
+  );
+  const body = (await response.json()) as { json?: unknown };
+  return new Response(JSON.stringify(body.json ?? null), { status: response.status });
+}

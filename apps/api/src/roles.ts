@@ -38,8 +38,3 @@ export const STAFF_ROLES: readonly Role[] = ["owner", "admin", "dev", "designer"
 
 export const isRole = (value: unknown): value is Role =>
   typeof value === "string" && value in organizationRoles;
-
-/** Create an organization: first account, or at least one team role elsewhere (a client alone cannot). */
-export function mayCreateOrganization(roles: readonly string[]): boolean {
-  return roles.length === 0 || roles.some((role) => STAFF_ROLES.some((staff) => staff === role));
-}
