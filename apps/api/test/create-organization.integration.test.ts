@@ -19,7 +19,14 @@ import type pg from "pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { operationDoorsOf } from "../src/app.ts";
 import type { ApiDeps } from "../src/deps.ts";
-import { freshDatabase, type Harness, harness, PUBLIC_URL, seedMember } from "./helpers.ts";
+import {
+  createOrganizationAs,
+  freshDatabase,
+  type Harness,
+  harness,
+  PUBLIC_URL,
+  seedMember,
+} from "./helpers.ts";
 
 /**
  * Creating the organization during onboarding (KO-103, `team.createOrganization` and `team.checkSlug`): real sessions
@@ -49,7 +56,7 @@ async function world() {
   return harness(db);
 }
 
-async function signIn(h: Harness, id: string) {
+async function cookieOf(h: Harness, id: string) {
   const asked = await h.app.fetch(
     new Request(`${PUBLIC_URL}/api/auth/sign-in/magic-link`, {
       method: "POST",
@@ -66,11 +73,15 @@ async function signIn(h: Harness, id: string) {
     .getSetCookie()
     .map((value) => value.split(";")[0])
     .join("; ");
+  return cookie;
+}
+
+async function signIn(h: Harness, id: string, cookie?: string) {
   const client: ContractRouterClient<PlatformContract> = createORPCClient(
     new RPCLink({
       url: `${PUBLIC_URL}/rpc`,
       fetch: async (request) => h.app.fetch(request as Request),
-      headers: { cookie },
+      headers: { cookie: cookie ?? (await cookieOf(h, id)) },
     }),
   );
   return client;
@@ -218,7 +229,7 @@ describe("team.createOrganization", () => {
       name: "Atelier Nord",
       slug: "atelier-nord",
     });
-    expect(created.defaultLocale).toBe("fr-FR");
+    expect(created.defaultLocale).toBe("fr");
   });
 
   it("keeps a small logo picture", async () => {
@@ -357,5 +368,76 @@ describe("team.createOrganization", () => {
       .where(eq(coreActivity.operationId, "team.createOrganization"));
     expect(entry).toMatchObject({ door: "agent", userId: "awa" });
     expect((await awa.me.get()).organizations).toHaveLength(1);
+  });
+});
+
+describe("one organization per person, however the calls arrive", () => {
+  it("lets exactly one of three concurrent calls of the same person create an organization", async () => {
+    const h = await world();
+    const cookie = await cookieOf(h, "awa");
+    const calls = ["atelier-nord", "atelier-sud", "atelier-est"].map((slug) =>
+      createOrganizationAs(h, cookie, { name: `Atelier ${slug}`, slug }),
+    );
+    const statuses = (await Promise.all(calls)).map((response) => response.status).sort();
+    expect(statuses.filter((status) => status === 200)).toHaveLength(1);
+    expect(await db.select().from(members).where(eq(members.userId, "awa"))).toHaveLength(1);
+    const owned = await db
+      .select({ id: coreSpaces.id })
+      .from(coreSpaces)
+      .innerJoin(members, eq(members.organizationId, coreSpaces.organizationId))
+      .where(eq(members.userId, "awa"));
+    expect(owned).toHaveLength(1);
+  });
+});
+
+describe("the plugin's own organization routes follow the same rules", () => {
+  const route = (h: Harness, path: string, cookie: string, body: unknown) =>
+    h.app.fetch(
+      new Request(`${PUBLIC_URL}/api/auth/organization/${path}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: PUBLIC_URL, cookie },
+        body: JSON.stringify(body),
+      }),
+    );
+
+  it("is closed for creation: only team.createOrganization creates one", async () => {
+    const h = await world();
+    const cookie = await cookieOf(h, "awa");
+    const refused = await route(h, "create", cookie, { name: "Api", slug: "api" });
+    expect(refused.status).toBe(403);
+    const free = await route(h, "create", cookie, { name: "Nord", slug: "atelier-nord" });
+    expect(free.status).toBe(403);
+    expect(await db.select().from(organizations)).toHaveLength(1);
+  });
+
+  it("refuses an update that is not a valid address, a data-URL picture or a colour", async () => {
+    const h = await world();
+    const cookie = await cookieOf(h, "awa");
+    const created = (await (
+      await createOrganizationAs(h, cookie, { name: "Atelier Nord", slug: "atelier-nord" })
+    ).json()) as { id: string };
+    const update = (data: Record<string, unknown>) =>
+      route(h, "update", cookie, { organizationId: created.id, data });
+    for (const data of [
+      { slug: "api" },
+      { slug: "Not Valid" },
+      { logo: "https://tracker.example/pixel.png" },
+      { logo: "data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=" },
+      { logo: "javascript:alert(1)" },
+    ]) {
+      expect((await update(data)).status, JSON.stringify(data)).toBe(400);
+    }
+    const [row] = await db.select().from(organizations).where(eq(organizations.id, created.id));
+    expect(row).toMatchObject({ slug: "atelier-nord", logo: null });
+    // The mark's colour is no field of the plugin: it is never written through this route.
+    const colour = await update({ logoColor: "red" });
+    expect(colour.status).not.toBe(200);
+
+    const picture = "data:image/png;base64,iVBORw0KGgo=";
+    expect((await update({ slug: "atelier-nord-2", logo: picture, name: "Nord" })).status).toBe(
+      200,
+    );
+    const [after] = await db.select().from(organizations).where(eq(organizations.id, created.id));
+    expect(after).toMatchObject({ slug: "atelier-nord-2", logo: picture });
   });
 });

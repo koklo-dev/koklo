@@ -1,4 +1,6 @@
+import { LogoColor, OrganizationLogo } from "@koklo/contract";
 import { authSchema, type Database, invitations, members, users } from "@koklo/db";
+import { slugSchema } from "@koklo/kit";
 import type { MailQueue, MailTransport } from "@koklo/mail";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
@@ -11,7 +13,7 @@ import { invitationEmailSender, sendSignInLink } from "./emails.ts";
 import type { RateLimitRule } from "./limits/config.ts";
 import { pgRateLimitStore } from "./limits/rate-limit-store.ts";
 import { copyCreatorPreferences } from "./preferences.ts";
-import { mayCreateOrganization, organizationAccessControl, organizationRoles } from "./roles.ts";
+import { organizationAccessControl, organizationRoles } from "./roles.ts";
 import {
   grantLegacyRole,
   removeMemberAccess,
@@ -134,13 +136,9 @@ export function createAuth(
         creatorRole: "owner",
         invitationExpiresIn: INVITATION_EXPIRES_IN,
         cancelPendingInvitationsOnReInvite: true,
-        allowUserToCreateOrganization: async (user) => {
-          const rows = await db
-            .select({ role: members.role })
-            .from(members)
-            .where(eq(members.userId, user.id));
-          return mayCreateOrganization(rows.map((row) => row.role));
-        },
+        // An organization is created through `team.createOrganization` only (KO-103): it holds the rules, here or on the
+        // plugin's own routes nobody creates one.
+        allowUserToCreateOrganization: false,
         organizationHooks: organizationHooksOf(db),
         sendInvitationEmail: invitationEmailSender(mailQueue, config.publicUrl),
       }),
@@ -239,6 +237,32 @@ async function revokeSignInCredentials(db: Database, email: string): Promise<voi
 
 export type Auth = ReturnType<typeof createAuth>;
 
+type OrganizationFields = {
+  slug?: unknown;
+  logo?: unknown;
+  logoColor?: unknown;
+};
+
+/**
+ * The rules of `team.createOrganization` for the plugin's own routes: a well-formed address that is not one of the
+ * application's routes, a logo that is a small picture kept in the row (never a link the pages would load), a colour.
+ * Absent fields are not touched; an empty logo removes it.
+ */
+function refuseInvalidOrganization({ slug, logo, logoColor }: OrganizationFields): void {
+  const invalid = (field: string) =>
+    new APIError("BAD_REQUEST", { code: "INVALID_ORGANIZATION", message: `Invalid ${field}` });
+  if (slug !== undefined && !slugSchema.safeParse(slug).success) throw invalid("address");
+  if (
+    logo !== undefined &&
+    logo !== null &&
+    logo !== "" &&
+    !OrganizationLogo.safeParse(logo).success
+  )
+    throw invalid("logo");
+  if (logoColor !== undefined && logoColor !== null && !LogoColor.safeParse(logoColor).success)
+    throw invalid("logo colour");
+}
+
 type MemberEvent = { member: { organizationId: string; userId: string; role: string } };
 
 /**
@@ -248,6 +272,12 @@ type MemberEvent = { member: { organizationId: string; userId: string; role: str
  */
 function organizationHooksOf(db: Database) {
   return {
+    beforeCreateOrganization: async ({ organization }: { organization: OrganizationFields }) => {
+      refuseInvalidOrganization(organization);
+    },
+    beforeUpdateOrganization: async ({ organization }: { organization: OrganizationFields }) => {
+      refuseInvalidOrganization(organization);
+    },
     afterCreateOrganization: async ({
       organization,
       user,

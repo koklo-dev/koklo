@@ -2,26 +2,30 @@ import { randomUUID } from "node:crypto";
 import { coreOperationSpecs } from "@koklo/contract";
 import { coreRoleGrants, type Executor, members, organizations, sessions, users } from "@koklo/db";
 import {
+  type Actor,
   type AnyOperation,
   Conflict,
   cityOfTimeZone,
   defineOperation,
   Forbidden,
+  interfaceLanguage,
   isReservedSlug,
   isValidSlug,
   productSpace,
   SLUG_MAX,
   slugFromName,
 } from "@koklo/kit";
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq, gt, sql } from "drizzle-orm";
 import { kitMessage } from "../messages.ts";
 import { createSpace } from "../spaces.ts";
 import { executorOf, sessionIdOf } from "./context.ts";
 
-/** The person who calls: an organization is created for a person, never for the system. */
-function personIdOf(actor: { kind: string; userId?: string }): string {
-  if (actor.kind === "system" || !actor.userId)
-    throw new Forbidden({ key: "kit.error.personOnly" });
+/**
+ * The person an organization is created for, never the system. Her agent (a local one over MCP, the Koklo agent) acts
+ * for her within her permissions, so it passes: the key says "a person is needed", not "only the person".
+ */
+function personIdOf(actor: Actor): string {
+  if (actor.kind === "system") throw new Forbidden({ key: "kit.error.noPerson" });
   return actor.userId;
 }
 
@@ -104,6 +108,21 @@ const createOrganization = defineOperation({
     const db = executorOf(ctx);
     const personId = personIdOf(ctx.actor);
     const organizationId = ctx.organizationId;
+    // The invoker checked the membership before the transaction began: calls of the same person made together all
+    // passed it. One lock per person, held until the end of the transaction, lines them up; the first to get it wins
+    // and the others find her membership when they check again.
+    await db.execute(sql`select pg_advisory_xact_lock(hashtext(${`org-create:${personId}`}))`);
+    const [existing] = await db
+      .select({ id: members.id })
+      .from(members)
+      .where(eq(members.userId, personId))
+      .limit(1);
+    if (existing) {
+      throw new Forbidden({
+        key: "kit.error.alreadyInOrganization",
+        message: "The person already belongs to an organization",
+      });
+    }
     if (!(await isFree(db, input.slug))) {
       throw new Conflict({ key: "kit.error.slugTaken", message: `Address ${input.slug} is taken` });
     }
@@ -111,7 +130,9 @@ const createOrganization = defineOperation({
       .select({ locale: users.locale, timeZone: users.timeZone })
       .from(users)
       .where(eq(users.id, personId));
-    const defaultLocale = input.defaultLocale ?? owner?.locale ?? ctx.locale;
+    // One form whoever chose it: the language alone (`fr`), as the screen's picker offers it, never a region's tag.
+    const chosen = input.defaultLocale ?? owner?.locale ?? ctx.locale;
+    const defaultLocale = interfaceLanguage(chosen) ?? chosen;
     const defaultTimeZone = owner?.timeZone ?? ctx.timeZone;
     try {
       await db.insert(organizations).values({

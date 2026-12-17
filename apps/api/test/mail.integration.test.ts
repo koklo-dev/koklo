@@ -14,7 +14,14 @@ import type pg from "pg";
 import { PgBoss } from "pg-boss";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { operationContext } from "../src/operations/context.ts";
-import { freshDatabase, type Harness, harness, PUBLIC_URL, TEST_URL } from "./helpers.ts";
+import {
+  createOrganizationAs,
+  freshDatabase,
+  type Harness,
+  harness,
+  PUBLIC_URL,
+  TEST_URL,
+} from "./helpers.ts";
 
 /**
  * Emails are queued, never sent inside a request (KO-108): a mail server that is down does not fail the action that
@@ -142,12 +149,7 @@ describe("acceptance criterion (KO-108): the SMTP server is down", () => {
         .join("; ");
     };
     const awa = await signIn("awa@example.com");
-    const created = await post(
-      h,
-      "/organization/create",
-      { name: "Atelier", slug: "atelier" },
-      { cookie: awa },
-    );
+    const created = await createOrganizationAs(h, awa, { name: "Atelier", slug: "atelier" });
     expect(created.status).toBe(200);
     const queued = h.queuedMail.length;
 
