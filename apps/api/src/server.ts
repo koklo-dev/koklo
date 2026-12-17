@@ -59,7 +59,7 @@ export async function startApi(start: StartOptions = {}): Promise<void> {
   const mailQueue = pgBossMailQueue(boss);
   const mailer = mailTransportFromEnv();
   const devLinks = config.devSignIn ? createDevLinks() : undefined;
-  const auth = createAuth(config, db, mailQueue, devLinks);
+  const auth = createAuth(config, db, mailQueue, devLinks, mailer.enabled);
   // The privacy jobs run here, next to the mailer and the installed modules' privacy handlers.
   await boss.work<{ requestId: string }>(PRIVACY_QUEUE, async ([job]) => {
     if (!job) return;
@@ -113,6 +113,7 @@ export async function startApi(start: StartOptions = {}): Promise<void> {
       authSecret: config.authSecret,
       publicUrl: config.publicUrl,
       loginMethods: { github: config.githubLogin !== undefined, magicLink: mailer.enabled },
+      signup: config.signup,
       ...(devLinks ? { devSignIn: devSignIn(auth, db, devLinks) } : {}),
     },
   );

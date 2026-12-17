@@ -121,6 +121,12 @@ export function harness(
      * once, so a test reads `mail` right after the request.
      */
     mailTransport?: MailTransport;
+    /** `KOKLO_SIGNUP=invite-only`: only invited addresses can create an account (KO-101). */
+    signup?: "open" | "invite-only";
+    /** Sign-in with GitHub, answered by the test (KO-101): the OAuth App's credentials. */
+    githubLogin?: { clientId: string; clientSecret: string };
+    /** `false`: no mail server, so GitHub may be the only way in (KO-101). */
+    emailSignIn?: boolean;
     /** Replaces the harness's own queue, to run the real path (`pgBossMailQueue`) behind Better Auth. */
     mailQueue?: MailQueue;
   } = {},
@@ -146,10 +152,11 @@ export function harness(
   const config = {
     publicUrl: PUBLIC_URL,
     authSecret: SECRET,
-    githubLogin: undefined,
+    githubLogin: options.githubLogin,
+    signup: options.signup ?? "open",
   } as unknown as ApiConfig;
   const devLinks = options.devSignIn ? createDevLinks() : undefined;
-  const auth = createAuth(config, db, mailQueue, devLinks);
+  const auth = createAuth(config, db, mailQueue, devLinks, options.emailSignIn ?? true);
   const fromSession = sessionActorOf(auth, db);
   const deps: ApiDeps = {
     db,
@@ -175,7 +182,8 @@ export function harness(
     authHandler: (request) => auth.handler(request),
     authSecret: SECRET,
     publicUrl: PUBLIC_URL,
-    loginMethods: { github: false, magicLink: true },
+    loginMethods: { github: options.githubLogin !== undefined, magicLink: true },
+    signup: options.signup ?? "open",
     ...(devLinks ? { devSignIn: devSignIn(auth, db, devLinks) } : {}),
     ...(options.modules ? { modules: options.modules } : {}),
     ...(options.messages ? { messages: options.messages } : {}),

@@ -1,9 +1,10 @@
-import { authSchema, type Database, members } from "@koklo/db";
+import { authSchema, type Database, invitations, members, users } from "@koklo/db";
 import type { MailQueue, MailTransport } from "@koklo/mail";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { magicLink, organization } from "better-auth/plugins";
-import { eq } from "drizzle-orm";
+import { APIError } from "better-auth/api";
+import { emailOTP, magicLink, organization } from "better-auth/plugins";
+import { and, eq, gt, sql } from "drizzle-orm";
 import type { ApiConfig } from "./config.ts";
 import type { DevLinks } from "./dev-sign-in.ts";
 import { invitationEmailSender, sendSignInLink } from "./emails.ts";
@@ -16,8 +17,8 @@ import {
   setUpOrganization,
 } from "./spaces.ts";
 
-/** Lifetime of a sign-in link (seconds): 10 minutes, single use. */
-export const MAGIC_LINK_EXPIRES_IN = 600;
+/** Lifetime of a sign-in link and of its 6-digit code (seconds): 15 minutes, single use (KO-101). */
+export const MAGIC_LINK_EXPIRES_IN = 900;
 
 /** Lifetime of an invitation (seconds): 7 days. */
 export const INVITATION_EXPIRES_IN = 604_800;
@@ -25,9 +26,28 @@ export const INVITATION_EXPIRES_IN = 604_800;
 /** Sends an email now (the GDPR export job, already off the request). Better Auth's emails go through the queue. */
 export type Mailer = MailTransport;
 
+/** The error code of a refused sign-up on an instance that is open to invitations only. */
+export const SIGNUP_CLOSED = "SIGNUP_CLOSED";
+
 /**
- * Better Auth, mounted on `/api/auth`: sign-in with GitHub (if configured) or with a link sent by email, sessions
- * in a cookie, organizations (roles above, active organization carried by the session).
+ * Better Auth endpoints that send or check an email code on their own. Koklo sends one email holding the link and the
+ * code (below), so these stay closed: the only way to type a code is `/sign-in/email-otp`.
+ */
+const CLOSED_EMAIL_OTP_PATHS = [
+  "/email-otp/send-verification-otp",
+  "/email-otp/check-verification-otp",
+  "/email-otp/verify-email",
+  "/email-otp/request-password-reset",
+  "/email-otp/reset-password",
+  "/forget-password/email-otp",
+  "/email-otp/request-email-change",
+  "/email-otp/change-email",
+];
+
+/**
+ * Better Auth, mounted on `/api/auth`: sign-in with GitHub (if configured) or with an email (one message holding a
+ * link and a 6-digit code, KO-101), sessions in a cookie, organizations (roles above, active organization carried by
+ * the session). One account per email address: GitHub signs in to the account of the same verified address.
  */
 export function createAuth(
   config: ApiConfig,
@@ -35,13 +55,55 @@ export function createAuth(
   mailQueue: MailQueue,
   /** Development only: catches the demo people's sign-in links (`/api/dev/sign-in`, KO-016). */
   devLinks?: DevLinks,
+  /** Whether sign-in emails can be sent: a person may unlink GitHub only while another way in remains. */
+  emailSignIn = true,
 ) {
-  return betterAuth({
+  const codes: { issue?: (email: string) => Promise<string> } = {};
+  const auth = betterAuth({
     appName: "Koklo",
     baseURL: config.publicUrl,
     basePath: "/api/auth",
     secret: config.authSecret,
     trustedOrigins: [config.publicUrl],
+    disabledPaths: CLOSED_EMAIL_OTP_PATHS,
+    account: {
+      // The same verified address is the same person: signing in with GitHub lands in the account created by email
+      // (and the other way round). An unverified GitHub address never links: it would let anyone who adds an address
+      // to their GitHub profile enter that account.
+      accountLinking: {
+        enabled: true,
+        trustedProviders: [],
+        // A signed-in person who links GitHub from Settings may use another address there: she proves both accounts.
+        allowDifferentEmails: true,
+        allowUnlinkingAll: emailSignIn,
+      },
+    },
+    databaseHooks: {
+      user: {
+        create: {
+          before: async (user) => {
+            if (config.signup !== "invite-only") return;
+            if (await hasPendingInvitation(db, user.email)) return;
+            throw new APIError("FORBIDDEN", {
+              code: SIGNUP_CLOSED,
+              message: "This instance is open to invited people only",
+            });
+          },
+        },
+      },
+      session: {
+        // A link and its code are one sign-in: once one of them opened a session, the other is worth nothing.
+        create: {
+          after: async (session) => {
+            const [person] = await db
+              .select({ email: users.email })
+              .from(users)
+              .where(eq(users.id, session.userId));
+            if (person) await revokeSignInCredentials(db, person.email);
+          },
+        },
+      },
+    },
     database: drizzleAdapter(db, { provider: "pg", schema: authSchema }),
     socialProviders: config.githubLogin
       ? {
@@ -73,11 +135,77 @@ export function createAuth(
         storeToken: "hashed",
         sendMagicLink: async (link, ctx) => {
           if (devLinks?.capture(link.email, link.url)) return;
-          await sendSignInLink(mailQueue, { ...link, expiresIn: MAGIC_LINK_EXPIRES_IN }, ctx);
+          const email = link.email.toLowerCase();
+          // The screen says "check your mailbox" whoever types: it never tells whether an address may enter.
+          if (!(await mayReceiveLink(db, config, email))) return;
+          // The code of the same email, typed on another device. A new request replaces the code and the older links.
+          const code = await codes.issue?.(email);
+          await revokeOlderLinks(db, email);
+          await sendSignInLink(
+            mailQueue,
+            { ...link, email, ...(code ? { code } : {}), expiresIn: MAGIC_LINK_EXPIRES_IN },
+            ctx,
+          );
+        },
+      }),
+      emailOTP({
+        otpLength: 6,
+        expiresIn: MAGIC_LINK_EXPIRES_IN,
+        storeOTP: "hashed",
+        allowedAttempts: 3,
+        // The code is created with the link (above), never sent on its own: see CLOSED_EMAIL_OTP_PATHS.
+        sendVerificationOTP: async () => {
+          throw new APIError("NOT_FOUND");
         },
       }),
     ],
   });
+  codes.issue = (email) => auth.api.createVerificationOTP({ body: { email, type: "sign-in" } });
+  return auth;
+}
+
+/** Whether an address may sign in here: always on an open instance, else a known person or an invited address. */
+async function mayReceiveLink(db: Database, config: ApiConfig, email: string): Promise<boolean> {
+  if (config.signup !== "invite-only") return true;
+  const [known] = await db.select({ id: users.id }).from(users).where(eq(users.email, email));
+  return known !== undefined || (await hasPendingInvitation(db, email));
+}
+
+/** An invitation to this address that is still waiting and has not expired. */
+async function hasPendingInvitation(db: Database, email: string): Promise<boolean> {
+  const [invitation] = await db
+    .select({ id: invitations.id })
+    .from(invitations)
+    .where(
+      and(
+        sql`lower(${invitations.email}) = ${email.toLowerCase()}`,
+        eq(invitations.status, "pending"),
+        gt(invitations.expiresAt, new Date()),
+      ),
+    );
+  return invitation !== undefined;
+}
+
+/** The email a stored sign-in link belongs to (its token is hashed, so the email is read from its record). */
+const linkEmail = sql`case when v.identifier like 'magic-link:%' then lower(v.value::json->>'email') end`;
+
+/** Asking again replaces what was asked before: only the newest link of an address stays valid. */
+async function revokeOlderLinks(db: Database, email: string): Promise<void> {
+  await db.execute(sql`
+    delete from verifications v
+    where ${linkEmail} = ${email}
+      and v.created_at < (
+        select max(w.created_at) from verifications w
+        where case when w.identifier like 'magic-link:%' then lower(w.value::json->>'email') end = ${email}
+      )`);
+}
+
+/** Every link and code still waiting for this address. */
+async function revokeSignInCredentials(db: Database, email: string): Promise<void> {
+  const address = email.toLowerCase();
+  await db.execute(sql`
+    delete from verifications v
+    where ${linkEmail} = ${address} or v.identifier = ${`sign-in-otp-${address}`}`);
 }
 
 export type Auth = ReturnType<typeof createAuth>;

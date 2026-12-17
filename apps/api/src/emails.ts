@@ -87,7 +87,13 @@ type RequestContext = { readonly headers?: Headers; readonly request?: Request }
  */
 export async function sendSignInLink(
   queue: MailQueue,
-  link: { readonly email: string; readonly url: string; readonly expiresIn: number },
+  link: {
+    readonly email: string;
+    readonly url: string;
+    /** The 6-digit code of the same sign-in, for a person who reads her email on another device. */
+    readonly code?: string;
+    readonly expiresIn: number;
+  },
   context: RequestContext,
 ): Promise<void> {
   const headers = context?.headers ?? context?.request?.headers;
@@ -98,6 +104,7 @@ export async function sendSignInLink(
         content: {
           template: "signIn",
           url: link.url,
+          ...(link.code ? { code: link.code } : {}),
           expiresInMinutes: Math.round(link.expiresIn / 60),
         },
       },
