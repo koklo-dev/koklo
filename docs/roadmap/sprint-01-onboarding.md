@@ -198,6 +198,8 @@ belongs to the person's Product space.
 - Project desktop: journey apps, breadcrumb project → organization, version badge.
 - Each app's stage line ("Sprint 2 · 9 sur 14 terminés"), under its tile and given to the shell as `appStatus`:
   search ⌘K shows it under the app and suggests the apps of the project's stage (`current`) when the query names none.
+- The organization desktop's project tiles: the project's colour and its version and stage line ("v0.1.0 ·
+  construction"), which `projects.list` does not return yet (boards `FinOrg*`).
 - Project info (click on the project name): overview (name, sentence, repository, sync) and people (the agency, the
   client side).
 

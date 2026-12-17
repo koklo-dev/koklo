@@ -74,6 +74,9 @@ until the design catches up.
   catalogs to match: role label "Développeuse" (board) against "Développeur·euse" (catalog), "Vous êtes seule pour
   l'instant" against "Vous êtes la seule personne pour l'instant", "Marie est cliente du portail" against "Côté
   client : Marie.".
+- Settle two sentences the boards promise before the feature exists: "Vous fixez un plafond dans Réglages" (a
+  monthly ceiling the Owner sets in Settings; only the instance sets one today) and the first-steps hint
+  "Développeurs, chefs de projet" (there is no project-manager role; the card says "Développement, design").
 - Count the tokens Koklo uses per project and set a monthly allowance, so `agent.monthlyUsage` can fill
   `plannedTokens` ("sur 5 M prévus") and `leadingProject` ("Portail de réservation en tête"); until then the widget
   shows the key's provider and the figures without them.
