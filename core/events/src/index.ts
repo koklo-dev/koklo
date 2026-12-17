@@ -5,6 +5,7 @@
  */
 export { type EventCatalog, eventCatalogOf, moduleIdOf } from "./catalog.ts";
 export { createEmit, type EventNotice, MODULE_EVENTS_CHANNEL } from "./emit.ts";
+export { GITHUB_TOKEN_NOTICE, markGithubTokenExpired } from "./github-token.ts";
 export {
   type NewNotification,
   NOTIFICATIONS_CHANNEL,
