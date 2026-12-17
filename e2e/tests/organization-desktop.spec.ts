@@ -55,8 +55,8 @@ const USAGE = {
   leadingProject: null,
 };
 
-const github = (tokenExpiredAt: string | null) => ({
-  mode: "app",
+const github = (tokenExpiredAt: string | null, mode = "github") => ({
+  mode,
   configured: true,
   installations: [
     {
@@ -70,7 +70,12 @@ const github = (tokenExpiredAt: string | null) => ({
 
 async function openDesktop(
   page: Page,
-  options: { projects: readonly unknown[]; expired?: boolean; notifications?: unknown },
+  options: {
+    projects: readonly unknown[];
+    expired?: boolean;
+    mode?: string;
+    notifications?: unknown;
+  },
 ) {
   await mockApi(page, {
     answers: {
@@ -78,7 +83,10 @@ async function openDesktop(
       "projects/list": options.projects,
       "team/summary": TEAM,
       "agent/monthlyUsage": USAGE,
-      "settings/getGithub": github(options.expired ? "2026-02-12T09:02:00.000Z" : null),
+      "settings/getGithub": github(
+        options.expired ? "2026-02-12T09:02:00.000Z" : null,
+        options.mode,
+      ),
       ...(options.notifications ? { "notifications/list": options.notifications } : {}),
     },
   });
@@ -143,6 +151,15 @@ test("an expired GitHub token is in the bell, and opens GitHub in Settings to re
   await expect(settings.getByRole("button", { name: "Reconnect" })).toBeVisible();
 });
 
+test("without the GitHub app (local mode) there is no token to renew, as Settings says", async ({
+  page,
+}) => {
+  await openDesktop(page, { projects: [PROJECT], expired: true, mode: "local" });
+  const decide = page.getByRole("region", { name: "To decide in your projects" });
+  await expect(decide).toBeVisible();
+  await expect(decide.getByText("Reconnect GitHub", { exact: true })).toHaveCount(0);
+});
+
 test("by keyboard alone: a project tile opens its project, the breadcrumb comes back", async ({
   page,
 }) => {
@@ -174,4 +191,22 @@ test("on a phone the cards stack and nothing scrolls sideways", async ({ page })
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
   expect(overflow).toBeLessThanOrEqual(0);
+  // The dock fits in the screen, with air on both sides.
+  const dock = await page.getByRole("navigation", { name: "Dock" }).boundingBox();
+  expect(dock?.x ?? -1).toBeGreaterThanOrEqual(4);
+  expect((dock?.x ?? 0) + (dock?.width ?? 0)).toBeLessThanOrEqual(386);
+});
+
+test("inside a project, the organization's usage and GitHub are not asked for", async ({
+  page,
+}) => {
+  const asked: string[] = [];
+  page.on("request", (request) => asked.push(new URL(request.url()).pathname));
+  await openDesktop(page, { projects: [PROJECT] });
+  await expect(page.getByRole("region", { name: "To decide in your projects" })).toBeVisible();
+  expect(asked).toContain("/rpc/agent/monthlyUsage");
+  asked.length = 0;
+  await page.goto(`/?p=${PROJECT_ID}`);
+  await expect(page.getByRole("navigation", { name: "Dock" })).toBeVisible();
+  expect(asked.filter((path) => /monthlyUsage|getGithub/.test(path))).toEqual([]);
 });
