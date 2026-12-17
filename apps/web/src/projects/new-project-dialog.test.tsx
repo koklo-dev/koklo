@@ -32,6 +32,9 @@ const PROJECT: Project = {
   branch: "main",
   description: null,
   contentLocale: "fr",
+  color: "#5b3fd9",
+  version: "0.1.0",
+  stage: "idea",
 };
 
 const status = (state: ProjectCreationStatus["state"], client: boolean): ProjectCreationStatus => ({
@@ -68,6 +71,7 @@ function services(overrides: Partial<ProjectServices> = {}): ProjectServices {
     retry: vi.fn(async () => undefined),
     people: async () => ({ agency: [], clients: [] }),
     project: async () => PROJECT,
+    update: vi.fn(async () => PROJECT),
     ...overrides,
   };
 }

@@ -1,6 +1,14 @@
-import type { Me } from "@koklo/contract";
+import type { Me, Project } from "@koklo/contract";
 import type { AnyModule } from "@koklo/kit";
-import { type Crumb, Shell, type ShellProjects, useShell, type WindowsParams } from "@koklo/shell";
+import {
+  type Crumb,
+  desktopCatalog,
+  Shell,
+  type ShellAppInfo,
+  type ShellProjects,
+  useShell,
+  type WindowsParams,
+} from "@koklo/shell";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -18,6 +26,7 @@ import {
   organizationApps,
   organizationModule,
 } from "./org/org-modules.ts";
+import { appStatusOf, projectBadge, projectLine } from "./project-stage.ts";
 import { useProjectSync } from "./sync-services.ts";
 import {
   appearanceKey,
@@ -40,7 +49,8 @@ import {
 } from "./web-modules.ts";
 import { useWorkspaceModules } from "./workspace-modules.ts";
 
-type Project = { id: string; name: string };
+/** What the desktop reads of a project, from `projects.list`. */
+type DeskProject = Pick<Project, "id" | "name" | "color" | "version" | "stage">;
 
 function useSwitchOrganization() {
   const navigate = useNavigate({ from: "/" });
@@ -52,7 +62,13 @@ function useSwitchOrganization() {
   };
 }
 
-function useBreadcrumb(me: Me, projects: Project[] | undefined, projectId: string | undefined) {
+function useBreadcrumb(
+  me: Me,
+  projects: DeskProject[] | undefined,
+  projectId: string | undefined,
+  /** Opens Project info on its overview; none for the client side, who has no such app. */
+  openInfo: (() => void) | undefined,
+) {
   const m = useMessages();
   const navigate = useNavigate({ from: "/" });
   const switchOrganization = useSwitchOrganization();
@@ -82,11 +98,16 @@ function useBreadcrumb(me: Me, projects: Project[] | undefined, projectId: strin
           : undefined,
     });
   }
+  const badge = project ? projectBadge(m, project) : null;
   if (project && projects) {
     crumbs.push({
       id: "project",
       label: project.name,
-      ariaLabel: m["web.desktop.project"]({ name: project.name }),
+      ariaLabel: m[openInfo ? "web.desktop.projectInfo" : "web.desktop.project"]({
+        name: project.name,
+      }),
+      ...(openInfo ? { onSelect: openInfo, strong: true } : {}),
+      ...(badge ? { badge } : {}),
       options:
         projects.length > 1
           ? projects.map((item) => ({
@@ -157,17 +178,53 @@ function useDesktopModules(options: {
   return { modules, can };
 }
 
+/**
+ * What Project info's left bar adds to its pages (board FinProjetPersonnes): the subtitle under its name and the number
+ * of people on the project, which the agency's roles read (`projects.people`; the client side has no such app and asks
+ * nothing).
+ */
+function useProjectInfoBar(
+  projectId: string | undefined,
+  agency: boolean,
+): Record<string, ShellAppInfo> | undefined {
+  const m = useMessages();
+  const people = useQuery({
+    queryKey: ["project-people", projectId],
+    queryFn: () => client.projects.people({ projectId: projectId ?? "" }),
+    enabled: projectId !== undefined && agency,
+  });
+  const count = people.data ? people.data.agency.length + people.data.clients.length : undefined;
+  return useMemo(
+    () =>
+      projectId && agency
+        ? {
+            [projectInfoModule.id]: {
+              subtitle: m["web.apps.projectInfo.subtitle"](),
+              ...(count === undefined ? {} : { counts: { people: count } }),
+            },
+          }
+        : undefined,
+    [projectId, agency, count, m],
+  );
+}
+
 /** The organization's projects as icons, and the tile that makes the next one (boards FinOrg, FinOrgPremierJour). */
 function useProjectIcons(options: {
-  projects: Project[] | undefined;
+  projects: DeskProject[] | undefined;
   canManage: boolean;
   onOpen(id: string): void;
   onNew(): void;
 }): ShellProjects | undefined {
+  const m = useMessages();
   const { projects, canManage, onOpen, onNew } = options;
   if (!projects) return undefined;
   return {
-    items: projects.map((project) => ({ id: project.id, name: project.name })),
+    items: projects.map((project) => ({
+      id: project.id,
+      name: project.name,
+      color: project.color,
+      detail: projectLine(m, project),
+    })),
     onOpen,
     ...(canManage ? { onNew } : {}),
   };
@@ -221,7 +278,25 @@ export function Desktop({ me }: { me: Me }) {
     state,
     workspace: workspace.modules,
   });
-  const breadcrumb = useBreadcrumb(me, projects, projectId);
+  // After the open button, or a click on the project's name: Project info on the page asked, once the project's apps
+  // are there.
+  const [landing, setLanding] = useState<{ project: string; path: string } | undefined>(undefined);
+  const openInfo =
+    projectId && !client ? () => setLanding({ project: projectId, path: "/" }) : undefined;
+  const breadcrumb = useBreadcrumb(me, projects, projectId, openInfo);
+  const project = projects?.find((item) => item.id === projectId);
+  const catalog = useMemo(() => desktopCatalog(modules, { can }), [modules, can]);
+  const appStatus = useMemo(
+    () =>
+      projectId
+        ? appStatusOf(
+            project,
+            catalog.apps.map((entry) => entry.key),
+          )
+        : undefined,
+    [projectId, project, catalog],
+  );
+  const appInfo = useProjectInfoBar(projectId, !client);
   // The new project app is a dialog over the desktop, not a window: whatever opens it lands on the dialog (KO-106).
   const setWindows = (next: WindowsParams) => {
     const keys = (next.w ?? "").split(",").filter(Boolean);
@@ -237,8 +312,6 @@ export function Desktop({ me }: { me: Me }) {
       }),
     });
   };
-  // After the open button, when no client was named: the project's Personnes page, once the project's apps are there.
-  const [landing, setLanding] = useState<string | undefined>(undefined);
   const context: DesktopContextValue = {
     projectId,
     me,
@@ -246,7 +319,7 @@ export function Desktop({ me }: { me: Me }) {
     openProject: (id) => navigate({ search: { p: id, w: "features" } }),
   };
   const openCreated = (created: { id: string; client: boolean }) => {
-    setLanding(created.client ? undefined : created.id);
+    setLanding(created.client ? undefined : { project: created.id, path: "/people" });
     return navigate({ search: { p: created.id } });
   };
   const projectIcons = useProjectIcons({
@@ -279,6 +352,8 @@ export function Desktop({ me }: { me: Me }) {
           notifications={notifications}
           account={account}
           search={moduleSearch}
+          {...(appStatus ? { appStatus } : {})}
+          {...(appInfo ? { appInfo } : {})}
           searchScope={
             projects?.find((project) => project.id === projectId)?.name ?? organization?.name
           }
@@ -295,10 +370,10 @@ export function Desktop({ me }: { me: Me }) {
             ) : undefined
           }
         >
-          {landing && projectId === landing ? (
+          {landing && projectId === landing.project ? (
             <Landing
               appKey={projectInfoModule.id}
-              path="/people"
+              path={landing.path}
               done={() => setLanding(undefined)}
             />
           ) : null}

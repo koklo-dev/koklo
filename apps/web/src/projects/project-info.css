@@ -175,6 +175,60 @@
   align-items: center;
   gap: 12px;
 }
+/* The overview's form (KO-107). */
+.pi-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-inline-size: 640px;
+  margin-block-end: 24px;
+}
+.pi-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pi-label {
+  font-size: 14px;
+  font-weight: 600;
+}
+.pi-input {
+  box-sizing: border-box;
+  inline-size: 100%;
+  padding: 10px 16px;
+  border: 1px solid var(--ko-border-strong);
+  border-radius: 12px;
+  background: var(--ko-raised);
+  color: var(--ko-text);
+  font: inherit;
+  font-size: 15px;
+}
+.pi-input:focus-visible {
+  outline: 2px solid var(--ko-ring);
+  outline-offset: 2px;
+}
+.pi-input[aria-invalid="true"] {
+  border-color: var(--ko-red-text);
+}
+.pi-textarea {
+  line-height: 1.45;
+  resize: none;
+}
+.pi-error-text {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ko-red-text);
+}
+.pi-actions {
+  display: flex;
+  gap: 8px;
+}
+.pi-saved {
+  min-block-size: 20px;
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--ko-muted);
+}
 @media (max-width: 640px) {
   .pi-page {
     padding-inline: 16px;

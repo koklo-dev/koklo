@@ -3,6 +3,7 @@ import type { ShellProjects } from "@koklo/shell";
 import { useMemo, useState } from "react";
 import type { WebMessages } from "../lib/i18n.tsx";
 import type { OrgData, OrgDecision } from "../os/org/org-data.tsx";
+import { projectLine } from "../os/project-stage.ts";
 
 /**
  * The organization's desktop on /dev/shell (`?view=org`, boards FinOrg*): the widgets read the boards' data instead of
@@ -51,8 +52,8 @@ const usageOf = (tokens: number, extra: Partial<MonthlyUsage>): MonthlyUsage => 
 const BUSY_USAGE = usageOf(1_200_000, {});
 
 /**
- * The projects as the desktop gets them from `projects.list`: a name, nothing else. Their colour is the one the shell
- * gives a name, and the version and stage line under each tile waits for the project desktop (KO-107).
+ * The projects as the desktop gets them from `projects.list` (KO-107): a name, a colour, and the version and stage the
+ * line under each tile says ("v0.1.0 · construction").
  */
 export function demoOrgProjects(m: WebMessages, first: boolean): ShellProjects {
   return {
@@ -62,14 +63,20 @@ export function demoOrgProjects(m: WebMessages, first: boolean): ShellProjects {
           {
             id: "portail",
             name: m["web.devShell.crumb.project"](),
+            color: "#5b3fd9",
+            detail: projectLine(m, { version: "0.1.0", stage: "construction" }),
           },
           {
             id: "fidelite",
             name: m["web.devShell.org.project.loyalty"](),
+            color: "#0e7490",
+            detail: projectLine(m, { version: "0.1.0", stage: "framing" }),
           },
           {
             id: "vitrine",
             name: m["web.devShell.org.project.showcase"](),
+            color: "#b45309",
+            detail: projectLine(m, { version: "1.2.0", stage: "delivery" }),
           },
         ],
     onOpen: () => undefined,

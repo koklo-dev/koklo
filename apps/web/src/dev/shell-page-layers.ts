@@ -174,11 +174,24 @@ const demoSearch =
     },
   ];
 
-/** Where the demo project's apps stand: it is being built, so Tickets and Versions are its current apps. */
-const demoAppStatus = (m: WebMessages): Record<string, ShellAppStatus> => ({
-  tickets: { line: m["web.devShell.status.tickets"](), current: true },
-  versions: { line: m["web.devShell.status.versions"](), current: true },
-});
+/**
+ * Where the demo project's apps stand. The desktop board shows it in framing (FinBureauCadrage); the search board
+ * (`?status=build`) shows it being built, so Tickets and Versions are its current apps. The apps that still wait for
+ * their stage say it themselves.
+ */
+const demoAppStatus = (m: WebMessages, building: boolean): Record<string, ShellAppStatus> =>
+  building
+    ? {
+        tickets: { line: m["web.devShell.status.tickets"](), current: true },
+        versions: { line: m["web.devShell.status.versions"](), current: true },
+      }
+    : {
+        idea: { line: m["web.devShell.status.idea"]() },
+        framing: { line: m["web.devShell.status.framing"](), current: true },
+        review: { line: m["web.devShell.status.review"](), current: true },
+        versions: { line: m["web.devShell.status.versionsFraming"](), current: true },
+        team: { line: m["web.devShell.status.team"]() },
+      };
 
 /**
  * Search, bell, banner and quick actions of /dev/shell (FinRecherche, FinNotifications, FinToast,
@@ -250,6 +263,6 @@ export function useDemoLayers(m: WebMessages, t: Translate, initialTheme: Appear
         onSignOut: () => undefined,
       };
   const search = useMemo(() => demoSearch(m), [m]);
-  const appStatus = useMemo(() => demoAppStatus(m), [m]);
+  const appStatus = useMemo(() => demoAppStatus(m, params().get("status") === "build"), [m]);
   return { notifications, account, search, appStatus, theme, setTheme };
 }

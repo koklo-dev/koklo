@@ -1,12 +1,13 @@
 import type { ProjectPeople } from "@koklo/contract";
 import type { AppWindowProps } from "@koklo/shell";
 import { initialsOf } from "@koklo/shell";
-import { Button, EmptyState, Icon, Skeleton, useFormat } from "@koklo/ui";
-import { ORPCError } from "@orpc/client";
-import { type UseQueryResult, useQuery } from "@tanstack/react-query";
+import { Button, EmptyState, Icon, useFormat } from "@koklo/ui";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useMessages, type WebMessages } from "../lib/i18n.tsx";
 import { useDesktop } from "../os/desktop-context.tsx";
+import { Loaded, Page, useProject } from "./project-info-parts.tsx";
+import { OverviewPage } from "./project-overview.tsx";
 import { useProjectServices } from "./services.ts";
 import "./project-info.css";
 
@@ -31,95 +32,6 @@ export default function ProjectInfoWindow({ path }: AppWindowProps) {
   if (path.startsWith("/people")) return <PeoplePage projectId={projectId} />;
   if (path.startsWith("/repository")) return <RepositoryPage projectId={projectId} />;
   return <OverviewPage projectId={projectId} />;
-}
-
-function Page({
-  title,
-  subtitle,
-  children,
-  action,
-}: {
-  title: string;
-  subtitle?: string;
-  children: React.ReactNode;
-  action?: React.ReactNode;
-}) {
-  return (
-    <div className="pi-page">
-      <header className="pi-head">
-        <div>
-          <h1 className="pi-title">{title}</h1>
-          {subtitle ? <p className="pi-subtitle">{subtitle}</p> : null}
-        </div>
-        {action}
-      </header>
-      {children}
-    </div>
-  );
-}
-
-/** The call was refused: the person's role does not hold the permission (a client reaching an agency page). */
-const refused = (error: unknown) => error instanceof ORPCError && error.code === "FORBIDDEN";
-
-/**
- * What a page shows while its data is not there: a skeleton while it loads, never forever. A refusal says the page is
- * not for her role (nothing to retry); any other failure says it and offers to try again.
- */
-function Loaded<T>({
-  query,
-  children,
-  width = "50%",
-}: {
-  query: UseQueryResult<T>;
-  children: (data: T) => React.ReactNode;
-  width?: string;
-}) {
-  const m = useMessages();
-  if (query.data !== undefined) return children(query.data);
-  if (query.isError) {
-    const forbidden = refused(query.error);
-    return (
-      <div className="pi-error" role="alert">
-        <span>{m[forbidden ? "web.projectInfo.forbidden" : "web.projectInfo.loadFailed"]()}</span>
-        {forbidden ? null : (
-          <Button size="sm" onClick={() => void query.refetch()}>
-            {m["web.projectInfo.retry"]()}
-          </Button>
-        )}
-      </div>
-    );
-  }
-  return <Skeleton width={width} />;
-}
-
-/** The project as the person may read it: the list of her projects, which every role may call (not the creation status). */
-function useProject(projectId: string) {
-  const services = useProjectServices();
-  return useQuery({
-    queryKey: ["project-info", projectId],
-    queryFn: async () => {
-      const project = await services.project(projectId);
-      if (!project) throw new Error("Project not found");
-      return project;
-    },
-  });
-}
-
-function OverviewPage({ projectId }: { projectId: string }) {
-  const m = useMessages();
-  const project = useProject(projectId);
-  return (
-    <Page title={m["web.projectInfo.overview.title"]()}>
-      <Loaded query={project}>
-        {(data) => (
-          <section className="pi-section">
-            <h2 className="pi-heading">{m["web.projectInfo.overview.idea"]()}</h2>
-            <p className="pi-text">{data.description ?? m["web.projectInfo.overview.noIdea"]()}</p>
-          </section>
-        )}
-      </Loaded>
-    </Page>
-  );
 }
 
 function RepositoryPage({ projectId }: { projectId: string }) {
