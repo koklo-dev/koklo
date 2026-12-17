@@ -1,9 +1,14 @@
+import type { Me } from "@koklo/contract";
 import { createTranslator, kitMessages } from "@koklo/kit";
 import { type Crumb, Shell, type WindowsParams } from "@koklo/shell";
 import { useMemo, useState } from "react";
 import * as webMessages from "../generated/paraglide/messages/_index.js";
 import { useLocale, useMessages } from "../lib/i18n.tsx";
+import { DesktopContext } from "../os/desktop-context.tsx";
 import { OrgDataProvider } from "../os/org/org-data.tsx";
+import { projectInfoModule } from "../os/web-modules.ts";
+import { NewProjectDialog } from "../projects/new-project-dialog.tsx";
+import { ProjectServicesProvider } from "../projects/services.ts";
 import {
   demoHappened,
   demoModules,
@@ -11,8 +16,16 @@ import {
   demoOrganizationModules,
 } from "./shell-demo.ts";
 import { demoOrgProjects, useDemoOrgData } from "./shell-demo-org.ts";
+import { DEMO_PROJECT_ID, demoProjectServices } from "./shell-demo-projects.ts";
 import { useDemoLayers } from "./shell-page-layers.ts";
 import "./shell-page.css";
+
+const DEMO_ME: Me = {
+  user: { id: "dev-shell", name: "Awa Diallo", email: "awa@atelier-lumiere.fr", image: null },
+  organizations: [],
+  activeOrganizationId: null,
+  preferences: { locale: null, timeZone: null, timeZoneAutomatic: true, formatRegion: null },
+};
 
 const query = () => new URLSearchParams(window.location.search);
 const theme = () => (query().get("theme") === "dark" ? "dark" : "light");
@@ -29,7 +42,32 @@ export function ShellPage() {
     () => createTranslator([kitMessages, webMessages]).forLocale(locale),
     [locale],
   );
-  const [windows, setWindows] = useState<WindowsParams>({});
+  // `?open=project-info` starts with Project info open; `?np=` opens the new project window (KO-106).
+  const [windows, setWindows] = useState<WindowsParams>(() =>
+    query().get("open") === "project-info" ? { w: "project-info", f: "project-info" } : {},
+  );
+  const np = query().get("np");
+  const [target, setTarget] = useState<string | undefined>(
+    np === "form" ? "new" : np ? DEMO_PROJECT_ID : undefined,
+  );
+  const services = useMemo(
+    () =>
+      demoProjectServices({
+        phase: np === "ready" ? "ready" : np === "failed" ? "failed" : "making",
+        joined: query().get("people") === "joined",
+        failing: query().get("fail")?.split(",").includes("retry") ?? false,
+      }),
+    [np],
+  );
+  const desktop = useMemo(
+    () => ({
+      projectId: DEMO_PROJECT_ID,
+      me: DEMO_ME,
+      canManage: true,
+      openProject: () => undefined,
+    }),
+    [],
+  );
   const org = query().get("view") === "org";
   const first = query().get("day") === "first";
   const happened = useMemo(
@@ -40,34 +78,53 @@ export function ShellPage() {
   const failing = useMemo(() => new Set((query().get("fail") ?? "").split(",")), []);
   const orgData = useDemoOrgData(m, first, failing);
   const projects = useMemo(() => demoOrgProjects(m, first), [m, first]);
-  const modules = useMemo(() => (org ? demoOrganizationModules(first) : demoModules), [org, first]);
+  const modules = useMemo(
+    () => (org ? demoOrganizationModules(first) : [...demoModules, projectInfoModule]),
+    [org, first],
+  );
   const breadcrumb: Crumb[] = [
     { id: "organization", label: m["web.devShell.crumb.organization"]() },
     ...(org ? [] : [{ id: "project", label: m["web.devShell.crumb.project"]() }]),
   ];
   return (
     <OrgDataProvider value={orgData}>
-      <Shell
-        locale={locale}
-        modules={modules}
-        translate={translate}
-        happened={happened}
-        windows={windows}
-        onWindowsChange={setWindows}
-        personId="dev-shell"
-        settingsApp="settings"
-        breadcrumb={breadcrumb}
-        theme={layers.theme}
-        onThemeChange={layers.setTheme}
-        notifications={layers.notifications}
-        account={layers.account}
-        search={layers.search}
-        searchScope={m[org ? "web.devShell.crumb.organization" : "web.devShell.crumb.project"]()}
-        {...(org ? { projects } : {})}
-        appStatus={layers.appStatus}
-        // Widget editing and the catalog come with their tickets; the demo offers them as the board does.
-        desktopMenu={{ onEditWidgets: () => undefined, onAddApp: () => undefined }}
-      />
+      <DesktopContext.Provider value={desktop}>
+        <ProjectServicesProvider value={services}>
+          <Shell
+            locale={locale}
+            modules={modules}
+            translate={translate}
+            happened={happened}
+            windows={windows}
+            onWindowsChange={setWindows}
+            personId="dev-shell"
+            settingsApp="settings"
+            breadcrumb={breadcrumb}
+            theme={layers.theme}
+            onThemeChange={layers.setTheme}
+            notifications={layers.notifications}
+            account={layers.account}
+            search={layers.search}
+            searchScope={m[
+              org ? "web.devShell.crumb.organization" : "web.devShell.crumb.project"
+            ]()}
+            {...(org ? { projects: { ...projects, onNew: () => setTarget("new") } } : {})}
+            appStatus={layers.appStatus}
+            // Widget editing and the catalog come with their tickets; the demo offers them as the board does.
+            desktopMenu={{ onEditWidgets: () => undefined, onAddApp: () => undefined }}
+          >
+            <NewProjectDialog
+              target={target}
+              organization={{
+                name: m["web.devShell.crumb.organization"](),
+                slug: "atelier-lumiere",
+              }}
+              onTarget={setTarget}
+              onOpen={() => setTarget(undefined)}
+            />
+          </Shell>
+        </ProjectServicesProvider>
+      </DesktopContext.Provider>
     </OrgDataProvider>
   );
 }

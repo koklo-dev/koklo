@@ -1,7 +1,7 @@
-import { ProjectSetupApp } from "../../apps/project-setup-app.tsx";
-import { useDesktop } from "../desktop-context.tsx";
-
+/**
+ * The "New project" app has no window of its own: the desktop opens the dialog (apps/web/src/projects) in its place,
+ * whichever tile, button or shortcut asked for it. This stays for the module's loader.
+ */
 export default function NewProjectWindow() {
-  const { canManage, openProject } = useDesktop();
-  return <ProjectSetupApp canManage={canManage} onCreated={openProject} />;
+  return null;
 }

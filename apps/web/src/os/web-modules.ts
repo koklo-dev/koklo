@@ -58,6 +58,46 @@ export const syncModule = screenModule({
   desktop: { page: "more", order: 10 },
 });
 
+/**
+ * Project info (boards FinProjetSansClient, FinProjetSombre): no tile on the desktop; the project's name in the top bar,
+ * the invite button and the creation window's open button lead to it. Its pages are the left bar's.
+ */
+export const projectInfoModule: AnyModule = (() => {
+  const load = () => import("../projects/project-info-window.tsx");
+  return defineModule({
+    id: "project-info",
+    name: "Project info",
+    color: "#5b6472",
+    spaces: ["product"],
+    permissions: ["project-info.read"],
+    operations: [],
+    apps: [
+      defineApp({
+        id: "project-info",
+        title: "web.apps.projectInfo.title",
+        icon: "info",
+        permission: "project-info.read",
+        routes: [
+          { path: "/", load },
+          { path: "/people", load },
+          { path: "/repository", load },
+        ],
+        sidebar: [
+          { id: "overview", label: "web.apps.projectInfo.overview", icon: "info", route: "/" },
+          { id: "people", label: "web.apps.projectInfo.people", icon: "group", route: "/people" },
+          {
+            id: "repository",
+            label: "web.apps.projectInfo.repository",
+            icon: "code",
+            route: "/repository",
+          },
+        ],
+        desktop: { page: "hidden" },
+      }),
+    ],
+  });
+})();
+
 const newProjectOn = (desktop: { page: DesktopPage; order?: number }) =>
   screenModule({
     id: "projects",
@@ -92,7 +132,7 @@ export const organizationSettingsModule = settingsOn({ page: "organization", ord
 export const organizationNewProjectModule = newProjectOn({ page: "hidden" });
 
 /** Apps that need an open project; without one, only Settings and New project make sense. */
-export const projectModules: readonly AnyModule[] = [featuresModule, syncModule];
+export const projectModules: readonly AnyModule[] = [featuresModule, syncModule, projectInfoModule];
 export const accountModules: readonly AnyModule[] = [newProjectModule, settingsModule];
 export const organizationAccountModules: readonly AnyModule[] = [
   organizationNewProjectModule,
