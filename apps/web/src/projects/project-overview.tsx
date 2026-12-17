@@ -34,7 +34,7 @@ export function OverviewPage({ projectId }: { projectId: string }) {
       title={m["web.projectInfo.overview.title"]()}
       action={
         canManage && project.data && !editing ? (
-          <div className="pi-invite">
+          <div className="pi-invite pi-invite--flush">
             <Button
               ref={opener}
               onClick={() => {
@@ -106,12 +106,14 @@ function ProjectForm({ project, onDone }: { project: Project; onDone(changed: bo
   const nameField = useRef<HTMLInputElement>(null);
   const ideaField = useRef<HTMLTextAreaElement>(null);
   useEffect(() => nameField.current?.focus(), []);
+  const nextDescription = idea.trim() === "" ? null : idea;
   const save = useMutation({
+    // Only what changed is sent: the last writer wins on those fields and leaves the others as they are.
     mutationFn: () =>
       services.update({
         projectId: project.id,
-        name,
-        description: idea.trim() === "" ? null : idea,
+        ...(name === project.name ? {} : { name }),
+        ...(nextDescription === project.description ? {} : { description: nextDescription }),
       }),
     onSuccess: (updated) => {
       // This page shows the answer at once; the top bar and the organization's tiles read the list of projects, which
@@ -152,6 +154,10 @@ function ProjectForm({ project, onDone }: { project: Project; onDone(changed: bo
     }
     setEmptyName(false);
     setRefused({});
+    if (name === project.name && nextDescription === project.description) {
+      onDone(false);
+      return;
+    }
     save.mutate();
   };
   const nameError = emptyName ? m["web.projectInfo.overview.errorName"]() : refused.name;

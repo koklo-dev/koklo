@@ -107,7 +107,7 @@
   "web.project.stage.construction": "construction",
   "web.project.stage.acceptance": "acceptance",
   "web.project.stage.delivery": "live",
-  "web.project.stageNow.idea": "at the idea",
+  "web.project.stageNow.idea": "idea stage",
   "web.project.stageNow.framing": "in framing",
   "web.project.stageNow.validation": "in validation",
   "web.project.stageNow.construction": "in construction",
