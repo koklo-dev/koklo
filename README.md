@@ -33,12 +33,13 @@ pnpm seed              # demo data: Atelier Lumière and its booking project
 pnpm dev               # API on :4000, sync worker, screen on http://localhost:5173
 ```
 
-Then open <http://localhost:5173/api/dev/sign-in/awa>: you are Awa Diallo, owner of Atelier Lumière, on her desktop.
+Then open <http://localhost:5173/api/dev/sign-in/awa>: you are Awa Diallo. She belongs to two organizations, so you first
+pick one (Atelier Lumière, then Studio Nord); the other people open straight on their desktop.
 `pnpm seed` prints the same link for every demo person:
 
 | Person | Role | Sign in |
 | --- | --- | --- |
-| Awa Diallo | owner of Atelier Lumière | `/api/dev/sign-in/awa` |
+| Awa Diallo | owner of Atelier Lumière, developer at Studio Nord | `/api/dev/sign-in/awa` |
 | Moussa Keita | developer | `/api/dev/sign-in/moussa` |
 | Karim Haddad | developer | `/api/dev/sign-in/karim` |
 | Léa Martin | designer | `/api/dev/sign-in/lea` |
