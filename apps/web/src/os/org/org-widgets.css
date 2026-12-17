@@ -1,0 +1,215 @@
+/*
+ * The organization's widgets (KO-105, boards FinOrg*): cards in the shell's slots. Their frame and header come from
+ * the shell (its 12px under the header is part of the boards' 14px and 12px gaps); what is here is what the cards hold.
+ * A row is as wide as the card's content and sits 8px left of it, so its right side stops 16px short, as on the boards.
+ */
+.org-widget {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-block-size: 0;
+}
+
+.org-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.org-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  inline-size: 100%;
+  margin-inline: -8px;
+  padding: 9px 8px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--ko-text);
+  text-align: start;
+}
+
+button.org-row:hover {
+  background: var(--ko-chip);
+}
+
+.org-row__icon {
+  flex: 0 0 auto;
+  color: var(--ko-muted);
+}
+
+.org-row.is-done .org-row__icon {
+  color: var(--ko-green);
+  font-variation-settings: "FILL" 1;
+}
+
+.org-row__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-inline-size: 0;
+  line-height: 1.35;
+}
+
+.org-row__title {
+  font-size: var(--ko-text-body);
+  font-weight: var(--ko-weight-semibold);
+}
+
+.org-row.is-done .org-row__title {
+  font-weight: var(--ko-weight-medium);
+  color: var(--ko-muted);
+}
+
+.org-row__detail {
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--ko-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.org-row__action {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  block-size: 32px;
+  padding-inline: 14px;
+  border-radius: 16px;
+  background: var(--ko-ink);
+  color: var(--ko-on-ink);
+  font-size: var(--ko-text-small);
+  font-weight: var(--ko-weight-semibold);
+  white-space: nowrap;
+}
+
+.org-empty {
+  margin: 0;
+  font-size: var(--ko-text-small);
+  color: var(--ko-muted);
+}
+
+.org-faces {
+  display: flex;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.org-face {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* The boards size a face by its colour, 40px, and the 2px ring comes around it. */
+  box-sizing: content-box;
+  inline-size: 40px;
+  block-size: 40px;
+  border: 2px solid var(--ko-raised);
+  border-radius: 50%;
+  font-size: var(--ko-text-small);
+  font-weight: var(--ko-weight-semibold);
+}
+
+.org-face + .org-face {
+  margin-inline-start: -8px;
+}
+
+.org-face[data-tone="amber"] {
+  background: #f59e0b;
+  color: #16141f;
+}
+.org-face[data-tone="blue"] {
+  background: #2563eb;
+  color: #ffffff;
+}
+/* White on this green is 3.3:1, under AA for 14px text: the initials are dark here, where the boards have white. */
+.org-face[data-tone="green"] {
+  background: #16a34a;
+  color: #16141f;
+}
+.org-face[data-tone="pink"] {
+  background: #db2777;
+  color: #ffffff;
+}
+.org-face[data-tone="teal"] {
+  background: #0e7490;
+  color: #ffffff;
+}
+.org-face[data-tone="orange"] {
+  background: #c2410c;
+  color: #ffffff;
+}
+
+.org-spacer {
+  flex: 1;
+}
+
+.org-lead {
+  margin-block-start: 14px;
+  font-size: var(--ko-text-body);
+  font-weight: var(--ko-weight-semibold);
+  line-height: 1.35;
+}
+
+.org-sub {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ko-muted);
+}
+
+.org-invite {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  block-size: 34px;
+  margin-block-start: 14px;
+  padding-inline: 14px;
+  border: 1px solid var(--ko-border);
+  border-radius: 17px;
+  background: var(--ko-raised);
+  color: var(--ko-text);
+  font-size: var(--ko-text-small);
+  font-weight: var(--ko-weight-semibold);
+}
+
+.org-invite:hover {
+  background: var(--ko-chip);
+}
+
+.org-big {
+  margin-block-start: 0;
+  font-size: 40px;
+  font-weight: var(--ko-weight-semibold);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.org-unit {
+  font-size: 13px;
+  color: var(--ko-muted);
+}
+
+.org-track {
+  margin-block-start: 12px;
+  block-size: 6px;
+  border-radius: 3px;
+  background: var(--ko-chip);
+  overflow: hidden;
+}
+
+.org-track__bar {
+  display: block;
+  block-size: 100%;
+  border-radius: 3px;
+  background: var(--ko-ink);
+}
+
+.org-lead--spaced {
+  margin-block-start: 12px;
+}

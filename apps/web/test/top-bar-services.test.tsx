@@ -84,7 +84,7 @@ describe("quick actions of the web app (KO-011)", () => {
     expect(result.current.organizations?.map((org) => [org.name, org.detail, org.current])).toEqual(
       [
         ["Atelier Lumière", "Propriétaire", true],
-        ["Studio Nord", "Développeur", false],
+        ["Studio Nord", "Développeur·euse", false],
       ],
     );
     expect(result.current.agents).toEqual({ app: "settings", path: "/agents" });
@@ -148,6 +148,33 @@ describe("notifications of the web app (KO-011)", () => {
     await waitFor(() =>
       expect(calls.filter((call) => call.path === "notifications/markAllRead")).toHaveLength(1),
     );
+  });
+
+  it("gives the expired GitHub token its icon and its button to renew (KO-105)", async () => {
+    serve({
+      "notifications/list": () => ({
+        items: [
+          {
+            ...stored("0d1e0000-0000-4000-8000-000000000103", false),
+            app: "settings",
+            path: "/github",
+            message: { key: "kit.notification.githubExpired", params: {} },
+            detail: { key: "kit.notification.detail.githubExpired", params: {} },
+          },
+        ],
+        unread: 1,
+        hasMore: false,
+      }),
+    });
+    const { result } = renderHook(() => useNotifications(), { wrapper: wrapper("en-US") });
+    await waitFor(() => expect(result.current.items).toHaveLength(1));
+    expect(result.current.items[0]).toMatchObject({
+      app: "settings",
+      path: "/github",
+      title: "The GitHub token has expired",
+      icon: "key_off",
+      action: "Reconnect",
+    });
   });
 
   it("asks the modules for search results and renders their lines", async () => {

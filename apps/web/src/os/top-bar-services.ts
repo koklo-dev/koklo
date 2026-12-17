@@ -57,6 +57,16 @@ export const parseAppearance = (raw: string | null): Appearance =>
   raw === "dark" ? "dark" : "light";
 const parseFlag = (raw: string | null): "on" | "off" => (raw === "on" ? "on" : "off");
 
+/** How some notifications look: what happened as an icon, and the banner's own button. */
+const NOTIFICATION_LOOKS: Readonly<
+  Record<string, { readonly icon: string; readonly action?: WebMessageKey }>
+> = {
+  "kit.notification.githubExpired": {
+    icon: "key_off",
+    action: "web.notification.githubExpired.action",
+  },
+};
+
 /** The bell's notifications, rendered when read in the reader's language (KO-024), and the banner of a new one. */
 export function useNotifications(): ShellNotifications & { arrive(id: string): void } {
   const t = useTranslate();
@@ -77,6 +87,15 @@ export function useNotifications(): ShellNotifications & { arrive(id: string): v
   const markAllRead = useMutation(
     orpc.notifications.markAllRead.mutationOptions({ onSuccess: refresh }),
   );
+  const lookOf = useCallback(
+    (message: string) => {
+      const look = NOTIFICATION_LOOKS[message];
+      return look
+        ? { icon: look.icon, action: look.action ? t({ key: look.action, params: {} }) : null }
+        : {};
+    },
+    [t],
+  );
   const view = useCallback(
     (item: Notification): ShellNotification => ({
       id: item.id,
@@ -84,10 +103,11 @@ export function useNotifications(): ShellNotifications & { arrive(id: string): v
       path: item.path,
       title: t(item.message),
       detail: item.detail ? t(item.detail) : null,
+      ...lookOf(item.message.key),
       createdAt: item.createdAt,
       unread: !item.read,
     }),
-    [t],
+    [t, lookOf],
   );
   const items = useMemo(
     () => (list.data?.pages ?? []).flatMap((page) => page.items).map(view),
@@ -116,6 +136,8 @@ export function useAccount(
     switchOrganization(id: string): void;
     /** The app My agents opens until the agents app arrives. */
     agentsApp: string;
+    /** The people of the agency, once known: the current organization then says "4 personnes · 3 projets". */
+    people?: number | undefined;
   },
 ): ShellAccount & { setDoNotDisturb(on: boolean): void } {
   const m = useMessages();
@@ -132,7 +154,10 @@ export function useAccount(
     organizations: me.organizations.map((org) => ({
       id: org.id,
       name: org.name,
-      detail: m[ROLE_LABELS[org.role]](),
+      detail:
+        org.id === me.activeOrganizationId && options.people !== undefined
+          ? m["web.account.orgCounts"]({ people: options.people, projects: org.projectCount })
+          : m[ROLE_LABELS[org.role]](),
       current: org.id === me.activeOrganizationId,
     })),
     onOrganization: options.switchOrganization,

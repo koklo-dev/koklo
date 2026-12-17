@@ -102,7 +102,7 @@ describe("FinConnexionRetour", () => {
     // The one she opened last comes first and is the current one; the text says when, in her language.
     expect(rows.map((row) => row.textContent)).toEqual([
       "AAtelier LumièrePropriétaire · 3 projets · ouvert hierchevron_right",
-      "SStudio NordDéveloppeur · 1 projetchevron_right",
+      "SStudio NordDéveloppeur·euse · 1 projetchevron_right",
     ]);
     expect(rows.map((row) => row.getAttribute("aria-current"))).toEqual(["true", null]);
     fireEvent.click(rows[1] as HTMLElement);

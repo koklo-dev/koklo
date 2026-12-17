@@ -1,6 +1,6 @@
 import type { Me } from "@koklo/contract";
 import type { AnyModule } from "@koklo/kit";
-import { type Crumb, Shell, type WindowsParams } from "@koklo/shell";
+import { type Crumb, Shell, type ShellProjects, type WindowsParams } from "@koklo/shell";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo } from "react";
@@ -9,6 +9,14 @@ import { useConnection } from "../lib/connection.ts";
 import { useProjectEvents } from "../lib/events.ts";
 import { useLocale, useMessages, useTranslate } from "../lib/i18n.tsx";
 import { DesktopContext, type DesktopContextValue } from "./desktop-context.tsx";
+import { OrgDataProvider } from "./org/org-data.tsx";
+import { useOrganizationData } from "./org/org-data-source.ts";
+import {
+  noEventsYet,
+  type OrgState,
+  organizationApps,
+  organizationModule,
+} from "./org/org-modules.ts";
 import { useProjectSync } from "./sync-services.ts";
 import {
   appearanceKey,
@@ -18,8 +26,14 @@ import {
   useNotifications,
   usePersonSetting,
 } from "./top-bar-services.ts";
-import { accountModules, projectModules, settingsModule, syncModule } from "./web-modules.ts";
-import NewProjectWindow from "./windows/new-project-window.tsx";
+import {
+  accountModules,
+  organizationAccountModules,
+  organizationNewProjectModule,
+  projectModules,
+  settingsModule,
+  syncModule,
+} from "./web-modules.ts";
 import { useWorkspaceModules } from "./workspace-modules.ts";
 
 type Project = { id: string; name: string };
@@ -38,6 +52,8 @@ function useBreadcrumb(me: Me, projects: Project[] | undefined, projectId: strin
   const m = useMessages();
   const navigate = useNavigate({ from: "/" });
   const switchOrganization = useSwitchOrganization();
+  // From a project, the organization's step leads back to the organization's desktop (KO-105).
+  const toOrganization = () => void navigate({ search: {} });
   const organization = me.organizations.find((org) => org.id === me.activeOrganizationId);
   const project = projects?.find((item) => item.id === projectId);
   const crumbs: Crumb[] = [];
@@ -45,14 +61,19 @@ function useBreadcrumb(me: Me, projects: Project[] | undefined, projectId: strin
     crumbs.push({
       id: "organization",
       label: organization.name,
-      ariaLabel: m["web.desktop.organization"](),
+      ariaLabel:
+        me.organizations.length > 1
+          ? m["web.desktop.organization"]({ name: organization.name })
+          : m["web.desktop.organizationHome"]({ name: organization.name }),
+      ...(project && me.organizations.length <= 1 ? { onSelect: toOrganization } : {}),
       options:
         me.organizations.length > 1
           ? me.organizations.map((org) => ({
               id: org.id,
               label: org.name,
               selected: org.id === organization.id,
-              onSelect: () => void switchOrganization(org.id),
+              onSelect: () =>
+                org.id === organization.id ? toOrganization() : void switchOrganization(org.id),
             }))
           : undefined,
     });
@@ -61,7 +82,7 @@ function useBreadcrumb(me: Me, projects: Project[] | undefined, projectId: strin
     crumbs.push({
       id: "project",
       label: project.name,
-      ariaLabel: m["web.desktop.project"](),
+      ariaLabel: m["web.desktop.project"]({ name: project.name }),
       options:
         projects.length > 1
           ? projects.map((item) => ({
@@ -96,40 +117,51 @@ function NeedsKey({ canManage, onAdd }: { canManage: boolean; onAdd(): void }) {
   );
 }
 
-/** No project yet: the first screen creates one, as before the desktop existed. */
-function FirstProject({ onSettings }: { onSettings(): void }) {
-  const m = useMessages();
-  return (
-    <main className="setup" tabIndex={-1}>
-      <section className="card signin stack">
-        <h1>{m["web.desktop.firstProject"]()}</h1>
-        <NewProjectWindow />
-        <button type="button" className="link" onClick={onSettings}>
-          {m["web.desktop.openSettings"]()}
-        </button>
-      </section>
-    </main>
-  );
-}
+/** What only an Owner or an Admin may use: new projects, and what Koklo costs. */
+const MANAGER_PERMISSIONS: ReadonlySet<string> = new Set([
+  "projects.create",
+  "organization.manage",
+]);
 
 /**
- * The apps on the desktop: project apps only once a project is open, with the repository's modules in development
- * (KO-015); New project only for owners and admins.
+ * The apps on the desktop. A project open: its apps, with the repository's modules in development (KO-015). None
+ * open: the organization's desktop (KO-105), made of its cards, Team, Agents and Activity (coming apps) and Settings;
+ * a client, who has no organization desktop yet (KO-306), keeps the account's apps until her project opens.
  */
-function useDesktopModules(
-  projectId: string | undefined,
-  canManage: boolean,
-  workspace: readonly AnyModule[],
-) {
+function useDesktopModules(options: {
+  projectId: string | undefined;
+  canManage: boolean;
+  client: boolean;
+  state: OrgState;
+  workspace: readonly AnyModule[];
+}) {
+  const { projectId, canManage, client, state, workspace } = options;
   const can = useCallback(
-    (permission: string) => permission !== "projects.create" || canManage,
+    (permission: string) => !MANAGER_PERMISSIONS.has(permission) || canManage,
     [canManage],
   );
-  const modules = useMemo(
-    () => (projectId ? [...projectModules, ...workspace, ...accountModules] : accountModules),
-    [projectId, workspace],
-  );
+  const modules = useMemo(() => {
+    if (projectId) return [...projectModules, ...workspace, ...accountModules];
+    if (client) return accountModules;
+    return [organizationModule(state), ...organizationApps, ...organizationAccountModules];
+  }, [projectId, client, state, workspace]);
   return { modules, can };
+}
+
+/** The organization's projects as icons, and the tile that makes the next one (boards FinOrg, FinOrgPremierJour). */
+function useProjectIcons(options: {
+  projects: Project[] | undefined;
+  canManage: boolean;
+  onOpen(id: string): void;
+  onNew(): void;
+}): ShellProjects | undefined {
+  const { projects, canManage, onOpen, onNew } = options;
+  if (!projects) return undefined;
+  return {
+    items: projects.map((project) => ({ id: project.id, name: project.name })),
+    onOpen,
+    ...(canManage ? { onNew } : {}),
+  };
 }
 
 export function Desktop({ me }: { me: Me }) {
@@ -139,21 +171,33 @@ export function Desktop({ me }: { me: Me }) {
   const search = useSearch({ from: "/" });
   const navigate = useNavigate({ from: "/" });
   const { data: projects } = useQuery(orpc.projects.list.queryOptions());
-  const projectId = search.p ?? projects?.[0]?.id;
+  const organization = me.organizations.find((org) => org.id === me.activeOrganizationId);
+  const canManage = organization?.role === "owner" || organization?.role === "admin";
+  const client = organization?.role === "client" || organization?.role === "business";
+  // The person lands on the organization's desktop and opens a project from it; a client goes straight to hers.
+  const projectId = search.p ?? (client ? projects?.[0]?.id : undefined);
   const notifications = useNotifications();
   useProjectEvents(projectId, notifications.arrive);
   const connection = useConnection();
   const switchOrganization = useSwitchOrganization();
+  const orgData = useOrganizationData(me, { projectCount: projects?.length, canManage });
   const account = useAccount(me, {
     switchOrganization: (id) => void switchOrganization(id),
     agentsApp: settingsModule.id,
+    people: orgData.team?.count,
   });
   const [appearance, setAppearance] = usePersonSetting(appearanceKey(me.user.id), parseAppearance);
   const moduleSearch = useModuleSearch(projectId);
   const sync = useProjectSync(projectId, syncModule.id);
-  const organization = me.organizations.find((org) => org.id === me.activeOrganizationId);
-  const canManage = organization?.role === "owner" || organization?.role === "admin";
-  const { modules, can } = useDesktopModules(projectId, canManage, workspace.modules);
+  const state: OrgState =
+    projects === undefined ? "loading" : projects.length === 0 && canManage ? "first" : "busy";
+  const { modules, can } = useDesktopModules({
+    projectId,
+    canManage,
+    client,
+    state,
+    workspace: workspace.modules,
+  });
   const breadcrumb = useBreadcrumb(me, projects, projectId);
   const setWindows = (next: WindowsParams) =>
     navigate({ search: (prev) => ({ ...prev, w: next.w, f: next.f }) });
@@ -163,52 +207,53 @@ export function Desktop({ me }: { me: Me }) {
     canManage,
     openProject: (id) => navigate({ search: { p: id, w: "features" } }),
   };
+  const projectIcons = useProjectIcons({
+    projects,
+    canManage,
+    onOpen: (id) => void navigate({ search: { p: id } }),
+    onNew: () =>
+      setWindows({ w: organizationNewProjectModule.id, f: organizationNewProjectModule.id }),
+  });
   useEffect(() => {
-    if (projects && projects.length > 0 && !search.p && projectId)
+    if (client && projects && projects.length > 0 && !search.p && projectId)
       navigate({ search: (prev) => ({ ...prev, p: projectId }), replace: true });
-  }, [projects, search.p, projectId, navigate]);
-
-  const openWindows = search.w?.split(",") ?? [];
-  const accountWindowOpen = accountModules.some((module) => openWindows.includes(module.id));
-  if (projects?.length === 0 && !accountWindowOpen) {
-    return (
-      <DesktopContext.Provider value={context}>
-        <FirstProject
-          onSettings={() => setWindows({ w: settingsModule.id, f: settingsModule.id })}
-        />
-      </DesktopContext.Provider>
-    );
-  }
+  }, [client, projects, search.p, projectId, navigate]);
 
   return (
     <DesktopContext.Provider value={context}>
-      <Shell
-        locale={locale}
-        modules={modules}
-        translate={translate}
-        can={can}
-        windows={{ w: search.w, f: search.f }}
-        onWindowsChange={setWindows}
-        personId={me.user.id}
-        settingsApp={settingsModule.id}
-        breadcrumb={breadcrumb}
-        sync={sync}
-        notifications={notifications}
-        account={account}
-        search={moduleSearch}
-        searchScope={projects?.find((project) => project.id === projectId)?.name}
-        theme={appearance}
-        onThemeChange={setAppearance}
-        connection={connection}
-        koklo={
-          organization?.hasAiKey === false ? (
-            <NeedsKey
-              canManage={canManage}
-              onAdd={() => setWindows({ w: settingsModule.id, f: settingsModule.id })}
-            />
-          ) : undefined
-        }
-      />
+      <OrgDataProvider value={orgData}>
+        <Shell
+          locale={locale}
+          modules={modules}
+          translate={translate}
+          can={can}
+          {...(projectId ? {} : { happened: noEventsYet })}
+          windows={{ w: search.w, f: search.f }}
+          onWindowsChange={setWindows}
+          personId={me.user.id}
+          settingsApp={settingsModule.id}
+          breadcrumb={breadcrumb}
+          sync={sync}
+          notifications={notifications}
+          account={account}
+          search={moduleSearch}
+          searchScope={
+            projects?.find((project) => project.id === projectId)?.name ?? organization?.name
+          }
+          theme={appearance}
+          onThemeChange={setAppearance}
+          connection={connection}
+          {...(projectId || !projectIcons ? {} : { projects: projectIcons })}
+          koklo={
+            organization?.hasAiKey === false ? (
+              <NeedsKey
+                canManage={canManage}
+                onAdd={() => setWindows({ w: settingsModule.id, f: settingsModule.id })}
+              />
+            ) : undefined
+          }
+        />
+      </OrgDataProvider>
     </DesktopContext.Provider>
   );
 }
