@@ -72,6 +72,8 @@ const COVERED = [
   "team.setActiveOrganization",
   "team.createOrganization",
   "team.checkSlug",
+  "team.summary",
+  "agent.monthlyUsage",
   // Ported from the hand-written routes (KO-019).
   "me.get",
   "projects.list",

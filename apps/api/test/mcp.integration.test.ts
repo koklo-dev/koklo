@@ -210,6 +210,7 @@ describe("the MCP door (KO-004)", () => {
       "team_setActiveOrganization",
       "team_checkSlug",
       "team_createOrganization",
+      "team_summary",
       "me_get",
       "projects_list",
       "projects_create",
@@ -217,6 +218,7 @@ describe("the MCP door (KO-004)", () => {
       "sync_retry",
       "conflicts_list",
       "conflicts_resolve",
+      "agent_monthlyUsage",
       "account_exportData",
       "account_erase",
       "organization_export",
@@ -357,6 +359,39 @@ describe("the MCP door (KO-004)", () => {
     });
     expect(refused.structuredContent).toMatchObject({
       error: { key: "kit.error.alreadyInOrganization" },
+    });
+  });
+
+  it("reads the organization's desktop over MCP, within the person's permissions (KO-105)", async () => {
+    const { site } = await world();
+    const awa = await agent((await tokenOf("awa")).token);
+    const lea = await agent((await tokenOf("lea")).token);
+    const marie = await agent((await tokenOf("marie")).token);
+
+    const listed = await call(awa, "projects_list", {});
+    // An array answer comes as the text of the result.
+    expect(JSON.parse(textOf(listed))).toMatchObject([{ id: site.id, name: "site-salon" }]);
+    const summary = await call(awa, "team_summary", {});
+    expect(summary.structuredContent).toMatchObject({
+      count: 2,
+      people: [
+        { id: "awa", role: "owner" },
+        { id: "lea", role: "designer" },
+      ],
+      clients: [{ id: "marie", role: "client" }],
+      clientCount: 1,
+    });
+    // The same as the screen door gives.
+    expect(await screen("awa", "team/summary", {})).toEqual(summary.structuredContent);
+    const usage = await call(awa, "agent_monthlyUsage", {});
+    expect(usage.structuredContent).toMatchObject({ tokens: 0, calls: 0, keyProvider: null });
+    // A designer's agent has the designer's permissions: the team, not the key's usage; a client's, neither.
+    expect((await call(lea, "team_summary", {})).structuredContent).toMatchObject({ count: 2 });
+    expect((await call(lea, "agent_monthlyUsage", {})).structuredContent).toMatchObject({
+      error: { key: "kit.error.permissionHeldBy" },
+    });
+    expect((await call(marie, "team_summary", {})).structuredContent).toMatchObject({
+      error: { key: "kit.error.teamOnly" },
     });
   });
 

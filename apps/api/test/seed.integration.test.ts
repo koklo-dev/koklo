@@ -98,7 +98,7 @@ afterAll(async () => {
 /** Every row the seed writes, without the timestamps. */
 async function snapshot() {
   const strip = <T extends Record<string, unknown>>(rows: T[]) =>
-    rows.map(({ createdAt: _c, updatedAt: _u, ...rest }) => rest);
+    rows.map(({ createdAt: _c, updatedAt: _u, lastOpenedAt: _o, ...rest }) => rest);
   return {
     users: strip(await db.select().from(users).orderBy(asc(users.id))),
     organizations: strip(await db.select().from(organizations)),
@@ -138,7 +138,9 @@ describe("pnpm seed (KO-016)", () => {
         slug: "atelier-lumiere",
         defaultLocale: "fr-FR",
         defaultTimeZone: "Africa/Lome",
+        logoColor: "#16141f",
       }),
+      expect.objectContaining({ name: "Studio Nord", slug: "studio-nord", logoColor: "#0e7490" }),
     ]);
     // ADR 0007's cast: Lomé, Toronto, Lyon; Léa has not confirmed hers yet (KO-022).
     expect(data.users.map((user) => [user.id, user.locale, user.timeZone])).toEqual([
@@ -157,6 +159,7 @@ describe("pnpm seed (KO-016)", () => {
     ]);
     expect(data.members.map((member) => [member.userId, member.role])).toEqual([
       ["demo-awa", "owner"],
+      ["demo-awa", "dev"],
       ["demo-karim", "dev"],
       ["demo-lea", "designer"],
       ["demo-marie", "client"],
@@ -165,16 +168,22 @@ describe("pnpm seed (KO-016)", () => {
     expect(data.spaces.map((space) => [space.template, space.name, space.leadId])).toEqual([
       ["product", null, "demo-awa"],
       ["client", "Salon Lumière", "demo-awa"],
+      ["product", null, null],
     ]);
     expect(data.grants.map((grant) => [grant.userId, grant.scope, grant.role])).toEqual([
       ["demo-awa", "organization", "owner"],
+      ["demo-awa", "space", "developer"],
       ["demo-karim", "space", "developer"],
       ["demo-lea", "space", "designer"],
       ["demo-marie", "space", "client"],
       ["demo-moussa", "space", "developer"],
     ]);
+    // FinOrg's three projects, and Studio Nord's own (the second row of the organization pick).
     expect(data.projects).toEqual([
       expect.objectContaining({ name: "Portail de réservation", spaceId: DEMO_SPACES.product }),
+      expect.objectContaining({ name: "Application fidélité", spaceId: DEMO_SPACES.product }),
+      expect.objectContaining({ name: "Site vitrine", spaceId: DEMO_SPACES.product }),
+      expect.objectContaining({ name: "Refonte du site", organizationId: "demo-studio-nord" }),
     ]);
     expect(data.shares).toEqual([
       expect.objectContaining({ resourceId: DEMO_PROJECT.id, toSpaceId: DEMO_SPACES.client }),
