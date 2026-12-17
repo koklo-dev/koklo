@@ -299,6 +299,7 @@ function githubOperations({ api, authSecret }: PortedOperationsDeps) {
           installationId: row.installationId,
           accountLogin: row.accountLogin,
           accountType: row.accountType,
+          tokenExpiredAt: row.tokenExpiredAt?.toISOString() ?? null,
         })),
       };
     },

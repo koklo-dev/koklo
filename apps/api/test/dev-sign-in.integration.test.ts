@@ -75,7 +75,7 @@ describe("development sign-in guard (KO-016)", () => {
 });
 
 describe("development sign-in as a demo person", () => {
-  it("signs in as Awa without any email, on Atelier Lumière", async () => {
+  it("signs in as Awa without any email, then picks Atelier Lumière", async () => {
     await runSeed(db, []);
     const h = harness(db, { devSignIn: true });
     const redirect = await h.app.fetch(
@@ -101,11 +101,18 @@ describe("development sign-in as a demo person", () => {
     );
     const me = await client.me.get();
     expect(me.user.email).toBe("awa.diallo@atelier-lumiere.test");
+    // Awa is also a developer in Studio Nord, as the organization pick shows (KO-102, KO-105).
     expect(me.organizations).toEqual([
       expect.objectContaining({ name: "Atelier Lumière", role: "owner" }),
+      expect.objectContaining({ name: "Studio Nord", role: "dev" }),
     ]);
+    // In two organizations she picks one, as the board of the organization pick shows; then her projects are there.
+    expect(me.activeOrganizationId).toBeNull();
+    await client.team.setActiveOrganization({ organizationId: me.organizations[0]?.id ?? "" });
     expect((await client.projects.list()).map((project) => project.name)).toEqual([
       "Portail de réservation",
+      "Application fidélité",
+      "Site vitrine",
     ]);
   });
 

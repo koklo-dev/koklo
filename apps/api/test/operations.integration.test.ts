@@ -211,7 +211,7 @@ describe("operations as oRPC routes (KO-003)", () => {
       key: "kit.error.permissionHeldBy",
       params: {
         permission: "example.write",
-        roles: "Propriétaire, Admin, Développeur et Designer",
+        roles: "Propriétaire, Admin, Développeur·euse et Designer",
       },
     });
     expect(await db.select().from(coreActivity)).toEqual([]);
