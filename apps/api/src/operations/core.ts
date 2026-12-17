@@ -44,6 +44,7 @@ const setPreferences = defineOperation({
     const changes = {
       locale: input.locale,
       timeZone: input.timeZone,
+      timeZoneAutomatic: input.timeZoneAutomatic ?? true,
       ...(input.formatRegion === undefined ? {} : { formatRegion: input.formatRegion }),
       updatedAt: new Date(),
     };
@@ -55,9 +56,15 @@ const setPreferences = defineOperation({
         locale: users.locale,
         formatRegion: users.formatRegion,
         timeZone: users.timeZone,
+        timeZoneAutomatic: users.timeZoneAutomatic,
       });
     if (!saved) throw new NotFound({ message: "The person does not exist any more" });
-    return { locale: input.locale, timeZone: input.timeZone, formatRegion: saved.formatRegion };
+    return {
+      locale: input.locale,
+      timeZone: input.timeZone,
+      timeZoneAutomatic: saved.timeZoneAutomatic,
+      formatRegion: saved.formatRegion,
+    };
   },
   log: ({ output }) =>
     kitMessage("kit.log.preferencesSet", { locale: output.locale, timeZone: output.timeZone }),

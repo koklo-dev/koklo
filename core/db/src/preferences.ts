@@ -27,6 +27,7 @@ export async function loadPreferences(
             locale: users.locale,
             formatRegion: users.formatRegion,
             timeZone: users.timeZone,
+            timeZoneAutomatic: users.timeZoneAutomatic,
           })
           .from(users)
           .where(eq(users.id, userId))

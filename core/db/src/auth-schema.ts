@@ -31,6 +31,8 @@ export const users = pgTable("users", {
   locale: text("locale"),
   formatRegion: text("format_region"),
   timeZone: text("time_zone"),
+  /** The zone follows the browser (true) or stays the chosen one (false); true until she turns it off (KO-110). */
+  timeZoneAutomatic: boolean("time_zone_automatic").notNull().default(true),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });

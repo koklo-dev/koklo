@@ -35,7 +35,12 @@ export async function recipientPreferences(
 ): Promise<ResolvedPreferences> {
   const [[person], [organization]] = await Promise.all([
     db
-      .select({ locale: users.locale, formatRegion: users.formatRegion, timeZone: users.timeZone })
+      .select({
+        locale: users.locale,
+        formatRegion: users.formatRegion,
+        timeZone: users.timeZone,
+        timeZoneAutomatic: users.timeZoneAutomatic,
+      })
       .from(users)
       .where(eq(users.email, recipient.email.toLowerCase())),
     recipient.organizationId
