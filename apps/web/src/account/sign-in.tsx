@@ -138,7 +138,7 @@ export function SignIn() {
     document.getElementById("signin-email")?.focus();
   }, [view, refocusAddress]);
 
-  // The countdown of "Renvoyer dans 42 s".
+  // Counts down the seconds until "resend" is allowed again.
   useEffect(() => {
     if (view !== "sent" || resendAt <= Date.now()) return;
     const timer = window.setInterval(() => setNow(Date.now()), 1000);

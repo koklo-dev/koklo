@@ -36,6 +36,8 @@ const SECTION_OF_PATH: Readonly<Record<string, Section>> = {
 };
 
 /** Organization settings, macOS style: a list of sections on the left, the detail on the right. */
+const GITHUB_NAME = "GitHub";
+
 export function SettingsApp({ me, path = "/" }: { me: Me; path?: string }) {
   const m = useMessages();
   const search = useSearch({ from: "/" });
@@ -401,7 +403,7 @@ export function SignInMethods({ email }: { email: string }) {
         )}
         <li className="settings-row">
           <div>
-            <strong>GitHub</strong>
+            <strong>{GITHUB_NAME}</strong>
             <div className="muted">
               {github
                 ? m["web.signIn.githubLinked"]()
