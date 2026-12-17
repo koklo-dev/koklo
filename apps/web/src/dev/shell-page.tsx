@@ -6,6 +6,7 @@ import * as webMessages from "../generated/paraglide/messages/_index.js";
 import { useLocale, useMessages } from "../lib/i18n.tsx";
 import { DesktopContext } from "../os/desktop-context.tsx";
 import { OrgDataProvider } from "../os/org/org-data.tsx";
+import { projectBadge } from "../os/project-stage.ts";
 import { projectInfoModule } from "../os/web-modules.ts";
 import { NewProjectDialog } from "../projects/new-project-dialog.tsx";
 import { ProjectServicesProvider } from "../projects/services.ts";
@@ -54,7 +55,12 @@ export function ShellPage() {
     () =>
       demoProjectServices({
         phase: np === "ready" ? "ready" : np === "failed" ? "failed" : "making",
-        joined: query().get("people") === "joined",
+        client:
+          query().get("people") === "joined"
+            ? ("joined" as const)
+            : query().get("people") === "sent"
+              ? ("invited" as const)
+              : ("none" as const),
         failing: query().get("fail")?.split(",").includes("retry") ?? false,
       }),
     [np],
@@ -68,6 +74,9 @@ export function ShellPage() {
     }),
     [],
   );
+  // The agency's four and the client the project names, as Project info counts them.
+  const peopleCount =
+    4 + (query().get("people") === "joined" || query().get("people") === "sent" ? 1 : 0);
   const org = query().get("view") === "org";
   const first = query().get("day") === "first";
   const happened = useMemo(
@@ -82,9 +91,26 @@ export function ShellPage() {
     () => (org ? demoOrganizationModules(first) : [...demoModules, projectInfoModule]),
     [org, first],
   );
+  // The project's name opens its info, on the overview, and the version badge follows it (KO-107).
+  const openInfo = () => setWindows({ w: "project-info", f: "project-info" });
+  const badge = projectBadge(m, {
+    version: "0.1.0",
+    stage: query().get("stage") === "idee" ? "idea" : "framing",
+  });
   const breadcrumb: Crumb[] = [
     { id: "organization", label: m["web.devShell.crumb.organization"]() },
-    ...(org ? [] : [{ id: "project", label: m["web.devShell.crumb.project"]() }]),
+    ...(org
+      ? []
+      : [
+          {
+            id: "project",
+            label: m["web.devShell.crumb.project"](),
+            ariaLabel: m["web.desktop.projectInfo"]({ name: m["web.devShell.crumb.project"]() }),
+            onSelect: openInfo,
+            strong: true,
+            ...(badge ? { badge } : {}),
+          },
+        ]),
   ];
   return (
     <OrgDataProvider value={orgData}>
@@ -109,7 +135,13 @@ export function ShellPage() {
               org ? "web.devShell.crumb.organization" : "web.devShell.crumb.project"
             ]()}
             {...(org ? { projects: { ...projects, onNew: () => setTarget("new") } } : {})}
-            appStatus={layers.appStatus}
+            {...(org ? {} : { appStatus: layers.appStatus })}
+            appInfo={{
+              [projectInfoModule.id]: {
+                subtitle: m["web.apps.projectInfo.subtitle"](),
+                counts: { people: peopleCount },
+              },
+            }}
             // Widget editing and the catalog come with their tickets; the demo offers them as the board does.
             desktopMenu={{ onEditWidgets: () => undefined, onAddApp: () => undefined }}
           >

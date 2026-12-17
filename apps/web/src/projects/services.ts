@@ -38,7 +38,17 @@ export interface ProjectServices {
   status(projectId: string): Promise<ProjectCreationStatus>;
   retry(projectId: string): Promise<void>;
   people(projectId: string): Promise<ProjectPeople>;
-  project(projectId: string): Promise<Project | undefined>;
+  /** One project, as `projects.get` gives it. */
+  project(projectId: string): Promise<Project>;
+  /** Changes its name and sentence (`projects.update`): what is left out stays. */
+  update(input: ProjectChanges): Promise<Project>;
+}
+
+/** The arguments of `projects.update`. */
+export interface ProjectChanges {
+  readonly projectId: string;
+  readonly name?: string;
+  readonly description?: string | null;
 }
 
 export const apiServices: ProjectServices = {
@@ -57,8 +67,8 @@ export const apiServices: ProjectServices = {
     await client.projects.retryCreation({ projectId });
   },
   people: (projectId) => client.projects.people({ projectId }),
-  project: async (projectId) =>
-    (await client.projects.list()).find((item) => item.id === projectId),
+  project: (projectId) => client.projects.get({ projectId }),
+  update: (input) => client.projects.update(input),
 };
 
 const ServicesContext = createContext<ProjectServices>(apiServices);
