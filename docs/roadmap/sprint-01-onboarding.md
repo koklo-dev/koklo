@@ -195,7 +195,7 @@ client side's `*.read` does not match): a Client does not see the app, and its p
 
 ### KO-107 · Open the project desktop and its information
 
-**Module** `core/shell`, `project-info` · **Size** M · **Status** To do · **Depends on** KO-106
+**Module** `core/shell`, `project-info` · **Size** M · **Status** In review · **Depends on** KO-106
 
 **Screens**: `FinBureauCadrage`, `FinProjetPersonnes`.
 
@@ -211,7 +211,14 @@ client side's `*.read` does not match): a Client does not see the app, and its p
 **Acceptance criteria**
 - Given a click on the project name, then Project info opens on the overview.
 
-**Operations**: `projects.get`, `projects.update` (`projects.people` exists since KO-106, read only).
+**Operations**: `projects.get` (read, `project.read`), `projects.update` (write, `project.manage`: Owner and Admin; name
+and sentence only, the repository and the spec files keep the name written at creation). `projects.people` exists since
+KO-106, read only. A `Project` now carries `color` (derived from its id), `version` (the constant `0.1.0` until the
+Versions app) and `stage` (`framing` once `idea.published` exists, else `idea`); `version` and `stage` are null for the
+client side, server-side.
+
+**Follow-ups declared**: KO-1206 (version switcher in the badge), KO-1207 (fill the project desktop from the modules),
+KO-1208 (dark project tile colours).
 
 **Also from KO-106's boards**: Project info's left bar shows the subtitle "Le projet en bref" and a count on
 "Personnes"; the top bar shows the version badge next to the project name; the dock does not list Project info's tile
