@@ -1,15 +1,17 @@
-import { magicLinkClient, organizationClient } from "better-auth/client/plugins";
+import { emailOTPClient, magicLinkClient, organizationClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 
 /** Better Auth client: sign-in, sign-out, organizations. Same origin as the API (session cookie). */
 export const authClient = createAuthClient({
   baseURL: window.location.origin,
   basePath: "/api/auth",
-  plugins: [organizationClient(), magicLinkClient()],
+  plugins: [organizationClient(), magicLinkClient(), emailOTPClient()],
 });
 
 export type ServerConfig = {
   login: { github: boolean; magicLink: boolean };
+  /** `invite-only` (`KOKLO_SIGNUP`): only invited addresses can create an account. */
+  signup: "open" | "invite-only";
   gitMode: "github" | "local";
 };
 

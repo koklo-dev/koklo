@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearch } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useState } from "react";
 import { client, orpc } from "../lib/api.ts";
-import { authClient } from "../lib/auth.ts";
+import { authClient, fetchServerConfig } from "../lib/auth.ts";
 import { useErrorText, useMessages, type WebMessageKey, type WebMessages } from "../lib/i18n.tsx";
 
 /** Brand names stay as they are; only the generic provider has a message. */
@@ -319,6 +319,7 @@ function Account({ me }: { me: Me }) {
         <br />
         <span className="muted">{me.user.email}</span>
       </p>
+      <SignInMethods email={me.user.email} />
       <div>
         <button
           type="button"
@@ -332,5 +333,85 @@ function Account({ me }: { me: Me }) {
         </button>
       </div>
     </>
+  );
+}
+
+/**
+ * The ways to sign in (KO-101): the address always works when the server sends emails; GitHub can be linked and
+ * unlinked here, as long as one way in remains (the server refuses to unlink the last one).
+ */
+function SignInMethods({ email }: { email: string }) {
+  const m = useMessages();
+  const queryClient = useQueryClient();
+  const { data: config } = useQuery({ queryKey: ["server-config"], queryFn: fetchServerConfig });
+  const accounts = useQuery({
+    queryKey: ["auth", "accounts"],
+    queryFn: async () => {
+      const result = await authClient.listAccounts();
+      if (result.error) throw new Error(result.error.message);
+      return result.data;
+    },
+  });
+  const [refused, setRefused] = useState(false);
+  const github = accounts.data?.find((account) => account.providerId === "github");
+  const unlink = useMutation({
+    mutationFn: async (accountId: string) => {
+      const result = await authClient.unlinkAccount({ accountId });
+      if (result.error) throw new Error(result.error.message);
+    },
+    onMutate: () => setRefused(false),
+    onError: () => setRefused(true),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["auth", "accounts"] }),
+  });
+  if (!config?.login.github && !github) return null;
+  return (
+    <section className="stack-tight" aria-labelledby="signin-methods">
+      <h3 id="signin-methods">{m["web.settings.account.methods"]()}</h3>
+      <ul className="settings-list">
+        {config?.login.magicLink && (
+          <li className="settings-row">
+            <div>
+              <strong>{m["web.settings.account.methodEmail"]()}</strong>
+              <div className="muted">{email}</div>
+            </div>
+          </li>
+        )}
+        <li className="settings-row">
+          <div>
+            <strong>GitHub</strong>
+            <div className="muted">
+              {github
+                ? m["web.signIn.githubLinked"]()
+                : m["web.settings.account.githubNotLinked"]()}
+            </div>
+          </div>
+          {github ? (
+            <button
+              type="button"
+              className="button button-quiet"
+              disabled={unlink.isPending}
+              onClick={() => unlink.mutate(github.id)}
+            >
+              {m["web.settings.account.githubUnlink"]()}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="button button-quiet"
+              onClick={() =>
+                void authClient.linkSocial({ provider: "github", callbackURL: "/?w=settings" })
+              }
+            >
+              {m["web.settings.account.githubLink"]()}
+            </button>
+          )}
+        </li>
+      </ul>
+      {refused && (
+        <p className="callout callout-error" role="alert">
+          {m["web.settings.account.unlinkRefused"]()}
+        </p>
+      )}
+    </section>
   );
 }

@@ -102,8 +102,13 @@ Each module adds its demo rows and its own states (`idea-published`…) with `de
 
 ### Accounts, organizations, GitHub
 
-- **Sign-in**: Better Auth, with GitHub (`GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`) or a link sent by email. Session
-  cookie on the same origin as the screen.
+- **Sign-in** (KO-101): Better Auth, with an email address or with GitHub (`GITHUB_CLIENT_ID`,
+  `GITHUB_CLIENT_SECRET`); GitHub is never required. One email holds a link and a 6-digit code (to type on another
+  device), both valid 15 minutes and once, and "Renvoyer" asks for a new email that replaces the first. An unknown
+  address creates its account on the first sign-in, unless `KOKLO_SIGNUP=invite-only` (private instances): then only a
+  person with an account, or an address with a pending invitation, can enter. One account per email address: GitHub
+  signs in to the account of the same *verified* address, and can be linked or unlinked in Settings → My account while
+  another way in remains. Session cookie on the same origin as the screen.
 - **Organizations**: every project, AI key and GitHub installation belongs to an organization. Roles: `owner`,
   `admin` (manage the organization, GitHub, keys and projects), `dev`, `designer` (write the spec), `business`
   (reads), `client` (will get its own view). Spaces and scoped roles come in sprint 0

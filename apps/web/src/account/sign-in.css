@@ -1,0 +1,551 @@
+/*
+ * The sign-in screens (KO-101): FinConnexion and its states. Every size comes from the board's source (login.html);
+ * colours are the Kit's tokens, which switch with data-theme (light, dark, or the system's choice).
+ */
+.signin-page {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-block-size: max(100dvh, 760px);
+  padding: 80px 20px 96px;
+  overflow: hidden;
+  font-family: var(--ko-font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--ko-text);
+  background: var(--signin-desk);
+}
+
+/* The desk behind the card: lavender light, near-black dark. gradients cannot use light-dark(), so each mode sets its own. */
+.signin-page,
+.signin-page[data-theme="light"] {
+  --signin-desk:
+    radial-gradient(1100px 700px at 15% 0%, #f1eefb 0%, rgb(241 238 251 / 0%) 60%),
+    radial-gradient(900px 600px at 100% 100%, #dfe6f3 0%, rgb(223 230 243 / 0%) 60%), #e6e4ee;
+}
+.signin-page[data-theme="dark"] {
+  --signin-desk: radial-gradient(1200px 700px at 20% 0%, #1f1c2e 0%, #121118 60%);
+}
+@media (prefers-color-scheme: dark) {
+  .signin-page[data-theme="system"] {
+    --signin-desk: radial-gradient(1200px 700px at 20% 0%, #1f1c2e 0%, #121118 60%);
+  }
+}
+
+.signin-page *,
+.signin-page *::before,
+.signin-page *::after {
+  box-sizing: border-box;
+}
+
+:where(.signin-page) :where(button, input) {
+  font: inherit;
+  color: inherit;
+}
+:where(.signin-page) button {
+  cursor: pointer;
+}
+.signin-page :is(button, a, input):focus-visible {
+  outline: 2px solid var(--ko-ring);
+  outline-offset: 2px;
+}
+
+/* The theme switch, top right, in a floating pill like the desktop's bars. */
+.signin-island {
+  position: absolute;
+  inset-block-start: 16px;
+  inset-inline-end: 20px;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  block-size: 44px;
+  padding: 0 5px;
+  border-radius: 22px;
+  background: light-dark(rgb(255 255 255 / 94%), rgb(27 26 34 / 92%));
+  backdrop-filter: blur(20px);
+  border: 1px solid var(--ko-surface-edge);
+  box-shadow:
+    0 1px 2px light-dark(rgb(40 30 90 / 6%), transparent),
+    0 0 0 1px light-dark(transparent, rgb(255 255 255 / 4%)),
+    0 10px 28px light-dark(rgb(40 30 90 / 12%), transparent);
+}
+.signin-island button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 34px;
+  block-size: 34px;
+  border: 0;
+  border-radius: 17px;
+  background: transparent;
+  color: var(--ko-muted);
+  transition: background-color var(--ko-duration-fast) var(--ko-ease);
+}
+.signin-island button:hover {
+  background: var(--ko-hover);
+}
+
+.signin-card {
+  display: flex;
+  flex-direction: column;
+  inline-size: 460px;
+  max-inline-size: 100%;
+  padding: 40px 40px 32px;
+  border-radius: 32px;
+  background: var(--ko-raised);
+  border: 1px solid var(--ko-surface-edge);
+  box-shadow:
+    0 2px 4px light-dark(rgb(40 30 90 / 6%), transparent),
+    0 0 0 1px light-dark(transparent, rgb(255 255 255 / 4%)),
+    0 30px 80px light-dark(rgb(40 30 90 / 16%), rgb(0 0 0 / 45%));
+  animation: signin-in var(--ko-duration-slow) var(--ko-ease) both;
+}
+.signin-card--wide {
+  inline-size: 600px;
+}
+@keyframes signin-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .signin-card {
+    animation: none;
+  }
+}
+
+.signin-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+}
+.signin-head--tight {
+  gap: 10px;
+}
+.signin-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 72px;
+  block-size: 72px;
+  border-radius: 21px;
+  color: #fff;
+  font-weight: 700;
+  font-size: 40px;
+  background: linear-gradient(180deg, #7c65f0, #5b3fd9);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 35%),
+    0 2px 4px rgb(22 20 31 / 16%),
+    0 12px 28px rgb(91 63 217 / 28%);
+}
+.signin-name {
+  margin: 6px 0 0;
+  font-size: 40px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+.signin-tagline {
+  margin: 0;
+  max-inline-size: 30ch;
+  font-size: 17px;
+  color: var(--ko-muted);
+}
+.signin-title {
+  margin: 8px 0 0;
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+.signin-lead {
+  margin: 0;
+  max-inline-size: 34ch;
+  font-size: 15px;
+  color: var(--ko-muted);
+}
+.signin-lead b {
+  font-weight: 600;
+  color: var(--ko-text);
+  white-space: nowrap;
+}
+.signin-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 64px;
+  block-size: 64px;
+  border-radius: 32px;
+  background: var(--ko-chip);
+}
+.signin-badge .ko-icon {
+  font-size: 32px;
+}
+.signin-badge--amber {
+  background: var(--ko-amber-bg);
+  color: var(--ko-amber-text);
+}
+
+/* The notes above the form (cancelled, error, closed). */
+.signin-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-block-start: 24px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  font-size: 14px;
+  line-height: 1.45;
+  background: var(--ko-chip);
+  color: var(--ko-text);
+}
+.signin-note--error {
+  background: var(--ko-red-bg);
+  color: var(--ko-red-text);
+}
+.signin-note > span:last-child {
+  flex: 1;
+}
+.signin-note b {
+  font-weight: 600;
+}
+
+.signin-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-block-start: 28px;
+}
+.signin-form label {
+  font-size: 14px;
+  font-weight: 600;
+}
+.signin-input {
+  block-size: 50px;
+  padding: 0 16px;
+  border-radius: 14px;
+  border: 1px solid var(--ko-border-strong);
+  background: var(--ko-raised);
+  font-size: 16px;
+  outline: none;
+}
+.signin-input::placeholder {
+  color: var(--ko-muted);
+}
+.signin-input:focus-visible {
+  outline: 2px solid var(--ko-ring);
+  outline-offset: 2px;
+}
+.signin-error {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ko-red-text);
+}
+
+.signin-primary,
+.signin-secondary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  inline-size: 100%;
+  border-radius: 25px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.signin-primary {
+  block-size: 50px;
+  border: 0;
+  background: var(--ko-ink);
+  color: var(--ko-on-ink);
+}
+.signin-primary--compact {
+  block-size: 48px;
+  border-radius: 24px;
+}
+.signin-secondary {
+  block-size: 50px;
+  border: 1px solid var(--ko-border-strong);
+  background: var(--ko-raised);
+  color: var(--ko-text);
+}
+.signin-primary[aria-disabled="true"],
+.signin-secondary[aria-disabled="true"] {
+  opacity: 0.75;
+  cursor: default;
+}
+.signin-spin {
+  animation: signin-spin 900ms linear infinite;
+}
+@keyframes signin-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .signin-spin {
+    animation: none;
+  }
+}
+
+.signin-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-block: 20px;
+  font-size: 13px;
+  color: var(--ko-muted);
+}
+.signin-or::before,
+.signin-or::after {
+  content: "";
+  flex: 1;
+  block-size: 1px;
+  background: var(--ko-border);
+}
+.signin-sub {
+  margin: 14px 0 0;
+  text-align: center;
+  font-size: 14px;
+  color: var(--ko-muted);
+}
+
+/* "Vérifiez votre boîte mail": the code typed on another device. */
+.signin-code-label {
+  margin: 26px 0 0;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 600;
+}
+.signin-code {
+  min-inline-size: 0;
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.signin-digit {
+  inline-size: 52px;
+  block-size: 60px;
+  padding: 0;
+  border-radius: 14px;
+  border: 1px solid var(--ko-border-strong);
+  background: var(--ko-raised);
+  text-align: center;
+  font-size: 26px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  caret-color: var(--ko-ink);
+}
+.signin-digit[aria-invalid="true"] {
+  border: 1.5px solid var(--ko-red-text);
+}
+/* Live regions are in the page from the start, empty and taking no room, so that a screen reader says what they get. */
+.signin-code-error {
+  margin: 0;
+  text-align: center;
+  font-size: 14px;
+  color: var(--ko-red-text);
+}
+.signin-code-error:not(:empty) {
+  margin-block-start: 12px;
+}
+.signin-actions {
+  margin-block-start: 22px;
+}
+.signin-actions--spaced {
+  margin-block-start: 24px;
+}
+.signin-more {
+  margin: 16px 0 0;
+  text-align: center;
+  font-size: 14px;
+  color: var(--ko-muted);
+}
+.signin-more--tight {
+  margin-block-start: 14px;
+}
+.signin-quiet {
+  block-size: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 15px;
+  background: transparent;
+  color: var(--ko-muted);
+  font-weight: 500;
+  transition: background-color var(--ko-duration-fast) var(--ko-ease);
+}
+.signin-quiet:hover:not([aria-disabled="true"]) {
+  background: var(--ko-hover);
+}
+.signin-quiet--strong {
+  color: var(--ko-text);
+  font-weight: 600;
+}
+.signin-quiet[aria-disabled="true"] {
+  cursor: default;
+}
+.signin-notice {
+  margin: 0;
+  text-align: center;
+  font-size: 14px;
+  color: var(--ko-green-text);
+}
+.signin-notice:not(:empty) {
+  margin-block-start: 12px;
+}
+
+.signin-foot {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 24px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 24px;
+  padding-inline: 20px;
+  font-size: 13px;
+  color: var(--ko-muted);
+}
+.signin-foot a {
+  color: inherit;
+  text-decoration: none;
+}
+.signin-foot a:hover {
+  text-decoration: underline;
+}
+
+/* FinConnexionEmailLien: the sign-in email as it looks in a mailbox. */
+.signin-inbox-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-block-end: 16px;
+  border-block-end: 1px solid var(--ko-border);
+  font-size: 14px;
+}
+.signin-inbox-head small {
+  font-size: 13px;
+  color: var(--ko-muted);
+}
+.signin-inbox-subject {
+  margin: 6px 0 4px;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+.signin-inbox-from b {
+  font-weight: 600;
+}
+.signin-inbox-from span {
+  color: var(--ko-muted);
+}
+.signin-inbox-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  padding-block-start: 24px;
+}
+.signin-inbox-body p {
+  margin: 0;
+}
+.signin-inbox-text {
+  font-size: 17px;
+  line-height: 1.5;
+}
+.signin-inbox-button {
+  margin-block-start: 4px;
+  display: inline-flex;
+  align-items: center;
+  block-size: 48px;
+  padding: 0 24px;
+  border-radius: 24px;
+  background: var(--ko-ink);
+  color: var(--ko-on-ink);
+  font-size: 16px;
+  font-weight: 600;
+}
+.signin-inbox-code {
+  inline-size: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 20px;
+  border-radius: 16px;
+  background: var(--ko-chip);
+  line-height: 1.35;
+}
+.signin-inbox-code span:first-child {
+  font-size: 14px;
+  color: var(--ko-muted);
+}
+.signin-inbox-code span:last-child {
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  font-variant-numeric: tabular-nums;
+}
+.signin-inbox-note {
+  font-size: 13px;
+  color: var(--ko-muted);
+}
+
+/* Phone: no board, designed from the desktop one (the card fills the width, the form keeps its sizes). */
+@media (max-width: 520px) {
+  .signin-page {
+    justify-content: flex-start;
+    padding: 72px 12px 24px;
+  }
+  .signin-more {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0 4px;
+  }
+  .signin-sep {
+    display: none;
+  }
+  .signin-card {
+    padding: 28px 20px 24px;
+    border-radius: 28px;
+  }
+  .signin-name {
+    font-size: 34px;
+  }
+  .signin-tagline {
+    font-size: 16px;
+  }
+  .signin-code {
+    gap: 6px;
+  }
+  .signin-digit {
+    flex: 1 1 0;
+    inline-size: auto;
+    min-inline-size: 0;
+    max-inline-size: 52px;
+    block-size: 56px;
+  }
+  .signin-foot a {
+    padding-block: 3px;
+  }
+  .signin-foot {
+    position: static;
+    margin-block-start: 24px;
+    padding-block-end: 8px;
+  }
+}

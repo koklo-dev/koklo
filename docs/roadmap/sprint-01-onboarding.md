@@ -22,7 +22,7 @@ ports it to the Kit and builds the screens from the mockups.
 
 ### KO-101 · Sign in with an email link or with GitHub
 
-**Module** `core/platform` (auth), `apps/web` · **Size** M · **Status** To do · **Depends on** KO-009, KO-108
+**Module** `core/platform` (auth), `apps/web` · **Size** M · **Status** In review · **Depends on** KO-009, KO-108
 
 **Screens**: `FinConnexion`, `FinConnexionLien`, `FinConnexionEmailLien`, `FinConnexionLienExpire`,
 `FinConnexionRedirection`, `FinConnexionAnnulee`, `FinConnexionErreur`, `FinConnexionSombre`.
