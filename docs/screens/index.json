@@ -2062,10 +2062,10 @@
         },
         {
           "name": "header",
-          "x": 470,
-          "y": 140,
-          "width": 500,
-          "height": 155,
+          "x": 460,
+          "y": 120,
+          "width": 520,
+          "height": 175,
           "status": "compared"
         },
         {
@@ -2144,10 +2144,10 @@
         },
         {
           "name": "header",
-          "x": 470,
-          "y": 140,
-          "width": 500,
-          "height": 155,
+          "x": 460,
+          "y": 120,
+          "width": 520,
+          "height": 175,
           "status": "compared"
         },
         {

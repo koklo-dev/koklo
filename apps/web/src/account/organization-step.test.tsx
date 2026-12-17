@@ -102,6 +102,20 @@ describe("the address", () => {
     expect(checkSlug).toHaveBeenCalledTimes(1);
   });
 
+  it("drops the taken flag as soon as the address differs, and waits for the check before creating", async () => {
+    const { onCreate } = step();
+    type(name(), "Atelier Lumière");
+    await settle();
+    expect(screen.getByText("Cette adresse est déjà prise.")).toBeTruthy();
+    type(address(), "atelier-nord");
+    expect(screen.queryByText("Cette adresse est déjà prise.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Continuer|Création/ }));
+    expect(onCreate).not.toHaveBeenCalled();
+    await settle();
+    await waitFor(() => expect(onCreate).toHaveBeenCalledOnce());
+    expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ slug: "atelier-nord" }));
+  });
+
   it("lets her go on when the check fails: the creation checks again", async () => {
     const { onCreate } = step({ checkSlug: vi.fn(async () => Promise.reject(new Error("down"))) });
     type(name(), "Atelier Nord");

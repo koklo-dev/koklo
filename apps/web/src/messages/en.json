@@ -66,7 +66,7 @@
   "web.orgStep.addLogo": "Add the logo",
   "web.orgStep.changeLogo": "Change the logo",
   "web.orgStep.removeLogo": "Remove the logo",
-  "web.orgStep.logoHint": "Optional. Also sets the desktop's colours.",
+  "web.orgStep.logoHint": "Optional. Also sets the desktop's colors.",
   "web.orgStep.logoWrongType": "Choose a PNG, JPEG or WebP image.",
   "web.orgStep.logoRefused": "This image cannot be read or is too heavy. Try another one.",
   "web.orgStep.logoSet": "Logo added.",

@@ -90,15 +90,39 @@
   /* The ring is drawn around the whole box (focus-within). */
   outline: none;
 }
+/* Beats the sign-in page's ring on inputs (sign-in.css): only the box's ring shows. */
+.langstep-card .orgstep-address input:focus-visible {
+  outline: none;
+}
 
 /* A problem with a field, in words: an icon and a sentence, never the colour alone. */
 .orgstep-problem {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
   font-size: 13px;
   color: var(--ko-red-text);
+}
+/* The icon and the sentence stay together: the sentence wraps inside its own box, beside the icon, at any width. */
+.orgstep-problem-message {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  flex: 0 1 auto;
+  min-inline-size: 0;
+}
+/* Beside the suggestion (26 px tall) the sentence is centred on it, whatever its first line. */
+.orgstep-problem-message:has(+ .orgstep-suggestion) {
+  padding-block: 4px 6px;
+}
+.orgstep-problem-text {
+  line-height: 16px;
+  flex: 0 1 auto;
+  min-inline-size: 0;
+}
+.orgstep-problem-message > .ko-icon {
+  flex: none;
 }
 .orgstep-suggestion {
   block-size: 26px;
@@ -142,12 +166,13 @@
 }
 
 @media (max-width: 520px) {
+  /* Stacked, in the order of the focus: Back, then Continue. */
   .orgstep-actions {
-    flex-direction: row-reverse;
+    flex-direction: column;
+    align-items: stretch;
   }
   .orgstep-actions .langstep-primary {
-    inline-size: auto;
-    flex: 1;
+    inline-size: 100%;
     margin-inline-start: 0;
   }
 }

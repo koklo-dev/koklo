@@ -198,6 +198,8 @@ test("an address already taken is flagged with a suggestion that one key press a
   await expect(address(page)).toHaveValue("atelier-lumiere-paris");
   await expect(address(page)).toBeFocused();
   await expect(page.getByText("Cette adresse est déjà prise.")).toBeHidden();
+  // Continuer waits for the check of the new address.
+  await expect(page.getByText("Cette adresse est libre.")).toBeAttached();
   await page.getByRole("button", { name: "Continuer" }).press("Enter");
   await expect
     .poll(() => created)
@@ -306,4 +308,33 @@ test("dark and on a phone, the step stays readable, without scrolling sideways",
   );
   expect(overflow).toBeLessThanOrEqual(0);
   await expect(page.getByRole("button", { name: "Continuer" })).toBeInViewport();
+});
+
+test("on a phone, the invalid address message keeps its icon beside the text", async ({ page }) => {
+  await awaAtTheStep(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openTheStep(page);
+  await address(page).fill("a");
+  await address(page).blur();
+  await page.evaluate(() => document.fonts.ready);
+  const problem = page.locator(".orgstep-live .orgstep-problem");
+  await expect(problem).toBeVisible();
+  const icon = await problem.locator(".ko-icon").boundingBox();
+  const text = await problem.locator(".orgstep-problem-text").boundingBox();
+  const box = await problem.boundingBox();
+  if (!icon || !text || !box) throw new Error("The message has no box");
+  // Same line, the icon before the sentence, and the whole message inside the card.
+  expect(icon.x + icon.width).toBeLessThanOrEqual(text.x + 1);
+  expect(icon.y).toBeGreaterThanOrEqual(text.y - 1);
+  expect(icon.y).toBeLessThan(text.y + 18);
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+  // The buttons are stacked in the focus order: Back above Continue.
+  const back = await page.getByRole("button", { name: "Retour" }).boundingBox();
+  const next = await page.getByRole("button", { name: "Continuer" }).boundingBox();
+  if (!back || !next) throw new Error("The buttons have no box");
+  expect(back.y).toBeLessThan(next.y);
 });

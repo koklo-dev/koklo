@@ -1,5 +1,6 @@
 import { initialsOf } from "@koklo/shell";
 import { Icon } from "@koklo/ui";
+import { isLogoDataUrl } from "../lib/logo.ts";
 import "./organization-mark.css";
 
 /**
@@ -17,6 +18,8 @@ export function OrganizationMark({
   logoColor?: string | null | undefined;
   className: string;
 }) {
+  // Whatever is stored, only a small picture kept in the row is ever loaded: never a link to another site.
+  const picture = logo && isLogoDataUrl(logo) ? logo : null;
   const initial = initialsOf(name).slice(0, 1);
   return (
     <span
@@ -24,7 +27,13 @@ export function OrganizationMark({
       style={logoColor ? { background: logoColor } : undefined}
       aria-hidden="true"
     >
-      {logo ? <img src={logo} alt="" /> : initial ? initial : <Icon name="apartment" size={24} />}
+      {picture ? (
+        <img src={picture} alt="" />
+      ) : initial ? (
+        initial
+      ) : (
+        <Icon name="apartment" size={24} />
+      )}
     </span>
   );
 }

@@ -4,7 +4,7 @@ import { Icon } from "@koklo/ui";
 import { ORPCError } from "@orpc/client";
 import { type ChangeEvent, type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { useMessages } from "../lib/i18n.tsx";
-import { isLogoType, LogoRefused, type PreparedLogo, prepareLogo } from "../lib/logo.ts";
+import { isLogoType, type PreparedLogo, prepareLogo } from "../lib/logo.ts";
 import { nativeName } from "./language-step.tsx";
 import { OrganizationMark } from "./organization-mark.tsx";
 import "./language-step.css";
@@ -54,7 +54,7 @@ type AddressState =
   | { readonly kind: "idle" }
   | { readonly kind: "checking" }
   | { readonly kind: "free" }
-  | { readonly kind: "taken"; readonly suggestion: string | null }
+  | { readonly kind: "taken"; readonly slug: string; readonly suggestion: string | null }
   | { readonly kind: "invalid" }
   /** The check could not run: she can go on, the creation checks again. */
   | { readonly kind: "unchecked" };
@@ -108,6 +108,8 @@ export function OrganizationStep({
   const [addressLeft, setAddressLeft] = useState(false);
   const [nameProblem, setNameProblem] = useState(false);
   const [creating, setCreating] = useState(false);
+  /** Continue was pressed while the address was being checked: it goes on when the answer comes. */
+  const [waiting, setWaiting] = useState(false);
   const [failed, setFailed] = useState(false);
 
   const draft = (): OrganizationDraft => ({ name, slug, slugTouched, language, logo });
@@ -124,7 +126,10 @@ export function OrganizationStep({
       setAddress({ kind: "invalid" });
       return;
     }
-    setAddress((current) => (current.kind === "taken" ? current : { kind: "checking" }));
+    // The flag of another address is stale: it never stays once the address differs from the flagged one.
+    setAddress((current) =>
+      current.kind === "taken" && current.slug === slug ? current : { kind: "checking" },
+    );
     let current = true;
     const timer = window.setTimeout(
       () => {
@@ -135,7 +140,7 @@ export function OrganizationStep({
               result.status === "free"
                 ? { kind: "free" }
                 : result.status === "taken"
-                  ? { kind: "taken", suggestion: result.suggestion }
+                  ? { kind: "taken", slug, suggestion: result.suggestion }
                   : { kind: "invalid" },
             );
           },
@@ -187,8 +192,8 @@ export function OrganizationStep({
     try {
       setLogo(await prepareLogo(file));
       setLogoNote(m["web.orgStep.logoSet"]());
-    } catch (error) {
-      if (!(error instanceof LogoRefused)) throw error;
+    } catch {
+      // A picture the browser cannot read is refused like one that is too heavy: nothing is thrown at the screen.
       setLogoProblem(m["web.orgStep.logoRefused"]());
     }
   };
@@ -210,10 +215,21 @@ export function OrganizationStep({
       nameInput.current?.focus();
       return;
     }
-    if (address.kind === "invalid" || slug === "" || address.kind === "taken") {
+    if (address.kind === "checking") {
+      // The check of this very address has not answered: the creation waits for it (see the effect below).
+      setWaiting(true);
+      setCreating(true);
+      return;
+    }
+    if (address.kind === "invalid" || address.kind === "idle" || address.kind === "taken") {
       slugInput.current?.focus();
       return;
     }
+    await create();
+  };
+
+  /** Creates the organization with what is on the screen; the address has been checked (or the check is unreachable). */
+  const create = async () => {
     setCreating(true);
     try {
       await onCreate({
@@ -238,6 +254,18 @@ export function OrganizationStep({
     }
     // The screen goes on to the next step: it leaves this one, nothing more to do here.
   };
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: it runs when the check answers, with what is on the screen then
+  useEffect(() => {
+    if (!waiting || address.kind === "checking") return;
+    setWaiting(false);
+    if (address.kind === "free" || address.kind === "unchecked") {
+      void create();
+      return;
+    }
+    setCreating(false);
+    slugInput.current?.focus();
+  }, [waiting, address]);
 
   const showAddressProblem = address.kind === "invalid" && (attempted || addressLeft);
   const taken = address.kind === "taken";
@@ -337,8 +365,10 @@ export function OrganizationStep({
             />
             {nameProblem ? (
               <span className="orgstep-problem" id={nameProblemId}>
-                <Icon name="error" size={16} />
-                {m["web.orgStep.nameRequired"]()}
+                <span className="orgstep-problem-message">
+                  <Icon name="error" size={16} />
+                  <span className="orgstep-problem-text">{m["web.orgStep.nameRequired"]()}</span>
+                </span>
               </span>
             ) : null}
           </div>
@@ -373,8 +403,10 @@ export function OrganizationStep({
             <div id={addressHelpId} className="orgstep-live" aria-live="polite">
               {taken ? (
                 <span className="orgstep-problem">
-                  <Icon name="error" size={16} />
-                  {m["web.orgStep.slugTaken"]()}
+                  <span className="orgstep-problem-message">
+                    <Icon name="error" size={16} />
+                    <span className="orgstep-problem-text">{m["web.orgStep.slugTaken"]()}</span>
+                  </span>
                   {address.suggestion ? (
                     <button
                       type="button"
@@ -388,8 +420,10 @@ export function OrganizationStep({
                 </span>
               ) : showAddressProblem ? (
                 <span className="orgstep-problem">
-                  <Icon name="error" size={16} />
-                  {m["web.orgStep.slugInvalid"]()}
+                  <span className="orgstep-problem-message">
+                    <Icon name="error" size={16} />
+                    <span className="orgstep-problem-text">{m["web.orgStep.slugInvalid"]()}</span>
+                  </span>
                 </span>
               ) : (
                 <span className="langstep-help">
