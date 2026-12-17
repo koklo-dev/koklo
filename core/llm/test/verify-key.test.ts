@@ -63,14 +63,14 @@ describe("checkAiKey", () => {
     expect(t.calls).toHaveLength(1);
   });
 
-  it("an empty answer is not a verified key", async () => {
+  it("an empty answer with HTTP 200 still accepts the key", async () => {
     const t = scripted(() => okResponse("anthropic", "   "));
     expect(
       await checkAiKey(
         { provider: "anthropic", apiKey: KEY },
         { fetch: t.fetch, resolveHost: PUBLIC_RESOLVER },
       ),
-    ).toEqual({ ok: false, reason: "invalid" });
+    ).toMatchObject({ ok: true, sentence: "" });
   });
 
   it.each([

@@ -19,15 +19,18 @@ import { createSdkProvider, type SdkProviderOptions } from "../sdk/sdk-provider.
 
 /**
  * The model a key is tried with when the person names none, per provider. Only Anthropic's is the qualified one
- * (decision A4); the others are what the check needs to write one sentence, not a claim about quality.
+ * (decision A4); the others are small models that do not think by default, checked against each provider's own
+ * documentation (December 2026): OpenAI `gpt-5.4-mini` (reasoning effort "none" by default), Google
+ * `gemini-3.5-flash-lite` (minimal thinking by default), Mistral `mistral-small-latest` (alias of Mistral Small 4),
+ * OpenRouter `anthropic/claude-sonnet-5.5` (its ids use a dot in the version).
  * `openai_compatible` has none: the person's server decides which models exist.
  */
 export const AI_KEY_CHECK_MODELS: Readonly<Record<LlmProviderId, string | null>> = Object.freeze({
   anthropic: ANTHROPIC_DEFAULT_MODEL,
-  openai: "gpt-5-mini",
-  google: "gemini-2.5-flash",
+  openai: "gpt-5.4-mini",
+  google: "gemini-3.5-flash-lite",
   mistral: "mistral-small-latest",
-  openrouter: "anthropic/claude-sonnet-5-5",
+  openrouter: "anthropic/claude-sonnet-5.5",
   openai_compatible: null,
 });
 
@@ -124,14 +127,13 @@ export async function checkAiKey(
     });
     const raw: unknown = response.output;
     const sentence = typeof raw === "string" ? raw : "";
-    // An empty answer proves the key opens the door, not that the model writes: say it did not work.
-    return sentence.trim() === ""
-      ? { ok: false, reason: "invalid" }
-      : {
-          ok: true,
-          model: response.model || model,
-          sentence: sentence.trim().slice(0, MAX_SENTENCE_CHARS),
-        };
+    // The provider answered HTTP 200: the key opens the door. A model that wrote nothing (it spent the small budget
+    // thinking) is not the person's fault, so the key is accepted, with an empty sentence.
+    return {
+      ok: true,
+      model: response.model || model,
+      sentence: sentence.trim().slice(0, MAX_SENTENCE_CHARS),
+    };
   } catch (error) {
     return { ok: false, reason: refusalOf(error) };
   }
