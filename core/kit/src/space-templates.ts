@@ -24,6 +24,8 @@ export const CORE_PERMISSIONS = [
   "project.read",
   "project.write",
   "project.manage",
+  /** Creating a project (KO-106): the organization's Owner and Admin; roles held inside a space never have it. */
+  "projects.create",
 ] as const;
 
 /** Roles held on the organization: they reach every space and every project of it. */
@@ -49,13 +51,13 @@ export const productSpace = defineSpaceTemplate({
       id: "developer",
       name: "kit.role.developer",
       permissions: ["*"],
-      except: [...INSIDE_SPACE, "space.manage", "project.manage"],
+      except: [...INSIDE_SPACE, "space.manage", "project.manage", "projects.create"],
     },
     {
       id: "designer",
       name: "kit.role.designer",
       permissions: ["*"],
-      except: [...INSIDE_SPACE, "space.manage", "project.manage"],
+      except: [...INSIDE_SPACE, "space.manage", "project.manage", "projects.create"],
     },
   ],
   defaultModules: ["idea", "functional", "mockups", "tickets", "versions", "project-info"],

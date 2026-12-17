@@ -7,6 +7,7 @@ import {
   PROJECT_MANAGE_PERMISSION,
   PROJECT_READ_PERMISSION,
   PROJECT_WRITE_PERMISSION,
+  PROJECTS_CREATE_PERMISSION,
   SELF_PERMISSION,
   TEAM_MEMBERS_PERMISSION,
   TEAM_READ_PERMISSION,
@@ -32,6 +33,10 @@ describe("core operations (KO-011)", () => {
       organizationExport,
       activityList,
       projectsCreate,
+      projectsCreationStatus,
+      projectsRetryCreation,
+      projectsSetContentLanguage,
+      projectsPeople,
       syncStatus,
       syncRetry,
       conflictsList,
@@ -62,7 +67,17 @@ describe("core operations (KO-011)", () => {
       PROJECT_WRITE_PERMISSION,
       PROJECT_WRITE_PERMISSION,
     ]);
-    expect(projectsCreate.permission).toBe(PROJECT_MANAGE_PERMISSION);
+    // KO-106: creating a project is its own permission (Owner and Admin); following and mending the creation, and
+    // the project's language, is managing it; its people are the agency's to see.
+    expect(projectsCreate.permission).toBe(PROJECTS_CREATE_PERMISSION);
+    expect(projectsCreate.effect).toBe("write");
+    expect([
+      projectsCreationStatus.permission,
+      projectsRetryCreation.permission,
+      projectsSetContentLanguage.permission,
+    ]).toEqual([PROJECT_MANAGE_PERMISSION, PROJECT_MANAGE_PERMISSION, PROJECT_MANAGE_PERMISSION]);
+    expect([projectsCreationStatus.effect, projectsPeople.effect]).toEqual(["read", "read"]);
+    expect(projectsPeople.permission).toBe(TEAM_MEMBERS_PERMISSION);
     // KO-102: picking among her organizations is for every member, checked on the organization picked.
     expect(teamSetActiveOrganization.permission).toBe(TEAM_READ_PERMISSION);
     expect(teamSetActiveOrganization.effect).toBe("write");
@@ -89,3 +104,61 @@ describe("core operations (KO-011)", () => {
     });
   });
 });
+
+describe("projects.create input (KO-106)", () => {
+  const input = coreOperationSpecs.projectsCreate.input;
+
+  it("takes a name alone: Koklo creates the repository, no sentence, no client", () => {
+    expect(input.parse({ name: "  Portail de réservation " })).toEqual({
+      name: "Portail de réservation",
+      description: null,
+      client: null,
+      repository: { mode: "create", installationId: null },
+    });
+  });
+
+  it("keeps the sentence and the client, and an empty sentence is none", () => {
+    const parsed = input.parse({
+      name: "Portail",
+      description: " Un portail ",
+      client: { name: "Marie Lefèvre", email: "marie@salon-lumiere.fr" },
+    });
+    expect(parsed.description).toBe("Un portail");
+    expect(parsed.client).toEqual({ name: "Marie Lefèvre", email: "marie@salon-lumiere.fr" });
+    expect(input.parse({ name: "Portail", description: "   " }).description).toBeNull();
+  });
+
+  it.each([
+    ["an empty name", { name: "  " }],
+    ["a name of two lines", { name: "Portail\nsecret" }],
+    ["a name over 100 characters", { name: "x".repeat(101) }],
+    ["a sentence over 500 characters", { name: "A", description: "x".repeat(501) }],
+    ["a sentence of two lines", { name: "A", description: "un\ndeux" }],
+    ["a client without a valid address", { name: "A", client: { name: "Marie", email: "marie" } }],
+    ["a client without a name", { name: "A", client: { name: " ", email: "m@x.fr" } }],
+    ["a repository that climbs out of the folder", repo({ repoOwner: "..", repoName: "x" })],
+    ["a repository name with a slash", repo({ repoOwner: "acme", repoName: "a/b" })],
+    ["a repository name ending in .git", repo({ repoOwner: "acme", repoName: "demo.git" })],
+    ["a branch with two dots", repo({ repoOwner: "a", repoName: "b", branch: "x..y" })],
+    ["a spec folder that climbs", repo({ repoOwner: "a", repoName: "b", specPath: "../x" })],
+    ["an unknown repository mode", { name: "A", repository: { mode: "clone" } }],
+  ])("refuses %s", (_, value) => {
+    expect(input.safeParse(value).success).toBe(false);
+  });
+
+  it("links an existing repository, on `main` and in `spec` unless told otherwise", () => {
+    expect(input.parse(repo({ repoOwner: "acme", repoName: "demo" })).repository).toEqual({
+      mode: "link",
+      installationId: null,
+      repoOwnerKind: "organization",
+      repoOwner: "acme",
+      repoName: "demo",
+      branch: "main",
+      specPath: "spec",
+    });
+  });
+});
+
+function repo(link: Record<string, unknown>) {
+  return { name: "A", repository: { mode: "link", ...link } };
+}

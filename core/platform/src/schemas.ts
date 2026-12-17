@@ -50,6 +50,10 @@ export const Project = z.object({
   repoOwner: z.string(),
   repoName: z.string(),
   branch: z.string(),
+  /** The idea in one sentence the person gave when she created the project; null when she gave none. */
+  description: z.string().nullable(),
+  /** The language Koklo writes the project's spec in (ADR 0007), a BCP 47 tag. */
+  contentLocale: z.string(),
 });
 export type Project = z.infer<typeof Project>;
 
