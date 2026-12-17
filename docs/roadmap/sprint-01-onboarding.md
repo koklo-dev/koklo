@@ -185,7 +185,9 @@ offer.
 belongs to the person's Product space. Built with them: `projects.retryCreation` ("Réessayer"),
 `projects.setContentLanguage` (the MCP door for the content language) and `projects.people` (read), which feeds the
 Personnes page of Project info. A client named in the window is kept with the creation and shown as "à inviter"; the
-invitation itself is KO-304.
+invitation itself is KO-304. Project info belongs to the agency's roles (permission `project-info.team`, which the
+client side's `*.read` does not match): a Client does not see the app, and its pages read the repository from
+`projects.list`, never from `projects.creationStatus` (permission `project.manage`).
 
 **Data**: existing `projects` table; job `project-info.create-repository`.
 

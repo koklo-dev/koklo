@@ -3430,7 +3430,25 @@
           "x": 430,
           "y": 100,
           "width": 580,
-          "height": 456,
+          "height": 390,
+          "status": "compared"
+        },
+        {
+          "name": "new project window, client hint",
+          "x": 430,
+          "y": 490,
+          "width": 580,
+          "height": 25,
+          "status": "drift",
+          "ticket": "KO-304",
+          "reason": "The board says the client \"reçoit\" a code by e-mail; no invitation is sent before KO-304, so the hint says she \"recevra\" it (future tense, nothing is promised as already done)."
+        },
+        {
+          "name": "new project window, repository label",
+          "x": 430,
+          "y": 515,
+          "width": 580,
+          "height": 41,
           "status": "compared"
         },
         {
@@ -3493,11 +3511,39 @@
           "status": "compared"
         },
         {
-          "name": "window, header and first steps",
+          "name": "window, header and project step",
           "x": 430,
           "y": 220,
           "width": 580,
-          "height": 285,
+          "height": 190,
+          "status": "compared"
+        },
+        {
+          "name": "window, repository step, name",
+          "x": 430,
+          "y": 410,
+          "width": 288,
+          "height": 31,
+          "status": "drift",
+          "ticket": "KO-1203",
+          "reason": "The board names the repository atelier-lumiere/portail-reservation; the rule built here keeps every word (portail-de-reservation), the same in the form, the API, the worker and these steps. KO-1203 settles the rule."
+        },
+        {
+          "name": "window, repository step, branch",
+          "x": 718,
+          "y": 410,
+          "width": 292,
+          "height": 31,
+          "status": "drift",
+          "ticket": "KO-1204",
+          "reason": "The board shows the branch develop; a repository Koklo creates follows main, the branch GitHub gives it. KO-1204 decides which branch a new repository follows."
+        },
+        {
+          "name": "window, idea step",
+          "x": 430,
+          "y": 441,
+          "width": 580,
+          "height": 64,
           "status": "compared"
         },
         {
@@ -3560,11 +3606,39 @@
           "status": "compared"
         },
         {
-          "name": "window, header and first steps",
+          "name": "window, header and project step",
           "x": 430,
           "y": 220,
           "width": 580,
-          "height": 285,
+          "height": 190,
+          "status": "compared"
+        },
+        {
+          "name": "window, repository step, name",
+          "x": 430,
+          "y": 410,
+          "width": 288,
+          "height": 31,
+          "status": "drift",
+          "ticket": "KO-1203",
+          "reason": "The board names the repository atelier-lumiere/portail-reservation; the rule built here keeps every word (portail-de-reservation), the same in the form, the API, the worker and these steps. KO-1203 settles the rule."
+        },
+        {
+          "name": "window, repository step, branch",
+          "x": 718,
+          "y": 410,
+          "width": 292,
+          "height": 31,
+          "status": "drift",
+          "ticket": "KO-1204",
+          "reason": "The board shows the branch develop; a repository Koklo creates follows main, the branch GitHub gives it. KO-1204 decides which branch a new repository follows."
+        },
+        {
+          "name": "window, idea step",
+          "x": 430,
+          "y": 441,
+          "width": 580,
+          "height": 64,
           "status": "compared"
         },
         {
