@@ -17,6 +17,7 @@ const answers: Record<string, unknown> = {
       },
     ],
     activeOrganizationId: "org-1",
+    preferences: { locale: null, timeZone: null, formatRegion: null },
   },
   "projects/list": [
     {

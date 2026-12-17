@@ -75,6 +75,11 @@ const devRoutes =
         }),
         createRoute({
           getParentRoute: () => rootRoute,
+          path: "/dev/language",
+          component: lazyRouteComponent(() => import("./dev/language-page.tsx"), "LanguagePage"),
+        }),
+        createRoute({
+          getParentRoute: () => rootRoute,
           path: "/dev/welcome",
           component: lazyRouteComponent(() => import("./dev/welcome-page.tsx"), "WelcomePage"),
         }),
@@ -97,7 +102,7 @@ if (!root) throw new Error("Missing #root element in index.html");
 createRoot(root).render(
   <StrictMode>
     <LocaleProvider locale={locale}>
-      {/* Dates and amounts in the reader's formats (KO-023); the person's saved time zone arrives with KO-110. */}
+      {/* Dates and amounts in the reader's formats (KO-023); the gate switches to her confirmed ones (KO-110). */}
       <FormatProvider locale={locale} timeZone={browserTimeZone()}>
         <QueryClientProvider client={queryClient}>
           <RouterProvider router={router} />

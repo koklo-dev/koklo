@@ -70,6 +70,7 @@ test("a client's quick actions have neither Organization nor My agents", async (
         user: { id: "user-2", name: "Marie Lefèvre", email: "marie@example.com", image: null },
         organizations: [{ id: "org-1", name: "Salon Lumière", slug: "salon", role: "client" }],
         activeOrganizationId: "org-1",
+        preferences: { locale: null, timeZone: null, formatRegion: null },
       },
     },
   });

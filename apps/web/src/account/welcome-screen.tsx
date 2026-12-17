@@ -18,13 +18,13 @@ export interface PersonView {
   readonly email: string;
 }
 
-const personOf = (person: PersonView) => ({
+export const personOf = (person: PersonView) => ({
   name: person.name.trim() || person.email,
   initials: initialsOf(person.name.trim() || person.email),
 });
 
 /** Puts the focus on an element when the screen opens, so a keyboard or a screen reader starts at its title. */
-function useFocusOnMount<T extends HTMLElement>(): RefObject<T | null> {
+export function useFocusOnMount<T extends HTMLElement>(): RefObject<T | null> {
   const ref = useRef<T>(null);
   useEffect(() => {
     ref.current?.focus();
