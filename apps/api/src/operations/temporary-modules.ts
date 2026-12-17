@@ -217,8 +217,8 @@ function aiKeyOperations({ api }: PortedOperationsDeps) {
     return {
       ok: false,
       reason: result.reason,
-      message: ctx.t(`kit.aiKey.${result.reason}`, {
-        provider: ctx.t(`kit.aiProvider.${input.provider}`),
+      message: ctx.t(`kit.aiKey.${camel(result.reason)}`, {
+        provider: ctx.t(`kit.aiProvider.${camel(input.provider)}`),
       }),
     };
   };
@@ -363,4 +363,9 @@ export function temporaryModules(deps: PortedOperationsDeps): readonly AnyModule
       operations: [...aiKeyOperations(deps), ...githubOperations(deps)],
     }),
   ];
+}
+
+/** `rate_limited` -> `rateLimited`: message keys are camelCase. */
+function camel(id: string): string {
+  return id.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
 }

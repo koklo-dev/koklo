@@ -141,7 +141,7 @@ test("a good key is checked and saved with the keyboard, then the ready screen o
   await expect(page.getByText("Étape 4 sur 4")).toBeVisible();
   expect(await seriousViolations(page)).toEqual([]);
 
-  // The providers are one stop (the chosen one), the key, then Plus tard and Vérifier la clé.
+  // The providers are one stop (the chosen one), the key, then "later" and "check the key".
   await page.keyboard.press("Tab");
   await expect(page.getByRole("radio", { name: /Anthropic/ })).toBeFocused();
   await page.keyboard.press("Tab");
