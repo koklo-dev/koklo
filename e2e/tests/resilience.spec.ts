@@ -62,7 +62,7 @@ test("the API stopped for 10 s: the banner comes, then goes by itself, and what 
       ? route.abort("connectionrefused")
       : route.fulfill({ status: 200, contentType: "text/event-stream", body: "retry: 500\n\n" }),
   );
-  await page.goto(`/?p=${PROJECT_ID}&w=projects&f=projects`);
+  await page.goto(`/?p=${PROJECT_ID}&np=new`);
   const name = page.getByRole("textbox", { name: "Project name" });
   await name.fill("Salon Lumière");
   const banner = page.getByText("Connection lost, trying again…", { exact: true });

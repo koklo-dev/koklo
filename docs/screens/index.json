@@ -3393,6 +3393,437 @@
           "status": "compared"
         }
       ]
+    },
+    "FinProjetNouveau": {
+      "title": "Nouveau projet",
+      "module": "apps/web",
+      "tickets": [
+        "KO-106"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "demoState": "new-project-form",
+      "seedState": "empty",
+      "status": "compared",
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and breadcrumb",
+          "x": 20,
+          "y": 16,
+          "width": 226,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "new project window, fields",
+          "x": 430,
+          "y": 100,
+          "width": 580,
+          "height": 456,
+          "status": "compared"
+        },
+        {
+          "name": "new project window, repository choice",
+          "x": 430,
+          "y": 556,
+          "width": 580,
+          "height": 26,
+          "status": "drift",
+          "ticket": "KO-1203",
+          "reason": "The board names the repository atelier-lumiere/portail-reservation; the rule built here keeps every word of the name (portail-de-reservation), the same in the window, the API and the worker. KO-1203 settles the rule."
+        },
+        {
+          "name": "new project window, actions",
+          "x": 430,
+          "y": 582,
+          "width": 580,
+          "height": 124,
+          "status": "compared"
+        },
+        {
+          "name": "dock",
+          "x": 520,
+          "y": 812,
+          "width": 400,
+          "height": 72,
+          "status": "compared"
+        }
+      ]
+    },
+    "FinProjetCreation": {
+      "title": "Nouveau projet · création",
+      "module": "apps/web",
+      "tickets": [
+        "KO-106"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "demoState": "new-project-making",
+      "seedState": "empty",
+      "status": "compared",
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and breadcrumb",
+          "x": 20,
+          "y": 16,
+          "width": 226,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "window, header and first steps",
+          "x": 430,
+          "y": 220,
+          "width": 580,
+          "height": 285,
+          "status": "compared"
+        },
+        {
+          "name": "window, client step",
+          "x": 430,
+          "y": 505,
+          "width": 580,
+          "height": 62,
+          "status": "drift",
+          "ticket": "KO-304",
+          "reason": "The board's fourth step says \"Invitation envoyée à Marie\" with a six-digit code; sending the invitation is KO-304, so the step says the client is noted and will be invited from Project info."
+        },
+        {
+          "name": "window, footer",
+          "x": 430,
+          "y": 567,
+          "width": 580,
+          "height": 70,
+          "status": "compared"
+        },
+        {
+          "name": "dock",
+          "x": 520,
+          "y": 812,
+          "width": 400,
+          "height": 72,
+          "status": "compared"
+        }
+      ]
+    },
+    "FinProjetPret": {
+      "title": "Nouveau projet · prêt",
+      "module": "apps/web",
+      "tickets": [
+        "KO-106"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "demoState": "new-project-ready",
+      "seedState": "empty",
+      "status": "compared",
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and breadcrumb",
+          "x": 20,
+          "y": 16,
+          "width": 226,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "window, header and first steps",
+          "x": 430,
+          "y": 220,
+          "width": 580,
+          "height": 285,
+          "status": "compared"
+        },
+        {
+          "name": "window, client step",
+          "x": 430,
+          "y": 505,
+          "width": 580,
+          "height": 62,
+          "status": "drift",
+          "ticket": "KO-304",
+          "reason": "The board's fourth step says \"Invitation envoyée à Marie\" with a six-digit code; sending the invitation is KO-304, so the step says the client is noted and will be invited from Project info."
+        },
+        {
+          "name": "window, footer",
+          "x": 430,
+          "y": 567,
+          "width": 580,
+          "height": 92,
+          "status": "compared"
+        },
+        {
+          "name": "dock",
+          "x": 520,
+          "y": 812,
+          "width": 400,
+          "height": 72,
+          "status": "compared"
+        }
+      ]
+    },
+    "FinProjetSansClient": {
+      "title": "Infos du projet · Personnes, sans client",
+      "module": "apps/web",
+      "tickets": [
+        "KO-106"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "demoState": "project-people",
+      "seedState": "empty",
+      "status": "compared",
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "top bar, Koklo mark",
+          "x": 20,
+          "y": 16,
+          "width": 44,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, breadcrumb",
+          "x": 64,
+          "y": 16,
+          "width": 676,
+          "height": 44,
+          "status": "drift",
+          "ticket": "KO-107",
+          "reason": "The board's top bar shows the version badge (v0.1.0 · en cadrage) after the project name and the project's name in bold; both come with the project desktop."
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, header",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 72,
+          "status": "drift",
+          "ticket": "KO-107",
+          "reason": "The board's left bar adds the subtitle \"Le projet en bref\" under the app's name and a count on Personnes; the left bar supports neither yet."
+        },
+        {
+          "name": "left bar, entries",
+          "x": 20,
+          "y": 150,
+          "width": 216,
+          "height": 130,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, count",
+          "x": 236,
+          "y": 150,
+          "width": 40,
+          "height": 130,
+          "status": "drift",
+          "ticket": "KO-107",
+          "reason": "The board's left bar adds the subtitle \"Le projet en bref\" under the app's name and a count on Personnes; the left bar supports neither yet."
+        },
+        {
+          "name": "window header",
+          "x": 288,
+          "y": 76,
+          "width": 1132,
+          "height": 66,
+          "status": "compared"
+        },
+        {
+          "name": "page title and invite button",
+          "x": 329,
+          "y": 150,
+          "width": 880,
+          "height": 90,
+          "status": "compared"
+        },
+        {
+          "name": "client side",
+          "x": 329,
+          "y": 248,
+          "width": 880,
+          "height": 110,
+          "status": "drift",
+          "ticket": "KO-1203",
+          "reason": "The board's sentence names the client (\"Marie peut écrire l’idée avec vous dès maintenant\"); the page does not know her name and says \"Un client peut écrire l’idée avec vous dès maintenant\". KO-1203 settles the wording."
+        },
+        {
+          "name": "dock",
+          "x": 340,
+          "y": 812,
+          "width": 760,
+          "height": 72,
+          "status": "drift",
+          "ticket": "KO-107",
+          "reason": "The board's dock does not list Project info while its window is open (it has no tile); the shell lists every open window."
+        },
+        {
+          "name": "agency list",
+          "x": 329,
+          "y": 370,
+          "width": 880,
+          "height": 250,
+          "status": "compared"
+        }
+      ]
+    },
+    "FinProjetSombre": {
+      "title": "Infos du projet · Personnes, mode sombre",
+      "module": "apps/web",
+      "tickets": [
+        "KO-106"
+      ],
+      "source": "engine",
+      "variants": [
+        "dark"
+      ],
+      "demoState": "project-people-dark",
+      "seedState": "empty",
+      "status": "compared",
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "top bar, Koklo mark",
+          "x": 20,
+          "y": 16,
+          "width": 44,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, breadcrumb",
+          "x": 64,
+          "y": 16,
+          "width": 676,
+          "height": 44,
+          "status": "drift",
+          "ticket": "KO-107",
+          "reason": "The board's top bar shows the version badge (v0.1.0 · en cadrage) after the project name and the project's name in bold; both come with the project desktop."
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, header",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 72,
+          "status": "drift",
+          "ticket": "KO-107",
+          "reason": "The board's left bar adds the subtitle \"Le projet en bref\" under the app's name and a count on Personnes; the left bar supports neither yet."
+        },
+        {
+          "name": "left bar, entries",
+          "x": 20,
+          "y": 150,
+          "width": 216,
+          "height": 130,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, count",
+          "x": 236,
+          "y": 150,
+          "width": 40,
+          "height": 130,
+          "status": "drift",
+          "ticket": "KO-107",
+          "reason": "The board's left bar adds the subtitle \"Le projet en bref\" under the app's name and a count on Personnes; the left bar supports neither yet."
+        },
+        {
+          "name": "window header",
+          "x": 288,
+          "y": 76,
+          "width": 1132,
+          "height": 66,
+          "status": "compared"
+        },
+        {
+          "name": "page title and invite button",
+          "x": 329,
+          "y": 150,
+          "width": 880,
+          "height": 90,
+          "status": "compared"
+        },
+        {
+          "name": "client side, joined client",
+          "x": 329,
+          "y": 248,
+          "width": 880,
+          "height": 110,
+          "status": "drift",
+          "ticket": "KO-304",
+          "reason": "The board's client row adds her company's role to her address (\"gérante du Salon Lumière\"), which the invitation records; it comes with the invitation in KO-304."
+        },
+        {
+          "name": "dock",
+          "x": 340,
+          "y": 812,
+          "width": 760,
+          "height": 72,
+          "status": "drift",
+          "ticket": "KO-107",
+          "reason": "The board's dock does not list Project info while its window is open (it has no tile); the shell lists every open window."
+        },
+        {
+          "name": "agency list",
+          "x": 329,
+          "y": 372,
+          "width": 880,
+          "height": 260,
+          "status": "compared"
+        }
+      ]
     }
   }
 }
