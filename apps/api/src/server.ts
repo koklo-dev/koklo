@@ -2,6 +2,7 @@ import { serve } from "@hono/node-server";
 import { createDatabase, createPool, runMigrations } from "@koklo/db";
 import type { LlmProvider } from "@koklo/domain";
 import { keyRingOf } from "@koklo/github";
+import { AI_KEY_CHECK_MODELS, type AiKeyCheck, type AiKeyCheckInput } from "@koklo/llm";
 import { createMailQueue, mailTransportFromEnv, pgBossMailQueue } from "@koklo/mail";
 import { defaultCodecs, SYNC_DEBOUNCE_SECONDS, SYNC_QUEUE } from "@koklo/sync";
 import { PgBoss } from "pg-boss";
@@ -93,7 +94,17 @@ export async function startApi(start: StartOptions = {}): Promise<void> {
       cipher: keyRingOf({ encryptionKeyring: config.keyRing }),
       gitMode: config.gitMode,
       github,
-      ...(start.llm ? { llm: start.llm } : {}),
+      ...(start.llm
+        ? {
+            llm: start.llm,
+            // The simulated AI accepts any key: nothing leaves the machine in development.
+            aiKeyCheck: async (input: AiKeyCheckInput): Promise<AiKeyCheck> => ({
+              ok: true,
+              model: input.model || AI_KEY_CHECK_MODELS[input.provider] || "simulated",
+              sentence: "Simulated answer.",
+            }),
+          }
+        : {}),
       mailQueue,
       privacyQueue: {
         send: async ({ requestId }) => {

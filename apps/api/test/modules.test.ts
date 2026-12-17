@@ -90,7 +90,10 @@ describe("the temporary modules (KO-019)", () => {
     expect(validated.modules.map((module) => module.id)).toEqual(["functional", "settings"]);
     for (const operation of validated.operations) {
       const module = operation.id.slice(0, operation.id.indexOf("."));
-      expect(operation.permission, operation.id).toBe(`${module}.${operation.effect}`);
+      // The AI keys have a permission of their own, `settings.manage` (KO-104).
+      expect([`${module}.${operation.effect}`, `${module}.manage`], operation.id).toContain(
+        operation.permission,
+      );
     }
   });
 });

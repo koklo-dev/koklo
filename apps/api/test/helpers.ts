@@ -7,8 +7,18 @@ import {
   runMigrations,
   users,
 } from "@koklo/db";
+import {
+  LlmAuthError,
+  type LlmProvider,
+  type LlmProviderId,
+  LlmQuotaExceededError,
+  LlmTimeoutError,
+  revealLlmCredential,
+  unvalidated,
+} from "@koklo/domain";
 import { createTokenCipher } from "@koklo/github";
 import type { AnyModule, KitLogger, MessageCatalog, ValidatedModules } from "@koklo/kit";
+import { checkAiKey } from "@koklo/llm";
 import { deliverMail, type MailJobData, type MailQueue, type MailTransport } from "@koklo/mail";
 import { defaultCodecs } from "@koklo/sync";
 import { sql } from "drizzle-orm";
@@ -95,7 +105,37 @@ export type Harness = {
   /** GDPR requests handed to the job (KO-027); run them with `prepareRequest`. */
   privacyRequests: string[];
   mailer: Mailer;
+  /** The keys the fake AI provider was asked to try (KO-104), in order: what reached "the provider". */
+  keyChecks: { provider: string; model: string; baseUrl: string | undefined; apiKey: string }[];
 };
+
+/**
+ * A fake AI provider for the key check (KO-104): a key that contains `refused`, `quota` or `slow` fails the way the
+ * provider would (401, no credit, no answer in time); any other key writes the test sentence. Nothing leaves the test.
+ */
+function fakeProvider(id: LlmProviderId, seen: Harness["keyChecks"]): LlmProvider {
+  return {
+    id,
+    complete: async (request) => {
+      const apiKey = revealLlmCredential(request.credential);
+      seen.push({ provider: id, model: request.model, baseUrl: request.baseUrl, apiKey });
+      const diagnostic = { operation: "complete", provider: id };
+      if (apiKey.includes("refused")) throw new LlmAuthError(diagnostic);
+      if (apiKey.includes("quota")) throw new LlmQuotaExceededError(diagnostic);
+      if (apiKey.includes("slow")) throw new LlmTimeoutError(diagnostic);
+      return {
+        output: unvalidated("I am ready to help."),
+        stop: "end",
+        usage: { inputTokens: 5, outputTokens: 6 },
+        provider: id,
+        model: request.model,
+      };
+    },
+    stream: () => {
+      throw new Error("not used");
+    },
+  };
+}
 
 /**
  * The full application, with real authentication (Better Auth on the test database). `as` replaces the
@@ -129,9 +169,12 @@ export function harness(
     emailSignIn?: boolean;
     /** Replaces the harness's own queue, to run the real path (`pgBossMailQueue`) behind Better Auth. */
     mailQueue?: MailQueue;
+    /** Replaces the fake AI provider that tries the keys (KO-104). */
+    aiKeyCheck?: ApiDeps["aiKeyCheck"];
   } = {},
 ): Harness {
   const mail: Harness["mail"] = [];
+  const keyChecks: Harness["keyChecks"] = [];
   const synced: string[] = [];
   const privacyRequests: string[] = [];
   const mailer: Mailer = {
@@ -179,6 +222,9 @@ export function harness(
     gitMode: options.gitMode ?? "local",
     github: options.github,
     mailQueue,
+    aiKeyCheck:
+      options.aiKeyCheck ??
+      ((input) => checkAiKey(input, { providerFor: (id) => fakeProvider(id, keyChecks) })),
     privacyQueue: {
       send: async ({ requestId }) => {
         privacyRequests.push(requestId);
@@ -197,7 +243,7 @@ export function harness(
     ...(options.middlewares ? { middlewares: options.middlewares } : {}),
     ...(options.limits ? { limits: options.limits } : {}),
   });
-  return { app, mail, queuedMail, synced, privacyRequests, mailer };
+  return { app, mail, queuedMail, synced, privacyRequests, mailer, keyChecks };
 }
 
 function noop() {}

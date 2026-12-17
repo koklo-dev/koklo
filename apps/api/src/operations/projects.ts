@@ -1,6 +1,7 @@
 import { coreOperationSpecs, type Role } from "@koklo/contract";
 import {
   githubInstallations,
+  llmCredentials,
   members,
   organizations,
   projectSync,
@@ -19,7 +20,7 @@ import {
   productSpace,
 } from "@koklo/kit";
 import { ConflictNotFoundError, readSyncStatus, resolveConflict } from "@koklo/sync";
-import { and, asc, desc, eq, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import type { Access } from "../access.ts";
 import type { ApiDeps } from "../deps.ts";
 import { kitMessage } from "../messages.ts";
@@ -108,10 +109,27 @@ function meGet({ api, access }: ProjectOperationsDeps) {
       const counts = await Promise.all(
         rows.map(async (row) => (await access.visibleProjectIds(ctx.actor, row.id)).size),
       );
+      const withKey = new Set(
+        (
+          await api.db
+            .select({ organizationId: llmCredentials.organizationId })
+            .from(llmCredentials)
+            .where(
+              and(
+                inArray(
+                  llmCredentials.organizationId,
+                  rows.map((row) => row.id),
+                ),
+                isNull(llmCredentials.invalidatedAt),
+              ),
+            )
+        ).map((row) => row.organizationId),
+      );
       return {
         user: person,
         organizations: rows.map((row, index) => ({
           ...row,
+          hasAiKey: withKey.has(row.id),
           role: row.role as Role,
           lastOpenedAt: row.lastOpenedAt?.toISOString() ?? null,
           projectCount: counts[index] ?? 0,
