@@ -27,27 +27,43 @@ function CrumbStep({ crumb, current }: { crumb: Crumb; current: boolean }) {
       onSelect: option.onSelect,
     }));
     // A step that opens something and also switches (the project: its info, and the other projects) keeps the two
-    // apart: the name opens, the arrow beside it switches.
+    // apart: the name opens, the arrow switches. The arrow ends the version badge as the boards draw it; without a
+    // badge (the client side) it stands alone beside the name.
     if (crumb.onSelect) {
+      const switchLabel = m["shell.topBar.switch"]({ name: crumb.label });
       return (
         <span className="ko-shell-crumb-split">
           <button
             type="button"
             className={className}
             aria-label={crumb.ariaLabel}
+            data-crumb-strong={crumb.strong ? "" : undefined}
             onClick={crumb.onSelect}
           >
             {crumb.label}
           </button>
           <Menu
             trigger={
-              <button
-                type="button"
-                className="ko-shell-crumb ko-shell-crumb--arrow"
-                aria-label={m["shell.topBar.switch"]({ name: crumb.label })}
-              >
-                <Icon name="expand_more" size={18} />
-              </button>
+              crumb.badge ? (
+                <button
+                  type="button"
+                  className="ko-shell-crumb-badge ko-shell-crumb-badge--switch"
+                  // The visible text belongs to the name (WCAG 2.5.3): the version and stage, then what it does.
+                  aria-label={`${crumb.badge}, ${switchLabel}`}
+                >
+                  <Icon name="sell" size={16} />
+                  {crumb.badge}
+                  <Icon name="expand_more" size={18} />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="ko-shell-crumb ko-shell-crumb--arrow"
+                  aria-label={switchLabel}
+                >
+                  <Icon name="expand_more" size={18} />
+                </button>
+              )
             }
             entries={entries}
           />
@@ -72,6 +88,7 @@ function CrumbStep({ crumb, current }: { crumb: Crumb; current: boolean }) {
         type="button"
         className={className}
         aria-label={crumb.ariaLabel}
+        data-crumb-strong={crumb.strong ? "" : undefined}
         onClick={crumb.onSelect}
       >
         {crumb.label}
@@ -121,7 +138,7 @@ export function TopBar(props: TopBarProps) {
                   />
                 ) : null}
                 <CrumbStep crumb={crumb} current={index === steps.length - 1} />
-                {crumb.badge ? (
+                {crumb.badge && !(crumb.onSelect && crumb.options?.length) ? (
                   <span className="ko-shell-crumb-badge">
                     <Icon name="sell" size={16} />
                     {crumb.badge}

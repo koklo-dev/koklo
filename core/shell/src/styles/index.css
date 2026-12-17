@@ -223,6 +223,7 @@
 }
 
 .ko-shell-crumbs__sep {
+  margin-inline-start: -1px;
   color: var(--ko-muted);
 }
 
@@ -279,6 +280,24 @@ button.ko-shell-crumb:hover {
   font-size: var(--ko-text-caption);
   font-weight: var(--ko-weight-semibold);
   white-space: nowrap;
+}
+
+/* The badge that ends in the arrow switches project (versions later, KO-1206): a button that looks like the badge. */
+button.ko-shell-crumb-badge {
+  gap: 4px;
+  margin-inline: 3px 1px;
+  padding-inline: 11px 9px;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+}
+
+button.ko-shell-crumb-badge > :last-child {
+  margin-inline-start: -2px;
+}
+
+button.ko-shell-crumb-badge:hover {
+  background: var(--ko-selected);
 }
 
 /* Left bar: the sections of the app in front. */

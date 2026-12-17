@@ -127,3 +127,24 @@ test("an Owner renames the project from the overview, and the top bar follows", 
     crumbs(page).getByRole("button", { name: "Koklo specs, project info" }),
   ).toBeVisible();
 });
+
+test("by keyboard: the name opens Project info, the badge's arrow opens the project menu and Escape comes back to it", async ({
+  page,
+}) => {
+  await mockApi(page);
+  await page.goto(`/?p=${PROJECT_ID}`);
+  const name = crumbs(page).getByRole("button", { name: "Koklo spec, project info" });
+  const arrow = crumbs(page).getByRole("button", {
+    name: "v0.1.0 · in framing, Koklo spec, switch project",
+  });
+  await expect(arrow).toContainText("v0.1.0 · in framing");
+  await name.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("region", { name: "Project info", exact: true })).toBeVisible();
+  await arrow.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "Koklo spec" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menuitem", { name: "Koklo spec" })).toHaveCount(0);
+  await expect(arrow).toBeFocused();
+});
