@@ -48,8 +48,14 @@ in the body make paragraphs. The worker writes the email, so it needs the module
 - **Retries**: if the SMTP server does not take the email, the job fails and pg-boss tries again, 8 times over about
   two hours (30 s, 1 min, 2 min, ... at most 1 h apart). A finished job is deleted after an hour, because it holds
   links and codes.
-- **Nothing to retry**: an email whose link or code has expired (`signIn`, `clientCode`, `invitation`) or whose person
-  has been erased is dropped and logged, not sent late.
+- **Nothing to retry**: an email whose link or code has expired (`signIn`, `clientCode`, `invitation`), whose person
+  has been erased, or whose invitation was cancelled, accepted or deleted since (the job carries `invitationId`, checked
+  when it runs) is dropped and logged, not sent late.
+- **Erasure (GDPR)**: erasing a person deletes her emails that are still waiting in the queue (jobs of `core.mail` that
+  are created, retrying or running, and whose data holds her address, her name, or is addressed to her account), in the
+  same transaction as the rest of her data. An email already handed to the mail server cannot be recalled, and a
+  finished job lingers in `pgboss.job` for up to an hour (it is deleted after `deleteAfterSeconds`), so that window
+  is the only place left where an address can be found in the queue.
 
 ## 3. Test it
 

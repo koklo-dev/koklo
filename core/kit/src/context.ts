@@ -123,6 +123,8 @@ export type MailContent =
       readonly organization: string;
       readonly url: string;
       readonly expiresAt: string;
+      /** The invitation's id: the worker drops the email when it was cancelled, accepted or erased since. */
+      readonly invitationId?: string;
     }
   /** A client's 6-digit access code for an organization's space. */
   | {

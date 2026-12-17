@@ -132,6 +132,7 @@ export function invitationEmailSender(queue: MailQueue, publicUrl: string) {
             organization: data.organization.name,
             url: `${publicUrl}/?invitation=${data.id}`,
             expiresAt: new Date(data.invitation.expiresAt).toISOString(),
+            invitationId: data.id,
           },
         },
         request ? requestPreferencesOf(request) : null,

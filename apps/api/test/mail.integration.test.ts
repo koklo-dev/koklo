@@ -1,11 +1,20 @@
 import { type Database, invitations } from "@koklo/db";
 import { createTranslator, kitMessages } from "@koklo/kit";
-import { deliverMail, kitMailOf, type MailJobData, type MailTransport } from "@koklo/mail";
-import { eq } from "drizzle-orm";
+import {
+  deliverMail,
+  kitMailOf,
+  MAIL_QUEUE,
+  type MailJobData,
+  type MailTransport,
+  pgBossMailQueue,
+  startMailWorker,
+} from "@koklo/mail";
+import { eq, sql } from "drizzle-orm";
 import type pg from "pg";
+import { PgBoss } from "pg-boss";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { operationContext } from "../src/operations/context.ts";
-import { freshDatabase, type Harness, harness, PUBLIC_URL } from "./helpers.ts";
+import { freshDatabase, type Harness, harness, PUBLIC_URL, TEST_URL } from "./helpers.ts";
 
 /**
  * Emails are queued, never sent inside a request (KO-108): a mail server that is down does not fail the action that
@@ -53,7 +62,7 @@ async function post(h: Harness, path: string, body: unknown, headers: Record<str
 }
 
 describe("acceptance criterion (KO-108): the SMTP server is down", () => {
-  it("still answers a sign-in request, and the queued email goes out once the server is back", async () => {
+  it("answers a sign-in request without ever calling the mail server, and the queued email goes out once it is back", async () => {
     const server = smtp();
     const h = harness(db, { mailTransport: server.transport });
     const response = await post(
@@ -63,14 +72,18 @@ describe("acceptance criterion (KO-108): the SMTP server is down", () => {
       { "accept-language": "en-GB,en;q=0.9" },
     );
     expect(response.status).toBe(200);
-    // The request tried nothing against the mail server: the job did (here, the harness plays the worker).
+    // The request only queued the job: the mail server saw nothing, up or down.
     expect(h.queuedMail).toHaveLength(1);
-    expect(h.mail).toEqual([]);
+    expect(server.attempts).toBe(0);
 
-    // The worker's retry, with the job's own data: the browser's language was kept in it.
-    server.up = true;
+    // The worker's first try fails, as the server is down; its retry, with the job's own data, goes through.
     const [job] = h.queuedMail as [MailJobData];
     expect(job.request?.locale).toBe("en-GB");
+    await expect(
+      deliverMail({ db, transport: server.transport, log: silent }, job),
+    ).rejects.toThrow();
+    expect(server.attempts).toBe(1);
+    server.up = true;
     await deliverMail({ db, transport: server.transport, log: silent }, job);
     expect(server.taken).toHaveLength(1);
     expect(server.taken[0]).toMatchObject({
@@ -78,6 +91,38 @@ describe("acceptance criterion (KO-108): the SMTP server is down", () => {
       subject: "Your Koklo sign-in link",
     });
     expect(server.taken[0]?.text).toMatch(/https?:\/\/\S+\/magic-link\/verify\?token=/);
+  });
+
+  it("runs the real path: Better Auth, pg-boss, the worker retrying until the server is back", async () => {
+    await db.execute(sql`drop schema if exists pgboss cascade`);
+    const boss = new PgBoss(TEST_URL);
+    boss.on("error", () => undefined);
+    await boss.start();
+    const server = smtp();
+    const worker = await startMailWorker(boss, {
+      db,
+      transport: server.transport,
+      log: silent,
+      queue: { retryDelay: 1, retryBackoff: true, retryDelayMax: 2 },
+    });
+    try {
+      const h = harness(db, { mailQueue: pgBossMailQueue(boss) });
+      const response = await post(h, "/sign-in/magic-link", {
+        email: "awa@example.com",
+        callbackURL: "/",
+      });
+      expect(response.status).toBe(200);
+
+      await eventually(() => server.attempts >= 2);
+      expect(server.taken).toEqual([]);
+      server.up = true;
+      await eventually(() => server.taken.length === 1);
+      expect(server.taken[0]).toMatchObject({ to: "awa@example.com" });
+      expect(server.taken[0]?.text).toMatch(/magic-link\/verify\?token=/);
+    } finally {
+      await boss.offWork(MAIL_QUEUE, { id: worker });
+      await boss.stop({ graceful: false });
+    }
   });
 
   it("still creates an invitation when the invitation email cannot leave", async () => {
@@ -120,6 +165,22 @@ describe("acceptance criterion (KO-108): the SMTP server is down", () => {
       .from(invitations)
       .where(eq(invitations.email, "lea@example.com"));
     expect(rows).toHaveLength(1);
+
+    // The worker re-checks the invitation: sent while pending, dropped once cancelled.
+    server.up = true;
+    const job = h.queuedMail.at(-1) as MailJobData;
+    const deps = { db, transport: server.transport, log: silent };
+    const before = server.taken.length;
+    expect(await deliverMail(deps, job)).toBe("sent");
+    expect(server.taken).toHaveLength(before + 1);
+    await db
+      .update(invitations)
+      .set({ status: "canceled" })
+      .where(eq(invitations.email, "lea@example.com"));
+    expect(await deliverMail(deps, job)).toBe("dropped");
+    await db.delete(invitations).where(eq(invitations.email, "lea@example.com"));
+    expect(await deliverMail(deps, job)).toBe("dropped");
+    expect(server.taken).toHaveLength(before + 1);
   });
 });
 
@@ -168,6 +229,14 @@ describe("ctx.mail", () => {
     });
   });
 });
+
+async function eventually(check: () => boolean, timeoutMs = 30_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (!check()) {
+    if (Date.now() > deadline) throw new Error("Timed out waiting for the condition");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}
 
 const silent = {
   debug: () => undefined,

@@ -1,4 +1,5 @@
-import type { Database } from "@koklo/db";
+import { type Database, invitations } from "@koklo/db";
+import { eq } from "drizzle-orm";
 import type pg from "pg";
 import { PgBoss } from "pg-boss";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -8,6 +9,7 @@ import {
   MAIL_QUEUE,
   type MailJobData,
   type MailQueue,
+  mailJobSchema,
   pgBossMailQueue,
   startMailWorker,
 } from "../src/index.ts";
@@ -116,6 +118,89 @@ describe("delivering an email", () => {
     ).toBe("dropped");
     expect(await deliverMail(deps, { to: { userId: "erased" }, content })).toBe("dropped");
     expect(server.attempts).toBe(0);
+  });
+});
+
+describe("what the job accepts and logs", () => {
+  it("refuses a notice button that is not an http(s) address", () => {
+    const notice = (url: string) => ({
+      to: { email: "a@example.com" },
+      content: {
+        template: "notice",
+        subject: { key: "s" },
+        body: { key: "b" },
+        action: { label: { key: "l" }, url },
+      },
+    });
+    expect(mailJobSchema.safeParse(notice("https://koklo.test/x")).success).toBe(true);
+    expect(mailJobSchema.safeParse(notice("javascript:alert(1)")).success).toBe(false);
+    expect(mailJobSchema.safeParse(notice("data:text/html,x")).success).toBe(false);
+  });
+
+  it("logs a failed send by name and code only, never by its message", async () => {
+    const warnings: Record<string, unknown>[] = [];
+    const log = {
+      ...silent,
+      warn: (_: string, fields?: Record<string, unknown>) => void warnings.push(fields ?? {}),
+    };
+    let work: ((jobs: unknown[]) => Promise<void>) | undefined;
+    const boss = {
+      createQueue: async () => undefined,
+      updateQueue: async () => undefined,
+      work: async (_: string, __: unknown, handler: typeof work) => {
+        work = handler;
+        return "w";
+      },
+    };
+    const transport = {
+      enabled: true,
+      send: async () => {
+        throw Object.assign(new Error("550 rejected awa@example.com"), {
+          code: "EENVELOPE",
+          responseCode: 550,
+        });
+      },
+    };
+    await startMailWorker(boss as never, { db, transport, log });
+    const data = {
+      to: { userId: "awa" },
+      content: { template: "clientCode", organization: "o", code: "1", expiresInMinutes: 5 },
+    };
+    await expect(work?.([{ id: "j", retryCount: 0, data }])).rejects.toThrow();
+    expect(warnings).toEqual([
+      { retryCount: 0, errorName: "Error", errorCode: "EENVELOPE", errorResponseCode: 550 },
+    ]);
+  });
+
+  it("drops an invitation that is no longer pending", async () => {
+    const server = fakeMailServer();
+    await db.insert(invitations).values({
+      id: "i1",
+      organizationId: "org",
+      email: "lea@example.com",
+      status: "pending",
+      expiresAt: new Date(Date.now() + 3_600_000),
+      inviterId: "awa",
+    });
+    const deps = { db, transport: server.transport, log: silent };
+    const data = {
+      to: { email: "lea@example.com" },
+      organizationId: "org",
+      content: {
+        template: "invitation",
+        inviter: "Awa",
+        organization: "Atelier",
+        url: "https://koklo.test/?invitation=i1",
+        expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+        invitationId: "i1",
+      },
+    } as const;
+    expect(await deliverMail(deps, data)).toBe("sent");
+    await db.update(invitations).set({ status: "canceled" }).where(eq(invitations.id, "i1"));
+    expect(await deliverMail(deps, data)).toBe("dropped");
+    await db.delete(invitations).where(eq(invitations.id, "i1"));
+    expect(await deliverMail(deps, data)).toBe("dropped");
+    expect(server.sent).toHaveLength(1);
   });
 });
 
