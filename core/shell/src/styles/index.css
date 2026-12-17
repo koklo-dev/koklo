@@ -356,6 +356,22 @@ button.ko-shell-crumb:hover {
   box-shadow: var(--ko-shadow-float);
 }
 
+/* On a phone, the organization's dock (Koklo, home, three apps, Settings) must fit in 390 px with air around it. */
+@media (max-width: 480px) {
+  .ko-shell-dock {
+    gap: 4px;
+    max-inline-size: calc(100% - 16px);
+  }
+
+  .ko-shell-dock__item {
+    inline-size: 48px;
+  }
+
+  .ko-shell-dock__dot {
+    inset-inline-start: 22px;
+  }
+}
+
 .ko-shell-dock.is-hidden {
   transform: translateY(110px);
 }

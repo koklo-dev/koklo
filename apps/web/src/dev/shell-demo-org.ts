@@ -1,6 +1,6 @@
 import type { MonthlyUsage, TeamSummary } from "@koklo/contract";
 import type { ShellProjects } from "@koklo/shell";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type { WebMessages } from "../lib/i18n.tsx";
 import type { OrgData, OrgDecision } from "../os/org/org-data.tsx";
 
@@ -47,12 +47,13 @@ const usageOf = (tokens: number, extra: Partial<MonthlyUsage>): MonthlyUsage => 
   ...extra,
 });
 
-const BUSY_USAGE = usageOf(1_200_000, {
-  plannedTokens: 5_000_000,
-  leadingProject: { name: "Portail de réservation", share: 62 },
-});
+/** What `agent.monthlyUsage` returns today: no planned tokens and no leading project until KO-1202. */
+const BUSY_USAGE = usageOf(1_200_000, {});
 
-/** The monograms' colours are the boards': Portail, Application, Site. */
+/**
+ * The projects as the desktop gets them from `projects.list`: a name, nothing else. Their colour is the one the shell
+ * gives a name, and the version and stage line under each tile waits for the project desktop (KO-107).
+ */
 export function demoOrgProjects(m: WebMessages, first: boolean): ShellProjects {
   return {
     items: first
@@ -61,20 +62,14 @@ export function demoOrgProjects(m: WebMessages, first: boolean): ShellProjects {
           {
             id: "portail",
             name: m["web.devShell.crumb.project"](),
-            detail: m["web.devShell.org.project.portal"](),
-            color: "#5b3fd9",
           },
           {
             id: "fidelite",
             name: m["web.devShell.org.project.loyalty"](),
-            detail: m["web.devShell.org.project.loyaltyDetail"](),
-            color: "#0e7490",
           },
           {
             id: "vitrine",
             name: m["web.devShell.org.project.showcase"](),
-            detail: m["web.devShell.org.project.showcaseDetail"](),
-            color: "#b45309",
           },
         ],
     onOpen: () => undefined,
@@ -109,18 +104,33 @@ function demoDecisions(m: WebMessages): OrgDecision[] {
   ];
 }
 
-/** What the organization's widgets show on the boards: three projects to decide on, or the first day. */
-export function useDemoOrgData(m: WebMessages, first: boolean): OrgData {
-  return useMemo(
-    () => ({
+type Card = "team" | "usage" | "decisions";
+
+/**
+ * What the organization's widgets show on the boards: three projects to decide on, or the first day. `failing` names
+ * the cards whose data "could not be loaded" (`?fail=team,usage,decisions`), each until its Retry is pressed.
+ */
+export function useDemoOrgData(
+  m: WebMessages,
+  first: boolean,
+  failing: ReadonlySet<string> = new Set(),
+): OrgData {
+  const [retried, setRetried] = useState<ReadonlySet<string>>(new Set());
+  return useMemo(() => {
+    const failed = (card: Card) => failing.has(card) && !retried.has(card);
+    const failure = (card: Card) =>
+      failed(card)
+        ? { [card]: { retry: () => setRetried((prev) => new Set(prev).add(card)) } }
+        : {};
+    return {
       organization: { name: "Atelier Lumière", address: "koklo.app/atelier-lumiere" },
       canManage: true,
       hasAiKey: true,
       projectCount: first ? 0 : 3,
-      team: first ? FIRST_DAY_TEAM : BUSY_TEAM,
-      usage: first ? usageOf(0, {}) : BUSY_USAGE,
-      decisions: first ? [] : demoDecisions(m),
-    }),
-    [m, first],
-  );
+      team: failed("team") ? undefined : first ? FIRST_DAY_TEAM : BUSY_TEAM,
+      usage: failed("usage") ? undefined : first ? usageOf(0, {}) : BUSY_USAGE,
+      decisions: failed("decisions") ? undefined : first ? [] : demoDecisions(m),
+      failures: { ...failure("team"), ...failure("usage"), ...failure("decisions") },
+    };
+  }, [m, first, failing, retried]);
 }

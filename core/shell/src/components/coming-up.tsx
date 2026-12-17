@@ -38,7 +38,9 @@ export function ComingUp({ entry, step }: ComingUpProps) {
           {t(step.action)}
         </Button>
       ) : null}
-      <p className="ko-shell-coming-up__browse">{m["shell.comingUp.browse"]()}</p>
+      {step.unlockedBy ? (
+        <p className="ko-shell-coming-up__browse">{m["shell.comingUp.browse"]()}</p>
+      ) : null}
     </div>
   );
 }

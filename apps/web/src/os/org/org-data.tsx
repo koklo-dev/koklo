@@ -27,6 +27,8 @@ export interface OrgData {
   readonly team: TeamSummary | undefined;
   readonly usage: MonthlyUsage | undefined;
   readonly decisions: readonly OrgDecision[] | undefined;
+  /** What could not be loaded, each with the way to try again: a card says so instead of showing a false "nothing". */
+  readonly failures?: Partial<Record<"team" | "usage" | "decisions", { retry(): void }>>;
 }
 
 const OrgDataContext = createContext<OrgData | null>(null);

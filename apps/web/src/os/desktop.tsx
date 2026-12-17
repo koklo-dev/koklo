@@ -180,7 +180,11 @@ export function Desktop({ me }: { me: Me }) {
   useProjectEvents(projectId, notifications.arrive);
   const connection = useConnection();
   const switchOrganization = useSwitchOrganization();
-  const orgData = useOrganizationData(me, { projectCount: projects?.length, canManage });
+  const orgData = useOrganizationData(me, {
+    projectCount: projects?.length,
+    canManage,
+    inProject: projectId !== undefined,
+  });
   const account = useAccount(me, {
     switchOrganization: (id) => void switchOrganization(id),
     agentsApp: settingsModule.id,

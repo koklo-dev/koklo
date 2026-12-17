@@ -3,6 +3,7 @@ import { Skeleton } from "@koklo/ui";
 import { providerName } from "../../account/ai-providers.ts";
 import { useLocale, useMessages, type WebMessages } from "../../lib/i18n.tsx";
 import { useOrgData } from "./org-data.tsx";
+import { OrgError } from "./org-error.tsx";
 import "./org-widgets.css";
 
 /** "1,2 M", "182 k", "950": tokens in the short form of the board, the figure written in the reader's language. */
@@ -31,7 +32,9 @@ export function usageShare(usage: MonthlyUsage): number {
 export default function UsageWidget() {
   const m = useMessages();
   const locale = useLocale();
-  const { usage } = useOrgData();
+  const { usage, failures } = useOrgData();
+  if (failures?.usage)
+    return <OrgError message="web.org.error.usage" retry={failures.usage.retry} />;
   if (!usage) return <Skeleton width="60%" />;
   const provider = usage.keyProvider ? providerName(usage.keyProvider, m) : null;
   const lead = usage.leadingProject;
