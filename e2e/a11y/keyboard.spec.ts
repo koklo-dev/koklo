@@ -155,3 +155,45 @@ for (const [theme, ring] of [
     }
   });
 }
+
+test.describe("the organization's desktop (KO-105)", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto("/dev/shell?view=org");
+    await dock(page).waitFor();
+  });
+
+  test("a card's button opens its app by keyboard; the window takes focus and closing it gives it back", async ({
+    page,
+  }) => {
+    const invite = page.getByRole("region", { name: "Équipe" }).getByRole("button", {
+      name: "Inviter",
+    });
+    await tabTo(page, invite);
+    await page.keyboard.press("Enter");
+    // The Team app is coming: its window says so, and holds focus.
+    // The card of the same name is a region too: the window is the only one with the window's frame.
+    const team = page.locator(".ko-shell-window");
+    await expect(team).toBeVisible();
+    await expect(team).toBeFocused();
+    await expect(
+      team.getByText("Cette app arrive dans une prochaine version de Koklo."),
+    ).toBeVisible();
+    await tabTo(page, team.getByRole("button", { name: "Fermer", exact: true }), true);
+    await page.keyboard.press("Enter");
+    await expect(team).toHaveCount(0);
+    await expect(invite).toBeFocused();
+  });
+
+  test("the project icons and the new project tile are reached by Tab, in order", async ({
+    page,
+  }) => {
+    const projects = page.getByRole("navigation", { name: "Projets de l’organisation" });
+    const buttons = projects.getByRole("button");
+    await tabTo(page, buttons.first());
+    for (let index = 1; index < (await buttons.count()); index++) {
+      await page.keyboard.press("Tab");
+      await expect(buttons.nth(index)).toBeFocused();
+    }
+    await expect(buttons.last()).toContainText("Nouveau projet");
+  });
+});
