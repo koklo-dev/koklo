@@ -53,25 +53,29 @@ export function githubDecision(
  */
 export function useOrganizationData(
   me: Me,
-  options: { projectCount: number | undefined; canManage: boolean },
+  options: {
+    projectCount: number | undefined;
+    canManage: boolean;
+    /** A project is open: the organization's desktop is not on screen, so its figures are not asked for. */
+    inProject?: boolean;
+  },
 ): OrgData {
   const m = useMessages();
   const locale = useLocale();
   const organization = me.organizations.find((org) => org.id === me.activeOrganizationId);
   const isClient = organization?.role === "client" || organization?.role === "business";
+  const manages = options.canManage && !options.inProject;
   const team = useQuery({ ...orpc.team.summary.queryOptions(), enabled: !isClient });
-  const usage = useQuery({ ...orpc.agent.monthlyUsage.queryOptions(), enabled: options.canManage });
-  const github = useQuery({
-    ...orpc.settings.getGithub.queryOptions(),
-    enabled: options.canManage,
-  });
+  const usage = useQuery({ ...orpc.agent.monthlyUsage.queryOptions(), enabled: manages });
+  const github = useQuery({ ...orpc.settings.getGithub.queryOptions(), enabled: manages });
   const timeZone = me.preferences.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const expired = (github.data?.installations ?? []).flatMap((item) =>
-    item.tokenExpiredAt ? [item.tokenExpiredAt] : [],
+  // Without the GitHub app (`GIT_MODE=local`) there is nothing to renew: Settings says so, and so does the desktop.
+  const expired = (github.data?.mode === "github" ? github.data.installations : []).flatMap(
+    (item) => (item.tokenExpiredAt ? [item.tokenExpiredAt] : []),
   );
   const oldest = expired.sort()[0];
   const decisions: OrgDecision[] | undefined =
-    options.canManage && github.isPending
+    manages && github.isPending
       ? undefined
       : oldest
         ? [githubDecision(oldest, m, locale, timeZone)]
@@ -87,5 +91,10 @@ export function useOrganizationData(
     team: team.data,
     usage: usage.data,
     decisions,
+    failures: {
+      ...(team.isError ? { team: { retry: () => void team.refetch() } } : {}),
+      ...(usage.isError ? { usage: { retry: () => void usage.refetch() } } : {}),
+      ...(github.isError ? { decisions: { retry: () => void github.refetch() } } : {}),
+    },
   };
 }

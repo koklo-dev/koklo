@@ -119,6 +119,24 @@ describe("the organization's desktop on /dev/shell (boards FinOrg*)", () => {
     expect(within(panel).getByText(/Reconnectez GitHub dans Réglages/)).toBeTruthy();
   });
 
+  it("says a card could not load, with a way to try again, instead of showing it empty", async () => {
+    open("?view=org&fail=team,usage,decisions");
+    const decide = await screen.findByRole("region", { name: "À décider dans vos projets" });
+    expect(await within(decide).findByText(/n’a pas pu être chargé/)).toBeTruthy();
+    // A failed query is not "nothing to decide".
+    expect(within(decide).queryByText(/Rien à décider/)).toBeNull();
+    const team = screen.getByRole("region", { name: "Équipe" });
+    expect(within(team).getByText("L’équipe n’a pas pu être chargée.")).toBeTruthy();
+    const usage = screen.getByRole("region", { name: "Koklo ce mois-ci" });
+    expect(within(usage).getByText("L’usage du mois n’a pas pu être chargé.")).toBeTruthy();
+    fireEvent.click(within(team).getByRole("button", { name: "Réessayer" }));
+    expect(await within(team).findByText("4 personnes dans l’agence")).toBeTruthy();
+    // The other cards keep their error until their own retry.
+    expect(within(usage).getByRole("button", { name: "Réessayer" })).toBeTruthy();
+    fireEvent.click(within(decide).getByRole("button", { name: "Réessayer" }));
+    await waitFor(() => expect(within(decide).getAllByRole("button")).toHaveLength(3));
+  });
+
   it("keeps the demo modules valid", () => {
     expect(manifestIssues(demoOrganizationModules(true))).toEqual([]);
     expect(manifestIssues(demoOrganizationModules(false))).toEqual([]);

@@ -37,7 +37,8 @@ export function ShellPage() {
     [org],
   );
   const layers = useDemoLayers(m, translate, theme(), org);
-  const orgData = useDemoOrgData(m, first);
+  const failing = useMemo(() => new Set((query().get("fail") ?? "").split(",")), []);
+  const orgData = useDemoOrgData(m, first, failing);
   const projects = useMemo(() => demoOrgProjects(m, first), [m, first]);
   const modules = useMemo(() => (org ? demoOrganizationModules(first) : demoModules), [org, first]);
   const breadcrumb: Crumb[] = [
