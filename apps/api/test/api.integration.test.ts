@@ -704,6 +704,19 @@ describe("the organization's desktop (KO-105)", () => {
     expect(await markGithubTokenExpired(db, { organizationId: "org-a", installationId: 42 })).toBe(
       true,
     );
+    // Installed again under a new installation id: the old mark does not keep asking for a renewal.
+    const again = await clientOf(renewing, { "x-test-user": "awa" }).settings.startGithubInstall();
+    const nextState = new URL(again.url).searchParams.get("state") ?? "";
+    await renewing.app.fetch(
+      new Request(
+        `${PUBLIC_URL}/api/github/callback?state=${nextState}&installation_id=77&code=c`,
+        { headers: { "x-test-user": "awa" } },
+      ),
+    );
+    const installations = (await clientOf(h, { "x-test-user": "awa" }).settings.getGithub())
+      .installations;
+    expect(installations.map((item) => item.installationId).sort()).toEqual([42, 77]);
+    expect(installations.every((item) => item.tokenExpiredAt === null)).toBe(true);
   });
 
   it("projects.list gives the Owner and the designer the Product space's projects, and the client none", async () => {

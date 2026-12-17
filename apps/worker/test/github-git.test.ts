@@ -41,4 +41,86 @@ describe("the GitHub App's synchronization port (KO-105)", () => {
     });
     await expect(git.head()).rejects.toBeInstanceOf(PermanentGitError);
   });
+
+  const expired = () =>
+    new GitAuthExpiredError({ operation: "listCommits", kind: "installation", refreshable: false });
+
+  it("asks for a new token once when the kept one is refused, and tells nobody when that works", async () => {
+    const onAuthExpired = vi.fn(() => Promise.resolve());
+    const onAuthWorking = vi.fn(() => Promise.resolve());
+    const first = { kind: "installation", token: "old", expiresAt: "2999-01-01T00:00:00Z" };
+    const second = { kind: "installation", token: "new", expiresAt: "2999-01-01T00:00:00Z" };
+    const authenticate = vi.fn().mockResolvedValueOnce(first).mockResolvedValueOnce(second);
+    // GitHub took the old token back after the first call.
+    let used = 0;
+    const listCommits = vi.fn(({ auth }: { auth: { token: string } }) =>
+      auth.token === "old" && used++ > 0
+        ? Promise.reject(expired())
+        : Promise.resolve([{ sha: "abc", message: "m" }]),
+    );
+    const git = githubSpecGit({
+      provider: { authenticate, listCommits } as unknown as GitProvider,
+      installation: { id: "42", owner },
+      repo: { owner, name: "spec" },
+      branch: "main",
+      onAuthExpired,
+      onAuthWorking,
+    });
+    expect(await git.head()).toEqual({ sha: "abc", message: "m" });
+    expect(await git.head()).toEqual({ sha: "abc", message: "m" });
+    expect(authenticate).toHaveBeenCalledTimes(2);
+    expect(onAuthExpired).not.toHaveBeenCalled();
+    // Told once per synchronization port, not at every call.
+    expect(onAuthWorking).toHaveBeenCalledOnce();
+  });
+
+  it("tells the host once when GitHub refuses a new token too", async () => {
+    const onAuthExpired = vi.fn(() => Promise.resolve());
+    const onAuthWorking = vi.fn(() => Promise.resolve());
+    const good = { kind: "installation", token: "t", expiresAt: "2999-01-01T00:00:00Z" };
+    const authenticate = vi
+      .fn()
+      .mockResolvedValueOnce(good)
+      .mockRejectedValueOnce(
+        new GitAuthExpiredError({
+          operation: "authenticate",
+          kind: "installation",
+          refreshable: false,
+        }),
+      );
+    let used = 0;
+    const listCommits = vi.fn(() =>
+      used++ === 0 ? Promise.resolve([{ sha: "a", message: "m" }]) : Promise.reject(expired()),
+    );
+    const git = githubSpecGit({
+      provider: { authenticate, listCommits } as unknown as GitProvider,
+      installation: { id: "42", owner },
+      repo: { owner, name: "spec" },
+      branch: "main",
+      onAuthExpired,
+      onAuthWorking,
+    });
+    await git.head();
+    onAuthWorking.mockClear();
+    await expect(git.head()).rejects.toBeInstanceOf(PermanentGitError);
+    expect(onAuthExpired).toHaveBeenCalledOnce();
+    expect(onAuthWorking).not.toHaveBeenCalled();
+  });
+
+  it("does not tell anybody when a call is refused with a token GitHub just gave", async () => {
+    const onAuthExpired = vi.fn(() => Promise.resolve());
+    const authenticate = vi.fn(() =>
+      Promise.resolve({ kind: "installation", token: "t", expiresAt: "2999-01-01T00:00:00Z" }),
+    );
+    const listCommits = vi.fn(() => Promise.reject(expired()));
+    const git = githubSpecGit({
+      provider: { authenticate, listCommits } as unknown as GitProvider,
+      installation: { id: "42", owner },
+      repo: { owner, name: "spec" },
+      branch: "main",
+      onAuthExpired,
+    });
+    await expect(git.head()).rejects.toBeInstanceOf(PermanentGitError);
+    expect(onAuthExpired).not.toHaveBeenCalled();
+  });
 });

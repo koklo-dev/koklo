@@ -9,7 +9,7 @@ import {
 import { readSyncStatus } from "@koklo/sync";
 import { RPCHandler } from "@orpc/server/fetch";
 import { ResponseHeadersPlugin } from "@orpc/server/plugins";
-import { and, asc, eq, gt, inArray } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, ne } from "drizzle-orm";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { z } from "zod";
@@ -205,6 +205,18 @@ export function createApp(deps: ApiDeps, options: AppOptions): Hono {
           tokenExpiredAt: null,
         },
       });
+    // A new installation id for the same account replaces the old one (installed again after an uninstall): the mark
+    // of the old one would otherwise keep asking for a renewal that was done.
+    await deps.db
+      .update(githubInstallations)
+      .set({ tokenExpiredAt: null })
+      .where(
+        and(
+          eq(githubInstallations.organizationId, claim.organizationId),
+          eq(githubInstallations.accountLogin, verified.accountLogin),
+          ne(githubInstallations.installationId, installationId),
+        ),
+      );
     return back("ok");
   });
 

@@ -2,7 +2,7 @@ import { coreNotifications, type Database, githubInstallations, members, users }
 import { eq } from "drizzle-orm";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { markGithubTokenExpired } from "../src/index.ts";
+import { clearGithubTokenExpired, markGithubTokenExpired } from "../src/index.ts";
 import { freshDatabase, type Seed, seed } from "./helpers.ts";
 
 let db: Database;
@@ -68,5 +68,27 @@ describe("markGithubTokenExpired (KO-105)", () => {
       .update(githubInstallations)
       .set({ tokenExpiredAt: null })
       .where(eq(githubInstallations.installationId, 4242));
+  });
+
+  it("ignores a suspended installation, and clears the mark when a call goes through again", async () => {
+    await db.delete(coreNotifications);
+    await db
+      .update(githubInstallations)
+      .set({ suspendedAt: new Date() })
+      .where(eq(githubInstallations.installationId, 4242));
+    const installation = { organizationId: at.organizationId, installationId: 4242 };
+    expect(await markGithubTokenExpired(db, installation)).toBe(false);
+    expect(await db.select().from(coreNotifications)).toHaveLength(0);
+    await db
+      .update(githubInstallations)
+      .set({ suspendedAt: null })
+      .where(eq(githubInstallations.installationId, 4242));
+    expect(await markGithubTokenExpired(db, installation)).toBe(true);
+    expect(await clearGithubTokenExpired(db, installation)).toBe(true);
+    const [row] = await db.select().from(githubInstallations);
+    expect(row?.tokenExpiredAt).toBeNull();
+    // Nothing to clear, and a later refusal tells again.
+    expect(await clearGithubTokenExpired(db, installation)).toBe(false);
+    expect(await markGithubTokenExpired(db, installation)).toBe(true);
   });
 });

@@ -1,5 +1,5 @@
 import { type Database, githubInstallations, members } from "@koklo/db";
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { notifyPerson } from "./notify.ts";
 
 /** The app a click on the notification opens, and where: Settings, on the GitHub section. */
@@ -25,6 +25,8 @@ export async function markGithubTokenExpired(
           eq(githubInstallations.organizationId, installation.organizationId),
           eq(githubInstallations.installationId, installation.installationId),
           isNull(githubInstallations.tokenExpiredAt),
+          // A suspended installation is no longer the organization's way to GitHub: nobody is told about it.
+          isNull(githubInstallations.suspendedAt),
         ),
       )
       .returning({ id: githubInstallations.id });
@@ -50,4 +52,26 @@ export async function markGithubTokenExpired(
     }
     return true;
   });
+}
+
+/**
+ * GitHub accepted the installation's access again (a call went through): takes the mark off, so Settings and the
+ * desktop stop asking for a renewal and a later refusal tells again. Returns whether there was a mark to take off.
+ */
+export async function clearGithubTokenExpired(
+  db: Database,
+  installation: { organizationId: string; installationId: number },
+): Promise<boolean> {
+  const cleared = await db
+    .update(githubInstallations)
+    .set({ tokenExpiredAt: null })
+    .where(
+      and(
+        eq(githubInstallations.organizationId, installation.organizationId),
+        eq(githubInstallations.installationId, installation.installationId),
+        isNotNull(githubInstallations.tokenExpiredAt),
+      ),
+    )
+    .returning({ id: githubInstallations.id });
+  return cleared.length > 0;
 }
