@@ -14,6 +14,8 @@ export interface WidgetDefinition {
   readonly id: string;
   /** Message key. */
   readonly title: string;
+  /** Material Symbols Rounded icon shown before the title ("inbox"); none when left out. */
+  readonly icon?: string;
   readonly sizes: readonly WidgetSize[];
   /** One of `sizes`; defaults to the first one. */
   readonly defaultSize?: WidgetSize;
