@@ -33,6 +33,8 @@ const desktopSearch = z.object({
   p: z.string().optional(),
   w: z.string().optional(),
   f: z.string().optional(),
+  /** The new project window: `new` for its form, a project's id for the steps of its creation (KO-106). */
+  np: z.string().optional(),
   /** Result of the return from GitHub after the app is installed. */
   github: z.string().optional(),
   /** Why a sign-in came back (Better Auth's `?error=`): a link used twice, GitHub cancelled or down (KO-101). */

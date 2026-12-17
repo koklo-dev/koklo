@@ -1,0 +1,70 @@
+import type {
+  GithubRepo,
+  Project,
+  ProjectCreationStatus,
+  ProjectPeople,
+  RepositoryChoice,
+} from "@koklo/contract";
+import { createContext, useContext } from "react";
+import { client } from "../lib/api.ts";
+
+/** What the form sends: the arguments of `projects.create`. */
+export interface NewProjectInput {
+  readonly name: string;
+  readonly description: string | null;
+  readonly client: { readonly name: string; readonly email: string } | null;
+  readonly repository: RepositoryChoice;
+}
+
+/** What the GitHub connection of the organization lets the form offer. */
+export interface GithubChoices {
+  /** `local`: development, repositories live on the disk. */
+  readonly mode: "github" | "local";
+  readonly configured: boolean;
+  readonly installations: readonly {
+    readonly installationId: number;
+    readonly accountLogin: string;
+  }[];
+}
+
+/**
+ * What the new project window asks of the platform, as plain functions: the screen calls the operations; the demo
+ * page (`/dev/shell`) answers from the boards' data, with no API.
+ */
+export interface ProjectServices {
+  github(): Promise<GithubChoices>;
+  repos(installationId: number): Promise<readonly GithubRepo[]>;
+  create(input: NewProjectInput): Promise<Project>;
+  status(projectId: string): Promise<ProjectCreationStatus>;
+  retry(projectId: string): Promise<void>;
+  people(projectId: string): Promise<ProjectPeople>;
+  project(projectId: string): Promise<Project | undefined>;
+}
+
+export const apiServices: ProjectServices = {
+  github: async () => {
+    const github = await client.settings.getGithub();
+    return {
+      mode: github.mode,
+      configured: github.configured,
+      installations: github.installations,
+    };
+  },
+  repos: (installationId) => client.settings.listGithubRepos({ installationId }),
+  create: (input) => client.projects.create(input),
+  status: (projectId) => client.projects.creationStatus({ projectId }),
+  retry: async (projectId) => {
+    await client.projects.retryCreation({ projectId });
+  },
+  people: (projectId) => client.projects.people({ projectId }),
+  project: async (projectId) =>
+    (await client.projects.list()).find((item) => item.id === projectId),
+};
+
+const ServicesContext = createContext<ProjectServices>(apiServices);
+
+export const ProjectServicesProvider = ServicesContext.Provider;
+
+export function useProjectServices(): ProjectServices {
+  return useContext(ServicesContext);
+}

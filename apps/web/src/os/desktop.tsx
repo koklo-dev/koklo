@@ -1,13 +1,14 @@
 import type { Me } from "@koklo/contract";
 import type { AnyModule } from "@koklo/kit";
-import { type Crumb, Shell, type ShellProjects, type WindowsParams } from "@koklo/shell";
+import { type Crumb, Shell, type ShellProjects, useShell, type WindowsParams } from "@koklo/shell";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { client, orpc } from "../lib/api.ts";
 import { useConnection } from "../lib/connection.ts";
 import { useProjectEvents } from "../lib/events.ts";
 import { useLocale, useMessages, useTranslate } from "../lib/i18n.tsx";
+import { NewProjectDialog } from "../projects/new-project-dialog.tsx";
 import { DesktopContext, type DesktopContextValue } from "./desktop-context.tsx";
 import { OrgDataProvider } from "./org/org-data.tsx";
 import { useOrganizationData } from "./org/org-data-source.ts";
@@ -28,8 +29,10 @@ import {
 } from "./top-bar-services.ts";
 import {
   accountModules,
+  newProjectModule,
   organizationAccountModules,
   organizationNewProjectModule,
+  projectInfoModule,
   projectModules,
   settingsModule,
   syncModule,
@@ -164,6 +167,16 @@ function useProjectIcons(options: {
   };
 }
 
+/** Opens an app's window on a page, once, as soon as the desktop that holds it is there. */
+function Landing({ appKey, path, done }: { appKey: string; path: string; done(): void }) {
+  const { openApp } = useShell();
+  useEffect(() => {
+    openApp(appKey, path);
+    done();
+  }, [openApp, appKey, path, done]);
+  return null;
+}
+
 export function Desktop({ me }: { me: Me }) {
   const locale = useLocale();
   const workspace = useWorkspaceModules();
@@ -203,13 +216,32 @@ export function Desktop({ me }: { me: Me }) {
     workspace: workspace.modules,
   });
   const breadcrumb = useBreadcrumb(me, projects, projectId);
-  const setWindows = (next: WindowsParams) =>
-    navigate({ search: (prev) => ({ ...prev, w: next.w, f: next.f }) });
+  // The new project app is a dialog over the desktop, not a window: whatever opens it lands on the dialog (KO-106).
+  const setWindows = (next: WindowsParams) => {
+    const keys = (next.w ?? "").split(",").filter(Boolean);
+    const asksDialog = keys.includes(newProjectModule.id);
+    const rest = keys.filter((key) => key !== newProjectModule.id);
+    const focused = next.f === newProjectModule.id ? rest.at(-1) : next.f;
+    return navigate({
+      search: (prev) => ({
+        ...prev,
+        w: rest.length > 0 ? rest.join(",") : undefined,
+        f: rest.length > 0 ? focused : undefined,
+        ...(asksDialog ? { np: "new" } : {}),
+      }),
+    });
+  };
+  // After the open button, when no client was named: the project's Personnes page, once the project's apps are there.
+  const [landing, setLanding] = useState<string | undefined>(undefined);
   const context: DesktopContextValue = {
     projectId,
     me,
     canManage,
     openProject: (id) => navigate({ search: { p: id, w: "features" } }),
+  };
+  const openCreated = (created: { id: string; client: boolean }) => {
+    setLanding(created.client ? undefined : created.id);
+    return navigate({ search: { p: created.id } });
   };
   const projectIcons = useProjectIcons({
     projects,
@@ -256,7 +288,23 @@ export function Desktop({ me }: { me: Me }) {
               />
             ) : undefined
           }
-        />
+        >
+          {landing && projectId === landing ? (
+            <Landing
+              appKey={projectInfoModule.id}
+              path="/people"
+              done={() => setLanding(undefined)}
+            />
+          ) : null}
+          {canManage && organization ? (
+            <NewProjectDialog
+              target={search.np}
+              organization={{ name: organization.name, slug: organization.slug }}
+              onTarget={(np) => navigate({ search: (prev) => ({ ...prev, np }) })}
+              onOpen={(created) => void openCreated(created)}
+            />
+          ) : null}
+        </Shell>
       </OrgDataProvider>
     </DesktopContext.Provider>
   );

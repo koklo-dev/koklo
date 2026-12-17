@@ -1,0 +1,256 @@
+/*
+ * The new project window's content (boards FinProjetNouveau, FinProjetCreation, FinProjetPret): the form and the steps.
+ * The window itself (scrim, tile, title, close) is the Modal of @koklo/ui.
+ */
+.np-form {
+  display: flex;
+  flex-direction: column;
+  margin-block-start: 23px;
+}
+.np-field {
+  display: flex;
+  flex-direction: column;
+  margin-block-end: 16px;
+}
+.np-field:nth-child(-n + 2) {
+  margin-block-end: 17px;
+}
+.np-textarea {
+  margin-block-start: -1px;
+}
+.np-label {
+  margin-block-end: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ko-text);
+}
+.np-optional {
+  font-weight: 400;
+  color: var(--ko-muted);
+}
+.np-input,
+.np-textarea {
+  box-sizing: border-box;
+  inline-size: 100%;
+  border: 1px solid var(--ko-border-strong);
+  border-radius: 12px;
+  background: var(--ko-raised);
+  color: var(--ko-text);
+  font: inherit;
+  font-size: 15px;
+}
+.np-input {
+  display: flex;
+  align-items: center;
+  block-size: 44px;
+}
+.np-input > input,
+.np-input > select {
+  flex: 1;
+  min-inline-size: 0;
+  block-size: 100%;
+  padding-inline: 16px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.np-textarea {
+  display: block;
+  block-size: 66px;
+  padding: 10px 14px;
+  line-height: 1.45;
+  resize: none;
+}
+.np-input:focus-within,
+.np-textarea:focus-visible {
+  outline: 2px solid var(--ko-ring);
+  outline-offset: 2px;
+}
+.np-input > input:focus-visible,
+.np-input > select:focus-visible {
+  outline: none;
+}
+.np-input[data-invalid] {
+  border-color: var(--ko-red-text);
+}
+.np-hint {
+  margin-block-start: 6px;
+  font-size: 13px;
+  color: var(--ko-muted);
+}
+.np-error {
+  margin-block-start: 6px;
+  font-size: 13px;
+  color: var(--ko-red-text);
+}
+.np-pair {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr;
+  gap: 8px;
+}
+.np-fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-block-start: 1px;
+}
+.np-legend {
+  padding: 0;
+  margin-block-end: 7px;
+}
+.np-radio {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 26px;
+  font-size: 15px;
+  color: var(--ko-muted);
+  cursor: pointer;
+}
+.np-radio > input {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  opacity: 0;
+}
+.np-radio:has(input:checked) {
+  color: var(--ko-text);
+}
+.np-radio:has(input:focus-visible) .np-radio__icon {
+  outline: 2px solid var(--ko-ring);
+  outline-offset: 2px;
+  border-radius: 50%;
+}
+.np-radio__icon {
+  --ko-icon-fill: 0;
+}
+.np-radio:has(input:checked) .np-radio__icon {
+  color: var(--ko-text);
+}
+.np-mono {
+  font-family: var(--ko-font-mono, ui-monospace, monospace);
+  margin-inline-start: 2px;
+  font-size: 14px;
+  color: var(--ko-text);
+  overflow-wrap: anywhere;
+}
+.np-connect {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+}
+.np-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-block-start: 23px;
+}
+.np-foot {
+  flex: 1;
+  font-size: 13px;
+  color: var(--ko-muted);
+}
+.np-action {
+  block-size: 42px;
+  padding-inline: 18px;
+  border-radius: 21px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.np-action:not(.np-action--primary) {
+  font-weight: 500;
+}
+.np-action--primary {
+  gap: 8px;
+}
+
+.np-steps {
+  list-style: none;
+  margin: 20px 0 0;
+  padding: 0;
+}
+.np-step {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-block: 12px;
+  border-block-end: 1px solid var(--ko-border);
+}
+.np-step:first-child {
+  padding-block-start: 14px;
+}
+.np-step__icon {
+  flex: 0 0 auto;
+  color: var(--ko-border-strong);
+}
+.np-step[data-state="done"] .np-step__icon {
+  --ko-icon-fill: 1;
+  color: var(--ko-green);
+}
+.np-step[data-state="running"] .np-step__icon {
+  color: var(--ko-text);
+  animation: np-spin 0.9s linear infinite;
+}
+.np-step[data-state="failed"] .np-step__icon {
+  --ko-icon-fill: 1;
+  color: var(--ko-red-text);
+}
+.np-step__text {
+  flex: 1;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+}
+.np-step__label {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.np-step[data-state="waiting"] .np-step__label {
+  color: var(--ko-muted);
+}
+.np-step__detail {
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--ko-muted);
+  overflow-wrap: anywhere;
+}
+.np-step[data-state="failed"] .np-step__detail {
+  color: var(--ko-red-text);
+}
+.np-step__retry {
+  flex: 0 0 auto;
+}
+.np-footer--steps {
+  margin-block-start: 22px;
+}
+@keyframes np-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .np-step[data-state="running"] .np-step__icon {
+    animation: none;
+  }
+}
+@media (max-width: 520px) {
+  .np-pair {
+    grid-template-columns: 1fr;
+  }
+  .np-footer {
+    flex-wrap: wrap;
+  }
+  .np-foot {
+    flex-basis: 100%;
+  }
+}
