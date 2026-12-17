@@ -346,7 +346,7 @@ describe("emails, rendered when sent in the recipient's language and time zone (
       subject: "Your Koklo sign-in link",
     });
     expect(h.mail.at(-1)?.text).toMatch(
-      /^To sign in to Koklo, open this link \(valid for 10 minutes\)/,
+      /To sign in to Koklo, open this link \(valid for 10 minutes\)/,
     );
 
     await signIn(h, "moussa@example.com", "Moussa");

@@ -2,10 +2,11 @@ import { serve } from "@hono/node-server";
 import { createDatabase, createPool, runMigrations } from "@koklo/db";
 import type { LlmProvider } from "@koklo/domain";
 import { keyRingOf } from "@koklo/github";
+import { createMailQueue, mailTransportFromEnv, pgBossMailQueue } from "@koklo/mail";
 import { defaultCodecs, SYNC_DEBOUNCE_SECONDS, SYNC_QUEUE } from "@koklo/sync";
 import { PgBoss } from "pg-boss";
 import { createApp } from "./app.ts";
-import { consoleMailer, createAuth, disabledMailer } from "./auth.ts";
+import { createAuth } from "./auth.ts";
 import { readConfig } from "./config.ts";
 import { createDevLinks, devSignIn } from "./dev-sign-in.ts";
 import { EventHub } from "./event-hub.ts";
@@ -52,10 +53,13 @@ export async function startApi(start: StartOptions = {}): Promise<void> {
   const hub = new EventHub(config.databaseUrl);
   await hub.start();
 
-  // Real email sending: to be wired (SMTP or provider). In development, emails are printed in the terminal.
-  const mailer = config.appEnv === "development" ? consoleMailer() : disabledMailer;
+  // Emails (KO-108): the API only queues them, the worker sends them (SMTP, `KOKLO_SMTP_URL`). Without a server,
+  // development prints them in its terminal, and a deployed instance offers no sign-in by email.
+  await createMailQueue(boss);
+  const mailQueue = pgBossMailQueue(boss);
+  const mailer = mailTransportFromEnv();
   const devLinks = config.devSignIn ? createDevLinks() : undefined;
-  const auth = createAuth(config, db, mailer, devLinks);
+  const auth = createAuth(config, db, mailQueue, devLinks);
   // The privacy jobs run here, next to the mailer and the installed modules' privacy handlers.
   await boss.work<{ requestId: string }>(PRIVACY_QUEUE, async ([job]) => {
     if (!job) return;
@@ -82,6 +86,7 @@ export async function startApi(start: StartOptions = {}): Promise<void> {
       gitMode: config.gitMode,
       github,
       ...(start.llm ? { llm: start.llm } : {}),
+      mailQueue,
       privacyQueue: {
         send: async ({ requestId }) => {
           await boss.send(PRIVACY_QUEUE, { requestId });

@@ -23,7 +23,7 @@ offer, and every version becomes open source (Apache 2.0) three years after it i
   operation, three doors ([ADR 0005](docs/adr/0005-one-operation-three-doors.md)); organization, spaces and teams
   ([ADR 0006](docs/adr/0006-spaces-and-teams.md)).
 - **The guides**: [create a module](docs/guides/create-a-module.md), [create an app](docs/guides/create-an-app.md),
-  [naming](docs/guides/naming.md), [UI rules](docs/guides/ux-rules.md).
+  [send an email](docs/guides/send-an-email.md), [naming](docs/guides/naming.md), [UI rules](docs/guides/ux-rules.md).
 
 ## Branches and history
 

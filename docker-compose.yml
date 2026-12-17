@@ -1,4 +1,5 @@
-# Développement : Postgres seul. L'API, le worker et l'écran tournent avec `pnpm dev`.
+# Development: Postgres and Mailpit (Koklo's emails, readable at http://localhost:8025). The API, the worker and the
+# screen run with `pnpm dev`.
 services:
   postgres:
     image: postgres:16
@@ -10,5 +11,11 @@ services:
       - "5432:5432"
     volumes:
       - koklo-db:/var/lib/postgresql/data
+  # Development SMTP server (KO-108): takes every email and delivers none. SMTP on :1025, inbox on :8025.
+  mailpit:
+    image: axllent/mailpit:v1.29
+    ports:
+      - "1025:1025"
+      - "8025:8025"
 volumes:
   koklo-db:

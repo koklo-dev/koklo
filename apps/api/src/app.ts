@@ -105,6 +105,7 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
       ...(options.middlewares ?? []),
     ],
     confirmations: createConfirmationGate(deps.db),
+    ...(deps.mailQueue ? { mail: deps.mailQueue } : {}),
   });
   const router = operationsRouter(registry, invoker);
   // `Retry-After` on a rate-limited call (KO-026), set by the route through `resHeaders`.

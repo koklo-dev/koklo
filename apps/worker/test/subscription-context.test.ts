@@ -51,7 +51,10 @@ describe("a subscriber's context", () => {
     await expect(ctx.storage.get("key")).rejects.toThrow("ctx.storage");
     await expect(ctx.vault.read("key")).rejects.toThrow("ctx.vault");
     await expect(
-      ctx.mail.send({ to: { email: "a@b.c" }, subject: { key: "a" }, body: { key: "b" } }),
+      ctx.mail.send({
+        to: { email: "a@b.c" },
+        content: { template: "notice", subject: { key: "a" }, body: { key: "b" } },
+      }),
     ).rejects.toThrow("ctx.mail");
   });
 

@@ -8,6 +8,7 @@ import {
   parseOperationInput,
   type Translator,
 } from "@koklo/kit";
+import { kitMailOf, type MailQueue } from "@koklo/mail";
 import type { Access, AccessResource, ResourceLocation } from "../access.ts";
 import { type CallScope, operationContext } from "./context.ts";
 import {
@@ -123,6 +124,8 @@ export interface OperationInvokerOptions {
    * run them.
    */
   readonly confirmations?: ConfirmationGate;
+  /** Where `ctx.mail.send` queues emails for the worker (KO-108); without it, operations cannot send email. */
+  readonly mail?: MailQueue;
 }
 
 /** What the call is about: the input's `projectId`, else its `spaceId`, else the active organization. */
@@ -301,6 +304,15 @@ export function createOperationInvoker(options: OperationInvokerOptions): Operat
           // Same actor, same door, same checks. The called operation runs in its own transaction for now.
           call: <T>(id: string, next: unknown) =>
             invoker.invoke(door, id, next, session) as Promise<T>,
+          // An address nobody owns yet is written to in the language of the person who asked.
+          ...(options.mail
+            ? {
+                mail: kitMailOf(options.mail, {
+                  locale: scope.locale,
+                  timeZone: scope.timeZone,
+                }),
+              }
+            : {}),
         };
         const run = performOperation(runtime, {
           operation: entry.operation,

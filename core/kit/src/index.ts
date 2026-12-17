@@ -40,6 +40,7 @@ export type {
   KitMail,
   KitStorage,
   KitVault,
+  MailContent,
   MailMessage,
   MessageRef,
   OperationContext,

@@ -8,7 +8,8 @@ import {
   users,
 } from "@koklo/db";
 import { createTokenCipher } from "@koklo/github";
-import type { AnyModule, MessageCatalog, ValidatedModules } from "@koklo/kit";
+import type { AnyModule, KitLogger, MessageCatalog, ValidatedModules } from "@koklo/kit";
+import { deliverMail, type MailJobData, type MailQueue, type MailTransport } from "@koklo/mail";
 import { defaultCodecs } from "@koklo/sync";
 import { sql } from "drizzle-orm";
 import pg from "pg";
@@ -87,7 +88,9 @@ export async function seedMember(
 
 export type Harness = {
   app: ReturnType<typeof createApp>;
-  mail: { to: string; subject: string; text: string }[];
+  mail: { to: string; subject: string; text: string; html?: string }[];
+  /** Emails queued for the worker (KO-108), in order, whether or not they could be sent. */
+  queuedMail: MailJobData[];
   synced: string[];
   /** GDPR requests handed to the job (KO-027); run them with `prepareRequest`. */
   privacyRequests: string[];
@@ -112,6 +115,12 @@ export function harness(
     middlewares?: readonly OperationMiddleware[];
     /** Rate limits and AI budget (KO-026); the small-instance defaults otherwise. */
     limits?: Limits;
+    /**
+     * The mail server behind the queue. The harness plays the worker at once, so a test reads `mail` right after the
+     * request; a transport that throws is a mail server that is down (the job would be retried, the request is not
+     * affected).
+     */
+    mailTransport?: MailTransport;
   } = {},
 ): Harness {
   const mail: Harness["mail"] = [];
@@ -119,8 +128,17 @@ export function harness(
   const privacyRequests: string[] = [];
   const mailer: Mailer = {
     enabled: true,
-    send: async ({ to, subject, text }) => {
-      mail.push({ to, subject, text });
+    send: async ({ to, subject, text, html }) => {
+      mail.push({ to, subject, text, ...(html ? { html } : {}) });
+    },
+  };
+  const queuedMail: MailJobData[] = [];
+  const transport: MailTransport = options.mailTransport ?? mailer;
+  const quiet: KitLogger = { debug: noop, info: noop, warn: noop, error: noop };
+  const mailQueue: MailQueue = {
+    enqueue: async (job) => {
+      queuedMail.push(job);
+      await deliverMail({ db, transport, log: quiet }, job).catch(noop);
     },
   };
   const config = {
@@ -129,7 +147,7 @@ export function harness(
     githubLogin: undefined,
   } as unknown as ApiConfig;
   const devLinks = options.devSignIn ? createDevLinks() : undefined;
-  const auth = createAuth(config, db, mailer, devLinks);
+  const auth = createAuth(config, db, mailQueue, devLinks);
   const fromSession = sessionActorOf(auth, db);
   const deps: ApiDeps = {
     db,
@@ -144,6 +162,7 @@ export function harness(
     cipher: options.withCipher === false ? null : cipher,
     gitMode: options.gitMode ?? "local",
     github: options.github,
+    mailQueue,
     privacyQueue: {
       send: async ({ requestId }) => {
         privacyRequests.push(requestId);
@@ -161,5 +180,7 @@ export function harness(
     ...(options.middlewares ? { middlewares: options.middlewares } : {}),
     ...(options.limits ? { limits: options.limits } : {}),
   });
-  return { app, mail, synced, privacyRequests, mailer };
+  return { app, mail, queuedMail, synced, privacyRequests, mailer };
 }
+
+function noop() {}

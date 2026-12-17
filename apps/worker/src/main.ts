@@ -1,11 +1,12 @@
 import { createDatabase, createPool, runMigrations } from "@koklo/db";
 import { eventCatalogOf, startSubscriptionWorker } from "@koklo/events";
+import { MAIL_QUEUE, mailTransportFromEnv, startMailWorker } from "@koklo/mail";
 import { defaultCodecs, SYNC_QUEUE, type SyncJob } from "@koklo/sync";
 import { PgBoss } from "pg-boss";
 import { gitFactoryFromEnv } from "./git-factory.ts";
 import { inJobSpan } from "./job-tracing.ts";
 import { logger } from "./logger.ts";
-import { installedModules, loadModules } from "./modules.ts";
+import { installedMessages, installedModules, loadModules } from "./modules.ts";
 import { startRetention } from "./retention.ts";
 import { runSync } from "./run-sync.ts";
 import { jsonLogger, loadSubscriptionContext } from "./subscription-context.ts";
@@ -57,6 +58,17 @@ logger.info("sync worker ready");
 
 // Retention (KO-027): expired sessions, email codes, invitations and export archives go once a day.
 await startRetention(boss, db);
+
+// Emails (KO-108): the API queues them, this sends them over SMTP (`KOKLO_SMTP_URL`). A mail server that is down fails
+// the job, and pg-boss tries again later (8 tries over about two hours), so the action that asked for it never waited.
+await startMailWorker(boss, {
+  db,
+  transport: mailTransportFromEnv(),
+  log: jsonLogger,
+  catalogs: installedMessages,
+  around: (job, run) => inJobSpan({ queue: MAIL_QUEUE, ...job }, run),
+});
+logger.info("mail worker ready");
 
 // Module events (KO-007): each subscriber has its own queue, 5 tries, then the delivery is marked failed.
 const subscriptions = await startSubscriptionWorker({
