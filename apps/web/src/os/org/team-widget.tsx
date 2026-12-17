@@ -3,6 +3,7 @@ import { initialsOf, useShell } from "@koklo/shell";
 import { Icon, Skeleton } from "@koklo/ui";
 import { useLocale, useMessages, type WebMessages } from "../../lib/i18n.tsx";
 import { useOrgData } from "./org-data.tsx";
+import { OrgError } from "./org-error.tsx";
 import "./org-widgets.css";
 
 /** The faces' colours follow the order of arrival, the Owner's first (amber), as on the boards. */
@@ -44,7 +45,8 @@ export default function TeamWidget() {
   const m = useMessages();
   const locale = useLocale();
   const { openApp } = useShell();
-  const { team, canManage } = useOrgData();
+  const { team, canManage, failures } = useOrgData();
+  if (failures?.team) return <OrgError message="web.org.error.team" retry={failures.team.retry} />;
   if (!team) return <Skeleton width="60%" />;
   const alone = team.count <= 1;
   return (

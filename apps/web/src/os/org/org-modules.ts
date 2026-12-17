@@ -22,6 +22,8 @@ const widget = (options: {
   title: WebMessageKey;
   icon: string;
   order: number;
+  /** What the card says when it has nothing to show. */
+  empty: WebMessageKey;
   permissions?: readonly string[];
   load: () => Promise<unknown>;
 }) =>
@@ -31,7 +33,7 @@ const widget = (options: {
     icon: options.icon,
     sizes: ["medium"],
     permissions: options.permissions ?? [],
-    emptyState: { message: "web.org.decide.empty" },
+    emptyState: { message: options.empty },
     desktop: { page: "organization", order: options.order },
     load: options.load,
   });
@@ -45,6 +47,7 @@ export function organizationModule(state: OrgState): AnyModule {
           title: "web.org.start.title",
           icon: "rocket_launch",
           order: 1,
+          empty: "web.org.start.empty",
           load: () => import("./start-widget.tsx"),
         })
       : widget({
@@ -52,6 +55,7 @@ export function organizationModule(state: OrgState): AnyModule {
           title: "web.org.decide.title",
           icon: "inbox",
           order: 1,
+          empty: "web.org.decide.empty",
           load: () => import("./decide-widget.tsx"),
         });
   return defineModule({
@@ -70,6 +74,7 @@ export function organizationModule(state: OrgState): AnyModule {
         title: "web.org.team.title",
         icon: "group",
         order: 2,
+        empty: "web.org.team.empty",
         load: () => import("./team-widget.tsx"),
       }),
       widget({
@@ -77,6 +82,7 @@ export function organizationModule(state: OrgState): AnyModule {
         title: "web.org.usage.title",
         icon: "auto_awesome",
         order: 3,
+        empty: "web.org.usage.empty",
         // Owners and Admins see what Koklo costs; the others have no such card.
         permissions: [MANAGE],
         load: () => import("./usage-widget.tsx"),

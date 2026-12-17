@@ -72,6 +72,13 @@ button.org-row:hover {
   white-space: nowrap;
 }
 
+/* The decisions say where and why in full: a long place wraps instead of being cut. */
+.org-list--decide .org-row__detail {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+}
+
 .org-row__action {
   display: inline-flex;
   flex: 0 0 auto;

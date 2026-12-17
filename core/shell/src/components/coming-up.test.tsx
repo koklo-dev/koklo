@@ -153,6 +153,14 @@ describe("an app opened before its stage (KO-012)", () => {
     expect(within(window).getByText("The idea needs to be framed first.")).toBeTruthy();
     const comingUp = window.querySelector(".ko-shell-coming-up") as HTMLElement;
     expect(within(comingUp).queryByRole("button")).toBeNull();
+    // Nothing in a project fills such an app: it does not promise to "fill up as the project goes".
+    expect(within(comingUp).queryByText(/fill up as the project goes/)).toBeNull();
+  });
+
+  it("says the app fills up as the project goes only when a step of the project unlocks it", () => {
+    renderShell([], { w: "tickets", f: "tickets" });
+    const comingUp = document.querySelector(".ko-shell-coming-up") as HTMLElement;
+    expect(within(comingUp).getByText(/fill up as the project goes/)).toBeTruthy();
   });
 
   it("never shows a padlock", () => {

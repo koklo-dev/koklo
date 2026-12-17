@@ -2,6 +2,7 @@ import { useShell, WidgetCount } from "@koklo/shell";
 import { Icon, Skeleton } from "@koklo/ui";
 import { useMessages } from "../../lib/i18n.tsx";
 import { useOrgData } from "./org-data.tsx";
+import { OrgError } from "./org-error.tsx";
 import "./org-widgets.css";
 
 /**
@@ -11,7 +12,10 @@ import "./org-widgets.css";
 export default function DecideWidget() {
   const m = useMessages();
   const { openApp } = useShell();
-  const { decisions } = useOrgData();
+  const { decisions, failures } = useOrgData();
+  // A failed query is not "nothing to decide": the card says it could not look, and offers to try again.
+  if (failures?.decisions)
+    return <OrgError message="web.org.error.decide" retry={failures.decisions.retry} />;
   if (!decisions) return <Skeleton width="60%" />;
   return (
     <div className="org-widget">
@@ -19,7 +23,7 @@ export default function DecideWidget() {
       {decisions.length === 0 ? (
         <p className="org-empty">{m["web.org.decide.empty"]()}</p>
       ) : (
-        <ul className="org-list">
+        <ul className="org-list org-list--decide">
           {decisions.map((decision) => (
             <li key={decision.id}>
               <button
