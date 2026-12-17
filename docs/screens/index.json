@@ -1730,8 +1730,8 @@
           "height": 40,
           "status": "drift",
           "tolerance": 0.002,
-          "ticket": "KO-105",
-          "reason": "The board writes the role in the feminine (\"Développeuse\"); the role labels of the catalog are neutral (\"Développeur\"), an interface decision awaiting Jo."
+          "ticket": "KO-1202",
+          "reason": "The board writes the role in the feminine (\"Développeuse\"); the role label of the catalog is neutral (\"Développeur·euse\"), decided in KO-105 and settled with the board's wording in KO-1202."
         }
       ]
     },
@@ -2737,6 +2737,348 @@
           "y": 850,
           "width": 480,
           "height": 40,
+          "status": "compared"
+        }
+      ]
+    },
+    "FinOrgPremierJour": {
+      "title": "Bureau de l’organisation · premier jour",
+      "module": "core/shell",
+      "tickets": [
+        "KO-105"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "demoState": "org-first-day",
+      "seedState": "empty",
+      "status": "compared",
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and breadcrumb",
+          "x": 20,
+          "y": 16,
+          "width": 226,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "widget, Premiers pas",
+          "x": 240,
+          "y": 116,
+          "width": 387,
+          "height": 354,
+          "status": "compared"
+        },
+        {
+          "name": "widget, Équipe",
+          "x": 647,
+          "y": 116,
+          "width": 266,
+          "height": 354,
+          "status": "drift",
+          "tolerance": 0.02,
+          "ticket": "KO-1202",
+          "reason": "The boards address the reader in the feminine (\"Vous êtes seule pour l’instant\", \"Marie est cliente du portail\"); the catalog speaks neutrally (\"Vous êtes la seule personne pour l’instant\", \"Côté client : Marie.\"), so the sentence wraps differently."
+        },
+        {
+          "name": "widget, Koklo ce mois-ci",
+          "x": 933,
+          "y": 116,
+          "width": 267,
+          "height": 354,
+          "status": "compared"
+        },
+        {
+          "name": "new project tile",
+          "x": 240,
+          "y": 498,
+          "width": 160,
+          "height": 130,
+          "status": "compared"
+        },
+        {
+          "name": "dock",
+          "x": 520,
+          "y": 812,
+          "width": 400,
+          "height": 72,
+          "status": "compared"
+        }
+      ]
+    },
+    "FinOrg": {
+      "title": "Bureau de l’organisation",
+      "module": "core/shell",
+      "tickets": [
+        "KO-105"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "demoState": "org",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and breadcrumb",
+          "x": 20,
+          "y": 16,
+          "width": 226,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "widget, À décider dans vos projets",
+          "x": 240,
+          "y": 116,
+          "width": 387,
+          "height": 244,
+          "status": "compared"
+        },
+        {
+          "name": "widget, Équipe",
+          "x": 647,
+          "y": 116,
+          "width": 266,
+          "height": 244,
+          "status": "drift",
+          "tolerance": 0.02,
+          "ticket": "KO-1202",
+          "reason": "The boards address the reader in the feminine (\"Vous êtes seule pour l’instant\", \"Marie est cliente du portail\"); the catalog speaks neutrally (\"Vous êtes la seule personne pour l’instant\", \"Côté client : Marie.\"), so the sentence wraps differently."
+        },
+        {
+          "name": "widget, Koklo ce mois-ci",
+          "x": 933,
+          "y": 116,
+          "width": 267,
+          "height": 244,
+          "status": "compared"
+        },
+        {
+          "name": "projects as icons",
+          "x": 240,
+          "y": 380,
+          "width": 480,
+          "height": 160,
+          "status": "compared"
+        },
+        {
+          "name": "dock",
+          "x": 520,
+          "y": 812,
+          "width": 400,
+          "height": 72,
+          "status": "compared"
+        }
+      ]
+    },
+    "FinOrgActions": {
+      "title": "Bureau de l’organisation · actions rapides",
+      "module": "core/shell",
+      "tickets": [
+        "KO-105"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "demoState": "org-actions",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and breadcrumb",
+          "x": 20,
+          "y": 16,
+          "width": 226,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "widgets and projects left of the panel",
+          "x": 240,
+          "y": 116,
+          "width": 820,
+          "height": 420,
+          "status": "compared"
+        },
+        {
+          "name": "quick actions panel",
+          "x": 1080,
+          "y": 68,
+          "width": 340,
+          "height": 491,
+          "status": "compared"
+        },
+        {
+          "name": "dock",
+          "x": 520,
+          "y": 812,
+          "width": 400,
+          "height": 72,
+          "status": "compared"
+        }
+      ]
+    },
+    "FinOrgNotifications": {
+      "title": "Bureau de l’organisation · notifications",
+      "module": "core/shell",
+      "tickets": [
+        "KO-105"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "demoState": "org-notifications",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and breadcrumb",
+          "x": 20,
+          "y": 16,
+          "width": 226,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "widgets and projects left of the panel",
+          "x": 240,
+          "y": 116,
+          "width": 790,
+          "height": 420,
+          "status": "compared"
+        },
+        {
+          "name": "notification panel",
+          "x": 1040,
+          "y": 68,
+          "width": 380,
+          "height": 492,
+          "status": "compared"
+        },
+        {
+          "name": "dock",
+          "x": 520,
+          "y": 812,
+          "width": 400,
+          "height": 72,
+          "status": "compared"
+        }
+      ]
+    },
+    "FinOrgSombre": {
+      "title": "Bureau de l’organisation · sombre",
+      "module": "core/shell",
+      "tickets": [
+        "KO-105"
+      ],
+      "source": "engine",
+      "variants": [
+        "dark"
+      ],
+      "demoState": "org-dark",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and breadcrumb",
+          "x": 20,
+          "y": 16,
+          "width": 226,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "widget, À décider dans vos projets",
+          "x": 240,
+          "y": 116,
+          "width": 387,
+          "height": 244,
+          "status": "compared"
+        },
+        {
+          "name": "widget, Équipe",
+          "x": 647,
+          "y": 116,
+          "width": 266,
+          "height": 244,
+          "status": "drift",
+          "tolerance": 0.02,
+          "ticket": "KO-1202",
+          "reason": "The boards address the reader in the feminine (\"Vous êtes seule pour l’instant\", \"Marie est cliente du portail\"); the catalog speaks neutrally (\"Vous êtes la seule personne pour l’instant\", \"Côté client : Marie.\"), so the sentence wraps differently."
+        },
+        {
+          "name": "widget, Koklo ce mois-ci",
+          "x": 933,
+          "y": 116,
+          "width": 267,
+          "height": 244,
+          "status": "compared"
+        },
+        {
+          "name": "projects as icons",
+          "x": 240,
+          "y": 380,
+          "width": 480,
+          "height": 160,
+          "status": "compared"
+        },
+        {
+          "name": "dock",
+          "x": 520,
+          "y": 812,
+          "width": 400,
+          "height": 72,
           "status": "compared"
         }
       ]
