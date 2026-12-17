@@ -9,3 +9,12 @@ export {
   type StoredCredential,
   type StoredSecret,
 } from "./resolver.ts";
+export {
+  AI_KEY_CHECK_MODELS,
+  AI_KEY_REFUSALS,
+  type AiKeyCheck,
+  type AiKeyCheckInput,
+  type AiKeyCheckOptions,
+  type AiKeyRefusal,
+  checkAiKey,
+} from "./verify-key.ts";
