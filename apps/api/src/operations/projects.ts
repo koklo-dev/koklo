@@ -88,6 +88,7 @@ function meGet({ api, access }: ProjectOperationsDeps) {
           name: organizations.name,
           slug: organizations.slug,
           role: members.role,
+          lastOpenedAt: members.lastOpenedAt,
         })
         .from(members)
         .innerJoin(organizations, eq(organizations.id, members.organizationId))
@@ -101,6 +102,7 @@ function meGet({ api, access }: ProjectOperationsDeps) {
         organizations: rows.map((row, index) => ({
           ...row,
           role: row.role as Role,
+          lastOpenedAt: row.lastOpenedAt?.toISOString() ?? null,
           projectCount: counts[index] ?? 0,
         })),
         // An empty organization id: someone who has none yet (`me.get` runs without one).
