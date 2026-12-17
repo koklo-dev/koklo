@@ -4,7 +4,6 @@ import {
   llmCredentials,
   members,
   organizations,
-  projectSync,
   projects,
   specEntities,
   syncConflicts,
@@ -14,17 +13,14 @@ import {
   type AnyOperation,
   defineOperation,
   Forbidden,
-  Invalid,
   NotFound,
   type OperationContext,
-  productSpace,
 } from "@koklo/kit";
 import { ConflictNotFoundError, readSyncStatus, resolveConflict } from "@koklo/sync";
 import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import type { Access } from "../access.ts";
 import type { ApiDeps } from "../deps.ts";
 import { kitMessage } from "../messages.ts";
-import { defaultSpaceOf } from "../spaces.ts";
 
 /** What the core's operations ported from the hand-written routes (KO-019) reach besides the scoped `ctx.db`. */
 export interface ProjectOperationsDeps {
@@ -54,12 +50,14 @@ async function projectOf(api: ApiDeps, ctx: OperationContext, projectId: string)
   return project;
 }
 
-const projectView = (row: typeof projects.$inferSelect) => ({
+export const projectView = (row: typeof projects.$inferSelect) => ({
   id: row.id,
   name: row.name,
   repoOwner: row.repoOwner,
   repoName: row.repoName,
   branch: row.branch,
+  description: row.description,
+  contentLocale: row.contentLocale,
 });
 
 /** An installation of the GitHub app the organization holds and that is not suspended. */
@@ -166,42 +164,6 @@ function projectsList({ api, access }: ProjectOperationsDeps) {
   });
 }
 
-/** A new project in the Product space; with the GitHub app, only a repository one of its installations reaches. */
-function projectsCreate({ api }: ProjectOperationsDeps) {
-  return defineOperation({
-    ...coreOperationSpecs.projectsCreate,
-    async run({ input, ctx }) {
-      if (api.gitMode === "github") {
-        const installation =
-          input.installationId === null
-            ? undefined
-            : await installationOf(api, ctx.organizationId, input.installationId);
-        if (!installation || !api.github) {
-          throw new Invalid({ key: "kit.error.installationRequired" });
-        }
-        const repos = await api.github.listRepos(installation.installationId);
-        const repo = repos.find(
-          (candidate) =>
-            candidate.owner.toLowerCase() === input.repoOwner.toLowerCase() &&
-            candidate.name.toLowerCase() === input.repoName.toLowerCase(),
-        );
-        if (!repo) throw new Invalid({ key: "kit.error.installationRequired" });
-      }
-      const space = await defaultSpaceOf(api.db, ctx.organizationId, productSpace);
-      // Committed before the sync is asked for, so the worker finds the project.
-      const [row] = await api.db
-        .insert(projects)
-        .values({ ...input, organizationId: ctx.organizationId, spaceId: space.id })
-        .returning();
-      if (!row) throw new Error("Project not created");
-      await api.db.insert(projectSync).values({ projectId: row.id }).onConflictDoNothing();
-      await api.requestSync(row.id, { immediate: true });
-      return projectView(row);
-    },
-    log: ({ output }) => kitMessage("kit.log.projectCreated", { name: output.name }),
-  });
-}
-
 function syncStatus({ api }: ProjectOperationsDeps) {
   return defineOperation({
     ...coreOperationSpecs.syncStatus,
@@ -288,7 +250,6 @@ export function projectOperations(deps: ProjectOperationsDeps): readonly AnyOper
   return [
     meGet(deps),
     projectsList(deps),
-    projectsCreate(deps),
     syncStatus(deps),
     syncRetry(deps),
     conflictsList(deps),

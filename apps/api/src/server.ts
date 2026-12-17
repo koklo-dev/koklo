@@ -4,7 +4,7 @@ import type { LlmProvider } from "@koklo/domain";
 import { keyRingOf } from "@koklo/github";
 import { AI_KEY_CHECK_MODELS, type AiKeyCheck, type AiKeyCheckInput } from "@koklo/llm";
 import { createMailQueue, mailTransportFromEnv, pgBossMailQueue } from "@koklo/mail";
-import { defaultCodecs, SYNC_DEBOUNCE_SECONDS, SYNC_QUEUE } from "@koklo/sync";
+import { CREATION_QUEUE, defaultCodecs, SYNC_DEBOUNCE_SECONDS, SYNC_QUEUE } from "@koklo/sync";
 import { PgBoss } from "pg-boss";
 import { createApp } from "./app.ts";
 import { createAuth } from "./auth.ts";
@@ -47,6 +47,8 @@ export async function startApi(start: StartOptions = {}): Promise<void> {
   const boss = new PgBoss(config.databaseUrl);
   await boss.start();
   await boss.createQueue(SYNC_QUEUE, { policy: "stately" }).catch(() => undefined);
+  // Project creation (KO-106): the worker takes these jobs; the queue exists before the first project is made.
+  await boss.createQueue(CREATION_QUEUE, { policy: "stately" }).catch(() => undefined);
   // GDPR requests (KO-027): a request waits for its operation's commit, so a run that does not see it yet retries.
   await boss
     .createQueue(PRIVACY_QUEUE, { retryLimit: 8, retryDelay: 5, retryBackoff: true })
@@ -106,6 +108,12 @@ export async function startApi(start: StartOptions = {}): Promise<void> {
           }
         : {}),
       mailQueue,
+      creationQueue: {
+        // A retry sends the same project again: pg-boss keeps one waiting job per project (`singletonKey`).
+        send: async ({ projectId }) => {
+          await boss.send(CREATION_QUEUE, { projectId }, { singletonKey: projectId });
+        },
+      },
       privacyQueue: {
         send: async ({ requestId }) => {
           await boss.send(PRIVACY_QUEUE, { requestId });

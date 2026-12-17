@@ -363,8 +363,7 @@ describe("organization life (KO-006)", () => {
     const api = harness(db, { as: () => people.jo });
     const project = await clientOf(api, {}).projects.create({
       name: "Site",
-      repoOwner: "lune",
-      repoName: "site",
+      repository: { mode: "link", repoOwner: "lune", repoName: "site" },
     });
     const [row] = await db.select().from(projects).where(eq(projects.id, project.id));
     expect(row?.spaceId).toBe(space?.id);

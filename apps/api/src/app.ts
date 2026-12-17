@@ -34,6 +34,7 @@ import { mcpDoor } from "./mcp/server.ts";
 import { accessPolicyOf, loadModules } from "./modules.ts";
 import { coreOperations } from "./operations/core.ts";
 import { createOperationInvoker, type OperationMiddleware } from "./operations/invoke.ts";
+import { projectCreationOperations } from "./operations/project-creation.ts";
 import { projectOperations } from "./operations/projects.ts";
 import { createOperationRegistry } from "./operations/registry.ts";
 import { operationsRouter, screenSessionOf } from "./operations/rpc.ts";
@@ -95,6 +96,7 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
     ...agentOperations,
     ...coreOperations({ db: deps.db, modules: modules.modules }),
     ...projectOperations({ api: deps, access }),
+    ...projectCreationOperations(deps, deps.creationQueue),
     ...usageOperations({ capMicroUsd: limits.aiMonthlyBudgetMicroUsd }),
     ...privacyOperations({ access, queue: deps.privacyQueue }),
     ...ported.flatMap((module) => module.operations),

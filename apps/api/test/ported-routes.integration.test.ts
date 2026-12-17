@@ -82,7 +82,10 @@ describe("the operations ported from the hand-written routes (KO-019)", () => {
     await member("moussa", "dev");
     const h = harness(db, { as: (request) => people[request.headers.get("x-test-user") ?? ""] });
     const jo = clientOf(h, "jo");
-    const project = await jo.projects.create({ name: "Site", repoOwner: "lune", repoName: "site" });
+    const project = await jo.projects.create({
+      name: "Site",
+      repository: { mode: "link", repoOwner: "lune", repoName: "site" },
+    });
     return { h, jo, moussa: clientOf(h, "moussa"), project };
   }
 

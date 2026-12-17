@@ -7,6 +7,7 @@ import type { MailQueue } from "@koklo/mail";
 import type { CodecRegistry } from "@koklo/sync";
 import type { EventHub } from "./event-hub.ts";
 import type { GithubAccess } from "./github-app.ts";
+import type { CreationQueue } from "./operations/project-creation.ts";
 import type { PrivacyQueue } from "./privacy/jobs.ts";
 
 export type Actor = {
@@ -55,4 +56,9 @@ export type ApiDeps = {
    * waits for the mail server and never fails because of it.
    */
   readonly mailQueue?: MailQueue;
+  /**
+   * Where a new project goes to have its repository created and its spec laid down (KO-106): pg-boss in the API, a list
+   * in tests. The worker does it, so no request ever waits for GitHub.
+   */
+  readonly creationQueue: CreationQueue;
 };
