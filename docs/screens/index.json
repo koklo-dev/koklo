@@ -1607,6 +1607,109 @@
           "status": "compared"
         }
       ]
+    },
+    "FinConnexionBienvenue": {
+      "title": "Connexion, première fois",
+      "module": "apps/web",
+      "tickets": [
+        "KO-102"
+      ],
+      "source": "static",
+      "variants": [
+        "light",
+        "dark"
+      ],
+      "demoState": "welcome",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.002,
+      "regions": [
+        {
+          "name": "theme switch and avatar",
+          "x": 1336,
+          "y": 16,
+          "width": 84,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "card",
+          "x": 490,
+          "y": 173,
+          "width": 460,
+          "height": 538,
+          "status": "compared"
+        },
+        {
+          "name": "footer",
+          "x": 480,
+          "y": 850,
+          "width": 480,
+          "height": 40,
+          "status": "compared"
+        }
+      ]
+    },
+    "FinConnexionRetour": {
+      "title": "Connexion, retour",
+      "module": "apps/web",
+      "tickets": [
+        "KO-102"
+      ],
+      "source": "static",
+      "variants": [
+        "light",
+        "dark"
+      ],
+      "demoState": "welcome-back",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.002,
+      "regions": [
+        {
+          "name": "theme switch and avatar",
+          "x": 1336,
+          "y": 16,
+          "width": 84,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "footer",
+          "x": 480,
+          "y": 850,
+          "width": 480,
+          "height": 40,
+          "status": "compared"
+        },
+        {
+          "name": "card header and link",
+          "x": 490,
+          "y": 272,
+          "width": 460,
+          "height": 120,
+          "status": "compared"
+        },
+        {
+          "name": "card link",
+          "x": 490,
+          "y": 540,
+          "width": 460,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "organization rows",
+          "x": 531,
+          "y": 391,
+          "width": 378,
+          "height": 140,
+          "status": "drift",
+          "tolerance": 0.002,
+          "ticket": "KO-105",
+          "reason": "The board adds \"ouvert hier\" (last opened, not tracked yet) and writes the role in the feminine (\"Développeuse\"); the catalog's role labels are neutral."
+        }
+      ]
     }
   }
 }

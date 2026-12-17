@@ -4,8 +4,7 @@ import { type Crumb, Shell, type WindowsParams } from "@koklo/shell";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo } from "react";
-import { orpc } from "../lib/api.ts";
-import { authClient } from "../lib/auth.ts";
+import { client, orpc } from "../lib/api.ts";
 import { useConnection } from "../lib/connection.ts";
 import { useProjectEvents } from "../lib/events.ts";
 import { useLocale, useMessages, useTranslate } from "../lib/i18n.tsx";
@@ -29,7 +28,7 @@ function useSwitchOrganization() {
   const navigate = useNavigate({ from: "/" });
   const queryClient = useQueryClient();
   return async (organizationId: string) => {
-    await authClient.organization.setActive({ organizationId });
+    await client.team.setActiveOrganization({ organizationId });
     await navigate({ search: {} });
     await queryClient.invalidateQueries();
   };
