@@ -95,5 +95,9 @@
   "shell.conflicts.onGithub": "On GitHub",
   "shell.conflicts.deleted": "Deleted",
   "shell.conflicts.keepKoklo": "Keep Koklo",
-  "shell.conflicts.keepGithub": "Keep GitHub"
+  "shell.conflicts.keepGithub": "Keep GitHub",
+  "shell.projects.label": "The organization’s projects",
+  "shell.projects.new": "New project",
+  "shell.projects.newFirst": "Start here",
+  "shell.projects.newHint": "One sentence is enough"
 }

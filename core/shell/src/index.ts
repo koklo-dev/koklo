@@ -8,6 +8,7 @@ export { APPEARANCE_PATH, type DesktopMenuActions } from "./components/desktop-m
 export { BANNER_DURATION } from "./components/notifications.tsx";
 export type { Appearance } from "./components/quick-actions.tsx";
 export { Shell, type ShellProps } from "./components/shell.tsx";
+export { WidgetCount } from "./components/widget-count.tsx";
 export { type ShellMessages, shellMessages } from "./i18n.ts";
 export { type ShellApi, useShell } from "./shell-context.tsx";
 export { matchPath, resolveRoute, startPath } from "./state/app-routes.ts";
@@ -50,6 +51,8 @@ export type {
   ShellNotification,
   ShellNotifications,
   ShellOrganization,
+  ShellProject,
+  ShellProjects,
   ShellSearch,
   ShellSearchGroup,
   ShellSearchItem,

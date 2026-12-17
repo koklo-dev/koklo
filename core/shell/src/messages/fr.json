@@ -95,5 +95,9 @@
   "shell.conflicts.onGithub": "Sur GitHub",
   "shell.conflicts.deleted": "Supprimé",
   "shell.conflicts.keepKoklo": "Garder Koklo",
-  "shell.conflicts.keepGithub": "Garder GitHub"
+  "shell.conflicts.keepGithub": "Garder GitHub",
+  "shell.projects.label": "Projets de l’organisation",
+  "shell.projects.new": "Nouveau projet",
+  "shell.projects.newFirst": "Commencez ici",
+  "shell.projects.newHint": "Une phrase suffit"
 }

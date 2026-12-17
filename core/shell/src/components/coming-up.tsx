@@ -16,7 +16,7 @@ export interface ComingUpProps {
 export function ComingUp({ entry, step }: ComingUpProps) {
   const { m, t, openApp, catalog } = useShellInternals();
   const purpose = entry.module.availableWhen?.purpose;
-  const unlocking = catalog.find(step.unlockedBy);
+  const unlocking = step.unlockedBy ? catalog.find(step.unlockedBy) : undefined;
   return (
     <div className="ko-shell-coming-up">
       <ModuleTile
@@ -29,7 +29,7 @@ export function ComingUp({ entry, step }: ComingUpProps) {
       <h2 className="ko-shell-coming-up__name">{t(entry.app.title)}</h2>
       {purpose ? <p className="ko-shell-coming-up__purpose">{t(purpose)}</p> : null}
       <p className="ko-shell-coming-up__need">{t(step.need)}</p>
-      {unlocking ? (
+      {unlocking && step.action ? (
         <Button
           variant="primary"
           className="ko-shell-coming-up__action"

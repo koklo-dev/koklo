@@ -43,7 +43,7 @@ function DockButton(props: {
 
 const Separator = () => <span aria-hidden="true" className="ko-shell-dock__separator" />;
 
-/** Fixed dock: Koklo and the desktop, the journey apps in their order, then Settings. */
+/** Fixed dock: Koklo and the desktop, the journey (or organization) apps in their order, then Settings. */
 export function Dock(props: DockProps) {
   const { m, t, catalog } = useShellInternals();
   const appButton = (entry: DesktopApp) => (
@@ -61,6 +61,8 @@ export function Dock(props: DockProps) {
       />
     </DockButton>
   );
+  // Settings is fixed at the end, even when its module places it on the organization's page.
+  const middle = catalog.dock.filter((entry) => entry !== props.settings);
   return (
     <nav
       aria-label={m["shell.dock.label"]()}
@@ -76,8 +78,8 @@ export function Dock(props: DockProps) {
           <Icon name="home" size={24} />
         </span>
       </DockButton>
-      {catalog.journey.length > 0 ? <Separator /> : null}
-      {catalog.journey.map(appButton)}
+      {middle.length > 0 ? <Separator /> : null}
+      {middle.map(appButton)}
       {props.others.length > 0 ? <Separator /> : null}
       {props.others.map(appButton)}
       {props.settings ? <Separator /> : null}

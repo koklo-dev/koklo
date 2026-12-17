@@ -32,8 +32,10 @@ export interface DesktopCatalog {
   readonly apps: readonly DesktopApp[];
   /** Only pages with something on them, journey first. */
   readonly pages: readonly DesktopPageContent[];
-  /** The journey apps, in their order: the middle of the dock. */
+  /** The journey apps, in their order. */
   readonly journey: readonly DesktopApp[];
+  /** The middle of the dock: the journey apps, or the organization's apps (Team, Agents, Activity), in their order. */
+  readonly dock: readonly DesktopApp[];
   find(key: string): DesktopApp | undefined;
 }
 
@@ -42,7 +44,7 @@ export interface CatalogOptions {
   readonly can?: (permission: string) => boolean;
 }
 
-const PAGES: readonly DesktopPage[] = ["journey", "more"];
+const PAGES: readonly DesktopPage[] = ["journey", "more", "organization"];
 
 export const appKey = (module: AnyModule, app: App) =>
   app.id === module.id ? module.id : `${module.id}.${app.id}`;
@@ -109,6 +111,7 @@ export function desktopCatalog(
     apps,
     pages,
     journey: apps.filter((entry) => entry.page === "journey"),
+    dock: apps.filter((entry) => entry.page === "journey" || entry.page === "organization"),
     find: (key) => index.get(key),
   };
 }

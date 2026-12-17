@@ -32,8 +32,11 @@ import { Shell } from "@koklo/shell";
 />;
 ```
 
-- **Pages.** `desktop: { page: "journey" | "more", order }` in a manifest places a tile; journey apps are also the
-  middle of the dock (Koklo, Desktop | journey | Settings).
+- **Pages.** `desktop: { page: "journey" | "more" | "organization" | "hidden", order }` in a manifest places a tile;
+  journey apps are also the middle of the dock (Koklo, Desktop | journey | Settings). `organization` is the
+  organization's desktop (KO-105, boards FinOrg*): its widgets, the host's `projects` as icons with the "Nouveau
+  projet" tile, and its apps in the dock only (Team, Agents, Activity | Settings). `hidden` apps have no tile and no
+  dock icon; a button, the search or a notification opens them.
 - **Windows.** Open, move, resize, full screen (green), minimize to the dock (yellow), close (red). Which windows are
   open is in the URL (`w`, `f`); positions, size, full screen and minimized are kept per person in `localStorage`
   until the API stores desktop preferences.
@@ -51,7 +54,9 @@ import { Shell } from "@koklo/shell";
   (My account for a client). Every panel and menu closes with Escape and gives focus back to its opener.
 - **Coming up** (KO-012, FinIdeeAppAVenir). No padlocks: an app whose module declares `availableWhen` opens, until
   its steps' events have happened (`happened`, given by the host), on a shared screen that says what it will be for,
-  what is needed first, and opens the app that unlocks it. Its left bar shows the stage ("Après l’idée") and Home.
+  what is needed first, and opens the app that unlocks it (`unlockedBy` and `action`; leave both out when no app does, as
+  for the organization's apps that arrive with a later release: the screen then has no button). Its left bar shows the
+  stage ("Après l’idée") and Home.
 - **Sync with git** (KO-019). `sync` puts the open project's state first in the top bar's end island: a dot and a
   sentence (conflicts to resolve, blocked, retrying in N s, syncing, saved, up to date with the last commit as a link),
   "Retry" after a failure (`onRetry`) and "Show" when conflicts wait, which opens `conflictsApp`. That app's window

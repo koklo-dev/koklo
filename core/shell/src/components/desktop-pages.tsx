@@ -1,12 +1,13 @@
-import { cx, Skeleton } from "@koklo/ui";
+import { cx, Icon, Skeleton } from "@koklo/ui";
 import { type CSSProperties, type KeyboardEvent, Suspense, useId, useRef } from "react";
 import { forgetComponent, lazyComponent } from "../lazy-component.ts";
 import { useShellInternals } from "../shell-context.tsx";
 import type { DesktopApp, DesktopPageContent, DesktopWidget } from "../state/desktop-catalog.ts";
-import type { WidgetProps } from "../types.ts";
+import type { ShellProjects, WidgetProps } from "../types.ts";
 import { DesktopMenu, type DesktopMenuActions } from "./desktop-menu.tsx";
 import { WidgetBoundary } from "./error-boundary.tsx";
 import { ModuleTile } from "./module-tile.tsx";
+import { OrganizationProjects } from "./organization-projects.tsx";
 
 function AppGrid({ apps }: { apps: readonly DesktopApp[] }) {
   const { m, t, openApp } = useShellInternals();
@@ -63,7 +64,10 @@ function WidgetSlot({ entry }: { entry: DesktopWidget }) {
   const { widget } = entry;
   return (
     <section aria-label={t(widget.title)} className="ko-shell-widget" data-size={entry.size}>
-      <h2 className="ko-shell-widget__title">{t(widget.title)}</h2>
+      <h2 className="ko-shell-widget__title">
+        {widget.icon ? <Icon name={widget.icon} size={18} /> : null}
+        {t(widget.title)}
+      </h2>
       <WidgetBoundary
         widget={entry.key}
         title={t(widget.title)}
@@ -75,15 +79,29 @@ function WidgetSlot({ entry }: { entry: DesktopWidget }) {
   );
 }
 
-function PageContent({ content }: { content: DesktopPageContent }) {
+function PageContent({
+  content,
+  projects,
+}: {
+  content: DesktopPageContent;
+  projects: ShellProjects | undefined;
+}) {
   const widgets =
     content.widgets.length > 0 ? (
-      <div className="ko-shell-widgets">
+      <div className="ko-shell-widgets" data-page={content.page}>
         {content.widgets.map((entry) => (
           <WidgetSlot key={entry.key} entry={entry} />
         ))}
       </div>
     ) : null;
+  // The organization's page: its widgets, then its projects as icons; its apps live in the dock (FinOrg).
+  if (content.page === "organization")
+    return (
+      <>
+        {widgets}
+        {projects ? <OrganizationProjects projects={projects} /> : null}
+      </>
+    );
   // The journey page leads with what is going on; the second page leads with its apps (FinBureauPage2).
   return content.page === "journey" ? (
     <>
@@ -148,6 +166,7 @@ export function DesktopPages(props: {
   onPage(page: number): void;
   client: boolean;
   menu?: DesktopMenuActions;
+  projects?: ShellProjects | undefined;
   /** A window is open over the desktop: its pages are emptied and out of reach, as on the boards. */
   covered: boolean;
 }) {
@@ -177,7 +196,7 @@ export function DesktopPages(props: {
               inert={index !== page}
               className="ko-shell-page"
             >
-              <PageContent content={content} />
+              <PageContent content={content} projects={props.projects} />
             </section>
           ))}
         </div>
