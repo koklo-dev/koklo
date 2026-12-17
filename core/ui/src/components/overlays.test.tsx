@@ -1,11 +1,12 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { Button } from "./button.tsx";
 import { ConfirmDialog } from "./confirm-dialog.tsx";
 import { IconButton } from "./icon-button.tsx";
 import { Menu } from "./menu.tsx";
+import { Modal } from "./modal.tsx";
 
 function DialogHarness({ onConfirm }: { onConfirm: () => void }) {
   const [open, setOpen] = useState(false);
@@ -98,5 +99,52 @@ describe("Menu", () => {
     await user.keyboard("{ArrowDown}{ArrowDown}{Enter}");
     expect(pick).toHaveBeenCalledWith("prod");
     expect(screen.queryByRole("menu")).toBeNull();
+  });
+});
+
+function ModalHarness() {
+  const [open, setOpen] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <Button onClick={() => setOpen(true)}>Nouveau projet</Button>
+      <Modal
+        open={open}
+        onOpenChange={setOpen}
+        title="Nouveau projet"
+        subtitle="Un nom suffit."
+        glyph="add"
+        closeLabel="Fermer"
+        initialFocus={field}
+      >
+        <label>
+          Nom du projet
+          <input ref={field} />
+        </label>
+      </Modal>
+    </>
+  );
+}
+
+describe("Modal", () => {
+  it("opens on its first field, is named by its title, closes on Escape and gives focus back", async () => {
+    const user = userEvent.setup();
+    render(<ModalHarness />);
+    const opener = screen.getByRole("button", { name: "Nouveau projet" });
+    await user.click(opener);
+    const dialog = screen.getByRole("dialog", { name: "Nouveau projet" });
+    expect(dialog.textContent).toContain("Un nom suffit.");
+    expect(document.activeElement).toBe(screen.getByLabelText("Nom du projet"));
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+
+  it("closes with its close button", async () => {
+    const user = userEvent.setup();
+    render(<ModalHarness />);
+    await user.click(screen.getByRole("button", { name: "Nouveau projet" }));
+    await user.click(screen.getByRole("button", { name: "Fermer" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
