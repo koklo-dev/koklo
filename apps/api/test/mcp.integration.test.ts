@@ -10,6 +10,8 @@ import {
   coreSpaceModules,
   type Database,
   members,
+  organizations,
+  projectCreations,
   projects,
   sessions,
 } from "@koklo/db";
@@ -39,6 +41,8 @@ import { freshDatabase, harness, seedMember } from "./helpers.ts";
 let db: Database;
 let pool: pg.Pool;
 let base: string;
+/** The projects handed to the worker to create their repository, in order (KO-106). */
+let creations: string[];
 let stop: () => Promise<void>;
 const clients: Client[] = [];
 
@@ -57,7 +61,7 @@ async function freePort(): Promise<number> {
 beforeEach(async () => {
   await pool?.end();
   ({ db, pool } = await freshDatabase());
-  const { app } = harness(db, {
+  const { app, creations: queued } = harness(db, {
     as: byHeader,
     modules: loadModules([example]),
     messages: [exampleMessages],
@@ -65,6 +69,7 @@ beforeEach(async () => {
   const port = await freePort();
   const server = serve({ fetch: app.fetch, port });
   base = `http://127.0.0.1:${port}`;
+  creations = queued;
   stop = () => new Promise((resolve) => server.close(() => resolve()));
 });
 
@@ -213,11 +218,15 @@ describe("the MCP door (KO-004)", () => {
       "team_summary",
       "me_get",
       "projects_list",
-      "projects_create",
       "sync_status",
       "sync_retry",
       "conflicts_list",
       "conflicts_resolve",
+      "projects_create",
+      "projects_creationStatus",
+      "projects_retryCreation",
+      "projects_setContentLanguage",
+      "projects_people",
       "agent_monthlyUsage",
       "account_exportData",
       "account_erase",
@@ -393,6 +402,196 @@ describe("the MCP door (KO-004)", () => {
     expect((await call(marie, "team_summary", {})).structuredContent).toMatchObject({
       error: { key: "kit.error.permissionHeldBy", params: { permission: "team.members" } },
     });
+  });
+
+  it("creates a project over MCP like the screen does, within her permissions, and follows its creation (KO-106)", async () => {
+    const { product } = await world();
+    const awa = await agent((await tokenOf("awa")).token);
+
+    const created = await call(awa, "projects_create", {
+      name: "Portail de réservation",
+      description: "Un portail où les clientes réservent un créneau.",
+      client: { name: "Marie Lefèvre", email: "Marie@Salon-Lumiere.fr" },
+    });
+    expect(created.isError).toBeFalsy();
+    const project = created.structuredContent as { id: string; contentLocale: string };
+    expect(project).toMatchObject({
+      name: "Portail de réservation",
+      repoOwner: "lune",
+      repoName: "portail-de-reservation",
+      branch: "main",
+      description: "Un portail où les clientes réservent un créneau.",
+    });
+    // The project belongs to the Product space, and the worker was handed it: no GitHub call in the request.
+    const [row] = await db.select().from(projects).where(eq(projects.id, project.id));
+    expect(row?.spaceId).toBe(product.id);
+    expect(creations).toEqual([project.id]);
+
+    // The creation is followed over the same door, and the screen door gives the same answer.
+    const status = await call(awa, "projects_creationStatus", { projectId: project.id });
+    expect(status.structuredContent).toMatchObject({
+      state: "running",
+      mode: "create",
+      steps: [
+        { id: "project", state: "done" },
+        { id: "repository", state: "waiting" },
+        { id: "spec", state: "waiting" },
+        { id: "client", state: "waiting" },
+      ],
+      client: { name: "Marie Lefèvre", email: "marie@salon-lumiere.fr" },
+    });
+    expect(await screen("awa", "projects/creationStatus", { projectId: project.id })).toEqual(
+      status.structuredContent,
+    );
+
+    // Nothing to retry while nothing failed; once a step failed, the retry hands the project to the worker again.
+    expect(
+      (await call(awa, "projects_retryCreation", { projectId: project.id })).structuredContent,
+    ).toEqual({
+      queued: false,
+    });
+    await db
+      .update(projectCreations)
+      .set({ repository: "failed", failure: "unavailable" })
+      .where(eq(projectCreations.projectId, project.id));
+    expect(
+      (await call(awa, "projects_creationStatus", { projectId: project.id })).structuredContent,
+    ).toMatchObject({ state: "failed", failure: { step: "repository", code: "unavailable" } });
+    expect(
+      (await screen("awa", "projects/retryCreation", { projectId: project.id })) as {
+        queued: boolean;
+      },
+    ).toEqual({ queued: true });
+    expect(creations).toEqual([project.id, project.id]);
+    expect(
+      (await call(awa, "projects_creationStatus", { projectId: project.id })).structuredContent,
+    ).toMatchObject({ state: "running", failure: null });
+    expect(
+      await db
+        .select()
+        .from(coreActivity)
+        .where(eq(coreActivity.operationId, "projects.retryCreation")),
+    ).toHaveLength(2);
+  });
+
+  it("gives a new project the organization's language, and a local agent can change it (KO-106)", async () => {
+    await world();
+    await db.update(organizations).set({ defaultLocale: "fr" }).where(eq(organizations.id, "lune"));
+    const awa = await agent((await tokenOf("awa")).token);
+    const lea = await agent((await tokenOf("lea")).token);
+    const created = (await call(awa, "projects_create", { name: "Vitrine" })).structuredContent as {
+      id: string;
+      contentLocale: string;
+    };
+    expect(created.contentLocale).toBe("fr");
+
+    const changed = await call(awa, "projects_setContentLanguage", {
+      projectId: created.id,
+      locale: "en-gb",
+    });
+    expect(changed.structuredContent).toMatchObject({ contentLocale: "en-GB" });
+    const [row] = await db.select().from(projects).where(eq(projects.id, created.id));
+    expect(row?.contentLocale).toBe("en-GB");
+    // The interface language of anyone is untouched, and a language Koklo does not write is refused.
+    expect(
+      (await call(awa, "projects_setContentLanguage", { projectId: created.id, locale: "xx" }))
+        .isError,
+    ).toBe(true);
+    // A designer neither creates a project nor changes its language.
+    expect((await call(lea, "projects_create", { name: "Autre" })).structuredContent).toMatchObject(
+      { error: { key: "kit.error.permissionHeldBy", params: { permission: "projects.create" } } },
+    );
+    expect(
+      (await call(lea, "projects_setContentLanguage", { projectId: created.id, locale: "fr" }))
+        .structuredContent,
+    ).toMatchObject({ error: { key: "kit.error.permissionHeldBy" } });
+  });
+
+  it("refuses a Client's agent and a token limited to a space where projects are created, and validates every input (KO-106)", async () => {
+    const { site, product, salon } = await world();
+    const marie = await agent((await tokenOf("marie")).token);
+    const inProduct = await agent((await tokenOf("awa", { spaceId: product.id })).token);
+    const inSalon = await agent((await tokenOf("awa", { spaceId: salon.id })).token);
+    const awa = await agent((await tokenOf("awa")).token);
+
+    // The client side creates nothing and follows no creation; her agent has her permissions, never more.
+    expect((await call(marie, "projects_create", { name: "X" })).structuredContent).toMatchObject({
+      error: { key: "kit.error.permissionHeldBy", params: { permission: "projects.create" } },
+    });
+    expect(
+      (await call(marie, "projects_creationStatus", { projectId: site.id })).structuredContent,
+    ).toMatchObject({
+      error: { key: "kit.error.permissionHeldBy", params: { permission: "project.manage" } },
+    });
+    expect(
+      (await call(marie, "projects_people", { projectId: site.id })).structuredContent,
+    ).toMatchObject({
+      error: { key: "kit.error.permissionHeldBy", params: { permission: "team.members" } },
+    });
+    // Creating a project is an organization's act: a token limited to one space, even the Product space, is refused.
+    for (const limited of [inProduct, inSalon]) {
+      expect(
+        (await call(limited, "projects_create", { name: "X" })).structuredContent,
+      ).toMatchObject({
+        error: { key: "kit.error.outsideTokenSpace" },
+      });
+    }
+    expect(creations).toEqual([]);
+
+    // Every input is checked on the server, whatever the door: nothing reaches the database or the queue.
+    const invalid: Record<string, unknown>[] = [
+      { name: "" },
+      { name: "x".repeat(101) },
+      { name: "Deux\nlignes" },
+      { name: "A", description: "x".repeat(501) },
+      { name: "A", client: { name: "Marie", email: "not-an-address" } },
+      { name: "A", repository: { mode: "link", repoOwner: "..", repoName: "x" } },
+      { name: "A", repository: { mode: "link", repoOwner: "lune", repoName: "a/b" } },
+      {
+        name: "A",
+        repository: { mode: "link", repoOwner: "lune", repoName: "x", specPath: "../up" },
+      },
+      { name: "A", repository: { mode: "clone" } },
+    ];
+    for (const input of invalid) {
+      expect((await call(awa, "projects_create", input)).isError, JSON.stringify(input)).toBe(true);
+    }
+    expect(creations).toEqual([]);
+    expect(await db.select().from(projects)).toHaveLength(1);
+    // A repository already used by another project is not used twice.
+    expect(
+      (
+        await call(awa, "projects_create", {
+          name: "Copie",
+          repository: { mode: "link", repoOwner: "LUNE", repoName: "Site-Salon" },
+        })
+      ).structuredContent,
+    ).toMatchObject({ error: { key: "kit.error.repositoryAlreadyLinked" } });
+  });
+
+  it("lists a project's people for the agency and tells the client named at creation (KO-106)", async () => {
+    await world();
+    const awa = await agent((await tokenOf("awa")).token);
+    const lea = await agent((await tokenOf("lea")).token);
+    const created = (
+      await call(awa, "projects_create", {
+        name: "Portail",
+        client: { name: "Marie Lefèvre", email: "marie@salon-lumiere.fr" },
+      })
+    ).structuredContent as { id: string };
+    const people = await call(lea, "projects_people", { projectId: created.id });
+    expect(people.structuredContent).toEqual({
+      agency: [
+        { id: "awa", name: "Awa", role: "owner" },
+        { id: "lea", name: "Léa", role: "designer" },
+      ],
+      clients: [
+        { name: "Marie Lefèvre", email: "marie@salon-lumiere.fr", state: "noted", at: null },
+      ],
+    });
+    expect(await screen("lea", "projects/people", { projectId: created.id })).toEqual(
+      people.structuredContent,
+    );
   });
 
   it("keeps team.summary inside a token's space and refuses a client, whatever her token (KO-105)", async () => {

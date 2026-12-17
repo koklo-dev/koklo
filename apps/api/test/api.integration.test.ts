@@ -160,8 +160,7 @@ describe("isolation by organization and roles", () => {
 
     const project = await alice.projects.create({
       name: "Démo",
-      repoOwner: "acme",
-      repoName: "demo",
+      repository: { mode: "link", repoOwner: "acme", repoName: "demo" },
     });
     expect(await bob.projects.list()).toEqual([]);
     expect(
@@ -198,12 +197,16 @@ describe("isolation by organization and roles", () => {
 
     const project = await owner.projects.create({
       name: "Démo",
-      repoOwner: "acme",
-      repoName: "demo",
+      repository: { mode: "link", repoOwner: "acme", repoName: "demo" },
     });
-    expect(await codeOf(dev.projects.create({ name: "X", repoOwner: "a", repoName: "b" }))).toBe(
-      "FORBIDDEN",
-    );
+    expect(
+      await codeOf(
+        dev.projects.create({
+          name: "X",
+          repository: { mode: "link", repoOwner: "a", repoName: "b" },
+        }),
+      ),
+    ).toBe("FORBIDDEN");
     expect(
       await codeOf(dev.functional.listEntities({ projectId: project.id, kind: "feature" })),
     ).toBe("OK");
@@ -509,7 +512,12 @@ describe("GitHub App", () => {
     const alice = clientOf(h, { "x-test-user": "alice" });
 
     expect(
-      await codeOf(alice.projects.create({ name: "Démo", repoOwner: "acme", repoName: "spec" })),
+      await codeOf(
+        alice.projects.create({
+          name: "Démo",
+          repository: { mode: "link", repoOwner: "acme", repoName: "spec" },
+        }),
+      ),
     ).toBe("INSTALLATION_REQUIRED");
 
     const { url } = await alice.settings.startGithubInstall();
@@ -546,24 +554,30 @@ describe("GitHub App", () => {
     expect(await codeOf(mallory.settings.listGithubRepos({ installationId: 42 }))).toBe(
       "NOT_FOUND",
     );
-    expect(
-      await codeOf(
-        alice.projects.create({
-          name: "Démo",
-          installationId: 42,
-          repoOwner: "acme",
-          repoName: "autre",
-        }),
-      ),
-    ).toBe("INSTALLATION_REQUIRED");
+    // Nothing is asked of GitHub in the request: whether a linked repository can be reached is the worker's check
+    // (`projects.creationStatus` flags it), so a repository the installation does not hold is no refusal here.
+    const stranger = await alice.projects.create({
+      name: "Démo",
+      repository: { mode: "link", installationId: 42, repoOwner: "acme", repoName: "autre" },
+    });
     const project = await alice.projects.create({
       name: "Démo",
-      installationId: 42,
-      repoOwner: "acme",
-      repoName: "spec",
+      repository: { mode: "link", installationId: 42, repoOwner: "acme", repoName: "spec" },
     });
     expect(project.repoName).toBe("spec");
-    expect(h.synced).toContain(project.id);
+    // The worker creates the repository and syncs the spec afterwards: the request only hands the project over.
+    expect(h.creations).toEqual([stranger.id, project.id]);
+    expect(h.synced).not.toContain(project.id);
+    // Koklo creates the repository in the installation's account, named after the project, without asking GitHub.
+    const made = await alice.projects.create({ name: "Portail de réservation" });
+    expect(made).toMatchObject({
+      repoOwner: "acme",
+      repoName: "portail-de-reservation",
+      branch: "main",
+    });
+    expect(await alice.projects.create({ name: "Portail de réservation" })).toMatchObject({
+      repoName: "portail-de-reservation-2",
+    });
   });
 });
 

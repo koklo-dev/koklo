@@ -102,6 +102,8 @@ export type Harness = {
   /** Emails queued for the worker (KO-108), in order, whether or not they could be sent. */
   queuedMail: MailJobData[];
   synced: string[];
+  /** The projects handed to the worker to create their repository (KO-106), in order. */
+  creations: string[];
   /** GDPR requests handed to the job (KO-027); run them with `prepareRequest`. */
   privacyRequests: string[];
   mailer: Mailer;
@@ -176,6 +178,7 @@ export function harness(
   const mail: Harness["mail"] = [];
   const keyChecks: Harness["keyChecks"] = [];
   const synced: string[] = [];
+  const creations: string[] = [];
   const privacyRequests: string[] = [];
   const mailer: Mailer = {
     enabled: true,
@@ -225,6 +228,11 @@ export function harness(
     aiKeyCheck:
       options.aiKeyCheck ??
       ((input) => checkAiKey(input, { providerFor: (id) => fakeProvider(id, keyChecks) })),
+    creationQueue: {
+      send: async ({ projectId }) => {
+        creations.push(projectId);
+      },
+    },
     privacyQueue: {
       send: async ({ requestId }) => {
         privacyRequests.push(requestId);
@@ -243,7 +251,7 @@ export function harness(
     ...(options.middlewares ? { middlewares: options.middlewares } : {}),
     ...(options.limits ? { limits: options.limits } : {}),
   });
-  return { app, mail, queuedMail, synced, privacyRequests, mailer, keyChecks };
+  return { app, mail, queuedMail, synced, creations, privacyRequests, mailer, keyChecks };
 }
 
 function noop() {}

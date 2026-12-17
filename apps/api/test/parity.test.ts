@@ -78,6 +78,11 @@ const COVERED = [
   "me.get",
   "projects.list",
   "projects.create",
+  // A project's creation, its content language and its people (KO-106).
+  "projects.creationStatus",
+  "projects.retryCreation",
+  "projects.setContentLanguage",
+  "projects.people",
   "sync.status",
   "sync.retry",
   "conflicts.list",
