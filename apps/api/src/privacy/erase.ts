@@ -28,7 +28,7 @@ export const FORMER_MEMBER_AUTHOR = {
   email: "former-member@users.noreply.koklo.invalid",
 } as const;
 
-/** What replaces the person's address inside stored parameters and payloads. */
+/** What replaces the person's address and name inside stored parameters and payloads. */
 const ERASED = "—";
 
 /** The context of a module's privacy handler: one organization, every space, as the platform. */
@@ -44,23 +44,36 @@ export function privacyContextOf(
   };
 }
 
-/** `%address%` for `ilike`, with the address's own `%`, `_` and `\\` taken literally. */
+/** `%text%` for `ilike`, with the text's own `%`, `_` and `\\` taken literally. */
 const containing = (text: string) => `%${text.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
 
-/** Every string of a JSON value, with the address replaced, whatever its case. */
-export function scrubbed(value: unknown, email: string): unknown {
-  const needle = email.toLowerCase();
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** What erasure looks for in other people's rows: her address anywhere, her name as a whole word. */
+export interface ErasedTraces {
+  readonly email: string;
+  readonly name: string;
+}
+
+/**
+ * Every string of a JSON value, with the address and the name replaced, whatever their case. The address goes
+ * wherever it appears; the name only as whole words ("Léa" in "Merci Léa !", never in "Léandre"), so a short name
+ * does not eat other words.
+ */
+export function scrubbed(value: unknown, traces: ErasedTraces): unknown {
+  const name = traces.name.normalize("NFC").trim().replace(/\s+/g, " ");
+  const patterns = [new RegExp(escaped(traces.email), "giu")];
+  if (name !== "") {
+    const words = name.split(" ").map(escaped).join("\\s+");
+    patterns.push(new RegExp(`(?<![\\p{L}\\p{N}\\p{M}])${words}(?![\\p{L}\\p{N}\\p{M}])`, "giu"));
+  }
   const walk = (node: unknown): unknown => {
     if (typeof node === "string") {
-      const lower = node.toLowerCase();
-      if (!lower.includes(needle)) return node;
-      let out = "";
-      let from = 0;
-      for (let at = lower.indexOf(needle); at !== -1; at = lower.indexOf(needle, from)) {
-        out += node.slice(from, at) + ERASED;
-        from = at + needle.length;
-      }
-      return out + node.slice(from);
+      const out = patterns.reduce(
+        (text, pattern) => text.replace(pattern, ERASED),
+        node.normalize("NFC"),
+      );
+      return out === node.normalize("NFC") ? node : out;
     }
     if (Array.isArray(node)) return node.map(walk);
     if (node !== null && typeof node === "object") {
@@ -72,17 +85,19 @@ export function scrubbed(value: unknown, email: string): unknown {
 }
 
 /**
- * Removes the address from JSON columns of other people's rows (a log entry's parameters, an event's payload, an
- * agent's pending input): the rows stay, the address goes.
+ * Removes the address and the name from JSON columns of other people's rows (a log entry's parameters, an event's
+ * payload, an agent's pending input): the rows stay, the address and the name go.
  */
 async function scrubJson(
   tx: Executor,
   table: PgTable & { id: PgColumn },
   columns: readonly PgColumn[],
-  email: string,
+  traces: ErasedTraces,
 ): Promise<void> {
-  const pattern = containing(email);
-  const matches: SQL[] = columns.map((column) => sql`${column}::text ilike ${pattern}`);
+  const needles = [traces.email, traces.name.trim()].filter((needle) => needle !== "");
+  const matches: SQL[] = columns.flatMap((column) =>
+    needles.map((needle) => sql`${column}::text ilike ${containing(needle)}`),
+  );
   const rows = (await tx
     .select()
     .from(table)
@@ -91,7 +106,7 @@ async function scrubJson(
     const changes = Object.fromEntries(
       Object.entries(table)
         .filter(([, column]) => columns.includes(column as PgColumn))
-        .map(([key]) => [key, scrubbed(row[key], email)]),
+        .map(([key]) => [key, scrubbed(row[key], traces)]),
     );
     await tx
       .update(table)
@@ -104,7 +119,8 @@ async function scrubJson(
  * Erases a person (KO-027), irreversibly, in one transaction:
  * 1. each module's `privacy.erasePerson`, in every organization she belongs to;
  * 2. her authorship of spec changes and items, replaced by a former member's;
- * 3. her address in stored parameters, payloads and pending inputs, her invitations and her email codes;
+ * 3. her address and her name in stored parameters, payloads and pending inputs, her invitations and her email
+ *    codes;
  * 4. her `users` row, which takes with it her sessions, accounts, memberships, grants, tokens, notifications and
  *    requests, and leaves her log entries without her (`user_id` set to null: "Former member").
  * Erasing someone already erased does nothing.
@@ -116,11 +132,15 @@ export async function erasePerson(
 ): Promise<boolean> {
   return db.transaction(async (tx) => {
     const [found] = await tx
-      .select({ id: users.id, email: users.email })
+      .select({ id: users.id, email: users.email, name: users.name })
       .from(users)
       .where(eq(users.id, userId));
     if (!found) return false;
-    const person: PrivacyPerson = { userId: found.id, email: found.email.toLowerCase() };
+    const person: PrivacyPerson = {
+      userId: found.id,
+      email: found.email.toLowerCase(),
+      name: found.name,
+    };
     const organizations = await tx
       .select({ id: members.organizationId })
       .from(members)
@@ -148,15 +168,15 @@ export async function erasePerson(
       .update(specEntities)
       .set({ updatedBy: null })
       .where(eq(specEntities.updatedBy, userId));
-    await scrubJson(tx, coreActivity, [coreActivity.messageParams], person.email);
-    await scrubJson(tx, coreEvents, [coreEvents.payload], person.email);
+    await scrubJson(tx, coreActivity, [coreActivity.messageParams], person);
+    await scrubJson(tx, coreEvents, [coreEvents.payload], person);
     await scrubJson(
       tx,
       coreNotifications,
       [coreNotifications.messageParams, coreNotifications.detailParams],
-      person.email,
+      person,
     );
-    await scrubJson(tx, coreAgentConfirmations, [coreAgentConfirmations.input], person.email);
+    await scrubJson(tx, coreAgentConfirmations, [coreAgentConfirmations.input], person);
     await tx.delete(invitations).where(sql`lower(${invitations.email}) = ${person.email}`);
     await tx
       .delete(verifications)

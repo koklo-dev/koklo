@@ -313,6 +313,8 @@ describe("account.erase (KO-027)", () => {
     await screen(h, "lea", "example/wave", { projectId, name: "Léa" });
     // Her address typed into a log parameter by someone else: the entry stays, the address goes.
     await screen(h, "marie", "example/wave", { projectId, name: `Bonjour ${LEA_EMAIL}` });
+    // Her name quoted by someone else: it goes as a whole word, never inside another one.
+    await screen(h, "marie", "example/wave", { projectId, name: "Merci LÉA, salut Léandre" });
     expect(await tablesHolding(LEA_EMAIL)).not.toEqual([]);
 
     const asked = await screen<{ status: string }>(h, "lea", "account/erase", {
@@ -327,8 +329,12 @@ describe("account.erase (KO-027)", () => {
       projectId,
     });
     const waves = items.filter((entry) => entry.operationId === "example.wave");
-    expect(waves.map((entry) => entry.author)).toEqual(["Marie", "Ancien membre"]);
-    expect(waves[0]?.text).toBe("Bonjour — a fait coucou");
+    expect(waves.map((entry) => entry.author)).toEqual(["Marie", "Marie", "Ancien membre"]);
+    expect(waves.map((entry) => entry.text)).toEqual([
+      "Merci —, salut Léandre a fait coucou",
+      "Bonjour — a fait coucou",
+      "— a fait coucou",
+    ]);
     // The erasure's own entry stays too, without her.
     const [erasure] = await db
       .select()
@@ -350,7 +356,9 @@ describe("account.erase (KO-027)", () => {
       after: { title: "Panier" },
     });
     expect(await db.select().from(users).where(eq(users.id, "lea"))).toEqual([]);
-    expect(await db.select({ id: coreActivity.id }).from(coreActivity)).toHaveLength(3);
+    expect(await db.select({ id: coreActivity.id }).from(coreActivity)).toHaveLength(4);
+    const params = await db.select({ params: coreActivity.messageParams }).from(coreActivity);
+    expect(JSON.stringify(params)).not.toMatch(/Léa\b|LÉA/);
   });
 
   it("lets the Owner erase a member who belongs nowhere else, never a member of other organizations", async () => {

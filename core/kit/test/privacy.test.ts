@@ -91,7 +91,7 @@ function recordingContext(rows: Record<string, unknown>[]): {
 }
 
 describe("tablePrivacy (KO-027)", () => {
-  const lea = { userId: "lea", email: "lea@example.com" };
+  const lea = { userId: "lea", email: "lea@example.com", name: "Léa" };
 
   it("erases authorship by setting person columns to null, with the right value for each", async () => {
     const { ctx, calls } = recordingContext([]);

@@ -12,7 +12,7 @@ describe("module-template operations", () => {
 
   it("says what it holds about a person: nothing yet (KO-027)", async () => {
     const ctx = { organizationId: "org", db: context("fr-FR").db, log: context("fr-FR").log };
-    const person = { userId: "lea", email: "lea@example.com" };
+    const person = { userId: "lea", email: "lea@example.com", name: "Léa" };
     expect(await moduleTemplate.privacy.exportPerson({ person, ctx })).toEqual({});
     await expect(moduleTemplate.privacy.erasePerson({ person, ctx })).resolves.toBeUndefined();
     expect(await moduleTemplate.privacy.exportOrganization({ ctx })).toEqual({});
