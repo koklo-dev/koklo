@@ -114,6 +114,40 @@ until the design catches up.
 
 ---
 
+### KO-1204 · Settle the branch a new repository follows
+
+**Module** `apps/web`, `apps/api`, `apps/worker` · **Size** S · **Status** To do · **Depends on** KO-106
+
+**Screens**: `FinProjetCreation`, `FinProjetPret`.
+
+**Why**: the boards show the new repository on the branch `develop`; KO-106 creates it on `main`, the branch GitHub
+gives a new repository and the one the API, the worker and the creation window agree on. Nothing in the tickets
+decides between the two.
+
+**To build**
+- Decide the branch a repository created by Koklo follows (`main`, or `develop` with a `main` for releases), then
+  change it in the API's target, the worker and the window at once, or change the boards.
+
+**Acceptance criteria**
+- Given the decision, then the creation steps show the same branch as the repository, and the branch drift of
+  `FinProjetCreation` and `FinProjetPret` is removed from `docs/screens/index.json`.
+
+---
+
+### KO-1205 · Make Project info usable on a phone
+
+**Module** `core/shell`, `apps/web` · **Size** S · **Status** To do · **Depends on** KO-106
+
+**Why**: on a phone the Project info window does not fit: its left bar and its pages need a layout of their own. It is
+a shell problem (how an app's window with a sidebar behaves on a narrow screen), not something the new project
+ticket can settle page by page.
+
+**Acceptance criteria**
+- Given a phone, when Project info is opened, then its pages are reachable and readable, with the keyboard and a screen
+  reader, in light and dark.
+
+---
+
 The projects' Architecture deliverable has no board in the final mockups: it stays dismissable and will join the
 shared deliverable engine once its board exists.
 
