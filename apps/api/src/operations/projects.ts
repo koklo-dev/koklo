@@ -245,9 +245,21 @@ function projectsGet(deps: ProjectOperationsDeps) {
  * repository keeps its name and the files of the spec are not touched: the project's name in Koklo is the database's.
  */
 function projectsUpdate(deps: ProjectOperationsDeps) {
+  // The log line is written from the input and the output alone; a rename keeps the name the project had (the same
+  // input object goes to `run` and to `log`).
+  const before = new WeakMap<object, string>();
   return defineOperation({
     ...coreOperationSpecs.projectsUpdate,
     async run({ input, ctx }) {
+      if (input.name !== undefined) {
+        const [current] = await deps.api.db
+          .select({ name: projects.name })
+          .from(projects)
+          .where(
+            and(eq(projects.id, input.projectId), eq(projects.organizationId, ctx.organizationId)),
+          );
+        if (current) before.set(input, current.name);
+      }
       const [row] = await deps.api.db
         .update(projects)
         .set({
@@ -261,7 +273,12 @@ function projectsUpdate(deps: ProjectOperationsDeps) {
       if (!row) throw new NotFound({ message: `Project ${input.projectId} not found` });
       return viewOf(deps, ctx, row);
     },
-    log: ({ output }) => kitMessage("kit.log.projectUpdated", { name: output.name }),
+    log: ({ input, output }) => {
+      const old = before.get(input);
+      return old !== undefined && old !== output.name
+        ? kitMessage("kit.log.projectRenamed", { old, name: output.name })
+        : kitMessage("kit.log.projectUpdated", { name: output.name });
+    },
   });
 }
 

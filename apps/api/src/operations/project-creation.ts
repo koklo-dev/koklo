@@ -1,6 +1,7 @@
 import { coreOperationSpecs, type RepositoryChoice, type Role } from "@koklo/contract";
 import {
   coreRoleGrants,
+  coreShares,
   githubInstallations,
   members,
   organizations,
@@ -355,12 +356,14 @@ function projectsPeople(api: ApiDeps) {
           and(eq(projects.id, input.projectId), eq(projects.organizationId, ctx.organizationId)),
         );
       if (!project) throw new NotFound({ message: `Project ${input.projectId} not found` });
-      const [grants, rows, creation] = await Promise.all([
+      const [grants, rows, creation, shares] = await Promise.all([
         api.db
           .select({
             userId: coreRoleGrants.userId,
             scope: coreRoleGrants.scope,
             scopeId: coreRoleGrants.scopeId,
+            role: coreRoleGrants.role,
+            createdAt: coreRoleGrants.createdAt,
           })
           .from(coreRoleGrants)
           .where(eq(coreRoleGrants.organizationId, ctx.organizationId)),
@@ -374,6 +377,16 @@ function projectsPeople(api: ApiDeps) {
           .select()
           .from(projectCreations)
           .where(eq(projectCreations.projectId, input.projectId)),
+        api.db
+          .select({ toSpaceId: coreShares.toSpaceId })
+          .from(coreShares)
+          .where(
+            and(
+              eq(coreShares.organizationId, ctx.organizationId),
+              eq(coreShares.resourceKind, "project"),
+              eq(coreShares.resourceId, input.projectId),
+            ),
+          ),
       ]);
       const here = new Set(
         grants
@@ -391,19 +404,45 @@ function projectsPeople(api: ApiDeps) {
         // The Owner first, then by arrival: the order the rows already have.
         .sort((a, b) => Number(b.role === "owner") - Number(a.role === "owner"));
       const noted = creation[0];
+      // The client side as it stands: the people of the Client spaces the project is shared with have arrived, and the
+      // client named at creation stays "to invite" until she is one of them.
+      const shared = new Set(shares.map((share) => share.toSpaceId));
+      const arrived = new Map(
+        grants
+          .filter(
+            (grant) =>
+              grant.scope === "space" && grant.role === "client" && shared.has(grant.scopeId),
+          )
+          .map((grant) => [grant.userId, grant.createdAt] as const),
+      );
+      const joined = rows
+        .filter((row) => arrived.has(row.id))
+        .map((row) => ({
+          name: row.name.trim() || row.email.split("@")[0] || row.email,
+          email: row.email,
+          state: "joined" as const,
+          at: arrived.get(row.id)?.toISOString() ?? null,
+        }));
+      const named =
+        noted?.clientName && noted.clientEmail
+          ? [
+              {
+                name: noted.clientName,
+                email: noted.clientEmail,
+                state: "noted" as const,
+                at: null,
+              },
+            ]
+          : [];
       return {
         agency,
-        clients:
-          noted?.clientName && noted.clientEmail
-            ? [
-                {
-                  name: noted.clientName,
-                  email: noted.clientEmail,
-                  state: "noted" as const,
-                  at: null,
-                },
-              ]
-            : [],
+        clients: [
+          ...joined,
+          ...named.filter(
+            (client) =>
+              !joined.some((person) => person.email.toLowerCase() === client.email.toLowerCase()),
+          ),
+        ],
       };
     },
   });
