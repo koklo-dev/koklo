@@ -92,6 +92,9 @@ in with a code received by email and reads the idea. This sprint closes version 
 - The company becomes a Client space (created if it does not exist); the project is shared with that space; Marie
   gets her role there (ADR 0006). The screen does not mention spaces.
 - States: no client, invitation sent, client has arrived.
+- A client named in the new project window (KO-106) is kept with the project's creation (`project_creations`): send
+  that invitation, and show it as "Invitation envoyée à Marie" in the creation steps (board `FinProjetCreation`); the
+  joined client's line shows her company's role ("gérante du Salon Lumière", board `FinProjetSombre`).
 
 **Acceptance criteria**
 - Given Marie invited as Client of the Salon project, then she sees no other project of the organization.

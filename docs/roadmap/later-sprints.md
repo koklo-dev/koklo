@@ -91,6 +91,29 @@ until the design catches up.
 
 ---
 
+### KO-1203 · Settle the new project window's repository name and no-client sentence
+
+**Module** `apps/web`, `core/platform` · **Size** S · **Status** To do · **Depends on** KO-106
+
+**Screens**: `FinProjetNouveau`, `FinProjetCreation`, `FinProjetPret`, `FinProjetSansClient`.
+
+**Why**: KO-106 builds the new project window from its boards and keeps two board sentences out on purpose.
+
+**To build**
+- Decide how a repository is named from a project's name. The boards show `atelier-lumiere/portail-reservation` for
+  "Portail de réservation"; the rule built in KO-106 keeps every word (`portail-de-reservation`), the same in the
+  window, the API and the worker. Settle the rule (drop small words or not), then change it in all three at once, or
+  change the boards.
+- The board's no-client sentence names the client ("Marie peut écrire l'idée avec vous dès maintenant"); the page does
+  not know her name, so it says "Un client peut écrire l'idée avec vous dès maintenant". Decide with the wording of
+  KO-1202 and update the board or the catalog.
+
+**Acceptance criteria**
+- Given the chosen rule, then the window, `projects.create` and the worker name the repository the same way, and the
+  drifts of these boards are removed from `docs/screens/index.json`.
+
+---
+
 The projects' Architecture deliverable has no board in the final mockups: it stays dismissable and will join the
 shared deliverable engine once its board exists.
 
