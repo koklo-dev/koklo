@@ -24,7 +24,7 @@ import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import type { ApiDeps } from "../deps.ts";
 import { kitMessage } from "../messages.ts";
 import { defaultSpaceOf } from "../spaces.ts";
-import { personOf, projectView } from "./projects.ts";
+import { type ProjectOperationsDeps, personOf, viewOf } from "./projects.ts";
 
 /** Where the API hands a project's creation to the worker: pg-boss in the API, a list in tests (KO-106). */
 export interface CreationQueue {
@@ -222,7 +222,8 @@ async function insertProject(
  * and a job for the worker, which creates (or reaches) the repository and lays down the initial spec. No call to GitHub
  * here: an outage never loses what the person typed, it flags the failed step (`projects.creationStatus`).
  */
-function projectsCreate(api: ApiDeps, queue: CreationQueue) {
+function projectsCreate(deps: ProjectOperationsDeps, queue: CreationQueue) {
+  const { api } = deps;
   return defineOperation({
     ...coreOperationSpecs.projectsCreate,
     async run({ input, ctx }) {
@@ -269,7 +270,7 @@ function projectsCreate(api: ApiDeps, queue: CreationQueue) {
       }
       // After the commit: the worker must find the project when it takes the job.
       await queue.send({ projectId: row.id });
-      return projectView(row);
+      return viewOf(deps, ctx, row);
     },
     log: ({ output }) => kitMessage("kit.log.projectCreated", { name: output.name }),
   });
@@ -317,7 +318,8 @@ function projectsRetryCreation(api: ApiDeps, queue: CreationQueue) {
 }
 
 /** The language Koklo writes a project's spec in (ADR 0007), changed over MCP or by an agent: never a screen's choice. */
-function projectsSetContentLanguage(api: ApiDeps) {
+function projectsSetContentLanguage(deps: ProjectOperationsDeps) {
+  const { api } = deps;
   return defineOperation({
     ...coreOperationSpecs.projectsSetContentLanguage,
     async run({ input, ctx }) {
@@ -329,7 +331,7 @@ function projectsSetContentLanguage(api: ApiDeps) {
         )
         .returning();
       if (!row) throw new NotFound({ message: `Project ${input.projectId} not found` });
-      return projectView(row);
+      return viewOf(deps, ctx, row);
     },
     log: ({ output }) =>
       kitMessage("kit.log.projectContentLanguageChanged", { language: output.contentLocale }),
@@ -409,14 +411,15 @@ function projectsPeople(api: ApiDeps) {
 
 /** The operations of a project's creation (KO-106) and of what Project info reads about its people. */
 export function projectCreationOperations(
-  api: ApiDeps,
+  deps: ProjectOperationsDeps,
   queue: CreationQueue,
 ): readonly AnyOperation[] {
+  const { api } = deps;
   return [
-    projectsCreate(api, queue),
+    projectsCreate(deps, queue),
     projectsCreationStatus(api),
     projectsRetryCreation(api, queue),
-    projectsSetContentLanguage(api),
+    projectsSetContentLanguage(deps),
     projectsPeople(api),
   ];
 }

@@ -78,6 +78,9 @@ const COVERED = [
   "me.get",
   "projects.list",
   "projects.create",
+  // Opening a project and changing its name and sentence (KO-107).
+  "projects.get",
+  "projects.update",
   // A project's creation, its content language and its people (KO-106).
   "projects.creationStatus",
   "projects.retryCreation",

@@ -5,6 +5,7 @@ import {
   coreActivity,
   coreAgentConfirmations,
   coreAgentTokens,
+  coreEvents,
   coreRoleGrants,
   coreShares,
   coreSpaceModules,
@@ -218,6 +219,8 @@ describe("the MCP door (KO-004)", () => {
       "team_summary",
       "me_get",
       "projects_list",
+      "projects_get",
+      "projects_update",
       "sync_status",
       "sync_retry",
       "conflicts_list",
@@ -592,6 +595,126 @@ describe("the MCP door (KO-004)", () => {
     expect(await screen("lea", "projects/people", { projectId: created.id })).toEqual(
       people.structuredContent,
     );
+  });
+
+  it("opens a project for every role that sees it and changes its name and sentence for its managers only (KO-107)", async () => {
+    const { site, product, salon } = await world();
+    const awa = await agent((await tokenOf("awa")).token);
+    const lea = await agent((await tokenOf("lea")).token);
+    const marie = await agent((await tokenOf("marie")).token);
+    const inProduct = await agent((await tokenOf("awa", { spaceId: product.id })).token);
+    const inSalon = await agent((await tokenOf("awa", { spaceId: salon.id })).token);
+
+    // The agency sees the version and the stage; the client side sees neither, on any door.
+    const opened = await call(awa, "projects_get", { projectId: site.id });
+    expect(opened.structuredContent).toMatchObject({
+      id: site.id,
+      name: "site-salon",
+      version: "0.1.0",
+      stage: "idea",
+      color: expect.stringMatching(/^#[0-9a-f]{6}$/),
+    });
+    expect((await call(lea, "projects_get", { projectId: site.id })).structuredContent).toEqual(
+      opened.structuredContent,
+    );
+    expect(await screen("awa", "projects/get", { projectId: site.id })).toEqual(
+      opened.structuredContent,
+    );
+    const seenByMarie = (await call(marie, "projects_get", { projectId: site.id }))
+      .structuredContent;
+    expect(seenByMarie).toMatchObject({ id: site.id, version: null, stage: null });
+    expect(await screen("marie", "projects/get", { projectId: site.id })).toEqual(seenByMarie);
+    expect(
+      await screen<{ version: string | null; stage: string | null }[]>(
+        "marie",
+        "projects/list",
+        {},
+      ),
+    ).toEqual([expect.objectContaining({ version: null, stage: null })]);
+    expect(await screen("awa", "projects/list", {})).toEqual([opened.structuredContent]);
+
+    // A token of the Product space reads it; one limited to another space does not reach it, and neither renames it.
+    expect((await call(inProduct, "projects_get", { projectId: site.id })).isError).toBeFalsy();
+    for (const tool of ["projects_get", "projects_update"]) {
+      expect(
+        (await call(inSalon, tool, { projectId: site.id, name: "X" })).structuredContent,
+      ).toMatchObject({ error: { key: "kit.error.outsideTokenSpace" } });
+    }
+    // Another organization's project, or one that does not exist, is not found.
+    expect(
+      (await call(awa, "projects_get", { projectId: crypto.randomUUID() })).structuredContent,
+    ).toMatchObject({ error: { key: expect.any(String) } });
+    expect((await call(awa, "projects_get", { projectId: "nope" })).isError).toBe(true);
+
+    // The idea published moves the stage, for the agency only.
+    await db.insert(coreEvents).values({
+      organizationId: "lune",
+      projectId: site.id,
+      actorKind: "person",
+      userId: "awa",
+      name: "idea.published",
+      payload: {},
+    });
+    expect(
+      (await call(lea, "projects_get", { projectId: site.id })).structuredContent,
+    ).toMatchObject({
+      stage: "framing",
+    });
+    expect(
+      (await call(marie, "projects_get", { projectId: site.id })).structuredContent,
+    ).toMatchObject({ stage: null });
+
+    // Owner and Admin rename and write the sentence; the same call on the screen and over MCP.
+    const renamed = await call(awa, "projects_update", {
+      projectId: site.id,
+      name: "  Salon \n Lumière ",
+      description: "Un site pour réserver",
+    });
+    expect(renamed.structuredContent).toMatchObject({
+      name: "Salon Lumière",
+      description: "Un site pour réserver",
+      repoName: "site-salon",
+    });
+    const cleared = await screen<{ name: string; description: string | null }>(
+      "awa",
+      "projects/update",
+      { projectId: site.id, description: "" },
+    );
+    expect(cleared).toMatchObject({ name: "Salon Lumière", description: null });
+    const [row] = await db.select().from(projects).where(eq(projects.id, site.id));
+    expect([row?.name, row?.description, row?.repoName]).toEqual([
+      "Salon Lumière",
+      null,
+      "site-salon",
+    ]);
+    expect(
+      await db.select().from(coreActivity).where(eq(coreActivity.operationId, "projects.update")),
+    ).toHaveLength(2);
+
+    // A designer, a client and a space-limited token neither rename nor rewrite; nothing changes.
+    for (const refused of [lea, marie]) {
+      expect(
+        (await call(refused, "projects_update", { projectId: site.id, name: "Autre" }))
+          .structuredContent,
+      ).toMatchObject({
+        error: { key: "kit.error.permissionHeldBy", params: { permission: "project.manage" } },
+      });
+    }
+    // Every input is checked on the server.
+    const invalid: Record<string, unknown>[] = [
+      { projectId: site.id },
+      { projectId: site.id, name: "" },
+      { projectId: site.id, name: "x".repeat(101) },
+      { projectId: site.id, name: "Deux\u0007lignes" },
+      { projectId: site.id, description: "x".repeat(501) },
+      { projectId: site.id, description: "Une\u0007ligne" },
+      { projectId: "nope", name: "A" },
+    ];
+    for (const input of invalid) {
+      expect((await call(awa, "projects_update", input)).isError, JSON.stringify(input)).toBe(true);
+    }
+    const [after] = await db.select().from(projects).where(eq(projects.id, site.id));
+    expect(after?.name).toBe("Salon Lumière");
   });
 
   it("keeps team.summary inside a token's space and refuses a client, whatever her token (KO-105)", async () => {
