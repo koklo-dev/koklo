@@ -92,7 +92,7 @@ offer.
 
 ### KO-103 · Create the organization during onboarding
 
-**Module** `team` · **Size** M · **Status** To do · **Depends on** KO-110, KO-006
+**Module** `team` · **Size** M · **Status** In review · **Depends on** KO-110, KO-006
 
 **Screens**: `FinMiseEnRouteOrganisation`, `FinMiseEnRouteAdresse`, `FinMiseEnRouteSombre`.
 

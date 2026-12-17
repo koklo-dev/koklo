@@ -80,6 +80,14 @@ const devRoutes =
         }),
         createRoute({
           getParentRoute: () => rootRoute,
+          path: "/dev/organization",
+          component: lazyRouteComponent(
+            () => import("./dev/organization-page.tsx"),
+            "OrganizationPage",
+          ),
+        }),
+        createRoute({
+          getParentRoute: () => rootRoute,
           path: "/dev/welcome",
           component: lazyRouteComponent(() => import("./dev/welcome-page.tsx"), "WelcomePage"),
         }),

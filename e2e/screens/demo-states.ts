@@ -73,6 +73,17 @@ const languageStep = (state: string): DemoState => ({
   ready: (page) => page.locator("section.signin-card").waitFor(),
 });
 
+/** The organization step (KO-103) opens on `/dev/organization`, outside the desktop too. */
+const organizationStep = (state: string): DemoState => ({
+  path: `/dev/organization?state=${state}`,
+  ready: (page) => page.locator("section.signin-card").waitFor(),
+  steps: async (page) => {
+    // The address is checked a moment after it is typed: the board that flags it waits for the sentence.
+    if (state === "taken") await page.getByText("Cette adresse est déjà prise.").waitFor();
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  },
+});
+
 export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
   /** FinConnexion and its states: the address typed, the link sent, the email, expired, GitHub's three states. */
   signin: signIn("idle"),
@@ -91,6 +102,9 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
   "language-step-search": languageStep("search"),
   "language-step-member": languageStep("member"),
   "language-step-client": languageStep("client"),
+  /** FinMiseEnRouteOrganisation, FinMiseEnRouteAdresse. */
+  "organization-step": organizationStep("free"),
+  "organization-taken": organizationStep("taken"),
   /** The project desktop, page 1, team member, light. */
   desktop: { path: "/dev/shell" },
   "desktop-dark": { path: "/dev/shell?theme=dark" },

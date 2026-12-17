@@ -107,8 +107,7 @@ test("Awa finds French, Paris and France selected, and Continuer saves them", as
       { locale: "fr-FR", timeZone: "Europe/Paris", timeZoneAutomatic: true, formatRegion: "FR" },
     ]);
   // Her choices are saved, so the onboarding goes on with the organization, and the focus follows.
-  await expect(page.getByRole("button", { name: "Créer l'organisation" })).toBeVisible();
-  expect(await focusedTag(page)).toMatchObject({ tag: "input" });
+  await expect(page.getByRole("heading", { name: "Votre organisation" })).toBeFocused();
 });
 
 test("searching lom and picking Lomé turns the switch off and stores Africa/Lome", async ({

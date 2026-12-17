@@ -1,0 +1,16 @@
+/* An organization's mark: its own colour, else the theme's ink (a lighter one in dark, as on the boards). */
+.org-mark {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: light-dark(#16141f, #3a3647);
+  color: #fff;
+  font-weight: 700;
+}
+.org-mark img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}

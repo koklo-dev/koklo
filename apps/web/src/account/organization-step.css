@@ -1,0 +1,158 @@
+/*
+ * The organization step (KO-103): FinMiseEnRouteOrganisation and FinMiseEnRouteAdresse. It shares the card, the bars, the
+ * select and the primary button with the language step (language-step.css); sizes come from the board's source
+ * (login.html), colours are the Kit's tokens.
+ */
+
+.orgstep-form {
+  gap: 18px;
+}
+.orgstep-logo {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.orgstep-mark.org-mark {
+  inline-size: 56px;
+  block-size: 56px;
+  border-radius: 15px;
+  font-size: 22px;
+}
+.orgstep-logo-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.35;
+}
+.orgstep-logo-buttons {
+  display: flex;
+  gap: 8px;
+}
+.orgstep-pill {
+  align-self: flex-start;
+  block-size: 32px;
+  padding-inline: 12px;
+  border: 1px solid var(--ko-border);
+  border-radius: 16px;
+  background: var(--ko-raised);
+  color: var(--ko-text);
+  font-size: 14px;
+  font-weight: 500;
+  transition: background-color var(--ko-duration-fast) var(--ko-ease);
+}
+.orgstep-pill:hover {
+  background: var(--ko-hover);
+}
+.orgstep-logo-hint {
+  font-size: 13px;
+  color: var(--ko-muted);
+}
+
+.orgstep-input,
+.orgstep-address {
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 44px;
+  padding-inline: 14px;
+  border: 1px solid var(--ko-border-strong);
+  border-radius: 12px;
+  background: var(--ko-raised);
+  color: var(--ko-text);
+  font-size: 15px;
+}
+.orgstep-input {
+  outline: none;
+}
+.orgstep-input:focus-visible,
+.orgstep-address:focus-within {
+  outline: 2px solid var(--ko-ring);
+  outline-offset: 2px;
+}
+.orgstep-input[aria-invalid="true"] {
+  border: 1.5px solid var(--ko-red-text);
+}
+.orgstep-address {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.orgstep-address--taken {
+  border: 1.5px solid var(--ko-red-text);
+}
+.orgstep-host {
+  color: var(--ko-muted);
+}
+.orgstep-address input {
+  flex: 1;
+  min-inline-size: 0;
+  border: 0;
+  background: transparent;
+  font-size: 15px;
+  /* The ring is drawn around the whole box (focus-within). */
+  outline: none;
+}
+
+/* A problem with a field, in words: an icon and a sentence, never the colour alone. */
+.orgstep-problem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ko-red-text);
+}
+.orgstep-suggestion {
+  block-size: 26px;
+  padding-inline: 10px;
+  border: 1px solid var(--ko-border);
+  border-radius: 13px;
+  background: var(--ko-raised);
+  color: var(--ko-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+.orgstep-suggestion:hover {
+  background: var(--ko-hover);
+}
+
+.orgstep-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-block-start: 8px;
+}
+.orgstep-actions .langstep-primary {
+  margin-inline-start: auto;
+}
+.orgstep-back {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  block-size: 44px;
+  padding-inline: 14px;
+  border: 0;
+  border-radius: 22px;
+  background: transparent;
+  color: var(--ko-muted);
+  font-size: 15px;
+  font-weight: 500;
+  transition: background-color var(--ko-duration-fast) var(--ko-ease);
+}
+.orgstep-back:hover {
+  background: var(--ko-hover);
+}
+
+@media (max-width: 520px) {
+  .orgstep-actions {
+    flex-direction: row-reverse;
+  }
+  .orgstep-actions .langstep-primary {
+    inline-size: auto;
+    flex: 1;
+    margin-inline-start: 0;
+  }
+}
+
+/* The address' help sits in a live region: its text is 13 px like the other helps, so the lines keep the board's rhythm. */
+.orgstep-live {
+  font-size: 13px;
+}

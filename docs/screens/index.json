@@ -1720,10 +1720,7 @@
           "y": 404,
           "width": 40,
           "height": 40,
-          "status": "drift",
-          "tolerance": 0.002,
-          "ticket": "KO-103",
-          "reason": "The board paints the first logo in the ink colour of its own mark; the pick derives the colour from the organization id until the organization's own logo and colour are created (KO-103)."
+          "status": "compared"
         },
         {
           "name": "role label, second row",
@@ -2038,6 +2035,186 @@
           "status": "compared"
         }
       ]
+    },
+    "FinMiseEnRouteOrganisation": {
+      "title": "Mise en route, organisation",
+      "module": "apps/web",
+      "tickets": [
+        "KO-103"
+      ],
+      "source": "static",
+      "variants": [
+        "light",
+        "dark"
+      ],
+      "demoState": "organization-step",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.002,
+      "regions": [
+        {
+          "name": "theme switch and avatar",
+          "x": 1336,
+          "y": 16,
+          "width": 84,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "header",
+          "x": 470,
+          "y": 140,
+          "width": 500,
+          "height": 155,
+          "status": "compared"
+        },
+        {
+          "name": "logo row",
+          "x": 470,
+          "y": 305,
+          "width": 500,
+          "height": 75,
+          "status": "compared"
+        },
+        {
+          "name": "name field",
+          "x": 470,
+          "y": 385,
+          "width": 500,
+          "height": 80,
+          "status": "compared"
+        },
+        {
+          "name": "address field",
+          "x": 470,
+          "y": 475,
+          "width": 500,
+          "height": 125,
+          "status": "compared"
+        },
+        {
+          "name": "language field",
+          "x": 470,
+          "y": 610,
+          "width": 500,
+          "height": 115,
+          "status": "compared"
+        },
+        {
+          "name": "actions",
+          "x": 470,
+          "y": 740,
+          "width": 500,
+          "height": 70,
+          "status": "compared"
+        },
+        {
+          "name": "footer",
+          "x": 480,
+          "y": 850,
+          "width": 480,
+          "height": 40,
+          "status": "compared"
+        }
+      ]
+    },
+    "FinMiseEnRouteAdresse": {
+      "title": "Mise en route, adresse prise",
+      "module": "apps/web",
+      "tickets": [
+        "KO-103"
+      ],
+      "source": "static",
+      "variants": [
+        "light",
+        "dark"
+      ],
+      "demoState": "organization-taken",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.002,
+      "regions": [
+        {
+          "name": "theme switch and avatar",
+          "x": 1336,
+          "y": 16,
+          "width": 84,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "header",
+          "x": 470,
+          "y": 140,
+          "width": 500,
+          "height": 155,
+          "status": "compared"
+        },
+        {
+          "name": "logo row",
+          "x": 470,
+          "y": 305,
+          "width": 500,
+          "height": 75,
+          "status": "compared"
+        },
+        {
+          "name": "name field",
+          "x": 470,
+          "y": 385,
+          "width": 500,
+          "height": 80,
+          "status": "compared"
+        },
+        {
+          "name": "address field",
+          "x": 470,
+          "y": 475,
+          "width": 500,
+          "height": 125,
+          "status": "compared"
+        },
+        {
+          "name": "language field",
+          "x": 470,
+          "y": 610,
+          "width": 500,
+          "height": 115,
+          "status": "compared"
+        },
+        {
+          "name": "actions",
+          "x": 470,
+          "y": 740,
+          "width": 500,
+          "height": 70,
+          "status": "compared"
+        },
+        {
+          "name": "footer",
+          "x": 480,
+          "y": 850,
+          "width": 480,
+          "height": 40,
+          "status": "compared"
+        }
+      ]
+    },
+    "FinMiseEnRouteSombre": {
+      "title": "Mise en route, sombre",
+      "module": "apps/web",
+      "tickets": [
+        "KO-103",
+        "KO-104"
+      ],
+      "source": "static",
+      "variants": [
+        "dark"
+      ],
+      "status": "pending",
+      "reason": "The board is the AI key step in dark; that step is built by KO-104. The organization step's dark captures are the dark variants of FinMiseEnRouteOrganisation and FinMiseEnRouteAdresse.",
+      "ticket": "KO-104",
+      "tolerance": 0.002
     }
   }
 }
