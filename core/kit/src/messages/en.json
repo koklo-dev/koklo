@@ -8,6 +8,7 @@
   "kit.error.noOrganization": "Create or join an organization to continue.",
   "kit.error.noPerson": "This action is done for a person; the platform cannot do it for itself.",
   "kit.error.alreadyInOrganization": "You already belong to an organization.",
+  "kit.error.teamOnly": "This is only for the team.",
   "kit.error.slugTaken": "This address is already taken.",
   "kit.error.confirmationRequired": "This action must be confirmed by a person in Koklo.",
   "kit.error.unexpected": "Something went wrong. Try again.",
