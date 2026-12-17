@@ -69,6 +69,7 @@ const COVERED = [
   "search.query",
   "account.setPreferences",
   "organization.setDefaults",
+  "team.setActiveOrganization",
   // Ported from the hand-written routes (KO-019).
   "me.get",
   "projects.list",

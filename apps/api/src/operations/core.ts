@@ -1,5 +1,5 @@
 import { coreOperationSpecs, type SearchGroup } from "@koklo/contract";
-import { type Database, organizations, users } from "@koklo/db";
+import { type Database, organizations, sessions, users } from "@koklo/db";
 import {
   type AnyModule,
   type AnyOperation,
@@ -10,7 +10,7 @@ import {
   type SearchOutput,
   searchOperationOf,
 } from "@koklo/kit";
-import { eq } from "drizzle-orm";
+import { and, eq, gt } from "drizzle-orm";
 import { listActivity } from "../activity.ts";
 import { kitMessage } from "../messages.ts";
 import { listNotifications, markRead, type Recipient } from "../notifications.ts";
@@ -61,6 +61,22 @@ const setPreferences = defineOperation({
   },
   log: ({ output }) =>
     kitMessage("kit.log.preferencesSet", { locale: output.locale, timeZone: output.timeZone }),
+});
+
+/**
+ * The organization the person works in, among those she belongs to (KO-102): remembered on her open sessions, so the
+ * next call, on the screen, picks it up. Membership is checked before `run` (`team.read`, on the organization named).
+ * Not in the activity log: picking an organization after each sign-in is not something its people need to read.
+ */
+const setActiveOrganization = defineOperation({
+  ...coreOperationSpecs.teamSetActiveOrganization,
+  async run({ ctx }) {
+    await executorOf(ctx)
+      .update(sessions)
+      .set({ activeOrganizationId: ctx.organizationId })
+      .where(and(eq(sessions.userId, personIdOf(ctx)), gt(sessions.expiresAt, new Date())));
+    return { activeOrganizationId: ctx.organizationId };
+  },
 });
 
 /** The organization's defaults, for its people who have not chosen yet (Owner and Admin, `organization.manage`). */
@@ -166,5 +182,14 @@ export function coreOperations(deps: CoreOperationsDeps): readonly AnyOperation[
     },
   });
 
-  return [list, markSome, markAll, activityList(db), search, setPreferences, setDefaults];
+  return [
+    list,
+    markSome,
+    markAll,
+    activityList(db),
+    search,
+    setPreferences,
+    setDefaults,
+    setActiveOrganization,
+  ];
 }

@@ -206,6 +206,7 @@ describe("the MCP door (KO-004)", () => {
       "search_query",
       "account_setPreferences",
       "organization_setDefaults",
+      "team_setActiveOrganization",
       "me_get",
       "projects_list",
       "projects_create",

@@ -1,4 +1,4 @@
-import type { Database } from "@koklo/db";
+import { type Database, members } from "@koklo/db";
 import { type EventRuntime, eventCatalogOf, performOperation } from "@koklo/events";
 import {
   type Actor,
@@ -9,9 +9,11 @@ import {
   type Translator,
 } from "@koklo/kit";
 import { kitMailOf, type MailQueue } from "@koklo/mail";
+import { and, eq } from "drizzle-orm";
 import type { Access, AccessResource, ResourceLocation } from "../access.ts";
 import { type CallScope, operationContext } from "./context.ts";
 import {
+  OPERATIONS_ACROSS_ORGANIZATIONS,
   OPERATIONS_WITHOUT_ORGANIZATION,
   type OperationRegistry,
   OWN_PERMISSION,
@@ -197,20 +199,55 @@ interface CheckedCall {
   readonly input: unknown;
 }
 
+/**
+ * The organization a "pick one of mine" call (`team.setActiveOrganization`) is about: the one in its input, if the
+ * actor belongs to it. Any other, existing or not, is `NotFound`, so nobody learns which organizations exist. Being a
+ * member is what `team.read` means: every role holds it.
+ */
+async function pickedOrganization(
+  db: Database,
+  session: OperationSession,
+  input: unknown,
+): Promise<string> {
+  const { organizationId } = input as { readonly organizationId: string };
+  const [membership] = await db
+    .select({ id: members.id })
+    .from(members)
+    .where(and(eq(members.organizationId, organizationId), eq(members.userId, personOf(session))));
+  if (!membership) throw new NotFound({ message: `organization ${organizationId} not found` });
+  return organizationId;
+}
+
+const personOf = ({ actor }: OperationSession) => actor.userId;
+
 /** Session, organization, resource, permission: the checks every door runs before an operation (ADR 0005). */
 async function checkCall(
+  db: Database,
   access: Access,
   translator: Translator,
   { entry, session }: Invocation,
   rawInput: unknown,
 ): Promise<CheckedCall> {
   const { operation } = entry;
-  if (session.organizationId === null && !OPERATIONS_WITHOUT_ORGANIZATION.has(operation.id)) {
+  const across = OPERATIONS_ACROSS_ORGANIZATIONS.has(operation.id);
+  if (
+    session.organizationId === null &&
+    !OPERATIONS_WITHOUT_ORGANIZATION.has(operation.id) &&
+    !across
+  ) {
     throw new Forbidden({ key: "kit.error.noOrganization", message: "No active organization" });
+  }
+  const input = await parseOperationInput(operation, rawInput);
+  if (across) {
+    const organizationId = await pickedOrganization(db, session, input);
+    const { actor, locale, timeZone } = session;
+    return {
+      scope: { actor, organizationId, spaceId: null, projectId: null, locale, timeZone },
+      input,
+    };
   }
   // No organization yet: an empty id, which no row has, so nothing outside the caller's own rows is reached.
   const organizationId = session.organizationId ?? "";
-  const input = await parseOperationInput(operation, rawInput);
   const resource = resourceOf(input, organizationId);
   const at = await locateFor(access, session, organizationId, resource);
   const own = operation.permission === OWN_PERMISSION;
@@ -289,7 +326,7 @@ export function createOperationInvoker(options: OperationInvokerOptions): Operat
       if (!entry) throw new NotFound({ message: `Unknown operation ${operationId}` });
       const invocation: Invocation = { door, entry, session };
       return chain(middlewares, invocation, async () => {
-        const checked = await checkCall(access, translator, invocation, input);
+        const checked = await checkCall(options.db, access, translator, invocation, input);
         const { scope } = checked;
         const claim = await confirmationOf(confirmations, invocation, checked);
         let spaces: Promise<ReadonlySet<string>> | undefined;

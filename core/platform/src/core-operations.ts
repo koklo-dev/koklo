@@ -99,6 +99,12 @@ export const ORGANIZATION_EXPORT_PERMISSION = "organization.export";
 /** Erase a member's account (KO-027): its Owner only. A person may always erase her own account. */
 export const ORGANIZATION_ERASE_PERMISSION = "organization.erase";
 
+/**
+ * Seeing an organization one belongs to: held by every member, whatever the role, and checked on the organization the
+ * call is about, not on the active one (a person picks among the organizations she is in, KO-102).
+ */
+export const TEAM_READ_PERMISSION = "team.read";
+
 /** A GDPR request just made (KO-027): a job prepares it; an export's link arrives by email. */
 export const PrivacyRequest = z.object({
   requestId: z.uuid(),
@@ -131,7 +137,8 @@ export interface CoreOperationSpec<Input extends z.ZodType, Output extends z.Zod
     | typeof PROJECT_READ_PERMISSION
     | typeof PROJECT_WRITE_PERMISSION
     | typeof PROJECT_MANAGE_PERMISSION
-    | typeof ORGANIZATION_EXPORT_PERMISSION;
+    | typeof ORGANIZATION_EXPORT_PERMISSION
+    | typeof TEAM_READ_PERMISSION;
   readonly effect: "read" | "write" | "irreversible";
   readonly input: Input;
   readonly output: Output;
@@ -268,6 +275,15 @@ export const coreOperationSpecs = {
     input: z.object({}).default({}),
     output: Me,
   }),
+  teamSetActiveOrganization: spec({
+    id: "team.setActiveOrganization",
+    summary:
+      "Picks the organization the signed-in person works in, among those she belongs to; it stays the active one until she picks another (the screen asks after each sign-in when she is in several).",
+    permission: TEAM_READ_PERMISSION,
+    effect: "write",
+    input: z.object({ organizationId: z.string().min(1) }),
+    output: z.object({ activeOrganizationId: z.string() }),
+  }),
   projectsList: spec({
     id: "projects.list",
     summary:
@@ -360,6 +376,9 @@ export const coreOperationsContract = {
   },
   me: {
     get: contractOf(coreOperationSpecs.meGet),
+  },
+  team: {
+    setActiveOrganization: contractOf(coreOperationSpecs.teamSetActiveOrganization),
   },
   projects: {
     list: contractOf(coreOperationSpecs.projectsList),

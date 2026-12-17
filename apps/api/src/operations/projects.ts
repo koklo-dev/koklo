@@ -77,7 +77,7 @@ export async function installationOf(api: ApiDeps, organizationId: string, insta
 }
 
 /** Who is signed in (the screen asks it first, before any organization exists). */
-function meGet({ api }: ProjectOperationsDeps) {
+function meGet({ api, access }: ProjectOperationsDeps) {
   return defineOperation({
     ...coreOperationSpecs.meGet,
     async run({ ctx }) {
@@ -93,9 +93,16 @@ function meGet({ api }: ProjectOperationsDeps) {
         .innerJoin(organizations, eq(organizations.id, members.organizationId))
         .where(eq(members.userId, person.id))
         .orderBy(asc(organizations.name));
+      const counts = await Promise.all(
+        rows.map(async (row) => (await access.visibleProjectIds(ctx.actor, row.id)).size),
+      );
       return {
         user: person,
-        organizations: rows.map((row) => ({ ...row, role: row.role as Role })),
+        organizations: rows.map((row, index) => ({
+          ...row,
+          role: row.role as Role,
+          projectCount: counts[index] ?? 0,
+        })),
         // An empty organization id: someone who has none yet (`me.get` runs without one).
         activeOrganizationId: ctx.organizationId === "" ? null : ctx.organizationId,
       };

@@ -14,6 +14,15 @@ import {
 export const OPERATIONS_WITHOUT_ORGANIZATION: ReadonlySet<string> = new Set(["me.get"]);
 
 /**
+ * The operations about an organization the person picks, not the one active in her session (KO-102): she may be in
+ * several and has not picked yet after a sign-in. Their input names the organization (`organizationId`); the checks
+ * run on that one, and it must be one she belongs to.
+ */
+export const OPERATIONS_ACROSS_ORGANIZATIONS: ReadonlySet<string> = new Set([
+  "team.setActiveOrganization",
+]);
+
+/**
  * The permission of the platform's own operations about the caller's own things (their agent tokens, the confirmations
  * their agent asked for, their bell, search ⌘K): every member of the organization holds it, on their own rows only. It
  * is not in the access policy: the pre-call checks skip `can` for it, and each such operation filters by `ctx.actor`
