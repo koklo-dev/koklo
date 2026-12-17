@@ -246,7 +246,7 @@ describe("acceptance criterion (KO-108): the SMTP server is down", () => {
         to: "awa@example.com",
         subject: "Votre lien de connexion à Koklo",
       });
-      expect(server.sent[0]?.text).toContain("123456");
+      expect(server.sent[0]?.text).toContain("123 456");
     } finally {
       await boss.offWork(MAIL_QUEUE, { id: worker });
     }

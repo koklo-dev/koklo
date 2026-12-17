@@ -50,6 +50,8 @@ export type AppOptions = {
   readonly publicUrl: string;
   /** Sign-in methods offered by the sign-in screen. */
   readonly loginMethods: { github: boolean; magicLink: boolean };
+  /** `invite-only` (`KOKLO_SIGNUP`): the sign-in screen says that only invited people can create an account. */
+  readonly signup?: "open" | "invite-only";
   /**
    * Development only (KO-016): the sign-in link of a demo person (`awa`…), or undefined. Absent: the route
    * `/api/dev/sign-in/<person>` does not exist.
@@ -148,7 +150,13 @@ export function createApp(deps: ApiDeps, options: AppOptions): Hono {
   }
 
   /** What the sign-in screen must offer, readable without a session. */
-  app.get("/api/config", (c) => c.json({ login: options.loginMethods, gitMode: deps.gitMode }));
+  app.get("/api/config", (c) =>
+    c.json({
+      login: options.loginMethods,
+      gitMode: deps.gitMode,
+      signup: options.signup ?? "open",
+    }),
+  );
 
   /**
    * Return from GitHub after the app is installed. The signed state names the person and the organization; it

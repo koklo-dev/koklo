@@ -303,6 +303,9 @@ describe("stricter limits on sign-in, email code and invitation routes (KO-026)"
 
   it("guards sign-in, email code and invitation routes, and nothing else", () => {
     expect(authRouteGroupOf("/api/auth/sign-in/magic-link")).toBe("sign-in");
+    // The code typed on another device is guessed like a link: it shares the sign-in limit (KO-101).
+    expect(authRouteGroupOf("/api/auth/sign-in/email-otp")).toBe("sign-in");
+    expect(authRouteGroupOf("/api/auth/sign-in/social")).toBe("sign-in");
     expect(authRouteGroupOf("/api/auth/magic-link/verify")).toBe("email-code");
     expect(authRouteGroupOf("/api/auth/organization/invite-member")).toBe("invitation");
     expect(authRouteGroupOf("/api/auth/organization/accept-invitation")).toBe("invitation");

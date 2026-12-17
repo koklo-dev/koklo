@@ -27,6 +27,8 @@ export type ApiConfig = {
   readonly keyRing: KeyRingSettings | undefined;
   /** `/api/dev/sign-in/<person>`: sign in as a demo person without email (development only, KO-016). */
   readonly devSignIn: boolean;
+  /** `open`: anyone can create an account by signing in; `invite-only` (`KOKLO_SIGNUP`): only invited addresses (KO-101). */
+  readonly signup: "open" | "invite-only";
   /** `fake` (`KOKLO_LLM=fake`): the simulated AI answers with recorded replies, no key needed (KO-016). */
   readonly llm: LlmMode;
 };
@@ -56,6 +58,13 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     );
   }
 
+  const signup = blank(env.KOKLO_SIGNUP) ?? "open";
+  if (signup !== "open" && signup !== "invite-only") {
+    throw new Error(
+      `Invalid configuration (KOKLO_SIGNUP: "open" or "invite-only", got "${signup}")`,
+    );
+  }
+
   const app = githubAppFromEnv(env);
   const key = blank(env.KOKLO_ENCRYPTION_KEY);
   const keyRing = keyRingFromEnv(
@@ -76,6 +85,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     webhookSecret: blank(env.GITHUB_WEBHOOK_SECRET),
     gitMode: env.GIT_MODE === "local" ? "local" : "github",
     keyRing,
+    signup,
     devSignIn: devSignInEnabled(env),
     llm: llmModeOf(env),
   };

@@ -345,9 +345,8 @@ describe("emails, rendered when sent in the recipient's language and time zone (
       to: "moussa@example.com",
       subject: "Your Koklo sign-in link",
     });
-    expect(h.mail.at(-1)?.text).toMatch(
-      /To sign in to Koklo, open this link \(valid for 10 minutes\)/,
-    );
+    expect(h.mail.at(-1)?.text).toMatch(/Here is your link to get into Koklo/);
+    expect(h.mail.at(-1)?.text).toMatch(/valid for 15 minutes, once only/);
 
     await signIn(h, "moussa@example.com", "Moussa");
     await db
@@ -356,7 +355,7 @@ describe("emails, rendered when sent in the recipient's language and time zone (
       .where(eq(users.email, "moussa@example.com"));
     await ask("en");
     expect(h.mail.at(-1)?.subject).toBe("Votre lien de connexion à Koklo");
-    expect(h.mail.at(-1)?.text).toMatch(/\(valable 10 minutes\)/);
+    expect(h.mail.at(-1)?.text).toMatch(/valables 15 minutes, une seule fois/);
   });
 
   it("writes an invitation in the invitee's language, its expiry in her time zone", async () => {

@@ -27,11 +27,16 @@ describe("the sign-in email", () => {
     expect(mail.subject).toBe("Votre lien de connexion à Koklo");
     expect(mail.html).toContain('lang="fr"');
     expect(mail.html).toContain(`href="${content.url}"`);
-    expect(mail.html).toContain("Me connecter");
-    expect(mail.html).toContain("123456");
-    expect(mail.text).toContain("valable 15 minutes");
+    expect(mail.html).toContain("Se connecter à Koklo");
+    // The code is written in two groups of three, as FinConnexionEmailLien shows it.
+    expect(mail.html).toContain("123 456");
+    expect(mail.text).toContain(
+      "Voici votre lien pour entrer dans Koklo. Pas de mot de passe à retenir.",
+    );
+    expect(mail.text).toContain("Sur un autre appareil, tapez ce code");
+    expect(mail.text).toContain("Le lien et le code sont valables 15 minutes, une seule fois.");
     expect(mail.text).toContain(content.url);
-    expect(mail.text).toContain("123456");
+    expect(mail.text).toContain("123 456");
   });
 
   it("is written in English for an English reader", async () => {
@@ -45,7 +50,8 @@ describe("the sign-in email", () => {
   it("has no code section when the sign-in has no code", async () => {
     const { code: _code, ...linkOnly } = content;
     const mail = await renderMail(linkOnly, options(en));
-    expect(mail.text).not.toContain("on your phone");
+    expect(mail.text).not.toContain("type this code");
+    expect(mail.text).toContain("The link is valid for 15 minutes, once only.");
     expect(mail.text).toContain(content.url);
   });
 });
@@ -115,7 +121,7 @@ describe("a module's notice", () => {
 });
 
 describe("the organization's colours", () => {
-  const signIn = { template: "signIn", url: "https://koklo.test/x", expiresInMinutes: 10 } as const;
+  const signIn = { template: "signIn", url: "https://koklo.test/x", expiresInMinutes: 15 } as const;
 
   it("wears the organization's accent when it has one, Koklo's violet otherwise", async () => {
     const own = await renderMail(
