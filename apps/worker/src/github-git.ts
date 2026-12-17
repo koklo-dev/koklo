@@ -42,6 +42,8 @@ export function githubSpecGit(options: {
   repo: RepoRef;
   branch: string;
   now?: () => Date;
+  /** GitHub refused the installation's access (expired or revoked): the organization is told (KO-105). */
+  onAuthExpired?: () => Promise<void>;
 }): SpecGit {
   const { provider, installation, repo, branch } = options;
   const now = options.now ?? (() => new Date());
@@ -56,6 +58,8 @@ export function githubSpecGit(options: {
     try {
       return await run(await authOf());
     } catch (error) {
+      if (error instanceof GitAuthExpiredError)
+        await options.onAuthExpired?.().catch(() => undefined);
       return classify(error);
     }
   };
