@@ -3,6 +3,7 @@ import { addCalendarDays, calendarDateIn, zonedInstant } from "@koklo/kit/time";
 import type {
   Appearance,
   ShellAccount,
+  ShellAppStatus,
   ShellNotification,
   ShellNotifications,
   ShellSearch,
@@ -114,21 +115,50 @@ const demoArrival = (m: WebMessages): ShellNotification => ({
   unread: true,
 });
 
-const demoSearch: ShellSearch = async (query) => [
-  {
-    module: "tickets",
-    items: [
-      {
-        id: "TK-110",
-        title: `TK-110 · ${query}`,
-        detail: null,
-        icon: "confirmation_number",
-        app: "tickets",
-        path: "/",
-      },
-    ],
-  },
-];
+/** The demo project's results, whatever the words (FinRecherche shows "annul"): a ticket, a feature and a scenario. */
+const demoSearch =
+  (m: WebMessages): ShellSearch =>
+  async () => [
+    {
+      module: "tickets",
+      items: [
+        {
+          id: "TK-110",
+          title: m["web.devShell.search.ticket"](),
+          detail: m["web.devShell.search.ticketWhere"](),
+          icon: "confirmation_number",
+          app: "tickets",
+        },
+      ],
+    },
+    {
+      module: "framing",
+      items: [
+        {
+          id: "F-003",
+          title: m["web.devShell.search.feature"](),
+          detail: m["web.devShell.search.featureWhere"](),
+          icon: "description",
+          color: "#2563eb",
+          app: "framing",
+        },
+        {
+          id: "TS-011",
+          title: m["web.devShell.search.scenario"](),
+          detail: m["web.devShell.search.scenarioWhere"](),
+          icon: "science",
+          color: "#16a34a",
+          app: "framing",
+        },
+      ],
+    },
+  ];
+
+/** Where the demo project's apps stand: it is being built, so Tickets and Versions are its current apps. */
+const demoAppStatus = (m: WebMessages): Record<string, ShellAppStatus> => ({
+  tickets: { line: m["web.devShell.status.tickets"](), current: true },
+  versions: { line: m["web.devShell.status.versions"](), current: true },
+});
 
 /**
  * Search, bell, banner and quick actions of /dev/shell (FinRecherche, FinNotifications, FinToast,
@@ -199,5 +229,7 @@ export function useDemoLayers(m: WebMessages, t: Translate, initialTheme: Appear
         agents: { app: "agents" },
         onSignOut: () => undefined,
       };
-  return { notifications, account, search: demoSearch, theme, setTheme };
+  const search = useMemo(() => demoSearch(m), [m]);
+  const appStatus = useMemo(() => demoAppStatus(m), [m]);
+  return { notifications, account, search, appStatus, theme, setTheme };
 }

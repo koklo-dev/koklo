@@ -1345,6 +1345,8 @@ button.ko-shell-crumb:hover {
 .ko-shell-search__results {
   display: flex;
   flex-direction: column;
+  /* 420 px of results, the padding outside them, as on the board. */
+  box-sizing: content-box;
   max-block-size: 420px;
   overflow: auto;
   padding: var(--ko-space-2);
@@ -1381,6 +1383,12 @@ button.ko-shell-crumb:hover {
   line-height: 1.35;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Title and where it sits read as one block, without a gap (FinRecherche). */
+.ko-shell-search__text {
+  gap: 0;
+  line-height: 1.35;
 }
 
 .ko-shell-search__enter {

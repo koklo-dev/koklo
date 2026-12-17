@@ -651,9 +651,7 @@
           "y": 180,
           "width": 660,
           "height": 472,
-          "status": "drift",
-          "ticket": "follow-up",
-          "reason": "for a query that names no app, the board still suggests Tickets and Versions with their stage line (the stage lines come with KO-107; which apps to suggest is to decide), and puts every module's results in one group, Dans le projet, with where each one sits; the shell lists matching apps only and titles each module's group, and the demo source returns one ticket"
+          "status": "compared"
         }
       ]
     },

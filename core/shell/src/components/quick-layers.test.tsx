@@ -320,9 +320,14 @@ describe("search ⌘K (KO-011)", () => {
     const groups = await within(dialog).findAllByRole("group");
     expect(groups.map((group) => group.firstChild?.textContent)).toEqual([
       "Apps",
-      "Tickets",
+      "In the project",
       "Koklo",
     ]);
+    expect(
+      within(dialog)
+        .getByRole("option", { name: /TK-110 · tick/ })
+        .querySelector(".ko-shell-search__detail")?.textContent,
+    ).toBe("Sprint 2");
     expect(within(dialog).getByRole("option", { name: /Ask Koklo: “tick”/ })).toBeTruthy();
     await user.keyboard("{ArrowDown}");
     const active = within(dialog).getByRole("option", { selected: true });
@@ -333,6 +338,49 @@ describe("search ⌘K (KO-011)", () => {
     expect(onWindowsChange).toHaveBeenLastCalledWith({ w: "tickets", f: "tickets" });
     rerenderShell();
     expect(await screen.findByText("tickets /tickets/TK-110")).toBeTruthy();
+  });
+
+  it("suggests the project's current apps with their stage line when the query names none", async () => {
+    const user = userEvent.setup();
+    const search: ShellSearch = async () => [
+      {
+        module: "tickets",
+        items: [
+          { id: "TK-1", title: "TK-1 · Cancel", detail: "Tickets › Sprint 2", app: "tickets" },
+        ],
+      },
+      {
+        module: "versions",
+        items: [{ id: "F-3", title: "F-3 · Cancel", color: "#2563eb", app: "versions" }],
+      },
+    ];
+    renderShell({
+      search,
+      appStatus: {
+        tickets: { line: "Sprint 2 · 9 of 14 done", current: true },
+        versions: { line: "v0.1.0 being built" },
+      },
+    });
+    await user.click(screen.getByRole("button", { name: "Search (⌘K)" }));
+    const dialog = screen.getByRole("dialog", { name: "Search" });
+    const versions = within(dialog).getByRole("option", { name: /Versions/ });
+    expect(versions.querySelector(".ko-shell-search__detail")?.textContent).toBe(
+      "v0.1.0 being built",
+    );
+    await user.type(within(dialog).getByRole("combobox"), "cancel");
+    const project = await within(dialog).findByRole("group", { name: "In the project" });
+    const lines = (group: HTMLElement) =>
+      within(group)
+        .getAllByRole("option")
+        .map((option) =>
+          [".ko-shell-search__title", ".ko-shell-search__detail"]
+            .map((part) => option.querySelector(part)?.textContent)
+            .filter(Boolean)
+            .join(" / "),
+        );
+    expect(lines(project)).toEqual(["TK-1 · Cancel / Tickets › Sprint 2", "F-3 · Cancel"]);
+    const apps = within(dialog).getByRole("group", { name: "Apps" });
+    expect(lines(apps)).toEqual(["Tickets / Sprint 2 · 9 of 14 done"]);
   });
 
   it("closes on Escape with focus back where it was, and asks Koklo", async () => {

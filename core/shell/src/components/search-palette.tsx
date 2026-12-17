@@ -2,7 +2,7 @@ import { CommandDialog, cx, Icon } from "@koklo/ui";
 import { type KeyboardEvent, useEffect, useId, useMemo, useState } from "react";
 import { useShellInternals } from "../shell-context.tsx";
 import { type SearchOption, searchSections } from "../state/search-results.ts";
-import type { ShellSearch, ShellSearchGroup } from "../types.ts";
+import type { ShellAppStatus, ShellSearch, ShellSearchGroup } from "../types.ts";
 import { KokloTile, ModuleTile } from "./module-tile.tsx";
 
 /** Time to wait after the last key before asking the modules. */
@@ -38,7 +38,8 @@ function OptionTile({ option }: { option: SearchOption }) {
   if (option.kind === "koklo")
     return <KokloTile size={30} letter={m["shell.brand.mark"]()} icon="auto_awesome" />;
   const icon = (option.kind === "item" ? option.icon : null) ?? option.entry.app.icon;
-  return <ModuleTile color={option.entry.module.color} icon={icon} size={30} iconSize={16} />;
+  const color = (option.kind === "item" ? option.color : null) ?? option.entry.module.color;
+  return <ModuleTile color={color} icon={icon} size={30} iconSize={16} />;
 }
 
 export interface SearchPaletteProps {
@@ -47,10 +48,15 @@ export interface SearchPaletteProps {
   search: ShellSearch | undefined;
   /** "Portail de réservation": the placeholder says where the search looks. */
   scope: string | undefined;
+  /** Each app's stage line, and the project's current apps (KO-107). */
+  status: Readonly<Record<string, ShellAppStatus>> | undefined;
   onAskKoklo(query: string): void;
 }
 
-/** Search ⌘K (FinRecherche): apps, then each module's results, then "Ask Koklo". Arrow keys choose, Enter opens. */
+/**
+ * Search ⌘K (FinRecherche): apps with their stage line, then every module's results in one "In the project" group,
+ * each saying where it sits, then "Ask Koklo". Arrow keys choose, Enter opens.
+ */
 export function SearchPalette(props: SearchPaletteProps) {
   const { m, t, catalog, layer, openApp } = useShellInternals();
   const [query, setQuery] = useState("");
@@ -64,8 +70,9 @@ export function SearchPalette(props: SearchPaletteProps) {
         apps: catalog.apps.map((entry) => ({ entry, title: t(entry.app.title) })),
         groups,
         find: catalog.find,
+        ...(props.status ? { status: props.status } : {}),
       }),
-    [query, groups, catalog, t],
+    [query, groups, catalog, t, props.status],
   );
   const options = sections.flatMap((section) => section.options);
   const current = Math.min(active, Math.max(0, options.length - 1));
@@ -96,9 +103,8 @@ export function SearchPalette(props: SearchPaletteProps) {
   };
   const titleOf = (source: string) => {
     if (source === "apps") return m["shell.search.apps"]();
-    if (source === "koklo") return m["shell.dock.koklo"]();
-    const app = catalog.apps.find((entry) => entry.module.id === source);
-    return app ? t(app.app.title) : source;
+    if (source === "project") return m["shell.search.project"]();
+    return m["shell.dock.koklo"]();
   };
   const activeOption = options[current];
 
@@ -173,7 +179,7 @@ export function SearchPalette(props: SearchPaletteProps) {
                         ? m["shell.search.askKoklo"]({ query: option.query })
                         : option.title}
                     </span>
-                    {option.kind === "item" && option.detail ? (
+                    {option.kind !== "koklo" && option.detail ? (
                       <span className="ko-shell-search__detail">{option.detail}</span>
                     ) : null}
                     {option.kind === "koklo" ? (

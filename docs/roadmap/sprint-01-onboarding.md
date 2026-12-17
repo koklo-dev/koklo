@@ -195,6 +195,8 @@ belongs to the person's Product space.
 
 **To build**
 - Project desktop: journey apps, breadcrumb project → organization, version badge.
+- Each app's stage line ("Sprint 2 · 9 sur 14 terminés"), under its tile and given to the shell as `appStatus`:
+  search ⌘K shows it under the app and suggests the apps of the project's stage (`current`) when the query names none.
 - Project info (click on the project name): overview (name, sentence, repository, sync) and people (the agency, the
   client side).
 

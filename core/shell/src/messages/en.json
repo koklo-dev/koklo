@@ -31,6 +31,7 @@
   "shell.search.escape": "Esc",
   "shell.search.results": "Results",
   "shell.search.apps": "Apps",
+  "shell.search.project": "In the project",
   "shell.search.askKoklo": "Ask Koklo: “{query}”",
   "shell.search.askKokloDetail": "Koklo also looks in the conversations and the code",
   "shell.search.hintMove": "↑ ↓ to choose",

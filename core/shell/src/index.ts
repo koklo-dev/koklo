@@ -45,6 +45,7 @@ export type {
   Crumb,
   CrumbOption,
   ShellAccount,
+  ShellAppStatus,
   ShellConflict,
   ShellNotification,
   ShellNotifications,
