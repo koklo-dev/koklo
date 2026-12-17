@@ -142,6 +142,8 @@ describe("the Koklo agent's tools (KO-005)", () => {
       "team_summary",
       "me_get",
       "projects_list",
+      "projects_get",
+      "projects_update",
       "sync_status",
       "sync_retry",
       "conflicts_list",

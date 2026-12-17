@@ -1,5 +1,12 @@
-import { coreOperationSpecs, type Role } from "@koklo/contract";
 import {
+  coreOperationSpecs,
+  FIRST_VERSION,
+  projectColorOf,
+  type Role,
+  TEAM_MEMBERS_PERMISSION,
+} from "@koklo/contract";
+import {
+  coreEvents,
   githubInstallations,
   llmCredentials,
   members,
@@ -50,7 +57,19 @@ async function projectOf(api: ApiDeps, ctx: OperationContext, projectId: string)
   return project;
 }
 
-export const projectView = (row: typeof projects.$inferSelect) => ({
+/** What a project's view needs besides its row: whether the caller is of the agency, and how far the idea is. */
+export interface ProjectFacts {
+  /** The agency's roles hold `team.members`; the client side does not and is told no version, no stage. */
+  readonly agency: boolean;
+  /** The idea was published (`idea.published`): the project is in framing, else still at the idea. */
+  readonly ideaPublished: boolean;
+}
+
+/**
+ * The project as the caller may read it. The version and the stage are the agency's alone: a Client's call never carries
+ * them, whatever door it comes through (ux-rules, "Client side").
+ */
+export const projectView = (row: typeof projects.$inferSelect, facts: ProjectFacts) => ({
   id: row.id,
   name: row.name,
   repoOwner: row.repoOwner,
@@ -58,7 +77,46 @@ export const projectView = (row: typeof projects.$inferSelect) => ({
   branch: row.branch,
   description: row.description,
   contentLocale: row.contentLocale,
+  color: projectColorOf(row.id),
+  version: facts.agency ? FIRST_VERSION : null,
+  stage: facts.agency ? (facts.ideaPublished ? ("framing" as const) : ("idea" as const)) : null,
 });
+
+/** The facts of some of the organization's projects for the caller, in two queries. */
+export async function projectFactsOf(
+  { api, access }: ProjectOperationsDeps,
+  ctx: OperationContext,
+  ids: readonly string[],
+): Promise<ReadonlyMap<string, ProjectFacts>> {
+  if (ids.length === 0) return new Map();
+  const [agency, published] = await Promise.all([
+    access.projectIdsWith(ctx.actor, ctx.organizationId, TEAM_MEMBERS_PERMISSION),
+    api.db
+      .selectDistinct({ projectId: coreEvents.projectId })
+      .from(coreEvents)
+      .where(
+        and(
+          eq(coreEvents.organizationId, ctx.organizationId),
+          eq(coreEvents.name, "idea.published"),
+          inArray(coreEvents.projectId, [...ids]),
+        ),
+      ),
+  ]);
+  const done = new Set(published.map((row) => row.projectId));
+  return new Map(
+    ids.map((id) => [id, { agency: agency.has(id), ideaPublished: done.has(id) }] as const),
+  );
+}
+
+/** One project's view for the caller. */
+export async function viewOf(
+  deps: ProjectOperationsDeps,
+  ctx: OperationContext,
+  row: typeof projects.$inferSelect,
+) {
+  const facts = (await projectFactsOf(deps, ctx, [row.id])).get(row.id);
+  return projectView(row, facts ?? { agency: false, ideaPublished: false });
+}
 
 /** An installation of the GitHub app the organization holds and that is not suspended. */
 export async function installationOf(api: ApiDeps, organizationId: string, installationId: number) {
@@ -159,8 +217,51 @@ function projectsList({ api, access }: ProjectOperationsDeps) {
           .orderBy(asc(projects.createdAt)),
         access.visibleProjectIds(ctx.actor, ctx.organizationId),
       ]);
-      return rows.filter((row) => visible.has(row.id)).map(projectView);
+      const shown = rows.filter((row) => visible.has(row.id));
+      const facts = await projectFactsOf(
+        { api, access },
+        ctx,
+        shown.map((row) => row.id),
+      );
+      return shown.map((row) =>
+        projectView(row, facts.get(row.id) ?? { agency: false, ideaPublished: false }),
+      );
     },
+  });
+}
+
+/** One project the caller may read (`project.read`, checked on it before the call): the screen's Project info reads it. */
+function projectsGet(deps: ProjectOperationsDeps) {
+  return defineOperation({
+    ...coreOperationSpecs.projectsGet,
+    async run({ input, ctx }) {
+      return viewOf(deps, ctx, await projectOf(deps.api, ctx, input.projectId));
+    },
+  });
+}
+
+/**
+ * Renames a project and rewrites its sentence (Owner and Admin, `project.manage`). Only what is given changes; the
+ * repository keeps its name and the files of the spec are not touched: the project's name in Koklo is the database's.
+ */
+function projectsUpdate(deps: ProjectOperationsDeps) {
+  return defineOperation({
+    ...coreOperationSpecs.projectsUpdate,
+    async run({ input, ctx }) {
+      const [row] = await deps.api.db
+        .update(projects)
+        .set({
+          ...(input.name === undefined ? {} : { name: input.name }),
+          ...(input.description === undefined ? {} : { description: input.description }),
+        })
+        .where(
+          and(eq(projects.id, input.projectId), eq(projects.organizationId, ctx.organizationId)),
+        )
+        .returning();
+      if (!row) throw new NotFound({ message: `Project ${input.projectId} not found` });
+      return viewOf(deps, ctx, row);
+    },
+    log: ({ output }) => kitMessage("kit.log.projectUpdated", { name: output.name }),
   });
 }
 
@@ -250,6 +351,8 @@ export function projectOperations(deps: ProjectOperationsDeps): readonly AnyOper
   return [
     meGet(deps),
     projectsList(deps),
+    projectsGet(deps),
+    projectsUpdate(deps),
     syncStatus(deps),
     syncRetry(deps),
     conflictsList(deps),

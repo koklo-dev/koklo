@@ -55,6 +55,12 @@ export interface Access {
   authorize(actor: KitActor, permission: string, resource: AccessResource): Promise<void>;
   /** The projects of the organization the actor may read (`project.read`). */
   visibleProjectIds(actor: KitActor, organizationId: string): Promise<ReadonlySet<string>>;
+  /** The projects of the organization on which the actor holds a permission (`team.members`: the agency's roles). */
+  projectIdsWith(
+    actor: KitActor,
+    organizationId: string,
+    permission: string,
+  ): Promise<ReadonlySet<string>>;
   /** The spaces of the organization the actor may read (`space.read`); shared resources are not counted. */
   accessibleSpaceIds(actor: KitActor, organizationId: string): Promise<ReadonlySet<string>>;
   /**
@@ -248,7 +254,9 @@ export function createAccess(db: Database, policy: AccessPolicy): Access {
       if (await access.can(actor, permission, resource)) return;
       throw new Forbidden({ message: `${permission} refused on ${resource.type} ${resource.id}` });
     },
-    async visibleProjectIds(actor, organizationId) {
+    visibleProjectIds: (actor, organizationId) =>
+      access.projectIdsWith(actor, organizationId, "project.read"),
+    async projectIdsWith(actor, organizationId, permission) {
       const [facts, rows] = await Promise.all([
         factsOf(actor, organizationId),
         db
@@ -262,7 +270,7 @@ export function createAccess(db: Database, policy: AccessPolicy): Access {
         projectId: row.id,
       });
       return new Set(
-        rows.filter((row) => allows(actor, facts, "project.read", at(row))).map((row) => row.id),
+        rows.filter((row) => allows(actor, facts, permission, at(row))).map((row) => row.id),
       );
     },
     async accessibleSpaceIds(actor, organizationId) {

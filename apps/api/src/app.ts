@@ -96,7 +96,7 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
     ...agentOperations,
     ...coreOperations({ db: deps.db, modules: modules.modules }),
     ...projectOperations({ api: deps, access }),
-    ...projectCreationOperations(deps, deps.creationQueue),
+    ...projectCreationOperations({ api: deps, access }, deps.creationQueue),
     ...usageOperations({ capMicroUsd: limits.aiMonthlyBudgetMicroUsd }),
     ...privacyOperations({ access, queue: deps.privacyQueue }),
     ...ported.flatMap((module) => module.operations),
