@@ -1,10 +1,10 @@
 import type { PlatformContract } from "@koklo/contract";
 import { operationErrorOf } from "@koklo/contract/client";
-import { coreActivity, type Database } from "@koklo/db";
+import { coreActivity, type Database, users } from "@koklo/db";
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import type { ContractRouterClient } from "@orpc/contract";
-import { asc } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import type pg from "pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { Actor } from "../src/deps.ts";
@@ -165,6 +165,31 @@ describe("the operations ported from the hand-written routes (KO-019)", () => {
       organizations: [],
       activeOrganizationId: null,
     });
+    expect(await keyOf(clientOf(h, "solo").projects.list())).toBe("kit.error.noOrganization");
+  });
+
+  it("saves her language and time zone before she has an organization (KO-110)", async () => {
+    await seedMember(db, { id: "solo", name: "Solo" }, null);
+    people.solo = {
+      id: "solo",
+      name: "Solo",
+      email: "solo@example.com",
+      image: null,
+      organizationId: null,
+      role: null,
+    };
+    const h = harness(db, { as: () => people.solo });
+    const saved = await clientOf(h, "solo").account.setPreferences({
+      locale: "fr-FR",
+      timeZone: "Africa/Lome",
+      formatRegion: "TG",
+    });
+    expect(saved).toMatchObject({ locale: "fr-FR", timeZone: "Africa/Lome" });
+    const [row] = await db.select().from(users).where(eq(users.id, "solo"));
+    expect(row).toMatchObject({ locale: "fr-FR", timeZone: "Africa/Lome", formatRegion: "TG" });
+    // The activity log belongs to an organization, and she has none yet.
+    expect(await db.select().from(coreActivity)).toEqual([]);
+    // Everything else about an organization stays closed to her.
     expect(await keyOf(clientOf(h, "solo").projects.list())).toBe("kit.error.noOrganization");
   });
 });

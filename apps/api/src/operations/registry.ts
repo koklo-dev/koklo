@@ -9,11 +9,13 @@ import {
 
 /**
  * The operations a person may call before she belongs to any organization: the screen asks who is signed in first
- * (KO-019). They only ever read the caller's own rows.
+ * (KO-019), and she confirms her language and time zone before creating the first one (KO-110). They only ever
+ * touch the caller's own rows; a write of them leaves no activity entry, which belongs to an organization.
  */
 export const OPERATIONS_WITHOUT_ORGANIZATION: ReadonlySet<string> = new Set([
   "me.get",
   "team.checkSlug",
+  "account.setPreferences",
 ]);
 
 /**

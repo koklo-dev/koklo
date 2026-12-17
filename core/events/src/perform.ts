@@ -66,6 +66,8 @@ export async function performOperation<Op extends AnyOperation>(
     const output = await runParsedOperation(operation, input, { ...base, emit }, prepared);
     // A log that answers null says the call changed nothing worth a line (a refused key is not "saved").
     if (operation.log?.({ input, output }) === null) return output;
+    // A call made before the person belongs to any organization (her own settings) has none to record it in.
+    if (!scope.organizationId) return output;
     const message = activityMessageOf(operation, input, output);
     await tx.insert(coreActivity).values({
       ...scopeColumns(scope),
