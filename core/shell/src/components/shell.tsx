@@ -133,7 +133,14 @@ function useShellState(props: ShellProps) {
   const [panel, setPanel] = useState<string | null>(null);
   const [layer, setLayer] = useState<HTMLElement | null>(null);
   const [paths, setPaths] = useState<Readonly<Record<string, string>>>({});
-  const focus = useKeyboardFocus(layer);
+  // An app with no tile (Project info) is opened by the project's name in the top bar; restored from the dock, its
+  // window has no dock button to give focus back to when it closes, so focus returns to that name.
+  const focus = useKeyboardFocus(layer, (key) =>
+    catalog.find(key)?.page === "hidden"
+      ? (layer?.ownerDocument.querySelector<HTMLElement>(".ko-shell-top-bar [data-crumb-strong]") ??
+        undefined)
+      : undefined,
+  );
   const front = windows.front ? catalog.find(windows.front) : undefined;
   const fullScreen = front ? windows.placement(front.key).fullScreen : false;
   /** An app in front empties the desktop behind it, as on the boards (FinBarres). */

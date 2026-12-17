@@ -9,7 +9,7 @@
   "shell.dock.koklo": "Koklo",
   "shell.dock.desktop": "Desktop",
   "shell.topBar.home": "Koklo, back to the desktop",
-  "shell.topBar.switch": "{name}, switch",
+  "shell.topBar.switch": "{name}, switch project",
   "shell.topBar.breadcrumb": "Where you are",
   "shell.leftBar.label": "In {app}",
   "shell.window.controls": "Window",

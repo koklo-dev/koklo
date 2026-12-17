@@ -217,7 +217,7 @@ KO-106, read only. A `Project` now carries `color` (derived from its id), `versi
 Versions app) and `stage` (`framing` once `idea.published` exists, else `idea`); `version` and `stage` are null for the
 client side, server-side.
 
-**Follow-ups declared**: KO-1206 (version switcher in the badge), KO-1207 (fill the project desktop from the modules),
+**Follow-ups declared**: KO-1206 (versions in the badge's menu), KO-1207 (fill the project desktop from the modules),
 KO-1208 (dark project tile colours).
 
 **Also from KO-106's boards**: Project info's left bar shows the subtitle "Le projet en bref" and a count on

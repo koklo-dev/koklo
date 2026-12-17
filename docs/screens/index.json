@@ -313,9 +313,7 @@
           "y": 16,
           "width": 700,
           "height": 44,
-          "status": "drift",
-          "ticket": "KO-1206",
-          "reason": "The board's version badge ends in an arrow that opens the project's versions; the badge built in KO-107 is the version and stage as text, since a project has one version until the Versions app (sprint 6) lists them."
+          "status": "compared"
         },
         {
           "name": "desktop background, left",
@@ -351,7 +349,7 @@
           "height": 140,
           "status": "pending",
           "ticket": "KO-1207",
-          "reason": "The tiles and the line under each one match the board (same 111 px from tile to line, same wording, the waiting apps say their stage); the grid sits higher because the demo's widgets are shorter than the board's."
+          "reason": "The tiles and the line under each one match the board (same 111 px from tile to line, same wording, the waiting apps say their stage, in the demo only: the real modules declare no `availableWhen` until KO-1207); the grid sits higher because the demo's widgets are shorter than the board's."
         },
         {
           "name": "page dots",
@@ -3689,9 +3687,7 @@
           "y": 16,
           "width": 676,
           "height": 44,
-          "status": "drift",
-          "ticket": "KO-1206",
-          "reason": "The board's version badge ends in an arrow that opens the project's versions; the badge built in KO-107 is the version and stage as text, since a project has one version until the Versions app (sprint 6) lists them."
+          "status": "compared"
         },
         {
           "name": "top bar, bell and avatar",
@@ -3798,9 +3794,7 @@
           "y": 16,
           "width": 676,
           "height": 44,
-          "status": "drift",
-          "ticket": "KO-1206",
-          "reason": "The board's version badge ends in an arrow that opens the project's versions; the badge built in KO-107 is the version and stage as text, since a project has one version until the Versions app (sprint 6) lists them."
+          "status": "compared"
         },
         {
           "name": "top bar, bell and avatar",
@@ -3907,9 +3901,7 @@
           "y": 16,
           "width": 676,
           "height": 44,
-          "status": "drift",
-          "ticket": "KO-1206",
-          "reason": "The board's version badge ends in an arrow that opens the project's versions; the badge built in KO-107 is the version and stage as text, since a project has one version until the Versions app (sprint 6) lists them."
+          "status": "compared"
         },
         {
           "name": "top bar, bell and avatar",

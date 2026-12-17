@@ -109,7 +109,7 @@ function useBreadcrumb(
       ...(openInfo ? { onSelect: openInfo, strong: true } : {}),
       ...(badge ? { badge } : {}),
       options:
-        projects.length > 1
+        projects.length > 1 || badge
           ? projects.map((item) => ({
               id: item.id,
               label: item.name,

@@ -154,18 +154,17 @@ ticket can settle page by page.
 
 **Screens**: `FinBureauCadrage`, `FinProjetPersonnes`, `FinProjetSansClient`, `FinProjetSombre`.
 
-**Why**: KO-107 shows the project's version and stage after its name as text ("v0.1.0 · en cadrage"). A project has
-one version until the Versions app exists, so an arrow that opens a list of one would promise a switch that does not
-exist. The boards end the badge with that arrow.
+**Why**: KO-107 draws the badge as the boards do: the project's name, then the badge "v0.1.0 · en cadrage" with its
+arrow inside it. The arrow opens the project menu and lists the organization's projects, the current one selected. A
+project has one version until the Versions app exists, so the list of versions cannot be filled yet.
 
 **To build**
-- When a project has several versions (ADR 0003), the badge opens the list of its open versions, the one in
-  progress selected, and picking one moves the desktop and the Versions app to it. The client side still sees no
-  version number.
+- When a project has several versions (ADR 0003), the arrow of the badge also lists the project's open versions, the
+  one in progress selected, and picking one moves the desktop and the Versions app to it. The client side still sees
+  no version number and keeps the arrow beside the project's name, which lists the projects only.
 
 **Acceptance criteria**
-- Given a project with two open versions, then the badge lists them, and the drift of the breadcrumb region of the
-  boards above is removed from `docs/screens/index.json`.
+- Given a project with two open versions, then the badge's menu lists the projects and, under them, the two versions.
 
 ---
 
@@ -176,12 +175,14 @@ exist. The boards end the badge with that arrow.
 **Screens**: `FinBureauCadrage`.
 
 **Why**: the project desktop (KO-107) is the shell: the journey apps, the line under each tile where the module gives
-one (a stage not reached yet says "Après la validation" by itself) and the apps of the project's stage. What the board
+one and the apps of the project's stage. The lines that say "Après la validation" only appear in the demo (`/dev/shell`)
+until the modules declare `availableWhen`: a real project's tiles show no line for a stage not reached. What the board
 puts in its widgets and in the lines of the apps that have started ("Publiée", "3 figés sur 6", "3 à relire", "5
 personnes", "v0.1.0 en cadrage") is each module's own content, which exists only when the module does.
 
 **To build**
-- Each module brings its widget and its `appStatus` line with its ticket (Idea, Framing, Review, Versions, Team); the
+- Each module declares `availableWhen` (so that "Après la validation" and its kin show on the real desktop), and
+  brings its widget and its `appStatus` line with its ticket (Idea, Framing, Review, Versions, Team); the
   tokens widget comes with KO-1202. The desktop's widgets then match the board, and the `widgets` and `app grid`
   regions of `FinBureauCadrage` become compared.
 

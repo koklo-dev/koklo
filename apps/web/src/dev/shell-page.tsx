@@ -109,6 +109,13 @@ export function ShellPage() {
             onSelect: openInfo,
             strong: true,
             ...(badge ? { badge } : {}),
+            // The arrow of the badge lists the projects, as the real top bar does.
+            options: projects.items.map((item) => ({
+              id: item.id,
+              label: item.name,
+              selected: item.id === "portail",
+              onSelect: () => undefined,
+            })),
           },
         ]),
   ];

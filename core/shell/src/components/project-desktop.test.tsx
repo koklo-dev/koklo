@@ -126,10 +126,40 @@ describe("the breadcrumb", () => {
     const nav = screen.getByRole("navigation", { name: "Where you are" });
     await user.click(within(nav).getByRole("button", { name: "Portail" }));
     expect(onSelect).toHaveBeenCalledTimes(1);
-    await user.click(within(nav).getByRole("button", { name: "Portail, switch" }));
+    await user.click(within(nav).getByRole("button", { name: "Portail, switch project" }));
     await user.click(await screen.findByRole("menuitem", { name: "Vitrine" }));
     expect(switched).toHaveBeenCalledTimes(1);
     expect(onSelect).toHaveBeenCalledTimes(1);
+  });
+
+  it("ends the badge with the arrow that switches, as the boards draw it", async () => {
+    const user = userEvent.setup();
+    const switched = vi.fn();
+    renderShell({
+      breadcrumb: project({
+        onSelect: vi.fn(),
+        badge: "v0.1.0 · framing",
+        options: [
+          { id: "a", label: "Portail", selected: true, onSelect: () => undefined },
+          { id: "b", label: "Vitrine", onSelect: switched },
+        ],
+      }),
+    });
+    const nav = screen.getByRole("navigation", { name: "Where you are" });
+    // One badge, and it is the switch: no second arrow beside it.
+    expect(nav.querySelectorAll(".ko-shell-crumb-badge")).toHaveLength(1);
+    expect(nav.querySelector(".ko-shell-crumb--arrow")).toBeNull();
+    const badge = within(nav).getByRole("button", {
+      name: "v0.1.0 · framing, Portail, switch project",
+    });
+    expect(badge.textContent).toContain("v0.1.0 · framing");
+    await user.click(badge);
+    await user.click(await screen.findByRole("menuitem", { name: "Vitrine" }));
+    expect(switched).toHaveBeenCalledTimes(1);
+    // Escape closes the menu and returns focus to the arrow.
+    await user.click(badge);
+    await user.keyboard("{Escape}");
+    expect(document.activeElement).toBe(badge);
   });
 
   it("shows no badge when the step has none (the client side)", () => {
@@ -189,5 +219,20 @@ describe("Project info's left bar and the dock", () => {
     fireEvent.click(screen.getByRole("button", { name: "Minimize to the dock" }));
     again();
     expect(within(dock).getByRole("button", { name: "Project info" })).toBeTruthy();
+  });
+
+  it("gives focus back to the project's name when Project info, restored from the dock, is closed", () => {
+    const { again } = renderShell({
+      windows: { w: "info", f: "info" },
+      breadcrumb: [{ id: "project", label: "Portail", onSelect: vi.fn(), strong: true }],
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Minimize to the dock" }));
+    again();
+    const dock = screen.getByRole("navigation", { name: "Dock" });
+    fireEvent.click(within(dock).getByRole("button", { name: "Project info" }));
+    again();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    again();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Portail" }));
   });
 });

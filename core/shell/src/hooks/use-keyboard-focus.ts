@@ -27,7 +27,11 @@ const reachable = (element: HTMLElement | undefined): element is HTMLElement =>
  * that closes or goes to the dock gives focus back to what opened it (the desktop tile, the dock button), or to the
  * window now in front, or to the desktop. Requests are carried out once the shell has drawn the change.
  */
-export function useKeyboardFocus(layer: HTMLElement | null) {
+export function useKeyboardFocus(
+  layer: HTMLElement | null,
+  /** Where focus goes, before the window in front, when what opened the window is gone (the dock's button is). */
+  fallbackOf?: (key: string) => HTMLElement | undefined,
+) {
   const openers = useRef(new Map<string, HTMLElement>());
   const pending = useRef<Request | null>(null);
 
@@ -45,7 +49,8 @@ export function useKeyboardFocus(layer: HTMLElement | null) {
     pending.current = null;
     const opener = openers.current.get(request.key);
     openers.current.delete(request.key);
-    const target = reachable(opener) ? opener : contentOf(layer);
+    const fallback = fallbackOf?.(request.key);
+    const target = reachable(opener) ? opener : reachable(fallback) ? fallback : contentOf(layer);
     target?.focus({ preventScroll: true });
   });
 
