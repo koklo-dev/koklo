@@ -1,3 +1,4 @@
+import { avatarToneOf } from "@koklo/shell";
 import { Icon } from "@koklo/ui";
 import {
   type ClipboardEvent,
@@ -93,7 +94,12 @@ export function SignInFrame({
           <Icon name={effective === "dark" ? "light_mode" : "dark_mode"} />
         </button>
         {person ? (
-          <span className="signin-me" role="img" aria-label={person.name}>
+          <span
+            className="signin-me ko-shell-avatar"
+            data-tone={avatarToneOf(person.name)}
+            role="img"
+            aria-label={person.name}
+          >
             {person.initials}
           </span>
         ) : null}

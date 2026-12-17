@@ -1,18 +1,11 @@
 import type { Role } from "@koklo/contract";
-import { Icon } from "@koklo/ui";
+import { daysBetween } from "@koklo/kit/format";
+import { avatarToneOf, initialsOf } from "@koklo/shell";
+import { Icon, useFormat } from "@koklo/ui";
+import { type RefObject, useEffect, useRef } from "react";
 import { useMessages } from "../lib/i18n.tsx";
 import { ROLE_LABELS } from "../os/top-bar-services.ts";
 import { SignInFrame } from "./sign-in-screen.tsx";
-
-/** The first letters of a name, for the avatar: "Awa Diallo" gives "AD", "awa" gives "A". */
-export function initialsOf(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  const letters = words.length > 1 ? [words[0], words[words.length - 1]] : [words[0]];
-  return letters
-    .map((word) => (word ? Array.from(word)[0] : ""))
-    .join("")
-    .toLocaleUpperCase();
-}
 
 /** The name shown to the person: her first name, or the start of her address for a link sign-in (no name entered). */
 export function firstNameOf(name: string, email: string): string {
@@ -30,14 +23,28 @@ const personOf = (person: PersonView) => ({
   initials: initialsOf(person.name.trim() || person.email),
 });
 
+/** Puts the focus on an element when the screen opens, so a keyboard or a screen reader starts at its title. */
+function useFocusOnMount<T extends HTMLElement>(): RefObject<T | null> {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    ref.current?.focus();
+  }, []);
+  return ref;
+}
+
 function Who({ person, title, detail }: { person: PersonView; title: string; detail: string }) {
+  const heading = useFocusOnMount<HTMLHeadingElement>();
   return (
     <div className="signin-who">
-      <span className="signin-avatar" aria-hidden="true">
+      <span
+        className="signin-avatar ko-shell-avatar"
+        data-tone={avatarToneOf(personOf(person).name)}
+        aria-hidden="true"
+      >
         {personOf(person).initials}
       </span>
       <div className="signin-who-text">
-        <h1 className="signin-who-title" id="signin-title">
+        <h1 className="signin-who-title" id="signin-title" ref={heading} tabIndex={-1}>
           {title}
         </h1>
         <span className="signin-who-detail">{detail}</span>
@@ -126,18 +133,49 @@ export function WelcomeView({
   );
 }
 
-/** The organization logos' colours, in the order of the list: the board's two, then three more. */
-const LOGO_COLORS = ["#16141f", "#0e7490", "#db2777", "#7c3aed", "#b45309"] as const;
-
 export interface OrganizationChoice {
   readonly id: string;
   readonly name: string;
   readonly role: Role;
   readonly projectCount: number;
+  /** When she last opened it (ISO 8601); null if never. */
+  readonly lastOpenedAt: string | null;
+}
+
+/** The organizations, the one she opened last first (never opened ones keep the order they come in). */
+export function byLastOpened(organizations: readonly OrganizationChoice[]): OrganizationChoice[] {
+  const when = (organization: OrganizationChoice) =>
+    organization.lastOpenedAt ? Date.parse(organization.lastOpenedAt) : Number.NEGATIVE_INFINITY;
+  return [...organizations].sort((a, b) => when(b) - when(a));
+}
+
+/** "ouvert hier": the day she last opened the organization, in her language and time zone (ADR 0007). */
+function useOpenedWhen() {
+  const m = useMessages();
+  const format = useFormat();
+  return (iso: string, now: Date = new Date()): string => {
+    const days = daysBetween(format.calendarDateOf(iso), format.calendarDateOf(now));
+    if (days <= 1) {
+      const when = new Intl.RelativeTimeFormat(format.locale, { numeric: "auto" }).format(
+        -Math.max(days, 0),
+        "day",
+      );
+      return m["web.back.opened"]({ when });
+    }
+    const sameYear =
+      format.calendarDateOf(iso).slice(0, 4) === format.calendarDateOf(now).slice(0, 4);
+    const date = format.date(iso, {
+      day: "numeric",
+      month: "short",
+      ...(sameYear ? {} : { year: "numeric" }),
+    });
+    return m["web.back.openedOn"]({ date });
+  };
 }
 
 /**
- * FinConnexionRetour: a person who belongs to several organizations picks where to start. Each row is a button.
+ * FinConnexionRetour: a person who belongs to several organizations picks where to start, the one she opened last
+ * first and marked as the current one. Each row is a button.
  */
 export function ChooseOrganizationView({
   person,
@@ -156,7 +194,10 @@ export function ChooseOrganizationView({
   onOtherAddress: () => void;
 }) {
   const m = useMessages();
+  const openedWhen = useOpenedWhen();
   const waiting = pickingId !== undefined;
+  const ordered = byLastOpened(organizations);
+  const opening = ordered.find((organization) => organization.id === pickingId);
   return (
     <SignInFrame person={personOf(person)}>
       <section className="signin-card" aria-labelledby="signin-title">
@@ -165,38 +206,59 @@ export function ChooseOrganizationView({
           title={m["web.back.title"]({ firstName: firstNameOf(person.name, person.email) })}
           detail={m["web.back.subtitle"]()}
         />
-        <ul className="signin-orgs" aria-label={m["web.back.listLabel"]()}>
-          {organizations.map((organization, index) => (
-            <li key={organization.id}>
-              <button
-                type="button"
-                className={index === 0 ? "signin-org signin-org--current" : "signin-org"}
-                aria-disabled={waiting ? "true" : undefined}
-                onClick={() => {
-                  if (!waiting) onPick(organization.id);
-                }}
-              >
-                <span
-                  className="signin-org-logo"
-                  aria-hidden="true"
-                  style={{ background: LOGO_COLORS[index % LOGO_COLORS.length] }}
+        <ul className="signin-orgs" aria-label={m["web.back.listLabel"]()} aria-busy={waiting}>
+          {ordered.map((organization, index) => {
+            const detail = m["web.back.detail"]({
+              role: m[ROLE_LABELS[organization.role]](),
+              count: organization.projectCount,
+            });
+            const current = index === 0 && organization.lastOpenedAt !== null;
+            return (
+              <li key={organization.id}>
+                <button
+                  type="button"
+                  className={current ? "signin-org signin-org--current" : "signin-org"}
+                  aria-disabled={waiting ? "true" : undefined}
+                  aria-current={current ? "true" : undefined}
+                  onClick={() => {
+                    if (!waiting) onPick(organization.id);
+                  }}
                 >
-                  {Array.from(organization.name.trim())[0]?.toLocaleUpperCase()}
-                </span>
-                <span className="signin-org-text">
-                  <span className="signin-org-name">{organization.name}</span>
-                  <span className="signin-org-detail">
-                    {m["web.back.detail"]({
-                      role: m[ROLE_LABELS[organization.role]](),
-                      count: organization.projectCount,
-                    })}
+                  <span
+                    className="signin-org-logo ko-shell-avatar"
+                    data-tone={avatarToneOf(organization.id)}
+                    aria-hidden="true"
+                  >
+                    {initialsOf(organization.name).slice(0, 1)}
                   </span>
-                </span>
-                <Icon className="signin-org-chevron" name="chevron_right" directional />
-              </button>
-            </li>
-          ))}
+                  <span className="signin-org-text">
+                    <span className="signin-org-name">{organization.name}</span>
+                    <span className="signin-org-detail">
+                      {organization.lastOpenedAt
+                        ? m["web.back.detailOpened"]({
+                            detail,
+                            opened: openedWhen(organization.lastOpenedAt),
+                          })
+                        : detail}
+                    </span>
+                  </span>
+                  <Icon
+                    className={
+                      organization.id === pickingId
+                        ? "signin-org-chevron signin-org-chevron--busy"
+                        : "signin-org-chevron"
+                    }
+                    name={organization.id === pickingId ? "progress_activity" : "chevron_right"}
+                    directional={organization.id !== pickingId}
+                  />
+                </button>
+              </li>
+            );
+          })}
         </ul>
+        <p className="signin-opening" role="status">
+          {opening ? m["web.back.opening"]({ name: opening.name }) : null}
+        </p>
         {error ? (
           <p className="signin-error signin-error--org" role="alert">
             {error}

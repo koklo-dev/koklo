@@ -1,20 +1,35 @@
+import { FormatProvider } from "@koklo/ui";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import axe from "axe-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "../lib/i18n.tsx";
-import { ChooseOrganizationView, firstNameOf, initialsOf, WelcomeView } from "./welcome-screen.tsx";
+import { ChooseOrganizationView, firstNameOf, WelcomeView } from "./welcome-screen.tsx";
 
 /** The welcome and the organization pick (KO-102), with the French texts of the boards. */
 
 afterEach(cleanup);
 
 const AWA = { name: "Awa Diallo", email: "awa@atelier-lumiere.fr" };
+const DAY = 24 * 3_600_000;
 const ORGANIZATIONS = [
-  { id: "lumiere", name: "Atelier Lumière", role: "owner", projectCount: 3 },
-  { id: "nord", name: "Studio Nord", role: "dev", projectCount: 1 },
+  { id: "nord", name: "Studio Nord", role: "dev", projectCount: 1, lastOpenedAt: null },
+  {
+    id: "lumiere",
+    name: "Atelier Lumière",
+    role: "owner",
+    projectCount: 3,
+    lastOpenedAt: new Date(Date.now() - DAY).toISOString(),
+  },
 ] as const;
 
-const inFrench = (ui: React.ReactNode) => render(<LocaleProvider locale="fr">{ui}</LocaleProvider>);
+const reader = (locale: string, ui: React.ReactNode) => (
+  <LocaleProvider locale={locale}>
+    <FormatProvider locale={locale} timeZone="Europe/Paris">
+      {ui}
+    </FormatProvider>
+  </LocaleProvider>
+);
+const inFrench = (ui: React.ReactNode) => render(reader("fr", ui));
 
 describe("FinConnexionBienvenue", () => {
   it("says the account is made and announces the three steps left", () => {
@@ -51,10 +66,12 @@ describe("FinConnexionBienvenue", () => {
       />,
     );
     expect(screen.getByRole("heading", { name: "Bienvenue, awa" })).toBeTruthy();
-    expect(initialsOf("")).toBe("");
     expect(firstNameOf("", "lea@x.fr")).toBe("lea");
-    expect(initialsOf("Awa Diallo")).toBe("AD");
-    expect(initialsOf("awa")).toBe("A");
+  });
+
+  it("puts the focus on the title when it opens", () => {
+    inFrench(<WelcomeView person={AWA} onStart={() => undefined} />);
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Bienvenue, Awa" }));
   });
 
   it("has no accessibility violation", async () => {
@@ -82,12 +99,55 @@ describe("FinConnexionRetour", () => {
     const rows = within(screen.getByRole("list", { name: "Vos organisations" })).getAllByRole(
       "button",
     );
+    // The one she opened last comes first and is the current one; the text says when, in her language.
     expect(rows.map((row) => row.textContent)).toEqual([
-      "AAtelier LumièrePropriétaire · 3 projetschevron_right",
+      "AAtelier LumièrePropriétaire · 3 projets · ouvert hierchevron_right",
       "SStudio NordDéveloppeur · 1 projetchevron_right",
     ]);
+    expect(rows.map((row) => row.getAttribute("aria-current"))).toEqual(["true", null]);
     fireEvent.click(rows[1] as HTMLElement);
     expect(onPick).toHaveBeenCalledWith("nord");
+  });
+
+  it("puts the focus on the title when it opens, and marks none current if she opened none", () => {
+    inFrench(
+      <ChooseOrganizationView
+        person={AWA}
+        organizations={ORGANIZATIONS.map((organization) => ({
+          ...organization,
+          lastOpenedAt: null,
+        }))}
+        onPick={() => undefined}
+        onOtherAddress={() => undefined}
+      />,
+    );
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Bon retour, Awa" }));
+    expect(
+      screen.getAllByRole("button").filter((button) => button.getAttribute("aria-current")),
+    ).toEqual([]);
+  });
+
+  it("says today, a date or the year, in her language and time zone", () => {
+    const at = (days: number) => ({
+      ...ORGANIZATIONS[0],
+      lastOpenedAt: new Date(Date.now() - days * DAY).toISOString(),
+    });
+    render(
+      reader(
+        "en",
+        <ChooseOrganizationView
+          person={AWA}
+          organizations={[at(0), { ...at(40), id: "old", name: "Old" }]}
+          onPick={() => undefined}
+          onOtherAddress={() => undefined}
+        />,
+      ),
+    );
+    const rows = within(screen.getByRole("list", { name: "Your organizations" }))
+      .getAllByRole("button")
+      .map((row) => row.textContent ?? "");
+    expect(rows[0]).toContain("opened today");
+    expect(rows[1]).toMatch(/opened on \w{3} \d{1,2}/);
   });
 
   it("waits while a pick is being saved, and says when it failed", () => {
@@ -103,16 +163,19 @@ describe("FinConnexionRetour", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: /Atelier Lumière/ }));
     expect(onPick).not.toHaveBeenCalled();
+    // A visible, announced busy state: the row being opened and a status line.
+    expect(screen.getByRole("status").textContent).toBe("Ouverture de Studio Nord…");
     rerender(
-      <LocaleProvider locale="fr">
+      reader(
+        "fr",
         <ChooseOrganizationView
           person={AWA}
           organizations={ORGANIZATIONS}
           error="Impossible d’ouvrir cette organisation. Réessayez."
           onPick={onPick}
           onOtherAddress={() => undefined}
-        />
-      </LocaleProvider>,
+        />,
+      ),
     );
     expect(screen.getByRole("alert").textContent).toContain("Impossible d’ouvrir");
   });

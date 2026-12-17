@@ -20,7 +20,7 @@ export {
   desktopCatalog,
 } from "./state/desktop-catalog.ts";
 export { BAR_EDGES, type BarEdge, EDGE_DISTANCE, edgeNear } from "./state/edges.ts";
-export { formatWhen, initialsOf } from "./state/people.ts";
+export { avatarToneOf, formatWhen, initialsOf } from "./state/people.ts";
 export {
   type KeyValueStorage,
   loadPlacements,

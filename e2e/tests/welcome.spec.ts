@@ -14,6 +14,18 @@ const FAILING = new Set(["serious", "critical"]);
 const AWA = { id: "awa", name: "Awa Diallo", email: "awa@atelier-lumiere.fr", image: null };
 const LUMIERE = { id: "lumiere", name: "Atelier Lumière", slug: "lumiere", role: "owner" };
 const NORD = { id: "nord", name: "Studio Nord", slug: "nord", role: "dev" };
+const YESTERDAY = new Date(Date.now() - 24 * 3_600_000).toISOString();
+
+/** The element that has the focus, as a role and a name a person would hear. */
+const focused = (page: Page) =>
+  page.evaluate(() => {
+    const element = document.activeElement;
+    return {
+      tag: element?.tagName.toLowerCase() ?? null,
+      text: element?.getAttribute("aria-label") ?? element?.textContent?.slice(0, 60) ?? null,
+      name: element?.getAttribute("name") ?? null,
+    };
+  });
 
 async function seriousViolations(page: Page): Promise<string[]> {
   await page.evaluate(() => document.fonts.ready);
@@ -41,7 +53,12 @@ async function fitsTheScreen(page: Page) {
 }
 
 /** `me.get` as a person in these organizations, who has picked none yet; the pick is remembered. */
-async function inOrganizations(page: Page, organizations: (typeof LUMIERE)[], picked?: string) {
+async function inOrganizations(
+  page: Page,
+  organizations: (typeof LUMIERE)[],
+  picked?: string,
+  openedAt: Record<string, string> = {},
+) {
   const picks: unknown[] = [];
   let active: string | null = picked ?? null;
   await mockApi(page);
@@ -53,6 +70,7 @@ async function inOrganizations(page: Page, organizations: (typeof LUMIERE)[], pi
           organizations: organizations.map((org, index) => ({
             ...org,
             projectCount: index === 0 ? 3 : 1,
+            lastOpenedAt: openedAt[org.id] ?? null,
           })),
           activeOrganizationId: active,
         },
@@ -83,27 +101,48 @@ test("a person with no organization is welcomed and told what comes next", async
   ]);
   expect(await seriousViolations(page)).toEqual([]);
 
-  await page.getByRole("button", { name: "Start setting up" }).click();
+  // The keyboard starts at the title, reaches the button with Tab, and Enter lands on the first field of the next step.
+  expect(await focused(page)).toMatchObject({
+    tag: "h1",
+    text: expect.stringContaining("Welcome"),
+  });
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Start setting up" })).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: "Create the organization" })).toBeVisible();
+  expect(await focused(page)).toMatchObject({ tag: "input", name: "name" });
 });
 
 test("a person in two organizations picks one, which opens on its desktop", async ({ page }) => {
-  const picks = await inOrganizations(page, [LUMIERE, NORD]);
+  const picks = await inOrganizations(page, [NORD, LUMIERE], undefined, {
+    lumiere: YESTERDAY,
+  });
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Welcome back, Awa" })).toBeVisible();
+  expect(await focused(page)).toMatchObject({ tag: "h1" });
+  // The one opened last comes first, with when.
+  await expect(
+    page.getByRole("list", { name: "Your organizations" }).getByRole("button"),
+  ).toHaveText([/Atelier Lumière.*opened yesterday/, /Studio Nord/]);
   await expect(page.getByRole("button", { name: /Atelier Lumière/ })).toContainText(
-    "Owner · 3 projects",
+    "Owner · 1 project",
   );
   await expect(page.getByRole("button", { name: /Studio Nord/ })).toContainText(
-    "Developer · 1 project",
+    "Developer · 3 projects",
   );
   expect(await seriousViolations(page)).toEqual([]);
 
+  // By keyboard only: Tab reaches the rows in order, Enter picks, and the desktop landmark takes the focus.
   await page.keyboard.press("Tab");
-  await page.getByRole("button", { name: /Studio Nord/ }).click();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: /Studio Nord/ })).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect.poll(() => picks).toEqual([{ organizationId: "nord" }]);
   await expect(page.getByRole("heading", { name: "Welcome back, Awa" })).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Dock" })).toBeVisible();
+  await expect
+    .poll(() => focused(page))
+    .toMatchObject({ tag: "main", text: expect.stringContaining("Desktop") });
 });
 
 test("a person in a single organization lands straight on its desktop", async ({ page }) => {
@@ -114,9 +153,11 @@ test("a person in a single organization lands straight on its desktop", async ({
 });
 
 test("a person in a single organization who has picked none is not asked", async ({ page }) => {
-  await inOrganizations(page, [NORD], "nord");
+  const picks = await inOrganizations(page, [NORD]);
   await page.goto("/");
   await expect(page.getByRole("navigation", { name: "Dock" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Welcome back/ })).toHaveCount(0);
+  expect(picks).toEqual([]);
 });
 
 for (const [name, setup] of [

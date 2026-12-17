@@ -357,5 +357,10 @@
   "web.back.detail": "{role} · {count, plural, one {# projet} other {# projets}}",
   "web.back.notYou": "Pas vous ?",
   "web.back.otherAddress": "Utiliser une autre adresse",
+  "web.back.detailOpened": "{detail} · {opened}",
+  "web.back.opened": "ouvert {when}",
+  "web.back.openedOn": "ouvert le {date}",
+  "web.back.opening": "Ouverture de {name}…",
+  "web.back.signOutFailed": "Impossible de se déconnecter. Réessayez.",
   "web.back.pickFailed": "Impossible d’ouvrir cette organisation. Réessayez."
 }
