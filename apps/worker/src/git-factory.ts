@@ -8,11 +8,19 @@ import { LocalGit } from "./local-git.ts";
 type Project = typeof projects.$inferSelect;
 export type GitFactory = (project: Project) => Promise<SpecGit>;
 
+/** What the factory tells its host: the installation of an organization lost its access to GitHub. */
+export interface GitFactoryHooks {
+  onTokenExpired(installation: { organizationId: string; installationId: number }): Promise<void>;
+}
+
 /**
  * `GIT_MODE=local`: one bare repository per project under `LOCAL_GIT_ROOT` (development, contributors without a GitHub
  * App). Otherwise the GitHub App (`GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`), with the project's installation.
  */
-export function gitFactoryFromEnv(env: NodeJS.ProcessEnv = process.env): GitFactory {
+export function gitFactoryFromEnv(
+  env: NodeJS.ProcessEnv = process.env,
+  hooks?: GitFactoryHooks,
+): GitFactory {
   if (env.GIT_MODE === "local") {
     const root = env.LOCAL_GIT_ROOT ?? join(process.cwd(), ".koklo", "git");
     return (project) =>
@@ -36,6 +44,15 @@ export function gitFactoryFromEnv(env: NodeJS.ProcessEnv = process.env): GitFact
       installation: { id: String(project.installationId), owner },
       repo: { owner, name: project.repoName },
       branch: project.branch,
+      ...(hooks
+        ? {
+            onAuthExpired: () =>
+              hooks.onTokenExpired({
+                organizationId: project.organizationId,
+                installationId: Number(project.installationId),
+              }),
+          }
+        : {}),
     });
   };
 }
