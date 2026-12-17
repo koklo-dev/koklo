@@ -49,10 +49,16 @@ async function fullScreenRevealed(page: Page, edge: "bottom" | "left") {
   else await page.mouse.move(2, size.height / 2, { steps: 4 });
 }
 
-/** The sign-in screens (KO-101) open on `/dev/sign-in`, no desktop around them: their card is what shows they are ready. */
+/**
+ * The sign-in screens (KO-101) open on `/dev/sign-in`, no desktop around them: their card is what shows they are ready.
+ * Each screen puts the keyboard where the person types next (focus management); the boards show no focus ring.
+ */
 const signIn = (state: string, extra = ""): DemoState => ({
   path: `/dev/sign-in?state=${state}${extra}`,
-  ready: (page) => page.locator("section.signin-card").waitFor(),
+  ready: async (page) => {
+    await page.locator("section.signin-card").waitFor();
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  },
 });
 
 export const DEMO_STATES: Readonly<Record<string, DemoState>> = {

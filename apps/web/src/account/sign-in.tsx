@@ -57,6 +57,8 @@ export function forgetSignInAttempt(): void {
 export function stateOfReturn(error: string | undefined): {
   view: "form" | "expired";
   github: GithubState;
+  /** A code this screen does not know: a generic error under the form, nothing said about GitHub. */
+  unknown?: boolean;
 } {
   if (!error) return { view: "form", github: "idle" };
   switch (error.toLowerCase()) {
@@ -73,11 +75,16 @@ export function stateOfReturn(error: string | undefined): {
     case "email_not_found":
     case "email_doesn't_match":
       return { view: "form", github: "unverified" };
-    default:
+    case "unable_to_get_user_info":
+    case "invalid_code":
+    case "no_code":
+    case "oauth_code_verification_failed":
       return {
         view: "form",
         github: keep.get("session", RETRIED_KEY) ? "errorAgain" : "error",
       };
+    default:
+      return { view: "form", github: "idle", unknown: true };
   }
 }
 
@@ -101,13 +108,16 @@ export function SignIn() {
   const [email, setEmail] = useState("");
   const [remembered] = useState(() => keep.get("local", ADDRESS_KEY) ?? undefined);
   const [sending, setSending] = useState(false);
-  const [formError, setFormError] = useState<string>();
+  const [formError, setFormError] = useState<string | undefined>(() =>
+    initial.unknown ? m["web.signIn.returnFailed"]() : undefined,
+  );
 
   const [code, setCode] = useState("");
   const [problem, setProblem] = useState<CodeProblem>();
   const [checking, setChecking] = useState(false);
   const [wrongTries, setWrongTries] = useState(0);
   const [notice, setNotice] = useState<string>();
+  const [refocusAddress, setRefocusAddress] = useState(false);
   const [resendAt, setResendAt] = useState(0);
   const [now, setNow] = useState(() => Date.now());
 
@@ -120,6 +130,13 @@ export function SignIn() {
         replace: true,
       });
   }, [navigate, returned]);
+
+  // "Changer d’adresse": the person is back at the address box, where the keyboard should be.
+  useEffect(() => {
+    if (view !== "form" || !refocusAddress) return;
+    setRefocusAddress(false);
+    document.getElementById("signin-email")?.focus();
+  }, [view, refocusAddress]);
 
   // The countdown of "Renvoyer dans 42 s".
   useEffect(() => {
@@ -221,6 +238,8 @@ export function SignIn() {
   };
 
   const changeAddress = () => {
+    // The address box is not mounted yet: the form's effect below moves focus once it is.
+    setRefocusAddress(true);
     setView("form");
     setCode("");
     setProblem(undefined);

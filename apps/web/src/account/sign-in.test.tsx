@@ -104,6 +104,19 @@ describe("what a return from sign-in means", () => {
       github: "errorAgain",
     });
   });
+
+  it("maps a code it does not know to a generic form error, never to GitHub", async () => {
+    expect(stateOfReturn("something_new")).toEqual({ view: "form", github: "idle", unknown: true });
+    returnedError = "something_new";
+    vi.useFakeTimers({ toFake: ["setTimeout", "setInterval"], shouldAdvanceTime: true });
+    await open();
+    expect(screen.getByRole("alert").textContent).toBe("La connexion n’a pas abouti. Réessayez.");
+    expect(screen.queryByText(/GitHub est/)).toBeNull();
+    await act(async () => {
+      vi.advanceTimersByTime(60_000);
+    });
+    expect(social).not.toHaveBeenCalled();
+  });
 });
 
 describe("the address and the link", () => {
@@ -182,6 +195,14 @@ describe("the address and the link", () => {
     fireEvent.click(screen.getByRole("button", { name: "Changer d’adresse" }));
     expect(screen.getByRole("heading", { name: "Koklo" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Recevoir un lien de connexion" })).toBeTruthy();
+    await flush();
+    expect(document.activeElement).toBe(screen.getByLabelText("Votre adresse e-mail"));
+  });
+
+  it("puts the keyboard in the first code box when the sent screen appears", async () => {
+    await sendLinkTo("awa@example.com");
+    expect(document.activeElement).toBe(digit(1));
+    expect(screen.getByRole("group", { name: "Code à 6 chiffres" })).toBeTruthy();
   });
 });
 
@@ -270,6 +291,9 @@ describe("a link used twice, or too late", () => {
     returnedError = "INVALID_TOKEN";
     await open();
     expect(screen.getByRole("heading", { name: "Ce lien a expiré" })).toBeTruthy();
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Recevoir un nouveau lien" }),
+    );
     expect(
       screen.getByText(
         (_, node) =>
@@ -303,6 +327,8 @@ describe("a link used twice, or too late", () => {
     await open();
     fireEvent.click(screen.getByRole("button", { name: "Utiliser une autre adresse" }));
     expect(screen.getByLabelText("Votre adresse e-mail")).toBeTruthy();
+    await flush();
+    expect(document.activeElement).toBe(screen.getByLabelText("Votre adresse e-mail"));
   });
 });
 
@@ -375,7 +401,13 @@ describe("GitHub", () => {
     serverConfig = { ...serverConfig, signup: "invite-only" };
     await open();
     expect(screen.getByRole("alert").textContent).toContain("Inscription sur invitation.");
-    expect(screen.getByText(/Cette instance est sur invitation/)).toBeTruthy();
+    // The rule is said once: the note above is enough.
+    expect(screen.queryByText(/Cette instance est sur invitation/)).toBeNull();
+    cleanup();
+
+    returnedError = undefined;
+    await open();
+    expect(screen.getAllByText(/sur invitation/)).toHaveLength(1);
     cleanup();
 
     returnedError = "account_not_linked";
@@ -417,7 +449,7 @@ describe("accessibility", () => {
     await sendLinkTo("awa@example.com");
     await check(document.body);
     // The group of six boxes is labelled by its question, each box by its position.
-    const group = screen.getByRole("group", { name: /Tapez le code reçu/ });
+    const group = screen.getByRole("group", { name: "Code à 6 chiffres" });
     expect(within(group).getAllByRole("textbox")).toHaveLength(6);
     cleanup();
 

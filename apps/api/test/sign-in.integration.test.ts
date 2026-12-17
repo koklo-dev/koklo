@@ -304,23 +304,53 @@ describe("KOKLO_SIGNUP=invite-only", () => {
     expect(() => readConfig({ ...env, KOKLO_SIGNUP: "closed" })).toThrow("KOKLO_SIGNUP");
   });
 
-  it("sends nothing to an unknown address, and creates no account by link or by code", async () => {
+  it("answers a disallowed address like an allowed one: same replies after four wrong codes, no email, no account", async () => {
     const h = harness(db, { signup: "invite-only" });
-    const response = await post(h, "/sign-in/magic-link", {
-      email: "stranger@example.com",
-      callbackURL: "/",
-    });
-    // The screen cannot tell an address that may enter from one that may not.
-    expect(response.status).toBe(200);
-    expect(h.queuedMail).toHaveLength(0);
+    await seedMember(db, { id: "awa", name: "Awa" }, { id: "atelier", role: "owner" });
+    const trace = async (email: string) => {
+      const asked = await post(h, "/sign-in/magic-link", { email, callbackURL: "/" });
+      const replies = [{ status: asked.status, code: undefined as string | undefined }];
+      for (let tries = 0; tries < 4; tries++) {
+        const reply = await post(h, "/sign-in/email-otp", { email, otp: "000000" });
+        const body = (await reply.json()) as { code?: string };
+        replies.push({ status: reply.status, code: body.code });
+        expect(reply.headers.getSetCookie()).toEqual([]);
+      }
+      return replies;
+    };
 
-    // Neither a forged link nor a code makes an account.
-    const forged = await post(h, "/sign-in/email-otp", {
-      email: "stranger@example.com",
-      otp: "123456",
-    });
-    expect(forged.status).toBe(400);
-    expect(await countUsers()).toBe(0);
+    const known = await trace("awa@example.com");
+    const mailForKnown = h.queuedMail.length;
+    const stranger = await trace("stranger@example.com");
+
+    // Nothing tells the two apart: the request, then three INVALID_OTP, then TOO_MANY_ATTEMPTS.
+    expect(stranger).toEqual(known);
+    expect(known.map((reply) => reply.code)).toEqual([
+      undefined,
+      "INVALID_OTP",
+      "INVALID_OTP",
+      "INVALID_OTP",
+      "TOO_MANY_ATTEMPTS",
+    ]);
+    // The only difference is the mailbox: the stranger's email was never sent, and no account exists for it.
+    expect(mailForKnown).toBe(1);
+    expect(h.queuedMail).toHaveLength(1);
+    const [account] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.email, "stranger@example.com"));
+    expect(account).toBeUndefined();
+  });
+
+  it("limits the emails one address may ask for, allowed or not", async () => {
+    const h = harness(db, { signup: "invite-only" });
+    const ask = (email: string) => post(h, "/sign-in/magic-link", { email, callbackURL: "/" });
+    for (let count = 0; count < 5; count++)
+      expect((await ask("stranger@example.com")).status).toBe(200);
+    const sixth = await ask("stranger@example.com");
+    expect(sixth.status).toBe(429);
+    expect(((await sixth.json()) as { key: string }).key).toBe("kit.error.rateLimited");
+    expect((await ask("other@example.com")).status).toBe(200);
   });
 
   it("refuses to create the account even when a link exists for an address with no invitation", async () => {

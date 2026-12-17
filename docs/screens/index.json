@@ -1329,6 +1329,14 @@
       "tolerance": 0.002,
       "regions": [
         {
+          "name": "badge",
+          "x": 684,
+          "y": 239,
+          "width": 72,
+          "height": 72,
+          "status": "compared"
+        },
+        {
           "name": "theme switch",
           "x": 1374,
           "y": 16,
@@ -1342,6 +1350,14 @@
           "y": 100,
           "width": 640,
           "height": 700,
+          "status": "compared"
+        },
+        {
+          "name": "footer",
+          "x": 480,
+          "y": 850,
+          "width": 480,
+          "height": 40,
           "status": "compared"
         }
       ]
@@ -1394,6 +1410,14 @@
       "status": "compared",
       "tolerance": 0.002,
       "regions": [
+        {
+          "name": "badge",
+          "x": 684,
+          "y": 287,
+          "width": 72,
+          "height": 72,
+          "status": "compared"
+        },
         {
           "name": "theme switch",
           "x": 1374,
