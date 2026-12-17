@@ -18,9 +18,16 @@ function sourceFiles(folder: string): string[] {
 
 /**
  * The rule is about locked apps. The note under the AI key says the key is encrypted, and its board draws a padlock
- * there (FinMiseEnRouteIA, KO-104): that one file may.
+ * there (FinMiseEnRouteIA, KO-104): only that `.aistep-lock` paragraph of that file may.
  */
-const ENCRYPTION_NOTE = "apps/web/src/account/ai-key-step.tsx";
+const ENCRYPTION_NOTE_FILE = "apps/web/src/account/ai-key-step.tsx";
+const ENCRYPTION_NOTE = /<p className="aistep-lock">[\s\S]*?<\/p>/;
+
+/** The file's text, without the one note that may draw a padlock. */
+function textToCheck(file: string): string {
+  const text = readFileSync(file, "utf8");
+  return file.endsWith(ENCRYPTION_NOTE_FILE) ? text.replace(ENCRYPTION_NOTE, "") : text;
+}
 
 /** Material Symbols padlocks: `lock`, `lock_open`, `lock_outline`, `lock_clock`, `lock_person`… */
 const PADLOCK = /["'`]lock(?:_[a-z]+)?["'`]/;
@@ -29,11 +36,7 @@ describe("no padlocks (KO-012, ux-rules.md)", () => {
   it("draws no padlock icon anywhere in the interface", () => {
     const files = FOLDERS.flatMap((folder) => sourceFiles(join(ROOT, folder)));
     expect(files.length).toBeGreaterThan(20);
-    const padlocks = files.filter((file) => PADLOCK.test(readFileSync(file, "utf8")));
-    expect(
-      padlocks
-        .map((file) => file.slice(ROOT.length + 1))
-        .filter((file) => file !== ENCRYPTION_NOTE),
-    ).toEqual([]);
+    const padlocks = files.filter((file) => PADLOCK.test(textToCheck(file)));
+    expect(padlocks.map((file) => file.slice(ROOT.length + 1))).toEqual([]);
   });
 });

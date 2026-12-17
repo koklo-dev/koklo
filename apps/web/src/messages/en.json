@@ -439,7 +439,7 @@
   "web.aiStep.serverRequired": "Give the server’s address and the model’s name.",
   "web.aiStep.verifiedBadge": "Verified",
   "web.aiStep.verifiedHelp": "Koklo was able to write a test sentence with this key.",
-  "web.aiStep.modelShown": "Model {model}",
+  "web.aiStep.keyEnds": "Ends with {hint}",
   "web.aiStep.checkFailed": "The check could not be done. Try again in a moment.",
   "web.aiStep.lock": "Encrypted, visible only to owners. Your coding agents keep their own access, on your machines.",
   "web.aiStep.verify": "Check the key",
