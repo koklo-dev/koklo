@@ -8,6 +8,7 @@ import {
   PROJECT_READ_PERMISSION,
   PROJECT_WRITE_PERMISSION,
   SELF_PERMISSION,
+  TEAM_READ_PERMISSION,
 } from "../src/core-operations.ts";
 import { operationRoute } from "../src/operations.ts";
 
@@ -34,6 +35,7 @@ describe("core operations (KO-011)", () => {
       syncRetry,
       conflictsList,
       conflictsResolve,
+      teamSetActiveOrganization,
       ...personal
     } = coreOperationSpecs;
     for (const spec of Object.values(personal)) {
@@ -56,6 +58,9 @@ describe("core operations (KO-011)", () => {
       PROJECT_WRITE_PERMISSION,
     ]);
     expect(projectsCreate.permission).toBe(PROJECT_MANAGE_PERMISSION);
+    // KO-102: picking among her organizations is for every member, checked on the organization picked.
+    expect(teamSetActiveOrganization.permission).toBe(TEAM_READ_PERMISSION);
+    expect(teamSetActiveOrganization.effect).toBe("write");
   });
 
   it("take no argument for who is signed in and the project list", () => {

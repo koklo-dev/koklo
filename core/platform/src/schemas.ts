@@ -66,7 +66,14 @@ export const Me = z.object({
     image: z.string().nullable(),
   }),
   organizations: z.array(
-    z.object({ id: z.string(), name: z.string(), slug: z.string(), role: Role }),
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      slug: z.string(),
+      role: Role,
+      /** The organization's projects she may read: what the organization pick shows (KO-102). */
+      projectCount: z.number().int(),
+    }),
   ),
   activeOrganizationId: z.string().nullable(),
 });

@@ -15,6 +15,8 @@ export const CORE_PERMISSIONS = [
   "organization.export",
   /** Erase a member's account and personal data (KO-027): its Owner only. */
   "organization.erase",
+  /** Seeing the organizations one belongs to and picking the active one (KO-102): every member, whatever the role. */
+  "team.read",
   "space.read",
   "space.manage",
   "project.read",
