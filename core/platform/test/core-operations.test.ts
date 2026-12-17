@@ -8,6 +8,7 @@ import {
   PROJECT_READ_PERMISSION,
   PROJECT_WRITE_PERMISSION,
   SELF_PERMISSION,
+  TEAM_MEMBERS_PERMISSION,
   TEAM_READ_PERMISSION,
 } from "../src/core-operations.ts";
 import { operationRoute } from "../src/operations.ts";
@@ -37,12 +38,15 @@ describe("core operations (KO-011)", () => {
       conflictsResolve,
       teamSetActiveOrganization,
       agentMonthlyUsage,
+      teamSummary,
       ...personal
     } = coreOperationSpecs;
     for (const spec of Object.values(personal)) {
       expect(spec.permission).toBe(SELF_PERMISSION);
     }
     expect(organizationSetDefaults.permission).toBe(ORGANIZATION_MANAGE_PERMISSION);
+    // Who is in the organization is for the agency's roles, never the client side (KO-105).
+    expect(teamSummary.permission).toBe(TEAM_MEMBERS_PERMISSION);
     // GDPR (KO-027): the organization's export is its Owner's; a person exports and erases her own account.
     expect(organizationExport.permission).toBe(ORGANIZATION_EXPORT_PERMISSION);
     expect(coreOperationSpecs.accountErase.effect).toBe("irreversible");

@@ -79,6 +79,14 @@ describe("roles of the shipped templates (ADR 0006)", () => {
     ]);
   });
 
+  it("keeps who-is-in-the-organization (team.members) to the agency's roles, not the client side (KO-105)", () => {
+    for (const role of [owner, admin, developer, designer]) {
+      expect(policy.rolePermissions(role)).toContain("team.members");
+    }
+    expect(policy.rolePermissions(client)).not.toContain("team.members");
+    expect(policy.rolePermissions(viewer)).not.toContain("team.members");
+  });
+
   it("gives nothing for an unknown role and knows the template of each role", () => {
     expect(
       policy.rolePermissions({ scope: "space", template: "client", role: "developer" }),

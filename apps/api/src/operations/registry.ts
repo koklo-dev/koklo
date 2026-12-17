@@ -35,6 +35,14 @@ export const OPERATIONS_CREATING_ORGANIZATION: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * The operations about the people of the spaces the caller reaches (KO-105, `team.summary`): their permission is held
+ * in a space (a Developer or a Designer holds it there, not on the organization), so the call passes when the caller
+ * holds it on the organization or on any space she reaches; a token limited to one space counts that space only, and
+ * the operation reads no further than the spaces of the call.
+ */
+export const OPERATIONS_IN_ANY_SPACE: ReadonlySet<string> = new Set(["team.summary"]);
+
+/**
  * The permission of the platform's own operations about the caller's own things (their agent tokens, the confirmations
  * their agent asked for, their bell, search ⌘K): every member of the organization holds it, on their own rows only. It
  * is not in the access policy: the pre-call checks skip `can` for it, and each such operation filters by `ctx.actor`
