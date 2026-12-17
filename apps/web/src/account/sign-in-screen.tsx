@@ -14,6 +14,10 @@ import { useMessages } from "../lib/i18n.tsx";
 import "./sign-in.css";
 
 /** How long a sign-in link and its code stay valid, as set on the server (`MAGIC_LINK_EXPIRES_IN`, KO-101). */
+// Product names are not translated; kept out of the JSX so the hard-coded text check stays strict.
+const BRAND_MARK = "k";
+const BRAND_NAME = "Koklo";
+
 export const LINK_MINUTES = 15;
 /** Length of the code typed on another device. */
 export const CODE_LENGTH = 6;
@@ -204,10 +208,10 @@ export function FormView(props: FormViewProps) {
     <section className="signin-card" aria-labelledby="signin-title">
       <div className="signin-head">
         <span className="signin-mark" aria-hidden="true">
-          k
+          {BRAND_MARK}
         </span>
         <h1 className="signin-name" id="signin-title">
-          Koklo
+          {BRAND_NAME}
         </h1>
         <p className="signin-tagline">{m["web.signIn.tagline"]()}</p>
       </div>
