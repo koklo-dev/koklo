@@ -91,6 +91,15 @@
 .ko-app-tile[data-tile-color="#262a33"] {
   --ko-tile-from: var(--ko-app-graphite-from);
 }
+.ko-app-tile[data-tile-color="#0c8599"] {
+  --ko-tile-from: var(--ko-app-aqua-from);
+}
+.ko-app-tile[data-tile-color="#8d6748"] {
+  --ko-tile-from: var(--ko-app-brown-from);
+}
+.ko-app-tile[data-tile-color="#5b6472"] {
+  --ko-tile-from: var(--ko-app-steel-from);
+}
 
 /* One visible focus ring for every control, in light and dark mode. */
 :where(

@@ -70,6 +70,12 @@
   --ko-app-slate-to: #3f4a5a;
   --ko-app-graphite-from: #5c6270;
   --ko-app-graphite-to: #262a33;
+  --ko-app-aqua-from: #3bc9db;
+  --ko-app-aqua-to: #0c8599;
+  --ko-app-brown-from: #c9a27e;
+  --ko-app-brown-to: #8d6748;
+  --ko-app-steel-from: #8a93a3;
+  --ko-app-steel-to: #5b6472;
 
   /* Elevation: shadows in light mode, a hairline in dark mode. */
   --ko-shadow-raised:
