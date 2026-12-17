@@ -165,6 +165,8 @@ export const GithubInstallation = z.object({
   installationId: z.number().int(),
   accountLogin: z.string(),
   accountType: z.enum(["Organization", "User"]),
+  /** When GitHub refused the installation's access (ISO 8601): Settings offers to renew it (KO-105). */
+  tokenExpiredAt: z.string().nullable(),
 });
 export type GithubInstallation = z.infer<typeof GithubInstallation>;
 

@@ -8,7 +8,7 @@
 import { formatRegionSchema, localeSchema, SLUG_MAX, slugSchema, timeZoneSchema } from "@koklo/kit";
 import { oc } from "@orpc/contract";
 import { z } from "zod";
-import { Conflict, Me, Project, ProjectInput, SyncStatus } from "./schemas.ts";
+import { Conflict, LlmProvider, Me, Project, ProjectInput, Role, SyncStatus } from "./schemas.ts";
 
 /**
  * Permission of the core's personal operations: every member of the active organization holds it, whatever her
@@ -156,6 +156,45 @@ export const SlugCheck = z.object({
   suggestion: z.string().max(SLUG_MAX).nullable(),
 });
 export type SlugCheck = z.infer<typeof SlugCheck>;
+
+/** A person of the organization as the Team widget shows her: name and role, no more. */
+export const TeamPerson = z.object({ id: z.string(), name: z.string(), role: Role });
+export type TeamPerson = z.infer<typeof TeamPerson>;
+
+/** How many people the organization holds and who they are (KO-105). */
+export const TeamSummary = z.object({
+  /** The agency's people: every member that is not on the client side. */
+  count: z.number().int(),
+  /** The first of them, the Owner first, then by arrival; at most 6, enough for the faces on the desktop. */
+  people: z.array(TeamPerson).max(6),
+  /** The client side's people (clients and business people), by arrival; at most 6. */
+  clients: z.array(TeamPerson).max(6),
+  clientCount: z.number().int(),
+});
+export type TeamSummary = z.infer<typeof TeamSummary>;
+
+/** What Koklo used this month on the organization's key (KO-105). */
+export const MonthlyUsage = z.object({
+  /** The UTC month the figures are about: `2026-12`. */
+  month: z.string(),
+  /** Input and output tokens together. */
+  tokens: z.number().int(),
+  inputTokens: z.number().int(),
+  outputTokens: z.number().int(),
+  calls: z.number().int(),
+  costMicroUsd: z.number().int(),
+  /** The instance's monthly ceiling in micro-dollars (`KOKLO_AI_MONTHLY_BUDGET_USD`); null: none. */
+  capMicroUsd: z.number().int().nullable(),
+  /** The provider of the organization's working key; null: no key, or the provider refused it. */
+  keyProvider: LlmProvider.nullable(),
+  /** Tokens the organization planned for the month; null until it can set an allowance (follow-up KO-1202). */
+  plannedTokens: z.number().int().nullable(),
+  /** The project that used most, with its share in percent; null until usage is attributed to projects (KO-1202). */
+  leadingProject: z
+    .object({ name: z.string(), share: z.number().int().min(0).max(100) })
+    .nullable(),
+});
+export type MonthlyUsage = z.infer<typeof MonthlyUsage>;
 
 /** What a core operation is, without its `run`: the API adds it (`defineOperation({ ...spec, run })`). */
 export interface CoreOperationSpec<Input extends z.ZodType, Output extends z.ZodType> {
@@ -344,6 +383,24 @@ export const coreOperationSpecs = {
     input: z.object({ slug: z.string().max(100) }),
     output: SlugCheck,
   }),
+  teamSummary: spec({
+    id: "team.summary",
+    summary:
+      "Tells who is in the active organization: how many people the agency has, the first of them with their roles (the Owner first), and the client side apart. For the agency's own people, never for a client.",
+    permission: SELF_PERMISSION,
+    effect: "read",
+    input: z.object({}).default({}),
+    output: TeamSummary,
+  }),
+  agentMonthlyUsage: spec({
+    id: "agent.monthlyUsage",
+    summary:
+      "Tells what Koklo's agent used this month (UTC) on the organization's AI key: calls, tokens, metered cost, the monthly ceiling if the instance sets one, and the provider of the working key.",
+    permission: ORGANIZATION_MANAGE_PERMISSION,
+    effect: "read",
+    input: z.object({}).default({}),
+    output: MonthlyUsage,
+  }),
   projectsList: spec({
     id: "projects.list",
     summary:
@@ -441,6 +498,10 @@ export const coreOperationsContract = {
     setActiveOrganization: contractOf(coreOperationSpecs.teamSetActiveOrganization),
     createOrganization: contractOf(coreOperationSpecs.teamCreateOrganization),
     checkSlug: contractOf(coreOperationSpecs.teamCheckSlug),
+    summary: contractOf(coreOperationSpecs.teamSummary),
+  },
+  agent: {
+    monthlyUsage: contractOf(coreOperationSpecs.agentMonthlyUsage),
   },
   projects: {
     list: contractOf(coreOperationSpecs.projectsList),

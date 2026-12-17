@@ -36,6 +36,7 @@ describe("core operations (KO-011)", () => {
       conflictsList,
       conflictsResolve,
       teamSetActiveOrganization,
+      agentMonthlyUsage,
       ...personal
     } = coreOperationSpecs;
     for (const spec of Object.values(personal)) {
@@ -61,6 +62,13 @@ describe("core operations (KO-011)", () => {
     // KO-102: picking among her organizations is for every member, checked on the organization picked.
     expect(teamSetActiveOrganization.permission).toBe(TEAM_READ_PERMISSION);
     expect(teamSetActiveOrganization.effect).toBe("write");
+    // KO-105: what Koklo used this month is for who manages the organization; the team summary is for the team,
+    // checked inside the operation (a client or a business person is refused), and both only read.
+    expect(agentMonthlyUsage.permission).toBe(ORGANIZATION_MANAGE_PERMISSION);
+    expect([agentMonthlyUsage.effect, coreOperationSpecs.teamSummary.effect]).toEqual([
+      "read",
+      "read",
+    ]);
   });
 
   it("take no argument for who is signed in and the project list", () => {
