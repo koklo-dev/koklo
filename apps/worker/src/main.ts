@@ -1,5 +1,5 @@
 import { createDatabase, createPool, runMigrations } from "@koklo/db";
-import { eventCatalogOf, startSubscriptionWorker } from "@koklo/events";
+import { eventCatalogOf, markGithubTokenExpired, startSubscriptionWorker } from "@koklo/events";
 import { MAIL_QUEUE, mailTransportFromEnv, startMailWorker } from "@koklo/mail";
 import { defaultCodecs, SYNC_QUEUE, type SyncJob } from "@koklo/sync";
 import { PgBoss } from "pg-boss";
@@ -23,7 +23,13 @@ const pool = createPool(databaseUrl);
 const db = createDatabase(pool);
 await runMigrations(db, installedModules);
 const codecs = defaultCodecs();
-const gitFor = gitFactoryFromEnv();
+const gitFor = gitFactoryFromEnv(process.env, {
+  onTokenExpired: async (installation) => {
+    if (await markGithubTokenExpired(db, installation)) {
+      logger.warn(installation, "the GitHub installation lost its access");
+    }
+  },
+});
 
 const boss = new PgBoss(databaseUrl);
 boss.on("error", (error) => logger.error({ error: String(error) }, "pg-boss error"));
