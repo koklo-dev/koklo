@@ -2,6 +2,7 @@ import type { Role } from "@koklo/contract";
 import type { Database } from "@koklo/db";
 import type { LlmProvider } from "@koklo/domain";
 import type { TokenCipher } from "@koklo/github";
+import type { MailQueue } from "@koklo/mail";
 import type { CodecRegistry } from "@koklo/sync";
 import type { EventHub } from "./event-hub.ts";
 import type { GithubAccess } from "./github-app.ts";
@@ -41,4 +42,9 @@ export type ApiDeps = {
    * operations refuse to take a request nobody would prepare.
    */
   readonly privacyQueue?: PrivacyQueue;
+  /**
+   * Where emails go to be sent (KO-108): pg-boss in the API, a list in tests. The worker sends them, so a request never
+   * waits for the mail server and never fails because of it.
+   */
+  readonly mailQueue?: MailQueue;
 };

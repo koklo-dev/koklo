@@ -102,13 +102,54 @@ export interface KitVault {
   delete(name: string): Promise<void>;
 }
 
+/**
+ * What an email says. The platform's three templates carry data, never sentences: the words come from the Kit's
+ * catalog and are written when the email is sent, in the recipient's language and time zone (ADR 0007, KO-024).
+ * A module that needs another email sends a `notice`: a subject, a body and an optional button, as message keys of
+ * its own catalog.
+ */
+export type MailContent =
+  /** The sign-in email: one link and, when the sign-in also accepts it, a 6-digit code (KO-101). */
+  | {
+      readonly template: "signIn";
+      readonly url: string;
+      readonly code?: string;
+      readonly expiresInMinutes: number;
+    }
+  /** An invitation to an organization; `expiresAt` is an ISO 8601 instant, shown in the invitee's time zone. */
+  | {
+      readonly template: "invitation";
+      readonly inviter: string;
+      readonly organization: string;
+      readonly url: string;
+      readonly expiresAt: string;
+    }
+  /** A client's 6-digit access code for an organization's space. */
+  | {
+      readonly template: "clientCode";
+      readonly organization: string;
+      readonly code: string;
+      readonly expiresInMinutes: number;
+    }
+  | {
+      readonly template: "notice";
+      readonly subject: MessageRef;
+      readonly body: MessageRef;
+      readonly action?: { readonly label: MessageRef; readonly url: string };
+    };
+
 export interface MailMessage {
-  /** A person of the organization (rendered in their language and time zone) or a raw address. */
+  /** A person of Koklo (rendered in her language and time zone) or a raw address. */
   readonly to: { readonly userId: string } | { readonly email: string };
-  readonly subject: MessageRef;
-  readonly body: MessageRef;
+  /** The organization the email is about: its colours and default language apply. */
+  readonly organizationId?: string;
+  readonly content: MailContent;
 }
 
+/**
+ * Sends an email. `send` only queues it: a background job (retried when the mail server is down) renders and sends it,
+ * so an operation never waits for, or fails because of, the mail server.
+ */
 export interface KitMail {
   send(message: MailMessage): Promise<void>;
 }

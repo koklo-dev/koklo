@@ -139,6 +139,10 @@ export const searchNotes = defineSearch({
 // koklo.module.ts: operations: [addNote, searchNotes]
 ```
 
+**Emails.** An operation that has to write to a person calls `ctx.mail.send(...)`: it queues the email, the worker sends
+it in the recipient's language and time zone, and a mail server that is down never fails the operation. See
+[Send an email](send-an-email.md).
+
 ## 3. Declare the tables
 
 Business data lives in plain module tables ([ADR 0004](../adr/0004-modules-and-kit.md)), declared with the Kit in

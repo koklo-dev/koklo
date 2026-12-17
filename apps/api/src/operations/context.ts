@@ -3,6 +3,7 @@ import {
   type Actor,
   createFormatter,
   type KitCall,
+  type KitMail,
   type OperationContext,
   type Translator,
 } from "@koklo/kit";
@@ -42,6 +43,8 @@ export interface ContextPorts {
   readonly call: KitCall;
   /** The spaces the person can access in the organization, loaded once per call for `ctx.db`. */
   readonly spaces: () => Promise<ReadonlySet<string>>;
+  /** `ctx.mail`: queues the email for the worker (KO-108). */
+  readonly mail?: KitMail;
 }
 
 /** The operation's context on an executor; `emit` is replaced by the event runtime (KO-007). */
@@ -77,7 +80,7 @@ export function operationContext(
       write: unavailable("ctx.vault", "connectors"),
       delete: unavailable("ctx.vault", "connectors"),
     },
-    mail: { send: unavailable("ctx.mail", "email sending") },
+    mail: ports.mail ?? { send: unavailable("ctx.mail", "email sending") },
     // Technical log for operators, in English: structured, with the trace ids (KO-017).
     log: kitLoggerOf(logger.child({ operation: operationId })),
   };

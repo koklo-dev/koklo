@@ -1,4 +1,5 @@
 import { authSchema, type Database, members } from "@koklo/db";
+import type { MailQueue, MailTransport } from "@koklo/mail";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { magicLink, organization } from "better-auth/plugins";
@@ -21,11 +22,8 @@ export const MAGIC_LINK_EXPIRES_IN = 600;
 /** Lifetime of an invitation (seconds): 7 days. */
 export const INVITATION_EXPIRES_IN = 604_800;
 
-export type Mailer = {
-  /** `false`: no email sending configured (the sign-in link is not offered). */
-  readonly enabled: boolean;
-  send(message: { to: string; subject: string; text: string }): Promise<void>;
-};
+/** Sends an email now (the GDPR export job, already off the request). Better Auth's emails go through the queue. */
+export type Mailer = MailTransport;
 
 /**
  * Better Auth, mounted on `/api/auth`: sign-in with GitHub (if configured) or with a link sent by email, sessions
@@ -34,7 +32,7 @@ export type Mailer = {
 export function createAuth(
   config: ApiConfig,
   db: Database,
-  mailer: Mailer,
+  mailQueue: MailQueue,
   /** Development only: catches the demo people's sign-in links (`/api/dev/sign-in`, KO-016). */
   devLinks?: DevLinks,
 ) {
@@ -68,14 +66,14 @@ export function createAuth(
           return mayCreateOrganization(rows.map((row) => row.role));
         },
         organizationHooks: organizationHooksOf(db),
-        sendInvitationEmail: invitationEmailSender(db, mailer, config.publicUrl),
+        sendInvitationEmail: invitationEmailSender(mailQueue, config.publicUrl),
       }),
       magicLink({
         expiresIn: MAGIC_LINK_EXPIRES_IN,
         storeToken: "hashed",
         sendMagicLink: async (link, ctx) => {
           if (devLinks?.capture(link.email, link.url)) return;
-          await sendSignInLink(db, mailer, { ...link, expiresIn: MAGIC_LINK_EXPIRES_IN }, ctx);
+          await sendSignInLink(mailQueue, { ...link, expiresIn: MAGIC_LINK_EXPIRES_IN }, ctx);
         },
       }),
     ],
@@ -115,20 +113,3 @@ function organizationHooksOf(db: Database) {
     afterRemoveMember: async ({ member }: MemberEvent) => removeMemberAccess(db, member),
   };
 }
-
-/** In development, emails are printed in the API's terminal. */
-export function consoleMailer(): Mailer {
-  return {
-    enabled: true,
-    send: async ({ to, subject, text }) => {
-      console.log(`\n✉️  ${to} — ${subject}\n${text}\n`);
-    },
-  };
-}
-
-export const disabledMailer: Mailer = {
-  enabled: false,
-  send: async () => {
-    throw new Error("No e-mail sending configured.");
-  },
-};

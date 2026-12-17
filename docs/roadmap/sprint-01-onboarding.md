@@ -211,7 +211,7 @@ belongs to the person's Product space.
 
 ### KO-108 · Send Koklo's emails
 
-**Module** `core/platform` (`mail` port) · **Size** M · **Status** To do · **Depends on** KO-002
+**Module** `core/platform` (`mail` port) · **Size** M · **Status** In review · **Depends on** KO-002
 
 **To build**
 - `mail` port in the Kit; SMTP adapter (nodemailer); React Email templates (sign-in link, invitation, client code),

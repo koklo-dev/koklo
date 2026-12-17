@@ -27,7 +27,7 @@ Requirements: Node 22.18 or later, pnpm 10, Docker (or your own Postgres 16), gi
 are needed.
 
 ```bash
-docker compose up -d   # Postgres on localhost:5432
+docker compose up -d   # Postgres on localhost:5432, Mailpit (emails) on http://localhost:8025
 pnpm install
 pnpm seed              # demo data: Atelier Lumière and its booking project
 pnpm dev               # API on :4000, sync worker, screen on http://localhost:5173
@@ -73,12 +73,18 @@ The shipped image reads neither.
   `X-Forwarded-For` entry, so keep the API behind the bundled Caddy). `0` turns a limit off. A refused call gets HTTP
   429 with `Retry-After` and a translated message; over MCP, a tool error with `code: "RATE_LIMITED"` and
   `retryAfterSeconds`.
+- Emails (KO-108): the API queues them and the worker sends them over SMTP, in the recipient's language and time zone.
+  `KOKLO_SMTP_URL` (`smtps://user:password@host:465`, or `smtp://localhost:1025` for Mailpit) and `KOKLO_MAIL_FROM`
+  (`Koklo <no-reply@example.com>`, required with a server) set where they leave from. A mail server that is down is
+  retried for about two hours; nothing the person did fails. Unset, development prints emails in the worker's
+  terminal and a deployed instance sends none (the email sign-in is not offered).
 - `KOKLO_AI_MONTHLY_BUDGET_USD` (unset by default: no ceiling): the AI budget of each organization per UTC month,
   checked before each provider call against the usage recorded per call (tokens and cost). Over it, Koklo stops
   proposing until the next month and says so.
 
-Any other address can still sign in: in development, the sign-in link is printed in the API terminal. The first
-visit of a new account creates its organization, then its first project.
+Any other address can still sign in: in development, the sign-in email lands in Mailpit (<http://localhost:8025>;
+without `KOKLO_SMTP_URL` it is printed in the worker's terminal). The first visit of a new account creates its
+organization, then its first project.
 
 ### Demo data and board states
 

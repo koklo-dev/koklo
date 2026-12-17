@@ -7,9 +7,8 @@ import {
   type ResolvedPreferences,
   resolvePreferences,
 } from "@koklo/kit";
+import { type MailQueue, mailJobOf } from "@koklo/mail";
 import { eq } from "drizzle-orm";
-import type { Mailer } from "./auth.ts";
-import { kitMessage } from "./messages.ts";
 import { requestPreferencesOf } from "./preferences.ts";
 
 /**
@@ -82,24 +81,29 @@ export function renderEmail(
 /** What Better Auth tells about the request behind an email, when there is one. */
 type RequestContext = { readonly headers?: Headers; readonly request?: Request } | undefined;
 
-/** A sign-in link, in the person's saved language, else the one her browser asks for (KO-024). */
+/**
+ * Queues the sign-in email (KO-108). The worker writes and sends it, in the person's saved language, else the one her
+ * browser asked for (KO-024), so the request returns whether or not the mail server is up.
+ */
 export async function sendSignInLink(
-  db: Database,
-  mailer: Mailer,
+  queue: MailQueue,
   link: { readonly email: string; readonly url: string; readonly expiresIn: number },
   context: RequestContext,
 ): Promise<void> {
   const headers = context?.headers ?? context?.request?.headers;
-  const preferences = await recipientPreferences(db, {
-    email: link.email,
-    request: headers ? { headers } : null,
-  });
-  const body = kitMessage("kit.email.signInLink.body", {
-    url: link.url,
-    minutes: Math.round(link.expiresIn / 60),
-  });
-  const subject = kitMessage("kit.email.signInLink.subject");
-  await mailer.send(renderEmail({ to: link.email, subject, body }, preferences));
+  await queue.enqueue(
+    mailJobOf(
+      {
+        to: { email: link.email },
+        content: {
+          template: "signIn",
+          url: link.url,
+          expiresInMinutes: Math.round(link.expiresIn / 60),
+        },
+      },
+      headers ? requestPreferencesOf({ headers }) : null,
+    ),
+  );
 }
 
 /** What Better Auth gives about an invitation; the names stay parameters, never translated. */
@@ -112,24 +116,26 @@ export interface InvitationEmail {
 }
 
 /**
- * An invitation, in the invitee's language and time zone: hers if she is already a person of Koklo, else the
- * organization's defaults, else the inviter's browser; its expiry date is shown in that time zone (KO-024).
+ * Queues an invitation (KO-108). The worker writes it in the invitee's language and time zone: hers if she is already a
+ * person of Koklo, else the organization's defaults, else the inviter's browser; its expiry is shown in that zone.
  */
-export function invitationEmailSender(db: Database, mailer: Mailer, publicUrl: string) {
+export function invitationEmailSender(queue: MailQueue, publicUrl: string) {
   return async (data: InvitationEmail, request?: Request): Promise<void> => {
-    const preferences = await recipientPreferences(db, {
-      email: data.email,
-      organizationId: data.organization.id,
-      request: request ?? null,
-    });
-    const inviter = data.inviter.user.name;
-    const subject = kitMessage("kit.email.invitation.subject", { inviter });
-    const body = kitMessage("kit.email.invitation.body", {
-      inviter,
-      organization: data.organization.name,
-      url: `${publicUrl}/?invitation=${data.id}`,
-      expiresAt: emailDate(new Date(data.invitation.expiresAt), preferences),
-    });
-    await mailer.send(renderEmail({ to: data.email, subject, body }, preferences));
+    await queue.enqueue(
+      mailJobOf(
+        {
+          to: { email: data.email },
+          organizationId: data.organization.id,
+          content: {
+            template: "invitation",
+            inviter: data.inviter.user.name,
+            organization: data.organization.name,
+            url: `${publicUrl}/?invitation=${data.id}`,
+            expiresAt: new Date(data.invitation.expiresAt).toISOString(),
+          },
+        },
+        request ? requestPreferencesOf(request) : null,
+      ),
+    );
   };
 }

@@ -17,6 +17,7 @@
     "@koklo/events": "workspace:*",
     "@koklo/github": "workspace:*",
     "@koklo/kit": "workspace:*",
+    "@koklo/mail": "workspace:*",
     "@koklo/sync": "workspace:*",
     "@opentelemetry/api": "1.10.0",
     "@opentelemetry/context-async-hooks": "3.1.2",
