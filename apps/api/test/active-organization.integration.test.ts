@@ -1,5 +1,5 @@
 import type { PlatformContract } from "@koklo/contract";
-import { type Database, sessions } from "@koklo/db";
+import { type Database, members, sessions } from "@koklo/db";
 import type { MailJobData } from "@koklo/mail";
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
@@ -38,6 +38,8 @@ async function world() {
   return harness(db);
 }
 
+const cookies = new WeakMap<object, string>();
+
 /** Signs in by email link, as a person does, and returns the screen's client for her session. */
 async function signIn(h: Harness, id: string) {
   const asked = await h.app.fetch(
@@ -63,6 +65,7 @@ async function signIn(h: Harness, id: string) {
       headers: { cookie },
     }),
   );
+  cookies.set(client, cookie);
   return client;
 }
 
@@ -140,14 +143,57 @@ describe("team.setActiveOrganization", () => {
     });
   });
 
-  it("only changes the person's own sessions", async () => {
+  it("only changes the calling session, not the person's other ones nor other people's", async () => {
     const h = await world();
     const awa = await signIn(h, "awa");
+    const awaElsewhere = await signIn(h, "awa");
     const lea = await signIn(h, "lea");
     await awa.team.setActiveOrganization({ organizationId: "nord" });
-    const rows = await db.select().from(sessions).where(eq(sessions.userId, "lea"));
-    expect(rows.map((row) => row.activeOrganizationId)).toEqual([null]);
+    const rows = await db.select().from(sessions).where(eq(sessions.userId, "awa"));
+    expect(rows.map((row) => row.activeOrganizationId)).toHaveLength(2);
+    expect(rows.filter((row) => row.activeOrganizationId === "nord")).toHaveLength(1);
+    expect((await awaElsewhere.me.get()).activeOrganizationId).toBeNull();
+    const others = await db.select().from(sessions).where(eq(sessions.userId, "lea"));
+    expect(others.map((row) => row.activeOrganizationId)).toEqual([null]);
     expect((await lea.me.get()).activeOrganizationId).toBe("nord");
+  });
+
+  it("remembers when each organization was last opened, and tells it in me.get", async () => {
+    const h = await world();
+    const awa = await signIn(h, "awa");
+    expect((await awa.me.get()).organizations.map((org) => org.lastOpenedAt)).toEqual([null, null]);
+    const before = Date.now();
+    await awa.team.setActiveOrganization({ organizationId: "nord" });
+    const { organizations } = await awa.me.get();
+    const nord = organizations.find((org) => org.id === "nord");
+    const lumiere = organizations.find((org) => org.id === "lumiere");
+    expect(lumiere?.lastOpenedAt).toBeNull();
+    expect(Date.parse(nord?.lastOpenedAt ?? "")).toBeGreaterThanOrEqual(before - 1000);
+  });
+
+  it("refuses a membership whose role is not one of the six", async () => {
+    const h = await world();
+    await db.update(members).set({ role: "owner,admin" }).where(eq(members.userId, "lea"));
+    const lea = await signIn(h, "lea");
+    await expect(lea.team.setActiveOrganization({ organizationId: "nord" })).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+  });
+
+  it("closes Better Auth's own way to change the active organization", async () => {
+    const h = await world();
+    const awa = await signIn(h, "awa");
+    await awa.team.setActiveOrganization({ organizationId: "nord" });
+    const cookie = cookies.get(awa) ?? "";
+    const response = await h.app.fetch(
+      new Request(`${PUBLIC_URL}/api/auth/organization/set-active`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: PUBLIC_URL, cookie },
+        body: JSON.stringify({ organizationId: "lumiere" }),
+      }),
+    );
+    expect(response.status).toBe(404);
+    expect((await awa.me.get()).activeOrganizationId).toBe("nord");
   });
 
   it("is on the three doors: screen, MCP tool and agent tool", async () => {
@@ -164,7 +210,13 @@ describe("team.setActiveOrganization", () => {
       tool: "team_setActiveOrganization",
       operation: { permission: "team.read", effect: "write" },
     });
-    const tools = doors.agentTools({ userId: "awa", organizationId: null, request: null });
+    const [session] = await db.select().from(sessions).where(eq(sessions.userId, "awa"));
+    const tools = doors.agentTools({
+      userId: "awa",
+      organizationId: null,
+      request: null,
+      ...(session ? { sessionId: session.id } : {}),
+    });
     const output = await tools.team_setActiveOrganization?.execute?.(
       { organizationId: "nord" },
       { toolCallId: "call-1", messages: [], context: {} },

@@ -17,6 +17,8 @@ export interface CallScope {
   readonly projectId: string | null;
   readonly locale: string;
   readonly timeZone: string;
+  /** The browser session the call comes from, only for the calls that are about it (`team.setActiveOrganization`). */
+  readonly sessionId?: string | null;
 }
 
 const unavailable = (what: string, ticket: string) => () =>
@@ -28,6 +30,7 @@ const unavailable = (what: string, ticket: string) => () =>
  */
 export interface PlatformOperationContext extends OperationContext {
   readonly executor: Executor;
+  readonly sessionId?: string | null;
 }
 
 /** The executor of a platform operation's context; throws for a module's context, which has none. */
@@ -35,6 +38,11 @@ export function executorOf(ctx: OperationContext): Executor {
   const { executor } = ctx as Partial<PlatformOperationContext>;
   if (!executor) throw new Error("Only the platform's own operations reach the core tables.");
   return executor;
+}
+
+/** The browser session a call comes from; null over MCP, or for an agent that is not in one. */
+export function sessionIdOf(ctx: OperationContext): string | null {
+  return (ctx as Partial<PlatformOperationContext>).sessionId ?? null;
 }
 
 export interface ContextPorts {

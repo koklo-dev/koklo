@@ -1,5 +1,5 @@
 import { coreOperationSpecs, type SearchGroup } from "@koklo/contract";
-import { type Database, organizations, sessions, users } from "@koklo/db";
+import { type Database, members, organizations, sessions, users } from "@koklo/db";
 import {
   type AnyModule,
   type AnyOperation,
@@ -14,7 +14,7 @@ import { and, eq, gt } from "drizzle-orm";
 import { listActivity } from "../activity.ts";
 import { kitMessage } from "../messages.ts";
 import { listNotifications, markRead, type Recipient } from "../notifications.ts";
-import { executorOf } from "./context.ts";
+import { executorOf, sessionIdOf } from "./context.ts";
 
 export interface CoreOperationsDeps {
   readonly db: Database;
@@ -64,17 +64,37 @@ const setPreferences = defineOperation({
 });
 
 /**
- * The organization the person works in, among those she belongs to (KO-102): remembered on her open sessions, so the
- * next call, on the screen, picks it up. Membership is checked before `run` (`team.read`, on the organization named).
- * Not in the activity log: picking an organization after each sign-in is not something its people need to read.
+ * The organization the person works in, among those she belongs to (KO-102): remembered on the session the call comes
+ * from, and only on that one (another browser she is signed in on keeps its own), so the next call on the screen picks it
+ * up. A call that comes from no browser session (a local agent over MCP) changes none: its token already has its
+ * organization. The membership is marked as opened now, for the pick's "opened yesterday". Membership, role and token
+ * are checked before `run` (`pickedOrganization`). Not in the activity log: picking an organization after each sign-in
+ * is not something its people need to read.
  */
 const setActiveOrganization = defineOperation({
   ...coreOperationSpecs.teamSetActiveOrganization,
   async run({ ctx }) {
-    await executorOf(ctx)
-      .update(sessions)
-      .set({ activeOrganizationId: ctx.organizationId })
-      .where(and(eq(sessions.userId, personIdOf(ctx)), gt(sessions.expiresAt, new Date())));
+    const sessionId = sessionIdOf(ctx);
+    if (sessionId) {
+      const executor = executorOf(ctx);
+      const now = new Date();
+      await executor
+        .update(sessions)
+        .set({ activeOrganizationId: ctx.organizationId })
+        .where(
+          and(
+            eq(sessions.id, sessionId),
+            eq(sessions.userId, personIdOf(ctx)),
+            gt(sessions.expiresAt, now),
+          ),
+        );
+      await executor
+        .update(members)
+        .set({ lastOpenedAt: now })
+        .where(
+          and(eq(members.organizationId, ctx.organizationId), eq(members.userId, personIdOf(ctx))),
+        );
+    }
     return { activeOrganizationId: ctx.organizationId };
   },
 });

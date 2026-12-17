@@ -50,6 +50,12 @@ const CLOSED_EMAIL_OTP_PATHS = [
 ];
 
 /**
+ * Better Auth's own way to change the active organization of the session. Closed: the pick goes through the operation
+ * `team.setActiveOrganization`, which checks the membership and the role, and serves the three doors alike.
+ */
+const CLOSED_ORGANIZATION_PATHS = ["/organization/set-active"];
+
+/**
  * Better Auth, mounted on `/api/auth`: sign-in with GitHub (if configured) or with an email (one message holding a
  * link and a 6-digit code, KO-101), sessions in a cookie, organizations (roles above, active organization carried by
  * the session). One account per email address: GitHub signs in to the account of the same verified address.
@@ -73,7 +79,7 @@ export function createAuth(
     basePath: "/api/auth",
     secret: config.authSecret,
     trustedOrigins: [config.publicUrl],
-    disabledPaths: CLOSED_EMAIL_OTP_PATHS,
+    disabledPaths: [...CLOSED_EMAIL_OTP_PATHS, ...CLOSED_ORGANIZATION_PATHS],
     account: {
       // The same verified address is the same person: signing in with GitHub lands in the account created by email
       // (and the other way round). An unverified GitHub address never links: it would let anyone who adds an address

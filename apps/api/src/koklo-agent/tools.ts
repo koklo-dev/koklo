@@ -37,6 +37,8 @@ export interface KokloAgentPerson {
   readonly organizationId: string | null;
   /** What the person's browser says (`requestPreferencesOf`), for what she has not set (KO-022). */
   readonly request: RequestPreferences | null;
+  /** The browser session the person is chatting from; the only one her picks of an organization change. */
+  readonly sessionId?: string;
 }
 
 /**
@@ -52,6 +54,7 @@ export async function kokloAgentSessionOf(
     actor: { kind: "agent", userId, agentId: KOKLO_AGENT_ID },
     organizationId,
     ...(await preferences({ userId, organizationId }, person.request)),
+    ...(person.sessionId ? { sessionId: person.sessionId } : {}),
   };
 }
 

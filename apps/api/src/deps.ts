@@ -16,6 +16,8 @@ export type Actor = {
   /** Active organization and the role held there; `null`: no organization (first account). */
   readonly organizationId: string | null;
   readonly role: Role | null;
+  /** The Better Auth session the request carries (the screen's cookie). */
+  readonly sessionId?: string;
 };
 
 export type ApiDeps = {
