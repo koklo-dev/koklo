@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   bigint,
   bigserial,
+  boolean,
   index,
   integer,
   jsonb,
@@ -12,7 +13,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { coreSpaces } from "./access-schema.ts";
-import { organizations } from "./auth-schema.ts";
+import { organizations, users } from "./auth-schema.ts";
 
 /**
  * Project: a spec repository on GitHub, a followed branch. The database is the source of truth for editing (ADR 0001);
@@ -37,7 +38,45 @@ export const projects = pgTable("projects", {
   /** Folder of the spec in the repository (`null`: root). */
   specPath: text("spec_path"),
   installationId: bigint("installation_id", { mode: "number" }),
+  /** The idea in one sentence, as the person typed it when she created the project (KO-106); null when she left it out. */
+  description: text("description"),
+  /**
+   * The language Koklo writes the spec in, a BCP 47 tag (ADR 0007): the organization's default language when the
+   * project is created, whatever each reader's interface language. Changed over MCP (`projects.setContentLanguage`).
+   */
+  contentLocale: text("content_locale").notNull().default("en"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Where one step of a project's creation stands (KO-106). */
+export const CREATION_STEP_STATES = ["waiting", "running", "done", "failed"] as const;
+export type CreationStepState = (typeof CREATION_STEP_STATES)[number];
+
+/**
+ * How a project is being made (KO-106): the worker creates (or reaches) its repository, then lays down the initial spec,
+ * each step recorded here so that a failure flags only that step and a retry takes up where it stopped. The project
+ * itself already exists: nothing the person typed is lost when GitHub is down.
+ */
+export const projectCreations = pgTable("project_creations", {
+  projectId: uuid("project_id")
+    .primaryKey()
+    .references(() => projects.id, { onDelete: "cascade" }),
+  /** `create`: Koklo makes the repository; `link`: the person's existing one. */
+  mode: text("mode", { enum: ["create", "link"] }).notNull(),
+  repository: text("repository", { enum: CREATION_STEP_STATES }).notNull().default("waiting"),
+  spec: text("spec", { enum: CREATION_STEP_STATES }).notNull().default("waiting"),
+  /** The repository was created by this job: a retry never creates it twice, nor adopts a stranger's. */
+  repositoryCreated: boolean("repository_created").notNull().default(false),
+  /** Why the failed step failed, a code (never the provider's message): `unavailable`, `refused`, `missing`... */
+  failure: text("failure"),
+  attempts: integer("attempts").notNull().default(0),
+  /** The client the person named in the form (KO-106); the invitation itself is KO-304. */
+  clientName: text("client_name"),
+  clientEmail: text("client_email"),
+  /** The person who created the project: the contributor of its first idea page. */
+  createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 /**
