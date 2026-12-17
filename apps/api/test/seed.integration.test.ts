@@ -5,6 +5,7 @@ import {
   coreSpaceModules,
   coreSpaces,
   type Database,
+  githubInstallations,
   members,
   organizations,
   projectSync,
@@ -24,7 +25,7 @@ import {
 } from "@koklo/kit";
 import { asc, sql } from "drizzle-orm";
 import type pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createAccess } from "../src/access.ts";
 import { accessPolicyOf } from "../src/modules.ts";
 import { DEMO_PEOPLE_SEED, DEMO_PROJECT, DEMO_SPACES } from "../src/seed/demo.ts";
@@ -208,6 +209,26 @@ describe("pnpm seed (KO-016)", () => {
       "demo-atelier-lumiere",
     );
     expect([...visible]).toEqual([DEMO_PROJECT.id]);
+  });
+
+  it("holds an expired GitHub installation with the GitHub app, and none without it (KO-105)", async () => {
+    const expired = async () => ({
+      installations: (await db.select().from(githubInstallations)).map((row) => row.tokenExpiredAt),
+      bell: (await db.select().from(coreNotifications)).filter(
+        (row) => row.messageKey === "kit.notification.githubExpired",
+      ),
+    });
+    await runSeed(db, [fixture]);
+    const withApp = await expired();
+    expect(withApp.installations).toEqual([expect.any(Date)]);
+    expect(withApp.bell).toHaveLength(1);
+    vi.stubEnv("GIT_MODE", "local");
+    try {
+      await runSeed(db, [fixture]);
+      expect(await expired()).toEqual({ installations: [], bell: [] });
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("is idempotent: seeding again resets and gives the same data", async () => {
