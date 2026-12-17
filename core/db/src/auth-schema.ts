@@ -174,6 +174,11 @@ export const githubInstallations = pgTable(
     installedBy: text("installed_by").references(() => users.id, { onDelete: "set null" }),
     createdAt: createdAt(),
     suspendedAt: timestamp("suspended_at", { withTimezone: true }),
+    /**
+     * When GitHub refused the installation's access (expired or revoked): the worker sets it, the bell tells the
+     * organization's Owners and Admins, and installing the app again clears it (KO-105).
+     */
+    tokenExpiredAt: timestamp("token_expired_at", { withTimezone: true }),
   },
   (t) => [uniqueIndex("github_installations_org_inst_idx").on(t.organizationId, t.installationId)],
 );
