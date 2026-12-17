@@ -60,6 +60,34 @@ operation edits it, so the steps have none; a person who typed the wrong name ha
 
 ---
 
+### KO-1202 · Settle the boards' gendered sentences and attribute AI usage to projects
+
+**Module** `core/shell`, `apps/web`, `agent` · **Size** S · **Status** To do · **Depends on** KO-105
+
+**Screens**: `FinOrgPremierJour`, `FinOrg`, `FinOrgNotifications`, `FinConnexionRetour`.
+
+**Why**: KO-105 writes the interface in a neutral voice, so a few board sentences and one figure differ on purpose
+until the design catches up.
+
+**To build**
+- Decide, with Jo, how the interface speaks of a person whose gender it does not know, then update the boards or the
+  catalogs to match: role label "Développeuse" (board) against "Développeur·euse" (catalog), "Vous êtes seule pour
+  l'instant" against "Vous êtes la seule personne pour l'instant", "Marie est cliente du portail" against "Côté
+  client : Marie.".
+- Count the tokens Koklo uses per project and set a monthly allowance, so `agent.monthlyUsage` can fill
+  `plannedTokens` ("sur 5 M prévus") and `leadingProject` ("Portail de réservation en tête"); until then the widget
+  shows the key's provider and the figures without them.
+
+**Acceptance criteria**
+- Given the chosen wording, then the boards and the catalogs say the same thing and the drifts of these boards are
+  removed from `docs/screens/index.json`.
+- Given usage on two projects, when the Owner opens the organization's desktop, then "Koklo ce mois-ci" names the
+  project that used most, with its share.
+
+**Out of scope**: a per-project cap on usage.
+
+---
+
 The projects' Architecture deliverable has no board in the final mockups: it stays dismissable and will join the
 shared deliverable engine once its board exists.
 
