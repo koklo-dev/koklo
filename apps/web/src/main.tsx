@@ -35,6 +35,8 @@ const desktopSearch = z.object({
   f: z.string().optional(),
   /** Result of the return from GitHub after the app is installed. */
   github: z.string().optional(),
+  /** Why a sign-in came back (Better Auth's `?error=`): a link used twice, GitHub cancelled or down (KO-101). */
+  error: z.string().optional(),
 });
 
 /** The URL says which project is open, which windows and which one has focus: a link reopens the same desktop. */
@@ -63,6 +65,11 @@ const devRoutes =
           getParentRoute: () => rootRoute,
           path: "/dev/shell",
           component: lazyRouteComponent(() => import("./dev/shell-page.tsx"), "ShellPage"),
+        }),
+        createRoute({
+          getParentRoute: () => rootRoute,
+          path: "/dev/sign-in",
+          component: lazyRouteComponent(() => import("./dev/sign-in-page.tsx"), "SignInPage"),
         }),
       ]
     : [];

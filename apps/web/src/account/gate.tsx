@@ -1,10 +1,11 @@
 import { ORPCError } from "@orpc/client";
 import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { orpc } from "../lib/api.ts";
 import { useMessages } from "../lib/i18n.tsx";
 import { Desktop } from "../os/desktop.tsx";
 import { CreateOrganization } from "./create-organization.tsx";
-import { SignIn } from "./sign-in.tsx";
+import { forgetSignInAttempt, SignIn } from "./sign-in.tsx";
 
 /**
  * Who is there: no session → sign-in; no organization → creation; otherwise the desktop. A failed reload of who is
@@ -17,6 +18,10 @@ export function Gate() {
     retry: (count, error) =>
       !(error instanceof ORPCError && error.code === "UNAUTHORIZED") && count < 2,
   });
+  const signedIn = me.data !== undefined;
+  useEffect(() => {
+    if (signedIn) forgetSignInAttempt();
+  }, [signedIn]);
   if (me.error instanceof ORPCError && me.error.code === "UNAUTHORIZED") return <SignIn />;
   if (me.error && !me.data) {
     return (
