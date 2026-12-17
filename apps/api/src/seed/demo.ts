@@ -211,6 +211,9 @@ async function seedOrganization(db: Executor, organizationId: string): Promise<v
   );
 }
 
+/** Whether the instance runs with the GitHub app, as the API reads it (`GIT_MODE=local` turns it off). */
+const githubApp = () => process.env.GIT_MODE !== "local";
+
 /** The projects, in the Product space; only the booking project is shared with the Client space. */
 async function seedProject(db: Executor, organizationId: string): Promise<void> {
   for (const project of DEMO_PROJECTS) {
@@ -233,6 +236,9 @@ async function seedProject(db: Executor, organizationId: string): Promise<void> 
     view: "client",
     createdBy: DEMO_PEOPLE_SEED.awa.id,
   });
+  // Without the GitHub app (`GIT_MODE=local`) there is no installation to expire: Settings says GitHub is off, so the
+  // desktop and the bell must not ask for a renewal either.
+  if (!githubApp()) return;
   await db.insert(githubInstallations).values({
     organizationId,
     installationId: DEMO_GITHUB_INSTALLATION.installationId,
@@ -294,6 +300,8 @@ type DemoNotification = {
 
 const message = messagesOf(kitMessages);
 
+const GITHUB_EXPIRED = "kit.notification.githubExpired";
+
 /** The bell of FinNotifications: message keys of the Kit catalog and their parameters, never sentences (KO-024). */
 const DEMO_NOTIFICATIONS: readonly DemoNotification[] = [
   {
@@ -325,7 +333,7 @@ const DEMO_NOTIFICATIONS: readonly DemoNotification[] = [
     path: "/github",
     minutesAgo: 140,
     read: false,
-    message: message("kit.notification.githubExpired"),
+    message: message(GITHUB_EXPIRED),
     detail: message("kit.notification.detail.githubExpired"),
   },
   {
@@ -366,23 +374,25 @@ const DEMO_NOTIFICATIONS: readonly DemoNotification[] = [
 async function seedNotifications(db: Executor, organizationId: string): Promise<void> {
   const now = Date.now();
   await db.insert(coreNotifications).values(
-    DEMO_NOTIFICATIONS.map((item) => {
-      const createdAt = new Date(now - item.minutesAgo * 60_000);
-      return {
-        id: `0d1e0000-0000-4000-8000-0000000001${String(item.n).padStart(2, "0")}`,
-        organizationId,
-        userId: DEMO_PEOPLE_SEED[item.to].id,
-        projectId: DEMO_PROJECT.id,
-        app: item.app,
-        path: item.path ?? null,
-        messageKey: item.message.key,
-        messageParams: item.message.params ?? {},
-        detailKey: item.detail?.key ?? null,
-        detailParams: item.detail?.params ?? {},
-        createdAt,
-        readAt: item.read ? createdAt : null,
-      };
-    }),
+    DEMO_NOTIFICATIONS.filter((item) => githubApp() || item.message.key !== GITHUB_EXPIRED).map(
+      (item) => {
+        const createdAt = new Date(now - item.minutesAgo * 60_000);
+        return {
+          id: `0d1e0000-0000-4000-8000-0000000001${String(item.n).padStart(2, "0")}`,
+          organizationId,
+          userId: DEMO_PEOPLE_SEED[item.to].id,
+          projectId: DEMO_PROJECT.id,
+          app: item.app,
+          path: item.path ?? null,
+          messageKey: item.message.key,
+          messageParams: item.message.params ?? {},
+          detailKey: item.detail?.key ?? null,
+          detailParams: item.detail?.params ?? {},
+          createdAt,
+          readAt: item.read ? createdAt : null,
+        };
+      },
+    ),
   );
 }
 
