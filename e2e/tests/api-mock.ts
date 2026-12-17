@@ -11,6 +11,8 @@ const answers: Record<string, unknown> = {
         id: "org-1",
         name: "Koklo",
         slug: "koklo",
+        logo: null,
+        logoColor: null,
         role: "owner",
         projectCount: 0,
         lastOpenedAt: null,

@@ -5,6 +5,7 @@ import { Icon, useFormat } from "@koklo/ui";
 import { type RefObject, useEffect, useRef } from "react";
 import { useMessages } from "../lib/i18n.tsx";
 import { ROLE_LABELS } from "../os/top-bar-services.ts";
+import { OrganizationMark } from "./organization-mark.tsx";
 import { SignInFrame } from "./sign-in-screen.tsx";
 
 /** The name shown to the person: her first name, or the start of her address for a link sign-in (no name entered). */
@@ -136,6 +137,9 @@ export function WelcomeView({
 export interface OrganizationChoice {
   readonly id: string;
   readonly name: string;
+  /** Its logo and the colour of its mark, as the organization has them (KO-103); none: its initial on the theme's ink. */
+  readonly logo?: string | null | undefined;
+  readonly logoColor?: string | null | undefined;
   readonly role: Role;
   readonly projectCount: number;
   /** When she last opened it (ISO 8601); null if never. */
@@ -224,13 +228,12 @@ export function ChooseOrganizationView({
                     if (!waiting) onPick(organization.id);
                   }}
                 >
-                  <span
-                    className="signin-org-logo ko-shell-avatar"
-                    data-tone={avatarToneOf(organization.id)}
-                    aria-hidden="true"
-                  >
-                    {initialsOf(organization.name).slice(0, 1)}
-                  </span>
+                  <OrganizationMark
+                    name={organization.name}
+                    logo={organization.logo}
+                    logoColor={organization.logoColor}
+                    className="signin-org-logo"
+                  />
                   <span className="signin-org-text">
                     <span className="signin-org-name">{organization.name}</span>
                     <span className="signin-org-detail">

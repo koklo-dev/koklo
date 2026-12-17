@@ -101,7 +101,7 @@ const SAMPLE_INSTANT = "2026-03-03T14:30:00Z";
 const SAMPLE_AMOUNT = 123_456;
 
 /** A language's name in that language, capitalized (`Français`, `English`). */
-function nativeName(language: string): string {
+export function nativeName(language: string): string {
   const name = new Intl.DisplayNames(language, { type: "language" }).of(language) ?? language;
   return name.charAt(0).toLocaleUpperCase(language) + name.slice(1);
 }

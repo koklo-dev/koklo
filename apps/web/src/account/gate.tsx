@@ -10,6 +10,7 @@ import { browserLocale, LocaleProvider, useMessages } from "../lib/i18n.tsx";
 import { Desktop } from "../os/desktop.tsx";
 import { CreateOrganization } from "./create-organization.tsx";
 import { LanguageStep, type LanguageStepValues } from "./language-step.tsx";
+import type { OrganizationDraft } from "./organization-step.tsx";
 import { forgetSignInAttempt, SignIn } from "./sign-in.tsx";
 import { ChooseOrganizationView, WelcomeView } from "./welcome-screen.tsx";
 
@@ -99,7 +100,7 @@ const confirmedPreferences = (me: Me) =>
  * "Langue et heure" with its call: the confirmed values are saved (`account.setPreferences`), then `me.get` reloads and
  * the gate moves on. Closing the tab before that saves nothing: the browser's values apply and the step comes back.
  */
-function ConfirmLanguage({ me }: { me: Me }) {
+function ConfirmLanguage({ me, onSaved }: { me: Me; onSaved?: () => void }) {
   const m = useMessages();
   const queryClient = useQueryClient();
   const save = useMutation({
@@ -118,7 +119,7 @@ function ConfirmLanguage({ me }: { me: Me }) {
       saving={save.isPending}
       error={save.isError ? m["web.langStep.saveFailed"]() : undefined}
       onConfirm={(values: LanguageStepValues) => {
-        if (!save.isPending) save.mutate(values);
+        if (!save.isPending) save.mutate(values, { onSuccess: onSaved });
       }}
     />
   );
@@ -128,11 +129,26 @@ function ConfirmLanguage({ me }: { me: Me }) {
  * FinConnexionBienvenue, then "Langue et heure" (KO-110; skipped when she confirmed it already, a reload in the
  * middle of the onboarding), then the organization's creation (KO-103).
  */
-function FirstSignIn({ me }: { me: Me }) {
+function FirstSignIn({ me, onCreated }: { me: Me; onCreated: () => void }) {
   const [started, setStarted] = useState(false);
+  // "Retour" on the organization step reopens the language step; what she had typed waits for her.
+  const [reviewing, setReviewing] = useState(false);
+  const [draft, setDraft] = useState<OrganizationDraft>();
   if (!started) return <WelcomeView person={me.user} onStart={() => setStarted(true)} />;
-  if (!confirmedPreferences(me)) return <ConfirmLanguage me={me} />;
-  return <CreateOrganization userName={me.user.name} />;
+  if (!confirmedPreferences(me) || reviewing) {
+    return <ConfirmLanguage me={me} onSaved={() => setReviewing(false)} />;
+  }
+  return (
+    <CreateOrganization
+      me={me}
+      initial={draft}
+      onBack={(typed) => {
+        setDraft(typed);
+        setReviewing(true);
+      }}
+      onCreated={onCreated}
+    />
+  );
 }
 
 /**
@@ -195,7 +211,8 @@ export function Gate() {
       );
     }
     if (!me.data) return <main className="setup" aria-busy="true" />;
-    if (me.data.organizations.length === 0) return <FirstSignIn me={me.data} />;
+    if (me.data.organizations.length === 0)
+      return <FirstSignIn me={me.data} onCreated={() => setFocusDesktop(true)} />;
     if (me.data.organizations.length > 1 && me.data.activeOrganizationId === null)
       return <ChooseOrganization me={me.data} onPicked={() => setFocusDesktop(true)} />;
     return <Desktop me={me.data} />;

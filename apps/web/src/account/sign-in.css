@@ -685,11 +685,7 @@
   cursor: default;
   opacity: 0.75;
 }
-.signin-org-logo.ko-shell-avatar {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
+.signin-org-logo.org-mark {
   inline-size: 40px;
   block-size: 40px;
   border-radius: 11px;
