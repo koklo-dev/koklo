@@ -147,6 +147,26 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
       await parkPointer(page);
     },
   },
+  /** The organization's desktop (KO-105): FinOrgPremierJour, FinOrg, FinOrgActions, FinOrgNotifications, FinOrgSombre. */
+  "org-first-day": { path: "/dev/shell?view=org&day=first" },
+  org: { path: "/dev/shell?view=org" },
+  "org-actions": {
+    path: "/dev/shell?view=org",
+    steps: async (page) => {
+      await page.getByRole("button", { name: "Awa Diallo, actions rapides" }).click();
+      await page.getByRole("dialog", { name: "Actions rapides" }).waitFor();
+      await parkPointer(page);
+    },
+  },
+  "org-notifications": {
+    path: "/dev/shell?view=org",
+    steps: async (page) => {
+      await page.getByRole("button", { name: /^Notifications/ }).click();
+      await page.getByRole("dialog", { name: "Notifications" }).waitFor();
+      await parkPointer(page);
+    },
+  },
+  "org-dark": { path: "/dev/shell?view=org&theme=dark" },
   /** The Versions window open, bars floating around it. */
   "versions-window": { path: "/dev/shell", steps: openVersions },
   "versions-full-screen": { path: "/dev/shell", steps: fullScreen },
