@@ -302,7 +302,7 @@ export const tickets = defineModule({
         event: "idea.published", // declared by the module that emits it
         need: "tickets.comingUp.ideaNeed", // "Il faudra d’abord cadrer l’idée."
         stage: "tickets.comingUp.ideaStage", // "Après l’idée", under the app's name in the left bar
-        unlockedBy: "idea", // the app the button opens
+        unlockedBy: "idea", // the app the button opens; leave out with `action` when no app does
         action: "tickets.comingUp.openIdea", // "Ouvrir l’Idée"
       },
     ],

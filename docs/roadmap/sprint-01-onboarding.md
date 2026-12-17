@@ -140,7 +140,7 @@ offer.
 
 ### KO-105 · Land on the organization's desktop
 
-**Module** `core/shell`, `team`, `project-info` · **Size** L · **Status** To do · **Depends on** KO-010, KO-104
+**Module** `core/shell`, `team`, `project-info` · **Size** L · **Status** In review · **Depends on** KO-010, KO-104
 
 **Screens**: `FinOrgPremierJour`, `FinOrg`, `FinOrgActions`, `FinOrgNotifications`, `FinOrgSombre`.
 
