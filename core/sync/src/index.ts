@@ -9,6 +9,20 @@ export {
 } from "./codecs.ts";
 export { ConflictNotFoundError, resolveConflict } from "./conflicts.ts";
 export {
+  CREATION_FAILURES,
+  CREATION_QUEUE,
+  CREATION_STEPS,
+  type CreationFailure,
+  type CreationJob,
+  type CreationStatus,
+  type CreationStepId,
+  type CreationStepView,
+  creationStatusOf,
+  ideaFiles,
+  readCreation,
+  SPEC_MANIFEST,
+} from "./creation.ts";
+export {
   EntityExistsError,
   EntityNotFoundError,
   InvalidEntityError,
