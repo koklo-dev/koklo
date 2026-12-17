@@ -77,6 +77,7 @@
   "kit.log.organizationDefaultsSet": "Set the organization's default language and time zone: {locale}, {timeZone}",
   "kit.log.projectCreated": "Project {name} created",
   "kit.log.projectContentLanguageChanged": "Project language changed to {language}",
+  "kit.log.projectUpdated": "Project {name} updated",
   "kit.log.projectCreationRetried": "Project creation taken up again",
   "kit.log.syncRetried": "Sync retried",
   "kit.log.conflictResolved": "Conflict resolved: {choice, select, ours {Koklo's value kept} other {GitHub's value kept}}",

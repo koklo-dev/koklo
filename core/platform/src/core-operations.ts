@@ -243,6 +243,14 @@ export const ProjectName = z
   .transform(oneLine)
   .pipe(z.string().min(1).max(100).refine(noControl, { message: "A name is one line" }));
 
+/** The idea in one sentence (KO-106): one line of 500 characters at most; an empty one is none. */
+export const ProjectSentence = z
+  .string()
+  .transform(oneLine)
+  .pipe(z.string().max(500).refine(noControl, { message: "A sentence is one line" }))
+  .nullable()
+  .transform((value) => (value === "" ? null : value));
+
 /** The client the person names when she creates a project: invited later (KO-304), not by the creation itself. */
 export const ProjectClientInput = z.object({
   name: z
@@ -548,15 +556,33 @@ export const coreOperationSpecs = {
     input: z.object({
       name: ProjectName,
       /** The idea in one sentence; an empty one is none. */
-      description: z
-        .string()
-        .transform(oneLine)
-        .pipe(z.string().max(500).refine(noControl, { message: "A sentence is one line" }))
-        .nullable()
-        .default(null)
-        .transform((value) => (value === "" ? null : value)),
+      description: ProjectSentence.default(null),
       client: ProjectClientInput.nullable().default(null),
       repository: RepositoryChoice.default({ mode: "create", installationId: null }),
+    }),
+    output: Project,
+  }),
+  projectsGet: spec({
+    id: "projects.get",
+    summary:
+      "Gives one project the person may read: its name, the idea in one sentence, its repository, its content language, its colour and, for the agency's roles only, the version it works towards and its stage (idea, framing, validation, construction, acceptance, delivery).",
+    permission: PROJECT_READ_PERMISSION,
+    effect: "read",
+    input: ProjectInput,
+    output: Project,
+  }),
+  projectsUpdate: spec({
+    id: "projects.update",
+    summary:
+      "Changes a project's name and the idea in one sentence (what Project info shows). Give only what changes: a name is one line of 100 characters at most; an empty sentence removes it. The repository keeps its name and the spec's files are not rewritten.",
+    permission: PROJECT_MANAGE_PERMISSION,
+    effect: "write",
+    input: ProjectInput.extend({
+      name: ProjectName.optional(),
+      /** The idea in one sentence; `null` or an empty one removes it, absent keeps it. */
+      description: ProjectSentence.optional(),
+    }).refine((input) => input.name !== undefined || input.description !== undefined, {
+      message: "Give a name or a sentence to change",
     }),
     output: Project,
   }),
@@ -673,6 +699,8 @@ export const coreOperationsContract = {
   },
   projects: {
     list: contractOf(coreOperationSpecs.projectsList),
+    get: contractOf(coreOperationSpecs.projectsGet),
+    update: contractOf(coreOperationSpecs.projectsUpdate),
     create: contractOf(coreOperationSpecs.projectsCreate),
     creationStatus: contractOf(coreOperationSpecs.projectsCreationStatus),
     retryCreation: contractOf(coreOperationSpecs.projectsRetryCreation),
