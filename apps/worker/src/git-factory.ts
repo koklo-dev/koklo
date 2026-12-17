@@ -3,7 +3,10 @@ import type { projects } from "@koklo/db";
 import { createOctokitGitProvider, githubAppFromEnv } from "@koklo/github";
 import { PermanentGitError, type SpecGit } from "@koklo/sync";
 import { githubSpecGit } from "./github-git.ts";
+import { githubRepositoryHost } from "./github-host.ts";
 import { LocalGit } from "./local-git.ts";
+import { localRepositoryHost } from "./local-host.ts";
+import type { RepositoryHost } from "./repository-host.ts";
 
 type Project = typeof projects.$inferSelect;
 export type GitFactory = (project: Project) => Promise<SpecGit>;
@@ -62,4 +65,27 @@ export function gitFactoryFromEnv(
         : {}),
     });
   };
+}
+
+/**
+ * Where project repositories are made (KO-106): the disk under `LOCAL_GIT_ROOT` with `GIT_MODE=local`, otherwise the
+ * organization's GitHub installation.
+ */
+export function repositoryHostFromEnv(
+  env: NodeJS.ProcessEnv = process.env,
+  hooks?: Pick<GitFactoryHooks, "onTokenExpired">,
+): RepositoryHost {
+  if (env.GIT_MODE === "local") {
+    return localRepositoryHost(env.LOCAL_GIT_ROOT ?? join(process.cwd(), ".koklo", "git"));
+  }
+  const app = githubAppFromEnv(env);
+  if (!app) {
+    throw new Error(
+      "GitHub App not configured: GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY, or GIT_MODE=local",
+    );
+  }
+  return githubRepositoryHost({
+    provider: createOctokitGitProvider({ ...app, now: () => new Date() }),
+    ...(hooks ? { onTokenExpired: hooks.onTokenExpired } : {}),
+  });
 }
