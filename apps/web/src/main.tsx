@@ -88,6 +88,11 @@ const devRoutes =
         }),
         createRoute({
           getParentRoute: () => rootRoute,
+          path: "/dev/ai-key",
+          component: lazyRouteComponent(() => import("./dev/ai-key-page.tsx"), "AiKeyPage"),
+        }),
+        createRoute({
+          getParentRoute: () => rootRoute,
           path: "/dev/welcome",
           component: lazyRouteComponent(() => import("./dev/welcome-page.tsx"), "WelcomePage"),
         }),

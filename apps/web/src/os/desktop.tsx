@@ -76,6 +76,26 @@ function useBreadcrumb(me: Me, projects: Project[] | undefined, projectId: strin
   return crumbs;
 }
 
+/**
+ * What Koklo's panel says while the organization has no AI key (KO-104): it needs one. An owner or an admin can add it
+ * from here; anyone else is told whom to ask. The conversation itself arrives with the agent (KO-206).
+ */
+function NeedsKey({ canManage, onAdd }: { canManage: boolean; onAdd(): void }) {
+  const m = useMessages();
+  return (
+    <div className="stack" role="status">
+      <p>{m["web.koklo.needsKey"]()}</p>
+      {canManage ? (
+        <button type="button" className="button" onClick={onAdd}>
+          {m["web.koklo.addKey"]()}
+        </button>
+      ) : (
+        <p className="muted">{m["web.koklo.askAdmin"]()}</p>
+      )}
+    </div>
+  );
+}
+
 /** No project yet: the first screen creates one, as before the desktop existed. */
 function FirstProject({ onSettings }: { onSettings(): void }) {
   const m = useMessages();
@@ -180,6 +200,14 @@ export function Desktop({ me }: { me: Me }) {
         theme={appearance}
         onThemeChange={setAppearance}
         connection={connection}
+        koklo={
+          organization?.hasAiKey === false ? (
+            <NeedsKey
+              canManage={canManage}
+              onAdd={() => setWindows({ w: settingsModule.id, f: settingsModule.id })}
+            />
+          ) : undefined
+        }
       />
     </DesktopContext.Provider>
   );

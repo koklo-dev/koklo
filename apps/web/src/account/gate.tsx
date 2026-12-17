@@ -8,6 +8,7 @@ import { browserTimeZone, orpc } from "../lib/api.ts";
 import { authClient } from "../lib/auth.ts";
 import { browserLocale, LocaleProvider, useMessages } from "../lib/i18n.tsx";
 import { Desktop } from "../os/desktop.tsx";
+import { SetupAi } from "./ai-key.tsx";
 import { CreateOrganization } from "./create-organization.tsx";
 import { LanguageStep, type LanguageStepValues } from "./language-step.tsx";
 import type { OrganizationDraft } from "./organization-step.tsx";
@@ -189,8 +190,11 @@ function useMe() {
  */
 export function Gate() {
   const m = useMessages();
+  const queryClient = useQueryClient();
   const me = useMe();
   const [focusDesktop, setFocusDesktop] = useState(false);
+  // Right after she creates her organization the onboarding goes on with the AI key (KO-104), before the desktop.
+  const [settingUp, setSettingUp] = useState(false);
   const desktopFocused = useCallback(() => setFocusDesktop(false), []);
   const desktopShown =
     me.data !== undefined &&
@@ -212,7 +216,19 @@ export function Gate() {
     }
     if (!me.data) return <main className="setup" aria-busy="true" />;
     if (me.data.organizations.length === 0)
-      return <FirstSignIn me={me.data} onCreated={() => setFocusDesktop(true)} />;
+      return <FirstSignIn me={me.data} onCreated={() => setSettingUp(true)} />;
+    if (settingUp)
+      return (
+        <SetupAi
+          me={me.data}
+          onDone={() => {
+            setSettingUp(false);
+            setFocusDesktop(true);
+            // The desktop reads whether the organization has a key (Koklo says it needs one otherwise).
+            void queryClient.invalidateQueries();
+          }}
+        />
+      );
     if (me.data.organizations.length > 1 && me.data.activeOrganizationId === null)
       return <ChooseOrganization me={me.data} onPicked={() => setFocusDesktop(true)} />;
     return <Desktop me={me.data} />;

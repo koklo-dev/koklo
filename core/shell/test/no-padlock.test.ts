@@ -16,6 +16,12 @@ function sourceFiles(folder: string): string[] {
   });
 }
 
+/**
+ * The rule is about locked apps. The note under the AI key says the key is encrypted, and its board draws a padlock
+ * there (FinMiseEnRouteIA, KO-104): that one file may.
+ */
+const ENCRYPTION_NOTE = "apps/web/src/account/ai-key-step.tsx";
+
 /** Material Symbols padlocks: `lock`, `lock_open`, `lock_outline`, `lock_clock`, `lock_person`… */
 const PADLOCK = /["'`]lock(?:_[a-z]+)?["'`]/;
 
@@ -24,6 +30,10 @@ describe("no padlocks (KO-012, ux-rules.md)", () => {
     const files = FOLDERS.flatMap((folder) => sourceFiles(join(ROOT, folder)));
     expect(files.length).toBeGreaterThan(20);
     const padlocks = files.filter((file) => PADLOCK.test(readFileSync(file, "utf8")));
-    expect(padlocks.map((file) => file.slice(ROOT.length + 1))).toEqual([]);
+    expect(
+      padlocks
+        .map((file) => file.slice(ROOT.length + 1))
+        .filter((file) => file !== ENCRYPTION_NOTE),
+    ).toEqual([]);
   });
 });
