@@ -8,6 +8,7 @@ import { and, eq, gt, sql } from "drizzle-orm";
 import type { ApiConfig } from "./config.ts";
 import type { DevLinks } from "./dev-sign-in.ts";
 import { invitationEmailSender, sendSignInLink } from "./emails.ts";
+import type { RateLimitRule } from "./limits/config.ts";
 import { pgRateLimitStore } from "./limits/rate-limit-store.ts";
 import { copyCreatorPreferences } from "./preferences.ts";
 import { mayCreateOrganization, organizationAccessControl, organizationRoles } from "./roles.ts";
@@ -25,7 +26,7 @@ export const MAGIC_LINK_EXPIRES_IN = 900;
 export const INVITATION_EXPIRES_IN = 604_800;
 
 /** Sign-in emails one address may ask for: 5 an hour, on top of the limit per client address. */
-const CODES_PER_ADDRESS = { limit: 5, windowSeconds: 3600 } as const;
+export const DEFAULT_EMAILS_PER_ADDRESS: RateLimitRule = { limit: 5, windowSeconds: 3600 };
 
 /** Sends an email now (the GDPR export job, already off the request). Better Auth's emails go through the queue. */
 export type Mailer = MailTransport;
@@ -61,6 +62,8 @@ export function createAuth(
   devLinks?: DevLinks,
   /** Whether sign-in emails can be sent: a person may unlink GitHub only while another way in remains. */
   emailSignIn = true,
+  /** Sign-in emails per email address (`KOKLO_RATE_LIMIT_AUTH_EMAIL_PER_HOUR`, KO-026); limit 0 turns it off. */
+  emailsPerAddress: RateLimitRule = DEFAULT_EMAILS_PER_ADDRESS,
 ) {
   const addressBudget = pgRateLimitStore(db);
   const codes: { issue?: (email: string) => Promise<string> } = {};
@@ -142,14 +145,18 @@ export function createAuth(
           if (devLinks?.capture(link.email, link.url)) return;
           const email = link.email.toLowerCase();
           // One address cannot be flooded with emails, whoever asks (the client address has its own limit, KO-026).
-          const hit = await addressBudget.hit(`auth:link-address:${email}`, CODES_PER_ADDRESS);
+          const hit = await addressBudget.hit(`auth:link-address:${email}`, emailsPerAddress);
           if (!hit.allowed)
-            throw new APIError("TOO_MANY_REQUESTS", {
-              code: "RATE_LIMITED",
-              message: "Too many sign-in emails for this address",
-              key: "kit.error.rateLimited",
-              params: { seconds: hit.retryAfterSeconds },
-            });
+            throw new APIError(
+              "TOO_MANY_REQUESTS",
+              {
+                code: "RATE_LIMITED",
+                message: "Too many sign-in emails for this address",
+                key: "kit.error.rateLimited",
+                params: { seconds: hit.retryAfterSeconds },
+              },
+              { "retry-after": String(hit.retryAfterSeconds) },
+            );
           // The screen says "check your mailbox" whoever types, and the code box behaves the same: an address that may
           // not enter gets a code too (nobody receives it), so wrong tries end in the same TOO_MANY_ATTEMPTS.
           const allowed = await mayReceiveLink(db, config, email);

@@ -340,7 +340,7 @@ function Account({ me }: { me: Me }) {
  * The ways to sign in (KO-101): the address always works when the server sends emails; GitHub can be linked and
  * unlinked here, as long as one way in remains (the server refuses to unlink the last one).
  */
-function SignInMethods({ email }: { email: string }) {
+export function SignInMethods({ email }: { email: string }) {
   const m = useMessages();
   const queryClient = useQueryClient();
   const { data: config } = useQuery({ queryKey: ["server-config"], queryFn: fetchServerConfig });
@@ -354,23 +354,27 @@ function SignInMethods({ email }: { email: string }) {
   });
   const errorText = useErrorText();
   const navigate = useNavigate();
-  const { error: returned } = useSearch({ from: "/" });
-  // GitHub sent the person back without linking (cancelled, or the account belongs to someone else): said once.
-  const [linkFailed] = useState(returned !== undefined);
+  const { error: returned, link } = useSearch({ from: "/" });
+  // GitHub sent the person back from a link started here without linking (cancelled, or the account belongs to
+  // someone else): said once. Any other `?error=` is not about this.
+  const returnedFromLink = link === "github";
+  const [linkFailed] = useState(returnedFromLink && returned !== undefined);
   useEffect(() => {
-    if (returned !== undefined)
+    if (returnedFromLink)
       void navigate({
         to: "/",
-        search: (previous) => ({ ...previous, error: undefined }),
+        search: (previous) => ({ ...previous, error: undefined, link: undefined }),
         replace: true,
       });
-  }, [navigate, returned]);
+  }, [navigate, returnedFromLink]);
   const [problem, setProblem] = useState<string>();
   const github = accounts.data?.find((account) => account.providerId === "github");
   const unlink = useMutation({
     mutationFn: async (accountId: string) => {
       const result = await authClient.unlinkAccount({ accountId });
-      if (result.error) throw result.error;
+      // A real Error: `useErrorText` reads `message`, and keeps the Better Auth `code` to tell the failures apart.
+      if (result.error)
+        throw Object.assign(new Error(result.error.message ?? result.error.code), result.error);
     },
     onMutate: () => setProblem(undefined),
     onError: (error: { code?: string }) =>
@@ -421,7 +425,7 @@ function SignInMethods({ email }: { email: string }) {
                 void authClient.linkSocial({
                   provider: "github",
                   callbackURL: "/?w=settings",
-                  errorCallbackURL: "/?w=settings",
+                  errorCallbackURL: "/?w=settings&link=github",
                 })
               }
             >

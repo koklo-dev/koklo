@@ -396,6 +396,7 @@ describe("the PostgreSQL rate limit store (KO-026)", () => {
       agentToken: { limit: 120, windowSeconds: 60 },
       organization: { limit: 1200, windowSeconds: 60 },
       auth: { limit: 20, windowSeconds: 900 },
+      authEmailAddress: { limit: 5, windowSeconds: 3600 },
       aiMonthlyBudgetMicroUsd: undefined,
     });
     const custom = readLimits({

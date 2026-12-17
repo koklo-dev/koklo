@@ -156,7 +156,14 @@ export function harness(
     signup: options.signup ?? "open",
   } as unknown as ApiConfig;
   const devLinks = options.devSignIn ? createDevLinks() : undefined;
-  const auth = createAuth(config, db, mailQueue, devLinks, options.emailSignIn ?? true);
+  const auth = createAuth(
+    config,
+    db,
+    mailQueue,
+    devLinks,
+    options.emailSignIn ?? true,
+    options.limits?.authEmailAddress,
+  );
   const fromSession = sessionActorOf(auth, db);
   const deps: ApiDeps = {
     db,

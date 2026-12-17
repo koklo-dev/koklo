@@ -5,6 +5,7 @@ import type pg from "pg";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MAGIC_LINK_EXPIRES_IN } from "../src/auth.ts";
 import { readConfig } from "../src/config.ts";
+import { readLimits } from "../src/limits/config.ts";
 import { freshDatabase, type Harness, harness, PUBLIC_URL, seedMember } from "./helpers.ts";
 
 /**
@@ -349,8 +350,25 @@ describe("KOKLO_SIGNUP=invite-only", () => {
       expect((await ask("stranger@example.com")).status).toBe(200);
     const sixth = await ask("stranger@example.com");
     expect(sixth.status).toBe(429);
+    expect(Number(sixth.headers.get("retry-after"))).toBeGreaterThan(0);
     expect(((await sixth.json()) as { key: string }).key).toBe("kit.error.rateLimited");
     expect((await ask("other@example.com")).status).toBe(200);
+  });
+
+  it("lets the limit per address be changed or turned off", async () => {
+    const base = readLimits({});
+    const small = harness(db, {
+      limits: { ...base, authEmailAddress: { limit: 1, windowSeconds: 3600 } },
+    });
+    const ask = (h: typeof small, email: string) =>
+      post(h, "/sign-in/magic-link", { email, callbackURL: "/" });
+    expect((await ask(small, "one@example.com")).status).toBe(200);
+    expect((await ask(small, "one@example.com")).status).toBe(429);
+    const off = harness(db, {
+      limits: { ...base, authEmailAddress: { limit: 0, windowSeconds: 3600 } },
+    });
+    for (let count = 0; count < 8; count++)
+      expect((await ask(off, "free@example.com")).status).toBe(200);
   });
 
   it("refuses to create the account even when a link exists for an address with no invitation", async () => {

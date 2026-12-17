@@ -73,12 +73,12 @@ export function stateOfReturn(error: string | undefined): {
       return { view: "form", github: "closed" };
     case "account_not_linked":
     case "email_not_found":
-    case "email_doesn't_match":
+    case "email_does_not_match":
+    case "email_not_verified":
       return { view: "form", github: "unverified" };
     case "unable_to_get_user_info":
     case "invalid_code":
     case "no_code":
-    case "oauth_code_verification_failed":
       return {
         view: "form",
         github: keep.get("session", RETRIED_KEY) ? "errorAgain" : "error",
@@ -267,6 +267,7 @@ export function SignIn() {
           onResend={() => void sendLink(email, true)}
           onChangeAddress={changeAddress}
           notice={notice}
+          error={formError}
         />
       ) : view === "expired" ? (
         <ExpiredView

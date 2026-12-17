@@ -399,6 +399,8 @@ export interface SentViewProps {
   readonly onChangeAddress: () => void;
   /** Said to a screen reader without moving focus (a new link has been sent). */
   readonly notice?: string | undefined;
+  /** "Renvoyer" failed (too many emails, server down): said in an alert, under the actions. */
+  readonly error?: string | undefined;
 }
 
 /** FinConnexionLien: "Vérifiez votre boîte mail", the code for another device, "Renvoyer", "Changer d’adresse". */
@@ -487,6 +489,11 @@ export function SentView(props: SentViewProps) {
           {m["web.signIn.changeAddress"]()}
         </button>
       </p>
+      {props.error ? (
+        <p className="signin-code-error" role="alert">
+          {props.error}
+        </p>
+      ) : null}
       <p className="signin-notice" role="status">
         {props.notice}
       </p>
