@@ -39,6 +39,12 @@ async function fullScreen(page: Page) {
   await page.getByRole("button", { name: "Plein écran", exact: true }).click();
 }
 
+async function openPeople(page: Page) {
+  await page.getByRole("button", { name: "Personnes", exact: true }).click();
+  await page.getByRole("heading", { name: "Personnes du projet" }).waitFor();
+  await parkPointer(page);
+}
+
 /** Full screen without its first-use hint, then the pointer near an edge so that bar comes back. */
 async function fullScreenRevealed(page: Page, edge: "bottom" | "left") {
   await fullScreen(page);
@@ -167,6 +173,51 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
     },
   },
   "org-dark": { path: "/dev/shell?view=org&theme=dark" },
+  /** The new project window (KO-106): FinProjetNouveau, FinProjetCreation, FinProjetPret. */
+  "new-project-form": {
+    ready: (page) => page.getByRole("dialog").waitFor(),
+    path: "/dev/shell?view=org&day=first&np=form",
+    steps: async (page) => {
+      const window = page.getByRole("dialog", { name: "Nouveau projet" });
+      await window.getByLabel("Nom du projet").fill("Portail de réservation");
+      await window
+        .getByLabel(/L’idée en une phrase/)
+        .fill(
+          "Un portail où les clientes du Salon Lumière réservent un créneau et paient un acompte en ligne.",
+        );
+      await window.getByLabel(/^Le client/).fill("Marie Lefèvre");
+      await window.getByLabel("E-mail du client").fill("marie@salon-lumiere.fr");
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await parkPointer(page);
+    },
+  },
+  "new-project-making": {
+    ready: (page) => page.getByRole("dialog").waitFor(),
+    path: "/dev/shell?view=org&day=first&np=making",
+    steps: async (page) => {
+      await page.getByRole("list", { name: "Étapes de la création" }).waitFor();
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await parkPointer(page);
+    },
+  },
+  "new-project-ready": {
+    ready: (page) => page.getByRole("dialog").waitFor(),
+    path: "/dev/shell?view=org&day=first&np=ready",
+    steps: async (page) => {
+      await page.getByRole("button", { name: "Ouvrir le projet" }).waitFor();
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await parkPointer(page);
+    },
+  },
+  /** Project info, Personnes (KO-106): FinProjetSansClient, FinProjetSombre (a client who has joined, dark). */
+  "project-people": {
+    path: "/dev/shell?open=project-info",
+    steps: openPeople,
+  },
+  "project-people-dark": {
+    path: "/dev/shell?open=project-info&people=joined&theme=dark",
+    steps: openPeople,
+  },
   /** The Versions window open, bars floating around it. */
   "versions-window": { path: "/dev/shell", steps: openVersions },
   "versions-full-screen": { path: "/dev/shell", steps: fullScreen },
