@@ -97,6 +97,8 @@ describe("what a return from sign-in means", () => {
     expect(stateOfReturn("access_denied")).toEqual({ view: "form", github: "cancelled" });
     expect(stateOfReturn("SIGNUP_CLOSED")).toEqual({ view: "form", github: "closed" });
     expect(stateOfReturn("account_not_linked")).toEqual({ view: "form", github: "unverified" });
+    for (const code of ["email_does_not_match", "email_not_verified", "email_not_found"])
+      expect(stateOfReturn(code)).toEqual({ view: "form", github: "unverified" });
     expect(stateOfReturn("unable_to_get_user_info")).toEqual({ view: "form", github: "error" });
     window.sessionStorage.setItem("koklo.signIn.githubRetried", "1");
     expect(stateOfReturn("unable_to_get_user_info")).toEqual({
@@ -188,6 +190,28 @@ describe("the address and the link", () => {
     );
     expect(typedCode()).toBe("");
     expect(resend().textContent).toBe("Renvoyer dans 60 s");
+  });
+
+  it('says in the sent view when "Renvoyer" is refused', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await sendLinkTo("awa@example.com");
+    await act(async () => {
+      vi.advanceTimersByTime(18_000);
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(42_000);
+    });
+    magicLink.mockResolvedValueOnce({
+      data: null,
+      error: { status: 429, key: "kit.error.rateLimited", params: { seconds: 840 } },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Renvoyer" }));
+    await flush();
+    const alert = screen.getByText(/Trop de demandes/);
+    expect(alert.getAttribute("role")).toBe("alert");
+    expect(alert.textContent).toContain("840 secondes");
+    // Still on the sent view, and the next success clears the message.
+    expect(screen.getByRole("heading", { name: /Vérifiez/ })).toBeTruthy();
   });
 
   it("goes back to the form with Changer d’adresse", async () => {

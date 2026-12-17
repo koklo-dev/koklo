@@ -17,12 +17,15 @@ export interface Limits {
   readonly organization: RateLimitRule;
   /** Sign-in, email code and invitation routes, per client address and route. */
   readonly auth: RateLimitRule;
+  /** Sign-in emails one email address may ask for, whoever asks (on top of `auth`); 0 turns it off. */
+  readonly authEmailAddress: RateLimitRule;
   /** AI budget per organization and UTC month, in micro-dollars; undefined: no ceiling. */
   readonly aiMonthlyBudgetMicroUsd: number | undefined;
 }
 
 const MINUTE = 60;
 const FIFTEEN_MINUTES = 15 * MINUTE;
+const HOUR = 60 * MINUTE;
 
 function countOf(env: NodeJS.ProcessEnv, name: string, fallback: number): number {
   const raw = env[name]?.trim();
@@ -56,6 +59,10 @@ export function readLimits(env: NodeJS.ProcessEnv = process.env): Limits {
     auth: {
       limit: countOf(env, "KOKLO_RATE_LIMIT_AUTH_PER_15_MINUTES", 20),
       windowSeconds: FIFTEEN_MINUTES,
+    },
+    authEmailAddress: {
+      limit: countOf(env, "KOKLO_RATE_LIMIT_AUTH_EMAIL_PER_HOUR", 5),
+      windowSeconds: HOUR,
     },
     aiMonthlyBudgetMicroUsd: budgetOf(env),
   };
