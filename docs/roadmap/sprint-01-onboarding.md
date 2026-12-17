@@ -239,7 +239,9 @@ once, in one click (ADR 0007).
   navigateur" tag), time zone with an "Automatique" switch and the current local time, format region with a live
   example ("mardi 3 mars 2026 à 14:30 · 1 234,56 €").
 - Time zone search by city, country or offset (`lom` finds Lomé and Colombo), each result with its offset and local
-  time; turning automatic off keeps the chosen zone even when the browser moves.
+  time; turning automatic off keeps the chosen zone even when the browser moves. `account.setPreferences` takes an
+  optional `timeZoneAutomatic` (true when absent, returned by `me.get`): on, the browser's zone is used and the chosen
+  one only serves where no browser tells (emails, jobs); off, the chosen zone is kept.
 - Agency owner: "Étape 2 sur 4 · le compte est fait", between the welcome (KO-102) and the organization (KO-103).
   Invited member: same step after accepting, button "C'est bon, ouvrir mon bureau". Client: shorter version
   (language and time zone, no formats), after the code, button "C'est bon, continuer".

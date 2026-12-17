@@ -117,6 +117,7 @@ export const PersonPreferences = z.object({
   locale: z.string(),
   formatRegion: z.string().nullable(),
   timeZone: z.string(),
+  timeZoneAutomatic: z.boolean(),
 });
 export type PersonPreferences = z.infer<typeof PersonPreferences>;
 
@@ -214,7 +215,7 @@ export const coreOperationSpecs = {
   accountSetPreferences: spec({
     id: "account.setPreferences",
     summary:
-      "Saves the signed-in person's interface language (BCP 47, e.g. fr-FR), IANA time zone (e.g. Africa/Lome) and optional format region (e.g. FR); used everywhere from then on.",
+      "Saves the signed-in person's interface language (BCP 47, e.g. fr-FR), IANA time zone (e.g. Africa/Lome), whether the time zone follows the browser (timeZoneAutomatic, default true) and optional format region (e.g. FR); used everywhere from then on.",
     permission: SELF_PERMISSION,
     effect: "write",
     input: z.object({
@@ -222,6 +223,11 @@ export const coreOperationSpecs = {
       timeZone: timeZoneSchema,
       /** Formats of another region ("English, formats: France"); null removes it, absent keeps it. */
       formatRegion: formatRegionSchema.nullable().optional(),
+      /**
+       * True (the default when absent) follows the browser's time zone, the chosen one serving where no browser tells;
+       * false keeps the chosen zone even when the browser moves.
+       */
+      timeZoneAutomatic: z.boolean().optional(),
     }),
     output: PersonPreferences,
   }),

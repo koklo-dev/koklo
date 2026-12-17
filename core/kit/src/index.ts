@@ -134,6 +134,7 @@ export type {
   ResolvedPreferences,
 } from "./preferences.ts";
 export {
+  canonicalTimeZone,
   FALLBACK_TIME_ZONE,
   formatRegionSchema,
   isSupportedTimeZone,

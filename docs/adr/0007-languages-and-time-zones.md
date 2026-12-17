@@ -22,11 +22,13 @@ the foundation.
   drives formats (dates, numbers, currency, first day of the week). A person can override the format region
   ("Langue : English, formats : France").
 - **Time zone** is an IANA identifier (`Africa/Lome`, `Europe/Paris`), validated against
-  `Intl.supportedValuesOf("timeZone")`. Every person has one; the organization has a default one used for
+  `Intl.DateTimeFormat` (any name of a zone is accepted, `Asia/Calcutta` as well as `Asia/Kolkata`, and the canonical
+  one is stored). A person's `timeZoneAutomatic` switch (true when absent) says whether it follows the browser. Every person has one; the organization has a default one used for
   organization-wide deadlines and for people who have not chosen.
 - **Resolution order**, the same for the three doors: the person's setting, then the organization's default, then the
   request (`Accept-Language` negotiated with `@formatjs/intl-localematcher`, the browser's time zone sent by the
-  screen), then `en` and `UTC`.
+  screen), then `en` and `UTC`. A person whose time zone is automatic gets the request's zone first and her saved one
+  only where no request tells (emails, jobs); with automatic off her chosen zone wins over the browser's.
 - **Onboarding asks, pre-filled**: detection is never saved silently. Every first arrival (the agency owner's
   onboarding, a member accepting an invitation, a client entering her code) shows one "Langue et heure" step, already
   filled from the browser: interface language, time zone (automatic by default, or searched by city, country or

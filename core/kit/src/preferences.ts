@@ -13,13 +13,23 @@ export const FALLBACK_TIME_ZONE = "UTC";
 /** The header in which the screen (and any client that knows it) sends the browser's IANA time zone. */
 export const TIME_ZONE_HEADER = "koklo-time-zone";
 
-let timeZones: ReadonlySet<string> | undefined;
+/**
+ * The canonical name of a time zone the runtime knows, or undefined. `Intl.DateTimeFormat` accepts every IANA name and
+ * link (`Asia/Calcutta`, `Asia/Kolkata`) that `Intl.supportedValuesOf("timeZone")` lists only once.
+ */
+export function canonicalTimeZone(value: string | null | undefined): string | undefined {
+  // Newer runtimes also take fixed offsets (`+01:00`): a person's zone is a place, not an offset.
+  if (!value || /^[+-]/.test(value)) return undefined;
+  try {
+    return new Intl.DateTimeFormat("en", { timeZone: value }).resolvedOptions().timeZone;
+  } catch {
+    return undefined;
+  }
+}
 
-/** An IANA time zone the runtime knows (`Intl.supportedValuesOf("timeZone")`), or `UTC`. */
+/** An IANA time zone the runtime knows, under any of its names. */
 export function isSupportedTimeZone(value: string | null | undefined): value is string {
-  if (!value) return false;
-  timeZones ??= new Set(Intl.supportedValuesOf("timeZone"));
-  return value === FALLBACK_TIME_ZONE || timeZones.has(value);
+  return canonicalTimeZone(value) !== undefined;
 }
 
 /** A BCP 47 tag in its canonical form, or undefined when it is not one. */
@@ -42,11 +52,12 @@ export const localeSchema = z
   })
   .transform((tag) => canonicalTag(tag) ?? tag);
 
-/** An IANA time zone, checked against `Intl.supportedValuesOf("timeZone")`: `Mars/Olympus` is refused. */
+/** An IANA time zone the runtime knows, stored under its canonical name: `Mars/Olympus` is refused. */
 export const timeZoneSchema = z
   .string()
   .trim()
-  .refine(isSupportedTimeZone, { message: "Unknown IANA time zone" });
+  .refine(isSupportedTimeZone, { message: "Unknown IANA time zone" })
+  .transform((zone) => canonicalTimeZone(zone) ?? zone);
 
 /** A format region: an ISO 3166-1 country code (`FR`), or a UN M.49 area (`419`). */
 export const formatRegionSchema = z
@@ -61,6 +72,11 @@ export interface PersonPreferences {
   /** Overrides the locale's region for formats: "English, formats: France". */
   readonly formatRegion: string | null;
   readonly timeZone: string | null;
+  /**
+   * True (or absent) while the zone follows the browser: the request's zone wins, and the saved one only serves where
+   * no request tells (emails, jobs). False keeps the saved zone wherever the browser goes.
+   */
+  readonly timeZoneAutomatic?: boolean | null;
 }
 
 /** The organization's defaults, copied from its creator's confirmed values. */
@@ -96,7 +112,8 @@ function withFormatRegion(locale: string, region: string | null | undefined): st
 
 /**
  * The resolution order of ADR 0007, the same for the three doors: the person, the organization, the request, then
- * `en` and `UTC`. A value that is no longer valid (a language Koklo stopped shipping) is skipped, never an error.
+ * `en` and `UTC`. The person's zone is her fixed one only when her automatic switch is off; while it is on, the zone the
+ * request reports comes first. A value that is no longer valid (a language Koklo stopped shipping) is skipped, never an error.
  */
 export function resolvePreferences(sources: {
   readonly person?: PersonPreferences | null;
@@ -105,9 +122,12 @@ export function resolvePreferences(sources: {
 }): ResolvedPreferences {
   const { person, organization, request } = sources;
   const locale = resolveLocale([person?.locale, organization?.defaultLocale, request?.locale]);
+  // Only a person who confirmed a zone follows the browser with it: before that, the organization's default comes first.
+  const follows = person?.timeZone != null && person.timeZoneAutomatic !== false;
   const timeZone =
-    [person?.timeZone, organization?.defaultTimeZone, request?.timeZone].find(
-      isSupportedTimeZone,
-    ) ?? FALLBACK_TIME_ZONE;
+    (follows
+      ? [request?.timeZone, person?.timeZone, organization?.defaultTimeZone]
+      : [person?.timeZone, organization?.defaultTimeZone, request?.timeZone]
+    ).find(isSupportedTimeZone) ?? FALLBACK_TIME_ZONE;
   return { locale: withFormatRegion(locale, person?.formatRegion), timeZone };
 }

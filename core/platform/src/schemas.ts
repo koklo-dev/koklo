@@ -85,6 +85,8 @@ export const Me = z.object({
   preferences: z.object({
     locale: z.string().nullable(),
     timeZone: z.string().nullable(),
+    /** Whether the time zone follows the browser; true until she turns it off. */
+    timeZoneAutomatic: z.boolean(),
     formatRegion: z.string().nullable(),
   }),
 });

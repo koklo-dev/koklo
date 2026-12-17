@@ -86,6 +86,7 @@ function meGet({ api, access }: ProjectOperationsDeps) {
         .select({
           locale: users.locale,
           timeZone: users.timeZone,
+          timeZoneAutomatic: users.timeZoneAutomatic,
           formatRegion: users.formatRegion,
         })
         .from(users)
@@ -119,6 +120,7 @@ function meGet({ api, access }: ProjectOperationsDeps) {
         preferences: {
           locale: saved?.locale ?? null,
           timeZone: saved?.timeZone ?? null,
+          timeZoneAutomatic: saved?.timeZoneAutomatic ?? true,
           formatRegion: saved?.formatRegion ?? null,
         },
       };

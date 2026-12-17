@@ -168,8 +168,13 @@ describe("a person's language and time zone (KO-022)", () => {
     await setDefaults("fr-FR", "Africa/Lome");
     const input = { locale: "en-ca", timeZone: "America/Toronto", formatRegion: "fr" };
     const { json } = await screen(h, "lea", "account/setPreferences", input);
-    expect(json).toEqual({ locale: "en-CA", timeZone: "America/Toronto", formatRegion: "FR" });
-    expect(await saved("lea")).toEqual(json);
+    expect(json).toEqual({
+      locale: "en-CA",
+      timeZone: "America/Toronto",
+      timeZoneAutomatic: true,
+      formatRegion: "FR",
+    });
+    expect(await saved("lea")).toMatchObject({ locale: "en-CA", timeZone: "America/Toronto" });
     // The format region replaces the locale's region: English, formats of France.
     expect((await screen(h, "lea", "clock/now", { spaceId })).json).toEqual({
       locale: "en-FR",
@@ -250,6 +255,7 @@ describe("a person's language and time zone (KO-022)", () => {
     await screen(h, "awa", "account/setPreferences", {
       locale: "en-CA",
       timeZone: "America/Toronto",
+      timeZoneAutomatic: false,
     });
     const created = await screen(h, "awa", "agents/createToken", { name: "Claude Code" });
     const token = created.json.token as string;
@@ -285,6 +291,62 @@ describe("a person's language and time zone (KO-022)", () => {
       status: "done",
       output: { locale: "fr-FR", timeZone: "Africa/Lome" },
     });
+  });
+
+  it("accepts Asia/Kolkata, and stores the zone under its canonical name", async () => {
+    const { h } = await world();
+    const accepted = await screen(h, "lea", "account/setPreferences", {
+      locale: "en-IN",
+      timeZone: "Asia/Kolkata",
+    });
+    expect(accepted.status).toBe(200);
+    const canonical = new Intl.DateTimeFormat("en", { timeZone: "Asia/Kolkata" }).resolvedOptions()
+      .timeZone;
+    expect(accepted.json).toMatchObject({ timeZone: canonical });
+    expect(await saved("lea")).toMatchObject({ timeZone: canonical });
+  });
+
+  it("follows the browser's time zone while automatic is on, and keeps the chosen one when off", async () => {
+    const { h, spaceId } = await world();
+    const zoneOf = async (headers: Record<string, string>) =>
+      (await screen(h, "lea", "clock/now", { spaceId }, headers)).json.timeZone;
+    const tokyo = { [TIME_ZONE_HEADER]: "Asia/Tokyo" };
+    // Absent means on: the browser's zone wins, the saved one serves when no browser tells.
+    const on = await screen(h, "lea", "account/setPreferences", {
+      locale: "fr-FR",
+      timeZone: "Africa/Lome",
+    });
+    expect(on.json).toMatchObject({ timeZoneAutomatic: true });
+    expect(await zoneOf(tokyo)).toBe("Asia/Tokyo");
+    expect(await zoneOf({})).toBe("Africa/Lome");
+    const off = await screen(h, "lea", "account/setPreferences", {
+      locale: "fr-FR",
+      timeZone: "Africa/Lome",
+      timeZoneAutomatic: false,
+    });
+    expect(off.json).toMatchObject({ timeZoneAutomatic: false });
+    expect(await zoneOf(tokyo)).toBe("Africa/Lome");
+    // me.get tells which one she chose.
+    expect((await screen(h, "lea", "me/get", {}, tokyo)).json).toMatchObject({
+      preferences: { timeZone: "Africa/Lome", timeZoneAutomatic: false },
+    });
+    // The same on the agent door.
+    const tools = operationDoorsOf({ db } as ApiDeps, {
+      authHandler: async () => new Response(null, { status: 204 }),
+      authSecret: "unused",
+      publicUrl: PUBLIC_URL,
+      loginMethods: { github: false, magicLink: false },
+      modules,
+    }).agentTools({
+      userId: "lea",
+      organizationId: "lune",
+      request: { locale: "fr-FR", timeZone: "Asia/Tokyo" },
+    });
+    const kept = await tools.clock_now?.execute?.(
+      { spaceId },
+      { toolCallId: "c", messages: [], context: {} },
+    );
+    expect(kept).toMatchObject({ output: { timeZone: "Africa/Lome" } });
   });
 
   it("copies the creator's confirmed values into a new organization's defaults", async () => {
