@@ -189,9 +189,6 @@
   border-radius: 32px;
   background: var(--ko-chip);
 }
-.signin-badge .ko-icon {
-  font-size: 32px;
-}
 .signin-badge--amber {
   background: var(--ko-amber-bg);
   color: var(--ko-amber-text);

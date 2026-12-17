@@ -4,6 +4,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
   type ReactNode,
+  useEffect,
   useId,
   useRef,
   useState,
@@ -189,6 +190,12 @@ export function FormView(props: FormViewProps) {
                 text: m["web.signIn.unverifiedText"](),
               }
             : null;
+  // The invitation-only rule is said once: the closed note above already says it after GitHub refused a newcomer.
+  const sub = props.inviteOnly
+    ? github === "closed"
+      ? null
+      : m["web.signIn.inviteOnly"]()
+    : m["web.signIn.firstTime"]();
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!props.sending) props.onSubmit();
@@ -273,17 +280,11 @@ export function FormView(props: FormViewProps) {
                 : m["web.signIn.github"]()}
           </button>
           <p className="signin-sub" aria-live="polite">
-            {redirecting
-              ? m["web.signIn.githubOpeningNote"]()
-              : props.inviteOnly
-                ? m["web.signIn.inviteOnly"]()
-                : m["web.signIn.firstTime"]()}
+            {redirecting ? m["web.signIn.githubOpeningNote"]() : sub}
           </p>
         </>
       ) : methods.magicLink ? (
-        <p className="signin-sub">
-          {props.inviteOnly ? m["web.signIn.inviteOnly"]() : m["web.signIn.firstTime"]()}
-        </p>
+        <p className="signin-sub">{sub}</p>
       ) : (
         <p className="signin-note signin-note--error" role="alert">
           {m["web.signIn.noMethod"]()}
@@ -298,19 +299,23 @@ export function CodeBoxes({
   value,
   onChange,
   invalid,
-  labelledBy,
   describedBy,
   readOnly,
+  autoFocus,
 }: {
   readonly value: string;
   readonly onChange: (value: string) => void;
   readonly invalid?: boolean;
-  readonly labelledBy: string;
   readonly describedBy?: string | undefined;
   readonly readOnly?: boolean;
+  /** Puts the keyboard in the first box when the boxes appear. */
+  readonly autoFocus?: boolean;
 }) {
   const m = useMessages();
   const refs = useRef<(HTMLInputElement | null)[]>([]);
+  useEffect(() => {
+    if (autoFocus) refs.current[0]?.focus();
+  }, [autoFocus]);
   const focusAt = (index: number) =>
     refs.current[Math.min(Math.max(index, 0), CODE_LENGTH - 1)]?.focus();
   /** Puts the digits from `index` on, spreading what a paste or an autofill brings over the next boxes. */
@@ -338,7 +343,11 @@ export function CodeBoxes({
     write(index, event.clipboardData.getData("text"));
   };
   return (
-    <fieldset className="signin-code" aria-labelledby={labelledBy} aria-describedby={describedBy}>
+    <fieldset
+      className="signin-code"
+      aria-label={m["web.signIn.codeGroup"]()}
+      aria-describedby={describedBy}
+    >
       {Array.from({ length: CODE_LENGTH }, (_, index) => (
         <input
           // biome-ignore lint/suspicious/noArrayIndexKey: six fixed boxes
@@ -414,7 +423,7 @@ export function SentView(props: SentViewProps) {
     <section className="signin-card" aria-labelledby="signin-title">
       <div className="signin-head signin-head--tight">
         <span className="signin-badge" aria-hidden="true">
-          <Icon name="mark_email_unread" />
+          <Icon name="mark_email_unread" size={32} />
         </span>
         <h1 className="signin-title" id="signin-title">
           {m["web.signIn.sentTitle"]()}
@@ -439,8 +448,8 @@ export function SentView(props: SentViewProps) {
           value={props.code}
           onChange={props.onCode}
           invalid={problem?.kind === "wrong"}
-          labelledBy={labelId}
-          describedBy={problemText ? problemId : undefined}
+          autoFocus
+          describedBy={problemText ? `${labelId} ${problemId}` : labelId}
         />
         <p className="signin-code-error" id={problemId} role="alert">
           {problemText}
@@ -497,11 +506,13 @@ export interface ExpiredViewProps {
 /** FinConnexionLienExpire: a link used twice, or older than 15 minutes. */
 export function ExpiredView(props: ExpiredViewProps) {
   const m = useMessages();
+  const primary = useRef<HTMLButtonElement>(null);
+  useEffect(() => primary.current?.focus(), []);
   return (
     <section className="signin-card" aria-labelledby="signin-title">
       <div className="signin-head signin-head--tight">
         <span className="signin-badge signin-badge--amber" aria-hidden="true">
-          <Icon name="schedule" />
+          <Icon name="schedule" size={32} />
         </span>
         <h1 className="signin-title" id="signin-title">
           {m["web.signIn.expiredTitle"]()}
@@ -516,6 +527,7 @@ export function ExpiredView(props: ExpiredViewProps) {
         </p>
       </div>
       <button
+        ref={primary}
         type="button"
         className="signin-primary signin-primary--compact signin-actions--spaced"
         aria-disabled={props.sending ? "true" : undefined}

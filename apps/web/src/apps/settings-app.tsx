@@ -1,6 +1,6 @@
 import { LLM_PROVIDERS, type LlmProvider, type Me } from "@koklo/contract";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useSearch } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useState } from "react";
 import { client, orpc } from "../lib/api.ts";
 import { authClient, fetchServerConfig } from "../lib/auth.ts";
@@ -352,15 +352,34 @@ function SignInMethods({ email }: { email: string }) {
       return result.data;
     },
   });
-  const [refused, setRefused] = useState(false);
+  const errorText = useErrorText();
+  const navigate = useNavigate();
+  const { error: returned } = useSearch({ from: "/" });
+  // GitHub sent the person back without linking (cancelled, or the account belongs to someone else): said once.
+  const [linkFailed] = useState(returned !== undefined);
+  useEffect(() => {
+    if (returned !== undefined)
+      void navigate({
+        to: "/",
+        search: (previous) => ({ ...previous, error: undefined }),
+        replace: true,
+      });
+  }, [navigate, returned]);
+  const [problem, setProblem] = useState<string>();
   const github = accounts.data?.find((account) => account.providerId === "github");
   const unlink = useMutation({
     mutationFn: async (accountId: string) => {
       const result = await authClient.unlinkAccount({ accountId });
-      if (result.error) throw new Error(result.error.message);
+      if (result.error) throw result.error;
     },
-    onMutate: () => setRefused(false),
-    onError: () => setRefused(true),
+    onMutate: () => setProblem(undefined),
+    onError: (error: { code?: string }) =>
+      // Only the last way in is explained as such: any other failure says what it is.
+      setProblem(
+        error.code === "FAILED_TO_UNLINK_LAST_ACCOUNT"
+          ? m["web.settings.account.unlinkRefused"]()
+          : errorText(error),
+      ),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["auth", "accounts"] }),
   });
   if (!config?.login.github && !github) return null;
@@ -399,7 +418,11 @@ function SignInMethods({ email }: { email: string }) {
               type="button"
               className="button button-quiet"
               onClick={() =>
-                void authClient.linkSocial({ provider: "github", callbackURL: "/?w=settings" })
+                void authClient.linkSocial({
+                  provider: "github",
+                  callbackURL: "/?w=settings",
+                  errorCallbackURL: "/?w=settings",
+                })
               }
             >
               {m["web.settings.account.githubLink"]()}
@@ -407,9 +430,14 @@ function SignInMethods({ email }: { email: string }) {
           )}
         </li>
       </ul>
-      {refused && (
+      {problem && (
         <p className="callout callout-error" role="alert">
-          {m["web.settings.account.unlinkRefused"]()}
+          {problem}
+        </p>
+      )}
+      {linkFailed && !problem && (
+        <p className="callout callout-error" role="alert">
+          {m["web.settings.account.linkFailed"]()}
         </p>
       )}
     </section>

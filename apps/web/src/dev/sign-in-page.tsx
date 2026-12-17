@@ -87,7 +87,7 @@ export function SignInPage() {
     );
   if (state === "sent")
     return (
-      <SignInFrame footer={false}>
+      <SignInFrame>
         <SentView
           email={AWA}
           code={code}

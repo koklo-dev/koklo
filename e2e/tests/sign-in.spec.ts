@@ -113,8 +113,10 @@ test("Change address brings the form back", async ({ page }) => {
   await page.goto("/");
   await page.getByLabel("Your email address").fill("awa@example.com");
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  // The keyboard lands in the first code box, then back in the address box.
+  await expect(page.getByLabel("Digit 1 of 6")).toBeFocused();
   await page.getByRole("button", { name: "Change address" }).click();
-  await expect(page.getByLabel("Your email address")).toBeVisible();
+  await expect(page.getByLabel("Your email address")).toBeFocused();
 });
 
 test("a link used twice or too late shows 'This link has expired' and a way to get another", async ({
@@ -126,6 +128,7 @@ test("a link used twice or too late shows 'This link has expired' and a way to g
   );
   await page.goto("/?error=INVALID_TOKEN");
   await expect(page.getByRole("heading", { name: "This link has expired" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Get a new link" })).toBeFocused();
   await expect(page.getByText("awa@atelier-lumiere.fr")).toBeVisible();
   // The reason is read once: the address is clean again.
   await expect.poll(() => new URL(page.url()).search).toBe("");
