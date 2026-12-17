@@ -46,6 +46,7 @@ export function ShellPage() {
       account={layers.account}
       search={layers.search}
       searchScope={m["web.devShell.crumb.project"]()}
+      appStatus={layers.appStatus}
       // Widget editing and the catalog come with their tickets; the demo offers them as the board does.
       desktopMenu={{ onEditWidgets: () => undefined, onAddApp: () => undefined }}
     />

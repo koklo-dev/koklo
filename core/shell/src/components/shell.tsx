@@ -17,7 +17,14 @@ import {
   writeFlag,
 } from "../state/placement-storage.ts";
 import type { WindowsParams } from "../state/window-state.ts";
-import type { Crumb, ShellAccount, ShellNotifications, ShellSearch, ShellSync } from "../types.ts";
+import type {
+  Crumb,
+  ShellAccount,
+  ShellAppStatus,
+  ShellNotifications,
+  ShellSearch,
+  ShellSync,
+} from "../types.ts";
 import { AppWindow } from "./app-window.tsx";
 import { ConnectionBanner } from "./connection-banner.tsx";
 import type { DesktopMenuActions } from "./desktop-menu.tsx";
@@ -74,6 +81,11 @@ export interface ShellProps {
   search?: ShellSearch;
   /** Where search looks, for its placeholder ("Portail de réservation"). */
   searchScope?: string;
+  /**
+   * Where each app stands in the open project, by app key: its line under the app in search ⌘K, and the apps search
+   * suggests when the query names none (`current`). The project desktop gives it (KO-107); no line without a project.
+   */
+  appStatus?: Readonly<Record<string, ShellAppStatus>>;
   /** What the desktop's right-click menu offers besides the wallpaper and Settings (FinMenuBureau). */
   desktopMenu?: DesktopMenuActions;
   /** Koklo's panel content, opened from the dock. */
@@ -415,6 +427,7 @@ export function Shell(props: ShellProps) {
               }
               search={props.search}
               scope={props.searchScope}
+              status={props.appStatus}
               onAskKoklo={() => internals.openPanel("koklo")}
             />
             {props.children}

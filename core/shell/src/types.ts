@@ -115,14 +115,17 @@ export interface ShellAccount {
 export interface ShellSearchItem {
   readonly id: string;
   readonly title: string;
+  /** Where it sits, from its app: "Tickets › Sprint 2 · en relecture". */
   readonly detail?: string | null;
+  /** The tile's colour when the item has its own, a deliverable of a folder app ("#2563eb"); the app's otherwise. */
+  readonly color?: string | null;
   /** What the result is, as a Material Symbols icon on its app's tile ("description"); the app's icon otherwise. */
   readonly icon?: string | null;
   readonly app: string;
   readonly path?: string;
 }
 
-/** The results of one module: the shell titles the group with the module's app. */
+/** The results of one module: the shell shows every module's results in one "In the project" group. */
 export interface ShellSearchGroup {
   readonly module: string;
   readonly items: readonly ShellSearchItem[];
@@ -133,6 +136,16 @@ export type ShellSearch = (
   query: string,
   signal: AbortSignal,
 ) => Promise<readonly ShellSearchGroup[]>;
+
+/**
+ * Where an app stands in the project, under its name in search ⌘K ("Sprint 2 · 9 sur 14 terminés"). `current` marks
+ * the apps of the project's stage (Tickets and Versions while it is built): search suggests them when the query
+ * names no app.
+ */
+export interface ShellAppStatus {
+  readonly line: string;
+  readonly current?: boolean;
+}
 
 /** A project's sync with git, as the top bar shows it (KO-019): the `sync.status` operation's answer. */
 export interface ShellSyncStatus {
