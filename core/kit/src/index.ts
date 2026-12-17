@@ -127,6 +127,16 @@ export {
   runOperation,
   runParsedOperation,
 } from "./operation.ts";
+export {
+  cityOfTimeZone,
+  isReservedSlug,
+  isValidSlug,
+  SLUG_MAX,
+  SLUG_MIN,
+  slugFromName,
+  slugFromTyping,
+  slugSchema,
+} from "./organization-slug.ts";
 export type {
   OrganizationDefaults,
   PersonPreferences,

@@ -96,6 +96,8 @@ function meGet({ api, access }: ProjectOperationsDeps) {
           id: organizations.id,
           name: organizations.name,
           slug: organizations.slug,
+          logo: organizations.logo,
+          logoColor: organizations.logoColor,
           role: members.role,
           lastOpenedAt: members.lastOpenedAt,
         })

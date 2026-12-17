@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { type Database, members } from "@koklo/db";
 import { type EventRuntime, eventCatalogOf, performOperation } from "@koklo/events";
 import {
@@ -15,6 +16,7 @@ import { isRole } from "../roles.ts";
 import { type CallScope, operationContext } from "./context.ts";
 import {
   OPERATIONS_ACROSS_ORGANIZATIONS,
+  OPERATIONS_CREATING_ORGANIZATION,
   OPERATIONS_WITHOUT_ORGANIZATION,
   type OperationRegistry,
   OWN_PERMISSION,
@@ -255,14 +257,43 @@ async function checkCall(
 ): Promise<CheckedCall> {
   const { operation } = entry;
   const across = OPERATIONS_ACROSS_ORGANIZATIONS.has(operation.id);
+  const creating = OPERATIONS_CREATING_ORGANIZATION.has(operation.id);
   if (
     session.organizationId === null &&
     !OPERATIONS_WITHOUT_ORGANIZATION.has(operation.id) &&
-    !across
+    !across &&
+    !creating
   ) {
     throw new Forbidden({ key: "kit.error.noOrganization", message: "No active organization" });
   }
   const input = await parseOperationInput(operation, rawInput);
+  if (creating) {
+    // Belonging to any organization, the active one or not, closes the way: she picks among hers instead.
+    const [existing] = await db
+      .select({ id: members.id })
+      .from(members)
+      .where(eq(members.userId, personOf(session)))
+      .limit(1);
+    if (existing) {
+      throw new Forbidden({
+        key: "kit.error.alreadyInOrganization",
+        message: "The person already belongs to an organization",
+      });
+    }
+    const { actor, locale, timeZone, sessionId } = session;
+    return {
+      scope: {
+        actor,
+        organizationId: randomUUID(),
+        spaceId: null,
+        projectId: null,
+        locale,
+        timeZone,
+        sessionId: sessionId ?? null,
+      },
+      input,
+    };
+  }
   if (across) {
     const organizationId = await pickedOrganization(db, session, input);
     const { actor, locale, timeZone, sessionId } = session;

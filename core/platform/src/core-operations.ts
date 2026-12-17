@@ -5,7 +5,7 @@
  * operations registry as modules' operations, so the three doors reach them (`/rpc/notifications/list`, MCP tool
  * `notifications_list`, the agent's tool). This file declares what they take and give; the API implements `run`.
  */
-import { formatRegionSchema, localeSchema, timeZoneSchema } from "@koklo/kit";
+import { formatRegionSchema, localeSchema, SLUG_MAX, slugSchema, timeZoneSchema } from "@koklo/kit";
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 import { Conflict, Me, Project, ProjectInput, SyncStatus } from "./schemas.ts";
@@ -127,6 +127,35 @@ export const OrganizationDefaults = z.object({
   defaultTimeZone: z.string(),
 });
 export type OrganizationDefaults = z.infer<typeof OrganizationDefaults>;
+
+/** The colour of an organization's mark, `#rrggbb`: taken from its logo, or the theme's ink when it has none. */
+export const LogoColor = z.string().regex(/^#[0-9a-f]{6}$/i);
+
+/** A logo kept in the organization's own row: a small PNG, JPEG or WebP picture as a data URL (the screen shrinks it). */
+export const LOGO_MAX_LENGTH = 80_000;
+export const OrganizationLogo = z
+  .string()
+  .max(LOGO_MAX_LENGTH)
+  .regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/);
+
+/** The organization created: what the screen needs to go on (the person is its Owner, it is her active one). */
+export const CreatedOrganization = z.object({
+  id: z.string(),
+  name: z.string(),
+  slug: z.string(),
+  defaultLocale: z.string(),
+  defaultTimeZone: z.string(),
+});
+export type CreatedOrganization = z.infer<typeof CreatedOrganization>;
+
+/** An address checked: free, taken (or reserved) with another one suggested, or not an address at all. */
+export const SlugCheck = z.object({
+  slug: z.string(),
+  status: z.enum(["free", "taken", "invalid"]),
+  /** A free address close to the one typed, when it is taken. */
+  suggestion: z.string().max(SLUG_MAX).nullable(),
+});
+export type SlugCheck = z.infer<typeof SlugCheck>;
 
 /** What a core operation is, without its `run`: the API adds it (`defineOperation({ ...spec, run })`). */
 export interface CoreOperationSpec<Input extends z.ZodType, Output extends z.ZodType> {
@@ -290,6 +319,31 @@ export const coreOperationSpecs = {
     input: z.object({ organizationId: z.string().min(1) }),
     output: z.object({ activeOrganizationId: z.string() }),
   }),
+  teamCreateOrganization: spec({
+    id: "team.createOrganization",
+    summary:
+      "Creates the organization of a signed-in person who has none yet: she becomes its Owner, its language for projects (default_locale) is the one given, its time zone is hers, and its Product space is created with her as lead. The address (slug) must be free: check it with team.checkSlug.",
+    permission: SELF_PERMISSION,
+    effect: "write",
+    input: z.object({
+      name: z.string().trim().min(1).max(80),
+      slug: slugSchema,
+      /** The language of the organization's new projects (BCP 47): hers when left out. */
+      defaultLocale: localeSchema.optional(),
+      logo: OrganizationLogo.optional(),
+      logoColor: LogoColor.optional(),
+    }),
+    output: CreatedOrganization,
+  }),
+  teamCheckSlug: spec({
+    id: "team.checkSlug",
+    summary:
+      "Tells whether an organization address (lowercase letters, digits and hyphens, 2 to 40 characters) is free, and suggests another one when it is taken.",
+    permission: SELF_PERMISSION,
+    effect: "read",
+    input: z.object({ slug: z.string().max(100) }),
+    output: SlugCheck,
+  }),
   projectsList: spec({
     id: "projects.list",
     summary:
@@ -385,6 +439,8 @@ export const coreOperationsContract = {
   },
   team: {
     setActiveOrganization: contractOf(coreOperationSpecs.teamSetActiveOrganization),
+    createOrganization: contractOf(coreOperationSpecs.teamCreateOrganization),
+    checkSlug: contractOf(coreOperationSpecs.teamCheckSlug),
   },
   projects: {
     list: contractOf(coreOperationSpecs.projectsList),

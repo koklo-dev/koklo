@@ -70,6 +70,9 @@ export const Me = z.object({
       id: z.string(),
       name: z.string(),
       slug: z.string(),
+      /** The picture of its mark, if it has one, and the colour of the mark (`#rrggbb`; null: the theme's ink). */
+      logo: z.string().nullable(),
+      logoColor: z.string().nullable(),
       role: Role,
       /** The organization's projects she may read: what the organization pick shows (KO-102). */
       projectCount: z.number().int(),

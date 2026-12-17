@@ -208,6 +208,8 @@ describe("the MCP door (KO-004)", () => {
       "account_setPreferences",
       "organization_setDefaults",
       "team_setActiveOrganization",
+      "team_checkSlug",
+      "team_createOrganization",
       "me_get",
       "projects_list",
       "projects_create",
@@ -339,6 +341,22 @@ describe("the MCP door (KO-004)", () => {
 
     expect((await call(lea, "agents_revokeToken", { tokenId: id })).isError).toBeFalsy();
     await expect(lea.listTools()).rejects.toMatchObject(authenticationError);
+  });
+
+  it("checks an address over MCP, and refuses to create a second organization for a person who has one (KO-103)", async () => {
+    await world();
+    const awa = await agent((await tokenOf("awa")).token);
+    const taken = await call(awa, "team_checkSlug", { slug: "lune" });
+    expect(taken.structuredContent).toMatchObject({ slug: "lune", status: "taken" });
+    const free = await call(awa, "team_checkSlug", { slug: "atelier-lumiere" });
+    expect(free.structuredContent).toMatchObject({ status: "free", suggestion: null });
+    const refused = await call(awa, "team_createOrganization", {
+      name: "Another",
+      slug: "another",
+    });
+    expect(refused.structuredContent).toMatchObject({
+      error: { key: "kit.error.alreadyInOrganization" },
+    });
   });
 
   it("keeps a token restricted to one space inside it", async () => {
