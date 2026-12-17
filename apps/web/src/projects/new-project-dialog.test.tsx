@@ -1,4 +1,5 @@
 import type { Project, ProjectCreationStatus, ProjectPeople } from "@koklo/contract";
+import { ORPCError } from "@orpc/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -50,12 +51,17 @@ const status = (state: ProjectCreationStatus["state"], client: boolean): Project
   repo: { owner: "atelier", name: "portail", branch: "main" },
   mode: "create",
   idea: true,
+  stalled: false,
   client: client ? { name: "Marie Lefèvre", email: "marie@example.com" } : null,
 });
 
 function services(overrides: Partial<ProjectServices> = {}): ProjectServices {
   return {
-    github: async () => ({ mode: "local", configured: false, installations: [] }),
+    github: async () => ({
+      mode: "github",
+      configured: true,
+      installations: [{ installationId: 1, accountLogin: "atelier" }],
+    }),
     repos: async () => [],
     create: vi.fn(async () => PROJECT),
     status: async () => status("running", false),
@@ -75,21 +81,29 @@ function open(
   } = {},
 ) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
+  const tree = (current: string | undefined) => (
     <LocaleProvider locale="fr">
       <QueryClientProvider client={client}>
         <ProjectServicesProvider value={api}>
           <NewProjectDialog
-            target={target}
+            target={current}
             organization={{ name: "Atelier", slug: "atelier" }}
             onTarget={handlers.onTarget ?? (() => undefined)}
             onOpen={handlers.onOpen ?? (() => undefined)}
           />
         </ProjectServicesProvider>
       </QueryClientProvider>
-    </LocaleProvider>,
+    </LocaleProvider>
   );
+  const view = render(tree(target));
+  return { retarget: (next: string | undefined) => view.rerender(tree(next)) };
 }
+
+/** The error the API answers when it refuses an input: the paths of the fields, never their values. */
+const refusedFields = (fields: string) =>
+  new ORPCError("BAD_REQUEST", {
+    data: { key: "kit.error.invalidInput", params: { fields } },
+  });
 
 afterEach(cleanup);
 
@@ -141,6 +155,44 @@ describe("the form", () => {
   });
 });
 
+describe("what the server refuses", () => {
+  it("says it under the field it is about, with no generic message", async () => {
+    const api = services({
+      create: vi.fn(async () => {
+        throw refusedFields("description,client.email");
+      }),
+    });
+    open("new", api);
+    const dialog = await screen.findByRole("dialog", { name: "Nouveau projet" });
+    fireEvent.change(within(dialog).getByLabelText("Nom du projet"), {
+      target: { value: "Portail" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Créer le projet" }));
+    expect(await within(dialog).findByText(/Cette phrase n’a pas pu être gardée/)).toBeTruthy();
+    expect(within(dialog).getByText("Cette adresse e-mail ne semble pas valable.")).toBeTruthy();
+    expect(within(dialog).queryByText(/Rien n’est perdu/)).toBeNull();
+    // The keyboard goes to the first field the server refused: the sentence comes before the client.
+    expect(document.activeElement).toBe(within(dialog).getByLabelText(/^L’idée en une phrase/));
+  });
+
+  it("keeps the general message for a failure that is no field's", async () => {
+    open(
+      "new",
+      services({
+        create: vi.fn(async () => {
+          throw new Error("network");
+        }),
+      }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Nouveau projet" });
+    fireEvent.change(within(dialog).getByLabelText("Nom du projet"), {
+      target: { value: "Portail" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Créer le projet" }));
+    expect(await within(dialog).findByText(/Rien n’est perdu/)).toBeTruthy();
+  });
+});
+
 describe("the steps", () => {
   it("lists them while the worker runs, with each state said in words", async () => {
     open(PROJECT.id, services());
@@ -172,12 +224,112 @@ describe("the steps", () => {
     expect(onOpen).toHaveBeenCalledWith({ id: PROJECT.id, client: true });
   });
 
+  it("stops asking for the status once the window is closed", async () => {
+    const asked = vi.fn(async () => status("running", false));
+    const view = open(PROJECT.id, services({ status: asked }));
+    await screen.findByRole("list", { name: "Étapes de la création" });
+    view.retarget(undefined);
+    const before = asked.mock.calls.length;
+    await new Promise((resolve) => setTimeout(resolve, 1300));
+    expect(asked.mock.calls.length).toBe(before);
+  });
+
+  it("offers the retry when the creation has not moved for a long time", async () => {
+    const retry = vi.fn(async () => undefined);
+    open(
+      PROJECT.id,
+      services({ status: async () => ({ ...status("running", false), stalled: true }), retry }),
+    );
+    expect(await screen.findByText("La création prend plus de temps que prévu.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Réessayer" }));
+    await waitFor(() => expect(retry).toHaveBeenCalledWith(PROJECT.id));
+  });
+
+  it("does not name GitHub when the repositories live on the disk", async () => {
+    open(
+      PROJECT.id,
+      services({
+        status: async () => status("failed", false),
+        github: async () => ({ mode: "local", configured: false, installations: [] }),
+      }),
+    );
+    expect(await screen.findByText("Le disque ne répond pas. Rien n’est perdu.")).toBeTruthy();
+    const list = screen.getByRole("list", { name: "Étapes de la création" });
+    expect(within(list).getByText(/^Dépôt créé/)).toBeTruthy();
+    expect(list.textContent).not.toContain("GitHub");
+  });
+
   it("closes with Escape and leaves the creation running", async () => {
     const onTarget = vi.fn();
     open(PROJECT.id, services(), { onTarget });
     const dialog = await screen.findByRole("dialog");
     fireEvent.keyDown(dialog, { key: "Escape" });
     expect(onTarget).toHaveBeenCalledWith(undefined);
+  });
+});
+
+describe("Project info, Repository, Overview and errors", () => {
+  function pageAt(path: string, api: ProjectServices) {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <LocaleProvider locale="fr">
+        <QueryClientProvider client={client}>
+          <ProjectServicesProvider value={api}>
+            <ProjectInfoWindow
+              appKey="project-info"
+              path={path}
+              params={{}}
+              navigate={() => undefined}
+            />
+          </ProjectServicesProvider>
+        </QueryClientProvider>
+      </LocaleProvider>,
+    );
+  }
+  const forbidden = () =>
+    new ORPCError("FORBIDDEN", { data: { key: "kit.error.forbidden", params: {} } });
+
+  it("reads the repository from the project, never from the creation status", async () => {
+    const creationStatus = vi.fn(async () => status("done", false));
+    pageAt("/repository", services({ status: creationStatus }));
+    expect(await screen.findByText("atelier/portail, branche main")).toBeTruthy();
+    expect(creationStatus).not.toHaveBeenCalled();
+  });
+
+  it("says a page is not for her role when the call is refused, and never stays a skeleton", async () => {
+    for (const path of ["/people", "/repository", "/"]) {
+      cleanup();
+      pageAt(
+        path,
+        services({
+          people: async () => {
+            throw forbidden();
+          },
+          project: async () => {
+            throw forbidden();
+          },
+        }),
+      );
+      const alert = await screen.findByRole("alert");
+      expect(alert.textContent, path).toContain("réservée à l’équipe de l’agence");
+      expect(screen.queryByRole("button", { name: "Réessayer" }), path).toBeNull();
+    }
+  });
+
+  it("offers to try again when the repository cannot be loaded", async () => {
+    let attempts = 0;
+    pageAt(
+      "/repository",
+      services({
+        project: async () => {
+          attempts += 1;
+          if (attempts === 1) throw new Error("down");
+          return PROJECT;
+        },
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Réessayer" }));
+    expect(await screen.findByText("atelier/portail, branche main")).toBeTruthy();
   });
 });
 

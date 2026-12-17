@@ -19,12 +19,27 @@ const STATE_WORDS = {
   failed: "web.newProject.stateFailed",
 } as const;
 
-export const FAILURE_WORDS = {
+const FAILURE_WORDS = {
   unavailable: "web.newProject.failureUnavailable",
   refused: "web.newProject.failureRefused",
   missing: "web.newProject.failureMissing",
   unexpected: "web.newProject.failureUnexpected",
 } as const;
+
+/** With repositories on the disk (development) nothing is said about GitHub: the disk is what may not answer. */
+const LOCAL_FAILURE_WORDS = {
+  unavailable: "web.newProject.failureUnavailableLocal",
+  refused: "web.newProject.failureUnexpected",
+  missing: "web.newProject.failureMissingLocal",
+  unexpected: "web.newProject.failureUnexpected",
+} as const;
+
+/** The sentence for a failed step, in the words of where the repositories live. */
+export const failureWord = (
+  m: WebMessages,
+  code: keyof typeof FAILURE_WORDS,
+  local: boolean,
+): string => m[(local ? LOCAL_FAILURE_WORDS : FAILURE_WORDS)[code]]();
 
 /** What each step is called and says under its name, from the facts the status carries. */
 export function describeStep(
@@ -32,6 +47,7 @@ export function describeStep(
   status: ProjectCreationStatus,
   step: Step["id"],
   organization: string,
+  local = false,
 ): { label: string; detail: string } {
   const repository = `${status.repo.owner}/${status.repo.name}`;
   if (step === "project")
@@ -43,8 +59,12 @@ export function describeStep(
     return {
       label:
         status.mode === "create"
-          ? m["web.newProject.stepRepository"]()
-          : m["web.newProject.stepRepositoryLinked"](),
+          ? local
+            ? m["web.newProject.stepRepositoryLocal"]()
+            : m["web.newProject.stepRepository"]()
+          : local
+            ? m["web.newProject.stepRepositoryLinkedLocal"]()
+            : m["web.newProject.stepRepositoryLinked"](),
       detail: m["web.newProject.stepRepositoryDetail"]({ repository, branch: status.repo.branch }),
     };
   if (step === "spec")
@@ -66,6 +86,8 @@ export function describeStep(
 export interface CreationStepsProps {
   readonly status: ProjectCreationStatus;
   readonly organization: string;
+  /** The repositories live on the disk (development): no word about GitHub. */
+  readonly local?: boolean;
   readonly retrying: boolean;
   readonly onRetry: () => void;
   readonly retryRef: Ref<HTMLButtonElement>;
@@ -79,6 +101,7 @@ export interface CreationStepsProps {
 export function CreationSteps({
   status,
   organization,
+  local = false,
   retrying,
   onRetry,
   retryRef,
@@ -88,7 +111,7 @@ export function CreationSteps({
   return (
     <ol className="np-steps" aria-label={m["web.newProject.steps"]()}>
       {steps.map((step) => {
-        const { label, detail } = describeStep(m, status, step.id, organization);
+        const { label, detail } = describeStep(m, status, step.id, organization, local);
         const failed = step.state === "failed";
         return (
           <li key={step.id} className="np-step" data-state={step.state}>
@@ -99,7 +122,7 @@ export function CreationSteps({
                 <span className="ko-visually-hidden">{`, ${m[STATE_WORDS[step.state]]()}`}</span>
               </span>
               <span className="np-step__detail">
-                {failed && status.failure ? m[FAILURE_WORDS[status.failure.code]]() : detail}
+                {failed && status.failure ? failureWord(m, status.failure.code, local) : detail}
               </span>
             </div>
             {failed ? (

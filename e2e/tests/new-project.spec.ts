@@ -67,6 +67,7 @@ async function openDesktop(
   page: Page,
   phases: readonly ReturnType<typeof statusOf>[],
   onRetry?: () => void,
+  mode: "local" | "github" = "local",
 ) {
   await mockApi(page, {
     answers: {
@@ -85,7 +86,10 @@ async function openDesktop(
         plannedTokens: null,
         leadingProject: null,
       },
-      "settings/getGithub": { mode: "local", configured: false, installations: [] },
+      "settings/getGithub":
+        mode === "local"
+          ? { mode, configured: false, installations: [] }
+          : { mode, configured: true, installations: [{ installationId: 1, accountLogin: "atelier" }] },
       "projects/people": {
         agency: [{ id: "u1", name: "Awa Diallo", role: "owner" }],
         clients: [],
@@ -187,9 +191,14 @@ test("creating a project follows the steps, then opens the project on its people
 
 test("a failed step is flagged with Try again, and nothing is lost", async ({ page }) => {
   let retried = 0;
-  await openDesktop(page, [statusOf("failed"), statusOf("done")], () => {
-    retried += 1;
-  });
+  await openDesktop(
+    page,
+    [statusOf("failed"), statusOf("done")],
+    () => {
+      retried += 1;
+    },
+    "github",
+  );
   await page.goto(`/?np=${PROJECT_ID}`);
   const dialog = page.getByRole("dialog");
   await expect(
@@ -203,6 +212,14 @@ test("a failed step is flagged with Try again, and nothing is lost", async ({ pa
   await retry.click();
   await expect(dialog.getByRole("button", { name: "Open the project" })).toBeVisible();
   expect(retried).toBe(1);
+});
+
+test("with repositories on the disk, a failed step does not name GitHub", async ({ page }) => {
+  await openDesktop(page, [statusOf("failed")]);
+  await page.goto(`/?np=${PROJECT_ID}`);
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("The disk is not answering. Nothing is lost.")).toBeVisible();
+  await expect(dialog.getByRole("list", { name: "Creation steps" })).not.toContainText("GitHub");
 });
 
 test("on a phone the window fits the screen and nothing scrolls sideways", async ({ page }) => {

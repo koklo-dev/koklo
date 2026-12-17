@@ -32,6 +32,7 @@ import {
   newProjectModule,
   organizationAccountModules,
   organizationNewProjectModule,
+  PROJECT_INFO_PERMISSION,
   projectInfoModule,
   projectModules,
   settingsModule,
@@ -126,6 +127,9 @@ const MANAGER_PERMISSIONS: ReadonlySet<string> = new Set([
   "organization.manage",
 ]);
 
+/** What the client side does not hold: the roles of the agency only (Project info). */
+const AGENCY_PERMISSIONS: ReadonlySet<string> = new Set([PROJECT_INFO_PERMISSION]);
+
 /**
  * The apps on the desktop. A project open: its apps, with the repository's modules in development (KO-015). None
  * open: the organization's desktop (KO-105), made of its cards, Team, Agents and Activity (coming apps) and Settings;
@@ -140,8 +144,10 @@ function useDesktopModules(options: {
 }) {
   const { projectId, canManage, client, state, workspace } = options;
   const can = useCallback(
-    (permission: string) => !MANAGER_PERMISSIONS.has(permission) || canManage,
-    [canManage],
+    (permission: string) =>
+      (!MANAGER_PERMISSIONS.has(permission) || canManage) &&
+      (!AGENCY_PERMISSIONS.has(permission) || !client),
+    [canManage, client],
   );
   const modules = useMemo(() => {
     if (projectId) return [...projectModules, ...workspace, ...accountModules];

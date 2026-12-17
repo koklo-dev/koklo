@@ -4,9 +4,10 @@ import { Button, Icon, Modal, useAnnounce } from "@koklo/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { orpc } from "../lib/api.ts";
-import { useMessages } from "../lib/i18n.tsx";
-import { CreationSteps, describeStep, FAILURE_WORDS } from "./creation-steps.tsx";
+import { useErrorText, useMessages } from "../lib/i18n.tsx";
+import { CreationSteps, describeStep, failureWord } from "./creation-steps.tsx";
 import { NewProjectForm } from "./new-project-form.tsx";
+import { serverProblemsOf } from "./server-problems.ts";
 import { type NewProjectInput, useProjectServices } from "./services.ts";
 import "./new-project.css";
 
@@ -61,6 +62,7 @@ function DialogBody({
   const services = useProjectServices();
   const queryClient = useQueryClient();
   const announce = useAnnounce();
+  const errorText = useErrorText();
   const nameRef = useRef<HTMLInputElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const openRef = useRef<HTMLButtonElement>(null);
@@ -69,6 +71,7 @@ function DialogBody({
   const projectId = creating ? undefined : target;
 
   const github = useQuery({ queryKey: ["new-project-github"], queryFn: () => services.github() });
+  const local = github.data?.mode === "local";
   const create = useMutation({
     mutationFn: (input: NewProjectInput) => services.create(input),
     onSuccess: async (project: Project) => {
@@ -79,7 +82,8 @@ function DialogBody({
   const status = useQuery({
     queryKey: ["project-creation", projectId],
     queryFn: () => services.status(projectId as string),
-    enabled: projectId !== undefined,
+    // A closed window asks nothing more: the worker goes on, the desktop shows the project when it is there.
+    enabled: projectId !== undefined && open,
     // The worker takes a few seconds: ask again until it has finished or stopped on a failure.
     refetchInterval: (query) => (query.state.data?.state === "running" ? 1000 : false),
   });
@@ -88,6 +92,20 @@ function DialogBody({
     onSuccess: () => status.refetch(),
   });
 
+  const problems = create.isError
+    ? serverProblemsOf(
+        create.error,
+        {
+          name: m["web.newProject.errorNameInvalid"](),
+          idea: m["web.newProject.errorIdea"](),
+          clientName: m["web.newProject.errorClientName"](),
+          clientEmail: m["web.newProject.errorClientEmail"](),
+          repository: m["web.newProject.errorRepository"](),
+        },
+        errorText,
+      )
+    : {};
+  const placed = Object.keys(problems).length > 0;
   const data: ProjectCreationStatus | undefined = status.data;
   const state = data?.state;
 
@@ -109,17 +127,17 @@ function DialogBody({
     for (const step of data.steps) {
       if (heard.current.get(step.id) === step.state) continue;
       heard.current.set(step.id, step.state);
-      const label = describeStep(m, data, step.id, organization.name).label;
+      const label = describeStep(m, data, step.id, organization.name, local).label;
       if (step.state === "done") announce(m["web.newProject.announceDone"]({ step: label }));
       if (step.state === "failed")
         announce(
           m["web.newProject.announceFailed"]({
             step: label,
-            reason: m[FAILURE_WORDS[data.failure?.code ?? "unexpected"]](),
+            reason: failureWord(m, data.failure?.code ?? "unexpected", local),
           }),
         );
     }
-  }, [data, announce, m, organization.name]);
+  }, [data, announce, m, organization.name, local]);
   useEffect(() => {
     if (state === "done" && data) announce(m["web.newProject.announceReady"]({ name: data.name }));
   }, [state, data, announce, m]);
@@ -154,7 +172,8 @@ function DialogBody({
           organizationSlug={organization.slug}
           github={github.data}
           pending={create.isPending}
-          failure={create.isError ? m["web.newProject.errorFailed"]() : undefined}
+          problems={problems}
+          failure={create.isError && !placed ? m["web.newProject.errorFailed"]() : undefined}
           onSubmit={(input) => create.mutate(input)}
           onCancel={() => onTarget(undefined)}
           nameRef={nameRef}
@@ -164,6 +183,7 @@ function DialogBody({
           <CreationSteps
             status={data}
             organization={organization.name}
+            local={local}
             retrying={retry.isPending}
             onRetry={() => retry.mutate()}
             retryRef={retryRef}
@@ -176,8 +196,20 @@ function DialogBody({
                   : m["web.newProject.footReadyAlone"]()
                 : state === "failed"
                   ? m["web.newProject.footFailed"]()
-                  : m["web.newProject.footMaking"]()}
+                  : data.stalled
+                    ? m["web.newProject.footStalled"]()
+                    : m["web.newProject.footMaking"]()}
             </span>
+            {state === "running" && data.stalled ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={retry.isPending}
+                onClick={() => retry.mutate()}
+              >
+                {m["web.newProject.retry"]()}
+              </Button>
+            ) : null}
             {state === "done" ? (
               <Button
                 ref={openRef}

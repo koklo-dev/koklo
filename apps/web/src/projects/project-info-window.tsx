@@ -2,7 +2,8 @@ import type { ProjectPeople } from "@koklo/contract";
 import type { AppWindowProps } from "@koklo/shell";
 import { initialsOf } from "@koklo/shell";
 import { Button, EmptyState, Icon, Skeleton, useFormat } from "@koklo/ui";
-import { useQuery } from "@tanstack/react-query";
+import { ORPCError } from "@orpc/client";
+import { type UseQueryResult, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useMessages, type WebMessages } from "../lib/i18n.tsx";
 import { useDesktop } from "../os/desktop-context.tsx";
@@ -57,52 +58,85 @@ function Page({
   );
 }
 
-function useStatus(projectId: string) {
+/** The call was refused: the person's role does not hold the permission (a client reaching an agency page). */
+const refused = (error: unknown) => error instanceof ORPCError && error.code === "FORBIDDEN";
+
+/**
+ * What a page shows while its data is not there: a skeleton while it loads, never forever. A refusal says the page is
+ * not for her role (nothing to retry); any other failure says it and offers to try again.
+ */
+function Loaded<T>({
+  query,
+  children,
+  width = "50%",
+}: {
+  query: UseQueryResult<T>;
+  children: (data: T) => React.ReactNode;
+  width?: string;
+}) {
+  const m = useMessages();
+  if (query.data !== undefined) return children(query.data);
+  if (query.isError) {
+    const forbidden = refused(query.error);
+    return (
+      <div className="pi-error" role="alert">
+        <span>{m[forbidden ? "web.projectInfo.forbidden" : "web.projectInfo.loadFailed"]()}</span>
+        {forbidden ? null : (
+          <Button size="sm" onClick={() => void query.refetch()}>
+            {m["web.projectInfo.retry"]()}
+          </Button>
+        )}
+      </div>
+    );
+  }
+  return <Skeleton width={width} />;
+}
+
+/** The project as the person may read it: the list of her projects, which every role may call (not the creation status). */
+function useProject(projectId: string) {
   const services = useProjectServices();
   return useQuery({
-    queryKey: ["project-creation", projectId],
-    queryFn: () => services.status(projectId),
+    queryKey: ["project-info", projectId],
+    queryFn: async () => {
+      const project = await services.project(projectId);
+      if (!project) throw new Error("Project not found");
+      return project;
+    },
   });
 }
 
 function OverviewPage({ projectId }: { projectId: string }) {
   const m = useMessages();
-  const services = useProjectServices();
-  const project = useQuery({
-    queryKey: ["project-info", projectId],
-    queryFn: () => services.project(projectId),
-  });
+  const project = useProject(projectId);
   return (
     <Page title={m["web.projectInfo.overview.title"]()}>
-      {project.data ? (
-        <section className="pi-section">
-          <h2 className="pi-heading">{m["web.projectInfo.overview.idea"]()}</h2>
-          <p className="pi-text">
-            {project.data.description ?? m["web.projectInfo.overview.noIdea"]()}
-          </p>
-        </section>
-      ) : (
-        <Skeleton width="50%" />
-      )}
+      <Loaded query={project}>
+        {(data) => (
+          <section className="pi-section">
+            <h2 className="pi-heading">{m["web.projectInfo.overview.idea"]()}</h2>
+            <p className="pi-text">{data.description ?? m["web.projectInfo.overview.noIdea"]()}</p>
+          </section>
+        )}
+      </Loaded>
     </Page>
   );
 }
 
 function RepositoryPage({ projectId }: { projectId: string }) {
   const m = useMessages();
-  const status = useStatus(projectId);
+  const project = useProject(projectId);
   return (
     <Page title={m["web.projectInfo.repository.title"]()}>
-      {status.data ? (
-        <p className="pi-text pi-mono">
-          {m["web.projectInfo.repository.detail"]({
-            repository: `${status.data.repo.owner}/${status.data.repo.name}`,
-            branch: status.data.repo.branch,
-          })}
-        </p>
-      ) : (
-        <Skeleton width="50%" />
-      )}
+      <Loaded query={project}>
+        {(data) => (
+          <p className="pi-text pi-mono">
+            {m["web.projectInfo.repository.detail"]({
+              repository: `${data.repoOwner}/${data.repoName}`,
+              branch: data.branch,
+            })}
+          </p>
+        )}
+      </Loaded>
     </Page>
   );
 }
@@ -133,18 +167,9 @@ function PeoplePage({ projectId }: { projectId: string }) {
         </div>
       }
     >
-      {people.isError ? (
-        <div className="pi-error" role="alert">
-          <span>{m["web.projectInfo.people.loadFailed"]()}</span>
-          <Button size="sm" onClick={() => void people.refetch()}>
-            {m["web.projectInfo.people.retry"]()}
-          </Button>
-        </div>
-      ) : people.data ? (
-        <PeopleLists data={people.data} />
-      ) : (
-        <Skeleton width="60%" />
-      )}
+      <Loaded query={people} width="60%">
+        {(data) => <PeopleLists data={data} />}
+      </Loaded>
     </Page>
   );
 }

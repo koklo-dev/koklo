@@ -59,8 +59,15 @@ export const syncModule = screenModule({
 });
 
 /**
+ * What only the agency's roles hold in Project info: its pages read the project's people and its repository, which the
+ * client side (whose `*.read` does not match it) does not see.
+ */
+export const PROJECT_INFO_PERMISSION = "project-info.team";
+
+/**
  * Project info (boards FinProjetSansClient, FinProjetSombre): no tile on the desktop; the project's name in the top bar,
- * the invite button and the creation window's open button lead to it. Its pages are the left bar's.
+ * the invite button and the creation window's open button lead to it. Its pages are the left bar's. It is the agency's:
+ * a Client has no such app.
  */
 export const projectInfoModule: AnyModule = (() => {
   const load = () => import("../projects/project-info-window.tsx");
@@ -69,14 +76,14 @@ export const projectInfoModule: AnyModule = (() => {
     name: "Project info",
     color: "#5b6472",
     spaces: ["product"],
-    permissions: ["project-info.read"],
+    permissions: [PROJECT_INFO_PERMISSION],
     operations: [],
     apps: [
       defineApp({
         id: "project-info",
         title: "web.apps.projectInfo.title",
         icon: "info",
-        permission: "project-info.read",
+        permission: PROJECT_INFO_PERMISSION,
         routes: [
           { path: "/", load },
           { path: "/people", load },
