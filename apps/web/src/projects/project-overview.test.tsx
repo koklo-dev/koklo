@@ -135,6 +135,26 @@ describe("Project info, Aperçu (KO-107)", () => {
     );
   });
 
+  it("sends only what changed, and nothing when nothing did", async () => {
+    const services = api();
+    overview(services);
+    fireEvent.click(await screen.findByRole("button", { name: "Modifier" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Nom du projet" }), {
+      target: { value: "Portail" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+    await waitFor(() =>
+      expect(services.update).toHaveBeenCalledWith({ projectId: PROJECT.id, name: "Portail" }),
+    );
+    cleanup();
+    const untouched = api();
+    overview(untouched);
+    fireEvent.click(await screen.findByRole("button", { name: "Modifier" }));
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Modifier" })).toBeTruthy());
+    expect(untouched.update).not.toHaveBeenCalled();
+  });
+
   it("names a missing name under the field and does not send", async () => {
     const services = api();
     overview(services);
@@ -155,8 +175,9 @@ describe("Project info, Aperçu (KO-107)", () => {
     const update = vi.fn().mockRejectedValueOnce(refused).mockRejectedValueOnce(new Error("down"));
     overview(api({ update }));
     fireEvent.click(await screen.findByRole("button", { name: "Modifier" }));
-    fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
     const idea = screen.getByRole("textbox", { name: "L’idée en une phrase" });
+    fireEvent.change(idea, { target: { value: "Une autre phrase" } });
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
     await waitFor(() => expect(document.activeElement).toBe(idea));
     expect((await screen.findByRole("alert")).textContent).toContain("500 caractères");
     fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));

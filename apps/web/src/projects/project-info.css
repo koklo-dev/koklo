@@ -30,6 +30,10 @@
   gap: 6px;
   padding-block-start: 20px;
 }
+/* The overview's Edit button sits on the title's line: no space above it. */
+.pi-invite--flush {
+  padding-block-start: 0;
+}
 .pi-soon {
   margin: 0;
   font-size: 13px;
