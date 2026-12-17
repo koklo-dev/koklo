@@ -90,8 +90,11 @@ export const PROJECT_READ_PERMISSION = "project.read";
 /** Whoever writes in a project may retry its sync and settle its conflicts (developers, designers, Owner, Admin). */
 export const PROJECT_WRITE_PERMISSION = "project.write";
 
-/** Creating a project is managing the organization's projects: Owner and Admin (ADR 0006). */
+/** Managing a project (its creation, its content language): Owner and Admin (ADR 0006). */
 export const PROJECT_MANAGE_PERMISSION = "project.manage";
+
+/** Creating a project (KO-106): Owner and Admin, on the organization; the roles held inside a space never have it. */
+export const PROJECTS_CREATE_PERMISSION = "projects.create";
 
 /** Export everything the organization holds (KO-027): its Owner only, never an Admin or a space role. */
 export const ORGANIZATION_EXPORT_PERMISSION = "organization.export";
@@ -202,6 +205,114 @@ export const MonthlyUsage = z.object({
 });
 export type MonthlyUsage = z.infer<typeof MonthlyUsage>;
 
+/** A name is a line of text: no control character, no line break (it ends up in a repository's files and in emails). */
+const noControl = (value: string) => !/\p{Cc}/u.test(value);
+
+/** A repository's owner or name: a safe path segment (it becomes a folder under `.koklo/git/` in local mode). */
+export const repositorySegment = z
+  .string()
+  .trim()
+  .regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/, {
+    message: "A letter or a digit first, then at most 99 of A-Z a-z 0-9 . _ -",
+  })
+  .refine((value) => !value.endsWith(".git") && !value.includes(".."), {
+    message: "No `..` and no `.git` suffix",
+  });
+
+/** A branch name git accepts, kept simple: no `..`, no trailing slash or `.lock`, no spaces. */
+export const branchName = z
+  .string()
+  .trim()
+  .regex(/^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$/, {
+    message: "A branch name is made of A-Z a-z 0-9 . _ - /",
+  })
+  .refine((value) => !value.includes("..") && !value.endsWith("/") && !value.endsWith(".lock"), {
+    message: "Not a valid branch name",
+  });
+
+/** A project's name, as the person typed it (KO-106). */
+export const ProjectName = z
+  .string()
+  .trim()
+  .min(1)
+  .max(100)
+  .refine(noControl, { message: "A name is one line" });
+
+/** The client the person names when she creates a project: invited later (KO-304), not by the creation itself. */
+export const ProjectClientInput = z.object({
+  name: z.string().trim().min(1).max(100).refine(noControl, { message: "A name is one line" }),
+  email: z.email().max(254),
+});
+export type ProjectClientInput = z.infer<typeof ProjectClientInput>;
+
+/** Where the project's spec repository comes from: Koklo creates it, or the person links one that exists. */
+export const RepositoryChoice = z.discriminatedUnion("mode", [
+  z.object({
+    mode: z.literal("create"),
+    /** The GitHub installation that owns the new repository; the first one of the organization when left out. */
+    installationId: z.number().int().positive().nullable().default(null),
+  }),
+  z.object({
+    mode: z.literal("link"),
+    installationId: z.number().int().positive().nullable().default(null),
+    repoOwnerKind: z.enum(["organization", "user"]).default("organization"),
+    repoOwner: repositorySegment,
+    repoName: repositorySegment,
+    branch: branchName.default("main"),
+    /** Folder of the spec in the repository; null: its root. */
+    specPath: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*$/)
+      .refine((path) => !path.split("/").some((part) => part === "." || part === ".."), {
+        message: "A folder inside the repository",
+      })
+      .nullable()
+      .default("spec"),
+  }),
+]);
+export type RepositoryChoice = z.infer<typeof RepositoryChoice>;
+
+const CreationStepState = z.enum(["waiting", "running", "done", "failed"]);
+
+/** How far a project's creation is (KO-106): the steps the screen lists, and why one failed. */
+export const ProjectCreationStatus = z.object({
+  projectId: z.uuid(),
+  name: z.string(),
+  state: z.enum(["running", "failed", "done"]),
+  steps: z.array(
+    z.object({ id: z.enum(["project", "repository", "spec", "client"]), state: CreationStepState }),
+  ),
+  failure: z
+    .object({
+      step: z.enum(["project", "repository", "spec", "client"]),
+      code: z.enum(["unavailable", "refused", "missing", "unexpected"]),
+    })
+    .nullable(),
+  repo: z.object({ owner: z.string(), name: z.string(), branch: z.string() }),
+  mode: z.enum(["create", "link"]),
+  /** The person gave a sentence, so the idea's first page is written from it. */
+  idea: z.boolean(),
+  client: z.object({ name: z.string(), email: z.string() }).nullable(),
+});
+export type ProjectCreationStatus = z.infer<typeof ProjectCreationStatus>;
+
+/** The people of a project (KO-106, read by Project info): the agency that works on it, and the client side. */
+export const ProjectPeople = z.object({
+  agency: z.array(TeamPerson),
+  /** `noted`: named when the project was created, to invite (KO-304); `invited`: code sent; `joined`: arrived. */
+  clients: z.array(
+    z.object({
+      name: z.string(),
+      email: z.string(),
+      state: z.enum(["noted", "invited", "joined"]),
+      /** When the person arrived (`joined`), an ISO instant. */
+      at: z.string().nullable(),
+    }),
+  ),
+});
+export type ProjectPeople = z.infer<typeof ProjectPeople>;
+
 /** What a core operation is, without its `run`: the API adds it (`defineOperation({ ...spec, run })`). */
 export interface CoreOperationSpec<Input extends z.ZodType, Output extends z.ZodType> {
   readonly id: string;
@@ -212,6 +323,7 @@ export interface CoreOperationSpec<Input extends z.ZodType, Output extends z.Zod
     | typeof PROJECT_READ_PERMISSION
     | typeof PROJECT_WRITE_PERMISSION
     | typeof PROJECT_MANAGE_PERMISSION
+    | typeof PROJECTS_CREATE_PERMISSION
     | typeof ORGANIZATION_EXPORT_PERMISSION
     | typeof TEAM_READ_PERMISSION
     | typeof TEAM_MEMBERS_PERMISSION;
@@ -420,20 +532,60 @@ export const coreOperationSpecs = {
   projectsCreate: spec({
     id: "projects.create",
     summary:
-      "Creates a project in the organization's Product space, kept in step with a git repository and branch; with the GitHub app, the repository must belong to one of its installations.",
-    permission: PROJECT_MANAGE_PERMISSION,
+      "Creates a project in the person's Product space: its name, the idea in one sentence (optional), the client to invite later (optional) and its spec repository, which Koklo creates or which is an existing one linked. The repository and the initial spec are made by the worker: this answers at once with the project and `projects.creationStatus` tells how far it is. The project's content language is the organization's default language.",
+    permission: PROJECTS_CREATE_PERMISSION,
     effect: "write",
     input: z.object({
-      name: z.string().min(1),
-      /** The installation that gives access to the repository; optional only with local git repositories. */
-      installationId: z.number().int().nullable().default(null),
-      repoOwnerKind: z.enum(["organization", "user"]).default("organization"),
-      repoOwner: z.string().min(1),
-      repoName: z.string().min(1),
-      branch: z.string().min(1).default("main"),
-      specPath: z.string().nullable().default("spec"),
+      name: ProjectName,
+      /** The idea in one sentence; an empty one is none. */
+      description: z
+        .string()
+        .trim()
+        .max(500)
+        .refine(noControl, { message: "A sentence is one line" })
+        .nullable()
+        .default(null)
+        .transform((value) => (value === "" ? null : value)),
+      client: ProjectClientInput.nullable().default(null),
+      repository: RepositoryChoice.default({ mode: "create", installationId: null }),
     }),
     output: Project,
+  }),
+  projectsCreationStatus: spec({
+    id: "projects.creationStatus",
+    summary:
+      "Tells how far a project's creation is: the project, its repository and its initial spec, each waiting, running, done or failed, and why a step failed.",
+    permission: PROJECT_MANAGE_PERMISSION,
+    effect: "read",
+    input: ProjectInput,
+    output: ProjectCreationStatus,
+  }),
+  projectsRetryCreation: spec({
+    id: "projects.retryCreation",
+    summary:
+      "Takes up a project's creation where it stopped, after a failed step (GitHub unavailable, access refused). What was done stays done.",
+    permission: PROJECT_MANAGE_PERMISSION,
+    effect: "write",
+    input: ProjectInput,
+    output: z.object({ queued: z.boolean() }),
+  }),
+  projectsSetContentLanguage: spec({
+    id: "projects.setContentLanguage",
+    summary:
+      "Changes the language Koklo writes a project's spec, proposals and summaries in (a language tag such as `fr` or `en-GB`). It never changes anyone's interface language.",
+    permission: PROJECT_MANAGE_PERMISSION,
+    effect: "write",
+    input: z.object({ projectId: z.uuid(), locale: localeSchema }),
+    output: Project,
+  }),
+  projectsPeople: spec({
+    id: "projects.people",
+    summary:
+      "Lists a project's people: the agency's people who work on it with their roles, and the client side (the client named at creation, invited or arrived). For the agency, never for a client.",
+    permission: TEAM_MEMBERS_PERMISSION,
+    effect: "read",
+    input: ProjectInput,
+    output: ProjectPeople,
   }),
   syncStatus: spec({
     id: "sync.status",
@@ -513,6 +665,10 @@ export const coreOperationsContract = {
   projects: {
     list: contractOf(coreOperationSpecs.projectsList),
     create: contractOf(coreOperationSpecs.projectsCreate),
+    creationStatus: contractOf(coreOperationSpecs.projectsCreationStatus),
+    retryCreation: contractOf(coreOperationSpecs.projectsRetryCreation),
+    setContentLanguage: contractOf(coreOperationSpecs.projectsSetContentLanguage),
+    people: contractOf(coreOperationSpecs.projectsPeople),
   },
   sync: {
     status: contractOf(coreOperationSpecs.syncStatus),
