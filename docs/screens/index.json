@@ -2781,23 +2781,48 @@
           "status": "compared"
         },
         {
-          "name": "widget, Équipe",
+          "name": "widget, Équipe, faces and count",
           "x": 647,
           "y": 116,
           "width": 266,
-          "height": 354,
-          "status": "drift",
-          "tolerance": 0.02,
-          "ticket": "KO-1202",
-          "reason": "The boards address the reader in the feminine (\"Vous êtes seule pour l’instant\", \"Marie est cliente du portail\"); the catalog speaks neutrally (\"Vous êtes la seule personne pour l’instant\", \"Côté client : Marie.\"), so the sentence wraps differently."
+          "height": 200,
+          "status": "compared"
         },
         {
-          "name": "widget, Koklo ce mois-ci",
+          "name": "widget, Équipe, sentence",
+          "x": 647,
+          "y": 318,
+          "width": 266,
+          "height": 30,
+          "status": "drift",
+          "ticket": "KO-1202",
+          "reason": "The board says \"Vous êtes seule pour l’instant\" (feminine); the card says \"Personne d’autre pour l’instant\", neutral, decided in KO-105."
+        },
+        {
+          "name": "widget, Équipe, detail and invite",
+          "x": 647,
+          "y": 348,
+          "width": 266,
+          "height": 122,
+          "status": "compared"
+        },
+        {
+          "name": "widget, Koklo ce mois-ci, figures",
           "x": 933,
           "y": 116,
           "width": 267,
-          "height": 354,
+          "height": 262,
           "status": "compared"
+        },
+        {
+          "name": "widget, Koklo ce mois-ci, key and ceiling",
+          "x": 933,
+          "y": 380,
+          "width": 267,
+          "height": 90,
+          "status": "drift",
+          "ticket": "KO-1202",
+          "reason": "The board promises \"Vous fixez un plafond dans Réglages\"; no ceiling can be set in Settings yet (only the instance sets one), so the card only says Koklo writes with the key."
         },
         {
           "name": "new project tile",
@@ -2849,11 +2874,49 @@
           "status": "compared"
         },
         {
-          "name": "widget, À décider dans vos projets",
+          "name": "widget, À décider dans vos projets, title",
           "x": 240,
           "y": 116,
+          "width": 300,
+          "height": 50,
+          "status": "compared"
+        },
+        {
+          "name": "widget, À décider dans vos projets, count",
+          "x": 570,
+          "y": 126,
+          "width": 57,
+          "height": 36,
+          "status": "pending",
+          "ticket": "KO-307",
+          "reason": "The count adds up the decisions of apps that do not exist yet; the desktop counts the ones it lists (the GitHub token)."
+        },
+        {
+          "name": "widget, À décider dans vos projets, pull request row",
+          "x": 240,
+          "y": 170,
           "width": 387,
-          "height": 244,
+          "height": 56,
+          "status": "pending",
+          "ticket": "KO-307",
+          "reason": "Review of the pull request of a ticket: the Tickets app (sprint 9, later-sprints.md) does not exist yet. The board's decisions come from the Tickets and Idea apps, which do not exist yet; the desktop lists the decisions that exist (the GitHub token)."
+        },
+        {
+          "name": "widget, À décider dans vos projets, idea row",
+          "x": 240,
+          "y": 226,
+          "width": 387,
+          "height": 56,
+          "status": "pending",
+          "ticket": "KO-307",
+          "reason": "Validation of an idea with the client: comes with the client's view of the idea (KO-307). The board's decisions come from the Tickets and Idea apps, which do not exist yet; the desktop lists the decisions that exist (the GitHub token)."
+        },
+        {
+          "name": "widget, À décider dans vos projets, GitHub row",
+          "x": 240,
+          "y": 282,
+          "width": 387,
+          "height": 60,
           "status": "compared"
         },
         {
@@ -2863,9 +2926,8 @@
           "width": 266,
           "height": 244,
           "status": "drift",
-          "tolerance": 0.02,
           "ticket": "KO-1202",
-          "reason": "The boards address the reader in the feminine (\"Vous êtes seule pour l’instant\", \"Marie est cliente du portail\"); the catalog speaks neutrally (\"Vous êtes la seule personne pour l’instant\", \"Côté client : Marie.\"), so the sentence wraps differently."
+          "reason": "The board writes the client side as \"Marie est cliente du portail\", naming the client's project, which team.summary does not return; the card says \"Côté client : Marie.\" in the neutral voice decided in KO-105."
         },
         {
           "name": "widget, Koklo ce mois-ci",
@@ -2873,15 +2935,29 @@
           "y": 116,
           "width": 267,
           "height": 244,
-          "status": "compared"
+          "status": "drift",
+          "ticket": "KO-1202",
+          "reason": "The board shows \"sur 5 M prévus\" and \"Portail de réservation en tête\"; agent.monthlyUsage returns no planned tokens and no leading project until usage is attributed to projects, so the card shows the key's provider instead."
         },
         {
-          "name": "projects as icons",
+          "name": "projects as icons, tiles and names",
           "x": 240,
           "y": 380,
           "width": 480,
-          "height": 160,
-          "status": "compared"
+          "height": 108,
+          "status": "drift",
+          "ticket": "KO-107",
+          "reason": "The board gives each project its own colour (violet, teal, amber) and a medium-weight name; projects.list returns no colour, so the shell derives one from the project's name until the project's info (KO-107) holds it."
+        },
+        {
+          "name": "projects as icons, version and stage",
+          "x": 240,
+          "y": 488,
+          "width": 480,
+          "height": 52,
+          "status": "pending",
+          "ticket": "KO-107",
+          "reason": "The line under each project (\"v0.1.0 · construction\") is the project's version and stage, which projects.list does not return; the project desktop (KO-107) gives it."
         },
         {
           "name": "dock",
@@ -2925,19 +3001,115 @@
           "status": "compared"
         },
         {
-          "name": "widgets and projects left of the panel",
+          "name": "widget, À décider dans vos projets, title",
           "x": 240,
           "y": 116,
-          "width": 820,
-          "height": 420,
+          "width": 300,
+          "height": 50,
           "status": "compared"
         },
         {
-          "name": "quick actions panel",
+          "name": "widget, À décider dans vos projets, count",
+          "x": 570,
+          "y": 126,
+          "width": 57,
+          "height": 36,
+          "status": "pending",
+          "ticket": "KO-307",
+          "reason": "The count adds up the decisions of apps that do not exist yet; the desktop counts the ones it lists (the GitHub token)."
+        },
+        {
+          "name": "widget, À décider dans vos projets, pull request row",
+          "x": 240,
+          "y": 170,
+          "width": 387,
+          "height": 56,
+          "status": "pending",
+          "ticket": "KO-307",
+          "reason": "Review of the pull request of a ticket: the Tickets app (sprint 9, later-sprints.md) does not exist yet. The board's decisions come from the Tickets and Idea apps, which do not exist yet; the desktop lists the decisions that exist (the GitHub token)."
+        },
+        {
+          "name": "widget, À décider dans vos projets, idea row",
+          "x": 240,
+          "y": 226,
+          "width": 387,
+          "height": 56,
+          "status": "pending",
+          "ticket": "KO-307",
+          "reason": "Validation of an idea with the client: comes with the client's view of the idea (KO-307). The board's decisions come from the Tickets and Idea apps, which do not exist yet; the desktop lists the decisions that exist (the GitHub token)."
+        },
+        {
+          "name": "widget, À décider dans vos projets, GitHub row",
+          "x": 240,
+          "y": 282,
+          "width": 387,
+          "height": 60,
+          "status": "compared"
+        },
+        {
+          "name": "widget, Équipe",
+          "x": 647,
+          "y": 116,
+          "width": 266,
+          "height": 244,
+          "status": "drift",
+          "ticket": "KO-1202",
+          "reason": "The board writes the client side as \"Marie est cliente du portail\", naming the client's project, which team.summary does not return; the card says \"Côté client : Marie.\" in the neutral voice decided in KO-105."
+        },
+        {
+          "name": "widget, Koklo ce mois-ci",
+          "x": 933,
+          "y": 116,
+          "width": 147,
+          "height": 244,
+          "status": "drift",
+          "ticket": "KO-1202",
+          "reason": "The board shows \"sur 5 M prévus\" and \"Portail de réservation en tête\"; agent.monthlyUsage returns no planned tokens and no leading project until usage is attributed to projects, so the card shows the key's provider instead."
+        },
+        {
+          "name": "projects as icons, tiles and names",
+          "x": 240,
+          "y": 380,
+          "width": 480,
+          "height": 108,
+          "status": "drift",
+          "ticket": "KO-107",
+          "reason": "The board gives each project its own colour (violet, teal, amber) and a medium-weight name; projects.list returns no colour, so the shell derives one from the project's name until the project's info (KO-107) holds it."
+        },
+        {
+          "name": "projects as icons, version and stage",
+          "x": 240,
+          "y": 488,
+          "width": 480,
+          "height": 52,
+          "status": "pending",
+          "ticket": "KO-107",
+          "reason": "The line under each project (\"v0.1.0 · construction\") is the project's version and stage, which projects.list does not return; the project desktop (KO-107) gives it."
+        },
+        {
+          "name": "quick actions panel, person and settings",
           "x": 1080,
           "y": 68,
           "width": 340,
-          "height": 491,
+          "height": 202,
+          "status": "compared"
+        },
+        {
+          "name": "quick actions panel, organizations",
+          "x": 1080,
+          "y": 270,
+          "width": 340,
+          "height": 152,
+          "status": "drift",
+          "ticket": "KO-1202",
+          "reason": "The board says \"Invitée comme développeuse\" and \"Propriétaire\" in the feminine; the catalog speaks neutrally (\"Développeur·euse\")."
+        },
+        {
+          "name": "quick actions panel, actions",
+          "x": 1080,
+          "y": 422,
+          "width": 340,
+          "height": 137,
           "status": "compared"
         },
         {
@@ -2982,20 +3154,108 @@
           "status": "compared"
         },
         {
-          "name": "widgets and projects left of the panel",
+          "name": "widget, À décider dans vos projets, title",
           "x": 240,
           "y": 116,
-          "width": 790,
-          "height": 420,
+          "width": 300,
+          "height": 50,
           "status": "compared"
         },
         {
-          "name": "notification panel",
+          "name": "widget, À décider dans vos projets, count",
+          "x": 570,
+          "y": 126,
+          "width": 57,
+          "height": 36,
+          "status": "pending",
+          "ticket": "KO-307",
+          "reason": "The count adds up the decisions of apps that do not exist yet; the desktop counts the ones it lists (the GitHub token)."
+        },
+        {
+          "name": "widget, À décider dans vos projets, pull request row",
+          "x": 240,
+          "y": 170,
+          "width": 387,
+          "height": 56,
+          "status": "pending",
+          "ticket": "KO-307",
+          "reason": "Review of the pull request of a ticket: the Tickets app (sprint 9, later-sprints.md) does not exist yet. The board's decisions come from the Tickets and Idea apps, which do not exist yet; the desktop lists the decisions that exist (the GitHub token)."
+        },
+        {
+          "name": "widget, À décider dans vos projets, idea row",
+          "x": 240,
+          "y": 226,
+          "width": 387,
+          "height": 56,
+          "status": "pending",
+          "ticket": "KO-307",
+          "reason": "Validation of an idea with the client: comes with the client's view of the idea (KO-307). The board's decisions come from the Tickets and Idea apps, which do not exist yet; the desktop lists the decisions that exist (the GitHub token)."
+        },
+        {
+          "name": "widget, À décider dans vos projets, GitHub row",
+          "x": 240,
+          "y": 282,
+          "width": 387,
+          "height": 60,
+          "status": "compared"
+        },
+        {
+          "name": "widget, Équipe",
+          "x": 647,
+          "y": 116,
+          "width": 266,
+          "height": 244,
+          "status": "drift",
+          "ticket": "KO-1202",
+          "reason": "The board writes the client side as \"Marie est cliente du portail\", naming the client's project, which team.summary does not return; the card says \"Côté client : Marie.\" in the neutral voice decided in KO-105."
+        },
+        {
+          "name": "widget, Koklo ce mois-ci",
+          "x": 933,
+          "y": 116,
+          "width": 107,
+          "height": 244,
+          "status": "drift",
+          "ticket": "KO-1202",
+          "reason": "The board shows \"sur 5 M prévus\" and \"Portail de réservation en tête\"; agent.monthlyUsage returns no planned tokens and no leading project until usage is attributed to projects, so the card shows the key's provider instead."
+        },
+        {
+          "name": "projects as icons, tiles and names",
+          "x": 240,
+          "y": 380,
+          "width": 480,
+          "height": 108,
+          "status": "drift",
+          "ticket": "KO-107",
+          "reason": "The board gives each project its own colour (violet, teal, amber) and a medium-weight name; projects.list returns no colour, so the shell derives one from the project's name until the project's info (KO-107) holds it."
+        },
+        {
+          "name": "projects as icons, version and stage",
+          "x": 240,
+          "y": 488,
+          "width": 480,
+          "height": 52,
+          "status": "pending",
+          "ticket": "KO-107",
+          "reason": "The line under each project (\"v0.1.0 · construction\") is the project's version and stage, which projects.list does not return; the project desktop (KO-107) gives it."
+        },
+        {
+          "name": "notification panel, header and GitHub token",
           "x": 1040,
           "y": 68,
           "width": 380,
-          "height": 492,
+          "height": 130,
           "status": "compared"
+        },
+        {
+          "name": "notification panel, other notifications",
+          "x": 1040,
+          "y": 198,
+          "width": 380,
+          "height": 362,
+          "status": "pending",
+          "ticket": "KO-307",
+          "reason": "Notifications raised by apps that do not exist yet (Tickets, Quality, Versions, comments): only the GitHub token notification exists."
         },
         {
           "name": "dock",
@@ -3039,11 +3299,49 @@
           "status": "compared"
         },
         {
-          "name": "widget, À décider dans vos projets",
+          "name": "widget, À décider dans vos projets, title",
           "x": 240,
           "y": 116,
+          "width": 300,
+          "height": 50,
+          "status": "compared"
+        },
+        {
+          "name": "widget, À décider dans vos projets, count",
+          "x": 570,
+          "y": 126,
+          "width": 57,
+          "height": 36,
+          "status": "pending",
+          "ticket": "KO-307",
+          "reason": "The count adds up the decisions of apps that do not exist yet; the desktop counts the ones it lists (the GitHub token)."
+        },
+        {
+          "name": "widget, À décider dans vos projets, pull request row",
+          "x": 240,
+          "y": 170,
           "width": 387,
-          "height": 244,
+          "height": 56,
+          "status": "pending",
+          "ticket": "KO-307",
+          "reason": "Review of the pull request of a ticket: the Tickets app (sprint 9, later-sprints.md) does not exist yet. The board's decisions come from the Tickets and Idea apps, which do not exist yet; the desktop lists the decisions that exist (the GitHub token)."
+        },
+        {
+          "name": "widget, À décider dans vos projets, idea row",
+          "x": 240,
+          "y": 226,
+          "width": 387,
+          "height": 56,
+          "status": "pending",
+          "ticket": "KO-307",
+          "reason": "Validation of an idea with the client: comes with the client's view of the idea (KO-307). The board's decisions come from the Tickets and Idea apps, which do not exist yet; the desktop lists the decisions that exist (the GitHub token)."
+        },
+        {
+          "name": "widget, À décider dans vos projets, GitHub row",
+          "x": 240,
+          "y": 282,
+          "width": 387,
+          "height": 60,
           "status": "compared"
         },
         {
@@ -3053,9 +3351,8 @@
           "width": 266,
           "height": 244,
           "status": "drift",
-          "tolerance": 0.02,
           "ticket": "KO-1202",
-          "reason": "The boards address the reader in the feminine (\"Vous êtes seule pour l’instant\", \"Marie est cliente du portail\"); the catalog speaks neutrally (\"Vous êtes la seule personne pour l’instant\", \"Côté client : Marie.\"), so the sentence wraps differently."
+          "reason": "The board writes the client side as \"Marie est cliente du portail\", naming the client's project, which team.summary does not return; the card says \"Côté client : Marie.\" in the neutral voice decided in KO-105."
         },
         {
           "name": "widget, Koklo ce mois-ci",
@@ -3063,15 +3360,29 @@
           "y": 116,
           "width": 267,
           "height": 244,
-          "status": "compared"
+          "status": "drift",
+          "ticket": "KO-1202",
+          "reason": "The board shows \"sur 5 M prévus\" and \"Portail de réservation en tête\"; agent.monthlyUsage returns no planned tokens and no leading project until usage is attributed to projects, so the card shows the key's provider instead."
         },
         {
-          "name": "projects as icons",
+          "name": "projects as icons, tiles and names",
           "x": 240,
           "y": 380,
           "width": 480,
-          "height": 160,
-          "status": "compared"
+          "height": 108,
+          "status": "drift",
+          "ticket": "KO-107",
+          "reason": "The board gives each project its own colour (violet, teal, amber) and a medium-weight name; projects.list returns no colour, so the shell derives one from the project's name until the project's info (KO-107) holds it."
+        },
+        {
+          "name": "projects as icons, version and stage",
+          "x": 240,
+          "y": 488,
+          "width": 480,
+          "height": 52,
+          "status": "pending",
+          "ticket": "KO-107",
+          "reason": "The line under each project (\"v0.1.0 · construction\") is the project's version and stage, which projects.list does not return; the project desktop (KO-107) gives it."
         },
         {
           "name": "dock",
