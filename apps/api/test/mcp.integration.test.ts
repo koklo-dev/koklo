@@ -391,7 +391,38 @@ describe("the MCP door (KO-004)", () => {
       error: { key: "kit.error.permissionHeldBy" },
     });
     expect((await call(marie, "team_summary", {})).structuredContent).toMatchObject({
-      error: { key: "kit.error.teamOnly" },
+      error: { key: "kit.error.permissionHeldBy", params: { permission: "team.members" } },
+    });
+  });
+
+  it("keeps team.summary inside a token's space and refuses a client, whatever her token (KO-105)", async () => {
+    const { product, salon } = await world();
+    const inProduct = await agent((await tokenOf("awa", { spaceId: product.id })).token);
+    const inSalon = await agent((await tokenOf("awa", { spaceId: salon.id })).token);
+    const leaInProduct = await agent((await tokenOf("lea", { spaceId: product.id })).token);
+    const marieInSalon = await agent((await tokenOf("marie", { spaceId: salon.id })).token);
+
+    // The Owner reaches both spaces: the token's space is all her agent sees there, and her own role shows.
+    const inProductSummary = await call(inProduct, "team_summary", {});
+    expect(inProductSummary.structuredContent).toMatchObject({
+      count: 2,
+      clients: [],
+      clientCount: 0,
+    });
+    // Marie works in the client space only: her space shows her, not outside it.
+    expect((await call(inSalon, "team_summary", {})).structuredContent).toMatchObject({
+      count: 1,
+      people: [{ id: "awa" }],
+      clients: [{ id: "marie" }],
+      clientCount: 1,
+    });
+    // A designer's token of the Product space shows the people of that space.
+    expect((await call(leaInProduct, "team_summary", {})).structuredContent).toMatchObject({
+      count: 2,
+      clientCount: 0,
+    });
+    expect((await call(marieInSalon, "team_summary", {})).structuredContent).toMatchObject({
+      error: { key: "kit.error.permissionHeldBy" },
     });
   });
 

@@ -31,6 +31,8 @@ const unavailable = (what: string, ticket: string) => () =>
 export interface PlatformOperationContext extends OperationContext {
   readonly executor: Executor;
   readonly sessionId?: string | null;
+  /** The spaces the call reaches: the person's, and only the one of a token limited to a space. */
+  readonly spaces?: () => Promise<ReadonlySet<string>>;
 }
 
 /** The executor of a platform operation's context; throws for a module's context, which has none. */
@@ -38,6 +40,13 @@ export function executorOf(ctx: OperationContext): Executor {
   const { executor } = ctx as Partial<PlatformOperationContext>;
   if (!executor) throw new Error("Only the platform's own operations reach the core tables.");
   return executor;
+}
+
+/** The spaces a platform operation's call reaches (the person's, cut down to the token's space when it has one). */
+export function spacesOf(ctx: OperationContext): Promise<ReadonlySet<string>> {
+  const { spaces } = ctx as Partial<PlatformOperationContext>;
+  if (!spaces) throw new Error("Only the platform's own operations know the spaces of the call.");
+  return spaces();
 }
 
 /** The browser session a call comes from; null over MCP, or for an agent that is not in one. */
@@ -64,7 +73,7 @@ export function operationContext(
   platform = false,
 ): OperationContext {
   return {
-    ...(platform ? { executor } : {}),
+    ...(platform ? { executor, spaces: ports.spaces } : {}),
     ...scope,
     t: ports.translator.forLocale(scope.locale),
     format: createFormatter(scope.locale, scope.timeZone),

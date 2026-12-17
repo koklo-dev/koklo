@@ -105,6 +105,12 @@ export const ORGANIZATION_ERASE_PERMISSION = "organization.erase";
  */
 export const TEAM_READ_PERMISSION = "team.read";
 
+/**
+ * Seeing who works in the spaces one reaches (KO-105, the Team widget): held by the agency's roles (Owner, Admin,
+ * Developer, Designer), not by the client side, whose `*.read` does not match it.
+ */
+export const TEAM_MEMBERS_PERMISSION = "team.members";
+
 /** A GDPR request just made (KO-027): a job prepares it; an export's link arrives by email. */
 export const PrivacyRequest = z.object({
   requestId: z.uuid(),
@@ -207,7 +213,8 @@ export interface CoreOperationSpec<Input extends z.ZodType, Output extends z.Zod
     | typeof PROJECT_WRITE_PERMISSION
     | typeof PROJECT_MANAGE_PERMISSION
     | typeof ORGANIZATION_EXPORT_PERMISSION
-    | typeof TEAM_READ_PERMISSION;
+    | typeof TEAM_READ_PERMISSION
+    | typeof TEAM_MEMBERS_PERMISSION;
   readonly effect: "read" | "write" | "irreversible";
   readonly input: Input;
   readonly output: Output;
@@ -387,7 +394,7 @@ export const coreOperationSpecs = {
     id: "team.summary",
     summary:
       "Tells who is in the active organization: how many people the agency has, the first of them with their roles (the Owner first), and the client side apart. For the agency's own people, never for a client.",
-    permission: SELF_PERMISSION,
+    permission: TEAM_MEMBERS_PERMISSION,
     effect: "read",
     input: z.object({}).default({}),
     output: TeamSummary,

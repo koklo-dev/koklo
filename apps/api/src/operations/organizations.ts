@@ -18,7 +18,7 @@ import {
 import { and, asc, eq, gt, sql } from "drizzle-orm";
 import { kitMessage } from "../messages.ts";
 import { createSpace } from "../spaces.ts";
-import { executorOf, sessionIdOf } from "./context.ts";
+import { executorOf, sessionIdOf, spacesOf } from "./context.ts";
 
 /**
  * The person an organization is created for, never the system. Her agent (a local one over MCP, the Koklo agent) acts
@@ -210,17 +210,23 @@ const teamSummary = defineOperation({
   ...coreOperationSpecs.teamSummary,
   async run({ ctx }) {
     const db = executorOf(ctx);
-    const [caller] = await db
-      .select({ role: members.role })
-      .from(members)
-      .where(
-        and(
-          eq(members.organizationId, ctx.organizationId),
-          eq(members.userId, personIdOf(ctx.actor)),
-        ),
-      );
-    // The agency's people see each other; a client is not shown the agency's team.
-    if (!caller || CLIENT_SIDE.has(caller.role)) throw new Forbidden({ key: "kit.error.teamOnly" });
+    // The permission (`team.members`) was checked before the call, and held by the agency's roles only. The people
+    // shown are those who work where the call reaches: on the organization, or in a space of the call (a token
+    // limited to one space reaches that one).
+    const reached = await spacesOf(ctx);
+    const grants = await db
+      .select({
+        userId: coreRoleGrants.userId,
+        scope: coreRoleGrants.scope,
+        scopeId: coreRoleGrants.scopeId,
+      })
+      .from(coreRoleGrants)
+      .where(eq(coreRoleGrants.organizationId, ctx.organizationId));
+    const here = new Set(
+      grants
+        .filter((grant) => grant.scope === "organization" || reached.has(grant.scopeId))
+        .map((grant) => grant.userId),
+    );
     const rows = await db
       .select({ id: users.id, name: users.name, role: members.role, joined: members.createdAt })
       .from(members)
@@ -228,7 +234,7 @@ const teamSummary = defineOperation({
       .where(eq(members.organizationId, ctx.organizationId))
       .orderBy(asc(members.createdAt), asc(users.name));
     const people = rows.flatMap((row) =>
-      isRole(row.role) ? [{ id: row.id, name: row.name, role: row.role }] : [],
+      isRole(row.role) && here.has(row.id) ? [{ id: row.id, name: row.name, role: row.role }] : [],
     );
     const agency = people.filter((person) => !CLIENT_SIDE.has(person.role));
     const clients = people.filter((person) => CLIENT_SIDE.has(person.role));

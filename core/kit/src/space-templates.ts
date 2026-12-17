@@ -17,6 +17,8 @@ export const CORE_PERMISSIONS = [
   "organization.erase",
   /** Seeing the organizations one belongs to and picking the active one (KO-102): every member, whatever the role. */
   "team.read",
+  /** Seeing who is in the organization, the people who work in the spaces one reaches: not the client side. */
+  "team.members",
   "space.read",
   "space.manage",
   "project.read",

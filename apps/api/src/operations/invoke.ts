@@ -17,6 +17,7 @@ import { type CallScope, operationContext } from "./context.ts";
 import {
   OPERATIONS_ACROSS_ORGANIZATIONS,
   OPERATIONS_CREATING_ORGANIZATION,
+  OPERATIONS_IN_ANY_SPACE,
   OPERATIONS_WITHOUT_ORGANIZATION,
   type OperationRegistry,
   OWN_PERMISSION,
@@ -247,6 +248,32 @@ async function pickedOrganization(
 
 const personOf = ({ actor }: OperationSession) => actor.userId;
 
+/**
+ * The call passes when the actor holds the permission on the organization or on a space she reaches (only the token's
+ * space when it has one); otherwise it is refused like any other, naming the roles that hold it.
+ */
+async function checkInAnySpace(
+  access: Access,
+  translator: Translator,
+  session: OperationSession,
+  organizationId: string,
+  resource: AccessResource,
+  permission: string,
+): Promise<void> {
+  const reached = onlyIn(
+    await access.accessibleSpaceIds(session.actor, organizationId),
+    session.onlySpaceId,
+  );
+  const places: AccessResource[] = [
+    ...(session.onlySpaceId ? [] : [resource]),
+    ...[...reached].map((id): AccessResource => ({ type: "space", id })),
+  ];
+  for (const place of places) {
+    if (await access.can(session.actor, permission, place)) return;
+  }
+  throw refusal(access, translator, permission, session.locale);
+}
+
 /** Session, organization, resource, permission: the checks every door runs before an operation (ADR 0005). */
 async function checkCall(
   db: Database,
@@ -315,6 +342,21 @@ async function checkCall(
   const resource = resourceOf(input, organizationId);
   const at = await locateFor(access, session, organizationId, resource);
   const own = operation.permission === OWN_PERMISSION;
+  if (OPERATIONS_IN_ANY_SPACE.has(operation.id)) {
+    await checkInAnySpace(
+      access,
+      translator,
+      session,
+      organizationId,
+      resource,
+      operation.permission,
+    );
+    const { actor, locale, timeZone } = session;
+    return {
+      scope: { actor, organizationId, spaceId: null, projectId: null, locale, timeZone },
+      input,
+    };
+  }
   if (session.onlySpaceId && !own && at.spaceId !== session.onlySpaceId) {
     throw new Forbidden({
       key: "kit.error.outsideTokenSpace",
