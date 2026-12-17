@@ -14,6 +14,12 @@ export const LOGO_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
 
 export const isLogoType = (type: string) => LOGO_TYPES.some((accepted) => accepted === type);
 
+/** What the API keeps as a logo: a PNG, JPEG or WebP picture as a data URL, never a link. */
+const LOGO_DATA_URL = /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+
+export const isLogoDataUrl = (value: string) =>
+  value.length <= LOGO_MAX_LENGTH && LOGO_DATA_URL.test(value);
+
 /** Pixels sampled to find the colour: the picture is drawn at this side first. */
 const SAMPLE_SIDE = 16;
 /** Above this relative luminance a colour is too pale to carry white text: it is darkened. */
