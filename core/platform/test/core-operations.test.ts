@@ -128,12 +128,26 @@ describe("projects.create input (KO-106)", () => {
     expect(input.parse({ name: "Portail", description: "   " }).description).toBeNull();
   });
 
+  it("turns every run of whitespace, line breaks included, into one space", () => {
+    const parsed = input.parse({
+      name: "  Portail\n de\t\u00a0réservation ",
+      description: "un\r\n\ndeux   trois\n",
+      client: { name: "Marie\nLefèvre", email: "marie@x.fr" },
+    });
+    expect(parsed.name).toBe("Portail de réservation");
+    expect(parsed.description).toBe("un deux trois");
+    expect(parsed.client?.name).toBe("Marie Lefèvre");
+    // A sentence of blanks is none; a name of blanks is no name.
+    expect(input.parse({ name: "A", description: " \n " }).description).toBeNull();
+    expect(input.safeParse({ name: " \n " }).success).toBe(false);
+  });
+
   it.each([
     ["an empty name", { name: "  " }],
-    ["a name of two lines", { name: "Portail\nsecret" }],
+    ["a name with a control character", { name: "Portail\u0007secret" }],
     ["a name over 100 characters", { name: "x".repeat(101) }],
     ["a sentence over 500 characters", { name: "A", description: "x".repeat(501) }],
-    ["a sentence of two lines", { name: "A", description: "un\ndeux" }],
+    ["a sentence with a control character", { name: "A", description: "un\u0000deux" }],
     ["a client without a valid address", { name: "A", client: { name: "Marie", email: "marie" } }],
     ["a client without a name", { name: "A", client: { name: " ", email: "m@x.fr" } }],
     ["a repository that climbs out of the folder", repo({ repoOwner: "..", repoName: "x" })],

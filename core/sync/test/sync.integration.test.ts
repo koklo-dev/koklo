@@ -175,7 +175,7 @@ describe("changes made outside Koklo", () => {
     const other = new MemoryGit({
       "spec/features/F-010-import.md": featureCodec.emit(feature("F-010", { titre: "Import" })),
     });
-    const otherProject = await createProject(db);
+    const otherProject = await createProject(db, "spec", "other");
     await syncProject({ db, codecs, git: other }, otherProject);
     const [row] = await db
       .select()

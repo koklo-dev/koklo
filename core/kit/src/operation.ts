@@ -89,6 +89,10 @@ export async function parseOperationInput<Op extends AnyOperation>(
   if (!parsed.success) {
     throw new Invalid({
       key: "kit.error.invalidInput",
+      // Which fields were refused, by path (`client.email`), never their values: a screen puts each under its field.
+      params: {
+        fields: [...new Set(parsed.error.issues.map((issue) => issue.path.join(".")))].join(","),
+      },
       message: `Invalid input for ${operation.id}: ${z.prettifyError(parsed.error)}`,
       cause: parsed.error,
     });

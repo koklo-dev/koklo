@@ -26,6 +26,8 @@ export async function freshDatabase(): Promise<{ db: Database; pool: pg.Pool }> 
 export async function createProject(
   db: Database,
   specPath: string | null = "spec",
+  /** Two projects never share a repository (the projects' unique index): a second one needs its own name. */
+  repoName = "demo",
 ): Promise<string> {
   await db
     .insert(organizations)
@@ -43,7 +45,7 @@ export async function createProject(
       spaceId: space.id,
       name: "Démo",
       repoOwner: "acme",
-      repoName: "demo",
+      repoName,
       specPath,
     })
     .returning({ id: projects.id });

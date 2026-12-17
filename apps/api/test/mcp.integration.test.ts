@@ -542,7 +542,7 @@ describe("the MCP door (KO-004)", () => {
     const invalid: Record<string, unknown>[] = [
       { name: "" },
       { name: "x".repeat(101) },
-      { name: "Deux\nlignes" },
+      { name: "Deux\u0007lignes" },
       { name: "A", description: "x".repeat(501) },
       { name: "A", client: { name: "Marie", email: "not-an-address" } },
       { name: "A", repository: { mode: "link", repoOwner: "..", repoName: "x" } },
