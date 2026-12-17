@@ -6,12 +6,19 @@ import {
   startSubscriptionWorker,
 } from "@koklo/events";
 import { MAIL_QUEUE, mailTransportFromEnv, startMailWorker } from "@koklo/mail";
-import { defaultCodecs, SYNC_QUEUE, type SyncJob } from "@koklo/sync";
+import {
+  CREATION_QUEUE,
+  type CreationJob,
+  defaultCodecs,
+  SYNC_QUEUE,
+  type SyncJob,
+} from "@koklo/sync";
 import { PgBoss } from "pg-boss";
-import { gitFactoryFromEnv } from "./git-factory.ts";
+import { gitFactoryFromEnv, repositoryHostFromEnv } from "./git-factory.ts";
 import { inJobSpan } from "./job-tracing.ts";
 import { logger } from "./logger.ts";
 import { installedMessages, installedModules, loadModules } from "./modules.ts";
+import { createProjectRepository } from "./project-creation.ts";
 import { startRetention } from "./retention.ts";
 import { runSync } from "./run-sync.ts";
 import { jsonLogger, loadSubscriptionContext } from "./subscription-context.ts";
@@ -41,10 +48,19 @@ const gitFor = gitFactoryFromEnv(process.env, {
   },
 });
 
+const host = repositoryHostFromEnv(process.env, {
+  onTokenExpired: async (installation) => {
+    if (await markGithubTokenExpired(db, installation)) {
+      logger.warn(installation, "the GitHub installation lost its access");
+    }
+  },
+});
+
 const boss = new PgBoss(databaseUrl);
 boss.on("error", (error) => logger.error({ error: String(error) }, "pg-boss error"));
 await boss.start();
 await boss.createQueue(SYNC_QUEUE, { policy: "stately" }).catch(() => undefined);
+await boss.createQueue(CREATION_QUEUE, { policy: "stately" }).catch(() => undefined);
 
 await boss.work<SyncJob>(
   SYNC_QUEUE,
@@ -71,6 +87,31 @@ await boss.work<SyncJob>(
   },
 );
 logger.info("sync worker ready");
+
+// Project creation (KO-106): the repository and the initial spec, never inside a request. A failed step is written in
+// the database for the screen (the retry button queues the job again), so the job itself ends normally.
+await boss.work<CreationJob>(CREATION_QUEUE, { pollingIntervalSeconds: 0.5 }, async ([job]) => {
+  if (!job) return;
+  const { projectId } = job.data;
+  const traced = { queue: CREATION_QUEUE, id: job.id, retryCount: job.retryCount };
+  const outcome = await inJobSpan(
+    { ...traced, attributes: { "koklo.project_id": projectId } },
+    () =>
+      createProjectRepository(
+        {
+          db,
+          host,
+          requestSync: async (id) => {
+            await boss.send(SYNC_QUEUE, { projectId: id }, { singletonKey: id });
+          },
+          log: (entry) => logger.info(entry, "project creation step"),
+        },
+        projectId,
+      ),
+  );
+  logger.info({ projectId, outcome }, "project creation");
+});
+logger.info("project creation worker ready");
 
 // Retention (KO-027): expired sessions, email codes, invitations and export archives go once a day.
 await startRetention(boss, db);
