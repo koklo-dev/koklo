@@ -3,13 +3,19 @@ import { type CSSProperties, type KeyboardEvent, Suspense, useId, useRef } from 
 import { forgetComponent, lazyComponent } from "../lazy-component.ts";
 import { useShellInternals } from "../shell-context.tsx";
 import type { DesktopApp, DesktopPageContent, DesktopWidget } from "../state/desktop-catalog.ts";
-import type { ShellProjects, WidgetProps } from "../types.ts";
+import type { ShellAppStatus, ShellProjects, WidgetProps } from "../types.ts";
 import { DesktopMenu, type DesktopMenuActions } from "./desktop-menu.tsx";
 import { WidgetBoundary } from "./error-boundary.tsx";
 import { ModuleTile } from "./module-tile.tsx";
 import { OrganizationProjects } from "./organization-projects.tsx";
 
-function AppGrid({ apps }: { apps: readonly DesktopApp[] }) {
+function AppGrid({
+  apps,
+  status,
+}: {
+  apps: readonly DesktopApp[];
+  status: Readonly<Record<string, ShellAppStatus>> | undefined;
+}) {
   const { m, t, openApp } = useShellInternals();
   if (apps.length === 0) return null;
   return (
@@ -30,6 +36,9 @@ function AppGrid({ apps }: { apps: readonly DesktopApp[] }) {
               iconSize={32}
             />
             <span className="ko-shell-grid__name">{t(entry.app.title)}</span>
+            {status?.[entry.key]?.line ? (
+              <span className="ko-shell-grid__status">{status[entry.key]?.line}</span>
+            ) : null}
           </button>
         </li>
       ))}
@@ -82,9 +91,11 @@ function WidgetSlot({ entry }: { entry: DesktopWidget }) {
 function PageContent({
   content,
   projects,
+  status,
 }: {
   content: DesktopPageContent;
   projects: ShellProjects | undefined;
+  status: Readonly<Record<string, ShellAppStatus>> | undefined;
 }) {
   const widgets =
     content.widgets.length > 0 ? (
@@ -106,11 +117,11 @@ function PageContent({
   return content.page === "journey" ? (
     <>
       {widgets}
-      <AppGrid apps={content.apps} />
+      <AppGrid apps={content.apps} status={status} />
     </>
   ) : (
     <>
-      <AppGrid apps={content.apps} />
+      <AppGrid apps={content.apps} status={status} />
       {widgets}
     </>
   );
@@ -167,6 +178,8 @@ export function DesktopPages(props: {
   client: boolean;
   menu?: DesktopMenuActions;
   projects?: ShellProjects | undefined;
+  /** Each app's line under its tile (KO-107). */
+  status?: Readonly<Record<string, ShellAppStatus>> | undefined;
   /** A window is open over the desktop: its pages are emptied and out of reach, as on the boards. */
   covered: boolean;
 }) {
@@ -196,7 +209,7 @@ export function DesktopPages(props: {
               inert={index !== page}
               className="ko-shell-page"
             >
-              <PageContent content={content} projects={props.projects} />
+              <PageContent content={content} projects={props.projects} status={props.status} />
             </section>
           ))}
         </div>

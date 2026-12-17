@@ -20,6 +20,7 @@ import type { WindowsParams } from "../state/window-state.ts";
 import type {
   Crumb,
   ShellAccount,
+  ShellAppInfo,
   ShellAppStatus,
   ShellNotifications,
   ShellProjects,
@@ -87,6 +88,8 @@ export interface ShellProps {
    * suggests when the query names none (`current`). The project desktop gives it (KO-107); no line without a project.
    */
   appStatus?: Readonly<Record<string, ShellAppStatus>>;
+  /** What the left bar adds to an app, by app key: a subtitle under its name and counts on its sections (KO-107). */
+  appInfo?: Readonly<Record<string, ShellAppInfo>>;
   /** What the desktop's right-click menu offers besides the wallpaper and Settings (FinMenuBureau). */
   desktopMenu?: DesktopMenuActions;
   /**
@@ -324,6 +327,7 @@ function TopBars({ state, props }: { state: ShellState; props: ShellProps }) {
           handlers={reveal.handlers("start")}
           entry={front}
           path={pathOf(front.key)}
+          info={props.appInfo?.[front.key]}
           onNavigate={(path) => navigate(front.key, path)}
         />
       ) : null}
@@ -336,9 +340,17 @@ function ShellDock({ state, props }: { state: ShellState; props: ShellProps }) {
   const { internals, windows, reveal } = state;
   const { catalog, panel } = internals;
   const settings = props.settingsApp ? catalog.find(props.settingsApp) : undefined;
+  // An app that has no tile of its own (Project info) has none in the dock while its window is up; minimized, it keeps
+  // one so that it can be brought back (FinProjetPersonnes).
   const others = windows.state.order
     .map((key) => catalog.find(key))
-    .filter((entry) => entry && !catalog.dock.includes(entry) && entry !== settings);
+    .filter(
+      (entry) =>
+        entry &&
+        !catalog.dock.includes(entry) &&
+        entry !== settings &&
+        !(entry.page === "hidden" && !windows.placement(entry.key).minimized),
+    );
   return (
     <Dock
       shown={reveal.shown("bottom")}
@@ -371,9 +383,33 @@ function SkipToContent({ layer }: { layer: HTMLElement | null }) {
   );
 }
 
+/**
+ * Each app's line on a project's desktop: the host's own, else the stage an app still waits for: the last step it
+ * waits for, since that is when its work starts (FinBureauCadrage). Nothing without a project: the host gives no
+ * status then.
+ */
+function useAppLines(props: ShellProps, state: ShellState) {
+  const { catalog, t } = state.internals;
+  const { appStatus: status, happened } = props;
+  return useMemo(() => {
+    if (!status) return undefined;
+    const merged: Record<string, ShellAppStatus> = { ...status };
+    for (const entry of catalog.apps) {
+      const step = happened
+        ? entry.module.availableWhen?.after.filter((one) => !happened(one.event)).at(-1)
+        : undefined;
+      if (step && !merged[entry.key]?.line) {
+        merged[entry.key] = { ...merged[entry.key], line: t(step.stage) };
+      }
+    }
+    return merged;
+  }, [status, happened, catalog, t]);
+}
+
 /** The desktop: pages of tiles and widgets, floating bars, the dock, and the apps' windows. */
 export function Shell(props: ShellProps) {
   const state = useShellState(props);
+  const appLines = useAppLines(props, state);
   const [page, setPage] = useState(0);
   const hintKey = fullScreenHintKey(props.personId);
   const [hintSeen, setHintSeen] = useState(() => readFlag(state.storage, hintKey));
@@ -403,6 +439,7 @@ export function Shell(props: ShellProps) {
               covered={state.windowShown}
               menu={props.desktopMenu}
               projects={props.projects}
+              status={appLines}
             />
             <Windows state={state} />
             <ShellDock state={state} props={props} />
@@ -434,7 +471,7 @@ export function Shell(props: ShellProps) {
               }
               search={props.search}
               scope={props.searchScope}
-              status={props.appStatus}
+              status={appLines}
               onAskKoklo={() => internals.openPanel("koklo")}
             />
             {props.children}

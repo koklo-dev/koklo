@@ -3,6 +3,7 @@ import { cx, Icon } from "@koklo/ui";
 import type { BarHandlers } from "../hooks/use-bar-reveal.ts";
 import { useShellInternals } from "../shell-context.tsx";
 import type { DesktopApp } from "../state/desktop-catalog.ts";
+import type { ShellAppInfo } from "../types.ts";
 import { ModuleTile } from "./module-tile.tsx";
 
 export interface LeftBarProps {
@@ -10,6 +11,8 @@ export interface LeftBarProps {
   handlers: BarHandlers;
   entry: DesktopApp;
   path: string;
+  /** The subtitle and the counts the host adds (KO-107). */
+  info?: ShellAppInfo | undefined;
   onNavigate(path: string): void;
 }
 
@@ -17,7 +20,7 @@ export interface LeftBarProps {
  * The floating left bar: the sections of the app in front, from its manifest's sidebar. Before the app's stage, its
  * stage under its name and a single Home entry, on the coming-up screen (KO-012, FinIdeeAppAVenir).
  */
-export function LeftBar({ shown, handlers, entry, path, onNavigate }: LeftBarProps) {
+export function LeftBar({ shown, handlers, entry, path, info, onNavigate }: LeftBarProps) {
   const { m, t, comingUp } = useShellInternals();
   const title = t(entry.app.title);
   const step = comingUp(entry);
@@ -43,6 +46,9 @@ export function LeftBar({ shown, handlers, entry, path, onNavigate }: LeftBarPro
         <span className="ko-shell-left-bar__name">
           <span className="ko-shell-left-bar__title">{title}</span>
           {step ? <span className="ko-shell-left-bar__stage">{t(step.stage)}</span> : null}
+          {!step && info?.subtitle ? (
+            <span className="ko-shell-left-bar__stage">{info.subtitle}</span>
+          ) : null}
         </span>
       </div>
       <ul className="ko-shell-left-bar__items">
@@ -55,7 +61,10 @@ export function LeftBar({ shown, handlers, entry, path, onNavigate }: LeftBarPro
               onClick={() => onNavigate(item.route)}
             >
               <Icon name={item.icon} size={20} className="ko-shell-left-bar__icon" />
-              <span>{label(item)}</span>
+              <span className="ko-shell-left-bar__label">{label(item)}</span>
+              {!step && info?.counts?.[item.id] !== undefined ? (
+                <span className="ko-shell-left-bar__count">{info.counts[item.id]}</span>
+              ) : null}
             </button>
           </li>
         ))}
