@@ -42,24 +42,51 @@ export function githubSpecGit(options: {
   repo: RepoRef;
   branch: string;
   now?: () => Date;
-  /** GitHub refused the installation's access (expired or revoked): the organization is told (KO-105). */
+  /** GitHub refused to give the installation a token (expired or revoked): the organization is told (KO-105). */
   onAuthExpired?: () => Promise<void>;
+  /** A call went through: the installation's access works, whatever was marked before (KO-105). */
+  onAuthWorking?: () => Promise<void>;
 }): SpecGit {
   const { provider, installation, repo, branch } = options;
   const now = options.now ?? (() => new Date());
   let auth: GitAuth | undefined;
-  const authOf = async (): Promise<GitAuth> => {
-    if (auth?.kind === "installation" && Date.parse(auth.expiresAt) - now().getTime() > 60_000)
+  let reported = false;
+  const cached = (): GitAuth | undefined =>
+    auth?.kind === "installation" && Date.parse(auth.expiresAt) - now().getTime() > 60_000
+      ? auth
+      : undefined;
+  const authenticate = async (): Promise<GitAuth> => {
+    try {
+      auth = await provider.authenticate({ installation });
       return auth;
-    auth = await provider.authenticate({ installation });
-    return auth;
+    } catch (error) {
+      // Only GitHub refusing to give a token means the access is gone: a call refused with a token it gave earlier
+      // may only mean that this token was revoked or expired meanwhile.
+      if (error instanceof GitAuthExpiredError)
+        await options.onAuthExpired?.().catch(() => undefined);
+      throw error;
+    }
   };
   const call = async <T>(run: (auth: GitAuth) => Promise<T>): Promise<T> => {
     try {
-      return await run(await authOf());
+      const kept = cached();
+      let result: T;
+      try {
+        result = await run(kept ?? (await authenticate()));
+      } catch (error) {
+        if (!kept || !(error instanceof GitAuthExpiredError)) throw error;
+        // The token we kept was refused: ask for a new one and try once more before saying anything.
+        auth = undefined;
+        result = await run(await authenticate());
+      }
+      if (!reported) {
+        reported = true;
+        await options.onAuthWorking?.().catch(() => {
+          reported = false;
+        });
+      }
+      return result;
     } catch (error) {
-      if (error instanceof GitAuthExpiredError)
-        await options.onAuthExpired?.().catch(() => undefined);
       return classify(error);
     }
   };

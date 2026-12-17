@@ -1,5 +1,10 @@
 import { createDatabase, createPool, runMigrations } from "@koklo/db";
-import { eventCatalogOf, markGithubTokenExpired, startSubscriptionWorker } from "@koklo/events";
+import {
+  clearGithubTokenExpired,
+  eventCatalogOf,
+  markGithubTokenExpired,
+  startSubscriptionWorker,
+} from "@koklo/events";
 import { MAIL_QUEUE, mailTransportFromEnv, startMailWorker } from "@koklo/mail";
 import { defaultCodecs, SYNC_QUEUE, type SyncJob } from "@koklo/sync";
 import { PgBoss } from "pg-boss";
@@ -27,6 +32,11 @@ const gitFor = gitFactoryFromEnv(process.env, {
   onTokenExpired: async (installation) => {
     if (await markGithubTokenExpired(db, installation)) {
       logger.warn(installation, "the GitHub installation lost its access");
+    }
+  },
+  onTokenWorking: async (installation) => {
+    if (await clearGithubTokenExpired(db, installation)) {
+      logger.info(installation, "the GitHub installation works again");
     }
   },
 });

@@ -11,6 +11,8 @@ export type GitFactory = (project: Project) => Promise<SpecGit>;
 /** What the factory tells its host: the installation of an organization lost its access to GitHub. */
 export interface GitFactoryHooks {
   onTokenExpired(installation: { organizationId: string; installationId: number }): Promise<void>;
+  /** GitHub gave the installation a token and answered with it: any mark of an expired access is taken off. */
+  onTokenWorking(installation: { organizationId: string; installationId: number }): Promise<void>;
 }
 
 /**
@@ -48,6 +50,11 @@ export function gitFactoryFromEnv(
         ? {
             onAuthExpired: () =>
               hooks.onTokenExpired({
+                organizationId: project.organizationId,
+                installationId: Number(project.installationId),
+              }),
+            onAuthWorking: () =>
+              hooks.onTokenWorking({
                 organizationId: project.organizationId,
                 installationId: Number(project.installationId),
               }),
