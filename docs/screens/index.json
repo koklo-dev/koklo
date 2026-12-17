@@ -1737,6 +1737,307 @@
           "reason": "The board writes the role in the feminine (\"Développeuse\"); the role labels of the catalog are neutral (\"Développeur\"), an interface decision awaiting Jo."
         }
       ]
+    },
+    "FinMiseEnRouteLangue": {
+      "title": "Mise en route, langue et heure",
+      "module": "apps/web",
+      "tickets": [
+        "KO-110"
+      ],
+      "source": "static",
+      "variants": [
+        "light",
+        "dark"
+      ],
+      "demoState": "language-step",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.002,
+      "regions": [
+        {
+          "name": "theme switch and avatar",
+          "x": 1336,
+          "y": 16,
+          "width": 84,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "header",
+          "x": 470,
+          "y": 120,
+          "width": 500,
+          "height": 150,
+          "status": "compared"
+        },
+        {
+          "name": "language field",
+          "x": 470,
+          "y": 300,
+          "width": 500,
+          "height": 150,
+          "status": "compared"
+        },
+        {
+          "name": "time zone field",
+          "x": 470,
+          "y": 435,
+          "width": 500,
+          "height": 130,
+          "status": "compared"
+        },
+        {
+          "name": "region field",
+          "x": 470,
+          "y": 570,
+          "width": 500,
+          "height": 110,
+          "status": "compared"
+        },
+        {
+          "name": "note and button",
+          "x": 470,
+          "y": 680,
+          "width": 500,
+          "height": 140,
+          "status": "compared"
+        },
+        {
+          "name": "footer",
+          "x": 480,
+          "y": 850,
+          "width": 480,
+          "height": 40,
+          "status": "compared"
+        }
+      ],
+      "masks": [
+        {
+          "x": 815,
+          "y": 624,
+          "width": 90,
+          "height": 20,
+          "reason": "the amount of the formats example: Intl writes its group and currency spaces as no-break spaces, the mockup types plain ones"
+        }
+      ]
+    },
+    "FinMiseEnRouteFuseau": {
+      "title": "Mise en route, choisir le fuseau",
+      "module": "apps/web",
+      "tickets": [
+        "KO-110"
+      ],
+      "source": "static",
+      "variants": [
+        "light",
+        "dark"
+      ],
+      "demoState": "language-step-search",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.002,
+      "regions": [
+        {
+          "name": "theme switch and avatar",
+          "x": 1336,
+          "y": 16,
+          "width": 84,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "header",
+          "x": 470,
+          "y": 60,
+          "width": 500,
+          "height": 150,
+          "status": "compared"
+        },
+        {
+          "name": "language field",
+          "x": 470,
+          "y": 240,
+          "width": 500,
+          "height": 120,
+          "status": "compared"
+        },
+        {
+          "name": "time zone list",
+          "x": 470,
+          "y": 380,
+          "width": 500,
+          "height": 240,
+          "status": "compared"
+        },
+        {
+          "name": "region field",
+          "x": 470,
+          "y": 625,
+          "width": 500,
+          "height": 110,
+          "status": "compared"
+        },
+        {
+          "name": "note and button",
+          "x": 470,
+          "y": 735,
+          "width": 500,
+          "height": 120,
+          "status": "compared"
+        }
+      ],
+      "masks": [
+        {
+          "x": 815,
+          "y": 684,
+          "width": 90,
+          "height": 20,
+          "reason": "the amount of the formats example: Intl writes its group and currency spaces as no-break spaces, the mockup types plain ones"
+        }
+      ]
+    },
+    "FinInvitationLangue": {
+      "title": "Invitation, langue et heure",
+      "module": "apps/web",
+      "tickets": [
+        "KO-110",
+        "KO-303"
+      ],
+      "source": "static",
+      "variants": [
+        "light",
+        "dark"
+      ],
+      "demoState": "language-step-member",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.002,
+      "regions": [
+        {
+          "name": "theme switch and avatar",
+          "x": 1336,
+          "y": 16,
+          "width": 84,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "header",
+          "x": 470,
+          "y": 75,
+          "width": 500,
+          "height": 210,
+          "status": "compared"
+        },
+        {
+          "name": "language field",
+          "x": 470,
+          "y": 345,
+          "width": 500,
+          "height": 125,
+          "status": "compared"
+        },
+        {
+          "name": "time zone field",
+          "x": 470,
+          "y": 480,
+          "width": 500,
+          "height": 125,
+          "status": "compared"
+        },
+        {
+          "name": "region field",
+          "x": 470,
+          "y": 615,
+          "width": 500,
+          "height": 100,
+          "status": "compared"
+        },
+        {
+          "name": "note and button",
+          "x": 470,
+          "y": 725,
+          "width": 500,
+          "height": 140,
+          "status": "compared"
+        },
+        {
+          "name": "footer",
+          "x": 480,
+          "y": 850,
+          "width": 480,
+          "height": 40,
+          "status": "compared"
+        }
+      ],
+      "masks": [
+        {
+          "x": 815,
+          "y": 670,
+          "width": 90,
+          "height": 20,
+          "reason": "the amount of the formats example: Intl writes its group and currency spaces as no-break spaces, the mockup types plain ones"
+        }
+      ]
+    },
+    "FinMarieLangue": {
+      "title": "Marie, langue et heure",
+      "module": "apps/web",
+      "tickets": [
+        "KO-110",
+        "KO-305"
+      ],
+      "source": "static",
+      "variants": [
+        "light",
+        "dark"
+      ],
+      "demoState": "language-step-client",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.002,
+      "regions": [
+        {
+          "name": "theme switch and avatar",
+          "x": 1336,
+          "y": 16,
+          "width": 84,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "header",
+          "x": 470,
+          "y": 150,
+          "width": 500,
+          "height": 210,
+          "status": "compared"
+        },
+        {
+          "name": "language field",
+          "x": 470,
+          "y": 415,
+          "width": 500,
+          "height": 125,
+          "status": "compared"
+        },
+        {
+          "name": "time zone field",
+          "x": 470,
+          "y": 540,
+          "width": 500,
+          "height": 100,
+          "status": "compared"
+        },
+        {
+          "name": "note and button",
+          "x": 470,
+          "y": 650,
+          "width": 500,
+          "height": 140,
+          "status": "compared"
+        }
+      ]
     }
   }
 }

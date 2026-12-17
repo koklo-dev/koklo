@@ -1,12 +1,15 @@
 import type { Me } from "@koklo/contract";
+import { resolvePreferences } from "@koklo/kit";
+import { FormatProvider } from "@koklo/ui";
 import { ORPCError } from "@orpc/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useState } from "react";
-import { orpc } from "../lib/api.ts";
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { browserTimeZone, orpc } from "../lib/api.ts";
 import { authClient } from "../lib/auth.ts";
-import { useMessages } from "../lib/i18n.tsx";
+import { browserLocale, LocaleProvider, useMessages } from "../lib/i18n.tsx";
 import { Desktop } from "../os/desktop.tsx";
 import { CreateOrganization } from "./create-organization.tsx";
+import { LanguageStep, type LanguageStepValues } from "./language-step.tsx";
 import { forgetSignInAttempt, SignIn } from "./sign-in.tsx";
 import { ChooseOrganizationView, WelcomeView } from "./welcome-screen.tsx";
 
@@ -88,11 +91,66 @@ function ChooseOrganization({ me, onPicked }: { me: Me; onPicked: () => void }) 
   );
 }
 
-/** FinConnexionBienvenue, then the organization's creation until the onboarding steps arrive (KO-110, KO-103). */
+/** Whether she has confirmed her language and time zone: until then they are only what the browser says. */
+const confirmedPreferences = (me: Me) =>
+  me.preferences.locale !== null && me.preferences.timeZone !== null;
+
+/**
+ * "Langue et heure" with its call: the confirmed values are saved (`account.setPreferences`), then `me.get` reloads and
+ * the gate moves on. Closing the tab before that saves nothing: the browser's values apply and the step comes back.
+ */
+function ConfirmLanguage({ me }: { me: Me }) {
+  const m = useMessages();
+  const queryClient = useQueryClient();
+  const save = useMutation({
+    ...orpc.account.setPreferences.mutationOptions(),
+    onSuccess: () => queryClient.invalidateQueries(),
+  });
+  return (
+    <LanguageStep
+      variant="owner"
+      person={me.user}
+      detected={{ locale: browserLocale(), timeZone: browserTimeZone() }}
+      saving={save.isPending}
+      error={save.isError ? m["web.langStep.saveFailed"]() : undefined}
+      onConfirm={(values: LanguageStepValues) => {
+        if (!save.isPending) save.mutate(values);
+      }}
+    />
+  );
+}
+
+/**
+ * FinConnexionBienvenue, then "Langue et heure" (KO-110; skipped when she confirmed it already, a reload in the
+ * middle of the onboarding), then the organization's creation (KO-103).
+ */
 function FirstSignIn({ me }: { me: Me }) {
   const [started, setStarted] = useState(false);
   if (!started) return <WelcomeView person={me.user} onStart={() => setStarted(true)} />;
+  if (!confirmedPreferences(me)) return <ConfirmLanguage me={me} />;
   return <CreateOrganization userName={me.user.name} />;
+}
+
+/**
+ * The language, formats and time zone the screens use (ADR 0007): hers once she confirmed them, else the browser's.
+ */
+function Reader({ me, children }: { me: Me | undefined; children: ReactNode }) {
+  const preferences = me?.preferences;
+  const reader = useMemo(
+    () =>
+      resolvePreferences({
+        person: preferences ? { ...preferences } : null,
+        request: { locale: browserLocale(), timeZone: browserTimeZone() },
+      }),
+    [preferences],
+  );
+  return (
+    <LocaleProvider locale={reader.locale}>
+      <FormatProvider locale={reader.locale} timeZone={reader.timeZone}>
+        {children}
+      </FormatProvider>
+    </LocaleProvider>
+  );
 }
 
 function useMe() {
@@ -123,17 +181,20 @@ export function Gate() {
   useEffect(() => {
     if (signedIn) forgetSignInAttempt();
   }, [signedIn]);
-  if (me.error instanceof ORPCError && me.error.code === "UNAUTHORIZED") return <SignIn />;
-  if (me.error && !me.data) {
-    return (
-      <main className="setup">
-        <p className="callout callout-error">{m["web.gate.unreachable"]()}</p>
-      </main>
-    );
-  }
-  if (!me.data) return <main className="setup" aria-busy="true" />;
-  if (me.data.organizations.length === 0) return <FirstSignIn me={me.data} />;
-  if (me.data.organizations.length > 1 && me.data.activeOrganizationId === null)
-    return <ChooseOrganization me={me.data} onPicked={() => setFocusDesktop(true)} />;
-  return <Desktop me={me.data} />;
+  const screen = () => {
+    if (me.error instanceof ORPCError && me.error.code === "UNAUTHORIZED") return <SignIn />;
+    if (me.error && !me.data) {
+      return (
+        <main className="setup">
+          <p className="callout callout-error">{m["web.gate.unreachable"]()}</p>
+        </main>
+      );
+    }
+    if (!me.data) return <main className="setup" aria-busy="true" />;
+    if (me.data.organizations.length === 0) return <FirstSignIn me={me.data} />;
+    if (me.data.organizations.length > 1 && me.data.activeOrganizationId === null)
+      return <ChooseOrganization me={me.data} onPicked={() => setFocusDesktop(true)} />;
+    return <Desktop me={me.data} />;
+  };
+  return <Reader me={me.data}>{screen()}</Reader>;
 }

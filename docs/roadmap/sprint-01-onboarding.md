@@ -226,7 +226,7 @@ belongs to the person's Product space.
 
 ### KO-110 · Confirm language, time zone and formats during onboarding
 
-**Module** `core/platform`, `apps/web` · **Size** S · **Status** To do · **Depends on** KO-022, KO-023, KO-102
+**Module** `core/platform`, `apps/web` · **Size** S · **Status** In review · **Depends on** KO-022, KO-023, KO-102
 
 **Screens**: `FinMiseEnRouteLangue`, `FinMiseEnRouteFuseau`, `FinInvitationLangue` (KO-303), `FinMarieLangue`
 (KO-305).

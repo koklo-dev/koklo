@@ -67,6 +67,12 @@ const welcome = (state: string): DemoState => ({
   ready: (page) => page.locator("section.signin-card").waitFor(),
 });
 
+/** The "Langue et heure" step (KO-110) opens on `/dev/language`, outside the desktop too. */
+const languageStep = (state: string): DemoState => ({
+  path: `/dev/language?state=${state}`,
+  ready: (page) => page.locator("section.signin-card").waitFor(),
+});
+
 export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
   /** FinConnexion and its states: the address typed, the link sent, the email, expired, GitHub's three states. */
   signin: signIn("idle"),
@@ -80,6 +86,11 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
   /** FinConnexionBienvenue and FinConnexionRetour, light and dark. */
   welcome: welcome("first"),
   "welcome-back": welcome("back"),
+  /** FinMiseEnRouteLangue, FinMiseEnRouteFuseau (the search open on "lom"), FinInvitationLangue, FinMarieLangue. */
+  "language-step": languageStep("owner"),
+  "language-step-search": languageStep("search"),
+  "language-step-member": languageStep("member"),
+  "language-step-client": languageStep("client"),
   /** The project desktop, page 1, team member, light. */
   desktop: { path: "/dev/shell" },
   "desktop-dark": { path: "/dev/shell?theme=dark" },

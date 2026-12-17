@@ -73,6 +73,7 @@ async function inOrganizations(
             lastOpenedAt: openedAt[org.id] ?? null,
           })),
           activeOrganizationId: active,
+          preferences: { locale: null, timeZone: null, formatRegion: null },
         },
         meta: [],
       },
@@ -101,7 +102,8 @@ test("a person with no organization is welcomed and told what comes next", async
   ]);
   expect(await seriousViolations(page)).toEqual([]);
 
-  // The keyboard starts at the title, reaches the button with Tab, and Enter lands on the first field of the next step.
+  // The keyboard starts at the title, reaches the button with Tab, and Enter lands on the title of the next step,
+  // "Language and time" (KO-110, whose own tests go on to the organization).
   expect(await focused(page)).toMatchObject({
     tag: "h1",
     text: expect.stringContaining("Welcome"),
@@ -109,8 +111,11 @@ test("a person with no organization is welcomed and told what comes next", async
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Start setting up" })).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { name: "Create the organization" })).toBeVisible();
-  expect(await focused(page)).toMatchObject({ tag: "input", name: "name" });
+  await expect(page.getByRole("heading", { name: "Language and time" })).toBeVisible();
+  expect(await focused(page)).toMatchObject({
+    tag: "h1",
+    text: expect.stringContaining("Language"),
+  });
 });
 
 test("a person in two organizations picks one, which opens on its desktop", async ({ page }) => {

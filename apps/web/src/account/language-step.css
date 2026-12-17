@@ -1,0 +1,349 @@
+/*
+ * The "Langue et heure" step (KO-110): FinMiseEnRouteLangue, FinMiseEnRouteFuseau, FinInvitationLangue, FinMarieLangue.
+ * Sizes come from the boards' source (login.html); colours are the Kit's tokens, which switch with data-theme.
+ */
+.signin-page:has(.langstep-card) {
+  /* The board centres the card 8 px above the middle; a card taller than the screen starts at the top and scrolls. */
+  justify-content: safe center;
+  padding-block: 20px 36px;
+}
+/* The board's footer sits under the card; while the time zone list is open the card is taller, so the footer waits. */
+.signin-page:has(.langstep-search) > .signin-foot {
+  display: none;
+}
+
+.signin-card.langstep-card {
+  inline-size: 520px;
+}
+.langstep-head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.langstep-bars {
+  display: flex;
+  gap: 6px;
+}
+.langstep-bar {
+  flex: 1;
+  block-size: 4px;
+  border-radius: 2px;
+  background: var(--ko-border);
+}
+.langstep-bar--done {
+  background: var(--ko-green);
+}
+.langstep-bar--now {
+  background: var(--ko-ink);
+}
+.langstep-avatar.ko-shell-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 56px;
+  block-size: 56px;
+  margin-block-end: 4px;
+  border-radius: 28px;
+  font-size: 20px;
+  font-weight: 600;
+}
+.langstep-context {
+  font-size: 13px;
+  color: var(--ko-muted);
+}
+.langstep-title {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+.langstep-title:focus {
+  /* A heading takes the focus when the step opens, for the keyboard and screen readers; it is not a control. */
+  outline: none;
+}
+.langstep-lead {
+  margin: 0;
+  font-size: 15px;
+  color: var(--ko-muted);
+}
+
+.langstep-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-block-start: 24px;
+}
+.langstep-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.langstep-label {
+  font-size: 14px;
+  font-weight: 600;
+}
+.langstep-label-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.langstep-label-row .langstep-label {
+  flex: 1;
+}
+.langstep-help {
+  font-size: 13px;
+  color: var(--ko-muted);
+}
+.langstep-help--example {
+  font-variant-numeric: tabular-nums;
+}
+.langstep-muted {
+  color: var(--ko-muted);
+}
+
+/* The fields: a native select kept invisible over a face drawn like the board's, or the button that opens the time zone list. */
+.langstep-select {
+  position: relative;
+  display: flex;
+}
+.langstep-select select {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  opacity: 0;
+  cursor: pointer;
+  appearance: none;
+}
+.langstep-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  inline-size: 100%;
+  block-size: 44px;
+  padding-inline: 14px;
+  border: 1px solid var(--ko-border-strong);
+  border-radius: 12px;
+  background: var(--ko-raised);
+  color: var(--ko-text);
+  font-size: 15px;
+  /* The boards' fields are buttons, which keep the browser's own line height: the text sits the same way. */
+  line-height: normal;
+  text-align: start;
+}
+button.langstep-control:hover,
+.langstep-select:hover .langstep-control {
+  background: var(--ko-hover);
+}
+.langstep-select:has(select:focus-visible) .langstep-control {
+  outline: 2px solid var(--ko-ring);
+  outline-offset: 2px;
+}
+.langstep-chevron {
+  flex: 0 0 auto;
+  color: var(--ko-muted);
+}
+.langstep-tag {
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: var(--ko-chip);
+  color: var(--ko-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.langstep-control-value {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 0;
+}
+.langstep-control-text {
+  flex: 1;
+  min-inline-size: 0;
+}
+.langstep-clock {
+  font-size: 13px;
+  color: var(--ko-muted);
+  font-variant-numeric: tabular-nums;
+}
+.langstep-card :is(button, input):focus-visible {
+  outline: 2px solid var(--ko-ring);
+  outline-offset: 2px;
+}
+
+/* The switch: a button with role switch inside its label, so a click on the text toggles it too. */
+.langstep-switch-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--ko-muted);
+}
+.langstep-switch {
+  position: relative;
+  flex: 0 0 auto;
+  inline-size: 36px;
+  block-size: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 11px;
+  background: var(--ko-border-strong);
+  transition: background-color var(--ko-duration-fast) var(--ko-ease);
+}
+.langstep-switch[aria-checked="true"] {
+  background: var(--ko-green);
+}
+.langstep-switch-knob {
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-start: 2px;
+  inline-size: 18px;
+  block-size: 18px;
+  border-radius: 9px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 20%);
+  transition: inset-inline-start var(--ko-duration-fast) var(--ko-ease);
+}
+.langstep-switch[aria-checked="true"] .langstep-switch-knob {
+  inset-inline-start: 16px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .langstep-switch,
+  .langstep-switch-knob {
+    transition: none;
+  }
+}
+
+/* The search: the field turns into a bar and a list, with the hint at the bottom. */
+.langstep-search {
+  overflow: hidden;
+  border: 1.5px solid var(--ko-ink);
+  border-radius: 14px;
+  background: var(--ko-raised);
+}
+.langstep-search-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  block-size: 45px;
+  padding-inline: 12px;
+  border-block-end: 1px solid var(--ko-border);
+}
+.langstep-search-bar input {
+  flex: 1;
+  min-inline-size: 0;
+  border: 0;
+  background: transparent;
+  font-size: 15px;
+}
+.langstep-search .langstep-search-bar input:focus-visible {
+  /* The ring is drawn around the whole list, below. */
+  outline: none;
+}
+.langstep-search:focus-within {
+  outline: 2px solid var(--ko-ring);
+  outline-offset: 2px;
+}
+.langstep-count {
+  font-size: 12px;
+  color: var(--ko-muted);
+}
+.langstep-options {
+  max-block-size: 232px;
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+}
+.langstep-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.langstep-option--active {
+  background: var(--ko-chip);
+}
+.langstep-option-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  line-height: 1.3;
+}
+.langstep-option-city {
+  font-size: 15px;
+  font-weight: 500;
+}
+.langstep-option-sub,
+.langstep-option-time {
+  font-size: 13px;
+  color: var(--ko-muted);
+}
+.langstep-option-time {
+  font-variant-numeric: tabular-nums;
+}
+.langstep-search-hint {
+  margin: 0;
+  padding: 8px 14px 10px;
+  border-block-start: 1px solid var(--ko-border);
+  font-size: 12px;
+  color: var(--ko-muted);
+}
+
+.langstep-note {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--ko-muted);
+}
+.langstep-error {
+  text-align: end;
+}
+.langstep-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-block-start: 8px;
+}
+.langstep-primary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  block-size: 44px;
+  padding-inline: 22px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--ko-ink);
+  color: var(--ko-on-ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+.langstep-primary[aria-disabled="true"] {
+  opacity: 0.75;
+  cursor: default;
+}
+
+@media (max-width: 520px) {
+  .signin-page:has(.langstep-card) {
+    /* Room for the theme switch above the card. */
+    justify-content: flex-start;
+    padding: 72px 12px 24px;
+  }
+  .langstep-card {
+    padding: 28px 20px 24px;
+  }
+  .langstep-title {
+    font-size: 26px;
+  }
+  .langstep-tag {
+    font-size: 11px;
+  }
+  .langstep-actions,
+  .langstep-primary {
+    inline-size: 100%;
+    justify-content: center;
+  }
+}
