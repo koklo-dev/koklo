@@ -1,4 +1,5 @@
 import type { PlatformContract } from "@koklo/contract";
+import { operationRoute } from "@koklo/contract/client";
 import { newRequestId, REQUEST_ID_HEADER, TIME_ZONE_HEADER, tagRequestId } from "@koklo/kit";
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
@@ -61,3 +62,16 @@ const link = new RPCLink({
  */
 export const client: ContractRouterClient<PlatformContract> = createORPCClient(link);
 export const orpc = createTanstackQueryUtils(client);
+
+/**
+ * Any module's operation by its id, for the windows the shell hosts (`ModuleHost.call`): `idea.get` is
+ * `/rpc/idea/get`. The input and output are checked by the API's schemas; the module's own screen types them.
+ */
+const moduleRoutes =
+  createORPCClient<Record<string, Record<string, (input: unknown) => Promise<unknown>>>>(link);
+export function callOperation<Output>(operationId: string, input: unknown): Promise<Output> {
+  const { module, name } = operationRoute(operationId);
+  const call = moduleRoutes[module]?.[name];
+  if (!call) return Promise.reject(new Error(`No route for ${operationId}`));
+  return call(input) as Promise<Output>;
+}

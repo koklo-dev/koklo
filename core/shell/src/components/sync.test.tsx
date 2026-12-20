@@ -151,6 +151,47 @@ describe("settling conflicts (KO-019)", () => {
     expect(onResolve).toHaveBeenCalledWith(conflict, "theirs");
   });
 
+  it("words the same choice for two people saving one text, with no git commit to name", () => {
+    const onResolve = vi.fn();
+    const page: ShellConflict = {
+      id: "besoin",
+      key: "Le besoin",
+      fields: ["contentMd"],
+      ours: { contentMd: "Mon texte" },
+      theirs: { contentMd: "Son texte" },
+      theirsSha: "",
+    };
+    renderShell(
+      {},
+      <ConflictList
+        conflicts={[page]}
+        onResolve={onResolve}
+        labels={{
+          ours: "Votre texte",
+          theirs: "Texte enregistré",
+          keepOurs: "Garder le mien",
+          keepTheirs: "Garder l’autre",
+          fields: { contentMd: "Texte" },
+        }}
+      />,
+    );
+    const card = screen.getByRole("article", { name: "Le besoin" });
+    expect(within(card).queryByText(/GitHub/)).toBeNull();
+    expect(
+      within(card)
+        .getAllByRole("columnheader")
+        .map((cell) => cell.textContent),
+    ).toEqual(["Field", "Votre texte", "Texte enregistré"]);
+    const row = within(card).getByRole("row", { name: /Mon texte/ });
+    expect(
+      within(row)
+        .getAllByRole("cell")
+        .map((cell) => cell.textContent),
+    ).toEqual(["Mon texte", "Son texte"]);
+    fireEvent.click(within(card).getByRole("button", { name: "Garder le mien" }));
+    expect(onResolve).toHaveBeenCalledWith(page, "ours");
+  });
+
   it("says when Koklo and GitHub agree", () => {
     renderShell({}, <ConflictList conflicts={[]} onResolve={vi.fn()} />);
     expect(

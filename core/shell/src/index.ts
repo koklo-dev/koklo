@@ -3,13 +3,18 @@
  * their screens; `apps/web` renders `<Shell>` with the enabled modules.
  */
 
-export { ConflictList, type ConflictListProps } from "./components/conflict-list.tsx";
+export {
+  type ConflictLabels,
+  ConflictList,
+  type ConflictListProps,
+} from "./components/conflict-list.tsx";
 export { APPEARANCE_PATH, type DesktopMenuActions } from "./components/desktop-menu.tsx";
 export { BANNER_DURATION } from "./components/notifications.tsx";
 export type { Appearance } from "./components/quick-actions.tsx";
 export { Shell, type ShellProps } from "./components/shell.tsx";
 export { WidgetCount } from "./components/widget-count.tsx";
 export { type ShellMessages, shellMessages } from "./i18n.ts";
+export { type ModuleHost, useModuleHost } from "./module-host.tsx";
 export { type ShellApi, useShell } from "./shell-context.tsx";
 export { matchPath, resolveRoute, startPath } from "./state/app-routes.ts";
 export {

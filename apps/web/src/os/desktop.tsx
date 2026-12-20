@@ -1,8 +1,10 @@
 import type { Me, Project } from "@koklo/contract";
+import { operationErrorOf } from "@koklo/contract/client";
 import type { AnyModule } from "@koklo/kit";
 import {
   type Crumb,
   desktopCatalog,
+  type ModuleHost,
   Shell,
   type ShellAppInfo,
   type ShellProjects,
@@ -12,7 +14,7 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { client, orpc } from "../lib/api.ts";
+import { callOperation, client, orpc } from "../lib/api.ts";
 import { useConnection } from "../lib/connection.ts";
 import { useProjectEvents } from "../lib/events.ts";
 import { useLocale, useMessages, useTranslate } from "../lib/i18n.tsx";
@@ -312,6 +314,11 @@ export function Desktop({ me }: { me: Me }) {
       }),
     });
   };
+  // What module windows ask of the app: the open project and the operations of their module (KO-202).
+  const host = useMemo<ModuleHost>(
+    () => ({ projectId, call: callOperation, can, errorOf: operationErrorOf }),
+    [projectId, can],
+  );
   const context: DesktopContextValue = {
     projectId,
     me,
@@ -340,6 +347,7 @@ export function Desktop({ me }: { me: Me }) {
         <Shell
           locale={locale}
           modules={modules}
+          host={host}
           translate={translate}
           can={can}
           {...(projectId ? {} : { happened: noEventsYet })}
