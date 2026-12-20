@@ -47,5 +47,16 @@
   "idea.error.requiredPage": "Le besoin est la page exigée : elle ne peut pas être écartée.",
   "idea.log.pageSaved": "A modifié la page « {page, select, besoin {Le besoin} pourQui {Pour qui} objectifs {Ce qui doit changer} perimetre {Ce qui attendra} concurrence {Concurrence} other {{page}}} »",
   "idea.log.pageDismissed": "A écarté la page « {page, select, besoin {Le besoin} pourQui {Pour qui} objectifs {Ce qui doit changer} perimetre {Ce qui attendra} concurrence {Concurrence} other {{page}}} »",
-  "idea.log.pageRestored": "A rétabli la page « {page, select, besoin {Le besoin} pourQui {Pour qui} objectifs {Ce qui doit changer} perimetre {Ce qui attendra} concurrence {Concurrence} other {{page}}} »"
+  "idea.log.pageRestored": "A rétabli la page « {page, select, besoin {Le besoin} pourQui {Pour qui} objectifs {Ce qui doit changer} perimetre {Ce qui attendra} concurrence {Concurrence} other {{page}}} »",
+  "idea.page.notPublished": "L’équipe n’a pas encore publié l’idée.",
+  "idea.publish.button": "Publier l’idée",
+  "idea.publish.sending": "Publication…",
+  "idea.publish.needFirst": "Il faut d’abord décrire le besoin",
+  "idea.publish.failed": "La publication n’a pas abouti.",
+  "idea.publish.retry": "Réessayer",
+  "idea.publish.done": "Idée publiée le {date}, version {version}. Le cadrage est ouvert : les livrables partent de ces pages.",
+  "idea.error.needRequired": "Il faut d’abord décrire le besoin.",
+  "idea.error.alreadyPublished": "L’idée est déjà publiée.",
+  "idea.log.published": "A publié l’idée (version {version})",
+  "idea.publish.doneClient": "Idée publiée le {date}, version {version}."
 }

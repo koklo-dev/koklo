@@ -47,5 +47,16 @@
   "idea.error.requiredPage": "The need is the required page: it cannot be dismissed.",
   "idea.log.pageSaved": "Edited the page “{page, select, besoin {The need} pourQui {Who for} objectifs {What must change} perimetre {What will wait} concurrence {Competition} other {{page}}}”",
   "idea.log.pageDismissed": "Dismissed the page “{page, select, besoin {The need} pourQui {Who for} objectifs {What must change} perimetre {What will wait} concurrence {Competition} other {{page}}}”",
-  "idea.log.pageRestored": "Restored the page “{page, select, besoin {The need} pourQui {Who for} objectifs {What must change} perimetre {What will wait} concurrence {Competition} other {{page}}}”"
+  "idea.log.pageRestored": "Restored the page “{page, select, besoin {The need} pourQui {Who for} objectifs {What must change} perimetre {What will wait} concurrence {Competition} other {{page}}}”",
+  "idea.page.notPublished": "The team has not published the idea yet.",
+  "idea.publish.button": "Publish the idea",
+  "idea.publish.sending": "Publishing…",
+  "idea.publish.needFirst": "Describe the need first",
+  "idea.publish.failed": "Publishing did not go through.",
+  "idea.publish.retry": "Try again",
+  "idea.publish.done": "Idea published on {date}, version {version}. Framing is open: the deliverables start from these pages.",
+  "idea.error.needRequired": "Describe the need first.",
+  "idea.error.alreadyPublished": "The idea is already published.",
+  "idea.log.published": "Published the idea (version {version})",
+  "idea.publish.doneClient": "Idea published on {date}, version {version}."
 }

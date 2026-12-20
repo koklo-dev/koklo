@@ -1,14 +1,15 @@
 import { defineApp, defineModule } from "@koklo/kit";
-import { IDEA_PAGE_KIND } from "./src/domain/pages.ts";
+import { IDEA_PAGE_KIND, IDEA_VERSION_KIND } from "./src/domain/pages.ts";
 import { dismissPage, restorePage } from "./src/operations/dismiss.ts";
 import { getIdea } from "./src/operations/get.ts";
+import { IdeaPublished, publishIdea } from "./src/operations/publish.ts";
 import { updatePage } from "./src/operations/update.ts";
 import { privacy } from "./src/privacy.ts";
 
 export { ideaMessages } from "./src/messages.ts";
 
 /**
- * The Idea module (KO-201, KO-202): the project's first step, written as a few short pages, saved as they are typed. Its window is loaded lazily, so
+ * The Idea module (KO-201 to KO-203): the project's first step, written as a few short pages, saved as they are typed. Its window is loaded lazily, so
  * this manifest stays readable by the API and the worker, which never load a screen. In development the desktop finds
  * every `modules/<id>/koklo.module.ts` by itself: there is nothing to register.
  */
@@ -18,10 +19,13 @@ export const idea = defineModule({
   // Amber: the Idea's color on the mockups (`#f59e0b`); purple belongs to Koklo.
   color: "#f59e0b",
   spaces: ["product"],
-  permissions: ["idea.read", "idea.write"],
-  operations: [getIdea, updatePage, dismissPage, restorePage],
-  // The pages are spec elements; their codec is registered in `core/sync` (`ideaPageCodec`, CONTRIBUTING rule 2).
-  entities: [{ kind: IDEA_PAGE_KIND }],
+  permissions: ["idea.read", "idea.write", "idea.publish"],
+  operations: [getIdea, updatePage, dismissPage, restorePage, publishIdea],
+  // The project's stage follows this event; the apps that wait for the idea open on it (`availableWhen`).
+  events: { "idea.published": IdeaPublished },
+  // The pages and the frozen versions are spec elements; their codecs are registered in `core/sync` (`ideaPageCodec`,
+  // `ideaVersionCodec`, CONTRIBUTING rule 2).
+  entities: [{ kind: IDEA_PAGE_KIND }, { kind: IDEA_VERSION_KIND }],
   // GDPR export and erasure (KO-027): required as soon as a table holds person data.
   privacy,
   apps: [

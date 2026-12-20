@@ -20,6 +20,7 @@ import { useProjectEvents } from "../lib/events.ts";
 import { useLocale, useMessages, useTranslate } from "../lib/i18n.tsx";
 import { NewProjectDialog } from "../projects/new-project-dialog.tsx";
 import { DesktopContext, type DesktopContextValue } from "./desktop-context.tsx";
+import { useIdeaBar } from "./idea-bar.ts";
 import { OrgDataProvider } from "./org/org-data.tsx";
 import { useOrganizationData } from "./org/org-data-source.ts";
 import {
@@ -298,7 +299,12 @@ export function Desktop({ me }: { me: Me }) {
         : undefined,
     [projectId, project, catalog],
   );
-  const appInfo = useProjectInfoBar(projectId, !client);
+  const projectBar = useProjectInfoBar(projectId, !client);
+  const ideaBar = useIdeaBar(projectId, modules);
+  const appInfo = useMemo(
+    () => (projectBar || ideaBar ? { ...projectBar, ...ideaBar } : undefined),
+    [projectBar, ideaBar],
+  );
   // The new project app is a dialog over the desktop, not a window: whatever opens it lands on the dialog (KO-106).
   const setWindows = (next: WindowsParams) => {
     const keys = (next.w ?? "").split(",").filter(Boolean);

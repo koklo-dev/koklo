@@ -2,6 +2,7 @@ import { type AddressInfo, createServer } from "node:net";
 import { serve } from "@hono/node-server";
 import {
   coreActivity,
+  coreEvents,
   coreRoleGrants,
   coreShares,
   type Database,
@@ -141,7 +142,10 @@ interface Page {
   dismissed: boolean;
   version: number | null;
 }
-type Answer = { page: Page; changed?: boolean } | { pages: Page[]; canWrite: boolean };
+type Answer =
+  | { page: Page; changed?: boolean }
+  | { pages: Page[]; canWrite: boolean; published: { version: number } | null }
+  | { version: number; publishedAt: string };
 type Failure = { code: string | undefined; key: string | undefined };
 
 /** A call as each door makes it, resolved to the operation's output or the failure's code and message key. */
@@ -287,16 +291,8 @@ describe("idea.updatePage, idea.dismissPage and idea.restorePage (KO-202)", () =
         canWrite: boolean;
       };
       expect(read.canWrite).toBe(false);
-      // The client side sees that the pages are dismissed, never their text, on every door.
-      expect(
-        read.pages.map((page) => [page.id, page.dismissed, page.version, page.contentMd]),
-      ).toEqual([
-        ["besoin", false, 1, "Texte besoin"],
-        ["pour-qui", true, null, ""],
-        ["objectifs", true, null, ""],
-        ["perimetre", false, null, ""],
-        ["concurrence", false, null, ""],
-      ]);
+      // Nothing is published: the client side is given no page at all, and so no dismissed page's text either.
+      expect(read.pages).toEqual([]);
       // The team sees them whole.
       const team = (await door("awa", "idea.get", { projectId })) as {
         pages: Page[];
@@ -503,5 +499,119 @@ describe("idea.updatePage, idea.dismissPage and idea.restorePage (KO-202)", () =
       await screen("marie", "idea.dismissPage", { projectId, page: "objectifs" }),
     ).toMatchObject({ code: "FORBIDDEN" });
     expect(await db.select().from(specEntities)).toEqual([]);
+  });
+});
+
+describe("idea.publish (KO-203)", () => {
+  const writeIdea = async (projectId: string, pages: Record<string, string>) => {
+    for (const [page, contentMd] of Object.entries(pages)) {
+      await screen("awa", "idea.updatePage", { projectId, page, contentMd, baseVersion: null });
+    }
+  };
+  const doors3: [string, Door][] = [
+    ["the screen", screen],
+    ["MCP", mcp],
+    ["the Koklo agent", agent],
+  ];
+
+  it.each(doors3)(
+    "publishes over %s: version 1, event, log, spec file, git sync asked",
+    async (_name, door) => {
+      const projectId = await world();
+      const empty = await door("awa", "idea.publish", { projectId });
+      expect(JSON.stringify(empty)).toContain("idea.error.needRequired");
+      expect(await db.select().from(coreEvents)).toEqual([]);
+
+      await writeIdea(projectId, { besoin: "Réserver en ligne.", "pour-qui": "Les clientes." });
+      synced.length = 0;
+      const out = await door("awa", "idea.publish", { projectId });
+      expect(out).toMatchObject({ version: 1, publishedAt: expect.any(String) });
+
+      const row = await rowOf(projectId, "1");
+      expect(row).toMatchObject({ kind: "idea-version", version: 1, path: "idea/versions/1.yaml" });
+      expect(row?.data).toMatchObject({
+        number: 1,
+        pages: [
+          { id: "besoin", contentMd: "Réserver en ligne." },
+          { id: "pour-qui", contentMd: "Les clientes." },
+        ],
+      });
+      // The agent's door of this test has its own sync port; the other two share the harness's.
+      if (door !== agent) expect(synced).toContain(projectId);
+      const events = await db.select().from(coreEvents);
+      expect(events).toHaveLength(1);
+      expect(events[0]).toMatchObject({
+        name: "idea.published",
+        payload: { projectId, version: 1 },
+      });
+      const log = (await db.select().from(coreActivity)).filter(
+        (entry) => entry.messageKey === "idea.log.published",
+      );
+      expect(log).toMatchObject([{ userId: "awa", messageParams: { version: "1" } }]);
+
+      // Published once: a second call is told so, and nothing more is written.
+      expect(JSON.stringify(await door("awa", "idea.publish", { projectId }))).toContain(
+        "idea.error.alreadyPublished",
+      );
+      expect(await db.select().from(coreEvents)).toHaveLength(1);
+    },
+  );
+
+  it("refuses Léa, a Designer, on every door, and the client side too; nothing is written", async () => {
+    const projectId = await world();
+    await writeIdea(projectId, { besoin: "Réserver en ligne." });
+    for (const user of ["lea", "marie"]) {
+      for (const [, door] of doors3) {
+        const refused = await door(user, "idea.publish", { projectId });
+        expect(JSON.stringify(refused)).toContain("kit.error.permissionHeldBy");
+      }
+    }
+    expect(await db.select().from(coreEvents)).toEqual([]);
+    expect(await rowOf(projectId, "1")).toBeUndefined();
+    // Léa still writes the idea: only publishing is held back.
+    expect(
+      await screen("lea", "idea.updatePage", {
+        projectId,
+        page: "pour-qui",
+        contentMd: "Les clientes.",
+        baseVersion: null,
+      }),
+    ).toMatchObject({ changed: true });
+  });
+
+  it("gives Marie Besoin, Pour qui and Objectifs as published, never Périmètre nor Concurrence, on every door", async () => {
+    const projectId = await world();
+    await writeIdea(projectId, {
+      besoin: "Réserver en ligne.",
+      "pour-qui": "Les clientes.",
+      objectifs: "Moins de rendez-vous manqués.",
+      perimetre: "SECRET-PERIMETRE",
+      concurrence: "SECRET-CONCURRENCE",
+    });
+    expect(await screen("marie", "idea.get", { projectId })).toMatchObject({
+      pages: [],
+      published: null,
+    });
+    expect(await screen("awa", "idea.publish", { projectId })).toMatchObject({ version: 1 });
+    // The team keeps writing: what Marie reads is the frozen version.
+    await screen("awa", "idea.updatePage", {
+      projectId,
+      page: "besoin",
+      contentMd: "Texte modifié après.",
+      baseVersion: 1,
+    });
+    for (const [, door] of doors3) {
+      const read = await door("marie", "idea.get", { projectId });
+      expect(read).toMatchObject({ canWrite: false, published: { version: 1 } });
+      const pages = (read as { pages: Page[] }).pages;
+      expect(pages.map((page) => [page.id, page.contentMd])).toEqual([
+        ["besoin", "Réserver en ligne."],
+        ["pour-qui", "Les clientes."],
+        ["objectifs", "Moins de rendez-vous manqués."],
+      ]);
+      expect(JSON.stringify(read)).not.toMatch(/SECRET|modifié/);
+      const team = (await door("lea", "idea.get", { projectId })) as { pages: Page[] };
+      expect(team.pages.map((page) => page.contentMd)).toContain("SECRET-PERIMETRE");
+    }
   });
 });

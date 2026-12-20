@@ -17,8 +17,10 @@ describe("idea operations", () => {
       "idea.updatePage",
       "idea.dismissPage",
       "idea.restorePage",
+      "idea.publish",
     ]);
-    expect(idea.entities).toEqual([{ kind: "idea-page" }]);
+    expect(idea.entities).toEqual([{ kind: "idea-page" }, { kind: "idea-version" }]);
+    expect(Object.keys(idea.events)).toEqual(["idea.published"]);
     expect(idea.color).toBe("#f59e0b");
     expect(idea.apps[0]?.desktop).toEqual({ page: "journey", order: 1 });
     expect(idea.apps[0]?.sidebar.some((item) => "icon" in item)).toBe(false);

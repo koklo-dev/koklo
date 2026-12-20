@@ -46,29 +46,46 @@ export function context(locale: string): OperationContext {
   };
 }
 
-type Stored = { version: number; data: Record<string, unknown> };
+type Stored = { kind: string; key: string; version: number; data: Record<string, unknown> };
 
 /**
  * A context whose spec is kept in memory, with the versions and the refusals `writeEntity` gives (the real adapter is
- * tested over Postgres in `apps/api`): the writes it received are in `writes`.
+ * tested over Postgres in `apps/api`): the writes it received are in `writes`. `initial` holds idea pages by key,
+ * `versions` the frozen versions of the idea; `can` answers the permission checks (everything is allowed by default).
  */
-export function contextWithSpec(initial: Record<string, Record<string, unknown>> = {}) {
-  const store = new Map<string, Stored>(
-    Object.entries(initial).map(([key, data]) => [key, { version: 1, data }]),
-  );
+export function contextWithSpec(
+  initial: Record<string, Record<string, unknown>> = {},
+  options: {
+    versions?: Record<string, unknown>[];
+    can?: (permission: string) => boolean;
+    emit?: OperationContext["emit"];
+  } = {},
+) {
+  const store = new Map<string, Stored>();
+  const put = (kind: string, key: string, version: number, data: Record<string, unknown>) =>
+    store.set(`${kind}/${key}`, { kind, key, version, data });
+  for (const [key, data] of Object.entries(initial)) put("idea-page", key, 1, data);
+  for (const data of options.versions ?? []) put("idea-version", String(data.number), 1, data);
   const writes: KitSpecChange[] = [];
   const base = context("fr-FR");
   const ctx: OperationContext = {
     ...base,
+    can: (permission) => Promise.resolve(options.can ? options.can(permission) : true),
+    emit: options.emit ?? base.emit,
     spec: {
-      list: () =>
+      list: (kind) =>
         Promise.resolve(
-          [...store].map(([key, { version, data }]) => ({ key, version, data })).sort(byKey),
+          [...store.values()]
+            .filter((item) => item.kind === kind)
+            .map(({ key, version, data }) => ({ key, version, data }))
+            .sort(byKey),
         ),
       write: (change) => {
         writes.push(change);
-        const key = change.op === "create" ? String(change.data.id) : change.key;
-        const current = store.get(key);
+        const key =
+          change.op === "create" ? String(change.data.id ?? change.data.number) : change.key;
+        const kind = change.kind;
+        const current = store.get(`${kind}/${key}`);
         if (change.op === "create" && current) {
           return Promise.reject(new Conflict({ key: "kit.error.alreadyExists" }));
         }
@@ -84,7 +101,7 @@ export function contextWithSpec(initial: Record<string, Record<string, unknown>>
           }
         }
         const version = (current?.version ?? 0) + 1;
-        store.set(key, { version, data: { ...change.data } });
+        put(kind, key, version, { ...change.data });
         return Promise.resolve({ key, version });
       },
     },
