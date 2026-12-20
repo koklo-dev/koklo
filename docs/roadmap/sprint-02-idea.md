@@ -103,7 +103,7 @@ sidebar still lists the five static entries; hiding them comes with KO-203's cli
 
 ### KO-203 · Publish the idea
 
-**Module** `idea` · **Size** M · **Status** To do · **Depends on** KO-202
+**Module** `idea` · **Size** M · **Status** Done · **Depends on** KO-202
 
 **Screens**: `FinIdee` (before), `FinIdeePubliee` (after), `FinIdeeSombre`, `FinMarieIdee` (what the client sees).
 
@@ -129,6 +129,41 @@ sidebar still lists the five static entries; hiding them comes with KO-203's cli
 **Operations**: `idea.publish` (permission `idea.publish`, write).
 
 **Out of scope**: the client's comments (KO-307).
+
+**Built**: `idea.publish` (permission `idea.publish`, now declared by the module) freezes the idea as **version 1**: a
+new spec element of kind `idea-version` (`idea/versions/1.yaml`, codec `ideaVersionCodec` in `core/sync`) holding the
+number, the instant and the text and version of every page the team kept (dismissed and empty pages are left out). It is
+written with `ctx.spec.write` (so the change log, the activity entry and the git sync request come with it), then
+`ctx.emit("idea.published", { projectId, version })`, which the module now declares in `events`; the project's stage
+already follows that event (`projects.get`), and the apps that wait for the idea open on it. The log says "A publié
+l'idée (version 1)" with the person and the door. The need must have text (`idea.error.needRequired`, "Il faut d'abord
+décrire le besoin"); a second publication is a `CONFLICT` (`idea.error.alreadyPublished`), also when two people click
+at once (the second finds version 1 already there). Publishing again as version 2, after the idea changed, is not in
+this ticket. The Designer role cannot publish (`idea.publish` is excepted in `core/kit/src/space-templates.ts`):
+Léa writes the idea, and over MCP, to the agent or on the screen she is refused with `kit.error.permissionHeldBy`.
+
+**Client side**: `idea.get` gives anyone without `idea.write` nothing until the idea is published, then only the frozen
+text of Besoin, Pour qui and Objectifs (`CLIENT_PAGES`), whatever the door; Périmètre, Concurrence and dismissed pages
+are not in the answer at all, and the team's later edits do not reach the client until another version. `idea.get` also
+answers `published` (`{ version, publishedAt }` or null). The window reads the answer: the banner turns green after the
+publication ("Idée publiée le 2 févr., version 1…"), and a page the client is not given says it is not shared. The
+sidebar gap of KO-202 is closed: the host can hide sections of an app's left bar (`ShellAppInfo.hidden`), and the web
+app hides, for the client side, every Idea page `idea.get` did not give (the need stays as the window's first page).
+
+**Screen**: the banner carries "Publier l'idée" (primary) as on the board; while the need is empty it is disabled, with
+"Il faut d'abord décrire le besoin" beside it; while sending it reads "Publication…" and is busy; a failure
+(network or server) shows "La publication n'a pas abouti." with "Réessayer". The text being typed is saved first, so the
+button follows the need as typed and publishes what is on screen. Dark mode uses the tokens (`--ko-green-bg`).
+`FinIdeePubliee` and `FinMarieIdee` are registered as pending boards, `FinIdee` and `FinIdeeSombre` get this ticket.
+
+**Known gaps**: (1) there is no Framing module in the repository yet, so "opens the deliverables of the Framing
+folder" is carried by the event alone (the stage moves to framing, `availableWhen` steps on `idea.published` unlock);
+the board's "Ouvrir le cadrage" button is not drawn. (2) The git tag `idea-v1` the ADR 0002 family describes is not set
+(no worker job yet); the version lives in the spec element. (3) `FinMarieIdee` draws Marie reading the pages before
+publication, with "Attend votre avis" and her comment thread (KO-307); this ticket follows its own text (the client
+sees the idea once published), without comments, and keeps the app's name "Idée" for her: "Votre projet" is the client
+app of a later sprint. (4) "Écrite avec Awa" and the per-page "validée par Marie" statuses need data that does not
+exist yet.
 
 ---
 

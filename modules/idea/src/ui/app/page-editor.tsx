@@ -149,13 +149,25 @@ export function PageEditor({
   page,
   canWrite,
   m,
+  link,
 }: {
   page: IdeaPageState;
   canWrite: boolean;
   m: Messages;
+  /** Lets the window follow the text as it is typed and save it before the idea is published. */
+  link?: { onText(text: string): void; flush: { current: (() => Promise<boolean>) | null } };
 }) {
   const state = usePage(page);
   const { session, dismissed } = state;
+  const { onText, flush } = link ?? {};
+  useEffect(() => onText?.(state.text), [onText, state.text]);
+  useEffect(() => {
+    if (!flush) return;
+    flush.current = () => session.flush();
+    return () => {
+      flush.current = null;
+    };
+  }, [flush, session]);
   const helpId = useId();
   const text = useRef<HTMLTextAreaElement>(null);
   const note = useRef<HTMLDivElement>(null);

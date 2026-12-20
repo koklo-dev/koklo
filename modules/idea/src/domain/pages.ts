@@ -16,6 +16,15 @@ export const IDEA_PAGE_KIND = "idea-page";
 
 export const REQUIRED_PAGE: IdeaPageId = "besoin";
 
+/** The spec element kind of a frozen version of the idea: one YAML file per number (`idea/versions/<n>.yaml`). */
+export const IDEA_VERSION_KIND = "idea-version";
+
+/**
+ * The pages the client side reads once the idea is published. The scope and the competition stay internal to the team:
+ * they are never in what the client side is given, whatever the door.
+ */
+export const CLIENT_PAGES: readonly IdeaPageId[] = ["besoin", "pour-qui", "objectifs"];
+
 export const isIdeaPageId = (value: string): value is IdeaPageId =>
   (IDEA_PAGE_IDS as readonly string[]).includes(value);
 

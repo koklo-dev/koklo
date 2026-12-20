@@ -2,6 +2,7 @@ import { Conflict, type OperationContext, z } from "@koklo/kit";
 import {
   IDEA_PAGE_IDS,
   IDEA_PAGE_KIND,
+  IDEA_VERSION_KIND,
   type IdeaPageId,
   PAGE_FILE_TITLES,
 } from "../domain/pages.ts";
@@ -85,3 +86,20 @@ export async function createPage(
 /** The version another save left: what the person sees to choose between the two texts. */
 export const editedMeanwhile = (version: number): Conflict =>
   new Conflict({ key: "kit.error.editedMeanwhile", params: { version } });
+
+/** A frozen version of the idea, as `idea.publish` wrote it. */
+const StoredVersion = z.object({
+  number: z.number().int(),
+  publishedAt: z.string(),
+  pages: z.array(z.object({ id: z.string(), version: z.number().int(), contentMd: z.string() })),
+});
+export type StoredIdeaVersion = z.infer<typeof StoredVersion>;
+
+/** The latest frozen version of the idea, or undefined while it was never published. */
+export async function latestVersion(ctx: OperationContext): Promise<StoredIdeaVersion | undefined> {
+  const versions = (await ctx.spec.list(IDEA_VERSION_KIND)).flatMap((item) => {
+    const parsed = StoredVersion.safeParse(item.data);
+    return parsed.success ? [parsed.data] : [];
+  });
+  return versions.sort((a, b) => b.number - a.number)[0];
+}
