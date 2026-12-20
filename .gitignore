@@ -17,3 +17,6 @@ playwright-report/
 **/src/generated/paraglide/
 dist-screens/
 screens-report/
+journey-results/
+journey-report/
+e2e/journey/mail.log
