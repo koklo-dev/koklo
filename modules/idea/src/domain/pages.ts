@@ -22,12 +22,29 @@ export const isIdeaPageId = (value: string): value is IdeaPageId =>
 /** The route of a page in the window (`/` is the need, the first page). */
 export const routeOfPage = (id: IdeaPageId): string => (id === IDEA_PAGE_IDS[0] ? "/" : `/${id}`);
 
+/**
+ * The title a page's file carries (`idea/<id>.md`), the same five the project's creation writes into the index. It is
+ * the spec's own text, in the project's language; the screen shows the catalog's title instead.
+ */
+export const PAGE_FILE_TITLES: Readonly<Record<IdeaPageId, string>> = {
+  besoin: "Le besoin",
+  "pour-qui": "Pour qui",
+  objectifs: "Ce qui doit changer",
+  perimetre: "Ce qui attendra",
+  concurrence: "Concurrence",
+};
+
+/** The longest text a page keeps (the spec's own limit). */
+export const MAX_PAGE_TEXT = 50_000;
+
 export type IdeaPageStatus = "empty" | "draft" | "review" | "stable";
 
 /** What the spec holds for a page, as far as the window needs it. */
 export interface StoredPage {
   readonly status: IdeaPageStatus;
   readonly contentMd: string;
+  /** Set aside by the team: it stays in the spec and can be restored, but does not go with the idea. */
+  readonly dismissed?: boolean;
 }
 
 export interface IdeaPageState {
@@ -35,6 +52,7 @@ export interface IdeaPageState {
   readonly required: boolean;
   readonly status: IdeaPageStatus;
   readonly contentMd: string;
+  readonly dismissed: boolean;
   /** The page's version in the spec; null while nothing was ever written (a new project). */
   readonly version: number | null;
 }
@@ -50,7 +68,21 @@ export function pagesOf(
       required: id === REQUIRED_PAGE,
       status: found?.status ?? "empty",
       contentMd: found?.contentMd ?? "",
+      dismissed: found?.dismissed === true,
       version: found?.version ?? null,
     };
   });
 }
+
+/** What the client side shows: the pages the team has not set aside. */
+export const keptPages = <Page extends { readonly dismissed: boolean }>(
+  pages: readonly Page[],
+): Page[] => pages.filter((page) => !page.dismissed);
+
+/** The status a saved text gives the page: nothing written is empty, anything else is a draft until it is reviewed. */
+export const statusOfText = (contentMd: string): IdeaPageStatus =>
+  contentMd.trim() === "" ? "empty" : "draft";
+
+/** A page as the log's messages name it (`select` cases cannot hold a hyphen): `pour-qui` is `pourQui`. */
+export const pageMessageKey = (id: IdeaPageId): string =>
+  id.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
