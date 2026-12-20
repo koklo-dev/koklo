@@ -23,6 +23,7 @@ import {
 } from "./naming.ts";
 import type { AnyOperation } from "./operation.ts";
 import { privacyIssues } from "./privacy.ts";
+import { proposalIssues } from "./proposal.ts";
 import { searchIssues } from "./search.ts";
 import { seedStateIssues } from "./seed.ts";
 import type { SpaceTemplate } from "./space.ts";
@@ -138,6 +139,7 @@ function moduleIssues(module: ModuleShape): string[] {
     ),
     ...unloggedWriteIssues(module.operations),
     ...searchIssues(module),
+    ...proposalIssues(module),
     ...privacyIssues(module),
     ...((module.tables ?? []).length > 0 && module.migrations === undefined
       ? [
