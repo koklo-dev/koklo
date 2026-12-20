@@ -40,9 +40,10 @@ export function workspaceModulesOf(
  */
 export async function loadWorkspaceModules(): Promise<WorkspaceModules> {
   if (import.meta.env.MODE === "test") return NO_WORKSPACE_MODULES;
-  const loaders = import.meta.glob<Record<string, unknown>>(
-    ["../../../../modules/*/koklo.module.ts", "!../../../../modules/example/koklo.module.ts"],
-  );
+  const loaders = import.meta.glob<Record<string, unknown>>([
+    "../../../../modules/*/koklo.module.ts",
+    "!../../../../modules/example/koklo.module.ts",
+  ]);
   const entries = await Promise.all(
     Object.entries(loaders).map(async ([path, load]) => [path, await load()] as const),
   );
