@@ -1063,7 +1063,7 @@
       ],
       "seedState": "default",
       "status": "pending",
-      "reason": "the capture is not in the repository (the mockup source is private) so nothing can be compared: the Idea window is built from docs/guides/ux-rules.md and the shell components (its sidebar and empty page are in modules/idea); export the board, then add a demo state",
+      "reason": "no capture is in the repository: the window is built from the mockup source (engine.html, the Idée app, boards.json preset) and compared by reading, not by pixels; export the board, then add a demo state",
       "ticket": "KO-201",
       "tolerance": 0.01
     },
@@ -1079,7 +1079,7 @@
       ],
       "seedState": "default",
       "status": "pending",
-      "reason": "the capture is not in the repository (the mockup source is private) so nothing can be compared: the Idea window is built from docs/guides/ux-rules.md and the shell components (its sidebar and empty page are in modules/idea); export the board, then add a demo state",
+      "reason": "no capture is in the repository: the window is built from the mockup source (engine.html, the Idée app, boards.json preset) and compared by reading, not by pixels; export the board, then add a demo state",
       "ticket": "KO-201",
       "tolerance": 0.01
     },
@@ -1095,7 +1095,7 @@
       ],
       "seedState": "default",
       "status": "pending",
-      "reason": "the capture is not in the repository (the mockup source is private) so nothing can be compared: the Idea window is built from docs/guides/ux-rules.md and the shell components (its sidebar and empty page are in modules/idea); export the board, then add a demo state",
+      "reason": "no capture is in the repository: the window is built from the mockup source (engine.html, the Idée app, boards.json preset) and compared by reading, not by pixels; export the board, then add a demo state",
       "ticket": "KO-201",
       "tolerance": 0.01
     },

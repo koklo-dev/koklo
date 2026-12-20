@@ -1,9 +1,9 @@
 {
   "idea.app.title": "Idée",
-  "idea.sidebar.besoin": "Besoin",
+  "idea.sidebar.besoin": "Le besoin",
   "idea.sidebar.pourQui": "Pour qui",
-  "idea.sidebar.objectifs": "Objectifs",
-  "idea.sidebar.perimetre": "Périmètre",
+  "idea.sidebar.objectifs": "Ce qui doit changer",
+  "idea.sidebar.perimetre": "Ce qui attendra",
   "idea.sidebar.concurrence": "Concurrence",
   "idea.page.besoinTitle": "Le besoin",
   "idea.page.pourQuiTitle": "Pour qui",
@@ -15,5 +15,13 @@
   "idea.help.objectifs": "Ce qui doit changer, en quelques lignes que l’on pourra vérifier.",
   "idea.help.perimetre": "Ce qu’on laisse volontairement pour plus tard.",
   "idea.help.concurrence": "Ce qui existe déjà et ce qui vous en distingue.",
-  "idea.page.proposeWithKoklo": "Proposer avec Koklo"
+  "idea.page.proposeWithKoklo": "Proposer avec Koklo",
+  "idea.app.subtitle": "La phrase suffit, Koklo propose",
+  "idea.sidebar.group": "L’idée",
+  "idea.page.requiredChip": "Exigée · {status}",
+  "idea.status.empty": "Vide",
+  "idea.status.draft": "Brouillon",
+  "idea.status.review": "À relire",
+  "idea.status.stable": "Stable",
+  "idea.page.banner": "Seul le besoin est exigé. Gardez les pages qui servent, écartez le reste."
 }

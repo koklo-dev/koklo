@@ -359,6 +359,14 @@ button.ko-shell-crumb-badge:hover {
   list-style: none;
 }
 
+.ko-shell-left-bar__group {
+  display: block;
+  padding: 10px 10px 6px;
+  font-size: var(--ko-text-caption);
+  font-weight: var(--ko-weight-semibold);
+  color: var(--ko-muted);
+}
+
 .ko-shell-left-bar__item {
   display: flex;
   align-items: center;

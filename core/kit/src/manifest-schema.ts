@@ -44,6 +44,7 @@ const sidebarItem = z.object({
   icon: text.optional(),
   route: z.string(),
   permission: z.string().optional(),
+  group: text.optional(),
 });
 const desktop = z
   .strictObject({ page: z.enum(DESKTOP_PAGES), order: z.number().optional() })
@@ -56,6 +57,7 @@ const app = z.object({
   title: text,
   icon: text,
   permission: z.string(),
+  subtitle: text.optional(),
   ...appView,
   desktop,
   folder: z.array(z.string()).max(6).optional(),

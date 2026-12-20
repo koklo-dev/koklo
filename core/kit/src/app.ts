@@ -39,6 +39,11 @@ export interface SidebarItem {
   readonly icon?: string;
   readonly route: string;
   readonly permission?: string;
+  /**
+   * Message key of a group header. The header is shown above this entry when it differs from the previous entry's
+   * group (the idea's pages sit under "Your idea").
+   */
+  readonly group?: string;
 }
 
 export interface AppView {
@@ -55,6 +60,8 @@ export interface AppDefinition extends AppView {
   readonly icon: string;
   /** Needed to see the app on the desktop. */
   readonly permission: string;
+  /** Message key of the line under the app's name in its left bar (the host can still replace it with a live one). */
+  readonly subtitle?: string;
   /** Where its tile goes on the desktop; `{ page: "more" }` when left out. */
   readonly desktop?: DesktopPlacement;
   /**
