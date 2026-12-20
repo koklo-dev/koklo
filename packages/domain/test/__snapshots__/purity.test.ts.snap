@@ -50,6 +50,7 @@ exports[`public API of untrusted data marking (TK-50a) > exports nothing unexpec
   "isLlmProviderId",
   "isLlmServingProviderId",
   "isUntrustedOrigin",
+  "joinTrusted",
   "llmCredential",
   "llmProviderTraits",
   "revealLlmCredential",

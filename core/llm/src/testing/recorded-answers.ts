@@ -48,3 +48,31 @@ export const DEFAULT_RECORDED_ANSWER: RecordedAnswer = {
   text: "Réponse simulée : aucune réponse n'est enregistrée pour cet usage.",
   json: {},
 };
+
+/**
+ * The simulated answer to a Koklo proposal run (`trace.purpose` `koklo-proposal`, KO-204): the shared structured output,
+ * in French like the rest of the demo world. Passed to `new SimulatedLlm(...)` by the development stack.
+ */
+export const KOKLO_PROPOSAL_ANSWERS: Readonly<Record<string, RecordedAnswer>> = {
+  koklo_proposal: {
+    text: "Proposition simulée.",
+    json: {
+      items: [
+        {
+          title: "Qui réserve",
+          body: "Les clientes du salon, depuis leur téléphone.",
+          why: "Sans public clair, le reste du besoin reste flou.",
+        },
+        {
+          title: "Quand elles réservent",
+          body: "Le soir et le week-end, hors des heures d'ouverture.",
+          why: "Cela décide du rappel et de la confirmation.",
+        },
+      ],
+      questions: ["Le salon prend-il déjà des rendez-vous par téléphone ?"],
+      leftOut: [
+        { title: "Paiement en ligne", reason: "Pas nécessaire pour une première version." },
+      ],
+    },
+  },
+};

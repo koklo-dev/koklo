@@ -49,3 +49,14 @@ export const trusted = (strings: TemplateStringsArray, ...values: never[]): Trus
 };
 
 export const revealTrusted = (value: Trusted): string => Trusted.reveal(value);
+
+/**
+ * Joins instructions written by Koklo into one (a shared frame, then a module's instructions). Only `Trusted` values go
+ * in, so no data can enter through here: it is not an interpolation.
+ */
+export const joinTrusted = (...parts: readonly Trusted[]): Trusted => {
+  const strings = [parts.map((part) => Trusted.reveal(part)).join("\n\n")];
+  Object.defineProperty(strings, "raw", { value: Object.freeze([...strings]) });
+  Object.freeze(strings);
+  return trusted(strings as unknown as TemplateStringsArray);
+};

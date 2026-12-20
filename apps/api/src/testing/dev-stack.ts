@@ -1,5 +1,5 @@
 import { llmModeOf } from "@koklo/llm";
-import { SimulatedLlm } from "@koklo/llm/testing";
+import { KOKLO_PROPOSAL_ANSWERS, SimulatedLlm } from "@koklo/llm/testing";
 import { loadDevEnv } from "../dev-env.ts";
 import { startApi } from "../server.ts";
 
@@ -9,4 +9,6 @@ import { startApi } from "../server.ts";
  * shipped code never imports (ADR 0011); the image starts `src/main.ts`.
  */
 loadDevEnv();
-await startApi(llmModeOf(process.env) === "fake" ? { llm: new SimulatedLlm() } : {});
+await startApi(
+  llmModeOf(process.env) === "fake" ? { llm: new SimulatedLlm(KOKLO_PROPOSAL_ANSWERS) } : {},
+);

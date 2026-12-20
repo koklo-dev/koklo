@@ -24,6 +24,8 @@
   "kit.error.unknownKind": "Unknown item kind: {kind}",
   "kit.error.conflictGone": "This conflict cannot be found or was already resolved.",
   "kit.error.encryptionUnavailable": "Encryption is not configured on the server (KOKLO_ENCRYPTION_KEY).",
+  "kit.agent.aiKeyRefused": "I can't use an AI key sent in a conversation, and I haven't kept it. Add it in Settings, where it is stored encrypted, then ask me again. If this key is yours, consider replacing it, since it now sits in this chat.",
+  "kit.agent.aiKeyRedacted": "[Message removed: it held an AI key.]",
   "kit.error.llmBaseUrlRequired": "Key refused: this provider needs a base URL.",
   "kit.error.llmBaseUrlNotAllowed": "Key refused: a base URL is only for compatible endpoints.",
   "kit.error.llmBaseUrlNotHttps": "Key refused: the base URL must use https.",
