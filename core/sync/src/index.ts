@@ -49,4 +49,11 @@ export {
   type SyncOutcome,
   syncProject,
 } from "./sync.ts";
-export { type Author, type WriteInput, type WriteResult, writeEntity } from "./write.ts";
+export {
+  type Author,
+  type EntityRow,
+  readEntities,
+  type WriteInput,
+  type WriteResult,
+  writeEntity,
+} from "./write.ts";

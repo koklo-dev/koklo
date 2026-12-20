@@ -132,9 +132,18 @@ export async function readCreation(
 /** The manifest a spec repository starts from: a repository that has it is Koklo's already, never laid down twice. */
 export const SPEC_MANIFEST = "koklo.project.yaml";
 
+/** The five pages every idea starts with, in order (slugs are the Idea module's page ids). */
+const IDEA_TEMPLATE_PAGES = [
+  { slug: "besoin", title: "Le besoin" },
+  { slug: "pour-qui", title: "Pour qui" },
+  { slug: "objectifs", title: "Ce qui doit changer" },
+  { slug: "perimetre", title: "Ce qui attendra" },
+  { slug: "concurrence", title: "Concurrence" },
+] as const;
+
 /**
  * The idea's first page, from the sentence the person gave (board FinProjetCreation, third step):
- * `idea/vision.md` and its index. Without a sentence there is no page: the idea starts empty, the Idea app proposes the
+ * `idea/besoin.md` (the need, the one required page) and the index of the five template pages. Without a sentence there is no page: the idea starts empty, the Idea app proposes the
  * rest. Written in the sentence's own words, never translated: it is the person's text.
  */
 export function ideaFiles(input: {
@@ -147,10 +156,10 @@ export function ideaFiles(input: {
   const updatedAt = input.at.toISOString();
   return [
     {
-      path: "idea/vision.md",
+      path: "idea/besoin.md",
       content: emitIdeaPage({
-        slug: "vision",
-        title: "Vision",
+        slug: "besoin",
+        title: "Le besoin",
         status: "draft",
         required: true,
         origin: "user",
@@ -163,7 +172,12 @@ export function ideaFiles(input: {
       path: "idea/_index.yaml",
       content: emitIdeaIndex({
         structure: "cadrage-par-defaut",
-        pages: [{ slug: "vision", title: "Vision", position: 1, required: true, origin: "user" }],
+        pages: IDEA_TEMPLATE_PAGES.map((page, index) => ({
+          ...page,
+          position: index + 1,
+          required: page.slug === "besoin",
+          origin: page.slug === "besoin" ? ("user" as const) : ("template" as const),
+        })),
       }),
     },
   ];

@@ -90,12 +90,14 @@ describe("creationStatusOf", () => {
 describe("ideaFiles", () => {
   const at = new Date("2026-02-02T11:20:00.000Z");
 
-  it("writes the vision page and its index from the sentence, as the person wrote it", () => {
+  it("writes the need page and its index from the sentence, as the person wrote it", () => {
     const files = ideaFiles({ sentence: "  Un portail de réservation.  ", author: "awa", at });
-    expect(files.map((file) => file.path)).toEqual(["idea/vision.md", "idea/_index.yaml"]);
+    expect(files.map((file) => file.path)).toEqual(["idea/besoin.md", "idea/_index.yaml"]);
     expect(files[0]?.content).toContain("Un portail de réservation.");
-    expect(files[0]?.content).toContain("# Vision");
-    expect(files[1]?.content).toContain("vision");
+    expect(files[0]?.content).toContain("# Le besoin");
+    for (const slug of ["besoin", "pour-qui", "objectifs", "perimetre", "concurrence"]) {
+      expect(files[1]?.content).toContain(slug);
+    }
   });
 
   it("writes nothing without a sentence", () => {

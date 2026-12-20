@@ -458,6 +458,15 @@ export function createOperationInvoker(options: OperationInvokerOptions): Operat
           // Same actor, same door, same checks. The called operation runs in its own transaction for now.
           call: <T>(id: string, next: unknown) =>
             invoker.invoke(door, id, next, session) as Promise<T>,
+          ...(entry.platform
+            ? {}
+            : {
+                entityKinds: new Set(
+                  registry.modules
+                    .find((module) => module.id === entry.ownerId)
+                    ?.entities?.map((entity) => entity.kind),
+                ),
+              }),
           ...(options.agent && isProposalOperation(entry.operation)
             ? { agent: options.agent(scope) }
             : {}),

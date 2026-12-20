@@ -66,7 +66,17 @@ export const ideaPageCodec: Codec = {
   kind: "idea-page",
   validate(data) {
     const parsed = IdeaPageSchema.safeParse(data);
-    if (parsed.success) return { ok: true, data: parsed.data as EntityData };
+    if (parsed.success) {
+      // Normalised to what the file keeps, so the stored data and the file read back are the same: the file has only
+      // the date of the last change, and no body for a text that is only whitespace.
+      const { updatedAt, contentMd } = parsed.data;
+      const normal = {
+        ...parsed.data,
+        updatedAt: updatedAt.slice(0, 10),
+        contentMd: contentMd.trim() === "" ? "" : contentMd,
+      };
+      return { ok: true, data: normal as EntityData };
+    }
     const issue = parsed.error.issues[0];
     return {
       ok: false,
