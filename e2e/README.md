@@ -15,6 +15,23 @@ pnpm --filter @koklo/e2e test:e2e
 
 CI runs them in the `e2e` job of `.github/workflows/ci.yml`.
 
+## The first journey against the real stack
+
+The `journey` config (`playwright.journey.config.ts`) mocks nothing: `journey/stack.ts` starts the real API
+(`GIT_MODE=local`, `KOKLO_LLM=fake`, `KOKLO_DEV_SIGN_IN=1`), the real worker and the production build of the web app on
+an empty throwaway Postgres database, and `journey/first-journey.spec.ts` walks sprint 1 as Awa: sign-in link (read in
+a stub mailbox, the worker's terminal output), welcome, language, organization, AI key, first project (a real bare
+repository), project desktop. The database is emptied on every start (`pnpm seed --state empty`): point it at a
+database you can lose.
+
+```sh
+pnpm build
+createdb koklo_journey          # once; or set JOURNEY_DATABASE_URL (default postgres://postgres:postgres@localhost:5432/koklo_journey)
+pnpm --filter @koklo/e2e test:journey
+```
+
+CI runs it in the `e2e` job, after the mocked tests.
+
 ## Screens against their boards (KO-014)
 
 The `screens` project (`screens/screens.spec.ts`) opens each built screen in its board's demo state and compares it,

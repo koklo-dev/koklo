@@ -1,0 +1,35 @@
+import { defineConfig, devices } from "@playwright/test";
+import { WEB_PORT } from "./journey/constants.ts";
+
+/**
+ * The first journey against the real stack (`journey/stack.ts`): real API, worker and database, no mock in the page.
+ * Needs the production build (`pnpm build`) and an empty Postgres database (see README.md).
+ */
+export default defineConfig({
+  testDir: "journey",
+  testMatch: "*.spec.ts",
+  // One journey on one database: tests share the state they build.
+  workers: 1,
+  fullyParallel: false,
+  forbidOnly: Boolean(process.env.CI),
+  retries: 0,
+  reporter: process.env.CI
+    ? [["list"], ["html", { open: "never", outputFolder: "journey-report" }]]
+    : "list",
+  outputDir: "journey-results",
+  use: {
+    ...devices["Desktop Chrome"],
+    viewport: { width: 1440, height: 900 },
+    baseURL: `http://localhost:${WEB_PORT}`,
+    locale: "en-US",
+    timezoneId: "Europe/Paris",
+    trace: "retain-on-failure",
+  },
+  webServer: {
+    command: "node journey/stack.ts",
+    url: `http://localhost:${WEB_PORT}/api/health`,
+    reuseExistingServer: false,
+    timeout: 120_000,
+    stdout: "pipe",
+  },
+});

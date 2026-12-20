@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test screens/*.test.ts",
     "test:e2e": "playwright test",
+    "test:journey": "playwright test -c playwright.journey.config.ts",
     "screens": "node screens/run.ts",
     "screens:export": "node screens/export-boards.ts"
   },
