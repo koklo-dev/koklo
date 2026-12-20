@@ -1,0 +1,351 @@
+/* Koklo's conversation: in the panel, and enlarged over the desktop (boards FinKokloPleinEcran, FinPleinEcranKoklo). */
+.ko-koklo-chat {
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: 0;
+  display: flex;
+}
+
+.ko-chat-thread {
+  flex: 1;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.ko-chat-scroll {
+  flex: 1;
+  min-block-size: 0;
+  overflow: auto;
+  padding: 16px 16px 4px;
+}
+
+.ko-chat-column {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* The thread is centred at 720 px once Koklo fills the desktop. */
+.ko-chat-column[data-wide] {
+  max-inline-size: 720px;
+  margin-inline: auto;
+  padding-block-start: 16px;
+}
+
+.ko-chat-user {
+  align-self: flex-end;
+  max-inline-size: 85%;
+  padding: 10px 14px;
+  border-radius: 18px 18px 6px 18px;
+  background: var(--ko-chip);
+  font-size: var(--ko-text-body);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+[dir="rtl"] .ko-chat-user {
+  border-radius: 18px 18px 18px 6px;
+}
+
+.ko-chat-text {
+  max-inline-size: 92%;
+  font-size: var(--ko-text-body);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.ko-chat-text > :first-child {
+  margin-block-start: 0;
+}
+
+.ko-chat-text > :last-child {
+  margin-block-end: 0;
+}
+
+.ko-chat-text p,
+.ko-chat-text ul,
+.ko-chat-text ol {
+  margin-block: 0 8px;
+}
+
+.ko-chat-text code {
+  font-family: var(--ko-font-mono);
+  font-size: 0.9em;
+  padding: 1px 5px;
+  border-radius: var(--ko-radius-xs);
+  background: var(--ko-sunken);
+}
+
+/* Tables and proposal cards take the thread's width. */
+.ko-chat-column .ko-table,
+.ko-chat-column .ko-proposal {
+  align-self: stretch;
+  max-inline-size: 100%;
+}
+
+.ko-chat-step {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--ko-text-small);
+  color: var(--ko-muted);
+}
+
+.ko-chat-step[data-failed] {
+  color: var(--ko-red-text);
+}
+
+.ko-chat-wait {
+  font-size: var(--ko-text-small);
+  color: var(--ko-muted);
+}
+
+.ko-chat-error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: var(--ko-radius-lg);
+  background: var(--ko-red-bg);
+  color: var(--ko-red-text);
+  font-size: var(--ko-text-small);
+}
+
+.ko-chat-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ko-chat-chip {
+  block-size: 32px;
+  padding-inline: 12px;
+  border: 1px solid var(--ko-border);
+  border-radius: 16px;
+  background: transparent;
+  color: var(--ko-koklo-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: var(--ko-weight-medium);
+}
+
+.ko-chat-chip:hover {
+  background: var(--ko-hover);
+}
+
+/* The confirmation card: what Koklo would run, and nothing has gone yet. */
+.ko-chat-card {
+  border: 1px solid var(--ko-border);
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--ko-raised);
+}
+
+.ko-chat-card__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-block-end: 1px solid var(--ko-border);
+  font-size: 13px;
+  color: var(--ko-muted);
+}
+
+.ko-chat-card__head .ko-icon {
+  color: var(--ko-koklo-text);
+}
+
+.ko-chat-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 14px;
+  font-size: 14px;
+}
+
+.ko-chat-card__operation {
+  font-family: var(--ko-font-mono);
+  font-size: 13px;
+}
+
+.ko-chat-card__row {
+  display: flex;
+  gap: 10px;
+}
+
+.ko-chat-card__key {
+  color: var(--ko-muted);
+  min-inline-size: 72px;
+}
+
+.ko-chat-card__question {
+  margin: 6px 0 0;
+  color: var(--ko-muted);
+}
+
+.ko-chat-card__foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border-block-start: 1px solid var(--ko-border);
+}
+
+.ko-chat-card__failed {
+  font-size: 13px;
+  color: var(--ko-red-text);
+}
+
+/* The composer. */
+.ko-chat-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  margin: 12px;
+  padding: 6px 6px 6px 14px;
+  border: 1px solid var(--ko-border-strong);
+  border-radius: 22px;
+  background: var(--ko-raised);
+}
+
+.ko-chat-form[data-wide] {
+  inline-size: calc(100% - 32px);
+  max-inline-size: 720px;
+  margin: 12px auto 20px;
+}
+
+.ko-chat-form input {
+  flex: 1;
+  min-inline-size: 0;
+  border: 0;
+  background: transparent;
+  outline: none;
+  font: inherit;
+  font-size: var(--ko-text-body);
+  color: var(--ko-text);
+}
+
+.ko-chat-form:focus-within {
+  outline: 2px solid var(--ko-ring);
+  outline-offset: 1px;
+}
+
+.ko-chat-send {
+  inline-size: 32px;
+  block-size: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: var(--ko-koklo);
+  color: var(--ko-on-koklo);
+}
+
+.ko-chat-send:disabled {
+  opacity: 0.45;
+}
+
+/* The conversations on the left of the enlarged panel (FinKokloPleinEcran). */
+.ko-chat-list {
+  inline-size: 272px;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  padding: 14px 10px;
+  border-inline-end: 1px solid var(--ko-border);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow: auto;
+}
+
+.ko-chat-new {
+  block-size: 38px;
+  margin: 0 2px 10px;
+  padding-inline: 12px;
+  border: 1px solid var(--ko-border);
+  border-radius: 12px;
+  background: var(--ko-raised);
+  color: var(--ko-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: var(--ko-weight-medium);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ko-chat-list__group {
+  margin: 0;
+  padding: 10px 12px 4px;
+  font-size: 13px;
+  font-weight: var(--ko-weight-regular);
+  color: var(--ko-muted);
+}
+
+.ko-chat-list__empty {
+  margin: 0;
+  padding: 12px;
+  font-size: 14px;
+  color: var(--ko-muted);
+}
+
+.ko-chat-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ko-text);
+  font: inherit;
+  text-align: start;
+}
+
+.ko-chat-item:hover {
+  background: var(--ko-hover);
+}
+
+.ko-chat-item[aria-current="true"] {
+  background: var(--ko-chip);
+}
+
+.ko-chat-item__title,
+.ko-chat-item__sub {
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ko-chat-item__title {
+  font-size: 14px;
+  font-weight: var(--ko-weight-medium);
+}
+
+.ko-chat-item__sub {
+  font-size: 13px;
+  color: var(--ko-muted);
+}
+
+.ko-chat-more {
+  block-size: 34px;
+  margin-block-start: 6px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ko-muted);
+  font: inherit;
+  font-size: 14px;
+}
+
+.ko-chat-more:hover:not(:disabled) {
+  background: var(--ko-hover);
+}
