@@ -1,3 +1,4 @@
+import { idea } from "@koklo/idea";
 import {
   type AccessPolicy,
   type AnyModule,
@@ -9,7 +10,7 @@ import {
 } from "@koklo/kit";
 
 /** The modules this API serves. Empty until the first module is written with the Kit. */
-export const installedModules: readonly AnyModule[] = [];
+export const installedModules: readonly AnyModule[] = [idea];
 
 /**
  * Validates every manifest before anything is served (KO-002): an invalid manifest or a missing required module

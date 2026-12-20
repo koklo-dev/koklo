@@ -1,0 +1,19 @@
+{
+  "idea.app.title": "Idea",
+  "idea.sidebar.besoin": "Need",
+  "idea.sidebar.pourQui": "Who for",
+  "idea.sidebar.objectifs": "Goals",
+  "idea.sidebar.perimetre": "Scope",
+  "idea.sidebar.concurrence": "Competition",
+  "idea.page.besoinTitle": "The need",
+  "idea.page.pourQuiTitle": "Who it is for",
+  "idea.page.objectifsTitle": "What must change",
+  "idea.page.perimetreTitle": "What will wait",
+  "idea.page.concurrenceTitle": "Competition",
+  "idea.help.besoin": "Say in a few sentences what the project must solve. It is the only page required.",
+  "idea.help.pourQui": "Who will use it, and in which situations?",
+  "idea.help.objectifs": "What must change, in a few lines you can check later.",
+  "idea.help.perimetre": "What you leave out on purpose, for later.",
+  "idea.help.concurrence": "What already exists and what sets you apart.",
+  "idea.page.proposeWithKoklo": "Propose with Koklo"
+}

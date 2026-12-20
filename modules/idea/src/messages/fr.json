@@ -1,0 +1,19 @@
+{
+  "idea.app.title": "Idée",
+  "idea.sidebar.besoin": "Besoin",
+  "idea.sidebar.pourQui": "Pour qui",
+  "idea.sidebar.objectifs": "Objectifs",
+  "idea.sidebar.perimetre": "Périmètre",
+  "idea.sidebar.concurrence": "Concurrence",
+  "idea.page.besoinTitle": "Le besoin",
+  "idea.page.pourQuiTitle": "Pour qui",
+  "idea.page.objectifsTitle": "Ce qui doit changer",
+  "idea.page.perimetreTitle": "Ce qui attendra",
+  "idea.page.concurrenceTitle": "Concurrence",
+  "idea.help.besoin": "Dites en quelques phrases ce que le projet doit résoudre. C’est la seule page exigée.",
+  "idea.help.pourQui": "Qui s’en servira, et dans quelles situations ?",
+  "idea.help.objectifs": "Ce qui doit changer, en quelques lignes que l’on pourra vérifier.",
+  "idea.help.perimetre": "Ce qu’on laisse volontairement pour plus tard.",
+  "idea.help.concurrence": "Ce qui existe déjà et ce qui vous en distingue.",
+  "idea.page.proposeWithKoklo": "Proposer avec Koklo"
+}

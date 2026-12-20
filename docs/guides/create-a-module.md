@@ -206,6 +206,11 @@ const errorText = useProposalErrorText();
 it in the recipient's language and time zone, and a mail server that is down never fails the operation. See
 [Send an email](send-an-email.md).
 
+**Reading the spec.** A module reads the project's spec elements with `ctx.spec.list(kind)` (the project the call is
+about, deleted elements left out). It never writes them itself: a spec change goes through `writeEntity`. A new kind of
+element is declared in the manifest (`entities: [{ kind: "idea-page" }]`) and its codec registered in `core/sync`
+(`ideaPageCodec` is the example, CONTRIBUTING rule 2).
+
 ## 3. Declare the tables
 
 Business data lives in plain module tables ([ADR 0004](../adr/0004-modules-and-kit.md)), declared with the Kit in
@@ -347,7 +352,7 @@ defineApp({
 ```
 
 A route's file exports its screen as `default`; it receives `AppWindowProps` (`path`, `params`, `navigate`) and can
-call `useShell()` to open another app's window. The `sidebar` entries become the floating left bar of the window.
+call `useShell()` to open another app's window. The `sidebar` entries become the floating left bar of the window. A sidebar entry's `icon` is optional: leave it out for content people write (the idea's pages), see [ux-rules](ux-rules.md).
 
 An app is never locked. When it only makes sense after a step of the project, the module says so with
 `availableWhen`: until the step's event has happened, its windows open on the shared "coming up" screen, which says

@@ -1051,6 +1051,54 @@
       "ticket": "KO-208",
       "tolerance": 0.01
     },
+    "FinIdeeBureau": {
+      "title": "Bureau du projet · idée",
+      "module": "core/shell",
+      "tickets": [
+        "KO-201"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "the capture is not in the repository (the mockup source is private) so nothing can be compared: the Idea window is built from docs/guides/ux-rules.md and the shell components (its sidebar and empty page are in modules/idea); export the board, then add a demo state",
+      "ticket": "KO-201",
+      "tolerance": 0.01
+    },
+    "FinIdee": {
+      "title": "Idée · le besoin",
+      "module": "modules/idea",
+      "tickets": [
+        "KO-201"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "the capture is not in the repository (the mockup source is private) so nothing can be compared: the Idea window is built from docs/guides/ux-rules.md and the shell components (its sidebar and empty page are in modules/idea); export the board, then add a demo state",
+      "ticket": "KO-201",
+      "tolerance": 0.01
+    },
+    "FinIdeeSombre": {
+      "title": "Idée · sombre",
+      "module": "modules/idea",
+      "tickets": [
+        "KO-201"
+      ],
+      "source": "engine",
+      "variants": [
+        "dark"
+      ],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "the capture is not in the repository (the mockup source is private) so nothing can be compared: the Idea window is built from docs/guides/ux-rules.md and the shell components (its sidebar and empty page are in modules/idea); export the board, then add a demo state",
+      "ticket": "KO-201",
+      "tolerance": 0.01
+    },
     "FinPagination": {
       "title": "Pagination de base · Fonctionnel › Réservation d’un créneau, page 2",
       "module": "core/ui",
