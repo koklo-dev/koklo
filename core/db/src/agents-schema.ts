@@ -122,6 +122,8 @@ export const coreAgentConversations = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     title: text("title"),
+    /** Where the person was at the last turn (open app, page, version): the conversation list's second line. */
+    context: jsonb("context").$type<unknown>(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -148,6 +150,11 @@ export const coreAgentMessages = pgTable(
     content: text("content").notNull(),
     /** The structured proposal of an assistant message (items, questions, leftOut), when it made one. */
     proposal: jsonb("proposal").$type<unknown>(),
+    /**
+     * The parts of an assistant message as the conversation shows them (text, the operations Koklo called with their
+     * results, confirmation cards), in order; null for a plain text message.
+     */
+    parts: jsonb("parts").$type<unknown>(),
     redacted: boolean("redacted").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },

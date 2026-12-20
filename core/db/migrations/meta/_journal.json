@@ -127,6 +127,13 @@
       "when": 1797777150124,
       "tag": "0017_agent-conversations",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797792874750,
+      "tag": "0018_agent-conversation-parts",
+      "breakpoints": true
     }
   ]
 }
