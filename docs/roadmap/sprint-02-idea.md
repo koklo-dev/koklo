@@ -325,7 +325,7 @@ through `idea_updatePage`, so the tests need no network.
 
 ### KO-207 · Shrink Koklo into a small movable window
 
-**Module** `core/shell` · **Size** S · **Status** To do · **Depends on** KO-206
+**Module** `core/shell` · **Size** S · **Status** Done · **Depends on** KO-206
 
 **Screens**: `FinKokloPetite`, `FinKokloPetiteDeplacee`.
 
@@ -336,6 +336,14 @@ through `idea_updatePage`, so the tests need no network.
 - Given the small window moved to the top left, when the page reloads, then it comes back to the top left.
 
 **Out of scope**: putting Koklo side by side with an app (KO-209).
+
+**Built**: `core/shell` (`koklo-panel.tsx`, `state/koklo-window.ts`). A button in the panel's head turns it into a 360 by
+460 px window floating over the apps; it is the same element as the panel, so the conversation goes on untouched. It
+sits in one of the four corners (logical start and end, so it follows the reading direction): drag the bar on top or the
+head and it follows the pointer, kept inside the viewport, then snaps to the nearest corner; with the keyboard, focus
+the bar and press an arrow key to send it to the corner on that side (announced aloud). The corner and the choice of
+a small window are kept per person in the browser, next to the windows' places, until the API stores desktop
+preferences; the window shrinks with the viewport so it never leaves it.
 
 ---
 
