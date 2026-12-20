@@ -231,3 +231,27 @@ export interface ShellConflict {
   /** The git commit the other value comes from. */
   readonly theirsSha: string;
 }
+
+/**
+ * Where the person is on the desktop, for Koklo's panel (KO-206): the open app and the page of it they are on. It only
+ * tells Koklo what "this page" means; it grants nothing.
+ */
+export interface KokloPanelContext {
+  /** The open app's module id (`idea`); null on the desktop, with no window open. */
+  readonly app: string | null;
+  /** The window's title, in the person's language. */
+  readonly appTitle: string | null;
+  /** The route inside the app (`/pour-qui`). */
+  readonly route: string | null;
+  /** The title of the open page, in the person's language (the sidebar's entry). */
+  readonly page: string | null;
+}
+
+/** What the shell gives the function that draws Koklo's panel. */
+export interface KokloPanelApi {
+  /** The panel is enlarged over the desktop ("Koklo en plein écran"). */
+  readonly expanded: boolean;
+  readonly context: KokloPanelContext;
+  /** The open project; undefined on an organization's desktop. */
+  readonly projectId: string | undefined;
+}

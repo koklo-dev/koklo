@@ -100,5 +100,10 @@
   "shell.projects.label": "The organization’s projects",
   "shell.projects.new": "New project",
   "shell.projects.newFirst": "Start here",
-  "shell.projects.newHint": "One sentence is enough"
+  "shell.projects.newHint": "One sentence is enough",
+  "shell.koklo.expand": "Koklo in full screen",
+  "shell.koklo.shrink": "Shrink Koklo",
+  "shell.koklo.whereApp": "In {app}",
+  "shell.koklo.whereProject": "On the project desktop",
+  "shell.koklo.whereDesktop": "On the desktop"
 }

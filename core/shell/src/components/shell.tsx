@@ -20,6 +20,8 @@ import {
 import type { WindowsParams } from "../state/window-state.ts";
 import type {
   Crumb,
+  KokloPanelApi,
+  KokloPanelContext,
   ShellAccount,
   ShellAppInfo,
   ShellAppStatus,
@@ -98,8 +100,11 @@ export interface ShellProps {
    * (KO-105); none on a project's desktop.
    */
   projects?: ShellProjects;
-  /** Koklo's panel content, opened from the dock. */
-  koklo?: ReactNode;
+  /**
+   * Koklo's panel content, opened from the dock. A function gets what the panel knows of the desktop (which app and
+   * page are open, whether it is full screen) to give the conversation its context (KO-206).
+   */
+  koklo?: ReactNode | ((panel: KokloPanelApi) => ReactNode);
   theme?: "light" | "dark" | "system";
   /** Light or dark, chosen in the quick actions; the host keeps it and gives it back as `theme`. */
   onThemeChange?: (theme: Appearance) => void;
@@ -425,6 +430,26 @@ export function Shell(props: ShellProps) {
   const [hintSeen, setHintSeen] = useState(() => readFlag(state.storage, hintKey));
   const { internals } = state;
   const { panel } = internals;
+  // Koklo's panel can be enlarged over the desktop (FinKokloPleinEcran); closing it brings it back to its side.
+  const [kokloExpanded, setKokloExpanded] = useState(false);
+  useEffect(() => {
+    if (panel !== "koklo") setKokloExpanded(false);
+  }, [panel]);
+  const open =
+    state.front && !state.windows.placement(state.front.key).minimized ? state.front : undefined;
+  const openPath = open ? state.pathOf(open.key) : null;
+  const section = open?.app.sidebar.find((item) => item.route === openPath);
+  const kokloContext: KokloPanelContext = {
+    app: open?.module.id ?? null,
+    appTitle: open ? internals.t(open.app.title) : null,
+    route: openPath,
+    page: section ? internals.t(section.label) : null,
+  };
+  const kokloWhere = open
+    ? internals.m["shell.koklo.whereApp"]({ app: internals.t(open.app.title) })
+    : props.host?.projectId
+      ? internals.m["shell.koklo.whereProject"]()
+      : internals.m["shell.koklo.whereDesktop"]();
   useShortcuts(state);
   const quiet = props.account?.doNotDisturb ?? false;
   return (
@@ -455,7 +480,20 @@ export function Shell(props: ShellProps) {
               <Windows state={state} />
               <ShellDock state={state} props={props} />
               {panel === "koklo" ? (
-                <KokloPanel onClose={internals.closePanel}>{props.koklo}</KokloPanel>
+                <KokloPanel
+                  where={kokloWhere}
+                  expanded={kokloExpanded}
+                  onToggleExpanded={() => setKokloExpanded((value) => !value)}
+                  onClose={internals.closePanel}
+                >
+                  {typeof props.koklo === "function"
+                    ? props.koklo({
+                        expanded: kokloExpanded,
+                        context: kokloContext,
+                        projectId: props.host?.projectId,
+                      })
+                    : props.koklo}
+                </KokloPanel>
               ) : null}
               {state.fullScreen && !state.reveal.shown("bottom") && panel !== "koklo" ? (
                 <KokloBubble onOpen={() => internals.openPanel("koklo")} />

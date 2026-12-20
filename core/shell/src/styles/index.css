@@ -1006,10 +1006,34 @@ button.ko-shell-crumb-badge:hover {
   border-block-end: 1px solid var(--ko-border);
 }
 
-.ko-shell-koklo__name {
+.ko-shell-koklo__head.is-ruled {
+  border-block-end-color: var(--ko-border);
+}
+
+.ko-shell-koklo__title {
   flex: 1;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+}
+
+.ko-shell-koklo__name {
   font-size: var(--ko-text-body);
   font-weight: var(--ko-weight-semibold);
+}
+
+.ko-shell-koklo__where {
+  font-size: var(--ko-text-small, 13px);
+  color: var(--ko-muted);
+}
+
+/* Enlarged over the desktop, between the edges (FinKokloPleinEcran): the body gives the conversations their own column. */
+.ko-shell-panel.is-expanded {
+  inset-block: 16px 76px;
+  inset-inline: 20px;
+  inline-size: auto;
+  z-index: 52;
 }
 
 .ko-shell-koklo__body {
@@ -1017,6 +1041,13 @@ button.ko-shell-crumb-badge:hover {
   min-block-size: 0;
   overflow: auto;
   padding: var(--ko-space-4);
+}
+
+/* A conversation draws its own scrolling and padding: the body only gives it the room. */
+.ko-shell-koklo__body:has(> [data-koklo-chat]) {
+  display: flex;
+  overflow: hidden;
+  padding: 0;
 }
 
 .ko-shell-koklo__soon {
