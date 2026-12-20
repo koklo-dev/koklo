@@ -57,3 +57,34 @@ describe("idea-page codec", () => {
     expect(ideaPageCodec.validate({ ...page, extra: 1 }).ok).toBe(false);
   });
 });
+
+describe("idea-version codec (KO-203)", () => {
+  const version = {
+    number: 1,
+    publishedAt: "2026-02-02T10:15:00.000Z",
+    pages: [{ id: "besoin", version: 2, contentMd: "Réserver en ligne.\n" }],
+  };
+
+  it("owns only the version files, keyed by the number", () => {
+    const codec = defaultCodecs().get("idea-version");
+    expect(codec.keyOf(version)).toBe("1");
+    expect(codec.pathOf("1", version)).toBe("idea/versions/1.yaml");
+    expect(codec.owns("idea/versions/1.yaml")).toBe(true);
+    expect(defaultCodecs().forPath("idea/versions/12.yaml")?.kind).toBe("idea-version");
+    expect(codec.owns("idea/besoin.md")).toBe(false);
+    expect(defaultCodecs().forPath("idea/besoin.md")?.kind).toBe("idea-page");
+  });
+
+  it("validates, writes and reads the file back", () => {
+    const codec = defaultCodecs().get("idea-version");
+    const valid = codec.validate(version);
+    expect(valid.ok).toBe(true);
+    if (!valid.ok) return;
+    expect(codec.parse("idea/versions/1.yaml", codec.emit(valid.data))).toEqual({
+      ok: true,
+      key: "1",
+      data: version,
+    });
+    expect(codec.validate({ ...version, number: 0 }).ok).toBe(false);
+  });
+});
