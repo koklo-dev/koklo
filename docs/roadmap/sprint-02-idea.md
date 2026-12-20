@@ -91,7 +91,7 @@ it. Koklo, the agent, takes its final shape (panel, small window, full screen) a
 
 ### KO-204 · Run the Koklo agent with the proportion rule
 
-**Module** `core/agent` · **Size** L · **Status** To do · **Depends on** KO-005, KO-104
+**Module** `core/agent` · **Size** L · **Status** Done · **Depends on** KO-005, KO-104
 
 **Screens**: none directly (used by KO-205, KO-206).
 
@@ -115,6 +115,15 @@ it. Koklo, the agent, takes its final shape (panel, small window, full screen) a
 - Given the simulated provider, then the agent tests run without network.
 
 **Data**: tables `agent_conversations`, `agent_messages`, `agent_usage`.
+
+**Decision (reversible, ADR 0012)**: the agent refuses any AI key (provider API key) pasted in a conversation: the message is
+stored redacted, no model sees it, the key is never used, and Koklo tells the person to add it in Settings. This is the
+cautious answer to the question KO-206 left open in sprint 1.
+
+**Built**: `core/llm/src/agent/` (depth rule, shared structured output, shared frame, key guard, `runProposal`),
+`createKokloAgent` (AI SDK `ToolLoopAgent`, in `src/sdk/`), tables `core_agent_conversations` and `core_agent_messages`
+(AI spending stays in `core_ai_usage`, KO-026), `apps/api/src/koklo-agent/conversation.ts`. The route and the module-facing
+`defineProposal` come with KO-206 and KO-208.
 
 ---
 

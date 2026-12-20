@@ -1,3 +1,4 @@
+export * from "./agent/index.ts";
 export {
   ANTHROPIC_PRICES,
   costUpperBoundMicroUsd,
@@ -33,6 +34,7 @@ export { LLM_MODES, type LlmMode, llmModeOf } from "./mode/llm-mode.ts";
 export * from "./proposals/index.ts";
 export * from "./qualification/index.ts";
 export * from "./router/index.ts";
+export { createKokloAgent, KOKLO_AGENT_MAX_STEPS } from "./sdk/koklo-agent-loop.ts";
 export {
   type ExecuteOperationTool,
   type LlmToolSet,

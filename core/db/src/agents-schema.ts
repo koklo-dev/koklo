@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, index, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, index, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { coreSpaces } from "./access-schema.ts";
 import { organizations, users } from "./auth-schema.ts";
 import { projects } from "./schema.ts";
@@ -84,5 +84,56 @@ export const coreAgentConfirmations = pgTable(
       "core_agent_confirmations_door_check",
       sql`(${t.door} = 'mcp' and ${t.tokenId} is not null) or (${t.door} = 'agent' and ${t.tokenId} is null)`,
     ),
+  ],
+);
+
+export const AGENT_MESSAGE_ROLES = ["user", "assistant"] as const;
+export type AgentMessageRole = (typeof AGENT_MESSAGE_ROLES)[number];
+
+/**
+ * A conversation with the Koklo agent (KO-204), one per project and per person: what Léa says to Koklo in a project is
+ * not read by the project's other members. The AI spending of the organization stays in `core_ai_usage` (KO-026).
+ */
+export const coreAgentConversations = pgTable(
+  "core_agent_conversations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    title: text("title"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("core_agent_conversations_person_idx").on(t.projectId, t.userId, t.updatedAt)],
+);
+
+/**
+ * One message of a conversation. A message that held an AI key is never stored as written: `redacted` is true and
+ * `content` says only that it was removed (ADR 0012).
+ */
+export const coreAgentMessages = pgTable(
+  "core_agent_messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    conversationId: uuid("conversation_id")
+      .notNull()
+      .references(() => coreAgentConversations.id, { onDelete: "cascade" }),
+    role: text("role", { enum: AGENT_MESSAGE_ROLES }).notNull(),
+    content: text("content").notNull(),
+    /** The structured proposal of an assistant message (items, questions, leftOut), when it made one. */
+    proposal: jsonb("proposal").$type<unknown>(),
+    redacted: boolean("redacted").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("core_agent_messages_conversation_idx").on(t.conversationId, t.createdAt),
+    check("core_agent_messages_role_check", sql`${t.role} in ('user', 'assistant')`),
   ],
 );
