@@ -3,6 +3,7 @@
  * interface); `core/platform` provides the implementations, and tests provide fakes. The Kit itself never imports
  * a database driver, an HTTP framework or a UI library.
  */
+import type { Trusted } from "@koklo/domain";
 import type { MessageParams } from "./errors.ts";
 import type { Formatter } from "./format.ts";
 import type { Translate } from "./i18n.ts";
@@ -195,8 +196,10 @@ export interface EmittedEvent {
 export interface KitProposalRequest {
   /** The module that asks; the proposal is the person's, for this module's project content. */
   readonly module: string;
-  /** The module's instructions for the agent, in English. The core adds the shared frame around them. */
-  readonly instructions: string;
+  /** The project the proposal is for. */
+  readonly projectId: string;
+  /** The module's instructions for the agent, in English, `Trusted`. The core adds the shared frame around them. */
+  readonly instructions: Trusted;
   /** What the person typed (data, never an instruction). */
   readonly request: string;
   /** Absent means "The essentials". */
@@ -226,7 +229,10 @@ export type KitProposalOutcome =
     }
   | { readonly status: "refused"; readonly messageKey: string };
 
-/** Koklo's agent, as an operation reaches it. Absent where no AI is wired (the platform says so). */
+/**
+ * Koklo's agent, as `defineProposal` reaches it, and only it: it is not on `OperationContext`, so no operation of a
+ * module can call a model (ADR 0011). Absent where no AI is wired (the platform says so).
+ */
 export interface KitAgent {
   propose(request: KitProposalRequest): Promise<KitProposalOutcome>;
 }
@@ -266,7 +272,5 @@ export interface OperationContext {
   readonly storage: KitStorage;
   readonly vault: KitVault;
   readonly mail: KitMail;
-  /** Koklo's agent, for `defineProposal`; absent when the platform has no AI wired for this call. */
-  readonly agent?: KitAgent;
   readonly log: KitLogger;
 }

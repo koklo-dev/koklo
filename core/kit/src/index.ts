@@ -2,6 +2,9 @@
  * `@koklo/kit`: the only public API to write a Koklo module or connector (ADR 0004). This server entry depends on
  * zod alone: no HTTP framework, no database driver, no UI library (checked by `test/purity.test.ts`).
  */
+
+// A module writes its agent instructions with `trusted` (ADR 0011): the Kit re-exports it, a module imports only the Kit.
+export { type Trusted, trusted } from "@koklo/domain";
 export { z } from "zod";
 export type { AccessPath, AccessPolicy, AccessPolicyOptions, RoleRef } from "./access.ts";
 export { createAccessPolicy } from "./access.ts";
@@ -181,13 +184,16 @@ export type {
 } from "./proposal.ts";
 export {
   defineProposal,
+  isProposalOperation,
   PROPOSAL_DEPTHS,
   PROPOSAL_OVER_LIMIT_REASON,
   PROPOSE_OPERATION_NAME,
   proposalCard,
+  proposalEdit,
   proposalInput,
   proposalOperationOf,
   proposalOutput,
+  withAgent,
 } from "./proposal.ts";
 export {
   isRequestId,

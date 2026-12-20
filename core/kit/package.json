@@ -26,6 +26,7 @@
     "build": "tsc -p tsconfig.build.json && node -e \"require('node:fs').cpSync('src/generated','dist/generated',{recursive:true})\""
   },
   "dependencies": {
+    "@koklo/domain": "workspace:*",
     "temporal-polyfill": "1.0.9",
     "zod": "4.6.7"
   },
