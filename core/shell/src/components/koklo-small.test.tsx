@@ -5,6 +5,8 @@ import { kokloWindowKey } from "../state/koklo-window.ts";
 import type { KeyValueStorage } from "../state/placement-storage.ts";
 import { Shell, type ShellProps } from "./shell.tsx";
 
+const screenOf = (text: string) => () => Promise.resolve({ default: () => <p>{text}</p> });
+
 const idea: AnyModule = defineModule({
   id: "idea",
   name: "idea",
@@ -18,13 +20,14 @@ const idea: AnyModule = defineModule({
       title: "idea.app.title",
       icon: "lightbulb",
       permission: "idea.read",
-      routes: [{ path: "/", load: () => Promise.resolve({ default: () => <p>screen</p> }) }],
+      routes: [{ path: "/", load: screenOf("idea screen") }],
       sidebar: [],
       desktop: { page: "journey", order: 1 },
     }),
   ],
 });
 
+const CONVERSATION = "hello";
 const translate: Translate = (key) => (typeof key === "string" ? key : key.key);
 
 function memoryStorage(initial: Record<string, string> = {}): KeyValueStorage & {
@@ -49,7 +52,7 @@ function renderShell(storage: KeyValueStorage, overrides: Partial<ShellProps> = 
       settingsApp="settings"
       windows={{}}
       onWindowsChange={() => undefined}
-      koklo={<p data-testid="conversation">hello</p>}
+      koklo={<p data-testid="conversation">{CONVERSATION}</p>}
       {...overrides}
     />,
   );
