@@ -50,6 +50,8 @@ export type {
   AppWindowProps,
   Crumb,
   CrumbOption,
+  KokloPanelApi,
+  KokloPanelContext,
   ShellAccount,
   ShellAppInfo,
   ShellAppStatus,

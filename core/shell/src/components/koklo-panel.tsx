@@ -1,4 +1,4 @@
-import { IconButton } from "@koklo/ui";
+import { cx, IconButton } from "@koklo/ui";
 import { type ReactNode, useEffect, useRef } from "react";
 import { useShellInternals } from "../shell-context.tsx";
 import { KokloTile } from "./module-tile.tsx";
@@ -24,10 +24,24 @@ function usePanelFocus() {
 }
 
 /**
- * Koklo's panel, opened from the dock; Escape closes it (the shell's shortcuts). Its conversation arrives with the
- * agent; until then it says so. Streamed answers use `StreamedText` of @koklo/ui, said once complete (KO-025).
+ * Koklo's panel, opened from the dock; Escape closes it (the shell's shortcuts). The conversation is the host's
+ * (`Shell`'s `koklo` prop, KO-206); without one the panel says Koklo is coming. The expand button enlarges the panel
+ * over the desktop (FinKokloPleinEcran), where the conversation list opens on the left.
  */
-export function KokloPanel({ children, onClose }: { children: ReactNode; onClose(): void }) {
+export function KokloPanel({
+  children,
+  onClose,
+  where,
+  expanded,
+  onToggleExpanded,
+}: {
+  children: ReactNode;
+  onClose(): void;
+  /** The line under the name: where Koklo is working ("In Idea"). */
+  where: string;
+  expanded: boolean;
+  onToggleExpanded(): void;
+}) {
   const { m } = useShellInternals();
   const panel = usePanelFocus();
   return (
@@ -35,11 +49,19 @@ export function KokloPanel({ children, onClose }: { children: ReactNode; onClose
       ref={panel}
       tabIndex={-1}
       aria-label={m["shell.dock.koklo"]()}
-      className="ko-shell-panel ko-shell-koklo"
+      className={cx("ko-shell-panel", "ko-shell-koklo", expanded && "is-expanded")}
     >
-      <div className="ko-shell-koklo__head">
+      <div className={cx("ko-shell-koklo__head", expanded && "is-ruled")}>
         <KokloTile size={32} letter={m["shell.brand.mark"]()} />
-        <span className="ko-shell-koklo__name">{m["shell.dock.koklo"]()}</span>
+        <span className="ko-shell-koklo__title">
+          <span className="ko-shell-koklo__name">{m["shell.dock.koklo"]()}</span>
+          <span className="ko-shell-koklo__where">{where}</span>
+        </span>
+        <IconButton
+          icon={expanded ? "close_fullscreen" : "open_in_full"}
+          label={expanded ? m["shell.koklo.shrink"]() : m["shell.koklo.expand"]()}
+          onClick={onToggleExpanded}
+        />
         <IconButton icon="close" label={m["shell.koklo.close"]()} onClick={onClose} />
       </div>
       <div className="ko-shell-koklo__body">
