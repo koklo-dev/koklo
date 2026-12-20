@@ -174,6 +174,13 @@ export const proposePages = defineProposal({
   `projectId` included, so a local agent can make it as is), Koklo's `questions`, what it left aside (`leftOut`, the
   reason `over-limit` is the proportion rule's) and `notices`. Nothing changes until a person accepts a card. Startup
   refuses a `<module>.propose` that was not made with `defineProposal`.
+- A proposal often depends on what the project already holds, and some limits cannot be left to the screen. Give
+  `defineProposal` a `prepare` (it reads with `ctx`, on every call, and returns `{ state, sources, maxItems, notices }`:
+  the sources go to Koklo as data before the person's, `maxItems` is a cap the Kit enforces (0 asks no model), and the
+  `state` reaches the next two), a `select(items, state, ctx)` (the module's rules on what Koklo returned: what it keeps,
+  with a `key`, and what it drops with a reason the person reads) and read `state` in `output(item, input, state)`. The
+  idea's pages are the example (`modules/idea/src/operations/propose.ts`). A card's `key` is sent back with an edit, so the
+  module knows what an edited card is about.
 - When the person edits a card, the dialog sends the edited `{ title, body, why }` back in the same operation (`edited`):
   Koklo is asked nothing (no AI call, no cost) and the answer holds that one item with its accept call, rebuilt by your
   `output`. A module never has to know how its fields map to the card.
@@ -201,6 +208,9 @@ const errorText = useProposalErrorText();
   sources={pages.map((page) => ({ id: page.id, label: page.title, text: page.text }))}
   run={(input) => client.notes.propose({ projectId, ...input })}
   accept={({ input }) => client.notes.add(input)}
+  // Optional: a module that keeps a dismissal (the idea sets the page aside) and its undo.
+  onDismiss={(card) => client.notes.dismiss({ projectId, note: card.key })}
+  onRestore={(card) => client.notes.restore({ projectId, note: card.key })}
 />;
 ```
 

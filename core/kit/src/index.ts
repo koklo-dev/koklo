@@ -184,6 +184,7 @@ export type {
   ProposalInput,
   ProposalItemContent,
   ProposalOutput,
+  ProposalPlan,
 } from "./proposal.ts";
 export {
   defineProposal,
