@@ -47,6 +47,8 @@ export function IdeaProposeDialog({
       onOpenChange={onOpenChange}
       labels={host.proposalLabels}
       errorText={errorText}
+      // Four pages at most, whatever the depth: the depth choice and "go further" would change nothing.
+      singlePass
       context={m["idea.propose.context"]()}
       run={(input: ProposalRunInput) =>
         host.call<ProposalOutput>("idea.propose", { projectId, ...input })

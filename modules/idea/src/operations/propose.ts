@@ -25,6 +25,31 @@ export interface ProposalState {
   readonly missing: readonly MissingPage[];
 }
 
+/**
+ * What the pages may add to the prompt: the agent's budget is 60 000 characters for the whole prompt (instructions, frame
+ * and request included), and a call over it fails. The pages get less than that, so what is handed over always fits.
+ */
+export const MAX_SOURCE_CHARS = 40_000;
+/** The need comes first and keeps the most: it is what the other pages are proposed from. */
+const MAX_NEED_CHARS = 20_000;
+const CUT = "\n[…cut: the page is longer than what Koklo reads]";
+
+const clip = (text: string, limit: number): string =>
+  text.length <= limit ? text : `${text.slice(0, Math.max(0, limit - CUT.length))}${CUT}`;
+
+/** The texts, each cut to its share of `total` (the first gets `firstMax` at most), so that together they fit. */
+export function fitSources(
+  texts: readonly string[],
+  total = MAX_SOURCE_CHARS,
+  firstMax = MAX_NEED_CHARS,
+): string[] {
+  const [first, ...rest] = texts;
+  if (first === undefined) return [];
+  const head = clip(first, Math.min(firstMax, total));
+  const share = rest.length === 0 ? 0 : Math.floor((total - head.length) / rest.length);
+  return [head, ...rest.map((text) => clip(text, share))];
+}
+
 const titleOf = (ctx: OperationContext, id: IdeaPageId): string =>
   ctx.t(`idea.page.${pageMessageKey(id)}Title`);
 
@@ -62,13 +87,13 @@ export const proposePages = defineProposal<"idea", ProposalState>({
     });
     // Koklo reads the pages as data: the need first, then what the others already say, then what is left to write.
     const written = IDEA_PAGE_IDS.filter((id) => (stored.get(id)?.contentMd ?? "").trim() !== "");
-    const sources = [
+    const sources = fitSources([
       `Need page (id ${REQUIRED_PAGE}), already written:\n${need}`,
       ...written
         .filter((id) => id !== REQUIRED_PAGE)
         .map((id) => `Page ${id}, already written:\n${stored.get(id)?.contentMd ?? ""}`),
-      `Pages still missing: ${missing.map((page) => page.id).join(", ") || "none"}`,
-    ];
+    ]);
+    sources.push(`Pages still missing: ${missing.map((page) => page.id).join(", ") || "none"}`);
     return {
       state: { missing },
       sources,

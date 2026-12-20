@@ -91,6 +91,11 @@ export interface ProposalDialogProps {
   onDismiss?: (card: ProposalCard) => Promise<void>;
   /** Called when the person restores a dismissed card (undoes `onDismiss`); if it fails the card stays dismissed. */
   onRestore?: (card: ProposalCard) => Promise<void>;
+  /**
+   * For a module whose server cap is below what the depths and "go further" are for (the idea proposes at most four
+   * pages): the depth choice and "go further" are not shown, since they would change nothing.
+   */
+  singlePass?: boolean;
   /** Project content the person may add. */
   sources?: readonly ProposalSource[];
   /** Where it applies, on each card: "Idée › Besoin". */
@@ -108,6 +113,11 @@ interface Shown {
   failure?: string | undefined;
   /** Its accept is running. */
   saving?: boolean | undefined;
+  /**
+   * It was dismissed and restored: the module's dismiss and restore changed what its accept call was built against
+   * (the page's version), so the call it came with is stale and is rebuilt by the module before saving.
+   */
+  restored?: boolean | undefined;
 }
 
 /** Where focus goes once the card it was on has left the list: the next card, the one before, or the list's heading. */
@@ -188,9 +198,12 @@ function useProposal(
     });
   }
 
-  /** The call that saves a card: the one it came with, or, for an edited card, the one the module rebuilds from the edit. */
+  /**
+   * The call that saves a card: the one it came with, or, for an edited or a restored card, the one the module rebuilds
+   * (a restored card is rebuilt from its own, unchanged text).
+   */
   async function callOf(shown: Shown): Promise<ProposalCard["accept"]> {
-    if (!shown.edit) return shown.card.accept;
+    if (!shown.edit && !shown.restored) return shown.card.accept;
     const rebuilt = await run({
       request: "",
       depth: depthRef.current,
@@ -198,8 +211,8 @@ function useProposal(
       alreadyProposed: [],
       edited: {
         ...(shown.card.key ? { key: shown.card.key } : {}),
-        title: shown.edit.title,
-        body: shown.edit.body,
+        title: shown.edit?.title ?? shown.card.title,
+        body: shown.edit?.body ?? shown.card.body,
         why: shown.card.why,
       },
     });
@@ -254,7 +267,7 @@ function useProposal(
   function restore(id: string) {
     const shown = cards.find((entry) => entry.card.id === id);
     const back = () => {
-      patch(id, { state: "pending", failure: undefined });
+      patch(id, { state: "pending", failure: undefined, ...(onRestore ? { restored: true } : {}) });
       setFocus({ id });
     };
     if (!shown || !onRestore) return back();
@@ -503,6 +516,7 @@ export function ProposalDialog({
   errorText,
   onDismiss,
   onRestore,
+  singlePass = false,
   sources = [],
   context,
   container,
@@ -550,15 +564,17 @@ export function ProposalDialog({
           maxLength={4000}
           onChange={(event) => setRequest(event.target.value)}
         />
-        <Segmented
-          label={labels.depth}
-          value={depth}
-          onValueChange={(value) => setDepth(value === "complete" ? "complete" : "essential")}
-          options={[
-            { value: "essential", label: labels.essential },
-            { value: "complete", label: labels.complete },
-          ]}
-        />
+        {singlePass ? null : (
+          <Segmented
+            label={labels.depth}
+            value={depth}
+            onValueChange={(value) => setDepth(value === "complete" ? "complete" : "essential")}
+            options={[
+              { value: "essential", label: labels.essential },
+              { value: "complete", label: labels.complete },
+            ]}
+          />
+        )}
         <Sources sources={sources} picked={picked} onPick={setPicked} legend={labels.sources} />
         <div className="ko-propose__actions">
           <Button type="submit" variant="koklo" icon="auto_awesome" disabled={busy}>
@@ -588,7 +604,7 @@ export function ProposalDialog({
               ))}
               <Cards proposal={proposal} labels={labels} context={context ?? labels.title} />
               <Aside answer={answer} labels={labels} />
-              {cards.length > 0 ? (
+              {cards.length > 0 && !singlePass ? (
                 <div className="ko-propose__actions">
                   <Button
                     size="sm"

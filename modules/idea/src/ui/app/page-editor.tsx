@@ -156,7 +156,12 @@ export function PageEditor({
   canWrite: boolean;
   m: Messages;
   /** Lets the window follow the text as it is typed and save it before the idea is published. */
-  link?: { onText(text: string): void; flush: { current: (() => Promise<boolean>) | null } };
+  link?: {
+    onText(text: string): void;
+    flush: { current: (() => Promise<boolean>) | null };
+    /** Filled with a function that puts focus in the text: a stable place once a button of the page is gone. */
+    focusText?: { current: (() => void) | null };
+  };
   /** Opens the proposal dialog; the window saves the need first, since Koklo reads what is stored. */
   propose?: () => void;
 }) {
@@ -173,6 +178,14 @@ export function PageEditor({
   }, [flush, session]);
   const helpId = useId();
   const text = useRef<HTMLTextAreaElement>(null);
+  const focusText = link?.focusText;
+  useEffect(() => {
+    if (!focusText) return;
+    focusText.current = () => text.current?.focus();
+    return () => {
+      focusText.current = null;
+    };
+  }, [focusText]);
   const note = useRef<HTMLDivElement>(null);
   const shown = useRef(dismissed);
   // Dismissing removes the button that was pressed and restoring removes the note: the focus goes where the person

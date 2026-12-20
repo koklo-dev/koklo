@@ -1,6 +1,6 @@
 import { runOperation, withAgent } from "@koklo/kit";
 import { describe, expect, it } from "vitest";
-import { proposePages } from "../src/operations/propose.ts";
+import { fitSources, MAX_SOURCE_CHARS, proposePages } from "../src/operations/propose.ts";
 import { updatePage } from "../src/operations/update.ts";
 import { contextWithSpec, PROJECT } from "./context.ts";
 
@@ -77,6 +77,23 @@ describe("idea.propose", () => {
     });
     expect(out.items[1]?.accept.input).toMatchObject({ page: "perimetre", baseVersion: null });
     expect(out.leftOut.map((entry) => entry.title)).toContain("Ce qui doit changer");
+  });
+
+  it("cuts what it hands to Koklo to fit the prompt budget, the need first", async () => {
+    const { agent, seen } = agentReturning([item("pour-qui")]);
+    const { ctx } = contextWithSpec({
+      besoin: page("besoin", { contentMd: "N".repeat(50_000) }),
+      objectifs: page("objectifs", { contentMd: "O".repeat(50_000) }),
+      perimetre: page("perimetre", { contentMd: "P".repeat(50_000) }),
+    });
+    await runOperation(proposePages, { projectId: PROJECT }, withAgent(ctx, agent));
+    const sources = seen[0]?.sources ?? [];
+    const total = sources.reduce((sum, text) => sum + text.length, 0);
+    expect(total).toBeLessThanOrEqual(MAX_SOURCE_CHARS + 500);
+    expect(sources[0]).toContain("N".repeat(1000));
+    expect(sources[0]).toContain("cut");
+    expect(sources.join("\n")).toContain("Pages still missing: pour-qui");
+    expect(fitSources(["short", "also short"])).toEqual(["short", "also short"]);
   });
 
   it("proposes nothing for a dismissed page, and asks no model when nothing is missing", async () => {
