@@ -212,6 +212,16 @@ describe("Project info's left bar and the dock", () => {
     expect(within(bar).getByRole("button", { name: /Overview/ }).textContent).not.toMatch(/\d/);
   });
 
+  it("leaves out the sections the host hides, as for a client who may not read them", () => {
+    renderShell({
+      windows: { w: "info", f: "info" },
+      appInfo: { info: { hidden: ["people"] } },
+    });
+    const bar = screen.getByRole("navigation", { name: "In Project info" });
+    expect(within(bar).getByRole("button", { name: /Overview/ })).toBeTruthy();
+    expect(within(bar).queryByRole("button", { name: /People/ })).toBeNull();
+  });
+
   it("lists no dock tile for an app that has none while its window is up, and one when minimized", () => {
     const { again } = renderShell({ windows: { w: "info", f: "info" } });
     const dock = screen.getByRole("navigation", { name: "Dock" });

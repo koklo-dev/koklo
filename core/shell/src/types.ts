@@ -180,6 +180,11 @@ export interface ShellAppInfo {
   readonly subtitle?: string;
   /** A count at the end of a section, by sidebar item id ("Personnes", 4). */
   readonly counts?: Readonly<Record<string, number>>;
+  /**
+   * Sidebar item ids the person does not get: the left bar leaves them out. For content the person may not read (the
+   * idea's internal pages are not given to the client side), where a static manifest cannot know.
+   */
+  readonly hidden?: readonly string[];
 }
 
 /** A project's sync with git, as the top bar shows it (KO-019): the `sync.status` operation's answer. */
