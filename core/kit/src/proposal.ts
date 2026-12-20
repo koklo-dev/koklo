@@ -20,6 +20,8 @@ const MAX_SOURCES = 10;
 
 /** An item the person edited before accepting it: sent back so the module rebuilds the accept call (`output`). */
 export const proposalEdit = z.object({
+  /** The card's `key`, sent back as it came: the module knows which of its items the edit is about. */
+  key: z.string().max(200).optional(),
   title: z.string().max(500),
   body: z.string().max(50_000),
   why: z.string().max(5000).default(""),
@@ -53,6 +55,11 @@ const acceptCall = z.object({
 export const proposalCard = z.object({
   /** Stable within this answer. */
   id: z.string().min(1),
+  /**
+   * What the module says the item is (the idea page it is for): the dialog sends it back with an edit, so a person who
+   * changes a card's title does not change what it applies to.
+   */
+  key: z.string().max(200).optional(),
   title: z.string(),
   body: z.string(),
   /** "Why Koklo proposes it". */
@@ -80,12 +87,26 @@ export type ProposalOutput = z.output<typeof proposalOutput>;
 
 /** What an item holds before it is turned into the target's input. */
 export interface ProposalItemContent {
+  /** Set by the module's `select`; absent on what the agent returned. */
+  readonly key?: string | undefined;
   readonly title: string;
   readonly body: string;
   readonly why: string;
 }
 
-export interface ProposalDefinition<ModuleId extends string> {
+/** What a module works out on the server before Koklo is asked, from the project's own data (never from the screen). */
+export interface ProposalPlan<State> {
+  /** Handed to `select` and `output`. */
+  readonly state: State;
+  /** Project content for the agent, as data (never an instruction); added before what the person chose. */
+  readonly sources?: readonly string[];
+  /** The most items this call may keep, whatever the depth allows; 0 means there is nothing to propose and Koklo is not asked. */
+  readonly maxItems?: number;
+  /** Message keys the person reads next to the answer (`ctx.t`), e.g. why nothing was proposed. */
+  readonly notices?: readonly string[];
+}
+
+export interface ProposalDefinition<ModuleId extends string, State = undefined> {
   /** The module's id: the operation is `<id>.propose`. */
   readonly id: ModuleId;
   /** `<module>.write`: what accepting changes is the person's to change, so proposing asks for the same right. */
@@ -101,12 +122,34 @@ export interface ProposalDefinition<ModuleId extends string> {
    */
   readonly instructions: Trusted;
   /**
+   * Reads what the proposal depends on, on the server, for every call (also an edited card): the sources handed to
+   * Koklo as data, the cap, and a state for `select` and `output`. May throw an `Invalid` to refuse the call.
+   */
+  readonly prepare?: (args: {
+    readonly input: z.output<typeof proposalInput>;
+    readonly ctx: OperationContext;
+  }) => Promise<ProposalPlan<State>>;
+  /**
+   * The module's rules on what Koklo returned, applied before the cap: what it keeps (with its `key`, a title in the
+   * person's language) and what it drops with a reason the person reads. Pure.
+   */
+  readonly select?: (
+    items: readonly ProposalItemContent[],
+    state: State,
+    ctx: OperationContext,
+  ) => {
+    readonly kept: readonly ProposalItemContent[];
+    readonly dropped: readonly { readonly title: string; readonly reason: string }[];
+  };
+  /**
    * Turns an item into the input of `target`. Pure. The project (`projectId`) is added to the result by the Kit, so a
-   * card's accept call is complete on every door; `input` is what the person asked (`depth`, `request`…).
+   * card's accept call is complete on every door; `input` is what the person asked (`depth`, `request`…) and `state`
+   * what `prepare` read. It may throw an `Invalid` when the item no longer applies.
    */
   readonly output: (
     item: ProposalItemContent,
     input: z.output<typeof proposalInput>,
+    state: State,
   ) => Record<string, unknown>;
   readonly summary?: string;
 }
@@ -136,8 +179,8 @@ const EMPTY_ANSWER = {
 };
 
 /** The `<module>.propose` operation: a read (nothing is written until a person accepts) with the shared schemas. */
-export function defineProposal<const ModuleId extends string>(
-  definition: ProposalDefinition<ModuleId>,
+export function defineProposal<const ModuleId extends string, State = undefined>(
+  definition: ProposalDefinition<ModuleId, State>,
 ): Operation<`${ModuleId}.propose`, typeof proposalInput, typeof proposalOutput> {
   return defineOperation({
     id: `${definition.id}.${PROPOSE_OPERATION_NAME}` as const,
@@ -149,15 +192,34 @@ export function defineProposal<const ModuleId extends string>(
     output: proposalOutput,
     effect: "read",
     async run({ input, ctx }) {
+      const plan: ProposalPlan<State> = definition.prepare
+        ? await definition.prepare({ input, ctx })
+        : { state: undefined as State };
       const accept = (item: ProposalItemContent) => ({
         operation: definition.target,
-        input: { ...definition.output(item, input), projectId: input.projectId },
+        input: { ...definition.output(item, input, plan.state), projectId: input.projectId },
+      });
+      const card = (item: ProposalItemContent, id: string): ProposalCard => ({
+        id,
+        ...(item.key ? { key: item.key } : {}),
+        title: item.title,
+        body: item.body,
+        why: item.why,
+        accept: accept(item),
       });
       const depth = input.depth ?? "essential";
+      const notices = (plan.notices ?? []).map((key) => ctx.t(key));
       if (input.edited) {
-        const { title, body, why } = input.edited;
-        const card = { id: "1", title, body, why, accept: accept({ title, body, why }) };
-        return { ...EMPTY_ANSWER, status: "proposal" as const, depth, items: [card] };
+        const { key, title, body, why } = input.edited;
+        return {
+          ...EMPTY_ANSWER,
+          status: "proposal" as const,
+          depth,
+          items: [card({ ...(key ? { key } : {}), title, body, why }, "1")],
+        };
+      }
+      if (plan.maxItems === 0) {
+        return { ...EMPTY_ANSWER, status: "proposal" as const, depth, notices };
       }
       const agent = agentOf(ctx);
       if (!agent) {
@@ -172,7 +234,7 @@ export function defineProposal<const ModuleId extends string>(
         instructions: definition.instructions,
         request: input.request,
         ...(input.depth ? { depth: input.depth } : {}),
-        sources: input.sources,
+        sources: [...(plan.sources ?? []), ...input.sources],
         alreadyProposed: input.alreadyProposed,
       });
       if (outcome.status === "refused") {
@@ -183,20 +245,27 @@ export function defineProposal<const ModuleId extends string>(
           depth,
         };
       }
+      // The module's rules first, then the cap it set: what does not fit is shown as left aside, never dropped silently.
+      const selected = definition.select
+        ? definition.select(outcome.items, plan.state, ctx)
+        : { kept: outcome.items, dropped: [] };
+      const cap = plan.maxItems ?? selected.kept.length;
+      const kept = selected.kept.slice(0, cap);
+      const overCap = selected.kept
+        .slice(cap)
+        .map((item) => ({ title: item.title, reason: PROPOSAL_OVER_LIMIT_REASON }));
       return {
         ...EMPTY_ANSWER,
         status: "proposal" as const,
         depth: outcome.depth,
-        items: outcome.items.map((item, index) => ({
-          id: String(index + 1),
-          title: item.title,
-          body: item.body,
-          why: item.why,
-          accept: accept(item),
-        })),
+        items: kept.map((item, index) => card(item, String(index + 1))),
         questions: [...outcome.questions],
-        leftOut: outcome.leftOut.map((entry) => ({ ...entry })),
-        notices: outcome.notices.map((key) => ctx.t(key)),
+        leftOut: [
+          ...outcome.leftOut.map((entry) => ({ ...entry })),
+          ...selected.dropped,
+          ...overCap,
+        ],
+        notices: [...notices, ...outcome.notices.map((key) => ctx.t(key))],
       };
     },
   });

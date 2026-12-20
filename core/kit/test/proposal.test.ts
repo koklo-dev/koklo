@@ -204,3 +204,95 @@ describe("proposal of a module (KO-208)", () => {
     expect(() => validateModules([idea], { enabled: ["idea"] })).toThrow(/defineProposal/);
   });
 });
+
+describe("what a module reads and decides on the server (KO-205)", () => {
+  const withPlan = (
+    maxItems: number | undefined,
+    kept = (item: { title: string }) => item.title !== "No",
+  ) =>
+    defineProposal<"idea", { free: readonly string[] }>({
+      id: "idea",
+      permission: "idea.write",
+      target: "idea.updatePage",
+      instructions: INSTRUCTIONS,
+      prepare: async () => ({
+        state: { free: ["a", "b"] },
+        sources: ["The need, read on the server."],
+        ...(maxItems === undefined ? {} : { maxItems }),
+        notices: maxItems === 0 ? ["kit.agent.sourceKeyLeftOut"] : [],
+      }),
+      select: (items, state) => ({
+        kept: items
+          .filter((item) => kept(item))
+          .map((item) => ({ ...item, key: item.title.toLowerCase() })),
+        dropped: items
+          .filter((item) => !kept(item))
+          .map((item) => ({ title: item.title, reason: `free: ${state.free.join(",")}` })),
+      }),
+      output: (item, _input, state) => ({ page: item.key, free: state.free }),
+    });
+  const items = ["A", "B", "No", "C"].map((title) => ({
+    title,
+    body: `Body ${title}`,
+    why: "Why",
+  }));
+  const answer = {
+    status: "proposal" as const,
+    depth: "essential" as const,
+    items,
+    questions: [],
+    leftOut: [],
+    notices: [],
+  };
+
+  it("adds what `prepare` read to the sources, before the person's, and applies select then the cap", async () => {
+    const { agent, seen } = agentAnswering(answer);
+    const output = await runOperation(
+      withPlan(2),
+      { projectId: PROJECT, sources: ["Chosen by the person"] },
+      withAgent(fakeContext(), agent),
+    );
+    expect(seen[0]?.sources).toEqual(["The need, read on the server.", "Chosen by the person"]);
+    expect(output.items.map((card) => [card.key, card.title])).toEqual([
+      ["a", "A"],
+      ["b", "B"],
+    ]);
+    expect(output.items[0]?.accept.input).toEqual({
+      page: "a",
+      free: ["a", "b"],
+      projectId: PROJECT,
+    });
+    // What select dropped and what the cap cut are both said.
+    expect(output.leftOut).toEqual([
+      { title: "No", reason: "free: a,b" },
+      { title: "C", reason: "over-limit" },
+    ]);
+  });
+
+  it("asks no AI when the cap is zero, and gives the module's notice", async () => {
+    const { agent, seen } = agentAnswering(answer);
+    const output = await runOperation(
+      withPlan(0),
+      { projectId: PROJECT },
+      withAgent(fakeContext(), agent),
+    );
+    expect(seen).toEqual([]);
+    expect(output.items).toEqual([]);
+    expect(output.notices).toHaveLength(1);
+  });
+
+  it("gives an edited card its key back, and the same state", async () => {
+    const { agent, seen } = agentAnswering(answer);
+    const output = await runOperation(
+      withPlan(2),
+      { projectId: PROJECT, edited: { key: "b", title: "Renamed", body: "Mine", why: "" } },
+      withAgent(fakeContext(), agent),
+    );
+    expect(seen).toEqual([]);
+    expect(output.items[0]).toMatchObject({
+      key: "b",
+      title: "Renamed",
+      accept: { input: { page: "b", free: ["a", "b"] } },
+    });
+  });
+});
