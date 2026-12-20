@@ -42,6 +42,9 @@ export const ORGANIZATION_ROLES = [
 /** A role held inside a space never acts on the organization itself. */
 const INSIDE_SPACE = ["organization.*"] as const;
 
+/** Freezing the idea starts the framing: the Designer writes the idea but does not publish it (KO-203). */
+const DESIGNER_NOT = ["idea.publish"] as const;
+
 /** The team that builds: idea, framing, mockups, tickets, delivery. */
 export const productSpace = defineSpaceTemplate({
   id: "product",
@@ -57,7 +60,13 @@ export const productSpace = defineSpaceTemplate({
       id: "designer",
       name: "kit.role.designer",
       permissions: ["*"],
-      except: [...INSIDE_SPACE, "space.manage", "project.manage", "projects.create"],
+      except: [
+        ...INSIDE_SPACE,
+        "space.manage",
+        "project.manage",
+        "projects.create",
+        ...DESIGNER_NOT,
+      ],
     },
   ],
   defaultModules: ["idea", "functional", "mockups", "tickets", "versions", "project-info"],
