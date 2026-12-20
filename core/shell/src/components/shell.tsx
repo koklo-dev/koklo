@@ -4,6 +4,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { useBarReveal } from "../hooks/use-bar-reveal.ts";
 import { useDesktopWindows } from "../hooks/use-desktop-windows.ts";
 import { contentOf, useKeyboardFocus } from "../hooks/use-keyboard-focus.ts";
+import { useKokloLayout } from "../hooks/use-koklo-layout.ts";
 import { useViewport } from "../hooks/use-viewport.ts";
 import { shellMessagesFor } from "../i18n.ts";
 import { type ModuleHost, ModuleHostProvider } from "../module-host.tsx";
@@ -11,14 +12,14 @@ import { ShellContext, type ShellInternals, useShellInternals } from "../shell-c
 import { startPath } from "../state/app-routes.ts";
 import { pendingStep } from "../state/coming-up.ts";
 import { desktopCatalog } from "../state/desktop-catalog.ts";
-import { type KokloWindow, loadKokloWindow, saveKokloWindow } from "../state/koklo-window.ts";
+import type { KokloView } from "../state/koklo-window.ts";
 import {
   fullScreenHintKey,
   type KeyValueStorage,
   readFlag,
   writeFlag,
 } from "../state/placement-storage.ts";
-import type { WindowsParams } from "../state/window-state.ts";
+import { besideFits, type WindowsParams } from "../state/window-state.ts";
 import type {
   Crumb,
   KokloPanelApi,
@@ -140,6 +141,10 @@ function useShellState(props: ShellProps) {
   const viewport = useViewport();
   const windows = useDesktopWindows({ ...props, isKnown, storage, viewport, direction });
   const [panel, setPanel] = useState<string | null>(null);
+  // A docked Koklo (small or beside) stays on the desktop under a panel that opens over it (search, the bell): it is
+  // not closed by them, and comes back when that panel closes.
+  const [behind, setBehind] = useState(false);
+  const koklo = useKokloLayout(storage, props.personId);
   const [layer, setLayer] = useState<HTMLElement | null>(null);
   const [paths, setPaths] = useState<Readonly<Record<string, string>>>({});
   // An app with no tile (Project info) is opened by the project's name in the top bar; restored from the dock, its
@@ -158,6 +163,14 @@ function useShellState(props: ShellProps) {
   );
   // Popovers and search freeze the bars; Koklo's side panel does not, so a bar can come back beside it
   // (FinPleinEcranKoklo).
+  const kokloShown = panel === "koklo" || behind;
+  // Beside the window in front: it follows the front window, and falls back to the side panel when no window is
+  // there or the screen is too small to leave the window room.
+  const besideKey =
+    koklo.view === "beside" && kokloShown && front && besideFits(viewport) ? front.key : undefined;
+  const kokloView: KokloView =
+    koklo.view === "beside" && !(front && besideFits(viewport)) ? "panel" : koklo.view;
+  const kokloDocked = kokloShown && (kokloView === "small" || kokloView === "beside");
   const reveal = useBarReveal({
     active: fullScreen,
     frozen: panel !== null && panel !== "koklo",
@@ -189,8 +202,38 @@ function useShellState(props: ShellProps) {
     comingUp: (entry) => pendingStep(entry.module, props.happened),
     showDesktop: windows.showDesktop,
     panel,
-    openPanel: setPanel,
-    closePanel: () => setPanel(null),
+    openPanel: (id) => {
+      if (id === "koklo") {
+        if (!kokloShown) koklo.rest();
+        setBehind(false);
+      } else if (kokloShown && !behind) {
+        // Docked, Koklo waits under the panel; enlarged or a side panel, it gives way to it.
+        if (kokloDocked) setBehind(true);
+        else koklo.rest();
+      }
+      setPanel(id);
+    },
+    closePanel: () => {
+      setPanel(behind && panel !== "koklo" ? "koklo" : null);
+      setBehind(false);
+    },
+    kokloShown,
+    closeKoklo: () => {
+      koklo.rest();
+      setBehind(false);
+      setPanel((current) => (current === "koklo" ? null : current));
+    },
+  };
+  /** The purple light: Koklo beside this window, or, pressed again, back as it was with the window's own frame. */
+  const toggleBeside = (key: string) => {
+    if (besideKey === key) {
+      koklo.setMode("panel");
+      internals.closeKoklo();
+      return;
+    }
+    windows.focus(key);
+    internals.openPanel("koklo");
+    koklo.setMode("beside");
   };
   return {
     internals,
@@ -202,6 +245,14 @@ function useShellState(props: ShellProps) {
     reveal,
     viewport,
     storage,
+    koklo: {
+      ...koklo,
+      shown: kokloShown,
+      view: kokloView,
+      docked: kokloDocked,
+      besideKey,
+      toggleBeside,
+    },
     pathOf,
     navigate,
     setLayer,
@@ -211,7 +262,7 @@ function useShellState(props: ShellProps) {
 type ShellState = ReturnType<typeof useShellState>;
 
 function Windows({ state, inert }: { state: ShellState; inert: boolean }) {
-  const { internals, windows, viewport, pathOf, navigate, focus } = state;
+  const { internals, windows, viewport, pathOf, navigate, focus, koklo } = state;
   return windows.state.order.map((key, index) => {
     const entry = internals.catalog.find(key);
     const placement = windows.placement(key);
@@ -232,11 +283,9 @@ function Windows({ state, inert }: { state: ShellState; inert: boolean }) {
           windows.minimize(key);
         }}
         onToggleFullScreen={() => windows.toggleFullScreen(key)}
-        kokloOpen={internals.panel === "koklo"}
+        kokloBeside={koklo.besideKey === key}
         inert={inert}
-        onKoklo={() =>
-          internals.panel === "koklo" ? internals.closePanel() : internals.openPanel("koklo")
-        }
+        onKoklo={() => koklo.toggleBeside(key)}
         onFrame={(frame) => windows.setFrame(key, frame)}
         onNavigate={(path) => navigate(key, path)}
       />
@@ -284,19 +333,32 @@ function TopBarEnd({ state, props }: { state: ShellState; props: ShellProps }) {
 }
 
 /**
- * ⌘K (Ctrl+K) opens search, ⌘J (Ctrl+J) Koklo, ⌘, (Ctrl+,) Settings, wherever focus is. Ctrl+` brings the next window
- * to the front (Ctrl+Shift+` the previous one) and Escape closes Koklo's panel (KO-025); the other panels close on
- * Escape themselves.
+ * ⌘K (Ctrl+K) opens search, ⌘J (Ctrl+J) Koklo, ⌘Alt+J (Ctrl+Alt+J) puts Koklo beside the window in front or, pressed
+ * again, takes it away, ⌘, (Ctrl+,) Settings, wherever focus is. Ctrl+` brings the next window to the front
+ * (Ctrl+Shift+` the previous one) and Escape closes Koklo's panel (KO-025); the other panels close on Escape
+ * themselves.
+ *
+ * Koklo docked as a small window or beside a window (KO-207, KO-209) is something the person keeps working next to, so
+ * a global shortcut never closes it by accident: Escape closes it only while focus is inside Koklo (in an app window
+ * it belongs to the app: a field, a dialog), and ⌘K opens search over it instead of replacing it (the shell keeps
+ * Koklo under the search and gives it back when search closes). The side panel and the enlarged panel stay modal
+ * layers: Escape closes them from anywhere, and search takes their place.
  */
 function useShortcuts(state: ShellState) {
   const latest = useRef(state);
   latest.current = state;
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      const { internals, windows, focus } = latest.current;
+      const { internals, windows, focus, koklo, front } = latest.current;
       const { openPanel, closePanel, openApp, settingsApp, panel } = internals;
       if (event.key === "Escape" && panel === "koklo" && !event.defaultPrevented) {
-        closePanel();
+        const inKoklo = event.target instanceof Element && event.target.closest(".ko-shell-koklo");
+        if (inKoklo || !koklo.docked) internals.closeKoklo();
+        return;
+      }
+      if (event.altKey && (event.metaKey || event.ctrlKey) && event.code === "KeyJ") {
+        event.preventDefault();
+        if (front) koklo.toggleBeside(front.key);
         return;
       }
       // Ctrl on every platform: ⌘` belongs to macOS, which cycles the browser's own windows with it.
@@ -326,7 +388,7 @@ function useShortcuts(state: ShellState) {
 
 /** The top bar and the left bar: first in the Tab order, before the desktop and the windows (KO-025). */
 function TopBars({ state, props }: { state: ShellState; props: ShellProps }) {
-  const { internals, front, reveal, pathOf, navigate } = state;
+  const { internals, front, reveal, pathOf, navigate, koklo, fullScreen } = state;
   return (
     <>
       <TopBar
@@ -338,7 +400,10 @@ function TopBars({ state, props }: { state: ShellState; props: ShellProps }) {
         onHome={internals.showDesktop}
         onSearch={() => internals.openPanel("search")}
       />
-      {front && (front.app.sidebar.length > 0 || internals.comingUp(front)) ? (
+      {/* Beside Koklo the window takes the room of the left bar (FinKokloACote); full screen keeps it on its edge. */}
+      {front &&
+      !(koklo.besideKey && !fullScreen) &&
+      (front.app.sidebar.length > 0 || internals.comingUp(front)) ? (
         <LeftBar
           shown={reveal.shown("start")}
           handlers={reveal.handlers("start")}
@@ -355,7 +420,7 @@ function TopBars({ state, props }: { state: ShellState; props: ShellProps }) {
 /** The dock: last in the Tab order, after the desktop and the windows (KO-025). */
 function ShellDock({ state, props }: { state: ShellState; props: ShellProps }) {
   const { internals, windows, reveal } = state;
-  const { catalog, panel } = internals;
+  const { catalog } = internals;
   const settings = props.settingsApp ? catalog.find(props.settingsApp) : undefined;
   // An app that has no tile of its own (Project info) has none in the dock while its window is up; minimized, it keeps
   // one so that it can be brought back (FinProjetPersonnes).
@@ -375,10 +440,11 @@ function ShellDock({ state, props }: { state: ShellState; props: ShellProps }) {
       open={windows.state.order}
       others={others.filter((entry) => entry !== undefined)}
       settings={settings}
-      kokloOpen={panel === "koklo"}
-      onKoklo={() => (panel === "koklo" ? internals.closePanel() : internals.openPanel("koklo"))}
+      kokloOpen={internals.kokloShown}
+      onKoklo={() => (internals.kokloShown ? internals.closeKoklo() : internals.openPanel("koklo"))}
       onDesktop={() => {
         internals.closePanel();
+        internals.closeKoklo();
         internals.showDesktop();
       }}
       onApp={internals.openApp}
@@ -432,20 +498,7 @@ export function Shell(props: ShellProps) {
   const [hintSeen, setHintSeen] = useState(() => readFlag(state.storage, hintKey));
   const { internals } = state;
   const { panel } = internals;
-  // Koklo's panel can be enlarged over the desktop (FinKokloPleinEcran); closing it brings it back to its side.
-  const [kokloExpanded, setKokloExpanded] = useState(false);
-  useEffect(() => {
-    if (panel !== "koklo") setKokloExpanded(false);
-  }, [panel]);
-  // Or shrunk into a small window that stands in a corner (FinKokloPetite); the person's choice is remembered.
-  const [kokloWindow, setKokloWindow] = useState(() =>
-    loadKokloWindow(state.storage, props.personId),
-  );
-  const changeKokloWindow = (next: KokloWindow) => {
-    setKokloWindow(next);
-    saveKokloWindow(state.storage, props.personId, next);
-  };
-  const kokloSmall = kokloWindow.small;
+  const { koklo } = state;
   const open =
     state.front && !state.windows.placement(state.front.key).minimized ? state.front : undefined;
   const openPath = open ? state.pathOf(open.key) : null;
@@ -457,7 +510,9 @@ export function Shell(props: ShellProps) {
     page: section ? internals.t(section.label) : null,
   };
   const kokloWhere = open
-    ? internals.m["shell.koklo.whereApp"]({ app: internals.t(open.app.title) })
+    ? internals.m[koklo.view === "beside" ? "shell.koklo.whereBeside" : "shell.koklo.whereApp"]({
+        app: internals.t(open.app.title),
+      })
     : props.host?.projectId
       ? internals.m["shell.koklo.whereProject"]()
       : internals.m["shell.koklo.whereDesktop"]();
@@ -488,32 +543,31 @@ export function Shell(props: ShellProps) {
                 projects={props.projects}
                 status={appLines}
               />
-              <Windows state={state} inert={panel === "koklo" && kokloExpanded} />
+              <Windows state={state} inert={koklo.shown && koklo.view === "expanded"} />
               <ShellDock state={state} props={props} />
-              {panel === "koklo" ? (
+              {koklo.shown ? (
                 <KokloPanel
                   where={kokloWhere}
-                  expanded={kokloExpanded}
-                  onToggleExpanded={() => setKokloExpanded((value) => !value)}
-                  small={kokloSmall}
-                  corner={kokloWindow.corner}
-                  onToggleSmall={() => {
-                    setKokloExpanded(false);
-                    changeKokloWindow({ ...kokloWindow, small: !kokloWindow.small });
-                  }}
-                  onCorner={(corner) => changeKokloWindow({ ...kokloWindow, corner })}
-                  onClose={internals.closePanel}
+                  view={koklo.view}
+                  corner={koklo.corner}
+                  onToggleExpanded={() =>
+                    koklo.view === "expanded" ? koklo.rest() : koklo.expand()
+                  }
+                  onToggleSmall={() => koklo.setMode(koklo.view === "small" ? "panel" : "small")}
+                  onCorner={koklo.setCorner}
+                  onClose={internals.closeKoklo}
                 >
                   {typeof props.koklo === "function"
                     ? props.koklo({
-                        expanded: kokloExpanded,
+                        mode: koklo.view,
+                        expanded: koklo.view === "expanded",
                         context: kokloContext,
                         projectId: props.host?.projectId,
                       })
                     : props.koklo}
                 </KokloPanel>
               ) : null}
-              {state.fullScreen && !state.reveal.shown("bottom") && panel !== "koklo" ? (
+              {state.fullScreen && !state.reveal.shown("bottom") && !koklo.shown ? (
                 <KokloBubble onOpen={() => internals.openPanel("koklo")} />
               ) : null}
               {state.fullScreen && !hintSeen ? (

@@ -109,15 +109,21 @@ describe("Koklo's small window (KO-207)", () => {
     openKoklo();
     toSmall();
     fakeRect(panel());
-    fireEvent.pointerDown(grip(), { button: 0, clientX: 800, clientY: 200, pointerId: 1 });
-    fireEvent.pointerMove(grip(), { clientX: 300, clientY: 100, pointerId: 1 });
+    fireEvent.pointerDown(grip(), {
+      button: 0,
+      clientX: 800,
+      clientY: 200,
+      pointerId: 1,
+      isPrimary: true,
+    });
+    fireEvent.pointerMove(grip(), { clientX: 300, clientY: 100, pointerId: 1, isPrimary: true });
     // While dragging the window follows the pointer, kept inside the viewport.
     expect(panel().style.translate).toBe("-500px -100px");
-    fireEvent.pointerUp(grip(), { clientX: 100, clientY: 20, pointerId: 1 });
+    fireEvent.pointerUp(grip(), { clientX: 100, clientY: 20, pointerId: 1, isPrimary: true });
     expect(panel().dataset.corner).toBe("top-start");
     expect(panel().style.translate).toBe("");
     expect(JSON.parse(storage.values.get(kokloWindowKey("awa")) ?? "")).toEqual({
-      small: true,
+      mode: "small",
       corner: { block: "top", inline: "start" },
     });
   });
@@ -127,8 +133,14 @@ describe("Koklo's small window (KO-207)", () => {
     openKoklo();
     toSmall();
     fakeRect(panel());
-    fireEvent.pointerDown(grip(), { button: 0, clientX: 800, clientY: 300, pointerId: 1 });
-    fireEvent.pointerMove(grip(), { clientX: 5000, clientY: -5000, pointerId: 1 });
+    fireEvent.pointerDown(grip(), {
+      button: 0,
+      clientX: 800,
+      clientY: 300,
+      pointerId: 1,
+      isPrimary: true,
+    });
+    fireEvent.pointerMove(grip(), { clientX: 5000, clientY: -5000, pointerId: 1, isPrimary: true });
     expect(panel().style.translate).toBe("48px -188px");
   });
 
@@ -181,8 +193,117 @@ describe("Koklo's small window (KO-207)", () => {
     openKoklo();
     toSmall();
     fakeRect(panel());
-    fireEvent.pointerDown(grip(), { button: 0, clientX: 800, clientY: 300, pointerId: 1 });
-    fireEvent.pointerUp(grip(), { clientX: 900, clientY: 20, pointerId: 1 });
+    fireEvent.pointerDown(grip(), {
+      button: 0,
+      clientX: 800,
+      clientY: 300,
+      pointerId: 1,
+      isPrimary: true,
+    });
+    fireEvent.pointerMove(grip(), { clientX: 900, clientY: 100, pointerId: 1, isPrimary: true });
+    fireEvent.pointerUp(grip(), { clientX: 900, clientY: 20, pointerId: 1, isPrimary: true });
     expect(panel().dataset.corner).toBe("top-start");
+  });
+});
+
+const down = { button: 0, clientX: 800, clientY: 300, pointerId: 1, isPrimary: true };
+const storedWindow = (storage: ReturnType<typeof memoryStorage>) =>
+  storage.values.get(kokloWindowKey("awa"));
+
+describe("Koklo's small window, review fixes (KO-209)", () => {
+  it("reads the shape KO-207 stored: a small window stays small", () => {
+    const storage = memoryStorage({
+      [kokloWindowKey("awa")]: JSON.stringify({
+        small: true,
+        corner: { block: "top", inline: "end" },
+      }),
+    });
+    renderShell(storage);
+    openKoklo();
+    expect(panel().dataset.corner).toBe("top-end");
+    expect(panel().className).toContain("is-small");
+  });
+
+  it("treats a press that barely moves as a click: nothing moves, nothing is saved", () => {
+    const storage = memoryStorage();
+    renderShell(storage);
+    openKoklo();
+    toSmall();
+    const saved = storedWindow(storage);
+    fakeRect(panel());
+    fireEvent.pointerDown(grip(), down);
+    fireEvent.pointerMove(grip(), { clientX: 802, clientY: 301, pointerId: 1, isPrimary: true });
+    expect(panel().style.translate).toBe("");
+    fireEvent.pointerUp(grip(), { clientX: 802, clientY: 301, pointerId: 1, isPrimary: true });
+    expect(storedWindow(storage)).toBe(saved);
+  });
+
+  it("neither saves nor announces a drop on the corner it already stands in", () => {
+    const storage = memoryStorage();
+    renderShell(storage);
+    openKoklo();
+    toSmall();
+    const saved = storedWindow(storage);
+    fakeRect(panel());
+    fireEvent.pointerDown(grip(), down);
+    fireEvent.pointerMove(grip(), { clientX: 780, clientY: 290, pointerId: 1, isPrimary: true });
+    expect(panel().style.translate).toBe("-20px -10px");
+    fireEvent.pointerUp(grip(), { clientX: 780, clientY: 290, pointerId: 1, isPrimary: true });
+    expect(panel().dataset.corner).toBe("bottom-end");
+    expect(panel().style.translate).toBe("");
+    expect(storedWindow(storage)).toBe(saved);
+    expect(screen.queryByText(/Koklo moved to/)).toBeNull();
+  });
+
+  it("ignores another pointer, a secondary pointer, and drops the drag when the capture is lost", () => {
+    renderShell(memoryStorage());
+    openKoklo();
+    toSmall();
+    fakeRect(panel());
+    fireEvent.pointerDown(grip(), { ...down, isPrimary: false });
+    fireEvent.pointerMove(grip(), { clientX: 300, clientY: 100, pointerId: 1, isPrimary: false });
+    expect(panel().style.translate).toBe("");
+
+    fireEvent.pointerDown(grip(), down);
+    fireEvent.pointerMove(grip(), { clientX: 300, clientY: 100, pointerId: 2, isPrimary: true });
+    expect(panel().style.translate).toBe("");
+    fireEvent.pointerMove(grip(), { clientX: 300, clientY: 100, pointerId: 1, isPrimary: true });
+    expect(panel().style.translate).not.toBe("");
+    fireEvent.pointerUp(grip(), { clientX: 10, clientY: 10, pointerId: 2, isPrimary: true });
+    expect(panel().style.translate).not.toBe("");
+    fireEvent.lostPointerCapture(grip(), { pointerId: 1 });
+    expect(panel().style.translate).toBe("");
+    expect(panel().dataset.corner).toBe("bottom-end");
+  });
+
+  it("goes to the next corner when the grip is activated, for a screen reader", () => {
+    const storage = memoryStorage();
+    renderShell(storage);
+    openKoklo();
+    toSmall();
+    const corners: (string | undefined)[] = [];
+    for (let i = 0; i < 4; i++) {
+      fireEvent.click(grip());
+      corners.push(panel().dataset.corner);
+    }
+    expect(corners).toEqual(["bottom-start", "top-start", "top-end", "bottom-end"]);
+    expect(screen.getByText("Koklo moved to the bottom right")).toBeTruthy();
+  });
+
+  it("plays its entrance once: a drop does not play it again", () => {
+    renderShell(memoryStorage());
+    openKoklo();
+    toSmall();
+    expect(panel().className).toContain("is-entering");
+    // jsdom has no CSS animation: React listens to the prefixed event name there, and to the plain one elsewhere.
+    for (const name of ["animationend", "webkitAnimationEnd"])
+      fireEvent(panel(), new Event(name, { bubbles: true }));
+    expect(panel().className).not.toContain("is-entering");
+    fakeRect(panel());
+    fireEvent.pointerDown(grip(), down);
+    fireEvent.pointerMove(grip(), { clientX: 100, clientY: 100, pointerId: 1, isPrimary: true });
+    expect(panel().style.animation).toBe("");
+    fireEvent.pointerUp(grip(), { clientX: 100, clientY: 100, pointerId: 1, isPrimary: true });
+    expect(panel().className).not.toContain("is-entering");
   });
 });

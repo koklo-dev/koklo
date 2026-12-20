@@ -894,6 +894,11 @@ button.ko-shell-crumb-badge:hover {
   --ko-shell-light: var(--ko-koklo);
 }
 
+/* The purple light is ringed while Koklo stands beside its window (FinKokloACote). */
+.ko-shell-light--koklo[aria-pressed="true"]::before {
+  box-shadow: 0 0 0 3px rgb(124 101 240 / 30%);
+}
+
 .ko-shell-window__body {
   flex: 1;
   min-block-size: 0;
@@ -991,6 +996,10 @@ button.ko-shell-crumb-badge:hover {
   background: var(--ko-raised);
   border: 1px solid var(--ko-surface-edge);
   box-shadow: var(--ko-shadow-float);
+}
+
+/* The entrance plays once, while the shell marks the panel as entering. */
+.ko-shell-panel.is-entering {
   animation: ko-shell-in var(--ko-duration-slow) var(--ko-ease) both;
 }
 
@@ -1047,7 +1056,7 @@ button.ko-shell-crumb-badge:hover {
   --ko-koklo-small-side: 48px;
   z-index: 55;
   inset: auto;
-  inline-size: min(360px, 100% - 2 * 20px);
+  inline-size: min(360px, 100% - 2 * var(--ko-koklo-small-side));
   block-size: min(460px, 100% - var(--ko-koklo-small-top) - var(--ko-koklo-small-bottom));
   min-block-size: min(240px, 100% - 2 * 20px);
   border-radius: 20px;
@@ -1108,6 +1117,7 @@ button.ko-shell-crumb-badge:hover {
 .ko-shell-panel.is-small .ko-shell-koklo__head {
   touch-action: none;
   cursor: grab;
+  user-select: none;
 }
 
 .ko-shell-koklo__body {
@@ -1890,7 +1900,7 @@ a.ko-shell-sync__label:hover {
   .ko-shell-dock__item > span:first-child,
   .ko-shell-grid__app > span:first-child,
   .ko-shell-projects__tile,
-  .ko-shell-panel,
+  .ko-shell-panel.is-entering,
   .ko-shell-banner,
   .ko-shell-hint__pill {
     animation: none;

@@ -5,7 +5,13 @@ import { forgetComponent, lazyComponent } from "../lazy-component.ts";
 import { useShellInternals } from "../shell-context.tsx";
 import { resolveRoute } from "../state/app-routes.ts";
 import type { DesktopApp } from "../state/desktop-catalog.ts";
-import type { Frame, Placement, Size } from "../state/window-state.ts";
+import {
+  BESIDE_RESERVE,
+  besideFrame,
+  type Frame,
+  type Placement,
+  type Size,
+} from "../state/window-state.ts";
 import type { AppWindowProps } from "../types.ts";
 import { ComingUp } from "./coming-up.tsx";
 import { WindowBoundary } from "./error-boundary.tsx";
@@ -22,8 +28,11 @@ export interface AppWindowFrameProps {
   onClose(): void;
   onMinimize(): void;
   onToggleFullScreen(): void;
-  /** Koklo's panel, opened beside the window by the window's fourth, purple light. */
-  kokloOpen: boolean;
+  /**
+   * Koklo's panel stands beside this window (KO-209): the window is drawn in the room that is left, and the purple
+   * light is pressed. Its own placement is not touched, so closing Koklo gives back the exact previous frame.
+   */
+  kokloBeside: boolean;
   /** Koklo's full-screen panel covers the window: it takes no focus and no click until the panel shrinks. */
   inert?: boolean;
   onKoklo(): void;
@@ -53,13 +62,16 @@ function WindowBody({
 function TrafficLights(
   props: Pick<
     AppWindowFrameProps,
-    "placement" | "onClose" | "onMinimize" | "onToggleFullScreen" | "kokloOpen" | "onKoklo"
+    "placement" | "onClose" | "onMinimize" | "onToggleFullScreen" | "kokloBeside" | "onKoklo"
   >,
 ) {
   const { m } = useShellInternals();
   const fullLabel = props.placement.fullScreen
     ? m["shell.window.exitFullScreen"]()
     : m["shell.window.enterFullScreen"]();
+  const beside = props.kokloBeside
+    ? m["shell.window.kokloBesideOff"]()
+    : m["shell.window.kokloBeside"]();
   const light = (tone: string, label: string, onClick: () => void) => (
     <button
       type="button"
@@ -77,9 +89,10 @@ function TrafficLights(
       <button
         type="button"
         className="ko-shell-light ko-shell-light--koklo"
-        aria-label={m["shell.window.kokloBeside"]()}
-        aria-pressed={props.kokloOpen}
-        title={m["shell.window.kokloBeside"]()}
+        aria-label={beside}
+        aria-pressed={props.kokloBeside}
+        aria-keyshortcuts="Meta+Alt+J Control+Alt+J"
+        title={beside}
         onClick={props.onKoklo}
       />
     </fieldset>
@@ -88,6 +101,7 @@ function TrafficLights(
 
 function WindowHeader(
   props: AppWindowFrameProps & {
+    docked: boolean;
     onPointerHandlers: ReturnType<ReturnType<typeof useFrameDrag>["handlers"]>;
   },
 ) {
@@ -105,7 +119,7 @@ function WindowHeader(
       onDoubleClick={(event) => {
         if (!(event.target as HTMLElement).closest("button")) props.onToggleFullScreen();
       }}
-      {...(placement.fullScreen ? {} : props.onPointerHandlers)}
+      {...(placement.fullScreen || props.docked ? {} : props.onPointerHandlers)}
     >
       {placement.fullScreen ? (
         <span className="ko-shell-window__app">
@@ -140,9 +154,11 @@ export function AppWindow(props: AppWindowFrameProps) {
   const { t, direction } = useShellInternals();
   const { entry, placement } = props;
   const drag = useFrameDrag(placement, props.viewport, props.onFrame);
-  const { frame } = drag;
+  // Beside Koklo the window is docked: drawn in the room left and not movable or resizable until Koklo goes.
+  const docked = props.kokloBeside && !placement.fullScreen;
+  const frame = docked ? besideFrame(props.viewport, direction) : drag.frame;
   const style: CSSProperties = placement.fullScreen
-    ? { zIndex: props.z }
+    ? { zIndex: props.z, ...(props.kokloBeside ? { insetInlineEnd: BESIDE_RESERVE } : {}) }
     : {
         transform: `translate(${frame.x}px, ${frame.y}px)`,
         inlineSize: frame.width,
@@ -160,13 +176,14 @@ export function AppWindow(props: AppWindowFrameProps) {
         "ko-shell-window",
         props.focused && "is-focused",
         placement.fullScreen && "is-full-screen",
+        props.kokloBeside && "is-beside",
         drag.dragging && "is-dragging",
       )}
       style={style}
       onPointerDownCapture={props.onFocus}
       onFocusCapture={props.onFocus}
     >
-      <WindowHeader {...props} onPointerHandlers={drag.handlers("move")} />
+      <WindowHeader {...props} docked={docked} onPointerHandlers={drag.handlers("move")} />
       <div className="ko-shell-window__body">
         {/* A screen that throws shows the error state in its window only (KO-028). */}
         <WindowBoundary
@@ -179,7 +196,7 @@ export function AppWindow(props: AppWindowFrameProps) {
           <WindowBody entry={entry} path={props.path} onNavigate={props.onNavigate} />
         </WindowBoundary>
       </div>
-      {placement.fullScreen
+      {placement.fullScreen || docked
         ? null
         : handleKinds(direction).map(([name, kind]) => (
             <span

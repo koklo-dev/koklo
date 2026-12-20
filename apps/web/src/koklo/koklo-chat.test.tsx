@@ -1,4 +1,5 @@
 import type { KokloConversation } from "@koklo/contract";
+import type { KokloPanelApi } from "@koklo/shell";
 import { FormatProvider } from "@koklo/ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -17,8 +18,13 @@ vi.mock("../lib/api.ts", () => ({
 const { KokloChat, contextOf } = await import("./koklo-chat.tsx");
 
 const PROJECT = "11111111-1111-4111-8111-111111111111";
-const panel = (expanded: boolean, page: string | null = "Pour qui") =>
+const panel = (
+  expanded: boolean,
+  page: string | null = "Pour qui",
+  mode: KokloPanelApi["mode"] = expanded ? "expanded" : "panel",
+) =>
   ({
+    mode,
     expanded,
     projectId: PROJECT,
     context: { app: "idea", appTitle: "Idée", route: "/pour-qui", page },
@@ -95,6 +101,12 @@ describe("Koklo's conversation (KO-206)", () => {
         undefined,
       ),
     ).toEqual({ app: "idea" });
+  });
+
+  it("sends the same context when Koklo stands beside the window (KO-209)", () => {
+    expect(contextOf(panel(false, "Pour qui", "beside"), "0.1.0")).toEqual(
+      contextOf(panel(false), "0.1.0"),
+    );
   });
 
   it("shows 20 of 45 conversations, then 20 more with Plus ancien, then the last 5", async () => {
