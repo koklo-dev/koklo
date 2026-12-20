@@ -36,13 +36,24 @@ it. Koklo, the agent, takes its final shape (panel, small window, full screen) a
 
 **Data**: spec element kind `idea-page` (codec: one Markdown file per page in the spec).
 
-**Built**: `modules/idea` (amber, page 1 of the project desktop, installed in the API and the worker), the sidebar with no
-icons (`SidebarItem.icon` is now optional), the empty page with its help sentence and a "Proposer avec Koklo" button that
-is only shown (KO-205 wires the proposal), `idea.get` over the new read port `ctx.spec.list(kind)`, and the `idea-page`
-codec (`ideaPageCodec` in `core/sync`, `parseIdeaPageMarkdown` in `core/spec-format`; files `idea/<id>.md`, the same
-format `emitIdeaPage` already wrote). The boards `FinIdeeBureau`, `FinIdee` and `FinIdeeSombre` are registered as pending:
-their captures are not exported yet. The window does not read `idea.get` yet: the shell gives windows no operations client
-or project; the empty page is what a new project shows, and KO-202 brings the client with the editor.
+**Built**: `modules/idea` (amber, page 1 of the project desktop, installed in the API and the worker). The sidebar has no
+icons (`SidebarItem.icon` is optional) and now has a group header (`SidebarItem.group`) and an app subtitle
+(`AppDefinition.subtitle`), as on the board. Each page keeps the board's layout when empty: narrow column, info banner,
+h1 with the "Exigée · statut" chip on the need page, help sentence, and the "Proposer avec Koklo" button, which is only
+shown (KO-205 wires the proposal). `idea.get` reads over the new port `ctx.spec.list(kind)` (limited to the kinds the
+module declares in `entities`, backed by `readEntities` in `core/sync`), and the `idea-page` codec (`ideaPageCodec` in
+`core/sync`, `parseIdeaPageMarkdown` in `core/spec-format`; files `idea/<id>.md`) normalises `updatedAt` to a date and a
+whitespace-only text to empty, so a stored page reads back unchanged. Project creation now writes `idea/besoin.md` and an
+index of the five template pages. The boards `FinIdeeBureau`, `FinIdee` and `FinIdeeSombre` are registered as pending:
+compared from the mockup source, no capture yet. The window does not read `idea.get` yet: the shell gives windows no
+operations client or project; every page shows as empty, which is what a new project has, and KO-202 brings the client
+with the editor.
+
+**Label decision** (reversible): the sidebar labels, group header ("L'idée") and subtitle follow Jo's board (Le besoin /
+Pour qui / Ce qui doit changer / Ce qui attendra / Concurrence), not the ticket's shorthand; the keys stay `besoin`,
+`pour-qui`, `objectifs`, `perimetre`, `concurrence`. The board's banner says Koklo "a proposé 4 pages", which is false
+for an empty project, so the banner keeps only "Seul le besoin est exigé" and the advice to keep or set aside pages.
+"Ajouter une page" and the per-item status in the sidebar are left to later tickets.
 
 ---
 

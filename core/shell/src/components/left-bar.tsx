@@ -46,14 +46,19 @@ export function LeftBar({ shown, handlers, entry, path, info, onNavigate }: Left
         <span className="ko-shell-left-bar__name">
           <span className="ko-shell-left-bar__title">{title}</span>
           {step ? <span className="ko-shell-left-bar__stage">{t(step.stage)}</span> : null}
-          {!step && info?.subtitle ? (
-            <span className="ko-shell-left-bar__stage">{info.subtitle}</span>
+          {!step && (info?.subtitle ?? entry.app.subtitle) ? (
+            <span className="ko-shell-left-bar__stage">
+              {info?.subtitle ?? t(entry.app.subtitle ?? "")}
+            </span>
           ) : null}
         </span>
       </div>
       <ul className="ko-shell-left-bar__items">
-        {items.map((item) => (
+        {items.map((item, index) => (
           <li key={item.id}>
+            {!step && item.group && item.group !== items[index - 1]?.group ? (
+              <span className="ko-shell-left-bar__group">{t(item.group)}</span>
+            ) : null}
             <button
               type="button"
               className="ko-shell-left-bar__item"

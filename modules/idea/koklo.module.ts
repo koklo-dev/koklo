@@ -27,6 +27,7 @@ export const idea = defineModule({
       id: "idea",
       title: "idea.app.title",
       icon: "lightbulb",
+      subtitle: "idea.app.subtitle",
       permission: "idea.read",
       // One route per page; the screen picks the page from the path. The sidebar has no icons: these are pages.
       routes: [
@@ -37,11 +38,31 @@ export const idea = defineModule({
         { path: "/concurrence", load: () => import("./src/ui/app/idea-screen.tsx") },
       ],
       sidebar: [
-        { id: "besoin", label: "idea.sidebar.besoin", route: "/" },
-        { id: "pour-qui", label: "idea.sidebar.pourQui", route: "/pour-qui" },
-        { id: "objectifs", label: "idea.sidebar.objectifs", route: "/objectifs" },
-        { id: "perimetre", label: "idea.sidebar.perimetre", route: "/perimetre" },
-        { id: "concurrence", label: "idea.sidebar.concurrence", route: "/concurrence" },
+        { id: "besoin", label: "idea.sidebar.besoin", route: "/", group: "idea.sidebar.group" },
+        {
+          id: "pour-qui",
+          label: "idea.sidebar.pourQui",
+          route: "/pour-qui",
+          group: "idea.sidebar.group",
+        },
+        {
+          id: "objectifs",
+          label: "idea.sidebar.objectifs",
+          route: "/objectifs",
+          group: "idea.sidebar.group",
+        },
+        {
+          id: "perimetre",
+          label: "idea.sidebar.perimetre",
+          route: "/perimetre",
+          group: "idea.sidebar.group",
+        },
+        {
+          id: "concurrence",
+          label: "idea.sidebar.concurrence",
+          route: "/concurrence",
+          group: "idea.sidebar.group",
+        },
       ],
       // Page 1 of the project desktop, first of the journey.
       desktop: { page: "journey", order: 1 },

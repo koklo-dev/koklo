@@ -1,9 +1,9 @@
 {
   "idea.app.title": "Idea",
-  "idea.sidebar.besoin": "Need",
+  "idea.sidebar.besoin": "The need",
   "idea.sidebar.pourQui": "Who for",
-  "idea.sidebar.objectifs": "Goals",
-  "idea.sidebar.perimetre": "Scope",
+  "idea.sidebar.objectifs": "What must change",
+  "idea.sidebar.perimetre": "What will wait",
   "idea.sidebar.concurrence": "Competition",
   "idea.page.besoinTitle": "The need",
   "idea.page.pourQuiTitle": "Who it is for",
@@ -15,5 +15,13 @@
   "idea.help.objectifs": "What must change, in a few lines you can check later.",
   "idea.help.perimetre": "What you leave out on purpose, for later.",
   "idea.help.concurrence": "What already exists and what sets you apart.",
-  "idea.page.proposeWithKoklo": "Propose with Koklo"
+  "idea.page.proposeWithKoklo": "Propose with Koklo",
+  "idea.app.subtitle": "One sentence is enough, Koklo proposes",
+  "idea.sidebar.group": "The idea",
+  "idea.page.requiredChip": "Required · {status}",
+  "idea.status.empty": "Empty",
+  "idea.status.draft": "Draft",
+  "idea.status.review": "To review",
+  "idea.status.stable": "Stable",
+  "idea.page.banner": "Only the need is required. Keep the pages that help, set aside the rest."
 }
