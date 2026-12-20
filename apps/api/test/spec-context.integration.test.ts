@@ -1,5 +1,6 @@
 import { type Database, projects, specEntities } from "@koklo/db";
 import { createTranslator, kitMessages, productSpace } from "@koklo/kit";
+import { defaultCodecs } from "@koklo/sync";
 import { eq } from "drizzle-orm";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -56,7 +57,11 @@ afterAll(async () => {
   await pool?.end();
 });
 
-function contextOf(projectId: string | null, entityKinds?: ReadonlySet<string>) {
+function contextOf(
+  projectId: string | null,
+  entityKinds?: ReadonlySet<string>,
+  writes: { inWriteTransaction?: boolean } = {},
+) {
   return operationContext(
     "idea.get",
     {
@@ -69,9 +74,12 @@ function contextOf(projectId: string | null, entityKinds?: ReadonlySet<string>) 
     },
     {
       translator: createTranslator([kitMessages]),
+      can: async () => true,
       call: () => Promise.reject(new Error("unused")),
       spaces: async () => new Set(),
       ...(entityKinds ? { entityKinds } : {}),
+      specWrites: { codecs: defaultCodecs(), requestSync: async () => undefined },
+      ...writes,
     },
     db,
   );
@@ -105,5 +113,34 @@ describe("ctx.spec.list", () => {
     await expect(contextOf(first, new Set()).spec.list("idea-page")).rejects.toThrow(
       /not declared/,
     );
+  });
+});
+
+describe("ctx.spec.write", () => {
+  const change = {
+    op: "create",
+    kind: "idea-page",
+    data: {
+      id: "concurrence",
+      title: "Concurrence",
+      status: "empty",
+      required: false,
+      origin: "user",
+      updatedAt: "2026-01-01",
+      contributors: [],
+      contentMd: "",
+    },
+  } as const;
+
+  it("is refused unless the call is a write operation, inside its transaction", async () => {
+    // A read, or the work done before the transaction opens, gets a context without that right.
+    await expect(contextOf(first).spec.write(change)).rejects.toThrow(
+      /only runs in a write operation/,
+    );
+    expect(await db.select().from(specEntities).where(eq(specEntities.key, "concurrence"))).toEqual(
+      [],
+    );
+    const ctx = contextOf(first, undefined, { inWriteTransaction: true });
+    await expect(ctx.spec.write(change)).resolves.toMatchObject({ key: "concurrence", version: 1 });
   });
 });

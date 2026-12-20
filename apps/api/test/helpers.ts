@@ -175,6 +175,8 @@ export function harness(
     aiKeyCheck?: ApiDeps["aiKeyCheck"];
     /** The simulated AI of `KOKLO_LLM=fake` (KO-016), as the development stack gives it. */
     llm?: ApiDeps["llm"];
+    /** Runs when the API asks for a git sync, after the entry is pushed to `synced`; may reject (queue down). */
+    onSync?: (projectId: string) => Promise<void>;
     /** Adapters in place of the SDK's, to drive the real router without a network (KO-208). */
     providerFor?: ApiDeps["providerFor"];
   } = {},
@@ -222,6 +224,7 @@ export function harness(
     webhookSecret: undefined,
     requestSync: async (projectId) => {
       synced.push(projectId);
+      await options.onSync?.(projectId);
       return true;
     },
     actorOf: async (request) => (options.as ? options.as(request) : fromSession(request)),

@@ -18,6 +18,7 @@ export function context(locale: string): OperationContext {
   };
   return {
     actor: { kind: "person", userId: "lea" },
+    can: () => Promise.resolve(true),
     organizationId: "lune",
     spaceId: null,
     projectId: PROJECT,
@@ -31,7 +32,7 @@ export function context(locale: string): OperationContext {
     jobs: { enqueue: () => Promise.resolve(null) },
     storage: { put: notWired, get: notWired, delete: notWired, signedUrl: notWired },
     vault: { read: notWired, write: notWired, delete: notWired },
-    spec: { list: () => Promise.resolve([]) },
+    spec: { list: () => Promise.resolve([]), write: notWired },
     mail: { send: notWired },
     log: { debug: noop, info: noop, warn: noop, error: noop },
   };

@@ -1,0 +1,408 @@
+import { type AddressInfo, createServer } from "node:net";
+import { serve } from "@hono/node-server";
+import {
+  coreActivity,
+  coreRoleGrants,
+  coreShares,
+  type Database,
+  projects,
+  specChanges,
+  specEntities,
+} from "@koklo/db";
+import { idea, ideaMessages } from "@koklo/idea";
+import { clientSpace, productSpace } from "@koklo/kit";
+import { defaultCodecs } from "@koklo/sync";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { and, eq } from "drizzle-orm";
+import type pg from "pg";
+import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
+import { operationDoorsOf } from "../src/app.ts";
+import type { Actor, ApiDeps } from "../src/deps.ts";
+import { loadModules } from "../src/modules.ts";
+import { createSpace, defaultSpaceOf, grantLegacyRole } from "../src/spaces.ts";
+import { freshDatabase, harness, PUBLIC_URL, seedMember } from "./helpers.ts";
+
+/**
+ * The idea's write operations (KO-202) on the app's real wiring over Postgres: the three doors (screen, MCP, Koklo agent)
+ * give the same answers, a write goes through `writeEntity` (database, change log, git sync requested), and two people
+ * saving one page never overwrite each other.
+ */
+
+let db: Database;
+let pool: pg.Pool;
+let base: string;
+let stop: () => Promise<void>;
+let synced: string[];
+let doors: ReturnType<typeof operationDoorsOf>;
+const clients: Client[] = [];
+const people: Record<string, Actor> = {};
+const byHeader = (request: Request) => people[request.headers.get("x-test-user") ?? ""];
+
+async function freePort(): Promise<number> {
+  const probe = createServer();
+  await new Promise<void>((resolve) => probe.listen(0, resolve));
+  const { port } = probe.address() as AddressInfo;
+  await new Promise((resolve) => probe.close(resolve));
+  return port;
+}
+
+const options = {
+  authHandler: async () => new Response(null, { status: 204 }),
+  authSecret: "unused",
+  publicUrl: PUBLIC_URL,
+  loginMethods: { github: false, magicLink: false },
+};
+
+beforeEach(async () => {
+  await pool?.end();
+  ({ db, pool } = await freshDatabase());
+  const modules = loadModules([idea]);
+  const built = harness(db, { as: byHeader, modules, messages: [ideaMessages] });
+  synced = built.synced;
+  const port = await freePort();
+  const server = serve({ fetch: built.app.fetch, port });
+  base = `http://127.0.0.1:${port}`;
+  stop = () => new Promise((resolve) => server.close(() => resolve()));
+  doors = operationDoorsOf(
+    { db, codecs: defaultCodecs(), requestSync: async () => true } as unknown as ApiDeps,
+    { ...options, modules, messages: [ideaMessages] },
+  );
+});
+
+afterEach(async () => {
+  for (const client of clients.splice(0)) await client.close().catch(() => undefined);
+  await stop();
+});
+
+afterAll(async () => {
+  await pool?.end();
+});
+
+/** Agence Lune: Awa and Léa write the idea, Marie (Client of Salon Lumière's space) reads it. */
+async function world() {
+  await seedMember(db, { id: "awa", name: "Awa" }, { id: "lune", role: "owner" });
+  await seedMember(db, { id: "lea", name: "Léa" }, { id: "lune", role: "designer" });
+  await seedMember(db, { id: "marie", name: "Marie" }, { id: "lune", role: "client" });
+  const product = await defaultSpaceOf(db, "lune", productSpace, "awa");
+  const salon = await createSpace(db, { organizationId: "lune", template: clientSpace });
+  await grantLegacyRole(db, { organizationId: "lune", userId: "awa", role: "owner" });
+  await grantLegacyRole(db, { organizationId: "lune", userId: "lea", role: "designer" });
+  await db.insert(coreRoleGrants).values({
+    organizationId: "lune",
+    userId: "marie",
+    scope: "space",
+    scopeId: salon.id,
+    role: "client",
+  });
+  const [site] = await db
+    .insert(projects)
+    .values({
+      organizationId: "lune",
+      spaceId: product.id,
+      name: "site-salon",
+      repoOwner: "lune",
+      repoName: "site-salon",
+    })
+    .returning();
+  if (!site) throw new Error("project");
+  await db.insert(coreShares).values({
+    organizationId: "lune",
+    resourceKind: "project",
+    resourceId: site.id,
+    fromSpaceId: product.id,
+    toSpaceId: salon.id,
+  });
+  for (const id of ["awa", "lea", "marie"]) {
+    people[id] = {
+      id,
+      name: id,
+      email: `${id}@example.com`,
+      image: null,
+      organizationId: "lune",
+      role: null,
+    };
+  }
+  return site.id;
+}
+
+interface Page {
+  id: string;
+  status: string;
+  contentMd: string;
+  dismissed: boolean;
+  version: number | null;
+}
+type Answer = { page: Page; changed?: boolean } | { pages: Page[] };
+type Failure = { code: string | undefined; key: string | undefined };
+
+/** A call as each door makes it, resolved to the operation's output or the failure's code and message key. */
+type Door = (
+  user: string,
+  operation: string,
+  input: Record<string, unknown>,
+) => Promise<Answer | Failure>;
+
+const screen: Door = async (user, operation, input) => {
+  const response = await fetch(`${base}/rpc/${operation.replace(".", "/")}`, {
+    method: "POST",
+    headers: { "x-test-user": user, "content-type": "application/json" },
+    body: JSON.stringify({ json: input }),
+  });
+  const body = (await response.json()) as {
+    json: Answer & { code?: string; data?: { key?: string } };
+  };
+  if (response.ok) return body.json;
+  return { code: body.json.code, key: body.json.data?.key };
+};
+
+async function tokenOf(user: string): Promise<string> {
+  const response = await fetch(`${base}/rpc/agents/createToken`, {
+    method: "POST",
+    headers: { "x-test-user": user, "content-type": "application/json" },
+    body: JSON.stringify({ json: { name: `${user}'s agent` } }),
+  });
+  return ((await response.json()) as { json: { token: string } }).json.token;
+}
+
+const mcp: Door = async (user, operation, input) => {
+  const client = new Client({ name: "test-agent", version: "1.0.0" });
+  await client.connect(
+    new StreamableHTTPClientTransport(new URL(`${base}/mcp`), {
+      requestInit: { headers: { authorization: `Bearer ${await tokenOf(user)}` } },
+    }),
+  );
+  clients.push(client);
+  const result = (await client.callTool({
+    name: operation.replace(".", "_"),
+    arguments: input,
+  })) as CallToolResult;
+  const text = result.content.map((part) => (part.type === "text" ? part.text : "")).join("\n");
+  if (result.isError) return { code: undefined, key: text };
+  return JSON.parse(text) as Answer;
+};
+
+const agent: Door = async (user, operation, input) => {
+  const tools = doors.agentTools({ userId: user, organizationId: "lune", request: null });
+  const out = await tools[operation.replace(".", "_")]?.execute?.(input, {
+    toolCallId: "call",
+    messages: [],
+    context: {},
+  });
+  const result = out as {
+    status: string;
+    output?: Answer;
+    error?: { code?: string; key?: string };
+  };
+  if (result.status === "done" && result.output) return result.output;
+  return { code: result.error?.code, key: result.error?.key };
+};
+
+const rowOf = async (projectId: string, key: string) =>
+  (
+    await db
+      .select()
+      .from(specEntities)
+      .where(and(eq(specEntities.projectId, projectId), eq(specEntities.key, key)))
+  )[0];
+
+describe("idea.updatePage, idea.dismissPage and idea.restorePage (KO-202)", () => {
+  it("writes a page through writeEntity: database row, change log, git sync asked, activity entry", async () => {
+    const projectId = await world();
+    const saved = await screen("awa", "idea.updatePage", {
+      projectId,
+      page: "pour-qui",
+      contentMd: "Les clientes du salon.",
+      baseVersion: null,
+    });
+    expect(saved).toMatchObject({
+      page: { id: "pour-qui", status: "draft", contentMd: "Les clientes du salon.", version: 1 },
+    });
+    const row = await rowOf(projectId, "pour-qui");
+    expect(row).toMatchObject({ kind: "idea-page", version: 1, path: "idea/pour-qui.md" });
+    expect(row?.data).toMatchObject({ origin: "user", status: "draft", required: false });
+    expect(await db.select().from(specChanges)).toHaveLength(1);
+    expect(synced).toContain(projectId);
+    expect((await db.select().from(coreActivity)).map((entry) => entry.messageKey)).toEqual([
+      "idea.log.pageSaved",
+    ]);
+
+    const next = await screen("lea", "idea.updatePage", {
+      projectId,
+      page: "pour-qui",
+      contentMd: "",
+      baseVersion: 1,
+    });
+    expect(next).toMatchObject({ page: { status: "empty", contentMd: "", version: 2 } });
+    const read = (await screen("awa", "idea.get", { projectId })) as { pages: Page[] };
+    expect(read.pages[1]).toMatchObject({ id: "pour-qui", version: 2, dismissed: false });
+  });
+
+  it("serves the same answers on the screen, over MCP and to the Koklo agent", async () => {
+    const projectId = await world();
+    const doorsInOrder: [string, Door][] = [
+      ["besoin", screen],
+      ["pour-qui", mcp],
+      ["objectifs", agent],
+    ];
+    for (const [page, door] of doorsInOrder) {
+      const saved = await door("awa", "idea.updatePage", {
+        projectId,
+        page,
+        contentMd: `Texte ${page}`,
+        baseVersion: null,
+      });
+      expect(saved).toEqual({
+        page: {
+          id: page,
+          required: page === "besoin",
+          status: "draft",
+          contentMd: `Texte ${page}`,
+          dismissed: false,
+          version: 1,
+        },
+      });
+    }
+    const dismissed = await Promise.all(
+      doorsInOrder
+        .slice(1)
+        .map(([page, door]) => door("awa", "idea.dismissPage", { projectId, page })),
+    );
+    expect(dismissed.map((answer) => (answer as { changed: boolean }).changed)).toEqual([
+      true,
+      true,
+    ]);
+    for (const [, door] of doorsInOrder) {
+      const read = (await door("marie", "idea.get", { projectId })) as { pages: Page[] };
+      expect(read.pages.map((page) => [page.id, page.dismissed, page.version])).toEqual([
+        ["besoin", false, 1],
+        ["pour-qui", true, 2],
+        ["objectifs", true, 2],
+        ["perimetre", false, null],
+        ["concurrence", false, null],
+      ]);
+    }
+    const restored = await Promise.all(
+      doorsInOrder
+        .slice(1)
+        .map(([page, door]) => door("awa", "idea.restorePage", { projectId, page })),
+    );
+    expect(restored.map((answer) => (answer as { page: Page }).page.contentMd)).toEqual([
+      "Texte pour-qui",
+      "Texte objectifs",
+    ]);
+  });
+
+  it("refuses the second of two writers who saw the same version, and keeps the first one's text", async () => {
+    const projectId = await world();
+    await screen("awa", "idea.updatePage", {
+      projectId,
+      page: "besoin",
+      contentMd: "Version de départ",
+      baseVersion: null,
+    });
+    const first = await screen("awa", "idea.updatePage", {
+      projectId,
+      page: "besoin",
+      contentMd: "Le texte d'Awa",
+      baseVersion: 1,
+    });
+    const second = await screen("lea", "idea.updatePage", {
+      projectId,
+      page: "besoin",
+      contentMd: "Le texte de Léa",
+      baseVersion: 1,
+    });
+    expect(first).toMatchObject({ page: { version: 2 } });
+    expect(second).toEqual({ code: "CONFLICT", key: "kit.error.editedMeanwhile" });
+    expect((await rowOf(projectId, "besoin"))?.data).toMatchObject({ contentMd: "Le texte d'Awa" });
+    // Léa reads the page again and chooses: her text over Awa's, on top of version 2.
+    const kept = await screen("lea", "idea.updatePage", {
+      projectId,
+      page: "besoin",
+      contentMd: "Le texte de Léa",
+      baseVersion: 2,
+    });
+    expect(kept).toMatchObject({ page: { version: 3, contentMd: "Le texte de Léa" } });
+    expect(await db.select().from(specChanges)).toHaveLength(3);
+  });
+
+  it("treats a first save over a page someone wrote meanwhile as a conflict too", async () => {
+    const projectId = await world();
+    const input = { projectId, page: "perimetre", contentMd: "Plus tard", baseVersion: null };
+    expect(await screen("awa", "idea.updatePage", input)).toMatchObject({ page: { version: 1 } });
+    expect(await screen("lea", "idea.updatePage", input)).toEqual({
+      code: "CONFLICT",
+      key: "kit.error.editedMeanwhile",
+    });
+  });
+
+  it("sets an optional page aside and brings it back with its text; the need cannot be dismissed", async () => {
+    const projectId = await world();
+    await screen("awa", "idea.updatePage", {
+      projectId,
+      page: "concurrence",
+      contentMd: "Deux salons voisins.",
+      baseVersion: null,
+    });
+    expect(await screen("awa", "idea.dismissPage", { projectId, page: "besoin" })).toEqual({
+      code: "BAD_REQUEST",
+      key: "idea.error.requiredPage",
+    });
+
+    const dismissed = await screen("awa", "idea.dismissPage", { projectId, page: "concurrence" });
+    expect(dismissed).toMatchObject({
+      changed: true,
+      page: { dismissed: true, contentMd: "Deux salons voisins.", version: 2 },
+    });
+    // The file says so, and reads back as dismissed.
+    const stored = (await rowOf(projectId, "concurrence"))?.data as Record<string, unknown>;
+    expect(stored.dismissed).toBe(true);
+    const codec = defaultCodecs().get("idea-page");
+    const file = codec.emit(stored);
+    expect(file).toContain("ecartee: true");
+    expect(codec.parse("idea/concurrence.md", file)).toMatchObject({
+      ok: true,
+      data: { dismissed: true },
+    });
+
+    // Setting aside twice writes nothing more and has no line in the log.
+    const again = await screen("awa", "idea.dismissPage", { projectId, page: "concurrence" });
+    expect(again).toMatchObject({ changed: false, page: { version: 2 } });
+    const restored = await screen("awa", "idea.restorePage", { projectId, page: "concurrence" });
+    expect(restored).toMatchObject({
+      changed: true,
+      page: { dismissed: false, contentMd: "Deux salons voisins.", version: 3 },
+    });
+    expect((await rowOf(projectId, "concurrence"))?.data).not.toHaveProperty("dismissed");
+    expect(
+      await screen("awa", "idea.restorePage", { projectId, page: "concurrence" }),
+    ).toMatchObject({ changed: false });
+    expect((await db.select().from(coreActivity)).map((entry) => entry.messageKey)).toEqual([
+      "idea.log.pageSaved",
+      "idea.log.pageDismissed",
+      "idea.log.pageRestored",
+    ]);
+
+    // A page nobody wrote can be set aside as it is.
+    const blank = await screen("awa", "idea.dismissPage", { projectId, page: "perimetre" });
+    expect(blank).toMatchObject({
+      changed: true,
+      page: { id: "perimetre", dismissed: true, status: "empty", version: 1 },
+    });
+  });
+
+  it("lets the client side read the idea and refuses its writes", async () => {
+    const projectId = await world();
+    expect(await screen("marie", "idea.get", { projectId })).toMatchObject({
+      pages: expect.any(Array),
+    });
+    const write = { projectId, page: "besoin", contentMd: "Non", baseVersion: null };
+    expect(await screen("marie", "idea.updatePage", write)).toMatchObject({ code: "FORBIDDEN" });
+    expect(
+      await screen("marie", "idea.dismissPage", { projectId, page: "objectifs" }),
+    ).toMatchObject({ code: "FORBIDDEN" });
+    expect(await db.select().from(specEntities)).toEqual([]);
+  });
+});

@@ -95,6 +95,7 @@ export function contextFor(at: Seed, overrides: Partial<OperationContext> = {}) 
     const noop = () => undefined;
     return {
       actor: { kind: "agent", userId: at.userId, agentId: "claude-code" },
+      can: () => Promise.resolve(true),
       organizationId: at.organizationId,
       spaceId: at.spaceId,
       projectId: at.projectId,
@@ -108,7 +109,7 @@ export function contextFor(at: Seed, overrides: Partial<OperationContext> = {}) 
       jobs: { enqueue: () => Promise.resolve(null) },
       storage: { put: notWired, get: notWired, delete: notWired, signedUrl: notWired },
       vault: { read: notWired, write: notWired, delete: notWired },
-      spec: { list: () => Promise.resolve([]) },
+      spec: { list: () => Promise.resolve([]), write: notWired },
       mail: { send: notWired },
       log: { debug: noop, info: noop, warn: noop, error: noop },
       ...overrides,

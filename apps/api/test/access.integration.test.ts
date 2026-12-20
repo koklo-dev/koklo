@@ -146,6 +146,7 @@ function context(actor: KitActor, projectId: string): OperationContext {
   };
   return {
     actor,
+    can: () => Promise.resolve(true),
     organizationId: "lune",
     spaceId: null,
     projectId,
@@ -159,7 +160,7 @@ function context(actor: KitActor, projectId: string): OperationContext {
     jobs: { enqueue: () => Promise.resolve(null) },
     storage: { put: fail, get: fail, delete: fail, signedUrl: fail },
     vault: { read: fail, write: fail, delete: fail },
-    spec: { list: fail },
+    spec: { list: fail, write: fail },
     mail: { send: fail },
     log: { debug: noop, info: noop, warn: noop, error: noop },
   };

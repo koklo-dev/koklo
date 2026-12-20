@@ -119,6 +119,10 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
       ...(options.middlewares ?? []),
     ],
     confirmations: createConfirmationGate(deps.db),
+    specWrites: {
+      codecs: deps.codecs,
+      requestSync: (projectId) => deps.requestSync(projectId),
+    },
     ...(deps.mailQueue ? { mail: deps.mailQueue } : {}),
     // `<module>.propose` (KO-208): the organization's key and provider, within its monthly AI budget.
     agent: (scope) =>

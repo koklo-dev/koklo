@@ -14,6 +14,7 @@ import {
 import { kitMailOf, type MailQueue } from "@koklo/mail";
 import { and, eq } from "drizzle-orm";
 import type { Access, AccessResource, ResourceLocation } from "../access.ts";
+import { logger } from "../logger.ts";
 import { isRole } from "../roles.ts";
 import { type CallScope, operationContext } from "./context.ts";
 import {
@@ -25,6 +26,7 @@ import {
   OWN_PERMISSION,
   type RegisteredOperation,
 } from "./registry.ts";
+import type { SpecWrites } from "./spec-write.ts";
 
 /** Who calls, as each door establishes it: the screen from the session cookie, MCP from a personal token (KO-004). */
 export interface OperationSession {
@@ -144,6 +146,8 @@ export interface OperationInvokerOptions {
    * with `kit.error.agentUnavailable`.
    */
   readonly agent?: (scope: CallScope) => KitAgent;
+  /** What `ctx.spec.write` goes through: the spec codecs and the git sync request (ADR 0001). */
+  readonly specWrites?: SpecWrites;
 }
 
 /** What the call is about: the input's `projectId`, else its `spaceId`, else the active organization. */
@@ -447,8 +451,14 @@ export function createOperationInvoker(options: OperationInvokerOptions): Operat
         const { scope } = checked;
         const claim = await confirmationOf(confirmations, invocation, checked);
         let spaces: Promise<ReadonlySet<string>> | undefined;
+        // The git sync is asked once the operation has committed, never inside its transaction.
+        const syncs = new Set<string>();
+        const resource: AccessResource = scope.projectId
+          ? { type: "project", id: scope.projectId }
+          : { type: "organization", id: scope.organizationId };
         const ports = {
           translator,
+          can: (permission: string) => access.can(scope.actor, permission, resource),
           spaces: () => {
             spaces ??= access
               .accessibleSpaceIds(scope.actor, scope.organizationId)
@@ -467,6 +477,16 @@ export function createOperationInvoker(options: OperationInvokerOptions): Operat
                     ?.entities?.map((entity) => entity.kind),
                 ),
               }),
+          ...(options.specWrites
+            ? {
+                specWrites: {
+                  codecs: options.specWrites.codecs,
+                  requestSync: async (projectId: string) => {
+                    syncs.add(projectId);
+                  },
+                },
+              }
+            : {}),
           ...(options.agent && isProposalOperation(entry.operation)
             ? { agent: options.agent(scope) }
             : {}),
@@ -485,7 +505,30 @@ export function createOperationInvoker(options: OperationInvokerOptions): Operat
           input,
           door,
           contextFor: (executor) =>
-            operationContext(operationId, scope, ports, executor, entry.platform),
+            operationContext(
+              operationId,
+              scope,
+              {
+                ...ports,
+                inWriteTransaction: entry.operation.effect !== "read" && executor !== options.db,
+              },
+              executor,
+              entry.platform,
+            ),
+        }).then(async (output) => {
+          // Committed: now ask for the sync. The save is done, so a queue that is down must not undo or fail it; the
+          // project stays marked pending in the database and the next sync picks it up.
+          for (const projectId of syncs) {
+            await Promise.resolve(options.specWrites?.requestSync(projectId)).catch(
+              (error: unknown) => {
+                logger.warn(
+                  { projectId, error: error instanceof Error ? error.message : String(error) },
+                  "The git sync could not be requested after a save",
+                );
+              },
+            );
+          }
+          return output;
         });
         if (!claim) return run;
         return run.then(

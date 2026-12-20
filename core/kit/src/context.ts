@@ -111,13 +111,36 @@ export interface KitSpecItem {
   readonly data: Readonly<Record<string, unknown>>;
 }
 
+/** A change to one spec element, as a module asks for it (CONTRIBUTING rule 1: it always goes through `writeEntity`). */
+export type KitSpecChange =
+  | {
+      readonly op: "create";
+      readonly kind: string;
+      readonly data: Readonly<Record<string, unknown>>;
+    }
+  | {
+      readonly op: "update";
+      readonly kind: string;
+      readonly key: string;
+      /** The version the person saw: a different current version is a conflict, nothing is written. */
+      readonly baseVersion: number;
+      readonly data: Readonly<Record<string, unknown>>;
+    };
+
 /**
- * Read access to the spec of the project the call is about (`ctx.projectId`). Writes are not here: a spec change goes
- * through `writeEntity` (CONTRIBUTING, rule 1), which the platform's operations call.
+ * Access to the spec of the project the call is about (`ctx.projectId`). A write is `writeEntity`'s (database, log,
+ * real time; the worker then syncs git, ADR 0001), in the operation's own transaction: it commits or rolls back with the
+ * operation's log entry. Only the kinds the module declares in `entities` can be read or written.
  */
 export interface KitSpec {
   /** The elements of one kind, in key order, without the deleted ones. */
   list(kind: string): Promise<readonly KitSpecItem[]>;
+  /**
+   * Creates or updates an element. Throws `Conflict` (`kit.error.editedMeanwhile`) when the element changed since
+   * `baseVersion`, `Conflict` (`kit.error.alreadyExists`) when a created one exists, `NotFound` for an update of a
+   * missing one, and `Invalid` (`kit.error.invalidEntity`) when its codec refuses the data.
+   */
+  write(change: KitSpecChange): Promise<{ readonly key: string; readonly version: number }>;
 }
 
 /**
@@ -256,6 +279,12 @@ export interface KitAgent {
 
 export interface OperationContext {
   readonly actor: Actor;
+  /**
+   * Whether the actor holds a permission (`idea.write`) on what the call is about (its project, else its organization):
+   * the same answer the three doors use before running an operation. A read that shows less to someone without a
+   * permission asks it here, so the screen, MCP and the agent all see the same thing.
+   */
+  can(permission: string): Promise<boolean>;
   readonly organizationId: string;
   /** The space the call happens in; null for organization-wide operations. */
   readonly spaceId: string | null;
