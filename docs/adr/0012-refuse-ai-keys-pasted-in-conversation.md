@@ -31,7 +31,7 @@ When a key is found **in a source or an "already proposed" text** (content the p
 The guard only reports which provider the key looks like, never any part of the key.
 
 ## Where the guard runs
-In `runProposal`, so in every proposal run (`runKokloTurn`). The agent loop (`createKokloAgent`, `ToolLoopAgent`) does **not** call it: it only builds the agent. KO-206, which owns the entry of a conversation turn, must call `guardAgainstPastedKey` on each message before `generate`/`stream` and store a refused one redacted. Until KO-206 is done, the conversation loop is not wired to the guard.
+In `runProposal`, so in every proposal run (`runKokloTurn`). The agent loop (`createKokloAgent`, `ToolLoopAgent`) does **not** call it: it only builds the agent. The conversation turn (KO-206) calls it too: `koklo.openTurn` runs `guardAgainstPastedKey` on each message before the model is built, stores a refused one redacted, and answers in the person's language without any model run. `koklo.ask` (MCP) goes through the same turn. The streaming route (`POST /api/koklo/chat`) opens the turn through `koklo.openTurn`, so it cannot skip the guard.
 
 ## Consequences
 - A pasted key is refused even when the person's intent is good.

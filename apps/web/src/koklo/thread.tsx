@@ -1,0 +1,387 @@
+import type { KokloContext } from "@koklo/contract";
+import { Button, Icon, ProposalCard, useAnnounce } from "@koklo/ui";
+import { useEffect, useRef, useState } from "react";
+import { callOperation } from "../lib/api.ts";
+import { useMessages, useTranslate } from "../lib/i18n.tsx";
+import { useProposalLabels } from "../lib/proposal-labels.ts";
+import { keysOf } from "./groups.ts";
+import { KokloMarkdown } from "./markdown.tsx";
+import { type ChatMessage, useKokloChat } from "./use-koklo-chat.ts";
+import "./koklo.css";
+
+/** What a tool part of a message holds, as Koklo's tools answer (`AgentToolResult` of `@koklo/contract/agent`). */
+interface ToolPart {
+  readonly type: string;
+  readonly state?: string;
+  readonly output?: {
+    readonly status?: string;
+    readonly card?: {
+      readonly confirmationId: string;
+      readonly operationId: string;
+      readonly input?: unknown;
+    };
+  };
+}
+
+/** `tool-idea_updatePage` → `idea.updatePage`. */
+const operationOf = (part: ToolPart): string => part.type.slice("tool-".length).replace("_", ".");
+
+function inputRows(input: unknown): { key: string; value: string }[] {
+  if (input === null || typeof input !== "object") return [];
+  return Object.entries(input as Record<string, unknown>)
+    .filter(([key]) => key !== "projectId")
+    .map(([key, value]) => ({
+      key,
+      value: typeof value === "string" ? value : JSON.stringify(value),
+    }));
+}
+
+/**
+ * An irreversible operation Koklo asked for (FinKokloPleinEcran's card): nothing has gone yet. The buttons are the
+ * person's own call (`agents.approveConfirmation` or `agents.denyConfirmation`, on the screen door); the decision is then
+ * told to Koklo in the thread, whose next identical call runs the operation once.
+ */
+function ConfirmationCard({
+  card,
+  onDecided,
+}: {
+  card: NonNullable<NonNullable<ToolPart["output"]>["card"]>;
+  onDecided(approved: boolean): void;
+}) {
+  const m = useMessages();
+  const [decision, setDecision] = useState<"approved" | "denied" | "failed" | null>(null);
+  const [busy, setBusy] = useState(false);
+  const decide = async (approved: boolean) => {
+    setBusy(true);
+    try {
+      await callOperation(approved ? "agents.approveConfirmation" : "agents.denyConfirmation", {
+        confirmationId: card.confirmationId,
+      });
+      setDecision(approved ? "approved" : "denied");
+      onDecided(approved);
+    } catch {
+      // The card keeps its buttons: the person can decide again.
+      setDecision("failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <article className="ko-chat-card" aria-label={card.operationId}>
+      <header className="ko-chat-card__head">
+        <Icon name="auto_awesome" size={16} />
+        <span>{m["web.koklo.confirmTitle"]()}</span>
+      </header>
+      <div className="ko-chat-card__body">
+        <code className="ko-chat-card__operation">{card.operationId}</code>
+        {inputRows(card.input).map((row) => (
+          <div key={row.key} className="ko-chat-card__row">
+            <span className="ko-chat-card__key">{row.key}</span>
+            <span>{row.value}</span>
+          </div>
+        ))}
+        <p className="ko-chat-card__question">{m["web.koklo.confirmQuestion"]()}</p>
+      </div>
+      <footer className="ko-chat-card__foot">
+        {decision === "approved" || decision === "denied" ? (
+          <span role="status">
+            {m[decision === "approved" ? "web.koklo.confirmApproved" : "web.koklo.confirmDenied"]()}
+          </span>
+        ) : (
+          <>
+            <Button size="sm" variant="primary" disabled={busy} onClick={() => void decide(true)}>
+              {m["web.koklo.confirmApprove"]()}
+            </Button>
+            <Button size="sm" variant="quiet" disabled={busy} onClick={() => void decide(false)}>
+              {m["web.koklo.confirmDeny"]()}
+            </Button>
+            {decision === "failed" ? (
+              <span role="alert" className="ko-chat-card__failed">
+                {m["web.koklo.confirmFailed"]()}
+              </span>
+            ) : null}
+          </>
+        )}
+      </footer>
+    </article>
+  );
+}
+
+interface ProposalData {
+  readonly items: readonly { title: string; body: string; why: string }[];
+}
+
+/** Koklo's proposals in the thread: the shared card; its three actions are said to Koklo in the next message. */
+function ThreadProposal({
+  data,
+  onSay,
+  onEdit,
+}: {
+  data: ProposalData;
+  onSay(text: string): void;
+  onEdit(text: string): void;
+}) {
+  const m = useMessages();
+  const labels = useProposalLabels();
+  const [gone, setGone] = useState<ReadonlySet<number>>(new Set());
+  const keys = keysOf(data.items.map((item) => item.title));
+  return (
+    <>
+      {data.items.map((item, index) =>
+        gone.has(index) ? null : (
+          <ProposalCard
+            key={keys[index]}
+            context={m["web.koklo.proposalContext"]()}
+            kind={m["web.koklo.proposalKind"]()}
+            reason={item.why}
+            labels={labels}
+            note={m["web.propose.note"]()}
+            onDismiss={() => setGone((all) => new Set([...all, index]))}
+            onEdit={() => onEdit(m["web.koklo.proposalEdit"]({ title: item.title }))}
+            onAccept={() => onSay(m["web.koklo.proposalAccept"]({ title: item.title }))}
+          >
+            <strong>{item.title}</strong>
+            <p>{item.body}</p>
+          </ProposalCard>
+        ),
+      )}
+    </>
+  );
+}
+
+function AssistantText({ text, streaming }: { text: string; streaming: boolean }) {
+  const m = useMessages();
+  const announce = useAnnounce();
+  const said = useRef<string | null>(streaming ? null : text);
+  // Shown as it comes, said once it is whole, so a screen reader does not read every word as it lands (KO-025).
+  useEffect(() => {
+    if (streaming || said.current === text) return;
+    said.current = text;
+    if (text) announce(text);
+  }, [announce, streaming, text]);
+  return (
+    <div className="ko-chat-text" aria-busy={streaming || undefined}>
+      <KokloMarkdown text={text} tableLabel={m["web.koklo.table"]()} />
+    </div>
+  );
+}
+
+function MessageView({
+  message,
+  streaming,
+  onSay,
+  onEdit,
+}: {
+  message: ChatMessage;
+  streaming: boolean;
+  onSay(text: string): void;
+  onEdit(text: string): void;
+}) {
+  const m = useMessages();
+  if (message.role === "user") {
+    const text = message.parts.map((part) => (part.type === "text" ? part.text : "")).join("");
+    return <div className="ko-chat-user">{text}</div>;
+  }
+  return (
+    <>
+      {message.parts.map((part, index) => {
+        const key = `${message.id}:${index}`;
+        if (part.type === "text") {
+          return part.text === "" ? null : (
+            <AssistantText key={key} text={part.text} streaming={streaming} />
+          );
+        }
+        if (part.type === "data-proposal") {
+          return (
+            <ThreadProposal
+              key={key}
+              data={(part as unknown as { data: ProposalData }).data}
+              onSay={onSay}
+              onEdit={onEdit}
+            />
+          );
+        }
+        if (part.type.startsWith("tool-")) {
+          const tool = part as unknown as ToolPart;
+          const output = tool.output;
+          if (output?.status === "confirmation" && output.card) {
+            return (
+              <ConfirmationCard
+                key={key}
+                card={output.card}
+                onDecided={(approved) =>
+                  onSay(m[approved ? "web.koklo.approvedMessage" : "web.koklo.deniedMessage"]())
+                }
+              />
+            );
+          }
+          if (tool.state === "output-available" || tool.state === "output-error") {
+            const failed = tool.state === "output-error" || output?.status === "error";
+            return (
+              <div key={key} className="ko-chat-step" data-failed={failed || undefined}>
+                <Icon name={failed ? "error" : "check"} size={14} />
+                {m[failed ? "web.koklo.stepFailed" : "web.koklo.stepDone"]({
+                  operation: operationOf(tool),
+                })}
+              </div>
+            );
+          }
+        }
+        return null;
+      })}
+    </>
+  );
+}
+
+export interface ThreadProps {
+  readonly projectId: string;
+  readonly conversationId: string | undefined;
+  readonly initialMessages: ChatMessage[];
+  readonly context: () => KokloContext | undefined;
+  readonly expanded: boolean;
+  /** The conversation exists now; a refused message is replaced by what the server kept of it. */
+  readonly onStarted: (conversationId: string, refused: boolean) => void;
+  readonly onFinished: () => void;
+  /** The page the person is on, to offer to rephrase it. */
+  readonly hasPage: boolean;
+}
+
+/** One conversation with Koklo: the thread (centred at 720 px in full screen) and its composer. */
+export function Thread(props: ThreadProps) {
+  const m = useMessages();
+  const translate = useTranslate();
+  const { messages, sendMessage, status, stop, error, regenerate } = useKokloChat({
+    projectId: props.projectId,
+    conversationId: props.conversationId,
+    context: props.context,
+    initialMessages: props.initialMessages,
+    onStarted: (id, refused) => {
+      props.onStarted(id, refused);
+    },
+    onFinished: props.onFinished,
+  });
+  const [draft, setDraft] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  const end = useRef<HTMLDivElement>(null);
+  const working = status === "submitted" || status === "streaming";
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the effect scrolls whenever the thread grows or changes state
+  useEffect(() => {
+    end.current?.scrollIntoView?.({ block: "end" });
+  }, [messages, status]);
+  const say = (text: string) => {
+    if (!working) void sendMessage({ text });
+  };
+  const send = (event: React.FormEvent) => {
+    event.preventDefault();
+    const text = draft.trim();
+    if (text === "" || working) return;
+    setDraft("");
+    say(text);
+  };
+  const failure = error ? failureText(error, translate, m) : undefined;
+  const last = messages.at(-1);
+  return (
+    <section className="ko-chat-thread" aria-label={m["web.koklo.thread"]()}>
+      <div className="ko-chat-scroll">
+        <div className="ko-chat-column" data-wide={props.expanded || undefined}>
+          {messages.map((message) => (
+            <MessageView
+              key={message.id}
+              message={message}
+              streaming={working && message === last && message.role === "assistant"}
+              onSay={say}
+              onEdit={(text) => {
+                setDraft(text);
+                input.current?.focus();
+              }}
+            />
+          ))}
+          {status === "submitted" ? (
+            <div className="ko-chat-wait" role="status">
+              {m["web.koklo.thinking"]()}
+            </div>
+          ) : null}
+          {failure ? (
+            <div className="ko-chat-error" role="alert">
+              <span>{failure}</span>
+              <Button size="sm" variant="quiet" onClick={() => void regenerate()}>
+                {m["web.koklo.retry"]()}
+              </Button>
+            </div>
+          ) : null}
+          {messages.length === 0 ? (
+            <div className="ko-chat-suggestions">
+              {props.hasPage ? (
+                <button
+                  type="button"
+                  className="ko-chat-chip"
+                  onClick={() => say(m["web.koklo.suggestRephrase"]())}
+                >
+                  {m["web.koklo.suggestRephrase"]()}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="ko-chat-chip"
+                onClick={() => say(m["web.koklo.suggestWhere"]())}
+              >
+                {m["web.koklo.suggestWhere"]()}
+              </button>
+            </div>
+          ) : null}
+          <div ref={end} />
+        </div>
+      </div>
+      <form className="ko-chat-form" data-wide={props.expanded || undefined} onSubmit={send}>
+        <label htmlFor="koklo-input" className="ko-visually-hidden">
+          {m["web.koklo.write"]()}
+        </label>
+        <input
+          id="koklo-input"
+          ref={input}
+          value={draft}
+          placeholder={m["web.koklo.write"]()}
+          autoComplete="off"
+          maxLength={8000}
+          onChange={(event) => setDraft(event.target.value)}
+        />
+        {working ? (
+          <button
+            type="button"
+            className="ko-chat-send"
+            aria-label={m["web.koklo.stop"]()}
+            title={m["web.koklo.stop"]()}
+            onClick={() => void stop()}
+          >
+            <Icon name="stop" size={18} />
+          </button>
+        ) : (
+          <button
+            type="submit"
+            className="ko-chat-send"
+            aria-label={m["web.koklo.send"]()}
+            title={m["web.koklo.send"]()}
+            disabled={draft.trim() === ""}
+          >
+            <Icon name="arrow_upward" size={18} />
+          </button>
+        )}
+      </form>
+    </section>
+  );
+}
+
+/** What the person reads when the stream failed: the server's own message key when it sent one. */
+function failureText(
+  error: Error,
+  translate: ReturnType<typeof useTranslate>,
+  m: ReturnType<typeof useMessages>,
+): string {
+  try {
+    const body = JSON.parse(error.message) as { key?: string; params?: Record<string, string> };
+    if (typeof body.key === "string") return translate(body.key, body.params ?? {});
+  } catch {
+    // Not a message of the server: the generic sentence below.
+  }
+  return m["web.koklo.error"]();
+}

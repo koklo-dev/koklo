@@ -242,7 +242,8 @@
       "title": "Plein écran, Koklo ouvert",
       "module": "core/shell",
       "tickets": [
-        "KO-010"
+        "KO-010",
+        "KO-206"
       ],
       "source": "engine",
       "variants": [
@@ -251,7 +252,7 @@
       "demoState": "versions-full-screen-koklo",
       "seedState": "default",
       "status": "pending",
-      "reason": "Koklo's conversation in the panel is built by KO-206; the panel's place and the bars around it match, and the comparison is reported until then",
+      "reason": "Koklo's conversation in the panel is built by KO-206 (expand button, where-line, thread); the panel's place and the bars around it match, and no capture of the conversation is in the repository, so the comparison is reported until the board is exported",
       "ticket": "KO-206",
       "tolerance": 0.01,
       "regions": [
@@ -1131,8 +1132,24 @@
       ],
       "seedState": "default",
       "status": "pending",
-      "reason": "no capture is in the repository: the board shows Koklo's panel beside the Idea window (KO-206, KO-209) while it proposes the pages; KO-205 builds the proposal itself in the shared dialog opened by \"Proposer avec Koklo\" from the need page (compared with FinIdeeProposition), and the panel comes with KO-206; export the board, then add a demo state",
-      "ticket": "KO-205",
+      "reason": "no capture is in the repository: the board shows Koklo's panel beside the Idea window while it proposes the pages; KO-205 builds the proposal itself in the shared dialog (compared with FinIdeeProposition), KO-206 builds the panel that follows the open page, and KO-209 puts it beside the app; export the board, then add a demo state",
+      "ticket": "KO-206",
+      "tolerance": 0.01
+    },
+    "FinKokloPleinEcran": {
+      "title": "Koklo en plein écran",
+      "module": "core/shell",
+      "tickets": [
+        "KO-206"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "no capture is in the repository: the board shows Koklo's conversation over the desktop with the conversation list, the thread at 720 px and a confirmation card (KO-206 builds them); export the board, then add a demo state",
+      "ticket": "KO-206",
       "tolerance": 0.01
     },
     "FinIdeeSombre": {

@@ -284,7 +284,7 @@ so that `proposedByKoklo` is no longer only the client's word.
 
 ### KO-206 · Talk to Koklo in its panel and in full screen
 
-**Module** `core/shell`, `core/agent` · **Size** L · **Status** To do · **Depends on** KO-204
+**Module** `core/shell`, `core/agent` · **Size** L · **Status** Done · **Depends on** KO-204
 
 **Screens**: `FinKokloPleinEcran`, `FinPleinEcranKoklo`, `FinIdeeKoklo`.
 
@@ -298,6 +298,28 @@ so that `proposedByKoklo` is no longer only the client's word.
 **Acceptance criteria**
 - Given the Idea app open on Pour qui, when Awa asks to rephrase, then Koklo works on the Pour qui page.
 - Given 45 conversations, then the list shows 20 and "Plus ancien" loads the next 20.
+
+**Operations**: `koklo.listConversations`, `koklo.listMessages`, `koklo.openTurn`, `koklo.ask` (three doors; the two
+turn operations are not agent tools, so Koklo cannot start a conversation inside itself).
+
+**Built**: `apps/api/src/koklo-agent/turns.ts` (the turn: ownership, key guard, budget, history, storage) and
+`operations.ts`; `POST /api/koklo/chat` streams the answer and is the second half of `koklo.openTurn`, which makes every
+check first (an operation cannot stream); `koklo.ask` is the same turn without streaming, for MCP. Conversations keep
+their context and each message its UI parts (migration 0018). The panel (`core/shell`) shows where Koklo is working and
+expands to full screen; `apps/web/src/koklo/` holds the list, the thread, the stop button and the confirmation card
+(`agents.approveConfirmation` / `agents.denyConfirmation`). The simulated model (`KOKLO_LLM=fake`) rephrases a page
+through `idea_updatePage`, so the tests need no network.
+
+**Decisions**:
+- Labels win over the ticket text: the button is "Koklo en plein écran" / "Réduire Koklo", not "Agrandir".
+- The web app reads the answer stream itself instead of using `useChat`: the AI SDK stays in `core/llm` (ADR 0011).
+- The context sent is the open module, route, page title and version; the server checks its shape, not that the
+  module exists.
+- A conversation turn counts as `spec_deliverables` usage in the monthly budget.
+- A proposal card appears in the thread when the answer carries a `data-proposal` part; nothing produces one yet, so
+  Koklo proposes through its tools and the conversation (KO-208 may change this).
+- Boards `FinKokloPleinEcran`, `FinPleinEcranKoklo` and `FinIdeeKoklo` stay pending in the screen bench: no capture of
+  the conversation is in the repository.
 
 ---
 

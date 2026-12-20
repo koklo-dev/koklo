@@ -14,6 +14,7 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { KokloChat } from "../koklo/koklo-chat.tsx";
 import { callOperation, client, orpc } from "../lib/api.ts";
 import { useConnection } from "../lib/connection.ts";
 import { useProjectEvents } from "../lib/events.ts";
@@ -144,6 +145,12 @@ function NeedsKey({ canManage, onAdd }: { canManage: boolean; onAdd(): void }) {
       )}
     </div>
   );
+}
+
+/** Koklo talks about a project: on the organization's desktop there is none open. */
+function NoProject() {
+  const m = useMessages();
+  return <p className="muted">{m["web.koklo.openProject"]()}</p>;
 }
 
 /** What only an Owner or an Admin may use: new projects, and what Koklo costs. */
@@ -391,7 +398,20 @@ export function Desktop({ me }: { me: Me }) {
                 canManage={canManage}
                 onAdd={() => setWindows({ w: settingsModule.id, f: settingsModule.id })}
               />
-            ) : undefined
+            ) : (
+              (panel) =>
+                panel.projectId ? (
+                  <KokloChat
+                    panel={panel}
+                    projectId={panel.projectId}
+                    version={
+                      projects?.find((item) => item.id === panel.projectId)?.version ?? undefined
+                    }
+                  />
+                ) : (
+                  <NoProject />
+                )
+            )
           }
         >
           {landing && projectId === landing.project ? (
