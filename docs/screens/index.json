@@ -1168,6 +1168,38 @@
       "ticket": "KO-207",
       "tolerance": 0.01
     },
+    "FinKokloACote": {
+      "title": "Koklo mis à côté du ticket",
+      "module": "core/shell",
+      "tickets": [
+        "KO-209"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "no capture is in the repository: the board shows Koklo docked at the end side of a Tickets window that shrank to leave it room, titled \"À côté de Tickets\" (Tickets is not built yet, so a demo state needs another app, such as Idea); KO-209 builds it, export the board, then add a demo state",
+      "ticket": "KO-209",
+      "tolerance": 0.01
+    },
+    "FinKokloACoteSombre": {
+      "title": "Koklo mis à côté · sombre",
+      "module": "core/shell",
+      "tickets": [
+        "KO-209"
+      ],
+      "source": "engine",
+      "variants": [
+        "dark"
+      ],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "no capture is in the repository: the board shows Koklo docked at the end side of a Tickets window that shrank to leave it room, titled \"À côté de Tickets\" (Tickets is not built yet, so a demo state needs another app, such as Idea); KO-209 builds it, export the board, then add a demo state and compare it in the dark theme",
+      "ticket": "KO-209",
+      "tolerance": 0.01
+    },
     "FinKokloPleinEcran": {
       "title": "Koklo en plein écran",
       "module": "core/shell",

@@ -247,9 +247,17 @@ export interface KokloPanelContext {
   readonly page: string | null;
 }
 
+/**
+ * How Koklo stands on the desktop: the side panel, enlarged over the desktop, a small floating window (KO-207), or
+ * docked beside the window in front (KO-209). One at a time.
+ */
+export type KokloPanelMode = "panel" | "expanded" | "small" | "beside";
+
 /** What the shell gives the function that draws Koklo's panel. */
 export interface KokloPanelApi {
-  /** The panel is enlarged over the desktop ("Koklo en plein écran"). */
+  /** How Koklo stands now; `context` is then what the window beside it, or the one in front, holds. */
+  readonly mode: KokloPanelMode;
+  /** The panel is enlarged over the desktop ("Koklo en plein écran"): `mode` is `expanded`. */
   readonly expanded: boolean;
   readonly context: KokloPanelContext;
   /** The open project; undefined on an organization's desktop. */

@@ -1,10 +1,21 @@
 import type { KeyValueStorage } from "./placement-storage.ts";
 
 /**
- * Koklo's small window (KO-207): where it stands among the four corners of the desktop, and whether the person left
- * Koklo as a small window rather than a side panel. Kept per person in the browser, like the windows' places.
- * Corners are logical (start and end of a line), so the window follows the reading direction.
+ * How Koklo stands on the desktop, kept per person in the browser like the windows' places (KO-207, KO-209):
+ * - `panel`: the side panel opened from the dock;
+ * - `small`: a small window in one of the four corners (FinKokloPetite);
+ * - `beside`: docked at the end side next to the window in front, which shrinks to leave it room (FinKokloACote).
+ * The modes exclude each other, as on the boards: one value, never a combination of flags. Corners are logical (start
+ * and end of a line), so the small window follows the reading direction.
  */
+export type KokloMode = "panel" | "small" | "beside";
+
+/**
+ * What the panel shows: a mode, or the panel enlarged over the desktop (FinKokloPleinEcran). The enlarged view is
+ * never kept: Koklo goes back to its mode when it shrinks or closes.
+ */
+export type KokloView = KokloMode | "expanded";
+
 export type KokloBlock = "top" | "bottom";
 export type KokloInline = "start" | "end";
 
@@ -14,16 +25,19 @@ export interface KokloCorner {
 }
 
 export interface KokloWindow {
-  /** Koklo is a small floating window instead of the side panel. */
-  readonly small: boolean;
+  readonly mode: KokloMode;
+  /** Where the small window stands; kept while Koklo is in another mode. */
   readonly corner: KokloCorner;
 }
 
 /** As on FinKokloPetite: the small window waits at the bottom end, above the dock. */
 export const DEFAULT_KOKLO_WINDOW: KokloWindow = {
-  small: false,
+  mode: "panel",
   corner: { block: "bottom", inline: "end" },
 };
+
+const isMode = (value: unknown): value is KokloMode =>
+  value === "panel" || value === "small" || value === "beside";
 
 export type Direction = "ltr" | "rtl";
 
@@ -46,10 +60,11 @@ export function loadKokloWindow(
     const raw = storage?.getItem(kokloWindowKey(personId));
     const parsed: unknown = raw ? JSON.parse(raw) : null;
     if (typeof parsed !== "object" || parsed === null) return DEFAULT_KOKLO_WINDOW;
-    const { small, corner } = parsed as { small?: unknown; corner?: unknown };
+    const { mode, small, corner } = parsed as { mode?: unknown; small?: unknown; corner?: unknown };
     const { block, inline } = (corner ?? {}) as { block?: unknown; inline?: unknown };
     return {
-      small: small === true,
+      // KO-207 kept `{ small, corner }`; that shape is read as a mode.
+      mode: isMode(mode) ? mode : small === true ? "small" : "panel",
       corner: isBlock(block) && isInline(inline) ? { block, inline } : DEFAULT_KOKLO_WINDOW.corner,
     };
   } catch {
@@ -123,4 +138,16 @@ export function cornerAfterArrow(
     case "ArrowDown":
       return { ...corner, block: "bottom" };
   }
+}
+
+/** The corner after this one, for a screen reader's activation of the grip: clockwise from the top start. */
+export function nextCorner(corner: KokloCorner): KokloCorner {
+  if (corner.block === "top") {
+    return corner.inline === "start"
+      ? { block: "top", inline: "end" }
+      : { block: "bottom", inline: "end" };
+  }
+  return corner.inline === "end"
+    ? { block: "bottom", inline: "start" }
+    : { block: "top", inline: "start" };
 }

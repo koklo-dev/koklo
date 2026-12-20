@@ -1,5 +1,6 @@
 import { cx, IconButton, useAnnounce } from "@koklo/ui";
 import {
+  type AnimationEvent,
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
@@ -12,6 +13,8 @@ import {
   cornerAfterArrow,
   isArrow,
   type KokloCorner,
+  type KokloView,
+  nextCorner,
   snapCorner,
   toPhysical,
 } from "../state/koklo-window.ts";
@@ -41,7 +44,13 @@ interface Drag {
   readonly x: number;
   readonly y: number;
   readonly rect: DOMRect;
+  readonly pointerId: number;
+  /** Past the threshold: a press that barely moves is a click, not a drag. */
+  moved: boolean;
 }
+
+/** How far the pointer must go, in pixels, before a press on the window becomes a drag. */
+const DRAG_THRESHOLD = 4;
 
 /** Keeps the dragged window whole inside the viewport: the move is limited so no edge leaves it. */
 function clampMove(drag: Drag, dx: number, dy: number) {
@@ -52,9 +61,12 @@ function clampMove(drag: Drag, dx: number, dy: number) {
   };
 }
 
+const sameCorner = (a: KokloCorner, b: KokloCorner) => a.block === b.block && a.inline === b.inline;
+
 /**
  * Moving the small window (KO-207): by the pointer (the window follows it, then snaps to the nearest corner when
- * released) or by the arrow keys on the grip (each press sends it to the corner on that side, announced aloud).
+ * released), by the arrow keys on the grip (each press sends it to the corner on that side) or by activating the grip
+ * (Enter, Space, a screen reader's click: it goes to the next corner). Each move is announced aloud.
  */
 function useCornerMove(
   panel: React.RefObject<HTMLElement | null>,
@@ -64,20 +76,32 @@ function useCornerMove(
   const { m, direction } = useShellInternals();
   const announce = useAnnounce();
   const start = useRef<Drag | null>(null);
+  // A click that ends a drag is not an activation of the grip.
+  const dragged = useRef(false);
   const [offset, setOffset] = useState<{ x: number; y: number } | null>(null);
 
   const moveTo = (next: KokloCorner) => {
+    if (sameCorner(next, corner)) return;
     onCorner(next);
     const { vertical, horizontal } = toPhysical(next, direction);
     announce(m[`shell.koklo.moved.${vertical}.${horizontal}`]());
   };
+  const cancel = () => {
+    start.current = null;
+    setOffset(null);
+  };
+  const mine = (event: PointerEvent<HTMLElement>) => start.current?.pointerId === event.pointerId;
   const finish = (event: PointerEvent<HTMLElement>) => {
     const from = start.current;
+    if (!from || !mine(event)) return;
     start.current = null;
-    if (!from) return;
-    const { x, y } = clampMove(from, event.clientX - from.x, event.clientY - from.y);
     setOffset(null);
-    if (x === 0 && y === 0) return;
+    if (!from.moved) return;
+    dragged.current = true;
+    window.setTimeout(() => {
+      dragged.current = false;
+    }, 150);
+    const { x, y } = clampMove(from, event.clientX - from.x, event.clientY - from.y);
     const center = {
       x: from.rect.left + from.rect.width / 2 + x,
       y: from.rect.top + from.rect.height / 2 + y,
@@ -92,12 +116,15 @@ function useCornerMove(
       onPointerDown(event: PointerEvent<HTMLElement>) {
         const target = event.target as HTMLElement;
         const grip = target.closest("[data-koklo-grip]");
-        if (event.button !== 0 || !panel.current) return;
+        if (event.button !== 0 || event.isPrimary === false || !panel.current) return;
         if (!grip && (target.closest("button") || !target.closest(".ko-shell-koklo__head"))) return;
+        dragged.current = false;
         start.current = {
           x: event.clientX,
           y: event.clientY,
           rect: panel.current.getBoundingClientRect(),
+          pointerId: event.pointerId,
+          moved: false,
         };
         try {
           event.currentTarget.setPointerCapture(event.pointerId);
@@ -107,49 +134,57 @@ function useCornerMove(
       },
       onPointerMove(event: PointerEvent<HTMLElement>) {
         const from = start.current;
-        if (from) setOffset(clampMove(from, event.clientX - from.x, event.clientY - from.y));
+        if (!from || !mine(event)) return;
+        const dx = event.clientX - from.x;
+        const dy = event.clientY - from.y;
+        if (!from.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+        from.moved = true;
+        setOffset(clampMove(from, dx, dy));
       },
       onPointerUp: finish,
-      onPointerCancel() {
-        start.current = null;
-        setOffset(null);
+      onPointerCancel(event: PointerEvent<HTMLElement>) {
+        if (mine(event)) cancel();
+      },
+      onLostPointerCapture(event: PointerEvent<HTMLElement>) {
+        if (mine(event)) cancel();
       },
     },
     key(event: KeyboardEvent<HTMLElement>) {
       if (!isArrow(event.key)) return;
       event.preventDefault();
-      const next = cornerAfterArrow(corner, event.key, direction);
-      if (next.block !== corner.block || next.inline !== corner.inline) moveTo(next);
+      moveTo(cornerAfterArrow(corner, event.key, direction));
+    },
+    activate() {
+      if (!dragged.current) moveTo(nextCorner(corner));
     },
   };
 }
 
 /**
  * Koklo's panel, opened from the dock; Escape closes it (the shell's shortcuts). The conversation is the host's
- * (`Shell`'s `koklo` prop, KO-206); without one the panel says Koklo is coming. The expand button enlarges the panel
- * over the desktop (FinKokloPleinEcran), where the conversation list opens on the left. The small-window button turns
- * it into a floating window (FinKokloPetite) that moves between the four corners (FinKokloPetiteDeplacee); it is the
- * same element, so the conversation goes on untouched.
+ * (`Shell`'s `koklo` prop, KO-206); without one the panel says Koklo is coming. It is in one of four views, never
+ * two at once: the side panel; enlarged over the desktop (FinKokloPleinEcran), where the conversation list opens on
+ * the left; a small floating window (FinKokloPetite) that moves between the four corners (FinKokloPetiteDeplacee); or
+ * docked beside the window in front, at its height, with "Beside <app>" under its name (FinKokloACote). It is always
+ * the same element, so the conversation goes on untouched from one view to the other.
  */
 export function KokloPanel({
   children,
   onClose,
   where,
-  expanded,
+  view,
   onToggleExpanded,
-  small,
   corner,
   onToggleSmall,
   onCorner,
 }: {
   children: ReactNode;
   onClose(): void;
-  /** The line under the name: where Koklo is working ("In Idea"). */
+  /** The line under the name: where Koklo is working ("In Idea", "Beside Idea"). */
   where: string;
-  expanded: boolean;
+  view: KokloView;
   onToggleExpanded(): void;
-  /** Koklo is a small floating window (never together with `expanded`). */
-  small: boolean;
+  /** Where the small window stands; used in the small view only. */
   corner: KokloCorner;
   onToggleSmall(): void;
   onCorner(corner: KokloCorner): void;
@@ -157,6 +192,10 @@ export function KokloPanel({
   const { m } = useShellInternals();
   const panel = usePanelFocus();
   const move = useCornerMove(panel, corner, onCorner);
+  const expanded = view === "expanded";
+  const small = view === "small";
+  // The entrance plays once, when the panel appears; a later change of view or a drop never replays it.
+  const [entering, setEntering] = useState(true);
   return (
     <aside
       ref={panel}
@@ -165,15 +204,18 @@ export function KokloPanel({
       className={cx(
         "ko-shell-panel",
         "ko-shell-koklo",
+        entering && "is-entering",
         expanded && "is-expanded",
         small && "is-small",
+        view === "beside" && "is-beside",
       )}
       data-corner={small ? `${corner.block}-${corner.inline}` : undefined}
       style={
-        small && move.offset
-          ? { translate: `${move.offset.x}px ${move.offset.y}px`, animation: "none" }
-          : undefined
+        small && move.offset ? { translate: `${move.offset.x}px ${move.offset.y}px` } : undefined
       }
+      onAnimationEnd={(event: AnimationEvent<HTMLElement>) => {
+        if (event.target === event.currentTarget) setEntering(false);
+      }}
       {...(small ? move.pointer : {})}
     >
       {small ? (
@@ -184,11 +226,12 @@ export function KokloPanel({
           aria-label={m["shell.koklo.move"]()}
           title={m["shell.koklo.moveHint"]()}
           onKeyDown={move.key}
+          onClick={move.activate}
         >
           <span aria-hidden="true" />
         </button>
       ) : null}
-      <div className={cx("ko-shell-koklo__head", expanded && "is-ruled")}>
+      <div className={cx("ko-shell-koklo__head", (expanded || view === "beside") && "is-ruled")}>
         <KokloTile size={32} letter={m["shell.brand.mark"]()} />
         <span className="ko-shell-koklo__title">
           <span className="ko-shell-koklo__name">{m["shell.dock.koklo"]()}</span>

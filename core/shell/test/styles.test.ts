@@ -39,4 +39,14 @@ describe("shell stylesheet", () => {
     );
     expect(foreign).toEqual([]);
   });
+
+  it("sizes the small window from its side inset, so it never overflows a narrow screen", () => {
+    const small = rules(css).find((rule) => rule.selectors.includes(".ko-shell-panel.is-small"));
+    expect(small?.body).toContain("100% - 2 * var(--ko-koklo-small-side)");
+  });
+
+  it("plays the panel's entrance only while it is marked as entering", () => {
+    const panel = rules(css).find((rule) => rule.selectors.includes(".ko-shell-panel"));
+    expect(panel?.body).not.toContain("animation");
+  });
 });

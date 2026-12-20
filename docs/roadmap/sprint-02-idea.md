@@ -375,7 +375,7 @@ with KO-206's route; `FinIdeeProposition` has no capture yet (pending in `docs/s
 
 ### KO-209 · Put Koklo beside the open app
 
-**Module** `core/shell` · **Size** M · **Status** To do · **Depends on** KO-206
+**Module** `core/shell` · **Size** M · **Status** Done · **Depends on** KO-206
 
 **Screens**: `FinKokloACote`, `FinKokloACoteSombre`.
 
@@ -399,3 +399,34 @@ with KO-206's route; `FinIdeeProposition` has no capture yet (pending in `docs/s
 - Given the screen comparison (KO-014), then `FinKokloACote` and `FinKokloACoteSombre` are compared.
 
 **Out of scope**: Koklo beside the review of a deliverable (`FinKokloACoteRelecture`, sprint 5).
+
+**Built**: `core/shell`. Koklo stands in one of four views, one at a time (`state/koklo-window.ts`,
+`hooks/use-koklo-layout.ts`): the side panel, enlarged, a small window, or **beside**; the three first are a person's
+mode, kept per person (`{ mode, corner }`, reading the `{ small, corner }` that KO-207 stored), the enlarged view is
+never kept. This replaces the independent flags of KO-207 and is given to the `koklo` render prop as `panel.mode`
+(`expanded` stays as `mode === "expanded"`). The purple light (and Ctrl+Alt+J, ⌘Alt+J) puts Koklo beside the window in
+front: the window is drawn from the screen's start margin to the panel, at the panel's height (`besideFrame`, the board's
+geometry), while its own placement is not touched, so closing Koklo, or pressing the light again, gives back the exact
+frame. Bringing another window to the front moves Koklo beside it. The panel's line reads "À côté de <app>" and the
+context sent to the agent is the window beside it (as in KO-206). In full screen the window keeps the full-screen space
+minus the panel's room.
+
+**Decisions**:
+- The window is docked while Koklo is beside it: no move or resize by hand (the board shows a fixed frame), and the left
+  bar gives its room to the window, as on the board; in full screen the bar still comes out on the edge.
+- Pressing the light again also closes Koklo and goes back to the side panel as the mode (the board's toggle does the
+  same); closing with the cross or Escape keeps the mode, so the dock's Koklo opens beside the window in front again,
+  as it does for the small window.
+- Where the screen leaves a window less than its minimum width beside the panel, Koklo stays a side panel rather than
+  cover the window it is meant to leave whole.
+- Global keys and a docked Koklo (small or beside): Escape closes it only while focus is inside Koklo, since in a window
+  it belongs to the app; ⌘K opens search over it, Koklo waits under the search and comes back when it closes. The side
+  panel and the enlarged view stay modal layers, as before (Escape from anywhere, search takes their place).
+- KO-207 minors fixed in the same code: the small window's width follows its side inset on narrow screens; a drag starts
+  after 4 px, and a drop on the same corner neither saves nor announces; the drag checks the pointer id and primary
+  pointer and ends when the capture is lost; the bar has `user-select: none`; activating the grip (Enter, Space, a
+  screen reader's click) goes to the next corner; the entrance animation plays once and a drop never replays it.
+
+**Deviations from the board**: the board draws Koklo over the full-screen window; the ticket says "beside it inside the
+full-screen space", so the window shrinks there too. `FinKokloACote` and `FinKokloACoteSombre` stay pending in the screen
+bench (no capture in the repository, and Tickets is not built: the board's window is a ticket).

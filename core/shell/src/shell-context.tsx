@@ -10,7 +10,11 @@ export interface ShellApi {
   closeApp(key: string): void;
   /** Minimizes every window. */
   showDesktop(): void;
-  /** The panel open over the desktop (Koklo, notifications…). While one is open, hidden bars stay as they are. */
+  /**
+   * The panel open over the desktop (Koklo, notifications…). While one is open, hidden bars stay as they are. Koklo
+   * docked as a small window or beside a window stays on the desktop under another panel that opens over it, and
+   * `closePanel` brings it back to the top.
+   */
   readonly panel: string | null;
   openPanel(id: string): void;
   closePanel(): void;
@@ -19,6 +23,10 @@ export interface ShellApi {
 }
 
 export interface ShellInternals extends ShellApi {
+  /** Koklo is on the desktop: the top panel, or docked under the one that is. */
+  readonly kokloShown: boolean;
+  /** Closes Koklo whatever stands over it, and ends its enlarged view. */
+  closeKoklo(): void;
   readonly m: ShellMessages;
   readonly t: Translate;
   readonly catalog: DesktopCatalog;

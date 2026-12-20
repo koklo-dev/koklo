@@ -43,6 +43,11 @@ export const BOTTOM_INSET = 100;
 export const START_INSET = 288;
 /** Room kept on the end side, as on the boards. */
 const END_MARGIN = 20;
+/**
+ * What Koklo's panel takes on the end side when it stands beside a window (KO-209): its 380 px, the 20 px margin of
+ * the screen's edge and 20 px between the two (FinKokloACote).
+ */
+export const BESIDE_RESERVE = 420;
 /** How much of a window must stay on screen to be grabbed again. */
 const GRAB_MARGIN = 96;
 const CASCADE = 32;
@@ -113,6 +118,32 @@ export function defaultPlacement(
   const x = direction === "rtl" ? viewport.width - fromStart - width : fromStart;
   const frame = clampFrame({ x, y: TOP_INSET + step, width, height }, viewport);
   return { ...frame, fullScreen: false, minimized: false };
+}
+
+/**
+ * Whether a window can shrink to leave Koklo's panel room and stay usable. Below that, Koklo stays a side panel
+ * rather than cover the window it is meant to leave whole.
+ */
+export function besideFits(viewport: Size): boolean {
+  return (
+    viewport.width - BESIDE_RESERVE - END_MARGIN >= MIN_SIZE.width &&
+    viewport.height - TOP_INSET - BOTTOM_INSET >= MIN_SIZE.height
+  );
+}
+
+/**
+ * The frame a window is drawn in while Koklo stands beside it: from the screen's start margin to the panel, at the
+ * panel's height, so no part of it is covered. It is only drawn: the window's own placement is left alone, which is
+ * how it gets back its exact previous frame.
+ */
+export function besideFrame(viewport: Size, direction: "ltr" | "rtl" = "ltr"): Frame {
+  const width = viewport.width - BESIDE_RESERVE - END_MARGIN;
+  return {
+    x: direction === "rtl" ? BESIDE_RESERVE : END_MARGIN,
+    y: TOP_INSET,
+    width,
+    height: viewport.height - TOP_INSET - BOTTOM_INSET,
+  };
 }
 
 export function placementOf(
