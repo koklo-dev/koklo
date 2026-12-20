@@ -1,4 +1,4 @@
-import { createKitDatabase, type Executor, specEntities } from "@koklo/db";
+import { createKitDatabase, type Executor } from "@koklo/db";
 import {
   type Actor,
   createFormatter,
@@ -9,7 +9,7 @@ import {
   type Translator,
   withAgent,
 } from "@koklo/kit";
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { readEntities } from "@koklo/sync";
 import { kitLoggerOf, logger } from "../logger.ts";
 
 /** Where and for whom an operation runs, once the pre-call checks have passed. */
@@ -66,6 +66,11 @@ export interface ContextPorts {
   /** `ctx.mail`: queues the email for the worker (KO-108). */
   readonly mail?: KitMail;
   /**
+   * The spec kinds the operation's module declares in `entities`: `ctx.spec.list` reads no other. Left out, every kind
+   * is readable (the platform's own operations).
+   */
+  readonly entityKinds?: ReadonlySet<string>;
+  /**
    * Koklo's agent, given to a module's `<module>.propose` and to no other operation (ADR 0011): it is not part of
    * `OperationContext`, `defineProposal` is the only code that reads it.
    */
@@ -108,18 +113,10 @@ export function operationContext(
     spec: {
       async list(kind) {
         if (scope.projectId === null) throw new Error("ctx.spec needs a call about a project.");
-        const rows = await executor
-          .select()
-          .from(specEntities)
-          .where(
-            and(
-              eq(specEntities.projectId, scope.projectId),
-              eq(specEntities.kind, kind),
-              isNull(specEntities.deletedAt),
-            ),
-          )
-          .orderBy(asc(specEntities.key));
-        return rows.map((row) => ({ key: row.key, version: row.version, data: row.data }));
+        if (ports.entityKinds && !ports.entityKinds.has(kind)) {
+          throw new Error(`The spec kind "${kind}" is not declared in the module's entities.`);
+        }
+        return readEntities(executor, scope.projectId, kind);
       },
     },
     mail: ports.mail ?? { send: unavailable("ctx.mail", "email sending") },

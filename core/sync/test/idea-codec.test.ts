@@ -34,6 +34,24 @@ describe("idea-page codec", () => {
     expect(parsed).toEqual({ ok: true, key: "pour-qui", data: page });
   });
 
+  it("normalises what the file cannot keep, so a stored page reads back unchanged", () => {
+    const valid = ideaPageCodec.validate({
+      ...page,
+      updatedAt: "2026-11-05T09:30:00.000Z",
+      contentMd: "  \n\n",
+    });
+    expect(valid).toEqual({
+      ok: true,
+      data: { ...page, updatedAt: "2026-11-05", contentMd: "" },
+    });
+    if (!valid.ok) return;
+    expect(ideaPageCodec.parse("idea/pour-qui.md", ideaPageCodec.emit(valid.data))).toEqual({
+      ok: true,
+      key: "pour-qui",
+      data: valid.data,
+    });
+  });
+
   it("refuses a page with a bad id or an unknown field", () => {
     expect(ideaPageCodec.validate({ ...page, id: "Pour Qui" }).ok).toBe(false);
     expect(ideaPageCodec.validate({ ...page, extra: 1 }).ok).toBe(false);

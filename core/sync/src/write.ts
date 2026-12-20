@@ -1,5 +1,5 @@
-import { type Database, projectSync, specChanges, specEntities } from "@koklo/db";
-import { and, eq, sql } from "drizzle-orm";
+import { type Database, type Executor, projectSync, specChanges, specEntities } from "@koklo/db";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import type { CodecRegistry, EntityData } from "./codecs.ts";
 import {
   EntityExistsError,
@@ -32,6 +32,33 @@ export type WriteResult = {
   readonly changeId: number;
   readonly data: EntityData | null;
 };
+
+/** A spec element as it is read back: the key, its version and the data its codec validated. */
+export type EntityRow = {
+  readonly key: string;
+  readonly version: number;
+  readonly data: EntityData;
+};
+
+/** The live elements of one kind in a project, in key order. The read side of `writeEntity`: deleted ones are left out. */
+export async function readEntities(
+  db: Executor,
+  projectId: string,
+  kind: string,
+): Promise<EntityRow[]> {
+  const rows = await db
+    .select()
+    .from(specEntities)
+    .where(
+      and(
+        eq(specEntities.projectId, projectId),
+        eq(specEntities.kind, kind),
+        isNull(specEntities.deletedAt),
+      ),
+    )
+    .orderBy(asc(specEntities.key));
+  return rows.map((row) => ({ key: row.key, version: row.version, data: row.data }));
+}
 
 /**
  * Writes a change to the database, within the request: version check of the item alone (two different

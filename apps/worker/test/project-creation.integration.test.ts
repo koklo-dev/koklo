@@ -136,10 +136,10 @@ describe("creating a project's repository with GIT_MODE=local (KO-106)", () => {
     const files = (await exec("git", ["--git-dir", path, "ls-tree", "-r", "--name-only", "main"]))
       .stdout;
     expect(files).toContain("koklo.project.yaml");
-    expect(files).toContain("idea/vision.md");
-    const vision = (await exec("git", ["--git-dir", path, "show", "main:idea/vision.md"])).stdout;
-    expect(vision).toContain("Un portail de réservation.");
-    expect(vision).toContain("Awa Diallo");
+    expect(files).toContain("idea/besoin.md");
+    const need = (await exec("git", ["--git-dir", path, "show", "main:idea/besoin.md"])).stdout;
+    expect(need).toContain("Un portail de réservation.");
+    expect(need).toContain("Awa Diallo");
     expect(synced).toEqual([id]);
 
     const status = await readCreation(db, id);
@@ -190,7 +190,7 @@ describe("creating a project's repository with GIT_MODE=local (KO-106)", () => {
     const path = localRepositoryPath(root, "atelier-lumiere", "portail-de-reservation");
     const show = async (file: string) =>
       (await exec("git", ["--git-dir", path, "show", `main:${file}`])).stdout;
-    expect(await show("idea/vision.md")).toContain("Koklo");
+    expect(await show("idea/besoin.md")).toContain("Koklo");
     expect(await show("README.md")).toContain("Specification repository managed by Koklo");
   });
 
@@ -298,7 +298,7 @@ describe("a GitHub outage while a project is created (KO-106)", () => {
       ref: "main",
     });
     expect(files.files.map((file) => file.path)).toEqual(
-      expect.arrayContaining(["koklo.project.yaml", "idea/vision.md"]),
+      expect.arrayContaining(["koklo.project.yaml", "idea/besoin.md"]),
     );
   });
 
