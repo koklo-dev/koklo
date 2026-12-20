@@ -25,6 +25,7 @@ export function fakeContext(overrides: Partial<OperationContext> = {}): Operatio
   const noop = () => undefined;
   return {
     actor: { kind: "person", userId: "user-1" },
+    can: () => Promise.resolve(true),
     organizationId: "org-1",
     spaceId: "space-1",
     projectId: null,
@@ -38,7 +39,7 @@ export function fakeContext(overrides: Partial<OperationContext> = {}): Operatio
     jobs: { enqueue: () => Promise.resolve(null) },
     storage: { put: notWired, get: notWired, delete: notWired, signedUrl: notWired },
     vault: { read: notWired, write: notWired, delete: notWired },
-    spec: { list: () => Promise.resolve([]) },
+    spec: { list: () => Promise.resolve([]), write: notWired },
     mail: { send: notWired },
     log: { debug: noop, info: noop, warn: noop, error: noop },
     ...overrides,

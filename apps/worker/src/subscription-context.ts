@@ -50,6 +50,7 @@ export function subscriptionContext(
   });
   return {
     actor: { kind: "system" },
+    can: () => Promise.resolve(true),
     organizationId: event.organizationId,
     spaceId: event.spaceId,
     projectId: event.projectId,
@@ -72,7 +73,7 @@ export function subscriptionContext(
       write: unavailable("vault"),
       delete: unavailable("vault"),
     },
-    spec: { list: unavailable("spec") },
+    spec: { list: unavailable("spec"), write: unavailable("spec") },
     mail: { send: unavailable("mail") },
     log: jsonLogger,
   };

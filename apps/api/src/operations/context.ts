@@ -11,6 +11,7 @@ import {
 } from "@koklo/kit";
 import { readEntities } from "@koklo/sync";
 import { kitLoggerOf, logger } from "../logger.ts";
+import { type SpecWrites, writeSpec } from "./spec-write.ts";
 
 /** Where and for whom an operation runs, once the pre-call checks have passed. */
 export interface CallScope {
@@ -61,6 +62,13 @@ export interface ContextPorts {
   readonly translator: Translator;
   /** `ctx.call`: another operation, through the same pipeline, with the same actor and door. */
   readonly call: KitCall;
+  /** `ctx.can`: whether the actor holds a permission on what the call is about. */
+  readonly can: (permission: string) => Promise<boolean>;
+  /**
+   * True only for the context of a write operation's own transaction: `ctx.spec.write` refuses to run anywhere else (a
+   * read, or the work done before the transaction opens, must not change the spec).
+   */
+  readonly inWriteTransaction?: boolean;
   /** The spaces the person can access in the organization, loaded once per call for `ctx.db`. */
   readonly spaces: () => Promise<ReadonlySet<string>>;
   /** `ctx.mail`: queues the email for the worker (KO-108). */
@@ -70,6 +78,8 @@ export interface ContextPorts {
    * is readable (the platform's own operations).
    */
   readonly entityKinds?: ReadonlySet<string>;
+  /** What `ctx.spec.write` goes through (`writeEntity`, ADR 0001); left out, a write is refused. */
+  readonly specWrites?: SpecWrites;
   /**
    * Koklo's agent, given to a module's `<module>.propose` and to no other operation (ADR 0011): it is not part of
    * `OperationContext`, `defineProposal` is the only code that reads it.
@@ -85,9 +95,15 @@ export function operationContext(
   executor: Executor,
   platform = false,
 ): OperationContext {
+  const assertDeclared = (kind: string) => {
+    if (ports.entityKinds && !ports.entityKinds.has(kind)) {
+      throw new Error(`The spec kind "${kind}" is not declared in the module's entities.`);
+    }
+  };
   const context: OperationContext = {
     ...(platform ? { executor, spaces: ports.spaces } : {}),
     ...scope,
+    can: ports.can,
     t: ports.translator.forLocale(scope.locale),
     format: createFormatter(scope.locale, scope.timeZone),
     // Scoped to the organization and the spaces the person can access (KO-008).
@@ -113,10 +129,19 @@ export function operationContext(
     spec: {
       async list(kind) {
         if (scope.projectId === null) throw new Error("ctx.spec needs a call about a project.");
-        if (ports.entityKinds && !ports.entityKinds.has(kind)) {
-          throw new Error(`The spec kind "${kind}" is not declared in the module's entities.`);
-        }
+        assertDeclared(kind);
         return readEntities(executor, scope.projectId, kind);
+      },
+      async write(change) {
+        if (scope.projectId === null) throw new Error("ctx.spec needs a call about a project.");
+        assertDeclared(change.kind);
+        if (!ports.specWrites) throw new Error("ctx.spec.write is not available here.");
+        if (!ports.inWriteTransaction) {
+          throw new Error(
+            "ctx.spec.write only runs in a write operation, inside the operation's transaction.",
+          );
+        }
+        return writeSpec(executor, ports.specWrites, scope, scope.projectId, change);
       },
     },
     mail: ports.mail ?? { send: unavailable("ctx.mail", "email sending") },

@@ -50,6 +50,12 @@ export interface OperationDefinition<
    * the call changed nothing and so says nothing (a refused key is not "saved").
    */
   log?(args: OperationLogArgs<z.output<Input>, z.output<Output>>): MessageRef | null;
+  /**
+   * For an operation called again and again by one person (an autosave): a log entry is not added when the same actor
+   * already has one for the same operation, project and message in the last `logWindowMinutes` minutes. The writes
+   * themselves are all kept (the spec's change log has them).
+   */
+  readonly logWindowMinutes?: number;
 }
 
 export interface OperationLogArgs<Input, Output> {

@@ -201,6 +201,7 @@ describe("ctx.mail", () => {
       },
       {
         translator: createTranslator([kitMessages]),
+        can: async () => true,
         call: () => Promise.reject(new Error("unused")),
         spaces: async () => new Set(),
         mail: kitMailOf(
