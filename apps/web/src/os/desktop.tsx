@@ -18,6 +18,7 @@ import { callOperation, client, orpc } from "../lib/api.ts";
 import { useConnection } from "../lib/connection.ts";
 import { useProjectEvents } from "../lib/events.ts";
 import { useLocale, useMessages, useTranslate } from "../lib/i18n.tsx";
+import { useProposalErrorText, useProposalLabels } from "../lib/proposal-labels.ts";
 import { NewProjectDialog } from "../projects/new-project-dialog.tsx";
 import { DesktopContext, type DesktopContextValue } from "./desktop-context.tsx";
 import { useIdeaBar } from "./idea-bar.ts";
@@ -321,9 +322,18 @@ export function Desktop({ me }: { me: Me }) {
     });
   };
   // What module windows ask of the app: the open project and the operations of their module (KO-202).
+  const proposalLabels = useProposalLabels();
+  const proposalErrorText = useProposalErrorText();
   const host = useMemo<ModuleHost>(
-    () => ({ projectId, call: callOperation, can, errorOf: operationErrorOf }),
-    [projectId, can],
+    () => ({
+      projectId,
+      call: callOperation,
+      can,
+      errorOf: operationErrorOf,
+      proposalLabels,
+      proposalErrorText,
+    }),
+    [projectId, can, proposalLabels, proposalErrorText],
   );
   const context: DesktopContextValue = {
     projectId,

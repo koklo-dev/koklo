@@ -1,3 +1,4 @@
+import type { ProposalDialogLabels } from "@koklo/ui";
 import { createContext, type ReactNode, useContext } from "react";
 
 /**
@@ -18,6 +19,13 @@ export interface ModuleHost {
   errorOf(
     error: unknown,
   ): { readonly key: string; readonly params: Readonly<Record<string, unknown>> } | undefined;
+  /**
+   * The texts of the shared "Propose with Koklo" dialog, in the person's language: the words of the dialog are the
+   * platform's, so a window gives them to `ProposalDialog` as they are (KO-208).
+   */
+  readonly proposalLabels: ProposalDialogLabels;
+  /** What the server said when a call failed, in the person's language; undefined for a failure with no message key. */
+  proposalErrorText(error: unknown): string | undefined;
 }
 
 const ModuleHostContext = createContext<ModuleHost | null>(null);
