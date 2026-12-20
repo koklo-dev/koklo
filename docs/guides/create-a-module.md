@@ -139,6 +139,49 @@ export const searchNotes = defineSearch({
 // koklo.module.ts: operations: [addNote, searchNotes]
 ```
 
+**Propose with Koklo.** A module that wants Koklo to propose content (the idea's pages, a feature list…) writes only its
+instructions: `defineProposal` generates the `<module>.propose` operation and wires it to the agent core (the
+proportion rule, the shared frame, the isolation of untrusted data and the refusal of a pasted AI key come with it, KO-204,
+ADR 0011, ADR 0012). The dialog and the cards are the platform's (`ProposalDialog` in `@koklo/ui`): no screen code to write.
+
+```ts
+export const proposePages = defineProposal({
+  id: "notes", // the module: the operation is `notes.propose`
+  permission: "notes.write",
+  // The operation an accepted card calls: a normal operation of the module, so it is saved under the person's
+  // name, through the usual permission check and activity log. Koklo never writes by itself.
+  target: "notes.add",
+  // Written in English, about what to propose; the core adds the frame and answers in the person's language.
+  instructions: "Propose the notes this project is missing. One note per topic, a title and two sentences.",
+  // Turns an item (title, body, why) into the target's input.
+  output: ({ title, body }) => ({ text: `${title}\n${body}` }),
+});
+// koklo.module.ts: operations: [addNote, proposePages]
+```
+
+- `<module>.propose` is a `read`: it returns items (each with the `accept` call to make), Koklo's `questions`, what it
+  left aside (`leftOut`, the reason `over-limit` is the proportion rule's) and `notices`. Nothing changes until a person
+  accepts a card. Its input is shared: `request`, `depth` (`essential`, the default, at most 8 items; `complete`, at
+  most 60), `sources` and, for "Go further", `alreadyProposed`. Startup refuses a `<module>.propose` that was not made
+  with `defineProposal`.
+- The operation reaches the agent through `ctx.agent`, a port the platform implements with `runProposal`. A module never
+  imports `@koklo/llm` or the AI SDK. Where no AI is wired, it fails with `kit.error.agentUnavailable`.
+- On the screen, open the shared dialog with the platform's texts and your two calls; the dialog sends the card's
+  `accept` as it is, or with the person's edit of the title and text:
+
+```tsx
+const labels = useProposalLabels(); // apps/web: the dialog's texts, French and English
+<ProposalDialog
+  open={open}
+  onOpenChange={setOpen}
+  labels={labels}
+  context="Notes"
+  sources={pages.map((page) => ({ id: page.id, label: page.title, text: page.text }))}
+  run={(input) => client.notes.propose(input)}
+  accept={({ input }) => client.notes.add({ projectId, ...input })}
+/>;
+```
+
 **Emails.** An operation that has to write to a person calls `ctx.mail.send(...)`: it queues the email, the worker sends
 it in the recipient's language and time zone, and a mail server that is down never fails the operation. See
 [Send an email](send-an-email.md).

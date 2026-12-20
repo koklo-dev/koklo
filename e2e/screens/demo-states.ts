@@ -74,6 +74,21 @@ const welcome = (state: string): DemoState => ({
   ready: (page) => page.locator("section.signin-card").waitFor(),
 });
 
+/** The shared "Propose with Koklo" dialog (KO-208) opens on `/dev/propose`; a run shows the cards Koklo proposes. */
+const proposeDialog = (run: boolean): DemoState => ({
+  path: "/dev/propose",
+  ready: (page) => page.getByRole("dialog").waitFor(),
+  ...(run
+    ? {
+        steps: async (page: Page) => {
+          await page.getByRole("button", { name: "Proposer", exact: true }).click();
+          await page.getByRole("button", { name: /^Accepter les 3/ }).waitFor();
+          await parkPointer(page);
+        },
+      }
+    : {}),
+});
+
 /** The "Langue et heure" step (KO-110) opens on `/dev/language`, outside the desktop too. */
 const languageStep = (state: string): DemoState => ({
   path: `/dev/language?state=${state}`,
@@ -144,6 +159,12 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
   "ai-key-refused": aiKeyStep("refused"),
   "ai-key-saved": aiKeyStep("saved"),
   "ai-key-ready": aiKeyStep("ready"),
+  /**
+   * "Propose with Koklo" (KO-208): the shared dialog on `/dev/propose`, before the run and after it (the run answers with
+   * a fixed proposal, no API). FinIdeeProposition, FinCadrageProposer, and the proposal card of FinComposants.
+   */
+  "propose-dialog": proposeDialog(false),
+  "propose-result": proposeDialog(true),
   /** The project desktop, page 1, team member, light. */
   desktop: { path: "/dev/shell" },
   "desktop-dark": { path: "/dev/shell?theme=dark" },
