@@ -1,6 +1,6 @@
 import { coreOperationSpecs } from "@koklo/contract";
 import { type AnyOperation, defineOperation, Forbidden, type OperationContext } from "@koklo/kit";
-import { sessionIdOf } from "../operations/context.ts";
+import { onlySpaceIdOf, sessionIdOf } from "../operations/context.ts";
 import type { KokloTurnScope, KokloTurns } from "./turns.ts";
 
 /**
@@ -26,6 +26,8 @@ function scopeOf(ctx: OperationContext): KokloTurnScope {
     userId: ctx.actor.userId,
     locale: ctx.locale,
     sessionId: sessionIdOf(ctx),
+    // A token limited to a space: Koklo's own session in the turn keeps that limit.
+    onlySpaceId: onlySpaceIdOf(ctx),
   };
 }
 

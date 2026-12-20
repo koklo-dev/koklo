@@ -234,7 +234,9 @@ describe("Koklo's conversation (KO-206)", () => {
                   type: "confirmation",
                   confirmationId: "22222222-2222-4222-8222-222222222222",
                   operationId: "example.seal",
-                  input: { projectId: PROJECT, name: "Pierre" },
+                  summary: "Seals the project's current version. It cannot be undone.",
+                  status: "pending",
+                  input: { projectId: PROJECT, name: "Pierre", notify: true, tags: ["a", "b"] },
                 },
               },
             },
@@ -254,8 +256,16 @@ describe("Koklo's conversation (KO-206)", () => {
     );
     draw(true);
     fireEvent.click(await screen.findByRole("button", { name: /Conversation 1/ }));
-    const card = await screen.findByRole("article", { name: "example.seal" });
+    const card = await screen.findByRole("article", {
+      name: "Seals the project's current version",
+    });
+    // Rows a person reads: labels and plain values, no ids and no JSON.
+    expect(within(card).getByText("Name")).toBeTruthy();
     expect(within(card).getByText("Pierre")).toBeTruthy();
+    expect(within(card).getByText("Yes")).toBeTruthy();
+    expect(within(card).getByText("a, b")).toBeTruthy();
+    expect(card.textContent).not.toContain(PROJECT);
+    expect(card.textContent).not.toContain("example.seal");
     fireEvent.click(within(card).getByRole("button", { name: "Confirm" }));
     await waitFor(() =>
       expect(callOperation).toHaveBeenCalledWith("agents.approveConfirmation", {
@@ -265,5 +275,149 @@ describe("Koklo's conversation (KO-206)", () => {
     expect(await within(card).findByText("Confirmed")).toBeTruthy();
     await waitFor(() => expect(bodies[0]?.message).toBe("I confirmed it, go ahead."));
     expect(bodies[0]).toMatchObject({ conversationId: conversation(1).id });
+  });
+
+  it("keeps the person's decision on the card after a reload, from the server's status", async () => {
+    const card = (status: string) => ({
+      id: `m-${status}`,
+      role: "assistant",
+      text: "",
+      redacted: false,
+      createdAt: "",
+      parts: [
+        {
+          type: "tool-example_seal",
+          toolCallId: `t-${status}`,
+          state: "output-available",
+          output: {
+            status: "confirmation",
+            message: "wait",
+            card: {
+              type: "confirmation",
+              confirmationId: "22222222-2222-4222-8222-222222222222",
+              operationId: "example.seal",
+              summary: "Seals the project.",
+              status,
+              input: {},
+            },
+          },
+        },
+      ],
+    });
+    listMessages.mockResolvedValue({ messages: [card("approved"), card("denied")] });
+    listConversations.mockResolvedValue({ conversations: [conversation(1)], nextBefore: null });
+    draw(true);
+    fireEvent.click(await screen.findByRole("button", { name: /Conversation 1/ }));
+    expect(await screen.findByText("Confirmed")).toBeTruthy();
+    expect(screen.getByText("Refused")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Confirm" })).toBeNull();
+  });
+
+  it("shows a done step as the operation's sentence, not its id", async () => {
+    listMessages.mockResolvedValue({
+      messages: [
+        {
+          id: "m1",
+          role: "assistant",
+          text: "",
+          redacted: false,
+          createdAt: "",
+          parts: [
+            {
+              type: "tool-idea_updatePage",
+              toolCallId: "t1",
+              state: "output-available",
+              output: {
+                status: "done",
+                summary: "Rewrites one page of the idea. Needs a base version.",
+              },
+            },
+            {
+              type: "tool-idea_get",
+              toolCallId: "t2",
+              state: "output-available",
+              output: { status: "done" },
+            },
+          ],
+        },
+      ],
+    });
+    listConversations.mockResolvedValue({ conversations: [conversation(1)], nextBefore: null });
+    draw(true);
+    fireEvent.click(await screen.findByRole("button", { name: /Conversation 1/ }));
+    expect(await screen.findByText("Done: Rewrites one page of the idea")).toBeTruthy();
+    expect(screen.getByText("Done: Idea get")).toBeTruthy();
+  });
+
+  it("does not repeat the person's message when they try again", async () => {
+    const bodies: Record<string, unknown>[] = [];
+    let attempt = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+        bodies.push(JSON.parse(String(init?.body)));
+        attempt += 1;
+        return attempt === 1
+          ? new Response("{}", { status: 500 })
+          : sse("All good.", { "x-koklo-conversation": "c1" });
+      }),
+    );
+    draw(false);
+    fireEvent.change(screen.getByRole("textbox", { name: "Write to Koklo" }), {
+      target: { value: "Hello" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("All good.")).toBeTruthy();
+    expect(screen.getAllByText("Hello")).toHaveLength(1);
+    expect(bodies[1]).toMatchObject({ message: "Hello", retry: true });
+  });
+
+  it("aborts the request when the thread goes away, and never calls back after", async () => {
+    let signal: AbortSignal | undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        (_input: RequestInfo | URL, init?: RequestInit) =>
+          new Promise<Response>((_resolve, reject) => {
+            signal = init?.signal ?? undefined;
+            signal?.addEventListener("abort", () =>
+              reject(new DOMException("aborted", "AbortError")),
+            );
+          }),
+      ),
+    );
+    listConversations.mockResolvedValue({ conversations: [], nextBefore: null });
+    const view = draw(false);
+    fireEvent.change(screen.getByRole("textbox", { name: "Write to Koklo" }), {
+      target: { value: "Hello" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByRole("button", { name: "Stop the answer" });
+    view.unmount();
+    expect(signal?.aborted).toBe(true);
+    // The aborted request must not refresh the list of conversations.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(listConversations).not.toHaveBeenCalled();
+  });
+
+  it("puts the cursor in the input after a new conversation and when the panel is enlarged", async () => {
+    listConversations.mockResolvedValue({ conversations: [conversation(1)], nextBefore: null });
+    const view = draw(true);
+    fireEvent.click(await screen.findByRole("button", { name: "New conversation" }));
+    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Write to Koklo" }));
+    (document.activeElement as HTMLElement).blur();
+    view.rerender(
+      <LocaleProvider locale="en">
+        <FormatProvider locale="en" timeZone="UTC">
+          <QueryClientProvider client={new QueryClient()}>
+            <KokloChat panel={panel(false)} projectId={PROJECT} version="0.1.0" />
+          </QueryClientProvider>
+        </FormatProvider>
+      </LocaleProvider>,
+    );
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Write to Koklo" })),
+    );
   });
 });

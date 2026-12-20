@@ -80,6 +80,11 @@ function inline(text: string): ReactNode {
   });
 }
 
+interface KeyedRow {
+  readonly key: string;
+  readonly cells: readonly string[];
+}
+
 export function KokloMarkdown({ text, tableLabel }: { text: string; tableLabel: string }) {
   const blocks = blocksOf(text);
   const blockKeys = keysOf(blocks.map((block) => `${block.kind}:${JSON.stringify(block)}`));
@@ -99,18 +104,24 @@ export function KokloMarkdown({ text, tableLabel }: { text: string; tableLabel: 
             </Tag>
           );
         }
-        const columns: TableColumn<readonly string[]>[] = block.header.map((header, at) => ({
+        // Two rows can read the same: each keeps its own key, from its text and its occurrence.
+        const rowKeys = keysOf(block.rows.map((row) => row.join("|")));
+        const rows: KeyedRow[] = block.rows.map((cells, at) => ({
+          key: rowKeys[at] ?? `${at}`,
+          cells,
+        }));
+        const columns: TableColumn<KeyedRow>[] = block.header.map((header, at) => ({
           id: `${at}`,
           header: inline(header),
-          cell: (row) => inline(row[at] ?? ""),
+          cell: (row) => inline(row.cells[at] ?? ""),
         }));
         return (
           <Table
             key={key}
             label={tableLabel}
             columns={columns}
-            rows={block.rows}
-            rowKey={(row) => row.join("|")}
+            rows={rows}
+            rowKey={(row) => row.key}
           />
         );
       })}

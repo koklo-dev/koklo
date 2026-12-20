@@ -10,15 +10,22 @@ import {
 import { example, exampleMessages } from "@koklo/example";
 import { idea, ideaMessages } from "@koklo/idea";
 import { productSpace } from "@koklo/kit";
-import { SimulatedLlm, simulatedConversationModel } from "@koklo/llm/testing";
-import { eq } from "drizzle-orm";
+import {
+  ScriptedConversationProvider,
+  SimulatedLlm,
+  STOPPABLE_STEP_TOKENS,
+  simulatedConversationModel,
+  stoppableConversationModel,
+} from "@koklo/llm/testing";
+import { eq, sql } from "drizzle-orm";
 import type pg from "pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { Actor } from "../src/deps.ts";
 import { readLimits } from "../src/limits/config.ts";
+import { setCredential } from "../src/llm-credentials.ts";
 import { loadModules } from "../src/modules.ts";
 import { defaultSpaceOf, grantLegacyRole } from "../src/spaces.ts";
-import { freshDatabase, type Harness, harness, seedMember } from "./helpers.ts";
+import { cipher, freshDatabase, type Harness, harness, seedMember } from "./helpers.ts";
 
 /**
  * Talking to Koklo (KO-206) on the app's real wiring over Postgres, with the simulated AI (`KOKLO_LLM=fake`): the streamed
@@ -36,7 +43,7 @@ const KEY = `sk-ant-${"api03-"}Zq9Xw8Vu7Ts6Rp5On4Ml3`;
 
 const modules = loadModules([idea, example]);
 
-async function start(cap?: number) {
+async function start(cap?: number, extra: Parameters<typeof harness>[1] = {}) {
   ({ app } = harness(db, {
     as: (request) => people[request.headers.get("x-test-user") ?? ""],
     modules,
@@ -47,6 +54,7 @@ async function start(cap?: number) {
       return simulatedConversationModel();
     },
     ...(cap === undefined ? {} : { limits: { ...readLimits({}), aiMonthlyBudgetMicroUsd: cap } }),
+    ...extra,
   }));
 }
 
@@ -135,6 +143,18 @@ function chat(
     headers: headersOf(user, language),
     body: JSON.stringify(body),
     ...init,
+  });
+}
+
+async function keyForLune() {
+  await setCredential(db, cipher, {
+    organizationId: "lune",
+    provider: "anthropic",
+    apiKey: "sk-ant-test-key-0000000000",
+    defaultModel: null,
+    baseUrl: null,
+    userId: "awa",
+    allowInsecureBaseUrl: false,
   });
 }
 
@@ -383,6 +403,14 @@ describe("an irreversible operation Koklo wants to run (KO-005, KO-206)", () => 
       confirmationId: tool?.output?.card?.confirmationId,
     });
     expect(approved.status).toBe(200);
+    // Reloaded, the card shows the person's decision, not "pending".
+    const reloaded = await rpc<{
+      messages: { parts: { type: string; output?: { card?: { status: string } } }[] }[];
+    }>("awa", "koklo.listMessages", { projectId, conversationId });
+    expect(
+      reloaded.body.messages[1]?.parts.find((part) => part.type === "tool-example_seal")?.output
+        ?.card?.status,
+    ).toBe("approved");
     const again = await chat("awa", {
       projectId,
       conversationId,
@@ -457,5 +485,148 @@ describe("the door that does not stream (KO-206)", () => {
     });
     // The simulated model only calls tools it was given, and this one is not given: it answers as a message.
     expect(await streamedTextOf(response)).toContain("Simulated Koklo");
+  });
+});
+
+describe("the budget counts every step, whatever happens to the turn (KO-026, KO-206)", () => {
+  it("counts the steps that finished when the person stops the answer, and keeps the stored answer apart", async () => {
+    const projectId = await world();
+    await keyForLune();
+    await start(undefined, {
+      conversationModel: undefined,
+      providerFor: (id) =>
+        new ScriptedConversationProvider(
+          id,
+          stoppableConversationModel({ name: "idea_get", input: { projectId } }),
+        ),
+    });
+    const stop = new AbortController();
+    const response = await chat("awa", { projectId, message: "Look around" }, "en", {
+      signal: stop.signal,
+    });
+    expect(response.status).toBe(200);
+    const reader = (response.body as ReadableStream<Uint8Array>).getReader();
+    let seen = "";
+    while (!seen.includes("Working")) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      seen += new TextDecoder().decode(chunk.value);
+    }
+    stop.abort();
+    await reader.cancel().catch(() => undefined);
+    let usage = await db.select().from(coreAiUsage);
+    for (let attempt = 0; attempt < 50 && usage.length === 0; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      usage = await db.select().from(coreAiUsage);
+    }
+    // The first step finished (its tool call ran): it is counted, though the answer was cut.
+    expect(usage[0]).toMatchObject({ calls: 1, ...STOPPABLE_STEP_TOKENS });
+  });
+
+  it("answers 429 when the budget runs out between opening the turn and streaming it", async () => {
+    await start(1_000);
+    // The month's budget is spent in the same commit that stores the person's message: after the opening's check,
+    // before the stream's.
+    await db.execute(sql`
+      CREATE FUNCTION spend_on_message() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        INSERT INTO core_ai_usage (organization_id, month, cost_micro_usd)
+        VALUES (NEW.organization_id, to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM'), 1000)
+        ON CONFLICT DO NOTHING;
+        RETURN NEW;
+      END $$`);
+    await db.execute(sql`
+      CREATE TRIGGER spend_on_message AFTER INSERT ON core_agent_messages
+      FOR EACH ROW EXECUTE FUNCTION spend_on_message()`);
+    const projectId = await world();
+    const response = await chat("awa", { projectId, message: "Hello" });
+    expect(response.status).toBe(429);
+    expect(((await response.json()) as { key: string }).key).toBe("kit.error.aiBudgetReached");
+  });
+});
+
+describe("trying a message again (KO-206)", () => {
+  it("keeps the person's message once when the same one is sent again as a retry", async () => {
+    await start();
+    const projectId = await world();
+    const first = await rpc<{ conversationId: string }>("awa", "koklo.openTurn", {
+      projectId,
+      message: "Hello",
+    });
+    const conversationId = first.body.conversationId;
+    // The answer failed after the message was stored: the screen sends it again as a retry.
+    const again = await chat("awa", { projectId, conversationId, message: "Hello", retry: true });
+    expect(await streamedTextOf(again)).toBe("Simulated Koklo: Hello");
+    const rows = await db.select().from(coreAgentMessages);
+    expect(rows.map((row) => row.role).sort()).toEqual(["assistant", "user"]);
+    // Without the flag, it is a new message.
+    await (await chat("awa", { projectId, conversationId, message: "Hello" })).text();
+    expect(
+      (await db.select().from(coreAgentMessages)).filter((row) => row.role === "user"),
+    ).toHaveLength(2);
+  });
+});
+
+describe("what the streaming route accepts (KO-206)", () => {
+  it("refuses a body that is not JSON", async () => {
+    await start();
+    const projectId = await world();
+    const response = await app.request("/api/koklo/chat", {
+      method: "POST",
+      headers: { "x-test-user": "awa", "content-type": "text/plain" },
+      body: JSON.stringify({ projectId, message: "Hello" }),
+    });
+    expect(response.status).toBe(415);
+    expect(modelRuns).toBe(0);
+  });
+
+  it("lets a person stream two answers at once, and refuses a third until one ends", async () => {
+    await start();
+    const projectId = await world();
+    const open = () => chat("awa", { projectId, message: "a slow one" });
+    const [first, second] = [await open(), await open()];
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    const third = await open();
+    expect(third.status).toBe(429);
+    expect(Number(third.headers.get("retry-after"))).toBeGreaterThan(0);
+    await first.text();
+    await second.text();
+    expect((await open()).status).toBe(200);
+  });
+});
+
+describe("an AI key hidden elsewhere than in the message (ADR 0012, KO-206)", () => {
+  it("leaves a key in the page title or version out of the context, stored and sent", async () => {
+    await start();
+    const projectId = await world();
+    const response = await chat("awa", {
+      projectId,
+      message: "Hello",
+      context: { app: "idea", route: "/besoin", page: `Besoin ${KEY}`, version: KEY },
+    });
+    expect(response.status).toBe(200);
+    await response.text();
+    expect(JSON.stringify(await db.select().from(coreAgentConversations))).not.toContain(KEY);
+    const [conversation] = await db.select().from(coreAgentConversations);
+    expect(conversation?.context).toEqual({ app: "idea", route: "/besoin" });
+  });
+
+  it("stores and replays a tool's output that holds a key removed", async () => {
+    await start();
+    const projectId = await world();
+    await writePage("awa", projectId, "besoin", `Notre clé ${KEY}`);
+    const first = await chat("awa", {
+      projectId,
+      message: `call idea_get {"projectId":"${projectId}"}`,
+    });
+    await first.text();
+    expect(JSON.stringify(await db.select().from(coreAgentMessages))).not.toContain(KEY);
+    // The next turn replays the history: still no key.
+    const conversationId = first.headers.get("x-koklo-conversation");
+    const next = await chat("awa", { projectId, conversationId, message: "And now?" });
+    expect(next.status).toBe(200);
+    await next.text();
+    expect(JSON.stringify(await db.select().from(coreAgentMessages))).not.toContain(KEY);
   });
 });

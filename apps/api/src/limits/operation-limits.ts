@@ -21,7 +21,7 @@ function ownLimitOf(session: OperationSession, limits: Limits): [string, RateLim
 }
 
 /** The first second of the next UTC month, when the monthly AI budget starts again. */
-function secondsToNextMonth(now: Date): number {
+export function secondsToNextMonth(now: Date): number {
   const next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1);
   return (next - now.getTime()) / 1000;
 }

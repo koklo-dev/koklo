@@ -1,9 +1,15 @@
 import { randomUUID } from "node:crypto";
 import type { KokloContext, KokloMessage } from "@koklo/contract";
-import { coreAgentConversations, coreAgentMessages, type Database, projects } from "@koklo/db";
+import {
+  coreAgentConfirmations,
+  coreAgentConversations,
+  coreAgentMessages,
+  type Database,
+  projects,
+} from "@koklo/db";
 import { type AiUsage, type LlmProvider, type LlmProviderId, llmCredential } from "@koklo/domain";
 import type { TokenCipher } from "@koklo/github";
-import { Invalid, NotFound, type Translator } from "@koklo/kit";
+import { Invalid, NotFound, RateLimited, type Translator } from "@koklo/kit";
 import {
   AiNotConfiguredError,
   AiProviderRouter,
@@ -27,7 +33,8 @@ import {
   SdkLlmProvider,
   streamKokloTurn,
 } from "@koklo/llm";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { logger } from "../logger.ts";
 import { logEvents, pgCredentialLookup, routingStoreOf } from "./proposal-agent.ts";
 import type { KokloAgentPerson, KokloAgentTools } from "./tools.ts";
 
@@ -48,7 +55,12 @@ export interface KokloTurnScope {
   /** The person's interface language (KO-022). */
   readonly locale: string;
   readonly sessionId?: string | null | undefined;
+  /** An agent token limited to one space: the turn and Koklo's own tools reach that space only (KO-004). */
+  readonly onlySpaceId?: string | null | undefined;
 }
+
+/** Streams one person may have open at the same time on this process; a third waits for one to end. */
+export const CONCURRENT_STREAMS_PER_PERSON = 2;
 
 export interface KokloTurnsOptions {
   readonly db: Database;
@@ -69,6 +81,8 @@ export interface TurnInput {
   readonly conversationId?: string | undefined;
   readonly message: string;
   readonly context?: KokloContext | undefined;
+  /** The same message sent again after its answer failed: kept once if it is already the conversation's last. */
+  readonly retry?: boolean | undefined;
 }
 
 export interface OpenedTurn {
@@ -84,6 +98,8 @@ interface TurnModel {
   count(usage: { readonly inputTokens: number; readonly outputTokens: number }): Promise<void>;
 }
 
+type UiPart = KokloUiMessage["parts"][number];
+
 const textOfParts = (parts: readonly unknown[]): string =>
   parts
     .flatMap((part) => {
@@ -91,6 +107,68 @@ const textOfParts = (parts: readonly unknown[]): string =>
       return item.type === "text" && typeof item.text === "string" ? [item.text] : [];
     })
     .join("");
+
+/** Every string a value holds, with the names of its fields, the way a labelled secret (`api_key: …`) reads. */
+function textOfValue(value: unknown, depth = 0): string {
+  if (typeof value === "string") return value;
+  if (depth > 12 || value === null || typeof value !== "object") return "";
+  if (Array.isArray(value)) return value.map((item) => textOfValue(item, depth + 1)).join("\n");
+  return Object.entries(value)
+    .map(([name, item]) => `${name}: ${textOfValue(item, depth + 1)}`)
+    .join("\n");
+}
+
+/** Does this value, a tool's input or output, a context field or a stored part, hold what looks like an AI key? */
+const holdsKey = (value: unknown): boolean => guardAgainstPastedKey(textOfValue(value)).refused;
+
+/**
+ * The parts with every one that holds an AI key removed (ADR 0012): a text becomes the removal notice, a tool call
+ * keeps its name and loses its input and output. Used before storing an answer and before replaying a history.
+ */
+function redactedParts(parts: readonly UiPart[], say: (key: string) => string): UiPart[] {
+  return parts.map((part) => {
+    if (!holdsKey(part)) return part;
+    if (part.type === "text") return { ...part, text: say(REDACTED_MESSAGE_KEY) };
+    if (part.type.startsWith("tool-") || part.type === "dynamic-tool") {
+      return {
+        ...part,
+        state: "output-available",
+        input: {},
+        output: {
+          status: "error",
+          error: { code: "REDACTED", key: REDACTED_MESSAGE_KEY, params: {} },
+          message: say(REDACTED_MESSAGE_KEY),
+        },
+      } as UiPart;
+    }
+    return { type: "text", text: say(REDACTED_MESSAGE_KEY) } as UiPart;
+  });
+}
+
+/** What the person says about where they are, without the fields that hold an AI key. */
+function cleanContext(context: KokloContext | undefined): KokloContext | undefined {
+  if (!context) return context;
+  const { page, version, ...rest } = context;
+  return {
+    ...rest,
+    ...(page !== undefined && !holdsKey(page) ? { page } : {}),
+    ...(version !== undefined && !holdsKey(version) ? { version } : {}),
+  };
+}
+
+interface StoredCard {
+  readonly confirmationId: string;
+  readonly expiresAt?: string;
+  status: string;
+}
+
+/** The confirmation card a stored tool part holds, if it does (the object itself, to be updated in place). */
+function cardOf(part: unknown): StoredCard[] {
+  const card = (part as { output?: { status?: string; card?: StoredCard } }).output;
+  return card?.status === "confirmation" && typeof card.card?.confirmationId === "string"
+    ? [card.card]
+    : [];
+}
 
 type StoredRow = typeof coreAgentMessages.$inferSelect;
 
@@ -224,7 +302,7 @@ export function createKokloTurns(options: KokloTurnsOptions) {
             projectId: input.projectId,
             userId: scope.userId,
             title: title ?? titleOf(input.message),
-            context: input.context ?? null,
+            context: cleanContext(input.context) ?? null,
           })
           .returning({ id: coreAgentConversations.id });
         conversationId = (row as { id: string }).id;
@@ -236,10 +314,24 @@ export function createKokloTurns(options: KokloTurnsOptions) {
       }
       await tx
         .update(coreAgentConversations)
-        .set({ updatedAt: new Date(), ...(input.context ? { context: input.context } : {}) })
+        .set({
+          updatedAt: new Date(),
+          ...(input.context ? { context: cleanContext(input.context) ?? null } : {}),
+        })
         .where(eq(coreAgentConversations.id, conversationId));
       return conversationId;
     });
+  }
+
+  /** Is the person's message the last one stored in the conversation, as written? Then a retry does not add it again. */
+  async function lastUserMessageIs(conversationId: string, message: string): Promise<boolean> {
+    const [last] = await db
+      .select({ role: coreAgentMessages.role, content: coreAgentMessages.content })
+      .from(coreAgentMessages)
+      .where(eq(coreAgentMessages.conversationId, conversationId))
+      .orderBy(desc(coreAgentMessages.seq))
+      .limit(1);
+    return last?.role === "user" && last.content === message.trim();
   }
 
   /** What a conversation is called in the list: its first words; a refused message never gives its words. */
@@ -253,16 +345,47 @@ export function createKokloTurns(options: KokloTurnsOptions) {
       .from(coreAgentMessages)
       .where(eq(coreAgentMessages.conversationId, conversationId))
       .orderBy(coreAgentMessages.seq);
-    return rows.map(viewOf);
+    return withDecisions(rows.map(viewOf));
+  }
+
+  /** A confirmation card is stored as it was asked (pending): the thread shows where the request stands now. */
+  async function withDecisions(messages: KokloMessage[]): Promise<KokloMessage[]> {
+    const cards = messages.flatMap((message) => message.parts.flatMap(cardOf));
+    if (cards.length === 0) return messages;
+    const rows = await db
+      .select({ id: coreAgentConfirmations.id, status: coreAgentConfirmations.status })
+      .from(coreAgentConfirmations)
+      .where(
+        inArray(
+          coreAgentConfirmations.id,
+          cards.map((card) => card.confirmationId),
+        ),
+      );
+    const status = new Map(rows.map((row) => [row.id, row.status]));
+    const now = Date.now();
+    for (const card of cards) {
+      const current = status.get(card.confirmationId);
+      if (current === undefined) continue;
+      card.status =
+        current === "pending" && Date.parse(card.expiresAt ?? "") < now ? "expired" : current;
+    }
+    return messages;
   }
 
   /** The tools the stored parts may still mention: a part of a tool that no longer exists is dropped. */
-  function historyOf(messages: readonly KokloMessage[], toolNames: ReadonlySet<string>) {
+  function historyOf(
+    messages: readonly KokloMessage[],
+    toolNames: ReadonlySet<string>,
+    say: (key: string) => string,
+  ) {
     return messages.map((message): KokloUiMessage => {
-      const parts = message.parts.filter((part) => {
-        const type = (part as { type?: string }).type ?? "";
-        return !type.startsWith("tool-") || toolNames.has(type.slice("tool-".length));
-      });
+      const parts = redactedParts(
+        message.parts.filter((part) => {
+          const type = (part as { type?: string }).type ?? "";
+          return !type.startsWith("tool-") || toolNames.has(type.slice("tool-".length));
+        }) as UiPart[],
+        say,
+      );
       return {
         id: message.id,
         role: message.role,
@@ -279,6 +402,7 @@ export function createKokloTurns(options: KokloTurnsOptions) {
       organizationId: scope.organizationId,
       request: null,
       ...(scope.sessionId ? { sessionId: scope.sessionId } : {}),
+      ...(scope.onlySpaceId ? { onlySpaceId: scope.onlySpaceId } : {}),
     };
   }
 
@@ -289,30 +413,38 @@ export function createKokloTurns(options: KokloTurnsOptions) {
     tools: ReturnType<KokloAgentTools>,
   ): Promise<KokloUiMessage[]> {
     const stored = await messagesOf(input.conversationId);
-    const history = historyOf(stored, new Set(Object.keys(tools)));
+    const history = historyOf(
+      stored,
+      new Set(Object.keys(tools)),
+      translator.forLocale(scope.locale),
+    );
+    const context = cleanContext(input.context);
     const block = contextBlockOf({
       projectId: input.projectId,
       language: scope.locale,
-      app: input.context?.app,
-      route: input.context?.route,
-      page: input.context?.page,
-      version: input.context?.version,
+      app: context?.app,
+      route: context?.route,
+      page: context?.page,
+      version: context?.version,
     });
-    const context: KokloUiMessage = {
+    const placed: KokloUiMessage = {
       id: randomUUID(),
       role: "user",
       parts: [{ type: "text", text: block }],
     };
-    return [...history.slice(0, -1), context, ...history.slice(-1)];
+    return [...history.slice(0, -1), placed, ...history.slice(-1)];
   }
 
+  /**
+   * Stores the answer, apart from metering (`countStep` ran as each step finished). A part that holds an AI key, a
+   * tool's output included, is stored removed (ADR 0012).
+   */
   async function storeAnswer(
     scope: KokloTurnScope,
     input: TurnInput & { readonly conversationId: string },
     outcome: KokloTurnOutcome,
-    turn: TurnModel,
   ): Promise<void> {
-    const { parts } = outcome.message;
+    const parts = redactedParts(outcome.message.parts, translator.forLocale(scope.locale));
     const text = textOfParts(parts);
     if (text === "" && parts.every((part) => part.type === "step-start" || part.type === "text")) {
       return;
@@ -320,7 +452,40 @@ export function createKokloTurns(options: KokloTurnsOptions) {
     await insertMessages(scope, input, [
       { role: "assistant", content: text, parts: JSON.parse(JSON.stringify(parts)) as unknown },
     ]);
-    await turn.count(outcome.usage);
+  }
+
+  /** Meters one finished step; a failure to record it is logged and never breaks the answer. */
+  function countStep(turn: TurnModel) {
+    return async (usage: { readonly inputTokens: number; readonly outputTokens: number }) => {
+      try {
+        await turn.count(usage);
+      } catch (error) {
+        logger.error({ error: String(error) }, "The tokens of a Koklo turn could not be counted");
+      }
+    };
+  }
+
+  const running = new Map<string, number>();
+
+  /** One of the person's stream slots, released once, whatever way the stream ends. */
+  function takeStreamSlot(scope: KokloTurnScope): () => void {
+    const key = `${scope.organizationId}:${scope.userId}`;
+    const now = running.get(key) ?? 0;
+    if (now >= CONCURRENT_STREAMS_PER_PERSON) {
+      throw new RateLimited({
+        retryAfterSeconds: 5,
+        message: "Too many answers from Koklo at the same time",
+      });
+    }
+    running.set(key, now + 1);
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      const left = (running.get(key) ?? 1) - 1;
+      if (left <= 0) running.delete(key);
+      else running.set(key, left);
+    };
   }
 
   return {
@@ -355,9 +520,15 @@ export function createKokloTurns(options: KokloTurnsOptions) {
       }
       // Over budget or without a key: refused before the message is kept, so nothing half-done is left in the list.
       await modelOf(scope);
-      const conversationId = await insertMessages(scope, input, [
-        { role: "user", content: input.message },
-      ]);
+      const again =
+        input.retry === true &&
+        input.conversationId !== undefined &&
+        (await lastUserMessageIs(input.conversationId, input.message));
+      const conversationId = await insertMessages(
+        scope,
+        input,
+        again ? [] : [{ role: "user", content: input.message }],
+      );
       return {
         conversationId,
         refused: false,
@@ -374,18 +545,32 @@ export function createKokloTurns(options: KokloTurnsOptions) {
     ): Promise<Response> {
       await ownConversation(scope, input.projectId, input.conversationId);
       const turn = await modelOf(scope);
-      const tools = options.tools()(personOf(scope));
-      const stream = await streamKokloTurn({
-        model: turn.model,
-        instructions: KOKLO_CONVERSATION_FRAME,
-        tools,
-        messages: await modelInput(scope, input, tools),
-        abortSignal: signal,
-        onFinish: (outcome) => storeAnswer(scope, input, outcome, turn),
-      });
-      return kokloTurnResponse(stream, {
-        headers: { [CONVERSATION_HEADER]: input.conversationId },
-      });
+      const release = takeStreamSlot(scope);
+      try {
+        const tools = options.tools()(personOf(scope));
+        signal.addEventListener("abort", release, { once: true });
+        const stream = await streamKokloTurn({
+          model: turn.model,
+          instructions: KOKLO_CONVERSATION_FRAME,
+          tools,
+          messages: await modelInput(scope, input, tools),
+          abortSignal: signal,
+          onStepUsage: countStep(turn),
+          onFinish: async (outcome) => {
+            try {
+              await storeAnswer(scope, input, outcome);
+            } finally {
+              release();
+            }
+          },
+        });
+        return kokloTurnResponse(stream, {
+          headers: { [CONVERSATION_HEADER]: input.conversationId },
+        });
+      } catch (error) {
+        release();
+        throw error;
+      }
     },
 
     /** Koklo's own sentence for a refused message, as the one-message stream the screen reads. */
@@ -407,13 +592,15 @@ export function createKokloTurns(options: KokloTurnsOptions) {
         instructions: KOKLO_CONVERSATION_FRAME,
         tools,
         messages: await modelInput(scope, input, tools),
-        onFinish: (done) => storeAnswer(scope, input, done, turn),
+        onStepUsage: countStep(turn),
+        onFinish: (done) => storeAnswer(scope, input, done),
       });
-      const confirmations = outcome.message.parts.flatMap((part) => {
+      const parts = redactedParts(outcome.message.parts, translator.forLocale(scope.locale));
+      const confirmations = parts.flatMap((part) => {
         const output = (part as { output?: { status?: string; card?: unknown } }).output;
         return output?.status === "confirmation" ? [output.card] : [];
       });
-      return { text: textOfParts(outcome.message.parts), confirmations };
+      return { text: textOfParts(parts), confirmations };
     },
 
     async listMessages(scope: KokloTurnScope, projectId: string, conversationId: string) {

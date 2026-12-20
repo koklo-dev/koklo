@@ -1,7 +1,7 @@
 import type { KokloContext, KokloMessage } from "@koklo/contract";
 import type { KokloPanelApi } from "@koklo/shell";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { client } from "../lib/api.ts";
 import { useMessages } from "../lib/i18n.tsx";
 import { ConversationList } from "./conversation-list.tsx";
@@ -55,6 +55,14 @@ export function KokloChat({
   // A thread is made once per conversation the person picks; the first answer of a new one gives its id without remaking it.
   const [threadKey, setThreadKey] = useState(0);
   const refused = useRef(false);
+  // Raised to put the cursor in the input: after a new conversation and when the panel is enlarged or shrunk.
+  const [focusRequest, setFocusRequest] = useState(0);
+  const wasExpanded = useRef(panel.expanded);
+  useEffect(() => {
+    if (wasExpanded.current === panel.expanded) return;
+    wasExpanded.current = panel.expanded;
+    setFocusRequest((n) => n + 1);
+  }, [panel.expanded]);
   const list = useInfiniteQuery({
     queryKey: conversationsKey(projectId),
     queryFn: ({ pageParam }) =>
@@ -99,7 +107,10 @@ export function KokloChat({
           hasMore={list.hasNextPage}
           loadingMore={list.isFetchingNextPage}
           onOpen={pick}
-          onNew={() => pick(undefined)}
+          onNew={() => {
+            pick(undefined);
+            setFocusRequest((n) => n + 1);
+          }}
           onMore={() => void list.fetchNextPage()}
         />
       ) : null}
@@ -116,6 +127,7 @@ export function KokloChat({
           context={context}
           expanded={panel.expanded}
           hasPage={panel.context.page !== null}
+          focusRequest={focusRequest}
           onStarted={(id, wasRefused) => {
             setActive(id);
             refused.current = wasRefused;

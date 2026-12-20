@@ -203,6 +203,19 @@ describe("windows as on the boards (FinBarres)", () => {
     expect(koklo.getAttribute("aria-pressed")).toBe("true");
   });
 
+  it("makes the windows inert while Koklo's panel is full screen, and live again once it shrinks", async () => {
+    renderShell({ windows: { w: "idea", f: "idea" } });
+    await screen.findByText("idea screen");
+    const window = screen.getByRole("region", { name: "Idea" });
+    fireEvent.click(within(window).getByRole("button", { name: "Put Koklo alongside" }));
+    expect(window.hasAttribute("inert")).toBe(false);
+    const panel = screen.getByRole("complementary", { name: "Koklo" });
+    fireEvent.click(within(panel).getByRole("button", { name: "Koklo in full screen" }));
+    expect(window.hasAttribute("inert")).toBe(true);
+    fireEvent.click(within(panel).getByRole("button", { name: "Shrink Koklo" }));
+    expect(window.hasAttribute("inert")).toBe(false);
+  });
+
   it("draws a folder app's tile with the colours it holds, in place of its icon", () => {
     const framing = moduleWithApp("framing", "journey", 3);
     const app = framing.apps?.[0];

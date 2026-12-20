@@ -50,6 +50,8 @@ export interface KokloAgentPerson {
   readonly request: RequestPreferences | null;
   /** The browser session the person is chatting from; the only one her picks of an organization change. */
   readonly sessionId?: string;
+  /** The only space the person's token reaches, when the conversation was started over MCP with a limited token. */
+  readonly onlySpaceId?: string;
 }
 
 /**
@@ -66,6 +68,7 @@ export async function kokloAgentSessionOf(
     organizationId,
     ...(await preferences({ userId, organizationId }, person.request)),
     ...(person.sessionId ? { sessionId: person.sessionId } : {}),
+    ...(person.onlySpaceId ? { onlySpaceId: person.onlySpaceId } : {}),
   };
 }
 
@@ -120,6 +123,7 @@ function notDone(
       status: "error",
       error: { code: error.code, key: error.messageKey, params: { ...error.params } },
       message: t(error.messageKey, error.params),
+      summary: entry.operation.summary,
     };
   }
   logger.error(
@@ -127,7 +131,12 @@ function notDone(
     "operation failed",
   );
   const key = "kit.error.unexpected";
-  return { status: "error", error: { code: "INTERNAL", key, params: {} }, message: t(key) };
+  return {
+    status: "error",
+    error: { code: "INTERNAL", key, params: {} },
+    message: t(key),
+    summary: entry.operation.summary,
+  };
 }
 
 /** The tools of the Koklo agent, generated from the registry and nothing else. */
@@ -165,7 +174,7 @@ export function kokloAgentToolsOf({
       try {
         const output = await invoker.invoke("agent", entry.operation.id, operationInput, session);
         // Dates and other values become JSON, as on the other doors.
-        return { status: "done", output: asJson(output) };
+        return { status: "done", output: asJson(output), summary: entry.operation.summary };
       } catch (error) {
         return notDone(error, entry, operationInput, t);
       }

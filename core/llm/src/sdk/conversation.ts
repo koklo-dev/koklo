@@ -38,13 +38,18 @@ export interface KokloTurnRun {
   /** The whole conversation so far, the person's new message last. */
   readonly messages: readonly KokloUiMessage[];
   readonly abortSignal?: AbortSignal | undefined;
-  /** Called once the answer is complete or stopped, before the stream ends: store it and meter it here. */
+  /**
+   * Called as each step (one model call) finishes, whatever happens to the turn after: meter the tokens here, so a
+   * stopped or failed turn is counted for the steps that completed, apart from storing the answer.
+   */
+  readonly onStepUsage?: ((usage: KokloTurnUsage) => Promise<void> | void) | undefined;
+  /** Called once the answer is complete or stopped, before the stream ends: store it here. */
   readonly onFinish?: ((outcome: KokloTurnOutcome) => Promise<void> | void) | undefined;
 }
 
 /**
  * The UI message stream of one turn (KO-206): the agent loop (`createKokloAgent`) over the person's tools, streamed in
- * the AI SDK's UI message protocol, which `useChat` reads. Stopping (the abort signal) ends the stream and still calls
+ * the AI SDK's UI message protocol, which the screen's thread reads. Stopping (the abort signal) ends the stream and still calls
  * `onFinish` with what was written. The pasted-key guard (ADR 0012) and the permission, budget and ownership checks run
  * before this, in the operation that opens the turn: nothing here decides who may ask.
  */
@@ -59,8 +64,19 @@ export async function streamKokloTurn(run: KokloTurnRun): Promise<ReadableStream
     tools: run.tools,
     ignoreIncompleteToolCalls: true,
   });
+  const { onStepUsage } = run;
   const result = await agent.stream({
     messages: modelMessages,
+    ...(onStepUsage
+      ? {
+          onStepFinish: async (step) => {
+            await onStepUsage({
+              inputTokens: step.usage?.inputTokens ?? 0,
+              outputTokens: step.usage?.outputTokens ?? 0,
+            });
+          },
+        }
+      : {}),
     ...(run.abortSignal ? { abortSignal: run.abortSignal } : {}),
   });
   return result.toUIMessageStream({
@@ -99,7 +115,7 @@ export async function generateKokloTurn(run: KokloTurnRun): Promise<KokloTurnOut
   return outcome;
 }
 
-/** The HTTP answer of a streamed turn, in the protocol `useChat` reads (server-sent events). */
+/** The HTTP answer of a streamed turn, in the protocol the screen's thread reads (server-sent events). */
 export function kokloTurnResponse(stream: ReadableStream<unknown>, init?: ResponseInit): Response {
   return createUIMessageStreamResponse({ stream: stream as never, ...init });
 }

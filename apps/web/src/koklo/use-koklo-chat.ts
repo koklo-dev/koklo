@@ -1,6 +1,6 @@
 import type { KokloContext } from "@koklo/contract";
 import { TIME_ZONE_HEADER } from "@koklo/kit";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { browserTimeZone } from "../lib/api.ts";
 
 /** The headers the streaming route answers with (`apps/api/src/koklo-agent/turns.ts`). */
@@ -138,6 +138,9 @@ export interface KokloChatOptions {
  * what the screen sends is the text, the project, the conversation and where the person is. The route is the second
  * half of `koklo.openTurn`, which makes every check before it streams. The answer is read here, chunk by chunk, so the
  * web app needs no AI SDK (ADR 0011).
+ *
+ * A thread belongs to one conversation: when it goes away (another conversation picked, the panel closed) its request
+ * is aborted and nothing it still holds touches the screen, the list or the callbacks again.
  */
 export function useKokloChat(options: KokloChatOptions) {
   const [messages, setMessages] = useState<ChatMessage[]>(options.initialMessages);
@@ -147,10 +150,19 @@ export function useKokloChat(options: KokloChatOptions) {
   const latest = useRef(options);
   latest.current = options;
   const aborter = useRef<AbortController | undefined>(undefined);
+  const alive = useRef(true);
   const lastText = useRef("");
   const counter = useRef(0);
 
-  const sendMessage = useCallback(async ({ text }: { text: string }) => {
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      aborter.current?.abort();
+    };
+  }, []);
+
+  const send = useCallback(async (text: string, again: boolean) => {
     lastText.current = text;
     counter.current += 1;
     const user: ChatMessage = {
@@ -165,9 +177,12 @@ export function useKokloChat(options: KokloChatOptions) {
     };
     setError(undefined);
     setStatus("submitted");
-    setMessages((all) => [...all, user]);
+    // A retry sends the same message again: it is already in the thread, and the server keeps it once.
+    setMessages((all) => (again ? withoutAnswerAfterLastUser(all) : [...all, user]));
     const controller = new AbortController();
     aborter.current = controller;
+    // Whatever this request still holds after the thread left, or after another request began, is ignored.
+    const current = () => alive.current && aborter.current === controller;
     try {
       const context = latest.current.context();
       const response = await fetch("/api/koklo/chat", {
@@ -178,6 +193,7 @@ export function useKokloChat(options: KokloChatOptions) {
           projectId: latest.current.projectId,
           ...(conversation.current ? { conversationId: conversation.current } : {}),
           message: text,
+          ...(again ? { retry: true } : {}),
           ...(context ? { context } : {}),
         }),
       });
@@ -185,19 +201,22 @@ export function useKokloChat(options: KokloChatOptions) {
       const id = response.headers.get(CONVERSATION_HEADER);
       if (id) {
         conversation.current = id;
-        latest.current.onStarted(id, response.headers.get(REFUSED_HEADER) === "1");
+        if (current()) latest.current.onStarted(id, response.headers.get(REFUSED_HEADER) === "1");
       }
       if (!response.body) throw new Error("");
-      setStatus("streaming");
+      if (current()) setStatus("streaming");
       for await (const chunk of chunksOf(response.body)) {
         if (chunk.type === "error") throw new Error(chunk.errorText ?? "");
+        if (!current()) return;
         answer = applyChunk(answer, chunk);
         const shown = answer;
         setMessages((all) => [...all.filter((one) => one.id !== shown.id), shown]);
       }
+      if (!current()) return;
       setStatus("ready");
       latest.current.onFinished();
     } catch (cause) {
+      if (!current()) return;
       if (controller.signal.aborted) {
         setStatus("ready");
         latest.current.onFinished();
@@ -210,7 +229,14 @@ export function useKokloChat(options: KokloChatOptions) {
     }
   }, []);
 
+  const sendMessage = useCallback(({ text }: { text: string }) => send(text, false), [send]);
   const stop = useCallback(() => aborter.current?.abort(), []);
-  const regenerate = useCallback(() => sendMessage({ text: lastText.current }), [sendMessage]);
-  return { messages, status, error, sendMessage, stop, regenerate };
+  const retry = useCallback(() => send(lastText.current, true), [send]);
+  return { messages, status, error, sendMessage, stop, retry };
+}
+
+/** The thread up to the person's last message: what a failed attempt left after it is dropped before trying again. */
+function withoutAnswerAfterLastUser(all: ChatMessage[]): ChatMessage[] {
+  const at = all.map((one) => one.role).lastIndexOf("user");
+  return at < 0 ? all : all.slice(0, at + 1);
 }
