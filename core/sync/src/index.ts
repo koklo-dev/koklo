@@ -6,6 +6,7 @@ export {
   type EntityData,
   featureCodec,
   ideaPageCodec,
+  ideaVersionCodec,
   type ParseResult,
 } from "./codecs.ts";
 export { ConflictNotFoundError, resolveConflict } from "./conflicts.ts";

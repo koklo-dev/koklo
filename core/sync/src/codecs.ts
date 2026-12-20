@@ -2,11 +2,14 @@ import { slugOf } from "@koklo/domain";
 import {
   emitFeatureMarkdown,
   emitIdeaPage,
+  emitIdeaVersion,
   FeatureSchema,
   IdeaPageSchema,
+  IdeaVersionSchema,
   ideaPageFileOf,
   parseFeatureMarkdown,
   parseIdeaPageMarkdown,
+  parseIdeaVersionYaml,
 } from "@koklo/schema";
 
 export type EntityData = Record<string, unknown>;
@@ -96,6 +99,34 @@ export const ideaPageCodec: Codec = {
   },
 };
 
+/**
+ * The `idea-version` kind, declared by the idea module (`entities`): a frozen version of the idea, one YAML file per
+ * number, `idea/versions/<number>.yaml`. The key is the number.
+ */
+export const ideaVersionCodec: Codec = {
+  kind: "idea-version",
+  validate(data) {
+    const parsed = IdeaVersionSchema.safeParse(data);
+    if (parsed.success) return { ok: true, data: parsed.data as EntityData };
+    const issue = parsed.error.issues[0];
+    return {
+      ok: false,
+      message: `${issue?.path.join(".") ?? ""} : ${issue?.message ?? "invalid"}`,
+    };
+  },
+  keyOf: (data) => String(data.number),
+  pathOf: (key) => `idea/versions/${key}.yaml`,
+  owns: (path) => /^idea\/versions\/[1-9][0-9]*\.yaml$/.test(path),
+  emit: (data) => emitIdeaVersion(IdeaVersionSchema.parse(data)),
+  parse(path, content) {
+    const parsed = parseIdeaVersionYaml(path, content);
+    if (!parsed.ok) {
+      return { ok: false, message: parsed.issues.map((issue) => issue.message).join(" ; ") };
+    }
+    return { ok: true, key: String(parsed.value.number), data: parsed.value as EntityData };
+  },
+};
+
 export class CodecRegistry {
   readonly #byKind = new Map<string, Codec>();
 
@@ -120,4 +151,5 @@ export class CodecRegistry {
 }
 
 /** Supported kinds: the Features deliverable first, the others are added one by one. */
-export const defaultCodecs = (): CodecRegistry => new CodecRegistry([featureCodec, ideaPageCodec]);
+export const defaultCodecs = (): CodecRegistry =>
+  new CodecRegistry([featureCodec, ideaPageCodec, ideaVersionCodec]);
