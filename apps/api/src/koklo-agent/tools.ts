@@ -3,7 +3,12 @@ import {
   CONFIRMATION_CARD_ACTIONS,
   type ConfirmationCard,
 } from "@koklo/contract/agent";
-import { isKitError, type RequestPreferences, type Translator } from "@koklo/kit";
+import {
+  isKitError,
+  isProposalOperation,
+  type RequestPreferences,
+  type Translator,
+} from "@koklo/kit";
 import { type LlmToolSet, type OperationToolDescriptor, operationToolsOf } from "@koklo/llm";
 import { logger } from "../logger.ts";
 import {
@@ -24,6 +29,11 @@ import type { PreferencesResolver } from "../preferences.ts";
  *
  * The AI SDK stays in `@koklo/llm` (ADR 0011): this door hands it plain descriptors of the operations and one execute
  * callback, and gets back the tool set the conversation gives the model.
+ *
+ * One exception, on purpose (KO-208): a module's `<module>.propose` is not a tool. It runs a model, and the Koklo agent
+ * is one already: offering it would nest a model run inside another (twice the cost, a loop in the making). The agent
+ * proposes in its own conversation, and calls the module's normal operations to do what a card would. The screen and
+ * MCP serve it; the invoker refuses it on the `agent` door.
  *
  * An irreversible operation does not run: the call stores a confirmation request (the same gate as MCP's, KO-004) and
  * returns a confirmation card that the conversation shows. Once the person approves it, the agent's next identical call
@@ -127,10 +137,9 @@ export function kokloAgentToolsOf({
   preferences,
 }: KokloAgentToolsOptions): KokloAgentTools {
   const described = new Map(
-    registry.operations.map((entry) => [
-      entry.tool,
-      { entry, input: toolInputOf(entry.operation) },
-    ]),
+    registry.operations
+      .filter((entry) => !isProposalOperation(entry.operation))
+      .map((entry) => [entry.tool, { entry, input: toolInputOf(entry.operation) }]),
   );
   const descriptors: OperationToolDescriptor[] = [...described.values()].map(
     ({ entry, input }) => ({

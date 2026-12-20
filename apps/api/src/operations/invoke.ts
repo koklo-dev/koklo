@@ -5,6 +5,8 @@ import {
   type Actor,
   type Door,
   Forbidden,
+  isProposalOperation,
+  type KitAgent,
   NotFound,
   parseOperationInput,
   type Translator,
@@ -137,6 +139,11 @@ export interface OperationInvokerOptions {
   readonly confirmations?: ConfirmationGate;
   /** Where `ctx.mail.send` queues emails for the worker (KO-108); without it, operations cannot send email. */
   readonly mail?: MailQueue;
+  /**
+   * Koklo's agent for one call (KO-208): only a module's `<module>.propose` receives it. Without it, a proposal fails
+   * with `kit.error.agentUnavailable`.
+   */
+  readonly agent?: (scope: CallScope) => KitAgent;
 }
 
 /** What the call is about: the input's `projectId`, else its `spaceId`, else the active organization. */
@@ -430,6 +437,10 @@ export function createOperationInvoker(options: OperationInvokerOptions): Operat
       if (!session) throw new SignedOut(`No session for ${operationId}`);
       const entry = registry.get(operationId);
       if (!entry) throw new NotFound({ message: `Unknown operation ${operationId}` });
+      // Koklo's own door never calls a proposal: that would be one model run inside another (ADR 0005 addendum, KO-208).
+      if (door === "agent" && isProposalOperation(entry.operation)) {
+        throw new NotFound({ message: `Unknown operation ${operationId}` });
+      }
       const invocation: Invocation = { door, entry, session };
       return chain(middlewares, invocation, async () => {
         const checked = await checkCall(options.db, access, translator, invocation, input);
@@ -447,6 +458,9 @@ export function createOperationInvoker(options: OperationInvokerOptions): Operat
           // Same actor, same door, same checks. The called operation runs in its own transaction for now.
           call: <T>(id: string, next: unknown) =>
             invoker.invoke(door, id, next, session) as Promise<T>,
+          ...(options.agent && isProposalOperation(entry.operation)
+            ? { agent: options.agent(scope) }
+            : {}),
           // An address nobody owns yet is written to in the language of the person who asked.
           ...(options.mail
             ? {

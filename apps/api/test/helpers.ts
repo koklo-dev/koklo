@@ -173,6 +173,10 @@ export function harness(
     mailQueue?: MailQueue;
     /** Replaces the fake AI provider that tries the keys (KO-104). */
     aiKeyCheck?: ApiDeps["aiKeyCheck"];
+    /** The simulated AI of `KOKLO_LLM=fake` (KO-016), as the development stack gives it. */
+    llm?: ApiDeps["llm"];
+    /** Adapters in place of the SDK's, to drive the real router without a network (KO-208). */
+    providerFor?: ApiDeps["providerFor"];
   } = {},
 ): Harness {
   const mail: Harness["mail"] = [];
@@ -225,6 +229,8 @@ export function harness(
     gitMode: options.gitMode ?? "local",
     github: options.github,
     mailQueue,
+    ...(options.llm ? { llm: options.llm } : {}),
+    ...(options.providerFor ? { providerFor: options.providerFor } : {}),
     aiKeyCheck:
       options.aiKeyCheck ??
       ((input) => checkAiKey(input, { providerFor: (id) => fakeProvider(id, keyChecks) })),
