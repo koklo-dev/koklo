@@ -16,6 +16,8 @@ export interface IdeaPageFile {
   /** Display names of the contributors, never an email. */
   readonly contributors: readonly string[];
   readonly contentMd: string;
+  /** Set aside by the team (`ecartee: true`); written only when true, so older files read back unchanged. */
+  readonly dismissed?: boolean;
 }
 
 export interface IdeaIndexPage {
@@ -82,6 +84,7 @@ export function emitIdeaPage(page: IdeaPageFile): string {
       origine: page.origin,
       mis_a_jour: page.updatedAt.slice(0, 10),
       contributeurs: [...page.contributors],
+      ...(page.dismissed ? { ecartee: true } : {}),
     },
     { lineWidth: 0, flowCollectionPadding: false },
   );

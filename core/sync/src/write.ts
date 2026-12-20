@@ -1,4 +1,4 @@
-import { type Database, type Executor, projectSync, specChanges, specEntities } from "@koklo/db";
+import { type Executor, projectSync, specChanges, specEntities } from "@koklo/db";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import type { CodecRegistry, EntityData } from "./codecs.ts";
 import {
@@ -65,7 +65,7 @@ export async function readEntities(
  * items never block each other), log, notification. No call to GitHub: the worker will synchronize.
  */
 export async function writeEntity(
-  db: Database,
+  db: Executor,
   codecs: CodecRegistry,
   input: WriteInput,
 ): Promise<WriteResult> {
