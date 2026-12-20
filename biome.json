@@ -14,6 +14,8 @@
       "!**/fixtures",
       "!**/coverage",
       "!**/test-results",
+      "!**/journey-results",
+      "!**/journey-report",
       "!**/dist",
       "!**/dist-screens",
       "!**/screens-report",

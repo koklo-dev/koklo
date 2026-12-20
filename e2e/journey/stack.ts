@@ -68,6 +68,7 @@ const databaseUrl =
         "--port",
         String(WEB_PORT),
         "--strictPort",
+        "--bypass-lock",
       ],
       { cwd: root("."), env, stdio: "inherit" },
     ),
@@ -75,7 +76,9 @@ const databaseUrl =
   children[1]?.stdout?.pipe(mail);
   children[1]?.stdout?.pipe(process.stdout);
 
+  let stopping = false;
   const stop = () => {
+    stopping = true;
     for (const child of children) child.kill("SIGTERM");
     rmSync(gitRoot, { recursive: true, force: true });
   };
@@ -85,12 +88,11 @@ const databaseUrl =
       process.exit(0);
     });
   for (const child of children) {
-    child.on("exit", (code) => {
-      if (code) {
-        console.error(`A process of the journey stack stopped (code ${code}).`);
-        stop();
-        process.exit(1);
-      }
+    child.on("exit", (code, signal) => {
+      if (stopping) return;
+      console.error(`A process of the journey stack stopped (code ${code}, signal ${signal}).`);
+      stop();
+      process.exit(1);
     });
   }
 }
