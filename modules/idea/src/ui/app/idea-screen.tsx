@@ -1,7 +1,7 @@
 import { bindMessages } from "@koklo/kit";
 import { type AppWindowProps, useModuleHost } from "@koklo/shell";
 import { Button, useFormat } from "@koklo/ui";
-import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type IdeaPageState, REQUIRED_PAGE } from "../../domain/pages.ts";
 import { ideaMessages } from "../../messages.ts";
 import { pageOfPath } from "./labels.ts";
@@ -26,6 +26,8 @@ type Load =
       readonly pages: readonly IdeaPageState[];
       /** What the server says the person may do: the screen follows it, not the host's own guess. */
       readonly canWrite: boolean;
+      /** Whether the person may publish: the button is shown only then. */
+      readonly canPublish: boolean;
       /** The frozen version of the idea; null while it is a draft. */
       readonly published: Published | null;
     };
@@ -34,31 +36,69 @@ type Load =
  * The idea's pages from `idea.get`, read again by "Try again" and each time another page is shown, so a page is never
  * opened on what it held before it was last saved.
  */
-function useIdea(page: string): { load: Load; reload(): void } {
+function useIdea(page: string): { load: Load; reload(): void; refresh(): void } {
   const host = useModuleHost();
   const [load, setLoad] = useState<Load>({ phase: "loading" });
   const [attempt, setAttempt] = useState(0);
+  const [refreshes, setRefreshes] = useState(0);
+  const read = useCallback(
+    () =>
+      host.call<{
+        pages: IdeaPageState[];
+        canWrite: boolean;
+        canPublish: boolean;
+        published: Published | null;
+      }>("idea.get", { projectId: host.projectId }),
+    [host],
+  );
   // `attempt` and `page` only re-run the read.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the dependencies are the retry counter and the page shown
   useEffect(() => {
     if (!host.projectId) return;
     let live = true;
     setLoad({ phase: "loading" });
-    host
-      .call<{ pages: IdeaPageState[]; canWrite: boolean; published: Published | null }>(
-        "idea.get",
-        { projectId: host.projectId },
-      )
-      .then(
-        ({ pages, canWrite, published }) =>
-          live && setLoad({ phase: "ready", pages, canWrite, published }),
-        () => live && setLoad({ phase: "failed" }),
-      );
+    read().then(
+      ({ pages, canWrite, canPublish, published }) =>
+        live && setLoad({ phase: "ready", pages, canWrite, canPublish, published }),
+      () => live && setLoad({ phase: "failed" }),
+    );
     return () => {
       live = false;
     };
-  }, [host, attempt, page]);
-  return { load, reload: () => setAttempt((count) => count + 1) };
+  }, [host, read, attempt, page]);
+  // Reads again without blanking the window: after a publication (the banner keeps the focus), and when the client
+  // side comes back to the window, where the team may have published meanwhile.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `refreshes` only re-runs the read
+  useEffect(() => {
+    if (refreshes === 0 || !host.projectId) return;
+    let live = true;
+    read().then(
+      ({ pages, canWrite, canPublish, published }) =>
+        live && setLoad({ phase: "ready", pages, canWrite, canPublish, published }),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [host, read, refreshes]);
+  const waiting = load.phase === "ready" && !load.canWrite && load.published === null;
+  useEffect(() => {
+    if (!waiting) return;
+    const back = () => {
+      if (document.visibilityState === "visible") setRefreshes((count) => count + 1);
+    };
+    window.addEventListener("focus", back);
+    document.addEventListener("visibilitychange", back);
+    return () => {
+      window.removeEventListener("focus", back);
+      document.removeEventListener("visibilitychange", back);
+    };
+  }, [waiting]);
+  return {
+    load,
+    reload: () => setAttempt((count) => count + 1),
+    refresh: () => setRefreshes((count) => count + 1),
+  };
 }
 
 /**
@@ -72,7 +112,7 @@ export default function IdeaScreen({ path }: AppWindowProps) {
   const m = useMemo(() => bindMessages(ideaMessages, locale), [locale]);
   const host = useModuleHost();
   const id = pageOfPath(path);
-  const { load, reload } = useIdea(id);
+  const { load, reload, refresh } = useIdea(id);
   const ready = load.phase === "ready" ? load : undefined;
   const stored = ready?.pages.find((page) => page.id === id);
   // The need as it is being typed: the publish button follows it, not only what was saved.
@@ -90,13 +130,15 @@ export default function IdeaScreen({ path }: AppWindowProps) {
         <PublishBanner
           m={m}
           canWrite={ready.canWrite}
+          canPublish={ready.canPublish}
+          keyOf={(error) => host.errorOf(error)?.key}
           published={ready.published}
           needFilled={needFilled}
           saveFirst={() => saveCurrent.current?.() ?? Promise.resolve(true)}
           publish={() =>
             host.call("idea.publish", { projectId: host.projectId }).then(() => undefined)
           }
-          onDone={reload}
+          onDone={refresh}
         />
       ) : null}
       {load.phase === "loading" ? (

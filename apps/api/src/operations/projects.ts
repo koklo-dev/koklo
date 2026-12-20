@@ -1,6 +1,7 @@
 import {
   coreOperationSpecs,
   FIRST_VERSION,
+  PROJECT_WRITE_PERMISSION,
   projectColorOf,
   type Role,
   TEAM_MEMBERS_PERMISSION,
@@ -34,6 +35,8 @@ export interface ProjectOperationsDeps {
   readonly api: ApiDeps;
   /** `can`, for the projects the caller may read. */
   readonly access: Access;
+  /** The module that declares each spec kind (`entities`): its `<module>.write` permission guards the kind's conflicts. */
+  readonly kindOwners?: ReadonlyMap<string, string>;
 }
 
 /** The person who calls, or for whom their agent calls: her id, name and email, as git authors and logs need them. */
@@ -312,17 +315,25 @@ function syncRetry({ api }: ProjectOperationsDeps) {
   });
 }
 
-function conflictsList({ api }: ProjectOperationsDeps) {
+function conflictsList({ api, kindOwners }: ProjectOperationsDeps) {
   return defineOperation({
     ...coreOperationSpecs.conflictsList,
-    async run({ input }) {
+    async run({ input, ctx }) {
       const rows = await api.db
         .select({ conflict: syncConflicts, kind: specEntities.kind, key: specEntities.key })
         .from(syncConflicts)
         .innerJoin(specEntities, eq(specEntities.id, syncConflicts.entityId))
         .where(and(eq(syncConflicts.projectId, input.projectId), isNull(syncConflicts.resolvedAt)))
         .orderBy(desc(syncConflicts.createdAt));
-      return rows.map(({ conflict, kind, key }) => ({
+      // A conflict shows the item's values: only people who may write the owning module see it (a kind nobody
+      // declares needs the project's write permission).
+      const allowed = new Map<string, boolean>();
+      for (const kind of new Set(rows.map((row) => row.kind))) {
+        const owner = kindOwners?.get(kind);
+        allowed.set(kind, await ctx.can(owner ? `${owner}.write` : PROJECT_WRITE_PERMISSION));
+      }
+      const visible = rows.filter(({ kind }) => allowed.get(kind));
+      return visible.map(({ conflict, kind, key }) => ({
         id: conflict.id,
         kind,
         key,

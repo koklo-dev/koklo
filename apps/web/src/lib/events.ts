@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { orpc } from "./api.ts";
 import { connection } from "./connection.ts";
+import { ideaSectionsKey } from "./idea-sections.ts";
 
 /**
  * A single SSE stream per tab for the open project. Each event updates the TanStack Query cache: all
@@ -44,6 +45,10 @@ export function useProjectEvents(
     source.addEventListener("entity.changed", (raw) => {
       const event = parse(raw as MessageEvent<string>);
       if (event.type !== "entity.changed") return;
+      // A published idea gives the client side its pages: the Idea's left bar reads them again.
+      if (event.kind === "idea-version") {
+        void queryClient.invalidateQueries({ queryKey: ideaSectionsKey(projectId) });
+      }
       void queryClient.invalidateQueries({
         queryKey: orpc.functional.listEntities.queryKey({ input: { projectId, kind: event.kind } }),
       });

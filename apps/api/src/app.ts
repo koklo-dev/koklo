@@ -92,11 +92,16 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
   // The temporary modules (KO-019): their permissions go through `can` like any module's.
   const ported = temporaryModules({ api: deps, authSecret: options.authSecret });
   const access = createAccess(deps.db, accessPolicyOf([...modules.modules, ...ported]));
+  const kindOwners = new Map(
+    [...modules.modules, ...ported].flatMap((module) =>
+      (module.entities ?? []).map((entity) => [entity.kind, module.id] as const),
+    ),
+  );
   const limits = options.limits ?? readLimits();
   const registry = createOperationRegistry(modules, [
     ...agentOperations,
     ...coreOperations({ db: deps.db, modules: modules.modules }),
-    ...projectOperations({ api: deps, access }),
+    ...projectOperations({ api: deps, access, kindOwners }),
     ...projectCreationOperations({ api: deps, access }, deps.creationQueue),
     ...usageOperations({ capMicroUsd: limits.aiMonthlyBudgetMicroUsd }),
     ...privacyOperations({ access, queue: deps.privacyQueue }),

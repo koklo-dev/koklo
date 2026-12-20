@@ -9,6 +9,15 @@ export const IdeaPublished = z.object({ projectId: z.uuid(), version: z.number()
 const alreadyPublished = () =>
   new Conflict({ key: "idea.error.alreadyPublished", message: "The idea is already published" });
 
+/** PostgreSQL's unique violation (23505), possibly wrapped by the driver or the ORM: the other click's insert won. */
+function isUniqueViolation(error: unknown): boolean {
+  for (let cause = error, depth = 0; cause instanceof Error && depth < 5; depth++) {
+    if ((cause as { code?: unknown }).code === "23505") return true;
+    cause = cause.cause;
+  }
+  return false;
+}
+
 export const publishIdea = defineOperation({
   id: "idea.publish",
   summary:
@@ -39,7 +48,10 @@ export const publishIdea = defineOperation({
       });
     } catch (error) {
       // Two people publishing at the same moment: the second finds version 1 already there.
-      if (error instanceof Conflict && error.messageKey === "kit.error.alreadyExists") {
+      if (
+        (error instanceof Conflict && error.messageKey === "kit.error.alreadyExists") ||
+        isUniqueViolation(error)
+      ) {
         throw alreadyPublished();
       }
       throw error;

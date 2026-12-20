@@ -300,7 +300,7 @@ export function Desktop({ me }: { me: Me }) {
     [projectId, project, catalog],
   );
   const projectBar = useProjectInfoBar(projectId, !client);
-  const ideaBar = useIdeaBar(projectId, modules);
+  const ideaBar = useIdeaBar(projectId, modules, !client);
   const appInfo = useMemo(
     () => (projectBar || ideaBar ? { ...projectBar, ...ideaBar } : undefined),
     [projectBar, ideaBar],

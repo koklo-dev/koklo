@@ -23,6 +23,13 @@ import {
 export const FUNCTIONAL_MODULE_ID = "functional";
 export const SETTINGS_MODULE_ID = "settings";
 
+/**
+ * The spec kinds Functional owns. Its generic operations take any kind name on the wire but only touch these: the
+ * kinds other modules declare (`idea-page`, `idea-version`) are read and written through that module's operations,
+ * with its permissions and rules.
+ */
+export const FUNCTIONAL_KINDS = ["feature"] as const;
+
 /** Read a project's spec items; write them (create, edit, delete). */
 export const FUNCTIONAL_PERMISSIONS = ["functional.read", "functional.write"] as const;
 /**

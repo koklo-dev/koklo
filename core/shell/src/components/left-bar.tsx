@@ -57,7 +57,16 @@ export function LeftBar({ shown, handlers, entry, path, info, onNavigate }: Left
         {items.map((item, index) => (
           <li key={item.id}>
             {!step && item.group && item.group !== items[index - 1]?.group ? (
-              <span className="ko-shell-left-bar__group">{t(item.group)}</span>
+              <span className="ko-shell-left-bar__group">
+                {info?.groupIcon ? (
+                  <Icon
+                    name={info.groupIcon}
+                    size={16}
+                    style={{ fontVariationSettings: '"FILL" 1' }}
+                  />
+                ) : null}
+                {info?.group ?? t(item.group)}
+              </span>
             ) : null}
             <button
               type="button"

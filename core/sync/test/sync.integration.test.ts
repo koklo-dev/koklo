@@ -331,3 +331,59 @@ describe("failures and recovery", () => {
     ).toBe(true);
   });
 });
+
+describe("a published idea version is frozen (KO-203)", () => {
+  const version = {
+    number: 1,
+    publishedAt: "2026-02-02T10:15:00.000Z",
+    pages: [{ id: "besoin", version: 2, contentMd: "Réserver en ligne." }],
+  };
+  const versionFile = "spec/idea/versions/1.yaml";
+  const codec = codecs.get("idea-version");
+  const publish = async () => {
+    await writeEntity(db, codecs, {
+      op: "create",
+      projectId,
+      kind: "idea-version",
+      author: alice,
+      data: version,
+    });
+    await sync();
+  };
+
+  it("does not apply a push that rewrites it: a conflict is recorded and Koklo's text stays", async () => {
+    await publish();
+    expect(git.files().get(versionFile)).toBe(codec.emit(version));
+    git.push({
+      [versionFile]: codec.emit({
+        ...version,
+        pages: [{ id: "besoin", version: 2, contentMd: "Forged." }],
+      }),
+    });
+    await sync();
+    expect((await entity("1"))?.data).toEqual(version);
+    expect((await entity("1"))?.version).toBe(1);
+    const [conflict] = await db.select().from(syncConflicts);
+    expect(conflict).toMatchObject({ fields: ["*"] });
+    expect(await readSyncStatus(db, projectId)).toMatchObject({ conflicts: 1 });
+
+    // "Keep Koklo" writes the frozen text back over the pushed one.
+    await resolveConflict(db, {
+      projectId,
+      conflictId: conflict?.id ?? "",
+      choice: "ours",
+      author: alice,
+    });
+    await sync();
+    expect(git.files().get(versionFile)).toBe(codec.emit(version));
+    expect(await readSyncStatus(db, projectId)).toMatchObject({ conflicts: 0 });
+  });
+
+  it("does not apply the deletion of its file either", async () => {
+    await publish();
+    git.push({ [versionFile]: null });
+    await sync();
+    expect((await entity("1"))?.deletedAt).toBeNull();
+    expect(await db.select().from(syncConflicts)).toHaveLength(1);
+  });
+});

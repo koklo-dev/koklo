@@ -452,8 +452,15 @@ async function applyIncoming(
     .where(
       and(eq(specChanges.entityId, entity.id), inArray(specChanges.sync, ["pending", "conflict"])),
     );
+  // A frozen kind (a published idea version) is never rewritten by a push: any difference is a conflict, whatever
+  // the team has pending, and Koklo's value stays.
+  const frozen = deps.codecs.has(entity.kind) && deps.codecs.get(entity.kind).immutable === true;
   const result =
-    open === 0 ? { ok: true as const, data: theirs } : merge3(entity.committedData, ours, theirs);
+    frozen && ours !== null && !sameJson(ours, theirs)
+      ? { ok: false as const, fields: ["*"] as readonly string[] }
+      : open === 0
+        ? { ok: true as const, data: theirs }
+        : merge3(entity.committedData, ours, theirs);
 
   if (result.ok) {
     const changed = !sameJson(result.data, ours);

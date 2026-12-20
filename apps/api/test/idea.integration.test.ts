@@ -9,6 +9,7 @@ import {
   projects,
   specChanges,
   specEntities,
+  syncConflicts,
 } from "@koklo/db";
 import { idea, ideaMessages } from "@koklo/idea";
 import { clientSpace, productSpace } from "@koklo/kit";
@@ -613,5 +614,71 @@ describe("idea.publish (KO-203)", () => {
       const team = (await door("lea", "idea.get", { projectId })) as { pages: Page[] };
       expect(team.pages.map((page) => page.contentMd)).toContain("SECRET-PERIMETRE");
     }
+  });
+
+  it("refuses Marie both idea kinds through functional.listEntities, and hides their conflicts, on every door", async () => {
+    const projectId = await world();
+    await writeIdea(projectId, { besoin: "Réserver en ligne.", perimetre: "SECRET-PERIMETRE" });
+    expect(await screen("awa", "idea.publish", { projectId })).toMatchObject({ version: 1 });
+    const page = await rowOf(projectId, "perimetre");
+    const frozen = await rowOf(projectId, "1");
+    if (!page || !frozen) throw new Error("rows");
+    for (const entity of [page, frozen]) {
+      await db.insert(syncConflicts).values({
+        projectId,
+        entityId: entity.id,
+        base: entity.data,
+        ours: entity.data,
+        theirs: { changed: "SECRET-THEIRS" },
+        theirsSha: "abc",
+        fields: ["*"],
+      });
+    }
+    for (const [, door] of doors3) {
+      for (const kind of ["idea-page", "idea-version"]) {
+        const refused = await door("marie", "functional.listEntities", { projectId, kind });
+        expect(JSON.stringify(refused)).toContain("kit.error.unknownKind");
+        expect(JSON.stringify(refused)).not.toMatch(/SECRET|Réserver/);
+      }
+      expect(await door("marie", "conflicts.list", { projectId })).toEqual([]);
+      const team = (await door("awa", "conflicts.list", { projectId })) as unknown as unknown[];
+      expect(team).toHaveLength(2);
+    }
+  });
+
+  it("refuses Léa, who holds functional.write, the creation, edit and deletion of idea kinds", async () => {
+    const projectId = await world();
+    await writeIdea(projectId, { besoin: "Réserver en ligne." });
+    expect(await screen("awa", "idea.publish", { projectId })).toMatchObject({ version: 1 });
+    const frozen = await rowOf(projectId, "1");
+    for (const [, door] of doors3) {
+      const calls: [string, Record<string, unknown>][] = [
+        ["functional.deleteEntity", { projectId, kind: "idea-version", key: "1", baseVersion: 1 }],
+        [
+          "functional.updateEntity",
+          { projectId, kind: "idea-version", key: "1", baseVersion: 1, data: frozen?.data },
+        ],
+        [
+          "functional.createEntity",
+          {
+            projectId,
+            kind: "idea-version",
+            data: { number: 2, publishedAt: "2026-02-03T10:00:00.000Z", pages: [] },
+          },
+        ],
+        [
+          "functional.deleteEntity",
+          { projectId, kind: "idea-page", key: "besoin", baseVersion: 1 },
+        ],
+      ];
+      for (const [operation, input] of calls) {
+        expect(JSON.stringify(await door("lea", operation, input))).toContain(
+          "kit.error.unknownKind",
+        );
+      }
+    }
+    expect(await rowOf(projectId, "1")).toMatchObject({ deletedAt: null, version: 1 });
+    expect(await rowOf(projectId, "2")).toBeUndefined();
+    expect(await rowOf(projectId, "besoin")).toMatchObject({ deletedAt: null });
   });
 });

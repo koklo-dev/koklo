@@ -156,6 +156,25 @@ app hides, for the client side, every Idea page `idea.get` did not give (the nee
 button follows the need as typed and publishes what is on screen. Dark mode uses the tokens (`--ko-green-bg`).
 `FinIdeePubliee` and `FinMarieIdee` are registered as pending boards, `FinIdee` and `FinIdeeSombre` get this ticket.
 
+**Review fixes**: Functional's generic operations (`functional.*`) only touch the kinds Functional declares (`feature`); a
+kind another module owns (`idea-page`, `idea-version`) is refused with `kit.error.unknownKind`, so Marie cannot read the
+internal pages through them and Léa cannot delete or forge a frozen version. `conflicts.list` shows an item's conflict
+only to people who hold `<owning module>.write` (the project's write permission for a kind nobody declares). A published
+version is frozen for the sync too: a push that changes or deletes an existing `idea-version` file is not applied, it is
+recorded as a conflict (`ideaVersionCodec.immutable`), and "keep Koklo's value" writes the frozen text back to git. The
+codec also refuses a version file whose number is not the one in its name. `idea.get` answers `canPublish`; the button is
+left out for those without it, an `alreadyPublished` answer counts as done, failures are read with `host.errorOf`, a
+unique violation maps to `idea.error.alreadyPublished`, and the published banner is a `role=status` that takes the focus
+after a publication. The client's sidebar is refreshed by the `idea-version` change event, the window reads again when the
+client comes back to it, and the team no longer calls `idea.get` for its sidebar. The client's group header reads "Votre
+idée" with a filled icon (`ShellAppInfo.group`, `groupIcon`; no capture of `FinMarieIdee` exists, the filled lightbulb is
+an interpretation).
+
+**Open product questions** (for KO-307 and Jo; the cheapest default is kept): (a) should the idea be republishable as
+version 2 after it changed, and how does the client see the difference? Today a second publication is refused. (b) Should
+Marie read the pages before the publication, as `FinMarieIdee` draws it ("Attend votre avis")? Today she gets nothing
+until the idea is published.
+
 **Known gaps**: (1) there is no Framing module in the repository yet, so "opens the deliverables of the Framing
 folder" is carried by the event alone (the stage moves to framing, `availableWhen` steps on `idea.published` unlock);
 the board's "Ouvrir le cadrage" button is not drawn. (2) The git tag `idea-v1` the ADR 0002 family describes is not set

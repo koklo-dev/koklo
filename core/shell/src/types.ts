@@ -185,6 +185,10 @@ export interface ShellAppInfo {
    * idea's internal pages are not given to the client side), where a static manifest cannot know.
    */
   readonly hidden?: readonly string[];
+  /** Replaces the group header the manifest gives the sections (already translated): the client side reads "Votre idée". */
+  readonly group?: string;
+  /** An icon drawn filled before that header. */
+  readonly groupIcon?: string;
 }
 
 /** A project's sync with git, as the top bar shows it (KO-019): the `sync.status` operation's answer. */
