@@ -287,7 +287,7 @@ describe("a person's language and time zone (KO-022)", () => {
       { spaceId },
       { toolCallId: "c", messages: [], context: {} },
     );
-    expect(output).toEqual({
+    expect(output).toMatchObject({
       status: "done",
       output: { locale: "fr-FR", timeZone: "Africa/Lome" },
     });

@@ -293,7 +293,7 @@ so that `proposedByKoklo` is no longer only the client's word.
 - Koklo badge in the dock; conversation panel aware of the open app (context: module, selected element, version).
 - "Agrandir": full screen over the desktop, conversations on the left (New conversation; Today, Yesterday, This week;
   "Plus ancien" in batches of 20), thread centred at 720 px, tables and proposal cards inside the thread.
-- Streaming answers (`useChat`), can be stopped, confirmation cards for irreversible operations.
+- Streaming answers, can be stopped, confirmation cards for irreversible operations.
 
 **Acceptance criteria**
 - Given the Idea app open on Pour qui, when Awa asks to rephrase, then Koklo works on the Pour qui page.

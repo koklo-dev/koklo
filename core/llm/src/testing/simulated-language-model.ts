@@ -193,3 +193,60 @@ export function simulatedConversationModel() {
     },
   });
 }
+
+/** What each model call of `stoppableConversationModel` reports as spent. */
+const STEP_USAGE = {
+  inputTokens: { total: 100, noCache: 100, cacheRead: 0, cacheWrite: 0 },
+  outputTokens: { total: 40, text: 40, reasoning: 0 },
+} as const;
+
+/** What one finished step of `stoppableConversationModel` spent, to compare with what a test finds metered. */
+export const STOPPABLE_STEP_TOKENS = { inputTokens: 100, outputTokens: 40 } as const;
+
+/**
+ * A conversation model for the tests of stopping a turn: its first call is a tool call (a finished step that reports
+ * `STOPPABLE_STEP_TOKENS`), and its second starts an answer and then waits until the turn is stopped, so that the
+ * answer is cut after one finished step.
+ */
+export function stoppableConversationModel(call: {
+  readonly name: string;
+  readonly input: unknown;
+}) {
+  return new MockLanguageModelV4({
+    provider: "fake",
+    modelId: SIMULATED_CONVERSATION_MODEL,
+    doStream: async (options) => {
+      const prompt = options.prompt as unknown as readonly PromptMessage[];
+      const afterTool = prompt.some((message) => message.role === "tool");
+      const signal = options.abortSignal;
+      const stream = new ReadableStream({
+        async start(controller) {
+          controller.enqueue({ type: "stream-start", warnings: [] });
+          if (!afterTool) {
+            controller.enqueue({
+              type: "tool-call",
+              toolCallId: "call-1",
+              toolName: call.name,
+              input: JSON.stringify(call.input),
+            });
+            controller.enqueue({
+              type: "finish",
+              usage: STEP_USAGE,
+              finishReason: { unified: "tool-calls", raw: "tool_use" },
+            });
+            controller.close();
+            return;
+          }
+          controller.enqueue({ type: "text-start", id: "t" });
+          controller.enqueue({ type: "text-delta", id: "t", delta: "Working" });
+          await new Promise<void>((resolve) => {
+            if (signal?.aborted) resolve();
+            signal?.addEventListener("abort", () => resolve(), { once: true });
+          });
+          controller.close();
+        },
+      });
+      return { stream };
+    },
+  });
+}

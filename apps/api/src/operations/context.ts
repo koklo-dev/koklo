@@ -23,6 +23,8 @@ export interface CallScope {
   readonly timeZone: string;
   /** The browser session the call comes from, only for the calls that are about it (`team.setActiveOrganization`). */
   readonly sessionId?: string | null;
+  /** The only space an agent token reaches, when it is limited to one (KO-004); null otherwise. */
+  readonly onlySpaceId?: string | null;
 }
 
 const unavailable = (what: string, ticket: string) => () =>
@@ -35,6 +37,7 @@ const unavailable = (what: string, ticket: string) => () =>
 export interface PlatformOperationContext extends OperationContext {
   readonly executor: Executor;
   readonly sessionId?: string | null;
+  readonly onlySpaceId?: string | null;
   /** The spaces the call reaches: the person's, and only the one of a token limited to a space. */
   readonly spaces?: () => Promise<ReadonlySet<string>>;
 }
@@ -56,6 +59,11 @@ export function spacesOf(ctx: OperationContext): Promise<ReadonlySet<string>> {
 /** The browser session a call comes from; null over MCP, or for an agent that is not in one. */
 export function sessionIdOf(ctx: OperationContext): string | null {
   return (ctx as Partial<PlatformOperationContext>).sessionId ?? null;
+}
+
+/** The only space the call's token reaches, or null when it is not limited to one. */
+export function onlySpaceIdOf(ctx: OperationContext): string | null {
+  return (ctx as Partial<PlatformOperationContext>).onlySpaceId ?? null;
 }
 
 export interface ContextPorts {

@@ -4,6 +4,8 @@ import { serve } from "@hono/node-server";
 import {
   coreActivity,
   coreAgentConfirmations,
+  coreAgentConversations,
+  coreAgentMessages,
   coreAgentTokens,
   coreEvents,
   coreRoleGrants,
@@ -25,12 +27,13 @@ import {
   kitMessages,
   productSpace,
 } from "@koklo/kit";
+import { simulatedConversationModel } from "@koklo/llm/testing";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { InMemorySpanExporter } from "@opentelemetry/sdk-trace";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import type pg from "pg";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Actor } from "../src/deps.ts";
@@ -66,6 +69,7 @@ beforeEach(async () => {
     as: byHeader,
     modules: loadModules([example]),
     messages: [exampleMessages],
+    conversationModel: () => simulatedConversationModel(),
   });
   const port = await freePort();
   const server = serve({ fetch: app.fetch, port });
@@ -1037,5 +1041,82 @@ describe("traces of the MCP door (KO-017)", () => {
     } finally {
       await telemetry.shutdown();
     }
+  });
+});
+
+describe("Koklo's conversation over a token limited to one space (KO-004, KO-206)", () => {
+  async function otherProject(salonId: string) {
+    const [other] = await db
+      .insert(projects)
+      .values({
+        organizationId: "lune",
+        spaceId: salonId,
+        name: "salon-lumiere",
+        repoOwner: "lune",
+        repoName: "salon-lumiere",
+      })
+      .returning();
+    if (!other) throw new Error("project");
+    return other;
+  }
+
+  it("refuses to open a turn, ask or list in a project outside the token's space", async () => {
+    const { product, salon, site } = await world();
+    const other = await otherProject(salon.id);
+    const inProduct = await agent((await tokenOf("awa", { spaceId: product.id })).token);
+
+    for (const [tool, args] of [
+      ["koklo_openTurn", { projectId: other.id, message: "Hello" }],
+      ["koklo_ask", { projectId: other.id, message: "Hello" }],
+      ["koklo_listConversations", { projectId: other.id }],
+    ] as const) {
+      const refused = await call(inProduct, tool, args);
+      expect(refused.isError, tool).toBe(true);
+    }
+    // Nothing was stored in the project the token does not reach.
+    expect(await db.select().from(coreAgentConversations)).toEqual([]);
+
+    // The same token reaches its own space's project.
+    const asked = await call(inProduct, "koklo_ask", { projectId: site.id, message: "Hello" });
+    expect(asked.isError).not.toBe(true);
+    expect(textOf(asked)).toContain("Simulated Koklo: Hello");
+    // And an unlimited token of the same person reaches both.
+    const everywhere = await agent((await tokenOf("awa")).token);
+    expect(
+      (await call(everywhere, "koklo_ask", { projectId: other.id, message: "Hi" })).isError,
+    ).not.toBe(true);
+  });
+
+  it("keeps the token's space in Koklo's own session: its tools do not reach the person's other spaces", async () => {
+    const { product, salon, site } = await world();
+    const other = await otherProject(salon.id);
+    const script = (projectId: string) => `call projects_get ${JSON.stringify({ projectId })}`;
+    const outputOf = async (client: Client, id: string) => {
+      const asked = await call(client, "koklo_ask", { projectId: site.id, message: script(id) });
+      expect(asked.isError).not.toBe(true);
+      const [conversation] = await db
+        .select()
+        .from(coreAgentConversations)
+        .orderBy(desc(coreAgentConversations.createdAt))
+        .limit(1);
+      const [answer] = await db
+        .select()
+        .from(coreAgentMessages)
+        .where(
+          and(
+            eq(coreAgentMessages.conversationId, conversation?.id ?? ""),
+            eq(coreAgentMessages.role, "assistant"),
+          ),
+        );
+      const part = ((answer?.parts ?? []) as { type: string; output?: { status?: string } }[]).find(
+        (item) => item.type === "tool-projects_get",
+      );
+      return part?.output?.status;
+    };
+    const everywhere = await agent((await tokenOf("awa")).token);
+    expect(await outputOf(everywhere, other.id)).toBe("done");
+    const inProduct = await agent((await tokenOf("awa", { spaceId: product.id })).token);
+    expect(await outputOf(inProduct, other.id)).toBe("error");
+    expect(await outputOf(inProduct, site.id)).toBe("done");
   });
 });

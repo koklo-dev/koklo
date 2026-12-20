@@ -365,11 +365,22 @@ async function checkCall(
     );
     const { actor, locale, timeZone } = session;
     return {
-      scope: { actor, organizationId, spaceId: null, projectId: null, locale, timeZone },
+      scope: {
+        actor,
+        organizationId,
+        spaceId: null,
+        projectId: null,
+        locale,
+        timeZone,
+        onlySpaceId: session.onlySpaceId ?? null,
+      },
       input,
     };
   }
-  if (session.onlySpaceId && !own && at.spaceId !== session.onlySpaceId) {
+  // A call about a project or a space stays in the token's space, the person's own operations included: they take no
+  // permission check, but a project they name is still a place the token does not reach.
+  const aboutAPlace = resource.type !== "organization";
+  if (session.onlySpaceId && (!own || aboutAPlace) && at.spaceId !== session.onlySpaceId) {
     throw new Forbidden({
       key: "kit.error.outsideTokenSpace",
       message: `Token limited to space ${session.onlySpaceId}`,
@@ -386,6 +397,7 @@ async function checkCall(
     projectId: at.projectId,
     locale,
     timeZone,
+    onlySpaceId: session.onlySpaceId ?? null,
   };
   return { scope, input };
 }

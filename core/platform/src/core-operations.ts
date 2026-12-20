@@ -400,6 +400,11 @@ const KokloTurnInput = z.object({
   conversationId: z.uuid().optional(),
   message: z.string().trim().min(1).max(8000),
   context: KokloContext.optional(),
+  /**
+   * The same message sent again after its answer failed: when it is already the last message of the conversation, it
+   * is not stored a second time.
+   */
+  retry: z.boolean().optional(),
 });
 
 const spec = <const Id extends string, Input extends z.ZodType, Output extends z.ZodType>(

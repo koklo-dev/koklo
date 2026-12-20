@@ -23,7 +23,11 @@ export const ConfirmationCard = z.object({
   summary: z.string(),
   /** Exactly what would be done: the agent's call, shown to the person as data. */
   input: z.unknown(),
-  status: z.literal("pending"),
+  /**
+   * Where the request stands. A call returns it `pending`; the server reads the current one when a conversation is
+   * loaded, so a card keeps its decision after a reload. `expired`: nobody decided before `expiresAt`.
+   */
+  status: z.enum(["pending", "approved", "denied", "done", "failed", "expired"]),
   /** ISO 8601: when the request lapses if nobody decides. */
   expiresAt: z.iso.datetime({ offset: true }),
   /** The card's sentence, translated by the screen in the reader's language (ADR 0007). */
@@ -46,9 +50,14 @@ export type AgentToolError = z.infer<typeof AgentToolError>;
  * what to do next (wait for the person, ask someone else).
  */
 export const AgentToolResult = z.discriminatedUnion("status", [
-  z.object({ status: z.literal("done"), output: z.unknown() }),
+  z.object({ status: z.literal("done"), output: z.unknown(), summary: z.string().optional() }),
   z.object({ status: z.literal("confirmation"), card: ConfirmationCard, message: z.string() }),
-  z.object({ status: z.literal("error"), error: AgentToolError, message: z.string() }),
+  z.object({
+    status: z.literal("error"),
+    error: AgentToolError,
+    message: z.string(),
+    summary: z.string().optional(),
+  }),
 ]);
 export type AgentToolResult = z.infer<typeof AgentToolResult>;
 

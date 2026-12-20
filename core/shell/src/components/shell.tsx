@@ -209,7 +209,7 @@ function useShellState(props: ShellProps) {
 
 type ShellState = ReturnType<typeof useShellState>;
 
-function Windows({ state }: { state: ShellState }) {
+function Windows({ state, inert }: { state: ShellState; inert: boolean }) {
   const { internals, windows, viewport, pathOf, navigate, focus } = state;
   return windows.state.order.map((key, index) => {
     const entry = internals.catalog.find(key);
@@ -232,6 +232,7 @@ function Windows({ state }: { state: ShellState }) {
         }}
         onToggleFullScreen={() => windows.toggleFullScreen(key)}
         kokloOpen={internals.panel === "koklo"}
+        inert={inert}
         onKoklo={() =>
           internals.panel === "koklo" ? internals.closePanel() : internals.openPanel("koklo")
         }
@@ -477,7 +478,7 @@ export function Shell(props: ShellProps) {
                 projects={props.projects}
                 status={appLines}
               />
-              <Windows state={state} />
+              <Windows state={state} inert={panel === "koklo" && kokloExpanded} />
               <ShellDock state={state} props={props} />
               {panel === "koklo" ? (
                 <KokloPanel

@@ -193,7 +193,7 @@ describe("the Koklo agent's tools (KO-005)", () => {
       name: "Léa",
     });
 
-    expect(output).toEqual({ status: "done", output: { waved: true } });
+    expect(output).toMatchObject({ status: "done", output: { waved: true } });
     expect(Object.keys(tools)).toContain("example_seal");
     const waves = await db
       .select()
@@ -278,7 +278,7 @@ describe("the Koklo agent's tools (KO-005)", () => {
     // Awa approves on the card; the agent's next identical call runs it, once.
     await screen("awa", card.approve.replace(".", "/"), { confirmationId: card.confirmationId });
     const done = await turn("awa", "example_seal", seal);
-    expect(done.output).toEqual({ status: "done", output: { sealed: true } });
+    expect(done.output).toMatchObject({ status: "done", output: { sealed: true } });
     expect(await sealed()).toMatchObject([
       { userId: "awa", actorKind: "agent", actorId: "koklo", door: "agent" },
     ]);

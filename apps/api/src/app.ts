@@ -8,6 +8,7 @@ import {
   RateLimited,
   type ValidatedModules,
 } from "@koklo/kit";
+import { AiCapReachedError } from "@koklo/llm";
 import { readSyncStatus } from "@koklo/sync";
 import { RPCHandler } from "@orpc/server/fetch";
 import { ResponseHeadersPlugin } from "@orpc/server/plugins";
@@ -33,6 +34,7 @@ import {
   aiBudgetRefusals,
   aiKeyCheckLimits,
   operationRateLimits,
+  secondsToNextMonth,
 } from "./limits/operation-limits.ts";
 import { pgRateLimitStore, type RateLimitStore } from "./limits/rate-limit-store.ts";
 import { mcpDoor } from "./mcp/server.ts";
@@ -57,6 +59,7 @@ const KokloChatBody = z.object({
   conversationId: z.uuid().optional(),
   message: z.string().min(1).max(8000),
   context: KokloContext.optional(),
+  retry: z.boolean().optional(),
 });
 
 const HEARTBEAT_MS = 25_000;
@@ -315,7 +318,7 @@ export function createApp(deps: ApiDeps, options: AppOptions): Hono {
   });
 
   /**
-   * Koklo's streamed answer (KO-206): `useChat` reads this stream. It is the second half of a conversation turn, never a
+   * Koklo's streamed answer (KO-206): the screen reads this stream (AI SDK UI message protocol). It is the second half of a conversation turn, never a
    * door of its own: the first half is the operation `koklo.openTurn`, called here through the same pipeline as the
    * screen's (session, organization, project access, rate limits, AI budget, the refusal of a pasted AI key). Only a turn
    * that call accepted is streamed, in the person's own conversation, and Koklo's tools are the person's operations.
@@ -324,6 +327,10 @@ export function createApp(deps: ApiDeps, options: AppOptions): Hono {
     const actor = await deps.actorOf(c.req.raw);
     const session = await screenSessionOf(actor, c.req.raw, operations.preferences);
     if (!session) return c.json({ code: "UNAUTHORIZED", key: "kit.error.signedOut" }, 401);
+    // A form post from another site cannot carry this type without a preflight: only the app's own fetch reaches the turn.
+    if (!(c.req.header("content-type") ?? "").toLowerCase().startsWith("application/json")) {
+      return c.json({ code: "BAD_REQUEST", key: "kit.error.invalidInput" }, 415);
+    }
     const body = KokloChatBody.safeParse(await c.req.json().catch(() => null));
     if (!body.success) return c.json({ code: "BAD_REQUEST", key: "kit.error.invalidInput" }, 400);
     try {
@@ -348,7 +355,17 @@ export function createApp(deps: ApiDeps, options: AppOptions): Hono {
         { ...body.data, conversationId: opened.conversationId },
         c.req.raw.signal,
       );
-    } catch (error) {
+    } catch (caught) {
+      // The budget can run out between opening the turn and streaming it: the same answer as when it ran out before.
+      const error =
+        caught instanceof AiCapReachedError
+          ? new RateLimited({
+              key: "kit.error.aiBudgetReached",
+              retryAfterSeconds: secondsToNextMonth(new Date()),
+              message: "Monthly AI budget of the organization reached",
+              cause: caught,
+            })
+          : caught;
       const failure = toRpcError(error, "koklo.openTurn");
       const data = failure.data as { key?: string; params?: unknown } | undefined;
       if (error instanceof RateLimited) c.header("retry-after", String(error.retryAfterSeconds));

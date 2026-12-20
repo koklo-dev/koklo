@@ -24,6 +24,8 @@ export interface AppWindowFrameProps {
   onToggleFullScreen(): void;
   /** Koklo's panel, opened beside the window by the window's fourth, purple light. */
   kokloOpen: boolean;
+  /** Koklo's full-screen panel covers the window: it takes no focus and no click until the panel shrinks. */
+  inert?: boolean;
   onKoklo(): void;
   onFrame(frame: Frame): void;
   onNavigate(path: string): void;
@@ -151,6 +153,7 @@ export function AppWindow(props: AppWindowFrameProps) {
     <section
       aria-label={t(entry.app.title)}
       data-app={entry.key}
+      inert={props.inert || undefined}
       // Focused when it opens, so the next Tab is inside it (KO-025).
       tabIndex={-1}
       className={cx(
