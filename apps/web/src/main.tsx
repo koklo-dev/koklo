@@ -95,6 +95,11 @@ const devRoutes =
         }),
         createRoute({
           getParentRoute: () => rootRoute,
+          path: "/dev/propose",
+          component: lazyRouteComponent(() => import("./dev/propose-page.tsx"), "ProposePage"),
+        }),
+        createRoute({
+          getParentRoute: () => rootRoute,
           path: "/dev/welcome",
           component: lazyRouteComponent(() => import("./dev/welcome-page.tsx"), "WelcomePage"),
         }),

@@ -1,0 +1,129 @@
+/*
+ * "Propose with Koklo" window (boards FinIdeeProposition, FinCadrageProposer): the form, then the cards Koklo proposes,
+ * its questions and what it left aside. The cards are `.ko-proposal`.
+ */
+.ko-propose {
+  inline-size: min(640px, calc(100vw - 32px));
+}
+.ko-propose__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ko-space-3);
+  margin-block-start: var(--ko-space-5);
+}
+.ko-propose__field,
+.ko-propose__sources legend {
+  font-size: var(--ko-text-caption);
+  font-weight: var(--ko-weight-semibold);
+  color: var(--ko-muted);
+}
+.ko-propose__input {
+  box-sizing: border-box;
+  inline-size: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--ko-border-strong);
+  border-radius: var(--ko-radius-md);
+  background: var(--ko-sunken);
+  color: var(--ko-text);
+  font-family: inherit;
+  font-size: var(--ko-text-body);
+  resize: vertical;
+}
+.ko-propose__input:focus-visible {
+  outline: 2px solid var(--ko-koklo);
+  outline-offset: 1px;
+}
+.ko-propose__sources {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ko-space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.ko-propose__sources legend {
+  margin-block-end: var(--ko-space-2);
+  padding: 0;
+}
+.ko-propose__source {
+  display: flex;
+  align-items: center;
+  gap: var(--ko-space-2);
+  font-size: var(--ko-text-small);
+}
+.ko-propose__actions,
+.ko-propose__all {
+  display: flex;
+  justify-content: flex-end;
+}
+.ko-propose__result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ko-space-3);
+  margin-block-start: var(--ko-space-4);
+}
+.ko-propose__cards,
+.ko-propose__done,
+.ko-propose__section ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ko-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ko-propose__card-title {
+  display: block;
+  font-weight: var(--ko-weight-semibold);
+}
+.ko-propose__card-body {
+  margin: var(--ko-space-1) 0 0;
+  white-space: pre-line;
+}
+.ko-propose__edit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ko-space-2);
+}
+.ko-propose__section h3 {
+  margin: 0 0 var(--ko-space-2);
+  font-size: var(--ko-text-caption);
+  font-weight: var(--ko-weight-semibold);
+  color: var(--ko-muted);
+}
+.ko-propose__section ul {
+  gap: var(--ko-space-1);
+  font-size: var(--ko-text-small);
+}
+.ko-propose__line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ko-space-2);
+}
+.ko-propose__done {
+  gap: var(--ko-space-1);
+  font-size: var(--ko-text-small);
+  color: var(--ko-green-text);
+}
+.ko-propose__notice {
+  margin: 0;
+  padding: var(--ko-space-3);
+  border-radius: var(--ko-radius-md);
+  background: var(--ko-koklo-bg);
+  color: var(--ko-koklo-text);
+  font-size: var(--ko-text-small);
+}
+.ko-propose__alert {
+  margin: 0;
+  padding: var(--ko-space-3);
+  border-radius: var(--ko-radius-md);
+  background: var(--ko-red-bg);
+  color: var(--ko-red-text);
+  font-size: var(--ko-text-small);
+}
+.ko-propose__empty {
+  margin: 0;
+  color: var(--ko-muted);
+  font-size: var(--ko-text-small);
+}
