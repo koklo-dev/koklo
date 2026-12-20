@@ -2,6 +2,7 @@ import { defineApp, defineModule } from "@koklo/kit";
 import { IDEA_PAGE_KIND, IDEA_VERSION_KIND } from "./src/domain/pages.ts";
 import { dismissPage, restorePage } from "./src/operations/dismiss.ts";
 import { getIdea } from "./src/operations/get.ts";
+import { proposePages } from "./src/operations/propose.ts";
 import { IdeaPublished, publishIdea } from "./src/operations/publish.ts";
 import { updatePage } from "./src/operations/update.ts";
 import { privacy } from "./src/privacy.ts";
@@ -20,7 +21,7 @@ export const idea = defineModule({
   color: "#f59e0b",
   spaces: ["product"],
   permissions: ["idea.read", "idea.write", "idea.publish"],
-  operations: [getIdea, updatePage, dismissPage, restorePage, publishIdea],
+  operations: [getIdea, updatePage, dismissPage, restorePage, publishIdea, proposePages],
   // The project's stage follows this event; the apps that wait for the idea open on it (`availableWhen`).
   events: { "idea.published": IdeaPublished },
   // The pages and the frozen versions are spec elements; their codecs are registered in `core/sync` (`ideaPageCodec`,

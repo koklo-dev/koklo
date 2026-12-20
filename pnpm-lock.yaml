@@ -934,6 +934,12 @@ importers:
       '@koklo/config':
         specifier: workspace:*
         version: link:../../core/config
+      '@testing-library/react':
+        specifier: 16.3.3
+        version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@testing-library/user-event':
+        specifier: 14.6.15
+        version: 14.6.15(@testing-library/dom@10.4.2)
       '@types/node':
         specifier: 24.19.2
         version: 24.19.2
@@ -943,6 +949,9 @@ importers:
       '@vitest/coverage-v8':
         specifier: 5.1.0
         version: 5.1.0(vitest@5.1.0)
+      jsdom:
+        specifier: 31.3.0
+        version: 31.3.0(@noble/hashes@2.5.0)
       react:
         specifier: 19.3.1
         version: 19.3.1

@@ -150,12 +150,15 @@ export function PageEditor({
   canWrite,
   m,
   link,
+  propose,
 }: {
   page: IdeaPageState;
   canWrite: boolean;
   m: Messages;
   /** Lets the window follow the text as it is typed and save it before the idea is published. */
   link?: { onText(text: string): void; flush: { current: (() => Promise<boolean>) | null } };
+  /** Opens "Proposer avec Koklo"; the window saves the need first, since Koklo reads what is stored. */
+  propose?: () => void;
 }) {
   const state = usePage(page);
   const { session, dismissed } = state;
@@ -221,10 +224,19 @@ export function PageEditor({
           onChange={(event) => session.edit(event.target.value)}
           style={{ ...TEXT, ...(dismissed ? { opacity: 0.55 } : {}) }}
         />
-        {editable && empty ? (
-          <Button variant="koklo" icon="auto_awesome">
-            {m["idea.page.proposeWithKoklo"]()}
-          </Button>
+        {editable && propose && (empty || required) ? (
+          <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+            {/* Koklo proposes the other pages from the need: from the need page, once it has text. */}
+            <Button
+              variant="koklo"
+              icon="auto_awesome"
+              disabled={required && empty}
+              onClick={propose}
+            >
+              {m["idea.page.proposeWithKoklo"]()}
+            </Button>
+            {required && empty ? <span style={META}>{m["idea.publish.needFirst"]()}</span> : null}
+          </div>
         ) : null}
         {editable && !required ? (
           <Button size="sm" disabled={state.busy} onClick={() => void session.setAside(true)}>

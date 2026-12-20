@@ -58,5 +58,14 @@
   "idea.error.needRequired": "Il faut d’abord décrire le besoin.",
   "idea.error.alreadyPublished": "L’idée est déjà publiée.",
   "idea.log.published": "A publié l’idée (version {version})",
-  "idea.publish.doneClient": "Idée publiée le {date}, version {version}."
+  "idea.publish.doneClient": "Idée publiée le {date}, version {version}.",
+  "idea.log.pageProposed": "A gardé la page « {page, select, besoin {Le besoin} pourQui {Pour qui} objectifs {Ce qui doit changer} perimetre {Ce qui attendra} concurrence {Concurrence} other {{page}}} », proposée par Koklo",
+  "idea.error.pageNotEmpty": "Cette page a déjà du texte : Koklo ne le remplace pas.",
+  "idea.error.proposalPage": "Koklo ne peut pas remplir cette page.",
+  "idea.propose.nothingMissing": "Les autres pages ont déjà du texte ou sont écartées : Koklo n’a rien à proposer.",
+  "idea.propose.notAPage": "Ce n’est pas l’une des pages de l’idée.",
+  "idea.propose.notMissing": "Cette page a déjà du texte ou est écartée.",
+  "idea.propose.duplicate": "Une seule proposition par page.",
+  "idea.propose.empty": "La proposition n’avait pas de texte.",
+  "idea.propose.context": "Idée"
 }

@@ -1047,7 +1047,7 @@
       ],
       "seedState": "default",
       "status": "pending",
-      "reason": "the capture is not exported yet (the mockup source is private) so nothing can be compared: the shared dialog is built and opens on /dev/propose (demo states propose-dialog and propose-result of e2e/screens/demo-states.ts); export the board, then set demoState to propose-result",
+      "reason": "the capture is not exported yet (the mockup source is private) so nothing can be compared: the shared dialog is built (KO-208) and opens from the Idea window with \"Proposer avec Koklo\" (KO-205); it also opens on /dev/propose (demo states propose-dialog and propose-result of e2e/screens/demo-states.ts); export the board, then set demoState to propose-result",
       "ticket": "KO-208",
       "tolerance": 0.01
     },
@@ -1114,8 +1114,25 @@
       ],
       "seedState": "default",
       "status": "pending",
-      "reason": "no capture is in the repository: the window is built from the mockup source (engine.html, the Idée app, boards.json preset, page Concurrence) and compared by reading, not by pixels; export the board, then add a demo state",
+      "reason": "no capture is in the repository: the window is built from the mockup source (engine.html, the Idée app, boards.json preset, page Concurrence) and compared by reading, not by pixels; a page dismissed in Koklo's proposal looks the same (KO-205); export the board, then add a demo state",
       "ticket": "KO-202",
+      "tolerance": 0.01
+    },
+    "FinIdeeKoklo": {
+      "title": "Idée · Koklo écrit et propose",
+      "module": "modules/idea",
+      "tickets": [
+        "KO-205",
+        "KO-206"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "no capture is in the repository: the board shows Koklo's panel beside the Idea window (KO-206, KO-209) while it proposes the pages; KO-205 builds the proposal itself in the shared dialog opened by \"Proposer avec Koklo\" from the need page (compared with FinIdeeProposition), and the panel comes with KO-206; export the board, then add a demo state",
+      "ticket": "KO-205",
       "tolerance": 0.01
     },
     "FinIdeeSombre": {

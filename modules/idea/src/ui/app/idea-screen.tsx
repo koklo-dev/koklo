@@ -6,6 +6,7 @@ import { type IdeaPageState, REQUIRED_PAGE } from "../../domain/pages.ts";
 import { ideaMessages } from "../../messages.ts";
 import { pageOfPath } from "./labels.ts";
 import { PageEditor } from "./page-editor.tsx";
+import { IdeaProposeDialog } from "./propose-dialog.tsx";
 import { PublishBanner, type Published } from "./publish-banner.tsx";
 
 // The window's own layout, from the board's tokens (a module ships no stylesheet: its build is plain TypeScript).
@@ -104,7 +105,7 @@ function useIdea(page: string): { load: Load; reload(): void; refresh(): void } 
 /**
  * The window of the Idea: one page per sidebar entry, chosen by the path. The page's text is edited in place and saved
  * as it is typed (`idea.updatePage`); the team can set an optional page aside and bring it back. Every text comes from
- * the catalog; the Koklo proposal button is only shown, KO-205 wires it.
+ * the catalog; "Proposer avec Koklo" opens the shared proposal dialog (KO-205).
  */
 export default function IdeaScreen({ path }: AppWindowProps) {
   // The desktop sets the reader's locale for every window.
@@ -118,6 +119,7 @@ export default function IdeaScreen({ path }: AppWindowProps) {
   // The need as it is being typed: the publish button follows it, not only what was saved.
   const [typedNeed, setTypedNeed] = useState<string | null>(null);
   const saveCurrent = useRef<(() => Promise<boolean>) | null>(null);
+  const [proposing, setProposing] = useState(false);
   const savedNeed = ready?.pages.find((page) => page.id === REQUIRED_PAGE)?.contentMd ?? "";
   const needFilled = (typedNeed ?? savedNeed).trim() !== "";
   const link = {
@@ -156,12 +158,22 @@ export default function IdeaScreen({ path }: AppWindowProps) {
       ) : null}
       {stored ? (
         <PageEditor
-          key={`${host.projectId}/${id}`}
+          // The page's version is in the key: a page Koklo's proposal filled is read again, not kept as it was.
+          key={`${host.projectId}/${id}/${stored.version}`}
           page={stored}
           canWrite={ready?.canWrite === true}
           m={m}
           link={link}
+          propose={() => {
+            // Koklo reads what is stored: save the need as typed, then ask.
+            void (saveCurrent.current?.() ?? Promise.resolve(true)).then(
+              (saved) => saved && setProposing(true),
+            );
+          }}
         />
+      ) : null}
+      {ready?.canWrite ? (
+        <IdeaProposeDialog open={proposing} onOpenChange={setProposing} onSaved={refresh} m={m} />
       ) : null}
       {ready && !stored ? (
         // The client side is given the published pages only: before that, nothing; after, not this one.

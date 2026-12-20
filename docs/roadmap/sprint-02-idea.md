@@ -226,7 +226,7 @@ cautious answer to the question KO-206 left open in sprint 1.
 
 ### KO-205 · Let Koklo propose the idea's pages
 
-**Module** `idea` · **Size** M · **Status** To do · **Depends on** KO-204, KO-208
+**Module** `idea` · **Size** M · **Status** Done · **Depends on** KO-204, KO-208
 
 **Screens**: `FinIdeeKoklo`, `FinIdeeProposition`, `FinIdeeEcartee`.
 
@@ -241,6 +241,32 @@ cautious answer to the question KO-206 left open in sprint 1.
 - Given a kept proposal, then it is saved under Awa's name, with "proposed by Koklo" in the log.
 
 **Operations**: `idea.propose` (permission `idea.write`); `idea.updatePage` to keep it.
+
+**Built**: `idea.propose` is the module's `defineProposal` (instructions in `modules/idea/src/agent/instructions.ts`, a
+`Trusted` template). Every rule that protects the pages runs on the server, on every door, in the module's own hooks:
+`prepare` reads the stored pages (the need must have text, `idea.error.needRequired`), hands the need and the written
+pages to Koklo as data, and works out the cap (`min(4, missing pages)`, 0 means Koklo is not asked and the person reads
+why); `select` keeps one card per missing page, titled with the page's own name in the person's language, and drops
+the need, an unknown page, a second item for a page and an empty text, each said in "what Koklo left aside"; the cards
+beyond the cap are left aside as `over-limit`. A page with text or set aside is never a candidate. The Kit gained these
+two hooks and a card `key` (the dialog sends it back with an edit, so a person who retitles a card does not change the
+page it is for). `idea.updatePage` has a new `proposedByKoklo` flag, set by a card's accept call: it refuses (at the
+write, so no door can use it to overwrite) the need, a dismissed page, an empty text and any page that already has
+text (`idea.error.pageNotEmpty`, `idea.error.proposalPage`), and its log line is its own message, "A gardé la page « X »,
+proposée par Koklo" (the person stays the author). A separate message keeps the ten-minute grouping of autosaves
+(`logWindowMinutes`) from hiding it, and it from hiding the person's later edits. Dismissing a card calls
+`idea.dismissPage` and restoring it `idea.restorePage` (the shared dialog's new `onDismiss` / `onRestore`); a kept page is
+a normal page (`origin: user`). On the screen, "Proposer avec Koklo" is on the need page (enabled once it has text, saved
+first) and on every empty page, and opens the platform's dialog with the platform's texts (`ModuleHost.proposalLabels`).
+The simulated AI (`KOKLO_LLM=fake`) answers the Idea's instructions with four pages
+(`RecordedAnswer.byInstructions`). `FinIdeeKoklo` is registered as pending (Koklo's panel beside the window is KO-206 and
+KO-209); `FinIdeeProposition` and `FinIdeeEcartee` stay pending (no capture).
+
+**Known gaps**: (1) the `proposedByKoklo` flag is the card's word: nothing on the server proves Koklo wrote the text, so
+someone calling `idea.updatePage` by hand can claim it for an empty optional page (they still write under their own name
+and cannot replace text); signing the proposals would close it. (2) "Proposée par Koklo, gardée par Awa" on the
+sidebar and the page needs data that does not exist yet (the log line is the only trace). (3) "Aller plus loin" and
+"Complet" are the shared dialog's, but the four pages cap makes them equal to "L'essentiel" here.
 
 ---
 
