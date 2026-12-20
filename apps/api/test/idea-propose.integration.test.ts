@@ -399,6 +399,31 @@ describe("idea.propose with the simulated AI (KOKLO_LLM=fake)", () => {
     expect((await propose("awa", projectId)).items.map((entry) => entry.key)).toEqual(FOUR);
   });
 
+  it("keeps a card after dismiss then restore: the card's own call is stale, the rebuilt one is saved", async () => {
+    await start(spy);
+    const projectId = await world();
+    await save("awa", projectId, "besoin", NEED);
+    const [card] = (await propose("awa", projectId)).items;
+    if (!card) throw new Error("card");
+    await rpc("awa", "idea.dismissPage", { projectId, page: card.key });
+    await rpc("awa", "idea.restorePage", { projectId, page: card.key });
+    // Dismissing and restoring bumped the page's version: the call prepared before them no longer applies.
+    expect(await rpc("awa", card.accept.operation, card.accept.input)).toMatchObject({
+      code: "CONFLICT",
+    });
+    // The dialog asks the module to rebuild the call from the same text, and that one is saved.
+    const [rebuilt] = (
+      await propose("awa", projectId, {
+        edited: { key: card.key, title: card.title, body: card.body, why: card.why },
+      })
+    ).items;
+    if (!rebuilt) throw new Error("rebuilt");
+    expect(await rpc("awa", rebuilt.accept.operation, rebuilt.accept.input)).toMatchObject({
+      changed: true,
+    });
+    expect((await rowOf(projectId, card.key ?? ""))?.data).toMatchObject({ contentMd: card.body });
+  });
+
   it("rebuilds an edited card from its key, so a changed title does not change the page, with no model call", async () => {
     await start(spy);
     const projectId = await world();

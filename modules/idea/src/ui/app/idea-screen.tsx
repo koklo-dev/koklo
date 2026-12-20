@@ -120,11 +120,22 @@ export default function IdeaScreen({ path }: AppWindowProps) {
   const [typedNeed, setTypedNeed] = useState<string | null>(null);
   const saveCurrent = useRef<(() => Promise<boolean>) | null>(null);
   const [proposing, setProposing] = useState(false);
+  const focusText = useRef<(() => void) | null>(null);
+  // The dialog wrote something: the button that opened it may be gone with the page's new text.
+  const wrote = useRef(false);
+  // The dialog is closed (its focus trap released): focus goes to the page's text, which stays whatever was kept.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `stored?.version` re-runs it once the page is read again
+  useEffect(() => {
+    if (proposing || !wrote.current) return;
+    wrote.current = false;
+    focusText.current?.();
+  }, [proposing, stored?.version]);
   const savedNeed = ready?.pages.find((page) => page.id === REQUIRED_PAGE)?.contentMd ?? "";
   const needFilled = (typedNeed ?? savedNeed).trim() !== "";
   const link = {
     onText: id === REQUIRED_PAGE ? setTypedNeed : () => undefined,
     flush: saveCurrent,
+    focusText,
   };
   return (
     <div style={PAGE}>
@@ -173,7 +184,15 @@ export default function IdeaScreen({ path }: AppWindowProps) {
         />
       ) : null}
       {ready?.canWrite ? (
-        <IdeaProposeDialog open={proposing} onOpenChange={setProposing} onSaved={refresh} m={m} />
+        <IdeaProposeDialog
+          open={proposing}
+          onOpenChange={setProposing}
+          onSaved={() => {
+            wrote.current = true;
+            refresh();
+          }}
+          m={m}
+        />
       ) : null}
       {ready && !stored ? (
         // The client side is given the published pages only: before that, nothing; after, not this one.

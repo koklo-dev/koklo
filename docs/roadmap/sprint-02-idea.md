@@ -265,8 +265,20 @@ KO-209); `FinIdeeProposition` and `FinIdeeEcartee` stay pending (no capture).
 **Known gaps**: (1) the `proposedByKoklo` flag is the card's word: nothing on the server proves Koklo wrote the text, so
 someone calling `idea.updatePage` by hand can claim it for an empty optional page (they still write under their own name
 and cannot replace text); signing the proposals would close it. (2) "Proposée par Koklo, gardée par Awa" on the
-sidebar and the page needs data that does not exist yet (the log line is the only trace). (3) "Aller plus loin" and
-"Complet" are the shared dialog's, but the four pages cap makes them equal to "L'essentiel" here.
+sidebar and the page needs data that does not exist yet (the log line is the only trace). (3) The idea's dialog hides "Complet" and
+"Aller plus loin" (`singlePass`): the four pages cap would make them equal to "L'essentiel".
+
+**Review fixes**: a card kept after a dismiss and a restore is rebuilt by the module from its unchanged text (the dialog
+sends it through the `edited` path), since dismissing and restoring bump the page's version and the card's own call would
+fail with a conflict. `prepare` cuts the pages it hands to Koklo to 40 000 characters (the need keeps up to 20 000, with a
+marker where it was cut), so a long need cannot go over the 60 000 characters prompt budget. Once the dialog closes after a
+write, focus goes to the page's text, not to the button that was removed.
+
+**Open questions for Jo**: the mockup (`FinIdeeProposition`) keeps a proposed page as a stored inline draft on the page
+(a "Proposé par Koklo · why" bar with Garder / Modifier / Écarter, then "Proposée par Koklo, gardée par Awa"), whereas
+this ticket uses the shared dialog, which keeps nothing once it is closed. Proposed follow-up tickets: (a) the inline
+draft on the page (a stored, unsaved proposal that survives closing the dialog); (b) signing the proposals on the server,
+so that `proposedByKoklo` is no longer only the client's word.
 
 ---
 

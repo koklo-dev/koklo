@@ -171,6 +171,50 @@ describe("ProposalDialog", () => {
     expect(screen.getByText("Texte Pour qui")).toBeTruthy();
   });
 
+  it("rebuilds the call of a card that was dismissed and restored, from its unchanged text", async () => {
+    const stale = { operation: "doc.update", input: { baseVersion: 1 } };
+    const fresh = { operation: "doc.update", input: { baseVersion: 3 } };
+    const first = { ...card("1", "Pour qui"), key: "pour-qui", accept: stale };
+    const run = vi
+      .fn<Run>()
+      .mockResolvedValueOnce(answer({ items: [first] }))
+      .mockResolvedValueOnce(answer({ items: [{ ...first, accept: fresh }] }));
+    const { accept, user } = setup({
+      run,
+      onDismiss: () => Promise.resolve(),
+      onRestore: () => Promise.resolve(),
+    });
+    await user.click(screen.getByRole("button", { name: "Proposer" }));
+    const article = (await screen.findByText("Texte Pour qui")).closest("article") as HTMLElement;
+    await user.click(within(article).getByRole("button", { name: "Ignorer" }));
+    await user.click(screen.getByRole("button", { name: "Rétablir" }));
+    await user.click(await screen.findByRole("button", { name: "Accepter" }));
+    expect(run).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        edited: { key: "pour-qui", title: "Pour qui", body: "Texte Pour qui", why: first.why },
+      }),
+    );
+    expect(accept).toHaveBeenCalledWith(fresh);
+  });
+
+  it("hides the depth choice and go further for a single-pass module", async () => {
+    const { view } = setup();
+    view.rerender(
+      <ProposalDialog
+        open
+        onOpenChange={() => {}}
+        labels={labels}
+        run={vi.fn<Run>(() => Promise.resolve(answer()))}
+        accept={vi.fn<Accept>()}
+        singlePass
+      />,
+    );
+    expect(screen.queryByText("Complet")).toBeNull();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Proposer" }));
+    await screen.findByText("Texte Pour qui");
+    expect(screen.queryByRole("button", { name: "Aller plus loin" })).toBeNull();
+  });
+
   it("sends a card's key back with its edit", async () => {
     const keyed = { ...card("1", "Pour qui"), key: "pour-qui" };
     const run = vi
