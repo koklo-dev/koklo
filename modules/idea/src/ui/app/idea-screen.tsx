@@ -105,7 +105,7 @@ function useIdea(page: string): { load: Load; reload(): void; refresh(): void } 
 /**
  * The window of the Idea: one page per sidebar entry, chosen by the path. The page's text is edited in place and saved
  * as it is typed (`idea.updatePage`); the team can set an optional page aside and bring it back. Every text comes from
- * the catalog; "Proposer avec Koklo" opens the shared proposal dialog (KO-205).
+ * the catalog; the Propose with Koklo button opens the shared proposal dialog (KO-205).
  */
 export default function IdeaScreen({ path }: AppWindowProps) {
   // The desktop sets the reader's locale for every window.
