@@ -45,6 +45,11 @@ export interface DoorInventory {
   readonly mcpTools: readonly string[];
   /** The Koklo agent's tool names. */
   readonly agentTools: readonly string[];
+  /**
+   * Operations the Koklo agent deliberately has no tool for: a module's `<module>.propose`, which runs a model (nested
+   * in the agent's own run, KO-208). The screen and MCP still serve them.
+   */
+  readonly agentExcluded?: readonly string[];
   /** The HTTP routes of the app, `METHOD /path`, e.g. `GET /health`. */
   readonly httpRoutes: readonly string[];
 }
@@ -101,12 +106,18 @@ export function parityProblems(
   const rpc = new Set(inventory.rpcRoutes);
   const mcp = new Set(inventory.mcpTools);
   const agent = new Set(inventory.agentTools);
+  const excluded = new Set(inventory.agentExcluded ?? []);
   for (const id of inventory.operations) {
     const route = routeOfOperation(id);
     const tool = toolOfOperation(id);
     if (!rpc.has(route)) problems.push(`Operation ${id} has no oRPC route ${route}.`);
     if (!mcp.has(tool)) problems.push(`Operation ${id} has no MCP tool ${tool}.`);
-    if (!agent.has(tool)) problems.push(`Operation ${id} has no Koklo agent tool ${tool}.`);
+    if (excluded.has(id)) {
+      if (agent.has(tool))
+        problems.push(`Operation ${id} is excluded from the agent but has the tool ${tool}.`);
+    } else if (!agent.has(tool)) {
+      problems.push(`Operation ${id} has no Koklo agent tool ${tool}.`);
+    }
   }
   const routes = new Set(inventory.operations.map(routeOfOperation));
   const tools = new Set(inventory.operations.map(toolOfOperation));

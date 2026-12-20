@@ -2,10 +2,12 @@ import { createKitDatabase, type Executor } from "@koklo/db";
 import {
   type Actor,
   createFormatter,
+  type KitAgent,
   type KitCall,
   type KitMail,
   type OperationContext,
   type Translator,
+  withAgent,
 } from "@koklo/kit";
 import { kitLoggerOf, logger } from "../logger.ts";
 
@@ -62,6 +64,11 @@ export interface ContextPorts {
   readonly spaces: () => Promise<ReadonlySet<string>>;
   /** `ctx.mail`: queues the email for the worker (KO-108). */
   readonly mail?: KitMail;
+  /**
+   * Koklo's agent, given to a module's `<module>.propose` and to no other operation (ADR 0011): it is not part of
+   * `OperationContext`, `defineProposal` is the only code that reads it.
+   */
+  readonly agent?: KitAgent;
 }
 
 /** The operation's context on an executor; `emit` is replaced by the event runtime (KO-007). */
@@ -72,7 +79,7 @@ export function operationContext(
   executor: Executor,
   platform = false,
 ): OperationContext {
-  return {
+  const context: OperationContext = {
     ...(platform ? { executor, spaces: ports.spaces } : {}),
     ...scope,
     t: ports.translator.forLocale(scope.locale),
@@ -101,4 +108,5 @@ export function operationContext(
     // Technical log for operators, in English: structured, with the trace ids (KO-017).
     log: kitLoggerOf(logger.child({ operation: operationId })),
   };
+  return ports.agent ? withAgent(context, ports.agent) : context;
 }

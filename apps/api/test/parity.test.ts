@@ -1,6 +1,14 @@
 import type { Database } from "@koklo/db";
 import { example, exampleMessages } from "@koklo/example";
-import type { ValidatedModules } from "@koklo/kit";
+import {
+  defineModule,
+  defineOperation,
+  defineProposal,
+  isProposalOperation,
+  trusted,
+  type ValidatedModules,
+  z,
+} from "@koklo/kit";
 import { os } from "@orpc/server";
 import { describe, expect, it } from "vitest";
 import { type AppOptions, createApp, operationDoorsOf } from "../src/app.ts";
@@ -53,6 +61,9 @@ function inventoryOf(options: AppOptions): DoorInventory {
     rpcRoutes: rpcRoutesOf(doors.router),
     mcpTools: mcpToolsOf(doors.registry).map((tool) => tool.name),
     agentTools: Object.keys(doors.agentTools(anyone)),
+    agentExcluded: doors.registry.operations
+      .filter((entry) => isProposalOperation(entry.operation))
+      .map((entry) => entry.operation.id),
     httpRoutes: httpRoutesOf(createApp(deps, options)),
   };
 }
@@ -124,6 +135,48 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
       expect(inventory.mcpTools, id).toContain(tool);
       expect(inventory.agentTools, id).toContain(tool);
     }
+  });
+
+  it("serves a module's propose on the screen and MCP, and on purpose not to the Koklo agent (KO-208)", () => {
+    const notes = defineModule({
+      id: "notes",
+      name: "Notes",
+      color: "#f59e0b",
+      spaces: ["product"],
+      permissions: ["notes.write"],
+      operations: [
+        defineOperation({
+          id: "notes.add",
+          summary: "Adds a note.",
+          permission: "notes.write",
+          input: z.object({ projectId: z.uuid(), text: z.string() }),
+          output: z.object({}),
+          effect: "write",
+          log: () => ({ key: "notes.activity.added" }),
+          run: async () => ({}),
+        }),
+        defineProposal({
+          id: "notes",
+          permission: "notes.write",
+          target: "notes.add",
+          instructions: trusted`Propose notes.`,
+          output: ({ title }) => ({ text: title }),
+        }),
+      ],
+    });
+    const inventory = inventoryOf(optionsWith(loadModules([notes])));
+    expect(inventory.agentExcluded).toEqual(["notes.propose"]);
+    expect(inventory.rpcRoutes).toContain("/rpc/notes/propose");
+    expect(inventory.mcpTools).toContain("notes_propose");
+    expect(inventory.agentTools).not.toContain("notes_propose");
+    expect(inventory.agentTools).toContain("notes_add");
+    expect(parityProblems(inventory)).toEqual([]);
+    // A tool for it on the agent door breaks parity.
+    expect(
+      parityProblems({ ...inventory, agentTools: [...inventory.agentTools, "notes_propose"] }),
+    ).toEqual([
+      "Operation notes.propose is excluded from the agent but has the tool notes_propose.",
+    ]);
   });
 
   it("fails and names a route added by hand in apps/api without an operation", () => {

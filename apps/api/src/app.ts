@@ -20,6 +20,7 @@ import { agentSessionOf } from "./agents/tokens.ts";
 import type { ApiDeps } from "./deps.ts";
 import type { RelayedEvent } from "./event-hub.ts";
 import { createStateSigner } from "./github-app.ts";
+import { proposalAgentOf } from "./koklo-agent/proposal-agent.ts";
 import { kokloAgentToolsOf } from "./koklo-agent/tools.ts";
 import { aiBudgetOf } from "./limits/ai-usage-meter.ts";
 import { limitedAuthHandler } from "./limits/auth-limits.ts";
@@ -102,6 +103,8 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
     ...ported.flatMap((module) => module.operations),
   ]);
   const translator = createTranslator([kitMessages, ...(options.messages ?? [])]);
+  /** The monthly AI budget that features asking Koklo to propose call providers within (`budgetedProvider`). */
+  const aiBudget = aiBudgetOf(deps.db, limits.aiMonthlyBudgetMicroUsd);
   const rateLimits = options.rateLimits ?? pgRateLimitStore(deps.db);
   const invoker = createOperationInvoker({
     db: deps.db,
@@ -117,6 +120,21 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
     ],
     confirmations: createConfirmationGate(deps.db),
     ...(deps.mailQueue ? { mail: deps.mailQueue } : {}),
+    // `<module>.propose` (KO-208): the organization's key and provider, within its monthly AI budget.
+    agent: (scope) =>
+      proposalAgentOf(
+        {
+          db: deps.db,
+          cipher: deps.cipher,
+          budget: aiBudget,
+          llm: deps.llm,
+          providerFor: deps.providerFor,
+        },
+        {
+          organizationId: scope.organizationId,
+          userId: scope.actor.kind === "system" ? null : scope.actor.userId,
+        },
+      ),
   });
   const router = operationsRouter(registry, invoker);
   // `Retry-After` on a rate-limited call (KO-026), set by the route through `resHeaders`.
@@ -127,8 +145,6 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
   /** The Koklo agent's tools for the person talking to it; its conversation (sprint 9) calls this. */
   const preferences = preferencesResolverOf(deps.db);
   const agentTools = kokloAgentToolsOf({ registry, invoker, translator, preferences });
-  /** The monthly AI budget that features asking Koklo to propose call providers within (`budgetedProvider`). */
-  const aiBudget = aiBudgetOf(deps.db, limits.aiMonthlyBudgetMicroUsd);
   const auth = limitedAuthHandler(options.authHandler, {
     store: rateLimits,
     rule: limits.auth,
