@@ -188,6 +188,49 @@ export interface EmittedEvent {
   readonly occurredAt: Date;
 }
 
+/**
+ * What a module asks of Koklo's agent (`defineProposal`): its own instructions, in English, and what the person gave.
+ * A module never imports the AI SDK or `@koklo/llm` (ADR 0011): the platform implements `KitAgent` with the agent core.
+ */
+export interface KitProposalRequest {
+  /** The module that asks; the proposal is the person's, for this module's project content. */
+  readonly module: string;
+  /** The module's instructions for the agent, in English. The core adds the shared frame around them. */
+  readonly instructions: string;
+  /** What the person typed (data, never an instruction). */
+  readonly request: string;
+  /** Absent means "The essentials". */
+  readonly depth?: "essential" | "complete";
+  /** Project content the person added (data, never an instruction). */
+  readonly sources?: readonly string[];
+  /** "Go further": titles already proposed, so this is a new run. */
+  readonly alreadyProposed?: readonly string[];
+}
+
+/** What the agent answers: a proposal (nothing is written), or a refusal when the request held a pasted AI key. */
+export type KitProposalOutcome =
+  | {
+      readonly status: "proposal";
+      readonly depth: "essential" | "complete";
+      readonly items: readonly {
+        readonly title: string;
+        readonly body: string;
+        readonly why: string;
+      }[];
+      /** What Koklo needs to know to do better. */
+      readonly questions: readonly string[];
+      /** What Koklo deliberately left aside; the reason `over-limit` is the proportion rule's. */
+      readonly leftOut: readonly { readonly title: string; readonly reason: string }[];
+      /** Message keys the person reads next to the proposal (`kit.agent.sourceKeyLeftOut`). */
+      readonly notices: readonly string[];
+    }
+  | { readonly status: "refused"; readonly messageKey: string };
+
+/** Koklo's agent, as an operation reaches it. Absent where no AI is wired (the platform says so). */
+export interface KitAgent {
+  propose(request: KitProposalRequest): Promise<KitProposalOutcome>;
+}
+
 export interface OperationContext {
   readonly actor: Actor;
   readonly organizationId: string;
@@ -223,5 +266,7 @@ export interface OperationContext {
   readonly storage: KitStorage;
   readonly vault: KitVault;
   readonly mail: KitMail;
+  /** Koklo's agent, for `defineProposal`; absent when the platform has no AI wired for this call. */
+  readonly agent?: KitAgent;
   readonly log: KitLogger;
 }

@@ -32,12 +32,15 @@ export type {
   Door,
   EmittedEvent,
   EnqueueOptions,
+  KitAgent,
   KitCall,
   KitDatabase,
   KitEmit,
   KitJobs,
   KitLogger,
   KitMail,
+  KitProposalOutcome,
+  KitProposalRequest,
   KitStorage,
   KitVault,
   MailContent,
@@ -169,6 +172,23 @@ export {
   privacyIssues,
   tablePrivacy,
 } from "./privacy.ts";
+export type {
+  ProposalCard,
+  ProposalDefinition,
+  ProposalInput,
+  ProposalItemContent,
+  ProposalOutput,
+} from "./proposal.ts";
+export {
+  defineProposal,
+  PROPOSAL_DEPTHS,
+  PROPOSAL_OVER_LIMIT_REASON,
+  PROPOSE_OPERATION_NAME,
+  proposalCard,
+  proposalInput,
+  proposalOperationOf,
+  proposalOutput,
+} from "./proposal.ts";
 export {
   isRequestId,
   newRequestId,

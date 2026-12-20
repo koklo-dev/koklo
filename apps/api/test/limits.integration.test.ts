@@ -93,7 +93,7 @@ const idea = defineModule({
       run: async ({ input }) => ({ projectId: input.projectId }),
     }),
     defineOperation({
-      id: "idea.propose",
+      id: "idea.proposeTitle",
       summary: "Asks Koklo to propose a title for the idea.",
       permission: "idea.read",
       input: z.object({ projectId: z.uuid() }),
@@ -330,7 +330,7 @@ describe("the monthly AI budget of an organization (KO-026)", () => {
       .insert(coreAiUsage)
       .values({ organizationId: "lune", month, calls: 3, costMicroUsd: CAP_MICRO_USD });
 
-    const refused = await screen("lea", "idea/propose", { projectId: site.id }, "fr-FR");
+    const refused = await screen("lea", "idea/proposeTitle", { projectId: site.id }, "fr-FR");
     expect(refused.status).toBe(429);
     expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(0);
     const { json } = (await refused.json()) as RpcFailure;
@@ -345,7 +345,7 @@ describe("the monthly AI budget of an organization (KO-026)", () => {
   it("records each call's usage, which feeds the next check", async () => {
     await start({ aiMonthlyBudgetMicroUsd: CAP_MICRO_USD });
     const { site } = await world();
-    const proposed = await screen("lea", "idea/propose", { projectId: site.id });
+    const proposed = await screen("lea", "idea/proposeTitle", { projectId: site.id });
     expect(proposed.status).toBe(200);
     expect(providerCalls).toHaveLength(1);
     const meter = pgAiUsageMeter(db);
@@ -360,7 +360,7 @@ describe("the monthly AI budget of an organization (KO-026)", () => {
     });
     const [row] = await db.select().from(coreAiUsage);
     expect(row).toMatchObject({ calls: 2, inputTokens: 11, outputTokens: 11 });
-    expect((await screen("lea", "idea/propose", { projectId: site.id })).status).toBe(429);
+    expect((await screen("lea", "idea/proposeTitle", { projectId: site.id })).status).toBe(429);
     expect(providerCalls).toHaveLength(1);
   });
 
