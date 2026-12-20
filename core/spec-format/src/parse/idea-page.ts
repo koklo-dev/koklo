@@ -24,6 +24,8 @@ export const IdeaPageSchema = z.strictObject({
   updatedAt: z.string().regex(ISO_DATE),
   contributors: z.array(oneLine(120)).max(50),
   contentMd: z.string().max(50_000),
+  /** Set aside by the team: the page stays in the spec but does not go with the idea. Absent unless true. */
+  dismissed: z.literal(true).optional(),
 });
 export type IdeaPage = z.infer<typeof IdeaPageSchema>;
 
@@ -61,6 +63,8 @@ export function parseIdeaPageMarkdown(path: string, content: string): EntityPars
     updatedAt: raw.mis_a_jour,
     contributors: raw.contributeurs,
     contentMd: body.join("\n"),
+    // The file carries `ecartee: true` only for a dismissed page.
+    dismissed: raw.ecartee === false ? undefined : raw.ecartee,
   };
   return parseWithSchema(IdeaPageSchema, path, data, id);
 }
@@ -75,4 +79,5 @@ export const ideaPageFileOf = (page: IdeaPage): IdeaPageFile => ({
   updatedAt: page.updatedAt,
   contributors: page.contributors,
   contentMd: page.contentMd,
+  ...(page.dismissed ? { dismissed: true } : {}),
 });
