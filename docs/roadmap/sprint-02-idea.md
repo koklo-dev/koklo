@@ -404,7 +404,7 @@ with KO-206's route; `FinIdeeProposition` has no capture yet (pending in `docs/s
 `hooks/use-koklo-layout.ts`): the side panel, enlarged, a small window, or **beside**; the three first are a person's
 mode, kept per person (`{ mode, corner }`, reading the `{ small, corner }` that KO-207 stored), the enlarged view is
 never kept. This replaces the independent flags of KO-207 and is given to the `koklo` render prop as `panel.mode`
-(`expanded` stays as `mode === "expanded"`). The purple light (and Ctrl+Alt+J, ⌘Alt+J) puts Koklo beside the window in
+(`expanded` stays as `mode === "expanded"`). The purple light (and Ctrl+Shift+L, ⌘⇧L) puts Koklo beside the window in
 front: the window is drawn from the screen's start margin to the panel, at the panel's height (`besideFrame`, the board's
 geometry), while its own placement is not touched, so closing Koklo, or pressing the light again, gives back the exact
 frame. Bringing another window to the front moves Koklo beside it. The panel's line reads "À côté de <app>" and the
@@ -416,7 +416,13 @@ minus the panel's room.
   bar gives its room to the window, as on the board; in full screen the bar still comes out on the edge.
 - Pressing the light again also closes Koklo and goes back to the side panel as the mode (the board's toggle does the
   same); closing with the cross or Escape keeps the mode, so the dock's Koklo opens beside the window in front again,
-  as it does for the small window.
+  as it does for the small window. This **deviates from the board's `closeKoklo`, which resets the split**; kept on
+  purpose, as the mode is the person's remembered choice (as for the small window), to confirm with design.
+- The chord is ⌘⇧L / Ctrl+Shift+L (not ⌘⌥J, the browser's developer tools, nor Ctrl+Alt, AltGr and VoiceOver's
+  modifier); it is left to fields, open dialogs and search. The light stays pressed, and can turn beside off, where the
+  screen is too small and Koklo falls back to the side panel. Docking or following another window is announced politely.
+  A window cannot start a move or resize while Koklo is docked beside any window (it docks when it comes to the front),
+  and a drag ends when its release is lost. A mouse click on the small window's grip does not cycle the corner.
 - Where the screen leaves a window less than its minimum width beside the panel, Koklo stays a side panel rather than
   cover the window it is meant to leave whole.
 - Global keys and a docked Koklo (small or beside): Escape closes it only while focus is inside Koklo, since in a window

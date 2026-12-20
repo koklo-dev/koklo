@@ -66,7 +66,7 @@ import { Shell } from "@koklo/shell";
   button that opened it (else the window now in front, else the desktop). ⌘K search, ⌘J Koklo, ⌘, Settings,
   Ctrl+` the next window (Ctrl+Shift+` the previous one; ⌘` belongs to macOS), Escape closes the panel on top.
 - **Koklo's four views** (KO-206, KO-207, KO-209). The side panel, enlarged over the desktop, a small window in a corner,
-  or beside the window in front (the purple light, Ctrl+Alt+J / ⌘Alt+J): one at a time, given to the `koklo` render
+  or beside the window in front (the purple light, Ctrl+Shift+L / ⌘⇧L): one at a time, given to the `koklo` render
   prop as `panel.mode`. The mode and the corner are kept per person. Beside, the window is drawn in the room the
   panel leaves (its own placement is untouched, so closing Koklo gives back its exact frame) and Koklo follows the
   window brought to the front. A docked Koklo (small or beside) is not closed by a global key: Escape closes it only

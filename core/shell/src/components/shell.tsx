@@ -1,5 +1,5 @@
 import { type AnyModule, type Translate, textDirection } from "@koklo/kit";
-import { cx, FormatProvider, LiveAnnouncer } from "@koklo/ui";
+import { cx, FormatProvider, LiveAnnouncer, useAnnounce } from "@koklo/ui";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useBarReveal } from "../hooks/use-bar-reveal.ts";
 import { useDesktopWindows } from "../hooks/use-desktop-windows.ts";
@@ -19,6 +19,7 @@ import {
   readFlag,
   writeFlag,
 } from "../state/placement-storage.ts";
+import { isBesideChord, isEditable } from "../state/shortcuts.ts";
 import { besideFits, type WindowsParams } from "../state/window-state.ts";
 import type {
   Crumb,
@@ -166,8 +167,10 @@ function useShellState(props: ShellProps) {
   const kokloShown = panel === "koklo" || behind;
   // Beside the window in front: it follows the front window, and falls back to the side panel when no window is
   // there or the screen is too small to leave the window room.
-  const besideKey =
-    koklo.view === "beside" && kokloShown && front && besideFits(viewport) ? front.key : undefined;
+  // The light stays pressed while Koklo is set beside the window, also where it falls back to the side panel, so the
+  // light can still turn it off.
+  const besideSetKey = koklo.view === "beside" && kokloShown && front ? front.key : undefined;
+  const besideKey = besideSetKey && besideFits(viewport) ? besideSetKey : undefined;
   const kokloView: KokloView =
     koklo.view === "beside" && !(front && besideFits(viewport)) ? "panel" : koklo.view;
   const kokloDocked = kokloShown && (kokloView === "small" || kokloView === "beside");
@@ -226,7 +229,8 @@ function useShellState(props: ShellProps) {
   };
   /** The purple light: Koklo beside this window, or, pressed again, back as it was with the window's own frame. */
   const toggleBeside = (key: string) => {
-    if (besideKey === key) {
+    if (besideSetKey === key) {
+      // The mode is saved first: `closeKoklo` then goes back to the panel, not to a stale `beside`.
       koklo.setMode("panel");
       internals.closeKoklo();
       return;
@@ -251,6 +255,7 @@ function useShellState(props: ShellProps) {
       view: kokloView,
       docked: kokloDocked,
       besideKey,
+      besideSetKey,
       toggleBeside,
     },
     pathOf,
@@ -283,7 +288,9 @@ function Windows({ state, inert }: { state: ShellState; inert: boolean }) {
           windows.minimize(key);
         }}
         onToggleFullScreen={() => windows.toggleFullScreen(key)}
-        kokloBeside={koklo.besideKey === key}
+        kokloBeside={koklo.besideSetKey === key}
+        kokloDocked={koklo.besideKey === key}
+        kokloDocking={koklo.besideKey !== undefined}
         inert={inert}
         onKoklo={() => koklo.toggleBeside(key)}
         onFrame={(frame) => windows.setFrame(key, frame)}
@@ -333,8 +340,8 @@ function TopBarEnd({ state, props }: { state: ShellState; props: ShellProps }) {
 }
 
 /**
- * ⌘K (Ctrl+K) opens search, ⌘J (Ctrl+J) Koklo, ⌘Alt+J (Ctrl+Alt+J) puts Koklo beside the window in front or, pressed
- * again, takes it away, ⌘, (Ctrl+,) Settings, wherever focus is. Ctrl+` brings the next window to the front
+ * ⌘K (Ctrl+K) opens search, ⌘J (Ctrl+J) Koklo, ⌘⇧L (Ctrl+Shift+L) puts Koklo beside the window in front or, pressed
+ * again, takes it away, ⌘, (Ctrl+,) Settings, wherever focus is (the beside chord is left to fields and dialogs). Ctrl+` brings the next window to the front
  * (Ctrl+Shift+` the previous one) and Escape closes Koklo's panel (KO-025); the other panels close on Escape
  * themselves.
  *
@@ -344,6 +351,12 @@ function TopBarEnd({ state, props }: { state: ShellState; props: ShellProps }) {
  * Koklo under the search and gives it back when search closes). The side panel and the enlarged panel stay modal
  * layers: Escape closes them from anywhere, and search takes their place.
  */
+/** A dialog (the proposal dialog, a confirmation) holds the keyboard: a chord of the desktop waits for it to close. */
+function modalOpen(target: EventTarget | null): boolean {
+  const doc = target instanceof Node ? target.ownerDocument : document;
+  return doc?.querySelector('[aria-modal="true"], dialog[open]') != null;
+}
+
 function useShortcuts(state: ShellState) {
   const latest = useRef(state);
   latest.current = state;
@@ -356,7 +369,9 @@ function useShortcuts(state: ShellState) {
         if (inKoklo || !koklo.docked) internals.closeKoklo();
         return;
       }
-      if (event.altKey && (event.metaKey || event.ctrlKey) && event.code === "KeyJ") {
+      if (isBesideChord(event)) {
+        // Left alone while the person types, or while search or a dialog is open over the desktop.
+        if (isEditable(event.target) || panel === "search" || modalOpen(event.target)) return;
         event.preventDefault();
         if (front) koklo.toggleBeside(front.key);
         return;
@@ -489,6 +504,18 @@ function useAppLines(props: ShellProps, state: ShellState) {
   }, [status, happened, catalog, t]);
 }
 
+/** Says, politely, that Koklo docks beside a window or follows another one to the front (KO-209). */
+function BesideAnnouncer({ app }: { app: string | undefined }) {
+  const { m } = useShellInternals();
+  const announce = useAnnounce();
+  const said = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (app && app !== said.current) announce(m["shell.koklo.besideAnnounce"]({ app }));
+    said.current = app;
+  }, [app, announce, m]);
+  return null;
+}
+
 /** The desktop: pages of tiles and widgets, floating bars, the dock, and the apps' windows. */
 export function Shell(props: ShellProps) {
   const state = useShellState(props);
@@ -533,6 +560,9 @@ export function Shell(props: ShellProps) {
           >
             <LiveAnnouncer>
               <SkipToContent layer={internals.layer} />
+              <BesideAnnouncer
+                app={state.koklo.besideKey && open ? internals.t(open.app.title) : undefined}
+              />
               <TopBars state={state} props={props} />
               <DesktopPages
                 current={page}

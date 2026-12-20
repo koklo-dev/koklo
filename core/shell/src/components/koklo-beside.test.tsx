@@ -264,13 +264,107 @@ describe("Koklo beside the open app (KO-209)", () => {
     expect(frameOf(win())).toEqual(before);
   });
 
-  it("puts Koklo beside the window in front with Ctrl+Alt+J, and takes it away with the same keys", async () => {
+  it("puts Koklo beside the window in front with Ctrl+Shift+L, and takes it away with the same keys", async () => {
     renderShell();
     await screen.findByText("idea screen");
-    fireEvent.keyDown(document.body, { key: "j", code: "KeyJ", ctrlKey: true, altKey: true });
+    fireEvent.keyDown(document.body, { key: "L", code: "KeyL", ctrlKey: true, shiftKey: true });
     expect(koklo().className).toContain("is-beside");
-    fireEvent.keyDown(document.body, { key: "j", code: "KeyJ", ctrlKey: true, altKey: true });
+    expect(within(screen.getByRole("status")).getByText(/Koklo is beside Idea/)).toBeTruthy();
+    fireEvent.keyDown(document.body, { key: "L", code: "KeyL", metaKey: true, shiftKey: true });
     expect(screen.queryByRole("complementary", { name: "Koklo" })).toBeNull();
+  });
+
+  it("ignores the chord in a field, with Alt, while search or a dialog is open", async () => {
+    renderShell();
+    await screen.findByText("idea screen");
+    const field = document.body.appendChild(document.createElement("input"));
+    fireEvent.keyDown(field, { key: "L", ctrlKey: true, shiftKey: true });
+    fireEvent.keyDown(document.body, { key: "j", code: "KeyJ", ctrlKey: true, altKey: true });
+    fireEvent.keyDown(document.body, { key: "L", ctrlKey: true, shiftKey: true, altKey: true });
+    expect(screen.queryByRole("complementary", { name: "Koklo" })).toBeNull();
+    const dialog = document.body.appendChild(document.createElement("div"));
+    dialog.setAttribute("aria-modal", "true");
+    fireEvent.keyDown(document.body, { key: "L", ctrlKey: true, shiftKey: true });
+    expect(screen.queryByRole("complementary", { name: "Koklo" })).toBeNull();
+    field.remove();
+    dialog.remove();
+    fireEvent.keyDown(document.body, { key: "k", ctrlKey: true });
+    fireEvent.keyDown(document.body, { key: "L", ctrlKey: true, shiftKey: true });
+    expect(screen.queryByRole("complementary", { name: "Koklo" })).toBeNull();
+  });
+
+  it("announces the chord on the light for the platform", async () => {
+    renderShell();
+    await screen.findByText("idea screen");
+    expect(light().getAttribute("aria-keyshortcuts")).toMatch(/^(Meta|Control)\+Shift\+L$/);
+  });
+
+  it("lets the light turn beside off where the screen is too small and Koklo falls back to the panel", async () => {
+    window.innerWidth = 700;
+    renderShell();
+    await screen.findByText("idea screen");
+    fireEvent.click(light());
+    expect(koklo().className).not.toContain("is-beside");
+    expect(light().getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(light());
+    expect(screen.queryByRole("complementary", { name: "Koklo" })).toBeNull();
+    expect(light().getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("goes back to the panel mode, not to a stale beside, when the light is pressed again", async () => {
+    const { storage } = renderShell();
+    await screen.findByText("idea screen");
+    fireEvent.click(light());
+    fireEvent.click(light());
+    fireEvent.click(
+      within(screen.getByRole("navigation", { name: /dock/i })).getByRole("button", {
+        name: /Koklo/,
+      }),
+    );
+    expect(koklo().className).not.toContain("is-beside");
+    expect(storage.values.get(kokloWindowKey("awa"))).toContain('"mode":"panel"');
+  });
+
+  it("never starts a drag on a background window that Koklo docks when it is pressed", async () => {
+    const { rerenderShell } = renderShell({ windows: { w: "idea,tickets", f: "idea" } });
+    await screen.findByText("idea screen");
+    const tickets = () => win("Tickets");
+    const before = frameOf(tickets());
+    fireEvent.click(light("Idea"));
+    const header = tickets().querySelector("header") as HTMLElement;
+    // The press brings Tickets to the front (and so beside Koklo); the release never reaches the header.
+    fireEvent.pointerDown(header, {
+      button: 0,
+      buttons: 1,
+      clientX: 400,
+      clientY: 90,
+      pointerId: 1,
+    });
+    rerenderShell({ w: "idea,tickets", f: "tickets" });
+    fireEvent.pointerMove(header, { buttons: 0, clientX: 300, clientY: 190, pointerId: 1 });
+    fireEvent.click(light("Tickets"));
+    expect(frameOf(tickets())).toEqual(before);
+    const back = tickets().querySelector("header") as HTMLElement;
+    fireEvent.pointerMove(back, { buttons: 0, clientX: 200, clientY: 250, pointerId: 1 });
+    fireEvent.pointerMove(back, { buttons: 1, clientX: 150, clientY: 260, pointerId: 1 });
+    expect(frameOf(tickets())).toEqual(before);
+  });
+
+  it("drops a drag whose release was lost: a move with no button pressed does not move the window", async () => {
+    renderShell();
+    await screen.findByText("idea screen");
+    const before = frameOf(win());
+    const header = win().querySelector("header") as HTMLElement;
+    fireEvent.pointerDown(header, {
+      button: 0,
+      buttons: 1,
+      clientX: 400,
+      clientY: 90,
+      pointerId: 1,
+    });
+    fireEvent.pointerMove(header, { buttons: 0, clientX: 300, clientY: 190, pointerId: 1 });
+    fireEvent.pointerMove(header, { buttons: 0, clientX: 250, clientY: 200, pointerId: 1 });
+    expect(frameOf(win())).toEqual(before);
   });
 
   it("does not dock the window by hand: it is neither moved nor resized while Koklo is beside", async () => {

@@ -896,7 +896,7 @@ button.ko-shell-crumb-badge:hover {
 
 /* The purple light is ringed while Koklo stands beside its window (FinKokloACote). */
 .ko-shell-light--koklo[aria-pressed="true"]::before {
-  box-shadow: 0 0 0 3px rgb(124 101 240 / 30%);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ko-koklo) 30%, transparent);
 }
 
 .ko-shell-window__body {

@@ -2,6 +2,7 @@ import { cx, IconButton, useAnnounce } from "@koklo/ui";
 import {
   type AnimationEvent,
   type KeyboardEvent,
+  type MouseEvent,
   type PointerEvent,
   type ReactNode,
   useEffect,
@@ -154,8 +155,9 @@ function useCornerMove(
       event.preventDefault();
       moveTo(cornerAfterArrow(corner, event.key, direction));
     },
-    activate() {
-      if (!dragged.current) moveTo(nextCorner(corner));
+    /** Keyboard and assistive clicks only (`detail` 0): a mouse click on the grip is the start of a drag, not a command. */
+    activate(event: MouseEvent<HTMLElement>) {
+      if (event.detail === 0 && !dragged.current) moveTo(nextCorner(corner));
     },
   };
 }
