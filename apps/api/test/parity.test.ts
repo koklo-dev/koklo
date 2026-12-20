@@ -123,7 +123,11 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
     expect(parityProblems(inventory)).toEqual([]);
     const tools = inventory.operations.map((id) => id.replaceAll(".", "_"));
     expect([...inventory.mcpTools].sort()).toEqual([...tools].sort());
-    expect([...inventory.agentTools].sort()).toEqual([...tools].sort());
+    // A module's proposal runs a model, so the Koklo agent has no tool for it (KO-208).
+    const agentOnly = tools.filter(
+      (tool) => !(inventory.agentExcluded ?? []).includes(tool.replace("_", ".")),
+    );
+    expect([...inventory.agentTools].sort()).toEqual([...agentOnly].sort());
   });
 
   it("covers the example module's operations and the platform's own (agent tokens, the bell, search ⌘K)", () => {

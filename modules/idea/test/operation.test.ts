@@ -18,6 +18,7 @@ describe("idea operations", () => {
       "idea.dismissPage",
       "idea.restorePage",
       "idea.publish",
+      "idea.propose",
     ]);
     expect(idea.entities).toEqual([{ kind: "idea-page" }, { kind: "idea-version" }]);
     expect(Object.keys(idea.events)).toEqual(["idea.published"]);
