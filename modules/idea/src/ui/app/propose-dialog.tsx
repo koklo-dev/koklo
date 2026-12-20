@@ -5,7 +5,7 @@ import { isIdeaPageId } from "../../domain/pages.ts";
 import type { Messages } from "./labels.ts";
 
 /**
- * "Proposer avec Koklo" on the idea (board FinIdeeProposition): the platform's shared dialog, wired to the module's
+ * The Propose with Koklo action on the idea (board FinIdeeProposition): the platform's shared dialog, wired to the module's
  * operations. Koklo proposes the missing pages (`idea.propose`, which reads the need and applies its limits on the
  * server); keeping a card saves the page under the person's name (`idea.updatePage`, from the card's own call);
  * dismissing one sets the page aside (`idea.dismissPage`) and restoring brings it back (`idea.restorePage`).

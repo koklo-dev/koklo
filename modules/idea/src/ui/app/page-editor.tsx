@@ -157,7 +157,7 @@ export function PageEditor({
   m: Messages;
   /** Lets the window follow the text as it is typed and save it before the idea is published. */
   link?: { onText(text: string): void; flush: { current: (() => Promise<boolean>) | null } };
-  /** Opens "Proposer avec Koklo"; the window saves the need first, since Koklo reads what is stored. */
+  /** Opens the proposal dialog; the window saves the need first, since Koklo reads what is stored. */
   propose?: () => void;
 }) {
   const state = usePage(page);
