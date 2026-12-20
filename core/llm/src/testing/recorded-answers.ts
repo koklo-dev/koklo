@@ -4,6 +4,11 @@ import type { AiUsage } from "@koklo/domain";
 export interface RecordedAnswer {
   readonly text: string;
   readonly json?: unknown;
+  /**
+   * JSON answers for a module's own instructions: the first entry whose `contains` appears in the framed prompt's
+   * system text replaces `json` (the simulated AI answers each module's proposal in that module's terms).
+   */
+  readonly byInstructions?: readonly { readonly contains: string; readonly json: unknown }[];
 }
 
 /**
@@ -74,5 +79,37 @@ export const KOKLO_PROPOSAL_ANSWERS: Readonly<Record<string, RecordedAnswer>> = 
         { title: "Paiement en ligne", reason: "Pas nécessaire pour une première version." },
       ],
     },
+    // The Idea module's pages (KO-205): the title of an item is the id of a page.
+    byInstructions: [
+      {
+        contains: "the idea of a software project",
+        json: {
+          items: [
+            {
+              title: "pour-qui",
+              body: "Les clientes du salon, surtout sur téléphone, souvent entre deux rendez-vous.\n\nMarie et ses deux employées, qui voient le planning du jour.",
+              why: "Le besoin parle de réservation en ligne : il faut dire qui réserve et qui gère le planning.",
+            },
+            {
+              title: "objectifs",
+              body: "Moitié moins de rendez-vous manqués dans six mois.\n\nUne heure de téléphone gagnée chaque jour.",
+              why: "Le besoin vise les rendez-vous oubliés et le temps passé au téléphone.",
+            },
+            {
+              title: "perimetre",
+              body: "Pas de vente de produits en ligne dans cette version.\n\nPas de programme de fidélité pour l’instant.",
+              why: "Garder la première version petite : le besoin ne parle que de réservation.",
+            },
+            {
+              title: "concurrence",
+              body: "Deux salons voisins prennent déjà les réservations en ligne, sans acompte.",
+              why: "Savoir ce qui existe aide à décider ce qui distingue ce projet.",
+            },
+          ],
+          questions: ["Le salon prend-il déjà des rendez-vous par téléphone ?"],
+          leftOut: [],
+        },
+      },
+    ],
   },
 };
