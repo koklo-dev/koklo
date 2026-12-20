@@ -1,6 +1,6 @@
 import type { ProposalDialogLabels } from "@koklo/ui";
 import { useMemo } from "react";
-import { useMessages } from "./i18n.tsx";
+import { errorMessageOf, useMessages, useTranslate } from "./i18n.tsx";
 
 /**
  * The texts of the shared "Propose with Koklo" dialog (KO-208), in the person's language. A module's window gives them
@@ -37,9 +37,25 @@ export function useProposalLabels(): ProposalDialogLabels {
       questions: m["web.propose.questions"](),
       leftOut: m["web.propose.leftOut"](),
       overLimit: m["web.propose.overLimit"](),
-      failed: m["web.propose.failed"](),
+      runFailed: m["web.propose.runFailed"](),
+      acceptFailed: m["web.propose.acceptFailed"](),
+      proposals: m["web.propose.proposals"](),
+      cancelEdit: m["web.propose.cancelEdit"](),
       nothing: m["web.propose.nothing"](),
     }),
     [m],
   );
+}
+
+/**
+ * What the server said when a proposal call failed, in the person's language: its Kit error's message key translated
+ * (a budget reached, no AI set up, a refused permission, KO-208). Undefined for a failure with no key (the network): the
+ * dialog then says its own text. Pass it to `ProposalDialog` as `errorText`.
+ */
+export function useProposalErrorText(): (error: unknown) => string | undefined {
+  const t = useTranslate();
+  return (error) => {
+    const message = errorMessageOf(error);
+    return message ? t(message) : undefined;
+  };
 }

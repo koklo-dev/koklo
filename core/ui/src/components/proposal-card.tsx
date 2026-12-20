@@ -1,4 +1,4 @@
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, type Ref, useId, useState } from "react";
 import { cx } from "../class-names.ts";
 import { Button } from "./button.tsx";
 import { Icon } from "./icon.tsx";
@@ -26,6 +26,12 @@ export interface ProposalCardProps {
   onDismiss: () => void;
   onEdit: () => void;
   onAccept: () => void;
+  /** This card is being saved: its three actions wait. */
+  busy?: boolean;
+  /** Another call is running: accepting waits, so two accepts never run at once. */
+  acceptDisabled?: boolean;
+  /** To move focus to the card once the one before it is gone. */
+  ref?: Ref<HTMLElement>;
   className?: string;
 }
 
@@ -43,12 +49,15 @@ export function ProposalCard({
   onDismiss,
   onEdit,
   onAccept,
+  busy = false,
+  acceptDisabled = false,
+  ref,
   className,
 }: ProposalCardProps) {
   const [open, setOpen] = useState(false);
   const reasonId = useId();
   return (
-    <article className={cx("ko-proposal", className)}>
+    <article ref={ref} tabIndex={-1} className={cx("ko-proposal", className)}>
       <header className="ko-proposal__header">
         <span className="ko-proposal__context">{context}</span>
         <span className="ko-proposal__kind">{kind}</span>
@@ -71,13 +80,13 @@ export function ProposalCard({
       </div>
       <footer className="ko-proposal__footer">
         <span className="ko-proposal__note">{note}</span>
-        <Button size="sm" variant="quiet" onClick={onEdit}>
+        <Button size="sm" variant="quiet" disabled={busy} onClick={onEdit}>
           {labels.edit}
         </Button>
-        <Button size="sm" variant="secondary" onClick={onDismiss}>
+        <Button size="sm" variant="secondary" disabled={busy} onClick={onDismiss}>
           {labels.dismiss}
         </Button>
-        <Button size="sm" variant="primary" onClick={onAccept}>
+        <Button size="sm" variant="primary" disabled={busy || acceptDisabled} onClick={onAccept}>
           {labels.accept}
         </Button>
       </footer>

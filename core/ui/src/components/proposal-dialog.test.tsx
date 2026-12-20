@@ -4,7 +4,6 @@ import { userEvent } from "@testing-library/user-event";
 import axe from "axe-core";
 import { describe, expect, it, type Mock, vi } from "vitest";
 import {
-  editedAccept,
   ProposalDialog,
   type ProposalDialogLabels,
   type ProposalDialogProps,
@@ -37,7 +36,10 @@ const labels: ProposalDialogLabels = {
   questions: "Ce que Koklo aimerait savoir",
   leftOut: "Ce que Koklo a laissé de côté",
   overLimit: "Au-delà de la limite de cette profondeur",
-  failed: "Koklo n’a pas pu proposer. Réessayez.",
+  runFailed: "Koklo n’a pas pu proposer. Réessayez.",
+  acceptFailed: "Cette proposition n’a pas pu être enregistrée.",
+  proposals: "Propositions",
+  cancelEdit: "Annuler la modification",
   nothing: "Rien à proposer.",
 };
 
@@ -141,8 +143,16 @@ describe("ProposalDialog", () => {
     expect(screen.getByText("Texte Pour qui")).toBeTruthy();
   });
 
-  it("sends the person's edit in the accept call", async () => {
-    const { accept, user } = setup();
+  it("sends the person's edit back to be rebuilt by the module, then accepts the call it returns", async () => {
+    const rebuilt: ProposalCard = {
+      ...card("1", "Pour qui"),
+      accept: { operation: "idea.updatePage", input: { page: "Pour qui", text: "Mon texte" } },
+    };
+    const run = vi
+      .fn<Run>()
+      .mockResolvedValueOnce(answer())
+      .mockResolvedValueOnce(answer({ items: [rebuilt] }));
+    const { accept, user } = setup({ run });
     await user.click(screen.getByRole("button", { name: "Proposer" }));
     const first = (await screen.findByText("Texte Pour qui")).closest("article") as HTMLElement;
     await user.click(within(first).getByRole("button", { name: "Modifier" }));
@@ -150,10 +160,27 @@ describe("ProposalDialog", () => {
     await user.clear(body);
     await user.type(body, "Mon texte");
     await user.click(within(first).getByRole("button", { name: "Accepter" }));
-    expect(accept).toHaveBeenCalledWith({
-      operation: "idea.updatePage",
-      input: { page: "Pour qui", text: "Mon texte" },
+    expect(run).toHaveBeenLastCalledWith({
+      request: "",
+      depth: "essential",
+      sources: [],
+      alreadyProposed: [],
+      edited: { title: "Pour qui", body: "Mon texte", why: "Raison Pour qui" },
     });
+    expect(accept).toHaveBeenCalledWith(rebuilt.accept);
+    expect(await screen.findByText(/Acceptée · Pour qui/)).toBeTruthy();
+  });
+
+  it("leaves the edit on Cancel and keeps the original card", async () => {
+    const { accept, user } = setup();
+    await user.click(screen.getByRole("button", { name: "Proposer" }));
+    const first = (await screen.findByText("Texte Pour qui")).closest("article") as HTMLElement;
+    await user.click(within(first).getByRole("button", { name: "Modifier" }));
+    await user.type(within(first).getByLabelText("Texte"), " en plus");
+    await user.click(within(first).getByRole("button", { name: "Annuler la modification" }));
+    expect(within(first).queryByLabelText("Texte")).toBeNull();
+    await user.click(within(first).getByRole("button", { name: "Accepter" }));
+    expect(accept).toHaveBeenCalledWith(card("1", "Pour qui").accept);
   });
 
   it("goes further with the titles already proposed, adding to the cards", async () => {
@@ -191,7 +218,7 @@ describe("ProposalDialog", () => {
     const { user } = setup({ run: vi.fn<Run>(() => Promise.reject(new Error("down"))) });
     await user.type(screen.getByLabelText("Ce que vous attendez"), "x");
     await user.click(screen.getByRole("button", { name: "Proposer" }));
-    expect((await screen.findByRole("alert")).textContent).toBe(labels.failed);
+    expect((await screen.findByRole("alert")).textContent).toBe(labels.runFailed);
     expect((screen.getByLabelText("Ce que vous attendez") as HTMLTextAreaElement).value).toBe("x");
   });
 
@@ -200,7 +227,98 @@ describe("ProposalDialog", () => {
     await user.click(screen.getByRole("button", { name: "Proposer" }));
     const first = (await screen.findByText("Texte Pour qui")).closest("article") as HTMLElement;
     await user.click(within(first).getByRole("button", { name: "Accepter" }));
-    expect(await within(first).findByText(labels.failed)).toBeTruthy();
+    // Its own text, not the run's.
+    expect(await within(first).findByText(labels.acceptFailed)).toBeTruthy();
+    expect(screen.queryByText(labels.runFailed)).toBeNull();
+  });
+
+  it("shows the server's translated message when it gives one, for the run and for an accept", async () => {
+    const errorText = (error: unknown) =>
+      error instanceof Error ? `Serveur : ${error.message}` : undefined;
+    const run = vi
+      .fn<Run>()
+      .mockRejectedValueOnce(new Error("budget atteint"))
+      .mockResolvedValue(answer());
+    const accept = vi.fn<Accept>(() => Promise.reject(new Error("droit refusé")));
+    const user = userEvent.setup();
+    render(
+      <ProposalDialog
+        open
+        onOpenChange={() => {}}
+        labels={labels}
+        run={run}
+        accept={accept}
+        errorText={errorText}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Proposer" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Serveur : budget atteint");
+    await user.click(screen.getByRole("button", { name: "Proposer" }));
+    const first = (await screen.findByText("Texte Pour qui")).closest("article") as HTMLElement;
+    await user.click(within(first).getByRole("button", { name: "Accepter" }));
+    expect(await within(first).findByText("Serveur : droit refusé")).toBeTruthy();
+  });
+
+  it("does not start a second call while one runs: Accept, 'Accept all' and 'Go further' wait", async () => {
+    let finish: () => void = () => {};
+    const accept = vi.fn<Accept>(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const { user } = setup({ accept });
+    await user.click(screen.getByRole("button", { name: "Proposer" }));
+    const first = (await screen.findByText("Texte Pour qui")).closest("article") as HTMLElement;
+    const second = screen.getByText("Texte Objectifs").closest("article") as HTMLElement;
+    await user.click(within(first).getByRole("button", { name: "Accepter" }));
+    expect(within(first).getByRole("button", { name: "Accepter" }).hasAttribute("disabled")).toBe(
+      true,
+    );
+    expect(within(second).getByRole("button", { name: "Accepter" }).hasAttribute("disabled")).toBe(
+      true,
+    );
+    expect(screen.getByRole("button", { name: "Accepter les 2" }).hasAttribute("disabled")).toBe(
+      true,
+    );
+    expect(screen.getByRole("button", { name: "Aller plus loin" }).hasAttribute("disabled")).toBe(
+      true,
+    );
+    expect(accept).toHaveBeenCalledTimes(1);
+    finish();
+    await screen.findByText(/Acceptée · Pour qui/);
+    expect(within(second).getByRole("button", { name: "Accepter" }).hasAttribute("disabled")).toBe(
+      false,
+    );
+  });
+
+  it("moves focus to the next card after an accept or a dismiss, then to the heading", async () => {
+    const { user } = setup();
+    await user.click(screen.getByRole("button", { name: "Proposer" }));
+    const first = (await screen.findByText("Texte Pour qui")).closest("article") as HTMLElement;
+    const second = screen.getByText("Texte Objectifs").closest("article") as HTMLElement;
+    await user.click(within(first).getByRole("button", { name: "Ignorer" }));
+    expect(document.activeElement).toBe(second);
+    await user.click(within(second).getByRole("button", { name: "Accepter" }));
+    await screen.findByText(/Acceptée · Objectifs/);
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Propositions" }));
+  });
+
+  it("announces an alert once: it is not inside the polite live region", async () => {
+    const { user } = setup({ run: vi.fn<Run>(() => Promise.reject(new Error("down"))) });
+    await user.click(screen.getByRole("button", { name: "Proposer" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.closest("[aria-live]")).toBeNull();
+  });
+
+  it("keeps unique keys when Koklo repeats a question or a notice", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const repeated = answer({ questions: ["Qui ?", "Qui ?"], notices: ["Note", "Note"] });
+    const { user } = setup({ run: vi.fn<Run>(() => Promise.resolve(repeated)) });
+    await user.click(screen.getByRole("button", { name: "Proposer" }));
+    expect(await screen.findAllByText("Qui ?")).toHaveLength(2);
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
   });
 
   it("has no accessibility violation with a proposal on screen", async () => {
@@ -211,18 +329,5 @@ describe("ProposalDialog", () => {
       rules: { "color-contrast": { enabled: false } },
     });
     expect(result.violations.map((v) => v.id)).toEqual([]);
-  });
-});
-
-describe("editedAccept", () => {
-  it("replaces the original title and text wherever the module put them", () => {
-    const original: ProposalCard = {
-      ...card("1", "Pour qui"),
-      accept: { operation: "x.y", input: { a: "Pour qui", nested: { b: ["Texte Pour qui", 3] } } },
-    };
-    expect(editedAccept(original, { title: "T", body: "B" }).input).toEqual({
-      a: "T",
-      nested: { b: ["B", 3] },
-    });
   });
 });
