@@ -1,3 +1,4 @@
+import { trusted } from "@koklo/domain";
 import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect, it } from "vitest";
 import { createKokloAgent, operationToolsOf } from "../src/index.ts";
@@ -44,7 +45,7 @@ describe("Koklo agent loop (KO-204)", () => {
             };
       },
     });
-    const agent = createKokloAgent({ model, instructions: "Be brief.", tools });
+    const agent = createKokloAgent({ model, instructions: trusted`Be brief.`, tools });
     const result = await agent.generate({ prompt: "Read the page" });
     expect(executed).toEqual(["idea.get"]);
     expect(result.text).toBe("Done.");

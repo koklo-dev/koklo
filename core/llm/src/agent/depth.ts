@@ -1,9 +1,9 @@
 /**
  * The proportion rule (KO-204): Koklo proposes what is useful, not everything possible. Shared by every module; a
  * module never sets its own numbers.
- * - `essential` ("L'essentiel"): the default, one call, at most 8 items.
- * - `complete` ("Complet"): on request, one call, at most 60 items.
- * "Aller plus loin" is not a depth: it is a new run (`proposalRequestOf` with `alreadyProposed`).
+ * - `essential` ("the essentials"): the default, one call, at most 8 items.
+ * - `complete` ("complete"): on request, one call, at most 60 items.
+ * "Go further" is not a depth: it is a new run (`proposalRequestOf` with `alreadyProposed`).
  */
 export const PROPOSAL_DEPTHS = ["essential", "complete"] as const;
 export type ProposalDepth = (typeof PROPOSAL_DEPTHS)[number];

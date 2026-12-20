@@ -1,4 +1,4 @@
-import { coreAgentConversations, coreAgentMessages, type Database } from "@koklo/db";
+import { coreAgentConversations, coreAgentMessages, type Database, projects } from "@koklo/db";
 import type { AiUsage, LlmBudget, LlmCredential, LlmProvider, Trusted } from "@koklo/domain";
 import type { Translator } from "@koklo/kit";
 import {
@@ -6,6 +6,7 @@ import {
   type MonthlyBudget,
   type ProposalDepth,
   type ProposalOutput,
+  type ProposalResult,
   REDACTED_MESSAGE_KEY,
   runProposal,
 } from "@koklo/llm";
@@ -44,7 +45,13 @@ export interface KokloTurn {
 
 export type KokloReply =
   | { readonly kind: "refused"; readonly text: string }
-  | { readonly kind: "proposal"; readonly output: ProposalOutput; readonly depth: ProposalDepth };
+  | {
+      readonly kind: "proposal";
+      readonly output: ProposalOutput;
+      readonly depth: ProposalDepth;
+      /** Already translated, to show next to the proposal (e.g. a source left out because it held a key). */
+      readonly notices: readonly string[];
+    };
 
 export class ConversationNotFoundError extends Error {
   constructor() {
@@ -53,19 +60,9 @@ export class ConversationNotFoundError extends Error {
   }
 }
 
-async function conversationOf(deps: KokloConversationDeps, turn: KokloTurn): Promise<string> {
-  if (turn.conversationId === undefined) {
-    const [row] = await deps.db
-      .insert(coreAgentConversations)
-      .values({
-        organizationId: turn.organizationId,
-        projectId: turn.projectId,
-        userId: turn.userId,
-      })
-      .returning({ id: coreAgentConversations.id });
-    return (row as { id: string }).id;
-  }
-  // A conversation is per project and per person: someone else's is "not found", never "forbidden".
+/** The person's own conversation, checked before any model call; someone else's is "not found", never "forbidden". */
+async function ownConversation(deps: KokloConversationDeps, turn: KokloTurn): Promise<void> {
+  if (turn.conversationId === undefined) return;
   const [own] = await deps.db
     .select({ id: coreAgentConversations.id })
     .from(coreAgentConversations)
@@ -78,7 +75,56 @@ async function conversationOf(deps: KokloConversationDeps, turn: KokloTurn): Pro
       ),
     );
   if (!own) throw new ConversationNotFoundError();
-  return own.id;
+}
+
+interface StoredMessage {
+  readonly role: "user" | "assistant";
+  readonly content: string;
+  readonly redacted?: boolean;
+  readonly proposal?: ProposalOutput;
+}
+
+/**
+ * Stores the exchange in one transaction: the conversation (when this turn starts it) and its messages, inserted one
+ * by one so that their `seq` follows the order given (the person's message, then Koklo's).
+ */
+async function store(
+  deps: KokloConversationDeps,
+  turn: KokloTurn,
+  messages: readonly StoredMessage[],
+): Promise<string> {
+  return deps.db.transaction(async (tx) => {
+    let conversationId = turn.conversationId;
+    if (conversationId === undefined) {
+      const [project] = await tx
+        .select({ spaceId: projects.spaceId })
+        .from(projects)
+        .where(
+          and(eq(projects.id, turn.projectId), eq(projects.organizationId, turn.organizationId)),
+        );
+      if (!project) throw new ConversationNotFoundError();
+      const [row] = await tx
+        .insert(coreAgentConversations)
+        .values({
+          organizationId: turn.organizationId,
+          spaceId: project.spaceId,
+          projectId: turn.projectId,
+          userId: turn.userId,
+        })
+        .returning({ id: coreAgentConversations.id });
+      conversationId = (row as { id: string }).id;
+    }
+    for (const message of messages) {
+      await tx
+        .insert(coreAgentMessages)
+        .values({ ...message, conversationId, organizationId: turn.organizationId });
+    }
+    await tx
+      .update(coreAgentConversations)
+      .set({ updatedAt: new Date() })
+      .where(eq(coreAgentConversations.id, conversationId));
+    return conversationId;
+  });
 }
 
 /**
@@ -93,65 +139,57 @@ export async function runKokloTurn(
   readonly conversationId: string;
   readonly reply: KokloReply;
 }> {
-  const conversationId = await conversationOf(deps, turn);
+  await ownConversation(deps, turn);
   const say = deps.translator.forLocale(turn.language);
   const provider = budgetedProvider(deps.provider, turn.organizationId, deps.budget);
-  const result = await runProposal(
-    (call) =>
-      provider.complete({
-        model: deps.model,
-        credential: deps.credential,
-        prompt: call.prompt,
-        output: call.output,
-        budget: call.budget,
-        trace: call.trace,
-      }),
-    {
-      moduleInstructions: turn.moduleInstructions,
-      usage: turn.usage,
-      request: turn.message,
-      depth: turn.depth,
-      ...(turn.sources ? { sources: turn.sources } : {}),
-      ...(turn.alreadyProposed ? { alreadyProposed: turn.alreadyProposed } : {}),
-      budget: turn.callBudget,
-      correlationId: turn.correlationId,
-    },
-  ).catch(async (error: unknown) => {
+  let result: ProposalResult;
+  try {
+    result = await runProposal(
+      (call) =>
+        provider.complete({
+          model: deps.model,
+          credential: deps.credential,
+          prompt: call.prompt,
+          output: call.output,
+          budget: call.budget,
+          trace: call.trace,
+        }),
+      {
+        moduleInstructions: turn.moduleInstructions,
+        usage: turn.usage,
+        request: turn.message,
+        depth: turn.depth,
+        ...(turn.sources ? { sources: turn.sources } : {}),
+        ...(turn.alreadyProposed ? { alreadyProposed: turn.alreadyProposed } : {}),
+        budget: turn.callBudget,
+        correlationId: turn.correlationId,
+      },
+    );
+  } catch (error) {
     // An over-budget or failed call still leaves what the person said in the conversation.
-    await deps.db
-      .insert(coreAgentMessages)
-      .values({ conversationId, role: "user", content: turn.message });
+    await store(deps, turn, [{ role: "user", content: turn.message }]);
     throw error;
-  });
+  }
 
   if (result.status === "refused") {
     const text = say(result.messageKey);
-    await deps.db.insert(coreAgentMessages).values([
-      { conversationId, role: "user", content: say(REDACTED_MESSAGE_KEY), redacted: true },
-      { conversationId, role: "assistant", content: text },
+    const conversationId = await store(deps, turn, [
+      { role: "user", content: say(REDACTED_MESSAGE_KEY), redacted: true },
+      { role: "assistant", content: text },
     ]);
-    await touch(deps.db, conversationId);
     return { conversationId, reply: { kind: "refused", text } };
   }
-  await deps.db.insert(coreAgentMessages).values([
-    { conversationId, role: "user", content: turn.message },
+  const notices = result.notices.map((key) => say(key));
+  const conversationId = await store(deps, turn, [
+    { role: "user", content: turn.message },
     {
-      conversationId,
       role: "assistant",
-      content: result.output.items.map((item) => item.title).join("\n"),
+      content: [...result.output.items.map((item) => item.title), ...notices].join("\n"),
       proposal: result.output,
     },
   ]);
-  await touch(deps.db, conversationId);
   return {
     conversationId,
-    reply: { kind: "proposal", output: result.output, depth: result.depth },
+    reply: { kind: "proposal", output: result.output, depth: result.depth, notices },
   };
-}
-
-async function touch(db: Database, conversationId: string): Promise<void> {
-  await db
-    .update(coreAgentConversations)
-    .set({ updatedAt: new Date() })
-    .where(eq(coreAgentConversations.id, conversationId));
 }

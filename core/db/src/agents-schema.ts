@@ -1,5 +1,15 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, index, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import {
+  bigint,
+  boolean,
+  check,
+  index,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
 import { coreSpaces } from "./access-schema.ts";
 import { organizations, users } from "./auth-schema.ts";
 import { projects } from "./schema.ts";
@@ -91,7 +101,7 @@ export const AGENT_MESSAGE_ROLES = ["user", "assistant"] as const;
 export type AgentMessageRole = (typeof AGENT_MESSAGE_ROLES)[number];
 
 /**
- * A conversation with the Koklo agent (KO-204), one per project and per person: what Léa says to Koklo in a project is
+ * A conversation with the Koklo agent (KO-204), one per project and per person: what a person says to Koklo in a project is
  * not read by the project's other members. The AI spending of the organization stays in `core_ai_usage` (KO-026).
  */
 export const coreAgentConversations = pgTable(
@@ -101,6 +111,10 @@ export const coreAgentConversations = pgTable(
     organizationId: text("organization_id")
       .notNull()
       .references(() => organizations.id, { onDelete: "cascade" }),
+    /** The project's space, kept here so a conversation can be scoped without a join. */
+    spaceId: uuid("space_id")
+      .notNull()
+      .references(() => coreSpaces.id, { onDelete: "cascade" }),
     projectId: uuid("project_id")
       .notNull()
       .references(() => projects.id, { onDelete: "cascade" }),
@@ -122,6 +136,11 @@ export const coreAgentMessages = pgTable(
   "core_agent_messages",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    /** Position in the database, assigned in insert order: the deterministic order of a conversation. */
+    seq: bigint("seq", { mode: "number" }).notNull().generatedAlwaysAsIdentity(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
     conversationId: uuid("conversation_id")
       .notNull()
       .references(() => coreAgentConversations.id, { onDelete: "cascade" }),
@@ -133,7 +152,7 @@ export const coreAgentMessages = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    index("core_agent_messages_conversation_idx").on(t.conversationId, t.createdAt),
+    index("core_agent_messages_conversation_idx").on(t.conversationId, t.seq),
     check("core_agent_messages_role_check", sql`${t.role} in ('user', 'assistant')`),
   ],
 );

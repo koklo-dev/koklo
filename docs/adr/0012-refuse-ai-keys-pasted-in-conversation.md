@@ -6,9 +6,9 @@ covers_commit: HEAD
 ---
 # 0012 — Refuse AI keys pasted in a conversation
 
-- **Status**: accepted, **reversible** (see "How to reverse")
+- **Status**: accepted provisionally on 2026-12-20, to be confirmed by Jo; **reversible** (see "How to reverse")
 - **Date**: 2026-12-20
-- **Deciders**: ticket KO-204 (cautious answer to the question left open in sprint 1, KO-206 context); to be confirmed by Jo
+- **Deciders**: ticket KO-204 (cautious answer to the question left open in sprint 1, KO-206 context)
 
 ## Context
 A person can paste a provider API key (Anthropic, OpenAI, Google…) into the conversation with Koklo, hoping the agent will "use it". Since the key is the organization's money and access, and a conversation is stored, framed into prompts and sent to a provider, the key would end up in clear text in messages, logs and a third party's systems. Keys have a safe place: Settings (KO-104), where they are encrypted and bound to the organization and the provider.
@@ -21,11 +21,17 @@ A person can paste a provider API key (Anthropic, OpenAI, Google…) into the co
 | C. Accept it for the one run only | No storage | Still reaches the model and the provider's logs |
 
 ## Decision
-Option A. The agent core (`core/llm/src/agent/key-guard.ts`) checks the person's request and every source and "already proposed" text before anything else, on a normalized text (NFKC, invisible characters removed). When a provider key shape is found:
+Option A. The agent core (`core/llm/src/agent/key-guard.ts`) checks the person's request, and every source and "already proposed" text, on a normalized text (NFKC, every `Default_Ignorable_Code_Point` removed). A labelled secret (`api_key: …`) counts only when its value looks random (24+ characters, digits and letters), so ordinary code and placeholders pass.
+
+When a key is found **in the person's request**:
 - no model is called; the key is never used;
 - the message is stored **redacted** (`core_agent_messages.redacted = true`, content "[Message removed…]"), never as written;
 - Koklo answers (`kit.agent.aiKeyRefused`, in the person's language) to add the key in Settings, and that the key should be replaced if it is theirs, since it is now in the chat.
+When a key is found **in a source or an "already proposed" text** (content the person did not type), only that text is left out of the run, the rest goes on, and Koklo says so with its own message (`kit.agent.sourceKeyLeftOut`); the person's message is stored as written.
 The guard only reports which provider the key looks like, never any part of the key.
+
+## Where the guard runs
+In `runProposal`, so in every proposal run (`runKokloTurn`). The agent loop (`createKokloAgent`, `ToolLoopAgent`) does **not** call it: it only builds the agent. KO-206, which owns the entry of a conversation turn, must call `guardAgainstPastedKey` on each message before `generate`/`stream` and store a refused one redacted. Until KO-206 is done, the conversation loop is not wired to the guard.
 
 ## Consequences
 - A pasted key is refused even when the person's intent is good.

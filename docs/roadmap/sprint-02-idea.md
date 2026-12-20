@@ -154,6 +154,7 @@ cautious answer to the question KO-206 left open in sprint 1.
 **Screens**: `FinKokloPleinEcran`, `FinPleinEcranKoklo`, `FinIdeeKoklo`.
 
 **To build**
+- Before `generate`/`stream` of the agent loop (`createKokloAgent`), refuse a message holding an AI key with `guardAgainstPastedKey` and store it redacted (ADR 0012): the loop itself does not run the guard (KO-204 wires it in `runProposal` only).
 - Koklo badge in the dock; conversation panel aware of the open app (context: module, selected element, version).
 - "Agrandir": full screen over the desktop, conversations on the left (New conversation; Today, Yesterday, This week;
   "Plus ancien" in batches of 20), thread centred at 720 px, tables and proposal cards inside the thread.

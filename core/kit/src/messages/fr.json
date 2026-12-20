@@ -26,6 +26,7 @@
   "kit.error.encryptionUnavailable": "Chiffrement non configuré sur le serveur (KOKLO_ENCRYPTION_KEY).",
   "kit.agent.aiKeyRefused": "Je ne peux pas utiliser une clé d'IA envoyée dans une conversation, et je ne l'ai pas gardée. Ajoutez-la dans les Réglages, où elle est chiffrée, puis redemandez-moi. Si cette clé est la vôtre, pensez à la remplacer, car elle apparaît maintenant dans cette conversation.",
   "kit.agent.aiKeyRedacted": "[Message retiré : il contenait une clé d'IA.]",
+  "kit.agent.sourceKeyLeftOut": "J'ai laissé de côté une source de cette demande, car elle contenait ce qui ressemble à une clé d'IA. Si elle est la vôtre, remplacez-la, et retirez-la de la source avant de la partager à nouveau.",
   "kit.error.llmBaseUrlRequired": "Clé refusée : ce fournisseur demande une adresse de base.",
   "kit.error.llmBaseUrlNotAllowed": "Clé refusée : l'adresse de base est réservée aux points d'accès compatibles.",
   "kit.error.llmBaseUrlNotHttps": "Clé refusée : l'adresse de base doit être en https.",

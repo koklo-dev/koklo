@@ -1,6 +1,6 @@
 import { PROPOSAL_MAX_ITEMS, type ProposalDepth } from "./depth.ts";
 
-/** One thing Koklo proposes. `why` is what the "Pourquoi" of the card shows. */
+/** One thing Koklo proposes. `why` is what the "Why" of the card shows. */
 export interface ProposalItem {
   readonly title: string;
   readonly body: string;
