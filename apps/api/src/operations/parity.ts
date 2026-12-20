@@ -33,6 +33,8 @@ export const HTTP_ROUTES_OUTSIDE_OPERATIONS: Readonly<Record<string, string>> = 
   "ALL /rpc/*": "The screen door itself: one route per operation (KO-003).",
   "GET /events": "The real-time stream of changes (server-sent events), not an action.",
   "POST /webhooks/github": "GitHub's signed webhooks, not a person's action.",
+  "POST /api/koklo/chat":
+    "Koklo's streamed answer for `useChat` (KO-206): an operation cannot stream, so this is the second half of the turn that `koklo.openTurn` opens (called here through the shared pipeline with the same checks); `koklo.ask` is the same turn for MCP, without streaming.",
 };
 
 /** What each door serves, read from the running app's wiring. */

@@ -13,6 +13,7 @@ import { os } from "@orpc/server";
 import { describe, expect, it } from "vitest";
 import { type AppOptions, createApp, operationDoorsOf } from "../src/app.ts";
 import type { ApiDeps } from "../src/deps.ts";
+import { isNestedAgentOperation } from "../src/koklo-agent/operations.ts";
 import { mcpToolsOf } from "../src/mcp/server.ts";
 import { loadModules } from "../src/modules.ts";
 import {
@@ -62,7 +63,9 @@ function inventoryOf(options: AppOptions): DoorInventory {
     mcpTools: mcpToolsOf(doors.registry).map((tool) => tool.name),
     agentTools: Object.keys(doors.agentTools(anyone)),
     agentExcluded: doors.registry.operations
-      .filter((entry) => isProposalOperation(entry.operation))
+      .filter(
+        (entry) => isProposalOperation(entry.operation) || isNestedAgentOperation(entry.operation),
+      )
       .map((entry) => entry.operation.id),
     httpRoutes: httpRoutesOf(createApp(deps, options)),
   };
@@ -85,6 +88,11 @@ const COVERED = [
   "team.checkSlug",
   "team.summary",
   "agent.monthlyUsage",
+  // The person's conversations with Koklo (KO-206).
+  "koklo.listConversations",
+  "koklo.listMessages",
+  "koklo.openTurn",
+  "koklo.ask",
   // Ported from the hand-written routes (KO-019).
   "me.get",
   "projects.list",
@@ -137,7 +145,9 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
       const tool = id.replaceAll(".", "_");
       expect(inventory.rpcRoutes, id).toContain(`/rpc/${id.replace(".", "/")}`);
       expect(inventory.mcpTools, id).toContain(tool);
-      expect(inventory.agentTools, id).toContain(tool);
+      // Koklo's own door has no tool for what starts a model run (KO-206).
+      if (isNestedAgentOperation({ id })) expect(inventory.agentTools, id).not.toContain(tool);
+      else expect(inventory.agentTools, id).toContain(tool);
     }
   });
 
@@ -169,7 +179,7 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
       ],
     });
     const inventory = inventoryOf(optionsWith(loadModules([notes])));
-    expect(inventory.agentExcluded).toEqual(["notes.propose"]);
+    expect(inventory.agentExcluded).toEqual(["notes.propose", "koklo.openTurn", "koklo.ask"]);
     expect(inventory.rpcRoutes).toContain("/rpc/notes/propose");
     expect(inventory.mcpTools).toContain("notes_propose");
     expect(inventory.agentTools).not.toContain("notes_propose");

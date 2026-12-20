@@ -83,7 +83,7 @@ export function pgCredentialLookup(db: Database): CredentialLookup {
 }
 
 /** Which providers have a valid key for the organization; the primary and the fallback come with the settings screen. */
-function routingStoreOf(db: Database): AiRoutingStore {
+export function routingStoreOf(db: Database): AiRoutingStore {
   return {
     async load(organizationId): Promise<AiRouting> {
       const rows = await db
@@ -102,7 +102,7 @@ function routingStoreOf(db: Database): AiRoutingStore {
   };
 }
 
-const logEvents: AiEventSink = {
+export const logEvents: AiEventSink = {
   emit: (event) => {
     logger.info({ event: event.type, organizationId: event.organizationId }, "ai engine event");
   },

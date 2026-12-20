@@ -14,6 +14,7 @@ import {
 import { kitMailOf, type MailQueue } from "@koklo/mail";
 import { and, eq } from "drizzle-orm";
 import type { Access, AccessResource, ResourceLocation } from "../access.ts";
+import { isNestedAgentOperation } from "../koklo-agent/operations.ts";
 import { logger } from "../logger.ts";
 import { isRole } from "../roles.ts";
 import { type CallScope, operationContext } from "./context.ts";
@@ -442,7 +443,10 @@ export function createOperationInvoker(options: OperationInvokerOptions): Operat
       const entry = registry.get(operationId);
       if (!entry) throw new NotFound({ message: `Unknown operation ${operationId}` });
       // Koklo's own door never calls a proposal: that would be one model run inside another (ADR 0005 addendum, KO-208).
-      if (door === "agent" && isProposalOperation(entry.operation)) {
+      if (
+        door === "agent" &&
+        (isProposalOperation(entry.operation) || isNestedAgentOperation(entry.operation))
+      ) {
         throw new NotFound({ message: `Unknown operation ${operationId}` });
       }
       const invocation: Invocation = { door, entry, session };

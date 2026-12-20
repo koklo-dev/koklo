@@ -1,9 +1,11 @@
+import { KokloContext } from "@koklo/contract";
 import { githubInstallations, projects, specChanges, verifications } from "@koklo/db";
 import { verifyWebhookSignature } from "@koklo/github";
 import {
   createTranslator,
   kitMessages,
   type MessageCatalog,
+  RateLimited,
   type ValidatedModules,
 } from "@koklo/kit";
 import { readSyncStatus } from "@koklo/sync";
@@ -20,8 +22,10 @@ import { agentSessionOf } from "./agents/tokens.ts";
 import type { ApiDeps } from "./deps.ts";
 import type { RelayedEvent } from "./event-hub.ts";
 import { createStateSigner } from "./github-app.ts";
+import { kokloOperations } from "./koklo-agent/operations.ts";
 import { proposalAgentOf } from "./koklo-agent/proposal-agent.ts";
 import { kokloAgentToolsOf } from "./koklo-agent/tools.ts";
+import { createKokloTurns } from "./koklo-agent/turns.ts";
 import { aiBudgetOf } from "./limits/ai-usage-meter.ts";
 import { limitedAuthHandler } from "./limits/auth-limits.ts";
 import { type Limits, readLimits } from "./limits/config.ts";
@@ -38,7 +42,7 @@ import { createOperationInvoker, type OperationMiddleware } from "./operations/i
 import { projectCreationOperations } from "./operations/project-creation.ts";
 import { projectOperations } from "./operations/projects.ts";
 import { createOperationRegistry } from "./operations/registry.ts";
-import { operationsRouter, screenSessionOf } from "./operations/rpc.ts";
+import { operationsRouter, screenSessionOf, toRpcError } from "./operations/rpc.ts";
 import { temporaryModules } from "./operations/temporary-modules.ts";
 import { operationTracing } from "./operations/tracing.ts";
 import { usageOperations } from "./operations/usage.ts";
@@ -46,6 +50,14 @@ import { preferencesResolverOf } from "./preferences.ts";
 import { downloadableArchive } from "./privacy/jobs.ts";
 import { privacyOperations } from "./privacy/operations.ts";
 import { requestIds } from "./request-id.ts";
+
+/** What the streaming route takes: the operation `koklo.openTurn`'s own input. */
+const KokloChatBody = z.object({
+  projectId: z.uuid(),
+  conversationId: z.uuid().optional(),
+  message: z.string().min(1).max(8000),
+  context: KokloContext.optional(),
+});
 
 const HEARTBEAT_MS = 25_000;
 const REPLAY_LIMIT = 1_000;
@@ -98,8 +110,22 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
     ),
   );
   const limits = options.limits ?? readLimits();
+  const translator = createTranslator([kitMessages, ...(options.messages ?? [])]);
+  /** The monthly AI budget that features asking Koklo to propose call providers within (`budgetedProvider`). */
+  const aiBudget = aiBudgetOf(deps.db, limits.aiMonthlyBudgetMicroUsd);
+  // Koklo's conversation (KO-206): the turns are shared by its operations and the streaming route.
+  const turns = createKokloTurns({
+    db: deps.db,
+    translator,
+    budget: aiBudget,
+    cipher: deps.cipher,
+    conversationModel: deps.conversationModel,
+    providerFor: deps.providerFor,
+    tools: () => agentTools,
+  });
   const registry = createOperationRegistry(modules, [
     ...agentOperations,
+    ...kokloOperations(turns),
     ...coreOperations({ db: deps.db, modules: modules.modules }),
     ...projectOperations({ api: deps, access, kindOwners }),
     ...projectCreationOperations({ api: deps, access }, deps.creationQueue),
@@ -107,9 +133,6 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
     ...privacyOperations({ access, queue: deps.privacyQueue }),
     ...ported.flatMap((module) => module.operations),
   ]);
-  const translator = createTranslator([kitMessages, ...(options.messages ?? [])]);
-  /** The monthly AI budget that features asking Koklo to propose call providers within (`budgetedProvider`). */
-  const aiBudget = aiBudgetOf(deps.db, limits.aiMonthlyBudgetMicroUsd);
   const rateLimits = options.rateLimits ?? pgRateLimitStore(deps.db);
   const invoker = createOperationInvoker({
     db: deps.db,
@@ -159,7 +182,19 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
     rule: limits.auth,
     translator,
   });
-  return { registry, router, handler, serves, mcp, agentTools, preferences, aiBudget, auth };
+  return {
+    registry,
+    router,
+    handler,
+    serves,
+    mcp,
+    agentTools,
+    preferences,
+    aiBudget,
+    auth,
+    invoker,
+    turns,
+  };
 }
 
 export function createApp(deps: ApiDeps, options: AppOptions): Hono {
@@ -277,6 +312,55 @@ export function createApp(deps: ApiDeps, options: AppOptions): Hono {
       context: { session },
     });
     return served.matched ? c.newResponse(served.response.body, served.response) : c.notFound();
+  });
+
+  /**
+   * Koklo's streamed answer (KO-206): `useChat` reads this stream. It is the second half of a conversation turn, never a
+   * door of its own: the first half is the operation `koklo.openTurn`, called here through the same pipeline as the
+   * screen's (session, organization, project access, rate limits, AI budget, the refusal of a pasted AI key). Only a turn
+   * that call accepted is streamed, in the person's own conversation, and Koklo's tools are the person's operations.
+   */
+  app.post("/api/koklo/chat", async (c) => {
+    const actor = await deps.actorOf(c.req.raw);
+    const session = await screenSessionOf(actor, c.req.raw, operations.preferences);
+    if (!session) return c.json({ code: "UNAUTHORIZED", key: "kit.error.signedOut" }, 401);
+    const body = KokloChatBody.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json({ code: "BAD_REQUEST", key: "kit.error.invalidInput" }, 400);
+    try {
+      const opened = (await operations.invoker.invoke(
+        "screen",
+        "koklo.openTurn",
+        body.data,
+        session,
+      )) as { conversationId: string; refused: boolean; notice: string | null };
+      const scope = {
+        organizationId: session.organizationId ?? "",
+        userId: session.actor.userId,
+        locale: session.locale,
+        sessionId: session.sessionId,
+      };
+      if (opened.refused) {
+        // No model ran: the answer is Koklo's own sentence, as the one-message stream the screen reads.
+        return operations.turns.refusalResponse(opened.conversationId, opened.notice ?? "");
+      }
+      return await operations.turns.stream(
+        scope,
+        { ...body.data, conversationId: opened.conversationId },
+        c.req.raw.signal,
+      );
+    } catch (error) {
+      const failure = toRpcError(error, "koklo.openTurn");
+      const data = failure.data as { key?: string; params?: unknown } | undefined;
+      if (error instanceof RateLimited) c.header("retry-after", String(error.retryAfterSeconds));
+      return c.json(
+        {
+          code: failure.code,
+          key: data?.key ?? "kit.error.unexpected",
+          params: data?.params ?? {},
+        },
+        failure.status as 400,
+      );
+    }
   });
 
   /**

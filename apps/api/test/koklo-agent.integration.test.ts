@@ -129,6 +129,8 @@ describe("the Koklo agent's tools (KO-005)", () => {
       "agents_listConfirmations",
       "agents_approveConfirmation",
       "agents_denyConfirmation",
+      "koklo_listConversations",
+      "koklo_listMessages",
       "notifications_list",
       "notifications_markRead",
       "notifications_markAllRead",

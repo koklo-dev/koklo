@@ -179,6 +179,8 @@ export function harness(
     onSync?: (projectId: string) => Promise<void>;
     /** Adapters in place of the SDK's, to drive the real router without a network (KO-208). */
     providerFor?: ApiDeps["providerFor"];
+    /** A scripted language model for Koklo's conversation (KO-206). */
+    conversationModel?: ApiDeps["conversationModel"];
   } = {},
 ): Harness {
   const mail: Harness["mail"] = [];
@@ -234,6 +236,7 @@ export function harness(
     mailQueue,
     ...(options.llm ? { llm: options.llm } : {}),
     ...(options.providerFor ? { providerFor: options.providerFor } : {}),
+    ...(options.conversationModel ? { conversationModel: options.conversationModel } : {}),
     aiKeyCheck:
       options.aiKeyCheck ??
       ((input) => checkAiKey(input, { providerFor: (id) => fakeProvider(id, keyChecks) })),
