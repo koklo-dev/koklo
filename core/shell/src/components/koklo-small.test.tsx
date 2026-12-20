@@ -290,6 +290,14 @@ describe("Koklo's small window, review fixes (KO-209)", () => {
     expect(screen.getByText("Koklo moved to the bottom right")).toBeTruthy();
   });
 
+  it("leaves the corner alone on a mouse click on the grip: only keyboard and assistive clicks cycle it", () => {
+    renderShell(memoryStorage());
+    openKoklo();
+    toSmall();
+    fireEvent.click(grip(), { detail: 1 });
+    expect(panel().dataset.corner).toBe("bottom-end");
+  });
+
   it("plays its entrance once: a drop does not play it again", () => {
     renderShell(memoryStorage());
     openKoklo();

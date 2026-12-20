@@ -106,6 +106,7 @@
   "shell.koklo.shrink": "Shrink Koklo",
   "shell.koklo.whereApp": "In {app}",
   "shell.koklo.whereBeside": "Beside {app}",
+  "shell.koklo.besideAnnounce": "Koklo is beside {app}",
   "shell.koklo.whereProject": "On the project desktop",
   "shell.koklo.whereDesktop": "On the desktop",
   "shell.koklo.small": "Small window",

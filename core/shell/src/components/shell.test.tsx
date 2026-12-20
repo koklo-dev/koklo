@@ -356,7 +356,7 @@ describe("reload (KO-010)", () => {
       .parentElement as HTMLElement;
     const before = screen.getByRole("region", { name: "Idea" }).style.transform;
     fireEvent.pointerDown(header, { button: 0, clientX: 500, clientY: 100 });
-    fireEvent.pointerMove(header, { clientX: 560, clientY: 140 });
+    fireEvent.pointerMove(header, { buttons: 1, clientX: 560, clientY: 140 });
     fireEvent.pointerUp(header, { clientX: 560, clientY: 140 });
     const after = screen.getByRole("region", { name: "Idea" }).style.transform;
     expect(after).not.toBe(before);
