@@ -41,6 +41,7 @@ export {
   type IdeaPageFileStatus,
   type IdeaSynthesisFile,
 } from "./emit/idea.ts";
+export { emitIdeaVersion } from "./emit/idea-version.ts";
 export { emitModelMermaid, type TableRelation, tableRelations } from "./emit/model-mermaid.ts";
 export { EmitNfrError, emitNfrYaml } from "./emit/nfr-yaml.ts";
 export { EmitOperationError, emitOperationYaml } from "./emit/operation-yaml.ts";
@@ -78,6 +79,11 @@ export {
   ideaPageFileOf,
   parseIdeaPageMarkdown,
 } from "./parse/idea-page.ts";
+export {
+  type IdeaVersion,
+  IdeaVersionSchema,
+  parseIdeaVersionYaml,
+} from "./parse/idea-version.ts";
 export { isFlowPath, isTableDirPath, type Kind, kindOf, type SpecVersion } from "./parse/kinds.ts";
 export { parseRuleMarkdown } from "./parse/rule-markdown.ts";
 export { parseSummaryMarkdown } from "./parse/summary-markdown.ts";
