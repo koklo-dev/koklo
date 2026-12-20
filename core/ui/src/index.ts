@@ -48,7 +48,6 @@ export {
   type ProposalCardProps,
 } from "./components/proposal-card.tsx";
 export {
-  editedAccept,
   ProposalDialog,
   type ProposalDialogLabels,
   type ProposalDialogProps,
