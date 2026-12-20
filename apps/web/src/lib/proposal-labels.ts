@@ -1,5 +1,5 @@
 import type { ProposalDialogLabels } from "@koklo/ui";
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { errorMessageOf, useMessages, useTranslate } from "./i18n.tsx";
 
 /**
@@ -54,8 +54,12 @@ export function useProposalLabels(): ProposalDialogLabels {
  */
 export function useProposalErrorText(): (error: unknown) => string | undefined {
   const t = useTranslate();
-  return (error) => {
-    const message = errorMessageOf(error);
-    return message ? t(message) : undefined;
-  };
+  // Stable while the language holds: a window's host is memoised on it.
+  return useCallback(
+    (error: unknown) => {
+      const message = errorMessageOf(error);
+      return message ? t(message) : undefined;
+    },
+    [t],
+  );
 }
