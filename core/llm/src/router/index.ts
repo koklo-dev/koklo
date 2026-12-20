@@ -1,5 +1,10 @@
+export type {
+  AiConversationRequest,
+  AiConversationTarget,
+  AiProviderRouterDeps,
+} from "./attempt.ts";
 export { type AiCapState, capStateOf } from "./cap.ts";
-export { AiProviderRouter, type AiProviderRouterDeps } from "./engine.ts";
+export { AiProviderRouter } from "./engine.ts";
 export {
   AI_NOT_CONFIGURED_REASONS,
   AiCapReachedError,

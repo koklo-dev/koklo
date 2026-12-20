@@ -12,7 +12,14 @@ import {
   revealLlmCredential,
   unvalidated,
 } from "@koklo/domain";
-import { generateText, jsonSchema, NoObjectGeneratedError, Output, streamText } from "ai";
+import {
+  generateText,
+  jsonSchema,
+  type LanguageModel,
+  NoObjectGeneratedError,
+  Output,
+  streamText,
+} from "ai";
 import { type CallOperation, diagnosticOf, type ErrorContext } from "../common/diagnostic.ts";
 import { systemHostResolver } from "../common/dns-resolver.ts";
 import type { FetchLike } from "../common/fetch-like.ts";
@@ -153,6 +160,30 @@ export class SdkLlmProvider implements LlmProvider {
     } finally {
       stop.abort();
     }
+  }
+
+  /**
+   * The SDK model of a conversation (KO-206): the same checks as a call (model name, base address, no network
+   * resolution to a private address) and the same guarded transport, for the agent loop that needs a model, not a
+   * one-shot call. The key is read here, at the last moment.
+   */
+  async languageModel(target: {
+    readonly model: string;
+    readonly credential: LlmRequest["credential"];
+    readonly baseUrl?: string | undefined;
+  }): Promise<LanguageModel> {
+    const context: ErrorContext = { provider: this.id, operation: "stream" };
+    this.#assertModel(target.model);
+    const baseUrl = await this.#checkedBaseUrl(target.baseUrl);
+    return createModel(
+      this.id,
+      {
+        apiKey: revealLlmCredential(target.credential),
+        ...(baseUrl === undefined ? {} : { baseUrl }),
+        fetch: guardedFetch(this.#options.fetch, context),
+      },
+      target.model,
+    );
   }
 
   #response(context: ErrorContext, answer: Answer): LlmResponse {
