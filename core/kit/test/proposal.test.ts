@@ -5,15 +5,21 @@ import {
   type KitProposalRequest,
   proposalOperationOf,
   runOperation,
+  trusted,
   validateModules,
+  withAgent,
 } from "../src/index.ts";
 import { fakeContext, moduleOf, operation } from "./helpers.ts";
+
+const PROJECT = "0d0e0f10-1111-4222-8333-444455556666";
+
+const INSTRUCTIONS = trusted`Propose the missing pages of the idea.`;
 
 const ideaPropose = defineProposal({
   id: "idea",
   permission: "idea.write",
   target: "idea.updatePage",
-  instructions: "Propose the missing pages of the idea.",
+  instructions: INSTRUCTIONS,
   output: (item) => ({ page: item.title.toLowerCase(), text: item.body }),
 });
 
@@ -46,13 +52,19 @@ describe("proposal of a module (KO-208)", () => {
     });
     const output = await runOperation(
       ideaPropose,
-      { request: "  les pages  ", depth: "complete", sources: ["Besoin : réserver"] },
-      fakeContext({ agent }),
+      {
+        projectId: PROJECT,
+        request: "  les pages  ",
+        depth: "complete",
+        sources: ["Besoin : réserver"],
+      },
+      withAgent(fakeContext(), agent),
     );
     expect(seen).toEqual([
       {
         module: "idea",
-        instructions: "Propose the missing pages of the idea.",
+        projectId: PROJECT,
+        instructions: INSTRUCTIONS,
         request: "les pages",
         depth: "complete",
         sources: ["Besoin : réserver"],
@@ -66,7 +78,10 @@ describe("proposal of a module (KO-208)", () => {
         title: "Pour qui",
         body: "Les salons.",
         why: "Le besoin le dit.",
-        accept: { operation: "idea.updatePage", input: { page: "pour qui", text: "Les salons." } },
+        accept: {
+          operation: "idea.updatePage",
+          input: { page: "pour qui", text: "Les salons.", projectId: PROJECT },
+        },
       },
     ]);
     expect(output.questions).toEqual(["Qui paie ?"]);
@@ -85,21 +100,83 @@ describe("proposal of a module (KO-208)", () => {
       leftOut: [],
       notices: [],
     });
-    await runOperation(ideaPropose, {}, fakeContext({ agent }));
+    await runOperation(ideaPropose, { projectId: PROJECT }, withAgent(fakeContext(), agent));
     expect(seen[0]?.depth).toBeUndefined();
     expect(seen[0]?.request).toBe("");
   });
 
   it("says why when the agent refused a pasted AI key, with no card", async () => {
     const { agent } = agentAnswering({ status: "refused", messageKey: "kit.agent.aiKeyRefused" });
-    const output = await runOperation(ideaPropose, { request: "x" }, fakeContext({ agent }));
+    const output = await runOperation(
+      ideaPropose,
+      { projectId: PROJECT, request: "x" },
+      withAgent(fakeContext(), agent),
+    );
     expect(output.status).toBe("refused");
     expect(output.message).toContain("Réglages");
     expect(output.items).toEqual([]);
   });
 
+  it("rebuilds the accept call from the person's edit, with no AI call", async () => {
+    const { agent, seen } = agentAnswering({
+      status: "refused",
+      messageKey: "kit.agent.aiKeyRefused",
+    });
+    const output = await runOperation(
+      ideaPropose,
+      { projectId: PROJECT, edited: { title: "Pour Qui", body: "Mon texte", why: "Parce que" } },
+      withAgent(fakeContext(), agent),
+    );
+    expect(seen).toEqual([]);
+    expect(output.items).toEqual([
+      {
+        id: "1",
+        title: "Pour Qui",
+        body: "Mon texte",
+        why: "Parce que",
+        accept: {
+          operation: "idea.updatePage",
+          input: { page: "pour qui", text: "Mon texte", projectId: PROJECT },
+        },
+      },
+    ]);
+  });
+
+  it("gives `output` only the item and what the person asked: a module's `({ title, body }) => …` is enough", async () => {
+    const noteOutput = defineProposal({
+      id: "notes",
+      permission: "notes.write",
+      target: "notes.add",
+      instructions: INSTRUCTIONS,
+      output: ({ title, body }) => ({ text: `${title}\n${body}` }),
+    });
+    const output = await runOperation(
+      noteOutput,
+      { projectId: PROJECT, edited: { title: "A", body: "B", why: "" } },
+      fakeContext(),
+    );
+    expect(output.items[0]?.accept.input).toEqual({ text: "A\nB", projectId: PROJECT });
+  });
+
+  it("requires the project, which scopes the call", async () => {
+    await expect(runOperation(ideaPropose, {} as never, fakeContext())).rejects.toThrow(
+      /Invalid input for idea.propose/,
+    );
+  });
+
+  it("keeps the agent off the context an operation of a module receives", () => {
+    const ctx = withAgent(
+      fakeContext(),
+      agentAnswering({ status: "refused", messageKey: "k" }).agent,
+    );
+    expect(Object.keys(ctx)).not.toContain("agent");
+    expect("agent" in fakeContext()).toBe(false);
+  });
+
   it("fails clearly where no agent is wired", async () => {
-    await expect(runOperation(ideaPropose, {}, fakeContext())).rejects.toMatchObject({
+    await expect(
+      runOperation(ideaPropose, { projectId: PROJECT }, fakeContext()),
+    ).rejects.toMatchObject({
       code: "INVALID",
       messageKey: "kit.error.agentUnavailable",
     });
@@ -107,7 +184,11 @@ describe("proposal of a module (KO-208)", () => {
 
   it("refuses too many sources", async () => {
     await expect(
-      runOperation(ideaPropose, { sources: Array.from({ length: 11 }, () => "a") }, fakeContext()),
+      runOperation(
+        ideaPropose,
+        { projectId: PROJECT, sources: Array.from({ length: 11 }, () => "a") },
+        fakeContext(),
+      ),
     ).rejects.toThrow(/Invalid input for idea.propose/);
   });
 

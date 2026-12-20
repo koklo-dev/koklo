@@ -462,6 +462,9 @@ importers:
 
   core/kit:
     dependencies:
+      '@koklo/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
       temporal-polyfill:
         specifier: 1.0.9
         version: 1.0.9

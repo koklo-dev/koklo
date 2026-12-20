@@ -33,17 +33,22 @@ describe("purity of the server entry (KO-002)", () => {
   });
 
   // KO-023: temporal-polyfill is a dependency of the `./time` subpath only; the server entry never imports it.
-  it("depends on zod and temporal-polyfill alone at runtime, with no Hono, Drizzle or React", () => {
-    expect(pkg.dependencies).toEqual({ "temporal-polyfill": "1.0.9", zod: "4.6.7" });
+  // KO-208: `@koklo/domain` (pure, no I/O, no dependency) gives modules the `Trusted` instruction type (ADR 0011).
+  it("depends on zod, temporal-polyfill and the pure domain at runtime, with no Hono, Drizzle or React", () => {
+    expect(pkg.dependencies).toEqual({
+      "@koklo/domain": "workspace:*",
+      "temporal-polyfill": "1.0.9",
+      zod: "4.6.7",
+    });
     expect(pkg.peerDependencies).toBeUndefined();
     const all = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies });
     expect(all.filter((name) => FORBIDDEN.test(name))).toEqual([]);
   });
 
-  it("imports only zod from its whole import graph", () => {
+  it("imports only zod and the pure domain from its whole import graph", () => {
     const { files, packages } = importGraph(resolve(root, "src/index.ts"));
     expect(files.length).toBeGreaterThan(5);
-    expect([...packages]).toEqual(["zod"]);
+    expect([...packages].sort()).toEqual(["@koklo/domain", "zod"]);
   });
 
   it("keeps the formats free of any dependency and Temporal in its own subpath (KO-023)", () => {
