@@ -2,7 +2,12 @@ import { serve } from "@hono/node-server";
 import { createDatabase, createPool, runMigrations } from "@koklo/db";
 import type { LlmProvider } from "@koklo/domain";
 import { keyRingOf } from "@koklo/github";
-import { AI_KEY_CHECK_MODELS, type AiKeyCheck, type AiKeyCheckInput } from "@koklo/llm";
+import {
+  AI_KEY_CHECK_MODELS,
+  type AiKeyCheck,
+  type AiKeyCheckInput,
+  type KokloLanguageModel,
+} from "@koklo/llm";
 import { createMailQueue, mailTransportFromEnv, pgBossMailQueue } from "@koklo/mail";
 import { CREATION_QUEUE, defaultCodecs, SYNC_DEBOUNCE_SECONDS, SYNC_QUEUE } from "@koklo/sync";
 import { PgBoss } from "pg-boss";
@@ -25,6 +30,8 @@ export type StartOptions = {
    * code never imports the fakes (ADR 0011).
    */
   readonly llm?: LlmProvider;
+  /** The simulated conversation model of the same stack: Koklo's chat answers from it without a key. */
+  readonly conversationModel?: () => KokloLanguageModel;
 };
 
 /** Starts the API: `src/main.ts` in production, `src/testing/dev-stack.ts` with `pnpm dev` (KO-016). */
@@ -99,6 +106,7 @@ export async function startApi(start: StartOptions = {}): Promise<void> {
       ...(start.llm
         ? {
             llm: start.llm,
+            ...(start.conversationModel ? { conversationModel: start.conversationModel } : {}),
             // The simulated AI accepts any key: nothing leaves the machine in development.
             aiKeyCheck: async (input: AiKeyCheckInput): Promise<AiKeyCheck> => ({
               ok: true,

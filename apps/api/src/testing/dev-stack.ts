@@ -1,5 +1,9 @@
 import { llmModeOf } from "@koklo/llm";
-import { KOKLO_PROPOSAL_ANSWERS, SimulatedLlm } from "@koklo/llm/testing";
+import {
+  KOKLO_PROPOSAL_ANSWERS,
+  SimulatedLlm,
+  simulatedConversationModel,
+} from "@koklo/llm/testing";
 import { loadDevEnv } from "../dev-env.ts";
 import { startApi } from "../server.ts";
 
@@ -10,5 +14,10 @@ import { startApi } from "../server.ts";
  */
 loadDevEnv();
 await startApi(
-  llmModeOf(process.env) === "fake" ? { llm: new SimulatedLlm(KOKLO_PROPOSAL_ANSWERS) } : {},
+  llmModeOf(process.env) === "fake"
+    ? {
+        llm: new SimulatedLlm(KOKLO_PROPOSAL_ANSWERS),
+        conversationModel: simulatedConversationModel,
+      }
+    : {},
 );

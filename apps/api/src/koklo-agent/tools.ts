@@ -20,6 +20,7 @@ import {
 import type { OperationRegistry, RegisteredOperation } from "../operations/registry.ts";
 import { operationInputOf, toolInputOf } from "../operations/tool-input.ts";
 import type { PreferencesResolver } from "../preferences.ts";
+import { isNestedAgentOperation } from "./operations.ts";
 
 /**
  * The Koklo agent's door (ADR 0005, KO-005): every operation of the registry is a tool, named like its MCP tool
@@ -138,7 +139,10 @@ export function kokloAgentToolsOf({
 }: KokloAgentToolsOptions): KokloAgentTools {
   const described = new Map(
     registry.operations
-      .filter((entry) => !isProposalOperation(entry.operation))
+      .filter(
+        (entry) =>
+          !isProposalOperation(entry.operation) && !isNestedAgentOperation(entry.operation),
+      )
       .map((entry) => [entry.tool, { entry, input: toolInputOf(entry.operation) }]),
   );
   const descriptors: OperationToolDescriptor[] = [...described.values()].map(
