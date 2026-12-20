@@ -1,4 +1,9 @@
 export {
+  contextBlockOf,
+  KOKLO_CONVERSATION_FRAME,
+  type KokloContextBlock,
+} from "./conversation-frame.ts";
+export {
   DEFAULT_PROPOSAL_DEPTH,
   isProposalDepth,
   PROPOSAL_DEPTHS,

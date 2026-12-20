@@ -350,6 +350,58 @@ export interface CoreOperationSpec<Input extends z.ZodType, Output extends z.Zod
   readonly output: Output;
 }
 
+/**
+ * Where the person is when they talk to Koklo (KO-206): the open app, its route and page title, the project's version.
+ * The shell sends it with each message; the server checks it (a known app, a plain route) and writes the context block
+ * the model reads. It only ever tells Koklo what "this page" means: it grants nothing.
+ */
+export const KokloContext = z.object({
+  /** The open app's id, e.g. `idea`. */
+  app: z.string().regex(/^[a-z][a-z0-9-]{0,59}$/),
+  /** The route inside the app's window, e.g. `/pour-qui`. */
+  route: z
+    .string()
+    .regex(/^\/[A-Za-z0-9/_-]{0,118}$/)
+    .optional(),
+  /** The title of the open page as the person reads it (their language). */
+  page: z.string().max(120).optional(),
+  /** The project version the person is looking at. */
+  version: z.string().max(40).optional(),
+});
+export type KokloContext = z.infer<typeof KokloContext>;
+
+/** One message of a conversation, as the screen shows it: the parts are the AI SDK's UI message parts. */
+export const KokloMessage = z.object({
+  id: z.uuid(),
+  role: z.enum(["user", "assistant"]),
+  /** The text alone, for MCP clients and anything that does not draw parts. */
+  text: z.string(),
+  /** Text, the operations Koklo called with their results, confirmation cards, in order. */
+  parts: z.array(z.unknown()),
+  /** The person's message held an AI key: it was removed and never seen by a model (ADR 0012). */
+  redacted: z.boolean(),
+  createdAt: z.string(),
+});
+export type KokloMessage = z.infer<typeof KokloMessage>;
+
+export const KokloConversation = z.object({
+  id: z.uuid(),
+  title: z.string(),
+  /** Where the person was at the last message: the second line in the list. */
+  context: KokloContext.nullable(),
+  updatedAt: z.string(),
+});
+export type KokloConversation = z.infer<typeof KokloConversation>;
+
+/** A message to Koklo: the first one of a conversation, or the next one of `conversationId`. */
+const KokloTurnInput = z.object({
+  projectId: z.uuid(),
+  /** The person's own conversation in this project; none starts a new one. */
+  conversationId: z.uuid().optional(),
+  message: z.string().trim().min(1).max(8000),
+  context: KokloContext.optional(),
+});
+
 const spec = <const Id extends string, Input extends z.ZodType, Output extends z.ZodType>(
   value: CoreOperationSpec<Input, Output> & { readonly id: Id },
 ) => value;
@@ -538,6 +590,65 @@ export const coreOperationSpecs = {
     input: z.object({}).default({}),
     output: MonthlyUsage,
   }),
+  kokloListConversations: spec({
+    id: "koklo.listConversations",
+    summary:
+      "Lists the person's own conversations with Koklo in a project, most recent first, a batch at a time (20 by default). Pass `before` (the `nextBefore` of the last batch) to load older ones.",
+    permission: SELF_PERMISSION,
+    effect: "read",
+    input: z.object({
+      projectId: z.uuid(),
+      /** Where the last batch stopped: its `nextBefore`, as given. */
+      before: z.string().max(100).optional(),
+      limit: z.number().int().min(1).max(50).default(20),
+    }),
+    output: z.object({
+      conversations: z.array(KokloConversation),
+      /** Where this batch stopped, to give back as `before` for the older ones; null when there are none. */
+      nextBefore: z.string().nullable(),
+    }),
+  }),
+  kokloListMessages: spec({
+    id: "koklo.listMessages",
+    summary:
+      "Reads the messages of one of the person's own conversations with Koklo, oldest first. Someone else's conversation, or one of another project, is not found.",
+    permission: SELF_PERMISSION,
+    effect: "read",
+    input: z.object({ projectId: z.uuid(), conversationId: z.uuid() }),
+    output: z.object({ messages: z.array(KokloMessage) }),
+  }),
+  kokloOpenTurn: spec({
+    id: "koklo.openTurn",
+    summary:
+      "Starts a turn of the person's conversation with Koklo without running the model: checks the project, the conversation's owner and the organization's AI budget and key, refuses a message that holds an AI key (stored removed, never sent to a model), and stores the message. The screen streams Koklo's answer from `/api/koklo/chat` once this has answered; other callers use koklo.ask.",
+    permission: SELF_PERMISSION,
+    effect: "write",
+    input: KokloTurnInput,
+    output: z.object({
+      conversationId: z.uuid(),
+      /** The message held an AI key: Koklo's answer is `notice`, no model ran. */
+      refused: z.boolean(),
+      /** Koklo's own answer to a refused message, in the person's language. */
+      notice: z.string().nullable(),
+      messages: z.array(KokloMessage),
+    }),
+  }),
+  kokloAsk: spec({
+    id: "koklo.ask",
+    summary:
+      "Asks Koklo in the person's conversation and waits for the whole answer: Koklo reads and acts through the operations the person may call, an irreversible one waiting for the person's confirmation. Same checks as the screen: the person's own conversation, the organization's AI budget and key, and no AI key in the message.",
+    permission: SELF_PERMISSION,
+    effect: "write",
+    input: KokloTurnInput,
+    output: z.object({
+      conversationId: z.uuid(),
+      refused: z.boolean(),
+      /** Koklo's words. */
+      text: z.string(),
+      /** Confirmation cards Koklo is waiting on, each with the request to approve or deny. */
+      confirmations: z.array(z.unknown()),
+    }),
+  }),
   projectsList: spec({
     id: "projects.list",
     summary:
@@ -696,6 +807,12 @@ export const coreOperationsContract = {
   },
   agent: {
     monthlyUsage: contractOf(coreOperationSpecs.agentMonthlyUsage),
+  },
+  koklo: {
+    listConversations: contractOf(coreOperationSpecs.kokloListConversations),
+    listMessages: contractOf(coreOperationSpecs.kokloListMessages),
+    openTurn: contractOf(coreOperationSpecs.kokloOpenTurn),
+    ask: contractOf(coreOperationSpecs.kokloAsk),
   },
   projects: {
     list: contractOf(coreOperationSpecs.projectsList),

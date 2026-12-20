@@ -34,6 +34,17 @@ export { LLM_MODES, type LlmMode, llmModeOf } from "./mode/llm-mode.ts";
 export * from "./proposals/index.ts";
 export * from "./qualification/index.ts";
 export * from "./router/index.ts";
+export {
+  generateKokloTurn,
+  type KokloLanguageModel,
+  type KokloTurnOutcome,
+  type KokloTurnRun,
+  type KokloTurnUsage,
+  type KokloUiMessage,
+  kokloTextResponse,
+  kokloTurnResponse,
+  streamKokloTurn,
+} from "./sdk/conversation.ts";
 export { createKokloAgent, KOKLO_AGENT_MAX_STEPS } from "./sdk/koklo-agent-loop.ts";
 export {
   type ExecuteOperationTool,

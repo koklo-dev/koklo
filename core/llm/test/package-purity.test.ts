@@ -139,7 +139,9 @@ describe("purity of the production sources", () => {
   it("the test tooling only imports the domain, relative files and node:", () => {
     for (const file of allSources.filter((f) => f.includes("/src/testing/"))) {
       for (const specifier of importsOf(readFileSync(file, "utf8"))) {
-        expect(specifier, file).toMatch(/^(\.\.?\/|@koklo\/domain(\/testing)?$|node:[a-z/]+)/);
+        expect(specifier, file).toMatch(
+          /^(\.\.?\/|@koklo\/domain(\/testing)?$|ai\/test$|node:[a-z/]+)/,
+        );
       }
     }
   });
