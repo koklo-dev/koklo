@@ -72,6 +72,7 @@ export function subscriptionContext(
       write: unavailable("vault"),
       delete: unavailable("vault"),
     },
+    spec: { list: unavailable("spec") },
     mail: { send: unavailable("mail") },
     log: jsonLogger,
   };

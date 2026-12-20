@@ -32,8 +32,11 @@ export interface SidebarItem {
   readonly id: string;
   /** Message key `module.area.meaning`. */
   readonly label: string;
-  /** Material Symbols Rounded icon name. */
-  readonly icon: string;
+  /**
+   * Material Symbols Rounded icon name. Left out for entries that are content, not fixed features: a project's pages
+   * (the idea's Besoin, Pour qui…) have no icon (ux-rules.md).
+   */
+  readonly icon?: string;
   readonly route: string;
   readonly permission?: string;
 }
