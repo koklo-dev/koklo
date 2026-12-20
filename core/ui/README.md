@@ -34,7 +34,7 @@ import { Button, Pagination, Table } from "@koklo/ui";
 
 `Button`, `IconButton`, `Icon`, `AppTile`, `Badge` (New, Changed, Retired), `Table` (clickable rows, Version column),
 `Pagination` with `paginate` and `usePagination` (10 per page, at most 7 page numbers), `SearchField` ("/" shortcut),
-`SearchNoResults`, `EmptyState`, `ErrorState`, `Skeleton` and `SkeletonList`, `ProposalCard`, `ConfirmDialog`, `Tabs`
+`SearchNoResults`, `EmptyState`, `ErrorState`, `Skeleton` and `SkeletonList`, `ProposalCard`, `ProposalDialog` (the shared "Propose with Koklo" window, KO-208), `ConfirmDialog`, `Tabs`
 (underlined or segmented, such as Fiche / YAML), `Segmented`, `Menu`.
 
 Formats (KO-023): `FormatProvider` sets the reader's locale and time zone; `useFormat()` returns the formatters of

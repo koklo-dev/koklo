@@ -47,6 +47,14 @@ export {
   type ProposalCardLabels,
   type ProposalCardProps,
 } from "./components/proposal-card.tsx";
+export {
+  editedAccept,
+  ProposalDialog,
+  type ProposalDialogLabels,
+  type ProposalDialogProps,
+  type ProposalRunInput,
+  type ProposalSource,
+} from "./components/proposal-dialog.tsx";
 export { SearchField, type SearchFieldProps } from "./components/search-field.tsx";
 export { Segmented, type SegmentedOption, type SegmentedProps } from "./components/segmented.tsx";
 export {
