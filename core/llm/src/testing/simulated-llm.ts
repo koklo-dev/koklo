@@ -34,7 +34,13 @@ export class SimulatedLlm implements LlmProvider {
   #fakeFor(request: LlmRequest): FakeLlm {
     const purpose: unknown = request?.trace?.purpose;
     const answer = this.answerFor(typeof purpose === "string" ? purpose : "");
-    const reply = request?.output?.kind === "json" ? (answer.json ?? {}) : answer.text;
+    const system = (request?.prompt as { system?: unknown } | undefined)?.system;
+    const variant =
+      typeof system === "string"
+        ? answer.byInstructions?.find((entry) => system.includes(entry.contains))
+        : undefined;
+    const json = variant ? variant.json : (answer.json ?? {});
+    const reply = request?.output?.kind === "json" ? json : answer.text;
     return FakeLlm.replying(reply, { servedModel: SIMULATED_MODEL });
   }
 
