@@ -50,6 +50,13 @@ describe("roles of the shipped templates (ADR 0006)", () => {
     expect(policy.rolePermissions(designer)).toContain("tickets.write");
   });
 
+  it("lets the Developer publish the idea and not the Designer (KO-203)", () => {
+    expect(policy.rolePermissions(developer)).toContain("idea.publish");
+    expect(policy.rolePermissions(designer)).toContain("idea.write");
+    expect(policy.rolePermissions(designer)).not.toContain("idea.publish");
+    expect(policy.rolePermissions(client)).not.toContain("idea.publish");
+  });
+
   it("keeps the organization's own permissions for Owner and Admin", () => {
     expect(policy.rolePermissions(developer)).not.toContain("organization.manage");
     expect(policy.rolePermissions(developer)).not.toContain("project.manage");
