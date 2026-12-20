@@ -105,5 +105,13 @@
   "shell.koklo.shrink": "Réduire Koklo",
   "shell.koklo.whereApp": "Dans {app}",
   "shell.koklo.whereProject": "Sur le bureau du projet",
-  "shell.koklo.whereDesktop": "Sur le bureau"
+  "shell.koklo.whereDesktop": "Sur le bureau",
+  "shell.koklo.small": "Petite fenêtre",
+  "shell.koklo.panel": "Revenir au panneau",
+  "shell.koklo.move": "Déplacer la fenêtre",
+  "shell.koklo.moveHint": "Glisser pour déplacer, ou flèches du clavier",
+  "shell.koklo.moved.top.left": "Koklo déplacé en haut à gauche",
+  "shell.koklo.moved.top.right": "Koklo déplacé en haut à droite",
+  "shell.koklo.moved.bottom.left": "Koklo déplacé en bas à gauche",
+  "shell.koklo.moved.bottom.right": "Koklo déplacé en bas à droite"
 }

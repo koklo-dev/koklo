@@ -105,5 +105,13 @@
   "shell.koklo.shrink": "Shrink Koklo",
   "shell.koklo.whereApp": "In {app}",
   "shell.koklo.whereProject": "On the project desktop",
-  "shell.koklo.whereDesktop": "On the desktop"
+  "shell.koklo.whereDesktop": "On the desktop",
+  "shell.koklo.small": "Small window",
+  "shell.koklo.panel": "Back to the panel",
+  "shell.koklo.move": "Move the window",
+  "shell.koklo.moveHint": "Drag to move, or use the arrow keys",
+  "shell.koklo.moved.top.left": "Koklo moved to the top left",
+  "shell.koklo.moved.top.right": "Koklo moved to the top right",
+  "shell.koklo.moved.bottom.left": "Koklo moved to the bottom left",
+  "shell.koklo.moved.bottom.right": "Koklo moved to the bottom right"
 }

@@ -1136,6 +1136,38 @@
       "ticket": "KO-206",
       "tolerance": 0.01
     },
+    "FinKokloPetite": {
+      "title": "Koklo en petite fenêtre, au-dessus d’un ticket",
+      "module": "core/shell",
+      "tickets": [
+        "KO-207"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "no capture is in the repository: the board shows Koklo as a 360 by 460 px window at the bottom end, over a Tickets window (Tickets is not built yet, so a demo state needs another app); KO-207 builds the window, export the board, then add a demo state",
+      "ticket": "KO-207",
+      "tolerance": 0.01
+    },
+    "FinKokloPetiteDeplacee": {
+      "title": "Koklo en petite fenêtre · déplacée",
+      "module": "core/shell",
+      "tickets": [
+        "KO-207"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "no capture is in the repository: the board shows the small window moved away from the bottom end; the shell snaps it to a corner (top start) instead of a free place; export the board, then add a demo state",
+      "ticket": "KO-207",
+      "tolerance": 0.01
+    },
     "FinKokloPleinEcran": {
       "title": "Koklo en plein écran",
       "module": "core/shell",

@@ -1036,6 +1036,80 @@ button.ko-shell-crumb-badge:hover {
   z-index: 52;
 }
 
+/*
+ * Small window (FinKokloPetite, FinKokloPetiteDeplacee): 360 by 460 px, floating over the windows, in one of the four
+ * corners. It shrinks with the viewport so every edge stays visible, and it takes its corner from the logical insets
+ * (the start corner follows the reading direction).
+ */
+.ko-shell-panel.is-small {
+  --ko-koklo-small-top: 96px;
+  --ko-koklo-small-bottom: 120px;
+  --ko-koklo-small-side: 48px;
+  z-index: 55;
+  inset: auto;
+  inline-size: min(360px, 100% - 2 * 20px);
+  block-size: min(460px, 100% - var(--ko-koklo-small-top) - var(--ko-koklo-small-bottom));
+  min-block-size: min(240px, 100% - 2 * 20px);
+  border-radius: 20px;
+  box-shadow:
+    0 0 0 1px light-dark(transparent, rgb(255 255 255 / 6%)),
+    0 2px 6px light-dark(rgb(40 30 90 / 10%), transparent),
+    0 30px 70px light-dark(rgb(40 30 90 / 28%), rgb(0 0 0 / 50%));
+}
+
+.ko-shell.is-full-screen .ko-shell-panel.is-small {
+  --ko-koklo-small-top: 16px;
+  --ko-koklo-small-bottom: 76px;
+}
+
+.ko-shell-panel.is-small[data-corner$="start"] {
+  inset-inline-start: var(--ko-koklo-small-side);
+}
+
+.ko-shell-panel.is-small[data-corner$="end"] {
+  inset-inline-end: var(--ko-koklo-small-side);
+}
+
+.ko-shell-panel.is-small[data-corner^="top"] {
+  inset-block-start: var(--ko-koklo-small-top);
+}
+
+.ko-shell-panel.is-small[data-corner^="bottom"] {
+  inset-block-end: var(--ko-koklo-small-bottom);
+}
+
+/* The bar on top of the small window: grab it with the pointer, or focus it and press the arrow keys. */
+.ko-shell-koklo__grip {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  inline-size: 100%;
+  block-size: 11px;
+  margin-block-end: -9px;
+  padding: 7px 0 0;
+  border: 0;
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+}
+
+.ko-shell-koklo__grip:active {
+  cursor: grabbing;
+}
+
+.ko-shell-koklo__grip > span {
+  inline-size: 40px;
+  block-size: 4px;
+  border-radius: 2px;
+  background: var(--ko-shell-handle);
+}
+
+.ko-shell-panel.is-small .ko-shell-koklo__head {
+  touch-action: none;
+  cursor: grab;
+}
+
 .ko-shell-koklo__body {
   flex: 1;
   min-block-size: 0;

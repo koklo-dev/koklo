@@ -11,6 +11,7 @@ import { ShellContext, type ShellInternals, useShellInternals } from "../shell-c
 import { startPath } from "../state/app-routes.ts";
 import { pendingStep } from "../state/coming-up.ts";
 import { desktopCatalog } from "../state/desktop-catalog.ts";
+import { type KokloWindow, loadKokloWindow, saveKokloWindow } from "../state/koklo-window.ts";
 import {
   fullScreenHintKey,
   type KeyValueStorage,
@@ -436,6 +437,15 @@ export function Shell(props: ShellProps) {
   useEffect(() => {
     if (panel !== "koklo") setKokloExpanded(false);
   }, [panel]);
+  // Or shrunk into a small window that stands in a corner (FinKokloPetite); the person's choice is remembered.
+  const [kokloWindow, setKokloWindow] = useState(() =>
+    loadKokloWindow(state.storage, props.personId),
+  );
+  const changeKokloWindow = (next: KokloWindow) => {
+    setKokloWindow(next);
+    saveKokloWindow(state.storage, props.personId, next);
+  };
+  const kokloSmall = kokloWindow.small;
   const open =
     state.front && !state.windows.placement(state.front.key).minimized ? state.front : undefined;
   const openPath = open ? state.pathOf(open.key) : null;
@@ -485,6 +495,13 @@ export function Shell(props: ShellProps) {
                   where={kokloWhere}
                   expanded={kokloExpanded}
                   onToggleExpanded={() => setKokloExpanded((value) => !value)}
+                  small={kokloSmall}
+                  corner={kokloWindow.corner}
+                  onToggleSmall={() => {
+                    setKokloExpanded(false);
+                    changeKokloWindow({ ...kokloWindow, small: !kokloWindow.small });
+                  }}
+                  onCorner={(corner) => changeKokloWindow({ ...kokloWindow, corner })}
                   onClose={internals.closePanel}
                 >
                   {typeof props.koklo === "function"
