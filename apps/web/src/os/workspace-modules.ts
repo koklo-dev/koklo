@@ -33,14 +33,15 @@ export function workspaceModulesOf(
 }
 
 /**
- * In development (`pnpm dev`), every module of the repository is on the desktop with no registration: a module made
- * with `pnpm koklo new module <id>` shows up on the next reload (KO-015). Production builds and tests never import
- * them: the enabled modules will come from the API there.
+ * Every module of the repository is on the desktop with no registration, in development and in the built app: a module
+ * made with `pnpm koklo new module <id>` shows up on the next reload (KO-015), and the build bundles each one as its own
+ * chunk. The `example` module is the reference the platform tests run against, never a product module. Tests never
+ * import them. Which modules a space shows is still the API's call (permissions and `spaces`).
  */
 export async function loadWorkspaceModules(): Promise<WorkspaceModules> {
-  if (!import.meta.env.DEV || import.meta.env.MODE === "test") return NO_WORKSPACE_MODULES;
+  if (import.meta.env.MODE === "test") return NO_WORKSPACE_MODULES;
   const loaders = import.meta.glob<Record<string, unknown>>(
-    "../../../../modules/*/koklo.module.ts",
+    ["../../../../modules/*/koklo.module.ts", "!../../../../modules/example/koklo.module.ts"],
   );
   const entries = await Promise.all(
     Object.entries(loaders).map(async ([path, load]) => [path, await load()] as const),

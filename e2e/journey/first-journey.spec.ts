@@ -81,4 +81,8 @@ test("Awa signs in, sets up her organization and AI key, creates a project and l
   await expect(page).toHaveURL(/[?&]p=[0-9a-f-]{36}/);
   await expect(page.getByRole("heading", { name: "Project people" })).toBeVisible();
   await expect(page.getByText("No client on this project yet.")).toBeVisible();
+
+  // The Idea app is on the built desktop (modules are bundled, not only found in development) and opens on its need.
+  await page.getByRole("button", { name: "Idea", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "The need" })).toBeVisible();
 });
