@@ -1,45 +1,11 @@
 import { bindMessages } from "@koklo/kit";
-import type { AppWindowProps } from "@koklo/shell";
-import { Badge, Button, Icon, useFormat } from "@koklo/ui";
-import { type CSSProperties, useMemo } from "react";
-import {
-  IDEA_PAGE_IDS,
-  type IdeaPageId,
-  type IdeaPageStatus,
-  REQUIRED_PAGE,
-  routeOfPage,
-} from "../../domain/pages.ts";
+import { type AppWindowProps, useModuleHost } from "@koklo/shell";
+import { Button, Icon, useFormat } from "@koklo/ui";
+import { type CSSProperties, useEffect, useMemo, useState } from "react";
+import type { IdeaPageState } from "../../domain/pages.ts";
 import { ideaMessages } from "../../messages.ts";
-
-type Messages = ReturnType<typeof bindMessages<typeof ideaMessages>>;
-
-/** The page a window path shows; the need, the first page, when the path is none of the five. */
-export function pageOfPath(path: string): IdeaPageId {
-  return IDEA_PAGE_IDS.find((id) => routeOfPage(id) === path) ?? IDEA_PAGE_IDS[0];
-}
-
-const TITLES = {
-  besoin: "idea.page.besoinTitle",
-  "pour-qui": "idea.page.pourQuiTitle",
-  objectifs: "idea.page.objectifsTitle",
-  perimetre: "idea.page.perimetreTitle",
-  concurrence: "idea.page.concurrenceTitle",
-} as const satisfies Record<IdeaPageId, keyof Messages>;
-
-const HELP_KEYS = {
-  besoin: "idea.help.besoin",
-  "pour-qui": "idea.help.pourQui",
-  objectifs: "idea.help.objectifs",
-  perimetre: "idea.help.perimetre",
-  concurrence: "idea.help.concurrence",
-} as const satisfies Record<IdeaPageId, keyof Messages>;
-
-const STATUSES = {
-  empty: "idea.status.empty",
-  draft: "idea.status.draft",
-  review: "idea.status.review",
-  stable: "idea.status.stable",
-} as const satisfies Record<IdeaPageStatus, keyof Messages>;
+import { pageOfPath } from "./labels.ts";
+import { PageEditor } from "./page-editor.tsx";
 
 // The window's own layout, from the board's tokens (a module ships no stylesheet: its build is plain TypeScript).
 const PAGE: CSSProperties = {
@@ -60,55 +26,87 @@ const BANNER: CSSProperties = {
   fontSize: "var(--ko-text-small)",
   lineHeight: 1.45,
 };
-const HEAD: CSSProperties = { display: "flex", alignItems: "center", flexWrap: "wrap", gap: 10 };
-const TITLE: CSSProperties = {
-  margin: 0,
-  fontSize: 30,
-  fontWeight: "var(--ko-weight-semibold)" as CSSProperties["fontWeight"],
-  letterSpacing: "var(--ko-tracking-heading)",
-  lineHeight: "var(--ko-leading-tight)",
-};
-const BODY: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  alignItems: "flex-start",
-  gap: 16,
-};
-const HELP: CSSProperties = {
-  margin: 0,
-  fontSize: 17,
-  lineHeight: 1.6,
-  color: "var(--ko-muted)",
-};
+const MUTED: CSSProperties = { margin: 0, color: "var(--ko-muted)" };
+
+type Load =
+  | { readonly phase: "loading" }
+  | { readonly phase: "failed" }
+  | {
+      readonly phase: "ready";
+      readonly pages: readonly IdeaPageState[];
+      /** What the server says the person may do: the screen follows it, not the host's own guess. */
+      readonly canWrite: boolean;
+    };
 
 /**
- * The window of the Idea: one page per sidebar entry, chosen by the path. A new project has no text yet, so every
- * page keeps its layout (banner, title and chip, help sentence) and shows the Propose with Koklo button. The proposal
- * itself comes with KO-205; the button is only shown here.
+ * The idea's pages from `idea.get`, read again by "Try again" and each time another page is shown, so a page is never
+ * opened on what it held before it was last saved.
+ */
+function useIdea(page: string): { load: Load; reload(): void } {
+  const host = useModuleHost();
+  const [load, setLoad] = useState<Load>({ phase: "loading" });
+  const [attempt, setAttempt] = useState(0);
+  // `attempt` and `page` only re-run the read.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the dependencies are the retry counter and the page shown
+  useEffect(() => {
+    if (!host.projectId) return;
+    let live = true;
+    setLoad({ phase: "loading" });
+    host
+      .call<{ pages: IdeaPageState[]; canWrite: boolean }>("idea.get", {
+        projectId: host.projectId,
+      })
+      .then(
+        ({ pages, canWrite }) => live && setLoad({ phase: "ready", pages, canWrite }),
+        () => live && setLoad({ phase: "failed" }),
+      );
+    return () => {
+      live = false;
+    };
+  }, [host, attempt, page]);
+  return { load, reload: () => setAttempt((count) => count + 1) };
+}
+
+/**
+ * The window of the Idea: one page per sidebar entry, chosen by the path. The page's text is edited in place and saved
+ * as it is typed (`idea.updatePage`); the team can set an optional page aside and bring it back. Every text comes from
+ * the catalog; the Koklo proposal button is only shown, KO-205 wires it.
  */
 export default function IdeaScreen({ path }: AppWindowProps) {
   // The desktop sets the reader's locale for every window.
   const { locale } = useFormat();
   const m = useMemo(() => bindMessages(ideaMessages, locale), [locale]);
-  const page = pageOfPath(path);
-  // Nothing is read from the spec yet (see the ticket's Built note): every page is empty.
-  const status = m[STATUSES.empty]();
+  const host = useModuleHost();
+  const id = pageOfPath(path);
+  const { load, reload } = useIdea(id);
+  const stored = load.phase === "ready" ? load.pages.find((page) => page.id === id) : undefined;
   return (
     <div style={PAGE}>
       <div style={BANNER}>
         <Icon name="info" size={20} />
         <span>{m["idea.page.banner"]()}</span>
       </div>
-      <header style={HEAD}>
-        <h1 style={TITLE}>{m[TITLES[page]]()}</h1>
-        <Badge>{page === REQUIRED_PAGE ? m["idea.page.requiredChip"]({ status }) : status}</Badge>
-      </header>
-      <div style={BODY}>
-        <p style={HELP}>{m[HELP_KEYS[page]]()}</p>
-        <Button variant="koklo" icon="auto_awesome">
-          {m["idea.page.proposeWithKoklo"]()}
-        </Button>
-      </div>
+      {load.phase === "loading" ? (
+        <p role="status" style={MUTED}>
+          {m["idea.page.loading"]()}
+        </p>
+      ) : null}
+      {load.phase === "failed" ? (
+        <div role="alert" style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <span>{m["idea.page.loadFailed"]()}</span>
+          <Button size="sm" onClick={reload}>
+            {m["idea.page.retry"]()}
+          </Button>
+        </div>
+      ) : null}
+      {stored ? (
+        <PageEditor
+          key={`${host.projectId}/${id}`}
+          page={stored}
+          canWrite={load.phase === "ready" && load.canWrite}
+          m={m}
+        />
+      ) : null}
     </div>
   );
 }

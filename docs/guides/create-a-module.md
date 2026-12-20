@@ -90,7 +90,9 @@ const client = createOperationsClient<[typeof notes]>(link);
 await client.notes.add({ projectId, text }); // typed from addNote's input and output schemas
 ```
 
-`modules/example` is the smallest complete module (one read, one write) to copy from.
+`modules/example` is the smallest complete module (one read, one write) to copy from. A window does not build the client
+itself: `useModuleHost()` from `@koklo/shell` gives it the open project (`projectId`), `call("notes.add", input)`, `can(permission)`
+and `errorOf(error)` (the message key of a failed operation), as the host implements them.
 
 - A `write` or `irreversible` operation must give `log`: the platform writes the entry (who, door, when, version) in
   the same transaction as the operation. Startup refuses a write without it.
@@ -206,10 +208,17 @@ const errorText = useProposalErrorText();
 it in the recipient's language and time zone, and a mail server that is down never fails the operation. See
 [Send an email](send-an-email.md).
 
-**Reading the spec.** A module reads the project's spec elements with `ctx.spec.list(kind)` (the project the call is
-about, deleted elements left out). It never writes them itself: a spec change goes through `writeEntity`. A new kind of
-element is declared in the manifest (`entities: [{ kind: "idea-page" }]`) and its codec registered in `core/sync`
-(`ideaPageCodec` is the example, CONTRIBUTING rule 2).
+**Reading and writing the spec.** A module reads the project's spec elements with `ctx.spec.list(kind)` (the project the
+call is about, deleted elements left out) and changes them with `ctx.spec.write({ op, kind, … })`. The platform backs the
+write with `writeEntity` in the operation's own transaction (CONTRIBUTING rule 1): validation by the codec, version check,
+change log and real time, then the git sync is requested once the operation has committed (a queue that is down never
+undoes the save). `ctx.spec.write` refuses to run in a `read` operation. A read that shows less to someone without a
+permission asks `ctx.can("module.write")`, so the three doors agree. An operation called again and again by one person
+(an autosave) sets `logWindowMinutes` to leave one activity line per person and message in that window. An update names
+the `baseVersion` the person read; a newer one throws a `Conflict` (`kit.error.editedMeanwhile`) and writes nothing, which the screen turns into a choice between the
+two texts (`ConflictList`, with its `labels`). Both calls only reach the kinds the module declares. A new kind of element
+is declared in the manifest (`entities: [{ kind: "idea-page" }]`) and its codec registered in `core/sync` (`ideaPageCodec`
+is the example, CONTRIBUTING rule 2).
 
 ## 3. Declare the tables
 

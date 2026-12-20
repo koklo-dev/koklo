@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { IDEA_PAGE_IDS, isIdeaPageId, pagesOf, routeOfPage } from "../src/domain/pages.ts";
+import {
+  IDEA_PAGE_IDS,
+  isIdeaPageId,
+  keptPages,
+  pageMessageKey,
+  pagesOf,
+  routeOfPage,
+  statusOfText,
+} from "../src/domain/pages.ts";
 
 describe("idea domain: pages", () => {
   it("starts every project with the same five pages, the need first and alone required", () => {
@@ -30,5 +38,33 @@ describe("idea domain: pages", () => {
     expect(isIdeaPageId("vision")).toBe(false);
     expect(routeOfPage("besoin")).toBe("/");
     expect(routeOfPage("pour-qui")).toBe("/pour-qui");
+  });
+
+  it("leaves dismissed pages out of what the client side shows", () => {
+    const pages = pagesOf(
+      new Map([
+        ["pour-qui", { status: "draft" as const, contentMd: "x", dismissed: true, version: 2 }],
+      ]),
+    );
+    expect(pages[1]?.dismissed).toBe(true);
+    expect(keptPages(pages).map((page) => page.id)).toEqual([
+      "besoin",
+      "objectifs",
+      "perimetre",
+      "concurrence",
+    ]);
+  });
+
+  it("gives a saved text its status, and a page its name in the log's messages", () => {
+    expect(statusOfText("")).toBe("empty");
+    expect(statusOfText(" \n ")).toBe("empty");
+    expect(statusOfText("Un mot")).toBe("draft");
+    expect(IDEA_PAGE_IDS.map(pageMessageKey)).toEqual([
+      "besoin",
+      "pourQui",
+      "objectifs",
+      "perimetre",
+      "concurrence",
+    ]);
   });
 });

@@ -59,7 +59,7 @@ for an empty project, so the banner keeps only "Seul le besoin est exigé" and t
 
 ### KO-202 · Write and edit the idea's pages
 
-**Module** `idea` · **Size** M · **Status** To do · **Depends on** KO-201
+**Module** `idea` · **Size** M · **Status** Done · **Depends on** KO-201
 
 **Screens**: `FinIdee`, `FinIdeeEcartee`.
 
@@ -74,6 +74,30 @@ for an empty project, so the banner keeps only "Seul le besoin est exigé" and t
 - Given a dismissed page, then it does not appear on the client side and can be restored.
 
 **Operations**: `idea.updatePage`, `idea.dismissPage`, `idea.restorePage` (permission `idea.write`).
+
+**Built**: the three operations write through the new port `ctx.spec.write` (`KitSpec`), which the API backs with
+`writeEntity` on the operation's own transaction (`apps/api/src/operations/spec-write.ts`): the page row, its change log
+and the activity entry commit together, and the worker syncs git later (a sync is only requested, never run in the
+request). `idea.updatePage` names the version the person read (`baseVersion`, `null` for a page nobody wrote yet); a
+newer version is a `CONFLICT` (`kit.error.editedMeanwhile`) and nothing is written. `idea.dismissPage` and
+`idea.restorePage` set the optional `dismissed` flag of the `idea-page` element (file: `ecartee: true`, written only when
+true); the need answers `idea.error.requiredPage`, and a call that changes nothing has no log line. `idea.get` now gives
+`dismissed` and `canWrite` (`ctx.can`, the server's own answer for the caller); without `idea.write` a dismissed page comes
+back empty, on every door, so its text never leaves the server. The shell gives windows a `ModuleHost` (`useModuleHost`: open project, `call(operationId, input)`, `can`,
+`errorOf`), implemented by the web app over the screen's oRPC link, so the Idea window really reads `idea.get`. The window
+edits each page in a plain textarea and saves it 0.8 s after the last key and when the page is left (`PageSession`, no
+React, tested with two writers). On a conflict the text stays as typed, nothing is sent, and the shell's `ConflictList`
+(now with optional `labels`) shows the two texts with "Garder votre texte" / "Garder le texte enregistré". A text typed and not yet saved is also kept as a draft per project, page and version in the
+browser (restored on the next visit, the tab asks before closing while something is unsaved). An autosave leaves one
+activity line per person and page in ten minutes (`logWindowMinutes`), and a save of the stored text writes nothing. The
+git sync is requested after the operation commits; a queue that is down does not undo the save. A dismissed page is dimmed,
+chipped "Écartée" and carries the board's dashed note with "Rétablir" (labels from `engine.html`); the team gets "Écarter
+cette page" on optional pages. Texts are in the fr/en catalogs. `FinIdeeEcartee` is registered as pending in
+`docs/screens/index.json` (no capture yet).
+
+**Known gaps**: the client side does not show a dismissed page in the window (the page says it is not shared), but the
+sidebar still lists the five static entries; hiding them comes with KO-203's client visibility. Dismissal does not record who or when ("Écartée par Awa le
+2 févr." of the board has no data yet), and an edit does not add the author to `contributors`.
 
 ---
 

@@ -1,12 +1,14 @@
 import { defineApp, defineModule } from "@koklo/kit";
 import { IDEA_PAGE_KIND } from "./src/domain/pages.ts";
+import { dismissPage, restorePage } from "./src/operations/dismiss.ts";
 import { getIdea } from "./src/operations/get.ts";
+import { updatePage } from "./src/operations/update.ts";
 import { privacy } from "./src/privacy.ts";
 
 export { ideaMessages } from "./src/messages.ts";
 
 /**
- * The Idea module (KO-201): the project's first step, written as a few short pages. Its window is loaded lazily, so
+ * The Idea module (KO-201, KO-202): the project's first step, written as a few short pages, saved as they are typed. Its window is loaded lazily, so
  * this manifest stays readable by the API and the worker, which never load a screen. In development the desktop finds
  * every `modules/<id>/koklo.module.ts` by itself: there is nothing to register.
  */
@@ -17,7 +19,7 @@ export const idea = defineModule({
   color: "#f59e0b",
   spaces: ["product"],
   permissions: ["idea.read", "idea.write"],
-  operations: [getIdea],
+  operations: [getIdea, updatePage, dismissPage, restorePage],
   // The pages are spec elements; their codec is registered in `core/sync` (`ideaPageCodec`, CONTRIBUTING rule 2).
   entities: [{ kind: IDEA_PAGE_KIND }],
   // GDPR export and erasure (KO-027): required as soon as a table holds person data.

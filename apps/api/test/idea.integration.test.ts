@@ -35,6 +35,7 @@ let pool: pg.Pool;
 let base: string;
 let stop: () => Promise<void>;
 let synced: string[];
+let onSync: (projectId: string) => Promise<void> = async () => undefined;
 let doors: ReturnType<typeof operationDoorsOf>;
 const clients: Client[] = [];
 const people: Record<string, Actor> = {};
@@ -59,7 +60,13 @@ beforeEach(async () => {
   await pool?.end();
   ({ db, pool } = await freshDatabase());
   const modules = loadModules([idea]);
-  const built = harness(db, { as: byHeader, modules, messages: [ideaMessages] });
+  onSync = async () => undefined;
+  const built = harness(db, {
+    as: byHeader,
+    modules,
+    messages: [ideaMessages],
+    onSync: (projectId) => onSync(projectId),
+  });
   synced = built.synced;
   const port = await freePort();
   const server = serve({ fetch: built.app.fetch, port });
@@ -134,7 +141,7 @@ interface Page {
   dismissed: boolean;
   version: number | null;
 }
-type Answer = { page: Page; changed?: boolean } | { pages: Page[] };
+type Answer = { page: Page; changed?: boolean } | { pages: Page[]; canWrite: boolean };
 type Failure = { code: string | undefined; key: string | undefined };
 
 /** A call as each door makes it, resolved to the operation's output or the failure's code and message key. */
@@ -262,6 +269,7 @@ describe("idea.updatePage, idea.dismissPage and idea.restorePage (KO-202)", () =
           dismissed: false,
           version: 1,
         },
+        changed: true,
       });
     }
     const dismissed = await Promise.all(
@@ -274,13 +282,33 @@ describe("idea.updatePage, idea.dismissPage and idea.restorePage (KO-202)", () =
       true,
     ]);
     for (const [, door] of doorsInOrder) {
-      const read = (await door("marie", "idea.get", { projectId })) as { pages: Page[] };
-      expect(read.pages.map((page) => [page.id, page.dismissed, page.version])).toEqual([
-        ["besoin", false, 1],
-        ["pour-qui", true, 2],
-        ["objectifs", true, 2],
-        ["perimetre", false, null],
-        ["concurrence", false, null],
+      const read = (await door("marie", "idea.get", { projectId })) as {
+        pages: Page[];
+        canWrite: boolean;
+      };
+      expect(read.canWrite).toBe(false);
+      // The client side sees that the pages are dismissed, never their text, on every door.
+      expect(
+        read.pages.map((page) => [page.id, page.dismissed, page.version, page.contentMd]),
+      ).toEqual([
+        ["besoin", false, 1, "Texte besoin"],
+        ["pour-qui", true, null, ""],
+        ["objectifs", true, null, ""],
+        ["perimetre", false, null, ""],
+        ["concurrence", false, null, ""],
+      ]);
+      // The team sees them whole.
+      const team = (await door("awa", "idea.get", { projectId })) as {
+        pages: Page[];
+        canWrite: boolean;
+      };
+      expect(team.canWrite).toBe(true);
+      expect(team.pages.map((page) => [page.id, page.dismissed, page.contentMd])).toEqual([
+        ["besoin", false, "Texte besoin"],
+        ["pour-qui", true, "Texte pour-qui"],
+        ["objectifs", true, "Texte objectifs"],
+        ["perimetre", false, ""],
+        ["concurrence", false, ""],
       ]);
     }
     const restored = await Promise.all(
@@ -332,9 +360,14 @@ describe("idea.updatePage, idea.dismissPage and idea.restorePage (KO-202)", () =
     const projectId = await world();
     const input = { projectId, page: "perimetre", contentMd: "Plus tard", baseVersion: null };
     expect(await screen("awa", "idea.updatePage", input)).toMatchObject({ page: { version: 1 } });
-    expect(await screen("lea", "idea.updatePage", input)).toEqual({
+    expect(await screen("lea", "idea.updatePage", { ...input, contentMd: "Autre chose" })).toEqual({
       code: "CONFLICT",
       key: "kit.error.editedMeanwhile",
+    });
+    // The same words are not worth a conflict, nor a new version.
+    expect(await screen("lea", "idea.updatePage", input)).toMatchObject({
+      changed: false,
+      page: { version: 1 },
     });
   });
 
@@ -391,6 +424,72 @@ describe("idea.updatePage, idea.dismissPage and idea.restorePage (KO-202)", () =
       changed: true,
       page: { id: "perimetre", dismissed: true, status: "empty", version: 1 },
     });
+  });
+
+  it("leaves one activity line per person and page in ten minutes, and none for an unchanged text", async () => {
+    const projectId = await world();
+    const save = (user: string, page: string, contentMd: string, baseVersion: number | null) =>
+      screen(user, "idea.updatePage", { projectId, page, contentMd, baseVersion });
+    await save("awa", "besoin", "a", null);
+    await save("awa", "besoin", "ab", 1);
+    await save("awa", "besoin", "abc", 2);
+    // Another page, and another person, each have their own line.
+    await save("awa", "pour-qui", "x", null);
+    await save("lea", "besoin", "abcd", 3);
+    const logged = async () =>
+      (await db.select().from(coreActivity)).map((entry) => [entry.userId, entry.messageParams]);
+    expect(await logged()).toEqual([
+      ["awa", { page: "besoin" }],
+      ["awa", { page: "pourQui" }],
+      ["lea", { page: "besoin" }],
+    ]);
+    // Every save is in the spec's change log, so nothing is lost.
+    expect(await db.select().from(specChanges)).toHaveLength(5);
+    // Ten minutes later the same person leaves a new line.
+    await db.update(coreActivity).set({ occurredAt: new Date(Date.now() - 11 * 60_000) });
+    await save("awa", "besoin", "abcde", 4);
+    expect(await logged()).toHaveLength(4);
+    // The same text again is no new version, no change-log row, no line.
+    const again = await save("awa", "besoin", "abcde", 4);
+    expect(again).toMatchObject({ changed: false, page: { version: 5 } });
+    expect(await db.select().from(specChanges)).toHaveLength(6);
+    expect(await logged()).toHaveLength(4);
+  });
+
+  it("asks for the git sync once the save is committed, and a queue that is down does not undo it", async () => {
+    const projectId = await world();
+    const seen: boolean[] = [];
+    onSync = async () => {
+      // Read on the pool, outside the operation's transaction: the row is there only if the save committed.
+      seen.push((await db.select().from(specEntities)).length === 1);
+      throw new Error("queue down");
+    };
+    const saved = await screen("awa", "idea.updatePage", {
+      projectId,
+      page: "besoin",
+      contentMd: "Texte",
+      baseVersion: null,
+    });
+    expect(saved).toMatchObject({ page: { version: 1 }, changed: true });
+    expect(seen).toEqual([true]);
+    expect((await rowOf(projectId, "besoin"))?.data).toMatchObject({ contentMd: "Texte" });
+    expect(await db.select().from(coreActivity)).toHaveLength(1);
+  });
+
+  it("answers CONFLICT when two people set a blank page aside at the same moment", async () => {
+    const projectId = await world();
+    const answers = await Promise.all(
+      ["awa", "lea", "awa", "lea"].map((user) =>
+        screen(user, "idea.dismissPage", { projectId, page: "perimetre" }),
+      ),
+    );
+    const failures = answers.filter((answer) => "code" in answer);
+    // Whoever lost the race is told the page was edited meanwhile, never an internal error.
+    for (const failure of failures) {
+      expect(failure).toEqual({ code: "CONFLICT", key: "kit.error.editedMeanwhile" });
+    }
+    expect(answers.some((answer) => "page" in answer && answer.changed === true)).toBe(true);
+    expect((await rowOf(projectId, "perimetre"))?.version).toBe(1);
   });
 
   it("lets the client side read the idea and refuses its writes", async () => {

@@ -6,13 +6,18 @@ import { context, PROJECT } from "./context.ts";
 
 const withSpec = (items: Awaited<ReturnType<OperationContext["spec"]["list"]>>) => ({
   ...context("fr-FR"),
-  spec: { list: () => Promise.resolve(items) },
+  spec: { list: () => Promise.resolve(items), write: () => Promise.reject(new Error("not wired")) },
 });
 
 describe("idea operations", () => {
   it("has a valid manifest, with its page kind and amber tile on the journey page", () => {
     const validated = validateModules([idea], { corePermissions: CORE_PERMISSIONS });
-    expect(validated.operations.map((op) => op.id)).toEqual(["idea.get"]);
+    expect(validated.operations.map((op) => op.id)).toEqual([
+      "idea.get",
+      "idea.updatePage",
+      "idea.dismissPage",
+      "idea.restorePage",
+    ]);
     expect(idea.entities).toEqual([{ kind: "idea-page" }]);
     expect(idea.color).toBe("#f59e0b");
     expect(idea.apps[0]?.desktop).toEqual({ page: "journey", order: 1 });

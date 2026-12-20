@@ -33,6 +33,7 @@ function context(
   };
   return {
     actor: { kind: "person", userId: "lea" },
+    can: () => Promise.resolve(true),
     organizationId: "lune",
     spaceId: null,
     projectId: PROJECT,
