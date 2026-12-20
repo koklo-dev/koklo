@@ -1,0 +1,40 @@
+import { createContext, type ReactNode, useContext } from "react";
+
+/**
+ * What a module's window needs from the app around the desktop: the open project, a way to run the module's
+ * operations as the person signed in, and what the person may do. The shell knows nothing of the API: the host gives it.
+ */
+export interface ModuleHost {
+  /** The open project; undefined on an organization's desktop. */
+  readonly projectId: string | undefined;
+  /**
+   * Runs an operation (`idea.get`) for the open project's person, over the screen's door. Rejects with the error the
+   * host's client throws; `operationErrorOf` (`@koklo/contract/client`) reads its message key.
+   */
+  call<Output = unknown>(operationId: string, input: unknown): Promise<Output>;
+  /** Whether the person holds a permission (`idea.write`): a window leaves out what they cannot do. */
+  can(permission: string): boolean;
+  /** The message key and parameters of an operation's failure, or undefined for any other error. */
+  errorOf(
+    error: unknown,
+  ): { readonly key: string; readonly params: Readonly<Record<string, unknown>> } | undefined;
+}
+
+const ModuleHostContext = createContext<ModuleHost | null>(null);
+
+export function ModuleHostProvider({
+  host,
+  children,
+}: {
+  host: ModuleHost | undefined;
+  children: ReactNode;
+}) {
+  return <ModuleHostContext.Provider value={host ?? null}>{children}</ModuleHostContext.Provider>;
+}
+
+/** The host's services for a module's window; throws when the shell was given none. */
+export function useModuleHost(): ModuleHost {
+  const host = useContext(ModuleHostContext);
+  if (!host) throw new Error("This window needs the host's `host` prop on <Shell>.");
+  return host;
+}

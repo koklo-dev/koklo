@@ -1761,6 +1761,12 @@ a.ko-shell-sync__label:hover {
   vertical-align: top;
 }
 
+.ko-shell-conflict__fields td {
+  /* A text that took several lines keeps them. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .ko-shell-conflict__fields thead th {
   color: var(--ko-muted);
   font-size: var(--ko-text-caption);

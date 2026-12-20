@@ -6,6 +6,7 @@ import { useDesktopWindows } from "../hooks/use-desktop-windows.ts";
 import { contentOf, useKeyboardFocus } from "../hooks/use-keyboard-focus.ts";
 import { useViewport } from "../hooks/use-viewport.ts";
 import { shellMessagesFor } from "../i18n.ts";
+import { type ModuleHost, ModuleHostProvider } from "../module-host.tsx";
 import { ShellContext, type ShellInternals, useShellInternals } from "../shell-context.tsx";
 import { startPath } from "../state/app-routes.ts";
 import { pendingStep } from "../state/coming-up.ts";
@@ -107,6 +108,8 @@ export interface ShellProps {
    * The host retries by itself; windows stay open meanwhile.
    */
   connection?: "online" | "lost";
+  /** What module windows ask of the host: the open project and the operations (`useModuleHost`). */
+  host?: ModuleHost;
   /** Layers over the desktop (search, banners), rendered inside the shell so they can use `useShell`. */
   children?: ReactNode;
 }
@@ -426,65 +429,67 @@ export function Shell(props: ShellProps) {
   const quiet = props.account?.doNotDisturb ?? false;
   return (
     <ShellContext.Provider value={internals}>
-      <FormatProvider
-        locale={props.locale}
-        timeZone={props.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone}
-      >
-        <div
-          ref={state.setLayer}
-          className={cx("ko-surface", "ko-shell", state.fullScreen && "is-full-screen")}
-          data-theme={props.theme ?? "system"}
-          dir={internals.direction}
+      <ModuleHostProvider host={props.host}>
+        <FormatProvider
+          locale={props.locale}
+          timeZone={props.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone}
         >
-          <LiveAnnouncer>
-            <SkipToContent layer={internals.layer} />
-            <TopBars state={state} props={props} />
-            <DesktopPages
-              current={page}
-              onPage={setPage}
-              client={props.account?.kind === "client"}
-              covered={state.windowShown}
-              menu={props.desktopMenu}
-              projects={props.projects}
-              status={appLines}
-            />
-            <Windows state={state} />
-            <ShellDock state={state} props={props} />
-            {panel === "koklo" ? (
-              <KokloPanel onClose={internals.closePanel}>{props.koklo}</KokloPanel>
-            ) : null}
-            {state.fullScreen && !state.reveal.shown("bottom") && panel !== "koklo" ? (
-              <KokloBubble onOpen={() => internals.openPanel("koklo")} />
-            ) : null}
-            {state.fullScreen && !hintSeen ? (
-              <FullScreenHint
-                onDismiss={() => {
-                  writeFlag(state.storage, hintKey);
-                  setHintSeen(true);
-                }}
+          <div
+            ref={state.setLayer}
+            className={cx("ko-surface", "ko-shell", state.fullScreen && "is-full-screen")}
+            data-theme={props.theme ?? "system"}
+            dir={internals.direction}
+          >
+            <LiveAnnouncer>
+              <SkipToContent layer={internals.layer} />
+              <TopBars state={state} props={props} />
+              <DesktopPages
+                current={page}
+                onPage={setPage}
+                client={props.account?.kind === "client"}
+                covered={state.windowShown}
+                menu={props.desktopMenu}
+                projects={props.projects}
+                status={appLines}
               />
-            ) : null}
-            {props.notifications && !quiet ? (
-              <NotificationBanner
-                notifications={props.notifications}
-                overWindow={state.windowShown}
+              <Windows state={state} />
+              <ShellDock state={state} props={props} />
+              {panel === "koklo" ? (
+                <KokloPanel onClose={internals.closePanel}>{props.koklo}</KokloPanel>
+              ) : null}
+              {state.fullScreen && !state.reveal.shown("bottom") && panel !== "koklo" ? (
+                <KokloBubble onOpen={() => internals.openPanel("koklo")} />
+              ) : null}
+              {state.fullScreen && !hintSeen ? (
+                <FullScreenHint
+                  onDismiss={() => {
+                    writeFlag(state.storage, hintKey);
+                    setHintSeen(true);
+                  }}
+                />
+              ) : null}
+              {props.notifications && !quiet ? (
+                <NotificationBanner
+                  notifications={props.notifications}
+                  overWindow={state.windowShown}
+                />
+              ) : null}
+              <ConnectionBanner lost={props.connection === "lost"} overWindow={state.windowShown} />
+              <SearchPalette
+                open={panel === "search"}
+                onOpenChange={(open) =>
+                  open ? internals.openPanel("search") : internals.closePanel()
+                }
+                search={props.search}
+                scope={props.searchScope}
+                status={appLines}
+                onAskKoklo={() => internals.openPanel("koklo")}
               />
-            ) : null}
-            <ConnectionBanner lost={props.connection === "lost"} overWindow={state.windowShown} />
-            <SearchPalette
-              open={panel === "search"}
-              onOpenChange={(open) =>
-                open ? internals.openPanel("search") : internals.closePanel()
-              }
-              search={props.search}
-              scope={props.searchScope}
-              status={appLines}
-              onAskKoklo={() => internals.openPanel("koklo")}
-            />
-            {props.children}
-          </LiveAnnouncer>
-        </div>
-      </FormatProvider>
+              {props.children}
+            </LiveAnnouncer>
+          </div>
+        </FormatProvider>
+      </ModuleHostProvider>
     </ShellContext.Provider>
   );
 }
