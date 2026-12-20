@@ -19,7 +19,7 @@ it. Koklo, the agent, takes its final shape (panel, small window, full screen) a
 
 ### KO-201 · Open the Idea app and its pages
 
-**Module** `idea` · **Size** M · **Status** To do · **Depends on** KO-015, KO-107
+**Module** `idea` · **Size** M · **Status** Done · **Depends on** KO-015, KO-107
 
 **Screens**: `FinIdeeBureau`, `FinIdee`, `FinIdeeSombre`.
 
@@ -35,6 +35,14 @@ it. Koklo, the agent, takes its final shape (panel, small window, full screen) a
 **Operations**: `idea.get` (permission `idea.read`).
 
 **Data**: spec element kind `idea-page` (codec: one Markdown file per page in the spec).
+
+**Built**: `modules/idea` (amber, page 1 of the project desktop, installed in the API and the worker), the sidebar with no
+icons (`SidebarItem.icon` is now optional), the empty page with its help sentence and a "Proposer avec Koklo" button that
+is only shown (KO-205 wires the proposal), `idea.get` over the new read port `ctx.spec.list(kind)`, and the `idea-page`
+codec (`ideaPageCodec` in `core/sync`, `parseIdeaPageMarkdown` in `core/spec-format`; files `idea/<id>.md`, the same
+format `emitIdeaPage` already wrote). The boards `FinIdeeBureau`, `FinIdee` and `FinIdeeSombre` are registered as pending:
+their captures are not exported yet. The window does not read `idea.get` yet: the shell gives windows no operations client
+or project; the empty page is what a new project shows, and KO-202 brings the client with the editor.
 
 ---
 
