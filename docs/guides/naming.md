@@ -38,7 +38,7 @@ the mockups. Each convention is checked by a tool, not by review.
   `perf`, `style`, `revert`) and `topic` is kebab-case. Branches created by tools are also accepted: `claude/*`,
   `dependabot/*` and `release-please--*`.
 - The commit scope is the name of a folder under `apps/`, `core/`, `modules/`, `connectors/`, `packages/` or
-  `templates/`, or one of the repository-wide areas listed in `commitlint.config.mjs` (`repo`, `ci`, `deploy`, `deps`,
+  `templates/`, or one of the repository-wide areas listed in `commitlint.config.mjs` (`repo`, `ci`, `deploy`, `agent`, `deps`,
   `release`, `docs`, `adr`, `roadmap`, `guides`, `brand`, `e2e`, …). The scope is optional.
 - Check your commits locally with `pnpm exec commitlint --from origin/develop --to HEAD`.
 
