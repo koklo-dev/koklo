@@ -1,5 +1,13 @@
 import { slugOf } from "@koklo/domain";
-import { emitFeatureMarkdown, FeatureSchema, parseFeatureMarkdown } from "@koklo/schema";
+import {
+  emitFeatureMarkdown,
+  emitIdeaPage,
+  FeatureSchema,
+  IdeaPageSchema,
+  ideaPageFileOf,
+  parseFeatureMarkdown,
+  parseIdeaPageMarkdown,
+} from "@koklo/schema";
 
 export type EntityData = Record<string, unknown>;
 
@@ -50,6 +58,34 @@ export const featureCodec: Codec = {
   },
 };
 
+/**
+ * The `idea-page` kind, declared by the idea module (`entities`): one Markdown file per page, `idea/<slug>.md`.
+ * `_index.yaml` and `_synthese.md` live in the same folder but are not pages, so this codec does not own them.
+ */
+export const ideaPageCodec: Codec = {
+  kind: "idea-page",
+  validate(data) {
+    const parsed = IdeaPageSchema.safeParse(data);
+    if (parsed.success) return { ok: true, data: parsed.data as EntityData };
+    const issue = parsed.error.issues[0];
+    return {
+      ok: false,
+      message: `${issue?.path.join(".") ?? ""} : ${issue?.message ?? "invalid"}`,
+    };
+  },
+  keyOf: (data) => String(data.id),
+  pathOf: (key) => `idea/${key}.md`,
+  owns: (path) => /^idea\/[a-z0-9][^/]*\.md$/.test(path),
+  emit: (data) => emitIdeaPage(ideaPageFileOf(IdeaPageSchema.parse(data))),
+  parse(path, content) {
+    const parsed = parseIdeaPageMarkdown(path, content);
+    if (!parsed.ok) {
+      return { ok: false, message: parsed.issues.map((issue) => issue.message).join(" ; ") };
+    }
+    return { ok: true, key: parsed.value.id, data: parsed.value as EntityData };
+  },
+};
+
 export class CodecRegistry {
   readonly #byKind = new Map<string, Codec>();
 
@@ -74,4 +110,4 @@ export class CodecRegistry {
 }
 
 /** Supported kinds: the Features deliverable first, the others are added one by one. */
-export const defaultCodecs = (): CodecRegistry => new CodecRegistry([featureCodec]);
+export const defaultCodecs = (): CodecRegistry => new CodecRegistry([featureCodec, ideaPageCodec]);
