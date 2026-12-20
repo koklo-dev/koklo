@@ -35,6 +35,11 @@ export interface Codec {
   owns(path: string): boolean;
   emit(data: EntityData): string;
   parse(path: string, content: string): ParseResult;
+  /**
+   * Items of this kind are frozen once written: a change that comes in from git to an item Koklo already holds is
+   * not applied, it is recorded as a conflict (and Koklo's value goes back to git unless someone decides otherwise).
+   */
+  readonly immutable?: boolean;
 }
 
 export const featureCodec: Codec = {
@@ -105,6 +110,7 @@ export const ideaPageCodec: Codec = {
  */
 export const ideaVersionCodec: Codec = {
   kind: "idea-version",
+  immutable: true,
   validate(data) {
     const parsed = IdeaVersionSchema.safeParse(data);
     if (parsed.success) return { ok: true, data: parsed.data as EntityData };
@@ -122,6 +128,13 @@ export const ideaVersionCodec: Codec = {
     const parsed = parseIdeaVersionYaml(path, content);
     if (!parsed.ok) {
       return { ok: false, message: parsed.issues.map((issue) => issue.message).join(" ; ") };
+    }
+    // The file's name is its key: a file `3.yaml` that says it is version 1 would shadow another version.
+    if (path !== `idea/versions/${parsed.value.number}.yaml`) {
+      return {
+        ok: false,
+        message: `${path}: the version number ${parsed.value.number} does not match the file name`,
+      };
     }
     return { ok: true, key: String(parsed.value.number), data: parsed.value as EntityData };
   },

@@ -39,10 +39,29 @@ export async function resolveConflict(
     if (!entity) throw new ConflictNotFoundError();
 
     if (input.choice === "ours") {
-      await tx
+      const reopened = await tx
         .update(specChanges)
         .set({ sync: "pending" })
-        .where(and(eq(specChanges.entityId, entity.id), eq(specChanges.sync, "conflict")));
+        .where(and(eq(specChanges.entityId, entity.id), eq(specChanges.sync, "conflict")))
+        .returning({ id: specChanges.id });
+      if (reopened.length === 0 && entity.deletedAt === null) {
+        // A frozen item that git changed has no pending change of ours: write one, so that Koklo's value is
+        // committed over the one pushed.
+        await tx.insert(specChanges).values({
+          projectId: input.projectId,
+          entityId: entity.id,
+          kind: entity.kind,
+          key: entity.key,
+          op: "upsert",
+          before: entity.data,
+          after: entity.data,
+          version: entity.version,
+          authorId: input.author.id,
+          authorName: input.author.name,
+          authorEmail: input.author.email,
+          sync: "pending",
+        });
+      }
       await tx
         .insert(projectSync)
         .values({ projectId: input.projectId, status: "pending" })

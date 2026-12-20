@@ -1,5 +1,6 @@
 import {
   type AiKeyCheck,
+  FUNCTIONAL_KINDS,
   FUNCTIONAL_MODULE_ID,
   FUNCTIONAL_PERMISSIONS,
   type LlmProvider,
@@ -61,6 +62,13 @@ type Write =
       readonly baseVersion: number;
     };
 
+/** Only the kinds Functional owns: any other kind belongs to a module whose operations carry its own rules. */
+function ownKind(kind: string): void {
+  if (!(FUNCTIONAL_KINDS as readonly string[]).includes(kind)) {
+    throw new Invalid({ key: "kit.error.unknownKind", params: { kind } });
+  }
+}
+
 /** One spec write, committed on its own (then the sync is asked for), with the sync's errors as Kit errors. */
 async function writeSpec(
   { api }: PortedOperationsDeps,
@@ -68,6 +76,7 @@ async function writeSpec(
   projectId: string,
   write: Write,
 ) {
+  ownKind(write.kind);
   if (!api.codecs.has(write.kind)) {
     throw new Invalid({ key: "kit.error.unknownKind", params: { kind: write.kind } });
   }
@@ -102,6 +111,7 @@ function listEntities({ api }: PortedOperationsDeps) {
   return defineOperation({
     ...temporaryOperationSpecs.functionalListEntities,
     async run({ input }) {
+      ownKind(input.kind);
       const { db } = api;
       // The last change number is read BEFORE the items: the event stream resumes from it, so nothing that happens
       // between the two reads is lost (at worst received twice, which changes nothing).
@@ -354,6 +364,7 @@ export function temporaryModules(deps: PortedOperationsDeps): readonly AnyModule
       spaces: ["product", "client"],
       permissions: [...FUNCTIONAL_PERMISSIONS],
       operations: functionalOperations(deps),
+      entities: FUNCTIONAL_KINDS.map((kind) => ({ kind })),
     }),
     defineModule({
       id: SETTINGS_MODULE_ID,

@@ -14,6 +14,7 @@ const TEXTS: Record<string, string> = {
   "info.title": "Project info",
   "info.overview": "Overview",
   "info.people": "People",
+  "info.group": "The project",
   "tickets.stage": "After the signature",
   "idea.need": "The idea first",
 };
@@ -58,8 +59,20 @@ function appModule(
         ],
         sidebar: options.sidebar
           ? [
-              { id: "overview", label: "info.overview", icon: "info", route: "/" },
-              { id: "people", label: "info.people", icon: "group", route: "/people" },
+              {
+                id: "overview",
+                label: "info.overview",
+                icon: "info",
+                route: "/",
+                group: "info.group",
+              },
+              {
+                id: "people",
+                label: "info.people",
+                icon: "group",
+                route: "/people",
+                group: "info.group",
+              },
             ]
           : [],
         desktop: { page: options.page, ...(options.order ? { order: options.order } : {}) },
@@ -220,6 +233,17 @@ describe("Project info's left bar and the dock", () => {
     const bar = screen.getByRole("navigation", { name: "In Project info" });
     expect(within(bar).getByRole("button", { name: /Overview/ })).toBeTruthy();
     expect(within(bar).queryByRole("button", { name: /People/ })).toBeNull();
+  });
+
+  it("puts the host's group header over the sections, with a filled icon", () => {
+    renderShell({
+      windows: { w: "info", f: "info" },
+      appInfo: { info: { group: "Your idea", groupIcon: "lightbulb" } },
+    });
+    const bar = screen.getByRole("navigation", { name: "In Project info" });
+    expect(within(bar).getByText("Your idea")).toBeTruthy();
+    expect(within(bar).queryByText("The project")).toBeNull();
+    expect(bar.querySelector(".ko-shell-left-bar__group .ko-icon")?.textContent).toBe("lightbulb");
   });
 
   it("lists no dock tile for an app that has none while its window is up, and one when minimized", () => {

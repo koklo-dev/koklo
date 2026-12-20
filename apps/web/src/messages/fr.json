@@ -326,6 +326,7 @@
   "web.devShell.versions.current": "v0.1.0",
   "web.devShell.versions.later": "Plus tard",
   "web.devShell.screen.empty": "Cet écran de démonstration attend le contenu de son module.",
+  "web.ideaBar.clientGroup": "Votre idée",
   "web.devShell.idea.label": "Votre idée",
   "web.devShell.idea.placeholder": "En quelques mots : pour qui, et ce que ça change pour eux.",
   "web.devShell.widget.progress": "Portail de réservation · v0.1.0",

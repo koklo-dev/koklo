@@ -88,3 +88,27 @@ describe("idea-version codec (KO-203)", () => {
     expect(codec.validate({ ...version, number: 0 }).ok).toBe(false);
   });
 });
+
+describe("idea codecs, stricter reading (KO-203)", () => {
+  const frozen = defaultCodecs().get("idea-version");
+  const yaml = frozen.emit({
+    number: 3,
+    publishedAt: "2026-02-02T10:15:00.000Z",
+    pages: [{ id: "besoin", version: 1, contentMd: "x" }],
+  });
+
+  it("refuses a version file whose number is not the one in its name", () => {
+    expect(frozen.parse("idea/versions/3.yaml", yaml).ok).toBe(true);
+    expect(frozen.parse("idea/versions/1.yaml", yaml).ok).toBe(false);
+  });
+
+  it("marks versions frozen, and pages not", () => {
+    expect(frozen.immutable).toBe(true);
+    expect(ideaPageCodec.immutable).toBeUndefined();
+  });
+
+  it("caps a page's text at 50 000 characters, as a version does", () => {
+    expect(ideaPageCodec.validate({ ...page, contentMd: "a".repeat(50_000) }).ok).toBe(true);
+    expect(ideaPageCodec.validate({ ...page, contentMd: "a".repeat(50_001) }).ok).toBe(false);
+  });
+});

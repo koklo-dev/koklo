@@ -88,6 +88,20 @@ describe("idea.publish", () => {
       { messageKey: "idea.error.alreadyPublished" },
     );
   });
+
+  it("maps the database's unique violation, also wrapped by the driver, to the same answer", async () => {
+    const { ctx } = contextWithSpec(written, { emit: async () => undefined });
+    const violation = Object.assign(new Error("duplicate key"), { code: "23505" });
+    ctx.spec.write = () => Promise.reject(new Error("failed query", { cause: violation }));
+    await expect(runOperation(publishIdea, { projectId: PROJECT }, ctx)).rejects.toMatchObject({
+      code: "CONFLICT",
+      messageKey: "idea.error.alreadyPublished",
+    });
+    ctx.spec.write = () => Promise.reject(new Error("disk full"));
+    await expect(runOperation(publishIdea, { projectId: PROJECT }, ctx)).rejects.toThrow(
+      "disk full",
+    );
+  });
 });
 
 describe("idea.get on the client side (KO-203)", () => {
@@ -107,10 +121,10 @@ describe("idea.get on the client side (KO-203)", () => {
   it("gives the client nothing before the publication, whatever the pages hold", async () => {
     const { ctx } = contextWithSpec(
       live,
-      client((permission) => permission !== "idea.write"),
+      client((permission) => !["idea.write", "idea.publish"].includes(permission)),
     );
     const out = await runOperation(getIdea, { projectId: PROJECT }, ctx);
-    expect(out).toEqual({ pages: [], canWrite: false, published: null });
+    expect(out).toEqual({ pages: [], canWrite: false, canPublish: false, published: null });
   });
 
   it("gives the client the frozen need, audience and goals, never the scope nor the competition", async () => {
@@ -128,6 +142,19 @@ describe("idea.get on the client side (KO-203)", () => {
     expect(everything).not.toContain("boutique");
     expect(everything).not.toContain("voisins");
     expect(everything).not.toContain("modifié");
+  });
+
+  it("tells who may publish: the writers who hold idea.publish, not a Designer", async () => {
+    const designer = contextWithSpec(live, { can: (permission) => permission !== "idea.publish" });
+    expect(await runOperation(getIdea, { projectId: PROJECT }, designer.ctx)).toMatchObject({
+      canWrite: true,
+      canPublish: false,
+    });
+    const owner = contextWithSpec(live);
+    expect(await runOperation(getIdea, { projectId: PROJECT }, owner.ctx)).toMatchObject({
+      canWrite: true,
+      canPublish: true,
+    });
   });
 
   it("gives the team all five pages, as they are now, with the published version", async () => {
