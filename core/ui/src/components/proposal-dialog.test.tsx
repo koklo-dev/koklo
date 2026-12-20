@@ -68,7 +68,14 @@ const answer = (overrides: Partial<ProposalOutput> = {}): ProposalOutput => ({
 type Run = ProposalDialogProps["run"];
 type Accept = ProposalDialogProps["accept"];
 
-function setup(options: { run?: Mock<Run>; accept?: Mock<Accept> } = {}) {
+function setup(
+  options: {
+    run?: Mock<Run>;
+    accept?: Mock<Accept>;
+    onDismiss?: ProposalDialogProps["onDismiss"];
+    onRestore?: ProposalDialogProps["onRestore"];
+  } = {},
+) {
   const run = options.run ?? vi.fn<Run>(() => Promise.resolve(answer()));
   const accept = options.accept ?? vi.fn<Accept>(() => Promise.resolve());
   const view = render(
@@ -78,6 +85,8 @@ function setup(options: { run?: Mock<Run>; accept?: Mock<Accept> } = {}) {
       labels={labels}
       run={run}
       accept={accept}
+      {...(options.onDismiss ? { onDismiss: options.onDismiss } : {})}
+      {...(options.onRestore ? { onRestore: options.onRestore } : {})}
       sources={[{ id: "besoin", label: "Page Besoin", text: "Réserver un créneau" }]}
     />,
   );
@@ -141,6 +150,41 @@ describe("ProposalDialog", () => {
     expect(screen.queryByText("Texte Pour qui")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Rétablir" }));
     expect(screen.getByText("Texte Pour qui")).toBeTruthy();
+  });
+
+  it("tells the module when a card is dismissed or restored, and brings the card back if that fails", async () => {
+    const onDismiss = vi.fn<NonNullable<ProposalDialogProps["onDismiss"]>>(() => Promise.resolve());
+    const onRestore = vi.fn<NonNullable<ProposalDialogProps["onRestore"]>>(() => Promise.resolve());
+    const { user } = setup({ onDismiss, onRestore });
+    await user.click(screen.getByRole("button", { name: "Proposer" }));
+    const first = (await screen.findByText("Texte Pour qui")).closest("article") as HTMLElement;
+    await user.click(within(first).getByRole("button", { name: "Ignorer" }));
+    expect(onDismiss).toHaveBeenCalledWith(expect.objectContaining({ title: "Pour qui" }));
+    await user.click(screen.getByRole("button", { name: "Rétablir" }));
+    expect(onRestore).toHaveBeenCalledWith(expect.objectContaining({ title: "Pour qui" }));
+    expect(await screen.findByText("Texte Pour qui")).toBeTruthy();
+    // A dismissal that fails: the card is back, with the failure.
+    onDismiss.mockRejectedValueOnce(new Error("down"));
+    const again = screen.getByText("Texte Pour qui").closest("article") as HTMLElement;
+    await user.click(within(again).getByRole("button", { name: "Ignorer" }));
+    expect(await screen.findByText("Cette proposition n’a pas pu être enregistrée.")).toBeTruthy();
+    expect(screen.getByText("Texte Pour qui")).toBeTruthy();
+  });
+
+  it("sends a card's key back with its edit", async () => {
+    const keyed = { ...card("1", "Pour qui"), key: "pour-qui" };
+    const run = vi
+      .fn<Run>()
+      .mockResolvedValueOnce(answer({ items: [keyed] }))
+      .mockResolvedValueOnce(answer({ items: [keyed] }));
+    const { user } = setup({ run });
+    await user.click(screen.getByRole("button", { name: "Proposer" }));
+    const only = (await screen.findByText("Texte Pour qui")).closest("article") as HTMLElement;
+    await user.click(within(only).getByRole("button", { name: "Modifier" }));
+    await user.click(within(only).getByRole("button", { name: "Accepter" }));
+    expect(run).toHaveBeenLastCalledWith(
+      expect.objectContaining({ edited: expect.objectContaining({ key: "pour-qui" }) }),
+    );
   });
 
   it("sends the person's edit back to be rebuilt by the module, then accepts the call it returns", async () => {

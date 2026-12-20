@@ -68,7 +68,7 @@ export interface ProposalRunInput {
    * The person's edit of a card, sent back so the module rebuilds the accept call (`output`): the server answers with
    * that one item and its call, and asks Koklo nothing.
    */
-  edited?: { title: string; body: string; why: string };
+  edited?: { key?: string; title: string; body: string; why: string };
 }
 
 export interface ProposalDialogProps {
@@ -84,6 +84,13 @@ export interface ProposalDialogProps {
    * undefined falls back to the dialog's own `runFailed` and `acceptFailed`.
    */
   errorText?: (error: unknown) => string | undefined;
+  /**
+   * Called when the person dismisses a card, for a module that keeps that choice (the idea sets the page aside). The card
+   * leaves the list at once; if the call fails it comes back with the failure. Not called for the edited text.
+   */
+  onDismiss?: (card: ProposalCard) => Promise<void>;
+  /** Called when the person restores a dismissed card (undoes `onDismiss`); if it fails the card stays dismissed. */
+  onRestore?: (card: ProposalCard) => Promise<void>;
   /** Project content the person may add. */
   sources?: readonly ProposalSource[];
   /** Where it applies, on each card: "Idée › Besoin". */
@@ -126,11 +133,11 @@ function uniqueKeys(texts: readonly string[]): { key: string; text: string }[] {
 
 /** The run and what the person does with the cards: one place for the state, so the views stay plain. */
 function useProposal(
-  props: Pick<ProposalDialogProps, "run" | "accept" | "errorText">,
+  props: Pick<ProposalDialogProps, "run" | "accept" | "errorText" | "onDismiss" | "onRestore">,
   labels: ProposalDialogLabels,
   pickedTexts: () => string[],
 ) {
-  const { run, accept, errorText } = props;
+  const { run, accept, errorText, onDismiss, onRestore } = props;
   // "run": Koklo is thinking; "accept": a card is being saved. One call at a time: nothing else starts meanwhile.
   const [working, setWorking] = useState<"run" | "accept" | null>(null);
   const workingRef = useRef(false);
@@ -189,7 +196,12 @@ function useProposal(
       depth: depthRef.current,
       sources: [],
       alreadyProposed: [],
-      edited: { title: shown.edit.title, body: shown.edit.body, why: shown.card.why },
+      edited: {
+        ...(shown.card.key ? { key: shown.card.key } : {}),
+        title: shown.edit.title,
+        body: shown.edit.body,
+        why: shown.card.why,
+      },
     });
     const call = rebuilt.items[0]?.accept;
     if (!call) throw new Error("The edited card came back without an accept call.");
@@ -231,11 +243,24 @@ function useProposal(
   function dismiss(id: string) {
     focusAfter(id);
     patch(id, { state: "dismissed" });
+    const shown = cards.find((entry) => entry.card.id === id);
+    if (!shown || !onDismiss) return;
+    onDismiss(shown.card).catch((error: unknown) => {
+      patch(id, { state: "pending", failure: errorText?.(error) ?? labels.acceptFailed });
+      setFocus({ id });
+    });
   }
 
   function restore(id: string) {
-    patch(id, { state: "pending" });
-    setFocus({ id });
+    const shown = cards.find((entry) => entry.card.id === id);
+    const back = () => {
+      patch(id, { state: "pending", failure: undefined });
+      setFocus({ id });
+    };
+    if (!shown || !onRestore) return back();
+    onRestore(shown.card).then(back, (error: unknown) =>
+      setFailure(errorText?.(error) ?? labels.acceptFailed),
+    );
   }
 
   return {
@@ -476,6 +501,8 @@ export function ProposalDialog({
   run,
   accept,
   errorText,
+  onDismiss,
+  onRestore,
   sources = [],
   context,
   container,
@@ -485,7 +512,7 @@ export function ProposalDialog({
   const [picked, setPicked] = useState<readonly string[]>([]);
   const requestId = useId();
   const requestRef = useRef<HTMLTextAreaElement>(null);
-  const proposal = useProposal({ run, accept, errorText }, labels, () =>
+  const proposal = useProposal({ run, accept, errorText, onDismiss, onRestore }, labels, () =>
     sources.filter((source) => picked.includes(source.id)).map((source) => source.text),
   );
   const { working, failure, answer, cards } = proposal;
