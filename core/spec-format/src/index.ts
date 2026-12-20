@@ -72,6 +72,12 @@ export { parseAdrMarkdown } from "./parse/adr-markdown.ts";
 export { parseFeatureMarkdown } from "./parse/feature-markdown.ts";
 export { parseSpecFiles } from "./parse/files.ts";
 export { parseFlowFile } from "./parse/flow-file.ts";
+export {
+  type IdeaPage,
+  IdeaPageSchema,
+  ideaPageFileOf,
+  parseIdeaPageMarkdown,
+} from "./parse/idea-page.ts";
 export { isFlowPath, isTableDirPath, type Kind, kindOf, type SpecVersion } from "./parse/kinds.ts";
 export { parseRuleMarkdown } from "./parse/rule-markdown.ts";
 export { parseSummaryMarkdown } from "./parse/summary-markdown.ts";
