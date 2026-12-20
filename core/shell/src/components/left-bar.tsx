@@ -26,7 +26,7 @@ export function LeftBar({ shown, handlers, entry, path, info, onNavigate }: Left
   const step = comingUp(entry);
   const items: readonly SidebarItem[] = step
     ? [{ id: "home", label: m["shell.comingUp.home"](), icon: "home", route: path }]
-    : entry.app.sidebar;
+    : entry.app.sidebar.filter((item) => !info?.hidden?.includes(item.id));
   const label = (item: SidebarItem) => (step ? item.label : t(item.label));
   return (
     <nav
