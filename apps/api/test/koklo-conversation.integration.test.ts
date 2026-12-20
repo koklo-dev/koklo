@@ -1,8 +1,9 @@
-import { coreAgentMessages, type Database, projects } from "@koklo/db";
+import { coreAgentConversations, coreAgentMessages, type Database, projects } from "@koklo/db";
 import { llmCredential, trusted } from "@koklo/domain";
 import { createTranslator, kitMessages, productSpace } from "@koklo/kit";
+import { AiCapReachedError } from "@koklo/llm";
 import { KOKLO_PROPOSAL_ANSWERS, SIMULATED_MODEL, SimulatedLlm } from "@koklo/llm/testing";
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import type pg from "pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { ConversationNotFoundError, runKokloTurn } from "../src/koklo-agent/conversation.ts";
@@ -43,12 +44,29 @@ afterAll(async () => {
   await pool?.end();
 });
 
+interface Meter {
+  month: () => Promise<{
+    calls: number;
+    inputTokens: number;
+    outputTokens: number;
+    costMicroUsd: number;
+  }>;
+  record: (usage: unknown) => Promise<void>;
+}
+const freeMeter = (recorded: unknown[] = []): Meter => ({
+  month: async () => ({ calls: 0, inputTokens: 0, outputTokens: 0, costMicroUsd: 0 }),
+  record: async (usage) => {
+    recorded.push(usage);
+  },
+});
+
 function depsWith(
   provider = new SimulatedLlm(KOKLO_PROPOSAL_ANSWERS),
   calls: { n: number } = { n: 0 },
+  options: { meter?: Meter; capMicroUsd?: number; providerId?: string } = {},
 ) {
   const counting = {
-    id: provider.id,
+    id: options.providerId ?? provider.id,
     complete: (request: Parameters<SimulatedLlm["complete"]>[0]) => {
       calls.n += 1;
       return provider.complete(request);
@@ -61,13 +79,7 @@ function depsWith(
     provider: counting,
     model: SIMULATED_MODEL,
     credential: llmCredential("simulated-credential-01"),
-    budget: {
-      meter: {
-        month: async () => ({ calls: 0, inputTokens: 0, outputTokens: 0, costMicroUsd: 0 }),
-        record: async () => undefined,
-      },
-      capMicroUsd: undefined,
-    },
+    budget: { meter: options.meter ?? freeMeter(), capMicroUsd: options.capMicroUsd },
   } as never;
 }
 
@@ -102,7 +114,59 @@ describe("conversation with Koklo (KO-204)", () => {
       .select()
       .from(coreAgentMessages)
       .where(eq(coreAgentMessages.conversationId, conversationId));
-    expect(rows.map((r) => r.role).sort()).toEqual(["assistant", "user"]);
+    expect(rows.map((r) => r.role)).toEqual(["user", "assistant"]);
+    const [conversation] = await db
+      .select()
+      .from(coreAgentConversations)
+      .where(eq(coreAgentConversations.id, conversationId));
+    expect(conversation?.spaceId).toBeTruthy();
+    expect(rows.every((r) => r.organizationId === "lune")).toBe(true);
+  });
+
+  it("keeps the person's message before Koklo's, in order, over several turns", async () => {
+    const first = await runKokloTurn(depsWith(), turn("One"));
+    await runKokloTurn(depsWith(), turn("Two", { conversationId: first.conversationId }));
+    const rows = await db
+      .select()
+      .from(coreAgentMessages)
+      .where(eq(coreAgentMessages.conversationId, first.conversationId))
+      .orderBy(asc(coreAgentMessages.seq));
+    expect(rows.map((r) => r.role)).toEqual(["user", "assistant", "user", "assistant"]);
+    expect(rows.map((r) => r.content).filter((_, i) => i % 2 === 0)).toEqual(["One", "Two"]);
+  });
+
+  it("records the AI usage of the organization after the call", async () => {
+    const recorded: unknown[] = [];
+    await runKokloTurn(
+      depsWith(undefined, undefined, { meter: freeMeter(recorded), providerId: "anthropic" }),
+      turn("Propose the pages"),
+    );
+    expect(recorded).toHaveLength(1);
+    expect(recorded[0]).toMatchObject({ organizationId: "lune", provider: "anthropic" });
+  });
+
+  it("stops over budget before any model call, and keeps what the person said", async () => {
+    const calls = { n: 0 };
+    const meter: Meter = {
+      ...freeMeter(),
+      month: async () => ({ calls: 9, inputTokens: 9, outputTokens: 9, costMicroUsd: 1_000_000 }),
+    };
+    await expect(
+      runKokloTurn(depsWith(undefined, calls, { meter, capMicroUsd: 1000 }), turn("Propose")),
+    ).rejects.toBeInstanceOf(AiCapReachedError);
+    expect(calls.n).toBe(0);
+    const rows = await db.select().from(coreAgentMessages);
+    expect(rows.map((r) => [r.role, r.content])).toEqual([["user", "Propose"]]);
+  });
+
+  it("leaves no conversation behind when storing fails", async () => {
+    await expect(
+      runKokloTurn(
+        depsWith(),
+        turn("Hello", { projectId: "00000000-0000-4000-8000-000000000000" }),
+      ),
+    ).rejects.toBeInstanceOf(ConversationNotFoundError);
+    expect(await db.select().from(coreAgentConversations)).toHaveLength(0);
   });
 
   it("refuses a pasted AI key: no model call, nothing stored, told to use Settings", async () => {
@@ -113,7 +177,8 @@ describe("conversation with Koklo (KO-204)", () => {
     );
     expect(calls.n).toBe(0);
     expect(reply.kind).toBe("refused");
-    if (reply.kind === "refused") expect(reply.text).toContain("Settings");
+    expect(reply.kind).toBe("refused");
+    expect(reply.kind === "refused" && reply.text).toContain("Settings");
     const rows = await db
       .select()
       .from(coreAgentMessages)
@@ -125,7 +190,25 @@ describe("conversation with Koklo (KO-204)", () => {
 
   it("tells the person in their own language", async () => {
     const { reply } = await runKokloTurn(depsWith(), turn(`clé ${KEY}`, { language: "fr" }));
-    if (reply.kind === "refused") expect(reply.text).toContain("Réglages");
+    expect(reply.kind).toBe("refused");
+    expect(reply.kind === "refused" && reply.text).toContain("Réglages");
+  });
+
+  it("leaves out a source that holds a key, tells so, and keeps the person's message", async () => {
+    const calls = { n: 0 };
+    const { conversationId, reply } = await runKokloTurn(
+      depsWith(undefined, calls),
+      turn("Propose the pages", { sources: [`notes ${KEY}`], language: "en" }),
+    );
+    expect(calls.n).toBe(1);
+    expect(reply.kind).toBe("proposal");
+    expect(reply.kind === "proposal" && reply.notices).toHaveLength(1);
+    const rows = await db
+      .select()
+      .from(coreAgentMessages)
+      .where(eq(coreAgentMessages.conversationId, conversationId))
+      .orderBy(asc(coreAgentMessages.seq));
+    expect(rows[0]).toMatchObject({ content: "Propose the pages", redacted: false });
   });
 
   it("keeps a conversation to its person and project", async () => {

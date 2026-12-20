@@ -5,7 +5,7 @@
  * is never stored as written, never sent to a model, and the key is never used. This answers the question KO-206 left
  * open in sprint 1 with the cautious option.
  *
- * Detection is by known key shapes (and a labelled secret), on a normalized text so that invisible characters and
+ * Detection is by known key shapes (and a labelled random-looking secret), on a normalized text so that invisible characters and
  * full-width letters do not hide a key. It cannot see every key (some providers' keys have no prefix): it is a guard
  * against the common accident, not a guarantee.
  */
@@ -25,14 +25,17 @@ const KEY_SHAPES: readonly KeyShape[] = [
   { provider: "google", pattern: /\bAIza[0-9A-Za-z_-]{30,}/ },
   { provider: "other", pattern: /\b(?:gsk|xai|pplx|hf|r8)[_-][A-Za-z0-9]{20,}/ },
   {
+    // A labelled secret: the label alone is not enough ("api_key: YOUR_KEY_HERE" is a placeholder, not a key). The value
+    // must look random: 24+ characters with at least two digits and a letter, which words and identifiers lack.
     provider: "other",
     pattern:
-      /\b(?:api[ _-]?key|secret[ _-]?key|access[ _-]?token)\b\s*(?:is|=|:)?\s*["'`]?[A-Za-z0-9_-]{24,}/i,
+      /\b(?:api[ _-]?key|secret[ _-]?key|access[ _-]?token)\b\s*(?:is|=|:)?\s*["'`]?(?=[A-Za-z0-9_-]*\d[A-Za-z0-9_-]*\d)(?=[A-Za-z0-9_-]*[A-Za-z])[A-Za-z0-9_-]{24,}/i,
   },
 ];
 
-// Zero-width and bidirectional marks that could be slipped inside a key.
-const INVISIBLE = /[\u00AD\u061C\u200B-\u200F\u2028-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g;
+// Every character Unicode says is ignorable when displayed (zero-width, bidirectional and tag characters, variation
+// selectors, fillers…) could be slipped inside a key, together with the bidirectional and line separators.
+const INVISIBLE = /[\p{Default_Ignorable_Code_Point}\u200B-\u200F\u2028-\u202E]/gu;
 
 export interface KeyGuardRefusal {
   readonly refused: true;
@@ -44,15 +47,23 @@ export interface KeyGuardRefusal {
 
 export type KeyGuardResult = { readonly refused: false } | KeyGuardRefusal;
 
-/** Does this message hold what looks like an AI provider key? */
+/** Ignorable characters removed before and after NFKC, since NFKC can itself produce or reveal some. */
+function normalizedForGuard(message: string): string {
+  return message.replace(INVISIBLE, "").normalize("NFKC").replace(INVISIBLE, "");
+}
+
+/** Does this text hold what looks like an AI provider key? */
 export function guardAgainstPastedKey(message: string): KeyGuardResult {
-  const text = message.normalize("NFKC").replace(INVISIBLE, "");
+  const text = normalizedForGuard(message);
   for (const { provider, pattern } of KEY_SHAPES) {
     if (pattern.test(text))
       return { refused: true, messageKey: "kit.agent.aiKeyRefused", provider };
   }
   return { refused: false };
 }
+
+/** Told to the person when a source or an "already proposed" text held a key and was left out of the run. */
+export const SOURCE_LEFT_OUT_MESSAGE_KEY = "kit.agent.sourceKeyLeftOut" as const;
 
 /** What is stored in place of a refused message: the fact, never the content. */
 export const REDACTED_MESSAGE_KEY = "kit.agent.aiKeyRedacted" as const;

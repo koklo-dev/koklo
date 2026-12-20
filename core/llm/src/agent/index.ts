@@ -12,6 +12,7 @@ export {
   type KeyGuardRefusal,
   type KeyGuardResult,
   REDACTED_MESSAGE_KEY,
+  SOURCE_LEFT_OUT_MESSAGE_KEY,
 } from "./key-guard.ts";
 export {
   InvalidProposalOutputError,

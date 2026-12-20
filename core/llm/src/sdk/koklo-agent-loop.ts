@@ -1,3 +1,4 @@
+import { revealTrusted, type Trusted } from "@koklo/domain";
 import { type LanguageModel, stepCountIs, ToolLoopAgent } from "ai";
 import type { LlmToolSet } from "./operation-tools.ts";
 
@@ -8,17 +9,21 @@ export const KOKLO_AGENT_MAX_STEPS = 8;
  * The Koklo agent loop (KO-204): the AI SDK's `ToolLoopAgent` over the tools generated from operations (KO-005).
  * The instructions are the shared frame and the module's, already written by Koklo; the person's words reach the agent
  * as messages, never as instructions. Streaming and stopping belong to the conversation (KO-206).
+ *
+ * This loop does NOT run the pasted-key guard (ADR 0012): it only builds the agent. KO-206, which owns the entry of a
+ * conversation turn, must call `guardAgainstPastedKey` on the person's message before `generate`/`stream`, and store
+ * a refused message redacted, exactly as `runKokloTurn` does for the proposal run.
  */
 export function createKokloAgent(options: {
   readonly model: LanguageModel;
-  readonly instructions: string;
+  readonly instructions: Trusted;
   readonly tools: LlmToolSet;
   readonly maxSteps?: number;
 }): ToolLoopAgent<never, LlmToolSet> {
-  return new ToolLoopAgent({
+  return new ToolLoopAgent<never, LlmToolSet>({
     model: options.model,
-    instructions: options.instructions,
+    instructions: revealTrusted(options.instructions),
     tools: options.tools,
     stopWhen: stepCountIs(options.maxSteps ?? KOKLO_AGENT_MAX_STEPS),
-  }) as unknown as ToolLoopAgent<never, LlmToolSet>;
+  });
 }

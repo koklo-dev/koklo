@@ -1,5 +1,5 @@
 {
-  "id": "f7261649-6d15-487b-9e62-4b2a3bc4a328",
+  "id": "39d827c3-ae02-488c-80b7-18d09c77f98c",
   "prevId": "9d3698bc-a478-41cc-a7bd-e590e3d61d82",
   "version": "7",
   "dialect": "postgresql",
@@ -1767,6 +1767,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "space_id": {
+          "name": "space_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
         "project_id": {
           "name": "project_id",
           "type": "uuid",
@@ -1839,6 +1845,15 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
+        "core_agent_conversations_space_id_core_spaces_id_fk": {
+          "name": "core_agent_conversations_space_id_core_spaces_id_fk",
+          "tableFrom": "core_agent_conversations",
+          "tableTo": "core_spaces",
+          "columnsFrom": ["space_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
         "core_agent_conversations_project_id_projects_id_fk": {
           "name": "core_agent_conversations_project_id_projects_id_fk",
           "tableFrom": "core_agent_conversations",
@@ -1874,6 +1889,29 @@
           "primaryKey": true,
           "notNull": true,
           "default": "gen_random_uuid()"
+        },
+        "seq": {
+          "name": "seq",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "core_agent_messages_seq_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
         },
         "conversation_id": {
           "name": "conversation_id",
@@ -1925,7 +1963,7 @@
               "nulls": "last"
             },
             {
-              "expression": "created_at",
+              "expression": "seq",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -1938,6 +1976,15 @@
         }
       },
       "foreignKeys": {
+        "core_agent_messages_organization_id_organizations_id_fk": {
+          "name": "core_agent_messages_organization_id_organizations_id_fk",
+          "tableFrom": "core_agent_messages",
+          "tableTo": "organizations",
+          "columnsFrom": ["organization_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
         "core_agent_messages_conversation_id_core_agent_conversations_id_fk": {
           "name": "core_agent_messages_conversation_id_core_agent_conversations_id_fk",
           "tableFrom": "core_agent_messages",

@@ -13,7 +13,11 @@ import {
 } from "@koklo/domain";
 import { type ProposalDepth, proposalDepthOf } from "./depth.ts";
 import { sharedFrameOf } from "./frame.ts";
-import { guardAgainstPastedKey, type KeyGuardRefusal } from "./key-guard.ts";
+import {
+  guardAgainstPastedKey,
+  type KeyGuardRefusal,
+  SOURCE_LEFT_OUT_MESSAGE_KEY,
+} from "./key-guard.ts";
 import {
   PROPOSAL_OUTPUT_SCHEMA,
   type ProposalOutput,
@@ -38,11 +42,11 @@ export interface ProposalRequest {
   readonly usage: AiUsage;
   /** What the person typed. Data, never an instruction. */
   readonly request: string;
-  /** Absent means "L'essentiel". */
+  /** Absent means "The essentials". */
   readonly depth?: ProposalDepth | undefined;
   /** Project content the module hands in (spec text, pages): data, never an instruction. */
   readonly sources?: readonly string[];
-  /** "Aller plus loin": titles already proposed. Makes this a new run. */
+  /** "Go further": titles already proposed. Makes this a new run. */
   readonly alreadyProposed?: readonly string[];
   readonly budget: LlmBudget;
   readonly correlationId: string;
@@ -51,7 +55,13 @@ export interface ProposalRequest {
 }
 
 export type ProposalResult =
-  | { readonly status: "proposal"; readonly output: ProposalOutput; readonly depth: ProposalDepth }
+  | {
+      readonly status: "proposal";
+      readonly output: ProposalOutput;
+      readonly depth: ProposalDepth;
+      /** Message keys the person should read next to the proposal (a source that held a key was left out). */
+      readonly notices: readonly (typeof SOURCE_LEFT_OUT_MESSAGE_KEY)[];
+    }
   | ({ readonly status: "refused" } & KeyGuardRefusal);
 
 const newNonce = (): string =>
@@ -60,7 +70,7 @@ const newNonce = (): string =>
   ).join("");
 
 /**
- * The agent's proposal run, shared by all modules (KO-204): refuses a pasted AI key before anything else, frames the
+ * The agent's proposal run, shared by all modules (KO-204): refuses a pasted AI key in the person's request before anything else (a source holding one is left out), frames the
  * request and the project's content as untrusted data (ADR 0011), makes ONE call, then applies the proportion rule to
  * what comes back. The result is a proposal; nothing is written.
  */
@@ -68,17 +78,23 @@ export async function runProposal(
   complete: ProposalCompleter,
   input: ProposalRequest,
 ): Promise<ProposalResult> {
-  const texts = [input.request, ...(input.sources ?? []), ...(input.alreadyProposed ?? [])];
-  for (const text of texts) {
-    const guard = guardAgainstPastedKey(text);
-    if (guard.refused) return { status: "refused", ...guard };
-  }
+  // The person's own message holding a key is refused as a whole. A source (project content) or an already proposed
+  // title that holds one is only left out of the run, with its own notice: the person did not paste it.
+  const guard = guardAgainstPastedKey(input.request);
+  if (guard.refused) return { status: "refused", ...guard };
+  const clean = (texts: readonly string[] | undefined): string[] =>
+    (texts ?? []).filter((text) => !guardAgainstPastedKey(text).refused);
+  const sources = clean(input.sources);
+  const alreadyProposed = clean(input.alreadyProposed);
+  const leftOut =
+    sources.length < (input.sources?.length ?? 0) ||
+    alreadyProposed.length < (input.alreadyProposed?.length ?? 0);
   const depth = proposalDepthOf(input.depth);
-  const further = (input.alreadyProposed?.length ?? 0) > 0;
+  const further = alreadyProposed.length > 0;
   const data: Untrusted[] = [
     new Untrusted("user-input", input.request),
-    ...(input.sources ?? []).map((source) => new Untrusted("spec-file", source)),
-    ...(further ? [new Untrusted("model-output", (input.alreadyProposed ?? []).join("\n"))] : []),
+    ...sources.map((source) => new Untrusted("spec-file", source)),
+    ...(further ? [new Untrusted("model-output", alreadyProposed.join("\n"))] : []),
   ];
   const prompt = framePrompt({
     instructions: joinTrusted(...sharedFrameOf(depth, further), input.moduleInstructions),
@@ -93,5 +109,10 @@ export async function runProposal(
     trace: { purpose: "koklo-proposal", correlationId: input.correlationId },
   });
   const validated = validateLlmOutput(response.output, (raw) => parseProposalOutput(raw, depth));
-  return { status: "proposal", output: validated.value, depth };
+  return {
+    status: "proposal",
+    output: validated.value,
+    depth,
+    notices: leftOut ? [SOURCE_LEFT_OUT_MESSAGE_KEY] : [],
+  };
 }
