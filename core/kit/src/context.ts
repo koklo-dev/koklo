@@ -103,6 +103,23 @@ export interface KitVault {
   delete(name: string): Promise<void>;
 }
 
+/** A spec element (a row of the project's spec) as a module reads it. */
+export interface KitSpecItem {
+  readonly key: string;
+  readonly version: number;
+  /** The element's data, as its codec validated it. */
+  readonly data: Readonly<Record<string, unknown>>;
+}
+
+/**
+ * Read access to the spec of the project the call is about (`ctx.projectId`). Writes are not here: a spec change goes
+ * through `writeEntity` (CONTRIBUTING, rule 1), which the platform's operations call.
+ */
+export interface KitSpec {
+  /** The elements of one kind, in key order, without the deleted ones. */
+  list(kind: string): Promise<readonly KitSpecItem[]>;
+}
+
 /**
  * What an email says. The platform's three templates carry data, never sentences: the words come from the Kit's
  * catalog and are written when the email is sent, in the recipient's language and time zone (ADR 0007, KO-024).
@@ -271,6 +288,8 @@ export interface OperationContext {
   readonly jobs: KitJobs;
   readonly storage: KitStorage;
   readonly vault: KitVault;
+  /** Read the project's spec elements, for the kinds the module declares in `entities`. */
+  readonly spec: KitSpec;
   readonly mail: KitMail;
   readonly log: KitLogger;
 }

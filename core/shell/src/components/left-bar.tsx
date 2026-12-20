@@ -60,7 +60,9 @@ export function LeftBar({ shown, handlers, entry, path, info, onNavigate }: Left
               aria-current={item.route === path ? "page" : undefined}
               onClick={() => onNavigate(item.route)}
             >
-              <Icon name={item.icon} size={20} className="ko-shell-left-bar__icon" />
+              {item.icon ? (
+                <Icon name={item.icon} size={20} className="ko-shell-left-bar__icon" />
+              ) : null}
               <span className="ko-shell-left-bar__label">{label(item)}</span>
               {!step && info?.counts?.[item.id] !== undefined ? (
                 <span className="ko-shell-left-bar__count">{info.counts[item.id]}</span>

@@ -44,6 +44,8 @@ export type {
   KitMail,
   KitProposalOutcome,
   KitProposalRequest,
+  KitSpec,
+  KitSpecItem,
   KitStorage,
   KitVault,
   MailContent,

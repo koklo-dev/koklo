@@ -41,7 +41,7 @@ const route = z.object({ path: z.string(), load: fn, permission: z.string().opti
 const sidebarItem = z.object({
   id: z.string(),
   label: text,
-  icon: text,
+  icon: text.optional(),
   route: z.string(),
   permission: z.string().optional(),
 });

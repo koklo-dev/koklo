@@ -1,4 +1,4 @@
-import { createKitDatabase, type Executor } from "@koklo/db";
+import { createKitDatabase, type Executor, specEntities } from "@koklo/db";
 import {
   type Actor,
   createFormatter,
@@ -9,6 +9,7 @@ import {
   type Translator,
   withAgent,
 } from "@koklo/kit";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import { kitLoggerOf, logger } from "../logger.ts";
 
 /** Where and for whom an operation runs, once the pre-call checks have passed. */
@@ -103,6 +104,23 @@ export function operationContext(
       read: unavailable("ctx.vault", "connectors"),
       write: unavailable("ctx.vault", "connectors"),
       delete: unavailable("ctx.vault", "connectors"),
+    },
+    spec: {
+      async list(kind) {
+        if (scope.projectId === null) throw new Error("ctx.spec needs a call about a project.");
+        const rows = await executor
+          .select()
+          .from(specEntities)
+          .where(
+            and(
+              eq(specEntities.projectId, scope.projectId),
+              eq(specEntities.kind, kind),
+              isNull(specEntities.deletedAt),
+            ),
+          )
+          .orderBy(asc(specEntities.key));
+        return rows.map((row) => ({ key: row.key, version: row.version, data: row.data }));
+      },
     },
     mail: ports.mail ?? { send: unavailable("ctx.mail", "email sending") },
     // Technical log for operators, in English: structured, with the trace ids (KO-017).
