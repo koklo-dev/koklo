@@ -145,6 +145,12 @@ proportion rule, the shared frame, the isolation of untrusted data and the refus
 ADR 0011, ADR 0012). The dialog and the cards are the platform's (`ProposalDialog` in `@koklo/ui`): no screen code to write.
 
 ```ts
+// src/agent/instructions.ts: what the module tells Koklo is a `Trusted` instruction (ADR 0011): a template with no
+// interpolation, so nothing a person typed can end up in it.
+import { trusted } from "@koklo/kit";
+export const proposePagesInstructions = trusted`Propose the notes this project is missing. One note per topic, a title and two sentences.`;
+
+// koklo.module.ts
 export const proposePages = defineProposal({
   id: "notes", // the module: the operation is `notes.propose`
   permission: "notes.write",
@@ -152,33 +158,47 @@ export const proposePages = defineProposal({
   // name, through the usual permission check and activity log. Koklo never writes by itself.
   target: "notes.add",
   // Written in English, about what to propose; the core adds the frame and answers in the person's language.
-  instructions: "Propose the notes this project is missing. One note per topic, a title and two sentences.",
-  // Turns an item (title, body, why) into the target's input.
+  instructions: proposePagesInstructions,
+  // Turns an item (title, body, why) into the target's input. The Kit adds the `projectId`; the second argument is
+  // what the person asked (`depth`, `request`…) when the input depends on it.
   output: ({ title, body }) => ({ text: `${title}\n${body}` }),
 });
 // koklo.module.ts: operations: [addNote, proposePages]
 ```
 
-- `<module>.propose` is a `read`: it returns items (each with the `accept` call to make), Koklo's `questions`, what it
-  left aside (`leftOut`, the reason `over-limit` is the proportion rule's) and `notices`. Nothing changes until a person
-  accepts a card. Its input is shared: `request`, `depth` (`essential`, the default, at most 8 items; `complete`, at
-  most 60), `sources` and, for "Go further", `alreadyProposed`. Startup refuses a `<module>.propose` that was not made
-  with `defineProposal`.
-- The operation reaches the agent through `ctx.agent`, a port the platform implements with `runProposal`. A module never
-  imports `@koklo/llm` or the AI SDK. Where no AI is wired, it fails with `kit.error.agentUnavailable`.
-- On the screen, open the shared dialog with the platform's texts and your two calls; the dialog sends the card's
-  `accept` as it is, or with the person's edit of the title and text:
+- `<module>.propose` is a `read` on a project: its input holds the `projectId` (it scopes the call and its permission like
+  any operation of a project), then `request`, `depth` (`essential`, the default, at most 8 items; `complete`, at most
+  60), `sources` and, for "Go further", `alreadyProposed`. It returns items (each with its complete `accept` call,
+  `projectId` included, so a local agent can make it as is), Koklo's `questions`, what it left aside (`leftOut`, the
+  reason `over-limit` is the proportion rule's) and `notices`. Nothing changes until a person accepts a card. Startup
+  refuses a `<module>.propose` that was not made with `defineProposal`.
+- When the person edits a card, the dialog sends the edited `{ title, body, why }` back in the same operation (`edited`):
+  Koklo is asked nothing (no AI call, no cost) and the answer holds that one item with its accept call, rebuilt by your
+  `output`. A module never has to know how its fields map to the card.
+- The agent is not on `ctx`: the platform gives it to `defineProposal`'s `run` alone, so no other operation can call a
+  model, and a module never imports `@koklo/llm` or the AI SDK (ADR 0011). The platform runs `runProposal` with the
+  organization's own AI key (the router, KO-104), within its monthly AI budget (a spent budget answers `429` with a
+  retry delay on every door) and the refusal of a pasted AI key. An organization with no usable key gets
+  `kit.error.agentUnavailable`.
+- The screen and MCP serve `<module>.propose`; **the Koklo agent does not get it as a tool**. It runs a model, and the Koklo
+  agent is one already: a tool would nest a model run inside another (twice the cost, a loop in the making). The agent
+  proposes in its own conversation and calls the module's normal operations to do what a card would. The parity test
+  names this exclusion.
+- On the screen, open the shared dialog with the platform's texts and your two calls; the card's `accept` is sent as it
+  is, and `errorText` shows the server's own translated failure (a budget reached, no AI set up) instead of a generic one:
 
 ```tsx
 const labels = useProposalLabels(); // apps/web: the dialog's texts, French and English
+const errorText = useProposalErrorText();
 <ProposalDialog
   open={open}
   onOpenChange={setOpen}
   labels={labels}
+  errorText={errorText}
   context="Notes"
   sources={pages.map((page) => ({ id: page.id, label: page.title, text: page.text }))}
-  run={(input) => client.notes.propose(input)}
-  accept={({ input }) => client.notes.add({ projectId, ...input })}
+  run={(input) => client.notes.propose({ projectId, ...input })}
+  accept={({ input }) => client.notes.add(input)}
 />;
 ```
 

@@ -28,3 +28,4 @@ lost with the first route added in a hurry.
 - The MCP server works with no window open: a whole project can be driven from a local agent.
 - Hand-written routes (`apps/api/src/router.ts`) disappear in favour of the registry.
 - The Koklo agent has no hidden power: what it lacks, local agents lack too, and vice versa.
+- One exception, decided in KO-208: a module's `<module>.propose` (`defineProposal`) runs a model. The screen and MCP serve it; the Koklo agent does not get it as a tool (the invoker refuses it on the `agent` door), because the agent is a model already and the tool would nest one run in another. The parity test lists the exclusion (`agentExcluded`) and fails for any other operation missing a door.
