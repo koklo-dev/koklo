@@ -184,7 +184,7 @@ cautious answer to the question KO-206 left open in sprint 1.
 
 ### KO-208 · Make "Propose with Koklo" available to every module
 
-**Module** `core/kit`, `core/ui` · **Size** M · **Status** To do · **Depends on** KO-204, KO-009
+**Module** `core/kit`, `core/ui` · **Size** M · **Status** Done · **Depends on** KO-204, KO-009
 
 **Screens**: static board `FinComposants` (proposal card), `FinIdeeProposition`, `FinCadrageProposer` (same dialog,
 sprint 4).
@@ -199,6 +199,12 @@ sprint 4).
 
 **Acceptance criteria**
 - Given a new module declaring a proposal, then the dialog and cards work without module-specific screen code.
+
+**Built**: `defineProposal` (`core/kit/src/proposal.ts`, the `ctx.agent` port, `<module>.propose` checked at startup), `ProposalDialog` in
+`core/ui` (depth, sources, run, cards with Dismiss / Edit / Accept, "Accepter les N", questions, what Koklo left aside, the
+reason `over-limit` and the notice `kit.agent.sourceKeyLeftOut` as messages), its texts in the web catalog
+(`useProposalLabels`), the demo page `/dev/propose`. The platform's `ctx.agent` (organization key, model, budget) comes
+with KO-206's route; `FinIdeeProposition` has no capture yet (pending in `docs/screens/index.json`).
 
 ---
 

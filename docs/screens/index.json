@@ -1029,8 +1029,26 @@
       "variants": [],
       "seedState": "default",
       "status": "pending",
-      "reason": "static board not present in the mockup source yet: to export once the design adds it",
+      "reason": "static board not present in the mockup source yet: to export once the design adds it; the proposal card is on /dev/ui and, with its dialog, on /dev/propose (demo states propose-dialog and propose-result)",
       "ticket": "KO-009",
+      "tolerance": 0.01
+    },
+    "FinIdeeProposition": {
+      "title": "FinIdeeProposition",
+      "module": "core/ui",
+      "tickets": [
+        "KO-205",
+        "KO-208"
+      ],
+      "source": "engine",
+      "variants": [
+        "light",
+        "dark"
+      ],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "the capture is not exported yet (the mockup source is private) so nothing can be compared: the shared dialog is built and opens on /dev/propose (demo states propose-dialog and propose-result of e2e/screens/demo-states.ts); export the board, then set demoState to propose-result",
+      "ticket": "KO-208",
       "tolerance": 0.01
     },
     "FinPagination": {
