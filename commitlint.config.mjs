@@ -20,6 +20,7 @@ const REPOSITORY_SCOPES = [
   "guides",
   "brand",
   "e2e",
+  "agent", // the Koklo agent, wherever its code lives (core/llm, apps/api)
   "cla",
   "license",
 ];
