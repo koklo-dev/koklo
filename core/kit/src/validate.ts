@@ -77,13 +77,25 @@ function widgetIssues(owner: string, module: ModuleShape): Issue[] {
  * The shared view of an app (`apps[].client`, KO-306): its color is a color, its sidebar points at its own routes, and an
  * app of a later stage says what its coming-up screen tells.
  */
-function clientViewIssues(owner: string, app: NonNullable<ModuleShape["apps"]>[number]): Issue[] {
+function clientViewIssues(
+  owner: string,
+  app: NonNullable<ModuleShape["apps"]>[number],
+  module: ModuleShape,
+): Issue[] {
   const view = app.client;
   if (view === undefined) return [];
   const label = `${owner}: app ${app.id} client view`;
+  const attention = view.attention;
+  const operation = attention && module.operations.find((op) => op.id === attention.operation);
   const routes = new Set(view.routes.map((route) => route.path));
   return [
     view.color === undefined ? undefined : colorIssue(label, view.color),
+    attention && operation?.effect !== "read"
+      ? `${label}: attention names ${attention.operation}, which must be a read operation of the module.`
+      : undefined,
+    attention && !module.permissions.includes(attention.permission)
+      ? `${label}: attention permission ${attention.permission} must be one of the module's permissions.`
+      : undefined,
     view.routes.length === 0 ? `${label} must have at least one route.` : undefined,
     ...view.sidebar
       .filter((item) => !routes.has(item.route))
@@ -147,10 +159,16 @@ function namingIssues(owner: string, module: ModuleShape): Issue[] {
     ...(module.apps ?? []).flatMap((app) =>
       (app.folder ?? []).map((color) => colorIssue(`${owner}: app ${app.id} folder`, color)),
     ),
-    ...(module.apps ?? []).flatMap((app) => clientViewIssues(owner, app)),
+    ...(module.apps ?? []).flatMap((app) => clientViewIssues(owner, app, module)),
     ...clientAppsIssues(owner, module),
     ...widgetIssues(owner, module),
     ...requiresIssues(owner, module),
+    ...(module.clientOnly ?? [])
+      .filter((permission) => !module.permissions.includes(permission))
+      .map(
+        (permission) =>
+          `${owner}: clientOnly permission ${permission} must be one of its own permissions.`,
+      ),
   ];
 }
 

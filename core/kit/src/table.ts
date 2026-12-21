@@ -194,6 +194,13 @@ export interface TableIndex {
   readonly unique: boolean;
 }
 
+/** A column that holds only some values (`CHECK (column IN (...))`). */
+export interface TableCheck {
+  /** Column key. */
+  readonly column: string;
+  readonly oneOf: readonly string[];
+}
+
 /** The shape every table satisfies; enough for a manifest to list its tables. */
 export interface TableRef {
   /** `module_name`, snake_case, plural, e.g. `tickets_sprints`. */
@@ -218,6 +225,8 @@ export interface KitTable<
    */
   readonly personColumns: readonly string[];
   readonly indexes: readonly TableIndex[];
+  /** Columns the database itself restricts to a list of values. */
+  readonly checks: readonly TableCheck[];
 }
 
 // biome-ignore lint/suspicious/noExplicitAny: any table, for constraints.
@@ -286,6 +295,8 @@ export interface TableOptions<C extends Columns, S extends TableScope> {
     readonly columns: readonly (keyof C | SystemKey)[];
     readonly unique?: boolean;
   }[];
+  /** Text columns the database restricts to a list of values (`CHECK`), e.g. a status. */
+  readonly checks?: readonly { readonly column: keyof C; readonly oneOf: readonly string[] }[];
 }
 
 const SNAKE_CASE = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/;
@@ -348,6 +359,9 @@ function tableIssues(
         .filter((key) => !known.has(key))
         .map((key) => `Table ${name}: index column ${key} does not exist.`),
     ),
+    ...(options.checks ?? [])
+      .filter((check) => !known.has(String(check.column)))
+      .map((check) => `Table ${name}: check column ${String(check.column)} does not exist.`),
   ];
 }
 
@@ -394,5 +408,11 @@ export function defineTable<
       own.filter((col) => col.spec.person || isPersonColumnName(col.name)).map((col) => col.name),
     ),
     indexes: Object.freeze(indexes),
+    checks: Object.freeze(
+      (options.checks ?? []).map((check) => ({
+        column: String(check.column),
+        oneOf: Object.freeze([...check.oneOf]),
+      })),
+    ),
   });
 }

@@ -68,6 +68,13 @@ export interface KitDatabase {
    * flagged in review (KO-008).
    */
   unscoped(): KitDatabase;
+  /**
+   * Tries to take the organization's lock called `name` until the operation's transaction ends. True when it is yours;
+   * false when another call holds it, without waiting (a call that waits holds a connection, and many of them starve
+   * the pool). Use it before a count-then-insert check (a throttle, a uniqueness rule) and refuse the call when it
+   * is false, so two concurrent calls cannot both pass the check. Only a write operation's transaction holds it.
+   */
+  tryLock(name: string): Promise<boolean>;
 }
 
 export interface EnqueueOptions {
@@ -201,10 +208,13 @@ export interface KitMail {
   send(message: MailMessage): Promise<void>;
 }
 
-/** Who is told in their bell: the people of the project who hold a permission, or these people. */
+/**
+ * Who is told in their bell: always people who hold `holding` on the call's project, all of them, or only those of
+ * `userIds`. A person named by id who no longer holds the permission (the project was unshared, she left) is not told.
+ */
 export type NoticeRecipients =
   | { readonly holding: string }
-  | { readonly userIds: readonly string[] };
+  | { readonly holding: string; readonly userIds: readonly string[] };
 
 /** A line in the bell of some people (KO-011): message keys of the module's catalog, never a sentence. */
 export interface PeopleNotice {
@@ -219,17 +229,21 @@ export interface PeopleNotice {
 /**
  * The people around the call, as far as a module may know them (KO-307). Only what a screen shows of a person: her
  * display name, never her address; the organization's name; and the bell. The names are those of members of the
- * organization of the call, so a module cannot look anyone else up.
+ * organization of the call who can read the call's project (the actor always), so a module cannot look anyone else up.
  */
 export interface KitPeople {
-  /** The display names of members of the organization; a person who left, has no name or is unknown is left out. */
+  /**
+   * The display names of members of the organization who can read the call's project, and of the actor; a person who
+   * left, lost access, has no name or is unknown is left out (show her as a former member).
+   */
   names(userIds: readonly string[]): Promise<ReadonlyMap<string, string>>;
   /** The organization's name (the agency, for a client). */
   organizationName(): Promise<string>;
   /**
-   * Tells people in their bell, in the operation's transaction: a failed operation tells nobody. `holding` reaches the
-   * members who hold the permission on the call's project; the actor is never told about her own action. Returns how
-   * many people were told.
+   * Tells people in their bell, in the operation's transaction: a failed operation tells nobody. Only members who hold
+   * the permission `holding` on the call's project are told (all of them, or those of `userIds`); the actor is never
+   * told about her own action. Returns how many
+   * people were told.
    */
   notify(notice: PeopleNotice): Promise<number>;
 }

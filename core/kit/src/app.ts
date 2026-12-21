@@ -91,6 +91,35 @@ export interface AppDefinition extends AppView {
   readonly client?: ClientAppDefinition;
 }
 
+/** One line of "what waits for you" on a client's desktop, already in her words (the module translates it). */
+export interface ClientAttentionItem {
+  readonly id: string;
+  /** The path inside the app's shared view that a click opens. */
+  readonly path?: string;
+  readonly title: string;
+  readonly detail?: string;
+  /** Material Symbols Rounded icon name. */
+  readonly icon?: string;
+  /** The button's text ("Relire"). */
+  readonly action?: string;
+}
+
+/**
+ * What an app tells the client's desktop it is waiting for (the card "Ce qui attend votre avis"), without the host
+ * knowing the module's data: the host reads the module's own read operation and hands its output to the module's
+ * function, which says what waits.
+ */
+export interface ClientAttention {
+  /** A read operation of the module, called with `{ projectId }`. */
+  readonly operation: string;
+  /** The verb that makes a line useful to the person (`idea.comment`): without it the host does not ask at all. */
+  readonly permission: string;
+  /** Loads the function that reads the operation's output and gives the lines, in the language `locale`. */
+  readonly load: () => Promise<{
+    readonly default: (output: unknown, locale: string) => readonly ClientAttentionItem[];
+  }>;
+}
+
 /**
  * The shared view of an app, on the desktop of a Client space: its own tile, name, routes and sidebar, which show
  * what the client may read and do, never the agency's window. It follows the same rules as the app's own view
@@ -121,6 +150,8 @@ export interface ClientAppDefinition extends AppView {
     readonly need: string;
     readonly stage: string;
   };
+  /** What the app asks of her on the desktop's "waiting for your opinion" card, from the module's own data. */
+  readonly attention?: ClientAttention;
 }
 
 export interface App extends AppDefinition {

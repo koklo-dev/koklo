@@ -1,12 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
+  type AnyOperation,
   clientModulesOf,
   defineApp,
   defineModule,
+  defineOperation,
   JOURNEY_STAGES,
   journeyEvent,
+  manifestIssues,
   reachedJourneyEvents,
+  z,
 } from "../src/index.ts";
+import { operation } from "./helpers.ts";
 
 const load = () => Promise.resolve({});
 
@@ -84,6 +89,71 @@ const agencyOnly = defineModule({
       sidebar: [],
     }),
   ],
+});
+
+describe("a shared view that says what it waits for (KO-307)", () => {
+  const withAttention = (
+    attention: Record<string, unknown>,
+    operations: readonly AnyOperation[] = [read],
+  ) =>
+    defineModule({
+      id: "idea",
+      name: "Idea",
+      color: "#f59e0b",
+      spaces: ["product", "client"],
+      permissions: ["idea.read", "idea.comment"],
+      operations,
+      apps: [
+        defineApp({
+          id: "idea",
+          title: "idea.app.title",
+          icon: "lightbulb",
+          permission: "idea.read",
+          routes: [{ path: "/", load }],
+          sidebar: [],
+          client: {
+            title: "idea.client.title",
+            icon: "menu_book",
+            routes: [{ path: "/", load }],
+            sidebar: [],
+            attention: { load, ...attention } as never,
+          },
+        }),
+      ],
+    });
+  const read = operation("idea.comments", "idea.read");
+  const write = defineOperation({
+    id: "idea.comment",
+    summary: "s",
+    permission: "idea.comment",
+    input: z.object({}),
+    output: z.object({}),
+    effect: "reversible",
+    run: async () => ({}),
+    log: () => "k",
+  } as never);
+
+  it("is valid when it names a read operation and a permission of the module", () => {
+    expect(
+      manifestIssues([withAttention({ operation: "idea.comments", permission: "idea.comment" })]),
+    ).toEqual([]);
+  });
+
+  it("must name a read operation of the module", () => {
+    const issues = manifestIssues([
+      withAttention({ operation: "idea.comment", permission: "idea.comment" }, [read, write]),
+      withAttention({ operation: "idea.nothing", permission: "idea.comment" }),
+    ]);
+    expect(issues.join("\n")).toContain("must be a read operation of the module");
+  });
+
+  it("must name a permission of the module", () => {
+    expect(
+      manifestIssues([
+        withAttention({ operation: "idea.comments", permission: "tickets.read" }),
+      ]).join("\n"),
+    ).toContain("attention permission tickets.read");
+  });
 });
 
 describe("clientModulesOf", () => {

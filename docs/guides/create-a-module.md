@@ -218,13 +218,22 @@ const errorText = useProposalErrorText();
 ```
 
 **People and the bell.** `ctx.people` (KO-307) is what an operation may know of the people around the call: `names(userIds)`
-gives the display names of members of the organization (never an address; a person who left has none), `organizationName()`
-the agency's name, and `notify({ to, app, path, message, detail })` writes a line in the bell of some people, in the
-operation's transaction, as message keys of the module's catalog. `to` is `{ holding: "idea.write" }` (the members who hold
-the permission on the call's project, the actor excepted) or `{ userIds }`. A client is a member of the organization: an
-operation that reads or writes data she may see names the project (and, for her, the author) in every query, and a verb
-that only the client may say (`idea.comment`) is taken back from the agency's roles (`CLIENT_ONLY_PERMISSIONS`). An operation
-that tells someone is `irreversible` and throttles the person who calls it (the idea's comments are the example).
+gives the display names (never an address) of members of the organization who can read the call's project, and of the
+actor; a person who left or lost access has none, show her as a former member. `organizationName()` gives the agency's name,
+and `notify({ to, app, path, message, detail })` writes a line in the bell of some people, in the operation's transaction, as
+message keys of the module's catalog. `to` always names a permission: `{ holding: "idea.write" }` reaches the members who hold
+it on the call's project (the actor excepted), `{ holding: "idea.read", userIds }` only those of `userIds` who still hold it
+(a client whose project was unshared is not told). A client is a member of the organization: an operation that reads or
+writes data she may see names the project (and, for her, the author) in every query, and a verb that only the client may say
+(`idea.comment`) is declared `clientOnly` in `defineModule`: the access policy takes it back from every role outside the client
+template, `*` included. An operation that tells someone is `irreversible` and throttles the person who calls it (the idea's
+comments are the example): `ctx.db.tryLock(name)` guards the count-then-insert of a throttle without waiting (refuse the call
+when it is false).
+
+**What waits for the client.** An app's shared view (`apps[].client`) may declare `attention: { operation, permission, load }`:
+the client's desktop calls the module's own read `operation` with `{ projectId }` (only for a person who holds `permission`, and
+only in a space where the module is enabled) and hands its output to the function `load` gives, which returns the lines of
+the card "Ce qui attend votre avis" already in her words. The host knows nothing of the module's data.
 
 **Emails.** An operation that has to write to a person calls `ctx.mail.send(...)`: it queues the email, the worker sends
 it in the recipient's language and time zone, and a mail server that is down never fails the operation. See
