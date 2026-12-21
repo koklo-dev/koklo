@@ -11,6 +11,7 @@ let current: ModuleHost;
 vi.mock("@koklo/shell", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@koklo/shell")>()),
   useModuleHost: () => current,
+  useShell: () => ({ layer: null }),
 }));
 
 afterEach(cleanup);
@@ -37,6 +38,7 @@ const data = (canManage: boolean, members = [member("awa", "Awa Diallo", "owner"
   members,
   invitations: [],
   canManage,
+  organizationName: "Atelier Lumière",
 });
 
 function host(answers: Record<string, unknown>, extra: Partial<ModuleHost> = {}) {
@@ -57,10 +59,10 @@ function host(answers: Record<string, unknown>, extra: Partial<ModuleHost> = {})
   return call;
 }
 
-const open = (path: string) =>
+const open = (path: string, navigate: (path: string) => void = () => undefined) =>
   render(
     <FormatProvider locale="fr-FR" timeZone="Europe/Paris">
-      <TeamScreen appKey="team" path={path} params={{}} navigate={() => undefined} />
+      <TeamScreen appKey="team" path={path} params={{}} navigate={navigate} />
     </FormatProvider>,
   );
 
@@ -195,20 +197,6 @@ describe("Team window, leaving and removing", () => {
         .disabled,
     ).toBe(false);
   });
-
-  it("marks the invitation buttons unavailable and describes why, instead of disabling them", async () => {
-    host({ "team.members": data(true) });
-    open("/");
-    const invite = await screen.findByRole("button", { name: "Inviter" });
-    expect(invite.getAttribute("aria-disabled")).toBe("true");
-    expect(invite.hasAttribute("disabled")).toBe(false);
-    expect(invite.hasAttribute("title")).toBe(false);
-    const note = document.getElementById(invite.getAttribute("aria-describedby") ?? "");
-    expect(note?.textContent).toBe("Les invitations arrivent bientôt.");
-    const koklo = screen.getByRole("button", { name: "Préparer avec Koklo" });
-    expect(koklo.getAttribute("aria-disabled")).toBe("true");
-    expect(document.getElementById(koklo.getAttribute("aria-describedby") ?? "")).toBeTruthy();
-  });
 });
 
 describe("Team window, refusals", () => {
@@ -331,5 +319,342 @@ describe("Team window, invitations and roles", () => {
       "/invitations",
       "/roles",
     ]);
+  });
+});
+
+const pendingInvitation = {
+  id: "i1",
+  email: "karim@example.com",
+  role: "dev",
+  status: "pending",
+  expiresAt: "2026-02-09T10:00:00.000Z",
+  invitedBy: "Awa Diallo",
+};
+
+describe("Team window, inviting (KO-302)", () => {
+  it("invites the addresses typed or pasted, each with the role picked, and goes to the follow-up", async () => {
+    const call = host({ "team.members": data(true), "team.invite": { invitations: [] } });
+    const navigate = vi.fn();
+    const user = userEvent.setup();
+    open("/", navigate);
+    await user.click(await screen.findByRole("button", { name: "Inviter" }));
+    const dialog = await screen.findByRole("dialog", { name: /Inviter dans Atelier Lumière/ });
+    const field = within(dialog).getByLabelText("Adresses e-mail");
+    expect(document.activeElement).toBe(field);
+    // Several addresses pasted at once, then one typed and confirmed by Enter.
+    await user.click(field);
+    await user.paste("lea@example.com, Karim <karim@example.com>");
+    await user.type(field, "nadia@example.com{Enter}");
+    expect(within(dialog).getByRole("button", { name: "Retirer lea@example.com" })).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Envoyer 3 invitations" })).toBeTruthy();
+    expect(within(dialog).getByText("Valable 7 jours")).toBeTruthy();
+    await user.selectOptions(
+      within(dialog).getByRole("combobox", { name: "Rôle de lea@example.com : Développeur" }),
+      "Designer",
+    );
+    await user.click(within(dialog).getByRole("button", { name: "Envoyer 3 invitations" }));
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith("team.invite", {
+        invitations: [
+          { email: "lea@example.com", role: "designer" },
+          { email: "karim@example.com", role: "dev" },
+          { email: "nadia@example.com", role: "dev" },
+        ],
+      }),
+    );
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/invitations"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect((await screen.findByRole("status")).textContent).toBe("3 invitations envoyées.");
+  });
+
+  it("takes an address left in the field, and offers no Owner role to an Admin", async () => {
+    const call = host({
+      "team.members": data(true, [
+        member("awa", "Awa Diallo", "admin", true),
+        member("moussa", "Moussa Keita", "dev"),
+      ]),
+      "team.invite": { invitations: [] },
+    });
+    const user = userEvent.setup();
+    open("/");
+    await user.click(await screen.findByRole("button", { name: "Inviter" }));
+    const dialog = await screen.findByRole("dialog");
+    const field = within(dialog).getByLabelText("Adresses e-mail");
+    await user.type(field, "nadia@example.com{Enter}");
+    expect(
+      within(
+        within(dialog).getByRole("combobox", { name: "Rôle de nadia@example.com : Développeur" }),
+      )
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual(["Admin", "Développeur", "Designer"]);
+    // A second address still in the field when Envoyer is pressed goes with the first.
+    await user.type(field, "sami@example.com");
+    await user.click(within(dialog).getByRole("button", { name: "Envoyer 2 invitations" }));
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith("team.invite", {
+        invitations: [
+          { email: "nadia@example.com", role: "dev" },
+          { email: "sami@example.com", role: "dev" },
+        ],
+      }),
+    );
+  });
+
+  it("refuses what is not an address, a person already in or invited, and a repeat, without leaving the form", async () => {
+    const call = host({
+      "team.members": {
+        ...data(true, [
+          member("awa", "Awa Diallo", "owner", true),
+          member("lea", "Léa Martin", "designer"),
+        ]),
+        invitations: [pendingInvitation],
+      },
+    });
+    const user = userEvent.setup();
+    open("/");
+    await user.click(await screen.findByRole("button", { name: "Inviter" }));
+    const dialog = await screen.findByRole("dialog");
+    const field = within(dialog).getByLabelText("Adresses e-mail");
+    for (const [typed, said] of [
+      ["karim", "« karim » n’est pas une adresse e-mail."],
+      ["LEA@example.com", "lea@example.com fait déjà partie de l’équipe."],
+      ["karim@example.com", "karim@example.com a déjà une invitation en attente."],
+    ] as const) {
+      await user.clear(field);
+      await user.type(field, `${typed}{Enter}`);
+      expect((await within(dialog).findByRole("alert")).textContent).toBe(said);
+      // What could not be added stays in the field, to be corrected.
+      expect((field as HTMLInputElement).value).toBe(typed.toLowerCase());
+    }
+    await user.clear(field);
+    await user.type(field, "nadia@example.com{Enter}nadia@example.com{Enter}");
+    expect((await within(dialog).findByRole("alert")).textContent).toBe(
+      "nadia@example.com est déjà dans la liste.",
+    );
+    expect(call).not.toHaveBeenCalledWith("team.invite", expect.anything());
+  });
+
+  it("says what the server refused, keeps the people typed, and sends once at a time", async () => {
+    let finish: (value: unknown) => void = () => undefined;
+    const call = host({ "team.members": data(true) });
+    call.mockImplementation(async (operation: string) => {
+      if (operation === "team.members") return data(true);
+      if (operation === "team.invite") {
+        return new Promise((resolve, reject) => {
+          finish = (value) => (value instanceof Error ? reject(value) : resolve(value));
+        });
+      }
+      return undefined;
+    });
+    current = {
+      ...current,
+      proposalErrorText: () => "karim@example.com a déjà une invitation en attente.",
+    };
+    const user = userEvent.setup();
+    open("/");
+    await user.click(await screen.findByRole("button", { name: "Inviter" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Adresses e-mail"), "karim@example.com{Enter}");
+    await user.click(within(dialog).getByRole("button", { name: "Envoyer 1 invitation" }));
+    // Under way: the buttons wait, and a second click sends nothing.
+    const sending = await within(dialog).findByRole("button", { name: "Envoi en cours" });
+    expect((sending as HTMLButtonElement).disabled).toBe(true);
+    expect(call.mock.calls.filter(([operation]) => operation === "team.invite")).toHaveLength(1);
+    finish(new Error("refused"));
+    expect((await within(dialog).findByRole("alert")).textContent).toContain("déjà une invitation");
+    expect(within(dialog).getByRole("button", { name: "Retirer karim@example.com" })).toBeTruthy();
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
+  it("keeps Envoyer reachable and says why when there is no address", async () => {
+    host({ "team.members": data(true) });
+    const user = userEvent.setup();
+    open("/");
+    await user.click(await screen.findByRole("button", { name: "Inviter" }));
+    const dialog = await screen.findByRole("dialog");
+    const send = within(dialog).getByRole("button", { name: "Envoyer" });
+    expect(send.getAttribute("aria-disabled")).toBe("true");
+    expect(send.hasAttribute("disabled")).toBe(false);
+    expect(document.getElementById(send.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
+      "Ajoutez au moins une adresse.",
+    );
+  });
+
+  it("offers neither Inviter nor Koklo to someone who cannot manage the team", async () => {
+    host({ "team.members": data(false, [member("lea", "Léa Martin", "designer", true)]) });
+    open("/");
+    await screen.findByText("Léa Martin");
+    expect(screen.queryByRole("button", { name: "Inviter" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Préparer avec Koklo" })).toBeNull();
+  });
+});
+
+describe("Team window, Koklo prepares the invitations (KO-302)", () => {
+  const prepared = (rows: { email: string; role: string }[]) => ({
+    status: "proposal",
+    message: null,
+    depth: "essential",
+    items: rows.map((row, index) => ({
+      id: String(index + 1),
+      title: row.email,
+      body: row.role,
+      why: "",
+      accept: { operation: "team.invite", input: { invitations: [row] } },
+    })),
+    questions: ["Quelle est l’adresse de Nadia ?"],
+    leftOut: [
+      { title: "karim@example.com", reason: "Cette personne fait déjà partie de l’équipe." },
+    ],
+    notices: [],
+  });
+
+  it("sends nothing before Envoyer, then sends the cards as they are", async () => {
+    const call = host({
+      "team.members": data(true),
+      "team.proposeInvitations": prepared([
+        { email: "lea@example.com", role: "designer" },
+        { email: "moussa@example.com", role: "dev" },
+      ]),
+      "team.invite": { invitations: [] },
+    });
+    const navigate = vi.fn();
+    const user = userEvent.setup();
+    open("/", navigate);
+    await user.click(await screen.findByRole("button", { name: "Préparer avec Koklo" }));
+    const panel = await screen.findByRole("complementary", { name: "Koklo" });
+    await user.type(
+      within(panel).getByLabelText("Écrire à Koklo"),
+      "Invite Léa comme designer et Moussa comme développeur{Enter}",
+    );
+    expect(await within(panel).findByText("Préparé par Koklo · rien n’est parti")).toBeTruthy();
+    expect(call).toHaveBeenCalledWith("team.proposeInvitations", {
+      request: "Invite Léa comme designer et Moussa comme développeur",
+    });
+    expect(
+      within(panel).getByText("J’ai préparé 2 invitations. Elles partent quand vous les envoyez."),
+    ).toBeTruthy();
+    expect(within(panel).getByText("Quelle est l’adresse de Nadia ?")).toBeTruthy();
+    expect(within(panel).getByText(/karim@example.com · Cette personne/)).toBeTruthy();
+    // The proposal changed nothing: no invitation has gone out.
+    expect(call).not.toHaveBeenCalledWith("team.invite", expect.anything());
+    await user.click(within(panel).getByRole("button", { name: "Envoyer les 2 invitations" }));
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith("team.invite", {
+        invitations: [
+          { email: "lea@example.com", role: "designer" },
+          { email: "moussa@example.com", role: "dev" },
+        ],
+      }),
+    );
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/invitations"));
+    expect(screen.queryByRole("complementary")).toBeNull();
+  });
+
+  it("opens the form with what Koklo prepared, to change it", async () => {
+    const call = host({
+      "team.members": data(true),
+      "team.proposeInvitations": prepared([{ email: "lea@example.com", role: "designer" }]),
+    });
+    const user = userEvent.setup();
+    open("/");
+    await user.click(await screen.findByRole("button", { name: "Préparer avec Koklo" }));
+    const panel = await screen.findByRole("complementary", { name: "Koklo" });
+    await user.type(within(panel).getByLabelText("Écrire à Koklo"), "Invite Léa{Enter}");
+    await user.click(await within(panel).findByRole("button", { name: "Modifier" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("button", { name: "Retirer lea@example.com" })).toBeTruthy();
+    expect(
+      within(dialog).getByRole("combobox", { name: "Rôle de lea@example.com : Designer" }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("complementary")).toBeNull();
+    expect(call).not.toHaveBeenCalledWith("team.invite", expect.anything());
+  });
+
+  it("says so when Koklo found nobody, and when it could not answer, with a way to try again", async () => {
+    const call = host({
+      "team.members": data(true),
+      "team.proposeInvitations": { ...prepared([]), questions: [], leftOut: [] },
+    });
+    const user = userEvent.setup();
+    open("/");
+    await user.click(await screen.findByRole("button", { name: "Préparer avec Koklo" }));
+    const panel = await screen.findByRole("complementary", { name: "Koklo" });
+    await user.type(within(panel).getByLabelText("Écrire à Koklo"), "Invite quelqu’un{Enter}");
+    expect(await within(panel).findByText(/Je n’ai trouvé personne à inviter/)).toBeTruthy();
+    expect(within(panel).queryByRole("button", { name: /Envoyer l/ })).toBeNull();
+    call.mockImplementation(async (operation: string) => {
+      if (operation === "team.members") return data(true);
+      throw new Error("down");
+    });
+    await user.type(within(panel).getByLabelText("Écrire à Koklo"), "Invite Léa{Enter}");
+    expect((await within(panel).findByRole("alert")).textContent).toContain(
+      "Le dernier propriétaire doit rester.",
+    );
+    expect(within(panel).getByRole("button", { name: "Réessayer" })).toBeTruthy();
+  });
+});
+
+describe("Team window, resending and canceling (KO-302)", () => {
+  it("resends an invitation and says until when it is valid", async () => {
+    const call = host({
+      "team.members": { ...data(true), invitations: [pendingInvitation] },
+      "team.resendInvitation": { ...pendingInvitation, expiresAt: "2026-02-12T08:00:00.000Z" },
+    });
+    const user = userEvent.setup();
+    open("/invitations");
+    await user.click(
+      await screen.findByRole("button", { name: "Renvoyer l’invitation à karim@example.com" }),
+    );
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith("team.resendInvitation", { invitationId: "i1" }),
+    );
+    expect((await screen.findByRole("status")).textContent).toBe(
+      "Invitation renvoyée à karim@example.com, valable jusqu’au 12 février.",
+    );
+  });
+
+  it("cancels only after a confirmation, and leaves accepted invitations alone", async () => {
+    const call = host({
+      "team.members": {
+        ...data(true),
+        invitations: [
+          pendingInvitation,
+          {
+            ...pendingInvitation,
+            id: "i2",
+            email: "moussa@example.com",
+            status: "accepted",
+            acceptedAt: "2026-02-02T09:00:00.000Z",
+          },
+        ],
+      },
+      "team.cancelInvitation": { invitationId: "i1" },
+    });
+    const user = userEvent.setup();
+    open("/invitations");
+    expect(await screen.findAllByRole("button", { name: /Annuler l’invitation à/ })).toHaveLength(
+      1,
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Annuler l’invitation à karim@example.com" }),
+    );
+    expect(call).not.toHaveBeenCalledWith("team.cancelInvitation", expect.anything());
+    const confirm = await screen.findByRole("alertdialog");
+    expect(within(confirm).getByText("Annuler l’invitation à karim@example.com ?")).toBeTruthy();
+    await user.click(within(confirm).getByRole("button", { name: "Annuler l’invitation" }));
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith("team.cancelInvitation", { invitationId: "i1" }),
+    );
+    expect((await screen.findByRole("status")).textContent).toBe(
+      "Invitation à karim@example.com annulée.",
+    );
+  });
+
+  it("shows no resend or cancel to someone who cannot manage the team (the invitations are hidden from them)", async () => {
+    host({ "team.members": data(false, [member("lea", "Léa Martin", "designer", true)]) });
+    open("/invitations");
+    await screen.findByText("Aucune invitation pour l’instant");
+    expect(screen.queryByRole("button", { name: /Renvoyer/ })).toBeNull();
   });
 });

@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  addressesIn,
   canActOn,
+  isAddress,
   isAlone,
   type Member,
+  rolesToInvite,
   rolesToOffer,
+  rowsOfProposal,
   sectionOfPath,
   waitingInvitations,
 } from "../src/domain/team.ts";
@@ -60,5 +64,46 @@ describe("team domain", () => {
         { ...base, id: "3", status: "expired" },
       ]).map((invitation) => invitation.id),
     ).toEqual(["2", "3"]);
+  });
+
+  it("cuts what is typed into lower-case addresses", () => {
+    expect(
+      addressesIn("Lea@Example.com, karim@example.com; Awa <awa@example.com>\nmoussa@example.com"),
+    ).toEqual(["lea@example.com", "karim@example.com", "awa@example.com", "moussa@example.com"]);
+    expect(isAddress("lea@example.com")).toBe(true);
+    expect(isAddress("lea@example")).toBe(false);
+    expect(isAddress("lea example.com")).toBe(false);
+  });
+
+  it("offers the Owner role to an Owner only", () => {
+    expect(rolesToInvite(member("a", "owner"))).toContain("owner");
+    expect(rolesToInvite(member("b", "admin"))).not.toContain("owner");
+    expect(rolesToInvite(undefined)).not.toContain("owner");
+  });
+
+  it("reads the rows of a proposal's invite cards and ignores the rest", () => {
+    const rows = rowsOfProposal({
+      status: "proposal",
+      message: null,
+      items: [
+        {
+          id: "1",
+          accept: {
+            operation: "team.invite",
+            input: {
+              invitations: [
+                { email: "a@example.com", role: "dev" },
+                { email: "b@example.com", role: "root" },
+              ],
+            },
+          },
+        },
+        { id: "2", accept: { operation: "other.thing", input: {} } },
+      ],
+      questions: [],
+      leftOut: [],
+      notices: [],
+    });
+    expect(rows).toEqual([{ email: "a@example.com", role: "dev" }]);
   });
 });

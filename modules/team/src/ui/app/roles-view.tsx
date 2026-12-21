@@ -8,7 +8,7 @@ import { FRAME, HEAD_ROW, NOTE, ROW, TABLE, TH, VISUALLY_HIDDEN } from "./styles
 export function RolesView({ m, roles }: { m: Messages; roles: readonly RoleInfo[] }) {
   return (
     <>
-      <Header title={m["team.roles.title"]()} lead={m["team.roles.lead"]()} m={m} invite={false} />
+      <Header title={m["team.roles.title"]()} lead={m["team.roles.lead"]()} m={m} />
       <div style={FRAME}>
         <table style={{ ...TABLE, fontSize: 14 }} aria-label={m["team.roles.table"]()}>
           <thead>

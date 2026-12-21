@@ -193,6 +193,9 @@ export const proposePages = defineProposal({
   agent is one already: a tool would nest a model run inside another (twice the cost, a loop in the making). The agent
   proposes in its own conversation and calls the module's normal operations to do what a card would. The parity test
   names this exclusion.
+- A proposal about the organization rather than a project (KO-302 invitations) uses `defineOrganizationProposal`: the
+  operation id is given in full (`team.proposeInvitations`), the input has no `projectId`, and the same rules apply
+  (`prepare`, `select`, `output`, no agent tool, one call to the accept operation per card).
 - On the screen, open the shared dialog with the platform's texts and your two calls; the card's `accept` is sent as it
   is, and `errorText` shows the server's own translated failure (a budget reached, no AI set up) instead of a generic one:
 

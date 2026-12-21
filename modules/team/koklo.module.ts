@@ -5,8 +5,9 @@ export { teamMessages } from "./src/messages.ts";
 
 /**
  * The Team module (KO-301): the organization's people, their invitations and the roles, in a pink app on the
- * organization's desktop. It declares no operation of its own: `team.members`, `team.roles`, `team.changeRole` and
- * `team.removeMember` are the platform's, because they read and write the organization's members, which a module's
+ * organization's desktop. It declares no operation of its own: `team.members`, `team.roles`, `team.changeRole`,
+ * `team.removeMember` and the invitations (KO-302: `team.invite`, `team.resendInvitation`, `team.cancelInvitation`,
+ * `team.proposeInvitations`) are the platform's, because they read and write the organization's members, which a module's
  * tables never reach (the permission is the core's `team.manage`). Its window is loaded lazily, so this manifest stays
  * readable by the API and the worker, which never load a screen.
  */

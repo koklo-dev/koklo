@@ -82,6 +82,30 @@ const ROLES = [
   { id: "business", appliesTo: "project", can: ["seeProgress"] },
 ];
 
+/** What Koklo prepares from the board's sentence (FinEquipeKoklo): three people of the agency, nothing sent yet. */
+const PREPARED = [
+  { email: "moussa@atelier-lumiere.fr", role: "dev" },
+  { email: "karim@atelier-lumiere.fr", role: "dev" },
+  { email: "lea@atelier-lumiere.fr", role: "designer" },
+];
+
+const proposalOf = () => ({
+  status: "proposal",
+  message: null,
+  depth: "essential",
+  items: PREPARED.map((row, index) => ({
+    id: String(index + 1),
+    key: row.email,
+    title: row.email,
+    body: row.role,
+    why: "",
+    accept: { operation: "team.invite", input: { invitations: [row] } },
+  })),
+  questions: [],
+  leftOut: [],
+  notices: [],
+});
+
 /** The host of the Team app in `/dev/shell`: the platform's `team.*` answers, kept in the page. */
 export function demoTeamHost(
   state: TeamDemo,
@@ -94,10 +118,17 @@ export function demoTeamHost(
     call: <Output>(operation: string) => {
       const answer =
         operation === "team.members"
-          ? { members: membersOf(state), invitations: invitationsOf(state), canManage: true }
+          ? {
+              members: membersOf(state),
+              invitations: invitationsOf(state),
+              canManage: true,
+              organizationName: "Atelier Lumière",
+            }
           : operation === "team.roles"
             ? { roles: ROLES }
-            : {};
+            : operation === "team.proposeInvitations"
+              ? proposalOf()
+              : {};
       return Promise.resolve(answer as Output);
     },
     ...rest,

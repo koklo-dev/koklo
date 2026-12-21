@@ -4,7 +4,7 @@ import type { CSSProperties } from "react";
 export const PAGE: CSSProperties = {
   display: "flex",
   flexDirection: "column",
-  gap: 20,
+  gap: 24,
   padding: "24px 40px",
   maxInlineSize: 960,
 };

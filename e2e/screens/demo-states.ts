@@ -269,6 +269,44 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
     path: "/dev/shell?view=org&open=team&team=full",
     steps: openTeam("Rôles et droits"),
   },
+  /**
+   * Inviting (KO-302): the form with the board's three people (FinEquipeInviter), Koklo preparing the same three from
+   * a sentence (FinEquipeKoklo), and the follow-up of the invitations (FinEquipeInvitations).
+   */
+  "team-invite-form": {
+    path: "/dev/shell?view=org&day=first&open=team&team=solo",
+    steps: async (page) => {
+      await openTeam("Membres")(page);
+      await page.getByRole("button", { name: "Inviter", exact: true }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog
+        .getByLabel("Adresses e-mail")
+        .fill("moussa@atelier-lumiere.fr, karim@atelier-lumiere.fr, lea@atelier-lumiere.fr");
+      await page.keyboard.press("Enter");
+      await dialog
+        .getByRole("combobox", { name: /Rôle de lea@atelier-lumiere.fr/ })
+        .selectOption({ label: "Designer" });
+      await parkPointer(page);
+    },
+  },
+  "team-koklo": {
+    path: "/dev/shell?view=org&day=first&open=team&team=solo",
+    steps: async (page) => {
+      await openTeam("Membres")(page);
+      await page.getByRole("button", { name: "Préparer avec Koklo" }).click();
+      const panel = page.getByRole("complementary", { name: "Koklo" });
+      await panel
+        .getByLabel("Écrire à Koklo")
+        .fill("Invite Moussa et Karim comme développeurs, et Léa comme designer");
+      await page.keyboard.press("Enter");
+      await panel.getByText("Préparé par Koklo · rien n’est parti").waitFor();
+      await parkPointer(page);
+    },
+  },
+  "team-invitations": {
+    path: "/dev/shell?view=org&open=team&team=sent",
+    steps: openTeam("Invitations"),
+  },
   "team-invitations-dark": {
     path: "/dev/shell?view=org&open=team&team=sent&theme=dark",
     steps: openTeam("Invitations"),

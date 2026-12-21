@@ -1427,16 +1427,6 @@
           "width": 220,
           "height": 48,
           "status": "compared"
-        },
-        {
-          "name": "Invite buttons",
-          "x": 1100,
-          "y": 180,
-          "width": 120,
-          "height": 52,
-          "status": "pending",
-          "reason": "Inviting comes with KO-302: until then the buttons are disabled",
-          "ticket": "KO-302"
         }
       ]
     },
@@ -1486,16 +1476,213 @@
           "width": 220,
           "height": 48,
           "status": "compared"
+        }
+      ]
+    },
+    "FinEquipeInviter": {
+      "title": "Équipe · inviter",
+      "module": "modules/team",
+      "tickets": [
+        "KO-302"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "demoState": "team-invite-form",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and breadcrumb",
+          "x": 20,
+          "y": 16,
+          "width": 226,
+          "height": 44,
+          "status": "compared"
         },
         {
-          "name": "Invite buttons",
-          "x": 1100,
-          "y": 180,
-          "width": 120,
-          "height": 52,
-          "status": "pending",
-          "reason": "Inviting comes with KO-302: until then the buttons are disabled",
-          "ticket": "KO-302"
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, app name and sections",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 224,
+          "status": "compared"
+        },
+        {
+          "name": "page title",
+          "x": 320,
+          "y": 160,
+          "width": 108,
+          "height": 48,
+          "status": "compared"
+        },
+        {
+          "name": "invitation form, title and address field",
+          "x": 440,
+          "y": 132,
+          "width": 560,
+          "height": 232,
+          "status": "compared"
+        },
+        {
+          "name": "invitation form, \"Projets visibles\"",
+          "x": 468,
+          "y": 580,
+          "width": 504,
+          "height": 96,
+          "status": "drift",
+          "tolerance": 0.002,
+          "ticket": "KO-302",
+          "reason": "The board lets the manager limit the invitation to some projects; spaces are not shown yet (KO-301), so the form invites to every project and leaves the choice out until a ticket gives it a meaning."
+        }
+      ]
+    },
+    "FinEquipeKoklo": {
+      "title": "Équipe · Koklo prépare les invitations",
+      "module": "modules/team",
+      "tickets": [
+        "KO-302"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "demoState": "team-koklo",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and breadcrumb",
+          "x": 20,
+          "y": 16,
+          "width": 226,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, app name and sections",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 224,
+          "status": "compared"
+        },
+        {
+          "name": "page title",
+          "x": 320,
+          "y": 160,
+          "width": 220,
+          "height": 48,
+          "status": "compared"
+        },
+        {
+          "name": "Koklo panel",
+          "x": 1040,
+          "y": 76,
+          "width": 380,
+          "height": 724,
+          "status": "drift",
+          "tolerance": 0.002,
+          "ticket": "KO-302",
+          "reason": "The panel is the Team app's own, without the shell's size buttons, and its answer is shorter than the board's: Koklo does not derive addresses from first names (\"les adresses de l'agence\"), so it only prepares what the sentence names. The decision is KO-302's."
+        }
+      ]
+    },
+    "FinEquipeInvitations": {
+      "title": "Équipe · suivi des invitations",
+      "module": "modules/team",
+      "tickets": [
+        "KO-302"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "demoState": "team-invitations",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and breadcrumb",
+          "x": 20,
+          "y": 16,
+          "width": 226,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, app name and sections",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 224,
+          "status": "compared"
+        },
+        {
+          "name": "page title",
+          "x": 320,
+          "y": 160,
+          "width": 220,
+          "height": 48,
+          "status": "compared"
+        },
+        {
+          "name": "invitations table, header row",
+          "x": 330,
+          "y": 250,
+          "width": 878,
+          "height": 42,
+          "status": "compared"
+        },
+        {
+          "name": "invitations table, address and role columns",
+          "x": 330,
+          "y": 292,
+          "width": 420,
+          "height": 184,
+          "status": "drift",
+          "tolerance": 0.002,
+          "ticket": "KO-302",
+          "reason": "The board writes \"Invitée par Awa\"; the screen gives the inviter's full name, as team.members does since KO-301. The decision to keep the full name is KO-302's."
+        },
+        {
+          "name": "invitations table, status column",
+          "x": 750,
+          "y": 292,
+          "width": 458,
+          "height": 184,
+          "status": "drift",
+          "tolerance": 0.002,
+          "ticket": "KO-302",
+          "reason": "The board tells when the email was opened (\"Ouverte\", \"Lue à 10:42\") and shows the expiry as \"expire le 9 févr.\"; Koklo does not track opening, and the ticket asks for \"valable jusqu'au 9 février\". Opened-email tracking is not planned."
         }
       ]
     },
@@ -1595,16 +1782,6 @@
           "width": 220,
           "height": 48,
           "status": "compared"
-        },
-        {
-          "name": "Invite buttons",
-          "x": 1100,
-          "y": 180,
-          "width": 120,
-          "height": 52,
-          "status": "pending",
-          "reason": "Inviting comes with KO-302: until then the buttons are disabled",
-          "ticket": "KO-302"
         }
       ]
     },

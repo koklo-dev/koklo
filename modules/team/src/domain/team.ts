@@ -34,6 +34,7 @@ export interface TeamData {
   readonly members: readonly Member[];
   readonly invitations: readonly Invitation[];
   readonly canManage: boolean;
+  readonly organizationName: string;
 }
 
 export const CAPABILITY_IDS = [
@@ -86,3 +87,69 @@ export function rolesToOffer(
 /** Whether the caller can act on a member: only an Owner touches an Owner. */
 export const canActOn = (member: Member, caller: Member | undefined) =>
   member.role !== "owner" || caller?.role === "owner";
+
+/** How long an invitation is valid, in days: the platform's rule (`team.invite`), told on the form. */
+export const INVITATION_VALID_DAYS = 7;
+
+/** The most people one call invites (`team.invite`). */
+export const MAX_INVITATIONS = 20;
+
+/** One person about to be invited. */
+export interface InvitationRow {
+  readonly email: string;
+  readonly role: AssignableRole;
+}
+
+/** The role a new person is given until the manager picks another. */
+export const DEFAULT_INVITED_ROLE: AssignableRole = "dev";
+
+const ADDRESS = /^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[^\s@<>(),;:"]+$/;
+
+export const isAddress = (value: string) => ADDRESS.test(value) && value.length <= 254;
+
+/**
+ * What a person typed or pasted, cut into its addresses: separated by commas, semicolons, spaces or lines, and "Léa
+ * <lea@example.com>" gives the address between the brackets. Lower case, as the platform keeps them.
+ */
+export function addressesIn(text: string): string[] {
+  return text
+    .split(/[\n,;]+/)
+    .flatMap((part) => {
+      const bracketed = /<([^<>]+)>/.exec(part);
+      return bracketed?.[1] ? [bracketed[1]] : part.split(/\s+/);
+    })
+    .map((word) => word.trim().toLowerCase())
+    .filter((word) => word !== "");
+}
+
+/** The roles the caller may give when inviting: the Owner role is given by an Owner only. */
+export const rolesToInvite = (caller: Member | undefined): readonly AssignableRole[] =>
+  ASSIGNABLE_ROLES.filter((role) => role !== "owner" || caller?.role === "owner");
+
+/** What `team.proposeInvitations` answers, kept to what the screen reads. */
+export interface InvitationProposal {
+  readonly status: "proposal" | "refused";
+  readonly message: string | null;
+  readonly items: readonly {
+    readonly id: string;
+    readonly accept: { readonly operation: string; readonly input: unknown };
+  }[];
+  readonly questions: readonly string[];
+  readonly leftOut: readonly { readonly title: string; readonly reason: string }[];
+  readonly notices: readonly string[];
+}
+
+/** The people a proposal names: the rows of its cards' `team.invite` calls, and nothing else it might hold. */
+export function rowsOfProposal(proposal: InvitationProposal): InvitationRow[] {
+  return proposal.items.flatMap((card) => {
+    if (card.accept.operation !== "team.invite") return [];
+    const input = card.accept.input as { invitations?: readonly Partial<InvitationRow>[] };
+    return (input.invitations ?? []).flatMap((row) =>
+      typeof row.email === "string" &&
+      row.role !== undefined &&
+      (ASSIGNABLE_ROLES as readonly string[]).includes(row.role)
+        ? [{ email: row.email, role: row.role }]
+        : [],
+    );
+  });
+}
