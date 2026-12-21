@@ -171,7 +171,7 @@ as the team (KO-101).
 
 ### KO-308 · Give the client her small Koklo window
 
-**Module** `core/shell`, `core/agent` · **Size** S · **Status** To do · **Depends on** KO-207, KO-306
+**Module** `core/shell`, `core/agent` · **Size** S · **Status** Done · **Depends on** KO-207, KO-306
 
 **Screens**: `FinMarieIdeeKoklo`, `FinMarieKokloPetite`.
 
