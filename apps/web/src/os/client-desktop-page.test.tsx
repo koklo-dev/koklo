@@ -117,7 +117,12 @@ const desk = (over: Partial<ClientDesktopData> = {}): ClientDesktopData => ({
   ...over,
 });
 
-const organization = (id: string, name: string, role: Me["organizations"][number]["role"]) => ({
+const organization = (
+  id: string,
+  name: string,
+  role: Me["organizations"][number]["role"],
+  hasAiKey = false,
+) => ({
   id,
   name,
   slug: id,
@@ -127,7 +132,7 @@ const organization = (id: string, name: string, role: Me["organizations"][number
   projectCount: 1,
   joinedAt: "2026-01-01T00:00:00.000Z",
   lastOpenedAt: null,
-  hasAiKey: false,
+  hasAiKey,
 });
 
 const meOf = (
@@ -246,5 +251,35 @@ describe("her organizations and her role", () => {
     const panel = await screen.findByRole("dialog", { name: "Actions rapides" });
     expect(within(panel).queryByRole("group", { name: "Organisation" })).toBeNull();
     expect(within(panel).getByText("Client · Salon Lumière")).toBeTruthy();
+  });
+});
+
+describe("her small Koklo window (KO-308)", () => {
+  const withKey = (hasAiKey: boolean) =>
+    meOf("client", [organization("atelier", "Atelier Lumière", "client", hasAiKey)]);
+
+  it("opens on her words: read the idea with her contact, write to the team", async () => {
+    show(withKey(true));
+    await screen.findByRole("heading", { level: 1 });
+    fireEvent.click(screen.getByRole("button", { name: "Koklo" }));
+    const panel = await screen.findByRole("complementary", { name: "Koklo" });
+    expect(within(panel).getByRole("button", { name: "Relire votre idée avec Awa" })).toBeTruthy();
+    expect(within(panel).getByRole("button", { name: "Écrire à l’équipe" })).toBeTruthy();
+    // The agency's own suggestion and its coming-soon note are not hers.
+    expect(within(panel).queryByRole("button", { name: "Reformuler cette page" })).toBeNull();
+    expect(panel.textContent).not.toMatch(/arrive bientôt/);
+  });
+
+  it("says Koklo cannot answer, with no word about keys, when the agency has none, and opens her idea", async () => {
+    show(withKey(false));
+    await screen.findByRole("heading", { level: 1 });
+    fireEvent.click(screen.getByRole("button", { name: "Koklo" }));
+    const panel = await screen.findByRole("complementary", { name: "Koklo" });
+    expect(panel.textContent).toContain("Koklo ne peut pas répondre pour le moment.");
+    expect(panel.textContent).not.toMatch(/clé d’IA|Réglages/);
+    fireEvent.click(within(panel).getByRole("button", { name: "Ouvrir votre idée" }));
+    expect(state.navigate).toHaveBeenCalled();
+    const next = state.navigate.mock.calls.at(-1)?.[0] as { search: (prev: object) => object };
+    expect(next.search({})).toMatchObject({ w: "idea", f: "idea" });
   });
 });

@@ -20,6 +20,7 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { type ReactNode, useMemo } from "react";
 import { SignInFrame } from "../account/sign-in-screen.tsx";
 import { firstNameOf, personOf } from "../account/welcome-screen.tsx";
+import { KokloChat } from "../koklo/koklo-chat.tsx";
 import { callOperation, orpc } from "../lib/api.ts";
 import { useConnection } from "../lib/connection.ts";
 import { useProjectEvents } from "../lib/events.ts";
@@ -286,9 +287,35 @@ function ClientStatus({
   );
 }
 
-function Koklo() {
+/** The pages of the idea a client may comment on, and the message that names each in the app's own sidebar. */
+const IDEA_PAGE_KEYS: Readonly<Record<string, string>> = {
+  besoin: "idea.sidebar.besoin",
+  "pour-qui": "idea.sidebar.pourQui",
+  objectifs: "idea.sidebar.objectifs",
+};
+
+/** The name of a page of the idea in her language; a page this desktop does not know shows its id. */
+export const pageLabelOf =
+  (translate: (key: string) => string) =>
+  (page: string): string => {
+    const key = IDEA_PAGE_KEYS[page];
+    return key ? translate(key) : page;
+  };
+
+/**
+ * What she sees when Koklo cannot answer because the agency has no AI set up: a plain sentence, never a word about keys,
+ * and the way to write to the team from her idea.
+ */
+export function ClientKokloUnavailable({ onOpenIdea }: { onOpenIdea(): void }) {
   const m = useMessages();
-  return <p className="muted">{m["web.clientDesktop.kokloSoon"]()}</p>;
+  return (
+    <div className="stack" role="status">
+      <p>{m["web.koklo.client.unavailable"]()}</p>
+      <button type="button" className="button" onClick={onOpenIdea}>
+        {m["web.koklo.client.openIdea"]()}
+      </button>
+    </div>
+  );
 }
 
 /**
@@ -344,6 +371,7 @@ export function ClientDesktop({ me, team }: { me: Me; team: ReactNode }) {
   const roleLabel = m[ROLE_LABELS[role ?? "client"]]();
   const readingIdea = waiting.some((item) => item.app === "idea");
   const contact = current?.contact?.name ?? null;
+  const firstContact = contact ? firstOf(contact) : null;
   const clientDesktop = useMemo<ShellClientDesktop | undefined>(() => {
     if (!current || !project) return undefined;
     return clientDesktopOf(m, format, {
@@ -450,7 +478,21 @@ export function ClientDesktop({ me, team }: { me: Me; team: ReactNode }) {
         onThemeChange={setAppearance}
         connection={connection}
         clientDesktop={clientDesktop}
-        koklo={<Koklo />}
+        koklo={
+          organization?.hasAiKey === false ? (
+            <ClientKokloUnavailable onOpenIdea={() => setWindows({ w: "idea", f: "idea" })} />
+          ) : (
+            (panel) =>
+              panel.projectId ? (
+                <KokloChat
+                  panel={panel}
+                  projectId={panel.projectId}
+                  version={undefined}
+                  client={{ contact: firstContact, pageLabel: pageLabelOf(translate) }}
+                />
+              ) : null
+          )
+        }
       />
     </DesktopContext.Provider>
   );

@@ -4,9 +4,15 @@ import { type Crumb, Shell, type ShellWaitingItem, type WindowsParams } from "@k
 import { useFormat } from "@koklo/ui";
 import { useEffect, useMemo, useState } from "react";
 import * as webMessages from "../generated/paraglide/messages/_index.js";
+import { Thread } from "../koklo/thread.tsx";
 import { useLocale, useMessages } from "../lib/i18n.tsx";
 import { useProposalErrorText, useProposalLabels } from "../lib/proposal-labels.ts";
-import { attentionSourcesOf, clientAppStatus, clientDesktopOf } from "../os/client-desktop.tsx";
+import {
+  attentionSourcesOf,
+  clientAppStatus,
+  clientDesktopOf,
+  pageLabelOf,
+} from "../os/client-desktop.tsx";
 import { clientDesktopModules } from "../os/client-modules.ts";
 import { DesktopContext } from "../os/desktop-context.tsx";
 import { clientSettingsModule } from "../os/web-modules.ts";
@@ -24,6 +30,27 @@ const STAGES: Readonly<Record<string, ProjectStage>> = {
   recette: "acceptance",
   enligne: "delivery",
 };
+
+/**
+ * What Marie asked Koklo and what it answered, on the two boards that show her Koklo: `?koklo=idea` explains a word on the
+ * idea page (FinMarieIdeeKoklo); `?koklo=progress` explains a step of the building (FinMarieKokloPetite).
+ */
+function demoKokloMessages(m: ReturnType<typeof useMessages>, which: "idea" | "progress") {
+  const text = (id: string, role: "user" | "assistant", value: string) => ({
+    id,
+    role,
+    parts: [{ type: "text" as const, text: value }],
+  });
+  return which === "progress"
+    ? [
+        text("q", "user", m["web.devShell.koklo.progress.question"]()),
+        text("a", "assistant", m["web.devShell.koklo.progress.answer"]()),
+      ]
+    : [
+        text("q", "user", m["web.devShell.koklo.idea.question"]()),
+        text("a", "assistant", m["web.devShell.koklo.idea.answer"]()),
+      ];
+}
 
 const query = () => new URLSearchParams(window.location.search);
 
@@ -75,6 +102,10 @@ export function ClientShellDemo() {
   );
   const layers = useDemoLayers(m, translate, query().get("theme") === "dark" ? "dark" : "light");
   const reached = useMemo(() => reachedJourneyEvents(stage), [stage]);
+  const kokloMessages = useMemo(
+    () => demoKokloMessages(m, query().get("koklo") === "progress" ? "progress" : "idea"),
+    [m],
+  );
   const clientDesktop = clientDesktopOf(m, format, {
     firstName: "Marie",
     stage,
@@ -133,6 +164,29 @@ export function ClientShellDemo() {
         searchScope={m["web.devShell.crumb.project"]()}
         appStatus={clientAppStatus(m, stage, waiting.length > 0)}
         clientDesktop={clientDesktop}
+        koklo={(panel) => (
+          <div
+            className="ko-koklo-chat"
+            data-koklo-chat
+            data-expanded={panel.expanded || undefined}
+          >
+            <Thread
+              projectId={DEMO_PROJECT_ID}
+              conversationId="demo"
+              initialMessages={kokloMessages}
+              context={() => undefined}
+              expanded={panel.expanded}
+              hasPage={false}
+              focusRequest={0}
+              onStarted={() => undefined}
+              onFinished={() => undefined}
+              client={{
+                contact: "Awa",
+                pageLabel: pageLabelOf((key) => translate(key)),
+              }}
+            />
+          </div>
+        )}
       />
     </DesktopContext.Provider>
   );
