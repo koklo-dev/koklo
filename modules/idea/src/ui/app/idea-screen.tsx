@@ -4,6 +4,9 @@ import { Button, useFormat } from "@koklo/ui";
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type IdeaPageState, REQUIRED_PAGE } from "../../domain/pages.ts";
 import { ideaMessages } from "../../messages.ts";
+import { commentErrorText } from "../comments/error-text.ts";
+import { CommentedChip, TeamComments } from "../comments/team-comments.tsx";
+import { useComments } from "../comments/use-comments.ts";
 import { pageOfPath } from "./labels.ts";
 import { PageEditor } from "./page-editor.tsx";
 import { IdeaProposeDialog } from "./propose-dialog.tsx";
@@ -14,8 +17,8 @@ const PAGE: CSSProperties = {
   display: "flex",
   flexDirection: "column",
   gap: 20,
-  maxInlineSize: 720,
-  padding: 24,
+  maxInlineSize: 800,
+  padding: "24px 40px",
 };
 const MUTED: CSSProperties = { margin: 0, color: "var(--ko-muted)" };
 
@@ -116,6 +119,13 @@ export default function IdeaScreen({ path }: AppWindowProps) {
   const { load, reload, refresh } = useIdea(id);
   const ready = load.phase === "ready" ? load : undefined;
   const stored = ready?.pages.find((page) => page.id === id);
+  // The client's comments on the page, for the team that can answer them (board FinIdeeCommentaire).
+  const comments = useComments(ready?.canWrite === true);
+  const pageComments =
+    comments.state.phase === "ready"
+      ? comments.state.comments.filter((comment) => comment.page === id)
+      : [];
+  const commentError = useMemo(() => commentErrorText(host, m), [host, m]);
   // The need as it is being typed: the publish button follows it, not only what was saved.
   const [typedNeed, setTypedNeed] = useState<string | null>(null);
   const saveCurrent = useRef<(() => Promise<boolean>) | null>(null);
@@ -175,6 +185,7 @@ export default function IdeaScreen({ path }: AppWindowProps) {
           canWrite={ready?.canWrite === true}
           m={m}
           link={link}
+          chips={<CommentedChip comments={pageComments} m={m} />}
           propose={() => {
             // Koklo reads what is stored: save the need as typed, then ask.
             void (saveCurrent.current?.() ?? Promise.resolve(true)).then(
@@ -182,6 +193,22 @@ export default function IdeaScreen({ path }: AppWindowProps) {
             );
           }}
         />
+      ) : null}
+      {ready?.canWrite && pageComments.length > 0 ? (
+        <TeamComments
+          comments={pageComments}
+          m={m}
+          errorOf={commentError}
+          onAnswered={comments.refresh}
+        />
+      ) : null}
+      {ready?.canWrite && comments.state.phase === "failed" ? (
+        <div role="alert" style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <span>{m["idea.comments.loadFailed"]()}</span>
+          <Button size="sm" onClick={comments.reload}>
+            {m["idea.page.retry"]()}
+          </Button>
+        </div>
       ) : null}
       {ready?.canWrite ? (
         <IdeaProposeDialog

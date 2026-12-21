@@ -16,7 +16,7 @@
     "lint": "biome ci --config-path=../.. .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --coverage",
-    "build": "tsc -p tsconfig.build.json && node -e \"require('node:fs').cpSync('src/generated','dist/src/generated',{recursive:true})\""
+    "build": "tsc -p tsconfig.build.json && node -e \"require('node:fs').cpSync('src/generated','dist/src/generated',{recursive:true});require('node:fs').cpSync('src/db/migrations','dist/src/db/migrations',{recursive:true})\""
   },
   "peerDependencies": {
     "react": "^19.0.0"
@@ -36,6 +36,7 @@
     "@types/node": "24.19.2",
     "@types/react": "19.3.3",
     "@vitest/coverage-v8": "5.1.0",
+    "axe-core": "4.14.1",
     "jsdom": "31.3.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
