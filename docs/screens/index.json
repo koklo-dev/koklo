@@ -1367,6 +1367,194 @@
         }
       ]
     },
+    "FinMarieIdeeKoklo": {
+      "title": "Marie · Koklo explique un mot",
+      "module": "apps/web",
+      "tickets": [
+        "KO-308"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "seedState": "idea-published",
+      "status": "compared",
+      "tolerance": 0.01,
+      "demoState": "client-koklo",
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and project",
+          "x": 20,
+          "y": 16,
+          "width": 195,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "idea window behind the panel",
+          "x": 20,
+          "y": 76,
+          "width": 1010,
+          "height": 724,
+          "status": "drift",
+          "ticket": "KO-307",
+          "reason": "as on FinMarieIdee: the left bar has no subtitle or page states, the banner names the agency, the page has no validation chip and ends with \"Cette page vous convient ?\" and Commenter; validating a page is a later ticket"
+        },
+        {
+          "name": "Koklo header",
+          "x": 1040,
+          "y": 76,
+          "width": 380,
+          "height": 66,
+          "status": "drift",
+          "ticket": "KO-206",
+          "reason": "the shared Koklo panel (KO-206/207) puts its header and its icons about 12 px lower and closer together than the board; it is the same panel as the agency's, not restyled for the client"
+        },
+        {
+          "name": "question",
+          "x": 1100,
+          "y": 150,
+          "width": 320,
+          "height": 56,
+          "status": "drift",
+          "ticket": "KO-206",
+          "reason": "the thread's bubbles and text column are inset more than the board's (shared thread styling of KO-206); the client's words and the bubble shape are the board's"
+        },
+        {
+          "name": "answer",
+          "x": 1040,
+          "y": 206,
+          "width": 380,
+          "height": 110,
+          "status": "drift",
+          "ticket": "KO-206",
+          "reason": "the answer wraps earlier than on the board for the same inset reason, and the sentence is the same recorded one"
+        },
+        {
+          "name": "suggestions",
+          "x": 1040,
+          "y": 316,
+          "width": 380,
+          "height": 50,
+          "status": "drift",
+          "ticket": "KO-206",
+          "reason": "the board adds a second chip, \"Proposer un montant\", that depends on the example question; the built thread offers the one way that always applies, \"Écrire à l’équipe\", and its chip sits lower because the answer wraps on more lines"
+        },
+        {
+          "name": "composer",
+          "x": 1040,
+          "y": 730,
+          "width": 380,
+          "height": 70,
+          "status": "drift",
+          "ticket": "KO-206",
+          "reason": "the shared composer is the agency's: its send button is pale until she types, and the input is inset like the thread"
+        }
+      ]
+    },
+    "FinMarieKokloPetite": {
+      "title": "Marie · Koklo en petite fenêtre sur l’avancement",
+      "module": "apps/web",
+      "tickets": [
+        "KO-308"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "seedState": "idea-published",
+      "status": "compared",
+      "tolerance": 0.01,
+      "demoState": "client-koklo-small",
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and project",
+          "x": 20,
+          "y": 16,
+          "width": 195,
+          "height": 44,
+          "status": "drift",
+          "ticket": "KO-306",
+          "reason": "the badge says \"en construction\" without the version (a client never sees one) and the board's crumb names the Avancement app, which is not built yet"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "Koklo header",
+          "x": 1032,
+          "y": 320,
+          "width": 360,
+          "height": 70,
+          "status": "drift",
+          "ticket": "KO-206",
+          "reason": "the shared Koklo panel (KO-206/207) puts its header and its icons about 12 px lower and closer together than the board; it is the same panel as the agency's, not restyled for the client"
+        },
+        {
+          "name": "question",
+          "x": 1100,
+          "y": 395,
+          "width": 292,
+          "height": 100,
+          "status": "drift",
+          "ticket": "KO-206",
+          "reason": "the thread's bubbles and text column are inset more than the board's (shared thread styling of KO-206); the client's words and the bubble shape are the board's"
+        },
+        {
+          "name": "answer",
+          "x": 1032,
+          "y": 495,
+          "width": 360,
+          "height": 100,
+          "status": "drift",
+          "ticket": "KO-206",
+          "reason": "the answer wraps earlier than on the board for the same inset reason, and the sentence is the same recorded one"
+        },
+        {
+          "name": "suggestions",
+          "x": 1032,
+          "y": 560,
+          "width": 360,
+          "height": 50,
+          "status": "drift",
+          "ticket": "KO-206",
+          "reason": "the board adds a second chip, \"Proposer un montant\", that depends on the example question; the built thread offers the one way that always applies, \"Écrire à l’équipe\", and its chip sits lower because the answer wraps on more lines"
+        },
+        {
+          "name": "composer",
+          "x": 1032,
+          "y": 700,
+          "width": 360,
+          "height": 80,
+          "status": "drift",
+          "ticket": "KO-206",
+          "reason": "the shared composer is the agency's: its send button is pale until she types, and the input is inset like the thread"
+        },
+        {
+          "name": "desktop behind the window",
+          "x": 240,
+          "y": 76,
+          "width": 780,
+          "height": 720,
+          "status": "pending",
+          "ticket": "sprint 4",
+          "reason": "the board draws the Avancement app (groups of features with their progress) behind the small window; Avancement is built with the Versions work of a later sprint, so the demo shows her desktop page instead"
+        }
+      ]
+    },
     "FinPagination": {
       "title": "Pagination de base · Fonctionnel › Réservation d’un créneau, page 2",
       "module": "core/ui",

@@ -208,6 +208,28 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
       await parkPointer(page);
     },
   },
+  /** FinMarieIdeeKoklo: Marie asks Koklo to explain a word on the idea's page, in the side panel (KO-308). */
+  "client-koklo": {
+    path: "/dev/shell?who=marie&stage=idee&open=idea&koklo=idea",
+    ready: async (page) => {
+      await page.getByRole("heading", { level: 1, name: "Le besoin" }).waitFor();
+      await dock(page).getByRole("button", { name: "Koklo", exact: true }).click();
+      const panel = page.getByRole("complementary", { name: "Koklo" });
+      await panel.getByText(/^Un acompte, c’est une petite somme/).waitFor();
+      await parkPointer(page);
+    },
+  },
+  /** FinMarieKokloPetite: her small Koklo window over her desktop while the project is being built (KO-308). */
+  "client-koklo-small": {
+    path: "/dev/shell?who=marie&stage=construction&koklo=progress",
+    ready: async (page) => {
+      await dock(page).getByRole("button", { name: "Koklo", exact: true }).click();
+      const panel = page.getByRole("complementary", { name: "Koklo" });
+      await panel.getByRole("button", { name: "Petite fenêtre" }).click();
+      await panel.getByText(/^C’est l’écran où vos clientes/).waitFor();
+      await parkPointer(page);
+    },
+  },
   /** FinIdeeCommentaire: the team's Idea window on the second page, with Marie's comment to answer (KO-307). */
   "idea-comment": {
     path: "/dev/shell?open=idea&stage=idee",
