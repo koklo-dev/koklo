@@ -1,15 +1,17 @@
 import type { ProjectStage } from "@koklo/contract";
 import { createTranslator, kitMessages, reachedJourneyEvents } from "@koklo/kit";
-import { type Crumb, Shell, type ShellWaitingItem, type WindowsParams } from "@koklo/shell";
+import { type Crumb, Shell, type WindowsParams } from "@koklo/shell";
 import { useFormat } from "@koklo/ui";
 import { useMemo, useState } from "react";
 import * as webMessages from "../generated/paraglide/messages/_index.js";
 import { useLocale, useMessages } from "../lib/i18n.tsx";
-import { clientAppStatus, clientDesktopOf } from "../os/client-desktop.tsx";
+import { useProposalErrorText, useProposalLabels } from "../lib/proposal-labels.ts";
+import { clientAppStatus, clientDesktopOf, ideaWaitingOf } from "../os/client-desktop.tsx";
 import { clientDesktopModules } from "../os/client-modules.ts";
 import { DesktopContext } from "../os/desktop-context.tsx";
 import { clientSettingsModule } from "../os/web-modules.ts";
 import { useWorkspaceModules } from "../os/workspace-modules.ts";
+import { demoIdeaComments, demoIdeaHost } from "./shell-demo-idea.ts";
 import { DEMO_PROJECT_ID } from "./shell-demo-projects.ts";
 import { useDemoLayers } from "./shell-page-layers.ts";
 
@@ -24,17 +26,6 @@ const STAGES: Readonly<Record<string, ProjectStage>> = {
 };
 
 const query = () => new URLSearchParams(window.location.search);
-
-/** The idea's page that waits for her opinion, on the board's first state (the Idea's shared view plugs it in, KO-307). */
-const reading = (m: ReturnType<typeof useMessages>): readonly ShellWaitingItem[] => [
-  {
-    id: "idea",
-    app: "idea",
-    title: m["web.devShell.client.readIdea"](),
-    detail: m["web.devShell.client.readIdeaDetail"](),
-    action: m["web.devShell.client.read"](),
-  },
-];
 
 /**
  * /dev/shell?who=marie, development only: the client's desktop fed with demo facts, to compare with the boards
@@ -51,12 +42,25 @@ export function ClientShellDemo() {
     [locale, workspace.catalogs],
   );
   const stage = STAGES[query().get("stage") ?? "idee"] ?? "idea";
-  const waiting = useMemo(() => (stage === "idea" ? reading(m) : []), [m, stage]);
+  // What waits for her is read from the comments, as on her real desktop: Awa answered Marie's comment on the second page.
+  const waiting = useMemo(
+    () => (stage === "idea" ? ideaWaitingOf(m, demoIdeaComments(true)) : []),
+    [m, stage],
+  );
+  const proposalLabels = useProposalLabels();
+  const proposalErrorText = useProposalErrorText();
+  const host = useMemo(
+    () => demoIdeaHost({ proposalLabels, proposalErrorText }, "client"),
+    [proposalLabels, proposalErrorText],
+  );
   const modules = useMemo(
     () => [...clientDesktopModules(workspace.modules, ["idea"]), clientSettingsModule],
     [workspace.modules],
   );
-  const [windows, setWindows] = useState<WindowsParams>({});
+  // `?open=idea` starts with "Votre projet" open (FinMarieIdee).
+  const [windows, setWindows] = useState<WindowsParams>(() =>
+    query().get("open") === "idea" ? { w: "idea", f: "idea" } : {},
+  );
   const layers = useDemoLayers(m, translate, query().get("theme") === "dark" ? "dark" : "light");
   const reached = useMemo(() => reachedJourneyEvents(stage), [stage]);
   const clientDesktop = clientDesktopOf(m, format, {
@@ -71,6 +75,7 @@ export function ClientShellDemo() {
   const breadcrumb: Crumb[] = [
     {
       id: "project",
+      strong: true,
       label: m["web.devShell.crumb.project"](),
       badge: m[`web.clientDesktop.badge.${stage}`](),
     },
@@ -99,6 +104,7 @@ export function ClientShellDemo() {
       <Shell
         locale={locale}
         modules={modules}
+        host={host}
         translate={translate}
         can={(permission) => /\.(read|comment|validate)$/.test(permission)}
         happened={(event) => reached.has(event)}

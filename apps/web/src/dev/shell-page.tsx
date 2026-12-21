@@ -19,6 +19,7 @@ import {
   demoOrganizationModules,
 } from "./shell-demo.ts";
 import { ClientShellDemo } from "./shell-demo-client.tsx";
+import { demoIdeaHost } from "./shell-demo-idea.ts";
 import { demoOrgProjects, useDemoOrgData } from "./shell-demo-org.ts";
 import { DEMO_PROJECT_ID, demoProjectServices } from "./shell-demo-projects.ts";
 import { demoTeamHost, teamDemoOf } from "./shell-demo-team.ts";
@@ -56,13 +57,20 @@ function TeamShellPage() {
   // state (FinEquipe*); `?np=` opens the new project window (KO-106).
   const [windows, setWindows] = useState<WindowsParams>(() => {
     const open = query().get("open");
-    return open === "project-info" || open === "team" ? { w: open, f: open } : {};
+    return open === "project-info" || open === "team" || open === "idea"
+      ? { w: open, f: open }
+      : {};
   });
   const proposalLabels = useProposalLabels();
   const proposalErrorText = useProposalErrorText();
+  // `?open=idea` opens the real Idea window on the team's side, with Marie's comment to answer (FinIdeeCommentaire, KO-307).
+  const ideaOpen = query().get("open") === "idea";
   const host = useMemo(
-    () => demoTeamHost(teamDemoOf(query().get("team")), { proposalLabels, proposalErrorText }),
-    [proposalLabels, proposalErrorText],
+    () =>
+      ideaOpen
+        ? demoIdeaHost({ proposalLabels, proposalErrorText }, "team")
+        : demoTeamHost(teamDemoOf(query().get("team")), { proposalLabels, proposalErrorText }),
+    [ideaOpen, proposalLabels, proposalErrorText],
   );
   const np = query().get("np");
   const [target, setTarget] = useState<string | undefined>(
@@ -115,8 +123,15 @@ function TeamShellPage() {
     () =>
       org
         ? demoOrganizationModules(first, workspace.modules, lea)
-        : [...demoModules, projectInfoModule],
-    [org, first, lea, workspace.modules],
+        : [
+            ...demoModules.map((demo) =>
+              ideaOpen && demo.id === "idea"
+                ? (workspace.modules.find((found) => found.id === "idea") ?? demo)
+                : demo,
+            ),
+            projectInfoModule,
+          ],
+    [org, first, lea, workspace.modules, ideaOpen],
   );
   // The project's name opens its info, on the overview, and the version badge follows it (KO-107).
   const openInfo = () => setWindows({ w: "project-info", f: "project-info" });

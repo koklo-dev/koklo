@@ -123,12 +123,69 @@ function projectLineOf(m: WebMessages, stage: ProjectStage, waiting: boolean): s
     : m["web.clientDesktop.line.built"]();
 }
 
+/** What the idea's comments say to the desktop: the threads of her comments, as `idea.comments` gives them. */
+interface WaitingComment {
+  readonly id: string;
+  readonly parentId: string | null;
+  readonly page: string;
+  readonly status: string;
+  readonly side: string;
+  readonly author: string | null;
+  readonly createdAt: string;
+}
+
 /**
- * What waits for her, from the apps' shared views. Each module adds its own lines here as its client view lands (the
- * Idea's review of the idea, KO-307): there are none yet.
+ * The page of the idea that waits for her opinion (KO-307): a thread whose last word is the team's. Her own comment
+ * waits for the team, not for her; a page nobody commented on asks nothing yet (approving a page is a later ticket).
+ * One line for the idea, saying how many pages and who answered last, opening the first of them.
  */
-export function useWaitingItems(_projectId: string | undefined): readonly ShellWaitingItem[] {
-  return NO_WAITING;
+export function ideaWaitingOf(
+  m: WebMessages,
+  comments: readonly WaitingComment[],
+): readonly ShellWaitingItem[] {
+  const waiting = comments.filter(
+    (c) => c.parentId === null && c.side === "client" && c.status === "answered",
+  );
+  if (waiting.length === 0) return NO_WAITING;
+  const first = [...waiting].sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
+  const answers = comments
+    .filter(
+      (c) => c.side === "team" && c.parentId !== null && waiting.some((w) => w.id === c.parentId),
+    )
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const by = answers[0]?.author ? firstOf(answers[0].author) : "";
+  return [
+    {
+      id: "idea-review",
+      app: "idea",
+      path: first?.page === "besoin" ? "/" : `/${first?.page ?? ""}`,
+      title: by
+        ? m["web.clientDesktop.waiting.ideaBy"]({ name: by })
+        : m["web.clientDesktop.waiting.idea"](),
+      detail: m["web.clientDesktop.waiting.ideaPages"]({
+        count: new Set(waiting.map((c) => c.page)).size,
+      }),
+      icon: "menu_book",
+      action: m["web.clientDesktop.waiting.read"](),
+    },
+  ];
+}
+
+/**
+ * What waits for her, from the apps' shared views. Each module adds its own lines here as its client view lands: the
+ * Idea's review of the idea (KO-307) reads its comments and says which page has been answered.
+ */
+export function useWaitingItems(projectId: string | undefined): readonly ShellWaitingItem[] {
+  const m = useMessages();
+  const comments = useQuery({
+    queryKey: ["idea", "comments", projectId],
+    enabled: projectId !== undefined,
+    queryFn: () => callOperation<{ comments: WaitingComment[] }>("idea.comments", { projectId }),
+    // The team may answer while her desktop is open: read again now and then, and when she comes back to the tab.
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
+  });
+  return useMemo(() => ideaWaitingOf(m, comments.data?.comments ?? []), [m, comments.data]);
 }
 const NO_WAITING: readonly ShellWaitingItem[] = [];
 
@@ -307,6 +364,7 @@ export function ClientDesktop({ me, team }: { me: Me; team: ReactNode }) {
     return [
       {
         id: "project",
+        strong: true,
         label: project.name,
         badge: m[`web.clientDesktop.badge.${stage}`](),
         ariaLabel: m["web.clientDesktop.projectsMenu"]({ name: project.name }),
