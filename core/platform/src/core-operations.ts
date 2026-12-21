@@ -16,7 +16,16 @@ import {
 } from "@koklo/kit";
 import { oc } from "@orpc/contract";
 import { z } from "zod";
-import { Conflict, LlmProvider, Me, Project, ProjectInput, Role, SyncStatus } from "./schemas.ts";
+import {
+  ClientDesktop,
+  Conflict,
+  LlmProvider,
+  Me,
+  Project,
+  ProjectInput,
+  Role,
+  SyncStatus,
+} from "./schemas.ts";
 
 /**
  * Permission of the core's personal operations: every member of the active organization holds it, whatever her
@@ -716,6 +725,15 @@ export const coreOperationSpecs = {
     input: z.object({}).default({}),
     output: Me,
   }),
+  desktopGet: spec({
+    id: "desktop.get",
+    summary:
+      "Tells what the desktop of a person on the client side is made of: her Client spaces, the modules enabled there, the projects shared with them with the stage each stands at and the agency person who shared it. Nothing of the agency's own (its members, its other projects, its usage); for anyone who is not on the client side it only says so.",
+    permission: SELF_PERMISSION,
+    effect: "read",
+    input: z.object({}).default({}),
+    output: ClientDesktop,
+  }),
   teamSetActiveOrganization: spec({
     id: "team.setActiveOrganization",
     summary:
@@ -1041,8 +1059,8 @@ export const coreOperationSpecs = {
   syncStatus: spec({
     id: "sync.status",
     summary:
-      "Gives the state of a project's sync with its git repository: pending changes, conflicts, last commit, last error.",
-    permission: PROJECT_READ_PERMISSION,
+      "Gives the state of a project's sync with its git repository: pending changes, conflicts, last commit, last error. For the agency's own people, never for a client.",
+    permission: TEAM_MEMBERS_PERMISSION,
     effect: "read",
     input: ProjectInput,
     output: SyncStatus,
@@ -1058,8 +1076,8 @@ export const coreOperationSpecs = {
   conflictsList: spec({
     id: "conflicts.list",
     summary:
-      "Lists a project's unresolved conflicts: spec items changed both in Koklo and in git, field by field, newest first.",
-    permission: PROJECT_READ_PERMISSION,
+      "Lists a project's unresolved conflicts: spec items changed both in Koklo and in git, field by field, newest first. For the agency's own people, never for a client.",
+    permission: TEAM_MEMBERS_PERMISSION,
     effect: "read",
     input: ProjectInput,
     output: z.array(Conflict),
@@ -1103,6 +1121,9 @@ export const coreOperationsContract = {
   },
   me: {
     get: contractOf(coreOperationSpecs.meGet),
+  },
+  desktop: {
+    get: contractOf(coreOperationSpecs.desktopGet),
   },
   team: {
     setActiveOrganization: contractOf(coreOperationSpecs.teamSetActiveOrganization),

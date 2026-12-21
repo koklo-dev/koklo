@@ -94,10 +94,11 @@ describe("core operations (KO-011)", () => {
     // Whoever may read the project reads its log (KO-024).
     expect(activityList.permission).toBe(PROJECT_READ_PERMISSION);
     expect(activityList.effect).toBe("read");
-    // KO-019: reading a project's sync and conflicts follows `project.read`, acting on them `project.write`.
+    // KO-019: acting on a project's sync and conflicts follows `project.write`; KO-306: reading them is for the
+    // agency's own people, since a client holds `project.read` and must not see the repository or the specs' content.
     expect([syncStatus.permission, conflictsList.permission]).toEqual([
-      PROJECT_READ_PERMISSION,
-      PROJECT_READ_PERMISSION,
+      TEAM_MEMBERS_PERMISSION,
+      TEAM_MEMBERS_PERMISSION,
     ]);
     expect([syncRetry.permission, conflictsResolve.permission]).toEqual([
       PROJECT_WRITE_PERMISSION,

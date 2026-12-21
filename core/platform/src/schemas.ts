@@ -94,6 +94,33 @@ export const Project = z.object({
 });
 export type Project = z.infer<typeof Project>;
 
+/**
+ * What a Client space's desktop is made of, as the server tells it (KO-306): the spaces she reaches, the modules enabled
+ * there and the projects shared with them, each with the stage it stands at and the person of the agency who shared it.
+ * Nothing else: no member of the agency, no other project, no usage. `kind` is `team` for anyone who is not on the client
+ * side, whose desktop is the organization's and needs none of this.
+ */
+export const ClientDesktop = z.object({
+  kind: z.enum(["team", "client"]),
+  /** The agency's name as the client reads it; null for the team. */
+  agency: z.string().nullable(),
+  spaces: z.array(z.object({ id: z.uuid(), name: z.string().nullable() })),
+  /** The modules enabled in her spaces: her desktop shows the shared views of those only. */
+  modules: z.array(z.string()),
+  projects: z.array(
+    z.object({
+      id: z.uuid(),
+      /** Where the project stands on its way, the six stages she reads in her own words. */
+      stage: ProjectStage,
+      /** When the idea was published (ISO 8601), once it was. */
+      ideaPublishedAt: z.string().nullable(),
+      /** The person who shared the project with her space: her contact at the agency. Her name only. */
+      contact: z.object({ name: z.string() }).nullable(),
+    }),
+  ),
+});
+export type ClientDesktop = z.infer<typeof ClientDesktop>;
+
 /** Roles of an organization. `owner` and `admin` manage the organization, its keys and GitHub. */
 export const ROLES = ["owner", "admin", "dev", "designer", "client", "business"] as const;
 export const Role = z.enum(ROLES);
