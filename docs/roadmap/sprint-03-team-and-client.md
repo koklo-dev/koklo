@@ -63,7 +63,7 @@ member of the agency may remove themself, the last Owner excepted).
 
 ### KO-303 · Accept an invitation and land on your desktop
 
-**Module** `team` · **Size** M · **Status** To do · **Depends on** KO-302
+**Module** `team` · **Size** M · **Status** Done · **Depends on** KO-302
 
 **Screens**: `FinInvitationEmail`, `FinInvitation`, `FinInvitationAccepter`, `FinInvitationArrivee`,
 `FinInvitationLangue`, `FinInvitationExpiree`, `FinInvitationSombre`, `FinArriveeLea`.

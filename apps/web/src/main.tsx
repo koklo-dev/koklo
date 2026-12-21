@@ -19,6 +19,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { z } from "zod";
 import { Gate } from "./account/gate.tsx";
+import { InvitationPage } from "./account/invitation.tsx";
 import { browserTimeZone } from "./lib/api.ts";
 import { applyDocumentLocale, browserLocale, LocaleProvider } from "./lib/i18n.tsx";
 import { unescapeSearchKeys } from "./lib/search.ts";
@@ -50,6 +51,18 @@ const desktopRoute = createRoute({
   validateSearch: (search: Record<string, unknown>) =>
     desktopSearch.parse(unescapeSearchKeys(search)),
   component: Gate,
+});
+
+/** The page of an invitation's link (KO-303): public, before or after the sign-in. */
+const invitationRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/invitation/$invitationId",
+  validateSearch: (search: Record<string, unknown>) =>
+    z.object({ go: z.string().optional(), error: z.string().optional() }).parse(search),
+  component: function InvitationRoute() {
+    const { invitationId } = invitationRoute.useParams();
+    return <InvitationPage invitationId={invitationId} />;
+  },
 });
 
 /**
@@ -100,13 +113,23 @@ const devRoutes =
         }),
         createRoute({
           getParentRoute: () => rootRoute,
+          path: "/dev/invitation",
+          component: lazyRouteComponent(
+            () => import("./dev/invitation-page.tsx"),
+            "InvitationDemoPage",
+          ),
+        }),
+        createRoute({
+          getParentRoute: () => rootRoute,
           path: "/dev/welcome",
           component: lazyRouteComponent(() => import("./dev/welcome-page.tsx"), "WelcomePage"),
         }),
       ]
     : [];
 
-const router = createRouter({ routeTree: rootRoute.addChildren([desktopRoute, ...devRoutes]) });
+const router = createRouter({
+  routeTree: rootRoute.addChildren([desktopRoute, invitationRoute, ...devRoutes]),
+});
 
 declare module "@tanstack/react-router" {
   interface Register {

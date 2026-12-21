@@ -192,8 +192,8 @@ function useDesktopModules(options: {
     // The organization's own apps: the repository's modules that ask for it (Team), then the ones still to come.
     const own = workspace.filter(isOrganizationModule);
     const coming = organizationApps.filter((app) => !own.some((module) => module.id === app.id));
-    return [organizationModule(state), ...own, ...coming, ...organizationAccountModules];
-  }, [projectId, client, state, workspace]);
+    return [organizationModule(state, canManage), ...own, ...coming, ...organizationAccountModules];
+  }, [projectId, client, state, canManage, workspace]);
   return { modules, can };
 }
 
@@ -275,10 +275,19 @@ export function Desktop({ me }: { me: Me }) {
   useProjectEvents(projectId, notifications.arrive);
   const connection = useConnection();
   const switchOrganization = useSwitchOrganization();
+  const firstProject = projects?.[0];
   const orgData = useOrganizationData(me, {
     projectCount: projects?.length,
     canManage,
     inProject: projectId !== undefined,
+    ...(firstProject
+      ? {
+          firstProject: {
+            name: firstProject.name,
+            open: () => void navigate({ search: { p: firstProject.id } }),
+          },
+        }
+      : {}),
   });
   const account = useAccount(me, {
     switchOrganization: (id) => void switchOrganization(id),
@@ -289,7 +298,13 @@ export function Desktop({ me }: { me: Me }) {
   const moduleSearch = useModuleSearch(projectId);
   const sync = useProjectSync(projectId, syncModule.id);
   const state: OrgState =
-    projects === undefined ? "loading" : projects.length === 0 && canManage ? "first" : "busy";
+    projects === undefined
+      ? "loading"
+      : projects.length === 0 && canManage
+        ? "first"
+        : orgData.welcome
+          ? "welcome"
+          : "busy";
   const { modules, can } = useDesktopModules({
     projectId,
     canManage,

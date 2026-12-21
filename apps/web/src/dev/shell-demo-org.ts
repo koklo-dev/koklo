@@ -121,6 +121,7 @@ export function useDemoOrgData(
   m: WebMessages,
   first: boolean,
   failing: ReadonlySet<string> = new Set(),
+  lea = false,
 ): OrgData {
   const [retried, setRetried] = useState<ReadonlySet<string>>(new Set());
   return useMemo(() => {
@@ -131,7 +132,17 @@ export function useDemoOrgData(
         : {};
     return {
       organization: { name: "Atelier Lumière", address: "koklo.app/atelier-lumiere" },
-      canManage: true,
+      canManage: !lea,
+      selfId: lea ? "lea" : "awa",
+      ...(lea
+        ? {
+            welcome: {
+              firstName: "Léa",
+              role: m["web.role.designer"](),
+              project: { name: m["web.devShell.crumb.project"](), open: () => undefined },
+            },
+          }
+        : {}),
       hasAiKey: true,
       projectCount: first ? 0 : 3,
       team: failed("team") ? undefined : first ? FIRST_DAY_TEAM : BUSY_TEAM,
@@ -139,5 +150,5 @@ export function useDemoOrgData(
       decisions: failed("decisions") ? undefined : first ? [] : demoDecisions(m),
       failures: { ...failure("team"), ...failure("usage"), ...failure("decisions") },
     };
-  }, [m, first, failing, retried]);
+  }, [m, first, failing, retried, lea]);
 }

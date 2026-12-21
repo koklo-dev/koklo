@@ -195,10 +195,11 @@ const demoAppStatus = (m: WebMessages, building: boolean): Record<string, ShellA
 
 /**
  * Search, bell, banner and quick actions of /dev/shell (FinRecherche, FinNotifications, FinToast,
- * FinActionsRapides). `?who=marie` shows the client, `?dnd=1` starts under Do not disturb, `?toast=1` shows a banner.
+ * FinActionsRapides). `?who=marie` shows the client, `?who=lea&view=org` the new Designer's desktop (FinArriveeLea), `?dnd=1` starts under Do not disturb, `?toast=1` shows a banner.
  */
 export function useDemoLayers(m: WebMessages, t: Translate, initialTheme: Appearance, org = false) {
   const client = params().get("who") === "marie";
+  const lea = params().get("who") === "lea";
   const [quiet, setQuiet] = useState(params().get("dnd") === "1");
   const [theme, setTheme] = useState<Appearance>(initialTheme);
   const [read, setRead] = useState<ReadonlySet<string>>(new Set());
@@ -221,47 +222,62 @@ export function useDemoLayers(m: WebMessages, t: Translate, initialTheme: Appear
     onMarkAllRead: () => setRead(new Set(items.map((item) => item.id))),
     onArrivedDone: () => setToast(false),
   };
-  const account: ShellAccount = client
+  const account: ShellAccount = lea
     ? {
-        name: "Marie Lefèvre",
-        detail: m["web.devShell.account.marie"](),
-        kind: "client",
-        tone: "teal",
-        doNotDisturb: quiet,
-        doNotDisturbUntil: at(0, 18, 0),
-        onDoNotDisturbChange: setQuiet,
-        onSignOut: () => undefined,
-      }
-    : {
-        name: "Awa Diallo",
+        name: "Léa Martin",
         detail: m["web.account.detail"]({
-          role: m["web.role.owner"](),
+          role: m["web.role.designer"](),
           organization: "Atelier Lumière",
         }),
         kind: "team",
-        tone: "amber",
-        organizations: [
-          {
-            id: "atelier",
-            name: "Atelier Lumière",
-            detail: m["web.devShell.account.atelier"](),
-            current: true,
-          },
-          {
-            id: "nord",
-            name: "Studio Nord",
-            detail: m["web.role.dev"](),
-            color: "#0e7490",
-            current: false,
-          },
-        ],
-        onOrganization: () => undefined,
+        tone: "pink",
         doNotDisturb: quiet,
         doNotDisturbUntil: at(0, 18, 0),
         onDoNotDisturbChange: setQuiet,
         agents: { app: "agents" },
         onSignOut: () => undefined,
-      };
+      }
+    : client
+      ? {
+          name: "Marie Lefèvre",
+          detail: m["web.devShell.account.marie"](),
+          kind: "client",
+          tone: "teal",
+          doNotDisturb: quiet,
+          doNotDisturbUntil: at(0, 18, 0),
+          onDoNotDisturbChange: setQuiet,
+          onSignOut: () => undefined,
+        }
+      : {
+          name: "Awa Diallo",
+          detail: m["web.account.detail"]({
+            role: m["web.role.owner"](),
+            organization: "Atelier Lumière",
+          }),
+          kind: "team",
+          tone: "amber",
+          organizations: [
+            {
+              id: "atelier",
+              name: "Atelier Lumière",
+              detail: m["web.devShell.account.atelier"](),
+              current: true,
+            },
+            {
+              id: "nord",
+              name: "Studio Nord",
+              detail: m["web.role.dev"](),
+              color: "#0e7490",
+              current: false,
+            },
+          ],
+          onOrganization: () => undefined,
+          doNotDisturb: quiet,
+          doNotDisturbUntil: at(0, 18, 0),
+          onDoNotDisturbChange: setQuiet,
+          agents: { app: "agents" },
+          onSignOut: () => undefined,
+        };
   const search = useMemo(() => demoSearch(m), [m]);
   const appStatus = useMemo(() => demoAppStatus(m, params().get("status") === "build"), [m]);
   return { notifications, account, search, appStatus, theme, setTheme };

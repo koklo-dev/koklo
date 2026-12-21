@@ -1,0 +1,145 @@
+/* KO-303: the page of an invitation's link (FinInvitationAccepter, FinInvitationExpiree, FinInvitationArrivee). */
+.signin-card.invite-card {
+  inline-size: 460px;
+}
+.invite-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+.invite-marks {
+  display: flex;
+  align-items: center;
+}
+.org-mark.invite-org {
+  inline-size: 64px;
+  block-size: 64px;
+  border-radius: 18px;
+  font-size: 26px;
+  box-shadow: 0 0 0 4px var(--ko-raised);
+}
+.invite-inviter.ko-shell-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-end;
+  inline-size: 40px;
+  block-size: 40px;
+  margin-inline-start: -10px;
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: 0 0 0 4px var(--ko-raised);
+}
+.invite-title {
+  margin: 8px 0 0;
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+.invite-title:focus {
+  outline: none;
+}
+.invite-lead {
+  margin: 0;
+  font-size: 15px;
+  color: var(--ko-muted);
+}
+.invite-lead b {
+  font-weight: 600;
+  color: var(--ko-text);
+}
+.invite-can {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 22px 0 0;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--ko-chip);
+  list-style: none;
+  font-size: 14px;
+}
+.invite-can li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.invite-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-block-start: 22px;
+}
+.invite-note {
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--ko-muted);
+}
+.invite-error {
+  margin: 12px 0 0;
+  text-align: center;
+}
+.invite-declined {
+  margin: 22px 0 0;
+  text-align: center;
+  font-size: 14px;
+  color: var(--ko-muted);
+}
+.invite-decline {
+  margin: 18px 0 0;
+  padding-block-start: 16px;
+  border-block-start: 1px solid var(--ko-border);
+  text-align: center;
+  font-size: 14px;
+  color: var(--ko-muted);
+}
+.invite-asked {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-block-start: 22px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--ko-green-bg);
+  color: var(--ko-green-text);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.invite-asked .ko-icon {
+  font-variation-settings: "FILL" 1;
+}
+.invite-asked b {
+  font-weight: 600;
+}
+.invite-recap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.invite-recap .ready-row {
+  padding-block: 4px;
+}
+.invite-arrival-note {
+  margin: 16px 0 0;
+  font-size: 14px;
+  color: var(--ko-muted);
+}
+.invite-open {
+  margin-block-start: 22px;
+}
+
+/* FinInvitationEmail: the invitation's mark in the mailbox. */
+.org-mark.invite-mail-mark {
+  inline-size: 48px;
+  block-size: 48px;
+  border-radius: 14px;
+  font-size: 20px;
+}

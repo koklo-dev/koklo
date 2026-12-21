@@ -4580,6 +4580,362 @@
           "status": "compared"
         }
       ]
+    },
+    "FinArriveeLea": {
+      "title": "Premier bureau de Léa",
+      "module": "core/shell",
+      "tickets": [
+        "KO-303"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "demoState": "org-lea",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and breadcrumb",
+          "x": 20,
+          "y": 16,
+          "width": 226,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "projects as icons, tiles and names",
+          "x": 240,
+          "y": 380,
+          "width": 480,
+          "height": 108,
+          "status": "drift",
+          "ticket": "KO-303",
+          "reason": "The board's welcome card holds five steps and grows taller, which pushes the project row down; the card has four steps (see the welcome card) so the row sits higher."
+        },
+        {
+          "name": "projects as icons, version and stage",
+          "x": 240,
+          "y": 488,
+          "width": 480,
+          "height": 52,
+          "status": "drift",
+          "ticket": "KO-303",
+          "reason": "The board's welcome card holds five steps and grows taller, which pushes the project row down; the card has four steps (see the welcome card) so the row sits higher."
+        },
+        {
+          "name": "dock",
+          "x": 520,
+          "y": 812,
+          "width": 400,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "widget, welcome",
+          "x": 240,
+          "y": 116,
+          "width": 387,
+          "height": 244,
+          "status": "drift",
+          "ticket": "KO-303",
+          "reason": "The board's card has five steps with a GitHub-linked step, the inviter (\"invitée par Awa\") and the first name in its title; the card has four steps (no GitHub step: the link is not known to the desktop, the inviter is not kept after acceptance) and a fixed title \"Bienvenue\"."
+        },
+        {
+          "name": "widget, Équipe",
+          "x": 647,
+          "y": 116,
+          "width": 266,
+          "height": 244,
+          "status": "drift",
+          "ticket": "KO-303",
+          "reason": "The board adds who is Owner and who develops (\"Awa est propriétaire, Moussa et Karim développent\"); the card says how many others are in the agency, in the neutral voice of KO-105."
+        },
+        {
+          "name": "widget, Vos agents",
+          "x": 933,
+          "y": 116,
+          "width": 267,
+          "height": 244,
+          "status": "compared"
+        }
+      ]
+    },
+    "FinInvitation": {
+      "title": "Invitation, à jouer",
+      "module": "apps/web",
+      "tickets": [
+        "KO-303"
+      ],
+      "source": "static",
+      "variants": [
+        "light"
+      ],
+      "demoState": "invitation-email",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.002,
+      "regions": [
+        {
+          "name": "theme switch",
+          "x": 1374,
+          "y": 16,
+          "width": 46,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "card",
+          "x": 400,
+          "y": 100,
+          "width": 640,
+          "height": 700,
+          "status": "drift",
+          "ticket": "KO-303",
+          "reason": "The page asks the person to sign in with the link by e-mail (the invitation id alone signs no one in, KO-101's link is sent to the invited address) and offers declining only once signed in as that address; it does not name the number of projects, and the mail is the starting state of this board."
+        },
+        {
+          "name": "footer",
+          "x": 480,
+          "y": 850,
+          "width": 480,
+          "height": 40,
+          "status": "compared"
+        }
+      ],
+      "masks": [
+        {
+          "x": 300,
+          "y": 12,
+          "width": 840,
+          "height": 54,
+          "reason": "the mockup's own picker of states, not part of the screen"
+        }
+      ]
+    },
+    "FinInvitationAccepter": {
+      "title": "Invitation, rejoindre",
+      "module": "apps/web",
+      "tickets": [
+        "KO-303"
+      ],
+      "source": "static",
+      "variants": [
+        "light"
+      ],
+      "demoState": "invitation-open",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.002,
+      "regions": [
+        {
+          "name": "theme switch",
+          "x": 1374,
+          "y": 16,
+          "width": 46,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "card",
+          "x": 400,
+          "y": 100,
+          "width": 640,
+          "height": 700,
+          "status": "drift",
+          "ticket": "KO-303",
+          "reason": "The board's link signs in directly and shows a Decline link before sign-in, the number of projects and the invited address; the page sends a sign-in link to the invited address (an invitation id alone signs no one in), offers declining once signed in, and does not name the projects' number."
+        },
+        {
+          "name": "footer",
+          "x": 480,
+          "y": 850,
+          "width": 480,
+          "height": 40,
+          "status": "compared"
+        }
+      ]
+    },
+    "FinInvitationArrivee": {
+      "title": "Invitation, arrivée",
+      "module": "apps/web",
+      "tickets": [
+        "KO-303"
+      ],
+      "source": "static",
+      "variants": [
+        "light"
+      ],
+      "demoState": "invitation-arrival",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.002,
+      "regions": [
+        {
+          "name": "theme switch",
+          "x": 1374,
+          "y": 16,
+          "width": 46,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "card",
+          "x": 400,
+          "y": 100,
+          "width": 640,
+          "height": 700,
+          "status": "drift",
+          "ticket": "KO-303",
+          "reason": "Arrival sentence is worded \"Vous faites partie de l’équipe …\" (no de/d’ elision) and the inviter is not told (\"Awa est prévenue\" needs a notification, not built)."
+        },
+        {
+          "name": "footer",
+          "x": 480,
+          "y": 850,
+          "width": 480,
+          "height": 40,
+          "status": "compared"
+        }
+      ]
+    },
+    "FinInvitationEmail": {
+      "title": "Invitation, e-mail reçu",
+      "module": "apps/web",
+      "tickets": [
+        "KO-303"
+      ],
+      "source": "static",
+      "variants": [
+        "light"
+      ],
+      "demoState": "invitation-email",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.002,
+      "regions": [
+        {
+          "name": "theme switch",
+          "x": 1374,
+          "y": 16,
+          "width": 46,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "card",
+          "x": 400,
+          "y": 100,
+          "width": 640,
+          "height": 700,
+          "status": "drift",
+          "ticket": "KO-303",
+          "reason": "The mail says what the role allows only through the button's page, its subject names the inviter in full (\"Awa Diallo vous invite…\") and its date and wording of the expiry note differ (formatted from the invitation's real dates)."
+        },
+        {
+          "name": "footer",
+          "x": 480,
+          "y": 850,
+          "width": 480,
+          "height": 40,
+          "status": "compared"
+        }
+      ]
+    },
+    "FinInvitationExpiree": {
+      "title": "Invitation, expirée",
+      "module": "apps/web",
+      "tickets": [
+        "KO-303"
+      ],
+      "source": "static",
+      "variants": [
+        "light"
+      ],
+      "demoState": "invitation-expired",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.002,
+      "regions": [
+        {
+          "name": "theme switch",
+          "x": 1374,
+          "y": 16,
+          "width": 46,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "card",
+          "x": 400,
+          "y": 100,
+          "width": 640,
+          "height": 700,
+          "status": "drift",
+          "ticket": "KO-303",
+          "reason": "The page asks the team for a new invitation by mail to the inviter, throttled; the board's wording and the line about who was told differ slightly."
+        },
+        {
+          "name": "footer",
+          "x": 480,
+          "y": 850,
+          "width": 480,
+          "height": 40,
+          "status": "compared"
+        }
+      ]
+    },
+    "FinInvitationSombre": {
+      "title": "Invitation, sombre",
+      "module": "apps/web",
+      "tickets": [
+        "KO-303"
+      ],
+      "source": "static",
+      "variants": [
+        "dark"
+      ],
+      "demoState": "invitation-open",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.002,
+      "regions": [
+        {
+          "name": "theme switch",
+          "x": 1374,
+          "y": 16,
+          "width": 46,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "card",
+          "x": 400,
+          "y": 100,
+          "width": 640,
+          "height": 700,
+          "status": "drift",
+          "ticket": "KO-303",
+          "reason": "Same drift as FinInvitationAccepter, in dark."
+        },
+        {
+          "name": "footer",
+          "x": 480,
+          "y": 850,
+          "width": 480,
+          "height": 40,
+          "status": "compared"
+        }
+      ]
     }
   }
 }

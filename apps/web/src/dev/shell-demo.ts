@@ -198,11 +198,12 @@ const demoProjectApp = (id: string) => {
 export function demoOrganizationModules(
   first: boolean,
   workspace: readonly AnyModule[] = [],
+  lea = false,
 ): readonly AnyModule[] {
   // The repository's own apps for the organization (Team) replace their coming-up stand-ins, as on the real desktop.
   const own = workspace.filter(isOrganizationModule);
   return [
-    organizationModule(first ? "first" : "busy"),
+    organizationModule(lea ? "welcome" : first ? "first" : "busy", !lea),
     ...own,
     ...organizationApps.filter((app) => !own.some((module) => module.id === app.id)),
     demoModule("settings", "web.devShell.app.settings", "tune", "#5b6472", {
