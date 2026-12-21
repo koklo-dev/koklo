@@ -1,6 +1,11 @@
 import type { Role } from "@koklo/contract";
 import { useState } from "react";
 import {
+  ClientArrivalView,
+  ClientCodeView,
+  ClientWelcomeView,
+} from "../account/client-invitation-screen.tsx";
+import {
   ArrivalView,
   ClosedInvitationView,
   ExpiredInvitationView,
@@ -9,7 +14,7 @@ import {
   WrongAccountView,
 } from "../account/invitation-screen.tsx";
 import { OrganizationMark } from "../account/organization-mark.tsx";
-import { SignInFrame } from "../account/sign-in-screen.tsx";
+import { type CodeProblem, SignInFrame } from "../account/sign-in-screen.tsx";
 import { useLocale, useMessages, useTranslate } from "../lib/i18n.tsx";
 
 const query = () => new URLSearchParams(window.location.search);
@@ -24,6 +29,20 @@ const INVITATION: InvitationFacts = {
   organization: { name: "Atelier Lumière", logo: null, logoColor: null },
   inviter: "Awa Diallo",
   expiresAt: "2026-02-09T09:14:00Z",
+  project: null,
+};
+
+/** The boards' client: Marie, of Salon Lumière, invited by Awa Diallo to Portail de réservation on 2 February. */
+const MARIE = { name: "Marie Laurent", email: "marie@salon-lumiere.fr" };
+const CLIENT_SENT_AT = new Date("2026-02-02T10:02:00Z");
+const CLIENT_INVITATION: InvitationFacts = {
+  state: "pending",
+  email: MARIE.email,
+  role: "client" as Role,
+  organization: { name: "Atelier Lumière", logo: null, logoColor: null },
+  inviter: "Awa Diallo",
+  expiresAt: "2026-02-09T10:02:00Z",
+  project: "Portail de réservation",
 };
 
 /**
@@ -91,6 +110,64 @@ function InboxPreview() {
 }
 
 /**
+ * FinMarieEmail: the client's invitation email in a mailbox. Its words are the real email's (`kit.email.clientInvitation.*`,
+ * written by the worker): the agency's voice, her project, a button, and no code and no footer of Koklo.
+ */
+function ClientInboxPreview() {
+  const m = useMessages();
+  const t = useTranslate();
+  const locale = useLocale();
+  const day = new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "short",
+    timeZone: "Europe/Paris",
+  });
+  const time = new Intl.DateTimeFormat(locale, {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone: "Europe/Paris",
+  });
+  const organization = CLIENT_INVITATION.organization.name;
+  const inviter = CLIENT_INVITATION.inviter ?? "";
+  const project = CLIENT_INVITATION.project ?? "";
+  const expires = new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "long",
+    timeZone: "Europe/Paris",
+  }).format(new Date(CLIENT_INVITATION.expiresAt ?? CLIENT_SENT_AT));
+  return (
+    <section className="signin-card signin-card--wide" aria-labelledby="signin-title">
+      <div className="signin-inbox-head">
+        <small>{m["web.client.inboxHint"]({ email: MARIE.email })}</small>
+        <h1 className="signin-inbox-subject" id="signin-title">
+          {t("kit.email.clientInvitation.subject", { organization, project })}
+        </h1>
+        <span className="signin-inbox-from">
+          <b>{m["web.client.emailSender"]({ name: inviter, organization })}</b>{" "}
+          <span>
+            {m["web.signIn.inboxSender"]({
+              address: "invitations@koklo.app",
+              date: `${day.format(CLIENT_SENT_AT)}, ${time.format(CLIENT_SENT_AT)}`,
+            })}
+          </span>
+        </span>
+      </div>
+      <div className="signin-inbox-body">
+        <p className="signin-inbox-text">
+          {t("kit.email.clientInvitation.intro", { inviter, project })}
+        </p>
+        <span className="signin-inbox-button">{t("kit.email.clientInvitation.button")}</span>
+        <p className="signin-inbox-note">{t("kit.email.clientInvitation.note")}</p>
+        <p className="signin-inbox-note">
+          {t("kit.email.invitation.expires", { expiresAt: expires })}
+        </p>
+      </div>
+    </section>
+  );
+}
+
+/**
  * /dev/invitation, development only: the invitation's screens without an API, to compare with the boards
  * FinInvitation* (`?state=` email, open, expired, asked, arrival, and for the states the boards do not draw: sent
  * link, wrong, canceled, accepted, unknown, busy; the colour scheme is the browser's, or the switch's).
@@ -99,6 +176,59 @@ export function InvitationDemoPage() {
   const state = query().get("state") ?? "open";
   const nothing = () => undefined;
   const [declining] = useState(false);
+  if (state === "client-email")
+    return (
+      <SignInFrame footer={false}>
+        <ClientInboxPreview />
+      </SignInFrame>
+    );
+  if (state === "client-welcome" || state === "client-sending")
+    return (
+      <ClientWelcomeView
+        invitation={CLIENT_INVITATION}
+        email={MARIE.email}
+        signedIn={false}
+        busy={state === "client-sending" ? "code" : "idle"}
+        onStart={nothing}
+      />
+    );
+  if (
+    state.startsWith("client-code") ||
+    state === "client-wrong" ||
+    state === "client-expired" ||
+    state === "client-locked"
+  ) {
+    const problem: CodeProblem | undefined =
+      state === "client-wrong"
+        ? { kind: "wrong", left: 4 }
+        : state === "client-expired"
+          ? { kind: "expired" }
+          : state === "client-locked"
+            ? { kind: "tooMany" }
+            : undefined;
+    return (
+      <ClientCodeView
+        invitation={CLIENT_INVITATION}
+        email={MARIE.email}
+        code={state === "client-wrong" || state === "client-locked" ? "482931" : "482913"}
+        onCode={nothing}
+        onSubmit={nothing}
+        checking={false}
+        problem={problem}
+        resendIn={state === "client-code-wait" ? 42 : 0}
+        onResend={nothing}
+      />
+    );
+  }
+  if (state === "client-arrival")
+    return (
+      <ClientArrivalView
+        person={MARIE}
+        organization={CLIENT_INVITATION.organization.name}
+        project={CLIENT_INVITATION.project}
+        onOpen={nothing}
+      />
+    );
   if (state === "email")
     return (
       <SignInFrame footer={false}>

@@ -109,7 +109,7 @@ member of the agency may remove themself, the last Owner excepted).
 
 ### KO-305 · Sign the client in with a code received by email
 
-**Module** `core/platform` (auth) · **Size** M · **Status** To do · **Depends on** KO-304, KO-108
+**Module** `core/platform` (auth) · **Size** M · **Status** Done · **Depends on** KO-304, KO-108
 
 **Screens**: `FinMarieInvitation`, `FinMarieEmail`, `FinMarieCode`, `FinMarieCodeFaux`, `FinMarieLangue`,
 `FinMarieCodeSombre`.

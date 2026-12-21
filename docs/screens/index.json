@@ -5002,6 +5002,215 @@
           "status": "compared"
         }
       ]
+    },
+    "FinMarieInvitation": {
+      "title": "Marie, invitation, à jouer",
+      "module": "apps/web",
+      "tickets": [
+        "KO-305"
+      ],
+      "source": "static",
+      "variants": [
+        "light"
+      ],
+      "demoState": "client-email",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.002,
+      "regions": [
+        {
+          "name": "theme switch",
+          "x": 1374,
+          "y": 16,
+          "width": 46,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "card",
+          "x": 400,
+          "y": 100,
+          "width": 640,
+          "height": 700,
+          "status": "drift",
+          "ticket": "KO-305",
+          "reason": "The board's mail holds the 6-digit code (valid 7 days) next to the button. The code is asked for on the invitation page and lives 10 minutes (KO-305: a code kept for days in a mailbox is a standing key), so the mail has the button, the no-password note and the expiry of the invitation, and no code box."
+        },
+        {
+          "name": "footer",
+          "x": 480,
+          "y": 850,
+          "width": 480,
+          "height": 40,
+          "status": "compared"
+        }
+      ]
+    },
+    "FinMarieEmail": {
+      "title": "Marie, e-mail avec le code",
+      "module": "apps/web",
+      "tickets": [
+        "KO-305"
+      ],
+      "source": "static",
+      "variants": [
+        "light"
+      ],
+      "demoState": "client-email",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.002,
+      "regions": [
+        {
+          "name": "theme switch",
+          "x": 1374,
+          "y": 16,
+          "width": 46,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "card",
+          "x": 400,
+          "y": 100,
+          "width": 640,
+          "height": 700,
+          "status": "drift",
+          "ticket": "KO-305",
+          "reason": "The board's mail holds the 6-digit code (valid 7 days) next to the button. The code is asked for on the invitation page and lives 10 minutes (KO-305: a code kept for days in a mailbox is a standing key), so the mail has the button, the no-password note and the expiry of the invitation, and no code box."
+        },
+        {
+          "name": "footer",
+          "x": 480,
+          "y": 850,
+          "width": 480,
+          "height": 40,
+          "status": "compared"
+        }
+      ]
+    },
+    "FinMarieCode": {
+      "title": "Marie, entrer le code",
+      "module": "apps/web",
+      "tickets": [
+        "KO-305"
+      ],
+      "source": "static",
+      "variants": [
+        "light"
+      ],
+      "demoState": "client-code",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.002,
+      "regions": [
+        {
+          "name": "theme switch",
+          "x": 1374,
+          "y": 16,
+          "width": 46,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "card",
+          "x": 400,
+          "y": 100,
+          "width": 640,
+          "height": 700,
+          "status": "compared"
+        },
+        {
+          "name": "footer",
+          "x": 480,
+          "y": 850,
+          "width": 480,
+          "height": 40,
+          "status": "compared"
+        }
+      ]
+    },
+    "FinMarieCodeFaux": {
+      "title": "Marie, code faux",
+      "module": "apps/web",
+      "tickets": [
+        "KO-305"
+      ],
+      "source": "static",
+      "variants": [
+        "light"
+      ],
+      "demoState": "client-code-wrong",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.002,
+      "regions": [
+        {
+          "name": "theme switch",
+          "x": 1374,
+          "y": 16,
+          "width": 46,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "card",
+          "x": 400,
+          "y": 100,
+          "width": 640,
+          "height": 700,
+          "status": "compared"
+        },
+        {
+          "name": "footer",
+          "x": 480,
+          "y": 850,
+          "width": 480,
+          "height": 40,
+          "status": "compared"
+        }
+      ]
+    },
+    "FinMarieCodeSombre": {
+      "title": "Marie, code, sombre",
+      "module": "apps/web",
+      "tickets": [
+        "KO-305"
+      ],
+      "source": "static",
+      "variants": [
+        "dark"
+      ],
+      "demoState": "client-code",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.002,
+      "regions": [
+        {
+          "name": "theme switch",
+          "x": 1374,
+          "y": 16,
+          "width": 46,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "card",
+          "x": 400,
+          "y": 100,
+          "width": 640,
+          "height": 700,
+          "status": "compared"
+        },
+        {
+          "name": "footer",
+          "x": 480,
+          "y": 850,
+          "width": 480,
+          "height": 40,
+          "status": "compared"
+        }
+      ]
     }
   }
 }
