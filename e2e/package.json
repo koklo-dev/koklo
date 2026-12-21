@@ -15,13 +15,13 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
-    "@biomejs/biome": "2.6.6",
+    "@biomejs/biome": "2.6.11",
     "@koklo/config": "workspace:*",
-    "@playwright/test": "1.63.0",
+    "@playwright/test": "1.66.1",
     "@types/node": "24.19.2",
     "@types/pngjs": "6.0.5",
     "pixelmatch": "7.2.0",
     "pngjs": "7.0.0",
-    "typescript": "7.0.2"
+    "typescript": "7.1.2"
   }
 }
