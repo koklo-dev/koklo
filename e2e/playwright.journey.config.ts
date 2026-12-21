@@ -21,10 +21,21 @@ export default defineConfig({
     ...devices["Desktop Chrome"],
     viewport: { width: 1440, height: 900 },
     baseURL: `http://localhost:${WEB_PORT}`,
-    locale: "en-US",
-    timezoneId: "Europe/Paris",
     trace: "retain-on-failure",
+    screenshot: "only-on-failure",
   },
+  // The same journey twice on one database, each with its own cast (`journey/cast.ts`): first with an English browser in
+  // Toronto (acceptance criterion of KO-309: every screen in English, with local times), then in French in Paris.
+  projects: [
+    {
+      name: "english-toronto",
+      use: { locale: "en-CA", timezoneId: "America/Toronto" },
+    },
+    {
+      name: "french",
+      use: { locale: "fr-FR", timezoneId: "Europe/Paris" },
+    },
+  ],
   webServer: {
     command: "node journey/stack.ts",
     url: `http://localhost:${WEB_PORT}/api/health`,

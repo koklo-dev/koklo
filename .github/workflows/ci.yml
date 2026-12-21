@@ -47,7 +47,7 @@ jobs:
       image: mcr.microsoft.com/playwright:v1.63.0-noble
       options: --ipc=host
     services:
-      # The first journey (e2e/journey) runs the real API and worker on a throwaway database.
+      # The journey (e2e/journey) runs the real API and worker on a throwaway database.
       postgres:
         image: postgres:16
         env:
@@ -87,6 +87,13 @@ jobs:
             e2e/test-results
             e2e/journey-report
             e2e/journey-results
+      # One screenshot per step of the journey, in English (Toronto) and in French (KO-309); see e2e/README.md.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: journey-screenshots
+          path: e2e/journey-screenshots
+          if-no-files-found: ignore
       # Screens against their boards (KO-014): reference, actual and overlay of each board, drifts included, on every run.
       - uses: actions/upload-artifact@v4
         if: always()
