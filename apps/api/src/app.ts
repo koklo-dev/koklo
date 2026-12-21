@@ -41,6 +41,7 @@ import {
 import { pgRateLimitStore, type RateLimitStore } from "./limits/rate-limit-store.ts";
 import { mcpDoor } from "./mcp/server.ts";
 import { accessPolicyOf, loadModules } from "./modules.ts";
+import { clientDesktopOperations } from "./operations/client-desktop.ts";
 import { coreOperations } from "./operations/core.ts";
 import { createOperationInvoker, type OperationMiddleware } from "./operations/invoke.ts";
 import { projectCreationOperations } from "./operations/project-creation.ts";
@@ -144,6 +145,7 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
       limits,
     }),
     ...projectOperations({ api: deps, access, kindOwners }),
+    ...clientDesktopOperations({ api: deps, access }),
     ...projectCreationOperations({ api: deps, access }, deps.creationQueue),
     ...usageOperations({ capMicroUsd: limits.aiMonthlyBudgetMicroUsd }),
     ...privacyOperations({ access, queue: deps.privacyQueue }),

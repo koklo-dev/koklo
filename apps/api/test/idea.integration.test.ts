@@ -640,7 +640,10 @@ describe("idea.publish (KO-203)", () => {
         expect(JSON.stringify(refused)).toContain("kit.error.unknownKind");
         expect(JSON.stringify(refused)).not.toMatch(/SECRET|Réserver/);
       }
-      expect(await door("marie", "conflicts.list", { projectId })).toEqual([]);
+      // The conflicts are the agency's: the client side is refused them, so nothing of the pages comes with them.
+      expect(JSON.stringify(await door("marie", "conflicts.list", { projectId }))).toContain(
+        "FORBIDDEN",
+      );
       const team = (await door("awa", "conflicts.list", { projectId })) as unknown as unknown[];
       expect(team).toHaveLength(2);
     }

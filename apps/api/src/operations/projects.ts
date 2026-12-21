@@ -75,9 +75,10 @@ export interface ProjectFacts {
 export const projectView = (row: typeof projects.$inferSelect, facts: ProjectFacts) => ({
   id: row.id,
   name: row.name,
-  repoOwner: row.repoOwner,
-  repoName: row.repoName,
-  branch: row.branch,
+  // The agency's repository is the agency's: the client side is told none of it.
+  repoOwner: facts.agency ? row.repoOwner : "",
+  repoName: facts.agency ? row.repoName : "",
+  branch: facts.agency ? row.branch : "",
   description: row.description,
   contentLocale: row.contentLocale,
   color: projectColorOf(row.id),

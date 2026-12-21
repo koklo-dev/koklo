@@ -231,16 +231,17 @@ describe("Project info for each role, over the real API (KO-106)", () => {
     await db.update(users).set({ name: "" }).where(eq(users.id, "dan"));
     const projectId = site.id;
 
-    // Everyone who reads the project reads its repository: it comes from the list of her projects.
+    // The agency reads the project's repository: it comes from the list of its projects. The client side is told none.
     for (const user of ["awa", "dan", "lea", "marie"]) {
       const list = await call(user, "projects/list", {});
       expect(list.status, user).toBe(200);
+      const agency = user !== "marie";
       expect(list.body.json, user).toEqual([
         expect.objectContaining({
           id: projectId,
-          repoOwner: "lune",
-          repoName: "site-salon",
-          branch: "main",
+          repoOwner: agency ? "lune" : "",
+          repoName: agency ? "site-salon" : "",
+          branch: agency ? "main" : "",
         }),
       ]);
     }
