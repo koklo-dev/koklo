@@ -67,5 +67,7 @@
   "idea.propose.notMissing": "This page already has text or is set aside.",
   "idea.propose.duplicate": "One proposal per page.",
   "idea.propose.empty": "The proposal had no text.",
-  "idea.propose.context": "Idea"
+  "idea.propose.context": "Idea",
+  "idea.client.title": "Your project",
+  "idea.client.group": "Your idea"
 }

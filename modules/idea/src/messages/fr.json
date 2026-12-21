@@ -67,5 +67,7 @@
   "idea.propose.notMissing": "Cette page a déjà du texte ou est écartée.",
   "idea.propose.duplicate": "Une seule proposition par page.",
   "idea.propose.empty": "La proposition n’avait pas de texte.",
-  "idea.propose.context": "Idée"
+  "idea.propose.context": "Idée",
+  "idea.client.title": "Votre projet",
+  "idea.client.group": "Votre idée"
 }
