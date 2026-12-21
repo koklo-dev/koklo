@@ -1,4 +1,5 @@
-import { Icon, useFormat } from "@koklo/ui";
+import { Button, ConfirmDialog, Icon, useFormat } from "@koklo/ui";
+import { useState } from "react";
 import type { Invitation, TeamData } from "../../domain/team.ts";
 import { EmptyInvitations } from "./empty-invitations.tsx";
 import { Header } from "./header.tsx";
@@ -67,19 +68,106 @@ function Status({ m, invitation }: { m: Messages; invitation: Invitation }) {
   );
 }
 
+export interface InvitationActions {
+  resend(invitation: Invitation): void;
+  cancel(invitation: Invitation): void;
+}
+
+/** What the manager does with an invitation that has not been accepted: send it again (a new 7 days), or cancel it. */
+function RowActions({
+  m,
+  invitation,
+  pending,
+  actions,
+  askCancel,
+}: {
+  m: Messages;
+  invitation: Invitation;
+  pending: boolean;
+  actions: InvitationActions;
+  askCancel: () => void;
+}) {
+  return (
+    <span style={{ display: "flex", gap: 4, justifyContent: "flex-end" }}>
+      <Button
+        size="sm"
+        disabled={pending}
+        aria-label={m["team.invitations.resendFor"]({ email: invitation.email })}
+        onClick={() => actions.resend(invitation)}
+      >
+        {m["team.invitations.resend"]()}
+      </Button>
+      <Button
+        size="sm"
+        disabled={pending}
+        aria-label={m["team.invitations.cancelFor"]({ email: invitation.email })}
+        onClick={askCancel}
+      >
+        {m["team.invitations.cancel"]()}
+      </Button>
+    </span>
+  );
+}
+
+/** Canceling asks first: the link in the email stops working. */
+function CancelDialog({
+  m,
+  invitation,
+  onClose,
+  onConfirm,
+}: {
+  m: Messages;
+  invitation: Invitation | undefined;
+  onClose: () => void;
+  onConfirm: (invitation: Invitation) => void;
+}) {
+  const email = invitation?.email ?? "";
+  return (
+    <ConfirmDialog
+      open={invitation !== undefined}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      title={m["team.invitations.cancelTitle"]({ email })}
+      description={m["team.invitations.cancelBody"]()}
+      confirmLabel={m["team.invitations.cancelConfirm"]()}
+      cancelLabel={m["team.invitations.cancelKeep"]()}
+      tone="danger"
+      onConfirm={() => {
+        if (invitation) onConfirm(invitation);
+        onClose();
+      }}
+    />
+  );
+}
+
 /**
- * The follow-up of each invitation, from sending to arrival (board FinEquipeInvitations, FinEquipeSombre). It only
- * reads: sending, resending and canceling come with KO-302.
+ * The follow-up of each invitation, from sending to arrival (board FinEquipeInvitations, FinEquipeSombre), with the
+ * managers' two actions on those that are still to answer: resend and cancel.
  */
-export function InvitationsView({ m, team }: { m: Messages; team: TeamData }) {
+export function InvitationsView({
+  m,
+  team,
+  actions,
+  pending,
+  onInvite,
+}: {
+  m: Messages;
+  team: TeamData;
+  actions: InvitationActions;
+  /** A change is under way: the buttons wait for it, so two changes never cross. */
+  pending: boolean;
+  onInvite(): void;
+}) {
   const { invitations } = team;
+  const [canceling, setCanceling] = useState<Invitation | undefined>(undefined);
   return (
     <>
       <Header
         title={m["team.invitations.title"]()}
         lead={m["team.invitations.lead"]()}
         m={m}
-        invite={team.canManage}
+        onInvite={team.canManage ? onInvite : undefined}
       />
       {invitations.length === 0 ? (
         <EmptyInvitations m={m} />
@@ -92,13 +180,13 @@ export function InvitationsView({ m, team }: { m: Messages; team: TeamData }) {
                   <th scope="col" style={TH}>
                     {m["team.invitations.address"]()}
                   </th>
-                  <th scope="col" style={{ ...TH, inlineSize: 140 }}>
+                  <th scope="col" style={{ ...TH, inlineSize: 153 }}>
                     {m["team.invitations.role"]()}
                   </th>
-                  <th scope="col" style={{ ...TH, inlineSize: 250 }}>
+                  <th scope="col" style={{ ...TH, inlineSize: 267 }}>
                     {m["team.invitations.status"]()}
                   </th>
-                  <th scope="col" style={{ inlineSize: 24 }}>
+                  <th scope="col" style={{ inlineSize: 176 }}>
                     <span style={VISUALLY_HIDDEN}>{m["team.members.actions"]()}</span>
                   </th>
                 </tr>
@@ -131,7 +219,17 @@ export function InvitationsView({ m, team }: { m: Messages; team: TeamData }) {
                     <td style={{ ...TD, padding: "12px 16px" }}>
                       <Status m={m} invitation={invitation} />
                     </td>
-                    <td style={TD} />
+                    <td style={{ ...TD, padding: "12px 12px" }}>
+                      {team.canManage && invitation.status !== "accepted" ? (
+                        <RowActions
+                          m={m}
+                          invitation={invitation}
+                          pending={pending}
+                          actions={actions}
+                          askCancel={() => setCanceling(invitation)}
+                        />
+                      ) : null}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -140,6 +238,12 @@ export function InvitationsView({ m, team }: { m: Messages; team: TeamData }) {
           <p style={NOTE}>{m["team.invitations.note"]()}</p>
         </>
       )}
+      <CancelDialog
+        m={m}
+        invitation={canceling}
+        onClose={() => setCanceling(undefined)}
+        onConfirm={actions.cancel}
+      />
     </>
   );
 }

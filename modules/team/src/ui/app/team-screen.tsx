@@ -2,9 +2,17 @@ import { bindMessages } from "@koklo/kit";
 import { type AppWindowProps, useModuleHost } from "@koklo/shell";
 import { useFormat } from "@koklo/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { type AssignableRole, type Member, sectionOfPath } from "../../domain/team.ts";
+import {
+  type AssignableRole,
+  type Invitation,
+  type InvitationRow,
+  type Member,
+  sectionOfPath,
+} from "../../domain/team.ts";
 import { teamMessages } from "../../messages.ts";
 import { InvitationsView } from "./invitations-view.tsx";
+import { InviteDialog } from "./invite-dialog.tsx";
+import { KokloPanel } from "./koklo-panel.tsx";
 import type { Messages } from "./labels.ts";
 import { MembersView } from "./members-view.tsx";
 import { Failed, Loading } from "./parts.tsx";
@@ -24,6 +32,7 @@ function useActions(
   settleFocus: () => void,
 ) {
   const host = useModuleHost();
+  const format = useFormat();
   // What the last change said, read out to screen readers; a failure is shown at the top of the window.
   const [said, setSaid] = useState("");
   const [failure, setFailure] = useState("");
@@ -32,12 +41,18 @@ function useActions(
   // biome-ignore lint/correctness/useExhaustiveDependencies: `section` is the trigger
   useEffect(() => setFailure(""), [section]);
   const run = useCallback(
-    async (operation: string, input: unknown, done: string, after: () => void) => {
+    async (
+      operation: string,
+      input: unknown,
+      /** What it says once done; a function reads the platform's answer. */
+      done: string | ((answer: never) => string),
+      after: () => void,
+    ) => {
       setFailure("");
       setPending(true);
       try {
-        await host.call(operation, input);
-        setSaid(done);
+        const answer = await host.call(operation, input);
+        setSaid(typeof done === "string" ? done : done(answer as never));
         after();
       } catch (error) {
         setSaid("");
@@ -70,14 +85,35 @@ function useActions(
             settleFocus();
           },
         ),
+      resend: (invitation: Invitation) =>
+        run(
+          "team.resendInvitation",
+          { invitationId: invitation.id },
+          (answer: Invitation) =>
+            m["team.invitations.resent"]({
+              email: invitation.email,
+              date: format.date(answer.expiresAt, { day: "numeric", month: "long" }),
+            }),
+          reload,
+        ),
+      cancel: (invitation: Invitation) =>
+        run(
+          "team.cancelInvitation",
+          { invitationId: invitation.id },
+          m["team.invitations.canceled"]({ email: invitation.email }),
+          () => {
+            reload();
+            settleFocus();
+          },
+        ),
     }),
-    [run, m, reload, settleFocus, host],
+    [run, m, reload, settleFocus, host, format],
   );
-  return { actions, said, failure, pending };
+  return { actions, said, setSaid, failure, pending };
 }
 
 /** The window of the Team app: members, invitations and roles, one page per sidebar entry, chosen by the path. */
-export default function TeamScreen({ path }: AppWindowProps) {
+export default function TeamScreen({ path, navigate }: AppWindowProps) {
   // The desktop sets the reader's locale for every window.
   const { locale } = useFormat();
   const m = useMemo(() => bindMessages(teamMessages, locale), [locale]);
@@ -86,7 +122,23 @@ export default function TeamScreen({ path }: AppWindowProps) {
   const roles = useRoles();
   const page = useRef<HTMLElement>(null);
   const settleFocus = useCallback(() => page.current?.querySelector("h1")?.focus(), []);
-  const { actions, said, failure, pending } = useActions(m, section, team.reload, settleFocus);
+  const { actions, said, setSaid, failure, pending } = useActions(
+    m,
+    section,
+    team.reload,
+    settleFocus,
+  );
+  // The form (with the people it opens with) and Koklo's panel: one of them at a time.
+  const [form, setForm] = useState<readonly InvitationRow[] | undefined>(undefined);
+  const [koklo, setKoklo] = useState(false);
+  const sent = (count: number) => {
+    setForm(undefined);
+    setKoklo(false);
+    setSaid(m["team.invite.sent"]({ count }));
+    team.reload();
+    // The board takes the person to the follow-up of what they just sent.
+    navigate("/invitations");
+  };
   const load = section === "roles" ? roles.load : team.load;
   const retry = section === "roles" ? roles.reload : team.reload;
   return (
@@ -105,10 +157,45 @@ export default function TeamScreen({ path }: AppWindowProps) {
         <RolesView m={m} roles={roles.load.data.roles} />
       ) : null}
       {section === "invitations" && team.load.phase === "ready" ? (
-        <InvitationsView m={m} team={team.load.data} />
+        <InvitationsView
+          m={m}
+          team={team.load.data}
+          actions={actions}
+          pending={pending}
+          onInvite={() => setForm([])}
+        />
       ) : null}
       {section === "members" && team.load.phase === "ready" ? (
-        <MembersView m={m} team={team.load.data} actions={actions} pending={pending} />
+        <MembersView
+          m={m}
+          team={team.load.data}
+          actions={actions}
+          pending={pending}
+          onInvite={() => setForm([])}
+          onAskKoklo={() => setKoklo(true)}
+        />
+      ) : null}
+      {section !== "roles" && team.load.phase === "ready" && team.load.data.canManage ? (
+        <>
+          <InviteDialog
+            m={m}
+            open={form !== undefined}
+            team={team.load.data}
+            start={form ?? []}
+            onClose={() => setForm(undefined)}
+            onSent={sent}
+          />
+          <KokloPanel
+            m={m}
+            open={koklo}
+            onClose={() => setKoklo(false)}
+            onEdit={(rows) => {
+              setKoklo(false);
+              setForm(rows);
+            }}
+            onSent={sent}
+          />
+        </>
       ) : null}
     </section>
   );

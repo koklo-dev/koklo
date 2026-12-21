@@ -41,7 +41,7 @@ member of the agency may remove themself, the last Owner excepted).
 
 ### KO-302 · Invite members, with Koklo's help
 
-**Module** `team` · **Size** M · **Status** To do · **Depends on** KO-301, KO-108
+**Module** `team` · **Size** M · **Status** Done · **Depends on** KO-301, KO-108
 
 **Screens**: `FinEquipeInviter`, `FinEquipeKoklo`, `FinEquipeInvitations`.
 

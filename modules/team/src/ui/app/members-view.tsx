@@ -7,7 +7,7 @@ import {
   type MenuEntry,
   useFormat,
 } from "@koklo/ui";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { canActOn, isAlone, type Member, rolesToOffer, type TeamData } from "../../domain/team.ts";
 import { Header } from "./header.tsx";
 import type { Messages } from "./labels.ts";
@@ -20,8 +20,7 @@ export interface MemberActions {
 }
 
 /** The call that replaces the list when the person is alone (board FinEquipeSeule). */
-function Alone({ m }: { m: Messages }) {
-  const note = useId();
+function Alone({ m, onAskKoklo }: { m: Messages; onAskKoklo(): void }) {
   return (
     <section
       aria-label={m["team.alone.title"]()}
@@ -55,13 +54,10 @@ function Alone({ m }: { m: Messages }) {
         <h2 style={{ margin: 0, fontSize: 17, fontWeight: 600 }}>{m["team.alone.title"]()}</h2>
         <p style={{ margin: "2px 0 0", color: "var(--ko-muted)" }}>{m["team.alone.body"]()}</p>
       </div>
-      <Button variant="quiet" aria-disabled="true" aria-describedby={note}>
+      <Button variant="quiet" style={{ color: "var(--ko-koklo-text)" }} onClick={onAskKoklo}>
         <Icon name="auto_awesome" size={18} />
         {m["team.members.askKoklo"]()}
       </Button>
-      <span id={note} style={VISUALLY_HIDDEN}>
-        {m["team.members.inviteSoon"]()}
-      </span>
     </section>
   );
 }
@@ -218,20 +214,29 @@ export function MembersView({
   team,
   actions,
   pending,
+  onInvite,
+  onAskKoklo,
 }: {
   m: Messages;
   team: TeamData;
   actions: MemberActions;
   /** A change is under way: the menus wait for it, so two changes never cross. */
   pending: boolean;
+  onInvite(): void;
+  onAskKoklo(): void;
 }) {
   const [removing, setRemoving] = useState<Member | undefined>(undefined);
   const { members, canManage } = team;
   const caller = members.find((member) => member.you);
   return (
     <>
-      <Header title={m["team.members.title"]()} lead={leadOf(m, team)} m={m} invite={canManage} />
-      {isAlone(members) && canManage ? <Alone m={m} /> : null}
+      <Header
+        title={m["team.members.title"]()}
+        lead={leadOf(m, team)}
+        m={m}
+        onInvite={canManage ? onInvite : undefined}
+      />
+      {isAlone(members) && canManage ? <Alone m={m} onAskKoklo={onAskKoklo} /> : null}
       {members.length === 0 ? null : (
         <div style={FRAME}>
           <table style={TABLE} aria-label={m["team.members.table"]()}>
