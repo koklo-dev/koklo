@@ -1,10 +1,18 @@
-import { coreOperationSpecs, type RepositoryChoice, type Role } from "@koklo/contract";
+import {
+  coreOperationSpecs,
+  type ProjectClient,
+  type RepositoryChoice,
+  type Role,
+} from "@koklo/contract";
 import {
   coreRoleGrants,
   coreShares,
+  coreSpaces,
   githubInstallations,
+  invitations,
   members,
   organizations,
+  projectClientInvitations,
   projectCreations,
   projectSync,
   projects,
@@ -183,7 +191,7 @@ async function insertProject(
       name: string;
       description: string | null;
       repository: RepositoryChoice;
-      client: { name: string; email: string } | null;
+      client: { name: string; email: string; company?: string | undefined } | null;
     };
     person: { id: string };
     space: { id: string };
@@ -212,10 +220,38 @@ async function insertProject(
       mode: input.repository.mode,
       clientName: input.client?.name ?? null,
       clientEmail: input.client?.email.toLowerCase() ?? null,
+      clientCompany: input.client?.company ?? null,
       createdBy: person.id,
     });
     return created;
   });
+}
+
+/**
+ * Sends the invitation of the client named in the new project window (KO-304), as the person would from Project info:
+ * through `project-info.inviteClient`, so the same rules, throttles and confirmation gate apply (an agent that creates a
+ * project does not send an email nobody confirmed). The project exists whatever happens here: a refusal (the address is
+ * already in, a budget is spent, an agent's call) leaves the client "noted" and she is invited from Project info.
+ */
+async function inviteNamedClient(
+  ctx: OperationContext,
+  projectId: string,
+  client: { name: string; email: string; company?: string | undefined },
+): Promise<void> {
+  try {
+    await ctx.call("project-info.inviteClient", {
+      projectId,
+      name: client.name,
+      email: client.email,
+      ...(client.company ? { company: client.company } : {}),
+      role: "client",
+    });
+  } catch (error) {
+    ctx.log.warn("The client named at creation was not invited", {
+      projectId,
+      error: error instanceof Error ? error.name : "unknown",
+    });
+  }
 }
 
 /**
@@ -271,6 +307,7 @@ function projectsCreate(deps: ProjectOperationsDeps, queue: CreationQueue) {
       }
       // After the commit: the worker must find the project when it takes the job.
       await queue.send({ projectId: row.id });
+      if (input.client) await inviteNamedClient(ctx, row.id, input.client);
       return viewOf(deps, ctx, row);
     },
     log: ({ output }) => kitMessage("kit.log.projectCreated", { name: output.name }),
@@ -356,7 +393,7 @@ function projectsPeople(api: ApiDeps) {
           and(eq(projects.id, input.projectId), eq(projects.organizationId, ctx.organizationId)),
         );
       if (!project) throw new NotFound({ message: `Project ${input.projectId} not found` });
-      const [grants, rows, creation, shares] = await Promise.all([
+      const [grants, rows, creation, shares, invited] = await Promise.all([
         api.db
           .select({
             userId: coreRoleGrants.userId,
@@ -378,8 +415,9 @@ function projectsPeople(api: ApiDeps) {
           .from(projectCreations)
           .where(eq(projectCreations.projectId, input.projectId)),
         api.db
-          .select({ toSpaceId: coreShares.toSpaceId })
+          .select({ toSpaceId: coreShares.toSpaceId, spaceName: coreSpaces.name })
           .from(coreShares)
+          .innerJoin(coreSpaces, eq(coreSpaces.id, coreShares.toSpaceId))
           .where(
             and(
               eq(coreShares.organizationId, ctx.organizationId),
@@ -387,6 +425,23 @@ function projectsPeople(api: ApiDeps) {
               eq(coreShares.resourceId, input.projectId),
             ),
           ),
+        api.db
+          .select({
+            id: invitations.id,
+            email: invitations.email,
+            role: invitations.role,
+            name: projectClientInvitations.name,
+            company: projectClientInvitations.company,
+          })
+          .from(projectClientInvitations)
+          .innerJoin(invitations, eq(invitations.id, projectClientInvitations.invitationId))
+          .where(
+            and(
+              eq(projectClientInvitations.projectId, input.projectId),
+              eq(invitations.status, "pending"),
+            ),
+          )
+          .orderBy(asc(invitations.createdAt)),
       ]);
       const here = new Set(
         grants
@@ -403,49 +458,97 @@ function projectsPeople(api: ApiDeps) {
         }))
         // The Owner first, then by arrival: the order the rows already have.
         .sort((a, b) => Number(b.role === "owner") - Number(a.role === "owner"));
-      const noted = creation[0];
-      // The client side as it stands: the people of the Client spaces the project is shared with have arrived, and the
-      // client named at creation stays "to invite" until she is one of them.
-      const shared = new Set(shares.map((share) => share.toSpaceId));
-      const arrived = new Map(
-        grants
-          .filter(
-            (grant) =>
-              grant.scope === "space" && grant.role === "client" && shared.has(grant.scopeId),
-          )
-          .map((grant) => [grant.userId, grant.createdAt] as const),
-      );
-      const joined = rows
-        .filter((row) => arrived.has(row.id))
-        .map((row) => ({
-          name: row.name.trim() || row.email.split("@")[0] || row.email,
-          email: row.email,
-          state: "joined" as const,
-          at: arrived.get(row.id)?.toISOString() ?? null,
-        }));
-      const named =
-        noted?.clientName && noted.clientEmail
-          ? [
-              {
-                name: noted.clientName,
-                email: noted.clientEmail,
-                state: "noted" as const,
-                at: null,
-              },
-            ]
-          : [];
-      return {
-        agency,
-        clients: [
-          ...joined,
-          ...named.filter(
-            (client) =>
-              !joined.some((person) => person.email.toLowerCase() === client.email.toLowerCase()),
-          ),
-        ],
-      };
+      const clients = clientSideOf({ grants, rows, shares, invited, noted: creation[0] });
+      return { agency, clients };
     },
   });
+}
+
+const CLIENT_ROLES: Readonly<Record<string, "client" | "business">> = {
+  client: "client",
+  viewer: "business",
+};
+
+/**
+ * The client side as it stands: the people of the Client spaces the project is shared with have arrived, those with an
+ * invitation waiting have a code on its way, and the client named at creation stays "to invite" until she is one of them.
+ */
+function clientSideOf(facts: {
+  grants: readonly {
+    userId: string;
+    scope: string;
+    scopeId: string;
+    role: string;
+    createdAt: Date;
+  }[];
+  rows: readonly { id: string; name: string; email: string }[];
+  shares: readonly { toSpaceId: string; spaceName: string | null }[];
+  invited: readonly {
+    id: string;
+    email: string;
+    role: string | null;
+    name: string;
+    company: string | null;
+  }[];
+  noted:
+    | { clientName: string | null; clientEmail: string | null; clientCompany: string | null }
+    | undefined;
+}): ProjectClient[] {
+  const spaces = new Map(facts.shares.map((share) => [share.toSpaceId, share.spaceName] as const));
+  const arrived = new Map(
+    facts.grants
+      .filter(
+        (grant) => grant.scope === "space" && spaces.has(grant.scopeId) && CLIENT_ROLES[grant.role],
+      )
+      .map((grant) => [grant.userId, grant] as const),
+  );
+  const joined = facts.rows
+    .filter((row) => arrived.has(row.id))
+    .map((row): ProjectClient => {
+      const grant = arrived.get(row.id);
+      const space = grant ? spaces.get(grant.scopeId) : null;
+      return {
+        name: row.name.trim() || row.email.split("@")[0] || row.email,
+        email: row.email,
+        state: "joined",
+        at: grant?.createdAt.toISOString() ?? null,
+        // A space made for a person with no company is named by her address: it is not a company.
+        company: space && space.toLowerCase() !== row.email.toLowerCase() ? space : null,
+        role: grant ? (CLIENT_ROLES[grant.role] ?? null) : null,
+        invitationId: null,
+      };
+    });
+  const known = new Set(joined.map((person) => person.email.toLowerCase()));
+  const waiting = facts.invited
+    .filter((row) => !known.has(row.email.toLowerCase()))
+    .map(
+      (row): ProjectClient => ({
+        name: row.name,
+        email: row.email,
+        state: "invited",
+        at: null,
+        company: row.company,
+        role: row.role === "business" ? "business" : "client",
+        invitationId: row.id,
+      }),
+    );
+  for (const person of waiting) known.add(person.email.toLowerCase());
+  const { noted } = facts;
+  const named: ProjectClient[] =
+    noted?.clientName && noted.clientEmail && !known.has(noted.clientEmail.toLowerCase())
+      ? [
+          {
+            name: noted.clientName,
+            email: noted.clientEmail,
+            state: "noted",
+            at: null,
+            company: noted.clientCompany,
+            role: null,
+            invitationId: null,
+          },
+        ]
+      : [];
+  return [...joined, ...waiting, ...named];
 }
 
 /** The operations of a project's creation (KO-106) and of what Project info reads about its people. */

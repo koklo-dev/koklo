@@ -1,6 +1,12 @@
-import { type Executor, projectCreations, projects } from "@koklo/db";
+import {
+  type Executor,
+  invitations,
+  projectClientInvitations,
+  projectCreations,
+  projects,
+} from "@koklo/db";
 import { emitIdeaIndex, emitIdeaPage } from "@koklo/schema";
-import { eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
 /**
  * pg-boss queue of project creation (KO-106), `module.name` like every job (naming guide). One job per project, only
@@ -41,7 +47,12 @@ export interface CreationStatus {
    * which hands the creation to the worker again.
    */
   readonly stalled: boolean;
-  readonly client: { readonly name: string; readonly email: string } | null;
+  /** The client named in the form; `invited` once her invitation was sent (KO-304), which the last step reports. */
+  readonly client: {
+    readonly name: string;
+    readonly email: string;
+    readonly invited: boolean;
+  } | null;
 }
 
 type CreationRow = typeof projectCreations.$inferSelect;
@@ -53,19 +64,24 @@ const isFailure = (value: string | null): value is CreationFailure =>
 /** How long a creation may stay `running` without a sign of life before it is offered a retry. */
 export const STALLED_AFTER_MS = 2 * 60 * 1000;
 
-/** The steps of a creation, from its row. The client's step follows the spec: it is noted once the project is laid down. */
+/**
+ * The steps of a creation, from its row. The client's step follows the spec: it is done once the project is laid down
+ * and her invitation is sent (the API sends it when the project is made).
+ */
 export function creationStatusOf(
   project: Pick<ProjectRow, "id" | "name" | "repoOwner" | "repoName" | "branch" | "description">,
   creation: CreationRow,
   now: Date = new Date(),
+  /** The client's invitation was sent (a row of `project_client_invitations` for her address). */
+  invited = false,
 ): CreationStatus {
   const client =
     creation.clientName !== null && creation.clientEmail !== null
-      ? { name: creation.clientName, email: creation.clientEmail }
+      ? { name: creation.clientName, email: creation.clientEmail, invited }
       : null;
   const failed =
     creation.repository === "failed" ? "repository" : creation.spec === "failed" ? "spec" : null;
-  const clientStep: CreationStepView = creation.spec === "done" ? "done" : "waiting";
+  const clientStep: CreationStepView = creation.spec === "done" && invited ? "done" : "waiting";
   const steps: CreationStatus["steps"] = [
     { id: "project", state: "done" },
     { id: "repository", state: creation.repository },
@@ -126,7 +142,29 @@ export async function readCreation(
       client: null,
     };
   }
-  return creationStatusOf(row.project, row.creation);
+  return creationStatusOf(
+    row.project,
+    row.creation,
+    new Date(),
+    await clientInvited(db, projectId, row.creation.clientEmail),
+  );
+}
+
+/** Whether an invitation to the project was sent to the address named at creation (waiting, accepted or since closed). */
+async function clientInvited(db: Executor, projectId: string, email: string | null) {
+  if (email === null) return false;
+  const [row] = await db
+    .select({ id: invitations.id })
+    .from(projectClientInvitations)
+    .innerJoin(invitations, eq(invitations.id, projectClientInvitations.invitationId))
+    .where(
+      and(
+        eq(projectClientInvitations.projectId, projectId),
+        eq(sql`lower(${invitations.email})`, email.toLowerCase()),
+      ),
+    )
+    .limit(1);
+  return row !== undefined;
 }
 
 /** The manifest a spec repository starts from: a repository that has it is Koklo's already, never laid down twice. */

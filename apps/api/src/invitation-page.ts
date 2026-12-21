@@ -1,10 +1,17 @@
 import { type PublicInvitation, ROLES, type Role } from "@koklo/contract";
-import { type Database, invitations, members, organizations, users } from "@koklo/db";
+import {
+  type Database,
+  invitations,
+  members,
+  organizations,
+  projectClientInvitations,
+  users,
+} from "@koklo/db";
 import type { MailQueue } from "@koklo/mail";
 import { and, asc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import { inviterStands } from "./inviter-standing.ts";
+import { inviterManagesProject, inviterStands } from "./inviter-standing.ts";
 import { clientAddressOf } from "./limits/auth-limits.ts";
 import type { Limits } from "./limits/config.ts";
 import type { RateLimitStore } from "./limits/rate-limit-store.ts";
@@ -62,6 +69,7 @@ export async function publicInvitationOf(
       inviter: users.name,
       inviterMember: members.id,
       inviterRole: members.role,
+      projectId: projectClientInvitations.projectId,
     })
     .from(invitations)
     .innerJoin(organizations, eq(organizations.id, invitations.organizationId))
@@ -74,12 +82,17 @@ export async function publicInvitationOf(
         eq(members.userId, invitations.inviterId),
       ),
     )
+    .leftJoin(projectClientInvitations, eq(projectClientInvitations.invitationId, invitations.id))
     .where(eq(invitations.id, invitationId));
   if (!row) return UNAVAILABLE;
   if (row.status === "accepted") return { ...UNAVAILABLE, state: "accepted" };
   if (row.status !== "pending") return { ...UNAVAILABLE, state: "canceled" };
   // Sent by someone who left or lost the right to invite: the link opens nothing.
-  if (!inviterStands(row.role, row.inviterRole)) return { ...UNAVAILABLE, state: "canceled" };
+  const stands =
+    row.projectId === null
+      ? inviterStands(row.role, row.inviterRole)
+      : inviterManagesProject(row.inviterRole);
+  if (!stands) return { ...UNAVAILABLE, state: "canceled" };
   const expired = row.expiresAt.getTime() <= now.getTime();
   return {
     state: expired ? "expired" : "pending",

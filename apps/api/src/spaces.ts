@@ -3,6 +3,7 @@ import {
   coreAgentConfirmations,
   coreAgentTokens,
   coreRoleGrants,
+  coreShares,
   coreSpaceModules,
   coreSpaces,
   coreTeamMembers,
@@ -76,6 +77,62 @@ export async function defaultSpaceOf(
     if (existing) return existing;
     return createSpace(tx, { organizationId, template, leadId });
   });
+}
+
+/** A company's name as two people write it: spaces and case do not make another company. */
+export const companyKeyOf = (company: string) => company.trim().replace(/\s+/g, " ").toLowerCase();
+
+/**
+ * The Client space of a company (KO-304), created when there is none: every person of the same company joins the same
+ * one, whichever project they are invited to. A space made for the legacy `client` role has no name and is never taken for
+ * a company. Called inside the caller's transaction; the lock keeps two invitations of one company from making two spaces.
+ */
+export async function clientSpaceOf(
+  db: Executor,
+  organizationId: string,
+  company: string,
+): Promise<Space> {
+  const name = company.trim().replace(/\s+/g, " ");
+  await db.execute(
+    sql`select pg_advisory_xact_lock(hashtext(${`client-space:${organizationId}:${companyKeyOf(name)}`}))`,
+  );
+  // Compared here, not in SQL: the database's lower() depends on its locale and would not fold "É".
+  const spaces = await db
+    .select()
+    .from(coreSpaces)
+    .where(
+      and(eq(coreSpaces.organizationId, organizationId), eq(coreSpaces.template, clientSpace.id)),
+    )
+    .orderBy(asc(coreSpaces.createdAt), asc(coreSpaces.id));
+  const existing = spaces.find(
+    (space) => space.name && companyKeyOf(space.name) === companyKeyOf(name),
+  );
+  return existing ?? createSpace(db, { organizationId, template: clientSpace, name });
+}
+
+/** The project is shared with the space (the Client view), once: sharing it again changes nothing. */
+export async function shareProject(
+  db: Executor,
+  share: {
+    organizationId: string;
+    projectId: string;
+    fromSpaceId: string;
+    toSpaceId: string;
+    by: string;
+  },
+): Promise<void> {
+  await db
+    .insert(coreShares)
+    .values({
+      organizationId: share.organizationId,
+      resourceKind: "project",
+      resourceId: share.projectId,
+      fromSpaceId: share.fromSpaceId,
+      toSpaceId: share.toSpaceId,
+      view: "client",
+      createdBy: share.by,
+    })
+    .onConflictDoNothing();
 }
 
 /** When an organization is created, its Product space is created and its creator becomes its lead. */

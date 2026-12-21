@@ -157,5 +157,8 @@
   "kit.log.invitationDeclined": "Refused an invitation",
   "kit.email.invitationAsk.subject": "A new invitation is asked for {email}",
   "kit.email.invitationAsk.body": "{email} opened the invitation to {organization} after it expired and asks for a new one. You can send it again from the invitations of the Team app.",
-  "kit.email.invitationAsk.action": "Open the Team app"
+  "kit.email.invitationAsk.action": "Open the Team app",
+  "kit.log.clientInvited": "Invited a client to a project",
+  "kit.error.clientAlreadyInvited": "{email} already has an invitation waiting. For a client, resend it from the project's people.",
+  "kit.error.clientAlreadyMember": "{email} already belongs to this organization, so they cannot be invited again."
 }

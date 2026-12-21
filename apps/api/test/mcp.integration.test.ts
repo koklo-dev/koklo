@@ -236,6 +236,7 @@ describe("the MCP door (KO-004)", () => {
       "team_resendInvitation",
       "team_cancelInvitation",
       "team_proposeInvitations",
+      "project-info_inviteClient",
       "me_get",
       "projects_list",
       "projects_get",
@@ -608,7 +609,15 @@ describe("the MCP door (KO-004)", () => {
         { id: "lea", name: "Léa", role: "designer" },
       ],
       clients: [
-        { name: "Marie Lefèvre", email: "marie@salon-lumiere.fr", state: "noted", at: null },
+        {
+          name: "Marie Lefèvre",
+          email: "marie@salon-lumiere.fr",
+          state: "noted",
+          at: null,
+          company: null,
+          role: null,
+          invitationId: null,
+        },
       ],
     });
     expect(await screen("lea", "projects/people", { projectId: created.id })).toEqual(
@@ -681,6 +690,43 @@ describe("the MCP door (KO-004)", () => {
       invitations: [{ email: "nadia@example.com", role: "dev" }],
     });
     expect(retried.isError).toBe(true);
+    expect(await db.select().from(invitations)).toHaveLength(1);
+  });
+
+  it("invites a client to a project only once the person confirmed, and never from a token limited to a space (KO-304)", async () => {
+    const { product, site } = await world();
+    const awa = await agent((await tokenOf("awa")).token);
+    const inProduct = await agent((await tokenOf("awa", { spaceId: product.id })).token);
+    const invitation = {
+      projectId: site.id,
+      name: "Paul Roy",
+      email: "paul@salon-lumiere.fr",
+      company: "Salon Lumière",
+      role: "business",
+    };
+    // An email that gives access to a project is irreversible: the agent asks, the person confirms on the screen.
+    const asked = await call(awa, "project-info_inviteClient", invitation);
+    expect(asked.structuredContent).toMatchObject({ confirmation: { status: "pending" } });
+    expect(await db.select().from(invitations)).toEqual([]);
+    const { confirmation } = asked.structuredContent as { confirmation: { id: string } };
+    await screen("awa", "agents/approveConfirmation", { confirmationId: confirmation.id });
+    // The confirmation covers this very call: another person's address is another call, asked again.
+    const other = await call(awa, "project-info_inviteClient", {
+      ...invitation,
+      email: "lea@salon-lumiere.fr",
+    });
+    expect(other.structuredContent).toMatchObject({ confirmation: { status: "pending" } });
+    expect((await call(awa, "project-info_inviteClient", invitation)).isError).toBeFalsy();
+    expect(await db.select().from(invitations)).toHaveLength(1);
+
+    // A token limited to a space makes no Client space and shares nothing, confirmed or not.
+    const limited = { ...invitation, email: "nadia@salon-lumiere.fr" };
+    const first = await call(inProduct, "project-info_inviteClient", limited);
+    if (!first.isError) {
+      const { confirmation: pending } = first.structuredContent as { confirmation: { id: string } };
+      await screen("awa", "agents/approveConfirmation", { confirmationId: pending.id });
+    }
+    expect((await call(inProduct, "project-info_inviteClient", limited)).isError).toBe(true);
     expect(await db.select().from(invitations)).toHaveLength(1);
   });
 

@@ -18,6 +18,7 @@ import { kitMessage } from "../messages.ts";
 import { listNotifications, markRead, type Recipient } from "../notifications.ts";
 import { executorOf, sessionIdOf } from "./context.ts";
 import { organizationOperations } from "./organizations.ts";
+import { projectClientOperations } from "./project-clients.ts";
 import { teamOperations } from "./team.ts";
 import { acceptanceOperations } from "./team-acceptance.ts";
 import { invitationOperations } from "./team-invitations.ts";
@@ -220,6 +221,12 @@ export function coreOperations(deps: CoreOperationsDeps): readonly AnyOperation[
     },
   });
 
+  const invitationDeps = {
+    publicUrl: deps.publicUrl,
+    rateLimits: deps.rateLimits,
+    limits: deps.limits,
+  };
+
   return [
     list,
     markSome,
@@ -232,10 +239,7 @@ export function coreOperations(deps: CoreOperationsDeps): readonly AnyOperation[
     ...organizationOperations,
     ...teamOperations,
     ...acceptanceOperations,
-    ...invitationOperations({
-      publicUrl: deps.publicUrl,
-      rateLimits: deps.rateLimits,
-      limits: deps.limits,
-    }),
+    ...invitationOperations(invitationDeps),
+    ...projectClientOperations(invitationDeps),
   ];
 }

@@ -182,6 +182,7 @@ export async function buildOrganizationArchive(
         spec: projectCreations.spec,
         clientName: projectCreations.clientName,
         clientEmail: projectCreations.clientEmail,
+        clientCompany: projectCreations.clientCompany,
         createdBy: projectCreations.createdBy,
         createdAt: projectCreations.createdAt,
       })

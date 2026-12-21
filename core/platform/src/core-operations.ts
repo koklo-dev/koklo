@@ -395,15 +395,32 @@ export const ProjectSentence = z
   .nullable()
   .transform((value) => (value === "" ? null : value));
 
-/** The client the person names when she creates a project: invited later (KO-304), not by the creation itself. */
+const personName = z
+  .string()
+  .transform(oneLine)
+  .pipe(z.string().min(1).max(100).refine(noControl, { message: "A name is one line" }));
+
+const companyName = z
+  .string()
+  .transform(oneLine)
+  .pipe(z.string().min(1).max(100).refine(noControl, { message: "A company is one line" }));
+
+/**
+ * The client the person names when she creates a project: she is kept with the creation and invited when the project is
+ * made (KO-304). The company is optional there (the new project window does not ask it): without it she gets a Client
+ * space of her own.
+ */
 export const ProjectClientInput = z.object({
-  name: z
-    .string()
-    .transform(oneLine)
-    .pipe(z.string().min(1).max(100).refine(noControl, { message: "A name is one line" })),
+  name: personName,
   email: z.email().max(254),
+  company: companyName.optional(),
 });
 export type ProjectClientInput = z.infer<typeof ProjectClientInput>;
+
+/** What a client can be in a project (KO-304): `client` validates, `business` (the Viewer role) only reads. */
+export const CLIENT_INVITATION_ROLES = ["client", "business"] as const;
+export const ClientInvitationRole = z.enum(CLIENT_INVITATION_ROLES);
+export type ClientInvitationRole = z.infer<typeof ClientInvitationRole>;
 
 /** Where the project's spec repository comes from: Koklo creates it, or the person links one that exists. */
 export const RepositoryChoice = z.discriminatedUnion("mode", [
@@ -455,23 +472,32 @@ export const ProjectCreationStatus = z.object({
   idea: z.boolean(),
   /** Still running, but nothing moved for a long time: `projects.retryCreation` hands it to the worker again. */
   stalled: z.boolean(),
-  client: z.object({ name: z.string(), email: z.string() }).nullable(),
+  /** The client named in the form; `invited` once her invitation was sent (the board's fourth step). */
+  client: z.object({ name: z.string(), email: z.string(), invited: z.boolean() }).nullable(),
 });
 export type ProjectCreationStatus = z.infer<typeof ProjectCreationStatus>;
+
+/** One person of the client side of a project, as Project info lists her (KO-304). */
+export const ProjectClient = z.object({
+  name: z.string(),
+  email: z.string(),
+  state: z.enum(["noted", "invited", "joined"]),
+  /** When the person arrived (`joined`), an ISO instant. */
+  at: z.string().nullable(),
+  /** Her company, when it is known: the line reads "marie@salon.fr · Salon Lumière". */
+  company: z.string().nullable(),
+  /** The role she has (`invited`, `joined`); null while she is only noted. */
+  role: ClientInvitationRole.nullable(),
+  /** The invitation waiting for her (`invited`), which "Resend the code" sends again; null otherwise. */
+  invitationId: z.string().nullable(),
+});
+export type ProjectClient = z.infer<typeof ProjectClient>;
 
 /** The people of a project (KO-106, read by Project info): the agency that works on it, and the client side. */
 export const ProjectPeople = z.object({
   agency: z.array(TeamPerson),
-  /** `noted`: named when the project was created, to invite (KO-304); `invited`: code sent; `joined`: arrived. */
-  clients: z.array(
-    z.object({
-      name: z.string(),
-      email: z.string(),
-      state: z.enum(["noted", "invited", "joined"]),
-      /** When the person arrived (`joined`), an ISO instant. */
-      at: z.string().nullable(),
-    }),
-  ),
+  /** `noted`: named when the project was created, not invited yet; `invited`: code sent; `joined`: arrived. */
+  clients: z.array(ProjectClient),
 });
 export type ProjectPeople = z.infer<typeof ProjectPeople>;
 
@@ -973,6 +999,22 @@ export const coreOperationSpecs = {
     input: ProjectInput,
     output: ProjectPeople,
   }),
+  projectInfoInviteClient: spec({
+    id: "project-info.inviteClient",
+    summary:
+      "Invites a client to one project: her name, her address, her company (optional) and her role in the project, Client (she validates) or Viewer (she only reads, the `business` role). She receives an email with a link, valid for 7 days. Her company becomes a Client space (the same one for every person of that company; without a company she gets one of her own), the project is shared with it, and she sees that project only. An address that already belongs to the organization, or already has an invitation waiting, is refused and nothing is sent. For the Owner and the Admin.",
+    permission: PROJECT_MANAGE_PERMISSION,
+    effect: "irreversible",
+    input: z.object({
+      projectId: z.uuid(),
+      name: personName,
+      email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
+      /** Left out, she gets a Client space of her own (the creation window does not ask the company). */
+      company: companyName.optional(),
+      role: ClientInvitationRole.default("client"),
+    }),
+    output: ProjectClient,
+  }),
   syncStatus: spec({
     id: "sync.status",
     summary:
@@ -1073,6 +1115,9 @@ export const coreOperationsContract = {
     retryCreation: contractOf(coreOperationSpecs.projectsRetryCreation),
     setContentLanguage: contractOf(coreOperationSpecs.projectsSetContentLanguage),
     people: contractOf(coreOperationSpecs.projectsPeople),
+  },
+  "project-info": {
+    inviteClient: contractOf(coreOperationSpecs.projectInfoInviteClient),
   },
   sync: {
     status: contractOf(coreOperationSpecs.syncStatus),
