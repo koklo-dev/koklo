@@ -544,7 +544,7 @@ function StepView({
   const greeting = firstNameOf(person.name, person.email);
 
   return (
-    <SignInFrame person={personOf(person)} footer={!client}>
+    <SignInFrame person={personOf(person)} footer={client ? "legal" : true}>
       <section className="signin-card langstep-card" aria-labelledby={`${ids}-title`}>
         <header className="langstep-head">
           {owner ? (

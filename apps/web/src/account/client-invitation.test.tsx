@@ -145,7 +145,7 @@ async function toCodePage() {
 }
 
 describe("the client's page", () => {
-  it("is the agency's: her project and address, no GitHub, no footer; and opening the link sends nothing", async () => {
+  it("is the agency's: her project and address, no GitHub, only the legal links in its footer; and opening the link sends nothing", async () => {
     await open();
     expect(await screen.findByRole("heading", { name: "Votre projet vous attend" })).toBeTruthy();
     expect(
@@ -153,7 +153,12 @@ describe("the client's page", () => {
     ).toBeTruthy();
     expect(screen.getByText(EMAIL)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /GitHub/ })).toBeNull();
-    expect(screen.queryByRole("navigation")).toBeNull();
+    // No technical link (source code, self-hosting), but the privacy and legal notices (KO-309).
+    const footer = within(screen.getByRole("navigation"));
+    expect(footer.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
+      "/privacy",
+      "/legal",
+    ]);
     expect(screen.queryByText("Refuser l’invitation")).toBeNull();
     await flush();
     expect(ask).not.toHaveBeenCalled();

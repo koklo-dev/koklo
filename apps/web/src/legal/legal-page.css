@@ -1,0 +1,112 @@
+/*
+ * The privacy notice and the legal notice (KO-309): a plain reading page on the Kit's tokens, light or dark with the
+ * system. No board: these pages are text.
+ */
+.legal-page {
+  box-sizing: border-box;
+  min-block-size: 100dvh;
+  padding: 24px 20px 48px;
+  font-family: var(--ko-font-sans);
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--ko-text);
+  background: var(--ko-bg);
+}
+.legal-page *,
+.legal-page *::before,
+.legal-page *::after {
+  box-sizing: border-box;
+}
+.legal-page :is(a, main):focus-visible {
+  outline: 2px solid var(--ko-ring);
+  outline-offset: 2px;
+}
+.legal-bar,
+.legal-main,
+.legal-foot {
+  max-inline-size: 720px;
+  margin-inline: auto;
+}
+.legal-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding-block-end: 16px;
+  border-block-end: 1px solid var(--ko-border);
+}
+.legal-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  color: var(--ko-text);
+  text-decoration: none;
+}
+.legal-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  font-size: 14px;
+}
+.legal-nav a {
+  color: var(--ko-muted);
+  padding-block: 4px;
+}
+.legal-nav a:hover,
+.legal-back:hover {
+  text-decoration: underline;
+}
+.legal-main {
+  padding-block: 32px;
+}
+.legal-main:focus {
+  outline: none;
+}
+.legal-main h1 {
+  margin: 0 0 8px;
+  font-size: 32px;
+  line-height: 1.2;
+}
+.legal-main h2 {
+  margin: 32px 0 8px;
+  font-size: 20px;
+  line-height: 1.3;
+}
+.legal-main p,
+.legal-main ul {
+  margin: 0 0 12px;
+}
+.legal-main ul {
+  padding-inline-start: 22px;
+}
+.legal-main li {
+  margin-block-end: 6px;
+}
+.legal-lead {
+  color: var(--ko-muted);
+}
+.legal-main a {
+  color: var(--ko-text);
+  text-decoration: underline;
+}
+.legal-placeholder {
+  display: flex;
+  gap: 12px;
+  margin-block: 20px;
+  padding: 12px 16px;
+  border: 1px solid var(--ko-border-strong);
+  border-radius: var(--ko-radius-lg);
+  background: var(--ko-amber-bg);
+  color: var(--ko-amber-text);
+}
+.legal-placeholder p {
+  margin: 0;
+}
+.legal-foot {
+  padding-block-start: 16px;
+  border-block-start: 1px solid var(--ko-border);
+  font-size: 13px;
+  color: var(--ko-muted);
+}

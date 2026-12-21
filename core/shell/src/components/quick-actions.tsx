@@ -216,6 +216,12 @@ export function QuickActions({
             })}
           />
         ) : null}
+        {account.links?.map((link) => (
+          <a key={link.href} href={link.href} className="ko-shell-quick__row">
+            <Icon name={link.icon ?? "open_in_new"} className="ko-shell-quick__icon" />
+            <span className="ko-shell-quick__label">{link.label}</span>
+          </a>
+        ))}
         <Row icon="logout" label={m["shell.account.signOut"]()} onSelect={run(account.onSignOut)} />
       </Block>
     </Popover>
