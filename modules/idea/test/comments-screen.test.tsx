@@ -387,7 +387,7 @@ describe("the team sees the comment on the idea page (KO-307, FinIdeeCommentaire
   it("names the client when she has no name, and offers to try again when the comments cannot be read", async () => {
     current = teamHost([message({ mine: false, author: null })]).value;
     inFrench(<IdeaScreen {...windowAt("/pour-qui")} />);
-    expect(await screen.findByText("Commentée par la cliente")).toBeTruthy();
+    expect(await screen.findByText("Commentée par un contact client")).toBeTruthy();
     cleanup();
     current = host({
       canWrite: true,
@@ -406,5 +406,89 @@ describe("the team sees the comment on the idea page (KO-307, FinIdeeCommentaire
     const { container } = inFrench(<IdeaScreen {...windowAt("/pour-qui")} />);
     await user.click(await screen.findByRole("button", { name: "Répondre à Marie Lefèvre" }));
     expect((await axeOf(container)).violations.map((violation) => violation.id)).toEqual([]);
+  });
+});
+
+describe("moving through the idea and keeping up with the team (KO-307)", () => {
+  const teamHost = (comments: unknown[]) =>
+    host({ canWrite: true, canReply: true, canComment: false, comments });
+
+  it("puts the focus on the title of the page she moves to, and forgets what was sent on the other one", async () => {
+    current = host().value;
+    const user = userEvent.setup();
+    const view = inFrench(<ClientIdeaScreen {...windowAt("/pour-qui")} />);
+    await user.click(await screen.findByRole("button", { name: "Commenter" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByRole("textbox"), "Un mot");
+    await user.click(within(dialog).getByRole("button", { name: "Envoyer à l’équipe" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByRole("status").textContent).toContain("envoyé à l’équipe");
+    view.rerender(
+      <FormatProvider locale="fr-FR" timeZone="Europe/Paris">
+        <ClientIdeaScreen {...windowAt("/objectifs")} />
+      </FormatProvider>,
+    );
+    const title = await screen.findByRole("heading", { level: 1, name: "Ce qui doit changer" });
+    await waitFor(() => expect(document.activeElement).toBe(title));
+    expect(screen.queryByText(/envoyé à l’équipe/)).toBeNull();
+  });
+
+  it("puts the focus on the title after a follow-up, when its button is gone", async () => {
+    // Her follow-up reopens the thread: the server then has no "Répondre" for it.
+    const setup: Setup = {
+      comments: [message({ status: "answered" })],
+      fail: (operation) => {
+        if (operation === "idea.comment") setup.comments = [message({ status: "open" })];
+        return undefined;
+      },
+    };
+    current = host(setup).value;
+    const user = userEvent.setup();
+    inFrench(<ClientIdeaScreen {...windowAt("/pour-qui")} />);
+    await user.click(await screen.findByRole("button", { name: "Répondre" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByRole("textbox"), "Merci, et aussi");
+    await user.click(within(dialog).getByRole("button", { name: "Envoyer à l’équipe" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    const title = screen.getByRole("heading", { level: 1 });
+    await waitFor(() => expect(document.activeElement).toBe(title));
+  });
+
+  it("shows the team's answer without a reload, when she comes back to the tab", async () => {
+    const answer = message({
+      id: "a1",
+      parentId: "c1",
+      side: "team",
+      mine: false,
+      author: "Awa Diallo",
+      status: "answered",
+      body: "Voici ma réponse",
+    });
+    const setup: Setup = { comments: [message({})] };
+    current = host(setup).value;
+    inFrench(<ClientIdeaScreen {...windowAt("/pour-qui")} />);
+    await screen
+      .findByText("Attend la réponse de l’équipe", { exact: false })
+      .catch(() => undefined);
+    expect(screen.queryByText("Voici ma réponse")).toBeNull();
+    setup.comments = [message({ status: "answered" }), answer];
+    Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(await screen.findByText("Voici ma réponse")).toBeTruthy();
+  });
+
+  it("announces a sent answer in a live region that was mounted before the answer", async () => {
+    current = teamHost([message({ mine: false })]).value;
+    const user = userEvent.setup();
+    inFrench(<IdeaScreen {...windowAt("/pour-qui")} />);
+    await user.click(await screen.findByRole("button", { name: "Répondre à Marie Lefèvre" }));
+    const live = screen
+      .getAllByRole("status")
+      .find((region) => region.textContent === "") as HTMLElement;
+    expect(live).toBeTruthy();
+    await user.type(screen.getByRole("textbox", { name: "Votre réponse" }), "Voilà");
+    await user.click(screen.getByRole("button", { name: "Envoyer la réponse" }));
+    await waitFor(() => expect(live.textContent).not.toBe(""));
+    expect(screen.getAllByRole("status")).toContain(live);
   });
 });

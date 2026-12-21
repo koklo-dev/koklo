@@ -24,6 +24,8 @@ export const idea = defineModule({
   // Product, and Client through the shared view of its app (`client`).
   spaces: ["product", "client"],
   permissions: ["idea.read", "idea.write", "idea.publish", "idea.comment"],
+  // The client's own words: no role of the agency holds it, `*` included (KO-307).
+  clientOnly: ["idea.comment"],
   operations: [
     getIdea,
     updatePage,
@@ -96,6 +98,12 @@ export const idea = defineModule({
         icon: "menu_book",
         color: "#2563eb",
         order: 1,
+        // The desktop's "waiting for your opinion" card: the pages the team answered (`idea.comments`).
+        attention: {
+          operation: "idea.comments",
+          permission: "idea.comment",
+          load: () => import("./src/ui/client/attention.ts"),
+        },
         routes: [
           { path: "/", load: () => import("./src/ui/client/client-idea-screen.tsx") },
           { path: "/pour-qui", load: () => import("./src/ui/client/client-idea-screen.tsx") },

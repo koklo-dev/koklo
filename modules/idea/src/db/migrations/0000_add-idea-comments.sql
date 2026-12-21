@@ -10,7 +10,9 @@ CREATE TABLE "idea_comments" (
 	"status" text NOT NULL,
 	"parent_id" uuid,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "idea_comments_side_check" CHECK ("idea_comments"."side" in ('client', 'team')),
+	CONSTRAINT "idea_comments_status_check" CHECK ("idea_comments"."status" in ('open', 'answered'))
 );
 
 --> statement-breakpoint
@@ -25,3 +27,5 @@ CREATE INDEX "idea_comments_organization_id_space_id_idx" ON "idea_comments" USI
 CREATE INDEX "idea_comments_project_id_created_at_idx" ON "idea_comments" USING btree ("project_id","created_at");
 --> statement-breakpoint
 CREATE INDEX "idea_comments_author_id_project_id_created_at_idx" ON "idea_comments" USING btree ("author_id","project_id","created_at");
+--> statement-breakpoint
+CREATE INDEX "idea_comments_organization_id_project_id_parent_id_idx" ON "idea_comments" USING btree ("organization_id","project_id","parent_id");

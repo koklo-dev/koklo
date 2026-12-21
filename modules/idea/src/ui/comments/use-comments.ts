@@ -13,6 +13,9 @@ export type CommentsState =
       readonly canReply: boolean;
     };
 
+/** How often the open screen reads the comments again (the team's answer shows without a reload). */
+const REFRESH_EVERY_MS = 30_000;
+
 interface CommentsOut {
   comments: CommentView[];
   agency: string;
@@ -51,6 +54,24 @@ export function useComments(enabled = true): {
       live = false;
     };
   }, [read, host.projectId, attempt, enabled]);
+  // The team may answer while the page is open: read again now and then, and when she comes back to the tab.
+  useEffect(() => {
+    if (!host.projectId || !enabled) return;
+    const again = () =>
+      void read().then(
+        (out) => setState({ phase: "ready", ...out }),
+        () => undefined,
+      );
+    const timer = setInterval(again, REFRESH_EVERY_MS);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") again();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [read, host.projectId, enabled]);
   const refresh = useCallback(
     () =>
       read().then(
