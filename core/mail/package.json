@@ -28,15 +28,15 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.6",
+    "@biomejs/biome": "2.6.11",
     "@koklo/config": "workspace:*",
     "@types/node": "24.19.2",
     "@types/nodemailer": "8.0.2",
     "@types/pg": "8.23.1",
-    "@types/react": "19.3.3",
-    "@vitest/coverage-v8": "5.1.0",
+    "@types/react": "19.3.4",
+    "@vitest/coverage-v8": "5.1.2",
     "pg": "8.23.1",
-    "typescript": "7.0.2",
-    "vitest": "5.1.0"
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
   }
 }

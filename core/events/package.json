@@ -24,11 +24,11 @@
     "pg-boss": "12.41.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.6",
+    "@biomejs/biome": "2.6.11",
     "@koklo/config": "workspace:*",
     "@types/node": "24.19.2",
     "@types/pg": "8.23.1",
-    "typescript": "7.0.2",
-    "vitest": "5.1.0"
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
   }
 }
