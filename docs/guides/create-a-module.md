@@ -217,6 +217,15 @@ const errorText = useProposalErrorText();
 />;
 ```
 
+**People and the bell.** `ctx.people` (KO-307) is what an operation may know of the people around the call: `names(userIds)`
+gives the display names of members of the organization (never an address; a person who left has none), `organizationName()`
+the agency's name, and `notify({ to, app, path, message, detail })` writes a line in the bell of some people, in the
+operation's transaction, as message keys of the module's catalog. `to` is `{ holding: "idea.write" }` (the members who hold
+the permission on the call's project, the actor excepted) or `{ userIds }`. A client is a member of the organization: an
+operation that reads or writes data she may see names the project (and, for her, the author) in every query, and a verb
+that only the client may say (`idea.comment`) is taken back from the agency's roles (`CLIENT_ONLY_PERMISSIONS`). An operation
+that tells someone is `irreversible` and throttles the person who calls it (the idea's comments are the example).
+
 **Emails.** An operation that has to write to a person calls `ctx.mail.send(...)`: it queues the email, the worker sends
 it in the recipient's language and time zone, and a mail server that is down never fails the operation. See
 [Send an email](send-an-email.md).

@@ -190,6 +190,34 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
       await parkPointer(page);
     },
   },
+  /** FinMarieIdeeSombre: the same desktop in the dark theme, with the idea's line in what waits for her (KO-307). */
+  "client-desktop-dark": {
+    path: "/dev/shell?who=marie&stage=idee&theme=dark",
+    ready: async (page) => {
+      await page.getByRole("list", { name: "Apps" }).getByRole("button").nth(3).waitFor();
+      await parkPointer(page);
+    },
+  },
+  /** FinMarieIdee: the client view on the second page, read-only, with her comment and the team's answer (KO-307). */
+  "client-idea": {
+    path: "/dev/shell?who=marie&stage=idee&open=idea",
+    ready: async (page) => {
+      await page.getByRole("button", { name: /^Pour qui\b/ }).click();
+      await page.getByRole("heading", { level: 1, name: "Pour qui" }).waitFor();
+      await page.getByRole("region", { name: "Commentaires" }).waitFor();
+      await parkPointer(page);
+    },
+  },
+  /** FinIdeeCommentaire: the team's Idea window on the second page, with Marie's comment to answer (KO-307). */
+  "idea-comment": {
+    path: "/dev/shell?open=idea&stage=idee",
+    ready: async (page) => {
+      await page.getByRole("button", { name: /^Pour qui\b/ }).click();
+      await page.getByRole("heading", { level: 1, name: "Pour qui" }).waitFor();
+      await page.getByRole("region", { name: "Commentaires" }).waitFor();
+      await parkPointer(page);
+    },
+  },
   /** FinMiseEnRouteOrganisation, FinMiseEnRouteAdresse. */
   "organization-step": organizationStep("free"),
   "organization-taken": organizationStep("taken"),

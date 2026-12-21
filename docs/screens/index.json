@@ -1245,10 +1245,127 @@
         "light"
       ],
       "seedState": "idea-published",
-      "status": "pending",
-      "reason": "no capture is in the repository: the client's window is built from the mockup source (engine.html, who=marie, app projet) and compared by reading; it shows the published pages without the comments (KO-307), which the board draws; export the board, then add a demo state",
-      "ticket": "KO-203",
-      "tolerance": 0.01
+      "status": "compared",
+      "tolerance": 0.01,
+      "demoState": "client-idea",
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and project",
+          "x": 20,
+          "y": 16,
+          "width": 195,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, badge and crumb",
+          "x": 226,
+          "y": 16,
+          "width": 330,
+          "height": 44,
+          "status": "drift",
+          "ticket": "KO-306",
+          "reason": "the badge drops the version number (v0.1.0): a client never sees a version, so the island is narrower than the board"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, app name and sections",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 224,
+          "status": "drift",
+          "ticket": "KO-307",
+          "reason": "the board's bar says \"Écrite avec Awa\" under the app's name and gives each page its state (validée, à relire); the shared view has no subtitle and no state yet, since validating a page is a later ticket"
+        },
+        {
+          "name": "window title",
+          "x": 288,
+          "y": 76,
+          "width": 1132,
+          "height": 66,
+          "status": "compared"
+        },
+        {
+          "name": "banner",
+          "x": 329,
+          "y": 166,
+          "width": 720,
+          "height": 44,
+          "status": "drift",
+          "ticket": "KO-307",
+          "reason": "the board names Awa and Koklo; the sentence says the agency's team wrote the idea with her, the agency's name coming from the data"
+        },
+        {
+          "name": "page title and chip",
+          "x": 329,
+          "y": 230,
+          "width": 300,
+          "height": 40,
+          "status": "compared"
+        },
+        {
+          "name": "page meta line",
+          "x": 329,
+          "y": 272,
+          "width": 720,
+          "height": 22,
+          "status": "drift",
+          "ticket": "KO-307",
+          "reason": "the board says who proposed and kept the page; the client's page says when the idea was published, which is a fact the data holds"
+        },
+        {
+          "name": "page text",
+          "x": 329,
+          "y": 310,
+          "width": 720,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "comments heading",
+          "x": 329,
+          "y": 404,
+          "width": 120,
+          "height": 22,
+          "status": "compared"
+        },
+        {
+          "name": "Marie's comment",
+          "x": 329,
+          "y": 436,
+          "width": 720,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "Koklo's proposal and answers",
+          "x": 329,
+          "y": 516,
+          "width": 720,
+          "height": 120,
+          "status": "drift",
+          "ticket": "KO-308",
+          "reason": "the board draws Koklo's proposal to rewrite the page and the buttons \"Ça me va\" / \"Répondre\"; here the team's own answer is shown under the comment, signed Awa, with \"Répondre\", and the question \"Cette page vous convient ?\" with \"Commenter\" follows. Koklo's proposals come with the small Koklo window (KO-308) and approving a page with its own ticket"
+        },
+        {
+          "name": "dock",
+          "x": 528,
+          "y": 812,
+          "width": 384,
+          "height": 72,
+          "status": "drift",
+          "ticket": "KO-306",
+          "reason": "the tiles after the separator sit about 1px right of the board (the shared dock is 1px narrower than the board's) and the open-book glyph of Votre projet differs; the dock is the team's dock, not changed here"
+        }
+      ]
     },
     "FinPagination": {
       "title": "Pagination de base · Fonctionnel › Réservation d’un créneau, page 2",
@@ -5329,6 +5446,164 @@
           "width": 460,
           "height": 426,
           "status": "compared"
+        }
+      ]
+    },
+    "FinMarieIdeeSombre": {
+      "title": "Marie · idée, sombre",
+      "module": "core/shell",
+      "tickets": [
+        "KO-307"
+      ],
+      "source": "engine",
+      "variants": [
+        "dark"
+      ],
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.01,
+      "demoState": "client-desktop-dark",
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and project",
+          "x": 20,
+          "y": 16,
+          "width": 226,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, badge and search",
+          "x": 246,
+          "y": 16,
+          "width": 400,
+          "height": 44,
+          "status": "drift",
+          "ticket": "KO-306",
+          "reason": "the badge drops the version number (v0.1.0): a client never sees a version, so the island is narrower than the board"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "hero, greeting and journey bar",
+          "x": 240,
+          "y": 116,
+          "width": 960,
+          "height": 201,
+          "status": "compared"
+        },
+        {
+          "name": "waiting card",
+          "x": 240,
+          "y": 341,
+          "width": 588,
+          "height": 212,
+          "status": "compared"
+        },
+        {
+          "name": "aside card, your site",
+          "x": 852,
+          "y": 341,
+          "width": 348,
+          "height": 212,
+          "status": "drift",
+          "ticket": "KO-306",
+          "reason": "the board shows the future address of the site; the address is not known before the delivery stage, so the card says the site goes live after the trials"
+        },
+        {
+          "name": "app grid",
+          "x": 240,
+          "y": 580,
+          "width": 480,
+          "height": 140,
+          "status": "compared"
+        },
+        {
+          "name": "dock",
+          "x": 528,
+          "y": 812,
+          "width": 384,
+          "height": 72,
+          "status": "drift",
+          "ticket": "KO-306",
+          "reason": "the tiles after the separator sit about 1px right of the board (the shared dock is 1px narrower than the board's) and the open-book glyph of Votre projet differs; the dock is the team's dock, not changed here"
+        }
+      ]
+    },
+    "FinIdeeCommentaire": {
+      "title": "Idée · commentaire de Marie",
+      "module": "modules/idea",
+      "tickets": [
+        "KO-307"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.01,
+      "demoState": "idea-comment",
+      "regions": [
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, app name",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 100,
+          "status": "compared"
+        },
+        {
+          "name": "window title",
+          "x": 288,
+          "y": 76,
+          "width": 1132,
+          "height": 66,
+          "status": "compared"
+        },
+        {
+          "name": "banner and page header",
+          "x": 329,
+          "y": 150,
+          "width": 720,
+          "height": 160,
+          "status": "drift",
+          "ticket": "KO-307",
+          "reason": "the board draws the idea read as paragraphs, with the proposal count in the banner and \"1 commentaire de Marie\" in the line under the title; the window edits the page in a text field, saved as it is typed (KO-201), and its banner and status chips are the ones of the earlier tickets"
+        },
+        {
+          "name": "comments heading and Marie's message",
+          "x": 329,
+          "y": 626,
+          "width": 720,
+          "height": 110,
+          "status": "drift",
+          "ticket": "KO-307",
+          "reason": "the thread sits under the text field instead of under the paragraphs, so it starts lower than on the board; its own markup (mark, name, time, text) is the board's"
+        },
+        {
+          "name": "Koklo's proposal",
+          "x": 329,
+          "y": 744,
+          "width": 720,
+          "height": 120,
+          "status": "pending",
+          "ticket": "KO-308",
+          "reason": "Koklo's proposal to apply (\"Appliquer\") comes with the Koklo window of the idea (KO-308); the answer form here is the team's own reply (\"Répondre à Marie Lefèvre\")"
         }
       ]
     }

@@ -149,7 +149,7 @@ as the team (KO-101).
 
 ### KO-307 · Let the client read the idea and comment on it
 
-**Module** `idea` · **Size** M · **Status** To do · **Depends on** KO-203, KO-306
+**Module** `idea` · **Size** M · **Status** Done · **Depends on** KO-203, KO-306
 
 **Screens**: `FinMarieIdee`, `FinMarieIdeeSombre`, `FinIdeeCommentaire` (the comment as seen by the team).
 
