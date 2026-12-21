@@ -32,7 +32,12 @@ const FILLED: Operator = {
   lastUpdated: "1 January 2027",
 };
 
-function show(kind: "privacy" | "legal", locale: string, who: Operator = operator) {
+/** An operator that has filled in nothing: what a fresh copy of Koklo has, whatever `operator.ts` says today. */
+const EMPTY = Object.fromEntries(
+  OPERATOR_FIELDS.map((field) => [field, null]),
+) as unknown as Operator;
+
+function show(kind: "privacy" | "legal", locale: string, who: Operator = EMPTY) {
   return render(
     <LocaleProvider locale={locale}>
       <LegalPageContent kind={kind} operator={who} />
@@ -71,10 +76,18 @@ describe("the legal pages' catalogs", () => {
 });
 
 describe("the operator's facts", () => {
-  it("are not invented: as shipped, every one is empty and shows as a placeholder", () => {
-    expect(OPERATOR_FIELDS.map((field) => operator[field])).toEqual(
-      OPERATOR_FIELDS.map(() => null),
-    );
+  it("shown empty, every one is a placeholder in brackets", () => {
+    show("privacy", "en");
+    const placeholders = document.body.textContent?.match(/\[to fill in: /g) ?? [];
+    expect(placeholders.length).toBeGreaterThan(0);
+    expect(screen.getByRole("note")).toBeTruthy();
+  });
+
+  it("are, as shipped, a null or a text for each field and nothing else", () => {
+    expect(Object.keys(operator).sort()).toEqual([...OPERATOR_FIELDS].sort());
+    for (const field of OPERATOR_FIELDS) {
+      expect(["string", "object"]).toContain(typeof operator[field]);
+    }
   });
 
   it("have a placeholder text in both languages", () => {

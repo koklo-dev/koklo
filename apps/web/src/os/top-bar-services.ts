@@ -10,10 +10,10 @@ import type {
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useMemo, useState } from "react";
-import { LEGAL_ROUTES } from "../legal/routes.ts";
+import { LEGAL_ROUTES, legalHref } from "../legal/routes.ts";
 import { client, orpc } from "../lib/api.ts";
 import { authClient } from "../lib/auth.ts";
-import { useMessages, useTranslate, type WebMessageKey } from "../lib/i18n.tsx";
+import { useLocale, useMessages, useTranslate, type WebMessageKey } from "../lib/i18n.tsx";
 
 /** Notifications loaded at a time; "Plus ancien" loads the next batch (ux-rules.md: batches of 20). */
 export const NOTIFICATIONS_BATCH = 20;
@@ -159,6 +159,7 @@ export function useAccount(
   },
 ): ShellAccount & { setDoNotDisturb(on: boolean): void } {
   const m = useMessages();
+  const locale = useLocale();
   const queryClient = useQueryClient();
   const [quiet, setQuiet] = usePersonSetting(doNotDisturbKey(me.user.id), parseFlag);
   const active = me.organizations.find((org) => org.id === me.activeOrganizationId);
@@ -184,8 +185,16 @@ export function useAccount(
     setDoNotDisturb,
     agents: { app: options.agentsApp, path: "/agents" },
     links: [
-      { label: m["web.legal.link.privacy"](), href: LEGAL_ROUTES.privacy, icon: "policy" },
-      { label: m["web.legal.link.legal"](), href: LEGAL_ROUTES.legal, icon: "gavel" },
+      {
+        label: m["web.legal.link.privacy"](),
+        href: legalHref(LEGAL_ROUTES.privacy, locale),
+        icon: "policy",
+      },
+      {
+        label: m["web.legal.link.legal"](),
+        href: legalHref(LEGAL_ROUTES.legal, locale),
+        icon: "gavel",
+      },
     ],
     onSignOut: () => {
       void authClient.signOut().then(() => {

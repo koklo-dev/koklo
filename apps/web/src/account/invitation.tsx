@@ -21,6 +21,7 @@ import {
   UnreachableView,
   WrongAccountView,
 } from "./invitation-screen.tsx";
+import { returnedFailure } from "./invitation-search.ts";
 import {
   askForNewInvitation,
   fetchInvitation,
@@ -227,7 +228,11 @@ function OpenInvitation({
   const errorText = useErrorText();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const search = useSearch({ strict: false }) as { go?: string; error?: string };
+  const search = useSearch({ strict: false }) as {
+    go?: string;
+    from?: string;
+    error?: string;
+  };
   const config = useQuery({ queryKey: ["server-config"], queryFn: fetchServerConfig });
   const invitedEmail = invitation.email.toLowerCase();
   const signedInAs = me?.user.email.toLowerCase();
@@ -235,7 +240,7 @@ function OpenInvitation({
   // She came back from the link or from GitHub: that was her click on "Rejoindre", if this browser remembers it. The
   // address alone proves nothing: a link made by someone else must not join her without her click.
   const [joining, setJoining] = useState(search.go === "1" && pendingJoin.matches(invitationId));
-  const [returned] = useState(search.error);
+  const [returned] = useState(() => returnedFailure(search));
   const [busy, setBusy] = useState<"idle" | "link" | "github" | "join" | "decline">("idle");
   const [error, setError] = useState<string | undefined>(() =>
     returned === "link"
@@ -253,7 +258,7 @@ function OpenInvitation({
 
   // What came back in the address is read once.
   useEffect(() => {
-    if (search.go !== undefined || search.error !== undefined) {
+    if (search.go !== undefined || search.from !== undefined || search.error !== undefined) {
       void navigate({
         to: "/invitation/$invitationId",
         params: { invitationId },
@@ -261,7 +266,7 @@ function OpenInvitation({
         replace: true,
       });
     }
-  }, [navigate, invitationId, search.go, search.error]);
+  }, [navigate, invitationId, search.go, search.error, search.from]);
 
   const accept = useMutation(orpc.team.acceptInvitation.mutationOptions());
   const decline = useMutation(orpc.team.declineInvitation.mutationOptions());
@@ -304,7 +309,7 @@ function OpenInvitation({
     const result = await authClient.signIn.magicLink({
       email: invitedEmail,
       callbackURL: `${base}?go=1`,
-      errorCallbackURL: `${base}?error=link`,
+      errorCallbackURL: `${base}?from=link`,
     });
     if (result.error) {
       setError(

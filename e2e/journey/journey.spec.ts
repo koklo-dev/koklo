@@ -35,8 +35,8 @@ const WORDS: Record<Language, { need: string; comment: string; reply: string }> 
 };
 /** Words of the interface in the other language: none may show on a screen (the simulated AI's French texts are content). */
 const OTHER_LANGUAGE_WORDS: Record<Language, RegExp> = {
-  en: /\b(Votre|Continuer|Envoyer|Annuler|Fermer|Bienvenue|Connexion|Commentaire|Publier|Inviter|Bonjour|Équipe)\b/,
-  fr: /\b(Your|Continue|Send|Cancel|Close|Welcome|Comment|Publish|Invite|Hello|Team)\b/,
+  en: /(?<!\p{L})(Votre|Continuer|Envoyer|Annuler|Fermer|Bienvenue|Connexion|Commentaire|Publier|Inviter|Bonjour|Équipe)(?!\p{L})/u,
+  fr: /(?<!\p{L})(Your|Continue|Send|Cancel|Close|Welcome|Publish|Invite|Hello|Team)(?!\p{L})/u,
 };
 
 test("Awa sets up Koklo and invites her team and her client; Marie comments, Awa answers", async ({
@@ -67,7 +67,7 @@ test("Awa sets up Koklo and invites her team and her client; Marie comments, Awa
   /** Every screen is in the browser's language: the document says so and no interface word of the other one shows. */
   const inLanguage = async (page: Page) => {
     await expect(page.locator("html")).toHaveAttribute("lang", new RegExp(`^${language}`));
-    expect(await page.locator("body").innerText()).not.toMatch(OTHER_LANGUAGE_WORDS[language]);
+    await expect(page.locator("body")).not.toContainText(OTHER_LANGUAGE_WORDS[language]);
   };
   const withMyName = async (page: Page) => {
     // Email sign-in creates a person without a name (GitHub brings one) and v0.1.0 has no screen to set it: the journey

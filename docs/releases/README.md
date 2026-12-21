@@ -21,17 +21,15 @@ tag or a version: the tag `vX.Y.Z` is made when the release pull request is merg
 
 ## The first release: v0.1.0
 
-The manifest starts at `0.0.0` and `bump-minor-pre-major` is on, so the first release pull request proposes `0.1.0`
-(a `feat` commit bumps the minor before 1.0.0, a breaking change does too, never to 1.0.0). Check that the release pull
-request says `0.1.0` before merging it. If it proposes anything else, force the number once with a commit on `main`
-(or an empty one) that has this footer:
-
-```
-Release-As: 0.1.0
-```
+The manifest starts at `0.0.0` and there is no tag yet. Without help release-please would propose `1.0.0` for a first
+release (it ignores `bump-minor-pre-major` when there is nothing to bump from), so `release-please-config.json` sets
+`"initial-version": "0.1.0"` for the package. The first release pull request therefore proposes `0.1.0`; check that it
+says so before merging it. After the first release the setting is inert, and `bump-minor-pre-major` keeps a feature or a
+breaking change below 1.0.0 (they bump the minor).
 
 Do not set `release-as` in `release-please-config.json`: it would stay there and pin every later release. Do not edit
-the manifest, `version.txt` or the changelog by hand either; a test checks that the two version files agree.
+the manifest, `version.txt` or the changelog by hand either; a test checks that the two version files agree. If the
+pull request ever proposes another number, a commit on `main` with the footer `Release-As: 0.1.0` forces it once.
 
 The notes of that release are in [`v0.1.0.md`](v0.1.0.md).
 
