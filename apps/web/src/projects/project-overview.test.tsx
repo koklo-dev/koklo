@@ -66,6 +66,8 @@ function api(overrides: Partial<ProjectServices> = {}): ProjectServices {
       throw new Error("not used");
     },
     resendInvitation: async () => undefined,
+    cancelClientInvitation: async () => undefined,
+    removeClient: async () => undefined,
     project: async () => PROJECT,
     update: vi.fn(async (input) => ({
       ...PROJECT,

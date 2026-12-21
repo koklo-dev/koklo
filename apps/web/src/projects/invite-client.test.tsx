@@ -59,6 +59,8 @@ function services(overrides: Partial<ProjectServices> = {}): ProjectServices {
     people: async () => ({ agency: [], clients: [] }),
     inviteClient: vi.fn(async () => MARIE),
     resendInvitation: vi.fn(async () => undefined),
+    cancelClientInvitation: vi.fn(async () => undefined),
+    removeClient: vi.fn(async () => undefined),
     project: async () => PROJECT,
     update: async () => PROJECT,
     ...overrides,
@@ -155,12 +157,12 @@ describe("the invitation window", () => {
         role: "business",
       }),
     );
-    // While it goes: the button says so, and neither it nor Cancel can be pressed again.
+    // While it goes: the button says so, and neither it nor Cancel does anything when pressed again (aria-disabled, not `disabled`).
     const sending = await within(window).findByRole("button", { name: "Envoi de l’invitation…" });
-    expect((sending as HTMLButtonElement).disabled).toBe(true);
+    expect(sending.getAttribute("aria-disabled")).toBe("true");
     expect(
-      (within(window).getByRole("button", { name: "Annuler" }) as HTMLButtonElement).disabled,
-    ).toBe(true);
+      within(window).getByRole("button", { name: "Annuler" }).getAttribute("aria-disabled"),
+    ).toBe("true");
     clients = [{ ...MARIE, role: "business" }];
     answer({ ...MARIE, role: "business" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -285,6 +287,149 @@ describe("the client's line", () => {
       "marie@salon-lumiere.fr",
     );
     expect((within(window).getByLabelText("Entreprise") as HTMLInputElement).value).toBe("");
+  });
+});
+
+describe("the invitation window, pending and stale states (KO-304 review)", () => {
+  it("forgets the last refusal when it is opened again, and keeps the buttons focusable while sending", async () => {
+    let release: () => void = () => undefined;
+    const inviteClient = vi
+      .fn()
+      .mockRejectedValueOnce(
+        refused("CONFLICT", "kit.error.clientAlreadyInvited", { email: "m@x.fr" }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise<ProjectClient>((resolve) => {
+            release = () => resolve(MARIE);
+          }),
+      );
+    page(services({ inviteClient }));
+    const window = await openWindow();
+    fill(window, "Marie", "m@x.fr", "Salon");
+    fireEvent.click(within(window).getByRole("button", { name: "Envoyer l’invitation" }));
+    expect(await within(window).findByRole("alert")).toBeTruthy();
+    fireEvent.click(within(window).getByRole("button", { name: "Annuler" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    const again = await openWindow();
+    expect(within(again).queryByRole("alert")).toBeNull();
+    fill(again, "Marie", "m@x.fr", "Salon");
+    const send = within(again).getByRole("button", { name: "Envoyer l’invitation" });
+    fireEvent.click(send);
+    const sending = await within(again).findByRole("button", { name: "Envoi de l’invitation…" });
+    // Pending: not `disabled` (it keeps the keyboard), said by aria-disabled and described; a second click does nothing.
+    expect((sending as HTMLButtonElement).disabled).toBe(false);
+    expect(sending.getAttribute("aria-disabled")).toBe("true");
+    const described = sending.getAttribute("aria-describedby") ?? "";
+    expect(document.getElementById(described)?.textContent).toContain("patientez");
+    fireEvent.click(sending);
+    const cancel = within(again).getByRole("button", { name: "Annuler" });
+    expect(cancel.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(cancel);
+    expect(screen.queryByRole("dialog")).toBeTruthy();
+    expect(inviteClient).toHaveBeenCalledTimes(2);
+    release();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("moves the keyboard to the new line's button once a noted client is invited", async () => {
+    let invited = false;
+    const noted: ProjectClient = {
+      ...MARIE,
+      state: "noted",
+      company: null,
+      role: null,
+      invitationId: null,
+    };
+    page(
+      services({
+        people: async () => ({ agency: [], clients: [invited ? MARIE : noted] }),
+        inviteClient: vi.fn(async () => {
+          invited = true;
+          return MARIE;
+        }),
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Inviter" }));
+    const window = await screen.findByRole("dialog", { name: "Inviter un client" });
+    fireEvent.change(within(window).getByLabelText("Entreprise"), {
+      target: { value: "Salon Lumière" },
+    });
+    fireEvent.click(within(window).getByRole("button", { name: "Envoyer l’invitation" }));
+    const resend = await screen.findByRole("button", { name: "Renvoyer le code" });
+    await waitFor(() => expect(document.activeElement).toBe(resend));
+  });
+});
+
+describe("canceling and removing a client (KO-304 review)", () => {
+  it("asks first, cancels the waiting invitation, and puts the keyboard on the heading", async () => {
+    let gone = false;
+    const cancelClientInvitation = vi.fn(async () => {
+      gone = true;
+    });
+    page(
+      services({
+        cancelClientInvitation,
+        people: async () => ({ agency: [], clients: gone ? [] : [MARIE] }),
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Annuler l’invitation" }));
+    const confirm = await screen.findByRole("alertdialog");
+    expect(confirm.textContent).toContain("Annuler l’invitation de Marie Lefèvre ?");
+    expect(cancelClientInvitation).not.toHaveBeenCalled();
+    fireEvent.click(within(confirm).getByRole("button", { name: "Annuler l’invitation" }));
+    await waitFor(() => expect(cancelClientInvitation).toHaveBeenCalledWith("p1", "inv-1"));
+    await waitFor(() => expect(screen.queryByText("Code envoyé")).toBeNull());
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 })),
+    );
+  });
+
+  it("keeps her line and says why when the invitation cannot be canceled", async () => {
+    page(
+      services({
+        cancelClientInvitation: async () => {
+          throw new Error("network");
+        },
+        people: async () => ({ agency: [], clients: [MARIE] }),
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Annuler l’invitation" }));
+    const confirm = await screen.findByRole("alertdialog");
+    fireEvent.click(within(confirm).getByRole("button", { name: "Annuler l’invitation" }));
+    expect(
+      (await screen.findByText("L’invitation n’a pas pu être annulée. Réessayez.")).getAttribute(
+        "role",
+      ),
+    ).toBe("alert");
+    expect(screen.getByText("Code envoyé")).toBeTruthy();
+  });
+
+  it("removes a client who joined only after saying what she loses", async () => {
+    let gone = false;
+    const removeClient = vi.fn(async () => {
+      gone = true;
+    });
+    const joined: ProjectClient = {
+      ...MARIE,
+      state: "joined",
+      at: "2026-02-02T11:20:00.000Z",
+      invitationId: null,
+    };
+    page(
+      services({
+        removeClient,
+        people: async () => ({ agency: [], clients: gone ? [] : [joined] }),
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Retirer" }));
+    const confirm = await screen.findByRole("alertdialog");
+    expect(confirm.textContent).toContain("Retirer Marie Lefèvre du projet ?");
+    expect(confirm.textContent).toContain("tous les projets partagés avec son entreprise");
+    expect(removeClient).not.toHaveBeenCalled();
+    fireEvent.click(within(confirm).getByRole("button", { name: "Retirer" }));
+    await waitFor(() => expect(removeClient).toHaveBeenCalledWith("p1", "marie@salon-lumiere.fr"));
+    await waitFor(() => expect(screen.queryByText("A rejoint le projet")).toBeNull());
   });
 });
 

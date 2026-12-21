@@ -51,6 +51,10 @@ export interface ProjectServices {
   people(projectId: string): Promise<ProjectPeople>;
   /** Invites a client to the project (`project-info.inviteClient`); the screen's click is the confirmation. */
   inviteClient(input: InviteClientInput): Promise<ProjectClient>;
+  /** Cancels a client's invitation before she accepts it (`project-info.cancelClientInvitation`). */
+  cancelClientInvitation(projectId: string, invitationId: string): Promise<void>;
+  /** Takes a client who joined off the project (`project-info.removeClient`); the screen asks first. */
+  removeClient(projectId: string, email: string): Promise<void>;
   /** "Resend the code": the same invitation, sent again (`team.resendInvitation`). */
   resendInvitation(invitationId: string): Promise<void>;
   /** One project, as `projects.get` gives it. */
@@ -83,6 +87,12 @@ export const apiServices: ProjectServices = {
   },
   people: (projectId) => client.projects.people({ projectId }),
   inviteClient: (input) => client["project-info"].inviteClient(input),
+  cancelClientInvitation: async (projectId, invitationId) => {
+    await client["project-info"].cancelClientInvitation({ projectId, invitationId });
+  },
+  removeClient: async (projectId, email) => {
+    await client["project-info"].removeClient({ projectId, email });
+  },
   resendInvitation: async (invitationId) => {
     await client.team.resendInvitation({ invitationId });
   },

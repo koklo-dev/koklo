@@ -1,10 +1,10 @@
 import type { ProjectClient, ProjectPeople } from "@koklo/contract";
 import { operationErrorOf } from "@koklo/contract/client";
 import type { AppWindowProps } from "@koklo/shell";
-import { initialsOf } from "@koklo/shell";
-import { Button, EmptyState, Icon, useAnnounce, useFormat } from "@koklo/ui";
+import { initialsOf, useShell } from "@koklo/shell";
+import { Button, ConfirmDialog, EmptyState, Icon, useAnnounce, useFormat } from "@koklo/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useErrorText, useMessages, type WebMessages } from "../lib/i18n.tsx";
 import { useDesktop } from "../os/desktop-context.tsx";
 import { InviteClientDialog } from "./invite-client-dialog.tsx";
@@ -69,10 +69,21 @@ function PeoplePage({ projectId }: { projectId: string }) {
   const [inviting, setInviting] = useState(false);
   // A client named at creation who was not invited yet: the window opens with her name and address.
   const [noted, setNoted] = useState<ProjectClient | undefined>(undefined);
+  const heading = useRef<HTMLHeadingElement>(null);
+  // Where the keyboard goes once the "to invite" row she acted on has been replaced by the invitation's row.
+  const [focusAfter, setFocusAfter] = useState<{ invitationId: string | null } | undefined>();
   const people = useQuery({
     queryKey: ["project-people", projectId],
     queryFn: () => services.people(projectId),
   });
+  useEffect(() => {
+    if (!focusAfter || !people.data) return;
+    const resend = focusAfter.invitationId
+      ? document.getElementById(resendButtonId(focusAfter.invitationId))
+      : null;
+    (resend ?? heading.current)?.focus();
+    setFocusAfter(undefined);
+  }, [focusAfter, people.data]);
   const open = (client?: ProjectClient) => {
     setNoted(client);
     setInviting(true);
@@ -81,6 +92,7 @@ function PeoplePage({ projectId }: { projectId: string }) {
     <Page
       title={m["web.projectInfo.people.title"]()}
       subtitle={m["web.projectInfo.people.subtitle"]()}
+      titleRef={heading}
       action={
         <div className="pi-invite">
           <Button variant="primary" onClick={() => open()}>
@@ -91,7 +103,14 @@ function PeoplePage({ projectId }: { projectId: string }) {
       }
     >
       <Loaded query={people} width="60%">
-        {(data) => <PeopleLists data={data} onInvite={open} projectId={projectId} />}
+        {(data) => (
+          <PeopleLists
+            data={data}
+            onInvite={open}
+            projectId={projectId}
+            onGone={() => heading.current?.focus()}
+          />
+        )}
       </Loaded>
       <InviteClientDialog
         open={inviting}
@@ -99,9 +118,15 @@ function PeoplePage({ projectId }: { projectId: string }) {
         projectId={projectId}
         projectName={project.data?.name ?? ""}
         noted={noted}
-        onSent={() => {
-          void queryClient.invalidateQueries({ queryKey: ["project-people", projectId] });
+        onSent={(sent) => {
           void queryClient.invalidateQueries({ queryKey: ["project-creation", projectId] });
+          const fromNoted = noted !== undefined;
+          void queryClient
+            .invalidateQueries({ queryKey: ["project-people", projectId] })
+            .then(() => {
+              // The "to invite" line she came from is gone: the keyboard follows to the new line's button.
+              if (fromNoted) setFocusAfter({ invitationId: sent.invitationId });
+            });
         }}
       />
     </Page>
@@ -112,10 +137,13 @@ function PeopleLists({
   data,
   projectId,
   onInvite,
+  onGone,
 }: {
   data: ProjectPeople;
   projectId: string;
   onInvite: (client: ProjectClient) => void;
+  /** A line disappeared (invitation canceled, client removed): the keyboard goes to the heading. */
+  onGone: () => void;
 }) {
   const m = useMessages();
   return (
@@ -154,7 +182,13 @@ function PeopleLists({
                       : client.email}
                   </span>
                 </div>
-                <ClientState client={client} projectId={projectId} onInvite={onInvite} m={m} />
+                <ClientState
+                  client={client}
+                  projectId={projectId}
+                  onInvite={onInvite}
+                  onGone={onGone}
+                  m={m}
+                />
               </li>
             ))}
           </ul>
@@ -193,6 +227,17 @@ function Face({ name, tone, large }: { name: string; tone: string; large?: boole
   );
 }
 
+const resendButtonId = (invitationId: string) => `pi-resend-button-${invitationId}`;
+
+/** What a pending action says to a screen reader while its button is aria-disabled. */
+function BusyHint({ id, children }: { id: string; children: string }) {
+  return (
+    <span id={id} className="ko-visually-hidden">
+      {children}
+    </span>
+  );
+}
+
 /** the resend button: the invitation goes again; the button says what it is doing and what became of it. */
 function ResendCode({ client, projectId }: { client: ProjectClient; projectId: string }) {
   const m = useMessages();
@@ -212,19 +257,29 @@ function ResendCode({ client, projectId }: { client: ProjectClient; projectId: s
       ? errorText(resend.error)
       : m["web.projectInfo.people.resendFailed"]()
     : undefined;
+  const busy = `pi-resend-busy-${client.invitationId}`;
   return (
     <div className="pi-resend">
       <Button
+        id={resendButtonId(client.invitationId ?? "")}
         variant="secondary"
         size="sm"
-        disabled={resend.isPending}
-        onClick={() => resend.mutate()}
-        aria-describedby={failure ? `pi-resend-${client.invitationId}` : undefined}
+        aria-disabled={resend.isPending ? "true" : undefined}
+        onClick={() => {
+          if (resend.isPending) return;
+          resend.mutate();
+        }}
+        aria-describedby={
+          resend.isPending ? busy : failure ? `pi-resend-${client.invitationId}` : undefined
+        }
       >
         {resend.isPending
           ? m["web.projectInfo.people.resending"]()
           : m["web.projectInfo.people.resend"]()}
       </Button>
+      {resend.isPending ? (
+        <BusyHint id={busy}>{m["web.projectInfo.people.resending"]()}</BusyHint>
+      ) : null}
       {failure ? (
         <span id={`pi-resend-${client.invitationId}`} className="pi-small pi-error" role="alert">
           {failure}
@@ -234,15 +289,109 @@ function ResendCode({ client, projectId }: { client: ProjectClient; projectId: s
   );
 }
 
+/**
+ * The client's way out of the project, after a question: canceling an invitation that was not answered (nothing was
+ * shared), or removing a client who joined (her role in the company's space is taken back). Either removes her line, so
+ * the keyboard goes to the page heading.
+ */
+function LeaveAction({
+  client,
+  projectId,
+  onGone,
+}: {
+  client: ProjectClient;
+  projectId: string;
+  onGone: () => void;
+}) {
+  const m = useMessages();
+  const services = useProjectServices();
+  const errorText = useErrorText();
+  const announce = useAnnounce();
+  const queryClient = useQueryClient();
+  const { layer } = useShell();
+  const [asking, setAsking] = useState(false);
+  const joined = client.state === "joined";
+  const ids = useId();
+  const leave = useMutation({
+    mutationFn: () =>
+      joined
+        ? services.removeClient(projectId, client.email)
+        : services.cancelClientInvitation(projectId, client.invitationId ?? ""),
+    onSuccess: async () => {
+      announce(
+        m[joined ? "web.projectInfo.people.removed" : "web.projectInfo.people.canceled"]({
+          name: client.name,
+        }),
+      );
+      await queryClient.invalidateQueries({ queryKey: ["project-people", projectId] });
+      onGone();
+    },
+  });
+  const failure = leave.isError
+    ? operationErrorOf(leave.error)
+      ? errorText(leave.error)
+      : m[joined ? "web.projectInfo.people.removeFailed" : "web.projectInfo.people.cancelFailed"]()
+    : undefined;
+  const label = joined ? "web.projectInfo.people.remove" : "web.projectInfo.people.cancel";
+  const busyLabel = joined ? "web.projectInfo.people.removing" : "web.projectInfo.people.canceling";
+  return (
+    <div className="pi-resend">
+      <Button
+        variant="quiet"
+        size="sm"
+        aria-disabled={leave.isPending ? "true" : undefined}
+        aria-describedby={leave.isPending ? `${ids}-busy` : failure ? `${ids}-error` : undefined}
+        onClick={() => {
+          if (leave.isPending) return;
+          leave.reset();
+          setAsking(true);
+        }}
+      >
+        {leave.isPending ? m[busyLabel]() : m[label]()}
+      </Button>
+      {leave.isPending ? <BusyHint id={`${ids}-busy`}>{m[busyLabel]()}</BusyHint> : null}
+      {failure ? (
+        <span id={`${ids}-error`} className="pi-small pi-error" role="alert">
+          {failure}
+        </span>
+      ) : null}
+      <ConfirmDialog
+        open={asking}
+        onOpenChange={setAsking}
+        title={m[
+          joined ? "web.projectInfo.people.removeTitle" : "web.projectInfo.people.cancelTitle"
+        ]({
+          name: client.name,
+        })}
+        description={m[
+          joined ? "web.projectInfo.people.removeBody" : "web.projectInfo.people.cancelBody"
+        ]()}
+        confirmLabel={m[label]()}
+        cancelLabel={m[
+          joined ? "web.projectInfo.people.removeKeep" : "web.projectInfo.people.cancelKeep"
+        ]()}
+        tone="danger"
+        container={layer}
+        onConfirm={() => {
+          setAsking(false);
+          leave.mutate();
+        }}
+      />
+    </div>
+  );
+}
+
 function ClientState({
   client,
   projectId,
   onInvite,
+  onGone,
   m,
 }: {
   client: ProjectClient;
   projectId: string;
   onInvite: (client: ProjectClient) => void;
+  onGone: () => void;
   m: WebMessages;
 }) {
   const format = useFormat();
@@ -258,6 +407,7 @@ function ClientState({
             {m["web.projectInfo.people.joinedDetail"]({ day, time })}
           </span>
         </div>
+        <LeaveAction client={client} projectId={projectId} onGone={onGone} />
       </div>
     );
   }
@@ -276,6 +426,9 @@ function ClientState({
         </span>
       </div>
       {invited && client.invitationId ? <ResendCode client={client} projectId={projectId} /> : null}
+      {invited && client.invitationId ? (
+        <LeaveAction client={client} projectId={projectId} onGone={onGone} />
+      ) : null}
       {client.state === "noted" ? (
         <Button variant="secondary" size="sm" onClick={() => onInvite(client)}>
           {m["web.projectInfo.people.notedAction"]()}

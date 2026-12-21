@@ -9,17 +9,22 @@ export function Page({
   subtitle,
   children,
   action,
+  titleRef,
 }: {
   title: string;
   subtitle?: string;
   children: React.ReactNode;
   action?: React.ReactNode;
+  /** The heading takes the keyboard when the row a person acted on is gone (not a tab stop). */
+  titleRef?: React.Ref<HTMLHeadingElement>;
 }) {
   return (
     <div className="pi-page">
       <header className="pi-head">
         <div>
-          <h1 className="pi-title">{title}</h1>
+          <h1 className="pi-title" ref={titleRef} tabIndex={-1}>
+            {title}
+          </h1>
           {subtitle ? <p className="pi-subtitle">{subtitle}</p> : null}
         </div>
         {action}
