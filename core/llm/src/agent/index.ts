@@ -1,5 +1,6 @@
 export {
   contextBlockOf,
+  KOKLO_CLIENT_FRAME,
   KOKLO_CONVERSATION_FRAME,
   type KokloContextBlock,
 } from "./conversation-frame.ts";

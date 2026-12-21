@@ -38,6 +38,8 @@ export interface KokloTurnRun {
   /** The whole conversation so far, the person's new message last. */
   readonly messages: readonly KokloUiMessage[];
   readonly abortSignal?: AbortSignal | undefined;
+  /** Fewer steps and shorter answers than the default, for a session that must stay cheap (a client's, KO-308). */
+  readonly limits?: { readonly maxSteps: number; readonly maxOutputTokens: number } | undefined;
   /**
    * Called as each step (one model call) finishes, whatever happens to the turn after: meter the tokens here, so a
    * stopped or failed turn is counted for the steps that completed, apart from storing the answer.
@@ -58,6 +60,7 @@ export async function streamKokloTurn(run: KokloTurnRun): Promise<ReadableStream
     model: run.model,
     instructions: run.instructions,
     tools: run.tools,
+    ...(run.limits ?? {}),
   });
   const original = [...run.messages];
   const modelMessages = await convertToModelMessages(original, {
