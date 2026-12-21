@@ -4030,9 +4030,7 @@
           "y": 490,
           "width": 580,
           "height": 25,
-          "status": "drift",
-          "ticket": "KO-304",
-          "reason": "The board says the client \"reçoit\" a code by e-mail; no invitation is sent before KO-304, so the hint says she \"recevra\" it (future tense, nothing is promised as already done)."
+          "status": "compared"
         },
         {
           "name": "new project window, repository label",
@@ -4074,7 +4072,8 @@
       "title": "Nouveau projet · création",
       "module": "apps/web",
       "tickets": [
-        "KO-106"
+        "KO-106",
+        "KO-304"
       ],
       "source": "engine",
       "variants": [
@@ -4143,9 +4142,7 @@
           "y": 505,
           "width": 580,
           "height": 62,
-          "status": "drift",
-          "ticket": "KO-304",
-          "reason": "The board's fourth step says \"Invitation envoyée à Marie\" with a six-digit code; sending the invitation is KO-304, so the step says the client is noted and will be invited from Project info."
+          "status": "compared"
         },
         {
           "name": "window, footer",
@@ -4238,9 +4235,7 @@
           "y": 505,
           "width": 580,
           "height": 62,
-          "status": "drift",
-          "ticket": "KO-304",
-          "reason": "The board's fourth step says \"Invitation envoyée à Marie\" with a six-digit code; sending the invitation is KO-304, so the step says the client is noted and will be invited from Project info."
+          "status": "compared"
         },
         {
           "name": "window, footer",
@@ -4367,11 +4362,79 @@
         }
       ]
     },
+    "FinProjetInviterClient": {
+      "title": "Inviter un client",
+      "module": "apps/web",
+      "tickets": [
+        "KO-304"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "demoState": "project-invite-client",
+      "seedState": "default",
+      "status": "compared",
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "top bar, Koklo mark",
+          "x": 20,
+          "y": 16,
+          "width": 44,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "window, header",
+          "x": 430,
+          "y": 190,
+          "width": 580,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "window, name and address",
+          "x": 430,
+          "y": 262,
+          "width": 580,
+          "height": 98,
+          "status": "compared"
+        },
+        {
+          "name": "window, company, role choice, promise and footer",
+          "x": 430,
+          "y": 360,
+          "width": 580,
+          "height": 352,
+          "status": "drift",
+          "ticket": "KO-1209",
+          "reason": "The ticket asks for the invitation's company, which the board does not draw: the form adds a Company field under the name and address, so the role choice, the promise and the buttons sit lower than on the board. Their content and wording are the board's. KO-1209 settles whether the board gets the field."
+        },
+        {
+          "name": "dock",
+          "x": 340,
+          "y": 812,
+          "width": 760,
+          "height": 72,
+          "status": "compared"
+        }
+      ]
+    },
     "FinProjetPersonnes": {
       "title": "Infos du projet · Personnes, code envoyé",
       "module": "apps/web",
       "tickets": [
-        "KO-107"
+        "KO-107",
+        "KO-304"
       ],
       "source": "engine",
       "variants": [
@@ -4453,8 +4516,8 @@
           "width": 880,
           "height": 110,
           "status": "drift",
-          "ticket": "KO-1203",
-          "reason": "The board's sentence names the client (\"Marie peut écrire l’idée avec vous dès maintenant\"); the page does not know her name and says \"Un client peut écrire l’idée avec vous dès maintenant\". KO-1203 settles the wording."
+          "ticket": "KO-1209",
+          "reason": "The board's client row names her job at her company (\"gérante du Salon Lumière\"); the invitation records the company only, so the row says \"Salon Lumière\" after her address. KO-1209 settles whether the invitation also asks her job."
         },
         {
           "name": "dock",
@@ -4478,7 +4541,8 @@
       "title": "Infos du projet · Personnes, mode sombre",
       "module": "apps/web",
       "tickets": [
-        "KO-106"
+        "KO-106",
+        "KO-304"
       ],
       "source": "engine",
       "variants": [
@@ -4560,8 +4624,8 @@
           "width": 880,
           "height": 110,
           "status": "drift",
-          "ticket": "KO-304",
-          "reason": "The board's client row adds her company's role to her address (\"gérante du Salon Lumière\"), which the invitation records; it comes with the invitation in KO-304."
+          "ticket": "KO-1209",
+          "reason": "The board's client row names her job at her company (\"gérante du Salon Lumière\"); the invitation records the company only, so the row says \"Salon Lumière\" after her address. KO-1209 settles whether the invitation also asks her job."
         },
         {
           "name": "dock",

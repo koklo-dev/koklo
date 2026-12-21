@@ -57,7 +57,7 @@ const statusOf = (state: "running" | "failed" | "done", client = false) => ({
   repo: { owner: "atelier", name: "portail-de-reservation", branch: "main" },
   mode: "create",
   idea: false,
-  client: client ? { name: "Marie Lefèvre", email: "marie@example.com" } : null,
+  client: client ? { name: "Marie Lefèvre", email: "marie@example.com", invited: true } : null,
 });
 
 const json = (route: Route, body: unknown) => route.fulfill({ json: { json: body, meta: [] } });

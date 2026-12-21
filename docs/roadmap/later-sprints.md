@@ -206,6 +206,26 @@ on the dark tile, under the 3:1 that large text needs, so the shell lightens it.
 
 ---
 
+### KO-1209 · Settle the company and the job on the client invitation
+
+**Module** `apps/web`, `apps/api` · **Size** S · **Status** To do · **Depends on** KO-304
+
+**Screens**: `FinProjetInviterClient`, `FinProjetPersonnes`, `FinProjetSombre`.
+
+**Why**: KO-304 needs the client's company (it becomes her Client space), which the board of the invitation window does
+not draw, and the boards' client row reads "gérante du Salon Lumière" (her job, then her company), which the invitation
+does not record. The form adds a Company field and the row shows the company only.
+
+**To build**
+- Decide: draw the Company field on the board, or ask for it another way; and whether the invitation also records
+  her job, shown as on the boards ("gérante du Salon Lumière"), or the boards show the company alone.
+
+**Acceptance criteria**
+- Given the decision, then the invitation window and the client row match their boards and the drifts of
+  `FinProjetInviterClient`, `FinProjetPersonnes` and `FinProjetSombre` are removed from `docs/screens/index.json`.
+
+---
+
 The projects' Architecture deliverable has no board in the final mockups: it stays dismissable and will join the
 shared deliverable engine once its board exists.
 
