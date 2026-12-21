@@ -21,7 +21,12 @@ describe("define helpers", () => {
       permission: "tickets.read",
       routes: [{ path: "/sprints/$sprintId", load }],
       sidebar: [{ id: "sprints", label: "tickets.sidebar.sprints", icon: "list", route: "/" }],
-      clientView: { routes: [{ path: "/", load }], sidebar: [] },
+      client: {
+        title: "tickets.client.title",
+        icon: "timeline",
+        routes: [{ path: "/", load }],
+        sidebar: [],
+      },
     });
     expect(app.kind).toBe("app");
     expectTypeOf(app.id).toEqualTypeOf<"tickets">();

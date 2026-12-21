@@ -46,6 +46,24 @@ export interface SidebarItem {
   readonly group?: string;
 }
 
+/**
+ * The six stages of a project on a client's desktop, in order (ADR 0002, ADR 0006). The ids are the project stages'
+ * (`PROJECT_STAGES` of the platform); the client reads them in her own words: Votre idée, Préparation, Votre validation,
+ * Construction, Vos essais, Mise en ligne.
+ */
+export const JOURNEY_STAGES = [
+  "idea",
+  "framing",
+  "validation",
+  "construction",
+  "acceptance",
+  "delivery",
+] as const;
+export type JourneyStage = (typeof JOURNEY_STAGES)[number];
+
+/** The event a client's desktop raises once the project reached a stage: what `client.waiting` apps wait for. */
+export const journeyEvent = (stage: JourneyStage) => `journey.${stage}`;
+
 export interface AppView {
   readonly routes: readonly AppRoute[];
   /** The left sidebar. */
@@ -69,8 +87,40 @@ export interface AppDefinition extends AppView {
    * (`#rrggbb`, at most 6), in place of its icon, on the desktop and in the dock.
    */
   readonly folder?: readonly string[];
-  /** What a Client space sees of this app, if anything (the client's view, ADR 0006). */
-  readonly clientView?: AppView;
+  /** What a Client space sees of this app, if anything: the module's shared view (ADR 0006, KO-306). */
+  readonly client?: ClientAppDefinition;
+}
+
+/**
+ * The shared view of an app, on the desktop of a Client space: its own tile, name, routes and sidebar, which show
+ * what the client may read and do, never the agency's window. It follows the same rules as the app's own view
+ * (routes, sidebar, permissions), and the server still gives only what her permissions allow.
+ */
+export interface ClientAppDefinition extends AppView {
+  /** Message key of the tile's name on her desktop ("Votre projet"). */
+  readonly title: string;
+  /** Material Symbols Rounded icon name. */
+  readonly icon: string;
+  /** `#rrggbb` of the tile; the module's color when left out. */
+  readonly color?: string;
+  /** Needed to see the app on her desktop; the app's `permission` when left out. */
+  readonly permission?: string;
+  /** Message key of the line under its name in the left bar. */
+  readonly subtitle?: string;
+  /** Position among her apps, lowest first. */
+  readonly order?: number;
+  /** The stage the project must reach before the app is usable; "idea" (the default) is from the start. */
+  readonly stage?: JourneyStage;
+  /**
+   * What the "coming up" screen says while the project has not reached `stage` (KO-012): what the app will be for,
+   * what is needed first, and the words under its name in the left bar ("Après votre validation"). Required when
+   * `stage` is not "idea".
+   */
+  readonly waiting?: {
+    readonly purpose: string;
+    readonly need: string;
+    readonly stage: string;
+  };
 }
 
 export interface App extends AppDefinition {
