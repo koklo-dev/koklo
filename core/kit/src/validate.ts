@@ -94,10 +94,29 @@ function clientViewIssues(owner: string, app: NonNullable<ModuleShape["apps"]>[n
     ...duplicates(view.sidebar.map((item) => item.id)).map(
       (id) => `${label} declares sidebar entry ${id} more than once.`,
     ),
+    ...duplicates(view.routes.map((route) => route.path)).map(
+      (path) => `${label} declares the route ${path} more than once.`,
+    ),
     (view.stage ?? "idea") !== "idea" && view.waiting === undefined
       ? `${label} is for the stage ${view.stage}: it must say what its coming-up screen tells with waiting: { purpose, need, stage }.`
       : undefined,
+    (view.stage ?? "idea") === "idea" && view.waiting !== undefined
+      ? `${label} is available from the start (stage idea): its waiting texts would never show, remove them or give it a later stage.`
+      : undefined,
   ];
+}
+
+/**
+ * A module's shared view is one app: its stage and its coming-up screen belong to the module, so two apps of one module
+ * cannot each be a tile of her desktop with a stage of their own (`clientModulesOf` would make two modules of one id).
+ */
+function clientAppsIssues(owner: string, module: ModuleShape): Issue[] {
+  const shared = (module.apps ?? []).filter((app) => app.client !== undefined);
+  return shared.length > 1
+    ? [
+        `${owner}: apps ${shared.map((app) => app.id).join(", ")} all declare a client view; a module shares one app with the client side, give the others their own module.`,
+      ]
+    : [];
 }
 
 function requiresIssues(owner: string, module: ModuleShape): Issue[] {
@@ -129,6 +148,7 @@ function namingIssues(owner: string, module: ModuleShape): Issue[] {
       (app.folder ?? []).map((color) => colorIssue(`${owner}: app ${app.id} folder`, color)),
     ),
     ...(module.apps ?? []).flatMap((app) => clientViewIssues(owner, app)),
+    ...clientAppsIssues(owner, module),
     ...widgetIssues(owner, module),
     ...requiresIssues(owner, module),
   ];
