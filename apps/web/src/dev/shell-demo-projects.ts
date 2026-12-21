@@ -40,7 +40,7 @@ const statusOf = (phase: Phase, client: boolean): ProjectCreationStatus => ({
   mode: "create",
   idea: true,
   stalled: false,
-  client: client ? { name: "Marie Lefèvre", email: "marie@salon-lumiere.fr" } : null,
+  client: client ? { name: "Marie Lefèvre", email: "marie@salon-lumiere.fr", invited: true } : null,
 });
 
 const AGENCY: ProjectPeople["agency"] = [
@@ -99,9 +99,22 @@ export function demoProjectServices(options: {
                 email: "marie@salon-lumiere.fr",
                 state: options.client,
                 at: options.client === "joined" ? "2026-02-02T11:20:00.000Z" : null,
+                company: "Salon Lumière",
+                role: "client",
+                invitationId: options.client === "invited" ? "demo-invitation" : null,
               },
             ],
     }),
+    inviteClient: async (input) => ({
+      name: input.name,
+      email: input.email,
+      state: "invited",
+      at: null,
+      company: input.company,
+      role: input.role,
+      invitationId: "demo-invitation",
+    }),
+    resendInvitation: async () => undefined,
     project: async () => current,
     update: async (input) => {
       current = {
