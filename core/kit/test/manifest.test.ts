@@ -254,7 +254,12 @@ describe("apps and widgets in manifests", () => {
     permission: "tickets.read",
     routes: [{ path: "/", load }],
     sidebar: [{ id: "sprints", label: "tickets.sidebar.sprints", icon: "list", route: "/" }],
-    clientView: { routes: [{ path: "/", load, permission: "tickets.validate" }], sidebar: [] },
+    client: {
+      title: "tickets.client.title",
+      icon: "timeline",
+      routes: [{ path: "/", load, permission: "tickets.validate" }],
+      sidebar: [],
+    },
   });
   const widget = (sizes: ("small" | "medium" | "large")[], defaultSize?: "large") =>
     defineWidget({
@@ -299,6 +304,71 @@ describe("apps and widgets in manifests", () => {
     expect(manifestIssues([moduleOf("tickets", { permissions, apps: [lost] })])[0]).toMatch(
       /^Module tickets: apps\[0\]\.desktop\.page: /,
     );
+  });
+});
+
+describe("the shared view of an app (apps[].client, KO-306)", () => {
+  const load = () => Promise.resolve({});
+  const appWith = (client: Record<string, unknown>) =>
+    defineApp({
+      id: "tickets",
+      title: "tickets.app.title",
+      icon: "view_kanban",
+      permission: "tickets.read",
+      routes: [{ path: "/", load }],
+      sidebar: [],
+      client: {
+        title: "tickets.client.title",
+        icon: "timeline",
+        routes: [{ path: "/", load }],
+        sidebar: [],
+        ...client,
+      },
+    } as never);
+  const issuesOf = (client: Record<string, unknown>) =>
+    manifestIssues([
+      moduleOf("tickets", { permissions: ["tickets.read"], apps: [appWith(client)] }),
+    ]);
+
+  it("accepts a view for the start of the project and one for a later stage that says what it waits for", () => {
+    expect(issuesOf({ color: "#2563eb", order: 2 })).toEqual([]);
+    expect(
+      issuesOf({
+        stage: "construction",
+        waiting: {
+          purpose: "tickets.client.purpose",
+          need: "tickets.client.need",
+          stage: "tickets.client.stage",
+        },
+      }),
+    ).toEqual([]);
+  });
+
+  it("asks for the coming-up texts of a later stage, and for a known stage", () => {
+    expect(issuesOf({ stage: "validation" })).toEqual([
+      "Module tickets: app tickets client view is for the stage validation: it must say what its coming-up screen tells with waiting: { purpose, need, stage }.",
+    ]);
+    expect(issuesOf({ stage: "soon" })[0]).toMatch(/^Module tickets: apps\[0\]\.client\.stage: /);
+  });
+
+  it("checks its color, its routes and that its sidebar points at them", () => {
+    expect(issuesOf({ color: "blue" })).toEqual([
+      "Module tickets: app tickets client view color blue must be a lowercase hex color like #3b82f6.",
+    ]);
+    expect(issuesOf({ routes: [] })).toEqual([
+      "Module tickets: app tickets client view must have at least one route.",
+    ]);
+    expect(
+      issuesOf({ sidebar: [{ id: "later", label: "tickets.client.later", route: "/later" }] }),
+    ).toEqual([
+      "Module tickets: app tickets client view: sidebar entry later points at /later, which is not one of its routes.",
+    ]);
+  });
+
+  it("checks the permissions it names like the app's own", () => {
+    expect(issuesOf({ permission: "tickets.validate" })).toEqual([
+      "App tickets/tickets needs permission tickets.validate, which no enabled module declares.",
+    ]);
   });
 });
 

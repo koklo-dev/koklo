@@ -13,12 +13,15 @@ export type {
   AppDefinition,
   AppRoute,
   AppView,
+  ClientAppDefinition,
   DesktopPage,
   DesktopPlacement,
+  JourneyStage,
   LoadComponent,
   SidebarItem,
 } from "./app.ts";
-export { DESKTOP_PAGES, defineApp } from "./app.ts";
+export { DESKTOP_PAGES, defineApp, JOURNEY_STAGES, journeyEvent } from "./app.ts";
+export { clientModulesOf, reachedJourneyEvents } from "./client-view.ts";
 export type {
   ApiKeyAuth,
   Connector,

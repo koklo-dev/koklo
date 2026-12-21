@@ -3,7 +3,7 @@
  * cross-module rules live in `validate.ts`, which needs a well-formed manifest to give clear messages.
  */
 import { z } from "zod";
-import { DESKTOP_PAGES } from "./app.ts";
+import { DESKTOP_PAGES, JOURNEY_STAGES } from "./app.ts";
 import { OPERATION_EFFECTS } from "./operation.ts";
 import { TABLE_SCOPES } from "./table.ts";
 import { WIDGET_SIZES } from "./widget.ts";
@@ -51,6 +51,18 @@ const desktop = z
   .optional();
 const appView = { routes: z.array(route), sidebar: z.array(sidebarItem) };
 
+const clientApp = z.object({
+  ...appView,
+  title: text,
+  icon: text,
+  color: z.string().optional(),
+  permission: z.string().optional(),
+  subtitle: text.optional(),
+  order: z.number().optional(),
+  stage: z.enum(JOURNEY_STAGES).optional(),
+  waiting: z.strictObject({ purpose: text, need: text, stage: text }).optional(),
+});
+
 const app = z.object({
   kind: made("app", "defineApp"),
   id: z.string(),
@@ -61,7 +73,7 @@ const app = z.object({
   ...appView,
   desktop,
   folder: z.array(z.string()).max(6).optional(),
-  clientView: z.object(appView).optional(),
+  client: clientApp.optional(),
 });
 
 const widget = z.object({

@@ -73,6 +73,33 @@ function widgetIssues(owner: string, module: ModuleShape): Issue[] {
   ]);
 }
 
+/**
+ * The shared view of an app (`apps[].client`, KO-306): its color is a color, its sidebar points at its own routes, and an
+ * app of a later stage says what its coming-up screen tells.
+ */
+function clientViewIssues(owner: string, app: NonNullable<ModuleShape["apps"]>[number]): Issue[] {
+  const view = app.client;
+  if (view === undefined) return [];
+  const label = `${owner}: app ${app.id} client view`;
+  const routes = new Set(view.routes.map((route) => route.path));
+  return [
+    view.color === undefined ? undefined : colorIssue(label, view.color),
+    view.routes.length === 0 ? `${label} must have at least one route.` : undefined,
+    ...view.sidebar
+      .filter((item) => !routes.has(item.route))
+      .map(
+        (item) =>
+          `${label}: sidebar entry ${item.id} points at ${item.route}, which is not one of its routes.`,
+      ),
+    ...duplicates(view.sidebar.map((item) => item.id)).map(
+      (id) => `${label} declares sidebar entry ${id} more than once.`,
+    ),
+    (view.stage ?? "idea") !== "idea" && view.waiting === undefined
+      ? `${label} is for the stage ${view.stage}: it must say what its coming-up screen tells with waiting: { purpose, need, stage }.`
+      : undefined,
+  ];
+}
+
 function requiresIssues(owner: string, module: ModuleShape): Issue[] {
   return (module.requires ?? []).map((required) =>
     required === module.id
@@ -101,6 +128,7 @@ function namingIssues(owner: string, module: ModuleShape): Issue[] {
     ...(module.apps ?? []).flatMap((app) =>
       (app.folder ?? []).map((color) => colorIssue(`${owner}: app ${app.id} folder`, color)),
     ),
+    ...(module.apps ?? []).flatMap((app) => clientViewIssues(owner, app)),
     ...widgetIssues(owner, module),
     ...requiresIssues(owner, module),
   ];
@@ -235,11 +263,13 @@ type PermissionUse = readonly [label: string, permission: string];
 
 function appPermissionUses(moduleId: string, app: NonNullable<ModuleShape["apps"]>[number]) {
   const label = `App ${moduleId}/${app.id}`;
-  const views = app.clientView === undefined ? [app] : [app, app.clientView];
+  const views = app.client === undefined ? [app] : [app, app.client];
   const items = views.flatMap((view) => [...view.routes, ...view.sidebar]);
-  return [app.permission, ...items.flatMap((item) => item.permission ?? [])].map(
-    (permission): PermissionUse => [label, permission],
-  );
+  return [
+    app.permission,
+    ...(app.client?.permission === undefined ? [] : [app.client.permission]),
+    ...items.flatMap((item) => item.permission ?? []),
+  ].map((permission): PermissionUse => [label, permission]);
 }
 
 /** Every place a manifest names a permission, with a label for the error message. */
