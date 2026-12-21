@@ -60,7 +60,7 @@ describe("FinInvitationAccepter", () => {
       screen.getByRole("heading", { level: 1, name: "Rejoindre Atelier Lumière" }),
     ).toBeTruthy();
     expect(screen.getByText(/Awa Diallo vous invite comme/)).toBeTruthy();
-    expect(screen.getByText(new RegExp(LEA.email))).toBeTruthy();
+    expect(screen.getAllByText(new RegExp(LEA.email)).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button", { name: "Rejoindre Atelier Lumière" }));
     expect(onJoin).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole("button", { name: /GitHub/ }));

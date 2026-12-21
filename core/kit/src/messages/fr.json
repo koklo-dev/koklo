@@ -149,6 +149,8 @@
   "kit.email.invitation.button": "Rejoindre {organization}",
   "kit.error.invitationClosed": "Cette invitation a été annulée ou refusée : elle ne peut plus servir.",
   "kit.error.invitationExpired": "Cette invitation a expiré. Demandez à l’équipe de vous en envoyer une nouvelle.",
+  "kit.error.invitationInviterGone": "La personne qui a envoyé cette invitation ne peut plus inviter dans l’équipe. Demandez-en une nouvelle à l’équipe.",
+  "kit.error.invitationUnverified": "Votre adresse n’est pas encore vérifiée. Demandez le lien de connexion à l’adresse invitée, puis réessayez.",
   "kit.error.invitationOtherAddress": "Cette invitation est écrite pour une autre adresse e-mail que celle avec laquelle vous êtes connecté·e.",
   "kit.error.invitationScreenOnly": "Une invitation est acceptée par la personne concernée, à l’écran.",
   "kit.log.invitationAccepted": "A rejoint l’équipe",

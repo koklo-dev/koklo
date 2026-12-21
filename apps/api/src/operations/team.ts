@@ -244,6 +244,29 @@ function checkOwnerRules(
   if (leavesOwner && owners <= 1) throw new Conflict({ key: "kit.error.lastOwner" });
 }
 
+/**
+ * Her pending invitations stop speaking for her when she leaves, or loses the right to invite (`all`), or stops being an
+ * Owner (the invitations to the Owner role). Called under the team's lock, as the acceptance reads them.
+ */
+async function closeInvitationsOf(
+  db: ReturnType<typeof executorOf>,
+  organizationId: string,
+  inviterId: string,
+  scope: "all" | "owner",
+) {
+  await db
+    .update(invitations)
+    .set({ status: "canceled" })
+    .where(
+      and(
+        eq(invitations.organizationId, organizationId),
+        eq(invitations.inviterId, inviterId),
+        eq(invitations.status, "pending"),
+        scope === "owner" ? eq(invitations.role, "owner") : undefined,
+      ),
+    );
+}
+
 const changeRole = defineOperation({
   ...coreOperationSpecs.teamChangeRole,
   async run({ input, ctx }) {
@@ -270,6 +293,11 @@ const changeRole = defineOperation({
         from: target.role,
         to: input.role,
       });
+      if (input.role !== "owner" && input.role !== "admin") {
+        await closeInvitationsOf(db, ctx.organizationId, target.id, "all");
+      } else if (input.role !== "owner") {
+        await closeInvitationsOf(db, ctx.organizationId, target.id, "owner");
+      }
     }
     return { ...target, role: input.role };
   },
@@ -300,6 +328,7 @@ const removeMember = defineOperation({
       .delete(members)
       .where(and(eq(members.organizationId, ctx.organizationId), eq(members.userId, target.id)));
     await removeMemberAccess(db, { organizationId: ctx.organizationId, userId: target.id });
+    await closeInvitationsOf(db, ctx.organizationId, target.id, "all");
     // Her open sessions stop pointing at an organization she is no longer in.
     await db
       .update(sessions)

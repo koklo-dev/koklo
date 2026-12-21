@@ -15,7 +15,9 @@ import {
   ExpiredInvitationView,
   type InvitationFacts,
   InvitationView,
+  LoadingView,
   roleLabel,
+  UnreachableView,
   WrongAccountView,
 } from "./invitation-screen.tsx";
 import { nativeName } from "./language-step.tsx";
@@ -44,12 +46,77 @@ const method = {
   },
 };
 
+/**
+ * The click on "Rejoindre", remembered in this browser while she signs in elsewhere (the mail, GitHub): the address
+ * alone (`?go=1`) never joins anyone, since a crafted link could carry it. Short-lived, and spent by the acceptance.
+ */
+const PENDING_KEY = "koklo.invitation.pending";
+const PENDING_MINUTES = 15;
+
+export const pendingJoin = {
+  mark: (invitationId: string) => {
+    try {
+      window.localStorage.setItem(
+        PENDING_KEY,
+        JSON.stringify({ id: invitationId, until: Date.now() + PENDING_MINUTES * 60_000 }),
+      );
+    } catch {
+      // Nothing kept: she will click "Rejoindre" again when she is back.
+    }
+  },
+  /** Whether her click on this invitation is remembered and still fresh. */
+  matches: (invitationId: string): boolean => {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(PENDING_KEY) ?? "null") as {
+        id?: unknown;
+        until?: unknown;
+      } | null;
+      return (
+        saved?.id === invitationId && typeof saved.until === "number" && saved.until > Date.now()
+      );
+    } catch {
+      return false;
+    }
+  },
+  clear: () => {
+    try {
+      window.localStorage.removeItem(PENDING_KEY);
+    } catch {
+      // Nothing to clear.
+    }
+  },
+};
+
+/** A refusal of the public routes, with the message key and parameters the server gave (the 429 of the limits). */
+class PublicCallError extends Error {
+  readonly status: number;
+  readonly key?: string;
+  readonly params?: Record<string, string | number>;
+  constructor(status: number, body: { key?: unknown; params?: unknown } | undefined) {
+    super(`The request was refused (HTTP ${status})`);
+    this.status = status;
+    if (typeof body?.key === "string") this.key = body.key;
+    if (body?.params && typeof body.params === "object") {
+      this.params = body.params as Record<string, string | number>;
+    }
+  }
+}
+
+async function failureOf(response: Response): Promise<PublicCallError> {
+  const body = (await response.json().catch(() => undefined)) as
+    | { key?: unknown; params?: unknown }
+    | undefined;
+  return new PublicCallError(response.status, response.status === 429 ? body : undefined);
+}
+
+const isRateLimited = (error: unknown) => error instanceof PublicCallError && error.status === 429;
+
 /** What the page of the link says of the invitation, before any sign-in (`GET /api/invitations/<id>`). */
 async function fetchInvitation(id: string): Promise<PublicInvitation> {
   const response = await fetch(`/api/invitations/${encodeURIComponent(id)}`, {
     headers: { accept: "application/json" },
   });
-  if (!response.ok) throw new Error(`Unreadable invitation (HTTP ${response.status})`);
+  if (!response.ok) throw await failureOf(response);
   return (await response.json()) as PublicInvitation;
 }
 
@@ -58,7 +125,7 @@ async function askForNewInvitation(id: string): Promise<void> {
   const response = await fetch(`/api/invitations/${encodeURIComponent(id)}/ask`, {
     method: "POST",
   });
-  if (!response.ok) throw new Error(`The request was refused (HTTP ${response.status})`);
+  if (!response.ok) throw await failureOf(response);
 }
 
 const hasFacts = (invitation: PublicInvitation): invitation is InvitationFacts =>
@@ -203,8 +270,9 @@ function OpenInvitation({
   const invitedEmail = invitation.email.toLowerCase();
   const signedInAs = me?.user.email.toLowerCase();
   const mine = signedInAs === invitedEmail;
-  // She came back from the link or from GitHub: that was her click on "Rejoindre".
-  const [joining, setJoining] = useState(search.go === "1");
+  // She came back from the link or from GitHub: that was her click on "Rejoindre", if this browser remembers it. The
+  // address alone proves nothing: a link made by someone else must not join her without her click.
+  const [joining, setJoining] = useState(search.go === "1" && pendingJoin.matches(invitationId));
   const [returned] = useState(search.error);
   const [busy, setBusy] = useState<"idle" | "link" | "github" | "join" | "decline">("idle");
   const [error, setError] = useState<string | undefined>(() =>
@@ -215,6 +283,8 @@ function OpenInvitation({
         : undefined,
   );
   const [sent, setSent] = useState(false);
+  const [unverified, setUnverified] = useState(false);
+  const [notice, setNotice] = useState<string>();
   const [arrival, setArrival] = useState<InvitationArrival>();
   const [switching, setSwitching] = useState(false);
   const [switchFailed, setSwitchFailed] = useState(false);
@@ -238,6 +308,7 @@ function OpenInvitation({
   useEffect(() => {
     if (!joining || !ready || asked.current) return;
     asked.current = true;
+    pendingJoin.clear();
     setBusy("join");
     accept.mutate(
       { invitationId },
@@ -257,6 +328,7 @@ function OpenInvitation({
             return;
           }
           asked.current = false;
+          setUnverified(key === "kit.error.invitationUnverified");
           setError(key ? errorText(failure) : m["web.invitation.joinFailed"]());
         },
       },
@@ -265,6 +337,7 @@ function OpenInvitation({
 
   const sendLink = async (): Promise<boolean> => {
     setError(undefined);
+    pendingJoin.mark(invitationId);
     const base = `/invitation/${encodeURIComponent(invitationId)}`;
     const result = await authClient.signIn.magicLink({
       email: invitedEmail,
@@ -284,6 +357,7 @@ function OpenInvitation({
   const join = async () => {
     if (me && mine) {
       setError(undefined);
+      setUnverified(false);
       setJoining(true);
       return;
     }
@@ -293,11 +367,24 @@ function OpenInvitation({
     if (ok) setSent(true);
   };
 
+  /** Signed in with the invited address, never confirmed: the link sent to it confirms it. */
+  const sendConfirmation = async () => {
+    setBusy("link");
+    setNotice(undefined);
+    const ok = await sendLink();
+    setBusy("idle");
+    if (ok) {
+      setUnverified(false);
+      setNotice(m["web.invitation.linkSentNotice"]({ email: invitedEmail }));
+    }
+  };
+
   const startGithub = async () => {
     setBusy("github");
     setError(undefined);
     const base = `/invitation/${encodeURIComponent(invitationId)}`;
     method.set("github");
+    pendingJoin.mark(invitationId);
     const result = await authClient.signIn.social({
       provider: "github",
       callbackURL: `${base}?go=1`,
@@ -399,9 +486,12 @@ function OpenInvitation({
       methods={config.data?.login ?? { github: false, magicLink: true }}
       busy={busy}
       error={error}
+      notice={notice}
+      unverified={unverified}
       onJoin={() => void join()}
       onGithub={() => void startGithub()}
       onDecline={refuse}
+      onSendLink={() => void sendConfirmation()}
     />
   );
 }
@@ -413,10 +503,25 @@ function OpenInvitation({
  * accepts (`team.acceptInvitation`) and welcomes her.
  */
 export function InvitationPage({ invitationId }: { invitationId: string }) {
+  const me = useMe();
+  // The texts below are read inside the reader's language (her preferences once she is known), not before it.
+  return (
+    <Reader me={me.data}>
+      <InvitationScreen invitationId={invitationId} me={me} />
+    </Reader>
+  );
+}
+
+function InvitationScreen({
+  invitationId,
+  me,
+}: {
+  invitationId: string;
+  me: ReturnType<typeof useMe>;
+}) {
   const m = useMessages();
   const errorText = useErrorText();
   const navigate = useNavigate();
-  const me = useMe();
   const invitation = useQuery({
     queryKey: ["invitation", invitationId],
     queryFn: () => fetchInvitation(invitationId),
@@ -429,16 +534,17 @@ export function InvitationPage({ invitationId }: { invitationId: string }) {
 
   const screen = () => {
     if (invitation.isError) {
+      const limited = isRateLimited(invitation.error);
       return (
-        <main className="setup">
-          <p className="callout callout-error">{m["web.invitation.unreachable"]()}</p>
-        </main>
+        <UnreachableView
+          rateLimited={limited}
+          detail={limited ? errorText(invitation.error) : undefined}
+          onRetry={() => void invitation.refetch()}
+        />
       );
     }
     const facts = invitation.data;
-    if (!facts || (me.isPending && !signedOut)) {
-      return <main className="setup" aria-busy="true" aria-label={m["web.invitation.loading"]()} />;
-    }
+    if (!facts || (me.isPending && !signedOut)) return <LoadingView />;
     if (facts.state === "expired" && hasFacts(facts)) {
       return (
         <ExpiredInvitationView
@@ -453,9 +559,7 @@ export function InvitationPage({ invitationId }: { invitationId: string }) {
               (failure: unknown) => {
                 setAsk("idle");
                 setAskError(
-                  failure instanceof Error && failure.message.includes("429")
-                    ? errorText(failure)
-                    : m["web.invitation.askFailed"](),
+                  isRateLimited(failure) ? errorText(failure) : m["web.invitation.askFailed"](),
                 );
               },
             );
@@ -477,5 +581,5 @@ export function InvitationPage({ invitationId }: { invitationId: string }) {
       facts.state === "accepted" || facts.state === "canceled" ? facts.state : "unavailable";
     return <ClosedInvitationView state={state} onOpen={openDesktop} />;
   };
-  return <Reader me={me.data}>{screen()}</Reader>;
+  return screen();
 }

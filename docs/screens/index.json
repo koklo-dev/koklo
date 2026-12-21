@@ -4648,7 +4648,7 @@
           "height": 244,
           "status": "drift",
           "ticket": "KO-303",
-          "reason": "The board's card has five steps with a GitHub-linked step, the inviter (\"invitée par Awa\") and the first name in its title; the card has four steps (no GitHub step: the link is not known to the desktop, the inviter is not kept after acceptance) and a fixed title \"Bienvenue\"."
+          "reason": "The board's card has five steps with a GitHub-linked step, the inviter (\"invitée par Awa\") and the first name in its title; the card has four steps (no GitHub step: the link is not known to the desktop; no inviter line: the invitation row keeps the inviter, but no operation gives the desktop that row after acceptance yet) and a fixed title \"Bienvenue\" (a widget's title is a fixed message key, so the first name is not in it)."
         },
         {
           "name": "widget, Équipe",
@@ -4666,7 +4666,9 @@
           "y": 116,
           "width": 267,
           "height": 244,
-          "status": "compared"
+          "status": "drift",
+          "ticket": "KO-303",
+          "reason": "The board shows the count \"0 agent branché\"; the desktop cannot read the person's agents yet (their tokens are listed by an operation the screen's contract does not carry), so the card shows no number rather than a false zero."
         }
       ]
     },

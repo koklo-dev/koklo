@@ -1,7 +1,7 @@
 import type { PublicInvitation, Role } from "@koklo/contract";
 import { avatarToneOf, initialsOf } from "@koklo/shell";
 import { Icon } from "@koklo/ui";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useLocale, useMessages, type WebMessageKey, type WebMessages } from "../lib/i18n.tsx";
 import "./invitation.css";
 import { OrganizationMark } from "./organization-mark.tsx";
@@ -13,9 +13,9 @@ export type InvitationFacts = PublicInvitation & {
   readonly organization: NonNullable<PublicInvitation["organization"]>;
 };
 
-/** The words of a role, as the screen writes them (the Retour screen's own list). */
+/** The words of a role, as the screen writes them (the Retour screen's own list); a role it cannot read is just "member". */
 export function roleLabel(m: WebMessages, role: Role | null): string {
-  return role ? m[`web.role.${role}`]() : m["web.role.designer"]();
+  return role ? m[`web.role.${role}`]() : m["web.role.unspecified"]();
 }
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
@@ -84,9 +84,99 @@ export interface InvitationViewProps {
   readonly busy: "idle" | "link" | "github" | "join" | "decline";
   /** What went wrong, said in an alert under the buttons. */
   readonly error?: string | undefined;
+  /** Said in a status under the buttons (the link was sent again). */
+  readonly notice?: string | undefined;
+  /** Her address is the invited one but was never confirmed: "send me the link" is offered next to the alert. */
+  readonly unverified?: boolean | undefined;
   readonly onJoin: () => void;
   readonly onGithub: () => void;
   readonly onDecline: () => void;
+  readonly onSendLink?: (() => void) | undefined;
+}
+
+/** "Decline the invitation?": asked before the invitation is closed for good; focus goes to the safe answer. */
+function DeclineConfirm(props: {
+  readonly organization: string;
+  readonly pending: boolean;
+  readonly onConfirm: () => void;
+  readonly onKeep: () => void;
+}) {
+  const m = useMessages();
+  const keep = useRef<HTMLButtonElement>(null);
+  useEffect(() => keep.current?.focus(), []);
+  return (
+    <fieldset className="invite-confirm">
+      <legend>
+        <b>{m["web.invitation.declineConfirmTitle"]({ organization: props.organization })}</b>
+      </legend>
+      <p>{m["web.invitation.declineConfirmText"]()}</p>
+      <div className="invite-confirm-actions">
+        <button type="button" className="signin-secondary" ref={keep} onClick={props.onKeep}>
+          {m["web.invitation.declineKeep"]()}
+        </button>
+        <button
+          type="button"
+          className="signin-quiet signin-quiet--strong"
+          aria-disabled={props.pending ? "true" : undefined}
+          onClick={() => {
+            if (!props.pending) props.onConfirm();
+          }}
+        >
+          {props.pending ? m["web.invitation.declining"]() : m["web.invitation.declineConfirm"]()}
+        </button>
+      </div>
+    </fieldset>
+  );
+}
+
+/** What the page shows while the invitation is being read: a status, so a screen reader says it too. */
+export function LoadingView() {
+  const m = useMessages();
+  return (
+    <SignInFrame>
+      <div className="invite-loading" role="status">
+        <Icon name="progress_activity" className="signin-spin" size={24} />
+        <span>{m["web.invitation.loading"]()}</span>
+      </div>
+    </SignInFrame>
+  );
+}
+
+/** The invitation could not be read: Koklo is not answering, or this address asked too much. The person can try again. */
+export function UnreachableView(props: {
+  readonly rateLimited: boolean;
+  /** The words of the refusal when the server gave them (with the seconds to wait). */
+  readonly detail?: string | undefined;
+  readonly onRetry: () => void;
+}) {
+  const m = useMessages();
+  const title = useFocusOnMount<HTMLHeadingElement>();
+  return (
+    <SignInFrame>
+      <section className="signin-card invite-card" aria-labelledby="invite-title">
+        <div className="signin-head signin-head--tight">
+          <span className="signin-badge signin-badge--amber" aria-hidden="true">
+            <Icon name={props.rateLimited ? "hourglass_top" : "cloud_off"} size={32} />
+          </span>
+          <h1 className="signin-title" id="invite-title" ref={title} tabIndex={-1}>
+            {props.rateLimited
+              ? m["web.invitation.rateLimitedTitle"]()
+              : m["web.invitation.unreachableTitle"]()}
+          </h1>
+          <p className="signin-lead" role="alert">
+            {props.detail ?? m["web.invitation.unreachable"]()}
+          </p>
+        </div>
+        <button
+          type="button"
+          className="signin-primary signin-primary--compact signin-actions--spaced"
+          onClick={props.onRetry}
+        >
+          {m["web.invitation.retry"]()}
+        </button>
+      </section>
+    </SignInFrame>
+  );
 }
 
 /** FinInvitationAccepter: who invites, what the role allows, join with the link or with GitHub, refuse. */
@@ -96,7 +186,9 @@ export function InvitationView(props: InvitationViewProps) {
   const { invitation, busy } = props;
   const organization = invitation.organization.name;
   const role = roleLabel(m, invitation.role);
-  const lines = CAPABILITIES[invitation.role ?? "designer"];
+  // A role the page cannot read promises nothing: no list, a neutral line.
+  const lines = invitation.role ? CAPABILITIES[invitation.role] : [];
+  const [confirming, setConfirming] = useState(false);
   const working = busy !== "idle";
   const inviter = invitation.inviter;
   return (
@@ -129,14 +221,18 @@ export function InvitationView(props: InvitationViewProps) {
               : withBold((token) => m["web.invitation.invitedNoInviter"]({ role: token }), role)}
           </p>
         </div>
-        <ul className="invite-can" aria-label={m["web.invitation.canList"]()}>
-          {lines.map((key) => (
-            <li key={key}>
-              <Icon name={CAPABILITY_ICONS[key] ?? "check"} size={20} />
-              <span>{m[key]()}</span>
-            </li>
-          ))}
-        </ul>
+        {invitation.role ? (
+          <ul className="invite-can" aria-label={m["web.invitation.canList"]()}>
+            {lines.map((key) => (
+              <li key={key}>
+                <Icon name={CAPABILITY_ICONS[key] ?? "check"} size={20} />
+                <span>{m[key]()}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="invite-can-unknown">{m["web.invitation.can.unknown"]()}</p>
+        )}
         <>
           <div className="invite-actions">
             {props.methods.magicLink || props.signedIn ? (
@@ -169,6 +265,25 @@ export function InvitationView(props: InvitationViewProps) {
               {props.error}
             </p>
           ) : null}
+          {props.unverified && props.onSendLink ? (
+            <button
+              type="button"
+              className="signin-secondary"
+              aria-disabled={working ? "true" : undefined}
+              onClick={() => {
+                if (!working) props.onSendLink?.();
+              }}
+            >
+              {busy === "link"
+                ? m["web.invitation.sendingLink"]()
+                : m["web.invitation.unverifiedSend"]()}
+            </button>
+          ) : null}
+          {props.notice ? (
+            <p className="invite-notice" role="status">
+              {props.notice}
+            </p>
+          ) : null}
           {!props.signedIn && props.methods.github ? (
             <>
               {props.methods.magicLink ? (
@@ -180,6 +295,7 @@ export function InvitationView(props: InvitationViewProps) {
                 type="button"
                 className="signin-secondary"
                 aria-disabled={working ? "true" : undefined}
+                aria-describedby="invite-github-address"
                 onClick={() => {
                   if (!working) props.onGithub();
                 }}
@@ -204,24 +320,34 @@ export function InvitationView(props: InvitationViewProps) {
                   ? m["web.signIn.githubOpeningNote"]()
                   : m["web.invitation.githubNote"]()}
               </p>
+              <p className="signin-sub" id="invite-github-address">
+                {m["web.invitation.githubOtherAddress"]({ email: props.email })}
+              </p>
             </>
           ) : null}
           {props.signedIn ? (
-            <p className="invite-decline">
-              {m["web.invitation.notYou"]()}{" "}
-              <button
-                type="button"
-                className="signin-quiet signin-quiet--strong"
-                aria-disabled={working ? "true" : undefined}
-                onClick={() => {
-                  if (!working) props.onDecline();
-                }}
-              >
-                {busy === "decline"
-                  ? m["web.invitation.declining"]()
-                  : m["web.invitation.decline"]()}
-              </button>
-            </p>
+            confirming ? (
+              <DeclineConfirm
+                organization={organization}
+                pending={busy === "decline"}
+                onKeep={() => setConfirming(false)}
+                onConfirm={props.onDecline}
+              />
+            ) : (
+              <p className="invite-decline">
+                {m["web.invitation.notYou"]()}{" "}
+                <button
+                  type="button"
+                  className="signin-quiet signin-quiet--strong"
+                  aria-disabled={working ? "true" : undefined}
+                  onClick={() => {
+                    if (!working) setConfirming(true);
+                  }}
+                >
+                  {m["web.invitation.decline"]()}
+                </button>
+              </p>
+            )
           ) : null}
         </>
       </section>

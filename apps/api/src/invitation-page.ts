@@ -4,12 +4,16 @@ import type { MailQueue } from "@koklo/mail";
 import { and, asc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
+import { inviterStands } from "./inviter-standing.ts";
 import { clientAddressOf } from "./limits/auth-limits.ts";
 import type { Limits } from "./limits/config.ts";
 import type { RateLimitStore } from "./limits/rate-limit-store.ts";
 
 /** One hour between two requests for the same invitation: a click repeated does not become a stream of emails. */
 const ASK_COOLDOWN_SECONDS = 3600;
+
+/** Requests for a new invitation one organization receives in a day, whoever asks (a budget of its own). */
+const ASK_PER_ORGANIZATION = { limit: 10, windowSeconds: 86_400 } as const;
 
 const isRole = (value: string | null): value is Role =>
   value !== null && (ROLES as readonly string[]).includes(value);
@@ -57,6 +61,7 @@ export async function publicInvitationOf(
       logoColor: organizations.logoColor,
       inviter: users.name,
       inviterMember: members.id,
+      inviterRole: members.role,
     })
     .from(invitations)
     .innerJoin(organizations, eq(organizations.id, invitations.organizationId))
@@ -73,6 +78,8 @@ export async function publicInvitationOf(
   if (!row) return UNAVAILABLE;
   if (row.status === "accepted") return { ...UNAVAILABLE, state: "accepted" };
   if (row.status !== "pending") return { ...UNAVAILABLE, state: "canceled" };
+  // Sent by someone who left or lost the right to invite: the link opens nothing.
+  if (!inviterStands(row.role, row.inviterRole)) return { ...UNAVAILABLE, state: "canceled" };
   const expired = row.expiresAt.getTime() <= now.getTime();
   return {
     state: expired ? "expired" : "pending",
@@ -99,7 +106,7 @@ async function askedPeople(db: Database, organizationId: string, inviterId: stri
  * "Ask the team for a new invitation" (`FinInvitationExpiree`): a mail to whoever sent the expired invitation, and
  * nothing else. It never changes the invitation (sending it again is the team's `team.resendInvitation`), and it
  * answers the same whatever the id, whether the mail went or was held back by a limit, so nobody learns anything from
- * it. Held back: once an hour per invitation, and by the organization's daily invitation emails, the same budget.
+ * it. Held back: once an hour per invitation, and by a small daily budget of requests per organization, apart from the one of the invitation emails.
  */
 async function askForNewInvitation(deps: InvitationPageDeps, invitationId: string): Promise<void> {
   if (!deps.mailQueue || !z.uuid().safeParse(invitationId).success) return;
@@ -121,9 +128,10 @@ async function askForNewInvitation(deps: InvitationPageDeps, invitationId: strin
     windowSeconds: ASK_COOLDOWN_SECONDS,
   });
   if (!cooldown.allowed) return;
+  // Its own small budget per organization: a refusal here never spends the budget `team.invite` shares.
   const ofDay = await deps.rateLimits.hit(
-    `invitation:organization:${row.organizationId}`,
-    deps.limits.invitationsPerOrganization,
+    `invitation:ask-organization:${row.organizationId}`,
+    ASK_PER_ORGANIZATION,
   );
   if (!ofDay.allowed) return;
   const email = row.email.toLowerCase();
@@ -181,6 +189,7 @@ export function invitationPageRoutes(deps: InvitationPageDeps): Hono {
     const wait = await limited(c.req.raw, socketOf(c.env), "view");
     if (wait !== undefined) return refuse(wait);
     c.header("Cache-Control", "no-store");
+    c.header("Referrer-Policy", "no-referrer");
     return c.json(await publicInvitationOf(deps.db, c.req.param("id")));
   });
 
@@ -189,6 +198,7 @@ export function invitationPageRoutes(deps: InvitationPageDeps): Hono {
     if (wait !== undefined) return refuse(wait);
     await askForNewInvitation(deps, c.req.param("id"));
     c.header("Cache-Control", "no-store");
+    c.header("Referrer-Policy", "no-referrer");
     return c.json({ ok: true });
   });
   return routes;

@@ -19,6 +19,8 @@
 	handle /webhooks/* {
 		reverse_proxy api:4000
 	}
+	# The id in the address of an invitation is its secret: it never leaves in a Referer header.
+	header /invitation/* Referrer-Policy no-referrer
 	handle {
 		root * /srv/web
 		try_files {path} /index.html

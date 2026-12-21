@@ -182,6 +182,71 @@ describe("team.acceptInvitation (KO-303)", () => {
     expect(await membersOf(organizationId)).toHaveLength(1);
   });
 
+  /** Carl joins as `role` through an invitation of Awa; he then invites Léa as `leaRole`. */
+  async function invitedBy(role: "admin" | "owner", leaRole: "designer" | "owner") {
+    const ctx = await atelier();
+    const carlInvite = await ctx.invite("carl@example.com", role);
+    const carlCookie = await signIn(ctx.h, "carl@example.com");
+    await clientOf(ctx.h, carlCookie).team.acceptInvitation({ invitationId: carlInvite });
+    const response = await inviteAs(ctx.h, carlCookie, [
+      { email: "lea@example.com", role: leaRole },
+    ]);
+    expect(response.status).toBe(200);
+    const [row] = await db
+      .select()
+      .from(invitations)
+      .where(eq(invitations.email, "lea@example.com"));
+    const [carl] = await db.select().from(users).where(eq(users.email, "carl@example.com"));
+    const lea = clientOf(ctx.h, await signIn(ctx.h, "lea@example.com"));
+    return { ...ctx, id: row?.id ?? "", carlId: carl?.id ?? "", lea };
+  }
+
+  it("refuses an invitation whose inviter was removed, and closes her invitations", async () => {
+    const { awa, id, carlId, lea, organizationId } = await invitedBy("admin", "designer");
+    await awa.team.removeMember({ userId: carlId });
+    expect(await keyOf(lea.team.acceptInvitation({ invitationId: id }))).toBe(
+      "kit.error.invitationClosed",
+    );
+    expect(await membersOf(organizationId)).toHaveLength(1);
+  });
+
+  it("refuses an Owner invitation once its inviter is no longer an Owner", async () => {
+    const { awa, id, carlId, lea, organizationId } = await invitedBy("owner", "owner");
+    await awa.team.changeRole({ userId: carlId, role: "admin" });
+    expect(await keyOf(lea.team.acceptInvitation({ invitationId: id }))).toBe(
+      "kit.error.invitationClosed",
+    );
+    expect(await membersOf(organizationId)).toHaveLength(2);
+  });
+
+  it("closes the invitations of an Admin demoted to a role that cannot invite", async () => {
+    const { awa, id, carlId, lea } = await invitedBy("admin", "designer");
+    await awa.team.changeRole({ userId: carlId, role: "designer" });
+    expect(await keyOf(lea.team.acceptInvitation({ invitationId: id }))).toBe(
+      "kit.error.invitationClosed",
+    );
+  });
+
+  it("re-checks the inviter at acceptance, whatever the row says, and the public page agrees", async () => {
+    const { h, id, carlId, lea, organizationId } = await invitedBy("owner", "owner");
+    // Changed behind the operations' back: the invitation still reads `pending`.
+    await db
+      .update(members)
+      .set({ role: "admin" })
+      .where(and(eq(members.organizationId, organizationId), eq(members.userId, carlId)));
+    expect((await view(h, id)).body.state).toBe("canceled");
+    expect(await keyOf(lea.team.acceptInvitation({ invitationId: id }))).toBe(
+      "kit.error.invitationInviterGone",
+    );
+    await db
+      .delete(members)
+      .where(and(eq(members.organizationId, organizationId), eq(members.userId, carlId)));
+    expect(await keyOf(lea.team.acceptInvitation({ invitationId: id }))).toBe(
+      "kit.error.invitationInviterGone",
+    );
+    expect(await membersOf(organizationId)).toHaveLength(1);
+  });
+
   it("refuses a canceled invitation", async () => {
     const { h, awa, organizationId, invite } = await atelier();
     const id = await invite();
@@ -206,11 +271,26 @@ describe("team.acceptInvitation (KO-303)", () => {
     const [row] = await db.select().from(invitations).where(eq(invitations.id, id));
     expect(row?.status).toBe("pending");
     expect(await membersOf(organizationId)).toHaveLength(1);
-    // An address that is only similar is not the address.
-    await db
-      .update(users)
-      .set({ emailVerified: false })
-      .where(eq(users.email, "stranger@example.com"));
+  });
+
+  it("compares addresses without case, and refuses plus-tags and look-alikes", async () => {
+    const { h, organizationId, invite } = await atelier();
+    const id = await invite();
+    // Written with capitals by the person who invited, as typed.
+    await db.update(invitations).set({ email: "Lea@Example.com" }).where(eq(invitations.id, id));
+    for (const other of ["lea+x@example.com", "l\u0435a@example.com"]) {
+      // The session is a real one; the address is set afterwards, since no mail goes to a look-alike.
+      const stranger = clientOf(h, await signIn(h, "stranger@example.com"));
+      await db.update(users).set({ email: other }).where(eq(users.email, "stranger@example.com"));
+      expect(await keyOf(stranger.team.acceptInvitation({ invitationId: id }))).toBe(
+        "kit.error.invitationOtherAddress",
+      );
+      await db.delete(users).where(eq(users.email, other));
+    }
+    expect(await membersOf(organizationId)).toHaveLength(1);
+    const lea = clientOf(h, await signIn(h, "lea@example.com"));
+    expect(await keyOf(lea.team.acceptInvitation({ invitationId: id }))).toBe("OK");
+    expect(await membersOf(organizationId)).toHaveLength(2);
   });
 
   it("does not take an address that was never verified for the invited one", async () => {
@@ -219,7 +299,7 @@ describe("team.acceptInvitation (KO-303)", () => {
     const lea = clientOf(h, await signIn(h, "lea@example.com"));
     await db.update(users).set({ emailVerified: false }).where(eq(users.email, "lea@example.com"));
     expect(await keyOf(lea.team.acceptInvitation({ invitationId: id }))).toBe(
-      "kit.error.invitationOtherAddress",
+      "kit.error.invitationUnverified",
     );
     expect(await membersOf(organizationId)).toHaveLength(1);
   });
@@ -365,6 +445,7 @@ describe("the page of an invitation's link (KO-303)", () => {
       expiresAt: "2026-02-09T10:00:00.000Z",
     });
     expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("referrer-policy")).toBe("no-referrer");
   });
 
   it("says expired without the address, and tells nothing about a canceled, refused, used or unknown invitation", async () => {
@@ -491,12 +572,28 @@ describe("asking the team for a new invitation (KO-303)", () => {
     expect(h.queuedMail.slice(before).map((job) => job.to)).toEqual([{ userId: "zed" }]);
   });
 
-  it("is limited per client address and by the organization's daily emails", async () => {
+  it("has its own organization budget: it neither reads nor spends the invitation emails", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-02-02T10:00:00.000Z") });
+    const limits = {
+      ...readLimits({}),
+      invitationsPerOrganization: { limit: 1, windowSeconds: 86_400 },
+    };
+    const { h, invite } = await atelier({ limits });
+    const id = await invite();
+    vi.setSystemTime(new Date("2026-02-10T10:00:00.000Z"));
+    const before = h.queuedMail.length;
+    await ask(h, id);
+    expect(h.queuedMail.length).toBeGreaterThan(before);
+    const keys = (await db.select().from(coreRateLimits)).map((row) => row.key);
+    expect(keys.some((key) => key.startsWith("invitation:ask-organization:"))).toBe(true);
+    expect(keys.filter((key) => key.startsWith("invitation:organization:"))).toHaveLength(1);
+  });
+
+  it("is limited per client address", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-02-02T10:00:00.000Z") });
     const limits = {
       ...readLimits({}),
       invitationPage: { limit: 2, windowSeconds: 900 },
-      invitationsPerOrganization: { limit: 0, windowSeconds: 86_400 },
     };
     const { h, invite } = await atelier({ limits });
     const id = await invite();
