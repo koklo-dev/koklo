@@ -56,7 +56,9 @@ export type {
   ShellAccount,
   ShellAppInfo,
   ShellAppStatus,
+  ShellClientDesktop,
   ShellConflict,
+  ShellJourneyStep,
   ShellNotification,
   ShellNotifications,
   ShellOrganization,
@@ -67,5 +69,6 @@ export type {
   ShellSearchItem,
   ShellSync,
   ShellSyncStatus,
+  ShellWaitingItem,
   WidgetProps,
 } from "./types.ts";

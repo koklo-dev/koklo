@@ -44,6 +44,62 @@ export interface ShellProjects {
   onNew?(): void;
 }
 
+/** One of the six steps of the project on a client's desktop, with the line under it (who it is with). */
+export interface ShellJourneyStep {
+  readonly id: string;
+  readonly label: string;
+  readonly meta?: string;
+}
+
+/** What waits for the client: a line of the "Ce qui attend votre avis" card, which opens an app on a page. */
+export interface ShellWaitingItem {
+  readonly id: string;
+  readonly app: string;
+  readonly path?: string;
+  readonly title: string;
+  readonly detail?: string;
+  /** Material Symbols Rounded icon on the app's tile. */
+  readonly icon?: string;
+  /** The button's text ("Relire"); a chevron when left out. */
+  readonly action?: string;
+}
+
+/**
+ * The single page of a client's desktop (KO-306, boards FinMarieIdeeBureau and the stages after it): her project, in her
+ * own words. The host gives every text already translated; the shell lays them out and opens the apps. The apps are
+ * the shared views of the modules (`apps[].client`), given to the shell as its modules.
+ */
+export interface ShellClientDesktop {
+  /** "Bonjour Marie". */
+  readonly greeting: string;
+  /** The sentence under it: where the project stands, and what she can do. */
+  readonly lead: string;
+  /** The window's accessible name ("Votre projet"). */
+  readonly label: string;
+  /** The person of the agency she talks to: their name and "Votre contact · Atelier Lumière". */
+  readonly contact?: { readonly name: string; readonly detail: string; readonly tone?: AvatarTone };
+  /** The six steps in order, the one the project stands at, and the list's accessible name. */
+  readonly journey: {
+    readonly label: string;
+    readonly steps: readonly ShellJourneyStep[];
+    readonly current: number;
+  };
+  readonly waiting: {
+    readonly title: string;
+    readonly items: readonly ShellWaitingItem[];
+    /** Said when nothing waits: a title and a sentence. */
+    readonly emptyTitle: string;
+    readonly emptyText: string;
+  };
+  /** The card beside it ("Votre site, pas encore en ligne"). */
+  readonly aside?: {
+    readonly icon: string;
+    readonly kicker: string;
+    readonly title: string;
+    readonly text: string;
+  };
+}
+
 /** An option of a breadcrumb step that switches (another organization, another project). */
 export interface CrumbOption {
   readonly id: string;
