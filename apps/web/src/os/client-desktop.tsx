@@ -20,6 +20,7 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { type ReactNode, useMemo } from "react";
 import { SignInFrame } from "../account/sign-in-screen.tsx";
 import { firstNameOf, personOf } from "../account/welcome-screen.tsx";
+import { ClientKokloUnavailable } from "../koklo/client-card.tsx";
 import { KokloChat } from "../koklo/koklo-chat.tsx";
 import { callOperation, orpc } from "../lib/api.ts";
 import { useConnection } from "../lib/connection.ts";
@@ -287,36 +288,37 @@ function ClientStatus({
   );
 }
 
-/** The pages of the idea a client may comment on, and the message that names each in the app's own sidebar. */
-const IDEA_PAGE_KEYS: Readonly<Record<string, string>> = {
-  besoin: "idea.sidebar.besoin",
-  "pour-qui": "idea.sidebar.pourQui",
-  objectifs: "idea.sidebar.objectifs",
-};
+/** What Koklo's small window learns from the apps of her space, never from a module's name: their pages and their message. */
+export interface KokloAppsView {
+  /** The message key of each page's name, from the sidebars of the apps' client views. */
+  readonly pageKeys: Readonly<Record<string, string>>;
+  /** The operations Koklo prepares as a message to the team (`apps[].client.koklo.message`). */
+  readonly messageOperations: ReadonlySet<string>;
+}
 
-/** The name of a page of the idea in her language; a page this desktop does not know shows its id. */
+/** The apps of the modules enabled in her space, read through what they declare (`apps[].client`). */
+export function kokloAppsOf(
+  workspace: readonly AnyModule[],
+  enabled: readonly string[],
+): KokloAppsView {
+  const views = workspace
+    .filter((module) => enabled.includes(module.id))
+    .flatMap((module) => (module.apps ?? []).flatMap((app) => (app.client ? [app.client] : [])));
+  return {
+    pageKeys: Object.fromEntries(
+      views.flatMap((view) => view.sidebar.map((item) => [item.id, item.label] as const)),
+    ),
+    messageOperations: new Set(views.flatMap((view) => view.koklo?.message ?? [])),
+  };
+}
+
+/** The name of a page in her language; a page this desktop does not know shows its id. */
 export const pageLabelOf =
-  (translate: (key: string) => string) =>
+  (translate: (key: string) => string, pageKeys: Readonly<Record<string, string>>) =>
   (page: string): string => {
-    const key = IDEA_PAGE_KEYS[page];
+    const key = pageKeys[page];
     return key ? translate(key) : page;
   };
-
-/**
- * What she sees when Koklo cannot answer because the agency has no AI set up: a plain sentence, never a word about keys,
- * and the way to write to the team from her idea.
- */
-export function ClientKokloUnavailable({ onOpenIdea }: { onOpenIdea(): void }) {
-  const m = useMessages();
-  return (
-    <div className="stack" role="status">
-      <p>{m["web.koklo.client.unavailable"]()}</p>
-      <button type="button" className="button" onClick={onOpenIdea}>
-        {m["web.koklo.client.openIdea"]()}
-      </button>
-    </div>
-  );
-}
 
 /**
  * A client's desktop (KO-306): the shell fed with her Client space's apps, the project shared with her and where it
@@ -365,6 +367,10 @@ export function ClientDesktop({ me, team }: { me: Me; team: ReactNode }) {
   const ideaBar = useIdeaBar(projectId, modules, false);
   const sources = useMemo(
     () => attentionSourcesOf(workspace.modules, space?.modules ?? []),
+    [workspace.modules, space?.modules],
+  );
+  const kokloApps = useMemo(
+    () => kokloAppsOf(workspace.modules, space?.modules ?? []),
     [workspace.modules, space?.modules],
   );
   const waiting = useWaitingItems(projectId, sources, can, locale);
@@ -436,6 +442,7 @@ export function ClientDesktop({ me, team }: { me: Me; team: ReactNode }) {
   };
   const setWindows = (next: WindowsParams) =>
     navigate({ search: (prev) => ({ ...prev, w: next.w, f: next.f }) });
+  const openIdea = () => setWindows({ w: "idea", f: "idea" });
   if (desk.isError || projects.isError) {
     return (
       <ClientStatus
@@ -480,7 +487,7 @@ export function ClientDesktop({ me, team }: { me: Me; team: ReactNode }) {
         clientDesktop={clientDesktop}
         koklo={
           organization?.hasAiKey === false ? (
-            <ClientKokloUnavailable onOpenIdea={() => setWindows({ w: "idea", f: "idea" })} />
+            <ClientKokloUnavailable onOpenIdea={openIdea} />
           ) : (
             (panel) =>
               panel.projectId ? (
@@ -488,9 +495,16 @@ export function ClientDesktop({ me, team }: { me: Me; team: ReactNode }) {
                   panel={panel}
                   projectId={panel.projectId}
                   version={undefined}
-                  client={{ contact: firstContact, pageLabel: pageLabelOf(translate) }}
+                  client={{
+                    contact: firstContact,
+                    pageLabel: pageLabelOf(translate, kokloApps.pageKeys),
+                    messageOperations: kokloApps.messageOperations,
+                    openIdea,
+                  }}
                 />
-              ) : null
+              ) : (
+                <p role="status">{m["web.koklo.client.noProject"]()}</p>
+              )
           )
         }
       />

@@ -11,7 +11,8 @@ vi.mock("../lib/api.ts", () => ({
 }));
 
 const { Thread } = await import("./thread.tsx");
-const { pageLabelOf, ClientKokloUnavailable } = await import("../os/client-desktop.tsx");
+const { pageLabelOf } = await import("../os/client-desktop.tsx");
+const { ClientKokloUnavailable } = await import("./client-card.tsx");
 
 /**
  * Marie's small Koklo window (KO-308): her suggestions, the comment Koklo prepares as a card she decides on, and the
@@ -21,13 +22,16 @@ const { pageLabelOf, ClientKokloUnavailable } = await import("../os/client-deskt
 const PROJECT = "11111111-1111-4111-8111-111111111111";
 const CARD = "22222222-2222-4222-8222-222222222222";
 const labels: Record<string, string> = { "idea.sidebar.pourQui": "Pour qui" };
+const openIdea = vi.fn();
 const client = {
   contact: "Awa",
-  pageLabel: pageLabelOf((key) => labels[key] ?? key),
+  pageLabel: pageLabelOf((key) => labels[key] ?? key, { "pour-qui": "idea.sidebar.pourQui" }),
+  messageOperations: new Set(["idea.comment"]),
+  openIdea,
 };
 
 /** The card as the server stored it: the comment Koklo asked for, waiting for her. */
-const prepared = (status = "pending") => ({
+const prepared = (status = "pending", input: Record<string, unknown> = {}) => ({
   id: "m2",
   role: "assistant" as const,
   parts: [
@@ -48,6 +52,7 @@ const prepared = (status = "pending") => ({
             projectId: PROJECT,
             page: "pour-qui",
             body: "Pouvez-vous publier mon idée, ou me dire ce qu’il reste à faire avant ?",
+            ...input,
           },
           status,
           expiresAt: "2099-01-01T00:00:00.000Z",
@@ -140,7 +145,9 @@ describe("the comment Koklo prepared for her (KO-308)", () => {
     const card = screen.getByRole("article", { name: "Message préparé par Koklo" });
     expect(within(card).getByText("Préparé par Koklo · rien n’est parti")).toBeTruthy();
     expect(within(card).getByText("Pour qui")).toBeTruthy();
-    expect(within(card).getByText("Votre message pour Awa")).toBeTruthy();
+    // It goes to the team as a whole, never to a named person.
+    expect(within(card).getByText("Votre message pour l’équipe")).toBeTruthy();
+    expect(card.textContent).not.toContain("Awa");
     expect(within(card).getByText(/Pouvez-vous publier mon idée/)).toBeTruthy();
     // No operation, no technical words, no id.
     expect(card.textContent).not.toMatch(/idea\.comment|projectId|Writes a comment|irréversible/i);
@@ -150,27 +157,52 @@ describe("the comment Koklo prepared for her (KO-308)", () => {
     }
   });
 
-  it("is sent with her own click only: she approves, and Koklo is told so", async () => {
-    callOperation.mockResolvedValue({ id: CARD, operationId: "idea.comment" });
-    const fetcher = vi.fn(async () => sse("C’est envoyé à Awa."));
+  it("is sent with her own click only: the server sends it and says so, and no model turn follows", async () => {
+    callOperation.mockResolvedValue({
+      id: CARD,
+      operationId: "idea.comment",
+      outcome: "done",
+      note: "Votre message est parti à l’équipe.",
+    });
+    const fetcher = vi.fn();
     vi.stubGlobal("fetch", fetcher);
     draw([prepared()]);
-    expect(fetcher).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Envoyer à l’équipe" }));
     await waitFor(() =>
       expect(callOperation).toHaveBeenCalledWith("agents.approveConfirmation", {
         confirmationId: CARD,
       }),
     );
-    await screen.findByText("Envoi en cours");
-    await screen.findByText("C’est envoyé à Awa.");
-    expect(sent(fetcher).message).toBe("Oui, envoie mon message à l’équipe.");
+    await screen.findByText("Envoyé à l’équipe");
+    await screen.findByText("Votre message est parti à l’équipe.");
+    // Nothing is said to a model: the thread did not call the chat route.
+    expect(fetcher).not.toHaveBeenCalled();
     expect(callOperation).toHaveBeenCalledTimes(1);
   });
 
-  it("is never sent when she says not now: nothing is approved and Koklo is told", async () => {
-    callOperation.mockResolvedValue({ id: CARD, operationId: "idea.comment" });
-    const fetcher = vi.fn(async () => sse("D’accord, rien n’est parti."));
+  it("says the message did not go when the server could not send it, apart from a sent one", async () => {
+    callOperation.mockResolvedValue({
+      id: CARD,
+      operationId: "idea.comment",
+      outcome: "failed",
+      note: "Votre message n’est pas parti.",
+    });
+    draw([prepared()]);
+    fireEvent.click(screen.getByRole("button", { name: "Envoyer à l’équipe" }));
+    await screen.findByText("Pas envoyé : rien n’est parti");
+    expect(screen.queryByText("Envoyé à l’équipe")).toBeNull();
+    expect(screen.queryByText("Envoi en cours")).toBeNull();
+    await screen.findByText("Votre message n’est pas parti.");
+  });
+
+  it("is never sent when she says not now: nothing is approved and the thread says nothing went", async () => {
+    callOperation.mockResolvedValue({
+      id: CARD,
+      operationId: "idea.comment",
+      outcome: "denied",
+      note: "Rien n’est parti.",
+    });
+    const fetcher = vi.fn();
     vi.stubGlobal("fetch", fetcher);
     draw([prepared()]);
     fireEvent.click(screen.getByRole("button", { name: "Pas maintenant" }));
@@ -181,17 +213,52 @@ describe("the comment Koklo prepared for her (KO-308)", () => {
     );
     expect(callOperation).not.toHaveBeenCalledWith("agents.approveConfirmation", expect.anything());
     await screen.findByText("Rien n’est parti");
-    expect(sent(fetcher).message).toBe("Non, n’envoie rien.");
+    await screen.findByText("Rien n’est parti.");
+    expect(fetcher).not.toHaveBeenCalled();
   });
 
-  it("lets her change it: the composer takes the request and nothing is decided", () => {
+  it("closes the old request before she changes it: the composer takes her words only once it is closed", async () => {
+    callOperation.mockResolvedValue({
+      id: CARD,
+      operationId: "idea.comment",
+      outcome: "denied",
+      note: "Rien n’est parti.",
+    });
     draw([prepared()]);
     fireEvent.click(screen.getByRole("button", { name: "Modifier" }));
-    expect((screen.getByLabelText("Écrire à Koklo") as HTMLInputElement).value).toBe(
-      "Change mon message : ",
+    await waitFor(() =>
+      expect(callOperation).toHaveBeenCalledWith("agents.denyConfirmation", {
+        confirmationId: CARD,
+      }),
     );
-    expect(callOperation).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Envoyer à l’équipe" })).toBeTruthy();
+    await waitFor(() =>
+      expect((screen.getByLabelText("Écrire à Koklo") as HTMLInputElement).value).toBe(
+        "Reformule mon message : ",
+      ),
+    );
+    expect(callOperation).not.toHaveBeenCalledWith("agents.approveConfirmation", expect.anything());
+    // The old card has no button left to send it.
+    expect(screen.queryByRole("button", { name: "Envoyer à l’équipe" })).toBeNull();
+  });
+
+  it("keeps the old request open and the composer empty when it could not be closed", async () => {
+    callOperation.mockRejectedValue(new Error("offline"));
+    draw([prepared()]);
+    fireEvent.click(screen.getByRole("button", { name: "Modifier" }));
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect((screen.getByLabelText("Écrire à Koklo") as HTMLInputElement).value).toBe("");
+  });
+
+  it("shows the cleaned text with her line breaks and the thread it follows", () => {
+    draw([
+      prepared("pending", {
+        body: "Bonjour,\nmerci !",
+        inReplyTo: "33333333-3333-4333-8333-333333333333",
+      }),
+    ]);
+    const card = screen.getByRole("article", { name: "Message préparé par Koklo" });
+    expect(card.querySelector(".ko-chat-card__message")?.textContent).toBe("Bonjour,\nmerci !");
+    expect(within(card).getByText("Suite de votre message précédent sur cette page")).toBeTruthy();
   });
 
   it("keeps her buttons and says so when the decision did not go", async () => {
@@ -210,16 +277,24 @@ describe("the comment Koklo prepared for her (KO-308)", () => {
     expect(screen.getByText("Envoi en cours")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Envoyer à l’équipe" })).toBeNull();
     cleanup();
+    draw([prepared("done")]);
+    expect(screen.getByText("Envoyé à l’équipe")).toBeTruthy();
+    cleanup();
+    draw([prepared("failed")]);
+    expect(screen.getByText("Pas envoyé : rien n’est parti")).toBeTruthy();
+    expect(screen.queryByText("Envoi en cours")).toBeNull();
+    cleanup();
     draw([prepared("expired")]);
     expect(screen.getByText("Expiré : rien n’est parti")).toBeTruthy();
   });
 
   it("does not trigger the same decision twice when she clicks fast", async () => {
     let release: () => void = () => undefined;
-    callOperation.mockReturnValue(new Promise<void>((resolve) => (release = resolve)));
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => sse("Fait.")),
+    callOperation.mockReturnValue(
+      new Promise<unknown>((resolve) => {
+        release = () =>
+          resolve({ id: CARD, operationId: "idea.comment", outcome: "done", note: "Fait." });
+      }),
     );
     draw([prepared()]);
     const send = screen.getByRole("button", { name: "Envoyer à l’équipe" });
@@ -258,5 +333,29 @@ describe("the page names and the unavailable sentence (KO-308)", () => {
     expect(note.textContent).not.toMatch(/clé|IA|key/i);
     fireEvent.click(screen.getByRole("button", { name: "Ouvrir votre idée" }));
     expect(open).toHaveBeenCalledTimes(1);
+    // Only the sentence is a status; the button stays a plain button of the shared kit.
+    expect(note.tagName).toBe("P");
+    expect(note.querySelector("button")).toBeNull();
+  });
+
+  it("says the same sentence when the answer fails because the month's budget is spent", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({ code: "TOO_MANY_REQUESTS", key: "kit.error.kokloClientRested" }),
+            {
+              status: 429,
+            },
+          ),
+      ),
+    );
+    draw();
+    fireEvent.click(screen.getByRole("button", { name: "Écrire à l’équipe" }));
+    const note = await screen.findByText(/Koklo ne peut pas répondre pour le moment\./);
+    expect(note.textContent).not.toMatch(/clé|budget|€|\$/i);
+    fireEvent.click(screen.getByRole("button", { name: "Ouvrir votre idée" }));
+    expect(openIdea).toHaveBeenCalledTimes(1);
   });
 });

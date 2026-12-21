@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useMessages, useTranslate } from "../lib/i18n.tsx";
 import { useProposalLabels } from "../lib/proposal-labels.ts";
 import { useCardDecision } from "./card-decision.ts";
-import { ClientCommentCard, type ClientKokloView } from "./client-card.tsx";
+import { ClientCommentCard, ClientKokloUnavailable, type ClientKokloView } from "./client-card.tsx";
 import { keysOf } from "./groups.ts";
 import { KokloMarkdown } from "./markdown.tsx";
 import { humanize, rowsOf, sentenceOf } from "./readable.ts";
@@ -47,6 +47,8 @@ function ConfirmationCard({
   const rows = rowsOf(card.input, { yes: m["web.koklo.valueYes"](), no: m["web.koklo.valueNo"]() });
   const said = {
     approved: "web.koklo.confirmApproved",
+    sent: "web.koklo.confirmApproved",
+    failed: "web.koklo.confirmRunFailed",
     denied: "web.koklo.confirmDenied",
     expired: "web.koklo.confirmExpired",
   } as const;
@@ -166,12 +168,14 @@ function MessageView({
   client,
   onSay,
   onEdit,
+  onNote,
 }: {
   message: ChatMessage;
   streaming: boolean;
   client: ClientKokloView | undefined;
   onSay(text: string): void;
   onEdit(text: string): void;
+  onNote(text: string): void;
 }) {
   const m = useMessages();
   if (message.role === "user") {
@@ -201,23 +205,18 @@ function MessageView({
           const tool = part as unknown as ToolPart;
           const output = tool.output;
           if (output?.status === "confirmation" && output.card) {
-            // A client reads the comment Koklo prepared in her own words, never an operation's description.
-            if (client && output.card.operationId === "idea.comment") {
+            // A client reads the message Koklo prepared for the team in her own words, never an operation's description.
+            if (client?.messageOperations.has(output.card.operationId)) {
               return (
                 <ClientCommentCard
                   key={key}
                   card={output.card}
                   client={client}
                   onEdit={() => onEdit(m["web.koklo.client.editMessage"]())}
-                  onDecided={(approved) =>
-                    onSay(
-                      m[
-                        approved
-                          ? "web.koklo.client.approvedMessage"
-                          : "web.koklo.client.deniedMessage"
-                      ](),
-                    )
-                  }
+                  // The server sent (or closed) the request on her click and wrote its own sentence: no model turn.
+                  onDecided={(_approved, result) => {
+                    if (result?.note) onNote(result.note);
+                  }}
                 />
               );
             }
@@ -270,7 +269,7 @@ export interface ThreadProps {
 export function Thread(props: ThreadProps) {
   const m = useMessages();
   const translate = useTranslate();
-  const { messages, sendMessage, status, stop, error, retry } = useKokloChat({
+  const { messages, sendMessage, status, stop, error, retry, addNote } = useKokloChat({
     projectId: props.projectId,
     conversationId: props.conversationId,
     context: props.context,
@@ -321,6 +320,7 @@ export function Thread(props: ThreadProps) {
               streaming={working && message === last && message.role === "assistant"}
               client={props.client}
               onSay={say}
+              onNote={addNote}
               onEdit={(text) => {
                 setDraft(text);
                 input.current?.focus();
@@ -332,7 +332,10 @@ export function Thread(props: ThreadProps) {
               {m["web.koklo.thinking"]()}
             </div>
           ) : null}
-          {failure ? (
+          {failure && props.client && UNAVAILABLE_KEYS.has(failureKey(error) ?? "") ? (
+            // Koklo cannot answer (no key, budget spent): the same plain sentence as when it is known beforehand.
+            <ClientKokloUnavailable onOpenIdea={props.client.openIdea} />
+          ) : failure ? (
             <div className="ko-chat-error" role="alert">
               <span>{failure}</span>
               <Button size="sm" variant="quiet" onClick={() => void retry()}>
@@ -446,6 +449,22 @@ function suggestionsOf(
       (part as { output?: { status?: string } }).output?.status === "confirmation",
   );
   return state.working || answer?.role !== "assistant" || waiting ? [] : [write];
+}
+
+/** The messages of the server that mean Koklo cannot answer a client: told in her own plain sentence. */
+const UNAVAILABLE_KEYS: ReadonlySet<string> = new Set([
+  "kit.error.kokloClientUnavailable",
+  "kit.error.kokloClientRested",
+]);
+
+/** The key of the server's own message in a failed stream, when it sent one. */
+function failureKey(error: Error | undefined): string | undefined {
+  try {
+    const body = JSON.parse(error?.message ?? "") as { key?: unknown };
+    return typeof body.key === "string" ? body.key : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** What the person reads when the stream failed: the server's own message key when it sent one. */

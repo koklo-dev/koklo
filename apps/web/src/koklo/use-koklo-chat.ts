@@ -229,10 +229,21 @@ export function useKokloChat(options: KokloChatOptions) {
     }
   }, []);
 
+  /** Koklo's own sentence the server wrote into the conversation (a card's outcome), shown without a model turn. */
+  const addNote = useCallback((text: string) => {
+    counter.current += 1;
+    const note: ChatMessage = {
+      id: `local-note-${counter.current}`,
+      role: "assistant",
+      parts: [{ type: "text", text }],
+    };
+    setMessages((all) => [...all, note]);
+  }, []);
+
   const sendMessage = useCallback(({ text }: { text: string }) => send(text, false), [send]);
   const stop = useCallback(() => aborter.current?.abort(), []);
   const retry = useCallback(() => send(lastText.current, true), [send]);
-  return { messages, status, error, sendMessage, stop, retry };
+  return { messages, status, error, sendMessage, stop, retry, addNote };
 }
 
 /** The thread up to the person's last message: what a failed attempt left after it is dropped before trying again. */

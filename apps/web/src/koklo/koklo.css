@@ -349,3 +349,9 @@
 .ko-chat-more:hover:not(:disabled) {
   background: var(--ko-hover);
 }
+
+/* A client's message as she wrote it: her line breaks stay. */
+.ko-chat-card__message {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
