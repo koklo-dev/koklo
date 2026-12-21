@@ -129,6 +129,9 @@ const settingsOn = (desktop: { page: DesktopPage; order?: number }) =>
     desktop,
   });
 
+/** My account on the client's desktop (KO-306): opened from the quick actions and ⌘, it has no tile and no dock button. */
+export const clientSettingsModule = settingsOn({ page: "hidden" });
+
 export const newProjectModule = newProjectOn({ page: "more", order: 80 });
 export const settingsModule = settingsOn({ page: "more", order: 90 });
 /**

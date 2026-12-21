@@ -1,0 +1,362 @@
+import type { ClientDesktop as ClientDesktopData, Me, ProjectStage } from "@koklo/contract";
+import { operationErrorOf } from "@koklo/contract/client";
+import { type Formatter, reachedJourneyEvents } from "@koklo/kit";
+import {
+  type Crumb,
+  Shell,
+  type ShellAppStatus,
+  type ShellClientDesktop,
+  type ShellWaitingItem,
+  type WindowsParams,
+} from "@koklo/shell";
+import { useFormat } from "@koklo/ui";
+import { useQuery } from "@tanstack/react-query";
+import { useNavigate, useSearch } from "@tanstack/react-router";
+import { useMemo } from "react";
+import { SignInFrame } from "../account/sign-in-screen.tsx";
+import { firstNameOf, personOf } from "../account/welcome-screen.tsx";
+import { callOperation, orpc } from "../lib/api.ts";
+import { useConnection } from "../lib/connection.ts";
+import { useProjectEvents } from "../lib/events.ts";
+import { useLocale, useMessages, useTranslate, type WebMessages } from "../lib/i18n.tsx";
+import { useProposalErrorText, useProposalLabels } from "../lib/proposal-labels.ts";
+import { clientDesktopModules } from "./client-modules.ts";
+import { DesktopContext, type DesktopContextValue } from "./desktop-context.tsx";
+import { useIdeaBar } from "./idea-bar.ts";
+import {
+  appearanceKey,
+  parseAppearance,
+  useAccount,
+  useModuleSearch,
+  useNotifications,
+  usePersonSetting,
+} from "./top-bar-services.ts";
+import { clientSettingsModule } from "./web-modules.ts";
+import { useWorkspaceModules } from "./workspace-modules.ts";
+
+type DesktopProject = ClientDesktopData["projects"][number];
+
+const firstOf = (name: string) => firstNameOf(name, "");
+
+/**
+ * What her role holds, as the Client role of the template says it: read, comment and validate (ADR 0006). The windows
+ * ask it to show their controls; the server decides again on every call.
+ */
+const clientCan = (permission: string) => /\.(read|comment|validate)$/.test(permission);
+
+/** The six steps in her words, the one the project stands at, and the line under the first one. */
+export function journeyOf(
+  m: WebMessages,
+  stage: ProjectStage,
+  facts: { contact: string | null; publishedOn: string | null },
+): NonNullable<ShellClientDesktop["journey"]> {
+  const stages = [
+    "idea",
+    "framing",
+    "validation",
+    "construction",
+    "acceptance",
+    "delivery",
+  ] as const satisfies readonly ProjectStage[];
+  const meta = facts.publishedOn
+    ? m["web.clientDesktop.meta.published"]({ date: facts.publishedOn })
+    : facts.contact
+      ? m["web.clientDesktop.meta.with"]({ name: firstOf(facts.contact) })
+      : "";
+  return {
+    label: m["web.clientDesktop.journey"](),
+    current: stages.indexOf(stage),
+    steps: stages.map((id, index) => ({
+      id,
+      label: m[`web.clientDesktop.stage.${id}`](),
+      ...(index === 0 && meta ? { meta } : {}),
+    })),
+  };
+}
+
+/** What the lead sentence says: where the project stands and whether something waits for her. */
+function leadOf(
+  m: WebMessages,
+  stage: ProjectStage,
+  facts: { contact: string | null; agency: string; project: string; waiting: boolean },
+): string {
+  if (stage === "idea") {
+    if (facts.waiting) {
+      return m["web.clientDesktop.lead.ideaWaiting"]({
+        contact: facts.contact ? firstOf(facts.contact) : "",
+      });
+    }
+    return facts.contact
+      ? m["web.clientDesktop.lead.idea"]({ contact: firstOf(facts.contact) })
+      : m["web.clientDesktop.lead.ideaTeam"]();
+  }
+  if (stage === "framing") {
+    return m["web.clientDesktop.lead.framing"]({ agency: facts.agency, project: facts.project });
+  }
+  if (stage === "validation") {
+    return m["web.clientDesktop.lead.validation"]({ project: facts.project });
+  }
+  return m[`web.clientDesktop.lead.${stage}`]();
+}
+
+/** What the "waiting" card says when it holds nothing, by where the project stands. */
+function emptyTextOf(m: WebMessages, stage: ProjectStage): string {
+  if (stage === "idea" || stage === "framing" || stage === "validation") {
+    return m["web.clientDesktop.waiting.emptyBefore"]();
+  }
+  return stage === "delivery"
+    ? m["web.clientDesktop.waiting.emptyLive"]()
+    : m["web.clientDesktop.waiting.emptyBuilding"]();
+}
+
+/** The line under the "Votre projet" tile, from where the project stands. */
+function projectLineOf(m: WebMessages, stage: ProjectStage, waiting: boolean): string {
+  if (stage === "idea") {
+    return waiting ? m["web.clientDesktop.line.ideaWaiting"]() : m["web.clientDesktop.line.idea"]();
+  }
+  if (stage === "framing") return m["web.clientDesktop.line.framing"]();
+  return stage === "validation"
+    ? m["web.clientDesktop.line.validation"]()
+    : m["web.clientDesktop.line.built"]();
+}
+
+/**
+ * What waits for her, from the apps' shared views. Each module adds its own lines here as its client view lands (the
+ * Idea's review of the idea, KO-307): there are none yet.
+ */
+export function useWaitingItems(_projectId: string | undefined): readonly ShellWaitingItem[] {
+  return NO_WAITING;
+}
+const NO_WAITING: readonly ShellWaitingItem[] = [];
+
+/** What her desktop page says, from where the project stands: the same for the real desktop and the demo of /dev/shell. */
+export function clientDesktopOf(
+  m: WebMessages,
+  format: Pick<Formatter, "date">,
+  facts: {
+    firstName: string;
+    stage: ProjectStage;
+    contact: string | null;
+    agency: string;
+    project: string;
+    ideaPublishedAt: string | null;
+    waiting: readonly ShellWaitingItem[];
+  },
+): ShellClientDesktop {
+  const { stage, contact, agency, waiting } = facts;
+  const published = facts.ideaPublishedAt
+    ? format.date(facts.ideaPublishedAt, { day: "numeric", month: "short" })
+    : null;
+  const live = stage === "delivery";
+  return {
+    greeting: m["web.clientDesktop.greeting"]({ firstName: facts.firstName }),
+    lead: leadOf(m, stage, {
+      contact,
+      agency,
+      project: facts.project,
+      waiting: waiting.some((item) => item.app === "idea"),
+    }),
+    label: m["web.clientDesktop.label"](),
+    ...(contact
+      ? { contact: { name: contact, detail: m["web.clientDesktop.contact"]({ agency }) } }
+      : {}),
+    journey: journeyOf(m, stage, { contact, publishedOn: published }),
+    waiting: {
+      title: m["web.clientDesktop.waiting.title"](),
+      items: waiting,
+      emptyTitle: m["web.clientDesktop.waiting.empty"](),
+      emptyText: emptyTextOf(m, stage),
+    },
+    aside: {
+      icon: "language",
+      kicker: m["web.clientDesktop.site.kicker"](),
+      title: live ? m["web.clientDesktop.site.live"]() : m["web.clientDesktop.site.notLive"](),
+      text: live
+        ? m["web.clientDesktop.site.liveText"]()
+        : m["web.clientDesktop.site.notLiveText"](),
+    },
+  };
+}
+
+/** The line under each tile that the host knows: where the project stands, on the "Votre projet" tile. */
+export function clientAppStatus(
+  m: WebMessages,
+  stage: ProjectStage,
+  reading: boolean,
+): Record<string, ShellAppStatus> {
+  return { idea: { line: projectLineOf(m, stage, reading), current: true } };
+}
+
+/** The shared words of the screens before her desktop is there: opening, a failure, nothing shared yet. */
+function ClientStatus({
+  me,
+  kind,
+  agency,
+}: {
+  me: Me;
+  kind: "loading" | "failed" | "empty";
+  agency?: string;
+}) {
+  const m = useMessages();
+  return (
+    <SignInFrame person={personOf(me.user)} footer={false}>
+      <section className="signin-card" aria-live="polite">
+        <p role={kind === "failed" ? "alert" : "status"} className="signin-intro">
+          {kind === "loading"
+            ? m["web.clientDesktop.loading"]()
+            : kind === "failed"
+              ? m["web.clientDesktop.failed"]()
+              : m["web.clientDesktop.empty"]({ agency: agency ?? "" })}
+        </p>
+      </section>
+    </SignInFrame>
+  );
+}
+
+function Koklo() {
+  const m = useMessages();
+  return <p className="muted">{m["web.clientDesktop.kokloSoon"]()}</p>;
+}
+
+/**
+ * A client's desktop (KO-306): the shell fed with her Client space's apps, the project shared with her and where it
+ * stands, and nothing of the agency's. Which apps, which project and which contact all come from `desktop.get`, which
+ * the server answers from her own permissions.
+ */
+export function ClientDesktop({ me }: { me: Me }) {
+  const locale = useLocale();
+  const m = useMessages();
+  const format = useFormat();
+  const workspace = useWorkspaceModules();
+  const translate = useTranslate(workspace.catalogs);
+  const search = useSearch({ from: "/" });
+  const navigate = useNavigate({ from: "/" });
+  const desk = useQuery(orpc.desktop.get.queryOptions());
+  const projects = useQuery(orpc.projects.list.queryOptions());
+  const organization = me.organizations.find((org) => org.id === me.activeOrganizationId);
+  const agency = desk.data?.agency ?? organization?.name ?? "";
+  const shared = useMemo(() => desk.data?.projects ?? [], [desk.data]);
+  const current: DesktopProject | undefined =
+    shared.find((item) => item.id === search.p) ?? shared[0];
+  const projectId = current?.id;
+  const project = projects.data?.find((item) => item.id === projectId);
+  const stage: ProjectStage = current?.stage ?? "idea";
+  const notifications = useNotifications();
+  useProjectEvents(projectId, notifications.arrive);
+  const connection = useConnection();
+  const account = useAccount(me, { switchOrganization: () => undefined, agentsApp: "" });
+  const [appearance, setAppearance] = usePersonSetting(appearanceKey(me.user.id), parseAppearance);
+  const moduleSearch = useModuleSearch(projectId);
+  const modules = useMemo(
+    () => [
+      ...clientDesktopModules(workspace.modules, desk.data?.modules ?? []),
+      clientSettingsModule,
+    ],
+    [workspace.modules, desk.data?.modules],
+  );
+  const reached = useMemo(() => reachedJourneyEvents(stage), [stage]);
+  const ideaBar = useIdeaBar(projectId, modules, false);
+  const waiting = useWaitingItems(projectId);
+  const readingIdea = waiting.some((item) => item.app === "idea");
+  const contact = current?.contact?.name ?? null;
+  const space = desk.data?.spaces[0];
+  const clientDesktop = useMemo<ShellClientDesktop | undefined>(() => {
+    if (!current || !project) return undefined;
+    return clientDesktopOf(m, format, {
+      firstName: firstNameOf(me.user.name, me.user.email),
+      stage,
+      contact,
+      agency,
+      project: project.name,
+      ideaPublishedAt: current.ideaPublishedAt,
+      waiting,
+    });
+  }, [current, project, stage, contact, agency, waiting, me.user, format, m]);
+  const appStatus = useMemo(() => clientAppStatus(m, stage, readingIdea), [m, stage, readingIdea]);
+  const breadcrumb = useMemo<Crumb[]>(() => {
+    if (!project) return [];
+    return [
+      {
+        id: "project",
+        label: project.name,
+        badge: m[`web.clientDesktop.badge.${stage}`](),
+        ariaLabel: m["web.clientDesktop.projectsMenu"]({ name: project.name }),
+        ...(shared.length > 1
+          ? {
+              options: shared.flatMap((item) => {
+                const label = projects.data?.find((entry) => entry.id === item.id)?.name;
+                return label
+                  ? [
+                      {
+                        id: item.id,
+                        label,
+                        selected: item.id === project.id,
+                        onSelect: () => void navigate({ search: { p: item.id } }),
+                      },
+                    ]
+                  : [];
+              }),
+            }
+          : {}),
+      },
+    ];
+  }, [project, shared, projects.data, stage, m, navigate]);
+  const proposalLabels = useProposalLabels();
+  const proposalErrorText = useProposalErrorText();
+  const host = useMemo(
+    () => ({
+      projectId,
+      call: callOperation,
+      can: clientCan,
+      errorOf: operationErrorOf,
+      proposalLabels,
+      proposalErrorText,
+      leftOrganization: () => undefined,
+    }),
+    [projectId, proposalLabels, proposalErrorText],
+  );
+  const context: DesktopContextValue = {
+    projectId,
+    me,
+    canManage: false,
+    openProject: (id) => navigate({ search: { p: id } }),
+  };
+  const setWindows = (next: WindowsParams) =>
+    navigate({ search: (prev) => ({ ...prev, w: next.w, f: next.f }) });
+  if (desk.isError || projects.isError) return <ClientStatus me={me} kind="failed" />;
+  if (!desk.data || !projects.data) return <ClientStatus me={me} kind="loading" />;
+  if (!clientDesktop) return <ClientStatus me={me} kind="empty" agency={agency} />;
+  return (
+    <DesktopContext.Provider value={context}>
+      <Shell
+        locale={locale}
+        modules={modules}
+        host={host}
+        translate={translate}
+        can={clientCan}
+        happened={(event) => reached.has(event)}
+        windows={{ w: search.w, f: search.f }}
+        onWindowsChange={setWindows}
+        personId={me.user.id}
+        settingsApp="settings"
+        breadcrumb={breadcrumb}
+        notifications={notifications}
+        account={{
+          ...account,
+          detail: space?.name
+            ? m["web.account.detail"]({ role: m["web.role.client"](), organization: space.name })
+            : m["web.role.client"](),
+        }}
+        search={moduleSearch}
+        appStatus={appStatus}
+        {...(ideaBar ? { appInfo: ideaBar } : {})}
+        searchScope={project?.name}
+        theme={appearance}
+        onThemeChange={setAppearance}
+        connection={connection}
+        clientDesktop={clientDesktop}
+        koklo={<Koklo />}
+      />
+    </DesktopContext.Provider>
+  );
+}

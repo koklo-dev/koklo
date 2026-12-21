@@ -18,6 +18,7 @@ import {
   demoOrganizationHappened,
   demoOrganizationModules,
 } from "./shell-demo.ts";
+import { ClientShellDemo } from "./shell-demo-client.tsx";
 import { demoOrgProjects, useDemoOrgData } from "./shell-demo-org.ts";
 import { DEMO_PROJECT_ID, demoProjectServices } from "./shell-demo-projects.ts";
 import { demoTeamHost, teamDemoOf } from "./shell-demo-team.ts";
@@ -40,6 +41,10 @@ const theme = () => (query().get("theme") === "dark" ? "dark" : "light");
  * FinIdeeAppAVenir; `?view=org` shows the organization's desktop, boards FinOrg*, and `&day=first` its first day). Windows stay in this page's memory, not in the URL.
  */
 export function ShellPage() {
+  return query().get("who") === "marie" ? <ClientShellDemo /> : <TeamShellPage />;
+}
+
+function TeamShellPage() {
   const locale = useLocale();
   const m = useMessages();
   const workspace = useWorkspaceModules();

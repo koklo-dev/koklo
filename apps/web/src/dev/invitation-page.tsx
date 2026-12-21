@@ -226,6 +226,7 @@ export function InvitationDemoPage() {
         person={MARIE}
         organization={CLIENT_INVITATION.organization.name}
         project={CLIENT_INVITATION.project}
+        contact="Awa Diallo"
         onOpen={nothing}
       />
     );

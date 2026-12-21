@@ -21,6 +21,7 @@ import { useProjectEvents } from "../lib/events.ts";
 import { useLocale, useMessages, useTranslate } from "../lib/i18n.tsx";
 import { useProposalErrorText, useProposalLabels } from "../lib/proposal-labels.ts";
 import { NewProjectDialog } from "../projects/new-project-dialog.tsx";
+import { ClientDesktop } from "./client-desktop.tsx";
 import { DesktopContext, type DesktopContextValue } from "./desktop-context.tsx";
 import { useIdeaBar } from "./idea-bar.ts";
 import { OrgDataProvider } from "./org/org-data.tsx";
@@ -259,7 +260,14 @@ function Landing({ appKey, path, done }: { appKey: string; path: string; done():
   return null;
 }
 
+/** The person's desktop: a client's own (KO-306), or the agency's. */
 export function Desktop({ me }: { me: Me }) {
+  const organization = me.organizations.find((org) => org.id === me.activeOrganizationId);
+  const client = organization?.role === "client" || organization?.role === "business";
+  return client ? <ClientDesktop me={me} /> : <TeamDesktop me={me} />;
+}
+
+function TeamDesktop({ me }: { me: Me }) {
   const locale = useLocale();
   const workspace = useWorkspaceModules();
   const translate = useTranslate(workspace.catalogs);
