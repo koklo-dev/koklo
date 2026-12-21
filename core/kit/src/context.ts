@@ -236,8 +236,8 @@ export interface EmittedEvent {
 export interface KitProposalRequest {
   /** The module that asks; the proposal is the person's, for this module's project content. */
   readonly module: string;
-  /** The project the proposal is for. */
-  readonly projectId: string;
+  /** The project the proposal is for; absent for a proposal about the whole organization (the Team's invitations). */
+  readonly projectId?: string;
   /** The module's instructions for the agent, in English, `Trusted`. The core adds the shared frame around them. */
   readonly instructions: Trusted;
   /** What the person typed (data, never an instruction). */

@@ -128,5 +128,20 @@
   "kit.aiKey.modelNotFound": "{provider} ne propose pas le modèle utilisé pour cette vérification avec cette clé. Avec votre propre serveur, vérifiez le nom du modèle ; sinon, réessayez plus tard.",
   "kit.aiKey.timeout": "{provider} n’a pas répondu à temps. Réessayez dans un instant.",
   "kit.aiKey.unreachable": "Koklo n’a pas pu joindre {provider}. Vérifiez la connexion et l’adresse, puis réessayez.",
-  "kit.aiKey.invalid": "Cette clé, ce modèle ou cette adresse n’a pas la forme attendue. Vérifiez-les, puis réessayez."
+  "kit.aiKey.invalid": "Cette clé, ce modèle ou cette adresse n’a pas la forme attendue. Vérifiez-les, puis réessayez.",
+  "kit.error.alreadyMember": "{email} fait déjà partie de l’équipe.",
+  "kit.error.alreadyInvited": "{email} a déjà une invitation en attente. Renvoyez-la depuis la liste des invitations.",
+  "kit.error.invitationAccepted": "Cette invitation a déjà été acceptée.",
+  "kit.error.sentenceRequired": "Dites à Koklo qui inviter, en une phrase.",
+  "kit.error.duplicateAddress": "{email} est écrite deux fois.",
+  "kit.propose.notAnAddress": "Ce n’est pas une adresse e-mail.",
+  "kit.propose.notARole": "Ce rôle ne peut pas être donné : Propriétaire, Admin, Développeur ou Designer.",
+  "kit.propose.alreadyMember": "Cette personne fait déjà partie de l’équipe.",
+  "kit.propose.alreadyInvited": "Cette personne a déjà une invitation en attente.",
+  "kit.propose.duplicate": "Cette adresse est revenue deux fois.",
+  "kit.propose.ownerOnly": "Seul un propriétaire peut inviter un propriétaire.",
+  "kit.propose.nothing": "Koklo n’a trouvé personne à inviter dans cette phrase.",
+  "kit.log.invitationsSent": "{count, plural, one {# personne invitée} other {# personnes invitées}} dans l’équipe",
+  "kit.log.invitationResent": "Invitation renvoyée",
+  "kit.log.invitationCanceled": "Invitation annulée"
 }

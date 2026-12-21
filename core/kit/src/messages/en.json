@@ -128,5 +128,20 @@
   "kit.aiKey.modelNotFound": "{provider} does not offer the model used for this check with this key. With a server of your own, check the model name; otherwise try again later.",
   "kit.aiKey.timeout": "{provider} did not answer in time. Try again in a moment.",
   "kit.aiKey.unreachable": "Koklo could not reach {provider}. Check the connection and the address, then try again.",
-  "kit.aiKey.invalid": "This key, model or address does not have the expected shape. Check them, then try again."
+  "kit.aiKey.invalid": "This key, model or address does not have the expected shape. Check them, then try again.",
+  "kit.error.alreadyMember": "{email} is already in the team.",
+  "kit.error.alreadyInvited": "{email} already has an invitation waiting. Resend it from the invitations list instead.",
+  "kit.error.invitationAccepted": "This invitation was already accepted.",
+  "kit.error.sentenceRequired": "Tell Koklo whom to invite, in one sentence.",
+  "kit.error.duplicateAddress": "{email} is written twice.",
+  "kit.propose.notAnAddress": "This is not an email address.",
+  "kit.propose.notARole": "This is not a role you can give: Owner, Admin, Developer or Designer.",
+  "kit.propose.alreadyMember": "This person is already in the team.",
+  "kit.propose.alreadyInvited": "This person already has an invitation waiting.",
+  "kit.propose.duplicate": "This address came twice.",
+  "kit.propose.ownerOnly": "Only an Owner can invite an Owner.",
+  "kit.propose.nothing": "Koklo found nobody to invite in this sentence.",
+  "kit.log.invitationsSent": "{count, plural, one {Invited # person} other {Invited # people}} to the team",
+  "kit.log.invitationResent": "Sent an invitation again",
+  "kit.log.invitationCanceled": "Canceled an invitation"
 }

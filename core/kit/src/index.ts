@@ -179,6 +179,8 @@ export {
   tablePrivacy,
 } from "./privacy.ts";
 export type {
+  OrganizationProposalDefinition,
+  OrganizationProposalInput,
   ProposalCard,
   ProposalDefinition,
   ProposalInput,
@@ -187,8 +189,10 @@ export type {
   ProposalPlan,
 } from "./proposal.ts";
 export {
+  defineOrganizationProposal,
   defineProposal,
   isProposalOperation,
+  organizationProposalInput,
   PROPOSAL_DEPTHS,
   PROPOSAL_OVER_LIMIT_REASON,
   PROPOSE_OPERATION_NAME,
