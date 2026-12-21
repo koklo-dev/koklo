@@ -134,6 +134,13 @@
       "when": 1797792874750,
       "tag": "0018_agent-conversation-parts",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797859913129,
+      "tag": "0019_client-invitations",
+      "breakpoints": true
     }
   ]
 }

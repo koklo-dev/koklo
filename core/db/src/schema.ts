@@ -13,7 +13,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { coreSpaces } from "./access-schema.ts";
-import { organizations, users } from "./auth-schema.ts";
+import { invitations, organizations, users } from "./auth-schema.ts";
 
 /**
  * Project: a spec repository on GitHub, a followed branch. The database is the source of truth for editing (ADR 0001);
@@ -84,11 +84,37 @@ export const projectCreations = pgTable("project_creations", {
   /** The client the person named in the form (KO-106); the invitation itself is KO-304. */
   clientName: text("client_name"),
   clientEmail: text("client_email"),
+  /** Her company, when the person named it: the Client space the invitation uses (KO-304); none gives her a space of her own. */
+  clientCompany: text("client_company"),
   /** The person who created the project: the contributor of its first idea page. */
   createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * What an invitation to a project adds to Better Auth's row (KO-304): the project it is for, and the name and company the
+ * person typed (parameters, never messages). The invitation's `role` is `client` (validates) or `business` (the Viewer
+ * role, reads). A row without a line here is an invitation to the team.
+ */
+export const projectClientInvitations = pgTable(
+  "project_client_invitations",
+  {
+    invitationId: text("invitation_id")
+      .primaryKey()
+      .references(() => invitations.id, { onDelete: "cascade" }),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** The company whose Client space she joins; null when none was given (a space of her own, named by her address). */
+    company: text("company"),
+  },
+  (t) => [index("project_client_invitations_project_idx").on(t.projectId)],
+);
 
 /**
  * An item of the spec (feature, table, component…). `data` is validated by the kind's zod schema;
