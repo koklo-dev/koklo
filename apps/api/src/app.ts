@@ -56,6 +56,7 @@ import { preferencesResolverOf } from "./preferences.ts";
 import { downloadableArchive } from "./privacy/jobs.ts";
 import { privacyOperations } from "./privacy/operations.ts";
 import { requestIds } from "./request-id.ts";
+import { releaseVersion } from "./version.ts";
 
 /** What the streaming route takes: the operation `koklo.openTurn`'s own input. */
 const KokloChatBody = z.object({
@@ -78,6 +79,8 @@ export type AppOptions = {
   readonly loginMethods: { github: boolean; magicLink: boolean };
   /** `invite-only` (`KOKLO_SIGNUP`): the sign-in screen says that only invited people can create an account. */
   readonly signup?: "open" | "invite-only";
+  /** What `/health` answers as the version; default `releaseVersion()` (the release's `version.txt`, KO-309). */
+  readonly version?: string;
   /**
    * Development only (KO-016): the sign-in link of a demo person (`awa`…), or undefined. Absent: the route
    * `/api/dev/sign-in/<person>` does not exist.
@@ -237,9 +240,10 @@ export function createApp(deps: ApiDeps, options: AppOptions): Hono {
 
   app.use(requestIds());
 
-  app.get("/health", (c) => c.json({ ok: true }));
+  const version = options.version ?? releaseVersion();
+  app.get("/health", (c) => c.json({ ok: true, version }));
   /** The same check where the web server forwards it (`/api/*`): the screen asks it while the connection is lost. */
-  app.get("/api/health", (c) => c.json({ ok: true }));
+  app.get("/api/health", (c) => c.json({ ok: true, version }));
 
   app.on(["GET", "POST"], "/api/auth/*", (c) => operations.auth(c.req.raw, socketAddressOf(c.env)));
 
