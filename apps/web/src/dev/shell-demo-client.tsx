@@ -11,6 +11,7 @@ import {
   attentionSourcesOf,
   clientAppStatus,
   clientDesktopOf,
+  kokloAppsOf,
   pageLabelOf,
 } from "../os/client-desktop.tsx";
 import { clientDesktopModules } from "../os/client-modules.ts";
@@ -96,6 +97,7 @@ export function ClientShellDemo() {
     () => [...clientDesktopModules(workspace.modules, ["idea"]), clientSettingsModule],
     [workspace.modules],
   );
+  const kokloApps = useMemo(() => kokloAppsOf(workspace.modules, ["idea"]), [workspace.modules]);
   // `?open=idea` starts with "Votre projet" open (FinMarieIdee).
   const [windows, setWindows] = useState<WindowsParams>(() =>
     query().get("open") === "idea" ? { w: "idea", f: "idea" } : {},
@@ -182,7 +184,9 @@ export function ClientShellDemo() {
               onFinished={() => undefined}
               client={{
                 contact: "Awa",
-                pageLabel: pageLabelOf((key) => translate(key)),
+                pageLabel: pageLabelOf((key) => translate(key), kokloApps.pageKeys),
+                messageOperations: kokloApps.messageOperations,
+                openIdea: () => setWindows({ w: "idea", f: "idea" }),
               }}
             />
           </div>
