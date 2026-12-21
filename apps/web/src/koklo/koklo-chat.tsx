@@ -4,6 +4,7 @@ import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-quer
 import { useCallback, useEffect, useRef, useState } from "react";
 import { client } from "../lib/api.ts";
 import { useMessages } from "../lib/i18n.tsx";
+import type { ClientKokloView } from "./client-card.tsx";
 import { ConversationList } from "./conversation-list.tsx";
 import { Thread } from "./thread.tsx";
 import type { ChatMessage } from "./use-koklo-chat.ts";
@@ -42,10 +43,13 @@ export function KokloChat({
   panel,
   projectId,
   version,
+  client: clientView,
 }: {
   panel: KokloPanelApi;
   projectId: string;
   version: string | undefined;
+  /** Set on a client's desktop (KO-308): her Koklo speaks plainly and prepares comments for the team. */
+  client?: ClientKokloView | undefined;
 }) {
   const m = useMessages();
   const queryClient = useQueryClient();
@@ -127,6 +131,7 @@ export function KokloChat({
           context={context}
           expanded={panel.expanded}
           hasPage={panel.context.page !== null}
+          client={clientView}
           focusRequest={focusRequest}
           onStarted={(id, wasRefused) => {
             setActive(id);
