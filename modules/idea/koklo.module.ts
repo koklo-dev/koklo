@@ -19,7 +19,8 @@ export const idea = defineModule({
   name: "Idea",
   // Amber: the Idea's color on the mockups (`#f59e0b`); purple belongs to Koklo.
   color: "#f59e0b",
-  spaces: ["product"],
+  // Product, and Client through the shared view of its app (`client`).
+  spaces: ["product", "client"],
   permissions: ["idea.read", "idea.write", "idea.publish"],
   operations: [getIdea, updatePage, dismissPage, restorePage, publishIdea, proposePages],
   // The project's stage follows this event; the apps that wait for the idea open on it (`availableWhen`).
@@ -73,6 +74,34 @@ export const idea = defineModule({
       ],
       // Page 1 of the project desktop, first of the journey.
       desktop: { page: "journey", order: 1 },
+      // The client's "Votre projet" (KO-306): the same pages, read-only for her (`idea.get` gives her the published ones
+      // only). The screen is the one above until KO-307 draws her own, with comments, on this entry.
+      client: {
+        title: "idea.client.title",
+        icon: "menu_book",
+        color: "#2563eb",
+        order: 1,
+        routes: [
+          { path: "/", load: () => import("./src/ui/app/idea-screen.tsx") },
+          { path: "/pour-qui", load: () => import("./src/ui/app/idea-screen.tsx") },
+          { path: "/objectifs", load: () => import("./src/ui/app/idea-screen.tsx") },
+        ],
+        sidebar: [
+          { id: "besoin", label: "idea.sidebar.besoin", route: "/", group: "idea.client.group" },
+          {
+            id: "pour-qui",
+            label: "idea.sidebar.pourQui",
+            route: "/pour-qui",
+            group: "idea.client.group",
+          },
+          {
+            id: "objectifs",
+            label: "idea.sidebar.objectifs",
+            route: "/objectifs",
+            group: "idea.client.group",
+          },
+        ],
+      },
     }),
   ],
 });
