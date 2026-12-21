@@ -86,6 +86,9 @@ function host(need: string) {
         published: null,
       };
     }
+    if (operation === "idea.comments") {
+      return { comments: [], agency: "Atelier Lumière", canComment: false, canReply: true };
+    }
     if (operation === "idea.propose") {
       return {
         status: "proposal",

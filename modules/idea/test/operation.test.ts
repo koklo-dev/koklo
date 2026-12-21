@@ -19,6 +19,9 @@ describe("idea operations", () => {
       "idea.restorePage",
       "idea.publish",
       "idea.propose",
+      "idea.comment",
+      "idea.replyComment",
+      "idea.comments",
     ]);
     expect(idea.entities).toEqual([{ kind: "idea-page" }, { kind: "idea-version" }]);
     expect(Object.keys(idea.events)).toEqual(["idea.published"]);
@@ -32,12 +35,21 @@ describe("idea operations", () => {
     expect(getIdea.effect).toBe("read");
   });
 
-  it("says what it holds about a person: nothing yet (KO-027)", async () => {
-    const ctx = { organizationId: "org", db: context("fr-FR").db, log: context("fr-FR").log };
+  it("says what it holds about a person: the comments table (KO-027)", async () => {
+    const empty = {
+      select: () => Promise.resolve([]),
+      delete: () => Promise.resolve(0),
+      update: () => Promise.resolve([]),
+    };
+    const ctx = {
+      organizationId: "org",
+      db: { ...context("fr-FR").db, ...empty },
+      log: context("fr-FR").log,
+    };
     const person = { userId: "lea", email: "lea@example.com", name: "Léa" };
     expect(await idea.privacy.exportPerson({ person, ctx })).toEqual({});
     await expect(idea.privacy.erasePerson({ person, ctx })).resolves.toBeUndefined();
-    expect(await idea.privacy.exportOrganization({ ctx })).toEqual({});
+    expect(await idea.privacy.exportOrganization({ ctx })).toEqual({ comments: [] });
   });
 
   it("gives five empty pages for a new project", async () => {

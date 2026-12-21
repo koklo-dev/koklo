@@ -1,6 +1,6 @@
 import { type ConflictLabels, ConflictList, type ShellConflict } from "@koklo/shell";
 import { Badge, Button, Icon } from "@koklo/ui";
-import { type CSSProperties, useEffect, useId, useRef } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useId, useRef } from "react";
 import { type IdeaPageState, REQUIRED_PAGE } from "../../domain/pages.ts";
 import { HELP_KEYS, type Messages, STATUSES, TITLES } from "./labels.ts";
 import type { SaveState } from "./page-session.ts";
@@ -151,8 +151,11 @@ export function PageEditor({
   m,
   link,
   propose,
+  chips,
 }: {
   page: IdeaPageState;
+  /** More chips for the header: who commented on the page, for the team. */
+  chips?: ReactNode;
   canWrite: boolean;
   m: Messages;
   /** Lets the window follow the text as it is typed and save it before the idea is published. */
@@ -209,6 +212,7 @@ export function PageEditor({
         <header style={HEAD}>
           <h1 style={TITLE}>{title}</h1>
           <Badge>{required ? m["idea.page.requiredChip"]({ status }) : status}</Badge>
+          {chips}
         </header>
         {editable ? (
           <SaveLine save={state.save} m={m} onRetry={() => void session.flush()} />
