@@ -42,6 +42,8 @@
   "team.invitations.role": "Rôle",
   "team.invitations.status": "Statut",
   "team.invitations.by": "Invitée par {name}",
+  "team.invitations.byUnknown": "Invitée par une personne qui n’est plus dans l’équipe",
+  "team.invitations.acceptedOn": "Le {date}",
   "team.invitations.accepted": "Acceptée",
   "team.invitations.pending": "Envoyée",
   "team.invitations.pendingUntil": "Valable jusqu’au {date}",
@@ -77,5 +79,6 @@
   "team.error.body": "Rien n’a changé. Réessayez dans un instant.",
   "team.error.retry": "Réessayer",
   "team.error.failed": "Le changement n’a pas été enregistré.",
+  "team.loading.roles": "Chargement des rôles",
   "team.loading.team": "Chargement de l’équipe"
 }

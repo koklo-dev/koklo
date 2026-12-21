@@ -42,6 +42,8 @@
   "team.invitations.role": "Role",
   "team.invitations.status": "Status",
   "team.invitations.by": "Invited by {name}",
+  "team.invitations.byUnknown": "Invited by someone who is no longer on the team",
+  "team.invitations.acceptedOn": "On {date}",
   "team.invitations.accepted": "Accepted",
   "team.invitations.pending": "Sent",
   "team.invitations.pendingUntil": "Valid until {date}",
@@ -77,5 +79,6 @@
   "team.error.body": "Nothing changed. Try again in a moment.",
   "team.error.retry": "Try again",
   "team.error.failed": "The change was not saved.",
+  "team.loading.roles": "Loading the roles",
   "team.loading.team": "Loading the team"
 }

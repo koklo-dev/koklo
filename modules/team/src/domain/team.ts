@@ -24,7 +24,10 @@ export interface Invitation {
   readonly role: RoleId | null;
   readonly status: "pending" | "accepted" | "expired";
   readonly expiresAt: string;
-  readonly invitedBy: string;
+  /** `null` when the person who sent it has left the organization. */
+  readonly invitedBy: string | null;
+  /** The day the person arrived, for an accepted invitation. */
+  readonly acceptedAt?: string | null;
 }
 
 export interface TeamData {

@@ -24,6 +24,12 @@ export interface ModuleHost {
    * platform's, so a window gives them to `ProposalDialog` as they are (KO-208).
    */
   readonly proposalLabels: ProposalDialogLabels;
+  /**
+   * The person left the organization the window is about (the Team app's "Leave"): the host sends them out, reloading
+   * who is signed in so the organization picker (or the first sign-in) replaces the desktop. Absent where the host has
+   * no session to reload.
+   */
+  leftOrganization?(): void;
   /** What the server said when a call failed, in the person's language; undefined for a failure with no message key. */
   proposalErrorText(error: unknown): string | undefined;
 }

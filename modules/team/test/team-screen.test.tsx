@@ -80,7 +80,12 @@ describe("Team window", () => {
     });
     open("/");
     expect(await screen.findByText("Awa Diallo")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Actions pour/ })).toBeNull();
+    // Nothing to change on anyone; her own row only offers to leave (below).
+    expect(
+      screen
+        .getAllByRole("button", { name: /Actions pour/ })
+        .map((b) => b.getAttribute("aria-label")),
+    ).toEqual(["Actions pour Léa Martin"]);
     expect(screen.queryByRole("button", { name: "Inviter" })).toBeNull();
   });
 
@@ -109,6 +114,103 @@ describe("Team window", () => {
   });
 });
 
+describe("Team window, leaving and removing", () => {
+  it("sends the person out of the window when she removes herself, instead of reloading the list", async () => {
+    const leftOrganization = vi.fn();
+    const call = host(
+      {
+        "team.members": data(true, [
+          member("awa", "Awa Diallo", "owner"),
+          member("lea", "Léa Martin", "designer", true),
+        ]),
+        "team.removeMember": {},
+      },
+      { leftOrganization },
+    );
+    const user = userEvent.setup();
+    open("/");
+    await user.click(await screen.findByRole("button", { name: "Actions pour Léa Martin" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Quitter l’équipe" }));
+    await user.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Quitter" }),
+    );
+    await waitFor(() => expect(leftOrganization).toHaveBeenCalledOnce());
+    expect(call.mock.calls.filter(([operation]) => operation === "team.members")).toHaveLength(1);
+  });
+
+  it("lets a person who cannot manage leave, with nothing else in her menu", async () => {
+    host({
+      "team.members": data(false, [
+        member("awa", "Awa Diallo", "owner"),
+        member("lea", "Léa Martin", "designer", true),
+      ]),
+    });
+    const user = userEvent.setup();
+    open("/");
+    expect(screen.queryByRole("button", { name: "Actions pour Awa Diallo" })).toBeNull();
+    await user.click(await screen.findByRole("button", { name: "Actions pour Léa Martin" }));
+    expect(await screen.findAllByRole("menuitem")).toHaveLength(1);
+    expect(screen.getByRole("menuitem", { name: "Quitter l’équipe" })).toBeTruthy();
+  });
+
+  it("moves focus to the page title after removing someone, and waits for a change under way", async () => {
+    let finish: () => void = () => undefined;
+    const call = host({
+      "team.members": data(true, [
+        member("awa", "Awa Diallo", "owner", true),
+        member("lea", "Léa Martin", "designer"),
+      ]),
+    });
+    call.mockImplementation(async (operation: string) => {
+      if (operation === "team.members") return data(true);
+      await new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      return {};
+    });
+    // The first read still lists Léa.
+    call.mockImplementationOnce(async () =>
+      data(true, [
+        member("awa", "Awa Diallo", "owner", true),
+        member("lea", "Léa Martin", "designer"),
+      ]),
+    );
+    const user = userEvent.setup();
+    open("/");
+    await user.click(await screen.findByRole("button", { name: "Actions pour Léa Martin" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Retirer de l’équipe" }));
+    await user.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
+        name: "Retirer Léa Martin",
+      }),
+    );
+    const trigger = await screen.findByRole("button", { name: "Actions pour Awa Diallo" });
+    await waitFor(() => expect((trigger as HTMLButtonElement).disabled).toBe(true));
+    finish();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 })),
+    );
+    expect(
+      (screen.getByRole("button", { name: "Actions pour Awa Diallo" }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(false);
+  });
+
+  it("marks the invitation buttons unavailable and describes why, instead of disabling them", async () => {
+    host({ "team.members": data(true) });
+    open("/");
+    const invite = await screen.findByRole("button", { name: "Inviter" });
+    expect(invite.getAttribute("aria-disabled")).toBe("true");
+    expect(invite.hasAttribute("disabled")).toBe(false);
+    expect(invite.hasAttribute("title")).toBe(false);
+    const note = document.getElementById(invite.getAttribute("aria-describedby") ?? "");
+    expect(note?.textContent).toBe("Les invitations arrivent bientôt.");
+    const koklo = screen.getByRole("button", { name: "Préparer avec Koklo" });
+    expect(koklo.getAttribute("aria-disabled")).toBe("true");
+    expect(document.getElementById(koklo.getAttribute("aria-describedby") ?? "")).toBeTruthy();
+  });
+});
+
 describe("Team window, refusals", () => {
   it("says why when the server refuses, for the only Owner leaving", async () => {
     host({
@@ -123,6 +225,28 @@ describe("Team window, refusals", () => {
       within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Quitter" }),
     );
     expect((await screen.findByRole("alert")).textContent).toContain("doit rester");
+  });
+
+  it("forgets a failure when the sidebar moves to another page", async () => {
+    host({
+      "team.members": data(true),
+      "team.roles": { roles: [] },
+      "team.removeMember": new Error("refused"),
+    });
+    const user = userEvent.setup();
+    const view = open("/");
+    await user.click(await screen.findByRole("button", { name: "Actions pour Awa Diallo" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Quitter l’équipe" }));
+    await user.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Quitter" }),
+    );
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    view.rerender(
+      <FormatProvider locale="fr-FR" timeZone="Europe/Paris">
+        <TeamScreen appKey="team" path="/roles" params={{}} navigate={() => undefined} />
+      </FormatProvider>,
+    );
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
   });
 
   it("offers to try again when the team does not load", async () => {
@@ -152,6 +276,15 @@ describe("Team window, invitations and roles", () => {
             invitedBy: "Awa Diallo",
           },
           {
+            id: "3",
+            email: "moussa@example.com",
+            role: "dev",
+            status: "accepted",
+            expiresAt: "2026-02-09T10:00:00.000Z",
+            invitedBy: null,
+            acceptedAt: "2026-02-02T09:00:00.000Z",
+          },
+          {
             id: "2",
             email: "old@example.com",
             role: null,
@@ -166,6 +299,16 @@ describe("Team window, invitations and roles", () => {
     expect(await screen.findByText("karim@example.com")).toBeTruthy();
     expect(screen.getByText("Valable jusqu’au 9 février")).toBeTruthy();
     expect(screen.getByText("Expirée")).toBeTruthy();
+    // An invitation whose sender has left stays, with a sentence of its own; an accepted one tells the day.
+    expect(screen.getByText("moussa@example.com")).toBeTruthy();
+    expect(screen.getByText("Invitée par une personne qui n’est plus dans l’équipe")).toBeTruthy();
+    expect(screen.getByText("Le 2 février")).toBeTruthy();
+  });
+
+  it("names what loads on the Roles page", () => {
+    host({ "team.roles": new Promise(() => undefined) as never });
+    open("/roles");
+    expect(screen.getByText("Chargement des rôles")).toBeTruthy();
   });
 
   it("draws the roles table from what the platform says each role can do", async () => {

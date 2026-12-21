@@ -7,7 +7,7 @@ import {
   type MenuEntry,
   useFormat,
 } from "@koklo/ui";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { canActOn, isAlone, type Member, rolesToOffer, type TeamData } from "../../domain/team.ts";
 import { Header } from "./header.tsx";
 import type { Messages } from "./labels.ts";
@@ -21,6 +21,7 @@ export interface MemberActions {
 
 /** The call that replaces the list when the person is alone (board FinEquipeSeule). */
 function Alone({ m }: { m: Messages }) {
+  const note = useId();
   return (
     <section
       aria-label={m["team.alone.title"]()}
@@ -54,10 +55,13 @@ function Alone({ m }: { m: Messages }) {
         <h2 style={{ margin: 0, fontSize: 17, fontWeight: 600 }}>{m["team.alone.title"]()}</h2>
         <p style={{ margin: "2px 0 0", color: "var(--ko-muted)" }}>{m["team.alone.body"]()}</p>
       </div>
-      <Button variant="quiet" disabled title={m["team.members.inviteSoon"]()}>
+      <Button variant="quiet" aria-disabled="true" aria-describedby={note}>
         <Icon name="auto_awesome" size={18} />
         {m["team.members.askKoklo"]()}
       </Button>
+      <span id={note} style={VISUALLY_HIDDEN}>
+        {m["team.members.inviteSoon"]()}
+      </span>
     </section>
   );
 }
@@ -67,10 +71,12 @@ function entriesOf(
   m: Messages,
   member: Member,
   caller: Member | undefined,
+  canManage: boolean,
   actions: MemberActions,
   askRemove: () => void,
 ): MenuEntry[] {
-  const roles: MenuEntry[] = rolesToOffer(member, caller).map((role) => ({
+  // Anyone of the agency may leave; the roles are for the managers.
+  const roles: MenuEntry[] = (canManage ? rolesToOffer(member, caller) : []).map((role) => ({
     id: `role-${role}`,
     label: m["team.members.changeTo"]({ role: m[`team.role.${role}`]() }),
     onSelect: () => actions.changeRole(member, role),
@@ -97,6 +103,7 @@ function MemberRow({
   member,
   caller,
   canManage,
+  pending,
   actions,
   askRemove,
 }: {
@@ -104,6 +111,7 @@ function MemberRow({
   member: Member;
   caller: Member | undefined;
   canManage: boolean;
+  pending: boolean;
   actions: MemberActions;
   askRemove: () => void;
 }) {
@@ -129,17 +137,21 @@ function MemberRow({
         </span>
       </td>
       <td style={TD}>{m[`team.role.${member.role}`]()}</td>
+      {/* Every person of the agency works on every project today: the board (FinEquipeMembres) shows "Tous les
+          projets" on each row, so the cell follows it until members can be limited to a space. */}
       <td style={{ ...TD, color: "var(--ko-muted)" }}>{m["team.members.allProjects"]()}</td>
       <td style={{ ...TD, ...SUB }}>{seen}</td>
       <td style={{ ...TD, padding: "10px 8px" }}>
-        {canManage && canActOn(member, caller) ? (
+        {(canManage && canActOn(member, caller)) || member.you ? (
           <Menu
             align="end"
-            entries={entriesOf(m, member, caller, actions, askRemove)}
+            entries={entriesOf(m, member, caller, canManage, actions, askRemove)}
             trigger={
               <IconButton
                 label={m["team.members.actionsFor"]({ name: member.name })}
                 icon="more_horiz"
+                disabled={pending}
+                aria-busy={pending}
               />
             }
           />
@@ -205,10 +217,13 @@ export function MembersView({
   m,
   team,
   actions,
+  pending,
 }: {
   m: Messages;
   team: TeamData;
   actions: MemberActions;
+  /** A change is under way: the menus wait for it, so two changes never cross. */
+  pending: boolean;
 }) {
   const [removing, setRemoving] = useState<Member | undefined>(undefined);
   const { members, canManage } = team;
@@ -244,6 +259,7 @@ export function MembersView({
                   member={member}
                   caller={caller}
                   canManage={canManage}
+                  pending={pending}
                   actions={actions}
                   askRemove={() => setRemoving(member)}
                 />
