@@ -9,6 +9,7 @@ import {
 } from "@koklo/kit";
 import type { WebMessageKey } from "../lib/i18n.tsx";
 import { noEventsYet, organizationApps, organizationModule } from "../os/org/org-modules.ts";
+import { isOrganizationModule } from "../os/workspace-modules.ts";
 
 /**
  * Demo modules for /dev/shell: the journey apps and the second page of the boards FinBureau*, declared like real
@@ -194,10 +195,16 @@ const demoProjectApp = (id: string) => {
  * The organization's desktop (`?view=org`, boards FinOrg*): its widgets and dock as the real desktop declares them, with
  * a demo Settings app. `first` is the first day, before any project (FinOrgPremierJour).
  */
-export function demoOrganizationModules(first: boolean): readonly AnyModule[] {
+export function demoOrganizationModules(
+  first: boolean,
+  workspace: readonly AnyModule[] = [],
+): readonly AnyModule[] {
+  // The repository's own apps for the organization (Team) replace their coming-up stand-ins, as on the real desktop.
+  const own = workspace.filter(isOrganizationModule);
   return [
     organizationModule(first ? "first" : "busy"),
-    ...organizationApps,
+    ...own,
+    ...organizationApps.filter((app) => !own.some((module) => module.id === app.id)),
     demoModule("settings", "web.devShell.app.settings", "tune", "#5b6472", {
       page: "organization",
       order: 90,
