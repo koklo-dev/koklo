@@ -114,6 +114,12 @@ describe("quick actions of the web app (KO-011)", () => {
   });
 });
 
+/** A module's catalog as the desktop finds it: message functions by key (here the idea's two notification texts). */
+const ideaCatalog = {
+  "idea.notification.commented": (p: { person: string }) =>
+    `${p.person} commented on Who it is for`,
+  "idea.notification.commentedDetail": () => "Idea › Who it is for · to handle",
+};
 const stored = (id: string, read: boolean) => ({
   id,
   app: "sync",
@@ -158,6 +164,30 @@ describe("notifications of the web app (KO-011)", () => {
     await waitFor(() =>
       expect(calls.filter((call) => call.path === "notifications/markAllRead")).toHaveLength(1),
     );
+  });
+
+  it("renders a module's own notification with the module's catalog, not as 'Action in idea' (found by the journey, KO-309)", async () => {
+    const item = {
+      ...stored("0d1e0000-0000-4000-8000-000000000104", false),
+      app: "idea",
+      message: {
+        key: "idea.notification.commented",
+        params: { named: "yes", person: "Marie", page: "pourQui" },
+      },
+      detail: { key: "idea.notification.commentedDetail", params: { page: "pourQui" } },
+    };
+    serve({ "notifications/list": () => ({ items: [item], unread: 1, hasMore: false }) });
+    const { result: bare } = renderHook(() => useNotifications(), { wrapper: wrapper("en-US") });
+    await waitFor(() => expect(bare.current.items).toHaveLength(1));
+    expect(bare.current.items[0]?.title).toBe("Action in idea");
+    const { result } = renderHook(() => useNotifications([ideaCatalog]), {
+      wrapper: wrapper("en-US"),
+    });
+    await waitFor(() => expect(result.current.items).toHaveLength(1));
+    expect(result.current.items[0]).toMatchObject({
+      title: "Marie commented on Who it is for",
+      detail: "Idea › Who it is for · to handle",
+    });
   });
 
   it("gives the expired GitHub token its icon and its button to renew (KO-105)", async () => {

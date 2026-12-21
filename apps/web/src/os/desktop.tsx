@@ -268,7 +268,7 @@ function TeamDesktop({ me }: { me: Me }) {
   const organization = me.organizations.find((org) => org.id === me.activeOrganizationId);
   const canManage = organization?.role === "owner" || organization?.role === "admin";
   const projectId = search.p;
-  const notifications = useNotifications();
+  const notifications = useNotifications(workspace.catalogs);
   useProjectEvents(projectId, notifications.arrive);
   const connection = useConnection();
   const switchOrganization = useSwitchOrganization();
@@ -293,7 +293,7 @@ function TeamDesktop({ me }: { me: Me }) {
     people: orgData.team?.count,
   });
   const [appearance, setAppearance] = usePersonSetting(appearanceKey(me.user.id), parseAppearance);
-  const moduleSearch = useModuleSearch(projectId);
+  const moduleSearch = useModuleSearch(projectId, workspace.catalogs);
   const sync = useProjectSync(projectId, syncModule.id);
   const state: OrgState =
     projects === undefined

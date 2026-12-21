@@ -1,4 +1,5 @@
 import type { Me, Notification, Role } from "@koklo/contract";
+import type { MessageCatalog } from "@koklo/kit";
 import type {
   Appearance,
   ShellAccount,
@@ -9,6 +10,7 @@ import type {
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useMemo, useState } from "react";
+import { LEGAL_ROUTES } from "../legal/routes.ts";
 import { client, orpc } from "../lib/api.ts";
 import { authClient } from "../lib/auth.ts";
 import { useMessages, useTranslate, type WebMessageKey } from "../lib/i18n.tsx";
@@ -80,8 +82,10 @@ const NOTIFICATION_LOOKS: Readonly<
 };
 
 /** The bell's notifications, rendered when read in the reader's language (KO-024), and the banner of a new one. */
-export function useNotifications(): ShellNotifications & { arrive(id: string): void } {
-  const t = useTranslate();
+export function useNotifications(
+  catalogs?: readonly MessageCatalog[],
+): ShellNotifications & { arrive(id: string): void } {
+  const t = useTranslate(catalogs);
   const queryClient = useQueryClient();
   const [arrivedId, setArrivedId] = useState<string | null>(null);
   const list = useInfiniteQuery(
@@ -179,6 +183,10 @@ export function useAccount(
     onDoNotDisturbChange: setDoNotDisturb,
     setDoNotDisturb,
     agents: { app: options.agentsApp, path: "/agents" },
+    links: [
+      { label: m["web.legal.link.privacy"](), href: LEGAL_ROUTES.privacy, icon: "policy" },
+      { label: m["web.legal.link.legal"](), href: LEGAL_ROUTES.legal, icon: "gavel" },
+    ],
     onSignOut: () => {
       void authClient.signOut().then(() => {
         queryClient.clear();
@@ -189,8 +197,11 @@ export function useAccount(
 }
 
 /** Search ⌘K: the modules' results for the open project, their lines rendered in the reader's language. */
-export function useModuleSearch(projectId: string | undefined): ShellSearch {
-  const t = useTranslate();
+export function useModuleSearch(
+  projectId: string | undefined,
+  catalogs?: readonly MessageCatalog[],
+): ShellSearch {
+  const t = useTranslate(catalogs);
   return useCallback<ShellSearch>(
     async (query, signal) => {
       const { groups } = await client.search.query(
