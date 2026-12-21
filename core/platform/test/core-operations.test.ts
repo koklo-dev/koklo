@@ -92,7 +92,7 @@ describe("core operations (KO-011)", () => {
     expect(organizationExport.permission).toBe(ORGANIZATION_EXPORT_PERMISSION);
     expect(coreOperationSpecs.accountErase.effect).toBe("irreversible");
     // Whoever may read the project reads its log (KO-024).
-    expect(activityList.permission).toBe(PROJECT_READ_PERMISSION);
+    expect(activityList.permission).toBe(TEAM_MEMBERS_PERMISSION);
     expect(activityList.effect).toBe("read");
     // KO-019: acting on a project's sync and conflicts follows `project.write`; KO-306: reading them is for the
     // agency's own people, since a client holds `project.read` and must not see the repository or the specs' content.

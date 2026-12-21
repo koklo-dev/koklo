@@ -1,10 +1,11 @@
-import { coreOperationSpecs, type ProjectStage } from "@koklo/contract";
+import { coreOperationSpecs } from "@koklo/contract";
 import {
   coreEvents,
   coreRoleGrants,
   coreShares,
   coreSpaceModules,
   coreSpaces,
+  members,
   organizations,
   projects,
   users,
@@ -13,6 +14,8 @@ import { type AnyOperation, defineOperation } from "@koklo/kit";
 import { and, asc, eq, inArray, min } from "drizzle-orm";
 import type { Access } from "../access.ts";
 import type { ApiDeps } from "../deps.ts";
+import { spacesOf } from "./context.ts";
+import { stageOfIdea } from "./projects.ts";
 
 export interface ClientDesktopDeps {
   readonly api: ApiDeps;
@@ -23,15 +26,15 @@ const nothing = () => ({
   kind: "team" as const,
   agency: null,
   spaces: [],
-  modules: [],
   projects: [],
 });
 
 /**
- * What a person on the client side has on her desktop (KO-306): her Client spaces, what is enabled there, and the projects
+ * What a person on the client side has on her desktop (KO-306): her Client spaces, what is enabled in each, and the projects
  * shared with them. It is read through `access`, so it holds nothing she could not read through another operation, and
  * it never names anyone of the agency but the person who shared the project with her space. Anyone who holds a role on
- * the organization or a space that is not a Client space is on the team's side: she is told so and given nothing.
+ * the organization or a space that is not a Client space is on the team's side: she is told so and given nothing. A token limited to a space
+ * reaches that space only.
  */
 function desktopGet({ api, access }: ClientDesktopDeps) {
   return defineOperation({
@@ -39,8 +42,9 @@ function desktopGet({ api, access }: ClientDesktopDeps) {
     async run({ ctx }) {
       if (ctx.actor.kind === "system") return nothing();
       const { organizationId } = ctx;
-      const [spaceIds, organizationGrants] = await Promise.all([
+      const [accessible, reached, organizationGrants] = await Promise.all([
         access.accessibleSpaceIds(ctx.actor, organizationId),
+        spacesOf(ctx),
         api.db
           .select({ id: coreRoleGrants.id })
           .from(coreRoleGrants)
@@ -52,6 +56,7 @@ function desktopGet({ api, access }: ClientDesktopDeps) {
             ),
           ),
       ]);
+      const spaceIds = new Set([...accessible].filter((id) => reached.has(id)));
       const spaces =
         spaceIds.size === 0
           ? []
@@ -74,7 +79,7 @@ function desktopGet({ api, access }: ClientDesktopDeps) {
       const ids = spaces.map((space) => space.id);
       const [moduleRows, shares, visible, [organization]] = await Promise.all([
         api.db
-          .select({ moduleId: coreSpaceModules.moduleId })
+          .select({ spaceId: coreSpaceModules.spaceId, moduleId: coreSpaceModules.moduleId })
           .from(coreSpaceModules)
           .where(
             and(
@@ -85,6 +90,7 @@ function desktopGet({ api, access }: ClientDesktopDeps) {
         api.db
           .select({
             projectId: coreShares.resourceId,
+            spaceId: coreShares.toSpaceId,
             by: coreShares.createdBy,
             at: coreShares.createdAt,
           })
@@ -103,13 +109,14 @@ function desktopGet({ api, access }: ClientDesktopDeps) {
           .from(organizations)
           .where(eq(organizations.id, organizationId)),
       ]);
-      // Only what is shared with her spaces and that she may read; the first share names the contact.
-      const shown = new Map<string, string | null>();
+      // Only what is shared with her spaces and that she may read; the first share gives the space and names the contact.
+      const shown = new Map<string, { spaceId: string; by: string | null }>();
       for (const share of shares) {
         if (visible.has(share.projectId) && !shown.has(share.projectId)) {
-          shown.set(share.projectId, share.by);
+          shown.set(share.projectId, { spaceId: share.spaceId, by: share.by });
         }
       }
+      const sharers = [...new Set([...shown.values()].flatMap((entry) => entry.by ?? []))];
       const projectIds = [...shown.keys()];
       const [rows, published, people] = await Promise.all([
         projectIds.length === 0
@@ -134,30 +141,40 @@ function desktopGet({ api, access }: ClientDesktopDeps) {
                 ),
               )
               .groupBy(coreEvents.projectId),
-        shown.size === 0
+        // The contact is a person who is still in the organization: whoever left is no one to call.
+        sharers.length === 0
           ? []
           : api.db
               .select({ id: users.id, name: users.name })
               .from(users)
-              .where(
-                inArray(users.id, [...new Set([...shown.values()].filter((id) => id !== null))]),
-              ),
+              .innerJoin(
+                members,
+                and(eq(members.userId, users.id), eq(members.organizationId, organizationId)),
+              )
+              .where(inArray(users.id, sharers)),
       ]);
       const publishedAt = new Map(published.map((row) => [row.projectId, row.at]));
       const nameOf = new Map(people.map((person) => [person.id, person.name]));
       return {
         kind: "client" as const,
         agency: organization?.name ?? null,
-        spaces: spaces.map((space) => ({ id: space.id, name: space.name })),
-        modules: [...new Set(moduleRows.map((row) => row.moduleId))].sort(),
+        spaces: spaces.map((space) => ({
+          id: space.id,
+          name: space.name,
+          modules: moduleRows
+            .filter((row) => row.spaceId === space.id)
+            .map((row) => row.moduleId)
+            .sort(),
+        })),
         projects: rows.map((row) => {
           const at = publishedAt.get(row.id) ?? null;
-          const by = shown.get(row.id) ?? null;
-          const contact = by === null ? undefined : nameOf.get(by);
+          const share = shown.get(row.id);
+          const contact = share?.by ? nameOf.get(share.by) : undefined;
           return {
             id: row.id,
+            spaceId: share?.spaceId ?? "",
             // Until the Versions app holds the versions, the idea's publication is the one step told (ADR 0002).
-            stage: (at ? "framing" : "idea") as ProjectStage,
+            stage: stageOfIdea(at !== null),
             ideaPublishedAt: at?.toISOString() ?? null,
             contact: contact ? { name: contact } : null,
           };

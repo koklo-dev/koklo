@@ -10,6 +10,8 @@ import {
   members,
   projectCreations,
   projects,
+  specChanges,
+  specEntities,
   users,
 } from "@koklo/db";
 import { clientSpace, defineModule, productSpace } from "@koklo/kit";
@@ -24,7 +26,7 @@ import type { Actor } from "../src/deps.ts";
 import { PROJECT_MANAGER_ROLES } from "../src/inviter-standing.ts";
 import { type Limits, readLimits } from "../src/limits/config.ts";
 import { accessPolicyOf } from "../src/modules.ts";
-import { companyKeyOf, defaultSpaceOf, grantLegacyRole } from "../src/spaces.ts";
+import { companyKeyOf, createSpace, defaultSpaceOf, grantLegacyRole } from "../src/spaces.ts";
 import { grantsOfUser } from "./grants.ts";
 import { freshDatabase, type Harness, harness, PUBLIC_URL, seedMember } from "./helpers.ts";
 
@@ -156,12 +158,12 @@ async function accept(h: Harness, who: string) {
 }
 
 /** Marie is invited to Portail, arrives, and is the person of the tests. */
-async function arrived() {
+async function arrived(role: "client" | "business" = "client") {
   const world = await atelier();
-  await world.awa["project-info"].inviteClient({ projectId: world.portail.id, ...marie });
+  await world.awa["project-info"].inviteClient({ projectId: world.portail.id, ...marie, role });
   await newcomerAt("marie", "marie@salon-lumiere.fr", "Marie Lefèvre");
   expect(await accept(world.h, "marie")).toBe("OK");
-  people.marie = { ...actor("marie", "org-a", "client"), email: "marie@salon-lumiere.fr" };
+  people.marie = { ...actor("marie", "org-a", role), email: "marie@salon-lumiere.fr" };
   return world;
 }
 
@@ -183,11 +185,13 @@ describe("desktop.get (KO-306)", () => {
     expect(desktop).toEqual({
       kind: "client",
       agency: "org-a",
-      spaces: [{ id: space?.id, name: "Salon Lumière" }],
-      modules: [...clientSpace.defaultModules].sort(),
+      spaces: [
+        { id: space?.id, name: "Salon Lumière", modules: [...clientSpace.defaultModules].sort() },
+      ],
       projects: [
         {
           id: portail.id,
+          spaceId: space?.id,
           stage: "idea",
           ideaPublishedAt: null,
           contact: { name: "Awa Diallo" },
@@ -234,11 +238,11 @@ describe("desktop.get (KO-306)", () => {
     });
     const mine = await clientOf(h, "marie").desktop.get({});
     expect(mine.spaces.map((space) => space.name)).toEqual(["Salon Lumière"]);
-    expect(mine.modules).not.toContain("tickets");
+    expect(mine.spaces[0]?.modules).not.toContain("tickets");
     expect(mine.projects.map((project) => project.id)).toEqual([portail.id]);
     const his = await clientOf(h, "leo").desktop.get({});
     expect(his.spaces.map((space) => space.name)).toEqual(["Autre Salon"]);
-    expect(his.modules).toContain("tickets");
+    expect(his.spaces[0]?.modules).toContain("tickets");
     expect(his.projects.map((project) => project.id)).toEqual([autre.id]);
   });
 
@@ -249,7 +253,6 @@ describe("desktop.get (KO-306)", () => {
         kind: "team",
         agency: null,
         spaces: [],
-        modules: [],
         projects: [],
       });
     }
@@ -268,7 +271,7 @@ describe("desktop.get (KO-306)", () => {
     ]);
     // The agency's repository is not told to her, however she asks for the project.
     for (const project of [list[0], await marieCalls.projects.get({ projectId: portail.id })]) {
-      expect([project?.repoOwner, project?.repoName, project?.branch]).toEqual(["", "", ""]);
+      expect([project?.repoOwner, project?.repoName, project?.branch]).toEqual([null, null, null]);
     }
   });
 
@@ -282,6 +285,11 @@ describe("desktop.get (KO-306)", () => {
     expect(await codeOf(marieCalls.agent.monthlyUsage({}))).toBe("FORBIDDEN");
     expect(await codeOf(marieCalls.sync.status({ projectId: portail.id }))).toBe("FORBIDDEN");
     expect(await codeOf(marieCalls.conflicts.list({ projectId: portail.id }))).toBe("FORBIDDEN");
+    expect(await codeOf(marieCalls.activity.list({ projectId: portail.id }))).toBe("FORBIDDEN");
+    expect(await codeOf(marieCalls.activity.list({ projectId: autre.id }))).toBe("NOT_FOUND");
+    expect(await codeOf(marieCalls.search.query({ query: "x", projectId: autre.id }))).toBe(
+      "NOT_FOUND",
+    );
     expect(
       await codeOf(marieCalls["project-info"].inviteClient({ projectId: portail.id, ...marie })),
     ).toBe("FORBIDDEN");
@@ -289,5 +297,135 @@ describe("desktop.get (KO-306)", () => {
     // A project that is not shared with her does not exist for her.
     expect(await codeOf(marieCalls.projects.get({ projectId: autre.id }))).toBe("NOT_FOUND");
     expect(await codeOf(marieCalls.sync.status({ projectId: autre.id }))).toBe("NOT_FOUND");
+  });
+});
+
+describe("a client's desktop, in the cases around it (KO-306)", () => {
+  it("serves a Viewer (the Business role) the same desktop, and refuses her the same things", async () => {
+    const { h, portail, autre } = await arrived("business");
+    const viewer = clientOf(h, "marie");
+    const desktop = await viewer.desktop.get({});
+    expect(desktop.kind).toBe("client");
+    expect(desktop.projects.map((project) => project.id)).toEqual([portail.id]);
+    expect(await codeOf(viewer.team.members({}))).toBe("FORBIDDEN");
+    expect(await codeOf(viewer.projects.people({ projectId: portail.id }))).toBe("FORBIDDEN");
+    expect(await codeOf(viewer.sync.status({ projectId: portail.id }))).toBe("FORBIDDEN");
+    expect(await codeOf(viewer.conflicts.list({ projectId: portail.id }))).toBe("FORBIDDEN");
+    expect(await codeOf(viewer.activity.list({ projectId: portail.id }))).toBe("FORBIDDEN");
+    expect(await codeOf(viewer.projects.get({ projectId: autre.id }))).toBe("NOT_FOUND");
+    expect((await viewer.projects.get({ projectId: portail.id })).repoOwner).toBeNull();
+  });
+
+  it("gives each project the space it is shared with, and each space its own modules", async () => {
+    const { h, awa, autre, portail } = await arrived();
+    // Marie is also a client of a second company's space, with which the second project is shared.
+    const [first] = await db.select().from(coreSpaces).where(eq(coreSpaces.template, "client"));
+    const second = await createSpace(db, {
+      organizationId: "org-a",
+      template: clientSpace,
+      name: "Autre Salon",
+    });
+    await db.insert(coreRoleGrants).values({
+      organizationId: "org-a",
+      userId: "marie",
+      scope: "space",
+      scopeId: second.id,
+      role: "client",
+    });
+    await db.insert(coreShares).values({
+      organizationId: "org-a",
+      resourceKind: "project",
+      resourceId: autre.id,
+      fromSpaceId: first?.id ?? "",
+      toSpaceId: second.id,
+      createdBy: "awa",
+    });
+    await db.insert(coreSpaceModules).values({
+      spaceId: second.id,
+      organizationId: "org-a",
+      moduleId: "tickets",
+    });
+    const desktop = await clientOf(h, "marie").desktop.get({});
+    expect(desktop.kind).toBe("client");
+    expect(desktop.spaces.map((space) => space.name)).toEqual(["Salon Lumière", "Autre Salon"]);
+    expect(desktop.spaces[0]?.modules).not.toContain("tickets");
+    expect(desktop.spaces[1]?.modules).toContain("tickets");
+    expect(desktop.projects.map((project) => [project.id, project.spaceId])).toEqual([
+      [portail.id, first?.id],
+      [autre.id, second.id],
+    ]);
+  });
+
+  it("names no contact once the person who shared the project left the organization", async () => {
+    const { h } = await arrived();
+    expect((await clientOf(h, "marie").desktop.get({})).projects[0]?.contact).toEqual({
+      name: "Awa Diallo",
+    });
+    await db.delete(members).where(eq(members.userId, "awa"));
+    expect((await clientOf(h, "marie").desktop.get({})).projects[0]?.contact).toBeNull();
+  });
+
+  it("tells her own notifications and nothing else of the agency's", async () => {
+    const { h } = await arrived();
+    const list = await clientOf(h, "marie").notifications.list({});
+    expect(list.unread).toBe(0);
+  });
+});
+
+describe("the real-time stream of a client (KO-306)", () => {
+  /** What the stream says in its first moments: the agency's gets its sync state at once, a client's says nothing. */
+  async function opening(h: Harness, user: string, query: string, headers = {}) {
+    const response = await h.app.fetch(
+      new Request(`${PUBLIC_URL}/events?${query}`, {
+        headers: { "x-test-user": user, ...headers },
+      }),
+    );
+    expect(response.status).toBe(200);
+    const reader = response.body?.getReader();
+    const decoder = new TextDecoder();
+    let text = "";
+    const quiet = Symbol("quiet");
+    for (;;) {
+      const next = await Promise.race([
+        reader?.read(),
+        new Promise<typeof quiet>((resolve) => setTimeout(() => resolve(quiet), 400)),
+      ]);
+      if (next === quiet || !next || next.done) break;
+      text += decoder.decode(next.value);
+    }
+    await reader?.cancel();
+    return text;
+  }
+
+  it("carries no sync state, no repository and no spec change to a client, not even on replay", async () => {
+    const { h, portail } = await arrived();
+    const [entity] = await db
+      .insert(specEntities)
+      .values({ projectId: portail.id, kind: "idea", key: "idea", path: "idea.json", data: {} })
+      .returning();
+    await db.insert(specChanges).values(
+      [1, 2].map((version) => ({
+        projectId: portail.id,
+        entityId: entity?.id ?? "",
+        kind: "idea",
+        key: "idea",
+        op: "upsert" as const,
+        version,
+        authorId: "awa",
+        authorName: "Awa",
+        authorEmail: "awa@example.com",
+      })),
+    );
+    for (const headers of [{}, { "last-event-id": "1" }]) {
+      const text = await opening(h, "marie", `projects=${portail.id}`, headers);
+      expect(text).not.toContain("sync.status");
+      expect(text).not.toContain("entity.changed");
+      expect(text).not.toContain("atelier");
+      expect(text).not.toContain("main");
+    }
+    // The agency still gets its state at once, and what it missed.
+    const agency = await opening(h, "awa", `projects=${portail.id}`, { "last-event-id": "1" });
+    expect(agency).toContain("sync.status");
+    expect(agency).toContain("entity.changed");
   });
 });

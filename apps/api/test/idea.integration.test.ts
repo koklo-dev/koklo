@@ -5,6 +5,8 @@ import {
   coreEvents,
   coreRoleGrants,
   coreShares,
+  coreSpaceModules,
+  coreSpaces,
   type Database,
   projects,
   specChanges,
@@ -487,6 +489,26 @@ describe("idea.updatePage, idea.dismissPage and idea.restorePage (KO-202)", () =
     }
     expect(answers.some((answer) => "page" in answer && answer.changed === true)).toBe(true);
     expect((await rowOf(projectId, "perimetre"))?.version).toBe(1);
+  });
+
+  it("refuses the idea to a client once the Idea is off in her space, whatever she is shared", async () => {
+    const projectId = await world();
+    const [salon] = await db.select().from(coreSpaces).where(eq(coreSpaces.template, "client"));
+    expect(await screen("marie", "idea.get", { projectId })).toMatchObject({
+      pages: expect.any(Array),
+    });
+    await db
+      .delete(coreSpaceModules)
+      .where(
+        and(eq(coreSpaceModules.spaceId, salon?.id ?? ""), eq(coreSpaceModules.moduleId, "idea")),
+      );
+    expect(await screen("marie", "idea.get", { projectId })).toMatchObject({
+      code: expect.stringMatching(/FORBIDDEN|NOT_FOUND/),
+    });
+    // The agency's own space still holds it.
+    expect(await screen("awa", "idea.get", { projectId })).toMatchObject({
+      pages: expect.any(Array),
+    });
   });
 
   it("lets the client side read the idea and refuses its writes", async () => {

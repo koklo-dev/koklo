@@ -533,6 +533,66 @@ describe("the MCP door (KO-004)", () => {
     ).toMatchObject({ error: { key: "kit.error.permissionHeldBy" } });
   });
 
+  it("keeps the agency's own state from a Client's agent, and cuts her desktop down to the token's space (KO-306)", async () => {
+    const { product, salon, site } = await world();
+    // Marie is also a Client of a second company's space, with which a second project is shared.
+    const other = await createSpace(db, { organizationId: "lune", template: clientSpace });
+    await db.insert(coreRoleGrants).values({
+      organizationId: "lune",
+      userId: "marie",
+      scope: "space",
+      scopeId: other.id,
+      role: "client",
+    });
+    const [second] = await db
+      .insert(projects)
+      .values({
+        organizationId: "lune",
+        spaceId: product.id,
+        name: "boutique",
+        repoOwner: "lune",
+        repoName: "boutique",
+      })
+      .returning();
+    if (!second) throw new Error("project");
+    await db.insert(coreShares).values({
+      organizationId: "lune",
+      resourceKind: "project",
+      resourceId: second.id,
+      fromSpaceId: product.id,
+      toSpaceId: other.id,
+    });
+    const marie = await agent((await tokenOf("marie")).token);
+    const everything = (await call(marie, "desktop_get", {})).structuredContent as {
+      kind: string;
+      spaces: { id: string }[];
+      projects: { id: string; spaceId: string }[];
+    };
+    expect(everything.kind).toBe("client");
+    expect(everything.spaces.map((space) => space.id).sort()).toEqual([salon.id, other.id].sort());
+    expect(everything.projects.map((project) => [project.id, project.spaceId]).sort()).toEqual(
+      [
+        [site.id, salon.id],
+        [second.id, other.id],
+      ].sort(),
+    );
+    // A token limited to one space reaches that space and its project only.
+    const limited = await agent((await tokenOf("marie", { spaceId: salon.id })).token);
+    const cut = (await call(limited, "desktop_get", {})).structuredContent as typeof everything;
+    expect(cut.spaces.map((space) => space.id)).toEqual([salon.id]);
+    expect(cut.projects.map((project) => project.id)).toEqual([site.id]);
+    // The agency's sync state, conflicts and activity log are not hers, through any tool.
+    for (const [tool, permission] of [
+      ["sync_status", "team.members"],
+      ["conflicts_list", "team.members"],
+      ["activity_list", "team.members"],
+    ] as const) {
+      expect((await call(marie, tool, { projectId: site.id })).structuredContent).toMatchObject({
+        error: { key: "kit.error.permissionHeldBy", params: { permission } },
+      });
+    }
+  });
+
   it("refuses a Client's agent and a token limited to a space where projects are created, and validates every input (KO-106)", async () => {
     const { site, product, salon } = await world();
     const marie = await agent((await tokenOf("marie")).token);

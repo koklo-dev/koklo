@@ -76,9 +76,10 @@ export function projectColorOf(projectId: string): string {
 export const Project = z.object({
   id: z.uuid(),
   name: z.string(),
-  repoOwner: z.string(),
-  repoName: z.string(),
-  branch: z.string(),
+  /** The agency's repository, told to the agency's roles only: null for the client side. */
+  repoOwner: z.string().nullable(),
+  repoName: z.string().nullable(),
+  branch: z.string().nullable(),
   /** The idea in one sentence the person gave when she created the project; null when she gave none. */
   description: z.string().nullable(),
   /** The language Koklo writes the project's spec in (ADR 0007), a BCP 47 tag. */
@@ -104,12 +105,19 @@ export const ClientDesktop = z.object({
   kind: z.enum(["team", "client"]),
   /** The agency's name as the client reads it; null for the team. */
   agency: z.string().nullable(),
-  spaces: z.array(z.object({ id: z.uuid(), name: z.string().nullable() })),
-  /** The modules enabled in her spaces: her desktop shows the shared views of those only. */
-  modules: z.array(z.string()),
+  spaces: z.array(
+    z.object({
+      id: z.uuid(),
+      name: z.string().nullable(),
+      /** The modules enabled in this space: the desktop shows the shared views of those only. */
+      modules: z.array(z.string()),
+    }),
+  ),
   projects: z.array(
     z.object({
       id: z.uuid(),
+      /** The space of hers the project is shared with: its modules are the ones that apply to the project. */
+      spaceId: z.uuid(),
       /** Where the project stands on its way, the six stages she reads in her own words. */
       stage: ProjectStage,
       /** When the idea was published (ISO 8601), once it was. */
