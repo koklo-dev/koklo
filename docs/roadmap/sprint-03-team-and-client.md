@@ -100,7 +100,8 @@ member of the agency may remove themself, the last Owner excepted).
 - Given Marie invited as Client of the Salon project, then she sees no other project of the organization.
 - Given a second person from Salon Lumière invited to another project, then they join the same Client space.
 
-**Operations**: `project-info.inviteClient` (permission `project.manage`).
+**Operations**: `project-info.inviteClient`, `project-info.cancelClientInvitation`, `project-info.removeClient` (permission
+`project.manage`).
 
 **Data**: `core_spaces` (template `client`), `core_shares`, `core_role_grants`.
 
