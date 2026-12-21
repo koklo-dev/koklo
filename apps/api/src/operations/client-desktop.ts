@@ -1,0 +1,172 @@
+import { coreOperationSpecs, type ProjectStage } from "@koklo/contract";
+import {
+  coreEvents,
+  coreRoleGrants,
+  coreShares,
+  coreSpaceModules,
+  coreSpaces,
+  organizations,
+  projects,
+  users,
+} from "@koklo/db";
+import { type AnyOperation, defineOperation } from "@koklo/kit";
+import { and, asc, eq, inArray, min } from "drizzle-orm";
+import type { Access } from "../access.ts";
+import type { ApiDeps } from "../deps.ts";
+
+export interface ClientDesktopDeps {
+  readonly api: ApiDeps;
+  readonly access: Access;
+}
+
+const nothing = () => ({
+  kind: "team" as const,
+  agency: null,
+  spaces: [],
+  modules: [],
+  projects: [],
+});
+
+/**
+ * What a person on the client side has on her desktop (KO-306): her Client spaces, what is enabled there, and the projects
+ * shared with them. It is read through `access`, so it holds nothing she could not read through another operation, and
+ * it never names anyone of the agency but the person who shared the project with her space. Anyone who holds a role on
+ * the organization or a space that is not a Client space is on the team's side: she is told so and given nothing.
+ */
+function desktopGet({ api, access }: ClientDesktopDeps) {
+  return defineOperation({
+    ...coreOperationSpecs.desktopGet,
+    async run({ ctx }) {
+      if (ctx.actor.kind === "system") return nothing();
+      const { organizationId } = ctx;
+      const [spaceIds, organizationGrants] = await Promise.all([
+        access.accessibleSpaceIds(ctx.actor, organizationId),
+        api.db
+          .select({ id: coreRoleGrants.id })
+          .from(coreRoleGrants)
+          .where(
+            and(
+              eq(coreRoleGrants.organizationId, organizationId),
+              eq(coreRoleGrants.userId, ctx.actor.userId),
+              eq(coreRoleGrants.scope, "organization"),
+            ),
+          ),
+      ]);
+      const spaces =
+        spaceIds.size === 0
+          ? []
+          : await api.db
+              .select({ id: coreSpaces.id, name: coreSpaces.name, template: coreSpaces.template })
+              .from(coreSpaces)
+              .where(
+                and(
+                  eq(coreSpaces.organizationId, organizationId),
+                  inArray(coreSpaces.id, [...spaceIds]),
+                ),
+              )
+              .orderBy(asc(coreSpaces.createdAt), asc(coreSpaces.id));
+      const clientSide =
+        organizationGrants.length === 0 &&
+        spaces.length > 0 &&
+        spaces.every((space) => space.template === "client");
+      if (!clientSide) return nothing();
+
+      const ids = spaces.map((space) => space.id);
+      const [moduleRows, shares, visible, [organization]] = await Promise.all([
+        api.db
+          .select({ moduleId: coreSpaceModules.moduleId })
+          .from(coreSpaceModules)
+          .where(
+            and(
+              eq(coreSpaceModules.organizationId, organizationId),
+              inArray(coreSpaceModules.spaceId, ids),
+            ),
+          ),
+        api.db
+          .select({
+            projectId: coreShares.resourceId,
+            by: coreShares.createdBy,
+            at: coreShares.createdAt,
+          })
+          .from(coreShares)
+          .where(
+            and(
+              eq(coreShares.organizationId, organizationId),
+              eq(coreShares.resourceKind, "project"),
+              inArray(coreShares.toSpaceId, ids),
+            ),
+          )
+          .orderBy(asc(coreShares.createdAt)),
+        access.visibleProjectIds(ctx.actor, organizationId),
+        api.db
+          .select({ name: organizations.name })
+          .from(organizations)
+          .where(eq(organizations.id, organizationId)),
+      ]);
+      // Only what is shared with her spaces and that she may read; the first share names the contact.
+      const shown = new Map<string, string | null>();
+      for (const share of shares) {
+        if (visible.has(share.projectId) && !shown.has(share.projectId)) {
+          shown.set(share.projectId, share.by);
+        }
+      }
+      const projectIds = [...shown.keys()];
+      const [rows, published, people] = await Promise.all([
+        projectIds.length === 0
+          ? []
+          : api.db
+              .select({ id: projects.id })
+              .from(projects)
+              .where(
+                and(eq(projects.organizationId, organizationId), inArray(projects.id, projectIds)),
+              )
+              .orderBy(asc(projects.createdAt)),
+        projectIds.length === 0
+          ? []
+          : api.db
+              .select({ projectId: coreEvents.projectId, at: min(coreEvents.occurredAt) })
+              .from(coreEvents)
+              .where(
+                and(
+                  eq(coreEvents.organizationId, organizationId),
+                  eq(coreEvents.name, "idea.published"),
+                  inArray(coreEvents.projectId, projectIds),
+                ),
+              )
+              .groupBy(coreEvents.projectId),
+        shown.size === 0
+          ? []
+          : api.db
+              .select({ id: users.id, name: users.name })
+              .from(users)
+              .where(
+                inArray(users.id, [...new Set([...shown.values()].filter((id) => id !== null))]),
+              ),
+      ]);
+      const publishedAt = new Map(published.map((row) => [row.projectId, row.at]));
+      const nameOf = new Map(people.map((person) => [person.id, person.name]));
+      return {
+        kind: "client" as const,
+        agency: organization?.name ?? null,
+        spaces: spaces.map((space) => ({ id: space.id, name: space.name })),
+        modules: [...new Set(moduleRows.map((row) => row.moduleId))].sort(),
+        projects: rows.map((row) => {
+          const at = publishedAt.get(row.id) ?? null;
+          const by = shown.get(row.id) ?? null;
+          const contact = by === null ? undefined : nameOf.get(by);
+          return {
+            id: row.id,
+            // Until the Versions app holds the versions, the idea's publication is the one step told (ADR 0002).
+            stage: (at ? "framing" : "idea") as ProjectStage,
+            ideaPublishedAt: at?.toISOString() ?? null,
+            contact: contact ? { name: contact } : null,
+          };
+        }),
+      };
+    },
+  });
+}
+
+export function clientDesktopOperations(deps: ClientDesktopDeps): readonly AnyOperation[] {
+  return [desktopGet(deps)];
+}

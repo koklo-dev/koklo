@@ -122,6 +122,8 @@ const COVERED = [
   "sync.retry",
   "conflicts.list",
   "conflicts.resolve",
+  // What a client's desktop is made of (KO-306).
+  "desktop.get",
   "functional.listEntities",
   "functional.createEntity",
   "functional.updateEntity",

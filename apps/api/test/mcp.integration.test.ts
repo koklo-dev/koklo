@@ -247,6 +247,7 @@ describe("the MCP door (KO-004)", () => {
       "sync_retry",
       "conflicts_list",
       "conflicts_resolve",
+      "desktop_get",
       "projects_create",
       "projects_creationStatus",
       "projects_retryCreation",
