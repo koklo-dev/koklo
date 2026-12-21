@@ -20,6 +20,9 @@ import { createRoot } from "react-dom/client";
 import { z } from "zod";
 import { Gate } from "./account/gate.tsx";
 import { InvitationPage } from "./account/invitation.tsx";
+import { invitationSearch } from "./account/invitation-search.ts";
+import { LegalPage } from "./legal/legal-page.tsx";
+import { LEGAL_ROUTES } from "./legal/routes.ts";
 import { browserTimeZone } from "./lib/api.ts";
 import { applyDocumentLocale, browserLocale, LocaleProvider } from "./lib/i18n.tsx";
 import { unescapeSearchKeys } from "./lib/search.ts";
@@ -57,11 +60,30 @@ const desktopRoute = createRoute({
 const invitationRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/invitation/$invitationId",
-  validateSearch: (search: Record<string, unknown>) =>
-    z.object({ go: z.string().optional(), error: z.string().optional() }).parse(search),
+  validateSearch: (search: Record<string, unknown>) => invitationSearch.parse(search),
   component: function InvitationRoute() {
     const { invitationId } = invitationRoute.useParams();
     return <InvitationPage invitationId={invitationId} />;
+  },
+});
+
+/** The privacy notice and the legal notice (KO-309): public, stable addresses, in French or English (`?lang=`). */
+const legalSearch = (search: Record<string, unknown>) =>
+  z.object({ lang: z.enum(["fr", "en"]).optional().catch(undefined) }).parse(search);
+const privacyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: LEGAL_ROUTES.privacy,
+  validateSearch: legalSearch,
+  component: function PrivacyRoute() {
+    return <LegalPage kind="privacy" lang={privacyRoute.useSearch().lang} />;
+  },
+});
+const legalRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: LEGAL_ROUTES.legal,
+  validateSearch: legalSearch,
+  component: function LegalNoticeRoute() {
+    return <LegalPage kind="legal" lang={legalRoute.useSearch().lang} />;
   },
 });
 
@@ -128,7 +150,13 @@ const devRoutes =
     : [];
 
 const router = createRouter({
-  routeTree: rootRoute.addChildren([desktopRoute, invitationRoute, ...devRoutes]),
+  routeTree: rootRoute.addChildren([
+    desktopRoute,
+    invitationRoute,
+    privacyRoute,
+    legalRoute,
+    ...devRoutes,
+  ]),
 });
 
 declare module "@tanstack/react-router" {

@@ -260,7 +260,7 @@ function ClientStatus({
 }) {
   const m = useMessages();
   return (
-    <SignInFrame person={personOf(me.user)} footer={false}>
+    <SignInFrame person={personOf(me.user)} footer="legal">
       <section className="signin-card" aria-live="polite">
         <p role={kind === "failed" ? "alert" : "status"} className="signin-intro">
           {kind === "loading"
@@ -346,7 +346,7 @@ export function ClientDesktop({ me, team }: { me: Me; team: ReactNode }) {
   const projectId = current?.id;
   const project = projects.data?.find((item) => item.id === projectId);
   const stage: ProjectStage = current?.stage ?? "idea";
-  const notifications = useNotifications();
+  const notifications = useNotifications(workspace.catalogs);
   useProjectEvents(projectId, notifications.arrive);
   const connection = useConnection();
   const switchOrganization = useSwitchOrganization();
@@ -358,7 +358,7 @@ export function ClientDesktop({ me, team }: { me: Me; team: ReactNode }) {
   const role = organization?.role;
   const can = useMemo(() => clientCanOf(role), [role]);
   const [appearance, setAppearance] = usePersonSetting(appearanceKey(me.user.id), parseAppearance);
-  const moduleSearch = useModuleSearch(projectId);
+  const moduleSearch = useModuleSearch(projectId, workspace.catalogs);
   const modules = useMemo(
     () => [...clientDesktopModules(workspace.modules, space?.modules ?? []), clientSettingsModule],
     [workspace.modules, space?.modules],
