@@ -87,8 +87,14 @@ function clientViewIssues(
   const label = `${owner}: app ${app.id} client view`;
   const attention = view.attention;
   const operation = attention && module.operations.find((op) => op.id === attention.operation);
+  const message = view.koklo?.message;
+  const messageOperation =
+    message === undefined ? undefined : module.operations.find((op) => op.id === message);
   const routes = new Set(view.routes.map((route) => route.path));
   return [
+    message !== undefined && messageOperation?.effect !== "irreversible"
+      ? `${label}: koklo.message names ${message}, which must be an irreversible operation of the module.`
+      : undefined,
     view.color === undefined ? undefined : colorIssue(label, view.color),
     attention && operation?.effect !== "read"
       ? `${label}: attention names ${attention.operation}, which must be a read operation of the module.`

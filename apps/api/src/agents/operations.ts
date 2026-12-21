@@ -184,7 +184,14 @@ export const listConfirmations = defineOperation({
   },
 });
 
-const decision = z.object({ id: z.uuid(), operationId: z.string() });
+const decision = z.object({
+  id: z.uuid(),
+  operationId: z.string(),
+  /** For a client's request in her Koklo conversation: how it ended once the server ran it (KO-308). */
+  outcome: z.enum(["done", "failed", "denied"]).optional(),
+  /** Koklo's own sentence about it, also written into the conversation. */
+  note: z.string().optional(),
+});
 
 /** Approves or refuses a pending request of the person's own agent; anything else does not exist for them. */
 async function decide(ctx: OperationContext, confirmationId: string, approve: boolean) {
@@ -215,37 +222,52 @@ async function decide(ctx: OperationContext, confirmationId: string, approve: bo
   return row;
 }
 
-export const approveConfirmation = defineOperation({
-  id: "agents.approveConfirmation",
-  summary:
-    "Approves an irreversible action the caller's agent asked for; the agent's next identical call runs it, once. Only the person can approve, never an agent.",
-  permission: OWN_PERMISSION,
-  input: z.object({ confirmationId: z.uuid() }),
-  output: decision,
-  effect: "write",
-  run: ({ input, ctx }) => decide(ctx, input.confirmationId, true),
-  log: ({ output }) =>
-    kitMessage("kit.log.confirmationApproved", { operation: output.operationId }),
-});
+/**
+ * What a decision on a client's card came to once the server replayed the stored request (KO-308); undefined when the
+ * request is not one of a client's conversation, which is decided as before.
+ */
+export type ConfirmationReplay = (
+  ctx: OperationContext,
+  confirmationId: string,
+  approve: boolean,
+) => Promise<z.infer<typeof decision> | undefined>;
 
-export const denyConfirmation = defineOperation({
-  id: "agents.denyConfirmation",
-  summary:
-    "Refuses an irreversible action the caller's agent asked for. Only the person can refuse, never an agent.",
-  permission: OWN_PERMISSION,
-  input: z.object({ confirmationId: z.uuid() }),
-  output: decision,
-  effect: "write",
-  run: ({ input, ctx }) => decide(ctx, input.confirmationId, false),
-  log: ({ output }) => kitMessage("kit.log.confirmationDenied", { operation: output.operationId }),
-});
+function decisionOperation(approve: boolean, replay: ConfirmationReplay | undefined) {
+  return defineOperation({
+    id: approve ? "agents.approveConfirmation" : "agents.denyConfirmation",
+    summary: approve
+      ? "Approves an irreversible action the caller's agent asked for; the agent's next identical call runs it, once. A client's request made in her Koklo conversation runs at once, as it was stored, and the answer says whether it went. Only the person can approve, never an agent."
+      : "Refuses an irreversible action the caller's agent asked for. Only the person can refuse, never an agent.",
+    permission: OWN_PERMISSION,
+    input: z.object({ confirmationId: z.uuid() }),
+    output: decision,
+    effect: "write",
+    // The replay of a client's request runs the operation itself: it does not wait inside this call's transaction.
+    async prepare({ input, ctx }) {
+      personOf(ctx);
+      return replay?.(ctx, input.confirmationId, approve);
+    },
+    run: async ({ input, ctx, prepared }) =>
+      (prepared as z.infer<typeof decision> | undefined) ??
+      decide(ctx, input.confirmationId, approve),
+    log: ({ output }) =>
+      kitMessage(approve ? "kit.log.confirmationApproved" : "kit.log.confirmationDenied", {
+        operation: output.operationId,
+      }),
+  });
+}
 
-/** Served on the three doors next to the modules' operations (ADR 0005). */
-export const agentOperations: readonly AnyOperation[] = [
-  createToken,
-  listTokens,
-  revokeToken,
-  listConfirmations,
-  approveConfirmation,
-  denyConfirmation,
-];
+/** Served on the three doors next to the modules' operations (ADR 0005); `replay` is the Koklo conversation's. */
+export function agentOperationsOf(replay?: ConfirmationReplay): readonly AnyOperation[] {
+  return [
+    createToken,
+    listTokens,
+    revokeToken,
+    listConfirmations,
+    decisionOperation(true, replay),
+    decisionOperation(false, replay),
+  ];
+}
+
+/** The same operations without the replay of a client's request: for what only needs their list. */
+export const agentOperations: readonly AnyOperation[] = agentOperationsOf();

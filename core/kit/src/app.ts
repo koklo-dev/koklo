@@ -152,6 +152,12 @@ export interface ClientAppDefinition extends AppView {
   };
   /** What the app asks of her on the desktop's "waiting for your opinion" card, from the module's own data. */
   readonly attention?: ClientAttention;
+  /**
+   * What Koklo's small window may do with this app on her desktop (KO-308): `message` names the operation Koklo prepares
+   * for her as a message to the team (an irreversible operation of the module, shown as a card she sends with her own
+   * click). The names of the pages Koklo speaks of are the sidebar's entries.
+   */
+  readonly koklo?: { readonly message?: string };
 }
 
 export interface App extends AppDefinition {

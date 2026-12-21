@@ -235,6 +235,12 @@ the client's desktop calls the module's own read `operation` with `{ projectId }
 only in a space where the module is enabled) and hands its output to the function `load` gives, which returns the lines of
 the card "Ce qui attend votre avis" already in her words. The host knows nothing of the module's data.
 
+**What Koklo may prepare for the client.** The same view may declare `koklo: { message: "<module>.<operation>" }`, an
+`irreversible` operation of the module that Koklo's small window prepares as a message to the team. It is shown as the
+client's own card ("Préparé par Koklo · rien n'est parti") and the server runs the stored request once she clicks, with no
+model turn. The pages Koklo speaks of are the names of the view's sidebar entries; clean the input in its schema
+(`.transform(...)`) so that the card shows the very text that is posted.
+
 **Emails.** An operation that has to write to a person calls `ctx.mail.send(...)`: it queues the email, the worker sends
 it in the recipient's language and time zone, and a mail server that is down never fails the operation. See
 [Send an email](send-an-email.md).

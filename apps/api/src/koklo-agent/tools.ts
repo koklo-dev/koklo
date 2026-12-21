@@ -57,6 +57,13 @@ export interface KokloAgentPerson {
    * on her project. The server sets it from her standing; the model and the screen never do.
    */
   readonly onlyOperations?: ReadonlySet<string>;
+  /**
+   * The only project a client's tools work on: the conversation's. The model never names a project (the schema it sees has
+   * no `projectId`) and a call that names another is refused. Set by the server with `onlyOperations`.
+   */
+  readonly onlyProjectId?: string;
+  /** The conversation this person is talking in: the confirmations it asks for belong to it alone. */
+  readonly conversationId?: string;
 }
 
 /**
@@ -74,6 +81,7 @@ export async function kokloAgentSessionOf(
     ...(await preferences({ userId, organizationId }, person.request)),
     ...(person.sessionId ? { sessionId: person.sessionId } : {}),
     ...(person.onlySpaceId ? { onlySpaceId: person.onlySpaceId } : {}),
+    ...(person.conversationId ? { conversationId: person.conversationId } : {}),
   };
 }
 
@@ -168,23 +176,36 @@ export function kokloAgentToolsOf({
       effect: entry.operation.effect,
     }),
   );
-  return (person) =>
-    operationToolsOf(
-      person.onlyOperations
-        ? descriptors.filter((descriptor) => person.onlyOperations?.has(descriptor.operationId))
-        : descriptors,
+  return (person) => {
+    const { onlyOperations, onlyProjectId } = person;
+    const allowed = onlyOperations
+      ? descriptors.filter((descriptor) => onlyOperations.has(descriptor.operationId))
+      : descriptors;
+    return operationToolsOf(
+      onlyProjectId ? allowed.map(withoutProject) : allowed,
       async (call): Promise<AgentToolResult> => {
         const found = described.get(call.name);
-        if (
-          !found ||
-          (person.onlyOperations && !person.onlyOperations.has(found.entry.operation.id))
-        ) {
+        if (!found || (onlyOperations && !onlyOperations.has(found.entry.operation.id))) {
           throw new Error(`Unknown Koklo agent tool ${call.name}.`);
         }
         const { entry, input } = found;
-        const operationInput = operationInputOf(input, call.input);
         const session = await kokloAgentSessionOf(person, preferences);
         const t = translator.forLocale(session.locale);
+        const pinned =
+          onlyProjectId && hasProject(input.schema)
+            ? pinnedTo(onlyProjectId, call.input)
+            : undefined;
+        if (pinned === null) {
+          // The call names another project than the conversation's: it does not exist for her.
+          const key = "kit.error.notFound";
+          return {
+            status: "error",
+            error: { code: "NOT_FOUND", key, params: {} },
+            message: t(key),
+            summary: entry.operation.summary,
+          };
+        }
+        const operationInput = operationInputOf(input, pinned ?? call.input);
         try {
           const output = await invoker.invoke("agent", entry.operation.id, operationInput, session);
           // Dates and other values become JSON, as on the other doors.
@@ -194,4 +215,38 @@ export function kokloAgentToolsOf({
         }
       },
     );
+  };
+}
+
+const hasProject = (schema: object): boolean => {
+  const { properties } = schema as { properties?: unknown };
+  return typeof properties === "object" && properties !== null && "projectId" in properties;
+};
+
+/** The descriptor as a client's model sees it: the project is the conversation's, so the schema does not ask for it. */
+function withoutProject(descriptor: OperationToolDescriptor): OperationToolDescriptor {
+  const schema = descriptor.inputSchema as {
+    properties?: Record<string, unknown>;
+    required?: string[];
+  };
+  if (!schema.properties || !hasProject(schema)) return descriptor;
+  const { projectId: _project, ...properties } = schema.properties;
+  return {
+    ...descriptor,
+    inputSchema: {
+      ...schema,
+      properties,
+      required: (schema.required ?? []).filter((name) => name !== "projectId"),
+    } as unknown as OperationToolDescriptor["inputSchema"],
+  };
+}
+
+/**
+ * The arguments of a client's call with the conversation's project in place of whatever the model wrote: null when
+ * the model named a different project, which is refused.
+ */
+function pinnedTo(projectId: string, args: unknown): Record<string, unknown> | null {
+  const given = typeof args === "object" && args !== null ? (args as Record<string, unknown>) : {};
+  if (given.projectId !== undefined && given.projectId !== projectId) return null;
+  return { ...given, projectId };
 }

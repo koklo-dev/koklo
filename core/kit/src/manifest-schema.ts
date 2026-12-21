@@ -62,6 +62,7 @@ const clientApp = z.strictObject({
   stage: z.enum(JOURNEY_STAGES).optional(),
   waiting: z.strictObject({ purpose: text, need: text, stage: text }).optional(),
   attention: z.strictObject({ operation: z.string(), permission: z.string(), load: fn }).optional(),
+  koklo: z.strictObject({ message: z.string().optional() }).optional(),
 });
 
 const app = z.object({

@@ -1,0 +1,1 @@
+ALTER TABLE "core_agent_confirmations" ADD COLUMN "conversation_id" uuid;

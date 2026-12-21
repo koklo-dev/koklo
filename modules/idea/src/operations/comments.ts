@@ -144,7 +144,8 @@ export const commentIdea = defineOperation({
   input: z.object({
     projectId: z.uuid(),
     page: z.enum(COMMENT_PAGES),
-    body: Body,
+    // Cleaned as the input is read, so the card that asks for her click shows the very text that is posted.
+    body: Body.transform(cleanCommentBody),
     /** The caller's own comment, to continue its thread. */
     inReplyTo: z.uuid().optional(),
   }),

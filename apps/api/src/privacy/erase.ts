@@ -1,6 +1,7 @@
 import {
   coreActivity,
   coreAgentConfirmations,
+  coreAgentConversations,
   coreEvents,
   coreNotifications,
   createKitDatabase,
@@ -143,7 +144,8 @@ async function deleteQueuedMail(tx: Executor, person: PrivacyPerson): Promise<vo
  * 3. her address and her name in stored parameters, payloads and pending inputs, the client noted when a project
  *    was created, her invitations and her email codes;
  * 4. her emails still waiting in the queue (`core.mail` jobs not yet sent: they hold her address and name);
- * 5. her `users` row, which takes with it her sessions, accounts, memberships, grants, tokens, notifications and
+ * 5. her conversations with Koklo and their messages (what she said and what Koklo answered her);
+ * 6. her `users` row, which takes with it her sessions, accounts, memberships, grants, tokens, notifications and
  *    requests, and leaves her log entries without her (`user_id` set to null: "Former member").
  * Erasing someone already erased does nothing.
  */
@@ -214,6 +216,8 @@ export async function erasePerson(
         ),
       );
     await deleteQueuedMail(tx, person);
+    // Her conversations with Koklo and what they hold (KO-206, KO-308) go with her: named here, not left to the cascade.
+    await tx.delete(coreAgentConversations).where(eq(coreAgentConversations.userId, userId));
     await tx.delete(users).where(eq(users.id, userId));
     return true;
   });

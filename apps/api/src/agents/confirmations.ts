@@ -29,10 +29,10 @@ export function inputHashOf(input: unknown): string {
 }
 
 /**
- * Whose request it is: a local agent's token, or the Koklo agent of this person in this organization (it has no
- * token, and acts for nobody else).
+ * Whose request it is: a local agent's token, or the Koklo agent of this person in this organization, in this
+ * conversation (it has no token, and acts for nobody else; another conversation's approval never matches).
  */
-function askedBy({ door, tokenId, scope }: ConfirmationRequest) {
+function askedBy({ door, tokenId, scope, conversationId }: ConfirmationRequest) {
   if (door === "mcp" && tokenId) return eq(coreAgentConfirmations.tokenId, tokenId);
   if (door !== "agent" || tokenId !== null || scope.actor.kind === "system") {
     throw new Error("A confirmation is asked by a local agent's token or by the Koklo agent.");
@@ -42,6 +42,9 @@ function askedBy({ door, tokenId, scope }: ConfirmationRequest) {
     isNull(coreAgentConfirmations.tokenId),
     eq(coreAgentConfirmations.organizationId, scope.organizationId),
     eq(coreAgentConfirmations.userId, scope.actor.userId),
+    conversationId === null
+      ? isNull(coreAgentConfirmations.conversationId)
+      : eq(coreAgentConfirmations.conversationId, conversationId),
   );
 }
 
@@ -73,7 +76,7 @@ async function openRequest(
 /** Stores a new pending request, and tells the agent to wait for its person. */
 async function ask(
   db: Database,
-  { operationId, input, scope, door, tokenId }: ConfirmationRequest,
+  { operationId, input, scope, door, tokenId, conversationId }: ConfirmationRequest,
   inputHash: string,
   expiresAt: Date,
 ): Promise<never> {
@@ -85,6 +88,7 @@ async function ask(
       userId: scope.actor.userId,
       door,
       tokenId,
+      conversationId,
       operationId,
       input: input ?? null,
       inputHash,

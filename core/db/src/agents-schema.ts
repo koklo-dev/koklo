@@ -75,6 +75,11 @@ export const coreAgentConfirmations = pgTable(
     /** SHA-256 of the input in canonical form: the retry must ask for exactly the same thing. */
     inputHash: text("input_hash").notNull(),
     projectId: uuid("project_id").references(() => projects.id, { onDelete: "cascade" }),
+    /**
+     * The Koklo conversation that asked (door `agent`): an approval belongs to it alone. Null for a local agent's request
+     * and for a conversation-less call. No foreign key: the request outlives nothing it needs from the conversation.
+     */
+    conversationId: uuid("conversation_id"),
     status: text("status", { enum: CONFIRMATION_STATUSES }).notNull().default("pending"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     /** A request nobody decided on, or an approval the agent did not use, lapses then. */

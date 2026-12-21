@@ -1,5 +1,7 @@
 import {
   coreActivity,
+  coreAgentConversations,
+  coreAgentMessages,
   coreAgentTokens,
   coreNotifications,
   coreRoleGrants,
@@ -27,6 +29,45 @@ export type Archive = Record<string, unknown>;
 
 function addFiles(archive: Archive, folder: string, files: PrivacyFiles): void {
   for (const [name, content] of Object.entries(files)) archive[`${folder}/${name}.json`] = content;
+}
+
+/**
+ * What she said to Koklo and what Koklo answered, by conversation (KO-308 gives clients their own): the texts and when,
+ * never the stored tool results (they hold the project's own data, which its own files carry).
+ */
+async function conversationsOf(db: Database, userId: string) {
+  const conversations = await db
+    .select({
+      id: coreAgentConversations.id,
+      organizationId: coreAgentConversations.organizationId,
+      projectId: coreAgentConversations.projectId,
+      title: coreAgentConversations.title,
+      createdAt: coreAgentConversations.createdAt,
+    })
+    .from(coreAgentConversations)
+    .where(eq(coreAgentConversations.userId, userId))
+    .orderBy(asc(coreAgentConversations.createdAt), asc(coreAgentConversations.id));
+  const messages = await db
+    .select({
+      conversationId: coreAgentMessages.conversationId,
+      role: coreAgentMessages.role,
+      content: coreAgentMessages.content,
+      redacted: coreAgentMessages.redacted,
+      createdAt: coreAgentMessages.createdAt,
+    })
+    .from(coreAgentMessages)
+    .innerJoin(
+      coreAgentConversations,
+      eq(coreAgentConversations.id, coreAgentMessages.conversationId),
+    )
+    .where(eq(coreAgentConversations.userId, userId))
+    .orderBy(asc(coreAgentMessages.seq));
+  return conversations.map((conversation) => ({
+    ...conversation,
+    messages: messages
+      .filter((message) => message.conversationId === conversation.id)
+      .map(({ conversationId: _conversation, ...message }) => message),
+  }));
 }
 
 /** Everything Koklo holds about a person: her profile, memberships, actions, notifications, and each module's. */
@@ -101,6 +142,7 @@ export async function buildPersonArchive(
       })
       .from(coreAgentTokens)
       .where(eq(coreAgentTokens.userId, userId)),
+    "koklo/conversations.json": await conversationsOf(db, userId),
     "koklo/spec-changes.json": await db
       .select({
         projectId: specChanges.projectId,

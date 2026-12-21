@@ -17,7 +17,7 @@ export const isNestedAgentOperation = (operation: { readonly id: string }): bool
   NESTED_AGENT_OPERATIONS.has(operation.id);
 
 /** The person who talks, or for whom their agent calls. */
-function scopeOf(ctx: OperationContext): KokloTurnScope {
+export function scopeOf(ctx: OperationContext): KokloTurnScope {
   if (ctx.actor.kind === "system") {
     throw new Forbidden({ key: "kit.error.personOnly", message: "Only a person talks to Koklo" });
   }
