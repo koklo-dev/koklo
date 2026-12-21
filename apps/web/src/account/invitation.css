@@ -182,3 +182,8 @@
 .invite-confirm legend {
   padding-inline: 6px;
 }
+
+/* FinMarieCode: the boxes sit 12px lower under the lead than on the team's code screen. */
+.client-code-form {
+  margin-block-start: 12px;
+}

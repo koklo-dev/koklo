@@ -173,6 +173,10 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
   "invitation-arrival": invitation("arrival"),
   "invitation-expired": invitation("expired"),
   "invitation-dark": invitation("open"),
+  /** FinMarieEmail and FinMarieInvitation (to play, which starts on the mail), FinMarieCode and FinMarieCodeSombre, FinMarieCodeFaux (KO-305). */
+  "client-email": invitation("client-email"),
+  "client-code": invitation("client-code"),
+  "client-code-wrong": invitation("client-wrong"),
   /** FinMiseEnRouteOrganisation, FinMiseEnRouteAdresse. */
   "organization-step": organizationStep("free"),
   "organization-taken": organizationStep("taken"),

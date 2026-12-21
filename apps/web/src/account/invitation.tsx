@@ -8,6 +8,7 @@ import { orpc } from "../lib/api.ts";
 import { authClient, fetchServerConfig } from "../lib/auth.ts";
 import { useErrorText, useMessages } from "../lib/i18n.tsx";
 import { cityOf } from "../lib/time-zones.ts";
+import { ClientInvitation } from "./client-invitation.tsx";
 import { ConfirmLanguage, confirmedPreferences, Reader, useMe } from "./gate.tsx";
 import {
   ArrivalView,
@@ -20,6 +21,13 @@ import {
   UnreachableView,
   WrongAccountView,
 } from "./invitation-screen.tsx";
+import {
+  askForNewInvitation,
+  fetchInvitation,
+  isClientInvitation,
+  isRateLimited,
+  refusalKeyOf,
+} from "./invitation-shared.ts";
 import { nativeName } from "./language-step.tsx";
 import { CODE_LENGTH, type CodeProblem, SentView, SignInFrame } from "./sign-in-screen.tsx";
 
@@ -87,47 +95,6 @@ export const pendingJoin = {
   },
 };
 
-/** A refusal of the public routes, with the message key and parameters the server gave (the 429 of the limits). */
-class PublicCallError extends Error {
-  readonly status: number;
-  readonly key?: string;
-  readonly params?: Record<string, string | number>;
-  constructor(status: number, body: { key?: unknown; params?: unknown } | undefined) {
-    super(`The request was refused (HTTP ${status})`);
-    this.status = status;
-    if (typeof body?.key === "string") this.key = body.key;
-    if (body?.params && typeof body.params === "object") {
-      this.params = body.params as Record<string, string | number>;
-    }
-  }
-}
-
-async function failureOf(response: Response): Promise<PublicCallError> {
-  const body = (await response.json().catch(() => undefined)) as
-    | { key?: unknown; params?: unknown }
-    | undefined;
-  return new PublicCallError(response.status, response.status === 429 ? body : undefined);
-}
-
-const isRateLimited = (error: unknown) => error instanceof PublicCallError && error.status === 429;
-
-/** What the page of the link says of the invitation, before any sign-in (`GET /api/invitations/<id>`). */
-async function fetchInvitation(id: string): Promise<PublicInvitation> {
-  const response = await fetch(`/api/invitations/${encodeURIComponent(id)}`, {
-    headers: { accept: "application/json" },
-  });
-  if (!response.ok) throw await failureOf(response);
-  return (await response.json()) as PublicInvitation;
-}
-
-/** "Demander un nouveau lien": tells the team (`POST /api/invitations/<id>/ask`); the answer is the same for any id. */
-async function askForNewInvitation(id: string): Promise<void> {
-  const response = await fetch(`/api/invitations/${encodeURIComponent(id)}/ask`, {
-    method: "POST",
-  });
-  if (!response.ok) throw await failureOf(response);
-}
-
 const hasFacts = (invitation: PublicInvitation): invitation is InvitationFacts =>
   invitation.organization !== null;
 
@@ -138,11 +105,6 @@ function languageAndTime(me: Me): string {
   return [language ? nativeName(language) : "", zone ? cityOf(zone) : ""]
     .filter(Boolean)
     .join(" · ");
-}
-
-/** The key of the refusal a call came back with, if it was one of the invitation's. */
-function refusalKeyOf(error: unknown): string | undefined {
-  return error instanceof ORPCError ? (error.data as { key?: string } | undefined)?.key : undefined;
 }
 
 /**
@@ -568,6 +530,16 @@ function InvitationScreen({
       );
     }
     if (facts.state === "pending" && hasFacts(facts) && facts.email) {
+      // A client signs in with a code, on the agency's own screens (KO-305).
+      if (isClientInvitation(facts)) {
+        return (
+          <ClientInvitation
+            invitationId={invitationId}
+            invitation={{ ...facts, email: facts.email }}
+            me={me.data}
+          />
+        );
+      }
       return (
         <OpenInvitation
           invitationId={invitationId}

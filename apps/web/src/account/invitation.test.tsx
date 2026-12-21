@@ -24,6 +24,7 @@ const FACTS: InvitationFacts = {
   organization: { name: "Atelier Lumière", logo: null, logoColor: null },
   inviter: "Awa Diallo",
   expiresAt: "2026-02-09T09:14:00Z",
+  project: null,
 };
 const nothing = () => undefined;
 
