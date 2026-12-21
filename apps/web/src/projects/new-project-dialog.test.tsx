@@ -55,7 +55,7 @@ const status = (state: ProjectCreationStatus["state"], client: boolean): Project
   mode: "create",
   idea: true,
   stalled: false,
-  client: client ? { name: "Marie Lefèvre", email: "marie@example.com" } : null,
+  client: client ? { name: "Marie Lefèvre", email: "marie@example.com", invited: true } : null,
 });
 
 function services(overrides: Partial<ProjectServices> = {}): ProjectServices {
@@ -70,6 +70,10 @@ function services(overrides: Partial<ProjectServices> = {}): ProjectServices {
     status: async () => status("running", false),
     retry: vi.fn(async () => undefined),
     people: async () => ({ agency: [], clients: [] }),
+    inviteClient: vi.fn(async () => {
+      throw new Error("not used");
+    }),
+    resendInvitation: vi.fn(async () => undefined),
     project: async () => PROJECT,
     update: vi.fn(async () => PROJECT),
     ...overrides,
@@ -369,8 +373,9 @@ describe("Project info, Personnes", () => {
     expect(await screen.findByText("Pas encore de client sur ce projet.")).toBeTruthy();
     expect(screen.getByText("Propriétaire")).toBeTruthy();
     expect(screen.getByText("Designer")).toBeTruthy();
+    // The button opens the invitation window (its own tests are in invite-client.test.tsx).
     fireEvent.click(screen.getByRole("button", { name: "Inviter un client" }));
-    expect((await screen.findByRole("status")).textContent).toContain("arrive bientôt");
+    expect(await screen.findByRole("dialog", { name: "Inviter un client" })).toBeTruthy();
   });
 
   it("shows a client who has joined, and a failure with a way to try again", async () => {
@@ -383,12 +388,15 @@ describe("Project info, Personnes", () => {
               email: "marie@example.com",
               state: "joined",
               at: "2026-02-02T11:20:00.000Z",
+              company: "Salon Lumière",
+              role: "client",
+              invitationId: null,
             },
           ]),
       }),
     );
     expect(await screen.findByText("A rejoint le projet")).toBeTruthy();
-    expect(screen.getByText("marie@example.com")).toBeTruthy();
+    expect(screen.getByText("marie@example.com · Salon Lumière")).toBeTruthy();
     cleanup();
     page(
       services({

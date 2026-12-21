@@ -1,6 +1,8 @@
 import type {
+  ClientInvitationRole,
   GithubRepo,
   Project,
+  ProjectClient,
   ProjectCreationStatus,
   ProjectPeople,
   RepositoryChoice,
@@ -14,6 +16,15 @@ export interface NewProjectInput {
   readonly description: string | null;
   readonly client: { readonly name: string; readonly email: string } | null;
   readonly repository: RepositoryChoice;
+}
+
+/** What the invitation form sends: the arguments of `project-info.inviteClient`. */
+export interface InviteClientInput {
+  readonly projectId: string;
+  readonly name: string;
+  readonly email: string;
+  readonly company: string;
+  readonly role: ClientInvitationRole;
 }
 
 /** What the GitHub connection of the organization lets the form offer. */
@@ -38,6 +49,10 @@ export interface ProjectServices {
   status(projectId: string): Promise<ProjectCreationStatus>;
   retry(projectId: string): Promise<void>;
   people(projectId: string): Promise<ProjectPeople>;
+  /** Invites a client to the project (`project-info.inviteClient`); the screen's click is the confirmation. */
+  inviteClient(input: InviteClientInput): Promise<ProjectClient>;
+  /** "Resend the code": the same invitation, sent again (`team.resendInvitation`). */
+  resendInvitation(invitationId: string): Promise<void>;
   /** One project, as `projects.get` gives it. */
   project(projectId: string): Promise<Project>;
   /** Changes its name and sentence (`projects.update`): what is left out stays. */
@@ -67,6 +82,10 @@ export const apiServices: ProjectServices = {
     await client.projects.retryCreation({ projectId });
   },
   people: (projectId) => client.projects.people({ projectId }),
+  inviteClient: (input) => client["project-info"].inviteClient(input),
+  resendInvitation: async (invitationId) => {
+    await client.team.resendInvitation({ invitationId });
+  },
   project: (projectId) => client.projects.get({ projectId }),
   update: (input) => client.projects.update(input),
 };

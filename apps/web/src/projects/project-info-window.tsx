@@ -1,11 +1,13 @@
-import type { ProjectPeople } from "@koklo/contract";
+import type { ProjectClient, ProjectPeople } from "@koklo/contract";
+import { operationErrorOf } from "@koklo/contract/client";
 import type { AppWindowProps } from "@koklo/shell";
 import { initialsOf } from "@koklo/shell";
-import { Button, EmptyState, Icon, useFormat } from "@koklo/ui";
-import { useQuery } from "@tanstack/react-query";
+import { Button, EmptyState, Icon, useAnnounce, useFormat } from "@koklo/ui";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { useMessages, type WebMessages } from "../lib/i18n.tsx";
+import { useErrorText, useMessages, type WebMessages } from "../lib/i18n.tsx";
 import { useDesktop } from "../os/desktop-context.tsx";
+import { InviteClientDialog } from "./invite-client-dialog.tsx";
 import { Loaded, Page, useProject } from "./project-info-parts.tsx";
 import { OverviewPage } from "./project-overview.tsx";
 import { useProjectServices } from "./services.ts";
@@ -22,9 +24,15 @@ const ROLE_WORDS = {
   business: "web.projectInfo.role.business",
 } as const;
 
+const CLIENT_ROLE_WORDS = {
+  client: "web.projectInfo.people.roleClient",
+  business: "web.projectInfo.people.roleViewer",
+} as const;
+
 /**
- * Project info (boards FinProjetSansClient, FinProjetSombre): the project in brief, the people on it, its repository.
- * One window, three pages; the left bar of the module says which. The invitation of a client arrives with KO-304.
+ * Project info (boards FinProjetSansClient, FinProjetPersonnes, FinProjetInviterClient, FinProjetSombre): the project in
+ * brief, the people on it and the invitation of a client, its repository. One window, three pages; the left bar of the
+ * module says which.
  */
 export default function ProjectInfoWindow({ path }: AppWindowProps) {
   const { projectId } = useDesktop();
@@ -56,37 +64,59 @@ function RepositoryPage({ projectId }: { projectId: string }) {
 function PeoplePage({ projectId }: { projectId: string }) {
   const m = useMessages();
   const services = useProjectServices();
-  const [soon, setSoon] = useState(false);
+  const queryClient = useQueryClient();
+  const project = useProject(projectId);
+  const [inviting, setInviting] = useState(false);
+  // A client named at creation who was not invited yet: the window opens with her name and address.
+  const [noted, setNoted] = useState<ProjectClient | undefined>(undefined);
   const people = useQuery({
     queryKey: ["project-people", projectId],
     queryFn: () => services.people(projectId),
   });
+  const open = (client?: ProjectClient) => {
+    setNoted(client);
+    setInviting(true);
+  };
   return (
     <Page
       title={m["web.projectInfo.people.title"]()}
       subtitle={m["web.projectInfo.people.subtitle"]()}
       action={
         <div className="pi-invite">
-          <Button variant="primary" onClick={() => setSoon(true)}>
+          <Button variant="primary" onClick={() => open()}>
             <Icon name="person_add" size={18} />
             {m["web.projectInfo.people.invite"]()}
           </Button>
-          {soon ? (
-            <p className="pi-soon" role="status">
-              {m["web.projectInfo.people.inviteSoon"]()}
-            </p>
-          ) : null}
         </div>
       }
     >
       <Loaded query={people} width="60%">
-        {(data) => <PeopleLists data={data} />}
+        {(data) => <PeopleLists data={data} onInvite={open} projectId={projectId} />}
       </Loaded>
+      <InviteClientDialog
+        open={inviting}
+        onOpenChange={setInviting}
+        projectId={projectId}
+        projectName={project.data?.name ?? ""}
+        noted={noted}
+        onSent={() => {
+          void queryClient.invalidateQueries({ queryKey: ["project-people", projectId] });
+          void queryClient.invalidateQueries({ queryKey: ["project-creation", projectId] });
+        }}
+      />
     </Page>
   );
 }
 
-function PeopleLists({ data }: { data: ProjectPeople }) {
+function PeopleLists({
+  data,
+  projectId,
+  onInvite,
+}: {
+  data: ProjectPeople;
+  projectId: string;
+  onInvite: (client: ProjectClient) => void;
+}) {
   const m = useMessages();
   return (
     <>
@@ -110,11 +140,21 @@ function PeopleLists({ data }: { data: ProjectPeople }) {
                 <div className="pi-client__text">
                   <span>
                     <strong>{client.name}</strong>
-                    <span className="pi-muted"> · {m["web.projectInfo.role.client"]()}</span>
+                    <span className="pi-muted">
+                      {" "}
+                      · {m[CLIENT_ROLE_WORDS[client.role ?? "client"]]()}
+                    </span>
                   </span>
-                  <span className="pi-muted pi-small">{client.email}</span>
+                  <span className="pi-muted pi-small">
+                    {client.company
+                      ? m["web.projectInfo.people.clientLine"]({
+                          email: client.email,
+                          company: client.company,
+                        })
+                      : client.email}
+                  </span>
                 </div>
-                <ClientState client={client} m={m} />
+                <ClientState client={client} projectId={projectId} onInvite={onInvite} m={m} />
               </li>
             ))}
           </ul>
@@ -153,7 +193,58 @@ function Face({ name, tone, large }: { name: string; tone: string; large?: boole
   );
 }
 
-function ClientState({ client, m }: { client: ProjectPeople["clients"][number]; m: WebMessages }) {
+/** the resend button: the invitation goes again; the button says what it is doing and what became of it. */
+function ResendCode({ client, projectId }: { client: ProjectClient; projectId: string }) {
+  const m = useMessages();
+  const services = useProjectServices();
+  const errorText = useErrorText();
+  const announce = useAnnounce();
+  const queryClient = useQueryClient();
+  const resend = useMutation({
+    mutationFn: () => services.resendInvitation(client.invitationId ?? ""),
+    onSuccess: () => {
+      announce(m["web.projectInfo.people.resent"]({ name: client.name }));
+      void queryClient.invalidateQueries({ queryKey: ["project-people", projectId] });
+    },
+  });
+  const failure = resend.isError
+    ? operationErrorOf(resend.error)
+      ? errorText(resend.error)
+      : m["web.projectInfo.people.resendFailed"]()
+    : undefined;
+  return (
+    <div className="pi-resend">
+      <Button
+        variant="secondary"
+        size="sm"
+        disabled={resend.isPending}
+        onClick={() => resend.mutate()}
+        aria-describedby={failure ? `pi-resend-${client.invitationId}` : undefined}
+      >
+        {resend.isPending
+          ? m["web.projectInfo.people.resending"]()
+          : m["web.projectInfo.people.resend"]()}
+      </Button>
+      {failure ? (
+        <span id={`pi-resend-${client.invitationId}`} className="pi-small pi-error" role="alert">
+          {failure}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+function ClientState({
+  client,
+  projectId,
+  onInvite,
+  m,
+}: {
+  client: ProjectClient;
+  projectId: string;
+  onInvite: (client: ProjectClient) => void;
+  m: WebMessages;
+}) {
   const format = useFormat();
   if (client.state === "joined" && client.at) {
     const day = format.date(client.at, { day: "numeric", month: "short" });
@@ -173,6 +264,7 @@ function ClientState({ client, m }: { client: ProjectPeople["clients"][number]; 
   const invited = client.state === "invited";
   return (
     <div className="pi-state">
+      {invited ? <Icon name="mark_email_read" size={20} className="pi-state__mail" /> : null}
       <div className="pi-state__text">
         <strong>
           {m[invited ? "web.projectInfo.people.invited" : "web.projectInfo.people.noted"]()}
@@ -183,6 +275,12 @@ function ClientState({ client, m }: { client: ProjectPeople["clients"][number]; 
           ]()}
         </span>
       </div>
+      {invited && client.invitationId ? <ResendCode client={client} projectId={projectId} /> : null}
+      {client.state === "noted" ? (
+        <Button variant="secondary" size="sm" onClick={() => onInvite(client)}>
+          {m["web.projectInfo.people.notedAction"]()}
+        </Button>
+      ) : null}
     </div>
   );
 }

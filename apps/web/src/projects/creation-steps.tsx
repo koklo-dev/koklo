@@ -41,6 +41,8 @@ export const failureWord = (
   local: boolean,
 ): string => m[(local ? LOCAL_FAILURE_WORDS : FAILURE_WORDS)[code]]();
 
+const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
+
 /** What each step is called and says under its name, from the facts the status carries. */
 export function describeStep(
   m: WebMessages,
@@ -77,9 +79,16 @@ export function describeStep(
           label: m["web.newProject.stepSpecEmpty"](),
           detail: m["web.newProject.stepSpecEmptyDetail"](),
         };
+  // Her invitation goes when the project is made (KO-304): the step reports it, or says she is only noted.
+  const email = status.client?.email ?? "";
+  if (status.client?.invited === false)
+    return {
+      label: m["web.newProject.stepClientNoted"](),
+      detail: m["web.newProject.stepClientNotedDetail"]({ email }),
+    };
   return {
-    label: m["web.newProject.stepClient"](),
-    detail: m["web.newProject.stepClientDetail"]({ email: status.client?.email ?? "" }),
+    label: m["web.newProject.stepClient"]({ name: firstName(status.client?.name ?? "") }),
+    detail: m["web.newProject.stepClientDetail"]({ email }),
   };
 }
 

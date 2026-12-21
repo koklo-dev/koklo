@@ -247,3 +247,16 @@
     inline-size: auto;
   }
 }
+.pi-state__mail {
+  color: var(--ko-muted);
+}
+.pi-resend {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  margin-inline-start: 4px;
+}
+.pi-error {
+  color: var(--ko-red-text);
+}

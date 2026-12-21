@@ -1,0 +1,80 @@
+/* The window that invites a client to a project (board FinProjetInviterClient). It reuses the new project window's fields. */
+.ic-pair {
+  gap: 8px;
+}
+.ic-pair > .np-field {
+  margin-block-end: 0;
+}
+/* The company is the one field the board does not draw: it sits under the pair, as tight as the role group below. */
+.ic-form > .np-field {
+  margin-block: 14px 0;
+}
+.ic-roles {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-inline-size: 0;
+  margin: 18px 0 0;
+  padding: 0;
+  border: 0;
+}
+.ic-role {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--ko-border);
+  border-radius: 14px;
+  color: var(--ko-text);
+  cursor: pointer;
+}
+.ic-role > input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.ic-role:has(input:checked) {
+  background: var(--ko-chip);
+  border: 1.5px solid var(--ko-ink);
+  padding: 11.5px 13.5px;
+}
+.ic-role:has(input:focus-visible) {
+  outline: 2px solid var(--ko-focus, var(--ko-ink));
+  outline-offset: 2px;
+}
+.ic-role__icon {
+  flex: 0 0 auto;
+  color: var(--ko-muted);
+  --ko-icon-fill: 0;
+}
+.ic-role:has(input:checked) .ic-role__icon {
+  color: inherit;
+  --ko-icon-fill: 1;
+}
+.ic-role__text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.35;
+  text-align: start;
+}
+.ic-role__label {
+  font-weight: 600;
+}
+.ic-role__detail {
+  font-size: 13px;
+  color: var(--ko-muted);
+}
+.ic-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 16px 0 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--ko-chip);
+  font-size: 14px;
+  line-height: 1.45;
+}

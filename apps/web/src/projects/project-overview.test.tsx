@@ -62,6 +62,10 @@ function api(overrides: Partial<ProjectServices> = {}): ProjectServices {
     },
     retry: async () => undefined,
     people: async () => ({ agency: [], clients: [] }),
+    inviteClient: async () => {
+      throw new Error("not used");
+    },
+    resendInvitation: async () => undefined,
     project: async () => PROJECT,
     update: vi.fn(async (input) => ({
       ...PROJECT,
