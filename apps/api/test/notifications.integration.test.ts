@@ -15,6 +15,8 @@ import type { ContractRouterClient } from "@orpc/contract";
 import type pg from "pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { Actor } from "../src/deps.ts";
+import { readLimits } from "../src/limits/config.ts";
+import { pgRateLimitStore } from "../src/limits/rate-limit-store.ts";
 import { loadModules } from "../src/modules.ts";
 import { coreOperations } from "../src/operations/core.ts";
 import { createOperationRegistry } from "../src/operations/registry.ts";
@@ -241,11 +243,17 @@ describe("search ⌘K (KO-011)", () => {
   });
 });
 
+/** The counters and limits the invitation emails count against. */
+const limitsOf = (database: Database) => ({
+  rateLimits: pgRateLimitStore(database),
+  limits: readLimits({}),
+});
+
 describe("core operations on the three doors (ADR 0005)", () => {
   it("registers the bell and search ⌘K next to the modules' operations", () => {
     const registry = createOperationRegistry(
       loadModules([notes]),
-      coreOperations({ db, modules: [notes], publicUrl: "http://koklo.test" }),
+      coreOperations({ db, modules: [notes], publicUrl: "http://koklo.test", ...limitsOf(db) }),
     );
     expect(registry.get("notifications.markAllRead")).toMatchObject({
       platform: true,
@@ -267,7 +275,7 @@ describe("core operations on the three doors (ADR 0005)", () => {
     expect(() =>
       createOperationRegistry(
         clashing,
-        coreOperations({ db, modules: [], publicUrl: "http://koklo.test" }),
+        coreOperations({ db, modules: [], publicUrl: "http://koklo.test", ...limitsOf(db) }),
       ),
     ).toThrow(KitManifestError);
   });

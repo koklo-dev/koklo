@@ -402,6 +402,14 @@ describe("organization life (KO-006)", () => {
       const response = await post(h, path, body, path.endsWith("leave") ? lea : jo);
       expect(response.status, path).toBe(404);
     }
+    for (const path of ["/organization/list-invitations", "/organization/get-full-organization"]) {
+      const response = await h.app.fetch(
+        new Request(`${PUBLIC_URL}/api/auth${path}?organizationId=${organization.id}`, {
+          headers: { cookie: lea },
+        }),
+      );
+      expect(response.status, path).toBe(404);
+    }
     expect(await grantsOf(member.userId)).toEqual([
       { scope: "space", scopeId: product?.id, role: "developer" },
     ]);

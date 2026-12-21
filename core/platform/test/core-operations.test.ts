@@ -80,6 +80,11 @@ describe("core operations (KO-011)", () => {
       "write",
     ]);
     expect(teamRemoveMember.effect).toBe("irreversible");
+    // An email that grants access is not undone by the caller (KO-302): an agent asks the person first.
+    expect([teamInvite.effect, coreOperationSpecs.teamResendInvitation.effect]).toEqual([
+      "irreversible",
+      "irreversible",
+    ]);
     // GDPR (KO-027): the organization's export is its Owner's; a person exports and erases her own account.
     expect(organizationExport.permission).toBe(ORGANIZATION_EXPORT_PERMISSION);
     expect(coreOperationSpecs.accountErase.effect).toBe("irreversible");

@@ -650,17 +650,65 @@ describe("the MCP door (KO-004)", () => {
     expect(salon_.structuredContent).toMatchObject({ canManage: false, invitations: [] });
   });
 
-  it("invites through a whole-organization token only, never through one limited to a space (KO-302)", async () => {
+  it("invites through a whole-organization token only, and only once the person confirmed (KO-302)", async () => {
     const { product } = await world();
     const awa = await agent((await tokenOf("awa")).token);
     const inProduct = await agent((await tokenOf("awa", { spaceId: product.id })).token);
     const invitation = { invitations: [{ email: "karim@example.com", role: "dev" }] };
-    const limited = await call(inProduct, "team_invite", invitation);
-    expect(limited.isError).toBe(true);
+    // Sending an email that grants access is irreversible: the agent asks, the person confirms on the screen.
+    const asked = await call(awa, "team_invite", invitation);
+    expect(asked.structuredContent).toMatchObject({ confirmation: { status: "pending" } });
     expect(await db.select().from(invitations)).toEqual([]);
+    const { confirmation } = asked.structuredContent as { confirmation: { id: string } };
+    await screen("awa", "agents/approveConfirmation", { confirmationId: confirmation.id });
     const allowed = await call(awa, "team_invite", invitation);
     expect(allowed.isError).toBeFalsy();
     expect(await db.select().from(invitations)).toHaveLength(1);
+
+    // A token limited to a space manages nothing of the organization, confirmed or not.
+    const limited = await call(inProduct, "team_invite", {
+      invitations: [{ email: "nadia@example.com", role: "dev" }],
+    });
+    if (!limited.isError) {
+      const { confirmation: pending } = limited.structuredContent as {
+        confirmation: { id: string };
+      };
+      await screen("awa", "agents/approveConfirmation", { confirmationId: pending.id });
+    }
+    const retried = await call(inProduct, "team_invite", {
+      invitations: [{ email: "nadia@example.com", role: "dev" }],
+    });
+    expect(retried.isError).toBe(true);
+    expect(await db.select().from(invitations)).toHaveLength(1);
+  });
+
+  it("keeps resending, canceling and proposing invitations from a token limited to a space (KO-302)", async () => {
+    const { product } = await world();
+    const awa = await agent((await tokenOf("awa")).token);
+    const inProduct = await agent((await tokenOf("awa", { spaceId: product.id })).token);
+    const input = { invitations: [{ email: "karim@example.com", role: "dev" }] };
+    const asked = await call(awa, "team_invite", input);
+    const { confirmation } = asked.structuredContent as { confirmation: { id: string } };
+    await screen("awa", "agents/approveConfirmation", { confirmationId: confirmation.id });
+    await call(awa, "team_invite", input);
+    const [row] = await db.select().from(invitations);
+    const before = JSON.stringify(row);
+    const resend = { invitationId: row?.id ?? "" };
+
+    // Resending asks for a confirmation too, and a limited token is refused once it is given.
+    const resendAsked = await call(inProduct, "team_resendInvitation", resend);
+    if (!resendAsked.isError) {
+      const { confirmation: pending } = resendAsked.structuredContent as {
+        confirmation: { id: string };
+      };
+      await screen("awa", "agents/approveConfirmation", { confirmationId: pending.id });
+    }
+    expect((await call(inProduct, "team_resendInvitation", resend)).isError).toBe(true);
+    expect((await call(inProduct, "team_cancelInvitation", resend)).isError).toBe(true);
+    expect(
+      (await call(inProduct, "team_proposeInvitations", { request: "invite Léa" })).isError,
+    ).toBe(true);
+    expect(JSON.stringify((await db.select().from(invitations))[0])).toBe(before);
   });
 
   it("opens a project for every role that sees it and changes its name and sentence for its managers only (KO-107)", async () => {

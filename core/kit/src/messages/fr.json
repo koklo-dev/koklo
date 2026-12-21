@@ -140,6 +140,8 @@
   "kit.propose.alreadyInvited": "Cette personne a déjà une invitation en attente.",
   "kit.propose.duplicate": "Cette adresse est revenue deux fois.",
   "kit.propose.ownerOnly": "Seul un propriétaire peut inviter un propriétaire.",
+  "kit.propose.notInSentence": "Cette adresse n’est pas dans votre phrase, Koklo ne l’a donc pas retenue.",
+  "kit.error.invitationResendCooldown": "Cette invitation vient de partir. Vous pourrez la renvoyer dans {minutes, plural, one {# minute} other {# minutes}}.",
   "kit.propose.nothing": "Koklo n’a trouvé personne à inviter dans cette phrase.",
   "kit.log.invitationsSent": "{count, plural, one {# personne invitée} other {# personnes invitées}} dans l’équipe",
   "kit.log.invitationResent": "Invitation renvoyée",

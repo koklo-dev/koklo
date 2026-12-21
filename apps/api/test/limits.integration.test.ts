@@ -397,6 +397,7 @@ describe("the PostgreSQL rate limit store (KO-026)", () => {
       organization: { limit: 1200, windowSeconds: 60 },
       auth: { limit: 20, windowSeconds: 900 },
       authEmailAddress: { limit: 5, windowSeconds: 3600 },
+      invitationsPerOrganization: { limit: 100, windowSeconds: 86_400 },
       aiKeyChecks: { limit: 10, windowSeconds: 60 },
       aiKeyChecksConcurrent: 2,
       aiMonthlyBudgetMicroUsd: undefined,

@@ -126,17 +126,23 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
     providerFor: deps.providerFor,
     tools: () => agentTools,
   });
+  const rateLimits = options.rateLimits ?? pgRateLimitStore(deps.db);
   const registry = createOperationRegistry(modules, [
     ...agentOperations,
     ...kokloOperations(turns),
-    ...coreOperations({ db: deps.db, modules: modules.modules, publicUrl: options.publicUrl }),
+    ...coreOperations({
+      db: deps.db,
+      modules: modules.modules,
+      publicUrl: options.publicUrl,
+      rateLimits,
+      limits,
+    }),
     ...projectOperations({ api: deps, access, kindOwners }),
     ...projectCreationOperations({ api: deps, access }, deps.creationQueue),
     ...usageOperations({ capMicroUsd: limits.aiMonthlyBudgetMicroUsd }),
     ...privacyOperations({ access, queue: deps.privacyQueue }),
     ...ported.flatMap((module) => module.operations),
   ]);
-  const rateLimits = options.rateLimits ?? pgRateLimitStore(deps.db);
   const invoker = createOperationInvoker({
     db: deps.db,
     registry,
