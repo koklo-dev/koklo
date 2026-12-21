@@ -1,0 +1,36 @@
+/**
+ * The people of the journey, one cast per project so that both runs share one database without meeting: the same story
+ * (an agency, a booking portal, a designer, a client) with its own addresses and its own organization name.
+ */
+export interface Cast {
+  readonly organization: string;
+  readonly project: string;
+  readonly awa: { readonly email: string; readonly name: string };
+  readonly lea: { readonly email: string; readonly name: string };
+  readonly marie: {
+    readonly email: string;
+    readonly name: string;
+    readonly company: string;
+  };
+}
+
+export const CASTS: Readonly<Record<string, Cast>> = {
+  "english-toronto": {
+    organization: "Lumière Studio",
+    project: "Booking portal",
+    awa: { email: "awa@lumiere-studio.test", name: "Awa Diallo" },
+    lea: { email: "lea@lumiere-studio.test", name: "Léa Martin" },
+    marie: { email: "marie@salon-lumiere.test", name: "Marie Lefèvre", company: "Salon Lumière" },
+  },
+  french: {
+    organization: "Atelier Lumière",
+    project: "Portail de réservation",
+    awa: { email: "awa@atelier-lumiere.test", name: "Awa Diallo" },
+    lea: { email: "lea@atelier-lumiere.test", name: "Léa Martin" },
+    marie: {
+      email: "marie@salon-lumiere-fr.test",
+      name: "Marie Lefèvre",
+      company: "Salon Lumière Paris",
+    },
+  },
+};

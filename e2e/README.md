@@ -15,22 +15,76 @@ pnpm --filter @koklo/e2e test:e2e
 
 CI runs them in the `e2e` job of `.github/workflows/ci.yml`.
 
-## The first journey against the real stack
+## The journey of v0.1.0 against the real stack (KO-309)
 
 The `journey` config (`playwright.journey.config.ts`) mocks nothing: `journey/stack.ts` starts the real API
 (`GIT_MODE=local`, `KOKLO_LLM=fake`, `KOKLO_DEV_SIGN_IN=1`), the real worker and the production build of the web app on
-an empty throwaway Postgres database, and `journey/first-journey.spec.ts` walks sprint 1 as Awa: sign-in link (read in
-a stub mailbox, the worker's terminal output), welcome, language, organization, AI key, first project (a real bare
-repository), project desktop. The database is emptied on every start (`pnpm seed --state empty`): point it at a
-database you can lose.
+an empty throwaway Postgres database. Emails are read in a stub mailbox (the worker's terminal output, `journey/mailbox.ts`).
+The database is emptied on every start (`pnpm seed --state empty`): point it at a database you can lose.
+
+`journey/journey.spec.ts` is one story, told by three browsers:
+
+1. **Awa** signs in with an email link, confirms her language and time, creates her organization, adds an AI key
+   (checked by the simulated provider) and creates a project (a real bare repository made by the worker).
+2. She writes the need of the idea, asks **Koklo** (the simulated AI) to propose the other pages, keeps them and publishes
+   the idea.
+3. She invites **Léa** as a designer from the Team app; Léa opens the invitation, signs in, confirms her language and
+   lands on her desktop; Awa finds her among the members.
+4. She invites **Marie**, the client of Salon Lumière, from the project's people. Marie opens her invitation, asks for her
+   code, types the one read in the stub mailbox, confirms her language and opens her desktop (one page: no team dock, no
+   version, no sprint).
+5. Marie reads "Who for" and comments on it; the dialog says the team receives her request. Awa is notified, sees the
+   comment on the page and answers it; Marie sees the answer signed with Awa's name and the page waiting for her opinion.
+6. Marie opens the privacy notice from her account menu.
+
+The story runs twice on the same stack, once per Playwright project, each with its own cast (`journey/cast.ts`):
+
+| Project           | Browser                    | Checks                                                                                                                  |
+| ----------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `english-toronto` | `en-CA`, `America/Toronto` | the acceptance criterion of KO-309: every screen is in English, and times and dates are local (Toronto)                 |
+| `french`          | `fr-FR`, `Europe/Paris`    | the same story in French, with the texts of the tickets ("Pour qui", "L’équipe d’Atelier Lumière reçoit votre demande") |
+
+Every interface text the journey expects is read from the same message catalogs as the screens (`journey/texts.ts`);
+`inLanguage` fails when a word of the other language shows on a screen (the simulated AI's French proposals are content, not
+interface). Times are compared with the clock of the browser's time zone, computed with `Intl` (`journey/time.ts`).
 
 ```sh
 pnpm build
 createdb koklo_journey          # once; or set JOURNEY_DATABASE_URL (default postgres://postgres:postgres@localhost:5432/koklo_journey)
-pnpm --filter @koklo/e2e test:journey
+pnpm --filter @koklo/e2e test:journey                                  # both projects, about a minute
+pnpm --filter @koklo/e2e exec playwright test -c playwright.journey.config.ts --project=english-toronto
 ```
 
-CI runs it in the `e2e` job, after the mocked tests.
+CI runs it in the `e2e` job, after the mocked tests, and keeps the screenshots as the `journey-screenshots` artifact.
+
+### Screenshots of the journey and the boards
+
+The journey does **not** compare its screenshots with the boards pixel by pixel. The boards are drawn with the mockups'
+demo world (names, dates, fonts rendered one way) and the journey shows real data made a minute ago in two languages and
+two time zones, so a comparison would only measure the data. Instead:
+
+- each step is asserted by its key texts and states, and a screenshot is saved in `e2e/journey-screenshots/<project>/NN-step.png`
+  (not committed; uploaded by CI) so a reviewer can look at the real journey beside the boards;
+- the boards themselves are compared, in their demo states, by the `screens` project below (sign-in, onboarding, project,
+  Idea, Team, invitation, client desktop and Koklo boards); the journey proves that the same screens work end to end.
+
+| Journey step                                            | Boards (compared by the `screens` project)        |
+| ------------------------------------------------------- | ------------------------------------------------- |
+| sign-in, mailbox                                        | `FinConnexion*`                                   |
+| welcome, language and time, organization, AI key, ready | `FinMiseEnRoute*`, `FinOrg*`                      |
+| organization desktop, new project                       | `FinProjet*`                                      |
+| idea, Koklo's proposals, publication                    | `FinIdee*`, `FinKokloPleinEcran`, `FinKokloACote` |
+| Team, invitations, Léa's arrival                        | `FinEquipe*`, `FinInvitation*`, `FinArriveeLea`   |
+| invite a client, people                                 | `FinProjetInviterClient`, `FinProjetPersonnes`    |
+| Marie's invitation, code, language                      | `FinMarie*` (access)                              |
+| Marie's desktop, idea, comment, answer                  | `FinMarieIdee*`, `FinIdeeCommentaire`             |
+
+The privacy and legal notices (`/privacy`, `/legal`) have no board: `tests/legal-pages.spec.ts` checks them in the `app`
+project (both languages, light and dark, a phone, axe) and the journey opens the privacy notice from the client side.
+
+What the journey found, and the product still lacks (see the pull request of KO-309): an email sign-in creates a person with
+no name (GitHub brings one) and there is no screen to set it, so the journey sets Awa's name through Better Auth's
+`update-user` before inviting anyone.
 
 ## Screens against their boards (KO-014)
 
