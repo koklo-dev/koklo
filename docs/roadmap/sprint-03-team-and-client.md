@@ -34,8 +34,8 @@ in with a code received by email and reads the idea. This sprint closes version 
 - Given Léa (Designer), when she opens Team, then she sees members without being able to change roles.
 - Given the only Owner, when they try to remove themselves, then Koklo refuses with a clear sentence.
 
-**Operations**: `team.members`, `team.roles` (read); `team.changeRole`, `team.removeMember` (permission
-`team.manage`).
+**Operations**: `team.members`, `team.roles` (read); `team.changeRole` (permission `team.manage`), `team.removeMember` (`team.manage` to remove someone else; every
+member of the agency may remove themself, the last Owner excepted).
 
 ---
 

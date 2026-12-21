@@ -5,7 +5,8 @@ organization's desktop. See [Create a module](../../docs/guides/create-a-module.
 
 It declares no operation: `team.members`, `team.roles`, `team.changeRole` and `team.removeMember` are the platform's
 (`core/platform/src/core-operations.ts`, `apps/api/src/operations/team.ts`) because the members are core data. The
-permission to change the team is the core's `team.manage` (Owner and Admin).
+permission to change the team is the core's `team.manage` (Owner and Admin); anyone of the agency may remove
+themself (leave), the last Owner excepted.
 
 | Path              | What                                                                               |
 | ----------------- | ---------------------------------------------------------------------------------- |

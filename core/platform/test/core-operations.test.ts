@@ -65,9 +65,10 @@ describe("core operations (KO-011)", () => {
       TEAM_MEMBERS_PERMISSION,
       TEAM_MEMBERS_PERMISSION,
     ]);
+    // Leaving is every agency member's own: `team.removeMember` asks `team.manage` itself for anyone else.
     expect([teamChangeRole.permission, teamRemoveMember.permission]).toEqual([
       TEAM_MANAGE_PERMISSION,
-      TEAM_MANAGE_PERMISSION,
+      TEAM_MEMBERS_PERMISSION,
     ]);
     expect([teamMembers.effect, teamRoles.effect, teamChangeRole.effect]).toEqual([
       "read",

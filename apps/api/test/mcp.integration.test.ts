@@ -12,6 +12,7 @@ import {
   coreShares,
   coreSpaceModules,
   type Database,
+  invitations,
   members,
   organizations,
   projectCreations,
@@ -612,6 +613,37 @@ describe("the MCP door (KO-004)", () => {
     expect(shared.structuredContent).toMatchObject({
       clients: [{ name: "Marie", email: "marie@example.com", state: "joined" }],
     });
+  });
+
+  it("lists the team only to the spaces a token reaches, and gives it no way to manage (KO-301)", async () => {
+    const { product, salon } = await world();
+    await db.insert(invitations).values({
+      id: "i1",
+      organizationId: "lune",
+      email: "karim@example.com",
+      role: "dev",
+      status: "pending",
+      expiresAt: new Date(Date.now() + 86_400_000),
+      inviterId: "awa",
+    });
+    const names = (result: { structuredContent?: unknown }) =>
+      (result.structuredContent as { members: { id: string }[] }).members.map((who) => who.id);
+    const awa = await agent((await tokenOf("awa")).token);
+    const inProduct = await agent((await tokenOf("awa", { spaceId: product.id })).token);
+    const inSalon = await agent((await tokenOf("awa", { spaceId: salon.id })).token);
+    const all = await call(awa, "team_members", {});
+    expect(names(all)).toEqual(["awa", "lea"]);
+    expect(all.structuredContent).toMatchObject({
+      canManage: true,
+      invitations: [{ email: "karim@example.com" }],
+    });
+    // Léa works in the Product space only: a token limited to the Salon does not show her.
+    const product_ = await call(inProduct, "team_members", {});
+    expect(names(product_)).toEqual(["awa", "lea"]);
+    expect(product_.structuredContent).toMatchObject({ canManage: false, invitations: [] });
+    const salon_ = await call(inSalon, "team_members", {});
+    expect(names(salon_)).toEqual(["awa"]);
+    expect(salon_.structuredContent).toMatchObject({ canManage: false, invitations: [] });
   });
 
   it("opens a project for every role that sees it and changes its name and sentence for its managers only (KO-107)", async () => {

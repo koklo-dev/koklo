@@ -215,7 +215,10 @@ export const TeamInvitation = z.object({
   status: z.enum(["pending", "accepted", "expired"]),
   /** The last day the invitation is valid, an ISO instant. */
   expiresAt: z.string(),
-  invitedBy: z.string(),
+  /** Who sent it; `null` when that person has left the organization since. */
+  invitedBy: z.string().nullable(),
+  /** The day the invitation was accepted (the person's arrival), when known. */
+  acceptedAt: z.string().nullable().default(null),
 });
 export type TeamInvitation = z.infer<typeof TeamInvitation>;
 
@@ -694,8 +697,8 @@ export const coreOperationSpecs = {
   teamRemoveMember: spec({
     id: "team.removeMember",
     summary:
-      "Removes a member of the agency from the active organization, who loses access at once; a person may remove herself, and the last Owner cannot leave. Only an Owner removes an Owner. For the Owner and the Admin.",
-    permission: TEAM_MANAGE_PERMISSION,
+      "Removes a member of the agency from the active organization, who loses access at once. Every member of the agency may remove herself (leave); removing someone else is for the Owner and the Admin. The last Owner cannot leave, and only an Owner removes an Owner.",
+    permission: TEAM_MEMBERS_PERMISSION,
     effect: "irreversible",
     input: z.object({ userId: z.string().min(1) }),
     output: z.object({ userId: z.string(), name: z.string() }),

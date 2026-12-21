@@ -7,7 +7,7 @@ import {
   type TeamInvitation,
   type TeamMember,
 } from "@koklo/contract";
-import { invitations, members, sessions, users } from "@koklo/db";
+import { coreRoleGrants, invitations, members, sessions, users } from "@koklo/db";
 import {
   type AnyOperation,
   Conflict,
@@ -21,10 +21,10 @@ import {
   productSpace,
   type RoleDefinition,
 } from "@koklo/kit";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { kitMessage } from "../messages.ts";
-import { grantLegacyRole, LEGACY_ROLES, removeMemberAccess, revokeLegacyRole } from "../spaces.ts";
-import { executorOf } from "./context.ts";
+import { changeLegacyRole, LEGACY_ROLES, removeMemberAccess } from "../spaces.ts";
+import { executorOf, onlySpaceIdOf, spacesOf } from "./context.ts";
 
 /** The roles of the client side: given in a project, never listed in the agency's team (ADR 0006). */
 const CLIENT_SIDE: ReadonlySet<string> = new Set(["client", "business"]);
@@ -37,9 +37,35 @@ const actorIdOf = (ctx: OperationContext): string => {
   return ctx.actor.userId;
 };
 
+/**
+ * The people who work where the call reaches: those with a grant on the organization, or in a space of the call (a
+ * token limited to one space reaches that one), as `team.summary` does.
+ */
+async function peopleReached(ctx: OperationContext): Promise<ReadonlySet<string>> {
+  const reached = await spacesOf(ctx);
+  const grants = await executorOf(ctx)
+    .select({
+      userId: coreRoleGrants.userId,
+      scope: coreRoleGrants.scope,
+      scopeId: coreRoleGrants.scopeId,
+    })
+    .from(coreRoleGrants)
+    .where(eq(coreRoleGrants.organizationId, ctx.organizationId));
+  return new Set(
+    grants
+      .filter((grant) => grant.scope === "organization" || reached.has(grant.scopeId))
+      .map((grant) => grant.userId),
+  );
+}
+
 /** Every member of the agency (not the client side) of the organization, the Owner first, then by arrival. */
-async function agencyMembers(ctx: OperationContext): Promise<TeamMember[]> {
+async function agencyMembers(
+  ctx: OperationContext,
+  /** Only the people who work where the call reaches (the organization, or the spaces of the call). */
+  reachedOnly = false,
+): Promise<TeamMember[]> {
   const db = executorOf(ctx);
+  const here = reachedOnly ? await peopleReached(ctx) : null;
   const you = ctx.actor.kind === "system" ? null : ctx.actor.userId;
   const rows = await db
     .select({
@@ -55,7 +81,7 @@ async function agencyMembers(ctx: OperationContext): Promise<TeamMember[]> {
     .where(eq(members.organizationId, ctx.organizationId))
     .orderBy(asc(members.createdAt), asc(users.name));
   const people = rows.flatMap((row) =>
-    isRole(row.role) && !CLIENT_SIDE.has(row.role)
+    isRole(row.role) && !CLIENT_SIDE.has(row.role) && (here === null || here.has(row.id))
       ? [
           {
             id: row.id,
@@ -84,9 +110,17 @@ async function invitationsOf(ctx: OperationContext): Promise<TeamInvitation[]> {
       invitedBy: users.name,
     })
     .from(invitations)
-    .innerJoin(users, eq(users.id, invitations.inviterId))
+    // The person who invited may have left since: the invitation stays, without a name.
+    .leftJoin(users, eq(users.id, invitations.inviterId))
     .where(eq(invitations.organizationId, ctx.organizationId))
     .orderBy(asc(invitations.createdAt));
+  // An invitation does not keep the day it was accepted: it is the day the person joined, under the same address.
+  const arrivals = await db
+    .select({ email: users.email, joined: members.createdAt })
+    .from(members)
+    .innerJoin(users, eq(users.id, members.userId))
+    .where(eq(members.organizationId, ctx.organizationId));
+  const joinedOn = new Map(arrivals.map((row) => [row.email.toLowerCase(), row.joined]));
   return rows.flatMap((row) => {
     // A canceled or rejected invitation is gone from the list.
     if (row.status !== "pending" && row.status !== "accepted") return [];
@@ -104,6 +138,10 @@ async function invitationsOf(ctx: OperationContext): Promise<TeamInvitation[]> {
         status,
         expiresAt: row.expiresAt.toISOString(),
         invitedBy: row.invitedBy,
+        acceptedAt:
+          status === "accepted"
+            ? (joinedOn.get(row.email.toLowerCase())?.toISOString() ?? null)
+            : null,
       },
     ];
   });
@@ -112,17 +150,15 @@ async function invitationsOf(ctx: OperationContext): Promise<TeamInvitation[]> {
 const teamMembers = defineOperation({
   ...coreOperationSpecs.teamMembers,
   async run({ ctx }) {
-    // `team.members` was checked before the call: the agency's roles hold it, the client side does not.
-    const [people, pending, canManage] = await Promise.all([
-      agencyMembers(ctx),
-      invitationsOf(ctx),
-      ctx.can("team.manage"),
+    // `team.members` was checked before the call: the agency's roles hold it, the client side does not. The people
+    // shown are those who work where the call reaches; the invitations and the controls are for the managers, on the
+    // organization (a token limited to one space manages nothing).
+    const canManage = !onlySpaceIdOf(ctx) && (await ctx.can("team.manage"));
+    const [people, pending] = await Promise.all([
+      agencyMembers(ctx, true),
+      canManage ? invitationsOf(ctx) : Promise.resolve([]),
     ]);
-    return {
-      members: people,
-      invitations: pending,
-      canManage,
-    };
+    return { members: people, invitations: pending, canManage };
   },
 });
 
@@ -204,6 +240,9 @@ const changeRole = defineOperation({
   async run({ input, ctx }) {
     const db = executorOf(ctx);
     const callerId = actorIdOf(ctx);
+    // The Owner rules count the owners: one lock per organization lines up the changes made together, so two Owners
+    // cannot each leave on the strength of the other (held until the end of the transaction).
+    await db.execute(sql`select pg_advisory_xact_lock(hashtext(${`team:${ctx.organizationId}`}))`);
     const { target, people } = await targetOf(ctx, input.userId);
     checkOwnerRules(
       people.find((person) => person.id === callerId),
@@ -216,9 +255,12 @@ const changeRole = defineOperation({
         .update(members)
         .set({ role: input.role })
         .where(and(eq(members.organizationId, ctx.organizationId), eq(members.userId, target.id)));
-      const membership = { organizationId: ctx.organizationId, userId: target.id };
-      await revokeLegacyRole(db, { ...membership, role: target.role });
-      await grantLegacyRole(db, { ...membership, role: input.role });
+      await changeLegacyRole(db, {
+        organizationId: ctx.organizationId,
+        userId: target.id,
+        from: target.role,
+        to: input.role,
+      });
     }
     return { ...target, role: input.role };
   },
@@ -231,6 +273,13 @@ const removeMember = defineOperation({
   async run({ input, ctx }) {
     const db = executorOf(ctx);
     const callerId = actorIdOf(ctx);
+    // Anyone of the agency may leave; removing someone else is for the managers.
+    if (onlySpaceIdOf(ctx) || (input.userId !== callerId && !(await ctx.can("team.manage")))) {
+      throw new Forbidden({ message: "team.manage refused" });
+    }
+    // The Owner rules count the owners: one lock per organization lines up the changes made together, so two Owners
+    // cannot each leave on the strength of the other (held until the end of the transaction).
+    await db.execute(sql`select pg_advisory_xact_lock(hashtext(${`team:${ctx.organizationId}`}))`);
     const { target, people } = await targetOf(ctx, input.userId);
     checkOwnerRules(
       people.find((person) => person.id === callerId),

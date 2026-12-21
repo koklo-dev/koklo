@@ -14,12 +14,7 @@ import type { RateLimitRule } from "./limits/config.ts";
 import { pgRateLimitStore } from "./limits/rate-limit-store.ts";
 import { copyCreatorPreferences } from "./preferences.ts";
 import { organizationAccessControl, organizationRoles } from "./roles.ts";
-import {
-  grantLegacyRole,
-  removeMemberAccess,
-  revokeLegacyRole,
-  setUpOrganization,
-} from "./spaces.ts";
+import { grantLegacyRole, removeMemberAccess, setUpOrganization } from "./spaces.ts";
 
 /** Lifetime of a sign-in link and of its 6-digit code (seconds): 15 minutes, single use (KO-101). */
 export const MAGIC_LINK_EXPIRES_IN = 900;
@@ -52,10 +47,17 @@ const CLOSED_EMAIL_OTP_PATHS = [
 ];
 
 /**
- * Better Auth's own way to change the active organization of the session. Closed: the pick goes through the operation
- * `team.setActiveOrganization`, which checks the membership and the role, and serves the three doors alike.
+ * Better Auth's own ways to change the active organization of the session and to change the team. Closed: the pick
+ * goes through `team.setActiveOrganization`, and changing a role, removing a member or leaving go through
+ * `team.changeRole` and `team.removeMember`, which keep the Owner rules, the scoped grants and the agent access in
+ * step, and serve the three doors alike.
  */
-const CLOSED_ORGANIZATION_PATHS = ["/organization/set-active"];
+const CLOSED_ORGANIZATION_PATHS = [
+  "/organization/set-active",
+  "/organization/update-member-role",
+  "/organization/remove-member",
+  "/organization/leave",
+];
 
 /**
  * Better Auth, mounted on `/api/auth`: sign-in with GitHub (if configured) or with an email (one message holding a
@@ -290,13 +292,6 @@ function organizationHooksOf(db: Database) {
     },
     afterAddMember: async ({ member }: MemberEvent) => grantLegacyRole(db, member),
     afterAcceptInvitation: async ({ member }: MemberEvent) => grantLegacyRole(db, member),
-    afterUpdateMemberRole: async ({
-      member,
-      previousRole,
-    }: MemberEvent & { previousRole: string }) => {
-      await revokeLegacyRole(db, { ...member, role: previousRole });
-      await grantLegacyRole(db, member);
-    },
     afterRemoveMember: async ({ member }: MemberEvent) => removeMemberAccess(db, member),
   };
 }
