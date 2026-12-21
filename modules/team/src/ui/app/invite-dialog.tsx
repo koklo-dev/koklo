@@ -24,6 +24,12 @@ import type { Messages } from "./labels.ts";
 import { NOTE, STACK, VISUALLY_HIDDEN } from "./styles.ts";
 
 const LABEL: CSSProperties = { fontSize: 14, fontWeight: 600 };
+const RADIO: CSSProperties = {
+  inlineSize: 20,
+  blockSize: 20,
+  margin: 0,
+  accentColor: "var(--ko-text)",
+};
 const ALERT: CSSProperties = { margin: 0, fontSize: 13, color: "var(--ko-red-text)" };
 
 /**
@@ -119,6 +125,8 @@ export function InviteDialog({
   const hint = useId();
   const needed = useId();
   const reason = useId();
+  const busy = useId();
+  const someSoon = useId();
   const caller = team.members.find((member) => member.you);
   const roles = rolesToInvite(caller);
   const startRole = roles.includes(DEFAULT_INVITED_ROLE)
@@ -141,8 +149,11 @@ export function InviteDialog({
     setFailure("");
   }, [open]);
 
-  /** Adds the addresses of `text`; what cannot be added stays in the field, with the first reason. */
-  function add(text: string): { rows: readonly InvitationRow[]; left: number } {
+  /**
+   * What typing `text` would do: the rows it adds, the addresses that cannot be added (they stay in the field) and the
+   * first reason. The same rules decide the rows and the count on the button.
+   */
+  function plan(text: string) {
     let next = rows;
     const rest: string[] = [];
     let said = "";
@@ -165,6 +176,12 @@ export function InviteDialog({
         next = [...next, { email, role: startRole }];
       }
     }
+    return { next, rest, said };
+  }
+
+  /** Adds the addresses of `text`; what cannot be added stays in the field, with the first reason. */
+  function add(text: string): { rows: readonly InvitationRow[]; left: number } {
+    const { next, rest, said } = plan(text);
     setRows(next);
     setDraft(rest.join(", "));
     setProblem(said);
@@ -205,8 +222,8 @@ export function InviteDialog({
     }
   }
 
-  const count =
-    rows.length + (draft.trim() !== "" && isAddress(draft.trim().toLowerCase()) ? 1 : 0);
+  // What "Envoyer" would send: the rows, and what is still in the field once it is added, minus what is refused.
+  const count = plan(draft).next.length;
   return (
     <Modal
       open={open}
@@ -357,6 +374,50 @@ export function InviteDialog({
             ))}
           </div>
         ) : null}
+        <fieldset
+          style={{
+            border: 0,
+            margin: "18px 0 0",
+            padding: 0,
+            display: "flex",
+            flexDirection: "column",
+            gap: 8,
+          }}
+        >
+          <legend style={{ ...LABEL, padding: 0, marginBlockEnd: 8 }}>
+            {m["team.invite.projects"]()}
+          </legend>
+          <label style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 15 }}>
+            <input type="radio" name="team-invite-projects" checked readOnly style={RADIO} />
+            {m["team.invite.projectsAll"]()}
+          </label>
+          {/* The other choice is not built yet (spaces are not shown in the Team app): it is there as on the board,
+              unavailable, and says why. It never selects. */}
+          <label
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 10,
+              fontSize: 15,
+              color: "var(--ko-muted)",
+            }}
+          >
+            <input
+              type="radio"
+              name="team-invite-projects"
+              checked={false}
+              readOnly
+              aria-disabled="true"
+              aria-describedby={someSoon}
+              onClick={(event) => event.preventDefault()}
+              style={RADIO}
+            />
+            {m["team.invite.projectsSome"]()}
+          </label>
+          <span id={someSoon} style={VISUALLY_HIDDEN}>
+            {m["team.invite.projectsSomeSoon"]()}
+          </span>
+        </fieldset>
         {failure ? (
           <p role="alert" style={{ ...ALERT, marginBlockStart: 14 }}>
             {failure}
@@ -371,18 +432,31 @@ export function InviteDialog({
               {m["team.invite.needAddress"]()}
             </span>
           ) : null}
-          <Button variant="quiet" disabled={pending} onClick={onClose}>
+          {pending ? (
+            <span id={busy} style={VISUALLY_HIDDEN}>
+              {m["team.invite.busy"]()}
+            </span>
+          ) : null}
+          <Button
+            variant="quiet"
+            aria-disabled={pending ? true : undefined}
+            aria-describedby={pending ? busy : undefined}
+            onClick={() => {
+              if (!pending) onClose();
+            }}
+          >
             {m["team.invite.cancel"]()}
           </Button>
           <Button
             variant="primary"
             type="submit"
-            disabled={pending}
             aria-busy={pending}
-            aria-disabled={count === 0 ? true : undefined}
-            aria-describedby={count === 0 ? needed : undefined}
+            aria-disabled={pending || count === 0 ? true : undefined}
+            aria-describedby={pending ? busy : count === 0 ? needed : undefined}
             onClick={(event) => {
-              if (count === 0) {
+              if (pending) {
+                event.preventDefault();
+              } else if (count === 0) {
                 // Unavailable without the `disabled` attribute, so it stays reachable and says why.
                 event.preventDefault();
                 setProblem(m["team.invite.needAddress"]());

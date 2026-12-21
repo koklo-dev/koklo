@@ -1,3 +1,5 @@
+import { z } from "@koklo/kit";
+
 /**
  * What the Team app knows about the platform's answers, written here because a module imports only the Kit: the shapes
  * of `team.members` and `team.roles` (core/platform), kept to what the screen reads.
@@ -103,9 +105,10 @@ export interface InvitationRow {
 /** The role a new person is given until the manager picks another. */
 export const DEFAULT_INVITED_ROLE: AssignableRole = "dev";
 
-const ADDRESS = /^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[^\s@<>(),;:"]+$/;
+const ADDRESS = z.string().trim().toLowerCase().max(254).pipe(z.email());
 
-export const isAddress = (value: string) => ADDRESS.test(value) && value.length <= 254;
+/** The server's own check (`team.invite` takes a `z.email()`), so the form never accepts what the platform refuses. */
+export const isAddress = (value: string) => ADDRESS.safeParse(value).success;
 
 /**
  * What a person typed or pasted, cut into its addresses: separated by commas, semicolons, spaces or lines, and "Léa

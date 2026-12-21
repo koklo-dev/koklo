@@ -1,5 +1,5 @@
 import { Button, ConfirmDialog, Icon, useFormat } from "@koklo/ui";
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { Invitation, TeamData } from "../../domain/team.ts";
 import { EmptyInvitations } from "./empty-invitations.tsx";
 import { Header } from "./header.tsx";
@@ -73,35 +73,56 @@ export interface InvitationActions {
   cancel(invitation: Invitation): void;
 }
 
-/** What the manager does with an invitation that has not been accepted: send it again (a new 7 days), or cancel it. */
+/**
+ * What the manager does with an invitation that has not been accepted: send it again (a new 7 days), or cancel it. Both
+ * stay reachable while a change is running or when the invitation is an Owner's and the manager is not one: they say
+ * why (`aria-disabled` and its reason) instead of disappearing or being switched off.
+ */
 function RowActions({
   m,
   invitation,
   pending,
+  ownerOnly,
   actions,
   askCancel,
 }: {
   m: Messages;
   invitation: Invitation;
   pending: boolean;
+  /** The invitation gives the Owner role and the manager is not an Owner: only an Owner touches it. */
+  ownerOnly: boolean;
   actions: InvitationActions;
   askCancel: () => void;
 }) {
+  const reason = useId();
+  const blocked = pending || ownerOnly;
+  const why = ownerOnly ? m["team.invitations.ownerOnly"]() : m["team.invitations.busy"]();
   return (
     <span style={{ display: "flex", gap: 4, justifyContent: "flex-end" }}>
+      {blocked ? (
+        <span id={reason} style={VISUALLY_HIDDEN}>
+          {why}
+        </span>
+      ) : null}
       <Button
         size="sm"
-        disabled={pending}
+        aria-disabled={blocked ? true : undefined}
+        aria-describedby={blocked ? reason : undefined}
         aria-label={m["team.invitations.resendFor"]({ email: invitation.email })}
-        onClick={() => actions.resend(invitation)}
+        onClick={() => {
+          if (!blocked) actions.resend(invitation);
+        }}
       >
         {m["team.invitations.resend"]()}
       </Button>
       <Button
         size="sm"
-        disabled={pending}
+        aria-disabled={blocked ? true : undefined}
+        aria-describedby={blocked ? reason : undefined}
         aria-label={m["team.invitations.cancelFor"]({ email: invitation.email })}
-        onClick={askCancel}
+        onClick={() => {
+          if (!blocked) askCancel();
+        }}
       >
         {m["team.invitations.cancel"]()}
       </Button>
@@ -160,6 +181,7 @@ export function InvitationsView({
   onInvite(): void;
 }) {
   const { invitations } = team;
+  const caller = team.members.find((member) => member.you);
   const [canceling, setCanceling] = useState<Invitation | undefined>(undefined);
   return (
     <>
@@ -225,6 +247,7 @@ export function InvitationsView({
                           m={m}
                           invitation={invitation}
                           pending={pending}
+                          ownerOnly={invitation.role === "owner" && caller?.role !== "owner"}
                           actions={actions}
                           askCancel={() => setCanceling(invitation)}
                         />

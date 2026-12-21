@@ -115,11 +115,11 @@
   "team.koklo.where": "In Team",
   "team.koklo.close": "Close Koklo",
   "team.koklo.intro": "Tell me whom to invite, in one sentence. I prepare the invitations, you review them, and nothing goes out before “Send”.",
-  "team.koklo.example": "Invite Léa as designer and Karim as developer, with their addresses.",
+  "team.koklo.example": "Invite Léa as designer (lea@example.org) and Karim as developer (karim@example.org).",
   "team.koklo.input": "Write to Koklo",
   "team.koklo.submit": "Send to Koklo",
   "team.koklo.working": "Koklo is preparing the invitations",
-  "team.koklo.answer": "{count, plural, one {I prepared # invitation.} other {I prepared # invitations.}} They go out when you send them.",
+  "team.koklo.answer": "{count, plural, one {I prepared # invitation. It goes out when you send it.} other {I prepared # invitations. They go out when you send them.}}",
   "team.koklo.prepared": "Prepared by Koklo · nothing has gone out",
   "team.koklo.send": "{count, plural, one {Send the invitation} other {Send the # invitations}}",
   "team.koklo.edit": "Edit",
@@ -128,5 +128,13 @@
   "team.koklo.error": "Koklo could not prepare the invitations. Nothing has gone out.",
   "team.koklo.retry": "Try again",
   "team.koklo.row": "{email}, {role}",
-  "team.invite.sendNone": "Send"
+  "team.invite.sendNone": "Send",
+  "team.koklo.letter": "k",
+  "team.invite.busy": "An action is in progress.",
+  "team.invitations.busy": "An action is in progress.",
+  "team.invite.projects": "Visible projects",
+  "team.invite.projectsAll": "All the projects of the organization",
+  "team.invite.projectsSome": "Only some projects",
+  "team.invite.projectsSomeSoon": "Not available yet: every invitation gives access to all the projects.",
+  "team.invitations.ownerOnly": "Only an Owner sends an Owner's invitation again or cancels it."
 }
