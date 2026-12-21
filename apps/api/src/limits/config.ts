@@ -27,6 +27,12 @@ export interface Limits {
   readonly aiKeyChecks: RateLimitRule;
   /** AI key checks of one organization running at the same time on this process; 0 turns it off. */
   readonly aiKeyChecksConcurrent: number;
+  /**
+   * Messages a client of the agency may write to Koklo (KO-308), per person: a short burst and a day. The agency's key
+   * pays for them, so a client has her own small share; the team's conversations are not counted here.
+   */
+  readonly clientMessages: RateLimitRule;
+  readonly clientMessagesDaily: RateLimitRule;
   /** AI budget per organization and UTC month, in micro-dollars; undefined: no ceiling. */
   readonly aiMonthlyBudgetMicroUsd: number | undefined;
 }
@@ -79,6 +85,14 @@ export function readLimits(env: NodeJS.ProcessEnv = process.env): Limits {
     },
     invitationsPerOrganization: {
       limit: countOf(env, "KOKLO_RATE_LIMIT_INVITATIONS_PER_DAY", 100),
+      windowSeconds: DAY,
+    },
+    clientMessages: {
+      limit: countOf(env, "KOKLO_RATE_LIMIT_CLIENT_MESSAGES_PER_10_MINUTES", 10),
+      windowSeconds: 10 * MINUTE,
+    },
+    clientMessagesDaily: {
+      limit: countOf(env, "KOKLO_RATE_LIMIT_CLIENT_MESSAGES_PER_DAY", 40),
       windowSeconds: DAY,
     },
     aiKeyChecks: perMinute("KOKLO_RATE_LIMIT_AI_KEY_CHECKS_PER_MINUTE", 10),

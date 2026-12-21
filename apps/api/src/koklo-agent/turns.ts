@@ -11,6 +11,7 @@ import { type AiUsage, type LlmProvider, type LlmProviderId, llmCredential } fro
 import type { TokenCipher } from "@koklo/github";
 import { Invalid, NotFound, RateLimited, type Translator } from "@koklo/kit";
 import {
+  AiCapReachedError,
   AiNotConfiguredError,
   AiProviderRouter,
   assertWithinBudget,
@@ -19,6 +20,7 @@ import {
   contextBlockOf,
   generateKokloTurn,
   guardAgainstPastedKey,
+  KOKLO_CLIENT_FRAME,
   KOKLO_CONVERSATION_FRAME,
   type KokloLanguageModel,
   type KokloTurnOutcome,
@@ -34,7 +36,11 @@ import {
   streamKokloTurn,
 } from "@koklo/llm";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import type { Limits } from "../limits/config.ts";
+import { secondsToNextMonth } from "../limits/operation-limits.ts";
+import type { RateLimitStore } from "../limits/rate-limit-store.ts";
 import { logger } from "../logger.ts";
+import type { ClientStanding, ClientStandingOf } from "./client-standing.ts";
 import { logEvents, pgCredentialLookup, routingStoreOf } from "./proposal-agent.ts";
 import type { KokloAgentPerson, KokloAgentTools } from "./tools.ts";
 
@@ -59,6 +65,12 @@ export interface KokloTurnScope {
   readonly onlySpaceId?: string | null | undefined;
 }
 
+/** What a client of the agency may write to Koklo in one message, and how much of the conversation Koklo rereads (KO-308). */
+export const CLIENT_MESSAGE_MAX_LENGTH = 1000;
+export const CLIENT_HISTORY_MESSAGES = 12;
+/** Her turns stay short and cheap: a few steps, brief answers. */
+export const CLIENT_TURN_LIMITS = { maxSteps: 4, maxOutputTokens: 700 } as const;
+
 /** Streams one person may have open at the same time on this process; a third waits for one to end. */
 export const CONCURRENT_STREAMS_PER_PERSON = 2;
 
@@ -74,6 +86,18 @@ export interface KokloTurnsOptions {
   readonly providerFor?: ((id: LlmProviderId) => LlmProvider) | undefined;
   /** The Koklo agent's tools; read at each turn, since the registry is built after the turns. */
   readonly tools: () => KokloAgentTools;
+  /**
+   * Who is a client of the agency and what her Koklo may do (KO-308); read at each turn like the tools. Without it, every
+   * person talks to the team's Koklo.
+   */
+  readonly standing?: (() => ClientStandingOf) | undefined;
+  /** The clients' own share of messages, and the counters it lives in. */
+  readonly clientMessages?:
+    | (() => {
+        readonly store: RateLimitStore;
+        readonly limits: Pick<Limits, "clientMessages" | "clientMessagesDaily">;
+      })
+    | undefined;
 }
 
 export interface TurnInput {
@@ -270,6 +294,80 @@ export function createKokloTurns(options: KokloTurnsOptions) {
     }
   }
 
+  /** Whether the person is a client of the agency, with what her Koklo may do; null for the team's side. */
+  async function standingOf(
+    scope: KokloTurnScope,
+    projectId: string,
+  ): Promise<ClientStanding | null> {
+    return (
+      (await options.standing?.()(
+        {
+          organizationId: scope.organizationId,
+          userId: scope.userId,
+          onlySpaceId: scope.onlySpaceId,
+        },
+        projectId,
+      )) ?? null
+    );
+  }
+
+  /**
+   * The model of a turn. A client is never told about keys or budgets: the agency's key pays, so when it is missing or
+   * the month's budget is spent she is told that Koklo cannot answer and that she can write to the team instead.
+   */
+  async function modelFor(
+    scope: KokloTurnScope,
+    standing: ClientStanding | null,
+  ): Promise<TurnModel> {
+    try {
+      return await modelOf(scope);
+    } catch (error) {
+      if (!standing) throw error;
+      if (error instanceof AiCapReachedError) {
+        throw new RateLimited({
+          key: "kit.error.kokloClientRested",
+          retryAfterSeconds: secondsToNextMonth(new Date()),
+          message: "Monthly AI budget of the organization reached",
+          cause: error,
+        });
+      }
+      if (error instanceof Invalid) {
+        throw new Invalid({
+          key: "kit.error.kokloClientUnavailable",
+          message: "No AI key is usable for this organization.",
+          cause: error,
+        });
+      }
+      throw error;
+    }
+  }
+
+  /** A client's own share of messages (KO-308): too long, or too many in a short time or in a day. */
+  async function checkClientShare(scope: KokloTurnScope, message: string): Promise<void> {
+    if (message.length > CLIENT_MESSAGE_MAX_LENGTH) {
+      throw new Invalid({
+        key: "kit.error.kokloClientTooLong",
+        message: "The message is too long",
+      });
+    }
+    const shares = options.clientMessages?.();
+    if (!shares) return;
+    const who = `${scope.organizationId}:${scope.userId}`;
+    for (const [name, rule] of [
+      ["burst", shares.limits.clientMessages],
+      ["day", shares.limits.clientMessagesDaily],
+    ] as const) {
+      const hit = await shares.store.hit(`koklo-client:${name}:${who}`, rule);
+      if (!hit.allowed) {
+        throw new RateLimited({
+          key: "kit.error.kokloClientBusy",
+          retryAfterSeconds: hit.retryAfterSeconds,
+          message: "Too many messages from a client to Koklo",
+        });
+      }
+    }
+  }
+
   async function insertMessages(
     scope: KokloTurnScope,
     input: TurnInput,
@@ -396,8 +494,9 @@ export function createKokloTurns(options: KokloTurnsOptions) {
     });
   }
 
-  function personOf(scope: KokloTurnScope): KokloAgentPerson {
+  function personOf(scope: KokloTurnScope, standing: ClientStanding | null): KokloAgentPerson {
     return {
+      ...(standing ? { onlyOperations: standing.operations } : {}),
       userId: scope.userId,
       organizationId: scope.organizationId,
       request: null,
@@ -411,13 +510,12 @@ export function createKokloTurns(options: KokloTurnsOptions) {
     scope: KokloTurnScope,
     input: TurnInput & { readonly conversationId: string },
     tools: ReturnType<KokloAgentTools>,
+    standing: ClientStanding | null,
   ): Promise<KokloUiMessage[]> {
     const stored = await messagesOf(input.conversationId);
-    const history = historyOf(
-      stored,
-      new Set(Object.keys(tools)),
-      translator.forLocale(scope.locale),
-    );
+    const all = historyOf(stored, new Set(Object.keys(tools)), translator.forLocale(scope.locale));
+    // A client's Koklo rereads only the end of the conversation: her share of the agency's key stays small.
+    const history = standing ? all.slice(-CLIENT_HISTORY_MESSAGES) : all;
     const context = cleanContext(input.context);
     const block = contextBlockOf({
       projectId: input.projectId,
@@ -426,6 +524,15 @@ export function createKokloTurns(options: KokloTurnsOptions) {
       route: context?.route,
       page: context?.page,
       version: context?.version,
+      ...(standing
+        ? {
+            client: {
+              agency: standing.agency,
+              project: standing.project,
+              contact: standing.contact ?? undefined,
+            },
+          }
+        : {}),
     });
     const placed: KokloUiMessage = {
       id: randomUUID(),
@@ -518,8 +625,10 @@ export function createKokloTurns(options: KokloTurnsOptions) {
           messages: await messagesOf(conversationId),
         };
       }
+      const standing = await standingOf(scope, input.projectId);
+      if (standing) await checkClientShare(scope, input.message);
       // Over budget or without a key: refused before the message is kept, so nothing half-done is left in the list.
-      await modelOf(scope);
+      await modelFor(scope, standing);
       const again =
         input.retry === true &&
         input.conversationId !== undefined &&
@@ -544,16 +653,18 @@ export function createKokloTurns(options: KokloTurnsOptions) {
       signal: AbortSignal,
     ): Promise<Response> {
       await ownConversation(scope, input.projectId, input.conversationId);
-      const turn = await modelOf(scope);
+      const standing = await standingOf(scope, input.projectId);
+      const turn = await modelFor(scope, standing);
       const release = takeStreamSlot(scope);
       try {
-        const tools = options.tools()(personOf(scope));
+        const tools = options.tools()(personOf(scope, standing));
         signal.addEventListener("abort", release, { once: true });
         const stream = await streamKokloTurn({
           model: turn.model,
-          instructions: KOKLO_CONVERSATION_FRAME,
+          instructions: standing ? KOKLO_CLIENT_FRAME : KOKLO_CONVERSATION_FRAME,
           tools,
-          messages: await modelInput(scope, input, tools),
+          messages: await modelInput(scope, input, tools, standing),
+          ...(standing ? { limits: CLIENT_TURN_LIMITS } : {}),
           abortSignal: signal,
           onStepUsage: countStep(turn),
           onFinish: async (outcome) => {
@@ -585,13 +696,15 @@ export function createKokloTurns(options: KokloTurnsOptions) {
       scope: KokloTurnScope,
       input: TurnInput & { readonly conversationId: string },
     ): Promise<{ text: string; confirmations: unknown[] }> {
-      const turn = await modelOf(scope);
-      const tools = options.tools()(personOf(scope));
+      const standing = await standingOf(scope, input.projectId);
+      const turn = await modelFor(scope, standing);
+      const tools = options.tools()(personOf(scope, standing));
       const outcome = await generateKokloTurn({
         model: turn.model,
-        instructions: KOKLO_CONVERSATION_FRAME,
+        instructions: standing ? KOKLO_CLIENT_FRAME : KOKLO_CONVERSATION_FRAME,
         tools,
-        messages: await modelInput(scope, input, tools),
+        messages: await modelInput(scope, input, tools, standing),
+        ...(standing ? { limits: CLIENT_TURN_LIMITS } : {}),
         onStepUsage: countStep(turn),
         onFinish: (done) => storeAnswer(scope, input, done),
       });
