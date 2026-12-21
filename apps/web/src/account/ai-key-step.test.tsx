@@ -176,7 +176,8 @@ describe("a saved key (FinMiseEnRouteCleOK)", () => {
     expect(screen.getByText("claude-sonnet-5-5")).toBeTruthy();
     expect(screen.getByText("Koklo a pu écrire une phrase de test avec cette clé.")).toBeTruthy();
     const finish = screen.getByRole("button", { name: "Terminer" });
-    expect(document.activeElement).toBe(finish);
+    // Focus moves in an effect after the result renders: wait for it instead of reading it at once.
+    await waitFor(() => expect(document.activeElement).toBe(finish));
     fireEvent.click(finish);
     expect(onFinish).toHaveBeenCalledWith({
       provider: "anthropic",
