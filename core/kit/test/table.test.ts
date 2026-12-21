@@ -70,6 +70,23 @@ describe("defineTable (KO-008)", () => {
     expect(contacts.personColumns).toEqual(["email"]);
   });
 
+  it("lists the columns the database restricts to some values, and refuses an unknown column", () => {
+    const notes = defineTable(
+      "crm_notes",
+      { side: text() },
+      { checks: [{ column: "side", oneOf: ["client", "team"] }] },
+    );
+    expect(notes.checks).toEqual([{ column: "side", oneOf: ["client", "team"] }]);
+    expect(labels.checks).toEqual([]);
+    expect(() =>
+      defineTable(
+        "crm_notes",
+        { side: text() },
+        { checks: [{ column: "nope" as "side", oneOf: [] }] },
+      ),
+    ).toThrow(/check column nope/);
+  });
+
   it("refuses a malformed table right away", () => {
     expect(() => defineTable("Tickets-Sprints", {})).toThrow(KitManifestError);
     expect(() => defineTable("tickets_sprints", { spaceId: uuid() })).toThrow(

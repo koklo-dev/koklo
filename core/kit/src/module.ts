@@ -55,6 +55,12 @@ export interface ModuleDefinition {
   readonly spaces: readonly string[];
   /** Permissions the module declares: `module.read`, `module.write`, `module.<action>`. */
   readonly permissions: readonly string[];
+  /**
+   * Permissions (among `permissions`) that only the client side may hold, e.g. `idea.comment`: the client's own words.
+   * The access policy takes them back from every role outside the client template, `*` included, so nobody of the
+   * agency, and no agent of an agency member, can act as the client.
+   */
+  readonly clientOnly?: readonly string[];
   readonly operations: readonly AnyOperation[];
   readonly apps?: readonly App[];
   readonly widgets?: readonly Widget[];

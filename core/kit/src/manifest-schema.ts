@@ -61,6 +61,7 @@ const clientApp = z.strictObject({
   order: z.number().int().optional(),
   stage: z.enum(JOURNEY_STAGES).optional(),
   waiting: z.strictObject({ purpose: text, need: text, stage: text }).optional(),
+  attention: z.strictObject({ operation: z.string(), permission: z.string(), load: fn }).optional(),
 });
 
 const app = z.object({
@@ -153,6 +154,7 @@ export const moduleShape = z.strictObject({
   color: z.string(),
   spaces: names.min(1, { error: "must list at least one space template, e.g. product" }),
   permissions: names,
+  clientOnly: names.optional(),
   operations: z.array(operation),
   apps: z.array(app).optional(),
   widgets: z.array(widget).optional(),

@@ -14,6 +14,8 @@ export type {
   AppRoute,
   AppView,
   ClientAppDefinition,
+  ClientAttention,
+  ClientAttentionItem,
   DesktopPage,
   DesktopPlacement,
   JourneyStage,

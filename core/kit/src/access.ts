@@ -12,6 +12,7 @@ import {
   validateSpaceTemplates,
 } from "./space.ts";
 import {
+  CLIENT_TEMPLATE_ID,
   CORE_PERMISSIONS,
   ORGANIZATION_ROLES,
   SHIPPED_SPACE_TEMPLATES,
@@ -90,8 +91,19 @@ export function createAccessPolicy(options: AccessPolicyOptions): AccessPolicy {
     ]),
   ];
   const roles = rolesByKey(organizationRoles, templates);
+  // The client's own verbs (`clientOnly`): no role outside the client template holds them, whatever its patterns say.
+  const clientOnly = options.modules.flatMap((module) => module.clientOnly ?? []);
   const granted = new Map(
-    [...roles].map(([key, role]) => [key, new Set(permissionsOfRole(role, permissions))]),
+    [...roles].map(([key, role]) => [
+      key,
+      new Set(
+        permissionsOfRole(
+          role,
+          permissions,
+          key.startsWith(`${CLIENT_TEMPLATE_ID}:`) ? [] : clientOnly,
+        ),
+      ),
+    ]),
   );
   const empty: ReadonlySet<string> = new Set();
   const given = (ref: RoleRef) => granted.get(roleKey(ref)) ?? empty;

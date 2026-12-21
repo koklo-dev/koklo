@@ -1,7 +1,9 @@
 import type { AnyTable, TableColumn } from "@koklo/kit";
+import { sql } from "drizzle-orm";
 import {
   bigint,
   boolean,
+  check,
   date,
   index,
   integer,
@@ -91,8 +93,8 @@ export function drizzleTableOf(table: AnyTable): ModuleTable {
   );
   const nameOf = (key: string) =>
     table.allColumns.find((column) => column.key === key)?.name ?? key;
-  const built = pgTable(table.name, columns, (t) =>
-    table.indexes.map((spec) => {
+  const built = pgTable(table.name, columns, (t) => [
+    ...table.indexes.map((spec) => {
       const suffix = spec.unique ? "unique" : "idx";
       const name = `${table.name}_${spec.columns.map(nameOf).join("_")}_${suffix}`;
       const [first, ...rest] = spec.columns.map(
@@ -100,7 +102,17 @@ export function drizzleTableOf(table: AnyTable): ModuleTable {
       );
       return (spec.unique ? uniqueIndex(name) : index(name)).on(first as PgColumn, ...rest);
     }),
-  ) as unknown as ModuleTable;
+    ...table.checks.map((spec) =>
+      check(
+        `${table.name}_${nameOf(spec.column)}_check`,
+        sql`${(t as Record<string, PgColumn>)[spec.column] as PgColumn} in (${sql.join(
+          // A CHECK is DDL: its values are literals, not bind parameters.
+          spec.oneOf.map((value) => sql.raw(`'${value.replaceAll("'", "''")}'`)),
+          sql`, `,
+        )})`,
+      ),
+    ),
+  ]) as unknown as ModuleTable;
   cache.set(table, built);
   return built;
 }

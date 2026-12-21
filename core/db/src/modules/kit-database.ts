@@ -243,6 +243,13 @@ function build(db: Executor, state: State): KitDatabase {
     delete: (table, where) => deleteRows(db, state, table, where as Values),
     transaction: (work) => db.transaction((tx) => work(build(tx, state))),
     unscoped: () => build(db, { ...state, scoped: false }),
+    async tryLock(name) {
+      // One lock per organization and name, held until the transaction ends; never waited for.
+      const result = await db.execute<{ locked: boolean }>(
+        sql`select pg_try_advisory_xact_lock(hashtextextended(${`${state.scope.organizationId}:${name}`}, 0)) as locked`,
+      );
+      return result.rows[0]?.locked === true;
+    },
   };
   return kitDb;
 }

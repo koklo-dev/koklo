@@ -21,6 +21,7 @@ export function fakeContext(overrides: Partial<OperationContext> = {}): Operatio
     delete: notWired,
     transaction: (work) => work(db),
     unscoped: () => db,
+    tryLock: () => Promise.resolve(true),
   };
   const noop = () => undefined;
   return {

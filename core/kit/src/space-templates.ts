@@ -30,25 +30,17 @@ export const CORE_PERMISSIONS = [
   "projects.create",
 ] as const;
 
-/**
- * What the agency never holds, whatever its role: the client's own verbs. A comment on the idea is the client's words to
- * the team (KO-307); nobody of the agency writes it for her, a local agent over MCP included.
- */
-export const CLIENT_ONLY_PERMISSIONS = ["idea.comment"] as const;
+/** The space template whose roles are the client's: the only ones that may hold a module's `clientOnly` permissions. */
+export const CLIENT_TEMPLATE_ID = "client";
 
 /** Roles held on the organization: they reach every space and every project of it. */
 export const ORGANIZATION_ROLES = [
-  { id: "owner", name: "kit.role.owner", permissions: ["*"], except: CLIENT_ONLY_PERMISSIONS },
+  { id: "owner", name: "kit.role.owner", permissions: ["*"] },
   {
     id: "admin",
     name: "kit.role.admin",
     permissions: ["*"],
-    except: [
-      "organization.delete",
-      "organization.export",
-      "organization.erase",
-      ...CLIENT_ONLY_PERMISSIONS,
-    ],
+    except: ["organization.delete", "organization.export", "organization.erase"],
   },
 ] as const satisfies readonly RoleDefinition[];
 
@@ -70,13 +62,7 @@ export const productSpace = defineSpaceTemplate({
       id: "developer",
       name: "kit.role.developer",
       permissions: ["*"],
-      except: [
-        ...INSIDE_SPACE,
-        "space.manage",
-        "project.manage",
-        "projects.create",
-        ...CLIENT_ONLY_PERMISSIONS,
-      ],
+      except: [...INSIDE_SPACE, "space.manage", "project.manage", "projects.create"],
     },
     {
       id: "designer",
@@ -89,7 +75,6 @@ export const productSpace = defineSpaceTemplate({
         "projects.create",
         ...DESIGNER_NOT,
         ...DESIGNER_NOT_CODE,
-        ...CLIENT_ONLY_PERMISSIONS,
       ],
     },
   ],
@@ -101,7 +86,7 @@ export const productSpace = defineSpaceTemplate({
  * Modules name the client's actions with the verbs below (`idea.comment`, `versions.validate`).
  */
 export const clientSpace = defineSpaceTemplate({
-  id: "client",
+  id: CLIENT_TEMPLATE_ID,
   name: "kit.space.client",
   roles: [
     {

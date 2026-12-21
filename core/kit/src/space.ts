@@ -63,13 +63,22 @@ export function splitPermission(permission: string): readonly [owner: string, ac
   return dot === -1 ? [permission, ""] : [permission.slice(0, dot), permission.slice(dot + 1)];
 }
 
-/** The permissions among `known` that the role gives, in the order of `known`. */
-export function permissionsOfRole(role: RoleDefinition, known: readonly string[]): string[] {
+/**
+ * The permissions among `known` that the role gives, in the order of `known`, minus `withheld` (the permissions modules
+ * declare `clientOnly`, for a role outside the client template).
+ */
+export function permissionsOfRole(
+  role: RoleDefinition,
+  known: readonly string[],
+  withheld: readonly string[] = [],
+): string[] {
   const covered = (patterns: readonly string[], permission: string) =>
     patterns.some((pattern) => permissionMatches(pattern, permission));
   return known.filter(
     (permission) =>
-      covered(role.permissions, permission) && !covered(role.except ?? [], permission),
+      !withheld.includes(permission) &&
+      covered(role.permissions, permission) &&
+      !covered(role.except ?? [], permission),
   );
 }
 

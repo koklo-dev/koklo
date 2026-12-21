@@ -91,6 +91,7 @@ export function contextFor(at: Seed, overrides: Partial<OperationContext> = {}) 
       delete: notWired,
       transaction: (work) => work(kitDb),
       unscoped: () => kitDb,
+      tryLock: () => Promise.resolve(true),
     };
     const noop = () => undefined;
     return {

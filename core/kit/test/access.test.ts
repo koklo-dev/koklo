@@ -23,6 +23,7 @@ const tickets = moduleOf("tickets", {
 });
 const idea = moduleOf("idea", {
   permissions: ["idea.read", "idea.write", "idea.comment", "idea.publish"],
+  clientOnly: ["idea.comment"],
 });
 const versions = moduleOf("versions", {
   permissions: ["versions.read", "versions.validate", "versions.sign"],
@@ -219,5 +220,25 @@ describe("space templates", () => {
       "tickets.move",
       "github.read",
     ]);
+  });
+});
+
+describe("clientOnly permissions (KO-307)", () => {
+  it("are taken back from every role outside the client template, wildcard roles included", () => {
+    expect(policy.rolePermissions(owner)).not.toContain("idea.comment");
+    expect(policy.rolePermissions(developer)).not.toContain("idea.comment");
+    expect(policy.rolePermissions(client)).toContain("idea.comment");
+  });
+
+  it("do nothing for a module that declares none", () => {
+    const plain = createAccessPolicy({
+      modules: [moduleOf("idea", { permissions: ["idea.read", "idea.comment"] })],
+    });
+    expect(plain.rolePermissions(owner)).toContain("idea.comment");
+  });
+
+  it("must be permissions of the module itself", () => {
+    const broken = moduleOf("idea", { permissions: ["idea.read"], clientOnly: ["idea.comment"] });
+    expect(manifestIssues([broken]).join("\n")).toContain("clientOnly permission idea.comment");
   });
 });
