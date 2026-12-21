@@ -24,7 +24,7 @@ apps:
   web: { image: ghcr.io/koklo-dev/koklo/koklo-web, registry: ghcr, port: 3000, domain: app,
          resources: { cpus: 0.25, memory: 128m } }
   api: { image: ghcr.io/koklo-dev/koklo/koklo-api, registry: ghcr, port: 4000, domain: app,
-         paths: [/api, /rpc, /events, /webhooks], healthcheck: /api/config,
+         paths: [/api, /rpc, /events, /webhooks, /health], healthcheck: /api/config,
          uses: [core, files, mail], resources: { cpus: 1, memory: 1g },
          vars: { PORT: '4000',
                  GITHUB_CLIENT_ID: '${secrets.OAUTH_GITHUB_CLIENT_ID}', GITHUB_CLIENT_SECRET: '${secrets.OAUTH_GITHUB_CLIENT_SECRET}',
