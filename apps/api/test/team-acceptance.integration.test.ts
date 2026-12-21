@@ -443,6 +443,7 @@ describe("the page of an invitation's link (KO-303)", () => {
       organization: { name: "Atelier Lumière", logo: null, logoColor: null },
       inviter: "Awa Diallo",
       expiresAt: "2026-02-09T10:00:00.000Z",
+      project: null,
     });
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(response.headers.get("referrer-policy")).toBe("no-referrer");
@@ -465,8 +466,9 @@ describe("the page of an invitation's link (KO-303)", () => {
       organization: { name: "Atelier Lumière", logo: null, logoColor: null },
       inviter: "Awa Diallo",
       expiresAt: "2026-02-09T10:00:00.000Z",
+      project: null,
     });
-    const nothing = { email: null, role: null, organization: null, inviter: null, expiresAt: null };
+    const nothing = { email: null, role: null, organization: null, inviter: null, expiresAt: null, project: null };
     expect((await view(h, canceled)).body).toEqual({ state: "canceled", ...nothing });
     expect((await view(h, used)).body).toEqual({ state: "accepted", ...nothing });
     expect((await view(h, "00000000-0000-4000-8000-000000000000")).body).toEqual({

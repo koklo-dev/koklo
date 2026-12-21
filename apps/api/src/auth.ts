@@ -19,6 +19,15 @@ import { grantLegacyRole, removeMemberAccess, setUpOrganization } from "./spaces
 /** Lifetime of a sign-in link and of its 6-digit code (seconds): 15 minutes, single use (KO-101). */
 export const MAGIC_LINK_EXPIRES_IN = 900;
 
+/**
+ * The code a client types (KO-305) lives 10 minutes and allows 5 tries; the team's code (above) lives as long as its
+ * link and allows 3. Better Auth holds one setting for all of them: the most generous is set there, and each code is
+ * tuned to its own rule when it is issued (see `tuneCode`).
+ */
+export const CLIENT_CODE_EXPIRES_IN = 600;
+export const CLIENT_CODE_ATTEMPTS = 5;
+export const TEAM_CODE_ATTEMPTS = 3;
+
 /** Lifetime of an invitation (seconds): 7 days. */
 export const INVITATION_EXPIRES_IN = 604_800;
 
@@ -100,7 +109,7 @@ export function createAuth(
   emailsPerAddress: RateLimitRule = DEFAULT_EMAILS_PER_ADDRESS,
 ) {
   const addressBudget = pgRateLimitStore(db);
-  const codes: { issue?: (email: string) => Promise<string> } = {};
+  const codes: { issue?: (email: string, kind: CodeKind) => Promise<string> } = {};
   const auth = betterAuth({
     appName: "Koklo",
     baseURL: config.publicUrl,
@@ -190,7 +199,7 @@ export function createAuth(
           // not enter gets a code too (nobody receives it), so wrong tries end in the same TOO_MANY_ATTEMPTS.
           const allowed = await mayReceiveLink(db, config, email);
           // The code of the same email, typed on another device. A new request replaces the code and the older links.
-          const code = await codes.issue?.(email);
+          const code = await codes.issue?.(email, "team");
           await revokeOlderLinks(db, email);
           if (!allowed) return;
           await sendSignInLink(
@@ -204,16 +213,44 @@ export function createAuth(
         otpLength: 6,
         expiresIn: MAGIC_LINK_EXPIRES_IN,
         storeOTP: "hashed",
-        allowedAttempts: 3,
-        // The code is created with the link (above), never sent on its own: see CLOSED_EMAIL_OTP_PATHS.
+        allowedAttempts: CLIENT_CODE_ATTEMPTS,
+        // The code is created with the link (above), or for a client by her invitation's page (`issueCode`), never sent
+        // on its own: see CLOSED_EMAIL_OTP_PATHS.
         sendVerificationOTP: async () => {
           throw new APIError("NOT_FOUND");
         },
       }),
     ],
   });
-  codes.issue = (email) => auth.api.createVerificationOTP({ body: { email, type: "sign-in" } });
-  return auth;
+  const issueCode = async (email: string, kind: CodeKind): Promise<string> => {
+    const address = email.toLowerCase();
+    const code = await auth.api.createVerificationOTP({
+      body: { email: address, type: "sign-in" },
+    });
+    await tuneCode(db, address, kind);
+    return code;
+  };
+  codes.issue = issueCode;
+  // `issueCode` is what the page of a client's invitation calls to send her code (KO-305).
+  return Object.assign(auth, { issueCode });
+}
+
+/** Whose code it is: the team's (sent with its link) or a client's (typed alone). */
+export type CodeKind = "team" | "client";
+
+/**
+ * Gives a code just issued the life and the tries of its kind. Better Auth stores the code hashed, with the number of
+ * wrong tries after the last colon (`<hash>:<tries>`) and refuses at its own `allowedAttempts`: starting the team's count
+ * at 2 leaves it 3 of the 5, and the client's expiry is shortened to 10 minutes.
+ */
+async function tuneCode(db: Database, email: string, kind: CodeKind): Promise<void> {
+  const used = kind === "team" ? CLIENT_CODE_ATTEMPTS - TEAM_CODE_ATTEMPTS : 0;
+  const lifetime = kind === "team" ? MAGIC_LINK_EXPIRES_IN : CLIENT_CODE_EXPIRES_IN;
+  await db.execute(sql`
+    update verifications
+    set value = regexp_replace(value, ':[0-9]+$', ${`:${used}`}),
+        expires_at = ${new Date(Date.now() + lifetime * 1000)}
+    where identifier = ${`sign-in-otp-${email}`}`);
 }
 
 /** Whether an address may sign in here: always on an open instance, else a known person or an invited address. */

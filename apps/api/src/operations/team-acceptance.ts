@@ -108,6 +108,8 @@ async function projectTargetOf(db: ReturnType<typeof executorOf>, invitationId: 
     .select({
       projectId: projectClientInvitations.projectId,
       company: projectClientInvitations.company,
+      /** The name the agency gave her; an account made by her first code has none. */
+      name: projectClientInvitations.name,
       clientSpaceId: projectClientInvitations.clientSpaceId,
       spaceId: projects.spaceId,
     })
@@ -192,6 +194,11 @@ const accept = defineOperation({
     });
     await db.update(invitations).set({ status: "accepted" }).where(eq(invitations.id, row.id));
     if (target) {
+      // She signed in with a code and was never asked for a name: the agency's one greets her, but never replaces hers.
+      await db
+        .update(users)
+        .set({ name: target.name })
+        .where(and(eq(users.id, personId), sql`btrim(${users.name}) = ''`));
       await joinProject(
         db,
         ctx.organizationId,

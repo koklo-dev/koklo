@@ -20,6 +20,7 @@ import { createAccess } from "./access.ts";
 import { createConfirmationGate } from "./agents/confirmations.ts";
 import { agentOperations } from "./agents/operations.ts";
 import { agentSessionOf } from "./agents/tokens.ts";
+import type { CodeKind } from "./auth.ts";
 import type { ApiDeps } from "./deps.ts";
 import type { RelayedEvent } from "./event-hub.ts";
 import { createStateSigner } from "./github-app.ts";
@@ -90,6 +91,8 @@ export type AppOptions = {
   readonly limits?: Limits;
   /** Where rate limit counters live; defaults to PostgreSQL. */
   readonly rateLimits?: RateLimitStore;
+  /** Issues a client's 6-digit sign-in code (`Auth.issueCode`, KO-305); absent: the invitation page sends none. */
+  readonly issueCode?: (email: string, kind: CodeKind) => Promise<string>;
 };
 
 /** The node server's socket address, absent when the app is called directly (tests). */
@@ -231,6 +234,7 @@ export function createApp(deps: ApiDeps, options: AppOptions): Hono {
       limits: operations.limits,
       publicUrl: options.publicUrl,
       mailQueue: deps.mailQueue,
+      issueCode: options.issueCode,
     }),
   );
 

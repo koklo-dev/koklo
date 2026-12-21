@@ -26,6 +26,11 @@ export interface TemplateContext {
   readonly dir: "ltr" | "rtl";
   /** The address the email is sent to, in the footer. */
   readonly email: string;
+  /**
+   * Set for a client's emails (KO-305): they are the agency's, not Koklo's. The agency's name is on top, and there is no
+   * technical footer ("sent by Koklo to …").
+   */
+  readonly client?: { readonly organization: string };
 }
 
 const NIGHT = "#16112b";
@@ -131,7 +136,7 @@ export function Layout({
   preview: string;
   children: ReactNode;
 }) {
-  const { brand, lang, dir, m, email } = context;
+  const { brand, lang, dir, m, email, client } = context;
   return (
     <Html lang={lang} dir={dir}>
       <Head>
@@ -141,12 +146,14 @@ export function Layout({
       <Preview>{preview}</Preview>
       <Body style={styles.body}>
         <Container style={styles.container}>
-          <Text style={styles.brandName}>Koklo</Text>
+          <Text style={styles.brandName}>{client ? client.organization : "Koklo"}</Text>
           <Section
             style={{ backgroundColor: brand.color, height: "4px", borderRadius: "12px 12px 0 0" }}
           />
           <Section style={{ ...styles.card, borderRadius: "0 0 12px 12px" }}>{children}</Section>
-          <Text style={styles.footer}>{m["kit.email.common.footer"]({ email })}</Text>
+          {client ? null : (
+            <Text style={styles.footer}>{m["kit.email.common.footer"]({ email })}</Text>
+          )}
         </Container>
       </Body>
     </Html>

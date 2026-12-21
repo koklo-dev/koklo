@@ -271,6 +271,8 @@ export const PublicInvitation = z.object({
   inviter: z.string().nullable(),
   /** The last day the link works, an ISO instant. */
   expiresAt: z.string().nullable(),
+  /** The project a client is invited to follow (KO-305 writes it on her page); `null` for the team's invitations. */
+  project: z.string().nullable().default(null),
 });
 export type PublicInvitation = z.infer<typeof PublicInvitation>;
 

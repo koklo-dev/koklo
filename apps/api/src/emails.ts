@@ -141,6 +141,8 @@ export function invitationMailOf(
     readonly email: string;
     readonly expiresAt: Date;
     readonly role?: string | null;
+    /** The project a client is invited to follow (her email names it). */
+    readonly project?: string | null;
   },
 ): MailMessage {
   return {
@@ -153,6 +155,7 @@ export function invitationMailOf(
       url: invitationUrl(publicUrl, invitation.id),
       expiresAt: invitation.expiresAt.toISOString(),
       ...(invitation.role ? { role: invitation.role } : {}),
+      ...(invitation.project ? { project: invitation.project } : {}),
       invitationId: invitation.id,
     },
   };

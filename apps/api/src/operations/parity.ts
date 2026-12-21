@@ -29,6 +29,8 @@ export const HTTP_ROUTES_OUTSIDE_OPERATIONS: Readonly<Record<string, string>> = 
     "What the page of an invitation's link shows to whoever holds its id, before any sign-in (KO-303): reading, rate limited.",
   "POST /api/invitations/:id/ask":
     'The expired invitation\'s "ask the team for a new one" (KO-303): no person is signed in, so it is no operation; it only mails the person who invited, throttled, and changes nothing.',
+  "POST /api/invitations/:id/code":
+    "A client's \"send me my code\" on her invitation page (KO-305): nobody is signed in, so it is no operation; it sends the 6-digit sign-in code to the address of the invitation and no other, throttled per address and per network address, and answers the same for any id.",
   "GET /api/config": "What the sign-in screen offers, read before anyone is signed in.",
   "GET /api/github/callback": "GitHub sends the browser back here after installing the app.",
   "GET /api/privacy/exports/:id":

@@ -145,6 +145,7 @@ export async function startApi(start: StartOptions = {}): Promise<void> {
     },
     {
       authHandler: (request) => auth.handler(request),
+      issueCode: auth.issueCode,
       authSecret: config.authSecret,
       publicUrl: config.publicUrl,
       loginMethods: { github: config.githubLogin !== undefined, magicLink: mailer.enabled },

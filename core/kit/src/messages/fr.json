@@ -62,7 +62,7 @@
   "kit.email.clientCode.subject": "Votre code de connexion à {organization} : {code}",
   "kit.email.clientCode.preview": "Votre code de connexion : {code}",
   "kit.email.clientCode.title": "Votre code de connexion",
-  "kit.email.clientCode.intro": "Pour suivre votre projet avec {organization} sur Koklo, saisissez ce code :",
+  "kit.email.clientCode.intro": "Pour suivre votre projet avec {organization}, saisissez ce code :",
   "kit.email.clientCode.note": "Ce code est valable {minutes, plural, one {# minute} other {# minutes}} et ne sert qu'une fois.",
   "kit.email.common.linkFallback": "Le bouton ne fonctionne pas ? Copiez ce lien dans votre navigateur :",
   "kit.email.common.ignore": "Si vous n'êtes pas à l'origine de cette demande, ignorez simplement cet e-mail.",
@@ -162,5 +162,12 @@
   "kit.log.clientInvitationCanceled": "Invitation de client annulée sur un projet",
   "kit.log.clientRemoved": "Client retiré d’un projet",
   "kit.error.clientAlreadyInvited": "{email} a déjà une invitation en attente. Pour un client, renvoyez-la depuis les personnes du projet.",
-  "kit.error.clientAlreadyMember": "{email} fait déjà partie de cette organisation : impossible de l’inviter à nouveau."
+  "kit.error.clientAlreadyMember": "{email} fait déjà partie de cette organisation : impossible de l’inviter à nouveau.",
+  "kit.email.clientInvitation.subject": "Votre projet avec {organization} : {project}",
+  "kit.email.clientInvitation.preview": "{inviter} commence {project} avec vous",
+  "kit.email.clientInvitation.title": "Votre projet avec {organization}",
+  "kit.email.clientInvitation.intro": "Bonjour,\n{inviter} commence « {project} » avec vous. Vous pouvez y écrire votre idée avec l’équipe, puis valider chaque étape.",
+  "kit.email.clientInvitation.introNoProject": "Bonjour,\n{inviter} vous invite à suivre votre projet avec {organization}. Vous pouvez y écrire votre idée avec l’équipe, puis valider chaque étape.",
+  "kit.email.clientInvitation.button": "Ouvrir mon projet",
+  "kit.email.clientInvitation.note": "Pas de mot de passe à créer : à chaque connexion, vous recevez un code par e-mail."
 }
