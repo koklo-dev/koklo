@@ -1,6 +1,6 @@
 import { Icon } from "@koklo/ui";
 import { type ReactNode, useEffect } from "react";
-import { FOOTER_LINKS } from "../account/sign-in-screen.tsx";
+import { FOOTER_LINKS, storedChoice } from "../account/sign-in-screen.tsx";
 import { LocaleProvider, useLocale, useMessages } from "../lib/i18n.tsx";
 import { type Block, NOTICE_SECTIONS, PRIVACY_SECTIONS, type Section } from "./content.ts";
 import "./legal-page.css";
@@ -132,7 +132,7 @@ export function LegalPageContent({
   }, [title]);
 
   return (
-    <div className="legal-page" data-theme="system">
+    <div className="legal-page" data-theme={storedChoice()}>
       <header className="legal-bar">
         <a className="legal-back" href="/">
           <Icon name="arrow_back" directional />

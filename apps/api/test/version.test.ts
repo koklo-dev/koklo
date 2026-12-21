@@ -63,16 +63,20 @@ describe("the first release", () => {
     "release-type": string;
     "include-component-in-tag": boolean;
     "bump-minor-pre-major": boolean;
-    packages: Record<string, { "release-as"?: string; "changelog-path"?: string }>;
+    packages: Record<
+      string,
+      { "release-as"?: string; "changelog-path"?: string; "initial-version"?: string }
+    >;
   };
 
-  it("starts from 0.0.0 and a feature bumps the minor: the first tag is v0.1.0", () => {
-    // `simple` keeps `version.txt` and CHANGELOG.md; no component in the tag means `vX.Y.Z`; before 1.0.0 a breaking
+  it("sets the initial version to 0.1.0: the first tag is v0.1.0, not 1.0.0", () => {
+    // Without tags release-please would propose 1.0.0 whatever `bump-minor-pre-major` says. `simple` keeps `version.txt` and CHANGELOG.md; no component in the tag means `vX.Y.Z`; before 1.0.0 a breaking
     // change bumps the minor, never to 1.0.0 by accident.
     expect(config["release-type"]).toBe("simple");
     expect(config["include-component-in-tag"]).toBe(false);
     expect(config["bump-minor-pre-major"]).toBe(true);
     expect(config.packages["."]?.["changelog-path"]).toBe("CHANGELOG.md");
+    expect(config.packages["."]?.["initial-version"]).toBe("0.1.0");
   });
 
   it("does not pin a version by hand (a `Release-As` footer does, once, see docs/releases/README.md)", () => {

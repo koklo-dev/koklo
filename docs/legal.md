@@ -11,8 +11,12 @@ Both read the browser's language and take `?lang=fr` or `?lang=en` to switch. Th
 
 - the footer of the team's sign-in screens links the privacy notice (the boards of these screens show three links, so the
   legal notice is one click further, in the navigation of the privacy page);
-- the footer of the client's screens (her invitation, code, language step, arrival) links both, and no technical link;
+- the footer of the client's screens (her invitation, language step, arrival) links both, and no technical link; her
+  code screen is a board without a footer, so it links neither;
 - the account menu of the team and of the client links both.
+
+The links carry `?lang=` with the language the person reads Koklo in, and the pages follow the theme chosen on the
+sign-in screens (the system's otherwise).
 
 ## The text is Koklo's, the facts are the operator's
 

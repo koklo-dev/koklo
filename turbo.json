@@ -199,6 +199,12 @@
         "^build",
         "messages"
       ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/version.txt",
+        "$TURBO_ROOT$/release-please-config.json",
+        "$TURBO_ROOT$/.release-please-manifest.json"
+      ],
       "outputs": [
         "coverage/**"
       ],

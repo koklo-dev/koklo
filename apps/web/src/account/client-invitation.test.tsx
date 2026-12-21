@@ -156,8 +156,8 @@ describe("the client's page", () => {
     // No technical link (source code, self-hosting), but the privacy and legal notices (KO-309).
     const footer = within(screen.getByRole("navigation"));
     expect(footer.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
-      "/privacy",
-      "/legal",
+      "/privacy?lang=fr",
+      "/legal?lang=fr",
     ]);
     expect(screen.queryByText("Refuser l’invitation")).toBeNull();
     await flush();

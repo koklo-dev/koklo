@@ -194,14 +194,14 @@ as the team (KO-101).
   texts are asserted and a screenshot is kept at each step; the boards are compared by the `screens` project, not
   pixel by pixel in the journey (see `e2e/README.md`).
 - [x] `/health` answers the version of the release (`version.txt`, kept by release-please).
-- [x] Release notes in English (`docs/releases/v0.1.0.md`); release-please is set so that the first release is
-  `v0.1.0` (`docs/releases/README.md`).
+- [x] Release notes in English (`docs/releases/v0.1.0.md`); release-please is set (`initial-version: 0.1.0`) so
+  that the first release is `v0.1.0`, not `1.0.0` (`docs/releases/README.md`).
 - [x] Privacy notice and legal notice pages, in French and English, at `/privacy` and `/legal`; the operator's facts
   are placeholders until filled in (`docs/legal.md`).
 - [ ] To do, in the infrastructure repository (not in this one): daily encrypted database backups kept off the
   server, and one restore tested on staging and written down there.
-- [ ] To do after the tag: release-please opens the `v0.1.0` release pull request on `main`; merging it tags `v0.1.0`
-  and deploys to production (staging deploys on each push to `develop`). The operator's facts in
+- [ ] To do after promotion to `main`: release-please opens the `v0.1.0` release pull request; merging it creates the
+  tag `v0.1.0`, which deploys to production (staging deploys on each push to `develop`). The operator's facts in
   `apps/web/src/legal/operator.ts` must be filled in before that.
 
 **Acceptance criteria**

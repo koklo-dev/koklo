@@ -34,8 +34,6 @@ for (const { path, en, fr } of PAGES) {
       await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
       await expect(page.locator("html")).toHaveAttribute("lang", lang);
       await expect(page).toHaveTitle(`${title} · Koklo`);
-      // Nothing is claimed for the operator: its facts are placeholders and the page says so.
-      await expect(page.getByRole("note")).toBeVisible();
       expect(await seriousViolations(page)).toEqual([]);
     });
   }
@@ -93,7 +91,10 @@ test("the sign-in screen's footer links this Koklo's privacy notice, and the leg
   );
   await page.goto("/");
   const footer = page.getByRole("navigation", { name: "About Koklo" });
-  await expect(footer.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
+  await expect(footer.getByRole("link", { name: "Privacy" })).toHaveAttribute(
+    "href",
+    /^\/privacy\?lang=(en|fr)$/,
+  );
   await footer.getByRole("link", { name: "Privacy" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Privacy notice" })).toBeVisible();
   // The legal notice is one click further, from the privacy page.

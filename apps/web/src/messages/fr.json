@@ -1028,7 +1028,7 @@
   "web.legal.privacy.data.title": "Ce que Koklo conserve sur vous",
   "web.legal.privacy.data.intro": "Selon ce que vous faites, Koklo conserve :",
   "web.legal.privacy.data.account": "Votre compte : votre nom, votre adresse e-mail, votre photo de profil si vous vous connectez avec GitHub, et votre langue, votre fuseau horaire et vos formats.",
-  "web.legal.privacy.data.signIn": "Vos connexions : les liens et codes de connexion (conservés quelques minutes) et vos sessions, avec la date, l’adresse réseau et le navigateur d’où elles viennent.",
+  "web.legal.privacy.data.signIn": "Vos connexions : les liens et codes de connexion (valables 15 minutes) et vos sessions, avec la date, l’adresse réseau et le navigateur d’où elles viennent.",
   "web.legal.privacy.data.organization": "Votre place dans une organisation : les organisations dont vous faites partie, vos rôles, et les invitations envoyées à votre adresse (l’adresse, le rôle et la date d’expiration).",
   "web.legal.privacy.data.content": "Ce que vous écrivez dans les projets : les pages d’une idée, les commentaires d’un client et les réponses de l’équipe, signées du nom de la personne qui écrit. Cela est conservé dans la base de données et, sous forme de fichiers, dans le dépôt du projet, où les changements portent le nom de leur auteur.",
   "web.legal.privacy.data.koklo": "Vos conversations avec Koklo : ce que vous lui écrivez et ce qu’il répond, avec leurs dates.",

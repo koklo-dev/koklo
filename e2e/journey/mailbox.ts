@@ -41,9 +41,3 @@ export async function codeFor(email: string): Promise<string> {
   const mail = await latestMail(email, CODE);
   return (mail.match(CODE) ?? []).slice(1, 3).join("");
 }
-
-/** The first link of the latest email to `email` whose address matches `pattern`. */
-export async function linkFor(email: string, pattern: RegExp): Promise<string> {
-  const mail = await latestMail(email, pattern);
-  return mail.match(new RegExp(`https?://\\S*${pattern.source}\\S*`))?.[0] as string;
-}

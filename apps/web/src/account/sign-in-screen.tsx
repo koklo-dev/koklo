@@ -11,8 +11,8 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { LEGAL_ROUTES } from "../legal/routes.ts";
-import { useMessages } from "../lib/i18n.tsx";
+import { LEGAL_ROUTES, legalHref } from "../legal/routes.ts";
+import { useLocale, useMessages } from "../lib/i18n.tsx";
 import "./sign-in.css";
 
 /** How long a sign-in link and its code stay valid, as set on the server (`MAGIC_LINK_EXPIRES_IN`, KO-101). */
@@ -34,7 +34,7 @@ const subscribeScheme = (notify: () => void) => {
 };
 const systemIsDark = () => window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false;
 
-function storedChoice(): Choice {
+export function storedChoice(): Choice {
   try {
     const stored = window.localStorage.getItem(THEME_KEY);
     return stored === "light" || stored === "dark" ? stored : "system";
@@ -86,6 +86,7 @@ export function SignInFrame({
   person?: { readonly name: string; readonly initials: string };
 }) {
   const m = useMessages();
+  const locale = useLocale();
   const { choice, effective, toggle } = useTheme(forcedTheme);
   return (
     <main className="signin-page" data-theme={choice}>
@@ -120,10 +121,10 @@ export function SignInFrame({
                 <a href={FOOTER_LINKS.host}>{m["web.signIn.footerHost"]()}</a>
               </>
             ) : null}
-            <a href={FOOTER_LINKS.privacy}>{m["web.signIn.footerPrivacy"]()}</a>
+            <a href={legalHref(FOOTER_LINKS.privacy, locale)}>{m["web.signIn.footerPrivacy"]()}</a>
             {/* The boards of the team's footer have three links; the legal notice is one click from the privacy page. */}
             {footer === "legal" ? (
-              <a href={FOOTER_LINKS.legal}>{m["web.legal.link.legal"]()}</a>
+              <a href={legalHref(FOOTER_LINKS.legal, locale)}>{m["web.legal.link.legal"]()}</a>
             ) : null}
           </nav>
         </footer>
