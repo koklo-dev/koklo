@@ -27,7 +27,12 @@ function Status({ m, invitation }: { m: Messages; invitation: Invitation }) {
   const format = useFormat();
   const day = (iso: string) => format.date(iso, { day: "numeric", month: "long" });
   const text = {
-    accepted: { label: m["team.invitations.accepted"](), sub: undefined },
+    accepted: {
+      label: m["team.invitations.accepted"](),
+      sub: invitation.acceptedAt
+        ? m["team.invitations.acceptedOn"]({ date: day(invitation.acceptedAt) })
+        : undefined,
+    },
     pending: {
       label: m["team.invitations.pending"](),
       sub: m["team.invitations.pendingUntil"]({ date: day(invitation.expiresAt) }),
@@ -114,7 +119,9 @@ export function InvitationsView({ m, team }: { m: Messages; team: TeamData }) {
                           {invitation.email}
                         </span>
                         <span style={SUB}>
-                          {m["team.invitations.by"]({ name: invitation.invitedBy })}
+                          {invitation.invitedBy
+                            ? m["team.invitations.by"]({ name: invitation.invitedBy })
+                            : m["team.invitations.byUnknown"]()}
                         </span>
                       </span>
                     </td>

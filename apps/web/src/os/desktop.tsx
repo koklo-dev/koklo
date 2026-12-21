@@ -346,6 +346,7 @@ export function Desktop({ me }: { me: Me }) {
   // What module windows ask of the app: the open project and the operations of their module (KO-202).
   const proposalLabels = useProposalLabels();
   const proposalErrorText = useProposalErrorText();
+  const queryClient = useQueryClient();
   const host = useMemo<ModuleHost>(
     () => ({
       projectId,
@@ -354,8 +355,10 @@ export function Desktop({ me }: { me: Me }) {
       errorOf: operationErrorOf,
       proposalLabels,
       proposalErrorText,
+      // The person is no longer in the organization: who is signed in is read again, and the gate takes it from there.
+      leftOrganization: () => void queryClient.invalidateQueries(),
     }),
-    [projectId, can, proposalLabels, proposalErrorText],
+    [projectId, can, proposalLabels, proposalErrorText, queryClient],
   );
   const context: DesktopContextValue = {
     projectId,

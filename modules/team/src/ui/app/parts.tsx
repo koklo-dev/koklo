@@ -27,8 +27,10 @@ export function Avatar({ name }: { name: string }) {
 }
 
 /** The list is loading: ghost rows where the people will be. */
-export function Loading({ m }: { m: Messages }) {
-  return <SkeletonList label={m["team.loading.team"]()} rows={3} />;
+export function Loading({ m, roles = false }: { m: Messages; roles?: boolean }) {
+  return (
+    <SkeletonList label={roles ? m["team.loading.roles"]() : m["team.loading.team"]()} rows={3} />
+  );
 }
 
 /** The platform did not answer: what happened and a way to try again, never a raw error. */
