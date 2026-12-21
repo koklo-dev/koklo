@@ -61,6 +61,16 @@ export interface Access {
     organizationId: string,
     permission: string,
   ): Promise<ReadonlySet<string>>;
+  /**
+   * The members of the resource's organization who hold a permission on it, among `among` when given: every member
+   * is checked from the grants, spaces and shares read once (never one `can` per member). Nobody for a resource that
+   * does not exist; someone who left the organization is never listed.
+   */
+  holding(
+    permission: string,
+    resource: AccessResource,
+    among?: readonly string[],
+  ): Promise<readonly string[]>;
   /** The spaces of the organization the actor may read (`space.read`); shared resources are not counted. */
   accessibleSpaceIds(actor: KitActor, organizationId: string): Promise<ReadonlySet<string>>;
   /**
@@ -90,6 +100,27 @@ async function loadSpaces(db: Database, organizationId: string) {
   return spaces;
 }
 
+/** Project id → the spaces it is shared with. */
+async function loadShares(
+  db: Database,
+  organizationId: string,
+): Promise<ReadonlyMap<string, readonly string[]>> {
+  const rows = await db
+    .select({ projectId: coreShares.resourceId, spaceId: coreShares.toSpaceId })
+    .from(coreShares)
+    .where(
+      and(eq(coreShares.organizationId, organizationId), eq(coreShares.resourceKind, "project")),
+    );
+  const projectShares = new Map<string, string[]>();
+  for (const share of rows) {
+    projectShares.set(share.projectId, [
+      ...(projectShares.get(share.projectId) ?? []),
+      share.spaceId,
+    ]);
+  }
+  return projectShares;
+}
+
 async function loadFacts(db: Database, organizationId: string, userId: string): Promise<Facts> {
   const [membership, grants, spaces, shares] = await Promise.all([
     db
@@ -107,20 +138,9 @@ async function loadFacts(db: Database, organizationId: string, userId: string): 
         and(eq(coreRoleGrants.organizationId, organizationId), eq(coreRoleGrants.userId, userId)),
       ),
     loadSpaces(db, organizationId),
-    db
-      .select({ projectId: coreShares.resourceId, spaceId: coreShares.toSpaceId })
-      .from(coreShares)
-      .where(
-        and(eq(coreShares.organizationId, organizationId), eq(coreShares.resourceKind, "project")),
-      ),
+    loadShares(db, organizationId),
   ]);
-  const projectShares = new Map<string, string[]>();
-  for (const share of shares) {
-    projectShares.set(share.projectId, [
-      ...(projectShares.get(share.projectId) ?? []),
-      share.spaceId,
-    ]);
-  }
+  const projectShares = shares;
   // Someone who left the organization keeps no access, even if a grant was left behind.
   return { grants: membership.length > 0 ? grants : [], spaces, projectShares };
 }
@@ -271,6 +291,40 @@ export function createAccess(db: Database, policy: AccessPolicy): Access {
       });
       return new Set(
         rows.filter((row) => allows(actor, facts, permission, at(row))).map((row) => row.id),
+      );
+    },
+    async holding(permission, resource, among) {
+      const at = await access.whereIs(resource);
+      if (!at) return [];
+      const wanted = among === undefined ? undefined : new Set(among);
+      const [memberRows, grantRows, spaces, shares] = await Promise.all([
+        db
+          .select({ userId: members.userId })
+          .from(members)
+          .where(eq(members.organizationId, at.organizationId)),
+        db
+          .select({
+            userId: coreRoleGrants.userId,
+            scope: coreRoleGrants.scope,
+            scopeId: coreRoleGrants.scopeId,
+            role: coreRoleGrants.role,
+          })
+          .from(coreRoleGrants)
+          .where(eq(coreRoleGrants.organizationId, at.organizationId)),
+        loadSpaces(db, at.organizationId),
+        loadShares(db, at.organizationId),
+      ]);
+      const grantsOf = new Map<string, Grant[]>();
+      for (const { userId, ...grant } of grantRows) {
+        grantsOf.set(userId, [...(grantsOf.get(userId) ?? []), grant]);
+      }
+      return [...new Set(memberRows.map((row) => row.userId))].filter(
+        (userId) =>
+          (wanted === undefined || wanted.has(userId)) &&
+          policy.allows(
+            permission,
+            pathsTo({ grants: grantsOf.get(userId) ?? [], spaces, projectShares: shares }, at),
+          ),
       );
     },
     async accessibleSpaceIds(actor, organizationId) {

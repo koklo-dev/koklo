@@ -63,6 +63,7 @@ const idea = defineModule({
   color: "#f59e0b",
   spaces: ["product", "client"],
   permissions: ["idea.read", "idea.write", "idea.comment"],
+  clientOnly: ["idea.comment"],
   operations: [
     defineOperation({
       id: "idea.updatePage",
@@ -146,6 +147,7 @@ function context(actor: KitActor, projectId: string): OperationContext {
     delete: fail,
     transaction: (work) => work(db),
     unscoped: () => db,
+    tryLock: () => Promise.resolve(true),
   };
   return {
     actor,
@@ -263,6 +265,34 @@ describe("can (KO-006)", () => {
     expect(await access.can(person("lea"), "organization.manage", lune)).toBe(false);
     expect(await access.can(person("lea"), "project.manage", lune)).toBe(false);
     expect(await access.can(person("stranger"), "project.read", lune)).toBe(false);
+  });
+
+  it("lists who holds a permission on a project from the grants, agrees with can, and leaves out people who left (KO-307)", async () => {
+    const { site, intranet } = await agency();
+    const access = createAccess(db, policy);
+    const project: AccessResource = { type: "project", id: site.id };
+    const everyone = ["jo", "lea", "marie", "paul"];
+    for (const permission of ["idea.write", "idea.read", "idea.comment", "project.read"]) {
+      const expected: string[] = [];
+      for (const id of everyone) {
+        if (await access.can(person(id), permission, project)) expected.push(id);
+      }
+      expect([...(await access.holding(permission, project))].sort()).toEqual(expected.sort());
+    }
+    expect([...(await access.holding("idea.write", project))].sort()).toEqual(["jo", "lea"]);
+    expect(await access.holding("idea.comment", project)).toEqual(["marie"]);
+    // Among some people only, and not the ones who cannot.
+    expect(await access.holding("idea.read", project, ["marie", "lea", "nobody"])).toEqual(
+      expect.arrayContaining(["marie", "lea"]),
+    );
+    expect(await access.holding("idea.read", project, ["nobody"])).toEqual([]);
+    // Another project of the agency is not shared with her.
+    expect(await access.holding("idea.read", { type: "project", id: intranet.id })).not.toContain(
+      "marie",
+    );
+    expect(await access.holding("idea.read", { type: "project", id: "nope" })).toEqual([]);
+    await db.execute("delete from members where user_id = 'lea'");
+    expect(await access.holding("idea.write", project)).toEqual(["jo"]);
   });
 
   it("follows the person behind an agent, refuses unknown resources and people who left", async () => {

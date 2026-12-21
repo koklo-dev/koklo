@@ -13,13 +13,19 @@ import type { CallScope } from "./context.ts";
 export function peopleOf(
   executor: Executor,
   scope: CallScope,
-  access: Pick<Access, "can">,
+  access: Pick<Access, "holding">,
   resource: AccessResource,
 ): KitPeople {
   const organizationId = scope.organizationId;
+  const actorId = scope.actor.kind === "system" ? null : scope.actor.userId;
   return {
     async names(userIds) {
-      if (userIds.length === 0) return new Map();
+      const wanted = [...new Set(userIds)];
+      if (wanted.length === 0) return new Map();
+      // Only people who can read the call's project (and the actor): a name is shown to those who share the project.
+      const allowed = new Set(await access.holding("project.read", resource, wanted));
+      if (actorId !== null && wanted.includes(actorId)) allowed.add(actorId);
+      if (allowed.size === 0) return new Map();
       const rows = await executor
         .select({ id: users.id, name: users.name })
         .from(users)
@@ -27,7 +33,7 @@ export function peopleOf(
           members,
           and(eq(members.userId, users.id), eq(members.organizationId, organizationId)),
         )
-        .where(inArray(users.id, [...new Set(userIds)]));
+        .where(inArray(users.id, [...allowed]));
       return new Map(
         rows.flatMap((row) => (row.name.trim() === "" ? [] : [[row.id, row.name.trim()] as const])),
       );
@@ -40,33 +46,11 @@ export function peopleOf(
       return row?.name ?? "";
     },
     async notify(notice) {
-      const actorId = scope.actor.kind === "system" ? null : scope.actor.userId;
-      let recipients: string[];
-      if ("holding" in notice.to) {
-        const everyone = await executor
-          .select({ userId: members.userId })
-          .from(members)
-          .where(eq(members.organizationId, organizationId));
-        recipients = [];
-        for (const { userId } of everyone) {
-          if (userId === actorId) continue;
-          if (await access.can({ kind: "person", userId }, notice.to.holding, resource)) {
-            recipients.push(userId);
-          }
-        }
-      } else {
-        const wanted = notice.to.userIds.filter((id) => id !== actorId);
-        const found =
-          wanted.length === 0
-            ? []
-            : await executor
-                .select({ userId: members.userId })
-                .from(members)
-                .where(
-                  and(eq(members.organizationId, organizationId), inArray(members.userId, wanted)),
-                );
-        recipients = [...new Set(found.map((row) => row.userId))];
-      }
+      // Everyone told holds the permission on the call's project: a person named by id is checked like the rest.
+      const among = "userIds" in notice.to ? notice.to.userIds : undefined;
+      if (among !== undefined && among.length === 0) return 0;
+      const holders = await access.holding(notice.to.holding, resource, among);
+      const recipients = holders.filter((userId) => userId !== actorId);
       for (const userId of recipients) {
         await notifyPerson(executor, {
           organizationId,
