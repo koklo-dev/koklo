@@ -5,6 +5,7 @@ import {
   type KitAgent,
   type KitCall,
   type KitMail,
+  type KitPeople,
   type OperationContext,
   type Translator,
   withAgent,
@@ -81,6 +82,8 @@ export interface ContextPorts {
   readonly spaces: () => Promise<ReadonlySet<string>>;
   /** `ctx.mail`: queues the email for the worker (KO-108). */
   readonly mail?: KitMail;
+  /** `ctx.people`, for the executor the operation runs on (KO-307); left out, the module cannot reach people. */
+  readonly peopleOf?: (executor: Executor) => KitPeople;
   /**
    * The spec kinds the operation's module declares in `entities`: `ctx.spec.list` reads no other. Left out, every kind
    * is readable (the platform's own operations).
@@ -153,6 +156,11 @@ export function operationContext(
       },
     },
     mail: ports.mail ?? { send: unavailable("ctx.mail", "email sending") },
+    people: ports.peopleOf?.(executor) ?? {
+      names: unavailable("ctx.people", "people"),
+      organizationName: unavailable("ctx.people", "people"),
+      notify: unavailable("ctx.people", "people"),
+    },
     // Technical log for operators, in English: structured, with the trace ids (KO-017).
     log: kitLoggerOf(logger.child({ operation: operationId })),
   };

@@ -165,6 +165,7 @@ function context(actor: KitActor, projectId: string): OperationContext {
     vault: { read: fail, write: fail, delete: fail },
     spec: { list: fail, write: fail },
     mail: { send: fail },
+    people: { names: fail, organizationName: fail, notify: fail },
     log: { debug: noop, info: noop, warn: noop, error: noop },
   };
 }

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { type Database, invitations, members } from "@koklo/db";
+import { type Database, type Executor, invitations, members } from "@koklo/db";
 import { type EventRuntime, eventCatalogOf, performOperation } from "@koklo/events";
 import {
   type Actor,
@@ -18,6 +18,7 @@ import { isNestedAgentOperation } from "../koklo-agent/operations.ts";
 import { logger } from "../logger.ts";
 import { isRole } from "../roles.ts";
 import { type CallScope, operationContext } from "./context.ts";
+import { peopleOf } from "./people.ts";
 import {
   OPERATIONS_ACROSS_ORGANIZATIONS,
   OPERATIONS_CREATING_ORGANIZATION,
@@ -547,6 +548,7 @@ export function createOperationInvoker(options: OperationInvokerOptions): Operat
                 },
               }
             : {}),
+          peopleOf: (executor: Executor) => peopleOf(executor, scope, access, resource),
           ...(options.agent && isProposalOperation(entry.operation)
             ? { agent: options.agent(scope) }
             : {}),
