@@ -45,6 +45,12 @@ export const proposalInput = z.object({
   edited: proposalEdit.optional(),
 });
 
+/**
+ * The input of a proposal about the whole organization (the invitations of the Team app, KO-302): the same fields
+ * without a project, so the call is scoped and checked on the organization like any organization-wide operation.
+ */
+export const organizationProposalInput = proposalInput.omit({ projectId: true });
+
 const acceptCall = z.object({
   /** The operation that accepting the card calls: the module's `target`. */
   operation: z.string().min(1),
@@ -82,6 +88,7 @@ export const proposalOutput = z.object({
 });
 
 export type ProposalInput = z.input<typeof proposalInput>;
+export type OrganizationProposalInput = z.input<typeof organizationProposalInput>;
 export type ProposalCard = z.output<typeof proposalCard>;
 export type ProposalOutput = z.output<typeof proposalOutput>;
 
@@ -106,9 +113,8 @@ export interface ProposalPlan<State> {
   readonly notices?: readonly string[];
 }
 
-export interface ProposalDefinition<ModuleId extends string, State = undefined> {
-  /** The module's id: the operation is `<id>.propose`. */
-  readonly id: ModuleId;
+/** What a proposal declares, whatever it is about; `Input` is the call's input (with a project, or without). */
+interface ProposalRules<State, Input> {
   /** `<module>.write`: what accepting changes is the person's to change, so proposing asks for the same right. */
   readonly permission: string;
   /**
@@ -126,7 +132,7 @@ export interface ProposalDefinition<ModuleId extends string, State = undefined> 
    * Koklo as data, the cap, and a state for `select` and `output`. May throw an `Invalid` to refuse the call.
    */
   readonly prepare?: (args: {
-    readonly input: z.output<typeof proposalInput>;
+    readonly input: Input;
     readonly ctx: OperationContext;
   }) => Promise<ProposalPlan<State>>;
   /**
@@ -142,16 +148,31 @@ export interface ProposalDefinition<ModuleId extends string, State = undefined> 
     readonly dropped: readonly { readonly title: string; readonly reason: string }[];
   };
   /**
-   * Turns an item into the input of `target`. Pure. The project (`projectId`) is added to the result by the Kit, so a
-   * card's accept call is complete on every door; `input` is what the person asked (`depth`, `request`…) and `state`
-   * what `prepare` read. It may throw an `Invalid` when the item no longer applies.
+   * Turns an item into the input of `target`. Pure. For a project's proposal the Kit adds the project (`projectId`) to
+   * the result, so a card's accept call is complete on every door; `input` is what the person asked (`depth`,
+   * `request`…) and `state` what `prepare` read. It may throw an `Invalid` when the item no longer applies.
    */
   readonly output: (
     item: ProposalItemContent,
-    input: z.output<typeof proposalInput>,
+    input: Input,
     state: State,
   ) => Record<string, unknown>;
   readonly summary?: string;
+}
+
+export interface ProposalDefinition<ModuleId extends string, State = undefined>
+  extends ProposalRules<State, z.output<typeof proposalInput>> {
+  /** The module's id: the operation is `<id>.propose`. */
+  readonly id: ModuleId;
+}
+
+/** A proposal about the organization, not a project (the Team app's invitations): its own operation id. */
+export interface OrganizationProposalDefinition<OperationId extends string, State = undefined>
+  extends ProposalRules<State, z.output<typeof organizationProposalInput>> {
+  /** The operation's id, `team.proposeInvitations`. */
+  readonly id: OperationId;
+  /** What the operation does, in one sentence for agents; required, there is no default for a name of its own. */
+  readonly summary: string;
 }
 
 /**
@@ -178,6 +199,95 @@ const EMPTY_ANSWER = {
   notices: [] as string[],
 };
 
+interface ProposalCall<State, Input extends z.output<typeof organizationProposalInput>> {
+  readonly rules: ProposalRules<State, Input>;
+  readonly moduleId: string;
+  readonly input: Input;
+  readonly ctx: OperationContext;
+  /** The project, for a project's proposal. */
+  readonly projectId?: string;
+  /** What the card's accept call holds besides the target's input. */
+  readonly scoped: (input: Record<string, unknown>) => Record<string, unknown>;
+}
+
+/** What every proposal does, whatever it is about: prepare, ask Koklo (or rebuild an edited card), apply the rules. */
+async function answerProposal<State, Input extends z.output<typeof organizationProposalInput>>(
+  call: ProposalCall<State, Input>,
+): Promise<ProposalOutput> {
+  const { rules, input, ctx } = call;
+  const plan: ProposalPlan<State> = rules.prepare
+    ? await rules.prepare({ input, ctx })
+    : { state: undefined as State };
+  const accept = (item: ProposalItemContent) => ({
+    operation: rules.target,
+    input: call.scoped(rules.output(item, input, plan.state)),
+  });
+  const card = (item: ProposalItemContent, id: string): ProposalCard => ({
+    id,
+    ...(item.key ? { key: item.key } : {}),
+    title: item.title,
+    body: item.body,
+    why: item.why,
+    accept: accept(item),
+  });
+  const depth = input.depth ?? "essential";
+  const notices = (plan.notices ?? []).map((key) => ctx.t(key));
+  if (input.edited) {
+    const { key, title, body, why } = input.edited;
+    return {
+      ...EMPTY_ANSWER,
+      status: "proposal" as const,
+      depth,
+      items: [card({ ...(key ? { key } : {}), title, body, why }, "1")],
+    };
+  }
+  if (plan.maxItems === 0) {
+    return { ...EMPTY_ANSWER, status: "proposal" as const, depth, notices };
+  }
+  const agent = agentOf(ctx);
+  if (!agent) {
+    throw new Invalid({
+      key: "kit.error.agentUnavailable",
+      message: "The Koklo agent is not wired for this call.",
+    });
+  }
+  const outcome = await agent.propose({
+    module: call.moduleId,
+    ...(call.projectId ? { projectId: call.projectId } : {}),
+    instructions: rules.instructions,
+    request: input.request,
+    ...(input.depth ? { depth: input.depth } : {}),
+    sources: [...(plan.sources ?? []), ...input.sources],
+    alreadyProposed: input.alreadyProposed,
+  });
+  if (outcome.status === "refused") {
+    return {
+      ...EMPTY_ANSWER,
+      status: "refused" as const,
+      message: ctx.t(outcome.messageKey),
+      depth,
+    };
+  }
+  // The module's rules first, then the cap it set: what does not fit is shown as left aside, never dropped silently.
+  const selected = rules.select
+    ? rules.select(outcome.items, plan.state, ctx)
+    : { kept: outcome.items, dropped: [] };
+  const cap = plan.maxItems ?? selected.kept.length;
+  const kept = selected.kept.slice(0, cap);
+  const overCap = selected.kept
+    .slice(cap)
+    .map((item) => ({ title: item.title, reason: PROPOSAL_OVER_LIMIT_REASON }));
+  return {
+    ...EMPTY_ANSWER,
+    status: "proposal" as const,
+    depth: outcome.depth,
+    items: kept.map((item, index) => card(item, String(index + 1))),
+    questions: [...outcome.questions],
+    leftOut: [...outcome.leftOut.map((entry) => ({ ...entry })), ...selected.dropped, ...overCap],
+    notices: [...notices, ...outcome.notices.map((key) => ctx.t(key))],
+  };
+}
+
 /** The `<module>.propose` operation: a read (nothing is written until a person accepts) with the shared schemas. */
 export function defineProposal<const ModuleId extends string, State = undefined>(
   definition: ProposalDefinition<ModuleId, State>,
@@ -191,83 +301,41 @@ export function defineProposal<const ModuleId extends string, State = undefined>
     input: proposalInput,
     output: proposalOutput,
     effect: "read",
-    async run({ input, ctx }) {
-      const plan: ProposalPlan<State> = definition.prepare
-        ? await definition.prepare({ input, ctx })
-        : { state: undefined as State };
-      const accept = (item: ProposalItemContent) => ({
-        operation: definition.target,
-        input: { ...definition.output(item, input, plan.state), projectId: input.projectId },
-      });
-      const card = (item: ProposalItemContent, id: string): ProposalCard => ({
-        id,
-        ...(item.key ? { key: item.key } : {}),
-        title: item.title,
-        body: item.body,
-        why: item.why,
-        accept: accept(item),
-      });
-      const depth = input.depth ?? "essential";
-      const notices = (plan.notices ?? []).map((key) => ctx.t(key));
-      if (input.edited) {
-        const { key, title, body, why } = input.edited;
-        return {
-          ...EMPTY_ANSWER,
-          status: "proposal" as const,
-          depth,
-          items: [card({ ...(key ? { key } : {}), title, body, why }, "1")],
-        };
-      }
-      if (plan.maxItems === 0) {
-        return { ...EMPTY_ANSWER, status: "proposal" as const, depth, notices };
-      }
-      const agent = agentOf(ctx);
-      if (!agent) {
-        throw new Invalid({
-          key: "kit.error.agentUnavailable",
-          message: "The Koklo agent is not wired for this call.",
-        });
-      }
-      const outcome = await agent.propose({
-        module: definition.id,
+    run: ({ input, ctx }) =>
+      answerProposal({
+        rules: definition,
+        moduleId: definition.id,
+        input,
+        ctx,
         projectId: input.projectId,
-        instructions: definition.instructions,
-        request: input.request,
-        ...(input.depth ? { depth: input.depth } : {}),
-        sources: [...(plan.sources ?? []), ...input.sources],
-        alreadyProposed: input.alreadyProposed,
-      });
-      if (outcome.status === "refused") {
-        return {
-          ...EMPTY_ANSWER,
-          status: "refused" as const,
-          message: ctx.t(outcome.messageKey),
-          depth,
-        };
-      }
-      // The module's rules first, then the cap it set: what does not fit is shown as left aside, never dropped silently.
-      const selected = definition.select
-        ? definition.select(outcome.items, plan.state, ctx)
-        : { kept: outcome.items, dropped: [] };
-      const cap = plan.maxItems ?? selected.kept.length;
-      const kept = selected.kept.slice(0, cap);
-      const overCap = selected.kept
-        .slice(cap)
-        .map((item) => ({ title: item.title, reason: PROPOSAL_OVER_LIMIT_REASON }));
-      return {
-        ...EMPTY_ANSWER,
-        status: "proposal" as const,
-        depth: outcome.depth,
-        items: kept.map((item, index) => card(item, String(index + 1))),
-        questions: [...outcome.questions],
-        leftOut: [
-          ...outcome.leftOut.map((entry) => ({ ...entry })),
-          ...selected.dropped,
-          ...overCap,
-        ],
-        notices: [...notices, ...outcome.notices.map((key) => ctx.t(key))],
-      };
-    },
+        scoped: (target) => ({ ...target, projectId: input.projectId }),
+      }),
+  });
+}
+
+/**
+ * A proposal about the whole organization, not one project (KO-302: Koklo prepares the invitations from a sentence). The
+ * same mechanism as `defineProposal`: nothing is written, the cards carry the accept call, and the Koklo agent does not
+ * get the operation as a tool. Its input has no `projectId`, so the call is checked on the organization.
+ */
+export function defineOrganizationProposal<const OperationId extends string, State = undefined>(
+  definition: OrganizationProposalDefinition<OperationId, State>,
+): Operation<OperationId, typeof organizationProposalInput, typeof proposalOutput> {
+  return defineOperation({
+    id: definition.id,
+    summary: definition.summary,
+    permission: definition.permission,
+    input: organizationProposalInput,
+    output: proposalOutput,
+    effect: "read",
+    run: ({ input, ctx }) =>
+      answerProposal({
+        rules: definition,
+        moduleId: definition.id.split(".")[0] ?? definition.id,
+        input,
+        ctx,
+        scoped: (target) => target,
+      }),
   });
 }
 
@@ -280,9 +348,12 @@ export function proposalOperationOf<Op extends { readonly id: string }>(module: 
   return module.operations.find((op) => op.id === id);
 }
 
-/** Is this operation a module's proposal (made by `defineProposal`)? The Koklo agent does not get it as a tool. */
+/** Is this operation a proposal (made by `defineProposal` or `defineOrganizationProposal`)? The Koklo agent does not get it as a tool. */
 export function isProposalOperation(op: { readonly id: string; readonly input: unknown }): boolean {
-  return op.id.endsWith(`.${PROPOSE_OPERATION_NAME}`) && op.input === proposalInput;
+  return (
+    (op.id.endsWith(`.${PROPOSE_OPERATION_NAME}`) && op.input === proposalInput) ||
+    op.input === organizationProposalInput
+  );
 }
 
 /** A `<module>.propose` must be a read with the shared schemas: the shared dialog calls it with `proposalInput`. */

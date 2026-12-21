@@ -1,6 +1,8 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import {
+  defineOrganizationProposal,
   defineProposal,
+  isProposalOperation,
   type KitAgent,
   type KitProposalRequest,
   proposalOperationOf,
@@ -294,5 +296,53 @@ describe("what a module reads and decides on the server (KO-205)", () => {
       title: "Renamed",
       accept: { input: { page: "b", free: ["a", "b"] } },
     });
+  });
+});
+
+describe("proposal about the organization (KO-302)", () => {
+  const invite = defineOrganizationProposal({
+    id: "team.proposeInvitations",
+    summary: "Koklo prepares invitations.",
+    permission: "team.manage",
+    target: "team.invite",
+    instructions: trusted`Turn the sentence into invitations.`,
+    output: (item) => ({ invitations: [{ email: item.title, role: item.body }] }),
+  });
+
+  it("is a read with its own name and no project, and the Koklo agent gets no tool for it", () => {
+    expectTypeOf(invite.id).toEqualTypeOf<"team.proposeInvitations">();
+    expect(invite.effect).toBe("read");
+    expect(isProposalOperation(invite)).toBe(true);
+    expect(isProposalOperation(ideaPropose)).toBe(true);
+    expect(invite.input.safeParse({ request: "invite Léa" }).success).toBe(true);
+    expect("projectId" in invite.input.shape).toBe(false);
+  });
+
+  it("asks the agent without a project and builds accept calls without one", async () => {
+    const { agent, seen } = agentAnswering({
+      status: "proposal",
+      depth: "essential",
+      items: [{ title: "lea@example.com", body: "designer", why: "The sentence says so." }],
+      questions: [],
+      leftOut: [],
+      notices: [],
+    });
+    const output = await runOperation(
+      invite,
+      { request: "invite Léa as designer" },
+      withAgent(fakeContext(), agent),
+    );
+    expect(seen[0]).toMatchObject({ module: "team", request: "invite Léa as designer" });
+    expect(seen[0]).not.toHaveProperty("projectId");
+    expect(output.items[0]?.accept).toEqual({
+      operation: "team.invite",
+      input: { invitations: [{ email: "lea@example.com", role: "designer" }] },
+    });
+  });
+
+  it("fails clearly where no agent is wired", async () => {
+    await expect(runOperation(invite, { request: "invite Léa" }, fakeContext())).rejects.toThrow(
+      /not wired/,
+    );
   });
 });
