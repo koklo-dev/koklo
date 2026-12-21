@@ -46,6 +46,13 @@ async function openPeople(page: Page) {
   await parkPointer(page);
 }
 
+/** The Team app is open (`open=team`): go to one of its pages from the left bar and wait for its title. */
+const openTeam = (section: string) => async (page: Page) => {
+  await page.getByRole("button", { name: new RegExp(`^${section}\\b`) }).click();
+  await page.getByRole("heading", { level: 1, name: section }).waitFor();
+  await parkPointer(page);
+};
+
 /** Full screen without its first-use hint, then the pointer near an edge so that bar comes back. */
 async function fullScreenRevealed(page: Page, edge: "bottom" | "left") {
   await fullScreen(page);
@@ -244,6 +251,27 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
   "project-people-dark": {
     path: "/dev/shell?open=project-info&people=joined&theme=dark",
     steps: openPeople,
+  },
+  /**
+   * The Team app on the organization's desktop (KO-301): alone in the organization (FinEquipeSeule, the first day),
+   * the four members (FinEquipeMembres), the roles (FinEquipeRoles), and the invitations sent, in the dark theme
+   * (FinEquipeSombre).
+   */
+  "team-alone": {
+    path: "/dev/shell?view=org&day=first&open=team&team=solo",
+    steps: openTeam("Membres"),
+  },
+  "team-members": {
+    path: "/dev/shell?view=org&open=team&team=full",
+    steps: openTeam("Membres"),
+  },
+  "team-roles": {
+    path: "/dev/shell?view=org&open=team&team=full",
+    steps: openTeam("Rôles et droits"),
+  },
+  "team-invitations-dark": {
+    path: "/dev/shell?view=org&open=team&team=sent&theme=dark",
+    steps: openTeam("Invitations"),
   },
   /** The Versions window open, bars floating around it. */
   "versions-window": { path: "/dev/shell", steps: openVersions },
