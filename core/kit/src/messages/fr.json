@@ -159,6 +159,8 @@
   "kit.email.invitationAsk.body": "{email} a ouvert l’invitation à {organization} après son expiration et en demande une nouvelle. Vous pouvez la renvoyer depuis les invitations de l’app Équipe.",
   "kit.email.invitationAsk.action": "Ouvrir l’app Équipe",
   "kit.log.clientInvited": "Client invité sur un projet",
+  "kit.log.clientInvitationCanceled": "Invitation de client annulée sur un projet",
+  "kit.log.clientRemoved": "Client retiré d’un projet",
   "kit.error.clientAlreadyInvited": "{email} a déjà une invitation en attente. Pour un client, renvoyez-la depuis les personnes du projet.",
   "kit.error.clientAlreadyMember": "{email} fait déjà partie de cette organisation : impossible de l’inviter à nouveau."
 }

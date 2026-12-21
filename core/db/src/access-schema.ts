@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   check,
   index,
   pgTable,
@@ -31,6 +32,11 @@ export const coreSpaces = pgTable(
     template: text("template").notNull(),
     /** `null`: the space shows its template's name, in the reader's language. */
     name: text("name"),
+    /**
+     * A Client space made for one person who has no company (KO-304): never named after her, never the default space of
+     * its template and never taken for a company, so nobody else lands in it.
+     */
+    solo: boolean("solo").notNull().default(false),
     leadId: text("lead_id").references(() => users.id, { onDelete: "set null" }),
     createdAt: createdAt(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

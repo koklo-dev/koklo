@@ -202,7 +202,7 @@ export async function erasePerson(
     // A client noted when a project was created (KO-106) is a person's name and address held without her account.
     await tx
       .update(projectCreations)
-      .set({ clientName: null, clientEmail: null })
+      .set({ clientName: null, clientEmail: null, clientCompany: null })
       .where(sql`lower(${projectCreations.clientEmail}) = ${person.email}`);
     await tx.delete(invitations).where(sql`lower(${invitations.email}) = ${person.email}`);
     await tx

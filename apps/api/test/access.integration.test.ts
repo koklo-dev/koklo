@@ -427,6 +427,53 @@ describe("organization life (KO-006)", () => {
     ]);
   });
 
+  it("closes the plugin's reads that list the organization's people, for a client too (KO-304 review)", async () => {
+    const h = harness(db);
+    const jo = await signIn(h, "jo@example.com");
+    const organization = (await (
+      await createOrganizationAs(h, jo, { name: "Agence Lune", slug: "lune" })
+    ).json()) as { id: string };
+    const owner = clientOf(h, { cookie: jo, origin: PUBLIC_URL });
+    const project = await owner.projects.create({
+      name: "Site",
+      repository: { mode: "link", repoOwner: "lune", repoName: "site" },
+    });
+    await owner["project-info"].inviteClient({
+      projectId: project.id,
+      name: "Marie",
+      email: "marie@example.com",
+      company: "Salon Lumière",
+    });
+    const invitationId = h.mail.at(-1)?.text.match(/invitation\/([\w-]+)/)?.[1];
+    const marie = await signIn(h, "marie@example.com");
+    await clientOf(h, { cookie: marie, origin: PUBLIC_URL }).team.acceptInvitation({
+      invitationId: invitationId ?? "",
+    });
+    for (const path of [
+      "/organization/list-members",
+      "/organization/get-active-member",
+      "/organization/get-active-member-role",
+      "/organization/get-organization",
+      "/organization/list-roles",
+      "/organization/list-invitations",
+      "/organization/get-full-organization",
+    ]) {
+      const response = await h.app.fetch(
+        new Request(`${PUBLIC_URL}/api/auth${path}?organizationId=${organization.id}`, {
+          headers: { cookie: marie },
+        }),
+      );
+      expect(response.status, path).toBe(404);
+    }
+    const permission = await post(
+      h,
+      "/organization/has-permission",
+      { permissions: { organization: ["update"] } },
+      marie,
+    );
+    expect(permission.status).toBe(404);
+  });
+
   it("lists for a client only the projects shared with her space", async () => {
     const { site } = await agency();
     const people: Record<string, Actor> = {};

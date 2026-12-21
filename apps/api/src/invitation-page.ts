@@ -87,6 +87,10 @@ export async function publicInvitationOf(
   if (!row) return UNAVAILABLE;
   if (row.status === "accepted") return { ...UNAVAILABLE, state: "accepted" };
   if (row.status !== "pending") return { ...UNAVAILABLE, state: "canceled" };
+  // A client's invitation whose project is gone (its line went with it) opens nothing.
+  if (row.projectId === null && (row.role === "client" || row.role === "business")) {
+    return { ...UNAVAILABLE, state: "canceled" };
+  }
   // Sent by someone who left or lost the right to invite: the link opens nothing.
   const stands =
     row.projectId === null

@@ -72,6 +72,15 @@ const CLOSED_ORGANIZATION_PATHS = [
   // manage the team only, and the Team app uses nothing else.
   "/organization/list-invitations",
   "/organization/get-full-organization",
+  // Reads of the plugin that list or describe the organization's people: a client (KO-304) is a member of the
+  // organization and must see only the project shared with her, so none of them stays open. The app reads the
+  // organization, the role and the people through operations (`me.get`, `team.members`).
+  "/organization/list-members",
+  "/organization/get-active-member",
+  "/organization/get-active-member-role",
+  "/organization/get-organization",
+  "/organization/has-permission",
+  "/organization/list-roles",
 ];
 
 /**

@@ -116,6 +116,8 @@ const COVERED = [
   "projects.people",
   // Inviting a client to a project (KO-304).
   "project-info.inviteClient",
+  "project-info.cancelClientInvitation",
+  "project-info.removeClient",
   "sync.status",
   "sync.retry",
   "conflicts.list",

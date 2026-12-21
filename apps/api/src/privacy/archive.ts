@@ -5,8 +5,10 @@ import {
   coreRoleGrants,
   coreSpaces,
   type Database,
+  invitations,
   members,
   organizations,
+  projectClientInvitations,
   projectCreations,
   projects,
   specChanges,
@@ -189,6 +191,21 @@ export async function buildOrganizationArchive(
       .from(projectCreations)
       .innerJoin(projects, eq(projects.id, projectCreations.projectId))
       .where(eq(projects.organizationId, organizationId)),
+    // The clients invited to a project (KO-304): the name and company typed, the address and role of the invitation.
+    "koklo/project-client-invitations.json": await db
+      .select({
+        projectId: projectClientInvitations.projectId,
+        name: projectClientInvitations.name,
+        email: invitations.email,
+        company: projectClientInvitations.company,
+        role: invitations.role,
+        status: invitations.status,
+        expiresAt: invitations.expiresAt,
+      })
+      .from(projectClientInvitations)
+      .innerJoin(invitations, eq(invitations.id, projectClientInvitations.invitationId))
+      .where(eq(projectClientInvitations.organizationId, organizationId))
+      .orderBy(asc(invitations.createdAt)),
     "koklo/activity.json": await db
       .select({
         projectId: coreActivity.projectId,

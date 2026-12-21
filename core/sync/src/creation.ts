@@ -66,7 +66,7 @@ export const STALLED_AFTER_MS = 2 * 60 * 1000;
 
 /**
  * The steps of a creation, from its row. The client's step follows the spec: it is done once the project is laid down
- * and her invitation is sent (the API sends it when the project is made).
+ * (the API tries her invitation when the project is made; `client.invited` tells whether it went).
  */
 export function creationStatusOf(
   project: Pick<ProjectRow, "id" | "name" | "repoOwner" | "repoName" | "branch" | "description">,
@@ -81,7 +81,10 @@ export function creationStatusOf(
       : null;
   const failed =
     creation.repository === "failed" ? "repository" : creation.spec === "failed" ? "spec" : null;
-  const clientStep: CreationStepView = creation.spec === "done" && invited ? "done" : "waiting";
+  // The invitation is attempted when the project is made, before the worker lays the spec down: once the spec is done the
+  // attempt is over. A refused one (already a member, a budget spent) leaves her noted; the step is then done with a note
+  // (`client.invited` false) and never waits for something that will not come.
+  const clientStep: CreationStepView = creation.spec === "done" ? "done" : "waiting";
   const steps: CreationStatus["steps"] = [
     { id: "project", state: "done" },
     { id: "repository", state: creation.repository },

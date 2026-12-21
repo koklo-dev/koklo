@@ -1002,7 +1002,7 @@ export const coreOperationSpecs = {
   projectInfoInviteClient: spec({
     id: "project-info.inviteClient",
     summary:
-      "Invites a client to one project: her name, her address, her company (optional) and her role in the project, Client (she validates) or Viewer (she only reads, the `business` role). She receives an email with a link, valid for 7 days. Her company becomes a Client space (the same one for every person of that company; without a company she gets one of her own), the project is shared with it, and she sees that project only. An address that already belongs to the organization, or already has an invitation waiting, is refused and nothing is sent. For the Owner and the Admin.",
+      "Invites a client to one project: her name, her address, her company (optional) and her role in the project, Client (she validates) or Viewer (she only reads, the `business` role). She receives an email with a link, valid for 7 days. Her company becomes a Client space (the same one for every person of that company; without a company she gets one of her own), the project is shared with it only when she accepts (a canceled or unanswered invitation shows it to nobody), and she sees that project only. The role lives on that space: a Viewer of a company is a Viewer on every project shared with it. A person already on the client side of the organization is not invited again: the project is shared with her space and she is told, no email goes. An address of the agency, or with an invitation already waiting, is refused and nothing is sent. For the Owner and the Admin.",
     permission: PROJECT_MANAGE_PERMISSION,
     effect: "irreversible",
     input: z.object({
@@ -1014,6 +1014,27 @@ export const coreOperationSpecs = {
       role: ClientInvitationRole.default("client"),
     }),
     output: ProjectClient,
+  }),
+  projectInfoCancelClientInvitation: spec({
+    id: "project-info.cancelClientInvitation",
+    summary:
+      "Cancels the invitation of a client to a project before she accepts it: its link stops working and she is no longer listed. Nothing was shared with her, so nothing is taken back. For the Owner and the Admin.",
+    permission: PROJECT_MANAGE_PERMISSION,
+    effect: "write",
+    input: z.object({ projectId: z.uuid(), invitationId: z.string().min(1) }),
+    output: z.object({ invitationId: z.string() }),
+  }),
+  projectInfoRemoveClient: spec({
+    id: "project-info.removeClient",
+    summary:
+      "Removes a client who joined a project: takes back her role in the Client space the project is shared with. The role lives on that space, so she also loses every other project shared with it. She stays a member of the organization and can be invited again. For the Owner and the Admin.",
+    permission: PROJECT_MANAGE_PERMISSION,
+    effect: "irreversible",
+    input: z.object({
+      projectId: z.uuid(),
+      email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
+    }),
+    output: z.object({ email: z.string() }),
   }),
   syncStatus: spec({
     id: "sync.status",
@@ -1118,6 +1139,8 @@ export const coreOperationsContract = {
   },
   "project-info": {
     inviteClient: contractOf(coreOperationSpecs.projectInfoInviteClient),
+    cancelClientInvitation: contractOf(coreOperationSpecs.projectInfoCancelClientInvitation),
+    removeClient: contractOf(coreOperationSpecs.projectInfoRemoveClient),
   },
   sync: {
     status: contractOf(coreOperationSpecs.syncStatus),

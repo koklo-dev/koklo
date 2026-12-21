@@ -141,6 +141,13 @@
       "when": 1797859913129,
       "tag": "0019_client-invitations",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797862379515,
+      "tag": "0020_client-invitation-space",
+      "breakpoints": true
     }
   ]
 }
