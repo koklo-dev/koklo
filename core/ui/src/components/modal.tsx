@@ -11,6 +11,10 @@ export interface ModalProps {
   subtitle?: ReactNode;
   /** Icon of the tile before the title (`add`, `check`). */
   glyph: string;
+  /** An app's own tile (`AppTile`) instead of the neutral one: a window about an app's task (inviting, in Team). */
+  tile?: ReactNode;
+  /** The window's width in pixels (580 when left out); never wider than the screen. */
+  width?: number;
   /** `done` tints the tile green: what the window says has happened. */
   tone?: "default" | "done";
   /** Accessible name of the close button. */
@@ -41,6 +45,8 @@ export function Modal({
   title,
   subtitle,
   glyph,
+  tile,
+  width,
   tone = "default",
   closeLabel,
   children,
@@ -63,7 +69,14 @@ export function Modal({
         <Dialog.Content
           aria-describedby={undefined}
           className={cx("ko-modal", className)}
-          style={lift === undefined ? undefined : ({ "--ko-modal-lift": `${lift}px` } as object)}
+          style={
+            lift === undefined && width === undefined
+              ? undefined
+              : ({
+                  ...(lift === undefined ? {} : { "--ko-modal-lift": `${lift}px` }),
+                  ...(width === undefined ? {} : { "--ko-modal-width": `${width}px` }),
+                } as object)
+          }
           onOpenAutoFocus={(event) => {
             const target = initialFocus && "current" in initialFocus ? initialFocus.current : null;
             if (target) {
@@ -77,9 +90,11 @@ export function Modal({
           }}
         >
           <header className="ko-modal__header">
-            <span className={cx("ko-modal__tile", tone === "done" && "ko-modal__tile--done")}>
-              <Icon name={glyph} size={24} />
-            </span>
+            {tile ?? (
+              <span className={cx("ko-modal__tile", tone === "done" && "ko-modal__tile--done")}>
+                <Icon name={glyph} size={24} />
+              </span>
+            )}
             <div className="ko-modal__titles">
               <Dialog.Title ref={titleRef} tabIndex={-1} className="ko-modal__title">
                 {title}
