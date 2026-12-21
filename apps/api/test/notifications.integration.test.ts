@@ -245,7 +245,7 @@ describe("core operations on the three doors (ADR 0005)", () => {
   it("registers the bell and search ⌘K next to the modules' operations", () => {
     const registry = createOperationRegistry(
       loadModules([notes]),
-      coreOperations({ db, modules: [notes] }),
+      coreOperations({ db, modules: [notes], publicUrl: "http://koklo.test" }),
     );
     expect(registry.get("notifications.markAllRead")).toMatchObject({
       platform: true,
@@ -264,9 +264,12 @@ describe("core operations on the three doors (ADR 0005)", () => {
       modules: [named],
       operations: [{ ...notes.operations[0], id: "notifications.search" }],
     };
-    expect(() => createOperationRegistry(clashing, coreOperations({ db, modules: [] }))).toThrow(
-      KitManifestError,
-    );
+    expect(() =>
+      createOperationRegistry(
+        clashing,
+        coreOperations({ db, modules: [], publicUrl: "http://koklo.test" }),
+      ),
+    ).toThrow(KitManifestError);
   });
 
   it("asks for a session", async () => {

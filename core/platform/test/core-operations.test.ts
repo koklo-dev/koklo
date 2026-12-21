@@ -52,6 +52,10 @@ describe("core operations (KO-011)", () => {
       teamRoles,
       teamChangeRole,
       teamRemoveMember,
+      teamInvite,
+      teamResendInvitation,
+      teamCancelInvitation,
+      teamProposeInvitations,
       ...personal
     } = coreOperationSpecs;
     for (const spec of Object.values(personal)) {

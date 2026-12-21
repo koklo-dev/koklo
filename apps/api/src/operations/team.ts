@@ -7,7 +7,7 @@ import {
   type TeamInvitation,
   type TeamMember,
 } from "@koklo/contract";
-import { coreRoleGrants, invitations, members, sessions, users } from "@koklo/db";
+import { coreRoleGrants, invitations, members, organizations, sessions, users } from "@koklo/db";
 import {
   type AnyOperation,
   Conflict,
@@ -154,11 +154,20 @@ const teamMembers = defineOperation({
     // shown are those who work where the call reaches; the invitations and the controls are for the managers, on the
     // organization (a token limited to one space manages nothing).
     const canManage = !onlySpaceIdOf(ctx) && (await ctx.can("team.manage"));
-    const [people, pending] = await Promise.all([
+    const [people, pending, [organization]] = await Promise.all([
       agencyMembers(ctx, true),
       canManage ? invitationsOf(ctx) : Promise.resolve([]),
+      executorOf(ctx)
+        .select({ name: organizations.name })
+        .from(organizations)
+        .where(eq(organizations.id, ctx.organizationId)),
     ]);
-    return { members: people, invitations: pending, canManage };
+    return {
+      members: people,
+      invitations: pending,
+      canManage,
+      organizationName: organization?.name ?? "",
+    };
   },
 });
 

@@ -5,7 +5,15 @@
  * operations registry as modules' operations, so the three doors reach them (`/rpc/notifications/list`, MCP tool
  * `notifications_list`, the agent's tool). This file declares what they take and give; the API implements `run`.
  */
-import { formatRegionSchema, localeSchema, SLUG_MAX, slugSchema, timeZoneSchema } from "@koklo/kit";
+import {
+  formatRegionSchema,
+  localeSchema,
+  organizationProposalInput,
+  proposalOutput,
+  SLUG_MAX,
+  slugSchema,
+  timeZoneSchema,
+} from "@koklo/kit";
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 import { Conflict, LlmProvider, Me, Project, ProjectInput, Role, SyncStatus } from "./schemas.ts";
@@ -193,6 +201,19 @@ export const ASSIGNABLE_ROLES = ["owner", "admin", "dev", "designer"] as const;
 export const AssignableRole = z.enum(ASSIGNABLE_ROLES);
 export type AssignableRole = z.infer<typeof AssignableRole>;
 
+/** How long an invitation is valid (KO-302): seven days from the day it is sent, or sent again. */
+export const INVITATION_VALID_DAYS = 7;
+
+/** The most people one invitation call may name: a form or a sentence of Koklo, never a mailing list. */
+export const MAX_INVITATIONS_PER_CALL = 20;
+
+/** One person to invite: an address and the role they arrive with. */
+export const InvitationDraft = z.object({
+  email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
+  role: AssignableRole,
+});
+export type InvitationDraft = z.infer<typeof InvitationDraft>;
+
 /** A member of the agency as the Team app lists them (KO-301). */
 export const TeamMember = z.object({
   id: z.string(),
@@ -206,7 +227,7 @@ export const TeamMember = z.object({
 });
 export type TeamMember = z.infer<typeof TeamMember>;
 
-/** An invitation of the organization, as Better Auth keeps it; KO-302 gives the operations that make them. */
+/** An invitation of the organization, as Better Auth keeps it; `team.invite` and its siblings (KO-302) make and change them. */
 export const TeamInvitation = z.object({
   id: z.string(),
   email: z.string(),
@@ -228,6 +249,8 @@ export const TeamMembers = z.object({
   invitations: z.array(TeamInvitation),
   /** Whether the caller may change roles and remove members: the screen shows the controls only then. */
   canManage: z.boolean(),
+  /** The organization's name, for the title of the invitation form ("Inviter dans Atelier Lumière"). */
+  organizationName: z.string(),
 });
 export type TeamMembers = z.infer<typeof TeamMembers>;
 
@@ -703,6 +726,42 @@ export const coreOperationSpecs = {
     input: z.object({ userId: z.string().min(1) }),
     output: z.object({ userId: z.string(), name: z.string() }),
   }),
+  teamInvite: spec({
+    id: "team.invite",
+    summary:
+      "Invites people to the agency's team: for each address, a role among Owner, Admin, Developer and Designer. Each one receives an email with a link, valid for 7 days. Only an Owner invites an Owner. An address that already belongs to the team, or already has an invitation waiting, is refused and nothing is sent. For the Owner and the Admin.",
+    permission: TEAM_MANAGE_PERMISSION,
+    effect: "write",
+    input: z.object({ invitations: z.array(InvitationDraft).min(1).max(MAX_INVITATIONS_PER_CALL) }),
+    output: z.object({ invitations: z.array(TeamInvitation) }),
+  }),
+  teamResendInvitation: spec({
+    id: "team.resendInvitation",
+    summary:
+      "Sends a pending or expired invitation again, with the same link, valid for 7 days from now. For the Owner and the Admin.",
+    permission: TEAM_MANAGE_PERMISSION,
+    effect: "write",
+    input: z.object({ invitationId: z.string().min(1) }),
+    output: TeamInvitation,
+  }),
+  teamCancelInvitation: spec({
+    id: "team.cancelInvitation",
+    summary:
+      "Cancels an invitation that has not been accepted: its link stops working and it leaves the list. For the Owner and the Admin.",
+    permission: TEAM_MANAGE_PERMISSION,
+    effect: "write",
+    input: z.object({ invitationId: z.string().min(1) }),
+    output: z.object({ invitationId: z.string() }),
+  }),
+  teamProposeInvitations: spec({
+    id: "team.proposeInvitations",
+    summary:
+      'Koklo prepares invitations from a sentence such as "invite Léa as designer and Karim as developer, at lea@x.com and karim@x.com": each card is an address and a role, with the team.invite call that sends it. Nothing is sent until a person accepts. Koklo never guesses an address: a person with no address in the sentence is asked for. For the Owner and the Admin.',
+    permission: TEAM_MANAGE_PERMISSION,
+    effect: "read",
+    input: organizationProposalInput,
+    output: proposalOutput,
+  }),
   agentMonthlyUsage: spec({
     id: "agent.monthlyUsage",
     summary:
@@ -930,6 +989,10 @@ export const coreOperationsContract = {
     roles: contractOf(coreOperationSpecs.teamRoles),
     changeRole: contractOf(coreOperationSpecs.teamChangeRole),
     removeMember: contractOf(coreOperationSpecs.teamRemoveMember),
+    invite: contractOf(coreOperationSpecs.teamInvite),
+    resendInvitation: contractOf(coreOperationSpecs.teamResendInvitation),
+    cancelInvitation: contractOf(coreOperationSpecs.teamCancelInvitation),
+    proposeInvitations: contractOf(coreOperationSpecs.teamProposeInvitations),
   },
   agent: {
     monthlyUsage: contractOf(coreOperationSpecs.agentMonthlyUsage),

@@ -91,6 +91,11 @@ const COVERED = [
   "team.roles",
   "team.changeRole",
   "team.removeMember",
+  // Inviting people and Koklo preparing the invitations (KO-302).
+  "team.invite",
+  "team.resendInvitation",
+  "team.cancelInvitation",
+  "team.proposeInvitations",
   "agent.monthlyUsage",
   // The person's conversations with Koklo (KO-206).
   "koklo.listConversations",
@@ -149,9 +154,10 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
       const tool = id.replaceAll(".", "_");
       expect(inventory.rpcRoutes, id).toContain(`/rpc/${id.replace(".", "/")}`);
       expect(inventory.mcpTools, id).toContain(tool);
-      // Koklo's own door has no tool for what starts a model run (KO-206).
-      if (isNestedAgentOperation({ id })) expect(inventory.agentTools, id).not.toContain(tool);
-      else expect(inventory.agentTools, id).toContain(tool);
+      // Koklo's own door has no tool for what starts a model run (KO-206, and a proposal, KO-208).
+      if (isNestedAgentOperation({ id }) || (inventory.agentExcluded ?? []).includes(id)) {
+        expect(inventory.agentTools, id).not.toContain(tool);
+      } else expect(inventory.agentTools, id).toContain(tool);
     }
   });
 
@@ -183,7 +189,12 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
       ],
     });
     const inventory = inventoryOf(optionsWith(loadModules([notes])));
-    expect(inventory.agentExcluded).toEqual(["notes.propose", "koklo.openTurn", "koklo.ask"]);
+    expect(inventory.agentExcluded).toEqual([
+      "notes.propose",
+      "koklo.openTurn",
+      "koklo.ask",
+      "team.proposeInvitations",
+    ]);
     expect(inventory.rpcRoutes).toContain("/rpc/notes/propose");
     expect(inventory.mcpTools).toContain("notes_propose");
     expect(inventory.agentTools).not.toContain("notes_propose");

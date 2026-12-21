@@ -23,6 +23,7 @@ import {
   freshDatabase,
   type Harness,
   harness,
+  inviteAs,
   PUBLIC_URL,
   seedMember,
 } from "./helpers.ts";
@@ -386,12 +387,7 @@ describe("emails, rendered when sent in the recipient's language and time zone (
       timeZone: "Europe/London",
     });
     const invite = (email: string) =>
-      post(
-        h,
-        "/organization/invite-member",
-        { email, role: "dev" },
-        { cookie: awa, "accept-language": "en" },
-      );
+      inviteAs(h, awa, [{ email, role: "dev" }], { "accept-language": "en" });
     const expiryOf = async (email: string, locale: string, timeZone: string) => {
       const [row] = await db.select().from(invitations).where(eq(invitations.email, email));
       return createFormatter(locale, timeZone).dateTime(row?.expiresAt ?? Number.NaN, {

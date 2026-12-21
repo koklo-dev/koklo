@@ -36,6 +36,7 @@ import {
   freshDatabase,
   type Harness,
   harness,
+  inviteAs,
   PUBLIC_URL,
   seedMember,
 } from "./helpers.ts";
@@ -379,8 +380,8 @@ describe("organization life (KO-006)", () => {
     ).json()) as { id: string };
     const [product] = await db.select().from(coreSpaces);
 
-    await post(h, "/organization/invite-member", { email: "lea@example.com", role: "dev" }, jo);
-    const invitationId = h.mail.at(-1)?.text.match(/invitation=([\w-]+)/)?.[1];
+    await inviteAs(h, jo, [{ email: "lea@example.com", role: "dev" }]);
+    const invitationId = h.mail.at(-1)?.text.match(/invitation\/([\w-]+)/)?.[1];
     const lea = await signIn(h, "lea@example.com");
     const accepted = await post(h, "/organization/accept-invitation", { invitationId }, lea);
     expect(accepted.status).toBe(200);
@@ -390,11 +391,13 @@ describe("organization life (KO-006)", () => {
     ]);
 
     // Better Auth's own routes to change a role, remove a member or leave are closed: `team.changeRole` and
-    // `team.removeMember` do it, with the Owner rules and the scoped grants (KO-301).
+    // `team.removeMember` do it, with the Owner rules and the scoped grants (KO-301); inviting is `team.invite` (KO-302).
     for (const [path, body] of [
       ["/organization/update-member-role", { memberId: member.id, role: "business" }],
       ["/organization/remove-member", { memberIdOrEmail: member.id }],
       ["/organization/leave", { organizationId: organization.id }],
+      ["/organization/invite-member", { email: "karim@example.com", role: "owner" }],
+      ["/organization/cancel-invitation", { invitationId: "anything" }],
     ] as const) {
       const response = await post(h, path, body, path.endsWith("leave") ? lea : jo);
       expect(response.status, path).toBe(404);

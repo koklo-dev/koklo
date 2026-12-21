@@ -288,3 +288,24 @@ export async function createOrganizationAs(
   const body = (await response.json()) as { json?: unknown };
   return new Response(JSON.stringify(body.json ?? null), { status: response.status });
 }
+
+/**
+ * Invites people the way the screen does (`team.invite`): the plugin's own `/organization/invite-member` route is closed
+ * (KO-302). Answers with the status of the call and its body.
+ */
+export async function inviteAs(
+  h: Harness,
+  cookie: string,
+  invitations: readonly { email: string; role: string }[],
+  headers: Record<string, string> = {},
+): Promise<Response> {
+  const response = await h.app.fetch(
+    new Request(`${PUBLIC_URL}/rpc/team/invite`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: PUBLIC_URL, cookie, ...headers },
+      body: JSON.stringify({ json: { invitations } }),
+    }),
+  );
+  const body = (await response.json()) as { json?: unknown };
+  return new Response(JSON.stringify(body.json ?? null), { status: response.status });
+}
