@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import type { ModuleHost } from "@koklo/shell";
 import { FormatProvider } from "@koklo/ui";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { team } from "../koklo.module.ts";
 import TeamScreen from "../src/ui/app/team-screen.tsx";
@@ -459,7 +460,13 @@ describe("Team window, inviting (KO-302)", () => {
     await user.click(within(dialog).getByRole("button", { name: "Envoyer 1 invitation" }));
     // Under way: the buttons wait, and a second click sends nothing.
     const sending = await within(dialog).findByRole("button", { name: "Envoi en cours" });
-    expect((sending as HTMLButtonElement).disabled).toBe(true);
+    // Waiting is `aria-disabled` with its reason, never `disabled`: the button keeps its place for a screen reader.
+    expect(sending.getAttribute("aria-disabled")).toBe("true");
+    expect(sending.hasAttribute("disabled")).toBe(false);
+    expect(
+      document.getElementById(sending.getAttribute("aria-describedby") ?? "")?.textContent,
+    ).toBe("Une action est en cours.");
+    await user.click(sending);
     expect(call.mock.calls.filter(([operation]) => operation === "team.invite")).toHaveLength(1);
     finish(new Error("refused"));
     expect((await within(dialog).findByRole("alert")).textContent).toContain("déjà une invitation");
@@ -595,6 +602,125 @@ describe("Team window, Koklo prepares the invitations (KO-302)", () => {
   });
 });
 
+/** The window with a path of its own, so a test can move the sidebar. */
+let go: (path: string) => void = () => undefined;
+function Moving() {
+  const [path, setPath] = useState("/");
+  go = setPath;
+  return (
+    <FormatProvider locale="fr-FR" timeZone="Europe/Paris">
+      <TeamScreen appKey="team" path={path} params={{}} navigate={setPath} />
+    </FormatProvider>
+  );
+}
+
+describe("Team window, details of the form and the panel (KO-302)", () => {
+  it("counts on the button only the addresses that would be sent, and checks them as the server does", async () => {
+    host({
+      "team.members": {
+        ...data(true, [member("awa", "Awa Diallo", "owner", true), member("lea", "Léa", "dev")]),
+        invitations: [pendingInvitation],
+      },
+    });
+    const user = userEvent.setup();
+    open("/");
+    await user.click(await screen.findByRole("button", { name: "Inviter" }));
+    const dialog = await screen.findByRole("dialog");
+    const field = within(dialog).getByLabelText("Adresses e-mail");
+    // A member, an address already invited and one the platform would refuse are not counted.
+    for (const typed of ["lea@example.com", "karim@example.com", "lea..martin@example.com"]) {
+      await user.clear(field);
+      await user.type(field, typed);
+      expect(within(dialog).getByRole("button", { name: "Envoyer" })).toBeTruthy();
+    }
+    await user.clear(field);
+    await user.type(field, "nadia@example.com");
+    expect(within(dialog).getByRole("button", { name: "Envoyer 1 invitation" })).toBeTruthy();
+    await user.type(field, "{Enter}nadia@example.com");
+    expect(within(dialog).getByRole("button", { name: "Envoyer 1 invitation" })).toBeTruthy();
+  });
+
+  it("shows the projects the invitation gives: all of them, the other choice unavailable and saying why", async () => {
+    host({ "team.members": data(true) });
+    const user = userEvent.setup();
+    open("/");
+    await user.click(await screen.findByRole("button", { name: "Inviter" }));
+    const dialog = await screen.findByRole("dialog");
+    const group = within(dialog).getByRole("group", { name: "Projets visibles" });
+    const all = within(group).getByRole("radio", { name: "Tous les projets de l’organisation" });
+    const some = within(group).getByRole("radio", { name: "Seulement certains projets" });
+    expect(all.getAttribute("aria-checked")).toBe("true");
+    expect(some.getAttribute("aria-disabled")).toBe("true");
+    expect(
+      document.getElementById(some.getAttribute("aria-describedby") ?? "")?.textContent,
+    ).toMatch(/Pas encore disponible/);
+    await user.click(some);
+    expect(all.getAttribute("aria-checked")).toBe("true");
+    expect(some.getAttribute("aria-checked")).toBe("false");
+  });
+
+  it("moves focus to the title of the invitations page after a send, and back to Koklo's button when its panel closes", async () => {
+    host({
+      "team.members": data(true),
+      "team.invite": { invitations: [] },
+    });
+    const user = userEvent.setup();
+    render(<Moving />);
+    const ask = await screen.findByRole("button", { name: "Préparer avec Koklo" });
+    await user.click(ask);
+    const panel = await screen.findByRole("complementary", { name: "Koklo" });
+    // The brand's letter comes from the catalog.
+    expect(within(panel).getByText("k")).toBeTruthy();
+    await user.click(within(panel).getByRole("button", { name: "Fermer Koklo" }));
+    expect(screen.queryByRole("complementary")).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(ask));
+    // A panel left open does not follow the person to another page.
+    await user.click(ask);
+    await screen.findByRole("complementary", { name: "Koklo" });
+    act(() => go("/invitations"));
+    await waitFor(() => expect(screen.queryByRole("complementary")).toBeNull());
+    act(() => go("/"));
+    await user.click(await screen.findByRole("button", { name: "Inviter" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Adresses e-mail"), "nadia@example.com{Enter}");
+    await user.click(within(dialog).getByRole("button", { name: "Envoyer 1 invitation" }));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 })),
+    );
+  });
+
+  it("says the pronoun of one invitation in the singular", async () => {
+    host({
+      "team.members": data(true),
+      "team.proposeInvitations": {
+        status: "proposal",
+        message: null,
+        depth: "essential",
+        items: [
+          {
+            id: "1",
+            accept: {
+              operation: "team.invite",
+              input: { invitations: [{ email: "lea@example.com", role: "designer" }] },
+            },
+          },
+        ],
+        questions: [],
+        leftOut: [],
+        notices: [],
+      },
+    });
+    const user = userEvent.setup();
+    open("/");
+    await user.click(await screen.findByRole("button", { name: "Préparer avec Koklo" }));
+    const panel = await screen.findByRole("complementary", { name: "Koklo" });
+    await user.type(within(panel).getByLabelText("Écrire à Koklo"), "Invite Léa{Enter}");
+    expect(
+      await within(panel).findByText("J’ai préparé 1 invitation. Elle part quand vous l’envoyez."),
+    ).toBeTruthy();
+  });
+});
+
 describe("Team window, resending and canceling (KO-302)", () => {
   it("resends an invitation and says until when it is valid", async () => {
     const call = host({
@@ -649,6 +775,34 @@ describe("Team window, resending and canceling (KO-302)", () => {
     expect((await screen.findByRole("status")).textContent).toBe(
       "Invitation à karim@example.com annulée.",
     );
+  });
+
+  it("keeps the Owner's invitations to the Owners, and says why instead of switching the buttons off", async () => {
+    const call = host({
+      "team.members": {
+        ...data(true, [
+          member("sami", "Sami", "admin", true),
+          member("awa", "Awa Diallo", "owner"),
+        ]),
+        invitations: [{ ...pendingInvitation, role: "owner" }],
+      },
+    });
+    const user = userEvent.setup();
+    open("/invitations");
+    const resend = await screen.findByRole("button", {
+      name: "Renvoyer l’invitation à karim@example.com",
+    });
+    expect(resend.getAttribute("aria-disabled")).toBe("true");
+    expect(resend.hasAttribute("disabled")).toBe(false);
+    expect(
+      document.getElementById(resend.getAttribute("aria-describedby") ?? "")?.textContent,
+    ).toBe("Seul un Owner renvoie ou annule l’invitation d’un Owner.");
+    await user.click(resend);
+    await user.click(
+      screen.getByRole("button", { name: "Annuler l’invitation à karim@example.com" }),
+    );
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(call).not.toHaveBeenCalledWith("team.resendInvitation", expect.anything());
   });
 
   it("shows no resend or cancel to someone who cannot manage the team (the invitations are hidden from them)", async () => {

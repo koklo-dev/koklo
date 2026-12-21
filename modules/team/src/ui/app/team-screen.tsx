@@ -131,13 +131,36 @@ export default function TeamScreen({ path, navigate }: AppWindowProps) {
   // The form (with the people it opens with) and Koklo's panel: one of them at a time.
   const [form, setForm] = useState<readonly InvitationRow[] | undefined>(undefined);
   const [koklo, setKoklo] = useState(false);
+  // Another page of the sidebar starts without Koklo's panel: it belongs to the page it was opened from.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `section` is the trigger
+  useEffect(() => setKoklo(false), [section]);
+  // After a send, focus goes to the title of the page the person is taken to, once that page is there.
+  const settleAfterSend = useRef(false);
+  const tellsInvitations = section === "invitations" && team.load.phase === "ready";
+  useEffect(() => {
+    if (!settleAfterSend.current || !tellsInvitations) return;
+    settleAfterSend.current = false;
+    settleFocus();
+  }, [tellsInvitations, settleFocus]);
   const sent = (count: number) => {
     setForm(undefined);
     setKoklo(false);
     setSaid(m["team.invite.sent"]({ count }));
     team.reload();
     // The board takes the person to the follow-up of what they just sent.
+    settleAfterSend.current = true;
     navigate("/invitations");
+  };
+  // Closing Koklo's panel gives focus back to the button that opened it.
+  const backToKoklo = useRef(false);
+  useEffect(() => {
+    if (koklo || !backToKoklo.current) return;
+    backToKoklo.current = false;
+    page.current?.querySelector<HTMLElement>("[data-team-koklo]")?.focus();
+  }, [koklo]);
+  const closeKoklo = () => {
+    backToKoklo.current = true;
+    setKoklo(false);
   };
   const load = section === "roles" ? roles.load : team.load;
   const retry = section === "roles" ? roles.reload : team.reload;
@@ -188,7 +211,7 @@ export default function TeamScreen({ path, navigate }: AppWindowProps) {
           <KokloPanel
             m={m}
             open={koklo}
-            onClose={() => setKoklo(false)}
+            onClose={closeKoklo}
             onEdit={(rows) => {
               setKoklo(false);
               setForm(rows);

@@ -73,6 +73,9 @@ describe("team domain", () => {
     expect(isAddress("lea@example.com")).toBe(true);
     expect(isAddress("lea@example")).toBe(false);
     expect(isAddress("lea example.com")).toBe(false);
+    // The platform's own rule (`z.email()`): what it refuses, the form refuses.
+    expect(isAddress("lea..martin@example.com")).toBe(false);
+    expect(isAddress(`${"a".repeat(250)}@example.com`)).toBe(false);
   });
 
   it("offers the Owner role to an Owner only", () => {

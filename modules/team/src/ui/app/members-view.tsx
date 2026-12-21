@@ -54,7 +54,12 @@ function Alone({ m, onAskKoklo }: { m: Messages; onAskKoklo(): void }) {
         <h2 style={{ margin: 0, fontSize: 17, fontWeight: 600 }}>{m["team.alone.title"]()}</h2>
         <p style={{ margin: "2px 0 0", color: "var(--ko-muted)" }}>{m["team.alone.body"]()}</p>
       </div>
-      <Button variant="quiet" style={{ color: "var(--ko-koklo-text)" }} onClick={onAskKoklo}>
+      <Button
+        variant="quiet"
+        data-team-koklo=""
+        style={{ color: "var(--ko-koklo-text)" }}
+        onClick={onAskKoklo}
+      >
         <Icon name="auto_awesome" size={18} />
         {m["team.members.askKoklo"]()}
       </Button>
