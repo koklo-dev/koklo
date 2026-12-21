@@ -219,6 +219,13 @@ does not record. The form adds a Company field and the row shows the company onl
 **To build**
 - Decide: draw the Company field on the board, or ask for it another way; and whether the invitation also records
   her job, shown as on the boards ("gérante du Salon Lumière"), or the boards show the company alone.
+- The board's Client role text ("Écrit l'idée, commente et valide…") promises a right the Client role does not have: the
+  Client space's `client` role holds `*.read`, `*.comment` and `*.validate`, not `idea.write`. Either the role gets the
+  right on the idea (a decision for the idea module) or the board's text changes; the window keeps the board's words
+  until then.
+- The role lives on the Client space, not on the project: a Viewer of company X is a Viewer on every project shared
+  with X, and the people already in X's space see each project shared with it from the day she accepts. Decide whether
+  the window should say so ("Elle ne voit que ce projet" is the board's promise and holds for the first project only).
 
 **Acceptance criteria**
 - Given the decision, then the invitation window and the client row match their boards and the drifts of
