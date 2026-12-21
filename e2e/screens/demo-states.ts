@@ -177,6 +177,19 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
   "client-email": invitation("client-email"),
   "client-code": invitation("client-code"),
   "client-code-wrong": invitation("client-wrong"),
+  /** FinMarieArrivee: where she lands after the code (KO-306), on the way to her desktop. */
+  "client-arrival": invitation("client-arrival"),
+  /**
+   * FinMarieIdeeBureau: the client's desktop at the stage of her idea (KO-306): her project and its six steps, what waits
+   * for her, her four apps. `?stage=` shows the stages after it (FinMarieValidation, FinMarieConstruction…).
+   */
+  "client-desktop": {
+    path: "/dev/shell?who=marie&stage=idee",
+    ready: async (page) => {
+      await page.getByRole("list", { name: "Apps" }).getByRole("button").nth(3).waitFor();
+      await parkPointer(page);
+    },
+  },
   /** FinMiseEnRouteOrganisation, FinMiseEnRouteAdresse. */
   "organization-step": organizationStep("free"),
   "organization-taken": organizationStep("taken"),

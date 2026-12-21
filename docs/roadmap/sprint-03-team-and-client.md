@@ -131,7 +131,7 @@ as the team (KO-101).
 
 ### KO-306 · Open the client's desktop
 
-**Module** `core/shell` · **Size** M · **Status** To do · **Depends on** KO-305
+**Module** `core/shell` · **Size** M · **Status** Done · **Depends on** KO-305
 
 **Screens**: `FinMarieArrivee`, `FinMarieIdeeBureau`.
 
