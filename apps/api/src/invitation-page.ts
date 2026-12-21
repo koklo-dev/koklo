@@ -1,4 +1,10 @@
-import { type PublicInvitation, ROLES, type Role } from "@koklo/contract";
+import {
+  CLIENT_CODE_COOLDOWN_SECONDS,
+  CLIENT_CODE_EXPIRES_IN_MINUTES,
+  type PublicInvitation,
+  ROLES,
+  type Role,
+} from "@koklo/contract";
 import {
   type Database,
   invitations,
@@ -12,7 +18,7 @@ import { type MailQueue, mailJobOf } from "@koklo/mail";
 import { and, asc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import { CLIENT_CODE_EXPIRES_IN, type CodeKind } from "./auth.ts";
+import type { CodeKind } from "./auth.ts";
 import { inviterManagesProject, inviterStands } from "./inviter-standing.ts";
 import { clientAddressOf } from "./limits/auth-limits.ts";
 import type { Limits, RateLimitRule } from "./limits/config.ts";
@@ -42,24 +48,30 @@ const UNAVAILABLE: PublicInvitation = {
 export interface InvitationPageDeps {
   readonly db: Database;
   readonly rateLimits: RateLimitStore;
-  readonly limits: Pick<
-    Limits,
-    "invitationPage" | "authEmailAddress" | "invitationsPerOrganization"
-  >;
+  readonly limits: Pick<Limits, "invitationPage" | "invitationsPerOrganization">;
   readonly publicUrl: string;
   readonly mailQueue?: MailQueue | undefined;
   /** Issues the 6-digit code of an address (Better Auth's email code, KO-305); absent where nothing can be sent. */
-  readonly issueCode?: ((email: string, kind: CodeKind) => Promise<string>) | undefined;
+  readonly issueCode?: ((email: string, kind: CodeKind) => Promise<string | undefined>) | undefined;
+  /** The least time the code route takes, whatever the id (milliseconds): see `FLOOR_MS`. */
+  readonly minimumMs?: number | undefined;
 }
 
-/** A client who asks for her code again waits this long (the screen counts it down too). */
-export const CODE_COOLDOWN_SECONDS = 60;
+/**
+ * Codes one client address may ask for from the invitation page: 5 an hour, a budget of its own. It is neither the
+ * team's sign-in link budget (`auth:link-address:`) nor the page's reads, so nobody can lock a client out through the
+ * team's door, nor the team out through hers. The guesses on top of it: 5 tries a code, so 25 an hour per address.
+ */
+const CODE_PER_CLIENT_ADDRESS = { limit: 5, windowSeconds: 3600 } as const;
 
-/** Codes one client address may ask for from the invitation page: its own budget, apart from the page's reads. */
-const CODE_PER_CLIENT_ADDRESS = { limit: 10, windowSeconds: 900 } as const;
+/** The code route takes at least this long (a real one queues an email, an unknown id does nothing): the answers look alike. */
+const FLOOR_MS = 300;
 
 /** Codes one client address (the network's) may ask for in a window of the page's limit. */
 const CODE_PER_IP = 10;
+
+const CODE_KEY = (email: string, kind: "cooldown" | "address") =>
+  kind === "cooldown" ? `invitation:code-cooldown:${email}` : `invitation:code-address:${email}`;
 
 /** The answer of the code route when a limit holds the request back: the page's own 429, translated by its key. */
 class CodeRefused extends Error {
@@ -208,11 +220,16 @@ async function askForNewInvitation(deps: InvitationPageDeps, invitationId: strin
  * "Recevoir mon code" (`FinMarieInvitation`, KO-305): sends the 6-digit code to the address the client's invitation is
  * written for, and to no other (the request carries no address: the invitation's id, a random UUID, is all it takes). It
  * answers the same whatever the id (unknown, canceled, expired, a team's invitation): nothing is sent then, and nobody
- * learns anything. A real invitation holder may be told to wait: a minute between two codes, and the sign-in emails'
- * hourly budget of the address, which the team's link shares.
+ * learns anything. A real invitation holder may be told to wait: a minute between two codes, and 5 codes an hour for
+ * her address (its own budget). A refusal or a failed send leaves the counters as they were. Answers `false` when the
+ * code could not be sent.
  */
-async function sendClientCode(deps: InvitationPageDeps, invitationId: string, request: Request) {
-  if (!deps.mailQueue || !deps.issueCode) return;
+async function sendClientCode(
+  deps: InvitationPageDeps,
+  invitationId: string,
+  request: Request,
+): Promise<boolean> {
+  if (!deps.mailQueue || !deps.issueCode) return true;
   const invitation = await publicInvitationOf(deps.db, invitationId);
   if (
     invitation.state !== "pending" ||
@@ -220,45 +237,51 @@ async function sendClientCode(deps: InvitationPageDeps, invitationId: string, re
     !invitation.email ||
     !invitation.organization
   ) {
-    return;
+    return true;
   }
   const email = invitation.email.toLowerCase();
-  const cooldown = await deps.rateLimits.hit(`invitation:code-cooldown:${email}`, {
-    limit: 1,
-    windowSeconds: CODE_COOLDOWN_SECONDS,
-  });
-  if (!cooldown.allowed) throw new CodeRefused(cooldown.retryAfterSeconds);
-  const ofAddress = await deps.rateLimits.hit(
-    `invitation:code-address:${email}`,
-    CODE_PER_CLIENT_ADDRESS,
-  );
+  const addressKey = CODE_KEY(email, "address");
+  const cooldownKey = CODE_KEY(email, "cooldown");
+  // The hour's budget first: a refusal there has charged nothing else, and a refusal of the minute gives its hit back.
+  const ofAddress = await deps.rateLimits.hit(addressKey, CODE_PER_CLIENT_ADDRESS);
   if (!ofAddress.allowed) throw new CodeRefused(ofAddress.retryAfterSeconds);
-  // The same hourly budget as the sign-in emails of that address, whichever door asks.
-  const hourly = await deps.rateLimits.hit(
-    `auth:link-address:${email}`,
-    deps.limits.authEmailAddress,
-  );
-  if (!hourly.allowed) throw new CodeRefused(hourly.retryAfterSeconds);
-  const code = await deps.issueCode(email, "client");
-  const [row] = await deps.db
-    .select({ organizationId: invitations.organizationId })
-    .from(invitations)
-    .where(eq(invitations.id, invitationId));
-  await deps.mailQueue.enqueue(
-    mailJobOf(
-      {
-        to: { email },
-        ...(row ? { organizationId: row.organizationId } : {}),
-        content: {
-          template: "clientCode",
-          organization: invitation.organization.name,
-          code,
-          expiresInMinutes: CLIENT_CODE_EXPIRES_IN / 60,
+  const cooldown = await deps.rateLimits.hit(cooldownKey, {
+    limit: 1,
+    windowSeconds: CLIENT_CODE_COOLDOWN_SECONDS,
+  });
+  if (!cooldown.allowed) {
+    await deps.rateLimits.refund(addressKey);
+    throw new CodeRefused(cooldown.retryAfterSeconds);
+  }
+  try {
+    const [row] = await deps.db
+      .select({ organizationId: invitations.organizationId })
+      .from(invitations)
+      .where(eq(invitations.id, invitationId));
+    const code = await deps.issueCode(email, "client");
+    if (!code) throw new Error("No code was issued");
+    await deps.mailQueue.enqueue(
+      mailJobOf(
+        {
+          to: { email },
+          ...(row ? { organizationId: row.organizationId } : {}),
+          content: {
+            template: "clientCode",
+            organization: invitation.organization.name,
+            code,
+            expiresInMinutes: CLIENT_CODE_EXPIRES_IN_MINUTES,
+          },
         },
-      },
-      requestPreferencesOf(request),
-    ),
-  );
+        requestPreferencesOf(request),
+      ),
+    );
+    return true;
+  } catch {
+    // Nothing went out: she may ask again at once, and the failure costs her nothing of her budget.
+    await deps.rateLimits.refund(addressKey);
+    await deps.rateLimits.refund(cooldownKey);
+    return false;
+  }
 }
 
 /**
@@ -284,7 +307,13 @@ export function invitationPageRoutes(deps: InvitationPageDeps): Hono {
       JSON.stringify({ code: "RATE_LIMITED", key: "kit.error.rateLimited", params: { seconds } }),
       {
         status: 429,
-        headers: { "content-type": "application/json", "retry-after": String(seconds) },
+        headers: {
+          "content-type": "application/json",
+          "retry-after": String(seconds),
+          // A refusal is no more cacheable, and no more shared through the referrer, than an answer.
+          "cache-control": "no-store",
+          "referrer-policy": "no-referrer",
+        },
       },
     );
   const socketOf = (env: unknown) =>
@@ -300,17 +329,30 @@ export function invitationPageRoutes(deps: InvitationPageDeps): Hono {
   });
 
   routes.post("/api/invitations/:id/code", async (c) => {
+    const started = Date.now();
+    const floor = deps.minimumMs ?? FLOOR_MS;
+    // The same time for every answer: the work of a real invitation (a lookup, a code, a queued email) does not show.
+    const settle = async () => {
+      const left = floor - (Date.now() - started);
+      if (left > 0) await new Promise((resolve) => setTimeout(resolve, left));
+    };
+    // Whatever the answer, it is never cached and never leaks the page's address.
+    c.header("Cache-Control", "no-store");
+    c.header("Referrer-Policy", "no-referrer");
     // Asking for a code sends an email: far fewer per client address than reading a page (0 still turns the limit off).
     const wait = await limited(c.req.raw, socketOf(c.env), "code", {
       limit: Math.min(CODE_PER_IP, deps.limits.invitationPage.limit),
       windowSeconds: deps.limits.invitationPage.windowSeconds,
     });
     if (wait !== undefined) return refuse(wait);
-    c.header("Cache-Control", "no-store");
-    c.header("Referrer-Policy", "no-referrer");
     try {
-      await sendClientCode(deps, c.req.param("id"), c.req.raw);
+      const sent = await sendClientCode(deps, c.req.param("id"), c.req.raw);
+      await settle();
+      if (!sent) {
+        return c.json({ code: "SEND_FAILED", key: "kit.error.codeSendFailed", params: {} }, 503);
+      }
     } catch (error) {
+      await settle();
       if (error instanceof CodeRefused) return refuse(error.seconds);
       throw error;
     }

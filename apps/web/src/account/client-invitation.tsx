@@ -1,4 +1,9 @@
-import type { InvitationArrival, Me } from "@koklo/contract";
+import {
+  CLIENT_CODE_ATTEMPTS,
+  CLIENT_CODE_COOLDOWN_SECONDS,
+  type InvitationArrival,
+  type Me,
+} from "@koklo/contract";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
@@ -19,10 +24,6 @@ import {
   refusalKeyOf,
 } from "./invitation-shared.ts";
 import { CODE_LENGTH, type CodeProblem } from "./sign-in-screen.tsx";
-
-/** A client's code allows this many tries (Better Auth's `allowedAttempts` for her codes), and "Renvoyer" waits this long. */
-export const CLIENT_CODE_ATTEMPTS = 5;
-export const CLIENT_RESEND_SECONDS = 60;
 
 /** Where she lands once she is in: her own desktop (KO-306) opens on `/`. */
 export const CLIENT_HOME = "/";
@@ -50,13 +51,12 @@ function useClientCode(email: string, onSignedIn: () => void) {
     if (reason === "OTP_EXPIRED") setProblem({ kind: "expired" });
     else if (reason === "TOO_MANY_ATTEMPTS") setProblem({ kind: "tooMany" });
     else if (reason === "INVALID_OTP") {
+      // The server counts the tries (a reload or another tab does not reset them): its answer says how many are left.
+      const told = (result.error as { attemptsLeft?: unknown }).attemptsLeft;
       const tries = wrongTries + 1;
       setWrongTries(tries);
-      setProblem(
-        tries >= CLIENT_CODE_ATTEMPTS
-          ? { kind: "tooMany" }
-          : { kind: "wrong", left: CLIENT_CODE_ATTEMPTS - tries },
-      );
+      const left = typeof told === "number" ? told : CLIENT_CODE_ATTEMPTS - tries;
+      setProblem(left <= 0 ? { kind: "tooMany" } : { kind: "wrong", left });
     } else setProblem({ kind: "failed" });
   };
   const reset = () => {
@@ -106,6 +106,7 @@ export function ClientInvitation({
   const mine = me?.user.email.toLowerCase() === invitedEmail;
   const [stage, setStage] = useState<"welcome" | "code">("welcome");
   const [busy, setBusy] = useState<"idle" | "code" | "join">("idle");
+  const [resending, setResending] = useState(false);
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();
   const [resendAt, setResendAt] = useState(0);
@@ -156,6 +157,7 @@ export function ClientInvitation({
   /** Asks for a code; the server says when to wait (a minute between two codes, the hour's budget of the address). */
   const sendCode = async (again: boolean): Promise<boolean> => {
     setError(undefined);
+    setNotice(undefined);
     try {
       await askForClientCode(invitationId);
     } catch (failure) {
@@ -167,9 +169,18 @@ export function ClientInvitation({
       return false;
     }
     typed.reset();
-    setResendAt(Date.now() + CLIENT_RESEND_SECONDS * 1000);
+    setResendAt(Date.now() + CLIENT_CODE_COOLDOWN_SECONDS * 1000);
     setNotice(again ? m["web.client.resent"]({ email: invitedEmail }) : undefined);
     return true;
+  };
+
+  /** "Renvoyer un code": one request at a time, and what the last one said is cleared when it starts. */
+  const resend = async () => {
+    if (resending) return;
+    setResending(true);
+    typed.onCode(typed.code);
+    await sendCode(true);
+    setResending(false);
   };
 
   const start = async () => {
@@ -253,7 +264,8 @@ export function ClientInvitation({
         checking={typed.checking || joining}
         problem={typed.problem}
         resendIn={resendIn}
-        onResend={() => void sendCode(true)}
+        resending={resending}
+        onResend={() => void resend()}
         notice={notice}
         error={error}
       />

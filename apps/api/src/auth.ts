@@ -1,10 +1,16 @@
-import { LogoColor, OrganizationLogo } from "@koklo/contract";
+import { createHash } from "node:crypto";
+import {
+  CLIENT_CODE_ATTEMPTS,
+  CLIENT_CODE_EXPIRES_IN,
+  LogoColor,
+  OrganizationLogo,
+} from "@koklo/contract";
 import { authSchema, type Database, invitations, users } from "@koklo/db";
 import { slugSchema } from "@koklo/kit";
 import type { MailQueue, MailTransport } from "@koklo/mail";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { emailOTP, magicLink, organization } from "better-auth/plugins";
 import { and, eq, gt, sql } from "drizzle-orm";
 import type { ApiConfig } from "./config.ts";
@@ -24,8 +30,7 @@ export const MAGIC_LINK_EXPIRES_IN = 900;
  * link and allows 3. Better Auth holds one setting for all of them: the most generous is set there, and each code is
  * tuned to its own rule when it is issued (see `tuneCode`).
  */
-export const CLIENT_CODE_EXPIRES_IN = 600;
-export const CLIENT_CODE_ATTEMPTS = 5;
+export { CLIENT_CODE_ATTEMPTS, CLIENT_CODE_EXPIRES_IN };
 export const TEAM_CODE_ATTEMPTS = 3;
 
 /** Lifetime of an invitation (seconds): 7 days. */
@@ -109,7 +114,7 @@ export function createAuth(
   emailsPerAddress: RateLimitRule = DEFAULT_EMAILS_PER_ADDRESS,
 ) {
   const addressBudget = pgRateLimitStore(db);
-  const codes: { issue?: (email: string, kind: CodeKind) => Promise<string> } = {};
+  const codes: { issue?: (email: string, kind: CodeKind) => Promise<string | undefined> } = {};
   const auth = betterAuth({
     appName: "Koklo",
     baseURL: config.publicUrl,
@@ -154,6 +159,20 @@ export function createAuth(
           },
         },
       },
+    },
+    hooks: {
+      // A wrong code says how many tries are left, read from the stored count: a reloaded page knows where she stands.
+      after: createAuthMiddleware(async (ctx) => {
+        if (ctx.path !== "/sign-in/email-otp") return;
+        const returned = ctx.context.returned;
+        if (!(returned instanceof APIError) || returned.body?.code !== "INVALID_OTP") return;
+        const email = String(
+          (ctx.body as { email?: unknown } | undefined)?.email ?? "",
+        ).toLowerCase();
+        const left = await attemptsLeft(db, email);
+        if (left === undefined) return;
+        throw new APIError("BAD_REQUEST", { ...returned.body, attemptsLeft: left });
+      }),
     },
     database: drizzleAdapter(db, { provider: "pg", schema: authSchema }),
     socialProviders: config.githubLogin
@@ -222,13 +241,19 @@ export function createAuth(
       }),
     ],
   });
-  const issueCode = async (email: string, kind: CodeKind): Promise<string> => {
+  const issueCode = async (email: string, kind: CodeKind): Promise<string | undefined> => {
     const address = email.toLowerCase();
-    const code = await auth.api.createVerificationOTP({
-      body: { email: address, type: "sign-in" },
+    // One address, one code at a time: the two kinds share Better Auth's single stored code per address, so issuing,
+    // tuning and the client marker happen under one lock (the plugin's own writes use other connections).
+    return withAddressLock(db, address, async () => {
+      // The team's link never replaces a client's code that is waiting: the link goes out without a code.
+      if (kind === "team" && (await clientCodePending(db, address))) return undefined;
+      const code = await auth.api.createVerificationOTP({
+        body: { email: address, type: "sign-in" },
+      });
+      await tuneCode(db, address, kind, code);
+      return code;
     });
-    await tuneCode(db, address, kind);
-    return code;
   };
   codes.issue = issueCode;
   // `issueCode` is what the page of a client's invitation calls to send her code (KO-305).
@@ -238,19 +263,64 @@ export function createAuth(
 /** Whose code it is: the team's (sent with its link) or a client's (typed alone). */
 export type CodeKind = "team" | "client";
 
+/** The identifier under which Better Auth keeps an address's sign-in code. */
+const codeIdentifier = (email: string) => `sign-in-otp-${email}`;
+
+/** Marks an address whose stored code is a client's: the team's link leaves it alone while it lives. */
+const clientMarker = (email: string) => `client-code-${email}`;
+
+/** Runs `work` holding the address's advisory lock, so two codes for one address are never issued at once. */
+async function withAddressLock<T>(db: Database, email: string, work: () => Promise<T>): Promise<T> {
+  return db.transaction(async (tx) => {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`sign-in-code:${email}`}, 0))`,
+    );
+    return work();
+  });
+}
+
+async function clientCodePending(db: Database, email: string): Promise<boolean> {
+  const result = await db.execute(sql`
+    select 1 from verifications
+    where identifier = ${clientMarker(email)} and expires_at > now()`);
+  return result.rows.length > 0;
+}
+
+/** The tries left of the stored code of an address (Better Auth counts the wrong ones after the last colon). */
+async function attemptsLeft(db: Database, email: string): Promise<number | undefined> {
+  const result = await db.execute<{ used: string | null }>(sql`
+    select substring(value from ':([0-9]+)$') as used from verifications
+    where identifier = ${codeIdentifier(email)}`);
+  const used = result.rows[0]?.used;
+  return used === null || used === undefined
+    ? undefined
+    : Math.max(0, CLIENT_CODE_ATTEMPTS - Number(used));
+}
+
+/** Better Auth's own hash of a stored code (SHA-256, base64url without padding). */
+export const hashOfCode = (code: string) => createHash("sha256").update(code).digest("base64url");
+
 /**
- * Gives a code just issued the life and the tries of its kind. Better Auth stores the code hashed, with the number of
+ * Gives the code just issued the life and the tries of its kind. Better Auth stores the code hashed, with the number of
  * wrong tries after the last colon (`<hash>:<tries>`) and refuses at its own `allowedAttempts`: starting the team's count
- * at 2 leaves it 3 of the 5, and the client's expiry is shortened to 10 minutes.
+ * at 2 leaves it 3 of the 5, and the client's expiry is shortened to 10 minutes. Only the row holding this very code is
+ * touched, and the client's marker is set or cleared with it.
  */
-async function tuneCode(db: Database, email: string, kind: CodeKind): Promise<void> {
+async function tuneCode(db: Database, email: string, kind: CodeKind, code: string): Promise<void> {
   const used = kind === "team" ? CLIENT_CODE_ATTEMPTS - TEAM_CODE_ATTEMPTS : 0;
   const lifetime = kind === "team" ? MAGIC_LINK_EXPIRES_IN : CLIENT_CODE_EXPIRES_IN;
+  const expiresAt = new Date(Date.now() + lifetime * 1000);
   await db.execute(sql`
     update verifications
     set value = regexp_replace(value, ':[0-9]+$', ${`:${used}`}),
-        expires_at = ${new Date(Date.now() + lifetime * 1000)}
-    where identifier = ${`sign-in-otp-${email}`}`);
+        expires_at = ${expiresAt}
+    where identifier = ${codeIdentifier(email)} and value like ${`${hashOfCode(code)}:%`}`);
+  await db.execute(sql`delete from verifications where identifier = ${clientMarker(email)}`);
+  if (kind === "client") {
+    await db.execute(sql`
+      insert into verifications (id, identifier, value, expires_at, created_at, updated_at)
+      values (${crypto.randomUUID()}, ${clientMarker(email)}, 'client', ${expiresAt}, now(), now())`);
+  }
 }
 
 /** Whether an address may sign in here: always on an open instance, else a known person or an invited address. */
@@ -294,7 +364,7 @@ async function revokeSignInCredentials(db: Database, email: string): Promise<voi
   const address = email.toLowerCase();
   await db.execute(sql`
     delete from verifications v
-    where ${linkEmail} = ${address} or v.identifier = ${`sign-in-otp-${address}`}`);
+    where ${linkEmail} = ${address} or v.identifier in (${codeIdentifier(address)}, ${clientMarker(address)})`);
 }
 
 export type Auth = ReturnType<typeof createAuth>;

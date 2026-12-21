@@ -172,9 +172,9 @@ describe("the client's page", () => {
     expect(screen.getAllByLabelText(/^Chiffre \d sur 6$/)).toHaveLength(6);
     expect(screen.queryByLabelText(/adresse/i)).toBeNull();
     expect(
-      screen
-        .getByRole("button", { name: /Renvoyer un code dans \d+ s/ })
-        .getAttribute("aria-disabled"),
+      (await screen.findByRole("button", { name: /Renvoyer un code dans \d+ s/ })).getAttribute(
+        "aria-disabled",
+      ),
     ).toBe("true");
   });
 
@@ -264,10 +264,51 @@ describe("the code page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Renvoyer un code" }));
     await waitFor(() => expect(ask).toHaveBeenCalledTimes(2));
     expect(
-      screen
-        .getByRole("button", { name: /Renvoyer un code dans \d+ s/ })
-        .getAttribute("aria-disabled"),
+      (await screen.findByRole("button", { name: /Renvoyer un code dans \d+ s/ })).getAttribute(
+        "aria-disabled",
+      ),
     ).toBe("true");
+  });
+
+  it("takes the tries left from the server's answer, so a reloaded page does not start again from 5", async () => {
+    emailOtp.mockResolvedValue({ error: { code: "INVALID_OTP", attemptsLeft: 2 } });
+    await toCodePage();
+    typeCode("482931");
+    submit();
+    expect(
+      await screen.findByText(
+        "Ce code ne correspond pas. Vérifiez le dernier e-mail reçu, il reste 2 essais.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("waits for the answer when she asks for a code again: the button is busy, and the old error is gone", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+    emailOtp.mockResolvedValue({ error: { code: "OTP_EXPIRED" } });
+    await toCodePage();
+    typeCode("482913");
+    submit();
+    expect(await screen.findByText(/Ce code a expiré : il est valable 10 minutes/)).toBeTruthy();
+    await act(async () => {
+      vi.advanceTimersByTime(61_000);
+    });
+    let release: (response: Response) => void = () => undefined;
+    ask.mockImplementationOnce(() => new Promise<Response>((resolve) => (release = resolve)));
+    const resend = screen.getByRole("button", { name: "Renvoyer un code" });
+    fireEvent.click(resend);
+    await flush();
+    const busy = screen.getAllByRole("button", { name: "Envoi du code…" });
+    expect(busy.length).toBeGreaterThan(0);
+    expect(busy.every((button) => button.getAttribute("aria-disabled") === "true")).toBe(true);
+    // A second click while the request runs asks for nothing more.
+    fireEvent.click(busy[0] as HTMLElement);
+    await flush();
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText(/Ce code a expiré/)).toBeNull();
+    await act(async () => {
+      release(json({ ok: true }));
+    });
+    expect(await screen.findByText(`Un nouveau code est parti à ${EMAIL}.`)).toBeTruthy();
   });
 
   it("does not type for her: an incomplete code is refused before anything is sent", async () => {
