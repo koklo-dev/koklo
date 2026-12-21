@@ -4,10 +4,12 @@ import { type Crumb, Shell, type WindowsParams } from "@koklo/shell";
 import { useMemo, useState } from "react";
 import * as webMessages from "../generated/paraglide/messages/_index.js";
 import { useLocale, useMessages } from "../lib/i18n.tsx";
+import { useProposalErrorText, useProposalLabels } from "../lib/proposal-labels.ts";
 import { DesktopContext } from "../os/desktop-context.tsx";
 import { OrgDataProvider } from "../os/org/org-data.tsx";
 import { projectBadge } from "../os/project-stage.ts";
 import { projectInfoModule } from "../os/web-modules.ts";
+import { useWorkspaceModules } from "../os/workspace-modules.ts";
 import { NewProjectDialog } from "../projects/new-project-dialog.tsx";
 import { ProjectServicesProvider } from "../projects/services.ts";
 import {
@@ -18,6 +20,7 @@ import {
 } from "./shell-demo.ts";
 import { demoOrgProjects, useDemoOrgData } from "./shell-demo-org.ts";
 import { DEMO_PROJECT_ID, demoProjectServices } from "./shell-demo-projects.ts";
+import { demoTeamHost, teamDemoOf } from "./shell-demo-team.ts";
 import { useDemoLayers } from "./shell-page-layers.ts";
 import "./shell-page.css";
 
@@ -39,13 +42,22 @@ const theme = () => (query().get("theme") === "dark" ? "dark" : "light");
 export function ShellPage() {
   const locale = useLocale();
   const m = useMessages();
+  const workspace = useWorkspaceModules();
   const translate = useMemo(
-    () => createTranslator([kitMessages, webMessages]).forLocale(locale),
-    [locale],
+    () => createTranslator([kitMessages, webMessages, ...workspace.catalogs]).forLocale(locale),
+    [locale, workspace.catalogs],
   );
-  // `?open=project-info` starts with Project info open; `?np=` opens the new project window (KO-106).
-  const [windows, setWindows] = useState<WindowsParams>(() =>
-    query().get("open") === "project-info" ? { w: "project-info", f: "project-info" } : {},
+  // `?open=project-info` starts with Project info open, `?view=org&open=team&team=solo|sent` with the Team app and its
+  // state (FinEquipe*); `?np=` opens the new project window (KO-106).
+  const [windows, setWindows] = useState<WindowsParams>(() => {
+    const open = query().get("open");
+    return open === "project-info" || open === "team" ? { w: open, f: open } : {};
+  });
+  const proposalLabels = useProposalLabels();
+  const proposalErrorText = useProposalErrorText();
+  const host = useMemo(
+    () => demoTeamHost(teamDemoOf(query().get("team")), { proposalLabels, proposalErrorText }),
+    [proposalLabels, proposalErrorText],
   );
   const np = query().get("np");
   const [target, setTarget] = useState<string | undefined>(
@@ -78,6 +90,12 @@ export function ShellPage() {
   const peopleCount =
     4 + (query().get("people") === "joined" || query().get("people") === "sent" ? 1 : 0);
   const org = query().get("view") === "org";
+  const teamState = teamDemoOf(query().get("team"));
+  // The Team's left bar counts the people and the invitations waiting (FinEquipeMembres, FinEquipeSombre).
+  const teamCounts = {
+    members: teamState === "solo" ? 1 : teamState === "sent" ? 2 : 4,
+    ...(teamState === "sent" ? { invitations: 2 } : {}),
+  };
   const first = query().get("day") === "first";
   const happened = useMemo(
     () => (org ? demoOrganizationHappened : demoHappened(query().get("stage"))),
@@ -88,8 +106,9 @@ export function ShellPage() {
   const orgData = useDemoOrgData(m, first, failing);
   const projects = useMemo(() => demoOrgProjects(m, first), [m, first]);
   const modules = useMemo(
-    () => (org ? demoOrganizationModules(first) : [...demoModules, projectInfoModule]),
-    [org, first],
+    () =>
+      org ? demoOrganizationModules(first, workspace.modules) : [...demoModules, projectInfoModule],
+    [org, first, workspace.modules],
   );
   // The project's name opens its info, on the overview, and the version badge follows it (KO-107).
   const openInfo = () => setWindows({ w: "project-info", f: "project-info" });
@@ -126,6 +145,7 @@ export function ShellPage() {
           <Shell
             locale={locale}
             modules={modules}
+            host={host}
             translate={translate}
             happened={happened}
             windows={windows}
@@ -148,6 +168,7 @@ export function ShellPage() {
                 subtitle: m["web.apps.projectInfo.subtitle"](),
                 counts: { people: peopleCount },
               },
+              team: { counts: teamCounts },
             }}
             // Widget editing and the catalog come with their tickets; the demo offers them as the board does.
             desktopMenu={{ onEditWidgets: () => undefined, onAddApp: () => undefined }}

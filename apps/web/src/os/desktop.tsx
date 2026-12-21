@@ -52,7 +52,7 @@ import {
   settingsModule,
   syncModule,
 } from "./web-modules.ts";
-import { useWorkspaceModules } from "./workspace-modules.ts";
+import { isOrganizationModule, useWorkspaceModules } from "./workspace-modules.ts";
 
 /** What the desktop reads of a project, from `projects.list`. */
 type DeskProject = Pick<Project, "id" | "name" | "color" | "version" | "stage">;
@@ -182,9 +182,17 @@ function useDesktopModules(options: {
     [canManage, client],
   );
   const modules = useMemo(() => {
-    if (projectId) return [...projectModules, ...workspace, ...accountModules];
+    if (projectId)
+      return [
+        ...projectModules,
+        ...workspace.filter((module) => !isOrganizationModule(module)),
+        ...accountModules,
+      ];
     if (client) return accountModules;
-    return [organizationModule(state), ...organizationApps, ...organizationAccountModules];
+    // The organization's own apps: the repository's modules that ask for it (Team), then the ones still to come.
+    const own = workspace.filter(isOrganizationModule);
+    const coming = organizationApps.filter((app) => !own.some((module) => module.id === app.id));
+    return [organizationModule(state), ...own, ...coming, ...organizationAccountModules];
   }, [projectId, client, state, workspace]);
   return { modules, can };
 }
@@ -309,9 +317,16 @@ export function Desktop({ me }: { me: Me }) {
   );
   const projectBar = useProjectInfoBar(projectId, !client);
   const ideaBar = useIdeaBar(projectId, modules, !client);
+  // The Team's left bar counts the agency's people (board FinEquipeMembres); the organization's desktop has no project.
+  const teamCount = projectId ? undefined : orgData.team?.count;
+  const teamBar = useMemo(
+    () => (teamCount === undefined ? undefined : { team: { counts: { members: teamCount } } }),
+    [teamCount],
+  );
   const appInfo = useMemo(
-    () => (projectBar || ideaBar ? { ...projectBar, ...ideaBar } : undefined),
-    [projectBar, ideaBar],
+    () =>
+      projectBar || ideaBar || teamBar ? { ...projectBar, ...ideaBar, ...teamBar } : undefined,
+    [projectBar, ideaBar, teamBar],
   );
   // The new project app is a dialog over the desktop, not a window: whatever opens it lands on the dialog (KO-106).
   const setWindows = (next: WindowsParams) => {

@@ -70,3 +70,7 @@ export function useWorkspaceModules(): WorkspaceModules {
   }, []);
   return found;
 }
+
+/** Whether a module puts an app on the organization's desktop (Team): it is shown there, not inside a project. */
+export const isOrganizationModule = (module: AnyModule): boolean =>
+  module.apps?.some((app) => app.desktop?.page === "organization") ?? false;
