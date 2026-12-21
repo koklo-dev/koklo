@@ -40,9 +40,10 @@ pnpm --filter @koklo/idea messages # after editing a catalog while `pnpm dev` is
 A client comments on a page she reads (`idea.comment`): the comment goes to the team as a whole, never to a named person, and
 tells everyone who can write the idea in their bell. The team answers in the thread (`idea.replyComment`); the answer is signed with
 the display name of whoever writes it, never an address, and tells her in her bell. `idea.comment` is held by the Client role only
-(`CLIENT_ONLY_PERMISSIONS` in the Kit takes it back from every agency role), so nobody of the agency, and no agent of an agency
-member, can write it for her; both operations are `irreversible`, so an agent asks a person to confirm. A person writes at most 5
-comments in 10 minutes and 30 a day on a project; a comment is plain text of at most 2000 characters, stored as it was written and
-shown as text. The client reads only her own threads (`idea.comments`); the team reads all of them. The rows live in the project's
+(declared `clientOnly` in the module, so the Kit takes it back from every role outside the client template), so nobody of the agency, and no agent of an agency
+member, can write it for her; both operations are `irreversible`, so an agent asks a person to confirm. A client writes at most 5
+comments in 10 minutes and 30 a day on a project, the team at most 20 in 10 minutes and 200 a day (each side has its own count);
+a second call of the same person at the same moment is refused for a second (`ctx.db.tryLock`), so the count cannot be raced; a comment is plain text of at most 2000 characters, stored as it was written (control, zero-width and bidirectional-override characters are dropped) and
+shown as text with `dir="auto"`. A person's export holds only the messages she wrote, not the answers of others in her threads. The client reads only her own threads (`idea.comments`); the team reads all of them. The rows live in the project's
 space and are read through `ctx.db.unscoped()` with the organization, the project and, for a client, the author named in every
 query: her own spaces do not hold them.

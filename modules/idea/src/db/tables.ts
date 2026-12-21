@@ -1,4 +1,5 @@
 import { defineTable, person, type TableRef, text, uuid } from "@koklo/kit";
+import { COMMENT_SIDES, COMMENT_STATUSES } from "../domain/comments.ts";
 
 /**
  * The client's comments on the published idea, and the answers to them (KO-307). A row is one message: a comment on a
@@ -32,6 +33,13 @@ export const ideaComments = defineTable(
     indexes: [
       { columns: ["projectId", "createdAt"] },
       { columns: ["authorId", "projectId", "createdAt"] },
+      // The threads of a project: the answers under a comment.
+      { columns: ["organizationId", "projectId", "parentId"] },
+    ],
+    // Only the two sides and the two states exist (the constants of `domain/comments.ts`).
+    checks: [
+      { column: "side", oneOf: COMMENT_SIDES },
+      { column: "status", oneOf: COMMENT_STATUSES },
     ],
   },
 );

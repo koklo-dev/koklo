@@ -23,6 +23,7 @@ export function context(locale: string): OperationContext {
     delete: notWired,
     transaction: (work) => work(db),
     unscoped: () => db,
+    tryLock: () => Promise.resolve(true),
   };
   return {
     actor: { kind: "person", userId: "lea" },

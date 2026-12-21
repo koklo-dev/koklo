@@ -12,6 +12,7 @@ import {
 import { ideaComments } from "../db/tables.ts";
 import {
   COMMENT_PAGES,
+  COMMENT_RATE,
   COMMENT_SIDES,
   COMMENT_STATUSES,
   type CommentSide,
@@ -65,17 +66,39 @@ function personOf(ctx: OperationContext): string {
   return ctx.actor.userId;
 }
 
-/** Refuses a person who wrote too much on this project lately (per person and project, KO-026's rules for notices). */
-async function checkRate(ctx: OperationContext, userId: string): Promise<void> {
+/** The space the project lives in: a comment is a row of that space, so a call without one is a bug, not a case. */
+function spaceOf(ctx: OperationContext): string {
+  if (ctx.spaceId === null)
+    throw new Error("The idea's comments are written in a project's space.");
+  return ctx.spaceId;
+}
+
+/**
+ * Refuses a person who wrote too much on this project lately (per person and project, KO-026's rules for notices). The
+ * count and the insert that follows it are serialised by a lock per author and project, so two calls at once cannot
+ * both read the same count and slip past the limit.
+ */
+async function checkRate(ctx: OperationContext, userId: string, side: CommentSide): Promise<void> {
   const { organizationId, projectId } = projectOf(ctx);
-  const recent = await commentsOf(ctx).select(ideaComments, {
-    where: { organizationId, projectId, authorId: userId },
+  const db = commentsOf(ctx);
+  const rate = COMMENT_RATE[side];
+  // Another call of hers on this project is being written: it is counted when it commits, so this one waits its turn.
+  if (!(await db.tryLock(`idea-comments:${projectId}:${userId}`))) {
+    throw new RateLimited({
+      retryAfterSeconds: 1,
+      key: "idea.error.commentRate",
+      message: "Another comment of hers on this project is being written",
+    });
+  }
+  const recent = await db.select(ideaComments, {
+    where: { organizationId, projectId, authorId: userId, side },
     orderBy: [{ column: "createdAt", direction: "desc" }],
-    limit: 50,
+    limit: rate.dayLimit,
   });
   const wait = secondsUntilAllowed(
     recent.map((row) => row.createdAt),
     new Date(),
+    rate,
   );
   if (wait > 0) {
     throw new RateLimited({
@@ -150,11 +173,11 @@ export const commentIdea = defineOperation({
         throw new NotFound();
       }
     }
-    await checkRate(ctx, userId);
+    await checkRate(ctx, userId, "client");
     const db = commentsOf(ctx);
     const row = await db.insert(ideaComments, {
       organizationId,
-      ...(ctx.spaceId ? { spaceId: ctx.spaceId } : {}),
+      spaceId: spaceOf(ctx),
       projectId,
       page: input.page,
       authorId: userId,
@@ -163,7 +186,8 @@ export const commentIdea = defineOperation({
       status: "open",
       ...(root ? { parentId: root.id } : {}),
     });
-    if (root) await db.update(ideaComments, { id: root.id }, { status: "open" });
+    if (root)
+      await db.update(ideaComments, { id: root.id, organizationId, projectId }, { status: "open" });
     const person = (await ctx.people.names([userId])).get(userId) ?? "";
     await ctx.people.notify({
       to: { holding: "idea.write" },
@@ -184,7 +208,7 @@ export const commentIdea = defineOperation({
 export const replyComment = defineOperation({
   id: "idea.replyComment",
   summary:
-    "Answers a client's comment on the idea. The answer is signed with the display name of the person who writes it (never an address) and is shown to the client in her thread; she is told in her bell. Any message of the thread can be named: the answer goes to the thread. Plain text up to 2000 characters, at most 5 every 10 minutes and 30 a day on a project.",
+    "Answers a client's comment on the idea. The answer is signed with the display name of the person who writes it (never an address) and is shown to the client in her thread; she is told in her bell. Any message of the thread can be named: the answer goes to the thread. Plain text up to 2000 characters, at most 20 every 10 minutes and 200 a day on a project.",
   permission: "idea.write",
   input: z.object({ projectId: z.uuid(), commentId: z.uuid(), body: Body }),
   output: z.object({ id: z.uuid(), status: z.enum(COMMENT_STATUSES), createdAt: z.string() }),
@@ -195,7 +219,7 @@ export const replyComment = defineOperation({
     const body = bodyOf(input.body);
     const root = await threadRoot(ctx, input.commentId);
     if (root.side !== "client") throw new NotFound();
-    await checkRate(ctx, userId);
+    await checkRate(ctx, userId, "team");
     const { organizationId, projectId } = projectOf(ctx);
     const db = commentsOf(ctx);
     const row = await db.insert(ideaComments, {
@@ -209,11 +233,16 @@ export const replyComment = defineOperation({
       status: "answered",
       parentId: root.id,
     });
-    await db.update(ideaComments, { id: root.id }, { status: "answered" });
+    await db.update(
+      ideaComments,
+      { id: root.id, organizationId, projectId },
+      { status: "answered" },
+    );
     if (root.authorId) {
       const names = await ctx.people.names([userId]);
       await ctx.people.notify({
-        to: { userIds: [root.authorId] },
+        // She is told only while she still reads the project (unshared, she is not).
+        to: { holding: "idea.read", userIds: [root.authorId] },
         app: "idea",
         path: routeOfPage(root.page as IdeaPageId),
         message: message("idea.notification.answered", {
@@ -229,7 +258,19 @@ export const replyComment = defineOperation({
   log: ({ output }) => message("idea.log.replied", { status: output.status }),
 });
 
-/** The comments the actor may see: all for the team, only her own threads for a client. */
+/** Oldest first, the order a thread is read in. */
+const oldestFirst = (a: Comment, b: Comment) =>
+  a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id);
+
+const NEWEST_FIRST = [
+  { column: "createdAt", direction: "desc" },
+  { column: "id", direction: "desc" },
+] as const;
+
+/**
+ * The comments the actor may see: all for the team, only her own threads for a client. A project that holds more than
+ * `READ_LIMIT` messages gives the newest ones (the old ones are the ones to drop), shown oldest first.
+ */
 async function visibleComments(
   ctx: OperationContext,
   canReply: boolean,
@@ -238,11 +279,12 @@ async function visibleComments(
   const { organizationId, projectId } = projectOf(ctx);
   const db = commentsOf(ctx);
   if (canReply) {
-    return db.select(ideaComments, {
+    const rows = await db.select(ideaComments, {
       where: { organizationId, projectId, ...page },
-      orderBy: [{ column: "createdAt" }, { column: "id" }],
+      orderBy: [...NEWEST_FIRST],
       limit: READ_LIMIT,
     });
+    return rows.sort(oldestFirst);
   }
   // The client side: her own threads, and nothing else of the project's.
   const roots = await db.select(ideaComments, {
@@ -254,6 +296,7 @@ async function visibleComments(
       parentId: null,
       ...page,
     },
+    orderBy: [...NEWEST_FIRST],
     limit: READ_LIMIT,
   });
   const answers =
@@ -261,11 +304,10 @@ async function visibleComments(
       ? []
       : await db.select(ideaComments, {
           where: { organizationId, projectId, parentId: roots.map((root) => root.id) },
+          orderBy: [...NEWEST_FIRST],
           limit: READ_LIMIT,
         });
-  return [...roots, ...answers].sort(
-    (a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id),
-  );
+  return [...roots, ...answers].sort(oldestFirst);
 }
 
 export const listComments = defineOperation({

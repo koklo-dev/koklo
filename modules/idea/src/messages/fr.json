@@ -95,7 +95,7 @@
   "idea.comments.title": "Commentaires",
   "idea.comments.loadFailed": "Impossible de charger les commentaires.",
   "idea.comments.chipCommented": "Commentée par {person}",
-  "idea.comments.aClient": "la cliente",
+  "idea.comments.aClient": "un contact client",
   "idea.comments.reply": "Répondre à {person}",
   "idea.comments.replyLabel": "Votre réponse",
   "idea.comments.replyHelp": "Votre réponse est signée de votre nom : {person} la lira dans « Votre projet ».",
@@ -109,11 +109,15 @@
   "idea.notification.answered": "{named, select, yes {{person} vous a répondu} other {L’équipe vous a répondu}} sur {page, select, besoin {Le besoin} pourQui {Pour qui} objectifs {Ce qui doit changer} perimetre {Ce qui attendra} concurrence {Concurrence} other {{page}}}",
   "idea.notification.answeredDetail": "Votre projet › {page, select, besoin {Le besoin} pourQui {Pour qui} objectifs {Ce qui doit changer} perimetre {Ce qui attendra} concurrence {Concurrence} other {{page}}}",
   "idea.log.commented": "A commenté la page « {page, select, besoin {Le besoin} pourQui {Pour qui} objectifs {Ce qui doit changer} perimetre {Ce qui attendra} concurrence {Concurrence} other {{page}}} »",
-  "idea.log.replied": "A répondu à un commentaire de la cliente",
+  "idea.log.replied": "A répondu à un commentaire côté client",
   "idea.error.commentEmpty": "Écrivez quelques mots avant d’envoyer.",
   "idea.error.commentRate": "Vous avez beaucoup écrit en peu de temps. Réessayez dans {seconds, plural, one {# seconde} other {# secondes}}.",
-  "idea.error.clientOnly": "Le commentaire est celui de la cliente : l’équipe y répond.",
+  "idea.error.clientOnly": "Le commentaire est celui du côté client : l’équipe y répond.",
   "idea.error.notPublished": "L’idée n’est pas encore publiée : il n’y a rien à commenter.",
   "idea.error.pageNotShared": "Cette page n’est pas partagée avec vous.",
-  "idea.error.commentFailed": "Le message n’est pas parti. Votre texte est gardé ici : réessayez."
+  "idea.error.commentFailed": "Le message n’est pas parti. Votre texte est gardé ici : réessayez.",
+  "idea.client.waitingBy": "Relire votre idée avec {name}",
+  "idea.client.waiting": "Relire votre idée",
+  "idea.client.waitingPages": "Votre projet › {count, plural, one {# page attend votre avis} other {# pages attendent votre avis}}",
+  "idea.client.waitingRead": "Relire"
 }

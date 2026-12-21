@@ -6,6 +6,7 @@ import { contextWithSpec, PROJECT } from "./context.ts";
 type Row = Record<string, unknown> & { id: string; createdAt: Date };
 
 const MARIE = "11111111-1111-4111-8111-111111111111";
+const SPACE = "44444444-4444-4444-8444-444444444444";
 const AWA = "22222222-2222-4222-8222-222222222222";
 const frozen = {
   number: 1,
@@ -17,7 +18,7 @@ const frozen = {
 };
 
 /** The comments table in memory: equality and `in` filters, newest-first ordering, a limit. */
-function memoryDb(rows: Row[]): KitDatabase {
+function memoryDb(rows: Row[], locks: string[] = [], busy: string[] = []): KitDatabase {
   let next = 0;
   const matches = (row: Row, where: Record<string, unknown>) =>
     Object.entries(where).every(([key, wanted]) =>
@@ -57,11 +58,16 @@ function memoryDb(rows: Row[]): KitDatabase {
     },
     transaction: (work: (inner: KitDatabase) => Promise<unknown>) => work(db as never),
     unscoped: () => db,
+    tryLock: (name: string) => {
+      locks.push(name);
+      return Promise.resolve(!busy.includes(name));
+    },
   };
   return db as unknown as KitDatabase;
 }
 
 function setup(who: "client" | "team", userId: string, rows: Row[] = [], published = true) {
+  const locks: string[] = [];
   const { ctx: base } = contextWithSpec(
     {},
     {
@@ -73,8 +79,9 @@ function setup(who: "client" | "team", userId: string, rows: Row[] = [], publish
   const notices: unknown[] = [];
   const ctx: OperationContext = {
     ...base,
+    spaceId: SPACE,
     actor: { kind: "person", userId },
-    db: memoryDb(rows),
+    db: memoryDb(rows, locks),
     people: {
       names: (ids) => Promise.resolve(new Map(ids.map((id) => [id, id === AWA ? "Awa" : "Marie"]))),
       organizationName: () => Promise.resolve("Atelier Lumière"),
@@ -84,7 +91,7 @@ function setup(who: "client" | "team", userId: string, rows: Row[] = [], publish
       },
     },
   };
-  return { ctx, rows, notices };
+  return { ctx, rows, notices, locks };
 }
 
 const comment = (body: string, extra: Record<string, unknown> = {}) => ({
@@ -150,6 +157,32 @@ describe("idea.comment", () => {
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 
+  it("refuses a call while another of hers on the project holds the lock, and writes nothing", async () => {
+    const rows: Row[] = [];
+    const { ctx } = setup("client", MARIE, rows);
+    const busy = {
+      ...ctx,
+      db: memoryDb(rows, [], [`idea-comments:${PROJECT}:${MARIE}`]),
+    } as OperationContext;
+    await expect(runOperation(commentIdea, comment("Deux"), busy)).rejects.toMatchObject({
+      code: "RATE_LIMITED",
+    });
+    expect(rows).toEqual([]);
+  });
+
+  it("takes the author's lock on the project before it counts, so two calls at once cannot both pass", async () => {
+    const { ctx, locks } = setup("client", MARIE);
+    await runOperation(commentIdea, comment("Un"), ctx);
+    expect(locks).toEqual([`idea-comments:${PROJECT}:${MARIE}`]);
+  });
+
+  it("fails loudly when the call has no space, rather than writing a row nobody can reach", async () => {
+    const { ctx } = setup("client", MARIE);
+    await expect(
+      runOperation(commentIdea, comment("Un"), { ...ctx, spaceId: null }),
+    ).rejects.toThrow("written in a project's space");
+  });
+
   it("stops a sixth comment in ten minutes", async () => {
     const { ctx } = setup("client", MARIE);
     for (let i = 0; i < 5; i += 1) await runOperation(commentIdea, comment(`Texte ${i}`), ctx);
@@ -160,6 +193,57 @@ describe("idea.comment", () => {
 });
 
 describe("idea.replyComment and idea.comments", () => {
+  it("lets the team answer many threads in a row, with a limit of its own", async () => {
+    const rows: Row[] = [];
+    const marie = setup("client", MARIE, rows);
+    const first = await runOperation(commentIdea, comment("Question"), marie.ctx);
+    const awa = setup("team", AWA, rows);
+    const reply = (n: number) =>
+      runOperation(
+        replyComment,
+        { projectId: PROJECT, commentId: first.id, body: `R${n}` },
+        awa.ctx,
+      );
+    for (let n = 0; n < 20; n += 1) await reply(n);
+    await expect(reply(21)).rejects.toMatchObject({ code: "RATE_LIMITED" });
+  });
+
+  it("updates the thread's state only inside the call's organization and project", async () => {
+    const rows: Row[] = [];
+    const marie = setup("client", MARIE, rows);
+    const first = await runOperation(commentIdea, comment("Question"), marie.ctx);
+    // A row of another project with the same id would not be touched: the update names both.
+    const spy = rows.find((row) => row.id === first.id) as Row;
+    const awa = setup("team", AWA, rows);
+    await runOperation(
+      replyComment,
+      { projectId: PROJECT, commentId: first.id, body: "Voici" },
+      awa.ctx,
+    );
+    expect(spy.status).toBe("answered");
+    expect(spy).toMatchObject({ organizationId: expect.any(String), projectId: PROJECT });
+  });
+
+  it("gives the newest messages when a project holds more than the read limit, oldest first", async () => {
+    const rows: Row[] = Array.from({ length: 501 }, (_, i) => ({
+      id: `00000000-0000-4000-9000-${String(i).padStart(12, "0")}`,
+      organizationId: "lune",
+      projectId: PROJECT,
+      page: "pour-qui",
+      authorId: MARIE,
+      side: "client",
+      parentId: null,
+      body: `m${i}`,
+      status: "open",
+      createdAt: new Date(Date.UTC(2026, 0, 1, 0, i)),
+    }));
+    const awa = setup("team", AWA, rows);
+    const out = await runOperation(listComments, { projectId: PROJECT }, awa.ctx);
+    expect(out.comments).toHaveLength(500);
+    expect(out.comments[0]?.body).toBe("m1");
+    expect(out.comments.at(-1)?.body).toBe("m500");
+  });
+
   it("signs the answer with the name, tells the author, and shows the client only her own threads", async () => {
     const rows: Row[] = [];
     const marie = setup("client", MARIE, rows);
@@ -175,7 +259,7 @@ describe("idea.replyComment and idea.comments", () => {
       { projectId: PROJECT, commentId: first.id, body: "Voici" },
       awa.ctx,
     );
-    expect(awa.notices).toMatchObject([{ to: { userIds: [MARIE] } }]);
+    expect(awa.notices).toMatchObject([{ to: { holding: "idea.read", userIds: [MARIE] } }]);
     const mine = await runOperation(listComments, { projectId: PROJECT }, marie.ctx);
     expect(mine.comments.map((c) => [c.body, c.side, c.author, c.mine])).toEqual([
       ["Question", "client", "Marie", true],

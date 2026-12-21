@@ -80,6 +80,8 @@ export default function ClientIdeaScreen({ path }: AppWindowProps) {
   useEffect(() => {
     if (!host.projectId) return;
     let live = true;
+    if (loadedFor.current !== null && loadedFor.current !== id) moved.current = true;
+    loadedFor.current = id;
     setLoad({ phase: "loading" });
     host.call<IdeaOut>("idea.get", { projectId: host.projectId }).then(
       (idea) => live && setLoad({ phase: "ready", idea }),
@@ -92,10 +94,29 @@ export default function ClientIdeaScreen({ path }: AppWindowProps) {
   const [writing, setWriting] = useState<{ inReplyTo?: string } | null>(null);
   const [sent, setSent] = useState(false);
   const title = useRef<HTMLHeadingElement>(null);
+  const [focusTitle, setFocusTitle] = useState(0);
+  // The page being read when the last load started, and whether the reader moved to another since.
+  const loadedFor = useRef<string | null>(null);
+  const moved = useRef(false);
   const opener = useRef<HTMLElement | null>(null);
   const ready = comments.state.phase === "ready" ? comments.state : undefined;
   const page =
     load.phase === "ready" ? load.idea.pages.find((entry) => entry.id === id) : undefined;
+  const shown = page !== undefined;
+  // The message of the page one left ("sent to the team") is not about this one.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `id` is the trigger
+  useEffect(() => setSent(false), [id]);
+  // Reading another page loads it again; once it is there the focus goes to its title, where a reader starts.
+  useEffect(() => {
+    if (load.phase === "ready" && shown && moved.current) {
+      moved.current = false;
+      title.current?.focus();
+    }
+  }, [load, shown]);
+  // After a sent follow-up the button it was written from is gone: the focus goes to the title too.
+  useEffect(() => {
+    if (focusTitle > 0) title.current?.focus();
+  }, [focusTitle]);
   const threads = threadsOf(ready?.comments.filter((comment) => comment.page === id) ?? []);
   const waiting = threads.some(({ root }) => root.status === "answered");
   const errorText = useMemo(() => commentErrorText(host, m), [host, m]);
@@ -156,9 +177,11 @@ export default function ClientIdeaScreen({ path }: AppWindowProps) {
                 </p>
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                {paragraphsOf(page.contentMd).map((text) => (
+                {paragraphsOf(page.contentMd).map((text, index) => (
                   <p
-                    key={text}
+                    // Two paragraphs may read the same: the text cannot be the key, and the list never reorders.
+                    // biome-ignore lint/suspicious/noArrayIndexKey: a fixed list of paragraphs
+                    key={index}
                     style={{ margin: 0, fontSize: 17, lineHeight: 1.6, whiteSpace: "pre-wrap" }}
                   >
                     {text}
@@ -275,8 +298,12 @@ export default function ClientIdeaScreen({ path }: AppWindowProps) {
           }
           errorOf={errorText}
           onDone={() => {
+            const followUp = writing?.inReplyTo !== undefined;
             setWriting(null);
             setSent(true);
+            // A follow-up closes its thread's button: the focus moves to the page, not to nothing.
+            if (followUp) setFocusTitle((count) => count + 1);
+            else opener.current?.focus();
           }}
           onCancel={() => setWriting(null)}
         />

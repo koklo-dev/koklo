@@ -65,7 +65,10 @@ export function CommentMessage({
             />
           </span>
         </span>
-        <span style={BODY}>{comment.body}</span>
+        {/* dir="auto": a message in Arabic or Hebrew reads right to left whatever the page does. */}
+        <span dir="auto" style={BODY}>
+          {comment.body}
+        </span>
       </div>
     </div>
   );

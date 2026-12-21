@@ -109,11 +109,15 @@
   "idea.notification.answered": "{named, select, yes {{person} replied to you} other {The team replied to you}} on {page, select, besoin {The need} pourQui {Who it is for} objectifs {What must change} perimetre {What will wait} concurrence {Competition} other {{page}}}",
   "idea.notification.answeredDetail": "Your project › {page, select, besoin {The need} pourQui {Who it is for} objectifs {What must change} perimetre {What will wait} concurrence {Competition} other {{page}}}",
   "idea.log.commented": "Commented on the page “{page, select, besoin {The need} pourQui {Who it is for} objectifs {What must change} perimetre {What will wait} concurrence {Competition} other {{page}}}”",
-  "idea.log.replied": "Replied to the client’s comment",
+  "idea.log.replied": "Replied to a client comment",
   "idea.error.commentEmpty": "Write a few words before sending.",
   "idea.error.commentRate": "You have written a lot in a short time. Try again in {seconds, plural, one {# second} other {# seconds}}.",
   "idea.error.clientOnly": "The comment is the client’s: the team answers it.",
   "idea.error.notPublished": "The idea is not published yet: there is nothing to comment on.",
   "idea.error.pageNotShared": "This page is not shared with you.",
-  "idea.error.commentFailed": "The message did not go. Your text is kept here: try again."
+  "idea.error.commentFailed": "The message did not go. Your text is kept here: try again.",
+  "idea.client.waitingBy": "Read your idea with {name}",
+  "idea.client.waiting": "Read your idea",
+  "idea.client.waitingPages": "Your project › {count, plural, one {# page is waiting for your opinion} other {# pages are waiting for your opinion}}",
+  "idea.client.waitingRead": "Read"
 }

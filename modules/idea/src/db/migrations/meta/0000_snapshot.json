@@ -151,6 +151,33 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "idea_comments_organization_id_project_id_parent_id_idx": {
+          "name": "idea_comments_organization_id_project_id_parent_id_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "parent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -185,7 +212,16 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "idea_comments_side_check": {
+          "name": "idea_comments_side_check",
+          "value": "\"idea_comments\".\"side\" in ('client', 'team')"
+        },
+        "idea_comments_status_check": {
+          "name": "idea_comments_status_check",
+          "value": "\"idea_comments\".\"status\" in ('open', 'answered')"
+        }
+      },
       "isRLSEnabled": false
     }
   },
@@ -200,6 +236,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "cf4653b2-1290-46f2-b794-32c1bb5b4d14",
-  "prevId": "4b6f5df3-5685-4adb-adf9-71255daf238d"
+  "id": "fef50ec2-45f4-4b94-ad03-c89003271bd7",
+  "prevId": "34fd5145-65c7-495a-b15a-6f1998052dfe"
 }

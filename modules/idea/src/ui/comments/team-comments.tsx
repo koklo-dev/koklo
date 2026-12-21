@@ -13,6 +13,19 @@ const SECTION: CSSProperties = {
   paddingBlockStart: 4,
 };
 
+/** Read by screen readers, not seen: the live region that announces a sent answer. */
+const SR_ONLY: CSSProperties = {
+  position: "absolute",
+  inlineSize: 1,
+  blockSize: 1,
+  margin: -1,
+  padding: 0,
+  overflow: "hidden",
+  clip: "rect(0 0 0 0)",
+  whiteSpace: "nowrap",
+  border: 0,
+};
+
 /** The name a comment is shown with on the team's side: the client's display name, or "the client". */
 export const clientNameOf = (comment: CommentView, m: Messages): string =>
   comment.author ?? m["idea.comments.aClient"]();
@@ -63,6 +76,10 @@ export function TeamComments({
   return (
     <section aria-label={m["idea.comments.title"]()} style={SECTION}>
       <h2 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>{m["idea.comments.title"]()}</h2>
+      {/* Mounted from the start: a region added together with its text is not always announced. */}
+      <p role="status" style={SR_ONLY}>
+        {answered === null ? "" : m["idea.comments.answered"]()}
+      </p>
       {threads.map(({ root, replies }) => {
         const client = clientNameOf(root, m);
         return (
@@ -119,7 +136,6 @@ export function TeamComments({
                 </Button>
                 {root.status === "answered" ? (
                   <span
-                    role={answered === root.id ? "status" : undefined}
                     style={{
                       display: "inline-flex",
                       alignItems: "center",

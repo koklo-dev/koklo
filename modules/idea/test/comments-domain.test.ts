@@ -20,6 +20,10 @@ describe("cleanCommentBody", () => {
     expect(cleanCommentBody("a\u0000b\u001b[1mc\u0085d\u2028e\nf")).toBe("ab[1mcde\nf");
   });
 
+  it("drops the characters that reorder or hide text (bidi, zero width)", () => {
+    expect(cleanCommentBody("a\u202Eb\u2066c\u2069d\u200Be\u200Ff\u202Ag")).toBe("abcdefg");
+  });
+
   it("leaves nothing of a blank text", () => {
     expect(cleanCommentBody(" \n\t ")).toBe("");
   });
@@ -30,25 +34,33 @@ describe("secondsUntilAllowed", () => {
     Array.from({ length: count }, (_, index) => minutesAgo(minutes + index * 0.01));
 
   it("allows a person who wrote less than the short limit", () => {
-    expect(secondsUntilAllowed(recent(COMMENT_RATE.shortLimit - 1, 1), NOW)).toBe(0);
+    expect(
+      secondsUntilAllowed(recent(COMMENT_RATE.client.shortLimit - 1, 1), NOW, COMMENT_RATE.client),
+    ).toBe(0);
   });
 
   it("makes her wait until the oldest counted message leaves the window", () => {
     const times = [1, 2, 3, 4, 5].map(minutesAgo);
     // The fifth, 5 minutes ago, leaves the 10 minutes' window in 5 minutes.
-    expect(secondsUntilAllowed(times, NOW)).toBe(300);
+    expect(secondsUntilAllowed(times, NOW, COMMENT_RATE.client)).toBe(300);
   });
 
   it("does not count what is older than the window", () => {
-    expect(secondsUntilAllowed([1, 2, 3, 4, 11].map(minutesAgo), NOW)).toBe(0);
+    expect(secondsUntilAllowed([1, 2, 3, 4, 11].map(minutesAgo), NOW, COMMENT_RATE.client)).toBe(0);
+  });
+
+  it("lets the team write more than the client before it waits", () => {
+    const times = [1, 2, 3, 4, 5].map(minutesAgo);
+    expect(secondsUntilAllowed(times, NOW, COMMENT_RATE.client)).toBe(300);
+    expect(secondsUntilAllowed(times, NOW, COMMENT_RATE.team)).toBe(0);
   });
 
   it("holds a day's limit", () => {
-    const times = Array.from({ length: COMMENT_RATE.dayLimit }, (_, index) =>
+    const times = Array.from({ length: COMMENT_RATE.client.dayLimit }, (_, index) =>
       minutesAgo(60 + index),
     );
     // The thirtieth, 89 minutes ago, leaves the day in 24 h minus 89 min.
-    expect(secondsUntilAllowed(times, NOW)).toBe(24 * 3600 - 89 * 60);
+    expect(secondsUntilAllowed(times, NOW, COMMENT_RATE.client)).toBe(24 * 3600 - 89 * 60);
   });
 });
 
