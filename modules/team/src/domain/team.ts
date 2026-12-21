@@ -1,0 +1,85 @@
+/**
+ * What the Team app knows about the platform's answers, written here because a module imports only the Kit: the shapes
+ * of `team.members` and `team.roles` (core/platform), kept to what the screen reads.
+ */
+export const ROLE_IDS = ["owner", "admin", "dev", "designer", "client", "business"] as const;
+export type RoleId = (typeof ROLE_IDS)[number];
+
+/** The roles a person can be given in the Team app; Client and Viewer are given in a project. */
+export const ASSIGNABLE_ROLES = ["owner", "admin", "dev", "designer"] as const;
+export type AssignableRole = (typeof ASSIGNABLE_ROLES)[number];
+
+export interface Member {
+  readonly id: string;
+  readonly name: string;
+  readonly email: string;
+  readonly role: RoleId;
+  readonly lastSeenAt: string | null;
+  readonly you: boolean;
+}
+
+export interface Invitation {
+  readonly id: string;
+  readonly email: string;
+  readonly role: RoleId | null;
+  readonly status: "pending" | "accepted" | "expired";
+  readonly expiresAt: string;
+  readonly invitedBy: string;
+}
+
+export interface TeamData {
+  readonly members: readonly Member[];
+  readonly invitations: readonly Invitation[];
+  readonly canManage: boolean;
+}
+
+export const CAPABILITY_IDS = [
+  "manageOrganization",
+  "writeSpec",
+  "writeIdea",
+  "editDesign",
+  "validate",
+  "comment",
+  "manageTickets",
+  "takeTicket",
+  "mergePullRequest",
+  "seeProgress",
+] as const;
+export type CapabilityId = (typeof CAPABILITY_IDS)[number];
+
+export interface RoleInfo {
+  readonly id: RoleId;
+  readonly appliesTo: "organization" | "space" | "project";
+  readonly can: readonly CapabilityId[];
+}
+
+/** The three pages of the app, by window path. */
+export const SECTIONS = ["members", "invitations", "roles"] as const;
+export type Section = (typeof SECTIONS)[number];
+
+export function sectionOfPath(path: string): Section {
+  if (path === "/invitations") return "invitations";
+  if (path === "/roles") return "roles";
+  return "members";
+}
+
+/** The members still to arrive: invitations sent and not accepted, whether expired or not. */
+export const waitingInvitations = (invitations: readonly Invitation[]) =>
+  invitations.filter((invitation) => invitation.status !== "accepted");
+
+/** Whether the person is alone in the organization: the call to invite replaces the list. */
+export const isAlone = (members: readonly Member[]) => members.length <= 1;
+
+/** The roles the person can pass to a member from the menu: not the one they hold, and the Owner's only for an Owner. */
+export function rolesToOffer(
+  member: Member,
+  caller: Member | undefined,
+): readonly AssignableRole[] {
+  return ASSIGNABLE_ROLES.filter(
+    (role) => role !== member.role && (role !== "owner" || caller?.role === "owner"),
+  );
+}
+
+/** Whether the caller can act on a member: only an Owner touches an Owner. */
+export const canActOn = (member: Member, caller: Member | undefined) =>
+  member.role !== "owner" || caller?.role === "owner";
