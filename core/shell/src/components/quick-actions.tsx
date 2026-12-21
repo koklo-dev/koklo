@@ -68,7 +68,7 @@ export interface QuickActionsProps {
 
 /**
  * The avatar and its quick actions (FinActionsRapides), in four blocks: who; Do not disturb and Appearance; the
- * organizations (team only); Settings ⌘, My agents and Sign out. A client gets My account and Sign out
+ * organizations (the team's, and a client's when she has several); Settings ⌘, My agents and Sign out. A client gets My account and Sign out
  * (FinActionsRapidesMarie). Under Do not disturb, a moon sits on the avatar.
  */
 export function QuickActions({
@@ -86,7 +86,9 @@ export function QuickActions({
     onOpenChange(false);
     action();
   };
-  const organizations = team ? (account.organizations ?? []) : [];
+  // The team's pick always shows; a client or a Viewer is offered the pick only when she belongs to more than one.
+  const all = account.organizations ?? [];
+  const organizations = team || all.length > 1 ? all : [];
   return (
     <Popover
       label={m["shell.account.label"]()}

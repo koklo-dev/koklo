@@ -235,8 +235,8 @@ function RepositorySection({ project }: { project: Project }) {
       </h2>
       <p className="pi-text pi-mono">
         {m["web.projectInfo.repository.detail"]({
-          repository: `${project.repoOwner}/${project.repoName}`,
-          branch: project.branch,
+          repository: `${project.repoOwner ?? ""}/${project.repoName ?? ""}`,
+          branch: project.branch ?? "",
         })}
       </p>
       {sync.data ? (

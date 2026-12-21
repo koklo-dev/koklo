@@ -7,6 +7,7 @@ import type {
   ShellSearch,
 } from "@koklo/shell";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useMemo, useState } from "react";
 import { client, orpc } from "../lib/api.ts";
 import { authClient } from "../lib/auth.ts";
@@ -23,6 +24,17 @@ export const ROLE_LABELS: Readonly<Record<Role, WebMessageKey>> = {
   client: "web.role.client",
   business: "web.role.business",
 };
+
+/** Makes another organization the active one, then reads everything again from there. */
+export function useSwitchOrganization() {
+  const navigate = useNavigate({ from: "/" });
+  const queryClient = useQueryClient();
+  return async (organizationId: string) => {
+    await client.team.setActiveOrganization({ organizationId });
+    await navigate({ search: {} });
+    await queryClient.invalidateQueries();
+  };
+}
 
 function browserStorage(): Storage | undefined {
   try {
@@ -136,6 +148,8 @@ export function useAccount(
     switchOrganization(id: string): void;
     /** The app My agents opens until the agents app arrives. */
     agentsApp: string;
+    /** Which desktop the account is on: the server's call (`desktop.get`), not the organization's role. */
+    kind: "team" | "client";
     /** The people of the agency, once known: the current organization then says "4 personnes · 3 projets". */
     people?: number | undefined;
   },
@@ -150,7 +164,7 @@ export function useAccount(
     name: me.user.name,
     image: me.user.image,
     detail: active ? m["web.account.detail"]({ role, organization: active.name }) : me.user.email,
-    kind: active?.role === "client" || active?.role === "business" ? "client" : "team",
+    kind: options.kind,
     organizations: me.organizations.map((org) => ({
       id: org.id,
       name: org.name,

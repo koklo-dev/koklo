@@ -954,6 +954,8 @@
   "web.clientDesktop.kokloSoon": "Koklo arrive bientôt pour vous aider à relire votre projet.",
   "web.clientDesktop.loading": "Ouverture de votre projet…",
   "web.clientDesktop.failed": "Votre projet ne s’ouvre pas pour l’instant. Rechargez la page, ou écrivez à l’équipe.",
+  "web.clientDesktop.retry": "Réessayer",
+  "web.clientDesktop.signOut": "Se déconnecter",
   "web.clientDesktop.empty": "Aucun projet n’est partagé avec vous pour l’instant. Votre contact chez {agency} peut vous en donner l’accès.",
   "web.clientDesktop.soon.title": "Bientôt disponible",
   "web.clientDesktop.soon.text": "Cette page s’ouvrira quand votre projet aura atteint cette étape.",

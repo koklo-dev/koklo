@@ -76,7 +76,12 @@ describe("settings kept in the browser (KO-011)", () => {
 describe("quick actions of the web app (KO-011)", () => {
   it("describes a team member, with her organizations, and keeps Do not disturb", () => {
     const { result } = renderHook(
-      () => useAccount(me("owner"), { switchOrganization: vi.fn(), agentsApp: "settings" }),
+      () =>
+        useAccount(me("owner"), {
+          switchOrganization: vi.fn(),
+          agentsApp: "settings",
+          kind: "team",
+        }),
       { wrapper: wrapper("fr-FR") },
     );
     expect(result.current.kind).toBe("team");
@@ -96,7 +101,12 @@ describe("quick actions of the web app (KO-011)", () => {
 
   it("makes a client's quick actions a client's", () => {
     const { result } = renderHook(
-      () => useAccount(me("client"), { switchOrganization: vi.fn(), agentsApp: "settings" }),
+      () =>
+        useAccount(me("client"), {
+          switchOrganization: vi.fn(),
+          agentsApp: "settings",
+          kind: "client",
+        }),
       { wrapper: wrapper("en-US") },
     );
     expect(result.current.kind).toBe("client");

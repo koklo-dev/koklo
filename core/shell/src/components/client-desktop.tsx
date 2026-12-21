@@ -7,6 +7,7 @@ import { AppGrid } from "./desktop-pages.tsx";
 
 /** The six steps of the project as a bar: the ones behind her in green, the one she is at in ink, the others to come. */
 function Journey({ journey }: { journey: ShellClientDesktop["journey"] }) {
+  const { m } = useShellInternals();
   return (
     <ol aria-label={journey.label} className="ko-shell-journey">
       {journey.steps.map((step, index) => {
@@ -32,6 +33,11 @@ function Journey({ journey }: { journey: ShellClientDesktop["journey"] }) {
                 className="ko-shell-journey__icon"
               />
               {step.label}
+              {state === "now" ? null : (
+                <span className="ko-visually-hidden">
+                  {state === "done" ? m["shell.journey.done"]() : m["shell.journey.next"]()}
+                </span>
+              )}
             </span>
             <span className="ko-shell-journey__meta">{step.meta ?? ""}</span>
           </li>
