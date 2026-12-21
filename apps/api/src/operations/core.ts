@@ -16,6 +16,7 @@ import { kitMessage } from "../messages.ts";
 import { listNotifications, markRead, type Recipient } from "../notifications.ts";
 import { executorOf, sessionIdOf } from "./context.ts";
 import { organizationOperations } from "./organizations.ts";
+import { teamOperations } from "./team.ts";
 
 export interface CoreOperationsDeps {
   readonly db: Database;
@@ -220,5 +221,6 @@ export function coreOperations(deps: CoreOperationsDeps): readonly AnyOperation[
     setDefaults,
     setActiveOrganization,
     ...organizationOperations,
+    ...teamOperations,
   ];
 }

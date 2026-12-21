@@ -87,6 +87,10 @@ const COVERED = [
   "team.createOrganization",
   "team.checkSlug",
   "team.summary",
+  "team.members",
+  "team.roles",
+  "team.changeRole",
+  "team.removeMember",
   "agent.monthlyUsage",
   // The person's conversations with Koklo (KO-206).
   "koklo.listConversations",

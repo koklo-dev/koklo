@@ -2,9 +2,12 @@ import type { PlatformContract, Role } from "@koklo/contract";
 import {
   coreActivity,
   coreAiUsage,
+  coreRoleGrants,
   type Database,
   githubInstallations,
+  invitations,
   llmCredentials,
+  members,
   projects,
 } from "@koklo/db";
 import { markGithubTokenExpired } from "@koklo/events";
@@ -13,6 +16,7 @@ import { llmCredentialAad } from "@koklo/llm";
 import { createORPCClient, ORPCError } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import type { ContractRouterClient } from "@orpc/contract";
+import { eq } from "drizzle-orm";
 import type pg from "pg";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Actor } from "../src/deps.ts";
@@ -621,6 +625,150 @@ describe("the organization's desktop (KO-105)", () => {
     // Every person of the agency may see it, a designer too; the client is not shown the agency's team.
     expect((await lea.team.summary()).count).toBe(3);
     expect(await codeOf(marie.team.summary())).toBe("FORBIDDEN");
+  });
+
+  it("team.members lists the agency's people with their roles, for every role of the agency (KO-301)", async () => {
+    const { awa, lea, marie } = await atelier();
+    const asAwa = await awa.team.members();
+    expect(asAwa.members.map((who) => [who.name, who.role, who.you])).toEqual([
+      ["Awa Diallo", "owner", true],
+      ["Moussa Keita", "dev", false],
+      ["Léa Martin", "designer", false],
+    ]);
+    expect(asAwa).toMatchObject({ canManage: true, invitations: [] });
+    // Léa sees the same people, without anything to change.
+    const asLea = await lea.team.members();
+    expect(asLea.members).toHaveLength(3);
+    expect(asLea.canManage).toBe(false);
+    expect(await codeOf(marie.team.members())).toBe("FORBIDDEN");
+    expect(await codeOf(marie.team.roles())).toBe("FORBIDDEN");
+  });
+
+  it("team.members shows the organization's invitations: pending, expired, accepted; canceled ones are gone (KO-301)", async () => {
+    const { awa } = await atelier();
+    const day = 24 * 3600 * 1000;
+    await db.insert(invitations).values(
+      [
+        ["i1", "karim@example.com", "dev", "pending", Date.now() + 3 * day],
+        ["i2", "old@example.com", "designer", "pending", Date.now() - day],
+        ["i3", "moussa@example.com", "dev", "accepted", Date.now() + day],
+        ["i4", "gone@example.com", "dev", "canceled", Date.now() + day],
+      ].map(([id, email, role, status, expires], index) => ({
+        id: String(id),
+        organizationId: "org-a",
+        email: String(email),
+        role: String(role),
+        status: String(status),
+        expiresAt: new Date(Number(expires)),
+        inviterId: "awa",
+        createdAt: new Date(Date.UTC(2026, 1, 2, 9, index)),
+      })),
+    );
+    const { invitations: listed } = await awa.team.members();
+    expect(listed.map((invitation) => [invitation.email, invitation.status])).toEqual([
+      ["karim@example.com", "pending"],
+      ["old@example.com", "expired"],
+      ["moussa@example.com", "accepted"],
+    ]);
+    expect(listed[0]).toMatchObject({ role: "dev", invitedBy: "Awa Diallo" });
+  });
+
+  it("team.roles tells what each of the six roles can do, drawn from the permissions (KO-301)", async () => {
+    const { lea } = await atelier();
+    const { roles } = await lea.team.roles();
+    expect(roles.map((role) => [role.id, role.appliesTo])).toEqual([
+      ["owner", "organization"],
+      ["admin", "organization"],
+      ["dev", "space"],
+      ["designer", "space"],
+      ["client", "project"],
+      ["business", "project"],
+    ]);
+    const can = (id: string) => roles.find((role) => role.id === id)?.can ?? [];
+    expect(can("owner")).toContain("manageOrganization");
+    expect(can("dev")).not.toContain("manageOrganization");
+    expect(can("dev")).toEqual(expect.arrayContaining(["manageTickets", "mergePullRequest"]));
+    // The Designer takes tickets but neither manages the sprints nor merges code; only the client side validates.
+    expect(can("designer")).toContain("takeTicket");
+    expect(can("designer")).not.toContain("manageTickets");
+    expect(can("designer")).not.toContain("mergePullRequest");
+    expect(can("client")).toEqual(["validate", "comment", "seeProgress"]);
+    expect(can("business")).toEqual(["seeProgress"]);
+    expect(can("owner")).not.toContain("validate");
+  });
+
+  it("team.changeRole moves the grants with the role, and a Designer cannot change anything (KO-301)", async () => {
+    const { awa, lea } = await atelier();
+    expect(await codeOf(lea.team.changeRole({ userId: "moussa", role: "admin" }))).toBe(
+      "FORBIDDEN",
+    );
+    const changed = await awa.team.changeRole({ userId: "lea", role: "dev" });
+    expect(changed).toMatchObject({ id: "lea", role: "dev" });
+    const [row] = await db.select().from(members).where(eq(members.userId, "lea"));
+    expect(row?.role).toBe("dev");
+    const grants = await db.select().from(coreRoleGrants).where(eq(coreRoleGrants.userId, "lea"));
+    expect(grants.map((grant) => grant.role)).toEqual(["developer"]);
+    // Léa's own session now holds the Developer's rights, not the Designer's.
+    people.lea = { ...person("lea", "org-a", "dev") };
+    expect((await lea.team.members()).canManage).toBe(false);
+    const [entry] = await db
+      .select()
+      .from(coreActivity)
+      .where(eq(coreActivity.operationId, "team.changeRole"));
+    // The entry names the new role, never the person (erasing her must be able to find all she is in).
+    expect(entry).toMatchObject({
+      messageKey: "kit.log.memberRoleChanged",
+      messageParams: { role: "dev" },
+    });
+  });
+
+  it("team.changeRole refuses a client, an unknown person, and an Admin who touches the Owner role (KO-301)", async () => {
+    const { awa } = await atelier();
+    expect(await codeOf(awa.team.changeRole({ userId: "marie", role: "dev" }))).toBe("NOT_FOUND");
+    expect(await codeOf(awa.team.changeRole({ userId: "nobody", role: "dev" }))).toBe("NOT_FOUND");
+    await awa.team.changeRole({ userId: "moussa", role: "admin" });
+    people.moussa = person("moussa", "org-a", "admin");
+    const moussa = clientOf(harness(db, { as: byHeader }), { "x-test-user": "moussa" });
+    // An Admin manages the team but neither takes the Owner role nor touches the Owner.
+    expect(await codeOf(moussa.team.changeRole({ userId: "lea", role: "owner" }))).toBe(
+      "FORBIDDEN",
+    );
+    expect(await codeOf(moussa.team.changeRole({ userId: "awa", role: "dev" }))).toBe("FORBIDDEN");
+    expect(await codeOf(moussa.team.removeMember({ userId: "awa" }))).toBe("FORBIDDEN");
+    expect(await moussa.team.changeRole({ userId: "lea", role: "dev" })).toMatchObject({
+      role: "dev",
+    });
+  });
+
+  it("the only Owner cannot leave or give up the role, then can once another Owner exists (KO-301)", async () => {
+    const { awa } = await atelier();
+    const refusal = async (promise: Promise<unknown>) => {
+      try {
+        await promise;
+        return undefined;
+      } catch (error) {
+        return error instanceof ORPCError ? (error.data as { key?: string }).key : undefined;
+      }
+    };
+    expect(await refusal(awa.team.removeMember({ userId: "awa" }))).toBe("kit.error.lastOwner");
+    expect(await refusal(awa.team.changeRole({ userId: "awa", role: "admin" }))).toBe(
+      "kit.error.lastOwner",
+    );
+    await awa.team.changeRole({ userId: "moussa", role: "owner" });
+    expect(await awa.team.changeRole({ userId: "awa", role: "admin" })).toMatchObject({
+      role: "admin",
+    });
+  });
+
+  it("team.removeMember removes the person and every grant, and the person is gone from the team (KO-301)", async () => {
+    const { awa } = await atelier();
+    expect(await awa.team.removeMember({ userId: "lea" })).toMatchObject({ userId: "lea" });
+    expect(await db.select().from(members).where(eq(members.userId, "lea"))).toEqual([]);
+    expect(await db.select().from(coreRoleGrants).where(eq(coreRoleGrants.userId, "lea"))).toEqual(
+      [],
+    );
+    expect((await awa.team.members()).members.map((who) => who.id)).toEqual(["awa", "moussa"]);
+    expect(await codeOf(awa.team.removeMember({ userId: "lea" }))).toBe("NOT_FOUND");
   });
 
   it("agent.monthlyUsage tells the month's usage and the key's provider, to the Owner and Admin only", async () => {

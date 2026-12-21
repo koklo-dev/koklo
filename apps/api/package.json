@@ -23,6 +23,7 @@
     "@koklo/events": "workspace:*",
     "@koklo/github": "workspace:*",
     "@koklo/idea": "workspace:*",
+    "@koklo/team": "workspace:*",
     "@koklo/kit": "workspace:*",
     "@koklo/llm": "workspace:*",
     "@koklo/mail": "workspace:*",

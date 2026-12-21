@@ -42,7 +42,11 @@ export const OPERATIONS_CREATING_ORGANIZATION: ReadonlySet<string> = new Set([
  * holds it on the organization or on any space she reaches; a token limited to one space counts that space only, and
  * the operation reads no further than the spaces of the call.
  */
-export const OPERATIONS_IN_ANY_SPACE: ReadonlySet<string> = new Set(["team.summary"]);
+export const OPERATIONS_IN_ANY_SPACE: ReadonlySet<string> = new Set([
+  "team.summary",
+  "team.members",
+  "team.roles",
+]);
 
 /**
  * The permission of the platform's own operations about the caller's own things (their agent tokens, the confirmations
