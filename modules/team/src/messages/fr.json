@@ -115,11 +115,11 @@
   "team.koklo.where": "Dans Équipe",
   "team.koklo.close": "Fermer Koklo",
   "team.koklo.intro": "Dites qui inviter, en une phrase. Je prépare les invitations, vous les relisez, et rien ne part avant « Envoyer ».",
-  "team.koklo.example": "Invite Léa comme designer et Karim comme développeur, avec leurs adresses.",
+  "team.koklo.example": "Invite Léa comme designer (lea@example.org) et Karim comme développeur (karim@example.org).",
   "team.koklo.input": "Écrire à Koklo",
   "team.koklo.submit": "Envoyer à Koklo",
   "team.koklo.working": "Koklo prépare les invitations",
-  "team.koklo.answer": "{count, plural, one {J’ai préparé # invitation.} other {J’ai préparé # invitations.}} Elles partent quand vous les envoyez.",
+  "team.koklo.answer": "{count, plural, one {J’ai préparé # invitation. Elle part quand vous l’envoyez.} other {J’ai préparé # invitations. Elles partent quand vous les envoyez.}}",
   "team.koklo.prepared": "Préparé par Koklo · rien n’est parti",
   "team.koklo.send": "{count, plural, one {Envoyer l’invitation} other {Envoyer les # invitations}}",
   "team.koklo.edit": "Modifier",
@@ -128,5 +128,13 @@
   "team.koklo.error": "Koklo n’a pas pu préparer les invitations. Rien n’est parti.",
   "team.koklo.retry": "Réessayer",
   "team.koklo.row": "{email}, {role}",
-  "team.invite.sendNone": "Envoyer"
+  "team.invite.sendNone": "Envoyer",
+  "team.koklo.letter": "k",
+  "team.invite.busy": "Une action est en cours.",
+  "team.invitations.busy": "Une action est en cours.",
+  "team.invite.projects": "Projets visibles",
+  "team.invite.projectsAll": "Tous les projets de l’organisation",
+  "team.invite.projectsSome": "Seulement certains projets",
+  "team.invite.projectsSomeSoon": "Pas encore disponible : chaque invitation donne accès à tous les projets.",
+  "team.invitations.ownerOnly": "Seul un Owner renvoie ou annule l’invitation d’un Owner."
 }

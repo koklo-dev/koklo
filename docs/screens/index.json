@@ -1540,10 +1540,7 @@
           "y": 580,
           "width": 504,
           "height": 96,
-          "status": "drift",
-          "tolerance": 0.002,
-          "ticket": "KO-302",
-          "reason": "The board lets the manager limit the invitation to some projects; spaces are not shown yet (KO-301), so the form invites to every project and leaves the choice out until a ticket gives it a meaning."
+          "status": "compared"
         }
       ]
     },

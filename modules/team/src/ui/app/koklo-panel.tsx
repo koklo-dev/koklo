@@ -5,6 +5,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
   useEffect,
+  useId,
   useRef,
   useState,
 } from "react";
@@ -34,9 +35,6 @@ type Phase =
   | { readonly name: "working" }
   | { readonly name: "failed"; readonly text: string }
   | { readonly name: "answered"; readonly proposal: InvitationProposal };
-
-/** The Koklo mark's letter: a brand sign, the same in every language. */
-const KOKLO_LETTER = "k";
 
 /**
  * Koklo prepares the invitations from a sentence (board FinEquipeKoklo): the answer, then one card of what it prepared
@@ -150,7 +148,7 @@ export function KokloPanel({
             fontSize: 17,
           }}
         >
-          {KOKLO_LETTER}
+          {m["team.koklo.letter"]()}
         </span>
         <span style={{ flex: 1, display: "flex", flexDirection: "column", lineHeight: 1.3 }}>
           <span style={{ fontSize: 15, fontWeight: 600 }}>{m["team.koklo.title"]()}</span>
@@ -279,7 +277,7 @@ export function KokloPanel({
         />
         <button
           type="submit"
-          disabled={busy || sentence.trim() === ""}
+          aria-disabled={busy || sentence.trim() === "" ? true : undefined}
           aria-label={m["team.koklo.submit"]()}
           style={{
             inlineSize: 32,
@@ -320,6 +318,7 @@ function Answer({
   onSend(): void;
   onEdit(): void;
 }) {
+  const busy = useId();
   if (proposal.status === "refused") {
     return <p style={{ margin: 0 }}>{proposal.message ?? m["team.koklo.error"]()}</p>;
   }
@@ -389,15 +388,31 @@ function Answer({
             <Button
               variant="primary"
               size="sm"
-              disabled={sending}
+              aria-disabled={sending ? true : undefined}
+              aria-describedby={sending ? busy : undefined}
               aria-busy={sending}
-              onClick={onSend}
+              onClick={() => {
+                if (!sending) onSend();
+              }}
             >
               {sending ? m["team.invite.sending"]() : m["team.koklo.send"]({ count: rows.length })}
             </Button>
-            <Button variant="quiet" size="sm" disabled={sending} onClick={onEdit}>
+            <Button
+              variant="quiet"
+              size="sm"
+              aria-disabled={sending ? true : undefined}
+              aria-describedby={sending ? busy : undefined}
+              onClick={() => {
+                if (!sending) onEdit();
+              }}
+            >
               {m["team.koklo.edit"]()}
             </Button>
+            {sending ? (
+              <span id={busy} style={VISUALLY_HIDDEN}>
+                {m["team.invite.busy"]()}
+              </span>
+            ) : null}
           </div>
         </div>
       ) : null}
