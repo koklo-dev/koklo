@@ -1,6 +1,11 @@
 import type { ClientDesktop as ClientDesktopData, Me, ProjectStage, Role } from "@koklo/contract";
 import { operationErrorOf } from "@koklo/contract/client";
-import { type Formatter, reachedJourneyEvents } from "@koklo/kit";
+import {
+  type AnyModule,
+  type ClientAttention,
+  type Formatter,
+  reachedJourneyEvents,
+} from "@koklo/kit";
 import {
   type Crumb,
   Shell,
@@ -10,7 +15,7 @@ import {
   type WindowsParams,
 } from "@koklo/shell";
 import { useFormat } from "@koklo/ui";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { type ReactNode, useMemo } from "react";
 import { SignInFrame } from "../account/sign-in-screen.tsx";
@@ -123,71 +128,60 @@ function projectLineOf(m: WebMessages, stage: ProjectStage, waiting: boolean): s
     : m["web.clientDesktop.line.built"]();
 }
 
-/** What the idea's comments say to the desktop: the threads of her comments, as `idea.comments` gives them. */
-interface WaitingComment {
-  readonly id: string;
-  readonly parentId: string | null;
-  readonly page: string;
-  readonly status: string;
-  readonly side: string;
-  readonly author: string | null;
-  readonly createdAt: string;
+/** An app that says what it waits for (`apps[].client.attention`), and the module it comes from. */
+export interface AttentionSource {
+  readonly appId: string;
+  readonly attention: ClientAttention;
 }
 
-/**
- * The page of the idea that waits for her opinion (KO-307): a thread whose last word is the team's. Her own comment
- * waits for the team, not for her; a page nobody commented on asks nothing yet (approving a page is a later ticket).
- * One line for the idea, saying how many pages and who answered last, opening the first of them.
- */
-export function ideaWaitingOf(
-  m: WebMessages,
-  comments: readonly WaitingComment[],
-): readonly ShellWaitingItem[] {
-  const waiting = comments.filter(
-    (c) => c.parentId === null && c.side === "client" && c.status === "answered",
-  );
-  if (waiting.length === 0) return NO_WAITING;
-  const first = [...waiting].sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
-  const answers = comments
-    .filter(
-      (c) => c.side === "team" && c.parentId !== null && waiting.some((w) => w.id === c.parentId),
-    )
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  const by = answers[0]?.author ? firstOf(answers[0].author) : "";
-  return [
-    {
-      id: "idea-review",
-      app: "idea",
-      path: first?.page === "besoin" ? "/" : `/${first?.page ?? ""}`,
-      title: by
-        ? m["web.clientDesktop.waiting.ideaBy"]({ name: by })
-        : m["web.clientDesktop.waiting.idea"](),
-      detail: m["web.clientDesktop.waiting.ideaPages"]({
-        count: new Set(waiting.map((c) => c.page)).size,
-      }),
-      icon: "menu_book",
-      action: m["web.clientDesktop.waiting.read"](),
-    },
-  ];
+/** The apps of the modules enabled in her space that declare an `attention`: the host knows nothing else of them. */
+export function attentionSourcesOf(
+  workspace: readonly AnyModule[],
+  enabled: readonly string[],
+): readonly AttentionSource[] {
+  return workspace
+    .filter((module) => enabled.includes(module.id))
+    .flatMap((module) =>
+      (module.apps ?? []).flatMap((app) =>
+        app.client?.attention ? [{ appId: app.id, attention: app.client.attention }] : [],
+      ),
+    );
 }
 
-/**
- * What waits for her, from the apps' shared views. Each module adds its own lines here as its client view lands: the
- * Idea's review of the idea (KO-307) reads its comments and says which page has been answered.
- */
-export function useWaitingItems(projectId: string | undefined): readonly ShellWaitingItem[] {
-  const m = useMessages();
-  const comments = useQuery({
-    queryKey: ["idea", "comments", projectId],
-    enabled: projectId !== undefined,
-    queryFn: () => callOperation<{ comments: WaitingComment[] }>("idea.comments", { projectId }),
-    // The team may answer while her desktop is open: read again now and then, and when she comes back to the tab.
-    refetchInterval: 30_000,
-    refetchOnWindowFocus: true,
-  });
-  return useMemo(() => ideaWaitingOf(m, comments.data?.comments ?? []), [m, comments.data]);
-}
 const NO_WAITING: readonly ShellWaitingItem[] = [];
+const flatten = (results: readonly { data?: readonly ShellWaitingItem[] }[]) =>
+  results.flatMap((result) => result.data ?? NO_WAITING);
+
+/**
+ * What waits for her, from the apps' own words: each app that declares an `attention` is asked through its read
+ * operation, but only when she holds the verb it is about (a Viewer is not asked), and a failed read says nothing
+ * rather than retrying (the card shows what it has). The team may answer while her desktop is open: it reads again now
+ * and then, and when she comes back to the tab.
+ */
+export function useWaitingItems(
+  projectId: string | undefined,
+  sources: readonly AttentionSource[],
+  can: (permission: string) => boolean,
+  locale: string,
+): readonly ShellWaitingItem[] {
+  return useQueries({
+    queries: sources.map(({ appId, attention }) => ({
+      queryKey: ["attention", appId, attention.operation, projectId, locale],
+      enabled: projectId !== undefined && can(attention.permission),
+      retry: false,
+      queryFn: async (): Promise<readonly ShellWaitingItem[]> => {
+        const [output, mapper] = await Promise.all([
+          callOperation<unknown>(attention.operation, { projectId }),
+          attention.load(),
+        ]);
+        return mapper.default(output, locale).map((item) => ({ ...item, app: appId }));
+      },
+      refetchInterval: 30_000,
+      refetchOnWindowFocus: true,
+    })),
+    combine: flatten,
+  });
+}
 
 /** What her desktop page says, from where the project stands: the same for the real desktop and the demo of /dev/shell. */
 export function clientDesktopOf(
@@ -342,7 +336,11 @@ export function ClientDesktop({ me, team }: { me: Me; team: ReactNode }) {
   );
   const reached = useMemo(() => reachedJourneyEvents(stage), [stage]);
   const ideaBar = useIdeaBar(projectId, modules, false);
-  const waiting = useWaitingItems(projectId);
+  const sources = useMemo(
+    () => attentionSourcesOf(workspace.modules, space?.modules ?? []),
+    [workspace.modules, space?.modules],
+  );
+  const waiting = useWaitingItems(projectId, sources, can, locale);
   const roleLabel = m[ROLE_LABELS[role ?? "client"]]();
   const readingIdea = waiting.some((item) => item.app === "idea");
   const contact = current?.contact?.name ?? null;

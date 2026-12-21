@@ -1,12 +1,12 @@
 import type { ProjectStage } from "@koklo/contract";
 import { createTranslator, kitMessages, reachedJourneyEvents } from "@koklo/kit";
-import { type Crumb, Shell, type WindowsParams } from "@koklo/shell";
+import { type Crumb, Shell, type ShellWaitingItem, type WindowsParams } from "@koklo/shell";
 import { useFormat } from "@koklo/ui";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import * as webMessages from "../generated/paraglide/messages/_index.js";
 import { useLocale, useMessages } from "../lib/i18n.tsx";
 import { useProposalErrorText, useProposalLabels } from "../lib/proposal-labels.ts";
-import { clientAppStatus, clientDesktopOf, ideaWaitingOf } from "../os/client-desktop.tsx";
+import { attentionSourcesOf, clientAppStatus, clientDesktopOf } from "../os/client-desktop.tsx";
 import { clientDesktopModules } from "../os/client-modules.ts";
 import { DesktopContext } from "../os/desktop-context.tsx";
 import { clientSettingsModule } from "../os/web-modules.ts";
@@ -42,11 +42,23 @@ export function ClientShellDemo() {
     [locale, workspace.catalogs],
   );
   const stage = STAGES[query().get("stage") ?? "idee"] ?? "idea";
-  // What waits for her is read from the comments, as on her real desktop: Awa answered Marie's comment on the second page.
-  const waiting = useMemo(
-    () => (stage === "idea" ? ideaWaitingOf(m, demoIdeaComments(true)) : []),
-    [m, stage],
-  );
+  // What waits for her comes from the apps' own words, as on her real desktop: Awa answered Marie's comment on the
+  // second page. The demo hands the module's function the comments a real read would give.
+  const [waiting, setWaiting] = useState<readonly ShellWaitingItem[]>([]);
+  useEffect(() => {
+    const sources = stage === "idea" ? attentionSourcesOf(workspace.modules, ["idea"]) : [];
+    let live = true;
+    Promise.all(
+      sources.map(async ({ appId, attention }) =>
+        (await attention.load())
+          .default({ comments: demoIdeaComments(true) }, locale)
+          .map((item) => ({ ...item, app: appId })),
+      ),
+    ).then((lists) => live && setWaiting(lists.flat()));
+    return () => {
+      live = false;
+    };
+  }, [workspace.modules, stage, locale]);
   const proposalLabels = useProposalLabels();
   const proposalErrorText = useProposalErrorText();
   const host = useMemo(
