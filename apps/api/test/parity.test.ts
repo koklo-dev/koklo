@@ -114,6 +114,8 @@ const COVERED = [
   "projects.retryCreation",
   "projects.setContentLanguage",
   "projects.people",
+  // Inviting a client to a project (KO-304).
+  "project-info.inviteClient",
   "sync.status",
   "sync.retry",
   "conflicts.list",

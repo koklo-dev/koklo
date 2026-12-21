@@ -1,4 +1,11 @@
-import { type Database, projectCreations, projects } from "@koklo/db";
+import {
+  type Database,
+  invitations,
+  projectClientInvitations,
+  projectCreations,
+  projects,
+  users,
+} from "@koklo/db";
 import { eq } from "drizzle-orm";
 import type pg from "pg";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -44,7 +51,41 @@ describe("readCreation", () => {
       { id: "spec", state: "waiting" },
       { id: "client", state: "waiting" },
     ]);
-    expect(status?.client).toEqual({ name: "Marie", email: "marie@example.com" });
+    expect(status?.client).toEqual({ name: "Marie", email: "marie@example.com", invited: false });
+  });
+
+  it("reports the client's invitation once it was sent to her address, whatever became of it, and her step done with the spec (KO-304)", async () => {
+    await row({
+      repository: "done",
+      spec: "done",
+      clientName: "Marie",
+      clientEmail: "marie@example.com",
+    });
+    expect((await readCreation(db, projectId))?.steps.at(-1)).toEqual({
+      id: "client",
+      state: "waiting",
+    });
+    const [organization] = await db.select({ id: projects.organizationId }).from(projects);
+    await db.insert(users).values({ id: "awa", name: "Awa", email: "awa@example.com" });
+    await db.insert(invitations).values({
+      id: "inv-1",
+      organizationId: organization?.id ?? "",
+      email: "Marie@Example.com",
+      role: "client",
+      status: "pending",
+      expiresAt: new Date(Date.now() + 86_400_000),
+      inviterId: "awa",
+    });
+    await db.insert(projectClientInvitations).values({
+      invitationId: "inv-1",
+      organizationId: organization?.id ?? "",
+      projectId,
+      name: "Marie",
+      company: null,
+    });
+    const status = await readCreation(db, projectId);
+    expect(status?.client?.invited).toBe(true);
+    expect(status?.steps.at(-1)).toEqual({ id: "client", state: "done" });
   });
 
   it("flags the step that failed with a code, and an unknown code as unexpected", async () => {

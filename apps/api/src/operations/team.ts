@@ -7,7 +7,15 @@ import {
   type TeamInvitation,
   type TeamMember,
 } from "@koklo/contract";
-import { coreRoleGrants, invitations, members, organizations, sessions, users } from "@koklo/db";
+import {
+  coreRoleGrants,
+  invitations,
+  members,
+  organizations,
+  projectClientInvitations,
+  sessions,
+  users,
+} from "@koklo/db";
 import {
   type AnyOperation,
   Conflict,
@@ -21,7 +29,7 @@ import {
   productSpace,
   type RoleDefinition,
 } from "@koklo/kit";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { kitMessage } from "../messages.ts";
 import { changeLegacyRole, LEGACY_ROLES, removeMemberAccess } from "../spaces.ts";
 import { executorOf, onlySpaceIdOf, spacesOf } from "./context.ts";
@@ -112,7 +120,14 @@ async function invitationsOf(ctx: OperationContext): Promise<TeamInvitation[]> {
     .from(invitations)
     // The person who invited may have left since: the invitation stays, without a name.
     .leftJoin(users, eq(users.id, invitations.inviterId))
-    .where(eq(invitations.organizationId, ctx.organizationId))
+    // The invitations of clients to a project (KO-304) belong to that project's People page, not to the team's list.
+    .leftJoin(projectClientInvitations, eq(projectClientInvitations.invitationId, invitations.id))
+    .where(
+      and(
+        eq(invitations.organizationId, ctx.organizationId),
+        isNull(projectClientInvitations.invitationId),
+      ),
+    )
     .orderBy(asc(invitations.createdAt));
   // An invitation does not keep the day it was accepted: it is the day the person joined, under the same address.
   const arrivals = await db

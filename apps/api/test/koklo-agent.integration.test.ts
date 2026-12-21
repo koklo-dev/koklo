@@ -153,6 +153,7 @@ describe("the Koklo agent's tools (KO-005)", () => {
       "team_invite",
       "team_resendInvitation",
       "team_cancelInvitation",
+      "project-info_inviteClient",
       "me_get",
       "projects_list",
       "projects_get",

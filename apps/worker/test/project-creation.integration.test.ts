@@ -8,7 +8,9 @@ import {
   createDatabase,
   createPool,
   type Database,
+  invitations,
   organizations,
+  projectClientInvitations,
   projectCreations,
   projects,
   runMigrations,
@@ -108,6 +110,23 @@ async function newProject(
     createdBy: "awa",
     clientName: "Marie Lefèvre",
     clientEmail: "marie@salon-lumiere.fr",
+  });
+  // The API invites her when it makes the project (KO-304): by the time the worker runs, the invitation is there.
+  await db.insert(invitations).values({
+    id: `inv-${row.id}`,
+    organizationId: "org",
+    email: "marie@salon-lumiere.fr",
+    role: "client",
+    status: "pending",
+    expiresAt: new Date(Date.now() + 86_400_000),
+    inviterId: "awa",
+  });
+  await db.insert(projectClientInvitations).values({
+    invitationId: `inv-${row.id}`,
+    organizationId: "org",
+    projectId: row.id,
+    name: "Marie Lefèvre",
+    company: "Salon Lumière",
   });
   return row.id;
 }

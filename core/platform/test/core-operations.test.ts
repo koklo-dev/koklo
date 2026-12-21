@@ -41,6 +41,7 @@ describe("core operations (KO-011)", () => {
       projectsRetryCreation,
       projectsSetContentLanguage,
       projectsPeople,
+      projectInfoInviteClient,
       syncStatus,
       syncRetry,
       conflictsList,
@@ -118,6 +119,10 @@ describe("core operations (KO-011)", () => {
     ]);
     expect([projectsCreationStatus.effect, projectsPeople.effect]).toEqual(["read", "read"]);
     expect(projectsPeople.permission).toBe(TEAM_MEMBERS_PERMISSION);
+    // KO-304: inviting a client to a project is managing it, and it sends an email that gives access: irreversible, so
+    // an agent asks the person first.
+    expect(projectInfoInviteClient.permission).toBe(PROJECT_MANAGE_PERMISSION);
+    expect(projectInfoInviteClient.effect).toBe("irreversible");
     // KO-102: picking among her organizations is for every member, checked on the organization picked.
     expect(teamSetActiveOrganization.permission).toBe(TEAM_READ_PERMISSION);
     expect(teamSetActiveOrganization.effect).toBe("write");
@@ -128,6 +133,37 @@ describe("core operations (KO-011)", () => {
       "read",
       "read",
     ]);
+  });
+
+  it("invites a client with a name, an address, an optional company and a role of the client side (KO-304)", () => {
+    const input = coreOperationSpecs.projectInfoInviteClient.input;
+    const projectId = "0f4d1f0e-6f0e-4f0e-8f0e-0f4d1f0e6f0e";
+    expect(
+      input.parse({
+        projectId,
+        name: " Marie \n Lefèvre ",
+        email: " Marie@Salon-Lumiere.FR ",
+        company: "Salon\n  Lumière",
+      }),
+    ).toEqual({
+      projectId,
+      name: "Marie Lefèvre",
+      email: "marie@salon-lumiere.fr",
+      company: "Salon Lumière",
+      role: "client",
+    });
+    expect(input.parse({ projectId, name: "M", email: "m@x.fr", role: "business" }).role).toBe(
+      "business",
+    );
+    // The roles of the agency are given in the team, never in a project's client side.
+    expect(input.safeParse({ projectId, name: "M", email: "m@x.fr", role: "admin" }).success).toBe(
+      false,
+    );
+    expect(input.safeParse({ projectId, name: " ", email: "m@x.fr" }).success).toBe(false);
+    expect(input.safeParse({ projectId, name: "M", email: "nope" }).success).toBe(false);
+    expect(input.safeParse({ projectId, name: "M", email: "m@x.fr", company: " " }).success).toBe(
+      false,
+    );
   });
 
   it("changes a project's name and sentence in one line, and nothing else (KO-107)", () => {

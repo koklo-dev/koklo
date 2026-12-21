@@ -35,7 +35,7 @@ const RESEND_COOLDOWN_SECONDS = 600;
 const isAssignable = (value: string | null): value is AssignableRole =>
   value !== null && (ASSIGNABLE_ROLES as readonly string[]).includes(value);
 
-const emailOf = (value: string) => value.trim().toLowerCase();
+export const emailOf = (value: string) => value.trim().toLowerCase();
 const isAddress = (value: string) => z.email().safeParse(value).success;
 
 /** Whether the address stands in the sentence as a whole address, not as the end or the start of a longer one. */
@@ -62,13 +62,13 @@ function roleOfWord(word: string): AssignableRole | undefined {
  * an Owner, invite someone who is already in, or invite the same address twice. The organization's lock is the one the
  * role changes take (`team:<organization>`), so the checks and the writes below line up with them.
  */
-async function lockTeam(ctx: OperationContext): Promise<void> {
+export async function lockTeam(ctx: OperationContext): Promise<void> {
   await executorOf(ctx).execute(
     sql`select pg_advisory_xact_lock(hashtext(${`team:${ctx.organizationId}`}))`,
   );
 }
 
-function callerOf(ctx: OperationContext): string {
+export function callerOf(ctx: OperationContext): string {
   if (ctx.actor.kind === "system") throw new Forbidden({ key: "kit.error.noPerson" });
   // A token limited to one space manages nothing of the organization.
   if (onlySpaceIdOf(ctx)) throw new Forbidden({ message: "team.manage refused" });
@@ -76,7 +76,7 @@ function callerOf(ctx: OperationContext): string {
 }
 
 /** The role the caller holds in the organization (the plugin's table), or null. */
-async function roleOfCaller(ctx: OperationContext, userId: string): Promise<string | null> {
+export async function roleOfCaller(ctx: OperationContext, userId: string): Promise<string | null> {
   const [row] = await executorOf(ctx)
     .select({ role: members.role })
     .from(members)
@@ -85,7 +85,7 @@ async function roleOfCaller(ctx: OperationContext, userId: string): Promise<stri
 }
 
 /** The addresses that already belong to the organization (any role, the client side included). */
-async function membersAmong(ctx: OperationContext, addresses: readonly string[]) {
+export async function membersAmong(ctx: OperationContext, addresses: readonly string[]) {
   if (addresses.length === 0) return new Set<string>();
   const rows = await executorOf(ctx)
     .select({ email: users.email })
@@ -101,7 +101,7 @@ async function membersAmong(ctx: OperationContext, addresses: readonly string[])
 }
 
 /** The addresses with an invitation still waiting (not accepted, not canceled) and not past its date. */
-async function waitingAmong(ctx: OperationContext, addresses: readonly string[]) {
+export async function waitingAmong(ctx: OperationContext, addresses: readonly string[]) {
   if (addresses.length === 0) return new Set<string>();
   const rows = await executorOf(ctx)
     .select({ email: invitations.email })
@@ -118,7 +118,7 @@ async function waitingAmong(ctx: OperationContext, addresses: readonly string[])
 }
 
 /** The names the email speaks with: who invites, and where. Typed by people, so parameters, never messages. */
-async function senderOf(ctx: OperationContext, userId: string) {
+export async function senderOf(ctx: OperationContext, userId: string) {
   const db = executorOf(ctx);
   const [[person], [organization]] = await Promise.all([
     db.select({ name: users.name }).from(users).where(eq(users.id, userId)),
@@ -156,7 +156,10 @@ export interface InvitationOperationsDeps {
   readonly limits: Pick<Limits, "authEmailAddress" | "invitationsPerOrganization">;
 }
 
-export function invitationOperations(deps: InvitationOperationsDeps): readonly AnyOperation[] {
+/**
+ * The mail side of an invitation, shared by the team's and the project's (KO-304): the throttles and the queued email.
+ */
+export function invitationMailing(deps: InvitationOperationsDeps) {
   /**
    * Every email an invitation sends counts against two budgets: the address that receives it (whoever invites it, the
    * same rule as the sign-in emails) and the organization's day. Counted outside the transaction, so a refused call
@@ -195,6 +198,11 @@ export function invitationOperations(deps: InvitationOperationsDeps): readonly A
   ) => {
     await ctx.mail.send(invitationMailOf(deps.publicUrl, ctx.organizationId, sender, invitation));
   };
+  return { spendMail, announce };
+}
+
+export function invitationOperations(deps: InvitationOperationsDeps): readonly AnyOperation[] {
+  const { spendMail, announce } = invitationMailing(deps);
 
   const invite = defineOperation({
     ...coreOperationSpecs.teamInvite,

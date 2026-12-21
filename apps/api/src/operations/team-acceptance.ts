@@ -1,6 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { coreOperationSpecs, ROLES, type Role } from "@koklo/contract";
-import { invitations, members, organizations, sessions, users } from "@koklo/db";
+import {
+  coreRoleGrants,
+  invitations,
+  members,
+  organizations,
+  projectClientInvitations,
+  projects,
+  sessions,
+  users,
+} from "@koklo/db";
 import {
   type AnyOperation,
   Conflict,
@@ -11,9 +20,9 @@ import {
   type OperationContext,
 } from "@koklo/kit";
 import { and, eq, gt, sql } from "drizzle-orm";
-import { inviterStands } from "../inviter-standing.ts";
+import { inviterManagesProject, inviterStands } from "../inviter-standing.ts";
 import { kitMessage } from "../messages.ts";
-import { grantLegacyRole } from "../spaces.ts";
+import { clientSpaceOf, grantLegacyRole, shareProject } from "../spaces.ts";
 import { executorOf, sessionIdOf } from "./context.ts";
 
 const isRole = (value: string | null): value is Role =>
@@ -80,14 +89,69 @@ async function refuseIfInviterGone(
   db: ReturnType<typeof executorOf>,
   organizationId: string,
   row: { role: string | null; inviterId: string },
+  /** An invitation to a project speaks with `project.manage`, not with `team.manage` (KO-304). */
+  toProject: boolean,
 ): Promise<void> {
   const [inviter] = await db
     .select({ role: members.role })
     .from(members)
     .where(and(eq(members.organizationId, organizationId), eq(members.userId, row.inviterId)));
-  if (!inviterStands(row.role, inviter?.role)) {
-    throw new Conflict({ key: "kit.error.invitationInviterGone" });
-  }
+  const stands = toProject
+    ? inviterManagesProject(inviter?.role)
+    : inviterStands(row.role, inviter?.role);
+  if (!stands) throw new Conflict({ key: "kit.error.invitationInviterGone" });
+}
+
+/** The project an invitation is for, with the company she joins (null for an invitation to the team). */
+async function projectTargetOf(db: ReturnType<typeof executorOf>, invitationId: string) {
+  const [target] = await db
+    .select({
+      projectId: projectClientInvitations.projectId,
+      company: projectClientInvitations.company,
+      spaceId: projects.spaceId,
+    })
+    .from(projectClientInvitations)
+    .innerJoin(projects, eq(projects.id, projectClientInvitations.projectId))
+    .where(eq(projectClientInvitations.invitationId, invitationId));
+  return target;
+}
+
+/** The role she holds in her company's Client space: the Client validates, the Viewer (`business`) reads. */
+const CLIENT_SPACE_ROLES: Readonly<Record<string, string>> = {
+  client: "client",
+  business: "viewer",
+};
+
+/**
+ * An invitation to a project gives her one grant, in her company's Client space, and shares the project with that space
+ * (already done when the invitation was sent, written again in case the share was removed since). It never goes through
+ * `grantLegacyRole`: that one lands in the organization's first Client space, which may hold other shared projects.
+ */
+async function joinProject(
+  db: ReturnType<typeof executorOf>,
+  organizationId: string,
+  person: { id: string; email: string; inviterId: string },
+  invited: { role: string },
+  target: NonNullable<Awaited<ReturnType<typeof projectTargetOf>>>,
+): Promise<void> {
+  const role = CLIENT_SPACE_ROLES[invited.role];
+  if (!role) throw new Invalid({ key: "kit.error.invalidInput" });
+  const space = await clientSpaceOf(
+    db,
+    organizationId,
+    target.company ?? person.email.toLowerCase(),
+  );
+  await shareProject(db, {
+    organizationId,
+    projectId: target.projectId,
+    fromSpaceId: target.spaceId,
+    toSpaceId: space.id,
+    by: person.inviterId,
+  });
+  await db
+    .insert(coreRoleGrants)
+    .values({ organizationId, userId: person.id, scope: "space", scopeId: space.id, role })
+    .onConflictDoNothing();
 }
 
 /**
@@ -103,7 +167,8 @@ const accept = defineOperation({
     const { row, personId } = await lockedInvitation(ctx, input.invitationId);
     refuseIfClosed(row);
     if (!isRole(row.role)) throw new Invalid({ key: "kit.error.invalidInput" });
-    await refuseIfInviterGone(db, ctx.organizationId, row);
+    const target = await projectTargetOf(db, row.id);
+    await refuseIfInviterGone(db, ctx.organizationId, row, target !== undefined);
     const [already] = await db
       .select({ id: members.id })
       .from(members)
@@ -118,11 +183,21 @@ const accept = defineOperation({
       lastOpenedAt: now,
     });
     await db.update(invitations).set({ status: "accepted" }).where(eq(invitations.id, row.id));
-    await grantLegacyRole(db, {
-      organizationId: ctx.organizationId,
-      userId: personId,
-      role: row.role,
-    });
+    if (target) {
+      await joinProject(
+        db,
+        ctx.organizationId,
+        { id: personId, email: row.email, inviterId: row.inviterId },
+        { role: row.role },
+        target,
+      );
+    } else {
+      await grantLegacyRole(db, {
+        organizationId: ctx.organizationId,
+        userId: personId,
+        role: row.role,
+      });
+    }
     // The organization she joined is the one her browser session opens on.
     const sessionId = sessionIdOf(ctx);
     if (sessionId) {
