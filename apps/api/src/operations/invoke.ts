@@ -538,8 +538,20 @@ export function createOperationInvoker(options: OperationInvokerOptions): Operat
               entry.platform,
             ),
         }).then(async (output) => {
-          // Committed: the emails the operation asked for can go.
-          for (const job of mails) await options.mail?.enqueue(job);
+          // Committed: the emails the operation asked for can go. The rows exist now, so a queue that is down must not
+          // report a failure (the person would try again and invite twice): log it, and the person can resend.
+          for (const job of mails) {
+            await Promise.resolve(options.mail?.enqueue(job)).catch((error: unknown) => {
+              logger.warn(
+                {
+                  operationId,
+                  template: job.content.template,
+                  error: error instanceof Error ? error.message : String(error),
+                },
+                "An email could not be queued after a save",
+              );
+            });
+          }
           // Committed: now ask for the sync. The save is done, so a queue that is down must not undo or fail it; the
           // project stays marked pending in the database and the next sync picks it up.
           for (const projectId of syncs) {

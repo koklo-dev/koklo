@@ -140,6 +140,8 @@
   "kit.propose.alreadyInvited": "This person already has an invitation waiting.",
   "kit.propose.duplicate": "This address came twice.",
   "kit.propose.ownerOnly": "Only an Owner can invite an Owner.",
+  "kit.propose.notInSentence": "This address is not in your sentence, so Koklo did not keep it.",
+  "kit.error.invitationResendCooldown": "This invitation was sent a moment ago. You can send it again in {minutes, plural, one {# minute} other {# minutes}}.",
   "kit.propose.nothing": "Koklo found nobody to invite in this sentence.",
   "kit.log.invitationsSent": "{count, plural, one {Invited # person} other {Invited # people}} to the team",
   "kit.log.invitationResent": "Sent an invitation again",

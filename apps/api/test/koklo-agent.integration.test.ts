@@ -4,6 +4,7 @@ import {
   coreAgentConfirmations,
   coreSpaceModules,
   type Database,
+  invitations,
   projects,
 } from "@koklo/db";
 import { example, exampleMessages } from "@koklo/example";
@@ -293,6 +294,27 @@ describe("the Koklo agent's tools (KO-005)", () => {
     const next = await turn("awa", "example_seal", seal);
     expect(confirmationCardOf(next.output)?.confirmationId).not.toBe(card.confirmationId);
     expect(await sealed()).toHaveLength(1);
+  });
+
+  it("asks for a confirmation card before it invites or sends an invitation again, and creates nothing (KO-302)", async () => {
+    await world();
+    const invitation = { invitations: [{ email: "karim@example.com", role: "dev" }] };
+    const { output } = await turn("awa", "team_invite", invitation);
+    const card = confirmationCardOf(output);
+    expect(card).toMatchObject({
+      operationId: "team.invite",
+      input: invitation,
+      status: "pending",
+      approve: "agents.approveConfirmation",
+    });
+    // A text on a page cannot make Koklo send an invitation: no row, so no email either, before the person approves.
+    expect(await db.select().from(invitations)).toEqual([]);
+    const resent = await turn("awa", "team_resendInvitation", { invitationId: "anything" });
+    expect(confirmationCardOf(resent.output)).toMatchObject({
+      operationId: "team.resendInvitation",
+    });
+    expect(await db.select().from(invitations)).toEqual([]);
+    expect(await db.select().from(coreAgentConfirmations)).toHaveLength(2);
   });
 
   it("tells Koklo once that the person refused on the card, without running anything", async () => {

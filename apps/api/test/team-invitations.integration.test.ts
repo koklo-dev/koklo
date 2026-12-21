@@ -1,7 +1,8 @@
 import type { PlatformContract, Role } from "@koklo/contract";
 import { coreActivity, type Database, invitations, members } from "@koklo/db";
 import type { LlmProvider } from "@koklo/domain";
-import { SimulatedLlm } from "@koklo/llm/testing";
+import { defineModule, defineOperation, z } from "@koklo/kit";
+import { KOKLO_PROPOSAL_ANSWERS, SimulatedLlm } from "@koklo/llm/testing";
 import { deliverMail } from "@koklo/mail";
 import { createORPCClient, ORPCError } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
@@ -10,6 +11,8 @@ import { eq } from "drizzle-orm";
 import type pg from "pg";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Actor } from "../src/deps.ts";
+import { type Limits, readLimits } from "../src/limits/config.ts";
+import { loadModules } from "../src/modules.ts";
 import { grantLegacyRole } from "../src/spaces.ts";
 import { freshDatabase, type Harness, harness, PUBLIC_URL, seedMember } from "./helpers.ts";
 
@@ -371,6 +374,171 @@ describe("team.resendInvitation and team.cancelInvitation (KO-302)", () => {
   });
 });
 
+const limited = (changes: Partial<Limits>): Limits => ({ ...readLimits({}), ...changes });
+
+describe("invitation emails cannot be turned into a mail bomb (KO-302)", () => {
+  it("lets one address receive a few invitations an hour, whoever invites it", async () => {
+    const { h, awa, sami } = await atelier({
+      limits: limited({ authEmailAddress: { limit: 2, windowSeconds: 3600 } }),
+    });
+    const invite = (client: Client) =>
+      client.team.invite({ invitations: [{ email: "Karim@example.com", role: "dev" }] });
+    for (const client of [awa, sami]) {
+      const { invitations: made } = await invite(client);
+      await awa.team.cancelInvitation({ invitationId: made[0]?.id ?? "" });
+    }
+    expect(await refusal(invite(awa))).toBe("kit.error.rateLimited");
+    expect(await codeOf(invite(sami))).toBe("TOO_MANY_REQUESTS");
+    expect(await rows()).toHaveLength(2);
+    expect(h.queuedMail).toHaveLength(2);
+  });
+
+  it("counts a resend against the address, and sends nothing once it is over", async () => {
+    const { h, awa } = await atelier({
+      limits: limited({ authEmailAddress: { limit: 1, windowSeconds: 3600 } }),
+    });
+    const { invitations: made } = await awa.team.invite({
+      invitations: [{ email: "karim@example.com", role: "dev" }],
+    });
+    expect(await refusal(awa.team.resendInvitation({ invitationId: made[0]?.id ?? "" }))).toBe(
+      "kit.error.rateLimited",
+    );
+    expect(h.queuedMail).toHaveLength(1);
+  });
+
+  it("lets an invitation be sent again once in ten minutes", async () => {
+    const { h, awa, sami } = await atelier();
+    const { invitations: made } = await awa.team.invite({
+      invitations: [{ email: "karim@example.com", role: "dev" }],
+    });
+    const invitationId = made[0]?.id ?? "";
+    await awa.team.resendInvitation({ invitationId });
+    expect(h.queuedMail).toHaveLength(2);
+    expect(await refusal(awa.team.resendInvitation({ invitationId }))).toBe(
+      "kit.error.invitationResendCooldown",
+    );
+    // Whoever clicks: the wait belongs to the invitation.
+    expect(await codeOf(sami.team.resendInvitation({ invitationId }))).toBe("CONFLICT");
+    expect(h.queuedMail).toHaveLength(2);
+  });
+
+  it("caps the emails of an organization a day, and a call that does not fit sends nothing", async () => {
+    const { h, awa, bob } = await atelier({
+      limits: limited({ invitationsPerOrganization: { limit: 3, windowSeconds: 86_400 } }),
+    });
+    await awa.team.invite({
+      invitations: [
+        { email: "a@example.com", role: "dev" },
+        { email: "b@example.com", role: "dev" },
+      ],
+    });
+    expect(
+      await refusal(
+        awa.team.invite({
+          invitations: [
+            { email: "c@example.com", role: "dev" },
+            { email: "d@example.com", role: "dev" },
+          ],
+        }),
+      ),
+    ).toBe("kit.error.rateLimited");
+    expect(await rows()).toHaveLength(2);
+    expect(h.queuedMail).toHaveLength(2);
+    // Another organization has its own day.
+    await bob.team.invite({ invitations: [{ email: "e@example.com", role: "dev" }] });
+    expect(await rows()).toHaveLength(3);
+  });
+});
+
+/** Two writes that queue an email: one then fails, the other succeeds (the mail queue is what the tests break). */
+const mailer = defineModule({
+  id: "mailer",
+  name: "Mailer",
+  color: "#0ea5e9",
+  spaces: ["product"],
+  permissions: ["mailer.write"],
+  operations: [
+    defineOperation({
+      id: "mailer.sendThenFail",
+      summary: "Queues an email, then fails.",
+      permission: "mailer.write",
+      input: z.object({}),
+      output: z.object({}),
+      effect: "write",
+      log: () => ({ key: "kit.log.invitationResent" }),
+      run: async ({ ctx }) => {
+        await ctx.mail.send({
+          to: { email: "karim@example.com" },
+          content: {
+            template: "notice",
+            subject: { key: "kit.error.notFound" },
+            body: { key: "kit.error.notFound" },
+          },
+        });
+        throw new Error("fails after queuing the email");
+      },
+    }),
+    defineOperation({
+      id: "mailer.send",
+      summary: "Queues an email and succeeds.",
+      permission: "mailer.write",
+      input: z.object({}),
+      output: z.object({ done: z.boolean() }),
+      effect: "write",
+      log: () => ({ key: "kit.log.invitationResent" }),
+      run: async ({ ctx }) => {
+        await ctx.mail.send({
+          to: { email: "karim@example.com" },
+          content: {
+            template: "notice",
+            subject: { key: "kit.error.notFound" },
+            body: { key: "kit.error.notFound" },
+          },
+        });
+        return { done: true };
+      },
+    }),
+  ],
+});
+
+describe("the emails of a write operation (KO-302)", () => {
+  const callMailer = async (h: Harness, operation: string) =>
+    h.app.fetch(
+      new Request(`${PUBLIC_URL}/rpc/mailer/${operation}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-test-user": "awa" },
+        body: JSON.stringify({ json: {} }),
+      }),
+    );
+
+  it("queues nothing when the operation fails after asking for an email", async () => {
+    await join("awa", "Awa", "org-a", "owner");
+    const h = harness(db, { as: byHeader, modules: loadModules([mailer]) });
+    expect((await callMailer(h, "sendThenFail")).ok).toBe(false);
+    expect(h.queuedMail).toEqual([]);
+    expect((await callMailer(h, "send")).ok).toBe(true);
+    expect(h.queuedMail).toHaveLength(1);
+  });
+
+  it("does not report a failure when the queue is down once the rows are saved", async () => {
+    const down = { enqueue: async () => Promise.reject(new Error("queue is down")) };
+    const { awa } = await atelier({ mailQueue: down });
+    const { invitations: made } = await awa.team.invite({
+      invitations: [{ email: "karim@example.com", role: "dev" }],
+    });
+    expect(made).toHaveLength(1);
+    expect(await rows()).toHaveLength(1);
+  });
+
+  it("asks the mail to stop being useful when the invitation expires, so a late retry sends nothing", async () => {
+    const { h, awa } = await atelier();
+    const { invitations: made } = await awa.team.invite({
+      invitations: [{ email: "karim@example.com", role: "dev" }],
+    });
+    expect(h.queuedMail[0]?.validUntil).toBe(made[0]?.expiresAt);
+  });
+});
+
 describe("the people who accept stay members the plugin's way (KO-302)", () => {
   it("a Better Auth acceptance of an invitation made by team.invite gives the role and the grants", async () => {
     const { awa } = await atelier();
@@ -411,7 +579,8 @@ describe("team.proposeInvitations (KO-302)", () => {
       ),
     });
     const answer = await awa.team.proposeInvitations({
-      request: "invite Léa as designer, Karim as dev and Nadia",
+      request:
+        "invite Léa as designer (lea.martin@example.com), Karim as dev (karim@example.com) and Nadia",
     });
     expect(answer.status).toBe("proposal");
     expect(answer.items.map((card) => card.accept)).toEqual([
@@ -446,7 +615,10 @@ describe("team.proposeInvitations (KO-302)", () => {
     ];
     const { sami } = await atelier({ llm: answering(items) });
     await sami.team.invite({ invitations: [{ email: "karim@example.com", role: "dev" }] });
-    const answer = await sami.team.proposeInvitations({ request: "invite everyone" });
+    const answer = await sami.team.proposeInvitations({
+      request:
+        "invite lea@example.com, karim@example.com, nadia@example.com as owner, paul@example.com, emma@example.com and EMMA@example.com, not an address",
+    });
     expect(answer.items.map((card) => card.title)).toEqual(["emma@example.com"]);
     expect(answer.leftOut.map((entry) => entry.reason)).toEqual([
       "This person is already in the team.",
@@ -458,9 +630,22 @@ describe("team.proposeInvitations (KO-302)", () => {
     ]);
   });
 
+  it("is answered by the simulated AI of the development stack", async () => {
+    const { awa } = await atelier({ llm: new SimulatedLlm(KOKLO_PROPOSAL_ANSWERS) as LlmProvider });
+    const answer = await awa.team.proposeInvitations({
+      request:
+        "invite Léa as designer and Karim as developer, lea@example.org and karim@example.org, and Nadia",
+    });
+    expect(answer.items.map((card) => card.accept.input)).toEqual([
+      { invitations: [{ email: "lea@example.org", role: "designer" }] },
+      { invitations: [{ email: "karim@example.org", role: "dev" }] },
+    ]);
+    expect(answer.questions).toHaveLength(1);
+  });
+
   it("lets an Owner propose the Owner role", async () => {
     const { awa } = await atelier({ llm: answering([{ title: "n@example.com", body: "owner" }]) });
-    const answer = await awa.team.proposeInvitations({ request: "invite n as owner" });
+    const answer = await awa.team.proposeInvitations({ request: "invite n@example.com as owner" });
     expect(answer.items[0]?.accept.input).toEqual({
       invitations: [{ email: "n@example.com", role: "owner" }],
     });
@@ -473,10 +658,74 @@ describe("team.proposeInvitations (KO-302)", () => {
     expect(await refusal(awa.team.proposeInvitations({ request: "   " }))).toBe(
       "kit.error.sentenceRequired",
     );
-    expect(await codeOf(lea.team.proposeInvitations({ request: "invite bob" }))).toBe("FORBIDDEN");
+    expect(await codeOf(lea.team.proposeInvitations({ request: "invite bob@example.com" }))).toBe(
+      "FORBIDDEN",
+    );
     // Bob belongs to another organization: Atelier may invite him, he is not "already in".
-    const answer = await awa.team.proposeInvitations({ request: "invite bob" });
+    const answer = await awa.team.proposeInvitations({ request: "invite bob@example.com" });
     expect(answer.items).toHaveLength(1);
+  });
+
+  it("drops an address that is not in the sentence word for word, and keeps one written in another case", async () => {
+    const { awa } = await atelier({
+      llm: answering([
+        { title: "invented@example.com", body: "dev" },
+        { title: "ka@example.com", body: "dev" },
+        { title: "Nadia@Example.com", body: "designer" },
+      ]),
+    });
+    const answer = await awa.team.proposeInvitations({
+      request: "invite NADIA@example.com as designer, and someone at karim@example.com.",
+    });
+    expect(answer.items.map((card) => card.title)).toEqual(["nadia@example.com"]);
+    expect(answer.leftOut.map((entry) => entry.reason)).toEqual([
+      "This address is not in your sentence, so Koklo did not keep it.",
+      "This address is not in your sentence, so Koklo did not keep it.",
+    ]);
+  });
+
+  describe("a card edited by hand", () => {
+    const edited = (key: string, title: string, body = "dev") => ({
+      request: "invite someone",
+      edited: { key, title, body, why: "Edited" },
+    });
+
+    it("invites the address on the card, never the one its old key still names", async () => {
+      const { awa } = await atelier();
+      const answer = await awa.team.proposeInvitations(edited("a@example.com", "B@example.com"));
+      expect(answer.items[0]?.accept.input).toEqual({
+        invitations: [{ email: "b@example.com", role: "dev" }],
+      });
+    });
+
+    it("keeps the Owner role to the Owners, as the invitation itself does", async () => {
+      const { awa, sami } = await atelier();
+      expect(
+        await refusal(
+          sami.team.proposeInvitations(edited("n@example.com", "n@example.com", "owner")),
+        ),
+      ).toBe("kit.error.ownerOnly");
+      const answer = await awa.team.proposeInvitations(
+        edited("n@example.com", "n@example.com", "owner"),
+      );
+      expect(answer.items).toHaveLength(1);
+    });
+
+    it("builds the call for the caller's own organization, whatever the other one holds", async () => {
+      const { awa, bob } = await atelier();
+      await bob.team.invite({ invitations: [{ email: "karim@example.com", role: "dev" }] });
+      // The card holds a plain call: what the other organization holds shows nowhere in it.
+      const answer = await awa.team.proposeInvitations(
+        edited("karim@example.com", "karim@example.com"),
+      );
+      expect(answer.items[0]?.accept.input).toEqual({
+        invitations: [{ email: "karim@example.com", role: "dev" }],
+      });
+      expect(JSON.stringify(answer)).not.toContain("org-b");
+      // And accepting it is the normal call, in Atelier: Bob's invitation does not make it a duplicate.
+      await awa.team.invite(answer.items[0]?.accept.input as never);
+      expect((await rows()).map((row) => row.organizationId)).toEqual(["org-b", "org-a"]);
+    });
   });
 
   it("hands Koklo the sentence as data and none of the team's addresses", async () => {

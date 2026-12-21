@@ -12,6 +12,8 @@ import {
 } from "@koklo/kit";
 import { and, eq, gt } from "drizzle-orm";
 import { listActivity } from "../activity.ts";
+import type { Limits } from "../limits/config.ts";
+import type { RateLimitStore } from "../limits/rate-limit-store.ts";
 import { kitMessage } from "../messages.ts";
 import { listNotifications, markRead, type Recipient } from "../notifications.ts";
 import { executorOf, sessionIdOf } from "./context.ts";
@@ -25,6 +27,9 @@ export interface CoreOperationsDeps {
   readonly modules: readonly AnyModule[];
   /** The address people reach Koklo at: invitation links are built on it. */
   readonly publicUrl: string;
+  /** Counters and limits of the invitation emails (KO-026). */
+  readonly rateLimits: RateLimitStore;
+  readonly limits: Limits;
 }
 
 /** Whose bell: the person who calls, in her active organization. */
@@ -225,6 +230,10 @@ export function coreOperations(deps: CoreOperationsDeps): readonly AnyOperation[
     setActiveOrganization,
     ...organizationOperations,
     ...teamOperations,
-    ...invitationOperations({ publicUrl: deps.publicUrl }),
+    ...invitationOperations({
+      publicUrl: deps.publicUrl,
+      rateLimits: deps.rateLimits,
+      limits: deps.limits,
+    }),
   ];
 }
