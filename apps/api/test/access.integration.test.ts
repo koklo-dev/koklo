@@ -371,7 +371,7 @@ describe("organization life (KO-006)", () => {
     expect(row?.spaceId).toBe(space?.id);
   });
 
-  it("keeps grants in step with invitations, role changes and removals", async () => {
+  it("keeps grants in step with invitations and closes the plugin's own role and removal routes", async () => {
     const h = harness(db);
     const jo = await signIn(h, "jo@example.com");
     const organization = (await (
@@ -389,20 +389,19 @@ describe("organization life (KO-006)", () => {
       { scope: "space", scopeId: product?.id, role: "developer" },
     ]);
 
-    await post(
-      h,
-      "/organization/update-member-role",
-      { memberId: member.id, role: "business" },
-      jo,
-    );
-    const [salon] = await db.select().from(coreSpaces).where(eq(coreSpaces.template, "client"));
-    expect(salon?.organizationId).toBe(organization.id);
+    // Better Auth's own routes to change a role, remove a member or leave are closed: `team.changeRole` and
+    // `team.removeMember` do it, with the Owner rules and the scoped grants (KO-301).
+    for (const [path, body] of [
+      ["/organization/update-member-role", { memberId: member.id, role: "business" }],
+      ["/organization/remove-member", { memberIdOrEmail: member.id }],
+      ["/organization/leave", { organizationId: organization.id }],
+    ] as const) {
+      const response = await post(h, path, body, path.endsWith("leave") ? lea : jo);
+      expect(response.status, path).toBe(404);
+    }
     expect(await grantsOf(member.userId)).toEqual([
-      { scope: "space", scopeId: salon?.id, role: "viewer" },
+      { scope: "space", scopeId: product?.id, role: "developer" },
     ]);
-
-    await post(h, "/organization/remove-member", { memberIdOrEmail: member.id }, jo);
-    expect(await grantsOf(member.userId)).toEqual([]);
   });
 
   it("lists for a client only the projects shared with her space", async () => {

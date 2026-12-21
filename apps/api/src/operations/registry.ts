@@ -46,6 +46,7 @@ export const OPERATIONS_IN_ANY_SPACE: ReadonlySet<string> = new Set([
   "team.summary",
   "team.members",
   "team.roles",
+  "team.removeMember",
 ]);
 
 /**

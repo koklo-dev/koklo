@@ -1,5 +1,7 @@
 import type { Role } from "@koklo/contract";
 import {
+  coreAgentConfirmations,
+  coreAgentTokens,
   coreRoleGrants,
   coreSpaceModules,
   coreSpaces,
@@ -159,7 +161,70 @@ export async function revokeLegacyRole(db: Executor, member: Membership): Promis
     );
 }
 
-/** A member who leaves loses every grant and team of the organization. */
+/**
+ * Moves a member from one legacy role to another. A space role that stays a space role of the same template is
+ * changed in place in every space where the member holds it, so the access she has in other spaces survives; the
+ * default space gets the grant only when she had none. Any other change takes the old grant back and gives the new one.
+ */
+export async function changeLegacyRole(
+  db: Executor,
+  member: { organizationId: string; userId: string; from: string; to: string },
+): Promise<void> {
+  const from = legacyOf(member.from);
+  const to = legacyOf(member.to);
+  const base = { organizationId: member.organizationId, userId: member.userId };
+  if (!from?.template || !to?.template || from.template !== to.template) {
+    await revokeLegacyRole(db, { ...base, role: member.from });
+    await grantLegacyRole(db, { ...base, role: member.to });
+    return;
+  }
+  const scopes = (
+    await db
+      .select({ id: coreSpaces.id })
+      .from(coreSpaces)
+      .where(
+        and(
+          eq(coreSpaces.organizationId, member.organizationId),
+          eq(coreSpaces.template, from.template.id),
+        ),
+      )
+  ).map((space) => space.id);
+  if (scopes.length === 0) {
+    await grantLegacyRole(db, { ...base, role: member.to });
+    return;
+  }
+  const held = and(
+    eq(coreRoleGrants.organizationId, member.organizationId),
+    eq(coreRoleGrants.userId, member.userId),
+    eq(coreRoleGrants.scope, "space"),
+    inArray(coreRoleGrants.scopeId, scopes),
+  );
+  // A space where she already holds the new role keeps it; the old grant there is simply dropped.
+  const already = db
+    .select({ scopeId: coreRoleGrants.scopeId })
+    .from(coreRoleGrants)
+    .where(and(held, eq(coreRoleGrants.role, to.role)));
+  await db
+    .delete(coreRoleGrants)
+    .where(and(held, eq(coreRoleGrants.role, from.role), inArray(coreRoleGrants.scopeId, already)));
+  const changed = await db
+    .update(coreRoleGrants)
+    .set({ role: to.role })
+    .where(and(held, eq(coreRoleGrants.role, from.role)))
+    .returning({ id: coreRoleGrants.id });
+  if (changed.length > 0) return;
+  const [holds] = await db
+    .select({ id: coreRoleGrants.id })
+    .from(coreRoleGrants)
+    .where(held)
+    .limit(1);
+  if (!holds) await grantLegacyRole(db, { ...base, role: member.to });
+}
+
+/**
+ * A member who leaves loses every grant and team of the organization, the lead of any space, the confirmations her
+ * agent was waiting on and the agent tokens she made there.
+ */
 export async function removeMemberAccess(
   db: Executor,
   member: { organizationId: string; userId: string },
@@ -179,4 +244,32 @@ export async function removeMemberAccess(
   await db
     .delete(coreTeamMembers)
     .where(and(eq(coreTeamMembers.userId, member.userId), inArray(coreTeamMembers.teamId, teams)));
+  await db
+    .update(coreSpaces)
+    .set({ leadId: null })
+    .where(
+      and(
+        eq(coreSpaces.organizationId, member.organizationId),
+        eq(coreSpaces.leadId, member.userId),
+      ),
+    );
+  await db
+    .delete(coreAgentConfirmations)
+    .where(
+      and(
+        eq(coreAgentConfirmations.organizationId, member.organizationId),
+        eq(coreAgentConfirmations.userId, member.userId),
+        eq(coreAgentConfirmations.status, "pending"),
+      ),
+    );
+  await db
+    .update(coreAgentTokens)
+    .set({ revokedAt: new Date() })
+    .where(
+      and(
+        eq(coreAgentTokens.organizationId, member.organizationId),
+        eq(coreAgentTokens.userId, member.userId),
+        isNull(coreAgentTokens.revokedAt),
+      ),
+    );
 }

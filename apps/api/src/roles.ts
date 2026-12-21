@@ -8,7 +8,7 @@ import { createAccessControl } from "better-auth/plugins/access";
  */
 const statement = {
   organization: ["update", "delete"],
-  member: ["create", "update", "delete"],
+  member: ["create"],
   invitation: ["create", "cancel"],
 } as const;
 
@@ -17,12 +17,12 @@ const ac = createAccessControl(statement);
 export const organizationRoles = {
   owner: ac.newRole({
     organization: ["update", "delete"],
-    member: ["create", "update", "delete"],
+    member: ["create"],
     invitation: ["create", "cancel"],
   }),
   admin: ac.newRole({
     organization: ["update"],
-    member: ["create", "update", "delete"],
+    member: ["create"],
     invitation: ["create", "cancel"],
   }),
   dev: ac.newRole({}),

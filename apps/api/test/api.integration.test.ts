@@ -1,14 +1,20 @@
 import type { PlatformContract, Role } from "@koklo/contract";
 import {
   coreActivity,
+  coreAgentConfirmations,
+  coreAgentTokens,
   coreAiUsage,
   coreRoleGrants,
+  coreSpaces,
+  coreTeamMembers,
+  coreTeams,
   type Database,
   githubInstallations,
   invitations,
   llmCredentials,
   members,
   projects,
+  sessions,
 } from "@koklo/db";
 import { markGithubTokenExpired } from "@koklo/events";
 import { productSpace } from "@koklo/kit";
@@ -21,7 +27,7 @@ import type pg from "pg";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Actor } from "../src/deps.ts";
 import type { GithubAccess } from "../src/github-app.ts";
-import { defaultSpaceOf, grantLegacyRole } from "../src/spaces.ts";
+import { createSpace, defaultSpaceOf, grantLegacyRole } from "../src/spaces.ts";
 import {
   cipher,
   createOrganizationAs,
@@ -645,7 +651,7 @@ describe("the organization's desktop (KO-105)", () => {
   });
 
   it("team.members shows the organization's invitations: pending, expired, accepted; canceled ones are gone (KO-301)", async () => {
-    const { awa } = await atelier();
+    const { awa, lea } = await atelier();
     const day = 24 * 3600 * 1000;
     await db.insert(invitations).values(
       [
@@ -670,7 +676,12 @@ describe("the organization's desktop (KO-105)", () => {
       ["old@example.com", "expired"],
       ["moussa@example.com", "accepted"],
     ]);
-    expect(listed[0]).toMatchObject({ role: "dev", invitedBy: "Awa Diallo" });
+    expect(listed[0]).toMatchObject({ role: "dev", invitedBy: "Awa Diallo", acceptedAt: null });
+    // An accepted invitation tells the day the person arrived; the others tell nothing.
+    const [arrival] = await db.select().from(members).where(eq(members.userId, "moussa"));
+    expect(listed[2]?.acceptedAt).toBe(arrival?.createdAt.toISOString());
+    // The invitations are for the managers: a Designer sees the people only.
+    expect((await lea.team.members()).invitations).toEqual([]);
   });
 
   it("team.roles tells what each of the six roles can do, drawn from the permissions (KO-301)", async () => {
@@ -769,6 +780,141 @@ describe("the organization's desktop (KO-105)", () => {
     );
     expect((await awa.team.members()).members.map((who) => who.id)).toEqual(["awa", "moussa"]);
     expect(await codeOf(awa.team.removeMember({ userId: "lea" }))).toBe("NOT_FOUND");
+  });
+
+  it("team.removeMember lets every member of the agency leave, but removing someone else is for the managers (KO-301)", async () => {
+    const { awa, lea } = await atelier();
+    expect(await codeOf(lea.team.removeMember({ userId: "moussa" }))).toBe("FORBIDDEN");
+    expect(await lea.team.removeMember({ userId: "lea" })).toMatchObject({ userId: "lea" });
+    expect(await db.select().from(members).where(eq(members.userId, "lea"))).toEqual([]);
+    // The last Owner cannot leave, whoever she is.
+    expect(await codeOf(awa.team.removeMember({ userId: "awa" }))).toBe("CONFLICT");
+  });
+
+  it("team.changeRole and team.removeMember never reach a person of another organization (KO-301)", async () => {
+    const { awa } = await atelier();
+    await seedMemberWithGrant({ id: "bob", name: "Bob" }, { id: "org-b", role: "dev" });
+    expect(await codeOf(awa.team.changeRole({ userId: "bob", role: "admin" }))).toBe("NOT_FOUND");
+    expect(await codeOf(awa.team.removeMember({ userId: "bob" }))).toBe("NOT_FOUND");
+    const [row] = await db.select().from(members).where(eq(members.userId, "bob"));
+    expect(row).toMatchObject({ organizationId: "org-b", role: "dev" });
+  });
+
+  it("the last Owner rule holds when two Owners step down together (KO-301)", async () => {
+    const { awa } = await atelier();
+    await awa.team.changeRole({ userId: "moussa", role: "owner" });
+    const moussa = clientOf(harness(db, { as: byHeader }), { "x-test-user": "moussa" });
+    const settled = await Promise.allSettled([
+      awa.team.changeRole({ userId: "awa", role: "admin" }),
+      moussa.team.changeRole({ userId: "moussa", role: "admin" }),
+    ]);
+    const refused = settled.flatMap((result) =>
+      result.status === "rejected" && result.reason instanceof ORPCError
+        ? [result.reason.code]
+        : [],
+    );
+    expect(settled.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+    expect(refused).toEqual(["CONFLICT"]);
+    const owners = await db.select().from(members).where(eq(members.role, "owner"));
+    expect(owners).toHaveLength(1);
+  });
+
+  it("the organization keeps an Owner when two Owners remove each other together (KO-301)", async () => {
+    const { awa } = await atelier();
+    await awa.team.changeRole({ userId: "moussa", role: "owner" });
+    const moussa = clientOf(harness(db, { as: byHeader }), { "x-test-user": "moussa" });
+    await Promise.allSettled([
+      awa.team.removeMember({ userId: "moussa" }),
+      moussa.team.removeMember({ userId: "awa" }),
+    ]);
+    const owners = await db.select().from(members).where(eq(members.role, "owner"));
+    expect(owners).toHaveLength(1);
+  });
+
+  it("team.changeRole keeps the access a person has in every Product space (KO-301)", async () => {
+    const { awa } = await atelier();
+    const first = await defaultSpaceOf(db, "org-a", productSpace);
+    const second = await createSpace(db, { organizationId: "org-a", template: productSpace });
+    await db.insert(coreRoleGrants).values({
+      organizationId: "org-a",
+      userId: "lea",
+      scope: "space",
+      scopeId: second.id,
+      role: "designer",
+    });
+    await awa.team.changeRole({ userId: "lea", role: "dev" });
+    const grants = await db.select().from(coreRoleGrants).where(eq(coreRoleGrants.userId, "lea"));
+    expect(grants.map((grant) => [grant.scopeId, grant.role]).sort()).toEqual(
+      [
+        [first.id, "developer"],
+        [second.id, "developer"],
+      ].sort(),
+    );
+    // From Admin (an organization grant) to a space role, the default space gets the grant; none is left behind.
+    await awa.team.changeRole({ userId: "moussa", role: "admin" });
+    await awa.team.changeRole({ userId: "moussa", role: "designer" });
+    const moussa = await db
+      .select()
+      .from(coreRoleGrants)
+      .where(eq(coreRoleGrants.userId, "moussa"));
+    expect(moussa.map((grant) => [grant.scope, grant.scopeId, grant.role])).toEqual([
+      ["space", first.id, "designer"],
+    ]);
+  });
+
+  it("removing a member also takes the lead of a space, her teams, her agent's confirmations and tokens (KO-301)", async () => {
+    const { awa } = await atelier();
+    const space = await defaultSpaceOf(db, "org-a", productSpace, "lea");
+    const [team] = await db
+      .insert(coreTeams)
+      .values({ organizationId: "org-a", spaceId: space.id, name: "Front" })
+      .returning();
+    await db.insert(coreTeamMembers).values({ teamId: team?.id ?? "", userId: "lea" });
+    const [token] = await db
+      .insert(coreAgentTokens)
+      .values({
+        organizationId: "org-a",
+        userId: "lea",
+        name: "Claude",
+        tokenHash: "h",
+        tokenPrefix: "k",
+      })
+      .returning();
+    await db.insert(coreAgentConfirmations).values({
+      organizationId: "org-a",
+      userId: "lea",
+      tokenId: token?.id ?? null,
+      operationId: "projects.update",
+      input: {},
+      inputHash: "x",
+      expiresAt: new Date(Date.now() + 3600_000),
+    });
+    await db.insert(sessions).values({
+      id: "s1",
+      token: "t1",
+      userId: "lea",
+      expiresAt: new Date(Date.now() + 3600_000),
+      activeOrganizationId: "org-a",
+    });
+    await awa.team.removeMember({ userId: "lea" });
+    const [led] = await db.select().from(coreSpaces).where(eq(coreSpaces.id, space.id));
+    expect(led?.leadId).toBeNull();
+    expect(
+      await db.select().from(coreTeamMembers).where(eq(coreTeamMembers.userId, "lea")),
+    ).toEqual([]);
+    expect(
+      await db
+        .select()
+        .from(coreAgentConfirmations)
+        .where(eq(coreAgentConfirmations.userId, "lea")),
+    ).toEqual([]);
+    const [revoked] = await db
+      .select()
+      .from(coreAgentTokens)
+      .where(eq(coreAgentTokens.userId, "lea"));
+    expect(revoked?.revokedAt).toBeInstanceOf(Date);
+    const [session] = await db.select().from(sessions).where(eq(sessions.id, "s1"));
+    expect(session?.activeOrganizationId).toBeNull();
   });
 
   it("agent.monthlyUsage tells the month's usage and the key's provider, to the Owner and Admin only", async () => {
