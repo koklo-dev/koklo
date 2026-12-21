@@ -365,6 +365,50 @@ describe("the shared view of an app (apps[].client, KO-306)", () => {
     ]);
   });
 
+  it("refuses a route twice, texts that would never show, an unknown key and a fractional order", () => {
+    expect(
+      issuesOf({
+        routes: [
+          { path: "/", load },
+          { path: "/", load },
+        ],
+      }),
+    ).toEqual(["Module tickets: app tickets client view declares the route / more than once."]);
+    expect(
+      issuesOf({
+        waiting: { purpose: "tickets.client.purpose", need: "tickets.client.need", stage: "x" },
+      }),
+    ).toEqual([
+      "Module tickets: app tickets client view is available from the start (stage idea): its waiting texts would never show, remove them or give it a later stage.",
+    ]);
+    expect(issuesOf({ colour: "#2563eb" })[0]).toMatch(/^Module tickets: apps\[0\]\.client: /);
+    expect(issuesOf({ order: 1.5 })[0]).toMatch(/^Module tickets: apps\[0\]\.client\.order: /);
+  });
+
+  it("lets a module share one of its apps with the client side, not several", () => {
+    const second = defineApp({
+      id: "board",
+      title: "tickets.board.title",
+      icon: "view_kanban",
+      permission: "tickets.read",
+      routes: [{ path: "/", load }],
+      sidebar: [],
+      client: {
+        title: "tickets.board.client",
+        icon: "timeline",
+        routes: [{ path: "/", load }],
+        sidebar: [],
+      },
+    } as never);
+    expect(
+      manifestIssues([
+        moduleOf("tickets", { permissions: ["tickets.read"], apps: [appWith({}), second] }),
+      ]),
+    ).toEqual([
+      "Module tickets: apps tickets, board all declare a client view; a module shares one app with the client side, give the others their own module.",
+    ]);
+  });
+
   it("checks the permissions it names like the app's own", () => {
     expect(issuesOf({ permission: "tickets.validate" })).toEqual([
       "App tickets/tickets needs permission tickets.validate, which no enabled module declares.",

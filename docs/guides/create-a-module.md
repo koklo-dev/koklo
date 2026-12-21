@@ -404,7 +404,8 @@ defineApp({
 ```
 
 The manifest schema checks it: a color is `#rrggbb`, there is at least one route, sidebar entries point to existing
-routes with distinct ids, and `waiting` is present for a later stage. `client.permission` defaults to the app's
+routes with distinct ids, routes are not repeated, `waiting` is present for a later stage (and absent from the first one),
+and a module shares one app with the client side (its stage and coming-up screen belong to the module). `client.permission` defaults to the app's
 `permission`. The module must also list `"client"` in `spaces`. Never reuse the agency's window: the client's view shows
 what she may read and do, nothing about the team, costs or versions.
 

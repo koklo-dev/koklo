@@ -51,14 +51,14 @@ const desktop = z
   .optional();
 const appView = { routes: z.array(route), sidebar: z.array(sidebarItem) };
 
-const clientApp = z.object({
+const clientApp = z.strictObject({
   ...appView,
   title: text,
   icon: text,
   color: z.string().optional(),
   permission: z.string().optional(),
   subtitle: text.optional(),
-  order: z.number().optional(),
+  order: z.number().int().optional(),
   stage: z.enum(JOURNEY_STAGES).optional(),
   waiting: z.strictObject({ purpose: text, need: text, stage: text }).optional(),
 });
