@@ -36,7 +36,7 @@ jobs:
     name: Secrets (gitleaks)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
@@ -69,7 +69,7 @@ jobs:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install OSV-Scanner
         run: |
           base="https://github.com/google/osv-scanner/releases/download/v${OSV_SCANNER_VERSION}"
@@ -87,8 +87,8 @@ jobs:
     name: Code (Semgrep CE)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
       - name: Install Semgrep
@@ -114,7 +114,7 @@ jobs:
       matrix:
         component: [api, worker, web]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install Trivy
         run: |
           base="https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}"
@@ -129,9 +129,9 @@ jobs:
       - name: Scan the Dockerfile
         if: matrix.component == 'api'
         run: trivy config --exit-code 1 --severity HIGH,CRITICAL Dockerfile
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
       # Same build as the CI workflow's images job, loaded locally instead of pushed; reads its cache.
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@v7
         with:
           context: .
           target: ${{ matrix.component }}
