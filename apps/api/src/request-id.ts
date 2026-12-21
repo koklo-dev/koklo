@@ -14,6 +14,10 @@ function echo(c: Context, requestId: string): void {
   }
 }
 
+/** The id in the address of an invitation is its secret: a log line names the route, never the id. */
+export const loggablePath = (path: string): string =>
+  path.replace(/^\/api\/invitations\/[^/]+/, "/api/invitations/:id");
+
 /**
  * Correlation ids (KO-028): each request keeps the id the screen sent in `koklo-request-id`, or gets a new one, and
  * the response echoes it. Every log line written while the request is served carries it (`request_id`), and so does
@@ -27,7 +31,7 @@ export function requestIds(): MiddlewareHandler {
       await next();
       if (c.res.status >= 500) {
         log.error(
-          { method: c.req.method, path: c.req.path, status: c.res.status },
+          { method: c.req.method, path: loggablePath(c.req.path), status: c.res.status },
           "request failed",
         );
       }

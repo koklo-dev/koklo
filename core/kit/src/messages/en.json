@@ -149,6 +149,8 @@
   "kit.email.invitation.button": "Join {organization}",
   "kit.error.invitationClosed": "This invitation was canceled or refused: it can no longer be used.",
   "kit.error.invitationExpired": "This invitation has expired. Ask the team to send you a new one.",
+  "kit.error.invitationInviterGone": "The person who sent this invitation can no longer invite to the team. Ask the team for a new one.",
+  "kit.error.invitationUnverified": "Your address is not verified yet. Ask for the sign-in link at the invited address, then try again.",
   "kit.error.invitationOtherAddress": "This invitation is written for another email address than the one you are signed in with.",
   "kit.error.invitationScreenOnly": "An invitation is accepted by the person it is for, at the screen.",
   "kit.log.invitationAccepted": "Joined the team",

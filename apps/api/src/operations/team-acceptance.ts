@@ -11,6 +11,7 @@ import {
   type OperationContext,
 } from "@koklo/kit";
 import { and, eq, gt, sql } from "drizzle-orm";
+import { inviterStands } from "../inviter-standing.ts";
 import { kitMessage } from "../messages.ts";
 import { grantLegacyRole } from "../spaces.ts";
 import { executorOf, sessionIdOf } from "./context.ts";
@@ -54,9 +55,10 @@ async function lockedInvitation(ctx: OperationContext, invitationId: string) {
     .where(eq(users.id, personId));
   // Only the address the invitation is written for, once the person proved it: signing in by link or with a verified
   // GitHub address does. Any other account, signed in as it may be, is refused whatever the id.
-  if (!person?.verified || person.email.toLowerCase() !== row.email.toLowerCase()) {
+  if (!person || person.email.toLowerCase() !== row.email.toLowerCase()) {
     throw new Forbidden({ key: "kit.error.invitationOtherAddress" });
   }
+  if (!person.verified) throw new Forbidden({ key: "kit.error.invitationUnverified" });
   return { row, personId };
 }
 
@@ -66,6 +68,25 @@ function refuseIfClosed(row: { status: string; expiresAt: Date }): void {
   if (row.status !== "pending") throw new Conflict({ key: "kit.error.invitationClosed" });
   if (row.expiresAt.getTime() <= Date.now()) {
     throw new Conflict({ key: "kit.error.invitationExpired" });
+  }
+}
+
+/**
+ * An invitation speaks for the person who sent it: once she left the organization, or no longer holds `team.manage`
+ * (the Owner and Admin roles, ADR 0006), or is no longer an Owner for an invitation to the Owner role, it opens nothing.
+ * Read under the team's lock, as the member changes that close her invitations are.
+ */
+async function refuseIfInviterGone(
+  db: ReturnType<typeof executorOf>,
+  organizationId: string,
+  row: { role: string | null; inviterId: string },
+): Promise<void> {
+  const [inviter] = await db
+    .select({ role: members.role })
+    .from(members)
+    .where(and(eq(members.organizationId, organizationId), eq(members.userId, row.inviterId)));
+  if (!inviterStands(row.role, inviter?.role)) {
+    throw new Conflict({ key: "kit.error.invitationInviterGone" });
   }
 }
 
@@ -82,6 +103,7 @@ const accept = defineOperation({
     const { row, personId } = await lockedInvitation(ctx, input.invitationId);
     refuseIfClosed(row);
     if (!isRole(row.role)) throw new Invalid({ key: "kit.error.invalidInput" });
+    await refuseIfInviterGone(db, ctx.organizationId, row);
     const [already] = await db
       .select({ id: members.id })
       .from(members)
