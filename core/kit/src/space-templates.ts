@@ -19,6 +19,8 @@ export const CORE_PERMISSIONS = [
   "team.read",
   /** Seeing who is in the organization, the people who work in the spaces one reaches: not the client side. */
   "team.members",
+  /** Changing a member's role and removing a member (KO-301): the organization's Owner and Admin. */
+  "team.manage",
   "space.read",
   "space.manage",
   "project.read",
@@ -40,7 +42,10 @@ export const ORGANIZATION_ROLES = [
 ] as const satisfies readonly RoleDefinition[];
 
 /** A role held inside a space never acts on the organization itself. */
-const INSIDE_SPACE = ["organization.*"] as const;
+const INSIDE_SPACE = ["organization.*", "team.manage"] as const;
+
+/** The Designer takes tickets with their agent but neither manages the sprints nor merges code (board FinEquipeRoles). */
+const DESIGNER_NOT_CODE = ["tickets.manage", "versions.merge"] as const;
 
 /** Freezing the idea starts the framing: the Designer writes the idea but does not publish it (KO-203). */
 const DESIGNER_NOT = ["idea.publish"] as const;
@@ -66,6 +71,7 @@ export const productSpace = defineSpaceTemplate({
         "project.manage",
         "projects.create",
         ...DESIGNER_NOT,
+        ...DESIGNER_NOT_CODE,
       ],
     },
   ],
