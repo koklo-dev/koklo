@@ -970,9 +970,5 @@
   "web.clientDesktop.site.title": "Votre site",
   "web.clientDesktop.site.purpose": "Ici, vous retrouvez votre site en ligne et ses nouveautés.",
   "web.clientDesktop.site.need": "Votre site part en ligne après vos essais.",
-  "web.clientDesktop.site.stage": "Après vos essais",
-  "web.clientDesktop.waiting.ideaBy": "Relire votre idée avec {name}",
-  "web.clientDesktop.waiting.idea": "Relire votre idée",
-  "web.clientDesktop.waiting.ideaPages": "Votre projet › {count, plural, one {# page attend votre avis} other {# pages attendent votre avis}}",
-  "web.clientDesktop.waiting.read": "Relire"
+  "web.clientDesktop.site.stage": "Après vos essais"
 }

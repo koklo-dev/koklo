@@ -1,11 +1,27 @@
-import { bindMessages, createTranslator, defineApp, defineModule, kitMessages } from "@koklo/kit";
+import {
+  bindMessages,
+  type ClientAttentionItem,
+  createTranslator,
+  defineApp,
+  defineModule,
+  kitMessages,
+} from "@koklo/kit";
 import { Shell, type ShellClientDesktop, type WindowsParams } from "@koklo/shell";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { useState } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { type ReactNode, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as webMessages from "../generated/paraglide/messages/_index.js";
 import { LocaleProvider } from "../lib/i18n.tsx";
-import { ideaWaitingOf, journeyOf } from "./client-desktop.tsx";
+import { attentionSourcesOf, journeyOf, useWaitingItems } from "./client-desktop.tsx";
 import { clientComingModules, clientDesktopModules } from "./client-modules.ts";
 import { clientSettingsModule } from "./web-modules.ts";
 
@@ -13,6 +29,9 @@ import { clientSettingsModule } from "./web-modules.ts";
  * A client's desktop (KO-306): her apps are the shared views of the modules enabled in her space, with the apps still to
  * come after them; the page says where her project stands and shows nothing of the agency (no team dock, version or sprint).
  */
+
+const calls = vi.hoisted(() => vi.fn());
+vi.mock("../lib/api.ts", () => ({ callOperation: calls, orpc: {} }));
 
 const load = () => Promise.resolve({ default: () => <p>{[].length}</p> });
 const m = bindMessages(webMessages, "fr");
@@ -291,70 +310,74 @@ describe("the desktop page", () => {
   });
 });
 
-describe("the idea's line in her waiting card (KO-307)", () => {
-  const comment = (over: Record<string, unknown>) => ({
-    id: "c1",
-    parentId: null,
-    page: "pour-qui",
-    status: "open",
-    side: "client",
-    author: "Marie Lefèvre",
-    createdAt: "2026-02-03T11:40:00.000Z",
-    ...over,
+describe("what the apps say they wait for (KO-307)", () => {
+  const attention = (items: ClientAttentionItem[]) => ({
+    operation: "idea.comments",
+    permission: "idea.comment",
+    load: () => Promise.resolve({ default: () => items }),
   });
-  const answer = (over: Record<string, unknown> = {}) =>
-    comment({
-      id: "c2",
-      parentId: "c1",
-      side: "team",
-      status: "answered",
-      author: "Awa Diallo",
-      createdAt: "2026-02-03T14:00:00.000Z",
-      ...over,
+  const withAttention = (items: ClientAttentionItem[]) =>
+    defineModule({
+      id: "idea",
+      name: "idea",
+      color: "#f59e0b",
+      spaces: ["product", "client"],
+      permissions: ["idea.read", "idea.comment"],
+      operations: [],
+      apps: [
+        defineApp({
+          id: "idea",
+          title: "Idée",
+          icon: "menu_book",
+          permission: "idea.read",
+          routes: [{ path: "/", load }],
+          sidebar: [],
+          client: { ...view("Votre projet"), attention: attention(items) },
+        }),
+      ],
     });
+  const line = { id: "idea-review", path: "/pour-qui", title: "Relire votre idée" };
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+  );
 
-  it("says nothing while the team has not answered, or when nothing was commented", () => {
-    expect(ideaWaitingOf(m, [])).toEqual([]);
-    // Her comment waits for the team, not for her.
-    expect(ideaWaitingOf(m, [comment({})])).toEqual([]);
+  it("are asked only for the modules enabled in her space", () => {
+    const module = withAttention([line]);
+    expect(attentionSourcesOf([module], ["idea"]).map((source) => source.appId)).toEqual(["idea"]);
+    expect(attentionSourcesOf([module], ["tickets"])).toEqual([]);
   });
 
-  it("asks her to read the page the team answered, naming who answered and opening that page", () => {
-    expect(ideaWaitingOf(m, [comment({ status: "answered" }), answer()])).toEqual([
-      {
-        id: "idea-review",
-        app: "idea",
-        path: "/pour-qui",
-        title: "Relire votre idée avec Awa",
-        detail: "Votre projet › 1 page attend votre avis",
-        icon: "menu_book",
-        action: "Relire",
-      },
-    ]);
+  it("give their lines to the desktop under their app, read through the module's own operation", async () => {
+    calls.mockResolvedValue({ comments: [] });
+    const sources = attentionSourcesOf([withAttention([line])], ["idea"]);
+    const { result } = renderHook(() => useWaitingItems("p1", sources, () => true, "fr"), {
+      wrapper,
+    });
+    await waitFor(() => expect(result.current).toEqual([{ ...line, app: "idea" }]));
+    expect(calls).toHaveBeenCalledWith("idea.comments", { projectId: "p1" });
   });
 
-  it("counts the pages, opens the oldest, and reads without a name when the answer has none", () => {
-    const items = ideaWaitingOf(m, [
-      comment({
-        id: "c3",
-        page: "besoin",
-        status: "answered",
-        createdAt: "2026-02-03T09:00:00.000Z",
-      }),
-      answer({ id: "c4", parentId: "c3", author: null }),
-      comment({ status: "answered" }),
-      answer(),
-    ]);
-    expect(items).toMatchObject([
-      {
-        path: "/",
-        title: "Relire votre idée",
-        detail: "Votre projet › 2 pages attendent votre avis",
-      },
-    ]);
+  it("are not asked at all for a person who lacks the verb (a Viewer), nor without a project", async () => {
+    const sources = attentionSourcesOf([withAttention([line])], ["idea"]);
+    const viewer = renderHook(() => useWaitingItems("p1", sources, () => false, "fr"), { wrapper });
+    const none = renderHook(() => useWaitingItems(undefined, sources, () => true, "fr"), {
+      wrapper,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(calls).not.toHaveBeenCalled();
+    expect(viewer.result.current).toEqual([]);
+    expect(none.result.current).toEqual([]);
   });
 
-  it("goes back to nothing when she writes again in the thread", () => {
-    expect(ideaWaitingOf(m, [comment({ status: "open" }), answer({ status: "open" })])).toEqual([]);
+  it("say nothing, without retrying, when the read fails", async () => {
+    calls.mockRejectedValue(new Error("down"));
+    const sources = attentionSourcesOf([withAttention([line])], ["idea"]);
+    const { result } = renderHook(() => useWaitingItems("p1", sources, () => true, "fr"), {
+      wrapper,
+    });
+    await waitFor(() => expect(calls).toHaveBeenCalledTimes(1));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(calls).toHaveBeenCalledTimes(1);
+    expect(result.current).toEqual([]);
   });
 });
