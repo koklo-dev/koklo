@@ -170,14 +170,12 @@ test.describe("the organization's desktop (KO-105)", () => {
     });
     await tabTo(page, invite);
     await page.keyboard.press("Enter");
-    // The Team app is coming: its window says so, and holds focus.
+    // The Team app (KO-301) opens on its members and its window holds focus.
     // The card of the same name is a region too: the window is the only one with the window's frame.
     const team = page.locator(".ko-shell-window");
     await expect(team).toBeVisible();
     await expect(team).toBeFocused();
-    await expect(
-      team.getByText("Cette app arrive dans une prochaine version de Koklo."),
-    ).toBeVisible();
+    await expect(team.getByRole("heading", { level: 1, name: "Membres" })).toBeVisible();
     await tabTo(page, team.getByRole("button", { name: "Fermer", exact: true }), true);
     await page.keyboard.press("Enter");
     await expect(team).toHaveCount(0);
