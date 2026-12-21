@@ -15,7 +15,7 @@ const APP_SHIPPED = "organization.appShipped";
  * What the organization's desktop has to show about projects: still loading, none yet (the first-steps card)
  * or some (the decisions card).
  */
-export type OrgState = "loading" | "first" | "busy";
+export type OrgState = "loading" | "first" | "welcome" | "busy";
 
 const widget = (options: {
   id: string;
@@ -39,25 +39,34 @@ const widget = (options: {
   });
 
 /** The organization's cards, left to right: what to decide or do first, the team, what Koklo used. */
-export function organizationModule(state: OrgState): AnyModule {
+export function organizationModule(state: OrgState, manages = true): AnyModule {
   const main =
-    state === "first"
+    state === "welcome"
       ? widget({
-          id: "start",
-          title: "web.org.start.title",
-          icon: "rocket_launch",
+          id: "welcome",
+          title: "web.org.welcome.title",
+          icon: "waving_hand",
           order: 1,
           empty: "web.org.start.empty",
-          load: () => import("./start-widget.tsx"),
+          load: () => import("./welcome-widget.tsx"),
         })
-      : widget({
-          id: "decide",
-          title: "web.org.decide.title",
-          icon: "inbox",
-          order: 1,
-          empty: "web.org.decide.empty",
-          load: () => import("./decide-widget.tsx"),
-        });
+      : state === "first"
+        ? widget({
+            id: "start",
+            title: "web.org.start.title",
+            icon: "rocket_launch",
+            order: 1,
+            empty: "web.org.start.empty",
+            load: () => import("./start-widget.tsx"),
+          })
+        : widget({
+            id: "decide",
+            title: "web.org.decide.title",
+            icon: "inbox",
+            order: 1,
+            empty: "web.org.decide.empty",
+            load: () => import("./decide-widget.tsx"),
+          });
   return defineModule({
     id: "organization",
     name: "Organization",
@@ -77,16 +86,25 @@ export function organizationModule(state: OrgState): AnyModule {
         empty: "web.org.team.empty",
         load: () => import("./team-widget.tsx"),
       }),
-      widget({
-        id: "usage",
-        title: "web.org.usage.title",
-        icon: "auto_awesome",
-        order: 3,
-        empty: "web.org.usage.empty",
-        // Owners and Admins see what Koklo costs; the others have no such card.
-        permissions: [MANAGE],
-        load: () => import("./usage-widget.tsx"),
-      }),
+      manages
+        ? widget({
+            id: "usage",
+            title: "web.org.usage.title",
+            icon: "auto_awesome",
+            order: 3,
+            empty: "web.org.usage.empty",
+            // Owners and Admins see what Koklo costs; the others have no such card.
+            permissions: [MANAGE],
+            load: () => import("./usage-widget.tsx"),
+          })
+        : widget({
+            id: "yourAgents",
+            title: "web.org.yourAgents.title",
+            icon: "smart_toy",
+            order: 3,
+            empty: "web.org.yourAgents.empty",
+            load: () => import("./your-agents-widget.tsx"),
+          }),
     ],
   });
 }

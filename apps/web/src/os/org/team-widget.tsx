@@ -45,10 +45,13 @@ export default function TeamWidget() {
   const m = useMessages();
   const locale = useLocale();
   const { openApp } = useShell();
-  const { team, canManage, failures } = useOrgData();
+  const { team, canManage, failures, welcome, selfId } = useOrgData();
   if (failures?.team) return <OrgError message="web.org.error.team" retry={failures.team.retry} />;
   if (!team) return <Skeleton width="60%" />;
   const alone = team.count <= 1;
+  // Someone who just joined reads who she joins, not herself among them (FinArriveeLea).
+  const others = welcome ? team.people.filter((person) => person.id !== selfId) : [];
+  const joining = welcome && others.length > 0;
   return (
     <div className="org-widget">
       <ul className="org-faces" aria-label={m["web.org.team.title"]()}>
@@ -65,10 +68,23 @@ export default function TeamWidget() {
       </ul>
       <span className="org-spacer" />
       <span className="org-lead">
-        {alone ? m["web.org.team.alone"]() : m["web.org.team.count"]({ count: team.count })}
+        {joining
+          ? m["web.org.team.joining"]({
+              names: listOf(
+                others.map((person) => firstName(person.name)),
+                locale,
+              ),
+            })
+          : alone
+            ? m["web.org.team.alone"]()
+            : m["web.org.team.count"]({ count: team.count })}
       </span>
       <p className="org-sub">
-        {alone ? m["web.org.team.aloneDetail"]() : describe(m, locale, team)}
+        {joining
+          ? m["web.org.team.joiningDetail"]({ count: team.count - 1 })
+          : alone
+            ? m["web.org.team.aloneDetail"]()
+            : describe(m, locale, team)}
       </p>
       {canManage ? (
         <button type="button" className="org-invite" onClick={() => openApp("team")}>

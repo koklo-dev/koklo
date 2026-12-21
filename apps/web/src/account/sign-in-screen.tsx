@@ -414,7 +414,8 @@ export interface SentViewProps {
   /** Seconds before "Renvoyer" works again; 0 when it does. */
   readonly resendIn: number;
   readonly onResend: () => void;
-  readonly onChangeAddress: () => void;
+  /** Absent where the address cannot change (the invitation's own). */
+  readonly onChangeAddress?: (() => void) | undefined;
   /** Said to a screen reader without moving focus (a new link has been sent). */
   readonly notice?: string | undefined;
   /** "Renvoyer" failed (too many emails, server down): said in an alert, under the actions. */
@@ -495,17 +496,22 @@ export function SentView(props: SentViewProps) {
           {canResend
             ? m["web.signIn.resend"]()
             : m["web.signIn.resendIn"]({ seconds: props.resendIn })}
-        </button>{" "}
-        <span className="signin-sep" aria-hidden="true">
-          ·
-        </span>{" "}
-        <button
-          type="button"
-          className="signin-quiet signin-quiet--strong"
-          onClick={props.onChangeAddress}
-        >
-          {m["web.signIn.changeAddress"]()}
         </button>
+        {props.onChangeAddress ? (
+          <>
+            {" "}
+            <span className="signin-sep" aria-hidden="true">
+              ·
+            </span>{" "}
+            <button
+              type="button"
+              className="signin-quiet signin-quiet--strong"
+              onClick={props.onChangeAddress}
+            >
+              {m["web.signIn.changeAddress"]()}
+            </button>
+          </>
+        ) : null}
       </p>
       {props.error ? (
         <p className="signin-code-error" role="alert">

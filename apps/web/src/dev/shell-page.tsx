@@ -103,12 +103,15 @@ export function ShellPage() {
   );
   const layers = useDemoLayers(m, translate, theme(), org);
   const failing = useMemo(() => new Set((query().get("fail") ?? "").split(",")), []);
-  const orgData = useDemoOrgData(m, first, failing);
+  const lea = query().get("who") === "lea";
+  const orgData = useDemoOrgData(m, first, failing, lea);
   const projects = useMemo(() => demoOrgProjects(m, first), [m, first]);
   const modules = useMemo(
     () =>
-      org ? demoOrganizationModules(first, workspace.modules) : [...demoModules, projectInfoModule],
-    [org, first, workspace.modules],
+      org
+        ? demoOrganizationModules(first, workspace.modules, lea)
+        : [...demoModules, projectInfoModule],
+    [org, first, lea, workspace.modules],
   );
   // The project's name opens its info, on the overview, and the version badge follows it (KO-107).
   const openInfo = () => setWindows({ w: "project-info", f: "project-info" });
@@ -161,7 +164,13 @@ export function ShellPage() {
             searchScope={m[
               org ? "web.devShell.crumb.organization" : "web.devShell.crumb.project"
             ]()}
-            {...(org ? { projects: { ...projects, onNew: () => setTarget("new") } } : {})}
+            {...(org
+              ? {
+                  projects: lea
+                    ? { items: projects.items, onOpen: projects.onOpen }
+                    : { ...projects, onNew: () => setTarget("new") },
+                }
+              : {})}
             {...(org ? {} : { appStatus: layers.appStatus })}
             appInfo={{
               [projectInfoModule.id]: {

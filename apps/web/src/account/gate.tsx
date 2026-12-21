@@ -10,7 +10,11 @@ import { browserLocale, LocaleProvider, useMessages } from "../lib/i18n.tsx";
 import { Desktop } from "../os/desktop.tsx";
 import { SetupAi } from "./ai-key.tsx";
 import { CreateOrganization } from "./create-organization.tsx";
-import { LanguageStep, type LanguageStepValues } from "./language-step.tsx";
+import {
+  LanguageStep,
+  type LanguageStepValues,
+  type LanguageStepVariant,
+} from "./language-step.tsx";
 import type { OrganizationDraft } from "./organization-step.tsx";
 import { forgetSignInAttempt, SignIn } from "./sign-in.tsx";
 import { ChooseOrganizationView, WelcomeView } from "./welcome-screen.tsx";
@@ -94,14 +98,25 @@ function ChooseOrganization({ me, onPicked }: { me: Me; onPicked: () => void }) 
 }
 
 /** Whether she has confirmed her language and time zone: until then they are only what the browser says. */
-const confirmedPreferences = (me: Me) =>
+export const confirmedPreferences = (me: Me) =>
   me.preferences.locale !== null && me.preferences.timeZone !== null;
 
 /**
  * "Langue et heure" with its call: the confirmed values are saved (`account.setPreferences`), then `me.get` reloads and
  * the gate moves on. Closing the tab before that saves nothing: the browser's values apply and the step comes back.
  */
-function ConfirmLanguage({ me, onSaved }: { me: Me; onSaved?: () => void }) {
+export function ConfirmLanguage({
+  me,
+  onSaved,
+  variant = "owner",
+  context,
+}: {
+  me: Me;
+  onSaved?: () => void;
+  /** The invitation's page shows the member's version (FinInvitationLangue), with her organization and role above. */
+  variant?: LanguageStepVariant;
+  context?: string;
+}) {
   const m = useMessages();
   const queryClient = useQueryClient();
   const save = useMutation({
@@ -110,7 +125,8 @@ function ConfirmLanguage({ me, onSaved }: { me: Me; onSaved?: () => void }) {
   });
   return (
     <LanguageStep
-      variant="owner"
+      variant={variant}
+      {...(context ? { context } : {})}
       person={me.user}
       detected={{
         locale: browserLocale(),
@@ -155,7 +171,7 @@ function FirstSignIn({ me, onCreated }: { me: Me; onCreated: () => void }) {
 /**
  * The language, formats and time zone the screens use (ADR 0007): hers once she confirmed them, else the browser's.
  */
-function Reader({ me, children }: { me: Me | undefined; children: ReactNode }) {
+export function Reader({ me, children }: { me: Me | undefined; children: ReactNode }) {
   const preferences = me?.preferences;
   const reader = useMemo(
     () =>
@@ -174,7 +190,7 @@ function Reader({ me, children }: { me: Me | undefined; children: ReactNode }) {
   );
 }
 
-function useMe() {
+export function useMe() {
   return useQuery({
     ...orpc.me.get.queryOptions(),
     retry: (count, error) =>

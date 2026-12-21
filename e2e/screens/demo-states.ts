@@ -102,6 +102,15 @@ const languageStep = (state: string): DemoState => ({
   ready: (page) => page.locator("section.signin-card").waitFor(),
 });
 
+/** The invitation page and its mail (KO-303) open on `/dev/invitation`, outside the desktop too. */
+const invitation = (state: string, extra = ""): DemoState => ({
+  path: `/dev/invitation?state=${state}${extra}`,
+  ready: async (page) => {
+    await page.locator("section.signin-card, .invite-mail").first().waitFor();
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  },
+});
+
 /** The organization step (KO-103) opens on `/dev/organization`, outside the desktop too. */
 const organizationStep = (state: string): DemoState => ({
   path: `/dev/organization?state=${state}`,
@@ -158,6 +167,12 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
   "language-step-search": languageStep("search"),
   "language-step-member": languageStep("member"),
   "language-step-client": languageStep("client"),
+  /** FinInvitationEmail and FinInvitation (to play, which starts on the mail), FinInvitationAccepter and FinInvitationSombre, FinInvitationArrivee, FinInvitationExpiree. */
+  "invitation-email": invitation("email"),
+  "invitation-open": invitation("open"),
+  "invitation-arrival": invitation("arrival"),
+  "invitation-expired": invitation("expired"),
+  "invitation-dark": invitation("open"),
   /** FinMiseEnRouteOrganisation, FinMiseEnRouteAdresse. */
   "organization-step": organizationStep("free"),
   "organization-taken": organizationStep("taken"),
@@ -201,6 +216,8 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
       await parkPointer(page);
     },
   },
+  /** FinArriveeLea: the first desktop of a Designer who has just joined (KO-303). */
+  "org-lea": { path: "/dev/shell?view=org&who=lea" },
   "org-dark": { path: "/dev/shell?view=org&theme=dark" },
   /** The new project window (KO-106): FinProjetNouveau, FinProjetCreation, FinProjetPret. */
   "new-project-form": {

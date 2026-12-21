@@ -2,6 +2,7 @@ import type { Me } from "@koklo/contract";
 import { createFormatter } from "@koklo/kit";
 import { daysBetween } from "@koklo/kit/format";
 import { useQuery } from "@tanstack/react-query";
+import { roleLabel } from "../../account/invitation-screen.tsx";
 import { orpc } from "../../lib/api.ts";
 import { useLocale, useMessages, type WebMessages } from "../../lib/i18n.tsx";
 import type { OrgData, OrgDecision } from "./org-data.tsx";
@@ -46,6 +47,20 @@ export function githubDecision(
   };
 }
 
+/** How long the welcome card stays: the first week of a member who does not manage the organization (KO-303). */
+export const WELCOME_DAYS = 7;
+
+/** Someone in the agency, not managing it, who joined less than a week ago. */
+export function isNew(
+  organization: Me["organizations"][number] | undefined,
+  canManage: boolean,
+  isClient: boolean,
+  now: Date = new Date(),
+): boolean {
+  if (!organization || canManage || isClient) return false;
+  return now.getTime() - new Date(organization.joinedAt).getTime() < WELCOME_DAYS * 86_400_000;
+}
+
 /**
  * What the organization's widgets read (KO-105): the projects, the team and the month's usage come from the
  * operations `projects.list`, `team.summary` and `agent.monthlyUsage`; what waits for a decision is, for now, the
@@ -58,6 +73,8 @@ export function useOrganizationData(
     canManage: boolean;
     /** A project is open: the organization's desktop is not on screen, so its figures are not asked for. */
     inProject?: boolean;
+    /** The first project, which the welcome card of a new member offers to open. */
+    firstProject?: { name: string; open(): void };
   },
 ): OrgData {
   const m = useMessages();
@@ -86,6 +103,16 @@ export function useOrganizationData(
       address: `${window.location.host}/${organization?.slug ?? ""}`,
     },
     canManage: options.canManage,
+    selfId: me.user.id,
+    ...(isNew(organization, options.canManage, isClient)
+      ? {
+          welcome: {
+            firstName: me.user.name.trim().split(/\s+/)[0] ?? me.user.name,
+            role: roleLabel(m, organization?.role ?? null),
+            ...(options.firstProject ? { project: options.firstProject } : {}),
+          },
+        }
+      : {}),
     hasAiKey: organization?.hasAiKey ?? false,
     projectCount: options.projectCount,
     team: team.data,

@@ -14,6 +14,14 @@ export interface OrgDecision {
   readonly path?: string;
 }
 
+/** What the welcome card of someone who just arrived says: who she is, and the project to open first (KO-303). */
+export interface OrgWelcome {
+  readonly firstName: string;
+  readonly role: string;
+  /** The first project of the organization, when there is one. */
+  readonly project?: { readonly name: string; open(): void };
+}
+
 /**
  * What the organization's widgets show (KO-105): every field is `undefined` while it loads. The desktop fills it from
  * the operations `projects.list`, `team.summary` and `agent.monthlyUsage`; /dev/shell fills it with the boards' data.
@@ -23,6 +31,10 @@ export interface OrgData {
   /** An Owner or an Admin: who creates projects, invites and sets keys. */
   readonly canManage: boolean;
   readonly hasAiKey: boolean;
+  /** The person herself: set while she is new in the organization and does not manage it. */
+  readonly welcome?: OrgWelcome;
+  /** Who is at the screen, so the team card does not name her among the people she joins. */
+  readonly selfId?: string;
   readonly projectCount: number | undefined;
   readonly team: TeamSummary | undefined;
   readonly usage: MonthlyUsage | undefined;
