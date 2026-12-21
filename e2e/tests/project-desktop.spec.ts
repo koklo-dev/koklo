@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { mockApi, PROJECT_ID } from "./api-mock.ts";
+import { CLIENT_DESKTOP, mockApi, PROJECT_ID } from "./api-mock.ts";
 
 /**
  * The project desktop in the production build (KO-107): the project's name opens Project info on its overview, the
@@ -66,6 +66,7 @@ test("the client side sees no version, no stage and no Project info", async ({ p
   await mockApi(page, {
     answers: {
       "me/get": ME("client"),
+      "desktop/get": CLIENT_DESKTOP,
       "projects/list": [
         {
           id: PROJECT_ID,

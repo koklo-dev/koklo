@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { mockApi, PROJECT_ID } from "./api-mock.ts";
+import { CLIENT_DESKTOP, mockApi, PROJECT_ID } from "./api-mock.ts";
 
 /**
  * The avatar's quick actions and the notification banner in the production build (KO-011): Do not disturb shows a
@@ -66,6 +66,7 @@ test("Do not disturb puts a moon on the avatar and shows no banner", async ({ pa
 test("a client's quick actions have neither Organization nor My agents", async ({ page }) => {
   await mockApi(page, {
     answers: {
+      "desktop/get": CLIENT_DESKTOP,
       "me/get": {
         user: { id: "user-2", name: "Marie Lefèvre", email: "marie@example.com", image: null },
         organizations: [{ id: "org-1", name: "Salon Lumière", slug: "salon", role: "client" }],

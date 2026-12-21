@@ -22,6 +22,7 @@ const answers: Record<string, unknown> = {
     activeOrganizationId: "org-1",
     preferences: { locale: null, timeZone: null, timeZoneAutomatic: true, formatRegion: null },
   },
+  "desktop/get": { kind: "team", agency: null, spaces: [], modules: [], projects: [] },
   "projects/list": [
     {
       id: PROJECT_ID,
@@ -102,3 +103,14 @@ export async function mockApi(page: Page, options: MockOptions = {}): Promise<vo
     }),
   );
 }
+
+/** What `desktop/get` answers for a client of the agency: her Client space, its modules and her one shared project. */
+export const CLIENT_DESKTOP = {
+  kind: "client",
+  agency: "Atelier Lumière",
+  spaces: [{ id: "0b0d6a2e-6a45-4f4a-9a3e-5f1e0f6d8a11", name: "Salon Lumière" }],
+  modules: ["idea"],
+  projects: [
+    { id: PROJECT_ID, stage: "idea", ideaPublishedAt: null, contact: { name: "Awa Diallo" } },
+  ],
+} as const;
