@@ -137,8 +137,8 @@ function MemberRow({
         </span>
       </td>
       <td style={TD}>{m[`team.role.${member.role}`]()}</td>
-      {/* Every person of the agency works on every project today: the board (FinEquipeMembres) shows "Tous les
-          projets" on each row, so the cell follows it until members can be limited to a space. */}
+      {/* Every person of the agency works on every project today: the board (FinEquipeMembres) shows the same "all
+          projects" text on each row, so the cell follows it until members can be limited to a space. */}
       <td style={{ ...TD, color: "var(--ko-muted)" }}>{m["team.members.allProjects"]()}</td>
       <td style={{ ...TD, ...SUB }}>{seen}</td>
       <td style={{ ...TD, padding: "10px 8px" }}>
