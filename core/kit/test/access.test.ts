@@ -60,9 +60,19 @@ describe("roles of the shipped templates (ADR 0006)", () => {
   it("keeps the organization's own permissions for Owner and Admin", () => {
     expect(policy.rolePermissions(developer)).not.toContain("organization.manage");
     expect(policy.rolePermissions(developer)).not.toContain("project.manage");
-    expect(policy.rolePermissions(owner)).toEqual(policy.permissions);
+    // Everything but the client's own words (KO-307).
+    expect(policy.rolePermissions(owner)).toEqual(
+      policy.permissions.filter((permission) => permission !== "idea.comment"),
+    );
     expect(policy.rolePermissions(admin)).toContain("organization.manage");
     expect(policy.rolePermissions(admin)).not.toContain("organization.delete");
+  });
+
+  it("gives idea.comment to the Client and to nobody of the agency, the Viewer included (KO-307)", () => {
+    expect(policy.rolePermissions(client)).toContain("idea.comment");
+    for (const role of [viewer, owner, admin, developer, designer]) {
+      expect(policy.rolePermissions(role)).not.toContain("idea.comment");
+    }
   });
 
   it("lets the Client read, comment and validate, and the Viewer only read", () => {

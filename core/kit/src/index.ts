@@ -45,6 +45,7 @@ export type {
   KitJobs,
   KitLogger,
   KitMail,
+  KitPeople,
   KitProposalOutcome,
   KitProposalRequest,
   KitSpec,
@@ -55,7 +56,9 @@ export type {
   MailContent,
   MailMessage,
   MessageRef,
+  NoticeRecipients,
   OperationContext,
+  PeopleNotice,
   StoredObject,
 } from "./context.ts";
 export { authorMessage, DOORS } from "./context.ts";
