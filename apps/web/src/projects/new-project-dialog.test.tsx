@@ -74,6 +74,8 @@ function services(overrides: Partial<ProjectServices> = {}): ProjectServices {
       throw new Error("not used");
     }),
     resendInvitation: vi.fn(async () => undefined),
+    cancelClientInvitation: vi.fn(async () => undefined),
+    removeClient: vi.fn(async () => undefined),
     project: async () => PROJECT,
     update: vi.fn(async () => PROJECT),
     ...overrides,

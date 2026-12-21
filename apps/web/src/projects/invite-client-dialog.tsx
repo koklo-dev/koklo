@@ -79,16 +79,6 @@ export function InviteClientDialog({
   const [role, setRole] = useState<ClientInvitationRole>("client");
   const [problems, setProblems] = useState<ReadonlySet<Field>>(new Set());
 
-  // A window opened again starts from what it is given, not from what was typed the last time.
-  useEffect(() => {
-    if (!open) return;
-    setName(noted?.name ?? "");
-    setEmail(noted?.email ?? "");
-    setCompany(noted?.company ?? "");
-    setRole("client");
-    setProblems(new Set());
-  }, [open, noted]);
-
   const send = useMutation({
     mutationFn: () =>
       services.inviteClient({
@@ -99,7 +89,14 @@ export function InviteClientDialog({
         role,
       }),
     onSuccess: (client) => {
-      announce(m["web.projectInfo.invite.sent"]({ name: client.name }));
+      // A person already on the client side is not mailed: the project is shared with her at once.
+      announce(
+        m[
+          client.state === "joined"
+            ? "web.projectInfo.invite.shared"
+            : "web.projectInfo.invite.sent"
+        ]({ name: client.name }),
+      );
       onSent(client);
       onOpenChange(false);
     },
@@ -112,6 +109,19 @@ export function InviteClientDialog({
       }
     },
   });
+
+  const resetSend = send.reset;
+  // A window opened again starts from what it is given, not from what was typed the last time.
+  useEffect(() => {
+    if (!open) return;
+    setName(noted?.name ?? "");
+    setEmail(noted?.email ?? "");
+    setCompany(noted?.company ?? "");
+    setRole("client");
+    setProblems(new Set());
+    // The refusal of the last attempt belongs to what was typed then, not to this window.
+    resetSend();
+  }, [open, noted, resetSend]);
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -259,11 +269,20 @@ export function InviteClientDialog({
         ) : null}
         <div className="np-footer">
           <span className="np-foot">{m["web.projectInfo.invite.valid"]()}</span>
+          {send.isPending ? (
+            <span id={`${ids}-busy`} className="ko-visually-hidden">
+              {m["web.projectInfo.invite.pendingHint"]()}
+            </span>
+          ) : null}
           <Button
             variant="quiet"
             className="np-action"
-            disabled={send.isPending}
-            onClick={() => onOpenChange(false)}
+            aria-disabled={send.isPending ? "true" : undefined}
+            aria-describedby={send.isPending ? `${ids}-busy` : undefined}
+            onClick={() => {
+              if (send.isPending) return;
+              onOpenChange(false);
+            }}
           >
             {m["web.projectInfo.invite.cancel"]()}
           </Button>
@@ -271,7 +290,8 @@ export function InviteClientDialog({
             type="submit"
             variant="primary"
             className="np-action np-action--primary"
-            disabled={send.isPending}
+            aria-disabled={send.isPending ? "true" : undefined}
+            aria-describedby={send.isPending ? `${ids}-busy` : undefined}
           >
             {send.isPending
               ? m["web.projectInfo.invite.sending"]()

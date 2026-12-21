@@ -114,6 +114,8 @@ export function demoProjectServices(options: {
       role: input.role,
       invitationId: "demo-invitation",
     }),
+    cancelClientInvitation: async () => undefined,
+    removeClient: async () => undefined,
     resendInvitation: async () => undefined,
     project: async () => current,
     update: async (input) => {
