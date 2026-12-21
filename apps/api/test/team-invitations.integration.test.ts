@@ -539,18 +539,6 @@ describe("the emails of a write operation (KO-302)", () => {
   });
 });
 
-describe("the people who accept stay members the plugin's way (KO-302)", () => {
-  it("a Better Auth acceptance of an invitation made by team.invite gives the role and the grants", async () => {
-    const { awa } = await atelier();
-    await awa.team.invite({ invitations: [{ email: "karim@example.com", role: "dev" }] });
-    const [row] = await rows();
-    expect(row).toMatchObject({ email: "karim@example.com", role: "dev", status: "pending" });
-    expect(await db.select().from(members).where(eq(members.organizationId, "org-a"))).toHaveLength(
-      5,
-    );
-  });
-});
-
 /** Koklo's answer: what the simulated AI says to a proposal run, whatever the sentence. */
 const answering = (
   items: { title: string; body: string; why?: string }[],

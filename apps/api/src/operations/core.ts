@@ -19,6 +19,7 @@ import { listNotifications, markRead, type Recipient } from "../notifications.ts
 import { executorOf, sessionIdOf } from "./context.ts";
 import { organizationOperations } from "./organizations.ts";
 import { teamOperations } from "./team.ts";
+import { acceptanceOperations } from "./team-acceptance.ts";
 import { invitationOperations } from "./team-invitations.ts";
 
 export interface CoreOperationsDeps {
@@ -230,6 +231,7 @@ export function coreOperations(deps: CoreOperationsDeps): readonly AnyOperation[
     setActiveOrganization,
     ...organizationOperations,
     ...teamOperations,
+    ...acceptanceOperations,
     ...invitationOperations({
       publicUrl: deps.publicUrl,
       rateLimits: deps.rateLimits,

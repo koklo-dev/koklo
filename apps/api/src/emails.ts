@@ -136,7 +136,12 @@ export function invitationMailOf(
   organizationId: string,
   /** The names typed by people stay parameters, never translated. */
   sender: { readonly inviter: string; readonly organization: string },
-  invitation: { readonly id: string; readonly email: string; readonly expiresAt: Date },
+  invitation: {
+    readonly id: string;
+    readonly email: string;
+    readonly expiresAt: Date;
+    readonly role?: string | null;
+  },
 ): MailMessage {
   return {
     to: { email: invitation.email },
@@ -147,6 +152,7 @@ export function invitationMailOf(
       organization: sender.organization,
       url: invitationUrl(publicUrl, invitation.id),
       expiresAt: invitation.expiresAt.toISOString(),
+      ...(invitation.role ? { role: invitation.role } : {}),
       invitationId: invitation.id,
     },
   };

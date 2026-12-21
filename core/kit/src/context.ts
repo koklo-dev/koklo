@@ -164,6 +164,8 @@ export type MailContent =
       readonly organization: string;
       readonly url: string;
       readonly expiresAt: string;
+      /** The invited role (`designer`, `dev`…), written in the invitee's language: the board's "comme Designer". */
+      readonly role?: string;
       /** The invitation's id: the worker drops the email when it was cancelled, accepted or erased since. */
       readonly invitationId?: string;
     }

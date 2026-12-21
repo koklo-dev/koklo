@@ -160,6 +160,7 @@ function meGet({ api, access }: ProjectOperationsDeps) {
           logoColor: organizations.logoColor,
           role: members.role,
           lastOpenedAt: members.lastOpenedAt,
+          joinedAt: members.createdAt,
         })
         .from(members)
         .innerJoin(organizations, eq(organizations.id, members.organizationId))
@@ -191,6 +192,7 @@ function meGet({ api, access }: ProjectOperationsDeps) {
           hasAiKey: withKey.has(row.id),
           role: row.role as Role,
           lastOpenedAt: row.lastOpenedAt?.toISOString() ?? null,
+          joinedAt: row.joinedAt.toISOString(),
           projectCount: counts[index] ?? 0,
         })),
         // An empty organization id: someone who has none yet (`me.get` runs without one).

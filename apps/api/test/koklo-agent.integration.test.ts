@@ -147,6 +147,8 @@ describe("the Koklo agent's tools (KO-005)", () => {
       "team_roles",
       "team_changeRole",
       "team_removeMember",
+      "team_acceptInvitation",
+      "team_declineInvitation",
       // Koklo prepares invitations in `team.proposeInvitations`, which runs a model: no tool for it (KO-302).
       "team_invite",
       "team_resendInvitation",

@@ -191,7 +191,7 @@ export function invitationOperations(deps: InvitationOperationsDeps): readonly A
   const announce = async (
     ctx: OperationContext,
     sender: { inviter: string; organization: string },
-    invitation: { id: string; email: string; expiresAt: Date },
+    invitation: { id: string; email: string; expiresAt: Date; role?: string | null },
   ) => {
     await ctx.mail.send(invitationMailOf(deps.publicUrl, ctx.organizationId, sender, invitation));
   };
@@ -313,7 +313,12 @@ export function invitationOperations(deps: InvitationOperationsDeps): readonly A
         .set({ expiresAt, inviterId: callerId })
         .where(eq(invitations.id, row.id));
       const sender = await senderOf(ctx, callerId);
-      await announce(ctx, sender, { id: row.id, email: row.email, expiresAt });
+      await announce(ctx, sender, {
+        id: row.id,
+        email: row.email,
+        expiresAt,
+        role: row.role,
+      });
       return asInvitation({ ...row, expiresAt }, sender.inviter);
     },
     log: () => kitMessage("kit.log.invitationResent", {}),

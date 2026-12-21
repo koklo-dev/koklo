@@ -6,7 +6,9 @@ import {
   coreSpaceModules,
   coreSpaces,
   type Database,
+  members,
   projects,
+  users,
 } from "@koklo/db";
 import { eventCatalogOf } from "@koklo/events";
 import {
@@ -383,9 +385,19 @@ describe("organization life (KO-006)", () => {
     await inviteAs(h, jo, [{ email: "lea@example.com", role: "dev" }]);
     const invitationId = h.mail.at(-1)?.text.match(/invitation\/([\w-]+)/)?.[1];
     const lea = await signIn(h, "lea@example.com");
-    const accepted = await post(h, "/organization/accept-invitation", { invitationId }, lea);
-    expect(accepted.status).toBe(200);
-    const { member } = (await accepted.json()) as { member: { id: string; userId: string } };
+    // The plugin's own acceptance is closed too (KO-303): `team.acceptInvitation` gives the role and the grant.
+    expect((await post(h, "/organization/accept-invitation", { invitationId }, lea)).status).toBe(
+      404,
+    );
+    await clientOf(h, { cookie: lea, origin: PUBLIC_URL }).team.acceptInvitation({
+      invitationId: invitationId ?? "",
+    });
+    const [leaRow] = await db.select().from(users).where(eq(users.email, "lea@example.com"));
+    const [memberRow] = await db
+      .select()
+      .from(members)
+      .where(eq(members.userId, leaRow?.id ?? ""));
+    const member = { id: memberRow?.id ?? "", userId: leaRow?.id ?? "" };
     expect(await grantsOf(member.userId)).toEqual([
       { scope: "space", scopeId: product?.id, role: "developer" },
     ]);

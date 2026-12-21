@@ -47,6 +47,8 @@ const content = z.discriminatedUnion("template", [
     organization: z.string(),
     url: z.string(),
     expiresAt: z.string(),
+    /** The invited role, written in the invitee's language (`designer`, `dev`…). */
+    role: z.string().optional(),
     /** Checked again when the job runs: a cancelled, accepted or erased invitation is not announced. */
     invitationId: z.string().optional(),
   }),
