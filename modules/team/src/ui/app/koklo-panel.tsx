@@ -35,6 +35,9 @@ type Phase =
   | { readonly name: "failed"; readonly text: string }
   | { readonly name: "answered"; readonly proposal: InvitationProposal };
 
+/** The Koklo mark's letter: a brand sign, the same in every language. */
+const KOKLO_LETTER = "k";
+
 /**
  * Koklo prepares the invitations from a sentence (board FinEquipeKoklo): the answer, then one card of what it prepared
  * ("rien n'est parti"), which the manager sends as it is, or edits in the form. The sentence goes to
@@ -147,7 +150,7 @@ export function KokloPanel({
             fontSize: 17,
           }}
         >
-          k
+          {KOKLO_LETTER}
         </span>
         <span style={{ flex: 1, display: "flex", flexDirection: "column", lineHeight: 1.3 }}>
           <span style={{ fontSize: 15, fontWeight: 600 }}>{m["team.koklo.title"]()}</span>

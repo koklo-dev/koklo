@@ -249,7 +249,7 @@ export const TeamMembers = z.object({
   invitations: z.array(TeamInvitation),
   /** Whether the caller may change roles and remove members: the screen shows the controls only then. */
   canManage: z.boolean(),
-  /** The organization's name, for the title of the invitation form ("Inviter dans Atelier Lumière"). */
+  /** The organization's name, for the title of the invitation form ("Invite to Atelier Lumière"). */
   organizationName: z.string(),
 });
 export type TeamMembers = z.infer<typeof TeamMembers>;
