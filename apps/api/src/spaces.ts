@@ -53,7 +53,7 @@ export async function createSpace(
 
 /** The organization's first space made from `template`, created (without a lead) if there is none yet. */
 export async function defaultSpaceOf(
-  db: Database,
+  db: Executor,
   organizationId: string,
   template: SpaceTemplate,
   leadId: string | null = null,
@@ -110,7 +110,7 @@ function legacyOf(role: string) {
 type Membership = { organizationId: string; userId: string; role: string };
 
 /** Gives the grant matching a member's legacy role (a member added, an invitation accepted). */
-export async function grantLegacyRole(db: Database, member: Membership): Promise<void> {
+export async function grantLegacyRole(db: Executor, member: Membership): Promise<void> {
   const legacy = legacyOf(member.role);
   if (!legacy) return;
   const scopeId = legacy.template
@@ -129,7 +129,7 @@ export async function grantLegacyRole(db: Database, member: Membership): Promise
 }
 
 /** Takes back the grant matching a legacy role the member no longer holds; other grants are kept. */
-export async function revokeLegacyRole(db: Database, member: Membership): Promise<void> {
+export async function revokeLegacyRole(db: Executor, member: Membership): Promise<void> {
   const legacy = legacyOf(member.role);
   if (!legacy) return;
   const scopes = legacy.template
@@ -161,7 +161,7 @@ export async function revokeLegacyRole(db: Database, member: Membership): Promis
 
 /** A member who leaves loses every grant and team of the organization. */
 export async function removeMemberAccess(
-  db: Database,
+  db: Executor,
   member: { organizationId: string; userId: string },
 ): Promise<void> {
   await db

@@ -8,9 +8,10 @@ import {
   type ValidatedModules,
   validateModules,
 } from "@koklo/kit";
+import { team } from "@koklo/team";
 
 /** The modules this API serves. Empty until the first module is written with the Kit. */
-export const installedModules: readonly AnyModule[] = [idea];
+export const installedModules: readonly AnyModule[] = [idea, team];
 
 /**
  * Validates every manifest before anything is served (KO-002): an invalid manifest or a missing required module

@@ -6,12 +6,13 @@ import {
   SHIPPED_SPACE_TEMPLATES,
   validateModules,
 } from "@koklo/kit";
+import { team, teamMessages } from "@koklo/team";
 
 /** The modules this worker runs the subscribers of: the same list as the API's (`apps/api/src/modules.ts`). */
-export const installedModules: readonly AnyModule[] = [idea];
+export const installedModules: readonly AnyModule[] = [idea, team];
 
 /** The message catalogs of those modules (`<camelId>Messages`), for the emails they send with `ctx.mail` (KO-108). */
-export const installedMessages: readonly MessageCatalog[] = [ideaMessages];
+export const installedMessages: readonly MessageCatalog[] = [ideaMessages, teamMessages];
 
 /** An invalid manifest stops the worker with the list of issues, like the API. */
 export function loadModules(

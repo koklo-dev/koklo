@@ -1,0 +1,263 @@
+import {
+  type AssignableRole,
+  coreOperationSpecs,
+  ROLE_CAPABILITIES,
+  ROLES,
+  type Role,
+  type TeamInvitation,
+  type TeamMember,
+} from "@koklo/contract";
+import { invitations, members, sessions, users } from "@koklo/db";
+import {
+  type AnyOperation,
+  Conflict,
+  clientSpace,
+  defineOperation,
+  Forbidden,
+  NotFound,
+  type OperationContext,
+  ORGANIZATION_ROLES,
+  permissionMatches,
+  productSpace,
+  type RoleDefinition,
+} from "@koklo/kit";
+import { and, asc, eq } from "drizzle-orm";
+import { kitMessage } from "../messages.ts";
+import { grantLegacyRole, LEGACY_ROLES, removeMemberAccess, revokeLegacyRole } from "../spaces.ts";
+import { executorOf } from "./context.ts";
+
+/** The roles of the client side: given in a project, never listed in the agency's team (ADR 0006). */
+const CLIENT_SIDE: ReadonlySet<string> = new Set(["client", "business"]);
+
+const isRole = (value: string | null): value is Role =>
+  value !== null && (ROLES as readonly string[]).includes(value);
+
+const actorIdOf = (ctx: OperationContext): string => {
+  if (ctx.actor.kind === "system") throw new Forbidden({ key: "kit.error.noPerson" });
+  return ctx.actor.userId;
+};
+
+/** Every member of the agency (not the client side) of the organization, the Owner first, then by arrival. */
+async function agencyMembers(ctx: OperationContext): Promise<TeamMember[]> {
+  const db = executorOf(ctx);
+  const you = ctx.actor.kind === "system" ? null : ctx.actor.userId;
+  const rows = await db
+    .select({
+      id: users.id,
+      name: users.name,
+      email: users.email,
+      role: members.role,
+      lastOpenedAt: members.lastOpenedAt,
+      joined: members.createdAt,
+    })
+    .from(members)
+    .innerJoin(users, eq(users.id, members.userId))
+    .where(eq(members.organizationId, ctx.organizationId))
+    .orderBy(asc(members.createdAt), asc(users.name));
+  const people = rows.flatMap((row) =>
+    isRole(row.role) && !CLIENT_SIDE.has(row.role)
+      ? [
+          {
+            id: row.id,
+            name: row.name,
+            email: row.email,
+            role: row.role,
+            lastSeenAt: row.lastOpenedAt ? row.lastOpenedAt.toISOString() : null,
+            you: row.id === you,
+          },
+        ]
+      : [],
+  );
+  return [...people.filter((p) => p.role === "owner"), ...people.filter((p) => p.role !== "owner")];
+}
+
+async function invitationsOf(ctx: OperationContext): Promise<TeamInvitation[]> {
+  const db = executorOf(ctx);
+  const now = Date.now();
+  const rows = await db
+    .select({
+      id: invitations.id,
+      email: invitations.email,
+      role: invitations.role,
+      status: invitations.status,
+      expiresAt: invitations.expiresAt,
+      invitedBy: users.name,
+    })
+    .from(invitations)
+    .innerJoin(users, eq(users.id, invitations.inviterId))
+    .where(eq(invitations.organizationId, ctx.organizationId))
+    .orderBy(asc(invitations.createdAt));
+  return rows.flatMap((row) => {
+    // A canceled or rejected invitation is gone from the list.
+    if (row.status !== "pending" && row.status !== "accepted") return [];
+    const status =
+      row.status === "accepted"
+        ? ("accepted" as const)
+        : row.expiresAt.getTime() < now
+          ? ("expired" as const)
+          : ("pending" as const);
+    return [
+      {
+        id: row.id,
+        email: row.email,
+        role: isRole(row.role) ? row.role : null,
+        status,
+        expiresAt: row.expiresAt.toISOString(),
+        invitedBy: row.invitedBy,
+      },
+    ];
+  });
+}
+
+const teamMembers = defineOperation({
+  ...coreOperationSpecs.teamMembers,
+  async run({ ctx }) {
+    // `team.members` was checked before the call: the agency's roles hold it, the client side does not.
+    const [people, pending, canManage] = await Promise.all([
+      agencyMembers(ctx),
+      invitationsOf(ctx),
+      ctx.can("team.manage"),
+    ]);
+    return {
+      members: people,
+      invitations: pending,
+      canManage,
+    };
+  },
+});
+
+/** The definition of one of the six roles, as ADR 0006 and the shipped templates give it. */
+function definitionOf(role: Role): RoleDefinition | undefined {
+  const legacy = LEGACY_ROLES[role];
+  return legacy.template
+    ? legacy.template.roles.find((candidate) => candidate.id === legacy.role)
+    : ORGANIZATION_ROLES.find((candidate) => candidate.id === legacy.role);
+}
+
+const appliesTo = (role: Role) =>
+  role === "owner" || role === "admin"
+    ? ("organization" as const)
+    : LEGACY_ROLES[role].template === productSpace
+      ? ("space" as const)
+      : LEGACY_ROLES[role].template === clientSpace
+        ? ("project" as const)
+        : ("space" as const);
+
+/** Whether a role gives a permission; `named` leaves out the roles that hold everything through `*`. */
+function gives(definition: RoleDefinition, permission: string, named: boolean): boolean {
+  const covers = (patterns: readonly string[]) =>
+    patterns.some((pattern) => permissionMatches(pattern, permission));
+  const granted = named
+    ? definition.permissions.filter((pattern) => pattern !== "*")
+    : definition.permissions;
+  return covers(granted) && !covers(definition.except ?? []);
+}
+
+const teamRoles = defineOperation({
+  ...coreOperationSpecs.teamRoles,
+  async run() {
+    return {
+      roles: ROLES.flatMap((role) => {
+        const definition = definitionOf(role);
+        if (!definition) return [];
+        return [
+          {
+            id: role,
+            appliesTo: appliesTo(role),
+            can: ROLE_CAPABILITIES.filter((capability) =>
+              gives(definition, capability.permission, "named" in capability),
+            ).map((capability) => capability.id),
+          },
+        ];
+      }),
+    };
+  },
+});
+
+/** The member the call is about, among the agency's people; anything else is not found. */
+async function targetOf(ctx: OperationContext, userId: string) {
+  const people = await agencyMembers(ctx);
+  const target = people.find((person) => person.id === userId);
+  if (!target) throw new NotFound({ key: "kit.error.notAgencyMember" });
+  return { target, people };
+}
+
+/**
+ * The Owner role is given, taken back and removed by an Owner only, and the organization keeps one: an Admin cannot
+ * make themselves an Owner, and the last Owner cannot leave.
+ */
+function checkOwnerRules(
+  caller: TeamMember | undefined,
+  people: readonly TeamMember[],
+  target: TeamMember,
+  newRole: AssignableRole | null,
+) {
+  const touchesOwner = target.role === "owner" || newRole === "owner";
+  if (touchesOwner && caller?.role !== "owner") throw new Forbidden({ key: "kit.error.ownerOnly" });
+  const leavesOwner = target.role === "owner" && newRole !== "owner";
+  const owners = people.filter((person) => person.role === "owner").length;
+  if (leavesOwner && owners <= 1) throw new Conflict({ key: "kit.error.lastOwner" });
+}
+
+const changeRole = defineOperation({
+  ...coreOperationSpecs.teamChangeRole,
+  async run({ input, ctx }) {
+    const db = executorOf(ctx);
+    const callerId = actorIdOf(ctx);
+    const { target, people } = await targetOf(ctx, input.userId);
+    checkOwnerRules(
+      people.find((person) => person.id === callerId),
+      people,
+      target,
+      input.role,
+    );
+    if (target.role !== input.role) {
+      await db
+        .update(members)
+        .set({ role: input.role })
+        .where(and(eq(members.organizationId, ctx.organizationId), eq(members.userId, target.id)));
+      const membership = { organizationId: ctx.organizationId, userId: target.id };
+      await revokeLegacyRole(db, { ...membership, role: target.role });
+      await grantLegacyRole(db, { ...membership, role: input.role });
+    }
+    return { ...target, role: input.role };
+  },
+  // Names stay out of the log: erasing a person must be able to find all she is in (KO-027).
+  log: ({ output }) => kitMessage("kit.log.memberRoleChanged", { role: output.role }),
+});
+
+const removeMember = defineOperation({
+  ...coreOperationSpecs.teamRemoveMember,
+  async run({ input, ctx }) {
+    const db = executorOf(ctx);
+    const callerId = actorIdOf(ctx);
+    const { target, people } = await targetOf(ctx, input.userId);
+    checkOwnerRules(
+      people.find((person) => person.id === callerId),
+      people,
+      target,
+      null,
+    );
+    await db
+      .delete(members)
+      .where(and(eq(members.organizationId, ctx.organizationId), eq(members.userId, target.id)));
+    await removeMemberAccess(db, { organizationId: ctx.organizationId, userId: target.id });
+    // Her open sessions stop pointing at an organization she is no longer in.
+    await db
+      .update(sessions)
+      .set({ activeOrganizationId: null })
+      .where(
+        and(eq(sessions.userId, target.id), eq(sessions.activeOrganizationId, ctx.organizationId)),
+      );
+    return { userId: target.id, name: target.name };
+  },
+  log: () => kitMessage("kit.log.memberRemoved", {}),
+});
+
+/** The Team app's operations (KO-301): who is in the team and what the roles allow, and the Owner's and Admin's changes. */
+export const teamOperations: readonly AnyOperation[] = [
+  teamMembers,
+  teamRoles,
+  changeRole,
+  removeMember,
+];
