@@ -435,6 +435,16 @@ export function createApp(deps: ApiDeps, options: AppOptions): Hono {
         )
       : new Set<string>();
     if (!ids.data.every((id) => visible.has(id))) return c.text("Projet introuvable", 404);
+    // The spec's changes, the module notices and the sync state are the agency's (`team.members` on the project): a client
+    // follows none of them (what she may see of the spec arrives with KO-307), only her own notifications.
+    const agency = actor.organizationId
+      ? await operations.access.projectIdsWith(
+          { kind: "person", userId: actor.id },
+          actor.organizationId,
+          "team.members",
+        )
+      : new Set<string>();
+    const followed = ids.data.filter((id) => agency.has(id));
     const lastHeader = c.req.header("last-event-id") ?? c.req.query("lastEventId");
     const lastEventId = Number.isSafeInteger(Number(lastHeader)) ? Number(lastHeader ?? 0) : 0;
 
@@ -456,7 +466,7 @@ export function createApp(deps: ApiDeps, options: AppOptions): Hono {
           await stream.writeSSE({ event: event.type, data: JSON.stringify(event) });
         }
       };
-      const unsubscribers = ids.data.map((projectId) =>
+      const unsubscribers = followed.map((projectId) =>
         deps.hub.subscribe(projectId, (event) => {
           if (live) void send(event).catch(() => undefined);
           else buffer.push(event);
@@ -476,11 +486,11 @@ export function createApp(deps: ApiDeps, options: AppOptions): Hono {
         for (const unsubscribe of unsubscribers) unsubscribe();
       });
 
-      if (lastEventId > 0) {
+      if (lastEventId > 0 && followed.length > 0) {
         const missed = await deps.db
           .select()
           .from(specChanges)
-          .where(and(inArray(specChanges.projectId, ids.data), gt(specChanges.id, lastEventId)))
+          .where(and(inArray(specChanges.projectId, followed), gt(specChanges.id, lastEventId)))
           .orderBy(asc(specChanges.id))
           .limit(REPLAY_LIMIT);
         for (const change of missed) {
@@ -497,7 +507,7 @@ export function createApp(deps: ApiDeps, options: AppOptions): Hono {
         }
         if (missed.length === REPLAY_LIMIT) await stream.writeSSE({ event: "reset", data: "{}" });
       }
-      for (const projectId of ids.data) await send(await readSyncStatus(deps.db, projectId));
+      for (const projectId of followed) await send(await readSyncStatus(deps.db, projectId));
       for (const event of buffer.splice(0)) await send(event);
       for (const write of pendingNotices.splice(0)) await write();
       live = true;

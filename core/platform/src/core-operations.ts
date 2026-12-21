@@ -632,8 +632,8 @@ export const coreOperationSpecs = {
   activityList: spec({
     id: "activity.list",
     summary:
-      "Lists a project's activity log, newest first: who did what, through which door and when, written in the reader's language and time zone.",
-    permission: PROJECT_READ_PERMISSION,
+      "Lists a project's activity log, newest first: who did what, through which door and when, written in the reader's language and time zone. For the agency's own people, never for a client.",
+    permission: TEAM_MEMBERS_PERMISSION,
     effect: "read",
     input: z.object({
       projectId: z.uuid(),

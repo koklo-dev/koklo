@@ -239,9 +239,9 @@ describe("Project info for each role, over the real API (KO-106)", () => {
       expect(list.body.json, user).toEqual([
         expect.objectContaining({
           id: projectId,
-          repoOwner: agency ? "lune" : "",
-          repoName: agency ? "site-salon" : "",
-          branch: agency ? "main" : "",
+          repoOwner: agency ? "lune" : null,
+          repoName: agency ? "site-salon" : null,
+          branch: agency ? "main" : null,
         }),
       ]);
     }

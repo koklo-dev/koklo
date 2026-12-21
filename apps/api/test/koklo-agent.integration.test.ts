@@ -2,13 +2,21 @@ import { confirmationCardOf } from "@koklo/contract/agent";
 import {
   coreActivity,
   coreAgentConfirmations,
+  coreRoleGrants,
+  coreShares,
   coreSpaceModules,
   type Database,
   invitations,
   projects,
 } from "@koklo/db";
 import { example, exampleMessages } from "@koklo/example";
-import { authorMessage, createTranslator, kitMessages, productSpace } from "@koklo/kit";
+import {
+  authorMessage,
+  clientSpace,
+  createTranslator,
+  kitMessages,
+  productSpace,
+} from "@koklo/kit";
 import type { LlmToolSet } from "@koklo/llm";
 import { eq } from "drizzle-orm";
 import type pg from "pg";
@@ -17,7 +25,7 @@ import { operationDoorsOf } from "../src/app.ts";
 import type { Actor, ApiDeps } from "../src/deps.ts";
 import { type KokloAgentPerson, kokloAgentSessionOf } from "../src/koklo-agent/tools.ts";
 import { loadModules } from "../src/modules.ts";
-import { defaultSpaceOf, grantLegacyRole } from "../src/spaces.ts";
+import { createSpace, defaultSpaceOf, grantLegacyRole } from "../src/spaces.ts";
 import { freshDatabase, type Harness, harness, seedMember } from "./helpers.ts";
 
 /**
@@ -80,7 +88,24 @@ async function world() {
     })
     .returning();
   if (!site) throw new Error("project");
-  for (const id of ["awa", "lea"]) {
+  // Marie, a Client of Salon Lumière's space, with which the site is shared.
+  await seedMember(db, { id: "marie", name: "Marie" }, { id: "lune", role: "client" });
+  const salon = await createSpace(db, { organizationId: "lune", template: clientSpace });
+  await db.insert(coreRoleGrants).values({
+    organizationId: "lune",
+    userId: "marie",
+    scope: "space",
+    scopeId: salon.id,
+    role: "client",
+  });
+  await db.insert(coreShares).values({
+    organizationId: "lune",
+    resourceKind: "project",
+    resourceId: site.id,
+    fromSpaceId: product.id,
+    toSpaceId: salon.id,
+  });
+  for (const id of ["awa", "lea", "marie"]) {
     people[id] = {
       id,
       name: id,
@@ -223,6 +248,21 @@ describe("the Koklo agent's tools (KO-005)", () => {
       "Léa",
     );
     expect(translator.forLocale("en")(author)).toBe("Léa, through their agent");
+  });
+
+  it("keeps the agency's sync state, conflicts and activity from a Client's Koklo", async () => {
+    const { site } = await world();
+    for (const tool of ["sync_status", "conflicts_list", "activity_list"]) {
+      const { output } = await turn("marie", tool, { projectId: site.id });
+      expect(output).toMatchObject({
+        status: "error",
+        error: { code: "FORBIDDEN", params: { permission: "team.members" } },
+      });
+    }
+    // The same tools answer the agency's people.
+    expect((await turn("lea", "sync_status", { projectId: site.id })).output.status).not.toBe(
+      "error",
+    );
   });
 
   it("keeps the person's permissions: Léa's Koklo cannot seal, and says whom to ask", async () => {

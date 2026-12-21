@@ -136,7 +136,7 @@ const setDefaults = defineOperation({
     }),
 });
 
-/** A project's log, rendered for the reader (KO-024); `project.read` on `projectId` is checked before `run`. */
+/** A project's log, rendered for the reader (KO-024); `team.members` on `projectId` is checked before `run`: the log is the agency's. */
 const activityList = (db: Database) =>
   defineOperation({
     ...coreOperationSpecs.activityList,

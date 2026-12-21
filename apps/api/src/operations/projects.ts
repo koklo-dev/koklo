@@ -60,6 +60,10 @@ async function projectOf(api: ApiDeps, ctx: OperationContext, projectId: string)
   return project;
 }
 
+/** Where a project stands while the idea is the one step told (ADR 0002): in framing once it was published. */
+export const stageOfIdea = (published: boolean) =>
+  published ? ("framing" as const) : ("idea" as const);
+
 /** What a project's view needs besides its row: whether the caller is of the agency, and how far the idea is. */
 export interface ProjectFacts {
   /** The agency's roles hold `team.members`; the client side does not and is told no version, no stage. */
@@ -76,14 +80,14 @@ export const projectView = (row: typeof projects.$inferSelect, facts: ProjectFac
   id: row.id,
   name: row.name,
   // The agency's repository is the agency's: the client side is told none of it.
-  repoOwner: facts.agency ? row.repoOwner : "",
-  repoName: facts.agency ? row.repoName : "",
-  branch: facts.agency ? row.branch : "",
+  repoOwner: facts.agency ? row.repoOwner : null,
+  repoName: facts.agency ? row.repoName : null,
+  branch: facts.agency ? row.branch : null,
   description: row.description,
   contentLocale: row.contentLocale,
   color: projectColorOf(row.id),
   version: facts.agency ? FIRST_VERSION : null,
-  stage: facts.agency ? (facts.ideaPublished ? ("framing" as const) : ("idea" as const)) : null,
+  stage: facts.agency ? stageOfIdea(facts.ideaPublished) : null,
 });
 
 /** The facts of some of the organization's projects for the caller, in two queries. */
