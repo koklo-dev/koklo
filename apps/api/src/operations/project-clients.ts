@@ -274,7 +274,7 @@ export function projectClientOperations(deps: InvitationOperationsDeps): readonl
         company: company || null,
         clientSpaceId: space.id,
       });
-      await announce(ctx, await senderOf(ctx, callerId), row);
+      await announce(ctx, await senderOf(ctx, callerId), { ...row, project: project.name });
       return {
         name: input.name,
         email,

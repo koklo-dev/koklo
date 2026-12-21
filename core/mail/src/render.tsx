@@ -12,6 +12,7 @@ import type { ReactElement } from "react";
 import type { MailBrand } from "./brand.ts";
 import { kitMessages } from "./catalog.ts";
 import { ClientCodeEmail } from "./templates/client-code.tsx";
+import { ClientInvitationEmail } from "./templates/client-invitation.tsx";
 import { InvitationEmail } from "./templates/invitation.tsx";
 import type { TemplateContext } from "./templates/layout.tsx";
 import { NoticeEmail } from "./templates/notice.tsx";
@@ -54,6 +55,15 @@ function noticeOf(
   };
 }
 
+/** A client's own emails (KO-305): the agency's voice, no Koklo footer. */
+function isClientSide(content: MailContent): boolean {
+  return (
+    content.template === "clientCode" ||
+    (content.template === "invitation" &&
+      (content.role === "client" || content.role === "business"))
+  );
+}
+
 /** The subject and the React tree of one email, in the recipient's language and time zone. */
 function emailOf(content: MailContent, context: TemplateContext, options: RenderOptions): Email {
   const { m } = context;
@@ -76,6 +86,26 @@ function emailOf(content: MailContent, context: TemplateContext, options: Render
         dateStyle: "long",
         timeStyle: "short",
       });
+      if (isClientSide(content)) {
+        return {
+          subject: content.project
+            ? m["kit.email.clientInvitation.subject"]({
+                organization: content.organization,
+                project: content.project,
+              })
+            : m["kit.email.clientInvitation.title"]({ organization: content.organization }),
+          element: (
+            <ClientInvitationEmail
+              context={context}
+              inviter={content.inviter}
+              organization={content.organization}
+              {...(content.project ? { project: content.project } : {})}
+              url={content.url}
+              expiresAt={expiresAt}
+            />
+          ),
+        };
+      }
       return {
         subject: m["kit.email.invitation.subject"]({
           inviter: content.inviter,
@@ -128,6 +158,9 @@ export async function renderMail(
     email: options.email,
     lang: new Intl.Locale(locale).language,
     dir: textDirection(locale),
+    ...(isClientSide(content) && "organization" in content
+      ? { client: { organization: content.organization } }
+      : {}),
   };
   const { subject, element } = emailOf(content, context, options);
   const [html, text] = await Promise.all([render(element), render(element, { plainText: true })]);

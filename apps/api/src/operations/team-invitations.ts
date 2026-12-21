@@ -194,7 +194,13 @@ export function invitationMailing(deps: InvitationOperationsDeps) {
   const announce = async (
     ctx: OperationContext,
     sender: { inviter: string; organization: string },
-    invitation: { id: string; email: string; expiresAt: Date; role?: string | null },
+    invitation: {
+      id: string;
+      email: string;
+      expiresAt: Date;
+      role?: string | null;
+      project?: string | null;
+    },
   ) => {
     await ctx.mail.send(invitationMailOf(deps.publicUrl, ctx.organizationId, sender, invitation));
   };

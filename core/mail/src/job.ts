@@ -51,6 +51,8 @@ const content = z.discriminatedUnion("template", [
     role: z.string().optional(),
     /** Checked again when the job runs: a cancelled, accepted or erased invitation is not announced. */
     invitationId: z.string().optional(),
+    /** The project a client is invited to follow (the client's email, written for the agency, names it). */
+    project: z.string().optional(),
   }),
   z.object({
     template: z.literal("clientCode"),

@@ -253,6 +253,7 @@ export function harness(
   };
   const app = createApp(deps, {
     authHandler: (request) => auth.handler(request),
+    issueCode: auth.issueCode,
     authSecret: SECRET,
     publicUrl: PUBLIC_URL,
     loginMethods: { github: options.githubLogin !== undefined, magicLink: true },

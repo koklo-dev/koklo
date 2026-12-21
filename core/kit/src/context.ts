@@ -168,6 +168,8 @@ export type MailContent =
       readonly role?: string;
       /** The invitation's id: the worker drops the email when it was cancelled, accepted or erased since. */
       readonly invitationId?: string;
+      /** The project a client is invited to follow: the client's email (role `client` or `business`) names it. */
+      readonly project?: string;
     }
   /** A client's 6-digit access code for an organization's space. */
   | {

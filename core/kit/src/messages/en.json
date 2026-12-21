@@ -62,7 +62,7 @@
   "kit.email.clientCode.subject": "Your sign-in code for {organization}: {code}",
   "kit.email.clientCode.preview": "Your sign-in code: {code}",
   "kit.email.clientCode.title": "Your sign-in code",
-  "kit.email.clientCode.intro": "To follow your project with {organization} on Koklo, type this code:",
+  "kit.email.clientCode.intro": "To follow your project with {organization}, type this code:",
   "kit.email.clientCode.note": "This code is valid for {minutes, plural, one {# minute} other {# minutes}} and works once.",
   "kit.email.common.linkFallback": "The button does not work? Copy this link into your browser:",
   "kit.email.common.ignore": "If you did not ask for this, simply ignore this email.",
@@ -162,5 +162,12 @@
   "kit.log.clientInvitationCanceled": "Canceled a client's invitation to a project",
   "kit.log.clientRemoved": "Removed a client from a project",
   "kit.error.clientAlreadyInvited": "{email} already has an invitation waiting. For a client, resend it from the project's people.",
-  "kit.error.clientAlreadyMember": "{email} already belongs to this organization, so they cannot be invited again."
+  "kit.error.clientAlreadyMember": "{email} already belongs to this organization, so they cannot be invited again.",
+  "kit.email.clientInvitation.subject": "Your project with {organization}: {project}",
+  "kit.email.clientInvitation.preview": "{inviter} is starting {project} with you",
+  "kit.email.clientInvitation.title": "Your project with {organization}",
+  "kit.email.clientInvitation.intro": "Hello,\n{inviter} is starting “{project}” with you. You can write your idea with the team, then validate each step.",
+  "kit.email.clientInvitation.introNoProject": "Hello,\n{inviter} invites you to follow your project with {organization}. You can write your idea with the team, then validate each step.",
+  "kit.email.clientInvitation.button": "Open my project",
+  "kit.email.clientInvitation.note": "No password to create: each time you sign in, you receive a code by email."
 }
