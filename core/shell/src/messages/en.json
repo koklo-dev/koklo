@@ -2,6 +2,8 @@
   "shell.brand.mark": "k",
   "shell.desktop.skipToContent": "Skip to content",
   "shell.desktop.label": "Desktop",
+  "shell.journey.done": ", done",
+  "shell.journey.next": ", to come",
   "shell.desktop.pages": "Desktop pages",
   "shell.desktop.page": "Page {page} of {count}",
   "shell.desktop.apps": "Apps",

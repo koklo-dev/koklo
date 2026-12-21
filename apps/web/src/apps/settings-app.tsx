@@ -28,6 +28,9 @@ const SECTIONS = {
 } as const satisfies Record<string, WebMessageKey>;
 type Section = keyof typeof SECTIONS;
 
+/** The sections a person on the client side sees. */
+const CLIENT_SECTIONS: readonly Section[] = ["compte", "apparence"];
+
 /** The window's path picks a section: the desktop's right-click opens `/appearance`, the avatar `/agents`. */
 const SECTION_OF_PATH: Readonly<Record<string, Section>> = {
   "/appearance": "apparence",
@@ -45,15 +48,21 @@ export function SettingsApp({ me, path = "/" }: { me: Me; path?: string }) {
   const m = useMessages();
   const search = useSearch({ from: "/" });
   const organization = me.organizations.find((org) => org.id === me.activeOrganizationId);
-  const client = organization?.role === "client";
-  const initial = SECTION_OF_PATH[path] ?? (search.github ? "github" : client ? "compte" : "ia");
+  // The client side (a Client or a Viewer) has her account and the look of her desktop; the agency's keys and
+  // repositories are not hers.
+  const client = organization?.role === "client" || organization?.role === "business";
+  const sections = (Object.keys(SECTIONS) as Section[]).filter(
+    (id) => !client || CLIENT_SECTIONS.includes(id),
+  );
+  const asked = SECTION_OF_PATH[path] ?? (search.github ? "github" : client ? "compte" : "ia");
+  const initial = sections.includes(asked) ? asked : (sections[0] ?? "compte");
   const [section, setSection] = useState<Section>(initial);
   useEffect(() => setSection(initial), [initial]);
   const canManage = organization?.role === "owner" || organization?.role === "admin";
   return (
     <div className="split">
       <nav className="split-list list" aria-label={m["web.settings.sections"]()}>
-        {(Object.keys(SECTIONS) as Section[]).map((id) => (
+        {sections.map((id) => (
           <button
             key={id}
             type="button"

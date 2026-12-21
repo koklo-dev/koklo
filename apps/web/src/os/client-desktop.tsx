@@ -1,4 +1,4 @@
-import type { ClientDesktop as ClientDesktopData, Me, ProjectStage } from "@koklo/contract";
+import type { ClientDesktop as ClientDesktopData, Me, ProjectStage, Role } from "@koklo/contract";
 import { operationErrorOf } from "@koklo/contract/client";
 import { type Formatter, reachedJourneyEvents } from "@koklo/kit";
 import {
@@ -12,7 +12,7 @@ import {
 import { useFormat } from "@koklo/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useMemo } from "react";
+import { type ReactNode, useMemo } from "react";
 import { SignInFrame } from "../account/sign-in-screen.tsx";
 import { firstNameOf, personOf } from "../account/welcome-screen.tsx";
 import { callOperation, orpc } from "../lib/api.ts";
@@ -26,10 +26,12 @@ import { useIdeaBar } from "./idea-bar.ts";
 import {
   appearanceKey,
   parseAppearance,
+  ROLE_LABELS,
   useAccount,
   useModuleSearch,
   useNotifications,
   usePersonSetting,
+  useSwitchOrganization,
 } from "./top-bar-services.ts";
 import { clientSettingsModule } from "./web-modules.ts";
 import { useWorkspaceModules } from "./workspace-modules.ts";
@@ -39,10 +41,11 @@ type DesktopProject = ClientDesktopData["projects"][number];
 const firstOf = (name: string) => firstNameOf(name, "");
 
 /**
- * What her role holds, as the Client role of the template says it: read, comment and validate (ADR 0006). The windows
- * ask it to show their controls; the server decides again on every call.
+ * What her role holds, as the template's roles say it (ADR 0006): a Client reads, comments and validates, a Viewer
+ * (the Business role) reads only. The windows ask it to show their controls; the server decides again on every call.
  */
-const clientCan = (permission: string) => /\.(read|comment|validate)$/.test(permission);
+export const clientCanOf = (role: Role | undefined) => (permission: string) =>
+  (role === "business" ? /\.read$/ : /\.(read|comment|validate)$/).test(permission);
 
 /** The six steps in her words, the one the project stands at, and the line under the first one. */
 export function journeyOf(
@@ -192,10 +195,15 @@ function ClientStatus({
   me,
   kind,
   agency,
+  onRetry,
+  onSignOut,
 }: {
   me: Me;
   kind: "loading" | "failed" | "empty";
   agency?: string;
+  /** Reads her desktop again; offered when it failed. */
+  onRetry?: () => void;
+  onSignOut?: () => void;
 }) {
   const m = useMessages();
   return (
@@ -208,6 +216,20 @@ function ClientStatus({
               ? m["web.clientDesktop.failed"]()
               : m["web.clientDesktop.empty"]({ agency: agency ?? "" })}
         </p>
+        {kind === "failed" ? (
+          <>
+            <button
+              type="button"
+              className="signin-primary signin-primary--compact signin-actions--spaced"
+              onClick={onRetry}
+            >
+              {m["web.clientDesktop.retry"]()}
+            </button>
+            <button type="button" className="signin-quiet signin-quiet--strong" onClick={onSignOut}>
+              {m["web.clientDesktop.signOut"]()}
+            </button>
+          </>
+        ) : null}
       </section>
     </SignInFrame>
   );
@@ -221,9 +243,10 @@ function Koklo() {
 /**
  * A client's desktop (KO-306): the shell fed with her Client space's apps, the project shared with her and where it
  * stands, and nothing of the agency's. Which apps, which project and which contact all come from `desktop.get`, which
- * the server answers from her own permissions.
+ * the server answers from her own permissions. When it says she is not on the client side, her desktop is the agency's:
+ * `team` is shown instead.
  */
-export function ClientDesktop({ me }: { me: Me }) {
+export function ClientDesktop({ me, team }: { me: Me; team: ReactNode }) {
   const locale = useLocale();
   const m = useMessages();
   const format = useFormat();
@@ -238,28 +261,34 @@ export function ClientDesktop({ me }: { me: Me }) {
   const shared = useMemo(() => desk.data?.projects ?? [], [desk.data]);
   const current: DesktopProject | undefined =
     shared.find((item) => item.id === search.p) ?? shared[0];
+  // The apps and the name are those of the space the project is shared with, not of her other spaces.
+  const space = desk.data?.spaces.find((item) => item.id === current?.spaceId);
   const projectId = current?.id;
   const project = projects.data?.find((item) => item.id === projectId);
   const stage: ProjectStage = current?.stage ?? "idea";
   const notifications = useNotifications();
   useProjectEvents(projectId, notifications.arrive);
   const connection = useConnection();
-  const account = useAccount(me, { switchOrganization: () => undefined, agentsApp: "" });
+  const switchOrganization = useSwitchOrganization();
+  const account = useAccount(me, {
+    switchOrganization: (id) => void switchOrganization(id),
+    agentsApp: "",
+    kind: "client",
+  });
+  const role = organization?.role;
+  const can = useMemo(() => clientCanOf(role), [role]);
   const [appearance, setAppearance] = usePersonSetting(appearanceKey(me.user.id), parseAppearance);
   const moduleSearch = useModuleSearch(projectId);
   const modules = useMemo(
-    () => [
-      ...clientDesktopModules(workspace.modules, desk.data?.modules ?? []),
-      clientSettingsModule,
-    ],
-    [workspace.modules, desk.data?.modules],
+    () => [...clientDesktopModules(workspace.modules, space?.modules ?? []), clientSettingsModule],
+    [workspace.modules, space?.modules],
   );
   const reached = useMemo(() => reachedJourneyEvents(stage), [stage]);
   const ideaBar = useIdeaBar(projectId, modules, false);
   const waiting = useWaitingItems(projectId);
+  const roleLabel = m[ROLE_LABELS[role ?? "client"]]();
   const readingIdea = waiting.some((item) => item.app === "idea");
   const contact = current?.contact?.name ?? null;
-  const space = desk.data?.spaces[0];
   const clientDesktop = useMemo<ShellClientDesktop | undefined>(() => {
     if (!current || !project) return undefined;
     return clientDesktopOf(m, format, {
@@ -307,13 +336,13 @@ export function ClientDesktop({ me }: { me: Me }) {
     () => ({
       projectId,
       call: callOperation,
-      can: clientCan,
+      can,
       errorOf: operationErrorOf,
       proposalLabels,
       proposalErrorText,
       leftOrganization: () => undefined,
     }),
-    [projectId, proposalLabels, proposalErrorText],
+    [projectId, can, proposalLabels, proposalErrorText],
   );
   const context: DesktopContextValue = {
     projectId,
@@ -323,8 +352,18 @@ export function ClientDesktop({ me }: { me: Me }) {
   };
   const setWindows = (next: WindowsParams) =>
     navigate({ search: (prev) => ({ ...prev, w: next.w, f: next.f }) });
-  if (desk.isError || projects.isError) return <ClientStatus me={me} kind="failed" />;
+  if (desk.isError || projects.isError) {
+    return (
+      <ClientStatus
+        me={me}
+        kind="failed"
+        onRetry={() => void Promise.all([desk.refetch(), projects.refetch()])}
+        onSignOut={account.onSignOut}
+      />
+    );
+  }
   if (!desk.data || !projects.data) return <ClientStatus me={me} kind="loading" />;
+  if (desk.data.kind === "team") return team;
   if (!clientDesktop) return <ClientStatus me={me} kind="empty" agency={agency} />;
   return (
     <DesktopContext.Provider value={context}>
@@ -333,7 +372,7 @@ export function ClientDesktop({ me }: { me: Me }) {
         modules={modules}
         host={host}
         translate={translate}
-        can={clientCan}
+        can={can}
         happened={(event) => reached.has(event)}
         windows={{ w: search.w, f: search.f }}
         onWindowsChange={setWindows}
@@ -344,8 +383,8 @@ export function ClientDesktop({ me }: { me: Me }) {
         account={{
           ...account,
           detail: space?.name
-            ? m["web.account.detail"]({ role: m["web.role.client"](), organization: space.name })
-            : m["web.role.client"](),
+            ? m["web.account.detail"]({ role: roleLabel, organization: space.name })
+            : roleLabel,
         }}
         search={moduleSearch}
         appStatus={appStatus}

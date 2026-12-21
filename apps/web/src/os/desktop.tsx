@@ -41,13 +41,13 @@ import {
   useModuleSearch,
   useNotifications,
   usePersonSetting,
+  useSwitchOrganization,
 } from "./top-bar-services.ts";
 import {
   accountModules,
   newProjectModule,
   organizationAccountModules,
   organizationNewProjectModule,
-  PROJECT_INFO_PERMISSION,
   projectInfoModule,
   projectModules,
   settingsModule,
@@ -57,16 +57,6 @@ import { isOrganizationModule, useWorkspaceModules } from "./workspace-modules.t
 
 /** What the desktop reads of a project, from `projects.list`. */
 type DeskProject = Pick<Project, "id" | "name" | "color" | "version" | "stage">;
-
-function useSwitchOrganization() {
-  const navigate = useNavigate({ from: "/" });
-  const queryClient = useQueryClient();
-  return async (organizationId: string) => {
-    await client.team.setActiveOrganization({ organizationId });
-    await navigate({ search: {} });
-    await queryClient.invalidateQueries();
-  };
-}
 
 function useBreadcrumb(
   me: Me,
@@ -160,27 +150,21 @@ const MANAGER_PERMISSIONS: ReadonlySet<string> = new Set([
   "organization.manage",
 ]);
 
-/** What the client side does not hold: the roles of the agency only (Project info). */
-const AGENCY_PERMISSIONS: ReadonlySet<string> = new Set([PROJECT_INFO_PERMISSION]);
-
 /**
  * The apps on the desktop. A project open: its apps, with the repository's modules in development (KO-015). None
- * open: the organization's desktop (KO-105), made of its cards, Team, Agents and Activity (coming apps) and Settings;
- * a client, who has no organization desktop yet (KO-306), keeps the account's apps until her project opens.
+ * open: the organization's desktop (KO-105), made of its cards, Team, Agents and Activity (coming apps) and Settings.
+ * A client has her own desktop (KO-306), not this one.
  */
 function useDesktopModules(options: {
   projectId: string | undefined;
   canManage: boolean;
-  client: boolean;
   state: OrgState;
   workspace: readonly AnyModule[];
 }) {
-  const { projectId, canManage, client, state, workspace } = options;
+  const { projectId, canManage, state, workspace } = options;
   const can = useCallback(
-    (permission: string) =>
-      (!MANAGER_PERMISSIONS.has(permission) || canManage) &&
-      (!AGENCY_PERMISSIONS.has(permission) || !client),
-    [canManage, client],
+    (permission: string) => !MANAGER_PERMISSIONS.has(permission) || canManage,
+    [canManage],
   );
   const modules = useMemo(() => {
     if (projectId)
@@ -189,12 +173,11 @@ function useDesktopModules(options: {
         ...workspace.filter((module) => !isOrganizationModule(module)),
         ...accountModules,
       ];
-    if (client) return accountModules;
     // The organization's own apps: the repository's modules that ask for it (Team), then the ones still to come.
     const own = workspace.filter(isOrganizationModule);
     const coming = organizationApps.filter((app) => !own.some((module) => module.id === app.id));
     return [organizationModule(state, canManage), ...own, ...coming, ...organizationAccountModules];
-  }, [projectId, client, state, canManage, workspace]);
+  }, [projectId, state, canManage, workspace]);
   return { modules, can };
 }
 
@@ -260,11 +243,19 @@ function Landing({ appKey, path, done }: { appKey: string; path: string; done():
   return null;
 }
 
-/** The person's desktop: a client's own (KO-306), or the agency's. */
+/**
+ * The person's desktop: a client's own (KO-306), or the agency's. Which one is the server's call (`desktop.get`, from her
+ * grants); the organization's role only tells who may be on the client side, and the client's desktop hands over to the
+ * agency's when the server says she is not.
+ */
 export function Desktop({ me }: { me: Me }) {
   const organization = me.organizations.find((org) => org.id === me.activeOrganizationId);
   const client = organization?.role === "client" || organization?.role === "business";
-  return client ? <ClientDesktop me={me} /> : <TeamDesktop me={me} />;
+  return client ? (
+    <ClientDesktop me={me} team={<TeamDesktop me={me} />} />
+  ) : (
+    <TeamDesktop me={me} />
+  );
 }
 
 function TeamDesktop({ me }: { me: Me }) {
@@ -276,9 +267,7 @@ function TeamDesktop({ me }: { me: Me }) {
   const { data: projects } = useQuery(orpc.projects.list.queryOptions());
   const organization = me.organizations.find((org) => org.id === me.activeOrganizationId);
   const canManage = organization?.role === "owner" || organization?.role === "admin";
-  const client = organization?.role === "client" || organization?.role === "business";
-  // The person lands on the organization's desktop and opens a project from it; a client goes straight to hers.
-  const projectId = search.p ?? (client ? projects?.[0]?.id : undefined);
+  const projectId = search.p;
   const notifications = useNotifications();
   useProjectEvents(projectId, notifications.arrive);
   const connection = useConnection();
@@ -300,6 +289,7 @@ function TeamDesktop({ me }: { me: Me }) {
   const account = useAccount(me, {
     switchOrganization: (id) => void switchOrganization(id),
     agentsApp: settingsModule.id,
+    kind: "team",
     people: orgData.team?.count,
   });
   const [appearance, setAppearance] = usePersonSetting(appearanceKey(me.user.id), parseAppearance);
@@ -316,15 +306,13 @@ function TeamDesktop({ me }: { me: Me }) {
   const { modules, can } = useDesktopModules({
     projectId,
     canManage,
-    client,
     state,
     workspace: workspace.modules,
   });
   // After the open button, or a click on the project's name: Project info on the page asked, once the project's apps
   // are there.
   const [landing, setLanding] = useState<{ project: string; path: string } | undefined>(undefined);
-  const openInfo =
-    projectId && !client ? () => setLanding({ project: projectId, path: "/" }) : undefined;
+  const openInfo = projectId ? () => setLanding({ project: projectId, path: "/" }) : undefined;
   const breadcrumb = useBreadcrumb(me, projects, projectId, openInfo);
   const project = projects?.find((item) => item.id === projectId);
   const catalog = useMemo(() => desktopCatalog(modules, { can }), [modules, can]);
@@ -338,8 +326,8 @@ function TeamDesktop({ me }: { me: Me }) {
         : undefined,
     [projectId, project, catalog],
   );
-  const projectBar = useProjectInfoBar(projectId, !client);
-  const ideaBar = useIdeaBar(projectId, modules, !client);
+  const projectBar = useProjectInfoBar(projectId, true);
+  const ideaBar = useIdeaBar(projectId, modules, true);
   // The Team's left bar counts the agency's people (board FinEquipeMembres); the organization's desktop has no project.
   const teamCount = projectId ? undefined : orgData.team?.count;
   const teamBar = useMemo(
@@ -400,10 +388,6 @@ function TeamDesktop({ me }: { me: Me }) {
     onNew: () =>
       setWindows({ w: organizationNewProjectModule.id, f: organizationNewProjectModule.id }),
   });
-  useEffect(() => {
-    if (client && projects && projects.length > 0 && !search.p && projectId)
-      navigate({ search: (prev) => ({ ...prev, p: projectId }), replace: true });
-  }, [client, projects, search.p, projectId, navigate]);
 
   return (
     <DesktopContext.Provider value={context}>

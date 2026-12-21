@@ -145,7 +145,12 @@ describe("acceptance criteria (KO-011)", () => {
   it("gives a client neither Organization nor My agents in her quick actions", async () => {
     const user = userEvent.setup();
     renderShell({
-      account: account({ name: "Marie Lefèvre", detail: "Client · Salon Lumière", kind: "client" }),
+      account: account({
+        name: "Marie Lefèvre",
+        detail: "Client · Salon Lumière",
+        kind: "client",
+        organizations: [{ id: "atelier", name: "Atelier Lumière", current: true }],
+      }),
     });
     await user.click(screen.getByRole("button", { name: "Marie Lefèvre, quick actions" }));
     const panel = screen.getByRole("dialog", { name: "Quick actions" });
@@ -155,6 +160,27 @@ describe("acceptance criteria (KO-011)", () => {
     expect(within(panel).queryByRole("button", { name: /^Settings/ })).toBeNull();
     expect(within(panel).getByRole("button", { name: "My account" })).toBeTruthy();
     expect(within(panel).getByRole("button", { name: "Sign out" })).toBeTruthy();
+  });
+});
+
+describe("a client who belongs to several organizations", () => {
+  it("picks among them in her quick actions, and still has no My agents", async () => {
+    const user = userEvent.setup();
+    const onOrganization = vi.fn();
+    renderShell({
+      account: account({
+        name: "Marie Lefèvre",
+        detail: "Client · Salon Lumière",
+        kind: "client",
+        onOrganization,
+      }),
+    });
+    await user.click(screen.getByRole("button", { name: "Marie Lefèvre, quick actions" }));
+    const panel = screen.getByRole("dialog", { name: "Quick actions" });
+    const organizations = within(panel).getByRole("group", { name: "Organization" });
+    await user.click(within(organizations).getByRole("button", { name: /Studio Nord/ }));
+    expect(onOrganization).toHaveBeenCalledWith("nord");
+    expect(within(panel).queryByRole("button", { name: "My agents" })).toBeNull();
   });
 });
 

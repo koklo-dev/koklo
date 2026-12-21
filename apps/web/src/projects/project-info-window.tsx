@@ -51,8 +51,8 @@ function RepositoryPage({ projectId }: { projectId: string }) {
         {(data) => (
           <p className="pi-text pi-mono">
             {m["web.projectInfo.repository.detail"]({
-              repository: `${data.repoOwner}/${data.repoName}`,
-              branch: data.branch,
+              repository: `${data.repoOwner ?? ""}/${data.repoName ?? ""}`,
+              branch: data.branch ?? "",
             })}
           </p>
         )}

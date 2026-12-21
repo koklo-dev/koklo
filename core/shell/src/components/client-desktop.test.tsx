@@ -100,6 +100,16 @@ describe("a client's desktop in the shell", () => {
     expect(steps.map((step) => step.getAttribute("aria-current"))).toEqual([null, "step", null]);
   });
 
+  it("tells a screen reader which steps are done and which are to come, not only by colour", () => {
+    render(<Harness desktop={clientDesktop} />);
+    const steps = within(screen.getByRole("list", { name: "Steps" })).getAllByRole("listitem");
+    expect(steps.map((step) => step.textContent)).toEqual([
+      expect.stringMatching(/Idea, done/),
+      expect.stringMatching(/Preparation$/),
+      expect.stringMatching(/Validation, to come/),
+    ]);
+  });
+
   it("keeps Settings out of the dock, and her apps in it", () => {
     render(<Harness desktop={clientDesktop} />);
     const dock = screen.getByRole("navigation", { name: "Dock" });
