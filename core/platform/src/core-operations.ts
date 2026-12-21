@@ -114,6 +114,12 @@ export const TEAM_READ_PERMISSION = "team.read";
  */
 export const TEAM_MEMBERS_PERMISSION = "team.members";
 
+/**
+ * Changing a member's role and removing a member (KO-301): the organization's Owner and Admin. The roles held inside
+ * a space never have it, so a Developer or a Designer sees the team without being able to change it.
+ */
+export const TEAM_MANAGE_PERMISSION = "team.manage";
+
 /** A GDPR request just made (KO-027): a job prepares it; an export's link arrives by email. */
 export const PrivacyRequest = z.object({
   requestId: z.uuid(),
@@ -181,6 +187,77 @@ export const TeamSummary = z.object({
   clientCount: z.number().int(),
 });
 export type TeamSummary = z.infer<typeof TeamSummary>;
+
+/** The roles a member can be given in the Team app: the client side's roles are given in a project (KO-304). */
+export const ASSIGNABLE_ROLES = ["owner", "admin", "dev", "designer"] as const;
+export const AssignableRole = z.enum(ASSIGNABLE_ROLES);
+export type AssignableRole = z.infer<typeof AssignableRole>;
+
+/** A member of the agency as the Team app lists them (KO-301). */
+export const TeamMember = z.object({
+  id: z.string(),
+  name: z.string(),
+  email: z.string(),
+  role: Role,
+  /** The last time the person opened the organization, an ISO instant; null when she never did. */
+  lastSeenAt: z.string().nullable(),
+  /** The caller herself. */
+  you: z.boolean(),
+});
+export type TeamMember = z.infer<typeof TeamMember>;
+
+/** An invitation of the organization, as Better Auth keeps it; KO-302 gives the operations that make them. */
+export const TeamInvitation = z.object({
+  id: z.string(),
+  email: z.string(),
+  role: Role.nullable(),
+  /** `pending` until it is accepted, canceled or past its date (`expired`). */
+  status: z.enum(["pending", "accepted", "expired"]),
+  /** The last day the invitation is valid, an ISO instant. */
+  expiresAt: z.string(),
+  invitedBy: z.string(),
+});
+export type TeamInvitation = z.infer<typeof TeamInvitation>;
+
+/** The agency's people, the Owner first then by arrival, and the invitations (KO-301). */
+export const TeamMembers = z.object({
+  members: z.array(TeamMember),
+  invitations: z.array(TeamInvitation),
+  /** Whether the caller may change roles and remove members: the screen shows the controls only then. */
+  canManage: z.boolean(),
+});
+export type TeamMembers = z.infer<typeof TeamMembers>;
+
+/**
+ * What the Team app tells about the roles, in the order of the board's table (FinEquipeRoles): each line is something a
+ * person does and the permission that allows it. `named` marks what is the client side's own act: a role that holds
+ * every permission through `*` (Owner, Admin, Developer, Designer) is not shown as validating.
+ */
+export const ROLE_CAPABILITIES = [
+  { id: "manageOrganization", permission: "organization.manage" },
+  { id: "writeSpec", permission: "spec.write" },
+  { id: "writeIdea", permission: "idea.write" },
+  { id: "editDesign", permission: "design.write" },
+  { id: "validate", permission: "versions.validate", named: true },
+  { id: "comment", permission: "idea.comment" },
+  { id: "manageTickets", permission: "tickets.manage" },
+  { id: "takeTicket", permission: "tickets.take" },
+  { id: "mergePullRequest", permission: "versions.merge" },
+  { id: "seeProgress", permission: "project.read" },
+] as const;
+export type RoleCapabilityId = (typeof ROLE_CAPABILITIES)[number]["id"];
+const CapabilityId = z.enum(
+  ROLE_CAPABILITIES.map((capability) => capability.id) as [RoleCapabilityId, ...RoleCapabilityId[]],
+);
+
+/** One of the six roles, with what it can do and where it applies. */
+export const TeamRoleInfo = z.object({
+  id: Role,
+  /** `organization`: held on the whole organization (Owner, Admin); `space`: Developer and Designer, in the Product space; `project`: Client and Viewer, given in a project (KO-304). */
+  appliesTo: z.enum(["organization", "space", "project"]),
+  can: z.array(CapabilityId),
+});
+export type TeamRoleInfo = z.infer<typeof TeamRoleInfo>;
 
 /** What Koklo used this month on the organization's key (KO-105). */
 export const MonthlyUsage = z.object({
@@ -344,7 +421,8 @@ export interface CoreOperationSpec<Input extends z.ZodType, Output extends z.Zod
     | typeof PROJECTS_CREATE_PERMISSION
     | typeof ORGANIZATION_EXPORT_PERMISSION
     | typeof TEAM_READ_PERMISSION
-    | typeof TEAM_MEMBERS_PERMISSION;
+    | typeof TEAM_MEMBERS_PERMISSION
+    | typeof TEAM_MANAGE_PERMISSION;
   readonly effect: "read" | "write" | "irreversible";
   readonly input: Input;
   readonly output: Output;
@@ -586,6 +664,42 @@ export const coreOperationSpecs = {
     input: z.object({}).default({}),
     output: TeamSummary,
   }),
+  teamMembers: spec({
+    id: "team.members",
+    summary:
+      "Lists the agency's people of the active organization with their role and last visit (the Owner first, then by arrival), and the organization's invitations, and says whether the caller may manage the team. For the agency's own people, never for a client.",
+    permission: TEAM_MEMBERS_PERMISSION,
+    effect: "read",
+    input: z.object({}).default({}),
+    output: TeamMembers,
+  }),
+  teamRoles: spec({
+    id: "team.roles",
+    summary:
+      "Tells the six roles (Owner, Admin, Developer, Designer, Client, Viewer): where each applies and which of the usual things (manage the organization, write the idea, validate, merge a pull request…) it can do, drawn from the permission list.",
+    permission: TEAM_MEMBERS_PERMISSION,
+    effect: "read",
+    input: z.object({}).default({}),
+    output: z.object({ roles: z.array(TeamRoleInfo) }),
+  }),
+  teamChangeRole: spec({
+    id: "team.changeRole",
+    summary:
+      "Gives a member of the agency another role among Owner, Admin, Developer and Designer. Only an Owner gives or takes the Owner role, and the last Owner keeps it. For the Owner and the Admin.",
+    permission: TEAM_MANAGE_PERMISSION,
+    effect: "write",
+    input: z.object({ userId: z.string().min(1), role: AssignableRole }),
+    output: TeamMember,
+  }),
+  teamRemoveMember: spec({
+    id: "team.removeMember",
+    summary:
+      "Removes a member of the agency from the active organization, who loses access at once; a person may remove herself, and the last Owner cannot leave. Only an Owner removes an Owner. For the Owner and the Admin.",
+    permission: TEAM_MANAGE_PERMISSION,
+    effect: "irreversible",
+    input: z.object({ userId: z.string().min(1) }),
+    output: z.object({ userId: z.string(), name: z.string() }),
+  }),
   agentMonthlyUsage: spec({
     id: "agent.monthlyUsage",
     summary:
@@ -809,6 +923,10 @@ export const coreOperationsContract = {
     createOrganization: contractOf(coreOperationSpecs.teamCreateOrganization),
     checkSlug: contractOf(coreOperationSpecs.teamCheckSlug),
     summary: contractOf(coreOperationSpecs.teamSummary),
+    members: contractOf(coreOperationSpecs.teamMembers),
+    roles: contractOf(coreOperationSpecs.teamRoles),
+    changeRole: contractOf(coreOperationSpecs.teamChangeRole),
+    removeMember: contractOf(coreOperationSpecs.teamRemoveMember),
   },
   agent: {
     monthlyUsage: contractOf(coreOperationSpecs.agentMonthlyUsage),

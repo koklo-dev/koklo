@@ -9,6 +9,7 @@ import {
   PROJECT_WRITE_PERMISSION,
   PROJECTS_CREATE_PERMISSION,
   SELF_PERMISSION,
+  TEAM_MANAGE_PERMISSION,
   TEAM_MEMBERS_PERMISSION,
   TEAM_READ_PERMISSION,
 } from "../src/core-operations.ts";
@@ -47,6 +48,10 @@ describe("core operations (KO-011)", () => {
       teamSetActiveOrganization,
       agentMonthlyUsage,
       teamSummary,
+      teamMembers,
+      teamRoles,
+      teamChangeRole,
+      teamRemoveMember,
       ...personal
     } = coreOperationSpecs;
     for (const spec of Object.values(personal)) {
@@ -55,6 +60,21 @@ describe("core operations (KO-011)", () => {
     expect(organizationSetDefaults.permission).toBe(ORGANIZATION_MANAGE_PERMISSION);
     // Who is in the organization is for the agency's roles, never the client side (KO-105).
     expect(teamSummary.permission).toBe(TEAM_MEMBERS_PERMISSION);
+    // KO-301: the Team app reads for the agency's roles; changing a role or removing a member is `team.manage`.
+    expect([teamMembers.permission, teamRoles.permission]).toEqual([
+      TEAM_MEMBERS_PERMISSION,
+      TEAM_MEMBERS_PERMISSION,
+    ]);
+    expect([teamChangeRole.permission, teamRemoveMember.permission]).toEqual([
+      TEAM_MANAGE_PERMISSION,
+      TEAM_MANAGE_PERMISSION,
+    ]);
+    expect([teamMembers.effect, teamRoles.effect, teamChangeRole.effect]).toEqual([
+      "read",
+      "read",
+      "write",
+    ]);
+    expect(teamRemoveMember.effect).toBe("irreversible");
     // GDPR (KO-027): the organization's export is its Owner's; a person exports and erases her own account.
     expect(organizationExport.permission).toBe(ORGANIZATION_EXPORT_PERMISSION);
     expect(coreOperationSpecs.accountErase.effect).toBe("irreversible");
