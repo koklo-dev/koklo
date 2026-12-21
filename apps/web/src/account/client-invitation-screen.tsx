@@ -1,5 +1,6 @@
 import { CLIENT_CODE_EXPIRES_IN_MINUTES } from "@koklo/contract";
 import { avatarToneOf } from "@koklo/shell";
+import { Icon } from "@koklo/ui";
 import { type ReactNode, useEffect, useId, useRef } from "react";
 import { useMessages } from "../lib/i18n.tsx";
 import "./invitation.css";
@@ -237,17 +238,20 @@ export interface ClientArrivalViewProps {
   readonly person: PersonView;
   readonly organization: string;
   readonly project: string | null;
+  /** Who of the agency invited her, as her contact; none when that person has left since. */
+  readonly contact?: string | null;
   readonly onOpen: () => void;
 }
 
 /**
- * Where the client lands after the acceptance. Her own desktop is KO-306's: until it is built this welcomes her and
- * opens `/`, which is where that desktop will be.
+ * Where the client lands after the acceptance (board FinMarieArrivee): how it will go, in three steps, and the button
+ * that opens her own desktop (KO-306), which is `/`.
  */
 export function ClientArrivalView(props: ClientArrivalViewProps) {
   const m = useMessages();
   const title = useFocusOnMount<HTMLHeadingElement>();
   const name = personOf(props.person);
+  const contact = props.contact ? firstNameOf(props.contact, "") : null;
   return (
     <SignInFrame person={name} footer={false}>
       <section className="signin-card" aria-labelledby="invite-title">
@@ -275,7 +279,36 @@ export function ClientArrivalView(props: ClientArrivalViewProps) {
             </span>
           </div>
         </div>
-        <p className="invite-arrival-note">{m["web.client.arrivalNote"]()}</p>
+        <p className="signin-intro">{m["web.client.arrivalIntro"]()}</p>
+        <ol className="signin-steps">
+          {[
+            {
+              icon: "edit_note",
+              label: contact
+                ? m["web.client.arrivalStepIdea"]({ contact })
+                : m["web.client.arrivalStepIdeaTeam"](),
+              detail: m["web.client.arrivalStepIdeaDetail"](),
+            },
+            {
+              icon: "task_alt",
+              label: m["web.client.arrivalStepValidate"](),
+              detail: m["web.client.arrivalStepValidateDetail"](),
+            },
+            {
+              icon: "rocket_launch",
+              label: m["web.client.arrivalStepTry"](),
+              detail: m["web.client.arrivalStepTryDetail"](),
+            },
+          ].map((step) => (
+            <li key={step.icon} className="signin-step signin-step--ahead">
+              <Icon className="signin-step-icon" size={22} name={step.icon} />
+              <span className="signin-step-text">
+                <span className="signin-step-label">{step.label}</span>
+                <span className="signin-step-detail">{step.detail}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
         <button type="button" className="ready-open invite-open" onClick={props.onOpen}>
           {m["web.client.openProject"]()}
         </button>

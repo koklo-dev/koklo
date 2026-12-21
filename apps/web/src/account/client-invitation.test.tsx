@@ -348,6 +348,11 @@ describe("after the code", () => {
     expect(accept).toHaveBeenCalledTimes(1);
     expect(accept.mock.calls[0]?.[0]).toEqual({ invitationId: ID });
     expect(screen.getByText("Portail de réservation, avec Atelier Lumière")).toBeTruthy();
+    // FinMarieArrivee: how it will go, in three steps, with the person who invited her.
+    expect(screen.getByText("Voici comment ça va se passer.")).toBeTruthy();
+    expect(screen.getByText("Vous écrivez l’idée avec Awa")).toBeTruthy();
+    expect(screen.getByText("Vous validez chaque étape")).toBeTruthy();
+    expect(screen.getByText("Vous essayez, puis le site part en ligne")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Ouvrir mon projet" }));
     await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: "/", search: {} }));
   });

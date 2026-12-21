@@ -150,7 +150,7 @@ export function useAccount(
     name: me.user.name,
     image: me.user.image,
     detail: active ? m["web.account.detail"]({ role, organization: active.name }) : me.user.email,
-    kind: active?.role === "client" ? "client" : "team",
+    kind: active?.role === "client" || active?.role === "business" ? "client" : "team",
     organizations: me.organizations.map((org) => ({
       id: org.id,
       name: org.name,

@@ -221,6 +221,7 @@ export function ClientInvitation({
         person={me.user}
         organization={arrival.organizationName}
         project={invitation.project}
+        contact={arrival.inviter}
         onOpen={() => void openProject()}
       />
     );

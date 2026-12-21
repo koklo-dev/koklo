@@ -127,12 +127,20 @@
 .invite-recap .ready-row {
   padding-block: 4px;
 }
+/* FinMarieArrivee: the three steps ahead of her, dark icons, the label and its line side by side. */
+.signin-step--ahead {
+  align-items: flex-start;
+  padding-block: 10px;
+}
+.signin-step--ahead .signin-step-icon {
+  color: var(--ko-text);
+}
 .invite-arrival-note {
   margin: 16px 0 0;
   font-size: 14px;
   color: var(--ko-muted);
 }
-.invite-open {
+.ready-open.invite-open {
   margin-block-start: 22px;
 }
 

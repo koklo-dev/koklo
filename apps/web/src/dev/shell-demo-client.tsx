@@ -1,0 +1,121 @@
+import type { ProjectStage } from "@koklo/contract";
+import { createTranslator, kitMessages, reachedJourneyEvents } from "@koklo/kit";
+import { type Crumb, Shell, type ShellWaitingItem, type WindowsParams } from "@koklo/shell";
+import { useFormat } from "@koklo/ui";
+import { useMemo, useState } from "react";
+import * as webMessages from "../generated/paraglide/messages/_index.js";
+import { useLocale, useMessages } from "../lib/i18n.tsx";
+import { clientAppStatus, clientDesktopOf } from "../os/client-desktop.tsx";
+import { clientDesktopModules } from "../os/client-modules.ts";
+import { DesktopContext } from "../os/desktop-context.tsx";
+import { clientSettingsModule } from "../os/web-modules.ts";
+import { useWorkspaceModules } from "../os/workspace-modules.ts";
+import { DEMO_PROJECT_ID } from "./shell-demo-projects.ts";
+import { useDemoLayers } from "./shell-page-layers.ts";
+
+/** The stages the boards of Marie's desktop name, in the order of the project's: `?stage=idee` is FinMarieIdeeBureau. */
+const STAGES: Readonly<Record<string, ProjectStage>> = {
+  idee: "idea",
+  cadrage: "framing",
+  validation: "validation",
+  construction: "construction",
+  recette: "acceptance",
+  enligne: "delivery",
+};
+
+const query = () => new URLSearchParams(window.location.search);
+
+/** The idea's page that waits for her opinion, on the board's first state (the Idea's shared view plugs it in, KO-307). */
+const reading = (m: ReturnType<typeof useMessages>): readonly ShellWaitingItem[] => [
+  {
+    id: "idea",
+    app: "idea",
+    title: m["web.devShell.client.readIdea"](),
+    detail: m["web.devShell.client.readIdeaDetail"](),
+    action: m["web.devShell.client.read"](),
+  },
+];
+
+/**
+ * /dev/shell?who=marie, development only: the client's desktop fed with demo facts, to compare with the boards
+ * FinMarieIdeeBureau (`?stage=idee`, the default) and the stages after it (FinMarieValidation, FinMarieConstruction,
+ * FinMarieEssais, FinMarieEnLigne). Windows stay in this page's memory, not in the URL.
+ */
+export function ClientShellDemo() {
+  const locale = useLocale();
+  const m = useMessages();
+  const format = useFormat();
+  const workspace = useWorkspaceModules();
+  const translate = useMemo(
+    () => createTranslator([kitMessages, webMessages, ...workspace.catalogs]).forLocale(locale),
+    [locale, workspace.catalogs],
+  );
+  const stage = STAGES[query().get("stage") ?? "idee"] ?? "idea";
+  const waiting = useMemo(() => (stage === "idea" ? reading(m) : []), [m, stage]);
+  const modules = useMemo(
+    () => [...clientDesktopModules(workspace.modules, ["idea"]), clientSettingsModule],
+    [workspace.modules],
+  );
+  const [windows, setWindows] = useState<WindowsParams>({});
+  const layers = useDemoLayers(m, translate, query().get("theme") === "dark" ? "dark" : "light");
+  const reached = useMemo(() => reachedJourneyEvents(stage), [stage]);
+  const clientDesktop = clientDesktopOf(m, format, {
+    firstName: "Marie",
+    stage,
+    contact: "Awa Diallo",
+    agency: "Atelier Lumière",
+    project: m["web.devShell.crumb.project"](),
+    ideaPublishedAt: stage === "idea" ? null : "2027-02-02T10:00:00Z",
+    waiting,
+  });
+  const breadcrumb: Crumb[] = [
+    {
+      id: "project",
+      label: m["web.devShell.crumb.project"](),
+      badge: m[`web.clientDesktop.badge.${stage}`](),
+    },
+  ];
+  const desktop = useMemo(
+    () => ({
+      projectId: DEMO_PROJECT_ID,
+      me: {
+        user: {
+          id: "dev-shell",
+          name: "Marie Lefèvre",
+          email: "marie@salon-lumiere.fr",
+          image: null,
+        },
+        organizations: [],
+        activeOrganizationId: null,
+        preferences: { locale: null, timeZone: null, timeZoneAutomatic: true, formatRegion: null },
+      },
+      canManage: false,
+      openProject: () => undefined,
+    }),
+    [],
+  );
+  return (
+    <DesktopContext.Provider value={desktop}>
+      <Shell
+        locale={locale}
+        modules={modules}
+        translate={translate}
+        can={(permission) => /\.(read|comment|validate)$/.test(permission)}
+        happened={(event) => reached.has(event)}
+        windows={windows}
+        onWindowsChange={setWindows}
+        personId="dev-shell"
+        settingsApp="settings"
+        breadcrumb={breadcrumb}
+        theme={layers.theme}
+        onThemeChange={layers.setTheme}
+        notifications={layers.notifications}
+        account={layers.account}
+        search={layers.search}
+        searchScope={m["web.devShell.crumb.project"]()}
+        appStatus={clientAppStatus(m, stage, waiting.length > 0)}
+        clientDesktop={clientDesktop}
+      />
+    </DesktopContext.Provider>
+  );
+}
