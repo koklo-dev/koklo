@@ -83,9 +83,9 @@ member of the agency may remove themself, the last Owner excepted).
 
 ### KO-304 · Invite a client to a project
 
-**Module** `project-info` · **Size** S · **Status** To do · **Depends on** KO-107, KO-302
+**Module** `project-info` · **Size** S · **Status** Done · **Depends on** KO-107, KO-302
 
-**Screens**: `FinProjetInviterClient`, `FinProjetPersonnes`.
+**Screens**: `FinProjetInviterClient`, `FinProjetPersonnes`, `FinProjetCreation`, `FinProjetSombre`.
 
 **To build**
 - In Project info › People, "Inviter un client": address, company, Client role (validates) or Viewer role (reads).

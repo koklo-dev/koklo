@@ -265,6 +265,20 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
     path: "/dev/shell?open=project-info&people=sent",
     steps: openPeople,
   },
+  /** FinProjetInviterClient: the window that invites a client, over the People page (KO-304). */
+  "project-invite-client": {
+    path: "/dev/shell?open=project-info",
+    steps: async (page) => {
+      await openPeople(page);
+      await page.getByRole("button", { name: "Inviter un client" }).click();
+      const window = page.getByRole("dialog", { name: "Inviter un client" });
+      await window.getByLabel("Nom").fill("Marie Lefèvre");
+      await window.getByLabel("E-mail").fill("marie@salon-lumiere.fr");
+      await window.getByLabel("Entreprise").fill("Salon Lumière");
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await parkPointer(page);
+    },
+  },
   "project-people-dark": {
     path: "/dev/shell?open=project-info&people=joined&theme=dark",
     steps: openPeople,
