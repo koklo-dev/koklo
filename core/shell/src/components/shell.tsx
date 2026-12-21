@@ -28,12 +28,14 @@ import type {
   ShellAccount,
   ShellAppInfo,
   ShellAppStatus,
+  ShellClientDesktop,
   ShellNotifications,
   ShellProjects,
   ShellSearch,
   ShellSync,
 } from "../types.ts";
 import { AppWindow } from "./app-window.tsx";
+import { ClientDesktopView } from "./client-desktop.tsx";
 import { ConnectionBanner } from "./connection-banner.tsx";
 import type { DesktopMenuActions } from "./desktop-menu.tsx";
 import { DesktopPages } from "./desktop-pages.tsx";
@@ -103,6 +105,12 @@ export interface ShellProps {
    * (KO-105); none on a project's desktop.
    */
   projects?: ShellProjects;
+  /**
+   * A client's desktop (KO-306): in place of the pages and the dots, one page that tells her where her project stands.
+   * Her apps are the modules given to the shell; the dock holds those and no Settings tile (My account is in the
+   * quick actions).
+   */
+  clientDesktop?: ShellClientDesktop;
   /**
    * Koklo's panel content, opened from the dock. A function gets what the panel knows of the desktop (which app and
    * page are open, whether it is full screen) to give the conversation its context (KO-206).
@@ -436,7 +444,8 @@ function TopBars({ state, props }: { state: ShellState; props: ShellProps }) {
 function ShellDock({ state, props }: { state: ShellState; props: ShellProps }) {
   const { internals, windows, reveal } = state;
   const { catalog } = internals;
-  const settings = props.settingsApp ? catalog.find(props.settingsApp) : undefined;
+  const settings =
+    props.settingsApp && !props.clientDesktop ? catalog.find(props.settingsApp) : undefined;
   // An app that has no tile of its own (Project info) has none in the dock while its window is up; minimized, it keeps
   // one so that it can be brought back (FinProjetPersonnes).
   const others = windows.state.order
@@ -564,15 +573,23 @@ export function Shell(props: ShellProps) {
                 app={state.koklo.besideKey && open ? internals.t(open.app.title) : undefined}
               />
               <TopBars state={state} props={props} />
-              <DesktopPages
-                current={page}
-                onPage={setPage}
-                client={props.account?.kind === "client"}
-                covered={state.windowShown}
-                menu={props.desktopMenu}
-                projects={props.projects}
-                status={appLines}
-              />
+              {props.clientDesktop ? (
+                <ClientDesktopView
+                  desktop={props.clientDesktop}
+                  covered={state.windowShown}
+                  status={appLines}
+                />
+              ) : (
+                <DesktopPages
+                  current={page}
+                  onPage={setPage}
+                  client={props.account?.kind === "client"}
+                  covered={state.windowShown}
+                  menu={props.desktopMenu}
+                  projects={props.projects}
+                  status={appLines}
+                />
+              )}
               <Windows state={state} inert={koklo.shown && koklo.view === "expanded"} />
               <ShellDock state={state} props={props} />
               {koklo.shown ? (

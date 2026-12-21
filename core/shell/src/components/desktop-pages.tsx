@@ -9,7 +9,7 @@ import { WidgetBoundary } from "./error-boundary.tsx";
 import { ModuleTile } from "./module-tile.tsx";
 import { OrganizationProjects } from "./organization-projects.tsx";
 
-function AppGrid({
+export function AppGrid({
   apps,
   status,
 }: {
