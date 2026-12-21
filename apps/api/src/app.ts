@@ -129,7 +129,7 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
   const registry = createOperationRegistry(modules, [
     ...agentOperations,
     ...kokloOperations(turns),
-    ...coreOperations({ db: deps.db, modules: modules.modules }),
+    ...coreOperations({ db: deps.db, modules: modules.modules, publicUrl: options.publicUrl }),
     ...projectOperations({ api: deps, access, kindOwners }),
     ...projectCreationOperations({ api: deps, access }, deps.creationQueue),
     ...usageOperations({ capMicroUsd: limits.aiMonthlyBudgetMicroUsd }),

@@ -11,7 +11,7 @@ import {
   parseOperationInput,
   type Translator,
 } from "@koklo/kit";
-import { kitMailOf, type MailQueue } from "@koklo/mail";
+import { kitMailOf, type MailJobData, type MailQueue } from "@koklo/mail";
 import { and, eq } from "drizzle-orm";
 import type { Access, AccessResource, ResourceLocation } from "../access.ts";
 import { isNestedAgentOperation } from "../koklo-agent/operations.ts";
@@ -469,6 +469,8 @@ export function createOperationInvoker(options: OperationInvokerOptions): Operat
         let spaces: Promise<ReadonlySet<string>> | undefined;
         // The git sync is asked once the operation has committed, never inside its transaction.
         const syncs = new Set<string>();
+        // The emails of a write operation, queued once it has committed.
+        const mails: MailJobData[] = [];
         const resource: AccessResource = scope.projectId
           ? { type: "project", id: scope.projectId }
           : { type: "organization", id: scope.organizationId };
@@ -506,13 +508,17 @@ export function createOperationInvoker(options: OperationInvokerOptions): Operat
           ...(options.agent && isProposalOperation(entry.operation)
             ? { agent: options.agent(scope) }
             : {}),
-          // An address nobody owns yet is written to in the language of the person who asked.
+          // An address nobody owns yet is written to in the language of the person who asked. A write operation's emails
+          // wait for its commit: the worker must find the rows they speak of (an invitation), and a rolled-back
+          // operation sends nothing.
           ...(options.mail
             ? {
-                mail: kitMailOf(options.mail, {
-                  locale: scope.locale,
-                  timeZone: scope.timeZone,
-                }),
+                mail: kitMailOf(
+                  entry.operation.effect === "read"
+                    ? options.mail
+                    : { enqueue: async (job) => void mails.push(job) },
+                  { locale: scope.locale, timeZone: scope.timeZone },
+                ),
               }
             : {}),
         };
@@ -532,6 +538,8 @@ export function createOperationInvoker(options: OperationInvokerOptions): Operat
               entry.platform,
             ),
         }).then(async (output) => {
+          // Committed: the emails the operation asked for can go.
+          for (const job of mails) await options.mail?.enqueue(job);
           // Committed: now ask for the sync. The save is done, so a queue that is down must not undo or fail it; the
           // project stays marked pending in the database and the next sync picks it up.
           for (const projectId of syncs) {

@@ -19,6 +19,7 @@ import {
   freshDatabase,
   type Harness,
   harness,
+  inviteAs,
   PUBLIC_URL,
   TEST_URL,
 } from "./helpers.ts";
@@ -153,12 +154,7 @@ describe("acceptance criterion (KO-108): the SMTP server is down", () => {
     expect(created.status).toBe(200);
     const queued = h.queuedMail.length;
 
-    const invited = await post(
-      h,
-      "/organization/invite-member",
-      { email: "lea@example.com", role: "dev" },
-      { cookie: awa },
-    );
+    const invited = await inviteAs(h, awa, [{ email: "lea@example.com", role: "dev" }]);
     expect(invited.status).toBe(200);
     expect(h.queuedMail).toHaveLength(queued + 1);
     expect(h.queuedMail.at(-1)?.content).toMatchObject({ template: "invitation", inviter: "Awa" });

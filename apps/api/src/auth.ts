@@ -9,7 +9,7 @@ import { emailOTP, magicLink, organization } from "better-auth/plugins";
 import { and, eq, gt, sql } from "drizzle-orm";
 import type { ApiConfig } from "./config.ts";
 import type { DevLinks } from "./dev-sign-in.ts";
-import { invitationEmailSender, sendSignInLink } from "./emails.ts";
+import { sendSignInLink } from "./emails.ts";
 import type { RateLimitRule } from "./limits/config.ts";
 import { pgRateLimitStore } from "./limits/rate-limit-store.ts";
 import { copyCreatorPreferences } from "./preferences.ts";
@@ -48,15 +48,18 @@ const CLOSED_EMAIL_OTP_PATHS = [
 
 /**
  * Better Auth's own ways to change the active organization of the session and to change the team. Closed: the pick
- * goes through `team.setActiveOrganization`, and changing a role, removing a member or leaving go through
- * `team.changeRole` and `team.removeMember`, which keep the Owner rules, the scoped grants and the agent access in
- * step, and serve the three doors alike.
+ * goes through `team.setActiveOrganization`, changing a role, removing a member or leaving go through
+ * `team.changeRole` and `team.removeMember`, and inviting and canceling an invitation go through `team.invite` and
+ * `team.cancelInvitation`: they keep the Owner rules, the scoped grants and the agent access in step, refuse a person
+ * who is already in or already invited, and serve the three doors alike. Accepting an invitation stays the plugin's.
  */
 const CLOSED_ORGANIZATION_PATHS = [
   "/organization/set-active",
   "/organization/update-member-role",
   "/organization/remove-member",
   "/organization/leave",
+  "/organization/invite-member",
+  "/organization/cancel-invitation",
 ];
 
 /**
@@ -142,7 +145,6 @@ export function createAuth(
         // plugin's own routes nobody creates one.
         allowUserToCreateOrganization: false,
         organizationHooks: organizationHooksOf(db),
-        sendInvitationEmail: invitationEmailSender(mailQueue, config.publicUrl),
       }),
       magicLink({
         expiresIn: MAGIC_LINK_EXPIRES_IN,

@@ -3,6 +3,7 @@ import {
   createFormatter,
   createTranslator,
   kitMessages,
+  type MailMessage,
   type MessageRef,
   type ResolvedPreferences,
   resolvePreferences,
@@ -118,37 +119,35 @@ export async function sendSignInLink(
   );
 }
 
-/** What Better Auth gives about an invitation; the names stay parameters, never translated. */
-export interface InvitationEmail {
-  readonly id: string;
-  readonly email: string;
-  readonly organization: { readonly id: string; readonly name: string };
-  readonly inviter: { readonly user: { readonly name: string } };
-  readonly invitation: { readonly expiresAt: Date };
-}
+/**
+ * The page an invitation's link opens (KO-303 serves it): the one place that knows the address, for the invitation email
+ * and for anything else that points to it.
+ */
+export const invitationUrl = (publicUrl: string, invitationId: string): string =>
+  `${publicUrl}/invitation/${encodeURIComponent(invitationId)}`;
 
 /**
- * Queues an invitation (KO-108). The worker writes it in the invitee's language and time zone: hers if she is already a
- * person of Koklo, else the organization's defaults, else the inviter's browser; its expiry is shown in that zone.
+ * The invitation email (KO-108, KO-302), as `ctx.mail.send` takes it. The worker writes it in the invitee's language
+ * and time zone: hers if she is already a person of Koklo, else the organization's defaults, else the inviter's; its
+ * expiry is shown in that zone, and the job is checked again when it runs (a canceled invitation is not announced).
  */
-export function invitationEmailSender(queue: MailQueue, publicUrl: string) {
-  return async (data: InvitationEmail, request?: Request): Promise<void> => {
-    await queue.enqueue(
-      mailJobOf(
-        {
-          to: { email: data.email },
-          organizationId: data.organization.id,
-          content: {
-            template: "invitation",
-            inviter: data.inviter.user.name,
-            organization: data.organization.name,
-            url: `${publicUrl}/?invitation=${data.id}`,
-            expiresAt: new Date(data.invitation.expiresAt).toISOString(),
-            invitationId: data.id,
-          },
-        },
-        request ? requestPreferencesOf(request) : null,
-      ),
-    );
+export function invitationMailOf(
+  publicUrl: string,
+  organizationId: string,
+  /** The names typed by people stay parameters, never translated. */
+  sender: { readonly inviter: string; readonly organization: string },
+  invitation: { readonly id: string; readonly email: string; readonly expiresAt: Date },
+): MailMessage {
+  return {
+    to: { email: invitation.email },
+    organizationId,
+    content: {
+      template: "invitation",
+      inviter: sender.inviter,
+      organization: sender.organization,
+      url: invitationUrl(publicUrl, invitation.id),
+      expiresAt: invitation.expiresAt.toISOString(),
+      invitationId: invitation.id,
+    },
   };
 }

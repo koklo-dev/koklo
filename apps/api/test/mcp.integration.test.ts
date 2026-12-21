@@ -230,6 +230,10 @@ describe("the MCP door (KO-004)", () => {
       "team_roles",
       "team_changeRole",
       "team_removeMember",
+      "team_invite",
+      "team_resendInvitation",
+      "team_cancelInvitation",
+      "team_proposeInvitations",
       "me_get",
       "projects_list",
       "projects_get",
@@ -644,6 +648,19 @@ describe("the MCP door (KO-004)", () => {
     const salon_ = await call(inSalon, "team_members", {});
     expect(names(salon_)).toEqual(["awa"]);
     expect(salon_.structuredContent).toMatchObject({ canManage: false, invitations: [] });
+  });
+
+  it("invites through a whole-organization token only, never through one limited to a space (KO-302)", async () => {
+    const { product } = await world();
+    const awa = await agent((await tokenOf("awa")).token);
+    const inProduct = await agent((await tokenOf("awa", { spaceId: product.id })).token);
+    const invitation = { invitations: [{ email: "karim@example.com", role: "dev" }] };
+    const limited = await call(inProduct, "team_invite", invitation);
+    expect(limited.isError).toBe(true);
+    expect(await db.select().from(invitations)).toEqual([]);
+    const allowed = await call(awa, "team_invite", invitation);
+    expect(allowed.isError).toBeFalsy();
+    expect(await db.select().from(invitations)).toHaveLength(1);
   });
 
   it("opens a project for every role that sees it and changes its name and sentence for its managers only (KO-107)", async () => {

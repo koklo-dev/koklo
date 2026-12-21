@@ -17,11 +17,14 @@ import { listNotifications, markRead, type Recipient } from "../notifications.ts
 import { executorOf, sessionIdOf } from "./context.ts";
 import { organizationOperations } from "./organizations.ts";
 import { teamOperations } from "./team.ts";
+import { invitationOperations } from "./team-invitations.ts";
 
 export interface CoreOperationsDeps {
   readonly db: Database;
   /** The enabled modules: search ⌘K asks those that declare a `search` operation. */
   readonly modules: readonly AnyModule[];
+  /** The address people reach Koklo at: invitation links are built on it. */
+  readonly publicUrl: string;
 }
 
 /** Whose bell: the person who calls, in her active organization. */
@@ -222,5 +225,6 @@ export function coreOperations(deps: CoreOperationsDeps): readonly AnyOperation[
     setActiveOrganization,
     ...organizationOperations,
     ...teamOperations,
+    ...invitationOperations({ publicUrl: deps.publicUrl }),
   ];
 }
