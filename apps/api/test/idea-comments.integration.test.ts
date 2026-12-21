@@ -623,3 +623,137 @@ describe("export and erasure (KO-307, KO-027)", () => {
     expect(await erasePerson(db, [idea], "awa")).toBe(false);
   });
 });
+
+describe("who is told and who is named (KO-307 review)", () => {
+  it("stops reading and telling a client once the project is no longer shared with her", async () => {
+    const { site } = await world();
+    await published(site);
+    const { id } = await comment(site, "Avant le retrait");
+    await db.delete(coreShares);
+    // She no longer reads, writes or follows the project.
+    expect((await call("marie", "idea.comments", { projectId: site })).code).toBeDefined();
+    expect((await comment(site, "Après le retrait")).code).toBeDefined();
+    // The team still answers; nobody is told in her bell, and her name is not given any more.
+    const answered = await call("awa", "idea.replyComment", {
+      projectId: site,
+      commentId: id,
+      body: "Réponse",
+    });
+    expect(answered.code).toBeUndefined();
+    expect(await bellOf("marie")).toEqual([]);
+    const read = await call<Comments>("awa", "idea.comments", { projectId: site });
+    expect(read.comments.map((c) => [c.side, c.author])).toEqual([
+      ["client", null],
+      ["team", "Awa Diallo"],
+    ]);
+  });
+
+  it("shows a member who left without a name, and tells nobody for her", async () => {
+    const { site } = await world();
+    await published(site);
+    const { id } = await comment(site, "Avant mon départ");
+    await db.execute(`delete from members where user_id = 'marie'` as never);
+    const read = await call<Comments>("awa", "idea.comments", { projectId: site });
+    expect(read.comments.map((c) => c.author)).toEqual([null]);
+    await call("awa", "idea.replyComment", { projectId: site, commentId: id, body: "Réponse" });
+    expect(await bellOf("marie")).toEqual([]);
+  });
+
+  it("tells only the people of the project who can write the idea, not every member", async () => {
+    const { site } = await world();
+    await published(site);
+    await comment(site, "Pour l’équipe");
+    for (const who of ["awa", "lea"]) {
+      expect((await bellOf(who)).map((row) => row.messageKey)).toEqual([
+        "idea.notification.commented",
+      ]);
+    }
+    for (const who of ["marie", "paul", "leo"]) expect(await bellOf(who)).toEqual([]);
+  });
+});
+
+describe("two comments at once (KO-307 review)", () => {
+  it("never lets more than five through when a client sends many at the same time", async () => {
+    const { site } = await world();
+    await published(site);
+    const results = await Promise.all(
+      Array.from({ length: 10 }, (_, index) => comment(site, `En parallèle ${index}`)),
+    );
+    const accepted = results.filter((result) => result.code === undefined);
+    // The calls that found hers still being written, or the limit reached, are refused; none waits.
+    expect(accepted.length).toBeGreaterThanOrEqual(1);
+    expect(accepted.length).toBeLessThanOrEqual(5);
+    expect(results.filter((result) => result.code === "TOO_MANY_REQUESTS")).toHaveLength(
+      10 - accepted.length,
+    );
+    expect((await db.execute(`select id from idea_comments` as never)).rows).toHaveLength(
+      accepted.length,
+    );
+    // Then she may fill the limit and no more.
+    for (let index = 0; index < 10; index += 1) await comment(site, `Ensuite ${index}`);
+    expect((await db.execute(`select id from idea_comments` as never)).rows).toHaveLength(5);
+  });
+});
+
+describe("the table's own rules (KO-307 review)", () => {
+  it("refuses a side or a status the operations never write", async () => {
+    const { site, product } = await world();
+    const row = (side: string, status: string) =>
+      db.execute(
+        `insert into idea_comments (organization_id, space_id, project_id, page, side, body, status)
+         values ('lune', '${product.id}', '${site}', 'besoin', '${side}', 'x', '${status}')` as never,
+      );
+    await expect(row("agency", "open")).rejects.toMatchObject({
+      cause: { constraint: "idea_comments_side_check" },
+    });
+    await expect(row("team", "closed")).rejects.toMatchObject({
+      cause: { constraint: "idea_comments_status_check" },
+    });
+    await row("team", "answered");
+  });
+});
+
+describe("a client's agent token (KO-307 review)", () => {
+  async function limitedAgent(user: string, spaceId: string): Promise<Client> {
+    const { token } = await call<{ token: string }>(user, "agents.createToken", {
+      name: `${user}'s agent`,
+      spaceId,
+    });
+    const client = new Client({ name: "test-agent", version: "1.0.0" });
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL(`${base}/mcp`), {
+        requestInit: { headers: { authorization: `Bearer ${token}` } },
+      }),
+    );
+    clients.push(client);
+    return client;
+  }
+  const tool = async (client: Client, name: string, args: Record<string, unknown>) =>
+    (await client.callTool({ name, arguments: args })) as CallToolResult;
+
+  it("stays in her space: it neither reads nor writes on the project, and she cannot ask for the agency's space", async () => {
+    const { site, product, salon } = await world();
+    await published(site);
+    await comment(site, "Vu par mon agent");
+    // The project lives in the agency's space and is only shared with hers: a token limited to hers does not reach it.
+    const hers = await limitedAgent("marie", salon.id);
+    for (const [name, args] of [
+      ["idea_comments", { projectId: site }],
+      ["idea_comment", { projectId: site, page: "pour-qui", body: "Par mon agent" }],
+    ] as const) {
+      const result = await tool(hers, name, args);
+      expect(result.isError).toBe(true);
+      expect(JSON.stringify(result.structuredContent)).toContain("kit.error.outsideTokenSpace");
+    }
+    expect((await db.execute(`select id from idea_comments` as never)).rows).toHaveLength(1);
+    // She cannot make a token for the agency's space, and another company's token reads nothing of this project.
+    expect(
+      (await call("marie", "agents.createToken", { name: "x", spaceId: product.id })).code,
+    ).toBe("NOT_FOUND");
+    const [ailleurs] = (await db.select().from(coreSpaces)).filter(
+      (space) => space.id !== salon.id && space.id !== product.id,
+    );
+    const theirs = await limitedAgent("leo", ailleurs?.id ?? "");
+    expect((await tool(theirs, "idea_comments", { projectId: site })).isError).toBe(true);
+  });
+});
