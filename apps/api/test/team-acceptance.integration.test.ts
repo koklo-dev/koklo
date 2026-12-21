@@ -468,7 +468,14 @@ describe("the page of an invitation's link (KO-303)", () => {
       expiresAt: "2026-02-09T10:00:00.000Z",
       project: null,
     });
-    const nothing = { email: null, role: null, organization: null, inviter: null, expiresAt: null, project: null };
+    const nothing = {
+      email: null,
+      role: null,
+      organization: null,
+      inviter: null,
+      expiresAt: null,
+      project: null,
+    };
     expect((await view(h, canceled)).body).toEqual({ state: "canceled", ...nothing });
     expect((await view(h, used)).body).toEqual({ state: "accepted", ...nothing });
     expect((await view(h, "00000000-0000-4000-8000-000000000000")).body).toEqual({

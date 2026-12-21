@@ -1,5 +1,5 @@
 import { LogoColor, OrganizationLogo } from "@koklo/contract";
-import { authSchema, type Database, invitations, members, users } from "@koklo/db";
+import { authSchema, type Database, invitations, users } from "@koklo/db";
 import { slugSchema } from "@koklo/kit";
 import type { MailQueue, MailTransport } from "@koklo/mail";
 import { betterAuth } from "better-auth";

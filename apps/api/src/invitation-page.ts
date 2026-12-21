@@ -166,7 +166,7 @@ async function askForNewInvitation(deps: InvitationPageDeps, invitationId: strin
     .from(invitations)
     .innerJoin(organizations, eq(organizations.id, invitations.organizationId))
     .where(eq(invitations.id, invitationId));
-  if (!row || row.status !== "pending" || row.expiresAt.getTime() > Date.now()) return;
+  if (row?.status !== "pending" || row.expiresAt.getTime() > Date.now()) return;
   const cooldown = await deps.rateLimits.hit(`invitation:ask:${invitationId}`, {
     limit: 1,
     windowSeconds: ASK_COOLDOWN_SECONDS,
