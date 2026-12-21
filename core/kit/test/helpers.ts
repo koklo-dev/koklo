@@ -41,6 +41,7 @@ export function fakeContext(overrides: Partial<OperationContext> = {}): Operatio
     vault: { read: notWired, write: notWired, delete: notWired },
     spec: { list: () => Promise.resolve([]), write: notWired },
     mail: { send: notWired },
+    people: { names: notWired, organizationName: notWired, notify: notWired },
     log: { debug: noop, info: noop, warn: noop, error: noop },
     ...overrides,
   };

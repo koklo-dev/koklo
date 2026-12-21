@@ -201,6 +201,39 @@ export interface KitMail {
   send(message: MailMessage): Promise<void>;
 }
 
+/** Who is told in their bell: the people of the project who hold a permission, or these people. */
+export type NoticeRecipients =
+  | { readonly holding: string }
+  | { readonly userIds: readonly string[] };
+
+/** A line in the bell of some people (KO-011): message keys of the module's catalog, never a sentence. */
+export interface PeopleNotice {
+  readonly to: NoticeRecipients;
+  /** The app a click opens, and the path inside its window. */
+  readonly app: string;
+  readonly path?: string;
+  readonly message: MessageRef;
+  readonly detail?: MessageRef;
+}
+
+/**
+ * The people around the call, as far as a module may know them (KO-307). Only what a screen shows of a person: her
+ * display name, never her address; the organization's name; and the bell. The names are those of members of the
+ * organization of the call, so a module cannot look anyone else up.
+ */
+export interface KitPeople {
+  /** The display names of members of the organization; a person who left, has no name or is unknown is left out. */
+  names(userIds: readonly string[]): Promise<ReadonlyMap<string, string>>;
+  /** The organization's name (the agency, for a client). */
+  organizationName(): Promise<string>;
+  /**
+   * Tells people in their bell, in the operation's transaction: a failed operation tells nobody. `holding` reaches the
+   * members who hold the permission on the call's project; the actor is never told about her own action. Returns how
+   * many people were told.
+   */
+  notify(notice: PeopleNotice): Promise<number>;
+}
+
 /** Technical log (English, for operators), not the activity log shown to people. */
 export interface KitLogger {
   debug(message: string, data?: Readonly<Record<string, unknown>>): void;
@@ -324,5 +357,6 @@ export interface OperationContext {
   /** Read the project's spec elements, for the kinds the module declares in `entities`. */
   readonly spec: KitSpec;
   readonly mail: KitMail;
+  readonly people: KitPeople;
   readonly log: KitLogger;
 }

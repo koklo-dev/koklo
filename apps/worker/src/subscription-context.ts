@@ -75,6 +75,11 @@ export function subscriptionContext(
     },
     spec: { list: unavailable("spec"), write: unavailable("spec") },
     mail: { send: unavailable("mail") },
+    people: {
+      names: unavailable("people"),
+      organizationName: unavailable("people"),
+      notify: unavailable("people"),
+    },
     log: jsonLogger,
   };
 }
