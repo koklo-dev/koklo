@@ -324,7 +324,7 @@ export function InviteDialog({
               }}
             />
           </div>
-          <span id={hint} style={NOTE}>
+          <span id={hint} style={{ ...NOTE, marginBlockStart: 1 }}>
             {m["team.invite.addressHint"]()}
           </span>
           {problem ? (
@@ -334,8 +334,8 @@ export function InviteDialog({
           ) : null}
         </div>
         {rows.length > 0 ? (
-          <div style={{ ...STACK, marginBlockStart: 19 }}>
-            <span style={{ ...LABEL, marginBlockEnd: 4 }}>{m["team.invite.rolesTitle"]()}</span>
+          <div style={{ ...STACK, marginBlockStart: 21 }}>
+            <span style={{ ...LABEL, marginBlockEnd: 5 }}>{m["team.invite.rolesTitle"]()}</span>
             {rows.map((row) => (
               <div
                 key={row.email}
@@ -374,14 +374,14 @@ export function InviteDialog({
         <fieldset
           style={{
             border: 0,
-            margin: "18px 0 0",
+            margin: "19px 0 0",
             padding: 0,
             display: "flex",
             flexDirection: "column",
             gap: 8,
           }}
         >
-          <legend style={{ ...LABEL, padding: 0, marginBlockEnd: 8 }}>
+          <legend style={{ ...LABEL, padding: 0, marginBlockEnd: 7 }}>
             {m["team.invite.projects"]()}
           </legend>
           {/* biome-ignore lint/a11y/useSemanticElements: the board draws this choice with the Material radio icons */}
@@ -397,7 +397,9 @@ export function InviteDialog({
               size={20}
               style={{ fontVariationSettings: "'FILL' 1" }}
             />
-            <span id={allLabel}>{m["team.invite.projectsAll"]()}</span>
+            <span id={allLabel} style={{ position: "relative", insetBlockStart: 1 }}>
+              {m["team.invite.projectsAll"]()}
+            </span>
           </div>
           {/* The other choice is not built yet (spaces are not shown in the Team app): it is there as on the board,
               unavailable, and says why. It never selects. */}
