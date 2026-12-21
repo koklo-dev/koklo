@@ -186,17 +186,28 @@ as the team (KO-101).
 
 ### KO-309 · Ship version v0.1.0
 
-**Module** repository · **Size** M · **Status** To do · **Depends on** all tickets of sprints 0 to 3
+**Module** repository · **Size** M · **Status** In review · **Depends on** all tickets of sprints 0 to 3
 
 **To build**
-- End-to-end journey in `e2e/`: sign-in, onboarding, project, idea with Koklo, publication, inviting Léa and Marie,
-  Marie's comment, Awa's answer; captures compared with every board of the journey.
-- Release notes in English; release-please produces `v0.1.0`; deploy to staging, then production.
-- Before production: daily encrypted database backups kept off the server, and one restore tested on staging and
-  written down in the infrastructure repository; privacy notice and legal notice pages, in French and English.
+- [x] End-to-end journey in `e2e/journey`: sign-in, onboarding, project, idea with Koklo, publication, inviting Léa and
+  Marie, Marie's comment, Awa's answer, against the real stack, in English in `America/Toronto` and in French. Key
+  texts are asserted and a screenshot is kept at each step; the boards are compared by the `screens` project, not
+  pixel by pixel in the journey (see `e2e/README.md`).
+- [x] `/health` answers the version of the release (`version.txt`, kept by release-please).
+- [x] Release notes in English (`docs/releases/v0.1.0.md`); release-please is set so that the first release is
+  `v0.1.0` (`docs/releases/README.md`).
+- [x] Privacy notice and legal notice pages, in French and English, at `/privacy` and `/legal`; the operator's facts
+  are placeholders until filled in (`docs/legal.md`).
+- [ ] To do, in the infrastructure repository (not in this one): daily encrypted database backups kept off the
+  server, and one restore tested on staging and written down there.
+- [ ] To do after the tag: release-please opens the `v0.1.0` release pull request on `main`; merging it tags `v0.1.0`
+  and deploys to production (staging deploys on each push to `develop`). The operator's facts in
+  `apps/web/src/legal/operator.ts` must be filled in before that.
 
 **Acceptance criteria**
-- Given the `v0.1.0` tag, then production's `/health` returns `0.1.0` and the journey passes on staging.
-- Given yesterday's backup, when restored on staging, then Awa's desktop opens with her projects.
+- Given the `v0.1.0` tag, then production's `/health` returns `0.1.0` and the journey passes on staging. *(`/health`
+  and the journey are built and tested; the tag, staging and production wait for the release.)*
+- Given yesterday's backup, when restored on staging, then Awa's desktop opens with her projects. *(To do, infrastructure
+  repository.)*
 - Given the journey run with an English browser in `America/Toronto`, then every screen is in English with local
-  times.
+  times. *(Done: the `english-toronto` project of the journey.)*
