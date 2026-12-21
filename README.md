@@ -74,7 +74,8 @@ The shipped image reads neither.
   (`KOKLO_AI_KEY_CHECKS_CONCURRENT`, 2); sign-in, email code and
   invitation routes per client address (`KOKLO_RATE_LIMIT_AUTH_PER_15_MINUTES`, 20, read from the last
   `X-Forwarded-For` entry, so keep the API behind the bundled Caddy) and sign-in emails per email address, whoever
-  asks (`KOKLO_RATE_LIMIT_AUTH_EMAIL_PER_HOUR`, 5). `0` turns a limit off. A refused call gets HTTP
+  asks (`KOKLO_RATE_LIMIT_AUTH_EMAIL_PER_HOUR`, 5; the same limit applies to the invitation emails one address receives), and
+  invitation emails per organization and day (`KOKLO_RATE_LIMIT_INVITATIONS_PER_DAY`, 100). `0` turns a limit off. A refused call gets HTTP
   429 with `Retry-After` and a translated message; over MCP, a tool error with `code: "RATE_LIMITED"` and
   `retryAfterSeconds`.
 - Emails (KO-108): the API queues them and the worker sends them over SMTP, in the recipient's language and time zone.

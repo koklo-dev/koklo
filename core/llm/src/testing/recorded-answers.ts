@@ -110,6 +110,27 @@ export const KOKLO_PROPOSAL_ANSWERS: Readonly<Record<string, RecordedAnswer>> = 
           leftOut: [],
         },
       },
+      // The Team app's invitations (KO-302): the addresses of the sentence the demo suggests, and one person with no
+      // address, so Koklo asks for it.
+      {
+        contains: "invite people to the team",
+        json: {
+          items: [
+            {
+              title: "lea@example.org",
+              body: "designer",
+              why: "La phrase dit « Léa en designer », à lea@example.org.",
+            },
+            {
+              title: "karim@example.org",
+              body: "dev",
+              why: "La phrase dit « Karim en développeur », à karim@example.org.",
+            },
+          ],
+          questions: ["Quelle est l'adresse e-mail de Nadia ?"],
+          leftOut: [],
+        },
+      },
     ],
   },
 };

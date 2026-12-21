@@ -731,7 +731,7 @@ export const coreOperationSpecs = {
     summary:
       "Invites people to the agency's team: for each address, a role among Owner, Admin, Developer and Designer. Each one receives an email with a link, valid for 7 days. Only an Owner invites an Owner. An address that already belongs to the team, or already has an invitation waiting, is refused and nothing is sent. For the Owner and the Admin.",
     permission: TEAM_MANAGE_PERMISSION,
-    effect: "write",
+    effect: "irreversible",
     input: z.object({ invitations: z.array(InvitationDraft).min(1).max(MAX_INVITATIONS_PER_CALL) }),
     output: z.object({ invitations: z.array(TeamInvitation) }),
   }),
@@ -740,7 +740,7 @@ export const coreOperationSpecs = {
     summary:
       "Sends a pending or expired invitation again, with the same link, valid for 7 days from now. For the Owner and the Admin.",
     permission: TEAM_MANAGE_PERMISSION,
-    effect: "write",
+    effect: "irreversible",
     input: z.object({ invitationId: z.string().min(1) }),
     output: TeamInvitation,
   }),

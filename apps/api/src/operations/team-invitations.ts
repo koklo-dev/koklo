@@ -17,21 +17,37 @@ import {
   Invalid,
   NotFound,
   type OperationContext,
+  RateLimited,
 } from "@koklo/kit";
 import { and, eq, gt, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { proposeInvitationsInstructions } from "../agent/team-instructions.ts";
 import { invitationMailOf } from "../emails.ts";
+import type { Limits } from "../limits/config.ts";
+import type { RateLimitStore } from "../limits/rate-limit-store.ts";
 import { kitMessage } from "../messages.ts";
 import { executorOf, onlySpaceIdOf } from "./context.ts";
 
 const DAY_MS = 86_400_000;
+/** An invitation can be sent again once in this time: a click on "Resend" cannot become a stream of emails. */
+const RESEND_COOLDOWN_SECONDS = 600;
 
 const isAssignable = (value: string | null): value is AssignableRole =>
   value !== null && (ASSIGNABLE_ROLES as readonly string[]).includes(value);
 
 const emailOf = (value: string) => value.trim().toLowerCase();
 const isAddress = (value: string) => z.email().safeParse(value).success;
+
+/** Whether the address stands in the sentence as a whole address, not as the end or the start of a longer one. */
+function isWrittenIn(sentence: string, email: string): boolean {
+  const longer = /[a-z0-9._%+\-@]/;
+  for (let at = sentence.indexOf(email); at !== -1; at = sentence.indexOf(email, at + 1)) {
+    const before = sentence[at - 1];
+    const after = sentence[at + email.length];
+    if (!(before && longer.test(before)) && !(after && /[a-z0-9_%+\-@]/.test(after))) return true;
+  }
+  return false;
+}
 
 /** The role a word names: the ids of the four, and "developer" for `dev`. */
 function roleOfWord(word: string): AssignableRole | undefined {
@@ -135,9 +151,42 @@ const asInvitation = (
 export interface InvitationOperationsDeps {
   /** The address people reach Koklo at: the invitation's link is built on it. */
   readonly publicUrl: string;
+  /** Counters of the invitation emails (KO-026's store), shared by every API process. */
+  readonly rateLimits: RateLimitStore;
+  readonly limits: Pick<Limits, "authEmailAddress" | "invitationsPerOrganization">;
 }
 
 export function invitationOperations(deps: InvitationOperationsDeps): readonly AnyOperation[] {
+  /**
+   * Every email an invitation sends counts against two budgets: the address that receives it (whoever invites it, the
+   * same rule as the sign-in emails) and the organization's day. Counted outside the transaction, so a refused call
+   * still uses its share: a loop of failing calls cannot be a way around.
+   */
+  const spendMail = async (ctx: OperationContext, addresses: readonly string[]) => {
+    for (const email of addresses) {
+      const toAddress = await deps.rateLimits.hit(
+        `invitation:address:${email}`,
+        deps.limits.authEmailAddress,
+      );
+      if (!toAddress.allowed) {
+        throw new RateLimited({
+          retryAfterSeconds: toAddress.retryAfterSeconds,
+          message: "Too many invitation emails for this address",
+        });
+      }
+      const ofDay = await deps.rateLimits.hit(
+        `invitation:organization:${ctx.organizationId}`,
+        deps.limits.invitationsPerOrganization,
+      );
+      if (!ofDay.allowed) {
+        throw new RateLimited({
+          retryAfterSeconds: ofDay.retryAfterSeconds,
+          message: "Too many invitation emails for the organization today",
+        });
+      }
+    }
+  };
+
   /** Queues the invitation's email: the link goes to the page of KO-303, built once in `emails.ts`. */
   const announce = async (
     ctx: OperationContext,
@@ -174,6 +223,7 @@ export function invitationOperations(deps: InvitationOperationsDeps): readonly A
           throw new Conflict({ key: "kit.error.alreadyInvited", params: { email } });
         }
       }
+      await spendMail(ctx, addresses);
       // An old invitation to the same address that nobody accepted in time gives way to the new one.
       await db
         .update(invitations)
@@ -246,6 +296,17 @@ export function invitationOperations(deps: InvitationOperationsDeps): readonly A
       if ((await membersAmong(ctx, [emailOf(row.email)])).size > 0) {
         throw new Conflict({ key: "kit.error.alreadyMember", params: { email: row.email } });
       }
+      const cooldown = await deps.rateLimits.hit(`invitation:resend:${row.id}`, {
+        limit: 1,
+        windowSeconds: RESEND_COOLDOWN_SECONDS,
+      });
+      if (!cooldown.allowed) {
+        throw new Conflict({
+          key: "kit.error.invitationResendCooldown",
+          params: { minutes: Math.ceil(cooldown.retryAfterSeconds / 60) },
+        });
+      }
+      await spendMail(ctx, [emailOf(row.email)]);
       const expiresAt = new Date(Date.now() + INVITATION_VALID_DAYS * DAY_MS);
       await executorOf(ctx)
         .update(invitations)
@@ -278,6 +339,8 @@ export function invitationOperations(deps: InvitationOperationsDeps): readonly A
     readonly inside: ReadonlySet<string>;
     readonly waiting: ReadonlySet<string>;
     readonly callerIsOwner: boolean;
+    /** The sentence, lower-cased: an address Koklo proposes must be written in it, word for word. */
+    readonly sentence: string;
   }
 
   const propose = defineOrganizationProposal<"team.proposeInvitations", ProposalState>({
@@ -317,6 +380,7 @@ export function invitationOperations(deps: InvitationOperationsDeps): readonly A
           inside: new Set(people.map((row) => row.email.toLowerCase())),
           waiting: new Set(pending.map((row) => row.email.toLowerCase())),
           callerIsOwner: callerRole === "owner",
+          sentence: input.request.toLowerCase(),
         },
         maxItems: MAX_INVITATIONS_PER_CALL,
         notices: [],
@@ -330,6 +394,7 @@ export function invitationOperations(deps: InvitationOperationsDeps): readonly A
         const role = roleOfWord(item.body);
         const drop = (reason: string) => dropped.push({ title: item.title, reason: ctx.t(reason) });
         if (!isAddress(email)) drop("kit.propose.notAnAddress");
+        else if (!isWrittenIn(state.sentence, email)) drop("kit.propose.notInSentence");
         else if (!role) drop("kit.propose.notARole");
         else if (role === "owner" && !state.callerIsOwner) drop("kit.propose.ownerOnly");
         else if (state.inside.has(email)) drop("kit.propose.alreadyMember");
@@ -340,7 +405,8 @@ export function invitationOperations(deps: InvitationOperationsDeps): readonly A
       return { kept, dropped };
     },
     output(item, _input, state) {
-      const email = emailOf(item.key ?? item.title);
+      // The address is the title the person sees, edited or not: a card edited by hand keeps its old `key`.
+      const email = emailOf(item.title);
       const role = roleOfWord(item.body);
       if (!isAddress(email) || !role) {
         throw new Invalid({ key: "kit.error.invalidInput", message: "Not an invitation" });
