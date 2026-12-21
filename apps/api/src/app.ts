@@ -18,7 +18,7 @@ import { streamSSE } from "hono/streaming";
 import { z } from "zod";
 import { createAccess } from "./access.ts";
 import { createConfirmationGate } from "./agents/confirmations.ts";
-import { agentOperations } from "./agents/operations.ts";
+import { agentOperationsOf } from "./agents/operations.ts";
 import { agentSessionOf } from "./agents/tokens.ts";
 import type { CodeKind } from "./auth.ts";
 import type { ApiDeps } from "./deps.ts";
@@ -26,7 +26,7 @@ import type { RelayedEvent } from "./event-hub.ts";
 import { createStateSigner } from "./github-app.ts";
 import { invitationPageRoutes } from "./invitation-page.ts";
 import { clientStandingOf } from "./koklo-agent/client-standing.ts";
-import { kokloOperations } from "./koklo-agent/operations.ts";
+import { kokloOperations, scopeOf as kokloScopeOf } from "./koklo-agent/operations.ts";
 import { proposalAgentOf } from "./koklo-agent/proposal-agent.ts";
 import { kokloAgentToolsOf } from "./koklo-agent/tools.ts";
 import { createKokloTurns } from "./koklo-agent/turns.ts";
@@ -136,10 +136,19 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
     // A client of the agency talks to her own Koklo (KO-308), within her own share of the agency's key.
     standing: () => clientStanding,
     clientMessages: () => ({ store: rateLimits, limits }),
+    // Her click on a card runs what Koklo stored, on the server (no model, none of her share).
+    agent: () => ({ invoker, preferences }),
+    canRead: (scope, projectId) =>
+      access.can({ kind: "person", userId: scope.userId }, "project.read", {
+        type: "project",
+        id: projectId,
+      }),
   });
   const rateLimits = options.rateLimits ?? pgRateLimitStore(deps.db);
   const registry = createOperationRegistry(modules, [
-    ...agentOperations,
+    ...agentOperationsOf((ctx, confirmationId, approve) =>
+      turns.decide(kokloScopeOf(ctx), confirmationId, approve),
+    ),
     ...kokloOperations(turns),
     ...coreOperations({
       db: deps.db,

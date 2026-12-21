@@ -100,20 +100,23 @@ describe("the simulated Koklo of a client", () => {
     expect((await decide([ctx(), toolResult("other", {})], ALL)).text).toBe("C’est fait.");
   });
 
-  it("sends an approved request again as it was, and drops a refused one", async () => {
-    const asked = (status: string) => [
-      ctx(),
-      user("Écrire à l’équipe : Bonjour"),
-      {
-        role: "assistant",
-        content: [{ type: "tool-call", toolName: "idea_comment", input: { body: "Bonjour" } }],
-      },
-      toolResult("idea_comment", { status: "confirmation", card: { status } }),
-    ];
-    const approved = await decide([...asked("approved"), user("Oui, envoie mon message")], ALL);
-    expect(approved.call).toEqual({ toolName: "idea_comment", input: { body: "Bonjour" } });
-    const denied = await decide([...asked("denied"), user("Non, n’envoie rien.")], ALL);
-    expect(denied.text).toBe("D’accord, rien n’est parti.");
+  it("prepares a new card from her reworded message, and does not take the composer's prefix for a request", async () => {
+    const block = ctx();
+    const reworded = await decide(
+      [block, user("Reformule mon message : Bonjour, une question")],
+      ALL,
+    );
+    expect(reworded.call).toMatchObject({
+      toolName: "idea_comment",
+      input: { body: "Bonjour, une question" },
+    });
+    const english = await decide([ctx("en"), user("Reword my message: Hello there")], ALL);
+    expect(english.call).toMatchObject({
+      toolName: "idea_comment",
+      input: { body: "Hello there" },
+    });
+    const changed = await decide([block, user("J’ai changé d’avis")], ALL);
+    expect(changed.text).not.toContain("Je ne peux pas faire cela");
   });
 });
 

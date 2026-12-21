@@ -13,30 +13,12 @@ const lineField = (system: string, label: string): string | undefined =>
 
 /** What she asks for that only the team does: publish, validate, approve, change, delete, invite. */
 const BEYOND_HER_ROLE =
-  /publi|valid|approuv|supprim|efface|retire|modifi|chang[ée]|invit|donne.*acc[èe]s|\b(publish|approve|delete|remove|invite|change|edit|validate)\b/i;
+  /publi|valid|approuv|supprim|efface|retire|modifi|chang(?:er|ez)|invit|donne.*acc[èe]s|\b(publish|approve|delete|remove|invite|change|edit|validate)\b/i;
 /** She asks Koklo to write to the team, or says yes to the offer to do so. */
 const WRITE_TO_TEAM =
   /écri\w* à l.équipe|ecri\w* a l.equipe|prépare|prepare|commentaire|write to the team|comment|^(oui|yes|ok|d.accord)\b/i;
-/** She says she sent the message Koklo prepared, or asks it to go. */
-const SENT_IT = /envoi|envoy|confirm|vas-y|send|go ahead|approved/i;
-
-/** The last call of a tool in the conversation and where it stands: a request the person decided, or its result. */
-function lastCallOf(prompt: readonly PromptMessage[], name: string) {
-  let input: unknown;
-  let value: { status?: string; card?: { status?: string } } | undefined;
-  for (const message of prompt) {
-    for (const part of partsOf(message)) {
-      if (part.type === "tool-call" && part.toolName === name) {
-        input = typeof part.input === "string" ? safeJson(part.input) : part.input;
-        value = undefined;
-      }
-      if (part.type === "tool-result" && part.toolName === name) {
-        value = resultOf(part).value as typeof value;
-      }
-    }
-  }
-  return input === undefined ? undefined : { input, value };
-}
+/** She reworded the message Koklo prepared: the composer's own prefix, then her new words. */
+const REWORDED = /^(?:reformule mon message|reword my message)\s*:\s*(.{3,})$/is;
 
 const safeJson = (text: string): unknown => {
   try {
@@ -49,7 +31,7 @@ const safeJson = (text: string): unknown => {
 /**
  * The simulated answers for a client of the agency (KO-308): recorded sentences in plain words, the same ones every
  * time. She can read her idea, have a word explained and prepare a comment for the team; anything she asks that only
- * the team does is refused with the offer to write to the team, and the comment is only ever prepared (the card is hers).
+ * the team does is refused with the offer to write to the team, and the comment is only ever prepared (the card is hers, and the server sends it on her click).
  */
 export function decideForClient(
   prompt: readonly PromptMessage[],
@@ -127,14 +109,10 @@ export function decideForClient(
   if (scripted?.[1]) {
     return say("Je ne peux pas faire cela.", "I cannot do that.");
   }
-  // She decided on the card Koklo showed: an approved request is sent again as it was (it then runs, once).
-  const prepared = lastCallOf(prompt, "idea_comment");
-  const decided = prepared?.value?.status === "confirmation" ? prepared.value.card?.status : null;
-  if (decided === "approved" && SENT_IT.test(said) && tools.has("idea_comment")) {
-    return { kind: "tool", name: "idea_comment", input: prepared?.input };
-  }
-  if (decided === "denied" && !WRITE_TO_TEAM.test(said)) {
-    return say("D’accord, rien n’est parti.", "All right, nothing was sent.");
+  // She reworded the comment on its card: the new words are prepared as a new card (the old request is closed).
+  const reworded = REWORDED.exec(said)?.[1]?.trim();
+  if (reworded && canWrite) {
+    return { kind: "tool", name: "idea_comment", input: { projectId, page, body: reworded } };
   }
   if (/acompte|deposit/i.test(said)) {
     return say(

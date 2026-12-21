@@ -50,6 +50,8 @@ export interface OperationSession {
    * session a pick of organization changes.
    */
   readonly sessionId?: string | null;
+  /** The Koklo conversation a call of the Koklo agent is made in: its confirmations belong to it alone. */
+  readonly conversationId?: string | null;
 }
 
 /** No session: the caller must sign in. Not a Kit error, since an operation never throws it. */
@@ -88,6 +90,8 @@ export interface ConfirmationRequest {
   readonly door: "mcp" | "agent";
   /** The agent token the call came with over MCP; null for the Koklo agent, which has none. */
   readonly tokenId: string | null;
+  /** The conversation the Koklo agent asks in; null over MCP. An approval of another conversation never matches. */
+  readonly conversationId: string | null;
 }
 
 /** An approval being used: the gate records how the operation ended, so it never runs twice. */
@@ -468,6 +472,7 @@ async function confirmationOf(
     scope: checked.scope,
     door,
     tokenId: local ? actor.agentId : null,
+    conversationId: koklo ? (session.conversationId ?? null) : null,
   });
 }
 

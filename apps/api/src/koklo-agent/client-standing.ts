@@ -50,13 +50,20 @@ export function clientStandingOf(options: ClientStandingOptions): ClientStanding
     const limited = scope.onlySpaceId
       ? new Set(reached.has(scope.onlySpaceId) ? [scope.onlySpaceId] : [])
       : reached;
-    const { clientSide } = await clientSpacesOf(
+    const { organizationGrant, spaces } = await clientSpacesOf(
       { db, access },
       actor,
       scope.organizationId,
       limited,
     );
-    if (!clientSide) return null;
+    // The team's side is decided by what she holds, never by what she reaches: a role on the organization, or a space
+    // that is not a client's. A person who holds neither and reaches nothing (unshared, removed, or a token whose space is
+    // gone) is no one's Koklo: she never falls back to the team's.
+    if (organizationGrant) return null;
+    if (spaces.length === 0) {
+      throw new NotFound({ message: `project ${projectId} not found` });
+    }
+    if (!spaces.every((space) => space.template === "client")) return null;
     const resource = { type: "project", id: projectId } as const;
     // A project that is not hers is not found, as on every other door; she never falls back to the team's Koklo.
     if (!(await access.can(actor, "project.read", resource))) {

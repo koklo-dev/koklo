@@ -104,6 +104,8 @@ export const idea = defineModule({
           permission: "idea.comment",
           load: () => import("./src/ui/client/attention.ts"),
         },
+        // Koklo's small window prepares her comment as a card (`idea.comment`), sent with her own click (KO-308).
+        koklo: { message: "idea.comment" },
         routes: [
           { path: "/", load: () => import("./src/ui/client/client-idea-screen.tsx") },
           { path: "/pour-qui", load: () => import("./src/ui/client/client-idea-screen.tsx") },

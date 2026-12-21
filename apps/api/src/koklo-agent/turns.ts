@@ -9,7 +9,7 @@ import {
 } from "@koklo/db";
 import { type AiUsage, type LlmProvider, type LlmProviderId, llmCredential } from "@koklo/domain";
 import type { TokenCipher } from "@koklo/github";
-import { Invalid, NotFound, RateLimited, type Translator } from "@koklo/kit";
+import { Invalid, isKitError, NotFound, RateLimited, type Translator } from "@koklo/kit";
 import {
   AiCapReachedError,
   AiNotConfiguredError,
@@ -35,14 +35,17 @@ import {
   SdkLlmProvider,
   streamKokloTurn,
 } from "@koklo/llm";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
+import { CONFIRMATION_TTL_MS } from "../agents/confirmations.ts";
 import type { Limits } from "../limits/config.ts";
 import { secondsToNextMonth } from "../limits/operation-limits.ts";
 import type { RateLimitStore } from "../limits/rate-limit-store.ts";
 import { logger } from "../logger.ts";
+import type { OperationInvoker } from "../operations/invoke.ts";
+import type { PreferencesResolver } from "../preferences.ts";
 import type { ClientStanding, ClientStandingOf } from "./client-standing.ts";
 import { logEvents, pgCredentialLookup, routingStoreOf } from "./proposal-agent.ts";
-import type { KokloAgentPerson, KokloAgentTools } from "./tools.ts";
+import { type KokloAgentPerson, type KokloAgentTools, kokloAgentSessionOf } from "./tools.ts";
 
 /** Conversations are listed this many at a time ("Plus ancien" loads the next batch). */
 export const CONVERSATIONS_PAGE = 20;
@@ -91,6 +94,12 @@ export interface KokloTurnsOptions {
    * person talks to the team's Koklo.
    */
   readonly standing?: (() => ClientStandingOf) | undefined;
+  /** What replays a client's approved request on the server (KO-308): the invoker of the agent door and the person's language. */
+  readonly agent?:
+    | (() => { readonly invoker: OperationInvoker; readonly preferences: PreferencesResolver })
+    | undefined;
+  /** Whether the person still reads the project: her old conversations of a project that left her reach stay hidden. */
+  readonly canRead?: ((scope: KokloTurnScope, projectId: string) => Promise<boolean>) | undefined;
   /** The clients' own share of messages, and the counters it lives in. */
   readonly clientMessages?:
     | (() => {
@@ -107,6 +116,11 @@ export interface TurnInput {
   readonly context?: KokloContext | undefined;
   /** The same message sent again after its answer failed: kept once if it is already the conversation's last. */
   readonly retry?: boolean | undefined;
+}
+
+interface ConversationRef {
+  readonly projectId: string;
+  readonly conversationId: string;
 }
 
 export interface OpenedTurn {
@@ -220,6 +234,25 @@ function parseCursor(raw: string | undefined): { at: string; id: string } | unde
     throw new Invalid({ key: "kit.error.invalidInput", message: "The cursor is not valid" });
   }
   return { at, id };
+}
+
+/** The end of a client's conversation, cut to begin with one of her own messages (a model never starts on an answer). */
+function clientWindowOf<T extends { readonly role: string }>(messages: readonly T[]): T[] {
+  const tail = messages.slice(-CLIENT_HISTORY_MESSAGES);
+  const first = tail.findIndex((message) => message.role === "user");
+  return first < 0 ? tail : tail.slice(first);
+}
+
+/** How long the standing read when a turn was opened serves the stream that follows it. */
+const STANDING_HANDOFF_MS = 15_000;
+
+/** What the person's decision on a client's card came to (KO-308). */
+export interface CardDecision {
+  readonly id: string;
+  readonly operationId: string;
+  readonly outcome: "done" | "failed" | "denied";
+  /** Koklo's own sentence about it, also written into the conversation. */
+  readonly note: string;
 }
 
 /**
@@ -342,14 +375,46 @@ export function createKokloTurns(options: KokloTurnsOptions) {
     }
   }
 
-  /** A client's own share of messages (KO-308): too long, or too many in a short time or in a day. */
-  async function checkClientShare(scope: KokloTurnScope, message: string): Promise<void> {
+  /** The standing read when a turn was opened, kept a few seconds for the stream that follows: read once per turn. */
+  const handoff = new Map<string, { standing: ClientStanding | null; until: number }>();
+  const handoffKey = (scope: KokloTurnScope, conversationId: string) =>
+    `${scope.organizationId}:${scope.userId}:${conversationId}`;
+
+  function keepStanding(
+    scope: KokloTurnScope,
+    conversationId: string,
+    standing: ClientStanding | null,
+  ) {
+    const now = Date.now();
+    for (const [key, held] of handoff) if (held.until < now) handoff.delete(key);
+    handoff.set(handoffKey(scope, conversationId), { standing, until: now + STANDING_HANDOFF_MS });
+  }
+
+  /** The standing of the turn: the one its opening read, used once, or a fresh read when there is none. */
+  async function standingOfTurn(
+    scope: KokloTurnScope,
+    projectId: string,
+    conversationId: string,
+  ): Promise<ClientStanding | null> {
+    const key = handoffKey(scope, conversationId);
+    const held = handoff.get(key);
+    handoff.delete(key);
+    if (held && held.until >= Date.now()) return held.standing;
+    return standingOf(scope, projectId);
+  }
+
+  /** What a client may write in one message: not too long. Checked before anything is counted or stored. */
+  function checkClientLength(message: string): void {
     if (message.length > CLIENT_MESSAGE_MAX_LENGTH) {
       throw new Invalid({
         key: "kit.error.kokloClientTooLong",
         message: "The message is too long",
       });
     }
+  }
+
+  /** A client's own share of messages (KO-308): too many in a short time or in a day. */
+  async function checkClientShare(scope: KokloTurnScope): Promise<void> {
     const shares = options.clientMessages?.();
     if (!shares) return;
     const who = `${scope.organizationId}:${scope.userId}`;
@@ -494,9 +559,16 @@ export function createKokloTurns(options: KokloTurnsOptions) {
     });
   }
 
-  function personOf(scope: KokloTurnScope, standing: ClientStanding | null): KokloAgentPerson {
+  function personOf(
+    scope: KokloTurnScope,
+    standing: ClientStanding | null,
+    conversation: { readonly projectId: string; readonly conversationId: string },
+  ): KokloAgentPerson {
     return {
-      ...(standing ? { onlyOperations: standing.operations } : {}),
+      ...(standing
+        ? { onlyOperations: standing.operations, onlyProjectId: conversation.projectId }
+        : {}),
+      conversationId: conversation.conversationId,
       userId: scope.userId,
       organizationId: scope.organizationId,
       request: null,
@@ -515,7 +587,7 @@ export function createKokloTurns(options: KokloTurnsOptions) {
     const stored = await messagesOf(input.conversationId);
     const all = historyOf(stored, new Set(Object.keys(tools)), translator.forLocale(scope.locale));
     // A client's Koklo rereads only the end of the conversation: her share of the agency's key stays small.
-    const history = standing ? all.slice(-CLIENT_HISTORY_MESSAGES) : all;
+    const history = standing ? clientWindowOf(all) : all;
     const context = cleanContext(input.context);
     const block = contextBlockOf({
       projectId: input.projectId,
@@ -572,6 +644,11 @@ export function createKokloTurns(options: KokloTurnsOptions) {
     };
   }
 
+  /** Does the person still read the project? Without the check wired, the operation's own permission is all there is. */
+  async function readable(scope: KokloTurnScope, projectId: string): Promise<boolean> {
+    return options.canRead ? options.canRead(scope, projectId) : true;
+  }
+
   const running = new Map<string, number>();
 
   /** One of the person's stream slots, released once, whatever way the stream ends. */
@@ -595,7 +672,108 @@ export function createKokloTurns(options: KokloTurnsOptions) {
     };
   }
 
+  /**
+   * A client's click on the card Koklo prepared (KO-308). The click is the confirmation: the request stored when Koklo asked
+   * is replayed here, on the server, as it was stored, never regenerated by a model and never counted against her share,
+   * and the outcome is written into the conversation as Koklo's own sentence. Undefined when this is not a client's
+   * request in a conversation (the team's agent runs its approved call itself, on its next turn).
+   */
+  async function decide(
+    scope: KokloTurnScope,
+    confirmationId: string,
+    approve: boolean,
+  ): Promise<CardDecision | undefined> {
+    const [row] = await db
+      .select()
+      .from(coreAgentConfirmations)
+      .where(
+        and(
+          eq(coreAgentConfirmations.id, confirmationId),
+          eq(coreAgentConfirmations.organizationId, scope.organizationId),
+          eq(coreAgentConfirmations.userId, scope.userId),
+          eq(coreAgentConfirmations.door, "agent"),
+        ),
+      );
+    const agent = options.agent?.();
+    if (!row || !agent || !row.conversationId || !row.projectId) return undefined;
+    const { conversationId, projectId } = row;
+    await ownConversation(scope, projectId, conversationId);
+    // Her standing now: a request of someone who is no longer a client, or no longer reads the project, is not found.
+    const standing = await standingOf(scope, projectId);
+    if (!standing) return undefined;
+    const say = translator.forLocale(scope.locale);
+    const now = new Date();
+    const [decided] = await db
+      .update(coreAgentConfirmations)
+      .set(
+        approve
+          ? {
+              status: "approved",
+              decidedAt: now,
+              expiresAt: new Date(now.getTime() + CONFIRMATION_TTL_MS),
+            }
+          : { status: "denied", decidedAt: now, settledAt: now },
+      )
+      .where(
+        and(
+          eq(coreAgentConfirmations.id, row.id),
+          eq(coreAgentConfirmations.status, "pending"),
+          isNull(coreAgentConfirmations.settledAt),
+          gt(coreAgentConfirmations.expiresAt, now),
+        ),
+      )
+      .returning({ id: coreAgentConfirmations.id });
+    if (!decided)
+      throw new NotFound({ message: `Pending confirmation ${confirmationId} not found` });
+    const note = async (text: string) => {
+      await insertMessages(scope, { projectId, conversationId, message: "" }, [
+        { role: "assistant", content: text, parts: [{ type: "text", text }] },
+      ]);
+      return text;
+    };
+    const result = (outcome: CardDecision["outcome"], text: string): CardDecision => ({
+      id: row.id,
+      operationId: row.operationId,
+      outcome,
+      note: text,
+    });
+    if (!approve) return result("denied", await note(say("kit.agent.clientDenied")));
+    const input = row.input as Record<string, unknown> | null;
+    const failed = async (reason?: string) => {
+      // Whatever stopped the call before the gate used the approval, the request ends here: it never runs later.
+      await db
+        .update(coreAgentConfirmations)
+        .set({ status: "failed", settledAt: now })
+        .where(
+          and(eq(coreAgentConfirmations.id, row.id), isNull(coreAgentConfirmations.settledAt)),
+        );
+      const text = [say("kit.agent.clientNotSent"), reason].filter(Boolean).join(" ");
+      return result("failed", await note(text));
+    };
+    // Only what her role holds, only in this conversation's project: the stored request is checked again, not trusted.
+    if (
+      !standing.operations.has(row.operationId) ||
+      typeof input !== "object" ||
+      input === null ||
+      input.projectId !== projectId
+    ) {
+      return failed();
+    }
+    const session = await kokloAgentSessionOf(
+      personOf(scope, standing, { projectId, conversationId }),
+      agent.preferences,
+    );
+    try {
+      await agent.invoker.invoke("agent", row.operationId, row.input, session);
+    } catch (error) {
+      const t = translator.forLocale(session.locale);
+      return failed(isKitError(error) ? t(error.messageKey, { ...error.params }) : undefined);
+    }
+    return result("done", await note(say("kit.agent.clientSent")));
+  }
+
   return {
+    decide,
     /**
      * The first half of every turn, with no model run: the person's conversation (checked), the key guard (a message
      * holding an AI key is stored removed and answered, never sent anywhere), the organization's budget and key, and
@@ -606,8 +784,13 @@ export function createKokloTurns(options: KokloTurnsOptions) {
         await ownConversation(scope, input.projectId, input.conversationId);
       }
       const say = translator.forLocale(scope.locale);
+      // Read once for the turn: the stream that follows it uses this reading.
+      const standing = await standingOf(scope, input.projectId);
+      if (standing) checkClientLength(input.message);
       const guarded = guardAgainstPastedKey(input.message);
       if (guarded.refused) {
+        // The refusal stores two rows: a client's count in her share like any message, so they cannot pile up.
+        if (standing) await checkClientShare(scope);
         const notice = say(guarded.messageKey);
         const conversationId = await insertMessages(
           scope,
@@ -625,10 +808,10 @@ export function createKokloTurns(options: KokloTurnsOptions) {
           messages: await messagesOf(conversationId),
         };
       }
-      const standing = await standingOf(scope, input.projectId);
-      if (standing) await checkClientShare(scope, input.message);
-      // Over budget or without a key: refused before the message is kept, so nothing half-done is left in the list.
+      // Over budget or without a key: refused before the message is kept or counted, so nothing half-done is left in
+      // the list and a message Koklo could not answer does not use up her share.
       await modelFor(scope, standing);
+      if (standing) await checkClientShare(scope);
       const again =
         input.retry === true &&
         input.conversationId !== undefined &&
@@ -638,6 +821,7 @@ export function createKokloTurns(options: KokloTurnsOptions) {
         input,
         again ? [] : [{ role: "user", content: input.message }],
       );
+      keepStanding(scope, conversationId, standing);
       return {
         conversationId,
         refused: false,
@@ -653,11 +837,11 @@ export function createKokloTurns(options: KokloTurnsOptions) {
       signal: AbortSignal,
     ): Promise<Response> {
       await ownConversation(scope, input.projectId, input.conversationId);
-      const standing = await standingOf(scope, input.projectId);
+      const standing = await standingOfTurn(scope, input.projectId, input.conversationId);
       const turn = await modelFor(scope, standing);
       const release = takeStreamSlot(scope);
       try {
-        const tools = options.tools()(personOf(scope, standing));
+        const tools = options.tools()(personOf(scope, standing, input as ConversationRef));
         signal.addEventListener("abort", release, { once: true });
         const stream = await streamKokloTurn({
           model: turn.model,
@@ -696,9 +880,9 @@ export function createKokloTurns(options: KokloTurnsOptions) {
       scope: KokloTurnScope,
       input: TurnInput & { readonly conversationId: string },
     ): Promise<{ text: string; confirmations: unknown[] }> {
-      const standing = await standingOf(scope, input.projectId);
+      const standing = await standingOfTurn(scope, input.projectId, input.conversationId);
       const turn = await modelFor(scope, standing);
-      const tools = options.tools()(personOf(scope, standing));
+      const tools = options.tools()(personOf(scope, standing, input as ConversationRef));
       const outcome = await generateKokloTurn({
         model: turn.model,
         instructions: standing ? KOKLO_CLIENT_FRAME : KOKLO_CONVERSATION_FRAME,
@@ -718,6 +902,9 @@ export function createKokloTurns(options: KokloTurnsOptions) {
 
     async listMessages(scope: KokloTurnScope, projectId: string, conversationId: string) {
       await ownConversation(scope, projectId, conversationId);
+      // A project that left her reach (unshared, removed) keeps her old conversation out of sight.
+      if (!(await readable(scope, projectId)))
+        throw new NotFound({ message: "Conversation not found" });
       return messagesOf(conversationId);
     },
 
@@ -726,6 +913,7 @@ export function createKokloTurns(options: KokloTurnsOptions) {
       input: { projectId: string; before?: string | undefined; limit: number },
     ) {
       const cursor = parseCursor(input.before);
+      if (!(await readable(scope, input.projectId))) return { conversations: [], nextBefore: null };
       const at = sql`date_trunc('milliseconds', ${coreAgentConversations.updatedAt})`;
       const rows = await db
         .select()

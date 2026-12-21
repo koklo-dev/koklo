@@ -74,7 +74,7 @@ export async function clientSpacesOf(
     organizationGrants.length === 0 &&
     spaces.length > 0 &&
     spaces.every((space) => space.template === "client");
-  return { clientSide, spaces };
+  return { clientSide, spaces, organizationGrant: organizationGrants.length > 0 };
 }
 
 /**
