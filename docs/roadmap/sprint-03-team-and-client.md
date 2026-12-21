@@ -19,7 +19,7 @@ in with a code received by email and reads the idea. This sprint closes version 
 
 ### KO-301 · See the team and the roles
 
-**Module** `team` · **Size** M · **Status** To do · **Depends on** KO-006, KO-105
+**Module** `team` · **Size** M · **Status** Done · **Depends on** KO-006, KO-105
 
 **Screens**: `FinEquipeSeule`, `FinEquipeMembres`, `FinEquipeRoles`, `FinEquipeSombre`.
 
