@@ -52,6 +52,11 @@ export interface KokloAgentPerson {
   readonly sessionId?: string;
   /** The only space the person's token reaches, when the conversation was started over MCP with a limited token. */
   readonly onlySpaceId?: string;
+  /**
+   * The only operations that become tools, when the person is a client of the agency (KO-308): the ones her role holds
+   * on her project. The server sets it from her standing; the model and the screen never do.
+   */
+  readonly onlyOperations?: ReadonlySet<string>;
 }
 
 /**
@@ -164,19 +169,29 @@ export function kokloAgentToolsOf({
     }),
   );
   return (person) =>
-    operationToolsOf(descriptors, async (call): Promise<AgentToolResult> => {
-      const found = described.get(call.name);
-      if (!found) throw new Error(`Unknown Koklo agent tool ${call.name}.`);
-      const { entry, input } = found;
-      const operationInput = operationInputOf(input, call.input);
-      const session = await kokloAgentSessionOf(person, preferences);
-      const t = translator.forLocale(session.locale);
-      try {
-        const output = await invoker.invoke("agent", entry.operation.id, operationInput, session);
-        // Dates and other values become JSON, as on the other doors.
-        return { status: "done", output: asJson(output), summary: entry.operation.summary };
-      } catch (error) {
-        return notDone(error, entry, operationInput, t);
-      }
-    });
+    operationToolsOf(
+      person.onlyOperations
+        ? descriptors.filter((descriptor) => person.onlyOperations?.has(descriptor.operationId))
+        : descriptors,
+      async (call): Promise<AgentToolResult> => {
+        const found = described.get(call.name);
+        if (
+          !found ||
+          (person.onlyOperations && !person.onlyOperations.has(found.entry.operation.id))
+        ) {
+          throw new Error(`Unknown Koklo agent tool ${call.name}.`);
+        }
+        const { entry, input } = found;
+        const operationInput = operationInputOf(input, call.input);
+        const session = await kokloAgentSessionOf(person, preferences);
+        const t = translator.forLocale(session.locale);
+        try {
+          const output = await invoker.invoke("agent", entry.operation.id, operationInput, session);
+          // Dates and other values become JSON, as on the other doors.
+          return { status: "done", output: asJson(output), summary: entry.operation.summary };
+        } catch (error) {
+          return notDone(error, entry, operationInput, t);
+        }
+      },
+    );
 }

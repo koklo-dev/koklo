@@ -5,6 +5,7 @@ import {
   coreShares,
   coreSpaceModules,
   coreSpaces,
+  type Database,
   members,
   organizations,
   projects,
@@ -30,6 +31,53 @@ const nothing = () => ({
 });
 
 /**
+ * The spaces a person reaches (cut to `reached`, the token's when it has one) and whether she is on the client side: she
+ * holds no role on the organization and every space she reaches is a Client space. Anyone else is on the team's side.
+ * The desktop and Koklo's client voice (KO-308) both ask it, so they never disagree about who is a client.
+ */
+export async function clientSpacesOf(
+  { db, access }: { readonly db: Database; readonly access: Access },
+  actor: Parameters<Access["accessibleSpaceIds"]>[0],
+  organizationId: string,
+  reached: ReadonlySet<string>,
+) {
+  const [accessible, organizationGrants] = await Promise.all([
+    access.accessibleSpaceIds(actor, organizationId),
+    actor.kind === "system"
+      ? []
+      : db
+          .select({ id: coreRoleGrants.id })
+          .from(coreRoleGrants)
+          .where(
+            and(
+              eq(coreRoleGrants.organizationId, organizationId),
+              eq(coreRoleGrants.userId, actor.userId),
+              eq(coreRoleGrants.scope, "organization"),
+            ),
+          ),
+  ]);
+  const spaceIds = new Set([...accessible].filter((id) => reached.has(id)));
+  const spaces =
+    spaceIds.size === 0
+      ? []
+      : await db
+          .select({ id: coreSpaces.id, name: coreSpaces.name, template: coreSpaces.template })
+          .from(coreSpaces)
+          .where(
+            and(
+              eq(coreSpaces.organizationId, organizationId),
+              inArray(coreSpaces.id, [...spaceIds]),
+            ),
+          )
+          .orderBy(asc(coreSpaces.createdAt), asc(coreSpaces.id));
+  const clientSide =
+    organizationGrants.length === 0 &&
+    spaces.length > 0 &&
+    spaces.every((space) => space.template === "client");
+  return { clientSide, spaces };
+}
+
+/**
  * What a person on the client side has on her desktop (KO-306): her Client spaces, what is enabled in each, and the projects
  * shared with them. It is read through `access`, so it holds nothing she could not read through another operation, and
  * it never names anyone of the agency but the person who shared the project with her space. Anyone who holds a role on
@@ -42,38 +90,12 @@ function desktopGet({ api, access }: ClientDesktopDeps) {
     async run({ ctx }) {
       if (ctx.actor.kind === "system") return nothing();
       const { organizationId } = ctx;
-      const [accessible, reached, organizationGrants] = await Promise.all([
-        access.accessibleSpaceIds(ctx.actor, organizationId),
-        spacesOf(ctx),
-        api.db
-          .select({ id: coreRoleGrants.id })
-          .from(coreRoleGrants)
-          .where(
-            and(
-              eq(coreRoleGrants.organizationId, organizationId),
-              eq(coreRoleGrants.userId, ctx.actor.userId),
-              eq(coreRoleGrants.scope, "organization"),
-            ),
-          ),
-      ]);
-      const spaceIds = new Set([...accessible].filter((id) => reached.has(id)));
-      const spaces =
-        spaceIds.size === 0
-          ? []
-          : await api.db
-              .select({ id: coreSpaces.id, name: coreSpaces.name, template: coreSpaces.template })
-              .from(coreSpaces)
-              .where(
-                and(
-                  eq(coreSpaces.organizationId, organizationId),
-                  inArray(coreSpaces.id, [...spaceIds]),
-                ),
-              )
-              .orderBy(asc(coreSpaces.createdAt), asc(coreSpaces.id));
-      const clientSide =
-        organizationGrants.length === 0 &&
-        spaces.length > 0 &&
-        spaces.every((space) => space.template === "client");
+      const { clientSide, spaces } = await clientSpacesOf(
+        { db: api.db, access },
+        ctx.actor,
+        organizationId,
+        await spacesOf(ctx),
+      );
       if (!clientSide) return nothing();
 
       const ids = spaces.map((space) => space.id);

@@ -25,6 +25,7 @@ import type { ApiDeps } from "./deps.ts";
 import type { RelayedEvent } from "./event-hub.ts";
 import { createStateSigner } from "./github-app.ts";
 import { invitationPageRoutes } from "./invitation-page.ts";
+import { clientStandingOf } from "./koklo-agent/client-standing.ts";
 import { kokloOperations } from "./koklo-agent/operations.ts";
 import { proposalAgentOf } from "./koklo-agent/proposal-agent.ts";
 import { kokloAgentToolsOf } from "./koklo-agent/tools.ts";
@@ -132,6 +133,9 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
     conversationModel: deps.conversationModel,
     providerFor: deps.providerFor,
     tools: () => agentTools,
+    // A client of the agency talks to her own Koklo (KO-308), within her own share of the agency's key.
+    standing: () => clientStanding,
+    clientMessages: () => ({ store: rateLimits, limits }),
   });
   const rateLimits = options.rateLimits ?? pgRateLimitStore(deps.db);
   const registry = createOperationRegistry(modules, [
@@ -194,6 +198,7 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
   /** The Koklo agent's tools for the person talking to it; its conversation (sprint 9) calls this. */
   const preferences = preferencesResolverOf(deps.db);
   const agentTools = kokloAgentToolsOf({ registry, invoker, translator, preferences });
+  const clientStanding = clientStandingOf({ db: deps.db, access, registry: () => registry });
   const auth = limitedAuthHandler(options.authHandler, {
     store: rateLimits,
     rule: limits.auth,
