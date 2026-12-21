@@ -92,7 +92,9 @@ export type AppOptions = {
   /** Where rate limit counters live; defaults to PostgreSQL. */
   readonly rateLimits?: RateLimitStore;
   /** Issues a client's 6-digit sign-in code (`Auth.issueCode`, KO-305); absent: the invitation page sends none. */
-  readonly issueCode?: (email: string, kind: CodeKind) => Promise<string>;
+  readonly issueCode?: (email: string, kind: CodeKind) => Promise<string | undefined>;
+  /** The least time the code route takes, so a real invitation and an unknown id answer alike (milliseconds). */
+  readonly codeMinimumMs?: number;
 };
 
 /** The node server's socket address, absent when the app is called directly (tests). */
@@ -235,6 +237,7 @@ export function createApp(deps: ApiDeps, options: AppOptions): Hono {
       publicUrl: options.publicUrl,
       mailQueue: deps.mailQueue,
       issueCode: options.issueCode,
+      ...(options.codeMinimumMs !== undefined ? { minimumMs: options.codeMinimumMs } : {}),
     }),
   );
 

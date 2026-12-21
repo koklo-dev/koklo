@@ -169,5 +169,6 @@
   "kit.email.clientInvitation.intro": "Hello,\n{inviter} is starting “{project}” with you. You can write your idea with the team, then validate each step.",
   "kit.email.clientInvitation.introNoProject": "Hello,\n{inviter} invites you to follow your project with {organization}. You can write your idea with the team, then validate each step.",
   "kit.email.clientInvitation.button": "Open my project",
-  "kit.email.clientInvitation.note": "No password to create: each time you sign in, you receive a code by email."
+  "kit.email.clientInvitation.note": "No password to create: each time you sign in, you receive a code by email.",
+  "kit.error.codeSendFailed": "The code could not be sent right now. Please try again."
 }

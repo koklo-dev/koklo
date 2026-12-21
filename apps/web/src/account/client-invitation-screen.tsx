@@ -1,3 +1,4 @@
+import { CLIENT_CODE_EXPIRES_IN_MINUTES } from "@koklo/contract";
 import { avatarToneOf } from "@koklo/shell";
 import { type ReactNode, useEffect, useId, useRef } from "react";
 import { useMessages } from "../lib/i18n.tsx";
@@ -115,6 +116,8 @@ export interface ClientCodeViewProps {
   readonly problem?: CodeProblem | undefined;
   /** Seconds before a new code may be asked for; 0 when it may. */
   readonly resendIn: number;
+  /** A new code is being asked for: the buttons that ask wait for the answer. */
+  readonly resending?: boolean;
   readonly onResend: () => void;
   /** Said to a screen reader without moving focus (a new code has been sent). */
   readonly notice?: string | undefined;
@@ -139,11 +142,11 @@ export function ClientCodeView(props: ClientCodeViewProps) {
       : problem.kind === "wrong"
         ? m["web.signIn.codeWrong"]({ left: problem.left })
         : problem.kind === "expired"
-          ? m["web.client.codeExpired"]()
+          ? m["web.client.codeExpired"]({ minutes: CLIENT_CODE_EXPIRES_IN_MINUTES })
           : problem.kind === "tooMany"
             ? m["web.client.codeTooMany"]()
             : m["web.signIn.codeFailed"]();
-  const canResend = props.resendIn <= 0;
+  const canResend = props.resendIn <= 0 && !props.resending;
   const newCode = useRef<HTMLButtonElement>(null);
   // A dead code leaves nothing to type: the keyboard goes to the button that gives a new one.
   useEffect(() => {
@@ -167,7 +170,7 @@ export function ClientCodeView(props: ClientCodeViewProps) {
             event.preventDefault();
             if (dead) {
               if (canResend) props.onResend();
-            } else if (!props.checking) props.onSubmit();
+            } else if (!props.checking && !props.resending) props.onSubmit();
           }}
         >
           <CodeBoxes
@@ -185,15 +188,19 @@ export function ClientCodeView(props: ClientCodeViewProps) {
             ref={newCode}
             type="submit"
             className="signin-primary signin-primary--compact signin-actions"
-            aria-disabled={props.checking || (dead && !canResend) ? "true" : undefined}
+            aria-disabled={
+              props.checking || props.resending || (dead && !canResend) ? "true" : undefined
+            }
           >
             {props.checking
               ? m["web.signIn.codeChecking"]()
-              : dead
-                ? canResend
-                  ? m["web.client.newCode"]()
-                  : m["web.client.newCodeIn"]({ seconds: props.resendIn })
-                : m["web.signIn.codeContinue"]()}
+              : props.resending
+                ? m["web.client.sendingCode"]()
+                : dead
+                  ? canResend
+                    ? m["web.client.newCode"]()
+                    : m["web.client.newCodeIn"]({ seconds: props.resendIn })
+                  : m["web.signIn.codeContinue"]()}
           </button>
         </form>
         <p className="signin-more">
@@ -206,9 +213,11 @@ export function ClientCodeView(props: ClientCodeViewProps) {
               if (canResend) props.onResend();
             }}
           >
-            {canResend
-              ? m["web.client.resend"]()
-              : m["web.client.resendIn"]({ seconds: props.resendIn })}
+            {props.resending
+              ? m["web.client.sendingCode"]()
+              : canResend
+                ? m["web.client.resend"]()
+                : m["web.client.resendIn"]({ seconds: props.resendIn })}
           </button>
         </p>
         {props.error ? (

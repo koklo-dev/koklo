@@ -885,7 +885,7 @@
   "web.client.openProject": "Open my project",
   "web.client.opening": "One moment…",
   "web.client.codeLead": "Enter the code sent to {email}",
-  "web.client.codeExpired": "This code has expired: it is valid for 10 minutes. Get a new one.",
+  "web.client.codeExpired": "This code has expired: it is valid for {minutes, plural, one {# minute} other {# minutes}}. Get a new one.",
   "web.client.codeTooMany": "Too many tries: this code no longer works. Get a new one.",
   "web.client.newCode": "Get a new code",
   "web.client.newCodeIn": "New code in {seconds} s",

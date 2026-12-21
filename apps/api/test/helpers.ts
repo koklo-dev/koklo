@@ -171,6 +171,10 @@ export function harness(
     emailSignIn?: boolean;
     /** Replaces the harness's own queue, to run the real path (`pgBossMailQueue`) behind Better Auth. */
     mailQueue?: MailQueue;
+    /** The code route's least duration; 0 by default so tests are not slowed down. */
+    codeMinimumMs?: number;
+    /** Makes the queue refuse the jobs this says yes to (the mail server or the queue is down). */
+    refuseMail?: (job: MailJobData) => boolean;
     /** Replaces the fake AI provider that tries the keys (KO-104). */
     aiKeyCheck?: ApiDeps["aiKeyCheck"];
     /** The simulated AI of `KOKLO_LLM=fake` (KO-016), as the development stack gives it. */
@@ -199,6 +203,7 @@ export function harness(
   const quiet: KitLogger = { debug: noop, info: noop, warn: noop, error: noop };
   const mailQueue: MailQueue = options.mailQueue ?? {
     enqueue: async (job) => {
+      if (options.refuseMail?.(job)) throw new Error("The mail queue is down");
       queuedMail.push(job);
       if (!options.mailTransport) await deliverMail({ db, transport, log: quiet }, job).catch(noop);
     },
@@ -254,6 +259,7 @@ export function harness(
   const app = createApp(deps, {
     authHandler: (request) => auth.handler(request),
     issueCode: auth.issueCode,
+    codeMinimumMs: options.codeMinimumMs ?? 0,
     authSecret: SECRET,
     publicUrl: PUBLIC_URL,
     loginMethods: { github: options.githubLogin !== undefined, magicLink: true },

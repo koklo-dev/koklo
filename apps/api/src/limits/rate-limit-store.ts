@@ -1,5 +1,5 @@
 import { coreRateLimits, type Database } from "@koklo/db";
-import { lt, sql } from "drizzle-orm";
+import { eq, lt, sql } from "drizzle-orm";
 import type { RateLimitRule } from "./config.ts";
 
 export interface RateLimitHit {
@@ -15,6 +15,8 @@ export interface RateLimitHit {
 export interface RateLimitStore {
   /** Counts one call for the key and says whether it stays within the rule. */
   hit(key: string, rule: RateLimitRule): Promise<RateLimitHit>;
+  /** Gives back one call counted for the key, when the work it was counted for was never done. */
+  refund(key: string): Promise<void>;
 }
 
 /** Counters older than this are deleted now and then, so keys of passing addresses do not pile up. */
@@ -50,6 +52,12 @@ export function pgRateLimitStore(db: Database): RateLimitStore {
       const row = result.rows[0];
       if (!row || row.hits <= limit) return { allowed: true, retryAfterSeconds: 0 };
       return { allowed: false, retryAfterSeconds: Math.max(1, Number(row.retry_after)) };
+    },
+    async refund(key) {
+      await db
+        .update(coreRateLimits)
+        .set({ hits: sql`greatest(${coreRateLimits.hits} - 1, 0)` })
+        .where(eq(coreRateLimits.key, key));
     },
   };
 }
