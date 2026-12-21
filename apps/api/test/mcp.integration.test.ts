@@ -237,6 +237,8 @@ describe("the MCP door (KO-004)", () => {
       "team_cancelInvitation",
       "team_proposeInvitations",
       "project-info_inviteClient",
+      "project-info_cancelClientInvitation",
+      "project-info_removeClient",
       "me_get",
       "projects_list",
       "projects_get",

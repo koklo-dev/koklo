@@ -194,6 +194,7 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
   });
   return {
     registry,
+    access,
     router,
     handler,
     serves,
@@ -416,16 +417,15 @@ export function createApp(deps: ApiDeps, options: AppOptions): Hono {
       .max(20)
       .safeParse((c.req.query("projects") ?? "").split(",").filter(Boolean));
     if (!ids.success) return c.text("Paramètre projects invalide", 400);
-    // Only the projects of the active organization.
-    const allowed = actor.organizationId
-      ? await deps.db
-          .select({ id: projects.id })
-          .from(projects)
-          .where(
-            and(inArray(projects.id, ids.data), eq(projects.organizationId, actor.organizationId)),
-          )
-      : [];
-    if (allowed.length !== ids.data.length) return c.text("Projet introuvable", 404);
+    // Only the projects of the active organization that the person may read: a client follows the one project shared with
+    // her, never another of the organization (same answer as for a project that does not exist).
+    const visible = actor.organizationId
+      ? await operations.access.visibleProjectIds(
+          { kind: "person", userId: actor.id },
+          actor.organizationId,
+        )
+      : new Set<string>();
+    if (!ids.data.every((id) => visible.has(id))) return c.text("Projet introuvable", 404);
     const lastHeader = c.req.header("last-event-id") ?? c.req.query("lastEventId");
     const lastEventId = Number.isSafeInteger(Number(lastHeader)) ? Number(lastHeader ?? 0) : 0;
 

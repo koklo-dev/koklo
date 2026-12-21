@@ -512,8 +512,8 @@ function clientSideOf(facts: {
         email: row.email,
         state: "joined",
         at: grant?.createdAt.toISOString() ?? null,
-        // A space made for a person with no company is named by her address: it is not a company.
-        company: space && space.toLowerCase() !== row.email.toLowerCase() ? space : null,
+        // A space made for a person with no company has no name: the line shows no company.
+        company: space ?? null,
         role: grant ? (CLIENT_ROLES[grant.role] ?? null) : null,
         invitationId: null,
       };

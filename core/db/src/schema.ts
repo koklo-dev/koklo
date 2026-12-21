@@ -95,7 +95,8 @@ export const projectCreations = pgTable("project_creations", {
 /**
  * What an invitation to a project adds to Better Auth's row (KO-304): the project it is for, and the name and company the
  * person typed (parameters, never messages). The invitation's `role` is `client` (validates) or `business` (the Viewer
- * role, reads). A row without a line here is an invitation to the team.
+ * role, reads). A row without a line here is an invitation to the team. When the line goes (the project is deleted, the
+ * space is removed) a trigger cancels the invitation, so a project invitation never turns into a team invitation.
  */
 export const projectClientInvitations = pgTable(
   "project_client_invitations",
@@ -112,6 +113,11 @@ export const projectClientInvitations = pgTable(
     name: text("name").notNull(),
     /** The company whose Client space she joins; null when none was given (a space of her own, named by her address). */
     company: text("company"),
+    /**
+     * The Client space she joins, resolved when the invitation is sent and used when she accepts (the company's name is
+     * not looked up again). The project is shared with it only at acceptance. Null for a row written before KO-304 closed.
+     */
+    clientSpaceId: uuid("client_space_id").references(() => coreSpaces.id, { onDelete: "cascade" }),
   },
   (t) => [index("project_client_invitations_project_idx").on(t.projectId)],
 );

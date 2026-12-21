@@ -27,6 +27,8 @@ export async function createSpace(
     template: SpaceTemplate;
     leadId?: string | null;
     name?: string;
+    /** A space made for one person with no company (KO-304): see `core_spaces.solo`. */
+    solo?: boolean;
     /** A fixed id, for the demo data (KO-016); random otherwise. */
     id?: string;
   },
@@ -39,6 +41,7 @@ export async function createSpace(
       template: space.template.id,
       leadId: space.leadId ?? null,
       name: space.name ?? null,
+      solo: space.solo ?? false,
     })
     .returning();
   if (!row) throw new Error("Space not created");
@@ -70,7 +73,14 @@ export async function defaultSpaceOf(
       .select()
       .from(coreSpaces)
       .where(
-        and(eq(coreSpaces.organizationId, organizationId), eq(coreSpaces.template, template.id)),
+        and(
+          eq(coreSpaces.organizationId, organizationId),
+          eq(coreSpaces.template, template.id),
+          // A Client space named for a company, or made for one person, is never the one the legacy `client` role lands in.
+          ...(template.id === clientSpace.id
+            ? [isNull(coreSpaces.name), eq(coreSpaces.solo, false)]
+            : []),
+        ),
       )
       .orderBy(asc(coreSpaces.createdAt), asc(coreSpaces.id))
       .limit(1);
@@ -79,20 +89,32 @@ export async function defaultSpaceOf(
   });
 }
 
-/** A company's name as two people write it: spaces and case do not make another company. */
-export const companyKeyOf = (company: string) => company.trim().replace(/\s+/g, " ").toLowerCase();
+/**
+ * A company's name as it is shown: Unicode-normalized (NFKC, so "É" typed as one character or as two is the same), without
+ * the invisible format characters (zero-width spaces, joiners, direction marks) and on one line.
+ */
+export const companyNameOf = (company: string) =>
+  company
+    .normalize("NFKC")
+    .replace(/\p{Cf}/gu, "")
+    .trim()
+    .replace(/\s+/g, " ");
+
+/** A company's name as two people write it: spaces, case, accents' encoding and invisible characters do not make another. */
+export const companyKeyOf = (company: string) => companyNameOf(company).toLowerCase();
 
 /**
  * The Client space of a company (KO-304), created when there is none: every person of the same company joins the same
- * one, whichever project they are invited to. A space made for the legacy `client` role has no name and is never taken for
- * a company. Called inside the caller's transaction; the lock keeps two invitations of one company from making two spaces.
+ * one, whichever project they are invited to. A space made for the legacy `client` role has no name, and one made for a
+ * person with no company is `solo`: neither is ever taken for a company. Called inside the caller's transaction; the lock
+ * keeps two invitations of one company from making two spaces.
  */
 export async function clientSpaceOf(
   db: Executor,
   organizationId: string,
   company: string,
 ): Promise<Space> {
-  const name = company.trim().replace(/\s+/g, " ");
+  const name = companyNameOf(company);
   await db.execute(
     sql`select pg_advisory_xact_lock(hashtext(${`client-space:${organizationId}:${companyKeyOf(name)}`}))`,
   );
@@ -101,13 +123,39 @@ export async function clientSpaceOf(
     .select()
     .from(coreSpaces)
     .where(
-      and(eq(coreSpaces.organizationId, organizationId), eq(coreSpaces.template, clientSpace.id)),
+      and(
+        eq(coreSpaces.organizationId, organizationId),
+        eq(coreSpaces.template, clientSpace.id),
+        eq(coreSpaces.solo, false),
+      ),
     )
     .orderBy(asc(coreSpaces.createdAt), asc(coreSpaces.id));
   const existing = spaces.find(
     (space) => space.name && companyKeyOf(space.name) === companyKeyOf(name),
   );
   return existing ?? createSpace(db, { organizationId, template: clientSpace, name });
+}
+
+/** A Client space for one person with no company: unnamed (never after her address), found again by its id only. */
+export const soloClientSpaceOf = (db: Executor, organizationId: string): Promise<Space> =>
+  createSpace(db, { organizationId, template: clientSpace, solo: true });
+
+/**
+ * Takes away the unnamed spaces made for one person (`solo`) that nobody holds a grant in and no invitation waiting for
+ * a person points at: a canceled or expired invitation, or a client taken off a project, leaves nothing behind.
+ */
+export async function releaseEmptySoloSpaces(db: Executor, organizationId: string): Promise<void> {
+  await db.execute(sql`
+    delete from core_spaces s
+    where s.organization_id = ${organizationId}
+      and s.solo
+      and not exists (
+        select 1 from core_role_grants g
+        where g.scope = 'space' and g.scope_id = s.id::text)
+      and not exists (
+        select 1 from project_client_invitations p
+        join invitations i on i.id = p.invitation_id
+        where p.client_space_id = s.id and i.status = 'pending')`);
 }
 
 /** The project is shared with the space (the Client view), once: sharing it again changes nothing. */

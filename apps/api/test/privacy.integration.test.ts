@@ -5,6 +5,7 @@ import {
   coreSpaceModules,
   type Database,
   invitations,
+  projectClientInvitations,
   projectCreations,
   projects,
   sessions,
@@ -231,6 +232,23 @@ describe("organization.export (KO-027)", () => {
       clientName: "Jeanne",
       clientEmail: "jeanne@salon.fr",
     });
+    // A client invited to the project (KO-304): the invitation's side row is part of what the organization holds.
+    await db.insert(invitations).values({
+      id: "inv-jeanne",
+      organizationId: "lune",
+      email: "jeanne@salon.fr",
+      role: "client",
+      status: "pending",
+      expiresAt: new Date(Date.now() + 86_400_000),
+      inviterId: "marie",
+    });
+    await db.insert(projectClientInvitations).values({
+      invitationId: "inv-jeanne",
+      organizationId: "lune",
+      projectId,
+      name: "Jeanne",
+      company: "Salon Lumière",
+    });
     expect((await call(h, "lea", "organization/export", {})).status).toBe(403);
 
     const asked = await screen<{ requestId: string }>(h, "marie", "organization/export", {});
@@ -247,6 +265,16 @@ describe("organization.export (KO-027)", () => {
     ]);
     expect(archive["koklo/project-creations.json"]).toEqual([
       expect.objectContaining({ clientName: "Jeanne", clientEmail: "jeanne@salon.fr" }),
+    ]);
+    expect(archive["koklo/project-client-invitations.json"]).toEqual([
+      expect.objectContaining({
+        projectId,
+        name: "Jeanne",
+        email: "jeanne@salon.fr",
+        company: "Salon Lumière",
+        role: "client",
+        status: "pending",
+      }),
     ]);
     expect(archive["fixture/fixture_sprints.json"]).toHaveLength(1);
     expect(archive["fixture/fixture_labels.json"]).toEqual([]);
@@ -339,9 +367,13 @@ describe("account.erase (KO-027)", () => {
     await leaEverywhere(projectId, spaceId);
     await screen(h, "lea", "example/wave", { projectId, name: "Léa" });
     // She was the client named in the form of a project (KO-106): her name and address are not kept.
-    await db
-      .insert(projectCreations)
-      .values({ projectId, mode: "create", clientName: "Léa", clientEmail: LEA_EMAIL });
+    await db.insert(projectCreations).values({
+      projectId,
+      mode: "create",
+      clientName: "Léa",
+      clientEmail: LEA_EMAIL,
+      clientCompany: "Salon de Léa",
+    });
     // Her address typed into a log parameter by someone else: the entry stays, the address goes.
     await screen(h, "marie", "example/wave", { projectId, name: `Bonjour ${LEA_EMAIL}` });
     // Her name quoted by someone else: it goes as a whole word, never inside another one.
@@ -374,6 +406,12 @@ describe("account.erase (KO-027)", () => {
     expect(erasure).toMatchObject({ actorKind: "person", userId: null });
 
     expect(await tablesHolding(LEA_EMAIL)).toEqual([]);
+    // The company she typed in the form goes with her name and address.
+    expect((await db.select().from(projectCreations))[0]).toMatchObject({
+      clientName: null,
+      clientEmail: null,
+      clientCompany: null,
+    });
     const [sprint] = (
       await db.execute<{ name: string; owner_id: string | null }>(
         sql`select name, owner_id from fixture_sprints`,

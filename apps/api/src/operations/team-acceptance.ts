@@ -22,7 +22,7 @@ import {
 import { and, eq, gt, sql } from "drizzle-orm";
 import { inviterManagesProject, inviterStands } from "../inviter-standing.ts";
 import { kitMessage } from "../messages.ts";
-import { clientSpaceOf, grantLegacyRole, shareProject } from "../spaces.ts";
+import { clientSpaceOf, grantLegacyRole, shareProject, soloClientSpaceOf } from "../spaces.ts";
 import { executorOf, sessionIdOf } from "./context.ts";
 
 const isRole = (value: string | null): value is Role =>
@@ -108,6 +108,7 @@ async function projectTargetOf(db: ReturnType<typeof executorOf>, invitationId: 
     .select({
       projectId: projectClientInvitations.projectId,
       company: projectClientInvitations.company,
+      clientSpaceId: projectClientInvitations.clientSpaceId,
       spaceId: projects.spaceId,
     })
     .from(projectClientInvitations)
@@ -123,9 +124,9 @@ const CLIENT_SPACE_ROLES: Readonly<Record<string, string>> = {
 };
 
 /**
- * An invitation to a project gives her one grant, in her company's Client space, and shares the project with that space
- * (already done when the invitation was sent, written again in case the share was removed since). It never goes through
- * `grantLegacyRole`: that one lands in the organization's first Client space, which may hold other shared projects.
+ * An invitation to a project gives her one grant, in the Client space resolved when she was invited (her company's, or one
+ * of her own), and only now shares the project with that space: until she accepts, nobody of that company sees it. It never
+ * goes through `grantLegacyRole`: that one lands in the organization's first Client space, which holds other companies.
  */
 async function joinProject(
   db: ReturnType<typeof executorOf>,
@@ -136,21 +137,23 @@ async function joinProject(
 ): Promise<void> {
   const role = CLIENT_SPACE_ROLES[invited.role];
   if (!role) throw new Invalid({ key: "kit.error.invalidInput" });
-  const space = await clientSpaceOf(
-    db,
-    organizationId,
-    target.company ?? person.email.toLowerCase(),
-  );
+  // The space stored with the invitation; a line written before it was stored resolves her company again.
+  const spaceId =
+    target.clientSpaceId ??
+    (target.company
+      ? await clientSpaceOf(db, organizationId, target.company)
+      : await soloClientSpaceOf(db, organizationId)
+    ).id;
   await shareProject(db, {
     organizationId,
     projectId: target.projectId,
     fromSpaceId: target.spaceId,
-    toSpaceId: space.id,
+    toSpaceId: spaceId,
     by: person.inviterId,
   });
   await db
     .insert(coreRoleGrants)
-    .values({ organizationId, userId: person.id, scope: "space", scopeId: space.id, role })
+    .values({ organizationId, userId: person.id, scope: "space", scopeId: spaceId, role })
     .onConflictDoNothing();
 }
 
@@ -168,6 +171,11 @@ const accept = defineOperation({
     refuseIfClosed(row);
     if (!isRole(row.role)) throw new Invalid({ key: "kit.error.invalidInput" });
     const target = await projectTargetOf(db, row.id);
+    // An invitation for the client side whose project is gone is closed, whatever its row says (the database cancels it too): it must never fall
+    // through to the team's client role (the oldest Client space, another company's).
+    if (target === undefined && (row.role === "client" || row.role === "business")) {
+      throw new Conflict({ key: "kit.error.invitationClosed" });
+    }
     await refuseIfInviterGone(db, ctx.organizationId, row, target !== undefined);
     const [already] = await db
       .select({ id: members.id })

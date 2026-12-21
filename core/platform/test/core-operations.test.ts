@@ -42,6 +42,8 @@ describe("core operations (KO-011)", () => {
       projectsSetContentLanguage,
       projectsPeople,
       projectInfoInviteClient,
+      projectInfoCancelClientInvitation,
+      projectInfoRemoveClient,
       syncStatus,
       syncRetry,
       conflictsList,
@@ -123,6 +125,11 @@ describe("core operations (KO-011)", () => {
     // an agent asks the person first.
     expect(projectInfoInviteClient.permission).toBe(PROJECT_MANAGE_PERMISSION);
     expect(projectInfoInviteClient.effect).toBe("irreversible");
+    // Taking a client off a project, or canceling her invitation, is the same right as inviting her (KO-304).
+    expect(projectInfoCancelClientInvitation.permission).toBe(PROJECT_MANAGE_PERMISSION);
+    expect(projectInfoRemoveClient.permission).toBe(PROJECT_MANAGE_PERMISSION);
+    expect(projectInfoCancelClientInvitation.effect).toBe("write");
+    expect(projectInfoRemoveClient.effect).toBe("irreversible");
     // KO-102: picking among her organizations is for every member, checked on the organization picked.
     expect(teamSetActiveOrganization.permission).toBe(TEAM_READ_PERMISSION);
     expect(teamSetActiveOrganization.effect).toBe("write");

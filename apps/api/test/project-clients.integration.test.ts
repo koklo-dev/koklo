@@ -11,11 +11,11 @@ import {
   projects,
   users,
 } from "@koklo/db";
-import { clientSpace, productSpace } from "@koklo/kit";
+import { clientSpace, defineModule, productSpace } from "@koklo/kit";
 import { createORPCClient, ORPCError } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import type { ContractRouterClient } from "@orpc/contract";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type pg from "pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createAccess } from "../src/access.ts";
@@ -23,7 +23,7 @@ import type { Actor } from "../src/deps.ts";
 import { PROJECT_MANAGER_ROLES } from "../src/inviter-standing.ts";
 import { type Limits, readLimits } from "../src/limits/config.ts";
 import { accessPolicyOf } from "../src/modules.ts";
-import { defaultSpaceOf, grantLegacyRole } from "../src/spaces.ts";
+import { companyKeyOf, defaultSpaceOf, grantLegacyRole } from "../src/spaces.ts";
 import { grantsOfUser } from "./grants.ts";
 import { freshDatabase, type Harness, harness, PUBLIC_URL, seedMember } from "./helpers.ts";
 
@@ -147,10 +147,12 @@ const marie = {
 
 /** The invitation sent to `who`'s address, and what accepting it answers (the arrival, or the refusal's key). */
 async function accept(h: Harness, who: string) {
-  const [row] = await db
+  const rows = await db
     .select()
     .from(invitations)
     .where(eq(invitations.email, people[who]?.email ?? `${who}@example.com`));
+  // The one still waiting, else the latest.
+  const row = rows.find((candidate) => candidate.status === "pending") ?? rows.at(-1);
   const id = row?.id ?? "";
   const answer = await refusal(clientOf(h, who).team.acceptInvitation({ invitationId: id }));
   return { id, answer };
@@ -170,8 +172,8 @@ afterAll(async () => {
 });
 
 describe("project-info.inviteClient (KO-304)", () => {
-  it("sends the invitation, makes the company's Client space and shares the project with it, granting nothing yet", async () => {
-    const { h, awa, portail, product } = await atelier();
+  it("sends the invitation and makes the company's Client space, but shares nothing and grants nothing until she accepts", async () => {
+    const { h, awa, portail } = await atelier();
     const line = await awa["project-info"].inviteClient({ projectId: portail.id, ...marie });
     expect(line).toMatchObject({
       name: "Marie Lefèvre",
@@ -190,15 +192,11 @@ describe("project-info.inviteClient (KO-304)", () => {
     expect(line.invitationId).toBe(row?.id);
     const [client] = await spacesOf(clientSpace.id);
     expect(client?.name).toBe("Salon Lumière");
-    const shares = await db.select().from(coreShares);
-    expect(shares).toHaveLength(1);
-    expect(shares[0]).toMatchObject({
-      resourceKind: "project",
-      resourceId: portail.id,
-      fromSpaceId: product.id,
-      toSpaceId: client?.id,
-    });
-    // Nobody holds a role in the Client space until the invitation is accepted.
+    // The space is resolved now and kept on the invitation; the acceptance does not look the name up again.
+    const [side] = await db.select().from(projectClientInvitations);
+    expect(side?.clientSpaceId).toBe(client?.id);
+    // No share before she accepts: the colleagues who already hold a role in that space see nothing.
+    expect(await db.select().from(coreShares)).toEqual([]);
     expect(await db.select().from(coreRoleGrants).where(eq(coreRoleGrants.role, "client"))).toEqual(
       [],
     );
@@ -275,11 +273,13 @@ describe("project-info.inviteClient (KO-304)", () => {
 
   it("refuses an address already in the organization or already invited, and sends nothing", async () => {
     const { h, awa, portail } = await atelier();
-    await join("karim", "Karim", "org-a", "client");
     const input = { projectId: portail.id, ...marie };
-    expect(
-      await refusal(awa["project-info"].inviteClient({ ...input, email: "karim@example.com" })),
-    ).toBe("kit.error.clientAlreadyMember");
+    // An address of the agency is never invited as a client.
+    for (const email of ["moussa@example.com", "sami@example.com", "awa@example.com"]) {
+      expect(await refusal(awa["project-info"].inviteClient({ ...input, email }))).toBe(
+        "kit.error.clientAlreadyMember",
+      );
+    }
     await awa["project-info"].inviteClient(input);
     expect(
       await refusal(
@@ -301,9 +301,9 @@ describe("project-info.inviteClient (KO-304)", () => {
       .from(invitations)
       .where(eq(invitations.id, first.invitationId ?? ""));
     expect(old?.status).toBe("canceled");
-    // Still one Client space and one share: the company is the same.
+    // Still one Client space: the company is the same, and nothing is shared before an acceptance.
     expect(await spacesOf(clientSpace.id)).toHaveLength(1);
-    expect(await db.select().from(coreShares)).toHaveLength(1);
+    expect(await db.select().from(coreShares)).toEqual([]);
   });
 
   it("asks for a name, a one-line company and a role among Client and Viewer", async () => {
@@ -440,12 +440,16 @@ describe("the invitation of a client is accepted like the team's (KO-304, KO-303
       name: "Omar",
       email: "omar@gmail.com",
     });
-    expect((await spacesOf(clientSpace.id)).map((space) => space.name).sort()).toEqual([
+    // Two companies, and one unnamed space for each person with no company: never named after an address.
+    const made = await spacesOf(clientSpace.id);
+    expect(made.map((space) => space.name ?? "").sort()).toEqual([
+      "",
+      "",
       "Autre Salon",
       "Salon Lumière",
-      "nina@gmail.com",
-      "omar@gmail.com",
     ]);
+    expect(made.filter((space) => space.solo)).toHaveLength(2);
+    expect(made.map((space) => space.name).join("|")).not.toContain("@");
     const { clients } = await awa.projects.people({ projectId: portail.id });
     expect(clients.find((person) => person.email === "nina@gmail.com")?.company).toBeNull();
   });
@@ -507,11 +511,405 @@ describe("the invitation of a client is accepted like the team's (KO-304, KO-303
     );
   });
 
-  it("goes with the project: deleting it removes the invitation's side row", async () => {
-    const { awa, portail } = await atelier();
+  it("goes with the project: deleting it removes the side row and cancels the invitation, which then opens nothing", async () => {
+    const { h, awa, portail, autre } = await atelier();
+    // An older Client space (the legacy role's one) that a team invitation would have landed in.
+    const legacy = await defaultSpaceOf(db, "org-a", clientSpace);
     await awa["project-info"].inviteClient({ projectId: portail.id, ...marie });
     await db.delete(projects).where(eq(projects.id, portail.id));
     expect(await db.select().from(projectClientInvitations)).toEqual([]);
+    const [row] = await db.select().from(invitations);
+    expect(row?.status).toBe("canceled");
+    const page = await h.app.fetch(new Request(`${PUBLIC_URL}/api/invitations/${row?.id}`));
+    expect(await page.json()).toMatchObject({ state: "canceled", organization: null });
+    await newcomerAt("marie", "marie@salon-lumiere.fr");
+    expect((await accept(h, "marie")).answer).toBe("kit.error.invitationClosed");
+    expect(await db.select().from(members).where(eq(members.userId, "marie"))).toEqual([]);
+    expect(
+      await db.select().from(coreRoleGrants).where(eq(coreRoleGrants.userId, "marie")),
+    ).toEqual([]);
+    expect(await db.select().from(coreShares).where(eq(coreShares.toSpaceId, legacy.id))).toEqual(
+      [],
+    );
+    expect(autre.id).toBeDefined();
+  });
+
+  it("closes even a row the trigger did not reach: a client's invitation with no project is never the team's", async () => {
+    const { h, awa, portail } = await atelier();
+    await awa["project-info"].inviteClient({ projectId: portail.id, ...marie });
+    // The side row removed behind the trigger's back, the invitation left pending.
+    await db.execute(sql`alter table project_client_invitations disable trigger user`);
+    await db.delete(projectClientInvitations);
+    await db.execute(sql`alter table project_client_invitations enable trigger user`);
+    const [row] = await db.select().from(invitations);
+    expect(row?.status).toBe("pending");
+    const page = await h.app.fetch(new Request(`${PUBLIC_URL}/api/invitations/${row?.id}`));
+    expect(await page.json()).toMatchObject({ state: "canceled" });
+    await newcomerAt("marie", "marie@salon-lumiere.fr");
+    expect((await accept(h, "marie")).answer).toBe("kit.error.invitationClosed");
+    expect(await db.select().from(members).where(eq(members.userId, "marie"))).toEqual([]);
+  });
+
+  it("never lands a person in a company's or a person's Client space as the default one of the legacy role", async () => {
+    const { h, awa, portail } = await atelier();
+    await awa["project-info"].inviteClient({ projectId: portail.id, ...marie });
+    await awa["project-info"].inviteClient({
+      projectId: portail.id,
+      name: "Nina",
+      email: "nina@gmail.com",
+    });
+    const legacy = await defaultSpaceOf(db, "org-a", clientSpace);
+    expect(legacy.name).toBeNull();
+    expect(legacy.solo).toBe(false);
+    expect(await spacesOf(clientSpace.id)).toHaveLength(3);
+    expect(h.queuedMail).toHaveLength(2);
+  });
+});
+
+/** A person invited to `projectId`, who accepts: she is then a member on the client side. */
+async function arrive(
+  t: Awaited<ReturnType<typeof atelier>>,
+  projectId: string,
+  who: { id: string; email: string; name?: string; company?: string; role?: "client" | "business" },
+) {
+  await t.awa["project-info"].inviteClient({
+    projectId,
+    name: who.name ?? who.id,
+    email: who.email,
+    ...(who.company ? { company: who.company } : {}),
+    role: who.role ?? "client",
+  });
+  await newcomerAt(who.id, who.email, who.name ?? who.id);
+  const { answer } = await accept(t.h, who.id);
+  expect(answer).toBe("OK");
+  people[who.id] = {
+    ...actor(who.id, "org-a", who.role === "business" ? "business" : "client"),
+    email: who.email,
+  };
+}
+
+describe("what is shared, and when (KO-304 review)", () => {
+  it("shares the project with the company's space only when she accepts: colleagues see nothing before", async () => {
+    const t = await atelier();
+    await arrive(t, t.autre.id, {
+      id: "paul",
+      email: "paul@salon-lumiere.fr",
+      company: "Salon Lumière",
+    });
+    const seen = (user: string) =>
+      clientOf(t.h, user)
+        .projects.list({})
+        .then((list) => list.map((project) => project.id));
+    expect(await seen("paul")).toEqual([t.autre.id]);
+    // Marie of the same company is invited to Portail: Paul, already in the space, must not see it yet.
+    await t.awa["project-info"].inviteClient({ projectId: t.portail.id, ...marie });
+    expect(await seen("paul")).toEqual([t.autre.id]);
+    await newcomerAt("marie", marie.email);
+    expect((await accept(t.h, "marie")).answer).toBe("OK");
+    expect((await seen("paul")).sort()).toEqual([t.autre.id, t.portail.id].sort());
+    people.marie = { ...actor("marie", "org-a", "client"), email: marie.email };
+    expect((await seen("marie")).sort()).toEqual([t.autre.id, t.portail.id].sort());
+  });
+
+  it("leaves no share for the colleagues when an invitation is canceled, declined or expired", async () => {
+    const t = await atelier();
+    await arrive(t, t.autre.id, {
+      id: "paul",
+      email: "paul@salon-lumiere.fr",
+      company: "Salon Lumière",
+    });
+    const shared = () =>
+      db.select().from(coreShares).where(eq(coreShares.resourceId, t.portail.id));
+    const paulSees = async () =>
+      (await clientOf(t.h, "paul").projects.list({})).map((project) => project.id);
+    const line = await t.awa["project-info"].inviteClient({ projectId: t.portail.id, ...marie });
+    await t.awa["project-info"].cancelClientInvitation({
+      projectId: t.portail.id,
+      invitationId: line.invitationId ?? "",
+    });
+    expect(await shared()).toEqual([]);
+    expect(await paulSees()).toEqual([t.autre.id]);
+    // Expired: she cannot accept it, and nothing was ever written.
+    await t.awa["project-info"].inviteClient({ projectId: t.portail.id, ...marie });
+    await db
+      .update(invitations)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(invitations.status, "pending"));
+    await newcomerAt("marie", marie.email);
+    expect((await accept(t.h, "marie")).answer).toBe("kit.error.invitationExpired");
+    expect(await shared()).toEqual([]);
+    expect(await paulSees()).toEqual([t.autre.id]);
+  });
+
+  it("uses the space stored at the invitation, not the company's name looked up again", async () => {
+    const t = await atelier();
+    await t.awa["project-info"].inviteClient({ projectId: t.portail.id, ...marie });
+    const [side] = await db.select().from(projectClientInvitations);
+    // Another space takes the company's name afterwards: the acceptance still goes to the stored one.
+    await db
+      .update(coreSpaces)
+      .set({ createdAt: new Date(Date.now() - 86_400_000) })
+      .where(eq(coreSpaces.id, side?.clientSpaceId ?? ""));
+    await db
+      .insert(coreSpaces)
+      .values({ organizationId: "org-a", template: "client", name: "Salon Lumière" });
+    await newcomerAt("marie", marie.email);
+    expect((await accept(t.h, "marie")).answer).toBe("OK");
+    expect((await grantsOfUser(db, "marie"))[0]?.scopeId).toBe(side?.clientSpaceId);
+  });
+
+  it("reads one company whatever the Unicode form or the invisible characters", async () => {
+    expect(companyKeyOf("Café Lumière")).toBe(companyKeyOf("Cafe\u0301 Lumie\u0300re"));
+    expect(companyKeyOf("Salon\u200b Lumière")).toBe(companyKeyOf("salon lumière"));
+    expect(companyKeyOf("ＳＡＬＯＮ")).toBe("salon");
+    const t = await atelier();
+    await t.awa["project-info"].inviteClient({
+      projectId: t.portail.id,
+      ...marie,
+      company: "Cafe\u0301",
+    });
+    await t.awa["project-info"].inviteClient({
+      projectId: t.autre.id,
+      name: "Léo",
+      email: "leo@cafe.fr",
+      company: "Caf\u00e9\u200d",
+    });
+    expect(await spacesOf(clientSpace.id)).toHaveLength(1);
+  });
+});
+
+describe("project-info.cancelClientInvitation and removeClient (KO-304 review)", () => {
+  it("cancels a waiting invitation: the link stops working and her line goes, for Owner and Admin only", async () => {
+    const t = await atelier();
+    const line = await t.awa["project-info"].inviteClient({ projectId: t.portail.id, ...marie });
+    const input = { projectId: t.portail.id, invitationId: line.invitationId ?? "" };
+    expect(await codeOf(t.as("moussa")["project-info"].cancelClientInvitation(input))).toBe(
+      "FORBIDDEN",
+    );
+    expect(await t.sami["project-info"].cancelClientInvitation(input)).toEqual({
+      invitationId: line.invitationId,
+    });
+    expect((await t.awa.projects.people({ projectId: t.portail.id })).clients).toEqual([]);
+    await newcomerAt("marie", marie.email);
+    expect((await accept(t.h, "marie")).answer).toBe("kit.error.invitationClosed");
+    // Twice: nothing waits any more.
+    expect(await codeOf(t.awa["project-info"].cancelClientInvitation(input))).toBe("NOT_FOUND");
+    // The company's space made for her is kept (a company is a name, not a person), a space of her own is not.
+    const solo = await t.awa["project-info"].inviteClient({
+      projectId: t.portail.id,
+      name: "Nina",
+      email: "nina@gmail.com",
+    });
+    expect((await spacesOf(clientSpace.id)).filter((space) => space.solo)).toHaveLength(1);
+    await t.awa["project-info"].cancelClientInvitation({
+      projectId: t.portail.id,
+      invitationId: solo.invitationId ?? "",
+    });
+    expect((await spacesOf(clientSpace.id)).filter((space) => space.solo)).toEqual([]);
+  });
+
+  it("does not reach another organization's invitation, nor one of another project", async () => {
+    const t = await atelier();
+    const line = await t.awa["project-info"].inviteClient({ projectId: t.portail.id, ...marie });
+    const bob = clientOf(t.h, "bob");
+    expect(
+      await codeOf(
+        bob["project-info"].cancelClientInvitation({
+          projectId: t.portail.id,
+          invitationId: line.invitationId ?? "",
+        }),
+      ),
+    ).toBe("NOT_FOUND");
+    expect(
+      await codeOf(
+        t.awa["project-info"].cancelClientInvitation({
+          projectId: t.autre.id,
+          invitationId: line.invitationId ?? "",
+        }),
+      ),
+    ).toBe("NOT_FOUND");
+    expect((await db.select().from(invitations))[0]?.status).toBe("pending");
+  });
+
+  it("removes a client who joined: her role in the company's space is taken back, she stays a member", async () => {
+    const t = await atelier();
+    await arrive(t, t.portail.id, { id: "marie", email: marie.email, company: "Salon Lumière" });
+    const input = { projectId: t.portail.id, email: marie.email };
+    expect(await codeOf(t.as("moussa")["project-info"].removeClient(input))).toBe("FORBIDDEN");
+    expect(await codeOf(clientOf(t.h, "bob")["project-info"].removeClient(input))).toBe(
+      "NOT_FOUND",
+    );
+    expect(
+      await codeOf(t.awa["project-info"].removeClient({ ...input, projectId: t.autre.id })),
+    ).toBe("NOT_FOUND");
+    // The agency is removed from the Team app, never from here.
+    expect(
+      await codeOf(
+        t.awa["project-info"].removeClient({
+          projectId: t.portail.id,
+          email: "moussa@example.com",
+        }),
+      ),
+    ).toBe("NOT_FOUND");
+    expect(await t.awa["project-info"].removeClient(input)).toEqual({ email: marie.email });
+    expect(await grantsOfUser(db, "marie")).toEqual([]);
+    expect(await clientOf(t.h, "marie").projects.list({})).toEqual([]);
+    expect(await db.select().from(members).where(eq(members.userId, "marie"))).toHaveLength(1);
+    expect((await t.awa.projects.people({ projectId: t.portail.id })).clients).toEqual([]);
+  });
+});
+
+describe("a person already on the client side, invited to a second project (KO-304 review)", () => {
+  it("shares the project with her company's space and tells her in the bell, with no email", async () => {
+    const t = await atelier();
+    await arrive(t, t.portail.id, { id: "marie", email: marie.email, company: "Salon Lumière" });
+    const mailBefore = t.h.queuedMail.length;
+    const line = await t.awa["project-info"].inviteClient({
+      projectId: t.autre.id,
+      name: "Marie",
+      email: marie.email,
+      company: "Another name, ignored",
+      role: "business",
+    });
+    expect(line).toMatchObject({
+      state: "joined",
+      company: "Salon Lumière",
+      role: "client",
+      invitationId: null,
+    });
+    expect(t.h.queuedMail).toHaveLength(mailBefore);
+    expect(await db.select().from(invitations)).toHaveLength(1);
+    expect(await spacesOf(clientSpace.id)).toHaveLength(1);
+    expect(
+      (await clientOf(t.h, "marie").projects.list({})).map((project) => project.id).sort(),
+    ).toEqual([t.autre.id, t.portail.id].sort());
+    const notified = await clientOf(t.h, "marie").notifications.list({});
+    expect(JSON.stringify(notified)).toContain("kit.notification.projectShared");
+    // Already open to her: refused, nothing is shared twice.
+    expect(
+      await refusal(
+        t.awa["project-info"].inviteClient({
+          projectId: t.autre.id,
+          name: "Marie",
+          email: marie.email,
+        }),
+      ),
+    ).toBe("kit.error.clientAlreadyMember");
+    expect(await grantsOfUser(db, "marie")).toHaveLength(1);
+  });
+
+  it("gives her a space and her role when she holds none any more, and keeps refusing the agency", async () => {
+    const t = await atelier();
+    await arrive(t, t.portail.id, { id: "marie", email: marie.email, company: "Salon Lumière" });
+    await t.awa["project-info"].removeClient({ projectId: t.portail.id, email: marie.email });
+    await t.awa["project-info"].inviteClient({
+      projectId: t.autre.id,
+      name: "Marie",
+      email: marie.email,
+      company: "Salon Lumière",
+      role: "business",
+    });
+    expect(await grantsOfUser(db, "marie")).toEqual([
+      { scope: "space", scopeId: expect.any(String), role: "viewer" },
+    ]);
+    expect(
+      await refusal(
+        t.awa["project-info"].inviteClient({
+          projectId: t.autre.id,
+          name: "M",
+          email: "moussa@example.com",
+        }),
+      ),
+    ).toBe("kit.error.clientAlreadyMember");
+  });
+
+  it("does not use the legacy role's unnamed space, where other companies sit", async () => {
+    const t = await atelier();
+    await join("karim", "Karim", "org-a", "client");
+    const legacy = (await grantsOfUser(db, "karim"))[0]?.scopeId;
+    await t.awa["project-info"].inviteClient({
+      projectId: t.portail.id,
+      name: "Karim",
+      email: "karim@example.com",
+      company: "Karim SARL",
+    });
+    const grants = await grantsOfUser(db, "karim");
+    expect(grants.map((grant) => grant.scopeId)).toContain(legacy);
+    expect(grants).toHaveLength(2);
+    const shares = await db.select().from(coreShares);
+    expect(shares).toHaveLength(1);
+    expect(shares[0]?.toSpaceId).not.toBe(legacy);
+  });
+});
+
+describe("what a client can read and do (KO-304 review)", () => {
+  const ideaModule = defineModule({
+    id: "idea",
+    name: "Idea",
+    color: "#f59e0b",
+    spaces: ["product", "client"],
+    permissions: ["idea.read", "idea.write", "idea.comment", "idea.validate"],
+    operations: [],
+  });
+
+  it("lets a Viewer read the shared project, and neither comment nor validate; the Client does both", async () => {
+    const t = await atelier();
+    await arrive(t, t.portail.id, { id: "marie", email: marie.email, company: "Salon Lumière" });
+    await arrive(t, t.portail.id, {
+      id: "paul",
+      email: "paul@salon-lumiere.fr",
+      company: "Salon Lumière",
+      role: "business",
+    });
+    const access = createAccess(db, accessPolicyOf([ideaModule]));
+    const on = (id: string) => ({ type: "project" as const, id });
+    const as = (userId: string) => ({ kind: "person" as const, userId });
+    // Paul's grant is the Viewer role of the company's space; Marie's the Client role of the same space.
+    expect(await grantsOfUser(db, "paul")).toEqual([
+      { scope: "space", scopeId: expect.any(String), role: "viewer" },
+    ]);
+    expect(await access.can(as("paul"), "idea.read", on(t.portail.id))).toBe(true);
+    expect(await access.can(as("paul"), "idea.comment", on(t.portail.id))).toBe(false);
+    expect(await access.can(as("paul"), "idea.validate", on(t.portail.id))).toBe(false);
+    expect(await access.can(as("paul"), "idea.write", on(t.portail.id))).toBe(false);
+    expect(await access.can(as("marie"), "idea.comment", on(t.portail.id))).toBe(true);
+    expect(await access.can(as("marie"), "idea.validate", on(t.portail.id))).toBe(true);
+    // Nothing on the project that was not shared with her.
+    expect(await access.can(as("marie"), "idea.read", on(t.autre.id))).toBe(false);
+    expect(await access.can(as("paul"), "idea.read", on(t.autre.id))).toBe(false);
+  });
+
+  it("follows in real time only the project shared with her, with or without Last-Event-ID", async () => {
+    const t = await atelier();
+    await arrive(t, t.portail.id, { id: "marie", email: marie.email, company: "Salon Lumière" });
+    const stream = async (projectId: string, headers: Record<string, string> = {}) => {
+      const response = await t.h.app.fetch(
+        new Request(`${PUBLIC_URL}/events?projects=${projectId}`, {
+          headers: { "x-test-user": "marie", ...headers },
+        }),
+      );
+      await response.body?.cancel();
+      return response.status;
+    };
+    expect(await stream(t.portail.id)).toBe(200);
+    expect(await stream(t.autre.id)).toBe(404);
+    expect(await stream(t.autre.id, { "last-event-id": "0" })).toBe(404);
+    expect(await stream(t.autre.id, { "last-event-id": "5" })).toBe(404);
+    // One of the two not shared: the whole request is refused, as for a project that does not exist.
+    const mixed = await t.h.app.fetch(
+      new Request(`${PUBLIC_URL}/events?projects=${t.portail.id},${t.autre.id}`, {
+        headers: { "x-test-user": "marie" },
+      }),
+    );
+    expect(mixed.status).toBe(404);
+    // The agency follows both.
+    const awa = await t.h.app.fetch(
+      new Request(`${PUBLIC_URL}/events?projects=${t.portail.id},${t.autre.id}`, {
+        headers: { "x-test-user": "awa" },
+      }),
+    );
+    expect(awa.status).toBe(200);
+    await awa.body?.cancel();
   });
 });
 
@@ -601,23 +999,25 @@ describe("a client named in the new project window (KO-304, KO-106)", () => {
 
   it("keeps her noted, not invited, when her invitation is refused: the project is made all the same", async () => {
     const { h, awa } = await atelier();
-    await join("karim", "Karim", "org-a", "client");
+    // The address of a colleague of the agency: refused, the project is made anyway.
     const made = await create(h, "awa", {
       name: "Nouveau",
-      client: { name: "Karim", email: "karim@example.com" },
+      client: { name: "Moussa", email: "moussa@example.com" },
     });
     expect(made.status).toBe(200);
     expect(await db.select().from(invitations)).toEqual([]);
     const { clients } = await awa.projects.people({ projectId: made.body.id });
     expect(clients).toMatchObject([
-      { state: "noted", email: "karim@example.com", invitationId: null },
+      { state: "noted", email: "moussa@example.com", invitationId: null },
     ]);
     expect((await awa.projects.creationStatus({ projectId: made.body.id })).client?.invited).toBe(
       false,
     );
     await db.update(projectCreations).set({ repository: "done", spec: "done" });
     const status = await awa.projects.creationStatus({ projectId: made.body.id });
-    expect(status.steps.find((step) => step.id === "client")?.state).toBe("waiting");
+    // Refused, she stays noted: the step is done with a note, it does not wait forever.
+    expect(status.steps.find((step) => step.id === "client")?.state).toBe("done");
+    expect(status.client?.invited).toBe(false);
   });
 
   it("gives a client named without a company a Client space of her own", async () => {
@@ -626,9 +1026,9 @@ describe("a client named in the new project window (KO-304, KO-106)", () => {
       name: "Nouveau",
       client: { name: "Marie", email: "marie@gmail.com" },
     });
-    expect((await spacesOf(clientSpace.id)).map((space) => space.name)).toEqual([
-      "marie@gmail.com",
-    ]);
+    const [own] = await spacesOf(clientSpace.id);
+    expect(own).toMatchObject({ name: null, solo: true });
+    expect((await db.select().from(projectClientInvitations))[0]?.clientSpaceId).toBe(own?.id);
     const [line] = await db.select().from(projectClientInvitations);
     expect(line?.company).toBeNull();
   });
