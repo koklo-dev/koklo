@@ -117,6 +117,8 @@ export const Me = z.object({
       role: Role,
       /** The organization's projects she may read: what the organization pick shows (KO-102). */
       projectCount: z.number().int(),
+      /** When she joined it (ISO 8601): the desktop welcomes a new arrival for her first days (KO-303). */
+      joinedAt: z.string(),
       /** When she last opened it (ISO 8601), null if never: the pick lists the most recent first. */
       lastOpenedAt: z.string().nullable(),
       /** Whether the organization has an AI key that works: Koklo, when opened, says it needs one otherwise (KO-104). */

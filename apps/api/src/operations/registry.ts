@@ -37,6 +37,17 @@ export const OPERATIONS_CREATING_ORGANIZATION: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * The operations on an invitation, by the person it is written for (KO-303): she belongs to the organization only once
+ * she accepts, so the call's organization is the invitation's. The input names the invitation (`invitationId`); an id
+ * that is no invitation is not found, and the operation itself refuses another address, a closed or an expired
+ * invitation. Only a person at the screen calls them.
+ */
+export const OPERATIONS_ON_INVITATION: ReadonlySet<string> = new Set([
+  "team.acceptInvitation",
+  "team.declineInvitation",
+]);
+
+/**
  * The operations about the people of the spaces the caller reaches (KO-105, `team.summary`): their permission is held
  * in a space (a Developer or a Designer holds it there, not on the organization), so the call passes when the caller
  * holds it on the organization or on any space she reaches; a token limited to one space counts that space only, and

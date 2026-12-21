@@ -17,6 +17,8 @@ export interface Limits {
   readonly organization: RateLimitRule;
   /** Sign-in, email code and invitation routes, per client address and route. */
   readonly auth: RateLimitRule;
+  /** The page of an invitation's link and its "ask for a new one" button (KO-303), per client address. */
+  readonly invitationPage: RateLimitRule;
   /** Sign-in emails one email address may ask for, whoever asks (on top of `auth`); 0 turns it off. */
   readonly authEmailAddress: RateLimitRule;
   /** Invitation emails (new and resent) one organization may send per day; 0 turns it off. */
@@ -65,6 +67,10 @@ export function readLimits(env: NodeJS.ProcessEnv = process.env): Limits {
     organization: perMinute("KOKLO_RATE_LIMIT_ORGANIZATION_PER_MINUTE", 1200),
     auth: {
       limit: countOf(env, "KOKLO_RATE_LIMIT_AUTH_PER_15_MINUTES", 20),
+      windowSeconds: FIFTEEN_MINUTES,
+    },
+    invitationPage: {
+      limit: countOf(env, "KOKLO_RATE_LIMIT_INVITATION_PAGE_PER_15_MINUTES", 60),
       windowSeconds: FIFTEEN_MINUTES,
     },
     authEmailAddress: {

@@ -1,0 +1,152 @@
+import { randomUUID } from "node:crypto";
+import { coreOperationSpecs, ROLES, type Role } from "@koklo/contract";
+import { invitations, members, organizations, sessions, users } from "@koklo/db";
+import {
+  type AnyOperation,
+  Conflict,
+  defineOperation,
+  Forbidden,
+  Invalid,
+  NotFound,
+  type OperationContext,
+} from "@koklo/kit";
+import { and, eq, gt, sql } from "drizzle-orm";
+import { kitMessage } from "../messages.ts";
+import { grantLegacyRole } from "../spaces.ts";
+import { executorOf, sessionIdOf } from "./context.ts";
+
+const isRole = (value: string | null): value is Role =>
+  value !== null && (ROLES as readonly string[]).includes(value);
+
+/** The person at the screen: an agent, a token or the system never accepts nor refuses an invitation for someone. */
+function personOf(ctx: OperationContext): string {
+  if (ctx.actor.kind !== "person") throw new Forbidden({ key: "kit.error.invitationScreenOnly" });
+  return ctx.actor.userId;
+}
+
+/**
+ * The invitation and the person it is for, read under the team's lock and the row's own, so that what is checked is
+ * what is written: `team.invite`, `team.resendInvitation`, `team.cancelInvitation` and `team.removeMember` take the
+ * same `team:<organization>` lock, and the row cannot change between the check and the update.
+ */
+async function lockedInvitation(ctx: OperationContext, invitationId: string) {
+  const db = executorOf(ctx);
+  const personId = personOf(ctx);
+  await db.execute(sql`select pg_advisory_xact_lock(hashtext(${`team:${ctx.organizationId}`}))`);
+  const [row] = await db
+    .select({
+      id: invitations.id,
+      email: invitations.email,
+      role: invitations.role,
+      status: invitations.status,
+      expiresAt: invitations.expiresAt,
+      inviterId: invitations.inviterId,
+    })
+    .from(invitations)
+    .where(
+      and(eq(invitations.id, invitationId), eq(invitations.organizationId, ctx.organizationId)),
+    )
+    .for("update");
+  if (!row) throw new NotFound({ key: "kit.error.notFound" });
+  const [person] = await db
+    .select({ email: users.email, verified: users.emailVerified })
+    .from(users)
+    .where(eq(users.id, personId));
+  // Only the address the invitation is written for, once the person proved it: signing in by link or with a verified
+  // GitHub address does. Any other account, signed in as it may be, is refused whatever the id.
+  if (!person?.verified || person.email.toLowerCase() !== row.email.toLowerCase()) {
+    throw new Forbidden({ key: "kit.error.invitationOtherAddress" });
+  }
+  return { row, personId };
+}
+
+/** The refusals that say why a link no longer opens a door, from what the row holds now. */
+function refuseIfClosed(row: { status: string; expiresAt: Date }): void {
+  if (row.status === "accepted") throw new Conflict({ key: "kit.error.invitationAccepted" });
+  if (row.status !== "pending") throw new Conflict({ key: "kit.error.invitationClosed" });
+  if (row.expiresAt.getTime() <= Date.now()) {
+    throw new Conflict({ key: "kit.error.invitationExpired" });
+  }
+}
+
+/**
+ * Accepting an invitation (KO-303), as one transaction under the team's lock: the plugin's own route flips `pending`
+ * to `accepted` and then creates the member in two steps outside any lock, so it could lose a race against `team.invite`
+ * or a cancel for the same address, and leave an accepted invitation without a member. Here the invitation, her
+ * address, her membership and the grant are checked and written together; the plugin's route is closed.
+ */
+const accept = defineOperation({
+  ...coreOperationSpecs.teamAcceptInvitation,
+  async run({ input, ctx }) {
+    const db = executorOf(ctx);
+    const { row, personId } = await lockedInvitation(ctx, input.invitationId);
+    refuseIfClosed(row);
+    if (!isRole(row.role)) throw new Invalid({ key: "kit.error.invalidInput" });
+    const [already] = await db
+      .select({ id: members.id })
+      .from(members)
+      .where(and(eq(members.organizationId, ctx.organizationId), eq(members.userId, personId)));
+    if (already) throw new Conflict({ key: "kit.error.alreadyMember" });
+    const now = new Date();
+    await db.insert(members).values({
+      id: randomUUID(),
+      organizationId: ctx.organizationId,
+      userId: personId,
+      role: row.role,
+      lastOpenedAt: now,
+    });
+    await db.update(invitations).set({ status: "accepted" }).where(eq(invitations.id, row.id));
+    await grantLegacyRole(db, {
+      organizationId: ctx.organizationId,
+      userId: personId,
+      role: row.role,
+    });
+    // The organization she joined is the one her browser session opens on.
+    const sessionId = sessionIdOf(ctx);
+    if (sessionId) {
+      await db
+        .update(sessions)
+        .set({ activeOrganizationId: ctx.organizationId })
+        .where(
+          and(
+            eq(sessions.id, sessionId),
+            eq(sessions.userId, personId),
+            gt(sessions.expiresAt, now),
+          ),
+        );
+    }
+    const [[organization], [inviter]] = await Promise.all([
+      db
+        .select({ name: organizations.name })
+        .from(organizations)
+        .where(eq(organizations.id, ctx.organizationId)),
+      db.select({ name: users.name }).from(users).where(eq(users.id, row.inviterId)),
+    ]);
+    return {
+      organizationId: ctx.organizationId,
+      organizationName: organization?.name ?? "",
+      role: row.role,
+      inviter: inviter?.name ?? null,
+    };
+  },
+  log: () => kitMessage("kit.log.invitationAccepted", {}),
+});
+
+/** "Refuser l'invitation": the person it is for closes it; the team is not told who refused. */
+const decline = defineOperation({
+  ...coreOperationSpecs.teamDeclineInvitation,
+  async run({ input, ctx }) {
+    const { row } = await lockedInvitation(ctx, input.invitationId);
+    if (row.status === "accepted") throw new Conflict({ key: "kit.error.invitationAccepted" });
+    if (row.status !== "pending") throw new Conflict({ key: "kit.error.invitationClosed" });
+    await executorOf(ctx)
+      .update(invitations)
+      .set({ status: "rejected" })
+      .where(eq(invitations.id, row.id));
+    return { invitationId: row.id };
+  },
+  log: () => kitMessage("kit.log.invitationDeclined", {}),
+});
+
+/** The operations of the page of an invitation's link (KO-303). */
+export const acceptanceOperations: readonly AnyOperation[] = [accept, decline];

@@ -51,10 +51,11 @@ const CLOSED_EMAIL_OTP_PATHS = [
  * goes through `team.setActiveOrganization`, changing a role, removing a member or leaving go through
  * `team.changeRole` and `team.removeMember`, and inviting and canceling an invitation go through `team.invite` and
  * `team.cancelInvitation`: they keep the Owner rules, the scoped grants and the agent access in step, refuse a person
- * who is already in or already invited, and serve the three doors alike. Accepting an invitation stays the plugin's:
- * it flips `pending` to `accepted` in one conditional update, so it cannot both win and lose against a cancel (which
- * locks the row); the member is created right after it, and KO-303 (the page of the link) owns that last step. Taking
- * the team's lock there needs a transaction around the plugin's route, which it does not offer.
+ * who is already in or already invited, and serve the three doors alike. Accepting and refusing an invitation (KO-303)
+ * go through `team.acceptInvitation` and `team.declineInvitation` too: the plugin's route flips `pending` to
+ * `accepted` and creates the member in two steps outside any lock, which could leave an accepted invitation with no
+ * member beside a cancel or a new invitation for the same address; the operation does the checks and both writes in
+ * one transaction under the team's lock. The page of the link reads the invitation through `GET /api/invitations/:id`.
  */
 const CLOSED_ORGANIZATION_PATHS = [
   "/organization/set-active",
@@ -63,6 +64,10 @@ const CLOSED_ORGANIZATION_PATHS = [
   "/organization/leave",
   "/organization/invite-member",
   "/organization/cancel-invitation",
+  "/organization/accept-invitation",
+  "/organization/reject-invitation",
+  "/organization/get-invitation",
+  "/organization/list-user-invitations",
   // Reads that show a role-blind list of invitations and members: `team.members` shows the invitations to the people who
   // manage the team only, and the Team app uses nothing else.
   "/organization/list-invitations",

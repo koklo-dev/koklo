@@ -77,7 +77,10 @@ function emailOf(content: MailContent, context: TemplateContext, options: Render
         timeStyle: "short",
       });
       return {
-        subject: m["kit.email.invitation.subject"]({ inviter: content.inviter }),
+        subject: m["kit.email.invitation.subject"]({
+          inviter: content.inviter,
+          organization: content.organization,
+        }),
         element: (
           <InvitationEmail
             context={context}
@@ -85,6 +88,7 @@ function emailOf(content: MailContent, context: TemplateContext, options: Render
             organization={content.organization}
             url={content.url}
             expiresAt={expiresAt}
+            {...(content.role ? { role: content.role } : {})}
           />
         ),
       };

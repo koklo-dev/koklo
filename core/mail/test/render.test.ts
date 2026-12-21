@@ -67,7 +67,7 @@ describe("the invitation", () => {
 
   it("shows the expiry in the invitee's time zone", async () => {
     const lome = await renderMail(content, options(fr));
-    expect(lome.subject).toBe("Awa vous invite sur Koklo");
+    expect(lome.subject).toBe("Awa vous invite dans Atelier Lumière sur Koklo");
     expect(lome.text).toContain("24 décembre 2026 à 23:30");
     const auckland = await renderMail(
       content,
@@ -77,7 +77,7 @@ describe("the invitation", () => {
         }),
       ),
     );
-    expect(auckland.subject).toBe("Awa invites you to Koklo");
+    expect(auckland.subject).toBe("Awa invites you to Atelier Lumière on Koklo");
     expect(auckland.text).toContain("25 December 2026 at 12:30");
   });
 });

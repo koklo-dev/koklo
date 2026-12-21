@@ -230,6 +230,8 @@ describe("the MCP door (KO-004)", () => {
       "team_roles",
       "team_changeRole",
       "team_removeMember",
+      "team_acceptInvitation",
+      "team_declineInvitation",
       "team_invite",
       "team_resendInvitation",
       "team_cancelInvitation",

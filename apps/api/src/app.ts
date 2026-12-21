@@ -23,6 +23,7 @@ import { agentSessionOf } from "./agents/tokens.ts";
 import type { ApiDeps } from "./deps.ts";
 import type { RelayedEvent } from "./event-hub.ts";
 import { createStateSigner } from "./github-app.ts";
+import { invitationPageRoutes } from "./invitation-page.ts";
 import { kokloOperations } from "./koklo-agent/operations.ts";
 import { proposalAgentOf } from "./koklo-agent/proposal-agent.ts";
 import { kokloAgentToolsOf } from "./koklo-agent/tools.ts";
@@ -203,6 +204,8 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
     auth,
     invoker,
     turns,
+    rateLimits,
+    limits,
   };
 }
 
@@ -217,6 +220,18 @@ export function createApp(deps: ApiDeps, options: AppOptions): Hono {
   app.get("/api/health", (c) => c.json({ ok: true }));
 
   app.on(["GET", "POST"], "/api/auth/*", (c) => operations.auth(c.req.raw, socketAddressOf(c.env)));
+
+  // The page of an invitation's link (KO-303): read and "ask for a new one", before anyone is signed in.
+  app.route(
+    "/",
+    invitationPageRoutes({
+      db: deps.db,
+      rateLimits: operations.rateLimits,
+      limits: operations.limits,
+      publicUrl: options.publicUrl,
+      mailQueue: deps.mailQueue,
+    }),
+  );
 
   const { devSignIn } = options;
   if (devSignIn) {

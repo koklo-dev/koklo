@@ -25,6 +25,10 @@ export const HTTP_ROUTES_OUTSIDE_OPERATIONS: Readonly<Record<string, string>> = 
   "GET /api/auth/*": "Better Auth's sign-in handshake: there is no person yet.",
   "POST /api/auth/*": "Better Auth's sign-in handshake: there is no person yet.",
   "GET /api/dev/sign-in/:person": "Development only (KO-016): signs a demo person in.",
+  "GET /api/invitations/:id":
+    "What the page of an invitation's link shows to whoever holds its id, before any sign-in (KO-303): reading, rate limited.",
+  "POST /api/invitations/:id/ask":
+    'The expired invitation\'s "ask the team for a new one" (KO-303): no person is signed in, so it is no operation; it only mails the person who invited, throttled, and changes nothing.',
   "GET /api/config": "What the sign-in screen offers, read before anyone is signed in.",
   "GET /api/github/callback": "GitHub sends the browser back here after installing the app.",
   "GET /api/privacy/exports/:id":

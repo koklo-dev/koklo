@@ -64,11 +64,14 @@ describe("delivering an email", () => {
     const [toMoussa, toLea] = server.sent;
     expect(toMoussa).toMatchObject({
       to: "moussa@example.com",
-      subject: "Awa invites you to Koklo",
+      subject: "Awa invites you to Atelier Lumière on Koklo",
     });
     expect(toMoussa?.text).toContain("24 December 2026 at 23:30");
     expect(toMoussa?.html).toContain("#0b7a53");
-    expect(toLea).toMatchObject({ to: "lea@example.com", subject: "Awa vous invite sur Koklo" });
+    expect(toLea).toMatchObject({
+      to: "lea@example.com",
+      subject: "Awa vous invite dans Atelier Lumière sur Koklo",
+    });
     expect(toLea?.text).toContain("24 décembre 2026 à 23:30");
   });
 

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { type Database, members } from "@koklo/db";
+import { type Database, invitations, members } from "@koklo/db";
 import { type EventRuntime, eventCatalogOf, performOperation } from "@koklo/events";
 import {
   type Actor,
@@ -22,6 +22,7 @@ import {
   OPERATIONS_ACROSS_ORGANIZATIONS,
   OPERATIONS_CREATING_ORGANIZATION,
   OPERATIONS_IN_ANY_SPACE,
+  OPERATIONS_ON_INVITATION,
   OPERATIONS_WITHOUT_ORGANIZATION,
   type OperationRegistry,
   OWN_PERMISSION,
@@ -261,6 +262,29 @@ async function pickedOrganization(
 const personOf = ({ actor }: OperationSession) => actor.userId;
 
 /**
+ * The organization an invitation belongs to (`team.acceptInvitation`, `team.declineInvitation`): the call is made by
+ * the person it is written for, who is not a member yet, so it is the invitation's, not the session's. Only a person at
+ * the screen goes this far: a token, an agent or the Koklo agent never joins an organization for someone. An id that is
+ * no invitation is not found; every other check is the operation's, under the team's lock.
+ */
+async function invitedOrganization(
+  db: Database,
+  session: OperationSession,
+  input: unknown,
+): Promise<string> {
+  if (session.actor.kind !== "person" || !session.sessionId) {
+    throw new Forbidden({ key: "kit.error.invitationScreenOnly" });
+  }
+  const { invitationId } = input as { readonly invitationId: string };
+  const [row] = await db
+    .select({ organizationId: invitations.organizationId })
+    .from(invitations)
+    .where(eq(invitations.id, invitationId));
+  if (!row) throw new NotFound({ message: `invitation ${invitationId} not found` });
+  return row.organizationId;
+}
+
+/**
  * The call passes when the actor holds the permission on the organization or on a space she reaches (only the token's
  * space when it has one); otherwise it is refused like any other, naming the roles that hold it.
  */
@@ -297,11 +321,13 @@ async function checkCall(
   const { operation } = entry;
   const across = OPERATIONS_ACROSS_ORGANIZATIONS.has(operation.id);
   const creating = OPERATIONS_CREATING_ORGANIZATION.has(operation.id);
+  const onInvitation = OPERATIONS_ON_INVITATION.has(operation.id);
   if (
     session.organizationId === null &&
     !OPERATIONS_WITHOUT_ORGANIZATION.has(operation.id) &&
     !across &&
-    !creating
+    !creating &&
+    !onInvitation
   ) {
     throw new Forbidden({ key: "kit.error.noOrganization", message: "No active organization" });
   }
@@ -324,6 +350,22 @@ async function checkCall(
       scope: {
         actor,
         organizationId: randomUUID(),
+        spaceId: null,
+        projectId: null,
+        locale,
+        timeZone,
+        sessionId: sessionId ?? null,
+      },
+      input,
+    };
+  }
+  if (onInvitation) {
+    const organizationId = await invitedOrganization(db, session, input);
+    const { actor, locale, timeZone, sessionId } = session;
+    return {
+      scope: {
+        actor,
+        organizationId,
         spaceId: null,
         projectId: null,
         locale,

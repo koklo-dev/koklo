@@ -243,6 +243,47 @@ export const TeamInvitation = z.object({
 });
 export type TeamInvitation = z.infer<typeof TeamInvitation>;
 
+/**
+ * What the invitation page shows to whoever holds the invitation's id (KO-303, `GET /api/invitations/<id>`, before any
+ * sign-in): the board's own lines and nothing more. An id that is no invitation, and one that was canceled, refused or
+ * accepted, tell nothing about the organization.
+ */
+export const INVITATION_STATES = [
+  "pending",
+  "expired",
+  "canceled",
+  "accepted",
+  "unavailable",
+] as const;
+export const PublicInvitation = z.object({
+  state: z.enum(INVITATION_STATES),
+  /** The invited address (only while the invitation is pending or expired): the page signs her in under this one. */
+  email: z.string().nullable(),
+  role: Role.nullable(),
+  organization: z
+    .object({
+      name: z.string(),
+      logo: z.string().nullable(),
+      logoColor: z.string().nullable(),
+    })
+    .nullable(),
+  /** Who sent it; `null` when that person has left the organization since. */
+  inviter: z.string().nullable(),
+  /** The last day the link works, an ISO instant. */
+  expiresAt: z.string().nullable(),
+});
+export type PublicInvitation = z.infer<typeof PublicInvitation>;
+
+/** Where a person who accepted an invitation lands: the organization she joined, her role and who invited her. */
+export const InvitationArrival = z.object({
+  organizationId: z.string(),
+  organizationName: z.string(),
+  role: Role,
+  /** Who sent the invitation; `null` when that person has left since. */
+  inviter: z.string().nullable(),
+});
+export type InvitationArrival = z.infer<typeof InvitationArrival>;
+
 /** The agency's people, the Owner first then by arrival, and the invitations (KO-301). */
 export const TeamMembers = z.object({
   members: z.array(TeamMember),
@@ -753,6 +794,24 @@ export const coreOperationSpecs = {
     input: z.object({ invitationId: z.string().min(1) }),
     output: z.object({ invitationId: z.string() }),
   }),
+  teamAcceptInvitation: spec({
+    id: "team.acceptInvitation",
+    summary:
+      "Accepts an invitation addressed to the signed-in person's own email address: she joins the organization with the invited role. Refused when the invitation is expired, canceled, already used or written for another address. Only a person at the screen can accept; it becomes the active organization of her session.",
+    permission: SELF_PERMISSION,
+    effect: "irreversible",
+    input: z.object({ invitationId: z.string().min(1) }),
+    output: InvitationArrival,
+  }),
+  teamDeclineInvitation: spec({
+    id: "team.declineInvitation",
+    summary:
+      "Refuses an invitation addressed to the signed-in person's own email address: its link stops working and the team is not told who refused.",
+    permission: SELF_PERMISSION,
+    effect: "write",
+    input: z.object({ invitationId: z.string().min(1) }),
+    output: z.object({ invitationId: z.string() }),
+  }),
   teamProposeInvitations: spec({
     id: "team.proposeInvitations",
     summary:
@@ -993,6 +1052,8 @@ export const coreOperationsContract = {
     resendInvitation: contractOf(coreOperationSpecs.teamResendInvitation),
     cancelInvitation: contractOf(coreOperationSpecs.teamCancelInvitation),
     proposeInvitations: contractOf(coreOperationSpecs.teamProposeInvitations),
+    acceptInvitation: contractOf(coreOperationSpecs.teamAcceptInvitation),
+    declineInvitation: contractOf(coreOperationSpecs.teamDeclineInvitation),
   },
   agent: {
     monthlyUsage: contractOf(coreOperationSpecs.agentMonthlyUsage),

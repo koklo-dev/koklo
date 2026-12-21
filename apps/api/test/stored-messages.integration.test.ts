@@ -399,7 +399,7 @@ describe("emails, rendered when sent in the recipient's language and time zone (
     // Léa has no account yet: the organization's defaults, not the inviter's browser.
     await invite("lea@example.com");
     const toLea = h.mail.at(-1);
-    expect(toLea?.subject).toBe("Awa vous invite sur Koklo");
+    expect(toLea?.subject).toBe("Awa vous invite dans Atelier Lumière sur Koklo");
     expect(toLea?.text).toContain("Awa vous invite à rejoindre Atelier Lumière sur Koklo");
     expect(toLea?.text).toContain(
       `valable jusqu'au ${await expiryOf("lea@example.com", "fr-FR", "Africa/Lome")}.`,
@@ -407,7 +407,7 @@ describe("emails, rendered when sent in the recipient's language and time zone (
 
     await invite("moussa@example.com");
     const toMoussa = h.mail.at(-1);
-    expect(toMoussa?.subject).toBe("Awa invites you to Koklo");
+    expect(toMoussa?.subject).toBe("Awa invites you to Atelier Lumière on Koklo");
     expect(toMoussa?.text).toContain("Awa invites you to join Atelier Lumière on Koklo");
     expect(toMoussa?.text).toContain(
       `valid until ${await expiryOf("moussa@example.com", "en-GB", "Europe/London")}.`,

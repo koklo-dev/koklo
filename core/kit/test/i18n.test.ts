@@ -119,9 +119,12 @@ describe("typed stored messages (KO-024)", () => {
       key: "kit.log.notificationsAllRead",
     });
     const t = createTranslator([kitMessages]);
-    const ref = message("kit.email.invitation.subject", { inviter: "Awa" });
-    expect(t.forLocale("fr")(ref)).toBe("Awa vous invite sur Koklo");
-    expect(t.forLocale("en")(ref)).toBe("Awa invites you to Koklo");
+    const ref = message("kit.email.invitation.subject", {
+      inviter: "Awa",
+      organization: "Atelier Lumière",
+    });
+    expect(t.forLocale("fr")(ref)).toBe("Awa vous invite dans Atelier Lumière sur Koklo");
+    expect(t.forLocale("en")(ref)).toBe("Awa invites you to Atelier Lumière on Koklo");
   });
 
   it("checks the key and the parameters against the compiled catalog at build time", () => {
