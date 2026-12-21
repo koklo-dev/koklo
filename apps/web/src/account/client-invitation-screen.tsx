@@ -60,7 +60,7 @@ export function ClientWelcomeView(props: ClientWelcomeViewProps) {
   const organization = invitation.organization.name;
   const working = busy !== "idle";
   return (
-    <SignInFrame footer={false}>
+    <SignInFrame footer="legal">
       <section className="signin-card invite-card" aria-labelledby="invite-title">
         <div className="invite-head">
           <AgencyMark invitation={invitation} />
@@ -154,6 +154,7 @@ export function ClientCodeView(props: ClientCodeViewProps) {
     if (dead) newCode.current?.focus();
   }, [dead]);
   return (
+    // FinMarieCode has no footer: the privacy and legal notices are on the screens before and after it, and in her menu.
     <SignInFrame footer={false}>
       <section className="signin-card invite-card" aria-labelledby="invite-title">
         <div className="invite-head">
@@ -253,7 +254,7 @@ export function ClientArrivalView(props: ClientArrivalViewProps) {
   const name = personOf(props.person);
   const contact = props.contact ? firstNameOf(props.contact, "") : null;
   return (
-    <SignInFrame person={name} footer={false}>
+    <SignInFrame person={name} footer="legal">
       <section className="signin-card" aria-labelledby="invite-title">
         <div className="signin-who">
           <span

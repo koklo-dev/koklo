@@ -11,6 +11,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { LEGAL_ROUTES } from "../legal/routes.ts";
 import { useMessages } from "../lib/i18n.tsx";
 import "./sign-in.css";
 
@@ -59,11 +60,12 @@ function useTheme(forced?: "light" | "dark") {
   return { choice, effective, toggle };
 }
 
-/** Where the footer's links lead: the source, the self-hosting guide, the privacy page of the hosted offer. */
+/** Where the footer's links lead: the source, the self-hosting guide, and this Koklo's own privacy and legal notices. */
 export const FOOTER_LINKS = {
   source: "https://github.com/koklo-dev/koklo",
   host: "https://github.com/koklo-dev/koklo#getting-started",
-  privacy: "https://koklo.app/privacy",
+  privacy: LEGAL_ROUTES.privacy,
+  legal: LEGAL_ROUTES.legal,
 } as const;
 
 /** The desk, the theme switch and, on the form's screens, the footer: what every sign-in screen sits in. */
@@ -74,7 +76,11 @@ export function SignInFrame({
   person,
 }: {
   children?: ReactNode;
-  footer?: boolean;
+  /**
+   * `true`: the team's footer, as its boards show it (source code, self-hosting, privacy); `"legal"`: the client's, only
+   * the privacy and legal notices (a client sees no technical link, KO-305).
+   */
+  footer?: boolean | "legal";
   forcedTheme?: "light" | "dark";
   /** Who is signed in, once she is (the welcome and the organization pick): her avatar sits next to the switch. */
   person?: { readonly name: string; readonly initials: string };
@@ -108,9 +114,17 @@ export function SignInFrame({
       {footer ? (
         <footer className="signin-foot">
           <nav aria-label={m["web.signIn.footerLabel"]()} style={{ display: "contents" }}>
-            <a href={FOOTER_LINKS.source}>{m["web.signIn.footerSource"]()}</a>
-            <a href={FOOTER_LINKS.host}>{m["web.signIn.footerHost"]()}</a>
+            {footer === true ? (
+              <>
+                <a href={FOOTER_LINKS.source}>{m["web.signIn.footerSource"]()}</a>
+                <a href={FOOTER_LINKS.host}>{m["web.signIn.footerHost"]()}</a>
+              </>
+            ) : null}
             <a href={FOOTER_LINKS.privacy}>{m["web.signIn.footerPrivacy"]()}</a>
+            {/* The boards of the team's footer have three links; the legal notice is one click from the privacy page. */}
+            {footer === "legal" ? (
+              <a href={FOOTER_LINKS.legal}>{m["web.legal.link.legal"]()}</a>
+            ) : null}
           </nav>
         </footer>
       ) : null}

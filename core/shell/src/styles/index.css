@@ -1598,6 +1598,10 @@ button.ko-shell-crumb-badge:hover {
   cursor: pointer;
 }
 
+a.ko-shell-quick__row {
+  text-decoration: none;
+}
+
 .ko-shell-quick__row:hover {
   background: var(--ko-hover);
 }

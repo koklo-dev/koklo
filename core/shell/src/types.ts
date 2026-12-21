@@ -189,6 +189,12 @@ export interface ShellAccount {
   onDoNotDisturbChange(on: boolean): void;
   /** Where My agents opens (team only): an app, and a path inside its window. */
   readonly agents?: { readonly app: string; readonly path?: string };
+  /** Pages of the operator's own (privacy, legal notice): links in the account menu, texts already translated. */
+  readonly links?: readonly {
+    readonly label: string;
+    readonly href: string;
+    readonly icon?: string;
+  }[];
   onSignOut(): void;
 }
 
