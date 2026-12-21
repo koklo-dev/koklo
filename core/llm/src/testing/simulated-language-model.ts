@@ -1,40 +1,21 @@
 import { MockLanguageModelV4 } from "ai/test";
+import { decideForClient } from "./simulated-client.ts";
+import {
+  type Decision,
+  field,
+  type PromptMessage,
+  partsOf,
+  resultOf,
+  textOf,
+} from "./simulated-prompt.ts";
 
 /** The model the simulated conversation says it served. */
 export const SIMULATED_CONVERSATION_MODEL = "koklo-simulated-conversation";
-
-type Part = { readonly type: string; readonly [key: string]: unknown };
-type PromptMessage = { readonly role: string; readonly content: unknown };
-
-const partsOf = (message: PromptMessage | undefined): readonly Part[] =>
-  message !== undefined && Array.isArray(message.content) ? (message.content as Part[]) : [];
-
-const textOf = (message: PromptMessage | undefined): string =>
-  typeof message?.content === "string"
-    ? message.content
-    : partsOf(message)
-        .filter((part) => part.type === "text")
-        .map((part) => String(part.text ?? ""))
-        .join("");
-
-/** The JSON a tool result carried, whatever shape the SDK wrapped it in. */
-function resultOf(part: Part): { readonly toolName: string; readonly value: unknown } {
-  const output = part.output as { readonly type?: string; readonly value?: unknown } | undefined;
-  return { toolName: String(part.toolName ?? ""), value: output?.value };
-}
 
 const USAGE = {
   inputTokens: { total: 12, noCache: 12, cacheRead: 0, cacheWrite: 0 },
   outputTokens: { total: 8, text: 8, reasoning: 0 },
 } as const;
-
-/** What the simulated model decides for the prompt it was given: a tool call or the words of an answer. */
-type Decision =
-  | { readonly kind: "text"; readonly text: string; readonly slow: boolean }
-  | { readonly kind: "tool"; readonly name: string; readonly input: unknown };
-
-const field = (system: string, label: string): string | undefined =>
-  new RegExp(`^${label}: (\\S+)`, "m").exec(system)?.[1];
 
 /**
  * The simulated Koklo conversation (`KOKLO_LLM=fake`, KO-206): no network, no key, deterministic. It reads what the
@@ -49,6 +30,7 @@ function decide(
   tools: ReadonlySet<string>,
   context: string,
 ): Decision {
+  if (/^Audience: client$/m.test(context)) return decideForClient(prompt, tools, context);
   const french = /^Language: fr/m.test(context);
   const system = context;
   const last = prompt.at(-1);

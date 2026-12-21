@@ -19,11 +19,14 @@ export function createKokloAgent(options: {
   readonly instructions: Trusted;
   readonly tools: LlmToolSet;
   readonly maxSteps?: number;
+  /** A ceiling on what one model call may write, for the sessions that must stay cheap (a client's, KO-308). */
+  readonly maxOutputTokens?: number;
 }): ToolLoopAgent<never, LlmToolSet> {
   return new ToolLoopAgent<never, LlmToolSet>({
     model: options.model,
     instructions: revealTrusted(options.instructions),
     tools: options.tools,
     stopWhen: stepCountIs(options.maxSteps ?? KOKLO_AGENT_MAX_STEPS),
+    ...(options.maxOutputTokens ? { maxOutputTokens: options.maxOutputTokens } : {}),
   });
 }
