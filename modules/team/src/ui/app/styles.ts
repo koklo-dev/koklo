@@ -54,12 +54,12 @@ export const VISUALLY_HIDDEN: CSSProperties = {
   clip: "rect(0 0 0 0)",
 };
 
-/** The avatar's colours, by tone (the shell's `avatarToneOf`): a light letter on a dark tone, dark on amber. */
+/** The avatar's colours, by tone (the shell's `avatarToneOf`): a white letter on a tone dark enough for WCAG AA, dark on amber. */
 export const AVATAR: Record<string, CSSProperties> = {
   amber: { background: "#f59e0b", color: "#16141f" },
-  teal: { background: "#0d9488", color: "#fff" },
-  pink: { background: "#db2777", color: "#fff" },
-  blue: { background: "#2563eb", color: "#fff" },
-  green: { background: "#16a34a", color: "#fff" },
-  orange: { background: "#ea580c", color: "#fff" },
+  teal: { background: "#0f766e", color: "#fff" },
+  pink: { background: "#be185d", color: "#fff" },
+  blue: { background: "#1d4ed8", color: "#fff" },
+  green: { background: "#15803d", color: "#fff" },
+  orange: { background: "#c2410c", color: "#fff" },
 };
