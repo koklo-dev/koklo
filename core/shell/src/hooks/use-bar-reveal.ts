@@ -9,7 +9,6 @@ export interface BarRevealOptions {
   readonly active: boolean;
   /** True while a panel is open: bars neither come back from an edge nor hide, they stay as they are. */
   readonly frozen: boolean;
-  readonly direction: "ltr" | "rtl";
 }
 
 export interface BarHandlers {
@@ -20,29 +19,25 @@ export interface BarHandlers {
 }
 
 /** Calls back on every pointer move during full screen with the edge the pointer is near, if any. */
-function useEdgeApproach(
-  active: boolean,
-  direction: "ltr" | "rtl",
-  onMove: (edge: BarEdge | undefined) => void,
-) {
+function useEdgeApproach(active: boolean, onMove: (edge: BarEdge | undefined) => void) {
   const callback = useRef(onMove);
   callback.current = onMove;
   useEffect(() => {
     if (!active) return;
     const listener = (event: PointerEvent) => {
       const viewport = { width: window.innerWidth, height: window.innerHeight };
-      callback.current(edgeNear({ x: event.clientX, y: event.clientY }, viewport, direction));
+      callback.current(edgeNear({ x: event.clientX, y: event.clientY }, viewport));
     };
     document.addEventListener("pointermove", listener);
     return () => document.removeEventListener("pointermove", listener);
-  }, [active, direction]);
+  }, [active]);
 }
 
 /**
  * Full-screen bars: hidden until the pointer comes within 8 px of their edge, or keyboard focus reaches them
  * (KO-025). They hide again once neither the pointer nor the focus is on them.
  */
-export function useBarReveal({ active, frozen, direction }: BarRevealOptions) {
+export function useBarReveal({ active, frozen }: BarRevealOptions) {
   const [revealed, setRevealed] = useState<BarEdge | null>(null);
   const pointerOn = useRef<BarEdge | null>(null);
   const focusOn = useRef<BarEdge | null>(null);
@@ -69,7 +64,7 @@ export function useBarReveal({ active, frozen, direction }: BarRevealOptions) {
     }
     return cancelHide;
   }, [active, cancelHide]);
-  useEdgeApproach(active, direction, (edge) => {
+  useEdgeApproach(active, (edge) => {
     if (frozenRef.current) return;
     if (edge) {
       cancelHide();

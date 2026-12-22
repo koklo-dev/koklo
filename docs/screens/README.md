@@ -23,6 +23,12 @@ screen. Tickets cite boards by name (`FinIdee`, `FinTicketsSprint`…). Board na
 | `masks` | Rectangles or `selector`s painted over in both images (content that differs on purpose), with a `reason`. |
 
 Never raise a tolerance to make a check pass: fix the screen, or declare the region as a `drift` with its follow-up.
+
+**Boards older than a rule.** The boards still draw the app's sections in a floating left bar beside the window and
+plain window lights. Since 22/12/2026 the rule "one window, one block" ([ux-rules](../guides/ux-rules.md#one-window-one-block))
+puts the sidebar and the contextual pane inside the window and glyphs in the lights; it wins over the boards. The parts
+that move are `drift` regions with `"ticket": "one-window-rule"`; a new board compared later does the same, and its pull
+request lists them.
 The consistency test (`pnpm --filter @koklo/e2e test`) fails when a board cited by a sprint 0 ticket is missing from
 `index.json`, when a pending board or region has no reason or ticket, or when a tolerance goes above 2 %.
 

@@ -13,6 +13,7 @@ export { BANNER_DURATION } from "./components/notifications.tsx";
 export type { Appearance } from "./components/quick-actions.tsx";
 export { Shell, type ShellProps } from "./components/shell.tsx";
 export { WidgetCount } from "./components/widget-count.tsx";
+export { WindowPane } from "./components/window-pane.tsx";
 export { type ShellMessages, shellMessages } from "./i18n.ts";
 export { type ModuleHost, useModuleHost } from "./module-host.tsx";
 export { type ShellApi, useShell } from "./shell-context.tsx";

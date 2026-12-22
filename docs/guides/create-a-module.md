@@ -398,11 +398,11 @@ defineApp({
 ```
 
 A route's file exports its screen as `default`; it receives `AppWindowProps` (`path`, `params`, `navigate`) and can
-call `useShell()` to open another app's window. The `sidebar` entries become the floating left bar of the window. A sidebar entry's `icon` is optional: leave it out for content people write (the idea's pages), see [ux-rules](ux-rules.md). The host can leave sections out of the bar for a person (`ShellAppInfo.hidden`, by entry id): the Idea hides, for the client side, the pages `idea.get` did not give.
+call `useShell()` to open another app's window. The `sidebar` entries become the window's own sidebar, inside its frame. A sidebar entry's `icon` is optional: leave it out for content people write (the idea's pages), see [ux-rules](ux-rules.md). The host can leave sections out of the bar for a person (`ShellAppInfo.hidden`, by entry id): the Idea hides, for the client side, the pages `idea.get` did not give.
 
 **For the client.** A person whose only grants are in a Client space (ADR 0006) opens a desktop of her own: one page,
 the six stages of her project, and only the apps that declare a shared view with `client`. The Kit turns each
-`apps[].client` into a tile, a left bar and routes of that desktop, and the server still gives only what her
+`apps[].client` into a tile, a window sidebar and routes of that desktop, and the server still gives only what her
 permissions allow (`*.read`, `*.comment`, `*.validate`).
 
 ```ts
@@ -448,7 +448,7 @@ export const tickets = defineModule({
       {
         event: "idea.published", // declared by the module that emits it
         need: "tickets.comingUp.ideaNeed", // "Il faudra d’abord cadrer l’idée."
-        stage: "tickets.comingUp.ideaStage", // "Après l’idée", under the app's name in the left bar
+        stage: "tickets.comingUp.ideaStage", // "Après l’idée", under the app's name in the window's sidebar
         unlockedBy: "idea", // the app the button opens; leave out with `action` when no app does
         action: "tickets.comingUp.openIdea", // "Ouvrir l’Idée"
       },

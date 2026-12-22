@@ -1,26 +1,28 @@
 import type { SidebarItem } from "@koklo/kit";
-import { cx, Icon } from "@koklo/ui";
-import type { BarHandlers } from "../hooks/use-bar-reveal.ts";
+import { Icon } from "@koklo/ui";
+import type { useFrameDrag } from "../hooks/use-frame-drag.ts";
 import { useShellInternals } from "../shell-context.tsx";
 import type { DesktopApp } from "../state/desktop-catalog.ts";
 import type { ShellAppInfo } from "../types.ts";
 import { ModuleTile } from "./module-tile.tsx";
 
-export interface LeftBarProps {
-  shown: boolean;
-  handlers: BarHandlers;
+export interface WindowSidebarProps {
   entry: DesktopApp;
   path: string;
   /** The subtitle and the counts the host adds (KO-107). */
   info?: ShellAppInfo | undefined;
   onNavigate(path: string): void;
+  /** The app's name and tile at the top move the window, like its title bar. */
+  dragHandlers?: ReturnType<ReturnType<typeof useFrameDrag>["handlers"]> | undefined;
 }
 
 /**
- * The floating left bar: the sections of the app in front, from its manifest's sidebar. Before the app's stage, its
- * stage under its name and a single Home entry, on the coming-up screen (KO-012, FinIdeeAppAVenir).
+ * The window's own sidebar: the sections of its app, from its manifest's sidebar, inside the window's frame as in any
+ * desktop app (one block that moves, resizes and overlaps as a whole; rule "one window, one block" of ux-rules.md).
+ * Before the app's stage, its stage under its name and a single Home entry, on the coming-up screen (KO-012,
+ * FinIdeeAppAVenir).
  */
-export function LeftBar({ shown, handlers, entry, path, info, onNavigate }: LeftBarProps) {
+export function WindowSidebar({ entry, path, info, onNavigate, dragHandlers }: WindowSidebarProps) {
   const { m, t, comingUp } = useShellInternals();
   const title = t(entry.app.title);
   const step = comingUp(entry);
@@ -29,13 +31,8 @@ export function LeftBar({ shown, handlers, entry, path, info, onNavigate }: Left
     : entry.app.sidebar.filter((item) => !info?.hidden?.includes(item.id));
   const label = (item: SidebarItem) => (step ? item.label : t(item.label));
   return (
-    <nav
-      aria-label={m["shell.leftBar.label"]({ app: title })}
-      data-state={shown ? "shown" : "hidden"}
-      className={cx("ko-shell-bar", "ko-shell-left-bar", !shown && "is-hidden")}
-      {...handlers}
-    >
-      <div className="ko-shell-left-bar__app">
+    <nav aria-label={m["shell.sidebar.label"]({ app: title })} className="ko-shell-sidebar">
+      <div className="ko-shell-sidebar__app" {...dragHandlers}>
         <ModuleTile
           color={entry.module.color}
           icon={entry.app.icon}
@@ -43,21 +40,21 @@ export function LeftBar({ shown, handlers, entry, path, info, onNavigate }: Left
           size={40}
           iconSize={22}
         />
-        <span className="ko-shell-left-bar__name">
-          <span className="ko-shell-left-bar__title">{title}</span>
-          {step ? <span className="ko-shell-left-bar__stage">{t(step.stage)}</span> : null}
+        <span className="ko-shell-sidebar__name">
+          <span className="ko-shell-sidebar__title">{title}</span>
+          {step ? <span className="ko-shell-sidebar__stage">{t(step.stage)}</span> : null}
           {!step && (info?.subtitle ?? entry.app.subtitle) ? (
-            <span className="ko-shell-left-bar__stage">
+            <span className="ko-shell-sidebar__stage">
               {info?.subtitle ?? t(entry.app.subtitle ?? "")}
             </span>
           ) : null}
         </span>
       </div>
-      <ul className="ko-shell-left-bar__items">
+      <ul className="ko-shell-sidebar__items">
         {items.map((item, index) => (
           <li key={item.id}>
             {!step && item.group && item.group !== items[index - 1]?.group ? (
-              <span className="ko-shell-left-bar__group">
+              <span className="ko-shell-sidebar__group">
                 {info?.groupIcon ? (
                   <Icon
                     name={info.groupIcon}
@@ -70,16 +67,16 @@ export function LeftBar({ shown, handlers, entry, path, info, onNavigate }: Left
             ) : null}
             <button
               type="button"
-              className="ko-shell-left-bar__item"
+              className="ko-shell-sidebar__item"
               aria-current={item.route === path ? "page" : undefined}
               onClick={() => onNavigate(item.route)}
             >
               {item.icon ? (
-                <Icon name={item.icon} size={20} className="ko-shell-left-bar__icon" />
+                <Icon name={item.icon} size={20} className="ko-shell-sidebar__icon" />
               ) : null}
-              <span className="ko-shell-left-bar__label">{label(item)}</span>
+              <span className="ko-shell-sidebar__label">{label(item)}</span>
               {!step && info?.counts?.[item.id] !== undefined ? (
-                <span className="ko-shell-left-bar__count">{info.counts[item.id]}</span>
+                <span className="ko-shell-sidebar__count">{info.counts[item.id]}</span>
               ) : null}
             </button>
           </li>

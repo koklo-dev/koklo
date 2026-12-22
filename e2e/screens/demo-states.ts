@@ -29,7 +29,7 @@ const parkPointer = (page: Page) => page.mouse.move(POINTER_PARK.x, POINTER_PARK
 async function openVersions(page: Page) {
   await dock(page).getByRole("button", { name: "Versions", exact: true }).click();
   await page.getByRole("region", { name: "Versions", exact: true }).waitFor();
-  // The boards show the version in progress, v0.1.0, from the left bar.
+  // The boards show the version in progress, v0.1.0, from the window's sidebar.
   await page.getByRole("button", { name: "v0.1.0", exact: true }).click();
   await parkPointer(page);
 }
@@ -40,13 +40,13 @@ async function fullScreen(page: Page) {
 }
 
 async function openPeople(page: Page) {
-  // The left bar counts the people on the project after the page's name ("Personnes 4").
+  // The window's sidebar counts the people on the project after the page's name ("Personnes 4").
   await page.getByRole("button", { name: /^Personnes\b/ }).click();
   await page.getByRole("heading", { name: "Personnes du projet" }).waitFor();
   await parkPointer(page);
 }
 
-/** The Team app is open (`open=team`): go to one of its pages from the left bar and wait for its title. */
+/** The Team app is open (`open=team`): go to one of its pages from the window's sidebar and wait for its title. */
 const openTeam = (section: string) => async (page: Page) => {
   await page.getByRole("button", { name: new RegExp(`^${section}\\b`) }).click();
   await page.getByRole("heading", { level: 1, name: section }).waitFor();

@@ -3,7 +3,7 @@ import { CLIENT_DESKTOP, mockApi, PROJECT_ID } from "./api-mock.ts";
 
 /**
  * The project desktop in the production build (KO-107): the project's name opens Project info on its overview, the
- * version badge follows it for the agency only, the left bar says what the project is and how many people are on it,
+ * version badge follows it for the agency only, the window's sidebar says what the project is and how many people are on it,
  * and the dock keeps no tile for a window that has none. The API is mocked; the real one is checked by the API's own
  * tests and by hand on the seeded stack.
  */
@@ -47,7 +47,7 @@ test("a click on the project's name opens Project info on its overview, and agai
   await expect(info.getByRole("heading", { name: "Project overview" })).toBeVisible();
 });
 
-test("the badge says the version and the stage, the left bar its subtitle and the people count", async ({
+test("the badge says the version and the stage, the window's sidebar its subtitle and the people count", async ({
   page,
 }) => {
   await mockApi(page);

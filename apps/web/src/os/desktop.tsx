@@ -182,7 +182,7 @@ function useDesktopModules(options: {
 }
 
 /**
- * What Project info's left bar adds to its pages (board FinProjetPersonnes): the subtitle under its name and the number
+ * What Project info's sidebar adds to its pages (board FinProjetPersonnes): the subtitle under its name and the number
  * of people on the project, which the agency's roles read (`projects.people`; the client side has no such app and asks
  * nothing).
  */
@@ -328,7 +328,7 @@ function TeamDesktop({ me }: { me: Me }) {
   );
   const projectBar = useProjectInfoBar(projectId, true);
   const ideaBar = useIdeaBar(projectId, modules, true);
-  // The Team's left bar counts the agency's people (board FinEquipeMembres); the organization's desktop has no project.
+  // The Team's sidebar counts the agency's people (board FinEquipeMembres); the organization's desktop has no project.
   const teamCount = projectId ? undefined : orgData.team?.count;
   const teamBar = useMemo(
     () => (teamCount === undefined ? undefined : { team: { counts: { members: teamCount } } }),

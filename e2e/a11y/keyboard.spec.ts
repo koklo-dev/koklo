@@ -5,7 +5,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
  * demo module there: its window holds a page to write the idea on.
  */
 
-type Zone = "skip" | "top" | "left" | "desktop" | "window" | "dock" | "other";
+type Zone = "skip" | "top" | "desktop" | "window" | "dock" | "other";
 
 /** Which part of the desktop has keyboard focus. */
 function zoneOfFocus(page: Page): Promise<Zone> {
@@ -14,7 +14,6 @@ function zoneOfFocus(page: Page): Promise<Zone> {
     if (!active) return "other";
     if (active.closest(".ko-shell-skip")) return "skip";
     if (active.closest(".ko-shell-top-bar")) return "top";
-    if (active.closest(".ko-shell-left-bar")) return "left";
     if (active.closest(".ko-shell-desktop")) return "desktop";
     if (active.closest(".ko-shell-window")) return "window";
     if (active.closest(".ko-shell-dock")) return "dock";

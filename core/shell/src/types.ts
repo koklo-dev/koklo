@@ -236,14 +236,14 @@ export interface ShellAppStatus {
   readonly current?: boolean;
 }
 
-/** What the left bar adds to an app's sections, given by the host (KO-107, board FinProjetPersonnes). */
+/** What the window's sidebar adds to an app's sections, given by the host (KO-107, board FinProjetPersonnes). */
 export interface ShellAppInfo {
   /** Under the app's name (the app's one-line purpose). */
   readonly subtitle?: string;
   /** A count at the end of a section, by sidebar item id ("Personnes", 4). */
   readonly counts?: Readonly<Record<string, number>>;
   /**
-   * Sidebar item ids the person does not get: the left bar leaves them out. For content the person may not read (the
+   * Sidebar item ids the person does not get: the sidebar leaves them out. For content the person may not read (the
    * idea's internal pages are not given to the client side), where a static manifest cannot know.
    */
   readonly hidden?: readonly string[];

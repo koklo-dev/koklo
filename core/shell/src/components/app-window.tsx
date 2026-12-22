@@ -1,5 +1,5 @@
-import { cx, SkeletonList } from "@koklo/ui";
-import { type CSSProperties, Suspense } from "react";
+import { cx, Icon, SkeletonList } from "@koklo/ui";
+import { type CSSProperties, Suspense, useState } from "react";
 import { type DragKind, useFrameDrag } from "../hooks/use-frame-drag.ts";
 import { forgetComponent, lazyComponent } from "../lazy-component.ts";
 import { useShellInternals } from "../shell-context.tsx";
@@ -7,16 +7,18 @@ import { resolveRoute } from "../state/app-routes.ts";
 import type { DesktopApp } from "../state/desktop-catalog.ts";
 import { BESIDE_SHORTCUT, platformOf } from "../state/shortcuts.ts";
 import {
-  BESIDE_RESERVE,
+  BESIDE_PANEL,
   besideFrame,
   type Frame,
   type Placement,
   type Size,
 } from "../state/window-state.ts";
-import type { AppWindowProps } from "../types.ts";
+import type { AppWindowProps, ShellAppInfo } from "../types.ts";
 import { ComingUp } from "./coming-up.tsx";
 import { WindowBoundary } from "./error-boundary.tsx";
 import { ModuleTile } from "./module-tile.tsx";
+import { WindowPaneContext } from "./window-pane.tsx";
+import { WindowSidebar } from "./window-sidebar.tsx";
 
 export interface AppWindowFrameProps {
   entry: DesktopApp;
@@ -46,6 +48,8 @@ export interface AppWindowFrameProps {
   kokloDocking: boolean;
   /** Koklo's full-screen panel covers the window: it takes no focus and no click until the panel shrinks. */
   inert?: boolean;
+  /** The subtitle, counts and hidden sections the host adds to the window's sidebar (KO-107). */
+  info?: ShellAppInfo | undefined;
   onKoklo(): void;
   onFrame(frame: Frame): void;
   onNavigate(path: string): void;
@@ -69,7 +73,10 @@ function WindowBody({
   );
 }
 
-/** Green, yellow, red, as in the mockups: full screen, minimize to the dock, close; then purple, Koklo beside. */
+/**
+ * Green, yellow, red, as in the mockups: full screen, minimize to the dock, close; then purple, Koklo beside. Each light
+ * shows what it does (arrows, minus, cross, Koklo's k), as Jo asked on 22/12/2026: a plain dot said nothing.
+ */
 function TrafficLights(
   props: Pick<
     AppWindowFrameProps,
@@ -83,20 +90,27 @@ function TrafficLights(
   const beside = props.kokloBeside
     ? m["shell.window.kokloBesideOff"]()
     : m["shell.window.kokloBeside"]();
-  const light = (tone: string, label: string, onClick: () => void) => (
+  const light = (tone: string, icon: string, label: string, onClick: () => void) => (
     <button
       type="button"
       className={`ko-shell-light ko-shell-light--${tone}`}
       aria-label={label}
       title={label}
       onClick={onClick}
-    />
+    >
+      <Icon name={icon} size={14} className="ko-shell-light__glyph" />
+    </button>
   );
   return (
     <fieldset aria-label={m["shell.window.controls"]()} className="ko-shell-window__lights">
-      {light("green", fullLabel, props.onToggleFullScreen)}
-      {light("yellow", m["shell.window.minimize"](), props.onMinimize)}
-      {light("red", m["shell.window.close"](), props.onClose)}
+      {light(
+        "green",
+        props.placement.fullScreen ? "close_fullscreen" : "open_in_full",
+        fullLabel,
+        props.onToggleFullScreen,
+      )}
+      {light("yellow", "remove", m["shell.window.minimize"](), props.onMinimize)}
+      {light("red", "close", m["shell.window.close"](), props.onClose)}
       <button
         type="button"
         className="ko-shell-light ko-shell-light--koklo"
@@ -105,7 +119,11 @@ function TrafficLights(
         aria-keyshortcuts={BESIDE_SHORTCUT[platformOf()]}
         title={beside}
         onClick={props.onKoklo}
-      />
+      >
+        <span aria-hidden="true" className="ko-shell-light__glyph ko-shell-light__k">
+          {m["shell.brand.mark"]()}
+        </span>
+      </button>
     </fieldset>
   );
 }
@@ -113,7 +131,9 @@ function TrafficLights(
 function WindowHeader(
   props: AppWindowFrameProps & {
     locked: boolean;
-    onPointerHandlers: ReturnType<ReturnType<typeof useFrameDrag>["handlers"]>;
+    /** The window has its sidebar, which already shows the app's tile and name. */
+    withSidebar: boolean;
+    onPointerHandlers: DragHandlers;
   },
 ) {
   const { t, comingUp } = useShellInternals();
@@ -132,7 +152,7 @@ function WindowHeader(
       }}
       {...(placement.fullScreen || props.locked ? {} : props.onPointerHandlers)}
     >
-      {placement.fullScreen ? (
+      {placement.fullScreen && !props.withSidebar ? (
         <span className="ko-shell-window__app">
           <ModuleTile
             color={entry.module.color}
@@ -148,6 +168,57 @@ function WindowHeader(
       <h2 className="ko-shell-window__title">{section ? t(section.label) : title}</h2>
       <TrafficLights {...props} />
     </header>
+  );
+}
+
+type DragHandlers = ReturnType<ReturnType<typeof useFrameDrag>["handlers"]>;
+
+/**
+ * The window's columns (rule "one window, one block"): the app's sidebar (its sections, or Home on its coming-up
+ * screen), the title bar over the screen, and the end column where a screen draws its contextual pane.
+ */
+function WindowColumns(
+  props: AppWindowFrameProps & {
+    locked: boolean;
+    onPointerHandlers: DragHandlers;
+    sidebarDragHandlers: DragHandlers | undefined;
+  },
+) {
+  const { t, comingUp } = useShellInternals();
+  const { entry } = props;
+  const [pane, setPane] = useState<HTMLElement | null>(null);
+  const withSidebar = entry.app.sidebar.length > 0 || comingUp(entry) !== undefined;
+  return (
+    <div className="ko-shell-window__frame">
+      {withSidebar ? (
+        <WindowSidebar
+          entry={entry}
+          path={props.path}
+          info={props.info}
+          onNavigate={props.onNavigate}
+          dragHandlers={props.sidebarDragHandlers}
+        />
+      ) : null}
+      <div className="ko-shell-window__main">
+        <WindowHeader {...props} withSidebar={withSidebar} />
+        <div className="ko-shell-window__body">
+          {/* A screen that throws shows the error state in its window only (KO-028). */}
+          <WindowBoundary
+            app={entry.key}
+            title={t(entry.app.title)}
+            onReload={() => {
+              for (const route of entry.app.routes) forgetComponent(route.load);
+            }}
+          >
+            <WindowPaneContext.Provider value={pane}>
+              <WindowBody entry={entry} path={props.path} onNavigate={props.onNavigate} />
+            </WindowPaneContext.Provider>
+          </WindowBoundary>
+        </div>
+      </div>
+      {/* The screen's contextual panel, drawn here by <WindowPane> (empty, it takes no room). */}
+      <div ref={setPane} className="ko-shell-window__pane" />
+    </div>
   );
 }
 
@@ -172,7 +243,7 @@ export function AppWindow(props: AppWindowFrameProps) {
   const drag = useFrameDrag(placement, props.viewport, props.onFrame, locked);
   const frame = docked ? besideFrame(props.viewport, direction) : drag.frame;
   const style: CSSProperties = placement.fullScreen
-    ? { zIndex: props.z, ...(props.kokloDocked ? { insetInlineEnd: BESIDE_RESERVE } : {}) }
+    ? { zIndex: props.z, ...(props.kokloDocked ? { insetInlineEnd: BESIDE_PANEL } : {}) }
     : {
         transform: `translate(${frame.x}px, ${frame.y}px)`,
         inlineSize: frame.width,
@@ -197,19 +268,12 @@ export function AppWindow(props: AppWindowFrameProps) {
       onPointerDownCapture={props.onFocus}
       onFocusCapture={props.onFocus}
     >
-      <WindowHeader {...props} locked={locked} onPointerHandlers={drag.handlers("move")} />
-      <div className="ko-shell-window__body">
-        {/* A screen that throws shows the error state in its window only (KO-028). */}
-        <WindowBoundary
-          app={entry.key}
-          title={t(entry.app.title)}
-          onReload={() => {
-            for (const route of entry.app.routes) forgetComponent(route.load);
-          }}
-        >
-          <WindowBody entry={entry} path={props.path} onNavigate={props.onNavigate} />
-        </WindowBoundary>
-      </div>
+      <WindowColumns
+        {...props}
+        locked={locked}
+        onPointerHandlers={drag.handlers("move")}
+        sidebarDragHandlers={placement.fullScreen || locked ? undefined : drag.handlers("move")}
+      />
       {placement.fullScreen || locked
         ? null
         : handleKinds(direction).map(([name, kind]) => (

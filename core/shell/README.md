@@ -1,7 +1,7 @@
 # @koklo/shell
 
 The desktop every module plugs into (KO-010, boards FinBarres, FinPleinEcran*, FinBureau*): pages of tiles and widget
-slots, a fixed dock, floating top and left bars, and the apps' windows. It knows no app by name: it reads the enabled
+slots, a fixed dock, a floating top bar, and the apps' windows, each one block with its sidebar and contextual pane. It knows no app by name: it reads the enabled
 modules' manifests (`defineApp`, `defineWidget` from `@koklo/kit`).
 
 ## Use
@@ -37,10 +37,14 @@ import { Shell } from "@koklo/shell";
   organization's desktop (KO-105, boards FinOrg*): its widgets, the host's `projects` as icons with the "Nouveau
   projet" tile, and its apps in the dock only (Team, Agents, Activity | Settings). `hidden` apps have no tile and no
   dock icon; a button, the search or a notification opens them.
+- **Windows: one window, one block** (22/12/2026, [ux-rules](../../docs/guides/ux-rules.md#one-window-one-block)). The
+  app's sidebar (its manifest's `sidebar`, with the host's `appInfo`) is the start column of its window; a screen's
+  contextual panel goes in the end column with `<WindowPane>`; Koklo beside is joined to the window. The lights are
+  20 px and carry their glyph (arrows, minus, cross, Koklo's k).
 - **Windows.** Open, move, resize, full screen (green), minimize to the dock (yellow), close (red). Which windows are
   open is in the URL (`w`, `f`); positions, size, full screen and minimized are kept per person in `localStorage`
   until the API stores desktop preferences.
-- **Full screen.** The bars and the dock hide in the edges; they come back when the pointer is within 8 px of their
+- **Full screen.** The top bar and the dock hide in the edges (the sidebar stays in the window); they come back when the pointer is within 8 px of their
   edge or when keyboard focus reaches them, and stay as they are while a panel is open (`useShell().openPanel`).
 - **Search ⌘K** (FinRecherche). ⌘K / Ctrl+K or the button after the breadcrumb: the matching apps, then one group
   per module that answered its `search` operation (`defineSearch`), then "Ask Koklo". Arrow keys choose, Enter opens
@@ -55,20 +59,20 @@ import { Shell } from "@koklo/shell";
 - **Coming up** (KO-012, FinIdeeAppAVenir). No padlocks: an app whose module declares `availableWhen` opens, until
   its steps' events have happened (`happened`, given by the host), on a shared screen that says what it will be for,
   what is needed first, and opens the app that unlocks it (`unlockedBy` and `action`; leave both out when no app does, as
-  for the organization's apps that arrive with a later release: the screen then has no button). Its left bar shows the
+  for the organization's apps that arrive with a later release: the screen then has no button). Its window's sidebar shows the
   stage ("Après l’idée") and Home.
 - **Sync with git** (KO-019). `sync` puts the open project's state first in the top bar's end island: a dot and a
   sentence (conflicts to resolve, blocked, retrying in N s, syncing, saved, up to date with the last commit as a link),
   "Retry" after a failure (`onRetry`) and "Show" when conflicts wait, which opens `conflictsApp`. That app's window
   renders `<ConflictList conflicts onResolve />`: each item, field by field, with "Keep Koklo" and "Keep GitHub".
-- **Keyboard and screen readers** (KO-025). Tab goes "Skip to content" → top bar → left bar → desktop or windows →
+- **Keyboard and screen readers** (KO-025). Tab goes "Skip to content" → top bar → desktop or windows (sidebar, then content) →
   dock. A window that opens takes focus; when it closes or goes to the dock, focus goes back to the tile or dock
   button that opened it (else the window now in front, else the desktop). ⌘K search, ⌘J Koklo, ⌘, Settings,
   Ctrl+` the next window (Ctrl+Shift+` the previous one; ⌘` belongs to macOS), Escape closes the panel on top.
 - **Koklo's four views** (KO-206, KO-207, KO-209). The side panel, enlarged over the desktop, a small window in a corner,
   or beside the window in front (the purple light, Ctrl+Shift+L / ⌘⇧L): one at a time, given to the `koklo` render
   prop as `panel.mode`. The mode and the corner are kept per person. Beside, the window is drawn in the room the
-  panel leaves (its own placement is untouched, so closing Koklo gives back its exact frame) and Koklo follows the
+  panel leaves, joined to it with no gap (its own placement is untouched, so closing Koklo gives back its exact frame) and Koklo follows the
   window brought to the front. A docked Koklo (small or beside) is not closed by a global key: Escape closes it only
   from inside Koklo, and ⌘K opens search over it, Koklo coming back when search closes.
   Banners are said through one polite live region (`LiveAnnouncer`of`@koklo/ui`); Koklo's streamed answers use

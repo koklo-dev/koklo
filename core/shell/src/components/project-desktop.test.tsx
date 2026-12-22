@@ -6,7 +6,7 @@ import type { WindowsParams } from "../state/window-state.ts";
 import type { Crumb } from "../types.ts";
 import { Shell, type ShellProps } from "./shell.tsx";
 
-/** The project desktop's parts (KO-107): the breadcrumb, the line under each tile, the left bar and the dock. */
+/** The project desktop's parts (KO-107): the breadcrumb, the line under each tile, the window's sidebar and the dock. */
 
 const TEXTS: Record<string, string> = {
   "idea.title": "Idea",
@@ -212,7 +212,7 @@ describe("the line under each tile", () => {
   });
 });
 
-describe("Project info's left bar and the dock", () => {
+describe("Project info's sidebar and the dock", () => {
   it("adds a subtitle under the app's name and a count on a section", () => {
     renderShell({
       windows: { w: "info", f: "info" },
@@ -243,7 +243,7 @@ describe("Project info's left bar and the dock", () => {
     const bar = screen.getByRole("navigation", { name: "In Project info" });
     expect(within(bar).getByText("Your idea")).toBeTruthy();
     expect(within(bar).queryByText("The project")).toBeNull();
-    expect(bar.querySelector(".ko-shell-left-bar__group .ko-icon")?.textContent).toBe("lightbulb");
+    expect(bar.querySelector(".ko-shell-sidebar__group .ko-icon")?.textContent).toBe("lightbulb");
   });
 
   it("lists no dock tile for an app that has none while its window is up, and one when minimized", () => {

@@ -104,7 +104,7 @@ function TeamShellPage() {
     4 + (query().get("people") === "joined" || query().get("people") === "sent" ? 1 : 0);
   const org = query().get("view") === "org";
   const teamState = teamDemoOf(query().get("team"));
-  // The Team's left bar counts the people and the invitations waiting (FinEquipeMembres, FinEquipeSombre).
+  // The Team's sidebar counts the people and the invitations waiting (FinEquipeMembres, FinEquipeSombre).
   const teamCounts = {
     members: teamState === "solo" ? 1 : teamState === "sent" ? 2 : 4,
     ...(teamState === "sent" ? { invitations: 2 } : {}),
