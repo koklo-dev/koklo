@@ -1,5 +1,5 @@
-import { useModuleHost, WindowPane } from "@koklo/shell";
-import { Button, Icon, IconButton } from "@koklo/ui";
+import { useModuleHost, useShell } from "@koklo/shell";
+import { Button, Icon, IconButton, Layer } from "@koklo/ui";
 import {
   type CSSProperties,
   type FormEvent,
@@ -13,19 +13,21 @@ import { type InvitationProposal, type InvitationRow, rowsOfProposal } from "../
 import type { Messages } from "./labels.ts";
 import { VISUALLY_HIDDEN } from "./styles.ts";
 
-/**
- * Koklo's panel fills the end column of the Team window (<WindowPane>): inside the window's frame, never a block
- * floating over it (rule "one window, one block" of docs/guides/ux-rules.md).
- */
 const PANEL: CSSProperties = {
-  flex: 1,
-  minBlockSize: 0,
+  position: "fixed",
+  insetBlock: "76px 100px",
+  insetInlineEnd: 20,
+  zIndex: 75,
+  inlineSize: "min(380px, calc(100vw - 32px))",
   boxSizing: "border-box",
   display: "flex",
   flexDirection: "column",
   overflow: "hidden",
+  border: "1px solid var(--ko-border)",
+  borderRadius: 24,
   background: "var(--ko-raised)",
   color: "var(--ko-text)",
+  boxShadow: "0 24px 64px rgb(40 30 90 / 22%), 0 2px 4px rgb(40 30 90 / 8%)",
 };
 
 type Phase =
@@ -55,6 +57,7 @@ export function KokloPanel({
   onSent(count: number): void;
 }) {
   const host = useModuleHost();
+  const { layer } = useShell();
   const [sentence, setSentence] = useState("");
   const [asked, setAsked] = useState("");
   const [phase, setPhase] = useState<Phase>({ name: "idle" });
@@ -126,10 +129,7 @@ export function KokloPanel({
           display: "flex",
           alignItems: "center",
           gap: 10,
-          // As high as the window's title bar, so the pane's head continues it.
-          flex: "0 0 auto",
-          blockSize: 64,
-          padding: "0 12px 0 16px",
+          padding: "16px 16px 12px",
           borderBlockEnd: "1px solid var(--ko-border)",
         }}
       >
@@ -297,7 +297,7 @@ export function KokloPanel({
       </form>
     </aside>
   );
-  return <WindowPane>{panel}</WindowPane>;
+  return <Layer container={layer}>{panel}</Layer>;
 }
 
 /** Koklo's answer: what it says, what it prepared (nothing has gone out), what it left aside and what it asks. */

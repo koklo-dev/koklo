@@ -44,7 +44,8 @@ The same for every ticket:
    4 px, in light and dark mode, on desktop and on phone when the board exists.
    Where a board predates an interface rule, the rule wins and the gap is reported, never hidden: windows follow
    "one window, one block" ([ux-rules](../guides/ux-rules.md#one-window-one-block)) even though the `Fin*` boards
-   still draw a floating left bar; the moved parts are `drift` regions with `"ticket": "one-window-rule"`, listed in
+   still draw a floating left bar, and content takes the window's whole width even though the boards cap it; the moved
+   parts are `drift` regions with `"ticket": "one-window-rule"` or `"full-width-rule"`, listed in
    the pull request.
 3. Every added operation is available on screen, over MCP and to the Koklo agent (parity test green).
 4. No hard-coded text in `ui/`: everything goes through the module's message catalog, in French and English.

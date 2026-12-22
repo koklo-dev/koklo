@@ -6,7 +6,6 @@ export const PAGE: CSSProperties = {
   flexDirection: "column",
   gap: 24,
   padding: "24px 40px",
-  maxInlineSize: 960,
 };
 export const HEAD: CSSProperties = { display: "flex", alignItems: "flex-end", gap: 16 };
 export const TITLE: CSSProperties = {

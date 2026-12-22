@@ -123,12 +123,12 @@ describe("Koklo beside the open app (KO-209)", () => {
     expect(koklo().className).toContain("is-beside");
     expect(light().getAttribute("aria-pressed")).toBe("true");
     expect(light().getAttribute("aria-label")).toBe("Stop putting Koklo alongside");
-    // The window ends where the panel starts (20 px from the edge, 380 px wide, joined: one block).
+    // The window ends before the panel starts (20 px from the edge, 380 px wide, 20 px between): Koklo floats.
     const after = frameOf(win());
     expect(after).not.toEqual(before);
     const frame = besideFrame({ width: 1024, height: 768 });
     expect(after.transform).toBe(`translate(${frame.x}px, ${frame.y}px)`);
-    expect(Number.parseFloat(after.width) + frame.x).toBe(1024 - 380 - 20);
+    expect(Number.parseFloat(after.width) + frame.x).toBe(1024 - 380 - 20 - 20);
     expect(after.height).toBe("592px");
     // Koklo knows the app and the page open beside it, and the same conversation goes on.
     expect(last().mode).toBe("beside");
@@ -196,7 +196,7 @@ describe("Koklo beside the open app (KO-209)", () => {
     await screen.findByText("idea screen");
     fireEvent.click(light());
     expect(win().className).toContain("is-full-screen");
-    expect(win().style.insetInlineEnd).toBe("380px");
+    expect(win().style.insetInlineEnd).toBe("420px");
     expect(within(koklo()).getByText("Beside Idea")).toBeTruthy();
     fireEvent.click(light());
     expect(win().style.insetInlineEnd).toBe("");
@@ -439,18 +439,18 @@ describe("global keys with Koklo docked (KO-209)", () => {
 });
 
 describe("the frame beside Koklo", () => {
-  it("leaves the panel's room on the end side, joined to the window, in both reading directions", () => {
+  it("leaves the panel's room on the end side, in both reading directions", () => {
     expect(besideFrame({ width: 1280, height: 800 })).toEqual({
       x: 20,
       y: 76,
-      width: 860,
+      width: 840,
       height: 624,
     });
     // Right to left: the panel is on the left, so the window starts after it.
     expect(besideFrame({ width: 1280, height: 800 }, "rtl")).toEqual({
-      x: 400,
+      x: 420,
       y: 76,
-      width: 860,
+      width: 840,
       height: 624,
     });
   });

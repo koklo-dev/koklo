@@ -101,7 +101,6 @@ a {
   display: grid;
   gap: 16px;
   padding: 24px;
-  max-width: 720px;
 }
 .sheet-head {
   display: flex;

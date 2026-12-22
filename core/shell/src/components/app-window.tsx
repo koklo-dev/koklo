@@ -7,7 +7,7 @@ import { resolveRoute } from "../state/app-routes.ts";
 import type { DesktopApp } from "../state/desktop-catalog.ts";
 import { BESIDE_SHORTCUT, platformOf } from "../state/shortcuts.ts";
 import {
-  BESIDE_PANEL,
+  BESIDE_RESERVE,
   besideFrame,
   type Frame,
   type Placement,
@@ -243,7 +243,7 @@ export function AppWindow(props: AppWindowFrameProps) {
   const drag = useFrameDrag(placement, props.viewport, props.onFrame, locked);
   const frame = docked ? besideFrame(props.viewport, direction) : drag.frame;
   const style: CSSProperties = placement.fullScreen
-    ? { zIndex: props.z, ...(props.kokloDocked ? { insetInlineEnd: BESIDE_PANEL } : {}) }
+    ? { zIndex: props.z, ...(props.kokloDocked ? { insetInlineEnd: BESIDE_RESERVE } : {}) }
     : {
         transform: `translate(${frame.x}px, ${frame.y}px)`,
         inlineSize: frame.width,
