@@ -176,6 +176,16 @@ export function KokloPanel({
               <Button
                 variant="secondary"
                 size="sm"
+                // A long example wraps inside Koklo's panel instead of running past its edge.
+                style={{
+                  whiteSpace: "normal",
+                  blockSize: "auto",
+                  minBlockSize: 32,
+                  paddingBlock: 8,
+                  lineHeight: 1.4,
+                  textAlign: "start",
+                  maxInlineSize: "100%",
+                }}
                 onClick={() => {
                   setSentence(m["team.koklo.example"]());
                   input.current?.focus();
