@@ -1,7 +1,6 @@
 /* Project info's pages (boards FinProjetSansClient, FinProjetSombre). */
 .pi-page {
   box-sizing: border-box;
-  max-inline-size: 960px;
   padding: 24px 40px 40px;
 }
 .pi-head {

@@ -17,7 +17,6 @@ const PAGE: CSSProperties = {
   display: "flex",
   flexDirection: "column",
   gap: 20,
-  maxInlineSize: 800,
   padding: "24px 40px",
 };
 const MUTED: CSSProperties = { margin: 0, color: "var(--ko-muted)" };

@@ -16,7 +16,8 @@ version 0.4.0; after that, Koklo's own tracking moves into Koklo itself (Tickets
    `FinTicketsSprint`…). UX matters as much as features: a screen that drifts from its board is not done.
    Exception: an interface rule decided after the boards wins over them, and the visual check reports the gap. Today
    that is "one window, one block" (22/12/2026, [ux-rules](../guides/ux-rules.md#one-window-one-block)): every
-   window holds its sidebar and its contextual pane, and its lights show their glyphs, whatever the board draws.
+   window holds its sidebar and its contextual pane, its content takes its whole width, and its lights show their
+   glyphs, whatever the board draws. Koklo always stays a floating panel.
 3. **One operation, three doors.** Every action is a Kit operation, available on screen, over MCP and to the Koklo
    agent, with the person's permissions.
 4. **No private links.** Mockups and working documents are never linked from the repository; tickets name the board,

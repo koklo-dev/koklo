@@ -46,13 +46,12 @@ export const BOTTOM_INSET = 100;
 export const START_INSET = 20;
 /** Room kept on the end side, as on the boards. */
 const END_MARGIN = 20;
-/** Koklo's panel beside a window (KO-209, FinKokloACote). */
-export const BESIDE_PANEL = 380;
 /**
- * What Koklo's panel takes on the end side when it stands beside a window: its 380 px and the 20 px margin of the
- * screen's edge. Nothing between the two: the panel is joined to the window, one block (rule "one window, one block").
+ * What Koklo's panel takes on the end side when it stands beside a window (KO-209): its 380 px, the 20 px margin of
+ * the screen's edge and 20 px between the two (FinKokloACote). Koklo is a floating panel of its own, never part of a
+ * window (Jo, 22/12/2026), so the gap stays.
  */
-export const BESIDE_RESERVE = BESIDE_PANEL + END_MARGIN;
+export const BESIDE_RESERVE = 420;
 /** How much of a window must stay on screen to be grabbed again. */
 const GRAB_MARGIN = 96;
 const CASCADE = 32;

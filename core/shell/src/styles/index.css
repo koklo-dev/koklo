@@ -1095,45 +1095,6 @@ button.ko-shell-crumb-badge:hover {
   inset-block: 16px 76px;
 }
 
-/*
- * Beside a window (KO-209, FinKokloACote), Koklo is joined to it: one block with a ruled seam, no gap, the seam's
- * corners square and no shadow cast on the window (rule "one window, one block").
- */
-.ko-shell-panel.is-beside {
-  border-start-start-radius: 0;
-  border-end-start-radius: 0;
-  border-inline-start-color: var(--ko-border);
-  box-shadow: var(--ko-shell-window-shadow);
-  clip-path: inset(-80px -80px -80px 0);
-}
-
-.ko-shell-panel.is-beside:dir(rtl) {
-  clip-path: inset(-80px 0 -80px -80px);
-}
-
-.ko-shell-window.is-beside:not(.is-full-screen) {
-  border-start-end-radius: 0;
-  border-end-end-radius: 0;
-  border-inline-end: 0;
-}
-
-/* In full screen the window and Koklo share the whole screen, edge to edge. */
-/* Its head is as high as the window's title bar, so the two read as one top edge. */
-.ko-shell-panel.is-beside .ko-shell-koklo__head {
-  block-size: 64px;
-  padding-block: 0;
-}
-
-.ko-shell.is-full-screen .ko-shell-panel.is-beside {
-  inset-block: 0;
-  inset-inline-end: 0;
-  border-radius: 0;
-  border-block: 0;
-  border-inline-end: 0;
-  box-shadow: none;
-  clip-path: none;
-}
-
 .ko-shell-koklo__head {
   display: flex;
   align-items: center;

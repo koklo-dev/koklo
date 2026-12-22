@@ -39,7 +39,7 @@ import { Shell } from "@koklo/shell";
   dock icon; a button, the search or a notification opens them.
 - **Windows: one window, one block** (22/12/2026, [ux-rules](../../docs/guides/ux-rules.md#one-window-one-block)). The
   app's sidebar (its manifest's `sidebar`, with the host's `appInfo`) is the start column of its window; a screen's
-  contextual panel goes in the end column with `<WindowPane>`; Koklo beside is joined to the window. The lights are
+  contextual panel goes in the end column with `<WindowPane>`. Koklo is never part of a window: it always floats. The lights are
   20 px and carry their glyph (arrows, minus, cross, Koklo's k).
 - **Windows.** Open, move, resize, full screen (green), minimize to the dock (yellow), close (red). Which windows are
   open is in the URL (`w`, `f`); positions, size, full screen and minimized are kept per person in `localStorage`
@@ -72,7 +72,7 @@ import { Shell } from "@koklo/shell";
 - **Koklo's four views** (KO-206, KO-207, KO-209). The side panel, enlarged over the desktop, a small window in a corner,
   or beside the window in front (the purple light, Ctrl+Shift+L / ⌘⇧L): one at a time, given to the `koklo` render
   prop as `panel.mode`. The mode and the corner are kept per person. Beside, the window is drawn in the room the
-  panel leaves, joined to it with no gap (its own placement is untouched, so closing Koklo gives back its exact frame) and Koklo follows the
+  panel leaves, 20 px from it, since Koklo floats (its own placement is untouched, so closing Koklo gives back its exact frame) and Koklo follows the
   window brought to the front. A docked Koklo (small or beside) is not closed by a global key: Escape closes it only
   from inside Koklo, and ⌘K opens search over it, Koklo coming back when search closes.
   Banners are said through one polite live region (`LiveAnnouncer`of`@koklo/ui`); Koklo's streamed answers use
