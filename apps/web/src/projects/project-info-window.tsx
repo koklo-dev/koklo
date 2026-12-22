@@ -31,7 +31,7 @@ const CLIENT_ROLE_WORDS = {
 
 /**
  * Project info (boards FinProjetSansClient, FinProjetPersonnes, FinProjetInviterClient, FinProjetSombre): the project in
- * brief, the people on it and the invitation of a client, its repository. One window, three pages; the left bar of the
+ * brief, the people on it and the invitation of a client, its repository. One window, three pages; the sidebar of the
  * module says which.
  */
 export default function ProjectInfoWindow({ path }: AppWindowProps) {

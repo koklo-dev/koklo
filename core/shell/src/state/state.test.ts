@@ -84,15 +84,15 @@ describe("open windows in the URL", () => {
 });
 
 describe("window frames", () => {
-  it("opens new windows right of the left bar, cascaded, inside the screen", () => {
+  it("opens new windows from the start margin, cascaded, inside the screen (no left bar outside them)", () => {
     const first = defaultPlacement(0, viewport);
     const second = defaultPlacement(1, viewport);
-    expect(first.x).toBeGreaterThanOrEqual(288);
+    expect(first.x).toBe(20);
     expect(second.x - first.x).toBe(32);
     expect(first.x + first.width).toBeLessThanOrEqual(viewport.width);
     expect(first).toMatchObject({ fullScreen: false, minimized: false });
     const rtl = defaultPlacement(0, viewport, "rtl");
-    expect(rtl.x + rtl.width).toBe(viewport.width - 288);
+    expect(rtl.x + rtl.width).toBe(viewport.width - 20);
   });
 
   it("moves a window but keeps its title bar on screen", () => {
@@ -175,11 +175,10 @@ describe("edges in full screen", () => {
     expect(edgeNear({ x: 700, y: 891 }, viewport)).toBeUndefined();
   });
 
-  it("finds the top bar and the left bar, on the right in right-to-left languages", () => {
+  it("finds the top bar, and no bar on the sides: the app's sections are inside its window", () => {
     expect(edgeNear({ x: 700, y: 3 }, viewport)).toBe("top");
-    expect(edgeNear({ x: 4, y: 400 }, viewport)).toBe("start");
-    expect(edgeNear({ x: 4, y: 400 }, viewport, "rtl")).toBeUndefined();
-    expect(edgeNear({ x: 1436, y: 400 }, viewport, "rtl")).toBe("start");
+    expect(edgeNear({ x: 4, y: 400 }, viewport)).toBeUndefined();
+    expect(edgeNear({ x: 1436, y: 400 }, viewport)).toBeUndefined();
   });
 });
 

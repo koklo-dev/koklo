@@ -144,7 +144,7 @@ describe("desktop pages fed by module manifests (KO-010)", () => {
 });
 
 describe("windows (KO-010)", () => {
-  it("opens a tile's window, writes it in the URL and shows the app's screen and left bar", async () => {
+  it("opens a tile's window, writes it in the URL and shows the app's screen and sidebar", async () => {
     const { onWindowsChange, rerenderShell } = renderShell();
     fireEvent.click(within(page("journey")).getByRole("button", { name: "Idea" }));
     expect(onWindowsChange).toHaveBeenLastCalledWith({ w: "idea", f: "idea" });
@@ -169,14 +169,31 @@ describe("windows (KO-010)", () => {
     expect(onWindowsChange).toHaveBeenLastCalledWith({ w: undefined, f: undefined });
   });
 
-  it("goes full screen with the green button and shows the app name in the header", async () => {
+  it("goes full screen with the green button, the app's name still in the window's sidebar", async () => {
     renderShell({ windows: { w: "idea" } });
     await screen.findByText("idea screen");
     fireEvent.click(screen.getByRole("button", { name: "Full screen" }));
     const window = screen.getByRole("region", { name: "Idea" });
     expect(window.className).toContain("is-full-screen");
     expect(within(window).getByRole("button", { name: "Exit full screen" })).toBeTruthy();
-    expect(within(window.querySelector("header") as HTMLElement).getByText("Idea")).toBeTruthy();
+    const sidebar = within(window).getByRole("navigation", { name: "In Idea" });
+    expect(within(sidebar).getByText("Idea")).toBeTruthy();
+  });
+});
+
+describe("one window, one block (22/12/2026)", () => {
+  it("holds the app's sections and the lights' glyphs inside the window's own frame", async () => {
+    renderShell({ windows: { w: "idea", f: "idea" } });
+    await screen.findByText("idea screen");
+    const window = screen.getByRole("region", { name: "Idea" });
+    const sidebar = screen.getByRole("navigation", { name: "In Idea" });
+    expect(window.querySelector(".ko-shell-window__frame")?.contains(sidebar)).toBe(true);
+    const glyph = (name: string) =>
+      within(window).getByRole("button", { name }).querySelector(".ko-shell-light__glyph")
+        ?.textContent;
+    expect(glyph("Full screen")).toBe("open_in_full");
+    expect(glyph("Minimize to the dock")).toBe("remove");
+    expect(glyph("Close")).toBe("close");
   });
 });
 
@@ -267,16 +284,17 @@ describe("full screen: bars hide in the edges (KO-010)", () => {
     expect(dock().dataset.state).toBe("hidden");
   });
 
-  it("brings the top bar and the left bar back at their edges", () => {
+  it("brings the top bar back at its edge; the app's sections stay in the window, on no edge", () => {
     renderShell({ windows: { w: "idea" }, storage: fullScreenStorage() });
     const top = () =>
       screen.getByRole("navigation", { name: "Where you are" }).closest("header") as HTMLElement;
-    const left = () => screen.getByRole("navigation", { name: "In Idea" });
     pointerAt(2);
     expect(top().dataset.state).toBe("shown");
     pointerAt(400, 3);
-    expect(left().dataset.state).toBe("shown");
+    act(() => vi.advanceTimersByTime(HIDE_DELAY));
     expect(top().dataset.state).toBe("hidden");
+    const sections = screen.getByRole("navigation", { name: "In Idea" });
+    expect(sections.closest(".ko-shell-window")).toBe(screen.getByRole("region", { name: "Idea" }));
   });
 
   it("brings the dock back when keyboard focus reaches it, and lets bars come and go beside Koklo", () => {
@@ -289,11 +307,13 @@ describe("full screen: bars hide in the edges (KO-010)", () => {
     act(() => (document.activeElement as HTMLElement).blur());
     pointerAt(window.innerHeight / 2);
     act(() => vi.advanceTimersByTime(HIDE_DELAY * 2));
-    // FinPleinEcranKoklo: Koklo stays open while the dock goes back and the left bar comes out.
+    // FinPleinEcranKoklo: Koklo stays open while the dock goes back and the top bar comes out.
     expect(dock().dataset.state).toBe("hidden");
-    pointerAt(window.innerHeight / 2, 2);
-    act(() => vi.advanceTimersByTime(HIDE_DELAY * 2));
-    expect(screen.getByRole("navigation", { name: "In Idea" }).dataset.state).toBe("shown");
+    pointerAt(2);
+    expect(
+      (screen.getByRole("navigation", { name: "Where you are" }).closest("header") as HTMLElement)
+        .dataset.state,
+    ).toBe("shown");
     expect(screen.getByRole("complementary", { name: "Koklo" })).toBeTruthy();
   });
 

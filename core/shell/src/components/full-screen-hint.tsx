@@ -7,7 +7,6 @@ export function FullScreenHint({ onDismiss }: { onDismiss(): void }) {
   return (
     <>
       <span aria-hidden="true" className="ko-shell-handle ko-shell-handle--top" />
-      <span aria-hidden="true" className="ko-shell-handle ko-shell-handle--start" />
       <span aria-hidden="true" className="ko-shell-handle ko-shell-handle--bottom" />
       <div className="ko-shell-hint">
         <div role="status" className="ko-shell-hint__pill">

@@ -21,7 +21,7 @@ export function matchPath(pattern: string, path: string): Record<string, string>
   return params;
 }
 
-/** Where a window opens: its first left bar entry, else its first route. */
+/** Where a window opens: its first sidebar entry, else its first route. */
 export function startPath(view: AppView): string {
   return view.sidebar[0]?.route ?? view.routes[0]?.path ?? "/";
 }

@@ -42,7 +42,6 @@ import { DesktopPages } from "./desktop-pages.tsx";
 import { Dock } from "./dock.tsx";
 import { FullScreenHint, KokloBubble } from "./full-screen-hint.tsx";
 import { KokloPanel } from "./koklo-panel.tsx";
-import { LeftBar } from "./left-bar.tsx";
 import { NotificationBanner, NotificationBell } from "./notifications.tsx";
 import { type Appearance, QuickActions } from "./quick-actions.tsx";
 import { SearchPalette } from "./search-palette.tsx";
@@ -96,7 +95,7 @@ export interface ShellProps {
    * suggests when the query names none (`current`). The project desktop gives it (KO-107); no line without a project.
    */
   appStatus?: Readonly<Record<string, ShellAppStatus>>;
-  /** What the left bar adds to an app, by app key: a subtitle under its name and counts on its sections (KO-107). */
+  /** What the window's sidebar adds to an app, by app key: a subtitle under its name and counts on its sections (KO-107). */
   appInfo?: Readonly<Record<string, ShellAppInfo>>;
   /** What the desktop's right-click menu offers besides the wallpaper and Settings (FinMenuBureau). */
   desktopMenu?: DesktopMenuActions;
@@ -185,7 +184,6 @@ function useShellState(props: ShellProps) {
   const reveal = useBarReveal({
     active: fullScreen,
     frozen: panel !== null && panel !== "koklo",
-    direction,
   });
   const pathOf = (key: string) => {
     const entry = catalog.find(key);
@@ -274,7 +272,15 @@ function useShellState(props: ShellProps) {
 
 type ShellState = ReturnType<typeof useShellState>;
 
-function Windows({ state, inert }: { state: ShellState; inert: boolean }) {
+function Windows({
+  state,
+  inert,
+  appInfo,
+}: {
+  state: ShellState;
+  inert: boolean;
+  appInfo: ShellProps["appInfo"];
+}) {
   const { internals, windows, viewport, pathOf, navigate, focus, koklo } = state;
   return windows.state.order.map((key, index) => {
     const entry = internals.catalog.find(key);
@@ -288,6 +294,7 @@ function Windows({ state, inert }: { state: ShellState; inert: boolean }) {
         z={10 + index}
         focused={key === windows.front}
         path={pathOf(key)}
+        info={appInfo?.[key]}
         viewport={viewport}
         onFocus={() => windows.focus(key)}
         onClose={() => internals.closeApp(key)}
@@ -409,34 +416,19 @@ function useShortcuts(state: ShellState) {
   }, []);
 }
 
-/** The top bar and the left bar: first in the Tab order, before the desktop and the windows (KO-025). */
+/** The top bar: first in the Tab order, before the desktop and the windows (KO-025). */
 function TopBars({ state, props }: { state: ShellState; props: ShellProps }) {
-  const { internals, front, reveal, pathOf, navigate, koklo, fullScreen } = state;
+  const { internals, front, reveal } = state;
   return (
-    <>
-      <TopBar
-        shown={reveal.shown("top")}
-        handlers={reveal.handlers("top")}
-        breadcrumb={props.breadcrumb ?? []}
-        appTitle={front ? internals.t(front.app.title) : undefined}
-        end={<TopBarEnd state={state} props={props} />}
-        onHome={internals.showDesktop}
-        onSearch={() => internals.openPanel("search")}
-      />
-      {/* Beside Koklo the window takes the room of the left bar (FinKokloACote); full screen keeps it on its edge. */}
-      {front &&
-      !(koklo.besideKey && !fullScreen) &&
-      (front.app.sidebar.length > 0 || internals.comingUp(front)) ? (
-        <LeftBar
-          shown={reveal.shown("start")}
-          handlers={reveal.handlers("start")}
-          entry={front}
-          path={pathOf(front.key)}
-          info={props.appInfo?.[front.key]}
-          onNavigate={(path) => navigate(front.key, path)}
-        />
-      ) : null}
-    </>
+    <TopBar
+      shown={reveal.shown("top")}
+      handlers={reveal.handlers("top")}
+      breadcrumb={props.breadcrumb ?? []}
+      appTitle={front ? internals.t(front.app.title) : undefined}
+      end={<TopBarEnd state={state} props={props} />}
+      onHome={internals.showDesktop}
+      onSearch={() => internals.openPanel("search")}
+    />
   );
 }
 
@@ -590,7 +582,11 @@ export function Shell(props: ShellProps) {
                   status={appLines}
                 />
               )}
-              <Windows state={state} inert={koklo.shown && koklo.view === "expanded"} />
+              <Windows
+                state={state}
+                inert={koklo.shown && koklo.view === "expanded"}
+                appInfo={props.appInfo}
+              />
               <ShellDock state={state} props={props} />
               {koklo.shown ? (
                 <KokloPanel

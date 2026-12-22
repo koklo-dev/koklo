@@ -42,6 +42,10 @@ The same for every ticket:
 1. Each acceptance criterion has its test, and CI is green (`pnpm build && pnpm typecheck && pnpm lint && pnpm test`).
 2. The built screen is compared with its boards by the screen comparison bench (`e2e/`): no drift reported beyond
    4 px, in light and dark mode, on desktop and on phone when the board exists.
+   Where a board predates an interface rule, the rule wins and the gap is reported, never hidden: windows follow
+   "one window, one block" ([ux-rules](../guides/ux-rules.md#one-window-one-block)) even though the `Fin*` boards
+   still draw a floating left bar; the moved parts are `drift` regions with `"ticket": "one-window-rule"`, listed in
+   the pull request.
 3. Every added operation is available on screen, over MCP and to the Koklo agent (parity test green).
 4. No hard-coded text in `ui/`: everything goes through the module's message catalog, in French and English.
 5. The module's README lists its operations and its reference screens.

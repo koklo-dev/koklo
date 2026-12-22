@@ -39,15 +39,20 @@ export const MIN_SIZE: Size = { width: 360, height: 240 };
 export const TOP_INSET = 76;
 /** Room kept at the bottom for the dock. */
 export const BOTTOM_INSET = 100;
-/** Room kept on the start side for the floating left bar. */
-export const START_INSET = 288;
+/**
+ * Room kept on the start side. The app's sections are inside its window (rule "one window, one block", 22/12/2026),
+ * so there is no left bar to leave room for: the same margin as on the end side.
+ */
+export const START_INSET = 20;
 /** Room kept on the end side, as on the boards. */
 const END_MARGIN = 20;
+/** Koklo's panel beside a window (KO-209, FinKokloACote). */
+export const BESIDE_PANEL = 380;
 /**
- * What Koklo's panel takes on the end side when it stands beside a window (KO-209): its 380 px, the 20 px margin of
- * the screen's edge and 20 px between the two (FinKokloACote).
+ * What Koklo's panel takes on the end side when it stands beside a window: its 380 px and the 20 px margin of the
+ * screen's edge. Nothing between the two: the panel is joined to the window, one block (rule "one window, one block").
  */
-export const BESIDE_RESERVE = 420;
+export const BESIDE_RESERVE = BESIDE_PANEL + END_MARGIN;
 /** How much of a window must stay on screen to be grabbed again. */
 const GRAB_MARGIN = 96;
 const CASCADE = 32;
@@ -104,13 +109,13 @@ export function cycleWindows(
   return { order: [front, ...state.order.filter((key) => key !== front)], focused: rest.at(-1) };
 }
 
-/** Where a window opens the first time: cascaded beside the left bar (on the right in RTL), inside the screen. */
+/** Where a window opens the first time: cascaded from the start margin (the right one in RTL), inside the screen. */
 export function defaultPlacement(
   index: number,
   viewport: Size,
   direction: "ltr" | "rtl" = "ltr",
 ): Placement {
-  // The first window fills the room between the bars and the dock (FinBarres); the next ones cascade inside it.
+  // The first window fills the room between the top bar and the dock; the next ones cascade inside it.
   const step = (index % 6) * CASCADE;
   const width = Math.max(MIN_SIZE.width, viewport.width - START_INSET - END_MARGIN - step);
   const height = Math.max(MIN_SIZE.height, viewport.height - TOP_INSET - BOTTOM_INSET - step);

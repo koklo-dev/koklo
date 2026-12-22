@@ -13,17 +13,43 @@ interface texts from the mockups; the English catalog translates them.
 
 ## Desktop and windows
 
-- Fixed dock; floating top and left bars; in full screen they hide in the edges and come back when the mouse comes
-  near or keyboard focus reaches them.
+- Fixed dock and floating top bar; in full screen they hide in the edges and come back when the mouse comes near or
+  keyboard focus reaches them.
+- **One window, one block** (decided by Jo on 22/12/2026; see below). An app's sidebar, its content and its contextual
+  pane are columns of one window, as in any desktop app, never separate floating blocks.
+- **Window lights show what they do**: 20 px lights, each with its glyph (green: arrows for full screen, yellow: minus
+  for the dock, red: a cross to close, purple: Koklo's k for Koklo beside). A plain dot is not enough.
 - Everything works with the keyboard alone and a screen reader (WCAG 2.2 AA): visible focus in light and dark, focus
   back to the opener when a window or panel closes, news said through the live region, targets of 24 px or more.
 - No padlocks: every app opens. Before its step, it says what it will be for and what is needed first, with a button
   to the app that unlocks it.
-- The breadcrumb does not go down to the open item when the left bar already shows it.
+- The breadcrumb does not go down to the open item when the window's sidebar already shows it.
+
+### One window, one block
+
+The first builds followed the boards: the app's sections in a floating left bar beside the window, Koklo and other
+contextual panels as more floating blocks. In use it was confusing, and worse when one window overlapped another: the
+bar showed the front app's sections next to a window that was not theirs. The rule:
+
+- The sidebar is inside the window (`@koklo/shell` draws it from the manifest's `sidebar`): tinted column on the start
+  side, the app's tile and name at the top, at the height of the title bar. It moves, resizes and overlaps with its
+  window. In a narrow window it keeps its icons and hides the words.
+- A screen's contextual panel (Koklo preparing something, a detail, comments) goes in the window's end column with
+  `<WindowPane>` from `@koklo/shell`, never in a `position: fixed` block or a layer over the desktop. The content shrinks
+  to make room for it.
+- Koklo beside a window (the purple light) is joined to it: no gap, one shadow, a ruled seam; in full screen the two
+  share the screen edge to edge.
+
+**The boards are older than this rule.** The `Fin*` boards in `docs/screens/` still draw the floating left bar, the
+gap and plain dots. When a sprint builds or checks a screen against its board, the rule wins over the board: build the
+window as above, and declare the parts that move as a `drift` region in `docs/screens/index.json` with
+`"ticket": "one-window-rule"` and the reason, so the comparison reports the gap instead of hiding it. Say it in the
+pull request ("Visual check: drifts from the boards because of the one-window rule: …"). The drifts close when the boards
+are redrawn.
 
 ## Lists
 
-- List model: the left bar lists the groups; the first screen is the table of groups; a click opens the table of the
+- List model: the window's sidebar lists the groups; the first screen is the table of groups; a click opens the table of the
   group's items; then the item sheet.
 - Shared search at the top right ("/"), results in a table with a Group column; with no result, "Demander à Koklo"
   (ask Koklo) and "Effacer" (clear).

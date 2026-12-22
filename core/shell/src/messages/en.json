@@ -13,7 +13,7 @@
   "shell.topBar.home": "Koklo, back to the desktop",
   "shell.topBar.switch": "{name}, switch project",
   "shell.topBar.breadcrumb": "Where you are",
-  "shell.leftBar.label": "In {app}",
+  "shell.sidebar.label": "In {app}",
   "shell.window.controls": "Window",
   "shell.window.enterFullScreen": "Full screen",
   "shell.window.exitFullScreen": "Exit full screen",
