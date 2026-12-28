@@ -4,7 +4,7 @@
 #   docker build --target web    -t koklo-web .
 # Aucune variable d'environnement n'est figée au build : la même image passe du staging à la production.
 
-FROM node:24-alpine AS base
+FROM node:26-alpine AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=true TURBO_TELEMETRY_DISABLED=1
 RUN corepack enable
 WORKDIR /repo
@@ -21,7 +21,7 @@ RUN pnpm install --prod --frozen-lockfile && rm -rf apps/web
 # API et worker exécutent leurs sources .ts directement (Node 22.18 ou plus).
 # Runtime base: Alpine security fixes, and no npm, npx, corepack or yarn, which only the build needs
 # (KO-029, found by Trivy).
-FROM node:24-alpine AS node-runtime
+FROM node:26-alpine AS node-runtime
 RUN apk upgrade --no-cache \
   && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /opt/yarn-* \
     /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg
