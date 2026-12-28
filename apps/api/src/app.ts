@@ -1,4 +1,4 @@
-import { EMPTY_OPERATOR, KokloContext, type Operator } from "@koklo/contract";
+import { EMPTY_OPERATOR, KokloContext, type Operator, type PreviewModuleId } from "@koklo/contract";
 import { githubInstallations, projects, specChanges, verifications } from "@koklo/db";
 import { verifyWebhookSignature } from "@koklo/github";
 import {
@@ -41,7 +41,7 @@ import {
 } from "./limits/operation-limits.ts";
 import { pgRateLimitStore, type RateLimitStore } from "./limits/rate-limit-store.ts";
 import { mcpDoor } from "./mcp/server.ts";
-import { accessPolicyOf, loadModules } from "./modules.ts";
+import { accessPolicyOf, enabledModuleIds, installedModules, loadModules } from "./modules.ts";
 import { clientDesktopOperations } from "./operations/client-desktop.ts";
 import { coreOperations } from "./operations/core.ts";
 import { createOperationInvoker, type OperationMiddleware } from "./operations/invoke.ts";
@@ -52,6 +52,7 @@ import { operationsRouter, screenSessionOf, toRpcError } from "./operations/rpc.
 import { temporaryModules } from "./operations/temporary-modules.ts";
 import { operationTracing } from "./operations/tracing.ts";
 import { usageOperations } from "./operations/usage.ts";
+import { versionsModule } from "./operations/versions.ts";
 import { preferencesResolverOf } from "./preferences.ts";
 import { downloadableArchive } from "./privacy/jobs.ts";
 import { privacyOperations } from "./privacy/operations.ts";
@@ -90,6 +91,11 @@ export type AppOptions = {
   readonly devSignIn?: (person: string) => Promise<string | undefined>;
   /** The modules whose operations are served (KO-003); defaults to every installed module. */
   readonly modules?: ValidatedModules;
+  /**
+   * The preview modules this instance turns on (`KOKLO_PREVIEW_MODULES`); default: none. The versions operations are
+   * served when `framing` is one of them, and the screen reads the list from `/api/config`.
+   */
+  readonly previewModules?: readonly PreviewModuleId[];
   /** The modules' message catalogs, for `ctx.t`; the Kit's own always comes first. */
   readonly messages?: readonly MessageCatalog[];
   /** Wrap every operation call, on every door, inside its trace (KO-017): rate limits (KO-026). */
@@ -116,9 +122,15 @@ function socketAddressOf(env: unknown): string | undefined {
  * agent's tools (KO-005). The parity test checks that they serve the same set.
  */
 export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
-  const modules = options.modules ?? loadModules();
+  const preview = options.previewModules ?? [];
+  const modules =
+    options.modules ?? loadModules(installedModules, enabledModuleIds(installedModules, preview));
   // The temporary modules (KO-019): their permissions go through `can` like any module's.
-  const ported = temporaryModules({ api: deps, authSecret: options.authSecret });
+  const ported = [
+    ...temporaryModules({ api: deps, authSecret: options.authSecret }),
+    // Versions (KO-401): served only while the framing they are planned in is turned on.
+    ...(preview.includes("framing") ? [versionsModule(deps)] : []),
+  ];
   const access = createAccess(deps.db, accessPolicyOf([...modules.modules, ...ported]));
   const kindOwners = new Map(
     [...modules.modules, ...ported].flatMap((module) =>
@@ -278,6 +290,7 @@ export function createApp(deps: ApiDeps, options: AppOptions): Hono {
       login: options.loginMethods,
       gitMode: deps.gitMode,
       signup: options.signup ?? "open",
+      previewModules: options.previewModules ?? [],
     }),
   );
 

@@ -15,6 +15,7 @@ the package returns typed entities and a sorted report.
 | Spec repository file               | Type                                                        | Zod schema                               |
 | ---------------------------------- | ----------------------------------------------------------- | ---------------------------------------- |
 | `koklo.project.yaml`               | project manifest                                            | `ProjectManifestSchema`                  |
+| `versions.yaml`                    | the project's versions (format 3)                           | `parseVersionsYaml`                      |
 | `features/F-*.md`                  | feature (front matter + `## Description` + `AC-n` criteria) | `FeatureSchema`                          |
 | `data/tables/<slug>.yaml`          | table, format v2 (`id: T-<slug>`)                           | `TableV2Schema`                          |
 | `data/tables/T-*.yaml`             | table, format v1 (still read)                               | `TableSchema`                            |
@@ -31,30 +32,33 @@ is inferred from the path (`parse/kinds.ts`); a file outside the model is ignore
 name must be the entity's identifier (or start with `<id>-`); for a table, the slug
 is enough (`T-x` -> `x.yaml`).
 
-Spec format (TK-106): the manifest's `spec_version` is 1 or 2 (default 1; any other value:
-`STRUCT_UNSUPPORTED_SPEC_VERSION`). In v2 the tables follow `TableV2Schema` (`nom`, `zone`, typed
+Spec format (TK-106): the manifest's `spec_version` is 1, 2 or 3 (default 1; any other value:
+`STRUCT_UNSUPPORTED_SPEC_VERSION`). In v2 and v3 the tables follow `TableV2Schema` (`nom`, `zone`, typed
 fields `texte(n)`, `ref(T-x)`, `enum`, `relations: [{vers, cardinalite}]`) and `data/relations.yaml`
 is refused (`STRUCT_UNKNOWN_FILE`). `domaine:` is read as an alias of `zone:` (tables, endpoints,
 features); both keys with different values are a schema violation. Any file of
 `data/tables/` outside the format (apart from `.gitkeep`) is reported (`STRUCT_UNKNOWN_TABLE_FILE`).
 
-## Parallel versions (format 3, planned by ADR 0003, not implemented yet)
+## Parallel versions (format 3, ADR 0003)
 
-Format 3 (`spec_version: 3`) carries the project's parallel versions. Until it is implemented, formats
-1 and 2 remain the only ones accepted.
+Format 3 (`spec_version: 3`) carries the project's parallel versions: the v2 schemas, plus `planned_for`
+on element files and `versions.yaml`. `splitPlannedFor` / `withPlannedFor` read and write the key,
+`emitVersionsYaml` / `parseVersionsYaml` the file (number, title, goal, state). The other rows of the table
+are not implemented yet.
 
 | File or field                                    | Role                                                                                 |
 | ------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| `planned_for: v0.2.0` (front matter or YAML)     | Version of the item; missing or empty in format 3 = "Later"                          |
+| `planned_for: v0.2.0` (front matter or YAML)     | Version of the item; empty = "Later", missing = first version                          |
 | `retired_in: v0.3.0`                             | The item disappears from this version on                                             |
 | `_Prévu pour : v0.2.0_` under `### AC-n — titre` | Criterion planned for another version than its feature (never an earlier version)    |
 | `versions.yaml`                                  | All the versions: number, title, goal, state, dates, tag `spec-vX.Y.Z`               |
 | `versions/vX.Y.Z/evolutions/<path>`              | Change of an item for this version, in the format of its main file                   |
 | `versions/vX.Y.Z/content.yaml`                   | Written at signing: items of the version (kind, id, fingerprint), global fingerprint |
 
-Planned rules: a file without `planned_for` in format 1 or 2 is read as planned for the first version; a
-version unknown to `versions.yaml` is a reference error; a sub-item inherits the version of its parent.
-The content of a version is computed by `resolveVersion` (`packages/domain`), never by reading the tree as is.
+A file without `planned_for` (any format) is read as planned for the first version. Planned rules, not
+implemented yet: a version unknown to `versions.yaml` is a reference error; a sub-item inherits the version of
+its parent. The content of a version is computed by `resolveVersion` (`core/platform`), never by reading the
+tree as is.
 
 ## Generated JSON Schemas
 

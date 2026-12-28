@@ -1,6 +1,7 @@
 import { type Database, projectSync, specChanges, specEntities, syncConflicts } from "@koklo/db";
 import { and, eq, isNull } from "drizzle-orm";
 import { publish, readSyncStatus } from "./events.ts";
+import { idOfPlanned, readVersions } from "./versions.ts";
 import type { Author } from "./write.ts";
 
 export class ConflictNotFoundError extends Error {
@@ -69,10 +70,23 @@ export async function resolveConflict(
     } else {
       const version = entity.version + 1;
       const theirs = conflict.theirs;
+      // A conflict where `planned_for` moved carries it beside the fields.
+      const { planned_for: planned, ...data } = theirs ?? {};
+      const planning =
+        typeof planned === "string"
+          ? {
+              plannedVersionId:
+                idOfPlanned(
+                  await readVersions(tx, input.projectId),
+                  planned === "later" ? null : planned,
+                ) ?? null,
+            }
+          : {};
       await tx
         .update(specEntities)
         .set({
-          data: theirs ?? entity.data,
+          data: theirs === null ? entity.data : data,
+          ...planning,
           deletedAt: theirs === null ? new Date() : null,
           version,
           updatedAt: new Date(),

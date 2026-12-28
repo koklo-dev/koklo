@@ -12,6 +12,7 @@
     "test": "vitest run --coverage"
   },
   "dependencies": {
+    "@koklo/contract": "workspace:*",
     "@koklo/db": "workspace:*",
     "@koklo/domain": "workspace:*",
     "@koklo/events": "workspace:*",

@@ -55,6 +55,7 @@ export { EmitStackError, emitStackYaml } from "./emit/stack-yaml.ts";
 export { emitSummaryMarkdown } from "./emit/summary-markdown.ts";
 export { EmitTableError, emitTableYaml } from "./emit/table-yaml.ts";
 export { emitThreatYaml } from "./emit/threat-yaml.ts";
+export { emitVersionsYaml } from "./emit/versions.ts";
 export * from "./entities/index.ts";
 export {
   type FixtureRow,
@@ -88,6 +89,13 @@ export { isFlowPath, isTableDirPath, type Kind, kindOf, type SpecVersion } from 
 export { parseRuleMarkdown } from "./parse/rule-markdown.ts";
 export { parseSummaryMarkdown } from "./parse/summary-markdown.ts";
 export { parseTableFile } from "./parse/table-file.ts";
+export { parseVersionsYaml, type VersionsFile, VersionsFileSchema } from "./parse/versions.ts";
+export {
+  type PlannedFor,
+  type SplitPlannedFor,
+  splitPlannedFor,
+  withPlannedFor,
+} from "./planned-for.ts";
 export * from "./proposals/index.ts";
 export {
   type ArchitectureCoverage,

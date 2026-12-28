@@ -2,7 +2,7 @@ import { parseArgs } from "node:util";
 import { createDatabase, createPool, migrationOrder, runMigrations } from "@koklo/db";
 import { seedStatesOf } from "@koklo/kit";
 import { loadDevEnv } from "../dev-env.ts";
-import { installedModules, loadModules } from "../modules.ts";
+import { enabledModuleIds, installedModules, loadModules } from "../modules.ts";
 import { DEMO_PEOPLE_SEED } from "./demo.ts";
 import { runSeed, seedRefusal } from "./seed.ts";
 
@@ -14,7 +14,8 @@ loadDevEnv();
 const { values } = parseArgs({
   options: { state: { type: "string", default: "default" }, list: { type: "boolean" } },
 });
-const modules = loadModules().modules;
+// The seed follows the instance: a preview module that is off seeds nothing (`KOKLO_PREVIEW_MODULES`).
+const modules = loadModules(installedModules, enabledModuleIds()).modules;
 
 if (values.list) {
   for (const state of seedStatesOf(migrationOrder(modules))) {

@@ -1,9 +1,13 @@
 import {
+  compareVersions,
   coreOperationSpecs,
+  currentVersionOf,
   FIRST_VERSION,
+  formatVersion,
   PROJECT_WRITE_PERMISSION,
   projectColorOf,
   type Role,
+  stageOfVersion,
   TEAM_MEMBERS_PERMISSION,
 } from "@koklo/contract";
 import {
@@ -13,6 +17,7 @@ import {
   members,
   organizations,
   projects,
+  projectVersions,
   specEntities,
   syncConflicts,
   users,
@@ -60,16 +65,46 @@ async function projectOf(api: ApiDeps, ctx: OperationContext, projectId: string)
   return project;
 }
 
-/** Where a project stands while the idea is the one step told (ADR 0002): in framing once it was published. */
-export const stageOfIdea = (published: boolean) =>
-  published ? ("framing" as const) : ("idea" as const);
+/** The current version of each project (the lowest unsigned, ADR 0003), and whether it is the project's first. */
+export async function currentVersionsOf(api: ApiDeps, ids: readonly string[]) {
+  const rows =
+    ids.length === 0
+      ? []
+      : await api.db
+          .select()
+          .from(projectVersions)
+          .where(inArray(projectVersions.projectId, [...ids]));
+  return new Map(
+    ids.map((id) => {
+      const versions = rows.filter((row) => row.projectId === id).sort(compareVersions);
+      const current = currentVersionOf(versions);
+      return [id, current && { ...current, first: current.id === versions[0]?.id }] as const;
+    }),
+  );
+}
+
+/** A project's current version, as its view and the client's desktop tell it. */
+export type CurrentVersion = NonNullable<
+  Awaited<ReturnType<typeof currentVersionsOf>> extends ReadonlyMap<string, infer V> ? V : never
+>;
+
+/**
+ * The stage told for a project, from its current version. Every project has one (the database gives v0.1.0 at creation);
+ * without it, the project reads as v0.1.0 in framing.
+ */
+export const stageOf = (version: CurrentVersion | undefined, ideaPublished: boolean) =>
+  stageOfVersion(version ?? { state: "framing" }, {
+    first: version?.first ?? true,
+    ideaPublished,
+  });
 
 /** What a project's view needs besides its row: whether the caller is of the agency, and how far the idea is. */
 export interface ProjectFacts {
   /** The agency's roles hold `team.members`; the client side does not and is told no version, no stage. */
   readonly agency: boolean;
-  /** The idea was published (`idea.published`): the project is in framing, else still at the idea. */
+  /** The idea was published (`idea.published`): the first version is in framing, else still at the idea. */
   readonly ideaPublished: boolean;
+  readonly version?: CurrentVersion | undefined;
 }
 
 /**
@@ -86,18 +121,18 @@ export const projectView = (row: typeof projects.$inferSelect, facts: ProjectFac
   description: row.description,
   contentLocale: row.contentLocale,
   color: projectColorOf(row.id),
-  version: facts.agency ? FIRST_VERSION : null,
-  stage: facts.agency ? stageOfIdea(facts.ideaPublished) : null,
+  version: facts.agency ? (facts.version ? formatVersion(facts.version) : FIRST_VERSION) : null,
+  stage: facts.agency ? stageOf(facts.version, facts.ideaPublished) : null,
 });
 
-/** The facts of some of the organization's projects for the caller, in two queries. */
+/** The facts of some of the organization's projects for the caller, in three queries. */
 export async function projectFactsOf(
   { api, access }: ProjectOperationsDeps,
   ctx: OperationContext,
   ids: readonly string[],
 ): Promise<ReadonlyMap<string, ProjectFacts>> {
   if (ids.length === 0) return new Map();
-  const [agency, published] = await Promise.all([
+  const [agency, published, versions] = await Promise.all([
     access.projectIdsWith(ctx.actor, ctx.organizationId, TEAM_MEMBERS_PERMISSION),
     api.db
       .selectDistinct({ projectId: coreEvents.projectId })
@@ -109,10 +144,17 @@ export async function projectFactsOf(
           inArray(coreEvents.projectId, [...ids]),
         ),
       ),
+    currentVersionsOf(api, ids),
   ]);
   const done = new Set(published.map((row) => row.projectId));
   return new Map(
-    ids.map((id) => [id, { agency: agency.has(id), ideaPublished: done.has(id) }] as const),
+    ids.map(
+      (id) =>
+        [
+          id,
+          { agency: agency.has(id), ideaPublished: done.has(id), version: versions.get(id) },
+        ] as const,
+    ),
   );
 }
 

@@ -85,7 +85,7 @@ export function buildInitialSpecFiles(input: SpecScaffoldInput): FileWrite[] {
       path: "koklo.project.yaml",
       content: `projet: ${quoted(input.projectSlug)}
 organisation: ${quoted(input.organizationSlug)}
-spec_version: 2
+spec_version: 3
 extends: []
 repos: []
 `,

@@ -8,6 +8,7 @@ import {
   ProjectManifestSchema,
   parseSpecFiles,
 } from "../src/index.ts";
+import { withPlannedFor } from "../src/planned-for.ts";
 import { codes, v2Files, validFiles } from "./helpers.ts";
 
 const MANIFEST = "koklo.project.yaml";
@@ -43,22 +44,41 @@ describe("case 1: v1 and v2 read during the transition", () => {
   });
 });
 
-describe("case 2: spec_version 1 | 2", () => {
-  it("accepts 2, refuses 3 (STRUCT_UNSUPPORTED_SPEC_VERSION)", () => {
+describe("case 2: spec_version 1 | 2 | 3", () => {
+  it("accepts 2 and 3, refuses 4 (STRUCT_UNSUPPORTED_SPEC_VERSION)", () => {
     const base = { projet: "p", organisation: "o" };
     expect(ProjectManifestSchema.safeParse({ ...base, spec_version: 2 }).success).toBe(true);
-    expect(ProjectManifestSchema.safeParse({ ...base, spec_version: 3 }).success).toBe(false);
+    expect(ProjectManifestSchema.safeParse({ ...base, spec_version: 3 }).success).toBe(true);
+    expect(ProjectManifestSchema.safeParse({ ...base, spec_version: 4 }).success).toBe(false);
     const content = (v2Files().find((f) => f.path === MANIFEST)?.content ?? "").replace(
       "spec_version: 2",
-      "spec_version: 3",
+      "spec_version: 4",
     );
     const { issues } = parseSpecFiles([{ path: MANIFEST, content }]);
     expect(codes(issues)).toEqual(["STRUCT_UNSUPPORTED_SPEC_VERSION"]);
   });
 
-  it("the manifest's JSON Schema lists 1 and 2", () => {
+  it("the manifest's JSON Schema lists 1, 2 and 3", () => {
     const props = (jsonSchemas.project as { properties: Record<string, unknown> }).properties;
-    expect(props.spec_version).toMatchObject({ enum: [1, 2] });
+    expect(props.spec_version).toMatchObject({ enum: [1, 2, 3] });
+  });
+
+  it("reads a format 3 spec: version 2 entities, and planned_for on any file (KO-401)", () => {
+    const planned = v2Files().map((file) => {
+      if (file.path === MANIFEST) {
+        return { ...file, content: file.content.replace("spec_version: 2", "spec_version: 3") };
+      }
+      if (file.path.startsWith("features/")) {
+        return { ...file, content: withPlannedFor(file.content, "0.1.0") };
+      }
+      if (file.path.endsWith(".yaml")) {
+        return { ...file, content: withPlannedFor(file.content, null) };
+      }
+      return file;
+    });
+    expect(parseSpecFiles(planned).issues).toEqual(parseSpecFiles(v2Files()).issues);
+    expect(parseSpecFiles(planned).spec.features).toEqual(parseSpecFiles(v2Files()).spec.features);
+    expect(parseSpecFiles(planned).spec.tables).toEqual(parseSpecFiles(v2Files()).spec.tables);
   });
 
   it("a missing spec_version counts as 1: a v1 table is still read", () => {

@@ -3,19 +3,31 @@ import {
   emitFeatureMarkdown,
   emitIdeaPage,
   emitIdeaVersion,
+  emitVersionsYaml,
   FeatureSchema,
   IdeaPageSchema,
   IdeaVersionSchema,
   ideaPageFileOf,
+  type PlannedFor,
   parseFeatureMarkdown,
   parseIdeaPageMarkdown,
   parseIdeaVersionYaml,
+  parseVersionsYaml,
+  splitPlannedFor,
+  VersionsFileSchema,
+  withPlannedFor,
 } from "@koklo/schema";
 
 export type EntityData = Record<string, unknown>;
 
 export type ParseResult =
-  | { readonly ok: true; readonly key: string; readonly data: EntityData }
+  | {
+      readonly ok: true;
+      readonly key: string;
+      readonly data: EntityData;
+      /** What the file's `planned_for` says; absent when the file carries none. */
+      readonly plannedFor?: PlannedFor;
+    }
   | { readonly ok: false; readonly message: string };
 
 /**
@@ -33,16 +45,40 @@ export interface Codec {
   pathOf(key: string, data: EntityData): string;
   /** Does this codec read this file (path relative to the spec's root)? */
   owns(path: string): boolean;
-  emit(data: EntityData): string;
+  /** The file of the item; `plannedFor` adds its `planned_for` line (null: "Later"). */
+  emit(data: EntityData, plannedFor?: PlannedFor): string;
   parse(path: string, content: string): ParseResult;
   /**
    * Items of this kind are frozen once written: a change that comes in from git to an item Koklo already holds is
    * not applied, it is recorded as a conflict (and Koklo's value goes back to git unless someone decides otherwise).
    */
   readonly immutable?: boolean;
+  /**
+   * The file is written from tables of the database (`versions.yaml`): it is planned for no version, and a push that
+   * changes it is not imported, Koklo's content goes back to git.
+   */
+  readonly generated?: boolean;
 }
 
-export const featureCodec: Codec = {
+/** The codec of an element planned for a version: its files carry `planned_for`, which is not part of the data. */
+function planned(codec: Codec): Codec {
+  return {
+    ...codec,
+    emit: (data, plannedFor) => {
+      const content = codec.emit(data);
+      return plannedFor === undefined ? content : withPlannedFor(content, plannedFor);
+    },
+    parse(path, content) {
+      const split = splitPlannedFor(content);
+      if (split.invalid) return { ok: false, message: `${path}: planned_for is no version` };
+      const parsed = codec.parse(path, split.content);
+      if (!parsed.ok || split.plannedFor === undefined) return parsed;
+      return { ...parsed, plannedFor: split.plannedFor };
+    },
+  };
+}
+
+export const featureCodec: Codec = planned({
   kind: "feature",
   validate(data) {
     const parsed = FeatureSchema.safeParse(data);
@@ -64,13 +100,13 @@ export const featureCodec: Codec = {
     }
     return { ok: true, key: parsed.value.id, data: parsed.value as EntityData };
   },
-};
+});
 
 /**
  * The `idea-page` kind, declared by the idea module (`entities`): one Markdown file per page, `idea/<slug>.md`.
  * `_index.yaml` and `_synthese.md` live in the same folder but are not pages, so this codec does not own them.
  */
-export const ideaPageCodec: Codec = {
+export const ideaPageCodec: Codec = planned({
   kind: "idea-page",
   validate(data) {
     const parsed = IdeaPageSchema.safeParse(data);
@@ -102,13 +138,13 @@ export const ideaPageCodec: Codec = {
     }
     return { ok: true, key: parsed.value.id, data: parsed.value as EntityData };
   },
-};
+});
 
 /**
  * The `idea-version` kind, declared by the idea module (`entities`): a frozen version of the idea, one YAML file per
  * number, `idea/versions/<number>.yaml`. The key is the number.
  */
-export const ideaVersionCodec: Codec = {
+export const ideaVersionCodec: Codec = planned({
   kind: "idea-version",
   immutable: true,
   validate(data) {
@@ -138,6 +174,35 @@ export const ideaVersionCodec: Codec = {
     }
     return { ok: true, key: String(parsed.value.number), data: parsed.value as EntityData };
   },
+});
+
+/** The kind of `versions.yaml`: one element per project, written from `project_versions`. */
+export const VERSIONS_KIND = "project-versions";
+export const VERSIONS_KEY = "versions";
+
+export const versionsCodec: Codec = {
+  kind: VERSIONS_KIND,
+  generated: true,
+  validate(data) {
+    const parsed = VersionsFileSchema.safeParse(data);
+    if (parsed.success) return { ok: true, data: parsed.data as EntityData };
+    const issue = parsed.error.issues[0];
+    return {
+      ok: false,
+      message: `${issue?.path.join(".") ?? ""} : ${issue?.message ?? "invalid"}`,
+    };
+  },
+  keyOf: () => VERSIONS_KEY,
+  pathOf: () => "versions.yaml",
+  owns: (path) => path === "versions.yaml",
+  emit: (data) => emitVersionsYaml(VersionsFileSchema.parse(data)),
+  parse(path, content) {
+    const parsed = parseVersionsYaml(path, content);
+    if (!parsed.ok) {
+      return { ok: false, message: parsed.issues.map((issue) => issue.message).join(" ; ") };
+    }
+    return { ok: true, key: VERSIONS_KEY, data: parsed.value as EntityData };
+  },
 };
 
 export class CodecRegistry {
@@ -165,4 +230,4 @@ export class CodecRegistry {
 
 /** Supported kinds: the Features deliverable first, the others are added one by one. */
 export const defaultCodecs = (): CodecRegistry =>
-  new CodecRegistry([featureCodec, ideaPageCodec, ideaVersionCodec]);
+  new CodecRegistry([featureCodec, ideaPageCodec, ideaVersionCodec, versionsCodec]);

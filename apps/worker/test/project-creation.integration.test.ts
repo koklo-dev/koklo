@@ -161,6 +161,12 @@ describe("creating a project's repository with GIT_MODE=local (KO-106)", () => {
     expect(need).toContain("Awa Diallo");
     expect(synced).toEqual([id]);
 
+    // The new project has one version, v0.1.0 in framing, and its repository lists it (KO-401).
+    const listed = (await exec("git", ["--git-dir", path, "show", "main:versions.yaml"])).stdout;
+    expect(listed).toBe(
+      'versions:\n  - number: v0.1.0\n    title: ""\n    goal: ""\n    state: framing\n',
+    );
+
     const status = await readCreation(db, id);
     expect(status).toMatchObject({
       state: "done",

@@ -8,6 +8,9 @@ export {
   ideaPageCodec,
   ideaVersionCodec,
   type ParseResult,
+  VERSIONS_KEY,
+  VERSIONS_KIND,
+  versionsCodec,
 } from "./codecs.ts";
 export { ConflictNotFoundError, resolveConflict } from "./conflicts.ts";
 export {
@@ -50,6 +53,13 @@ export {
   type SyncOutcome,
   syncProject,
 } from "./sync.ts";
+export {
+  readVersions,
+  resolveProjectVersion,
+  type VersionRow,
+  versionsData,
+  writeVersionsFile,
+} from "./versions.ts";
 export {
   type Author,
   type EntityRow,

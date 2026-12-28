@@ -23,7 +23,7 @@ import { deliverMail, type MailJobData, type MailQueue, type MailTransport } fro
 import { defaultCodecs } from "@koklo/sync";
 import { sql } from "drizzle-orm";
 import pg from "pg";
-import { createApp } from "../src/app.ts";
+import { type AppOptions, createApp } from "../src/app.ts";
 import { createAuth, type Mailer } from "../src/auth.ts";
 import type { ApiConfig } from "../src/config.ts";
 import type { Actor, ApiDeps } from "../src/deps.ts";
@@ -153,6 +153,8 @@ export function harness(
     /** Serves `/api/dev/sign-in/<person>`, as `pnpm dev` does (KO-016). */
     devSignIn?: boolean;
     modules?: ValidatedModules;
+    /** `KOKLO_PREVIEW_MODULES` (KO-401); none by default. */
+    previewModules?: AppOptions["previewModules"];
     messages?: readonly MessageCatalog[];
     middlewares?: readonly OperationMiddleware[];
     /** Rate limits and AI budget (KO-026); the small-instance defaults otherwise. */
@@ -266,6 +268,7 @@ export function harness(
     signup: options.signup ?? "open",
     ...(devLinks ? { devSignIn: devSignIn(auth, db, devLinks) } : {}),
     ...(options.modules ? { modules: options.modules } : {}),
+    ...(options.previewModules ? { previewModules: options.previewModules } : {}),
     ...(options.messages ? { messages: options.messages } : {}),
     ...(options.middlewares ? { middlewares: options.middlewares } : {}),
     ...(options.limits ? { limits: options.limits } : {}),

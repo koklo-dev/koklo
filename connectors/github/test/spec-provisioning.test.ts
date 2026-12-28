@@ -77,11 +77,11 @@ describe("the skeleton's texts follow the project's content language (ADR 0007)"
 });
 
 describe("TK-106 initial structure in format v2", () => {
-  it("manifest spec_version 2, sections 01-*, design/rules.yaml, quality/scenarios, no relations.yaml", () => {
+  it("manifest spec_version 3, sections 01-*, design/rules.yaml, quality/scenarios, no relations.yaml", () => {
     const written = files();
     const paths = written.map((file) => file.path);
     expect(written.find((file) => file.path === "koklo.project.yaml")?.content).toContain(
-      "spec_version: 2\n",
+      "spec_version: 3\n",
     );
     for (const expected of [
       "architecture/overview/01-contexte.md",

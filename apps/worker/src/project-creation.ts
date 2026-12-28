@@ -1,6 +1,12 @@
 import { type Database, organizations, projectCreations, projects, users } from "@koklo/db";
 import { buildInitialSpecFiles, projectSlugOf } from "@koklo/github";
-import { type CreationFailure, ideaFiles } from "@koklo/sync";
+import {
+  type CreationFailure,
+  ideaFiles,
+  readVersions,
+  versionsCodec,
+  versionsData,
+} from "@koklo/sync";
 import { eq } from "drizzle-orm";
 import {
   CreationFailureError,
@@ -47,7 +53,9 @@ async function initialFiles(
   const [author] = creation.createdBy
     ? await deps.db.select({ name: users.name }).from(users).where(eq(users.id, creation.createdBy))
     : [];
+  const versions = await readVersions(deps.db, project.id);
   return [
+    { path: "versions.yaml", content: versionsCodec.emit(versionsData(versions)) },
     ...buildInitialSpecFiles({
       projectName: project.name,
       organizationSlug: organization?.slug ?? project.organizationId,

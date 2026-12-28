@@ -13,8 +13,10 @@ import {
   projectClientInvitations,
   projectCreations,
   projects,
+  projectVersions,
   specChanges,
   users,
+  versionDeliverables,
 } from "@koklo/db";
 import type { AnyModule, PrivacyFiles } from "@koklo/kit";
 import { asc, eq } from "drizzle-orm";
@@ -217,6 +219,15 @@ export async function buildOrganizationArchive(
       })
       .from(projects)
       .where(eq(projects.organizationId, organizationId)),
+    // The versions of the projects and what each did with its deliverables (KO-401).
+    "koklo/project-versions.json": await db
+      .select()
+      .from(projectVersions)
+      .where(eq(projectVersions.organizationId, organizationId)),
+    "koklo/version-deliverables.json": await db
+      .select()
+      .from(versionDeliverables)
+      .where(eq(versionDeliverables.organizationId, organizationId)),
     // How each project was made, with the client named in the form (KO-106).
     "koklo/project-creations.json": await db
       .select({

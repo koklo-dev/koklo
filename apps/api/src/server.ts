@@ -19,7 +19,7 @@ import { EventHub } from "./event-hub.ts";
 import { githubAccess } from "./github-app.ts";
 import { readLimits } from "./limits/config.ts";
 import { logger } from "./logger.ts";
-import { installedModules, loadModules } from "./modules.ts";
+import { enabledModuleIds, installedModules, loadModules } from "./modules.ts";
 import { PRIVACY_QUEUE, prepareRequest } from "./privacy/jobs.ts";
 import { sessionActorOf } from "./session.ts";
 import { startTelemetry } from "./telemetry.ts";
@@ -45,7 +45,10 @@ export async function startApi(start: StartOptions = {}): Promise<void> {
     throw new Error("KOKLO_LLM=fake is served by the development stack only (pnpm dev).");
   }
   // Before touching the database: an invalid module manifest must stop the API with a readable list of issues.
-  const modules = loadModules();
+  const modules = loadModules(
+    installedModules,
+    enabledModuleIds(installedModules, config.previewModules),
+  );
   const pool = createPool(config.databaseUrl);
   const db = createDatabase(pool);
   // The core first, then every installed module, in dependency order (KO-008).
@@ -82,7 +85,8 @@ export async function startApi(start: StartOptions = {}): Promise<void> {
   await boss.work<{ requestId: string }>(PRIVACY_QUEUE, async ([job]) => {
     if (!job) return;
     await prepareRequest(
-      { db, modules: modules.modules, mailer, publicUrl: config.publicUrl },
+      // Every installed module: what a preview module stored is exported and erased even once it is turned off.
+      { db, modules: installedModules, mailer, publicUrl: config.publicUrl },
       job.data.requestId,
     );
   });
@@ -151,6 +155,8 @@ export async function startApi(start: StartOptions = {}): Promise<void> {
       loginMethods: { github: config.githubLogin !== undefined, magicLink: mailer.enabled },
       signup: config.signup,
       operator: config.operator,
+      modules,
+      previewModules: config.previewModules,
       ...(devLinks ? { devSignIn: devSignIn(auth, db, devLinks) } : {}),
     },
   );

@@ -16,7 +16,7 @@ import { and, asc, eq, inArray, min } from "drizzle-orm";
 import type { Access } from "../access.ts";
 import type { ApiDeps } from "../deps.ts";
 import { spacesOf } from "./context.ts";
-import { stageOfIdea } from "./projects.ts";
+import { currentVersionsOf, stageOf } from "./projects.ts";
 
 export interface ClientDesktopDeps {
   readonly api: ApiDeps;
@@ -175,6 +175,10 @@ function desktopGet({ api, access }: ClientDesktopDeps) {
               )
               .where(inArray(users.id, sharers)),
       ]);
+      const versions = await currentVersionsOf(
+        api,
+        rows.map((row) => row.id),
+      );
       const publishedAt = new Map(published.map((row) => [row.projectId, row.at]));
       const nameOf = new Map(people.map((person) => [person.id, person.name]));
       return {
@@ -195,8 +199,7 @@ function desktopGet({ api, access }: ClientDesktopDeps) {
           return {
             id: row.id,
             spaceId: share?.spaceId ?? "",
-            // Until the Versions app holds the versions, the idea's publication is the one step told (ADR 0002).
-            stage: stageOfIdea(at !== null),
+            stage: stageOf(versions.get(row.id), at !== null),
             ideaPublishedAt: at?.toISOString() ?? null,
             contact: contact ? { name: contact } : null,
           };

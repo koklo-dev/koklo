@@ -257,6 +257,9 @@ importers:
 
   apps/worker:
     dependencies:
+      '@koklo/contract':
+        specifier: workspace:*
+        version: link:../../core/platform
       '@koklo/db':
         specifier: workspace:*
         version: link:../../core/db
@@ -735,6 +738,9 @@ importers:
 
   core/sync:
     dependencies:
+      '@koklo/contract':
+        specifier: workspace:*
+        version: link:../platform
       '@koklo/db':
         specifier: workspace:*
         version: link:../db
