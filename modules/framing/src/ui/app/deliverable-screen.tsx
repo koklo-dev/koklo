@@ -26,6 +26,7 @@ const HEADING: CSSProperties = {
   flexWrap: "wrap",
   alignItems: "baseline",
   gap: 12,
+  marginBlock: "3px 1px",
 };
 const MUTED: CSSProperties = { margin: 0, color: "var(--ko-muted)", fontSize: 15 };
 const DAY = { day: "numeric", month: "short" } as const;
@@ -81,7 +82,15 @@ export default function DeliverableScreen({ appKey }: AppWindowProps) {
         />
       ) : null}
       <div style={HEADING}>
-        <h1 style={{ margin: 0, fontSize: 28, fontWeight: 600, letterSpacing: "-0.02em" }}>
+        <h1
+          style={{
+            margin: 0,
+            fontSize: 28,
+            fontWeight: 600,
+            letterSpacing: "-0.02em",
+            lineHeight: 1.2,
+          }}
+        >
           {name}
         </h1>
         <span style={MUTED}>{m[`framing.title.${id}`]()}</span>

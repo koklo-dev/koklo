@@ -8,7 +8,7 @@ const LINE: CSSProperties = {
   display: "flex",
   alignItems: "center",
   gap: 14,
-  minBlockSize: 47,
+  minBlockSize: 47.75,
   boxSizing: "border-box",
   padding: "6px 18px",
   borderBlockEnd: "1px solid var(--ko-border)",

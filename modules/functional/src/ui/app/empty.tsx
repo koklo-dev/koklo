@@ -11,6 +11,7 @@ const CENTER: CSSProperties = {
   alignItems: "center",
   justifyContent: "center",
   gap: 10,
+  paddingBlockEnd: 18,
   textAlign: "center",
   color: "var(--ko-muted)",
 };

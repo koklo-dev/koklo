@@ -11,7 +11,20 @@ import { type CSSProperties, type ReactNode, useRef, useState } from "react";
 import type { FeatureLine, FunctionalApi, GroupLine, SpecVersion } from "./api.ts";
 import { type Messages, paginationLabels, STATES, versionLabel } from "./labels.ts";
 import { ConflictPanel, CreateDialog, chevronColumn, SaveLine, VersionFilter } from "./parts.tsx";
-import { BAR, ELLIPSIS, FIELD, FIT, H1, MUTED, NUMBER, PAGE, ROW } from "./styles.ts";
+import {
+  ACTIONS,
+  BAR,
+  ELLIPSIS,
+  FIELD,
+  FIT,
+  H1,
+  HEADING,
+  MUTED,
+  NUMBER,
+  PAGE,
+  ROW,
+  STRONG,
+} from "./styles.ts";
 import { useRecord } from "./use-record.ts";
 
 type Header = { readonly title: string; readonly description: string };
@@ -72,14 +85,14 @@ function GroupHeader({
   touched.current ||= state.save !== "saved";
   if (!canWrite) {
     return (
-      <div style={{ flex: 1, minInlineSize: 0 }}>
+      <div style={{ ...HEADING, flex: 1, minInlineSize: 0 }}>
         <h1 style={H1}>{group.title}</h1>
         <p style={SUBTITLE}>{[group.description, counts].filter(Boolean).join(" · ")}</p>
       </div>
     );
   }
   return (
-    <div style={{ flex: "1 1 320px", minInlineSize: 0, display: "grid" }}>
+    <div style={{ ...HEADING, gap: 3, flex: "1 1 320px", minInlineSize: 0 }}>
       <input
         aria-label={m["functional.group.name"]()}
         value={value.title}
@@ -88,7 +101,7 @@ function GroupHeader({
         onChange={(event) => session.edit({ ...value, title: event.target.value })}
         style={{ ...FIELD, ...H1, paddingBlock: 0, textOverflow: "ellipsis" }}
       />
-      <div style={{ ...ROW, ...SUBTITLE, gap: 4 }}>
+      <div style={{ ...ROW, ...SUBTITLE, gap: 0 }}>
         <input
           aria-label={m["functional.group.description"]()}
           placeholder={m["functional.group.description"]()}
@@ -109,7 +122,7 @@ function GroupHeader({
             } as CSSProperties
           }
         />
-        <span>· {counts}</span>
+        <span style={{ whiteSpace: "pre", marginInlineStart: -1 }}> · {counts}</span>
         {touched.current ? (
           <SaveLine save={state.save} m={m} onRetry={() => void session.flush()} />
         ) : null}
@@ -224,12 +237,12 @@ export function GroupView({
           onAsking={setDeleting}
           m={m}
         />
-        {search}
+        <span style={{ marginBlockEnd: 3 }}>{search}</span>
       </div>
       <div style={BAR}>
         <VersionFilter versions={versions} value={version} onChange={onVersion} m={m} />
         {canAdd ? (
-          <span style={ROW}>
+          <span style={ACTIONS}>
             <Button icon="add" onClick={() => setCreating(true)}>
               {m["functional.group.add"]()}
             </Button>
@@ -246,7 +259,7 @@ export function GroupView({
       {loading ? (
         <SkeletonList label={m["functional.page.loading"]()} />
       ) : (
-        <div style={FIT}>
+        <div style={{ ...FIT, marginBlockEnd: -0.5 }}>
           <Table
             className="ko-table--list ko-table--stack"
             label={m["functional.group.table"]()}
@@ -269,7 +282,7 @@ export function GroupView({
                     title={[feature.title, feature.summary].filter(Boolean).join(" · ")}
                     style={{ ...ELLIPSIS, display: "block" }}
                   >
-                    <strong>{feature.title}</strong>
+                    <strong style={STRONG}>{feature.title}</strong>
                     {feature.summary ? (
                       <span style={{ ...MUTED, fontSize: 14 }}> · {feature.summary}</span>
                     ) : null}

@@ -254,6 +254,10 @@ function TeamShellPage() {
                   appStatus: framingOver
                     ? {
                         ...layers.appStatus,
+                        review: {
+                          ...layers.appStatus?.review,
+                          line: m["web.devShell.status.reviewNone"](),
+                        },
                         framing: {
                           ...layers.appStatus?.framing,
                           line: framingLine(translate, demoOverview(true)),

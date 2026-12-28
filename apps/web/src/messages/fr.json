@@ -303,6 +303,7 @@
   "web.devShell.status.idea": "Publiée",
   "web.devShell.status.framing": "3 figés sur 6",
   "web.devShell.status.review": "3 à relire",
+  "web.devShell.status.reviewNone": "Rien à relire",
   "web.devShell.status.versionsFraming": "v0.1.0 en cadrage",
   "web.devShell.status.team": "5 personnes",
   "web.devShell.status.tickets": "Sprint 2 · 9 sur 14 terminés",

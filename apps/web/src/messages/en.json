@@ -303,6 +303,7 @@
   "web.devShell.status.idea": "Published",
   "web.devShell.status.framing": "3 frozen of 6",
   "web.devShell.status.review": "3 to review",
+  "web.devShell.status.reviewNone": "Nothing to review",
   "web.devShell.status.versionsFraming": "v0.1.0 in framing",
   "web.devShell.status.team": "5 people",
   "web.devShell.status.tickets": "Sprint 2 · 9 of 14 done",

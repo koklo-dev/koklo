@@ -158,10 +158,20 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   padding: 10px 16px 10px 24px;
   border-block-start: 1px solid var(--ko-border);
   background: var(--ko-sunken);
+}
+
+/* Set aside (board FinCadrageEcarte), the card breathes more than the frozen one (FinCadrageFige). */
+.ko-decision:has(.ko-decision__icon) .ko-decision__body {
+  gap: 11px;
+  padding-block: 24px;
+}
+
+.ko-decision:has(.ko-decision__icon) .ko-decision__bar {
+  padding-block: 13.5px;
 }
 
 .ko-decision__note {

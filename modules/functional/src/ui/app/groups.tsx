@@ -4,7 +4,7 @@ import type { GroupLine, SpecVersion } from "./api.ts";
 import { type Messages, paginationLabels } from "./labels.ts";
 import { chevronColumn, VersionFilter } from "./parts.tsx";
 import { ReviewBanner } from "./proposal.tsx";
-import { BAR, ELLIPSIS, FIT, H1, MUTED, PAGE, ROW } from "./styles.ts";
+import { ACTIONS, BAR, ELLIPSIS, FIT, H1, MUTED, PAGE, ROW, STRONG, TITLE_ROW } from "./styles.ts";
 
 /** A group is written once it holds a feature, and frozen when all of them are. */
 const GROUP_STATES = {
@@ -60,9 +60,9 @@ export function GroupsHome({
     criteria: groups.reduce((sum, group) => sum + group.criteriaCount, 0),
   };
   return (
-    <div style={PAGE}>
-      <div style={{ ...BAR, gap: 16 }}>
-        <div style={{ ...ROW, alignItems: "baseline" }}>
+    <div style={{ ...PAGE, gap: 17 }}>
+      <div style={{ ...BAR, ...TITLE_ROW, gap: 16 }}>
+        <div style={{ ...ROW, alignItems: "baseline", position: "relative", insetBlockStart: 1 }}>
           <h1 style={H1}>{m["functional.groups.title"]()}</h1>
           <span style={{ ...MUTED, fontSize: 15 }}>
             {m["functional.groups.counts"](total)}
@@ -74,9 +74,9 @@ export function GroupsHome({
       </div>
       {toReview > 0 ? <ReviewBanner count={toReview} m={m} /> : null}
       {banner}
-      <div style={BAR}>
+      <div style={{ ...BAR, marginBlock: toReview > 0 || banner ? 1 : 0 }}>
         <VersionFilter versions={versions} value={version} onChange={onVersion} m={m} />
-        <span style={ROW}>
+        <span style={ACTIONS}>
           {onFreeze && version !== "all" ? (
             <Button icon="verified" onClick={onFreeze}>
               {m["functional.freeze.button"]({ version })}
@@ -101,8 +101,15 @@ export function GroupsHome({
               id: "group",
               header: m["functional.groups.colGroup"](),
               cell: (group) => (
-                <span style={{ display: "flex", flexDirection: "column", lineHeight: 1.35 }}>
-                  <strong style={ELLIPSIS}>{group.title}</strong>
+                <span
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    lineHeight: 1.35,
+                    paddingBlock: "4.5px 3.5px",
+                  }}
+                >
+                  <strong style={{ ...ELLIPSIS, ...STRONG }}>{group.title}</strong>
                   <span style={{ ...MUTED, ...ELLIPSIS, fontSize: 14 }}>{group.description}</span>
                 </span>
               ),

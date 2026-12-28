@@ -2544,6 +2544,11 @@ a.ko-shell-sync__label:hover {
   color: var(--ko-text);
 }
 
+/* The last step is text in a block as tall as the buttons before it: it sits on their line, not at the block's top. */
+.ko-shell-trail span[title] {
+  align-content: center;
+}
+
 .ko-shell-trail span[aria-current] {
   font-weight: var(--ko-weight-semibold);
 }

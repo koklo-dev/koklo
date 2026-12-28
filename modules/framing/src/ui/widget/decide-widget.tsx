@@ -54,8 +54,16 @@ export default function DecideWidget({ emptyState }: WidgetProps) {
       {data?.submittable ? (
         <button type="button" style={ROW} onClick={() => openApp("framing.versions")}>
           <AppTile color="red" icon={DELIVERABLE_LOOKS.versions.icon} size={36} />
-          <span style={{ flex: 1, minInlineSize: 0, display: "flex", flexDirection: "column" }}>
-            <strong>
+          <span
+            style={{
+              flex: 1,
+              minInlineSize: 0,
+              display: "flex",
+              flexDirection: "column",
+              lineHeight: 1.3,
+            }}
+          >
+            <strong style={{ fontWeight: 600 }}>
               {m["framing.decide.submit"]({
                 version,
                 client: data.client ?? m["framing.decide.theClient"](),

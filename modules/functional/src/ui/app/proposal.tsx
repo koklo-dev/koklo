@@ -5,7 +5,7 @@ import { estimateOf, INSTRUCTION_MAX } from "../../domain/run.ts";
 import type { ProposeRequest, RunOut } from "./api.ts";
 import { useIdea } from "./empty.tsx";
 import type { Messages } from "./labels.ts";
-import { BOX, H1, INPUT, MUTED, PAGE, ROW } from "./styles.ts";
+import { BOX, H1, INPUT, MUTED, PAGE, ROW, STRONG, TITLE_ROW } from "./styles.ts";
 
 /** Koklo's panel tells an open window that a run started or changed, so it reads again. */
 export const PROPOSAL_EVENT = "koklo:functional-proposal";
@@ -24,13 +24,23 @@ const NOTICE: CSSProperties = {
   display: "flex",
   alignItems: "center",
   gap: 14,
-  padding: "16px 20px",
+  padding: "15.9px 20px 16.25px",
   borderRadius: 18,
 };
-const KOKLO_NOTICE: CSSProperties = { ...NOTICE, background: "var(--ko-koklo-bg)" };
+const KOKLO_NOTICE: CSSProperties = { ...NOTICE, gap: 16, background: "var(--ko-koklo-bg)" };
 /** Amber ground and icon, the text in the usual colours (board FinCadrageEssentiel). */
-const AMBER_NOTICE: CSSProperties = { ...NOTICE, background: "var(--ko-amber-bg)" };
-const LINES: CSSProperties = { display: "grid", gap: 2, flex: 1, minInlineSize: 0 };
+const AMBER_NOTICE: CSSProperties = {
+  ...NOTICE,
+  paddingInlineStart: 18,
+  background: "var(--ko-amber-bg)",
+};
+const LINES: CSSProperties = {
+  display: "grid",
+  gap: 2,
+  flex: 1,
+  minInlineSize: 0,
+  lineHeight: 1.2,
+};
 
 function Notice({
   style,
@@ -51,7 +61,7 @@ function Notice({
     <div style={style}>
       {icon}
       <div style={LINES}>
-        <strong>{title}</strong>
+        <strong style={STRONG}>{title}</strong>
         {text ? <span style={{ fontSize: 14, color: textColor }}>{text}</span> : null}
       </div>
       {children}
@@ -66,7 +76,7 @@ export function ReviewBanner({ count, m }: { count: number; m: Messages }) {
       style={AMBER_NOTICE}
       icon={
         <span style={{ display: "flex", color: "var(--ko-amber-text)" }}>
-          <Icon name="rate_review" size={20} />
+          <Icon name="rate_review" size={22} />
         </span>
       }
       title={m["functional.review.banner"]({ count })}
@@ -103,7 +113,7 @@ function ChoiceCard({
       style={{
         display: "flex",
         gap: 12,
-        padding: "14px 18px",
+        padding: "14px 18px 14.5px",
         borderRadius: 16,
         border: `1px solid var(${checked ? "--ko-text" : "--ko-border"})`,
         background: checked ? "var(--ko-chip)" : "transparent",
@@ -119,17 +129,22 @@ function ChoiceCard({
         aria-labelledby={`${id}-title`}
         aria-describedby={`${id}-text`}
         style={{
-          inlineSize: 16,
-          blockSize: 16,
-          marginBlockStart: 3,
+          inlineSize: 18,
+          blockSize: 18,
+          flex: "none",
+          margin: "1px 0 0",
           accentColor: "var(--ko-text)",
         }}
       />
-      <span style={{ display: "grid", gap: 4 }}>
+      <span style={{ display: "grid", gap: 2 }}>
         <span style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
-          <strong id={`${id}-title`}>{title}</strong>
+          <strong id={`${id}-title`} style={STRONG}>
+            {title}
+          </strong>
           {tag ? (
-            <strong style={{ fontSize: 13, color: "var(--ko-koklo-text)" }}>{tag}</strong>
+            <strong style={{ ...STRONG, fontSize: 13, color: "var(--ko-koklo-text)" }}>
+              {tag}
+            </strong>
           ) : null}
           {size ? <span style={{ ...MUTED, fontSize: 13 }}>{size}</span> : null}
         </span>
@@ -168,6 +183,8 @@ export function ProposeDialog({
         </span>
       }
       closeLabel={m["functional.propose.close"]()}
+      // Where the board pins the window: its choices do not move when a message shows under them.
+      lift={332}
     >
       {/* Mounted with the window: the idea is read and the form starts afresh each time it opens. */}
       <ProposeForm
@@ -224,7 +241,7 @@ function ProposeForm({
 
   return (
     <form
-      style={{ display: "grid", gap: 10, marginBlockStart: 20 }}
+      style={{ display: "grid", gap: 10, marginBlockStart: 16 }}
       onSubmit={(event) => {
         event.preventDefault();
         void run();
@@ -260,8 +277,8 @@ function ProposeForm({
           text={m["functional.propose.completeText"]()}
         />
       </fieldset>
-      <label htmlFor={instructionId} style={{ fontSize: 14, marginBlockStart: 8 }}>
-        <strong>{m["functional.propose.instruction"]()}</strong>{" "}
+      <label htmlFor={instructionId} style={{ fontSize: 14, marginBlockStart: 5 }}>
+        <strong style={STRONG}>{m["functional.propose.instruction"]()}</strong>{" "}
         <span style={MUTED}>{m["functional.propose.optional"]()}</span>
       </label>
       <textarea
@@ -271,7 +288,14 @@ function ProposeForm({
         maxLength={INSTRUCTION_MAX}
         placeholder={m["functional.propose.example"]()}
         onChange={(event) => setInstruction(event.target.value)}
-        style={{ ...INPUT, resize: "vertical" }}
+        style={{
+          ...INPUT,
+          marginBlock: "-2.5px 0.5px",
+          minBlockSize: 66,
+          paddingBlock: "9px 7px",
+          paddingInline: 14,
+          resize: "none",
+        }}
       />
       {unpublished ? (
         <div role="status" style={{ ...ROW, ...KOKLO_NOTICE, fontSize: 14 }}>
@@ -281,7 +305,7 @@ function ProposeForm({
           </Button>
         </div>
       ) : idea ? (
-        <p style={{ ...MUTED, ...ROW, gap: 8, fontSize: 14 }}>
+        <p style={{ ...MUTED, ...ROW, gap: 8, fontSize: 14, marginBlockStart: 4 }}>
           <Icon name="menu_book" size={18} />
           {m["functional.propose.reads"]({ version: idea.version as number })}
         </p>
@@ -298,7 +322,7 @@ function ProposeForm({
       ) : null}
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBlockStart: 10 }}>
         <p style={{ ...MUTED, fontSize: 13, flex: 1 }}>{m["functional.propose.note"]()}</p>
-        <Button variant="quiet" onClick={onCancel}>
+        <Button variant="quiet" style={{ fontWeight: 500 }} onClick={onCancel}>
           {m["functional.propose.cancel"]()}
         </Button>
         <Button
@@ -327,7 +351,7 @@ const ROW_STYLE: CSSProperties = {
   display: "flex",
   alignItems: "center",
   gap: 14,
-  padding: "14px 20px",
+  padding: "14.25px 20px",
   minBlockSize: 40,
 };
 
@@ -342,7 +366,7 @@ function GroupRow({ group, m }: { group: RunOut["groups"][number]; m: Messages }
       ) : (
         <Icon name="radio_button_unchecked" size={18} style={{ color: "var(--ko-muted)" }} />
       )}
-      <span style={LINES}>
+      <span style={{ ...LINES, lineHeight: 1.25 }}>
         {waiting ? (
           <>
             <span className="ko-visually-hidden">
@@ -353,7 +377,7 @@ function GroupRow({ group, m }: { group: RunOut["groups"][number]; m: Messages }
           </>
         ) : (
           <>
-            <strong>{group.title}</strong>
+            <strong style={STRONG}>{group.title}</strong>
             {group.state === "written" ? (
               <span style={{ ...MUTED, fontSize: 14 }}>{group.description}</span>
             ) : (
@@ -384,18 +408,21 @@ export function WritingView({ run, onStop, m }: { run: RunOut; onStop(): void; m
         ? m["functional.run.asking"]()
         : m["functional.run.listing"]();
   return (
-    <div style={PAGE}>
-      <div style={{ ...ROW, alignItems: "baseline" }}>
-        <h1 style={H1}>{m["functional.groups.title"]()}</h1>
-        <span style={{ ...MUTED, fontSize: 15 }}>{m[subtitle]()}</span>
+    <div style={{ ...PAGE, gap: 17 }}>
+      <div style={{ ...ROW, ...TITLE_ROW }}>
+        <div style={{ ...ROW, alignItems: "baseline", position: "relative", insetBlockStart: 1 }}>
+          <h1 style={H1}>{m["functional.groups.title"]()}</h1>
+          <span style={{ ...MUTED, fontSize: 15 }}>{m[subtitle]()}</span>
+        </div>
       </div>
       <Notice
         style={KOKLO_NOTICE}
         icon={<Spinner />}
         title={title}
         text={m["functional.run.leave"]()}
+        textColor="var(--ko-muted)"
       >
-        <Button variant="quiet" onClick={onStop}>
+        <Button variant="quiet" onClick={onStop} style={{ marginBlock: -2 }}>
           {m["functional.run.stop"]()}
         </Button>
       </Notice>
@@ -404,7 +431,7 @@ export function WritingView({ run, onStop, m }: { run: RunOut; onStop(): void; m
         {title}
       </p>
       {run.groups.length > 0 ? (
-        <ul style={{ ...BOX, listStyle: "none", margin: 0, padding: 0 }}>
+        <ul style={{ ...BOX, listStyle: "none", margin: "1.5px 0 0", padding: 0 }}>
           {run.groups.map((group) => (
             <GroupRow key={group.title} group={group} m={m} />
           ))}
