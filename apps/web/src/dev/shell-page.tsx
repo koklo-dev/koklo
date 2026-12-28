@@ -25,6 +25,7 @@ import {
 import { ClientShellDemo } from "./shell-demo-client.tsx";
 import { withDemoFraming } from "./shell-demo-framing.ts";
 import { withDemoFunctional } from "./shell-demo-functional.ts";
+import { demoFunctionalKoklo, demoSpecOf } from "./shell-demo-functional-koklo.tsx";
 import { demoIdeaHost } from "./shell-demo-idea.ts";
 import { demoOrgProjects, useDemoOrgData } from "./shell-demo-org.ts";
 import { DEMO_PROJECT_ID, demoProjectServices } from "./shell-demo-projects.ts";
@@ -107,7 +108,8 @@ function TeamShellPage() {
             : demoTeamHost(teamDemoOf(query().get("team")), { proposalLabels, proposalErrorText }),
           query().get("framing") === "end",
         ),
-        query().get("spec") === "written",
+        demoSpecOf(query().get("spec")),
+        query().get("open") === "functional",
       ),
     [ideaOpen, proposalLabels, proposalErrorText],
   );
@@ -233,6 +235,7 @@ function TeamShellPage() {
                 }
               : {})}
             {...(org ? {} : { appStatus: layers.appStatus })}
+            {...demoFunctionalKoklo(query().get("open"), query().get("spec"))}
             appInfo={{
               [projectInfoModule.id]: {
                 subtitle: m["web.apps.projectInfo.subtitle"](),

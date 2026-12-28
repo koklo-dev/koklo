@@ -1,11 +1,13 @@
 import type { ModuleHost } from "@koklo/shell";
 
 /**
- * The Functional spec for /dev/shell (`?open=functional`): nothing written yet (board FinCadrageVide), or with
- * `&spec=written` the demo's six groups and their features, proposed by Koklo and still to review (boards
- * FinCadrageEssentiel, FinCadrageGroupe, FinCadrageFonctionnalite). The host answers the module's reads from this
- * data, filters and pages included; there is no API.
+ * The Functional spec for /dev/shell (`?open=functional`): nothing written yet (boards FinCadrageVide and, from its
+ * "Propose with Koklo" button, FinCadrageProposer), with `&spec=writing` Koklo at work, four groups out of six (board
+ * FinCadrageEcriture), or with `&spec=written` the demo's six groups and their features, proposed by Koklo and still to
+ * review (boards FinCadrageEssentiel, FinCadrageGroupe, FinCadrageFonctionnalite). The host answers the module's reads
+ * from this data, filters and pages included; there is no API.
  */
+export type DemoSpec = "empty" | "writing" | "written";
 const GROUPS = [
   [
     "prestations",
@@ -108,9 +110,36 @@ const VERSIONS = [
   { number: "0.2.0", current: false, signed: false },
 ];
 
+/** How many groups the run that is writing has finished. */
+const WRITTEN_WHILE_WRITING = 4;
+
+function writingRun() {
+  return {
+    id: "demo-run",
+    mode: "essential",
+    status: "writing",
+    ideaVersion: 1,
+    groups: GROUPS.map(([, title, description, lines], index) => ({
+      title,
+      description,
+      state:
+        index < WRITTEN_WHILE_WRITING
+          ? "written"
+          : index === WRITTEN_WHILE_WRITING
+            ? "writing"
+            : "waiting",
+      featureCount: index < WRITTEN_WHILE_WRITING ? lines.length : 0,
+    })),
+    written: WRITTEN_WHILE_WRITING,
+    questions: [],
+    errorKey: null,
+    conversationId: null,
+  };
+}
+
 /** `functional.list` over the demo, as the operation filters and pages it. */
 function list(
-  written: boolean,
+  spec: DemoSpec,
   input: { group?: string; version?: string; page?: number; pageSize?: number },
 ) {
   const version =
@@ -119,13 +148,19 @@ function list(
       : input.version === "all"
         ? null
         : (input.version ?? null);
-  const shown = (written ? features() : []).filter(
-    (feature) => version === null || feature.plannedFor === version,
+  const done = GROUPS.slice(
+    0,
+    spec === "written" ? GROUPS.length : spec === "writing" ? WRITTEN_WHILE_WRITING : 0,
+  );
+  const shown = features().filter(
+    (feature) =>
+      done.some(([id]) => id === feature.group) &&
+      (version === null || feature.plannedFor === version),
   );
   const matching = shown.filter((feature) => !input.group || feature.group === input.group);
   const size = input.pageSize ?? 10;
   const page = Math.min(input.page ?? 1, Math.max(1, Math.ceil(matching.length / (size || 1))));
-  const groups = (written ? GROUPS : []).map(([id, title, description]) => {
+  const groups = done.map(([id, title, description]) => {
     const own = shown.filter((feature) => feature.group === id);
     return {
       id,
@@ -134,7 +169,7 @@ function list(
       version: 1,
       featureCount: own.length,
       criteriaCount: own.reduce((sum, feature) => sum + feature.criteriaCount, 0),
-      state: own.length > 0 ? "written" : "empty",
+      state: own.length > 0 ? "to_review" : "empty",
       signed: false,
     };
   });
@@ -145,6 +180,8 @@ function list(
     groups,
     features: matching.slice((page - 1) * size, page * size),
     total: matching.length,
+    toReview: shown.length,
+    proposal: spec === "writing" ? writingRun() : null,
     page,
     pageSize: size,
   };
@@ -173,13 +210,25 @@ function get(id: string) {
   };
 }
 
+/** A published idea long enough for the dialog to announce what the board does (30 features in 6 groups, 80). */
+const PUBLISHED_IDEA = {
+  published: { version: 1 },
+  pages: [{ contentMd: "Réserver en ligne au salon. ".repeat(40) }],
+};
+
 /** The host given, answering the Functional module's reads from the demo. */
-export function withDemoFunctional(host: ModuleHost, written: boolean): ModuleHost {
+export function withDemoFunctional(
+  host: ModuleHost,
+  spec: DemoSpec,
+  /** The window shown is the Functional one: the published idea it reads is the demo's. */
+  open = false,
+): ModuleHost {
   return {
     ...host,
     call: <Output>(operation: string, input: unknown) => {
       const answer = (value: unknown) => Promise.resolve(value as Output);
-      if (operation === "functional.list") return answer(list(written, input as object));
+      if (operation === "functional.list") return answer(list(spec, input as object));
+      if (open && operation === "idea.get") return answer(PUBLISHED_IDEA);
       if (operation === "functional.get")
         return answer(get((input as { feature: string }).feature));
       return host.call<Output>(operation, input);
