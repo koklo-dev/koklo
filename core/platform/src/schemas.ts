@@ -46,8 +46,7 @@ export type Conflict = z.infer<typeof Conflict>;
 
 /**
  * Where a project stands on its way (ADR 0002): the six stages of the journey, which the project desktop and the
- * organization's tiles name. Until the Versions app (sprint 6) holds the versions, only the first two are told: the
- * idea until it is published, then framing.
+ * organization's tiles name. It comes from the project's current version (`stageOfVersion`).
  */
 export const PROJECT_STAGES = [
   "idea",
@@ -60,7 +59,7 @@ export const PROJECT_STAGES = [
 export const ProjectStage = z.enum(PROJECT_STAGES);
 export type ProjectStage = z.infer<typeof ProjectStage>;
 
-/** The version every project works towards until the Versions app holds its versions: the first one (ADR 0002). */
+/** The number of the version every project starts with (ADR 0002). */
 export const FIRST_VERSION = "0.1.0";
 
 /** The colours a project's tile can take (boards FinOrg*); one is picked from the project's id, so a rename keeps it. */

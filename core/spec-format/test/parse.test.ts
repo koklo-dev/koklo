@@ -142,8 +142,8 @@ describe("CA8 structure: other files", () => {
     expect(spec.screens).toEqual([]);
   });
 
-  it("spec_version 3: STRUCT_UNSUPPORTED_SPEC_VERSION, clear refusal", () => {
-    const content = patch("koklo.project.yaml", "spec_version: 1", "spec_version: 3");
+  it("spec_version 4: STRUCT_UNSUPPORTED_SPEC_VERSION, clear refusal", () => {
+    const content = patch("koklo.project.yaml", "spec_version: 1", "spec_version: 4");
     const { issues, spec } = parseOne("koklo.project.yaml", content);
     expect(codes(issues)).toEqual(["STRUCT_UNSUPPORTED_SPEC_VERSION"]);
     expect(issues[0]).toMatchObject({ path: "koklo.project.yaml", pointer: "/spec_version" });

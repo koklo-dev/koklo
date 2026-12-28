@@ -8,6 +8,7 @@ import {
   VersionConflictError,
 } from "./errors.ts";
 import { publish, readSyncStatus } from "./events.ts";
+import { planningChange, readVersions } from "./versions.ts";
 
 export type Author = { readonly id: string; readonly name: string; readonly email: string };
 
@@ -16,12 +17,21 @@ export type WriteInput = {
   readonly kind: string;
   readonly author: Author;
 } & (
-  | { readonly op: "create"; readonly data: unknown }
+  | {
+      readonly op: "create";
+      readonly data: unknown;
+      /** The version it is planned for, null for "Later"; left out: the project's current version. */
+      readonly plannedVersionId?: string | null;
+    }
   | {
       readonly op: "update";
       readonly key: string;
       readonly baseVersion: number;
       readonly data: unknown;
+      /** Moves the element ("Planned for"); left out: unchanged. */
+      readonly plannedVersionId?: string | null;
+      /** The version it no longer exists from; left out: unchanged. */
+      readonly retiredInVersionId?: string | null;
     }
   | { readonly op: "delete"; readonly key: string; readonly baseVersion: number }
 );
@@ -108,6 +118,14 @@ export async function writeEntity(
       }
     }
 
+    // Where the element is planned, checked and told in the log when it changes (ADR 0003).
+    const planning = planningChange(
+      await readVersions(tx, input.projectId),
+      existing,
+      codec.generated === true,
+      input,
+    );
+
     const now = new Date();
     let entityId: string;
     let version: number;
@@ -120,6 +138,7 @@ export async function writeEntity(
           key,
           path: codec.pathOf(key, data as EntityData),
           data: data as EntityData,
+          ...planning.set,
           updatedBy: input.author.id,
         })
         .returning({ id: specEntities.id, version: specEntities.version });
@@ -133,6 +152,7 @@ export async function writeEntity(
         .update(specEntities)
         .set({
           data: data ?? existing.data,
+          ...planning.set,
           version,
           deletedAt: input.op === "delete" ? now : null,
           updatedAt: now,
@@ -149,8 +169,8 @@ export async function writeEntity(
         kind: input.kind,
         key,
         op: input.op === "delete" ? "delete" : "upsert",
-        before: alive ? existing.data : null,
-        after: data,
+        before: alive ? { ...existing.data, ...planning.before } : null,
+        after: data === null ? null : { ...data, ...planning.after },
         version,
         authorId: input.author.id,
         authorName: input.author.name,

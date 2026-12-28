@@ -3,6 +3,7 @@ import { desktopCatalog } from "@koklo/shell";
 import { describe, expect, it } from "vitest";
 import { projectModules } from "../src/os/web-modules.ts";
 import {
+  enabledWorkspaceModules,
   loadWorkspaceModules,
   NO_WORKSPACE_MODULES,
   workspaceModulesOf,
@@ -69,5 +70,37 @@ describe("the repository's modules on the desktop in development (KO-015)", () =
 
   it("loads none in tests and production builds", async () => {
     expect(await loadWorkspaceModules()).toBe(NO_WORKSPACE_MODULES);
+  });
+});
+
+describe("preview modules on the desktop (KO-401)", () => {
+  const module = (id: string) =>
+    defineModule({
+      id,
+      name: id,
+      color: "#3b82f6",
+      spaces: ["product"],
+      permissions: [],
+      operations: [],
+    });
+  const found = { modules: [module("idea"), module("framing")], catalogs: [] };
+  const ids = (modules: { modules: readonly { id: string }[] }) =>
+    modules.modules.map((each) => each.id);
+
+  it("shows one only when the server lists it", async () => {
+    expect(ids(await enabledWorkspaceModules(found, async () => []))).toEqual(["idea"]);
+    expect(ids(await enabledWorkspaceModules(found, async () => ["framing"]))).toEqual([
+      "idea",
+      "framing",
+    ]);
+  });
+
+  it("hides it when the server cannot say, and asks nothing when there is none", async () => {
+    const down = async () => {
+      throw new Error("offline");
+    };
+    expect(ids(await enabledWorkspaceModules(found, down))).toEqual(["idea"]);
+    const none = { modules: [module("idea")], catalogs: [] };
+    expect(await enabledWorkspaceModules(none, down)).toBe(none);
   });
 });

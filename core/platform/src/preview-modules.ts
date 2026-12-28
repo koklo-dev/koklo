@@ -1,0 +1,29 @@
+/**
+ * Modules of the version being built (v0.2.0): off unless the instance lists them in `KOKLO_PREVIEW_MODULES`, so that
+ * `develop` stays releasable as v0.1.0. The versions operations are served when `framing` is listed. The flag goes away
+ * when v0.2.0 ships.
+ */
+export const PREVIEW_MODULE_IDS = ["framing", "functional"] as const;
+export type PreviewModuleId = (typeof PREVIEW_MODULE_IDS)[number];
+
+const isPreview = (id: string): id is PreviewModuleId =>
+  (PREVIEW_MODULE_IDS as readonly string[]).includes(id);
+
+/** Reads the comma list of `KOKLO_PREVIEW_MODULES`; a name that is no preview module is a configuration error. */
+export function previewModulesOf(value: string | undefined): PreviewModuleId[] {
+  const names = (value ?? "")
+    .split(",")
+    .map((name) => name.trim())
+    .filter((name) => name !== "");
+  const unknown = names.filter((name) => !isPreview(name));
+  if (unknown.length > 0) {
+    throw new Error(
+      `Invalid configuration (KOKLO_PREVIEW_MODULES: ${PREVIEW_MODULE_IDS.join(", ")}; got "${unknown.join(", ")}")`,
+    );
+  }
+  return [...new Set(names.filter(isPreview))];
+}
+
+/** Whether a module runs on this instance: every module does, except a preview module that is not listed. */
+export const isModuleEnabled = (id: string, preview: readonly string[]): boolean =>
+  !isPreview(id) || preview.includes(id);

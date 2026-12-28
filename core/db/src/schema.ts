@@ -3,10 +3,12 @@ import {
   bigint,
   bigserial,
   boolean,
+  check,
   index,
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -122,6 +124,101 @@ export const projectClientInvitations = pgTable(
   (t) => [index("project_client_invitations_project_idx").on(t.projectId)],
 );
 
+/** Where a version of a project stands (ADR 0003), the same list as `VERSION_STATES` of `@koklo/contract`. */
+export const PROJECT_VERSION_STATES = [
+  "ideas",
+  "framing",
+  "with_client",
+  "changes_requested",
+  "validated",
+  "construction",
+  "acceptance",
+  "delivered",
+] as const;
+export type ProjectVersionState = (typeof PROJECT_VERSION_STATES)[number];
+
+/**
+ * A version of a project (ADR 0002, ADR 0003): a basket of spec elements with a number, unique in the project. Every
+ * project has v0.1.0, in framing, from its creation: a trigger on `projects` inserts it (migration `project_versions`),
+ * so no path that makes a project can forget it.
+ */
+export const projectVersions = pgTable(
+  "project_versions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    major: integer("major").notNull(),
+    minor: integer("minor").notNull(),
+    patch: integer("patch").notNull(),
+    title: text("title").notNull().default(""),
+    goal: text("goal").notNull().default(""),
+    state: text("state", { enum: PROJECT_VERSION_STATES }).notNull().default("ideas"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    /** When the client signed it (sprint 6); null while unsigned. */
+    validatedAt: timestamp("validated_at", { withTimezone: true }),
+    deliveredAt: timestamp("delivered_at", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("project_versions_number_key").on(t.projectId, t.major, t.minor, t.patch),
+    check(
+      "project_versions_number_check",
+      sql`${t.major} >= 0 and ${t.minor} >= 0 and ${t.patch} >= 0`,
+    ),
+    check(
+      "project_versions_state_check",
+      sql`${t.state} in ('ideas', 'framing', 'with_client', 'changes_requested', 'validated', 'construction', 'acceptance', 'delivered')`,
+    ),
+  ],
+);
+
+/** The deliverables of a version's framing folder, in the order of the boards. */
+export const DELIVERABLES = [
+  "functional",
+  "data",
+  "architecture",
+  "technical",
+  "security",
+  "design",
+  "quality",
+  "versions",
+] as const;
+export type Deliverable = (typeof DELIVERABLES)[number];
+export const DELIVERABLE_STATES = ["open", "frozen", "dismissed"] as const;
+export type DeliverableState = (typeof DELIVERABLE_STATES)[number];
+
+/** What a version did with a deliverable: open (no row is the same), frozen for it, or set aside ("Not for this version"). */
+export const versionDeliverables = pgTable(
+  "version_deliverables",
+  {
+    versionId: uuid("version_id")
+      .notNull()
+      .references(() => projectVersions.id, { onDelete: "cascade" }),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    deliverable: text("deliverable", { enum: DELIVERABLES }).notNull(),
+    state: text("state", { enum: DELIVERABLE_STATES }).notNull().default("open"),
+    changedBy: text("changed_by").references(() => users.id, { onDelete: "set null" }),
+    changedAt: timestamp("changed_at", { withTimezone: true }).notNull().defaultNow(),
+    /** The reason the person typed when she set the deliverable aside. */
+    reason: text("reason"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.versionId, t.deliverable] }),
+    check(
+      "version_deliverables_deliverable_check",
+      sql`${t.deliverable} in ('functional', 'data', 'architecture', 'technical', 'security', 'design', 'quality', 'versions')`,
+    ),
+    check("version_deliverables_state_check", sql`${t.state} in ('open', 'frozen', 'dismissed')`),
+  ],
+);
+
 /**
  * An item of the spec (feature, table, component…). `data` is validated by the kind's zod schema;
  * `version` increases on each write and serves as an optimistic lock per item.
@@ -143,6 +240,19 @@ export const specEntities = pgTable(
     committedBlobSha: text("committed_blob_sha"),
     /** Content of that blob: the common base of a three-way merge. */
     committedData: jsonb("committed_data").$type<Record<string, unknown>>(),
+    /** The version the element is planned for (ADR 0003); null: "Later". */
+    plannedVersionId: uuid("planned_version_id").references(() => projectVersions.id, {
+      onDelete: "set null",
+    }),
+    /** From this version on the element no longer exists; lower versions keep it. */
+    retiredInVersionId: uuid("retired_in_version_id").references(() => projectVersions.id, {
+      onDelete: "set null",
+    }),
+    /**
+     * `planned_for` as the file of the last known commit wrote it (a version number, or `later`): the common base when a
+     * push changes it. Null: the file carried none, which reads as the first version.
+     */
+    committedPlannedFor: text("committed_planned_for"),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     updatedBy: text("updated_by"),
@@ -204,6 +314,8 @@ export type InflightCommit = {
     readonly entityId: string;
     readonly blobSha: string | null;
     readonly data: Record<string, unknown> | null;
+    /** `planned_for` as the committed file writes it; absent for a file that carries none. */
+    readonly plannedFor?: string | null;
   }[];
 };
 

@@ -15,6 +15,14 @@ import { publish, readSyncStatus } from "./events.ts";
 import { HeadMovedError, PermanentGitError, type SpecGit, TransientGitError } from "./git-port.ts";
 import { merge3, sameJson } from "./merge.ts";
 import { changesOfCommit, commitMessage } from "./message.ts";
+import {
+  firstVersionOf,
+  idOfPlanned,
+  plannedForOf,
+  plannedText,
+  readVersions,
+  type VersionRow,
+} from "./versions.ts";
 
 export type SyncDeps = {
   readonly db: Database;
@@ -184,6 +192,7 @@ type PlannedFile = {
   readonly content: string | null;
   readonly blobSha: string | null;
   readonly data: EntityData | null;
+  readonly plannedFor?: string | null;
 };
 
 /**
@@ -207,6 +216,7 @@ async function planCommit(deps: SyncDeps, project: Project) {
         .select()
         .from(specEntities)
         .where(inArray(specEntities.id, entityIds));
+      const versions = await readVersions(tx, project.id);
       const files: PlannedFile[] = [];
       for (const entity of entities) {
         if (entity.deletedAt !== null) {
@@ -221,7 +231,13 @@ async function planCommit(deps: SyncDeps, project: Project) {
           }
           continue;
         }
-        const content = deps.codecs.get(entity.kind).emit(entity.data);
+        const codec = deps.codecs.get(entity.kind);
+        // A generated file is planned for no version, and a project without versions writes none.
+        const plannedFor =
+          codec.generated || versions.length === 0
+            ? undefined
+            : plannedForOf(versions, entity.plannedVersionId);
+        const content = codec.emit(entity.data, plannedFor);
         const sha = blobSha(content);
         if (sha === entity.committedBlobSha) continue;
         files.push({
@@ -230,6 +246,7 @@ async function planCommit(deps: SyncDeps, project: Project) {
           content,
           blobSha: sha,
           data: entity.data,
+          ...(plannedFor === undefined ? {} : { plannedFor }),
         });
       }
       const from = taken[0]?.id ?? 0;
@@ -242,10 +259,11 @@ async function planCommit(deps: SyncDeps, project: Project) {
           fromChangeId: from,
           toChangeId: to,
           baseSha,
-          files: files.map(({ entityId, blobSha: sha, data }) => ({
+          files: files.map(({ entityId, blobSha: sha, data, plannedFor }) => ({
             entityId,
             blobSha: sha,
             data,
+            ...(plannedFor === undefined ? {} : { plannedFor }),
           })),
         }),
       };
@@ -275,7 +293,11 @@ async function finalizeCommit(
     for (const file of inflight.files) {
       await tx
         .update(specEntities)
-        .set({ committedBlobSha: file.blobSha, committedData: file.data })
+        .set({
+          committedBlobSha: file.blobSha,
+          committedData: file.data,
+          committedPlannedFor: plannedText(file.plannedFor),
+        })
         .where(eq(specEntities.id, file.entityId));
     }
     const [{ pending } = { pending: 0 }] = await tx
@@ -323,6 +345,8 @@ type Incoming = {
   readonly sha: string | null;
   readonly data: EntityData | null;
   readonly entityId: string | undefined;
+  /** What the pushed file says of `planned_for`; undefined when it says nothing (the first version). */
+  readonly plannedFor?: string | null;
 };
 
 /**
@@ -344,6 +368,9 @@ async function importHead(deps: SyncDeps, project: Project, headSha: string): Pr
   const byPath = new Map(known.map((entity) => [entity.path, entity]));
   const seen = new Set<string>();
   const incoming: Incoming[] = [];
+  const versions = await readVersions(deps.db, project.id);
+  /** Generated files changed outside Koklo: Koklo's content goes back. */
+  const overwritten: { readonly entityId: string; readonly sha: string | null }[] = [];
   for (const file of listing) {
     const path = specRelative(project, file.path);
     if (path === undefined) continue;
@@ -352,8 +379,14 @@ async function importHead(deps: SyncDeps, project: Project, headSha: string): Pr
     seen.add(path);
     const entity = byPath.get(path);
     if (entity?.committedBlobSha === file.sha) continue;
+    if (codec.generated) {
+      if (entity) overwritten.push({ entityId: entity.id, sha: file.sha });
+      continue;
+    }
     const parsed = codec.parse(path, await deps.git.readFile(headSha, file.path));
     if (!parsed.ok) continue;
+    // A version the project does not have is a validation error: the file is not imported.
+    if (parsed.plannedFor && idOfPlanned(versions, parsed.plannedFor) === undefined) continue;
     incoming.push({
       path,
       kind: codec.kind,
@@ -361,6 +394,7 @@ async function importHead(deps: SyncDeps, project: Project, headSha: string): Pr
       sha: file.sha,
       data: parsed.data,
       entityId: entity?.id,
+      ...(parsed.plannedFor === undefined ? {} : { plannedFor: parsed.plannedFor }),
     });
   }
   for (const entity of known) {
@@ -369,6 +403,10 @@ async function importHead(deps: SyncDeps, project: Project, headSha: string): Pr
       !seen.has(entity.path) &&
       deps.codecs.forPath(entity.path)
     ) {
+      if (deps.codecs.forPath(entity.path)?.generated) {
+        overwritten.push({ entityId: entity.id, sha: null });
+        continue;
+      }
       incoming.push({
         path: entity.path,
         kind: entity.kind,
@@ -381,7 +419,10 @@ async function importHead(deps: SyncDeps, project: Project, headSha: string): Pr
   }
 
   await deps.db.transaction(async (tx) => {
-    for (const item of incoming) await applyIncoming(deps, tx, project.id, headSha, item);
+    for (const item of incoming) {
+      await applyIncoming(deps, tx, project.id, headSha, item, versions);
+    }
+    for (const file of overwritten) await queueRewrite(tx, file);
     await tx
       .update(projectSync)
       .set({ committedSha: headSha, inflight: null, updatedAt: now(deps) })
@@ -392,12 +433,44 @@ async function importHead(deps: SyncDeps, project: Project, headSha: string): Pr
 
 type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
+/** A pending change of Koklo's own content, so that the next commit writes it over what was pushed. */
+async function queueRewrite(
+  tx: Tx,
+  file: { readonly entityId: string; readonly sha: string | null },
+): Promise<void> {
+  const [entity] = await tx
+    .select()
+    .from(specEntities)
+    .where(eq(specEntities.id, file.entityId))
+    .for("update");
+  if (!entity || entity.deletedAt !== null) return;
+  await tx
+    .update(specEntities)
+    .set({ committedBlobSha: file.sha })
+    .where(eq(specEntities.id, entity.id));
+  await tx.insert(specChanges).values({
+    projectId: entity.projectId,
+    entityId: entity.id,
+    kind: entity.kind,
+    key: entity.key,
+    op: "upsert",
+    before: entity.data,
+    after: entity.data,
+    version: entity.version,
+    authorId: "koklo",
+    authorName: "Koklo",
+    authorEmail: "noreply@koklo.invalid",
+    sync: "pending",
+  });
+}
+
 async function applyIncoming(
   deps: SyncDeps,
   tx: Tx,
   projectId: string,
   headSha: string,
   item: Incoming,
+  versions: readonly VersionRow[],
 ): Promise<void> {
   const [entity] = item.entityId
     ? await tx.select().from(specEntities).where(eq(specEntities.id, item.entityId)).for("update")
@@ -412,11 +485,14 @@ async function applyIncoming(
           ),
         )
         .for("update");
-  const theirs = item.data;
+  const pushed = item.data;
   const at = now(deps);
+  // A file without `planned_for` is planned for the first version.
+  const theirPlanned =
+    item.plannedFor === undefined ? firstVersionOf(versions) : (item.plannedFor ?? null);
 
   if (entity === undefined) {
-    if (theirs === null || item.key === undefined) return;
+    if (pushed === null || item.key === undefined) return;
     const [created] = await tx
       .insert(specEntities)
       .values({
@@ -424,9 +500,11 @@ async function applyIncoming(
         kind: item.kind,
         key: item.key,
         path: item.path,
-        data: theirs,
+        data: pushed,
+        plannedVersionId: idOfPlanned(versions, theirPlanned) ?? null,
         committedBlobSha: item.sha,
-        committedData: theirs,
+        committedData: pushed,
+        committedPlannedFor: plannedText(item.plannedFor),
         updatedBy: "git",
       })
       .returning();
@@ -439,13 +517,26 @@ async function applyIncoming(
         item.kind,
         item.key,
         null,
-        theirs,
+        pushed,
         created.version,
       );
     return;
   }
 
-  const ours = entity.deletedAt === null ? entity.data : null;
+  // `planned_for` is merged with the fields, as one more of them, when any side moved it.
+  const basePlanned =
+    entity.committedPlannedFor === null
+      ? firstVersionOf(versions)
+      : entity.committedPlannedFor === "later"
+        ? null
+        : entity.committedPlannedFor;
+  const ourPlanned = plannedForOf(versions, entity.plannedVersionId);
+  const moved = versions.length > 0 && (ourPlanned !== basePlanned || theirPlanned !== basePlanned);
+  const withPlanned = (data: EntityData | null, planned: string | null): EntityData | null =>
+    data === null || !moved ? data : { ...data, planned_for: plannedText(planned) };
+  const base = withPlanned(entity.committedData, basePlanned);
+  const ours = withPlanned(entity.deletedAt === null ? entity.data : null, ourPlanned);
+  const theirs = withPlanned(pushed, theirPlanned);
   const [{ open } = { open: 0 }] = await tx
     .select({ open: sql<number>`count(*)::int` })
     .from(specChanges)
@@ -460,20 +551,27 @@ async function applyIncoming(
       ? { ok: false as const, fields: ["*"] as readonly string[] }
       : open === 0
         ? { ok: true as const, data: theirs }
-        : merge3(entity.committedData, ours, theirs);
+        : merge3(base, ours, theirs);
 
   if (result.ok) {
     const changed = !sameJson(result.data, ours);
     const version = changed ? entity.version + 1 : entity.version;
+    const { planned_for: merged, ...data } = result.data ?? {};
+    const planning =
+      typeof merged === "string"
+        ? { plannedVersionId: idOfPlanned(versions, merged === "later" ? null : merged) ?? null }
+        : {};
     await tx
       .update(specEntities)
       .set({
-        data: result.data ?? entity.data,
+        data: result.data === null ? entity.data : data,
+        ...planning,
         deletedAt: result.data === null ? (entity.deletedAt ?? at) : null,
         path: item.path,
         version,
         committedBlobSha: item.sha,
-        committedData: theirs,
+        committedData: pushed,
+        committedPlannedFor: plannedText(item.plannedFor),
         updatedAt: changed ? at : entity.updatedAt,
       })
       .where(eq(specEntities.id, entity.id));
@@ -496,7 +594,11 @@ async function applyIncoming(
   // Conflict: the team's value stays displayed, its changes wait for a decision.
   await tx
     .update(specEntities)
-    .set({ committedBlobSha: item.sha, committedData: theirs })
+    .set({
+      committedBlobSha: item.sha,
+      committedData: pushed,
+      committedPlannedFor: plannedText(item.plannedFor),
+    })
     .where(eq(specEntities.id, entity.id));
   await tx
     .update(specChanges)
@@ -519,7 +621,7 @@ async function applyIncoming(
       .values({
         projectId,
         entityId: entity.id,
-        base: entity.committedData,
+        base,
         ours,
         theirs,
         theirsSha: headSha,

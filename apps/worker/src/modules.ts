@@ -1,3 +1,4 @@
+import { isModuleEnabled, previewModulesOf } from "@koklo/contract";
 import { idea, ideaMessages } from "@koklo/idea";
 import {
   type AnyModule,
@@ -17,8 +18,10 @@ export const installedMessages: readonly MessageCatalog[] = [ideaMessages, teamM
 /** An invalid manifest stops the worker with the list of issues, like the API. */
 export function loadModules(
   modules: readonly AnyModule[] = installedModules,
+  preview: readonly string[] = previewModulesOf(process.env.KOKLO_PREVIEW_MODULES),
 ): readonly AnyModule[] {
   return validateModules(modules, {
+    enabled: modules.map((module) => module.id).filter((id) => isModuleEnabled(id, preview)),
     corePermissions: CORE_PERMISSIONS,
     templates: SHIPPED_SPACE_TEMPLATES,
   }).modules;

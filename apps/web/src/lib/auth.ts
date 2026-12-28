@@ -13,6 +13,8 @@ export type ServerConfig = {
   /** `invite-only` (`KOKLO_SIGNUP`): only invited addresses can create an account. */
   signup: "open" | "invite-only";
   gitMode: "github" | "local";
+  /** The preview modules this instance turns on (`KOKLO_PREVIEW_MODULES`). */
+  previewModules?: readonly string[];
 };
 
 export async function fetchServerConfig(): Promise<ServerConfig> {

@@ -19,6 +19,7 @@ import {
   LlmProvider,
   ProjectInput,
 } from "./schemas.ts";
+import type { VersionsContract } from "./versions.ts";
 
 export const FUNCTIONAL_MODULE_ID = "functional";
 export const SETTINGS_MODULE_ID = "settings";
@@ -211,5 +212,5 @@ export const temporaryModulesContract = {
 };
 export type TemporaryModulesContract = typeof temporaryModulesContract;
 
-/** Everything the screen calls under `/rpc`: the core's operations and the temporary modules'. */
-export type PlatformContract = CoreOperationsContract & TemporaryModulesContract;
+/** Everything the screen calls under `/rpc`: the core's operations, the temporary modules' and the versions'. */
+export type PlatformContract = CoreOperationsContract & TemporaryModulesContract & VersionsContract;

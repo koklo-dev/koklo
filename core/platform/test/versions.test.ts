@@ -1,0 +1,116 @@
+import { describe, expect, it } from "vitest";
+import { isModuleEnabled, previewModulesOf } from "../src/preview-modules.ts";
+import {
+  currentVersionOf,
+  formatVersion,
+  parseVersion,
+  resolveVersion,
+  stageOfVersion,
+  VERSION_STATES,
+  type VersionState,
+  versionOperationSpecs,
+} from "../src/versions.ts";
+
+const version = (id: string, text: string, state: VersionState = "framing") => ({
+  id,
+  state,
+  ...(parseVersion(text) as { major: number; minor: number; patch: number }),
+});
+
+const versions = [
+  version("v2", "0.2.0", "ideas"),
+  version("v1", "0.1.0"),
+  version("v10", "0.10.0", "ideas"),
+];
+
+const element = (name: string, planned: string | null, retired: string | null = null) => ({
+  name,
+  plannedVersionId: planned,
+  retiredInVersionId: retired,
+});
+
+const elements = [
+  element("first", "v1"),
+  element("second", "v2"),
+  element("tenth", "v10"),
+  element("later", null),
+  element("retired in 0.2.0", "v1", "v2"),
+];
+
+const contentOf = (id: string) => resolveVersion(elements, versions, id).map((item) => item.name);
+
+describe("resolveVersion (ADR 0003, KO-401)", () => {
+  it("leaves an element planned for v0.2.0 out of v0.1.0 and holds it in v0.2.0", () => {
+    expect(contentOf("v1")).toEqual(["first", "retired in 0.2.0"]);
+    expect(contentOf("v2")).toEqual(["first", "second"]);
+  });
+
+  it("orders versions by number, not by text, and never holds what is planned for Later", () => {
+    expect(contentOf("v10")).toEqual(["first", "second", "tenth"]);
+  });
+
+  it("refuses a version the project does not have", () => {
+    expect(() => resolveVersion(elements, versions, "v3")).toThrow("Unknown version v3");
+  });
+});
+
+describe("the current version and the stage told", () => {
+  it("is the lowest unsigned version, else the highest", () => {
+    expect(currentVersionOf(versions)?.id).toBe("v1");
+    expect(currentVersionOf([version("v1", "0.1.0", "delivered"), versions[0]!])?.id).toBe("v2");
+    expect(
+      currentVersionOf([version("v1", "0.1.0", "delivered"), version("v2", "0.2.0", "validated")])
+        ?.id,
+    ).toBe("v2");
+    expect(currentVersionOf([])).toBeUndefined();
+  });
+
+  it("keeps the first version at the idea until it is published, then in framing, as before", () => {
+    const framing = { state: "framing" as const };
+    expect(stageOfVersion(framing, { first: true, ideaPublished: false })).toBe("idea");
+    expect(stageOfVersion(framing, { first: true, ideaPublished: true })).toBe("framing");
+    expect(stageOfVersion(framing, { first: false, ideaPublished: false })).toBe("framing");
+    const told = VERSION_STATES.map((state) =>
+      stageOfVersion({ state }, { first: false, ideaPublished: true }),
+    );
+    expect(told).toEqual([
+      "idea",
+      "framing",
+      "validation",
+      "framing",
+      "validation",
+      "construction",
+      "acceptance",
+      "delivery",
+    ]);
+  });
+
+  it("reads and writes numbers", () => {
+    expect(formatVersion(parseVersion("v1.20.3")!)).toBe("1.20.3");
+    for (const text of ["1.2", "01.2.3", "a.b.c", "1.2.3-rc"]) {
+      expect(parseVersion(text), text).toBeUndefined();
+    }
+    const input = versionOperationSpecs.create.input;
+    const projectId = "00000000-0000-4000-8000-000000000000";
+    expect(input.safeParse({ projectId, title: "Payer", number: "two" }).success).toBe(false);
+    expect(input.parse({ projectId, title: " Payer\n en ligne " })).toEqual({
+      projectId,
+      title: "Payer en ligne",
+      goal: "",
+    });
+  });
+});
+
+describe("KOKLO_PREVIEW_MODULES (KO-401)", () => {
+  it("turns on the listed preview modules only, and leaves the other modules alone", () => {
+    expect(previewModulesOf(undefined)).toEqual([]);
+    expect(previewModulesOf(" framing, functional,framing ")).toEqual(["framing", "functional"]);
+    expect(isModuleEnabled("framing", [])).toBe(false);
+    expect(isModuleEnabled("framing", ["framing"])).toBe(true);
+    expect(isModuleEnabled("idea", [])).toBe(true);
+  });
+
+  it("stops on a name that is no preview module", () => {
+    expect(() => previewModulesOf("framing,idea")).toThrow(/KOKLO_PREVIEW_MODULES.*"idea"/);
+  });
+});

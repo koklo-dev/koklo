@@ -1,0 +1,156 @@
+import {
+  compareVersions,
+  currentVersionOf,
+  formatVersion,
+  isSigned,
+  resolveVersion,
+  type VersionState,
+} from "@koklo/contract";
+import { type Executor, projectVersions, specEntities } from "@koklo/db";
+import { and, asc, eq, isNull } from "drizzle-orm";
+import { type CodecRegistry, type EntityData, VERSIONS_KEY, VERSIONS_KIND } from "./codecs.ts";
+import { InvalidEntityError } from "./errors.ts";
+import { type Author, writeEntity } from "./write.ts";
+
+export type VersionRow = typeof projectVersions.$inferSelect;
+
+/** A project's versions, by number. */
+export async function readVersions(db: Executor, projectId: string): Promise<VersionRow[]> {
+  const rows = await db
+    .select()
+    .from(projectVersions)
+    .where(eq(projectVersions.projectId, projectId));
+  return rows.sort(compareVersions);
+}
+
+/** The number of the project's first version, which a file without `planned_for` is planned for. */
+export const firstVersionOf = (versions: readonly VersionRow[]): string | null =>
+  versions[0] ? formatVersion(versions[0]) : null;
+
+/** `planned_for` of an element: its version's number, or null for "Later". */
+export function plannedForOf(versions: readonly VersionRow[], id: string | null): string | null {
+  const version = versions.find((row) => row.id === id);
+  return version ? formatVersion(version) : null;
+}
+
+/** The version of a number; null for "Later", undefined when the project has no such version. */
+export function idOfPlanned(
+  versions: readonly VersionRow[],
+  number: string | null,
+): string | null | undefined {
+  if (number === null) return null;
+  return versions.find((row) => formatVersion(row) === number)?.id;
+}
+
+/** How `planned_for` is kept beside the data: the number, `later`, or null for a file that says nothing. */
+export const plannedText = (plannedFor: string | null | undefined): string | null =>
+  plannedFor === undefined ? null : (plannedFor ?? "later");
+
+type Planning = {
+  readonly plannedVersionId?: string | null;
+  readonly retiredInVersionId?: string | null;
+};
+
+/**
+ * What a write does to where an element is planned: a new one takes the current version unless told otherwise, an
+ * existing one only moves when asked, never out of or into a version the client signed (ADR 0003). `before` and `after`
+ * are what the change log adds to the element's fields.
+ */
+export function planningChange(
+  versions: readonly VersionRow[],
+  existing: typeof specEntities.$inferSelect | undefined,
+  generated: boolean,
+  input: { readonly op: "create" | "update" | "delete" } & Planning,
+): { set: Planning; before: Record<string, unknown>; after: Record<string, unknown> } {
+  const set: { plannedVersionId?: string | null; retiredInVersionId?: string | null } = {};
+  const before: Record<string, unknown> = {};
+  const after: Record<string, unknown> = {};
+  if (generated || input.op === "delete") return { set, before, after };
+
+  const check = (id: string | null) => {
+    if (id === null) return;
+    const version = versions.find((row) => row.id === id);
+    if (!version) throw new InvalidEntityError("This version is not one of the project's.");
+    if (isSigned(version.state as VersionState)) {
+      throw new InvalidEntityError("The content of a signed version does not change.");
+    }
+  };
+  const words = [
+    ["plannedVersionId", "planned_for"],
+    ["retiredInVersionId", "retired_in"],
+  ] as const;
+
+  if (input.op === "create") {
+    const asked = input.plannedVersionId;
+    if (asked !== undefined) check(asked);
+    set.plannedVersionId =
+      asked !== undefined ? asked : (currentVersionOf(versions as VersionRow[])?.id ?? null);
+    set.retiredInVersionId = null;
+    return { set, before, after };
+  }
+  for (const [column, word] of words) {
+    const next = input[column];
+    const previous = existing?.[column] ?? null;
+    if (next === undefined || next === previous) continue;
+    check(previous);
+    check(next);
+    set[column] = next;
+    before[word] = plannedText(plannedForOf(versions, previous));
+    after[word] = plannedText(plannedForOf(versions, next));
+  }
+  return { set, before, after };
+}
+
+/** What `versions.yaml` says of these versions. */
+export const versionsData = (versions: readonly VersionRow[]): EntityData => ({
+  versions: versions.map((version) => ({
+    number: formatVersion(version),
+    title: version.title,
+    goal: version.goal,
+    state: version.state,
+  })),
+});
+
+/**
+ * Writes `versions.yaml` from the project's versions, as a spec change like any other: the next sync commits it. To be
+ * called inside the transaction that changed the versions, with the project locked.
+ */
+export async function writeVersionsFile(
+  db: Executor,
+  codecs: CodecRegistry,
+  projectId: string,
+  author: Author,
+): Promise<void> {
+  const data = versionsData(await readVersions(db, projectId));
+  const [existing] = await db
+    .select({ version: specEntities.version, deletedAt: specEntities.deletedAt })
+    .from(specEntities)
+    .where(
+      and(
+        eq(specEntities.projectId, projectId),
+        eq(specEntities.kind, VERSIONS_KIND),
+        eq(specEntities.key, VERSIONS_KEY),
+      ),
+    );
+  const common = { projectId, kind: VERSIONS_KIND, author, data };
+  await writeEntity(
+    db,
+    codecs,
+    existing && existing.deletedAt === null
+      ? { ...common, op: "update", key: VERSIONS_KEY, baseVersion: existing.version }
+      : { ...common, op: "create" },
+  );
+}
+
+/** The content of one of a project's versions (`resolveVersion` of ADR 0003), read from the database. */
+export async function resolveProjectVersion(db: Executor, projectId: string, versionId: string) {
+  const [versions, elements] = await Promise.all([
+    readVersions(db, projectId),
+    db
+      .select()
+      .from(specEntities)
+      .where(and(eq(specEntities.projectId, projectId), isNull(specEntities.deletedAt)))
+      .orderBy(asc(specEntities.kind), asc(specEntities.key)),
+  ]);
+  return resolveVersion(elements, versions, versionId);
+}

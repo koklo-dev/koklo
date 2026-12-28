@@ -1,5 +1,7 @@
+import { isModuleEnabled } from "@koklo/contract";
 import type { AnyModule, MessageCatalog } from "@koklo/kit";
 import { useEffect, useState } from "react";
+import { fetchServerConfig } from "../lib/auth.ts";
 
 /** The modules of the repository the desktop found by itself, and their message catalogs. */
 export interface WorkspaceModules {
@@ -50,6 +52,23 @@ export async function loadWorkspaceModules(): Promise<WorkspaceModules> {
   return workspaceModulesOf(Object.fromEntries(entries));
 }
 
+/**
+ * The modules this instance enables: a preview module shows only when the server lists it (`KOKLO_PREVIEW_MODULES`).
+ * The server is asked only when the repository holds one; if it cannot answer, preview modules stay hidden.
+ */
+export async function enabledWorkspaceModules(
+  found: WorkspaceModules,
+  previewOf: () => Promise<readonly string[]> = async () =>
+    (await fetchServerConfig()).previewModules ?? [],
+): Promise<WorkspaceModules> {
+  if (found.modules.every((module) => isModuleEnabled(module.id, []))) return found;
+  const preview = await previewOf().catch(() => []);
+  return {
+    modules: found.modules.filter((module) => isModuleEnabled(module.id, preview)),
+    catalogs: found.catalogs,
+  };
+}
+
 let loading: Promise<WorkspaceModules> | undefined;
 
 /** The workspace modules, once loaded; none until then, and none outside development. */
@@ -57,7 +76,7 @@ export function useWorkspaceModules(): WorkspaceModules {
   const [found, setFound] = useState(NO_WORKSPACE_MODULES);
   useEffect(() => {
     let current = true;
-    loading ??= loadWorkspaceModules();
+    loading ??= loadWorkspaceModules().then((found) => enabledWorkspaceModules(found));
     loading.then(
       (value) => {
         if (current) setFound(value);

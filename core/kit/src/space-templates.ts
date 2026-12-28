@@ -50,6 +50,12 @@ const INSIDE_SPACE = ["organization.*", "team.manage"] as const;
 /** The Designer takes tickets with their agent but neither manages the sprints nor merges code (board FinEquipeRoles). */
 const DESIGNER_NOT_CODE = ["tickets.manage", "versions.merge"] as const;
 
+/** Versions are created, renumbered and deleted by the Owner and Admin only (ADR 0003). */
+const OWNER_AND_ADMIN_VERSIONS = ["versions.manage"] as const;
+
+/** The client side is told no version number (ADR 0003): what it signs comes with `versions.validate`, in sprint 6. */
+const AGENCY_VERSIONS = ["versions.read"] as const;
+
 /** Freezing the idea starts the framing: the Designer writes the idea but does not publish it (KO-203). */
 const DESIGNER_NOT = ["idea.publish"] as const;
 
@@ -62,7 +68,13 @@ export const productSpace = defineSpaceTemplate({
       id: "developer",
       name: "kit.role.developer",
       permissions: ["*"],
-      except: [...INSIDE_SPACE, "space.manage", "project.manage", "projects.create"],
+      except: [
+        ...INSIDE_SPACE,
+        "space.manage",
+        "project.manage",
+        "projects.create",
+        ...OWNER_AND_ADMIN_VERSIONS,
+      ],
     },
     {
       id: "designer",
@@ -75,6 +87,7 @@ export const productSpace = defineSpaceTemplate({
         "projects.create",
         ...DESIGNER_NOT,
         ...DESIGNER_NOT_CODE,
+        ...OWNER_AND_ADMIN_VERSIONS,
       ],
     },
   ],
@@ -93,9 +106,14 @@ export const clientSpace = defineSpaceTemplate({
       id: "client",
       name: "kit.role.client",
       permissions: ["*.read", "*.comment", "*.validate"],
-      except: INSIDE_SPACE,
+      except: [...INSIDE_SPACE, ...AGENCY_VERSIONS],
     },
-    { id: "viewer", name: "kit.role.viewer", permissions: ["*.read"], except: INSIDE_SPACE },
+    {
+      id: "viewer",
+      name: "kit.role.viewer",
+      permissions: ["*.read"],
+      except: [...INSIDE_SPACE, ...AGENCY_VERSIONS],
+    },
   ],
   defaultModules: ["idea", "functional", "versions", "project-info"],
 });

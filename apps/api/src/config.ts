@@ -1,4 +1,9 @@
-import { type Operator, parseOperator } from "@koklo/contract";
+import {
+  type Operator,
+  type PreviewModuleId,
+  parseOperator,
+  previewModulesOf,
+} from "@koklo/contract";
 import {
   type GithubAppSettings,
   githubAppFromEnv,
@@ -34,6 +39,8 @@ export type ApiConfig = {
   readonly llm: LlmMode;
   /** Who runs this Koklo, printed by the legal pages (`KOKLO_OPERATOR`, JSON; docs/legal.md). Unset: placeholders. */
   readonly operator: Operator;
+  /** `KOKLO_PREVIEW_MODULES`: the modules of the version being built that this instance turns on (KO-401). */
+  readonly previewModules: readonly PreviewModuleId[];
 };
 
 const DEV_SECRET = "koklo-dev-secret-ne-pas-utiliser-en-production";
@@ -92,5 +99,6 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     devSignIn: devSignInEnabled(env),
     llm: llmModeOf(env),
     operator: parseOperator(env.KOKLO_OPERATOR),
+    previewModules: previewModulesOf(env.KOKLO_PREVIEW_MODULES),
   };
 }

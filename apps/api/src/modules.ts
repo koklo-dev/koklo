@@ -1,3 +1,4 @@
+import { isModuleEnabled, previewModulesOf } from "@koklo/contract";
 import { idea } from "@koklo/idea";
 import {
   type AccessPolicy,
@@ -14,8 +15,20 @@ import { team } from "@koklo/team";
 export const installedModules: readonly AnyModule[] = [idea, team];
 
 /**
+ * The modules this instance enables: all of them, except the preview modules `KOKLO_PREVIEW_MODULES` does not list
+ * (KO-401). A disabled module serves no operation on any door and shows no app; its migrations run all the same.
+ */
+export function enabledModuleIds(
+  modules: readonly AnyModule[] = installedModules,
+  preview: readonly string[] = previewModulesOf(process.env.KOKLO_PREVIEW_MODULES),
+): string[] {
+  return modules.map((module) => module.id).filter((id) => isModuleEnabled(id, preview));
+}
+
+/**
  * Validates every manifest before anything is served (KO-002): an invalid manifest or a missing required module
- * stops the API with the list of issues. `enabled` defaults to every installed module.
+ * stops the API with the list of issues. `enabled` defaults to every given module; the API passes the ones this
+ * instance enables (`enabledModuleIds`).
  */
 export function loadModules(
   modules: readonly AnyModule[] = installedModules,

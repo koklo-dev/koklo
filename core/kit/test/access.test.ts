@@ -84,7 +84,6 @@ describe("roles of the shipped templates (ADR 0006)", () => {
       "tickets.read",
       "idea.read",
       "idea.comment",
-      "versions.read",
       "versions.validate",
     ]);
     expect(policy.rolePermissions(viewer)).toEqual([
@@ -93,8 +92,15 @@ describe("roles of the shipped templates (ADR 0006)", () => {
       "project.read",
       "tickets.read",
       "idea.read",
-      "versions.read",
     ]);
+  });
+
+  it("gives the agency's roles the versions, and their creation to Owner and Admin only (KO-401)", () => {
+    for (const role of [developer, designer]) {
+      expect(policy.rolePermissions(role)).not.toContain("versions.manage");
+    }
+    expect(policy.rolePermissions(developer)).toContain("versions.read");
+    expect(policy.rolePermissions(designer)).toContain("versions.read");
   });
 
   it("keeps who-is-in-the-organization (team.members) to the agency's roles, not the client side (KO-105)", () => {

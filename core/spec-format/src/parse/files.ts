@@ -1,5 +1,6 @@
 import { isRestEndpoint, type RolesFile } from "../entities/index.ts";
 import { compare, sortIssues, structIssue } from "../issue.ts";
+import { splitPlannedFor } from "../planned-for.ts";
 import type { Issue, Parsed, ParsedSpec, SpecFile } from "../types.ts";
 import { parseAdrMarkdown } from "./adr-markdown.ts";
 import { parseFeatureMarkdown } from "./feature-markdown.ts";
@@ -23,12 +24,13 @@ type FileResult = { ok: true; value: unknown; id?: string } | { ok: false; issue
 
 function checkVersion(path: string, data: unknown): Issue | undefined {
   if (data === null || typeof data !== "object" || !("spec_version" in data)) return undefined;
-  if (data.spec_version === 1 || data.spec_version === 2) return undefined;
-  const message = `Version de spec non prise en charge : ${JSON.stringify(data.spec_version)} (les versions 1 et 2 le sont).`;
+  if (data.spec_version === 1 || data.spec_version === 2 || data.spec_version === 3)
+    return undefined;
+  const message = `Version de spec non prise en charge : ${JSON.stringify(data.spec_version)} (les versions 1, 2 et 3 le sont).`;
   return structIssue("STRUCT_UNSUPPORTED_SPEC_VERSION", path, message, "/spec_version");
 }
 
-/** Version of the format, read from the manifest: 2 only if `spec_version: 2`, otherwise 1 (absent, invalid or refused further on). */
+/** Entity schemas of the format, read from the manifest: 2 for `spec_version` 2 or 3, otherwise 1 (absent, invalid or refused further on). */
 function specVersionOf(files: readonly SpecFile[]): SpecVersion {
   const manifest = files.find((file) => file.path === "koklo.project.yaml");
   const loaded = manifest ? loadYaml(manifest.path, manifest.content) : undefined;
@@ -36,9 +38,16 @@ function specVersionOf(files: readonly SpecFile[]): SpecVersion {
   return data !== null &&
     typeof data === "object" &&
     "spec_version" in data &&
-    data.spec_version === 2
+    (data.spec_version === 2 || data.spec_version === 3)
     ? 2
     : 1;
+}
+
+/** `planned_for` says when an element applies (format 3), not what it is: the entity schemas do not carry it. */
+function withoutPlanning(data: unknown): unknown {
+  if (data === null || typeof data !== "object" || !("planned_for" in data)) return data;
+  const { planned_for: _planned, ...entity } = data as Record<string, unknown>;
+  return entity;
 }
 
 /** Entity described by a YAML or JSON file: alias `domaine`, schema depending on the version. */
@@ -54,8 +63,9 @@ function parseData(file: SpecFile, kind: Kind, version: SpecVersion): FileResult
       ? applyZoneAlias(file.path, loaded.data, id)
       : { ok: true as const, data: loaded.data };
   if (!aliased.ok) return aliased;
-  const schema = schemaFor(kind, version, aliased.data);
-  const result = parseWithSchema(schema, file.path, aliased.data, id);
+  const entity = version === 2 ? withoutPlanning(aliased.data) : aliased.data;
+  const schema = schemaFor(kind, version, entity);
+  const result = parseWithSchema(schema, file.path, entity, id);
   if (!result.ok) return result;
   const duplicates =
     kind === "roles" ? duplicateIdIssues(file.path, result.value as RolesFile) : [];
@@ -76,7 +86,7 @@ const isMarkdownKind = (kind: Kind): kind is keyof typeof MARKDOWN_PARSERS =>
 
 function parseOne(file: SpecFile, kind: Kind, version: SpecVersion): FileResult {
   if (!isMarkdownKind(kind)) return parseData(file, kind, version);
-  const result = MARKDOWN_PARSERS[kind](file.path, file.content);
+  const result = MARKDOWN_PARSERS[kind](file.path, splitPlannedFor(file.content).content);
   if (!result.ok) return result;
   const id = "id" in result.value ? result.value.id : undefined;
   return { ok: true, value: result.value, id };

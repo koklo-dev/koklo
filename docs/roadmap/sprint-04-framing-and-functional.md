@@ -38,7 +38,7 @@ KO-406 in any order, KO-407, and KO-408 last.
 
 ### KO-401 · Give each project its versions and plan elements for one of them
 
-**Module** `core/platform`, `core/db`, `core/sync` · **Size** M · **Status** To do · **Depends on** KO-106
+**Module** `core/platform`, `core/db`, `core/sync` · **Size** M · **Status** In review · **Depends on** KO-106
 
 **Screens**: none of its own; it feeds the "Prévu pour" control of `FinCadrageEssentiel`, `FinCadrageGroupe` and
 `FinCadrageFonctionnalite`.

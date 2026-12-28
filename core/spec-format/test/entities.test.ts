@@ -202,8 +202,9 @@ describe("CA1 identifiers and enumerations", () => {
     expect(FeatureSchema.safeParse({ ...feature, criteres }).success).toBe(false);
   });
 
-  it('ProjectManifest refuses spec_version 3 and the string "1"', () => {
-    const v3 = ProjectManifestSchema.safeParse({ ...project, spec_version: 3 });
+  it('ProjectManifest accepts spec_version 3, refuses 4 and the string "1"', () => {
+    expect(ProjectManifestSchema.safeParse({ ...project, spec_version: 3 }).success).toBe(true);
+    const v3 = ProjectManifestSchema.safeParse({ ...project, spec_version: 4 });
     expect(v3.success).toBe(false);
     expect(v3.error?.issues[0]?.path).toEqual(["spec_version"]);
     expect(ProjectManifestSchema.safeParse({ ...project, spec_version: "1" }).success).toBe(false);

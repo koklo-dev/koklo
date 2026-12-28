@@ -153,6 +153,16 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
     expect([...inventory.agentTools].sort()).toEqual([...agentOnly].sort());
   });
 
+  it("serves the versions operations on every door when framing is on (KO-401)", () => {
+    const inventory = inventoryOf({ ...optionsWith(), previewModules: ["framing"] });
+    expect(parityProblems(inventory)).toEqual([]);
+    for (const tool of ["versions_list", "versions_create"]) {
+      expect(inventory.mcpTools).toContain(tool);
+      expect(inventory.agentTools).toContain(tool);
+    }
+    expect(inventory.rpcRoutes).toContain("/rpc/versions/create");
+  });
+
   it("covers the example module's operations and the platform's own (agent tokens, the bell, search ⌘K)", () => {
     const inventory = inventoryOf(optionsWith(loadModules([example])));
     expect(inventory.operations).toEqual(expect.arrayContaining(COVERED));
