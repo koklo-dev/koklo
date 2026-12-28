@@ -19,10 +19,11 @@ import {
   updatePlacement,
   type WindowsParams,
 } from "../state/window-state.ts";
+import type { NavigateOptions } from "../types.ts";
 
 export interface DesktopWindowsOptions {
   readonly windows: WindowsParams;
-  readonly onWindowsChange: (next: WindowsParams) => void;
+  readonly onWindowsChange: (next: WindowsParams, options?: NavigateOptions) => void;
   readonly isKnown: (key: string) => boolean;
   readonly personId: string;
   readonly storage: KeyValueStorage | undefined;
@@ -62,10 +63,13 @@ export function useDesktopWindows(options: DesktopWindowsOptions) {
   const state = useMemo(() => parseWindows(windows, isKnown), [windows, isKnown]);
   const placement = (key: string): Placement =>
     placementOf(placements, key, Math.max(0, state.order.indexOf(key)), viewport, direction);
-  const commit = (next: OpenWindows) => {
+  const commit = (next: OpenWindows, how?: NavigateOptions) => {
     const params = formatWindows(next);
     const at = params.f ? options.pathOf?.(params.f) : undefined;
-    onWindowsChange(at === undefined ? params : { ...params, at });
+    const written = at === undefined ? params : { ...params, at };
+    // No second argument unless there is something to say: a host reads its absence as a new history entry.
+    if (how) onWindowsChange(written, how);
+    else onWindowsChange(written);
   };
   const change = (key: string, patch: Partial<Placement>) =>
     updatePlacements((all) => updatePlacement(all, key, placement(key), patch));
@@ -82,8 +86,8 @@ export function useDesktopWindows(options: DesktopWindowsOptions) {
     placement,
     front: frontWindow(state, placements),
     /** Writes the address again, when the page of the window in front changed. */
-    remember() {
-      commit(state);
+    remember(how?: NavigateOptions) {
+      commit(state, how);
     },
     open(key: string) {
       if (placements[key]?.minimized) change(key, { minimized: false });

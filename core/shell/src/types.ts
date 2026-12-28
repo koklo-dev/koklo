@@ -2,6 +2,10 @@ import type { WidgetSize } from "@koklo/kit";
 import type { ReactNode } from "react";
 import type { AvatarTone } from "./state/people.ts";
 
+export interface NavigateOptions {
+  readonly replace?: boolean;
+}
+
 /** Props of the component a module's route loads (`export default`), rendered inside its window. */
 export interface AppWindowProps {
   /** The window's app key, as in the URL. */
@@ -10,8 +14,11 @@ export interface AppWindowProps {
   readonly path: string;
   /** Parameters captured by `$name` segments of the route. */
   readonly params: Readonly<Record<string, string>>;
-  /** Goes to another path of the same window. */
-  navigate(path: string): void;
+  /**
+   * Goes to another path of the same window. `replace` takes the place of the current history entry, for a path that
+   * follows what is being typed.
+   */
+  navigate(path: string, options?: NavigateOptions): void;
 }
 
 /** Props of a widget's component (`export default`). */

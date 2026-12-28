@@ -54,7 +54,7 @@ export interface AppWindowFrameProps {
   info?: ShellAppInfo | undefined;
   onKoklo(): void;
   onFrame(frame: Frame): void;
-  onNavigate(path: string): void;
+  onNavigate: AppWindowProps["navigate"];
 }
 
 function WindowBody({

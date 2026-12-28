@@ -11,6 +11,7 @@ afterEach(cleanup);
 
 const TRAIL = "Trail";
 const NEXT_PAGE = "Next page";
+const TYPE = "Type";
 
 /** A screen with two pages, its trail in the title bar. */
 function Pages({ path, navigate }: AppWindowProps) {
@@ -25,6 +26,9 @@ function Pages({ path, navigate }: AppWindowProps) {
       />
       <button type="button" onClick={() => navigate("/list?page=2")}>
         {NEXT_PAGE}
+      </button>
+      <button type="button" onClick={() => navigate("/list?q=a", { replace: true })}>
+        {TYPE}
       </button>
     </>
   );
@@ -103,6 +107,16 @@ describe("a screen's page in the address and its trail in the title bar (KO-404)
     expect(within(await trail()).getByText("/list?page=2")).toBeTruthy();
     shell.back({ w: "spec", f: "spec" });
     expect(within(await trail()).getByText("/")).toBeTruthy();
+  });
+
+  it("asks the host to replace the history entry when the screen says so (KO-406)", async () => {
+    const shell = renderShell({ w: "spec", f: "spec" });
+    await trail();
+    act(() => screen.getByRole("button", { name: "Type" }).click());
+    expect(shell.onWindowsChange).toHaveBeenLastCalledWith(
+      { w: "spec", f: "spec", at: "/list?q=a" },
+      { replace: true },
+    );
   });
 
   it("opens the start page for an address no route matches", async () => {

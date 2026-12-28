@@ -65,6 +65,7 @@ export type {
   KokloPanelApi,
   KokloPanelContext,
   KokloPanelMode,
+  NavigateOptions,
   ShellAccount,
   ShellAppInfo,
   ShellAppStatus,

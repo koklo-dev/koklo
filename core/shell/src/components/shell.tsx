@@ -25,6 +25,7 @@ import type {
   Crumb,
   KokloPanelApi,
   KokloPanelContext,
+  NavigateOptions,
   ShellAccount,
   ShellAppInfo,
   ShellAppStatus,
@@ -71,7 +72,7 @@ export interface ShellProps {
   happened?: (event: string) => boolean;
   /** Open windows as in the URL (`w`, `f`); the host keeps them there. */
   windows: WindowsParams;
-  onWindowsChange(next: WindowsParams): void;
+  onWindowsChange(next: WindowsParams, options?: NavigateOptions): void;
   /** Window positions are remembered for this person. */
   personId: string;
   /** Where positions are remembered; the browser's localStorage by default, `null` for nowhere. */
@@ -271,10 +272,10 @@ function useShellState(props: ShellProps) {
     if (entry && key === urlKey && urlKept) return pageOrStart(entry.app, urlPath);
     return paths[key] ?? (entry ? startPath(entry.app) : "/");
   };
-  const navigate = (key: string, path: string) => {
+  const navigate = (key: string, path: string, options?: NavigateOptions) => {
     pathsNow.current = { ...pathsNow.current, [key]: path };
     setPaths((all) => ({ ...all, [key]: path }));
-    if (key === urlKey && urlKept) windows.remember();
+    if (key === urlKey && urlKept) windows.remember(options);
   };
   const internals: ShellInternals = {
     m,
@@ -410,7 +411,7 @@ function Windows({
         inert={inert}
         onKoklo={() => koklo.toggleBeside(key)}
         onFrame={(frame) => windows.setFrame(key, frame)}
-        onNavigate={(path) => navigate(key, path)}
+        onNavigate={(path, options) => navigate(key, path, options)}
       />
     );
   });
