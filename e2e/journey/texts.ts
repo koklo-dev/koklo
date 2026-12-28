@@ -13,6 +13,8 @@ const FOLDERS = [
   "apps/web/src/messages",
   "modules/idea/src/messages",
   "modules/team/src/messages",
+  "modules/framing/src/messages",
+  "modules/functional/src/messages",
   "core/shell/src/messages",
   "core/kit/src/messages",
 ];

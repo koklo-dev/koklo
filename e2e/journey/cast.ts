@@ -34,3 +34,16 @@ export const CASTS: Readonly<Record<string, Cast>> = {
     },
   },
 };
+
+/** The cast of the framing journey (`framing.spec.ts`), which runs on its own database. */
+export const FRAMING_CAST: Cast = {
+  organization: "Atelier Lumière",
+  project: "Portail de réservation",
+  awa: { email: "awa@atelier-lumiere.test", name: "Awa Diallo" },
+  lea: { email: "lea@atelier-lumiere.test", name: "Léa Martin" },
+  marie: {
+    email: "marie@salon-lumiere.test",
+    name: "Marie Lefèvre",
+    company: "Salon Lumière",
+  },
+};
