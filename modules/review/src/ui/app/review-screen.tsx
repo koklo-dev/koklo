@@ -95,9 +95,10 @@ const DEBOUNCE = 200;
 function useSearchField(path: string, navigate: AppWindowProps["navigate"]) {
   const address = readAddress(path);
   const route = path.split("?")[0] ?? HOME;
-  const [field, setField] = useState({ typed: address.query, from: address.query });
-  if (address.query !== field.from) {
-    setField({ typed: address.query, from: address.query });
+  const [field, setField] = useState({ typed: address.query, from: address.query, route });
+  // Another page, or the same page with other words, drops what was still being typed.
+  if (address.query !== field.from || route !== field.route) {
+    setField({ typed: address.query, from: address.query, route });
   }
   const focus = useRef(false);
   const words = field.typed.trim();
@@ -106,7 +107,7 @@ function useSearchField(path: string, navigate: AppWindowProps["navigate"]) {
     navigate(withAddress(route, { page: 1, query }), { replace: address.query !== "" });
   // biome-ignore lint/correctness/useExhaustiveDependencies: written when the words change, to the route shown then.
   useEffect(() => {
-    if (words === address.query) return;
+    if (words === address.query || field.route !== route) return;
     const timer = setTimeout(() => write.current(words), words === "" ? 0 : DEBOUNCE);
     return () => clearTimeout(timer);
   }, [words, route]);
