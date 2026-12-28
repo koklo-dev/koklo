@@ -56,6 +56,18 @@ export function applyMasks(image: PNG, masks: readonly Rect[]): void {
   }
 }
 
+/** The rectangle of the built screen that holds a region's content; it must lie inside the image. */
+function shifted(rect: Rect, shift: Region["shift"], image: PNG): Rect {
+  const moved = { ...rect, x: rect.x + (shift?.x ?? 0), y: rect.y + (shift?.y ?? 0) };
+  const inside =
+    moved.x >= 0 &&
+    moved.y >= 0 &&
+    moved.x + moved.width <= image.width &&
+    moved.y + moved.height <= image.height;
+  if (!inside) throw new Error(`The shifted region at ${moved.x},${moved.y} leaves the capture`);
+  return moved;
+}
+
 /** Compares one region of two images of the same size. */
 export function compareRegion(
   reference: PNG,
@@ -70,7 +82,7 @@ export function compareRegion(
       ? 0
       : pixelmatch(
           crop(reference, rect).data,
-          crop(actual, rect).data,
+          crop(actual, shifted(rect, region.shift, actual)).data,
           undefined,
           rect.width,
           rect.height,

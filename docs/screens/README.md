@@ -20,6 +20,7 @@ screen. Tickets cite boards by name (`FinIdee`, `FinTicketsSprint`…). Board na
 | `status` | `compared`: CI captures the screen and its compared regions must match. `pending`: the screen is not built yet; `reason` and `ticket` say why and who builds it. |
 | `tolerance` | Share of a region's pixels allowed to differ (0.01 = 1 %), after pixelmatch's colour threshold of 0.1. |
 | `regions` | Rectangles in board pixels compared on their own. `compared` fails above the tolerance; `drift` is a known difference with the follow-up that fixes it; `pending` is content a later ticket builds. Drifts and pending parts are measured and reported on every run, never hidden. |
+| `regions[].shift` | `{ "x": -20, "y": 0 }`: where the built screen holds a part a younger rule moved whole, in pixels from the board's place. The part is still compared; it needs a `reason` and a `ticket`, and moves at most 180 px. |
 | `masks` | Rectangles or `selector`s painted over in both images (content that differs on purpose), with a `reason`. |
 
 Never raise a tolerance to make a check pass: fix the screen, or declare the region as a `drift` with its follow-up.
@@ -27,11 +28,11 @@ Never raise a tolerance to make a check pass: fix the screen, or declare the reg
 **Boards older than a rule.** The boards still draw the app's sections in a floating left bar beside the window and
 plain window lights. Since 22/12/2026 the rule "one window, one block" ([ux-rules](../guides/ux-rules.md#one-window-one-block))
 puts the sidebar and the contextual pane inside the window and glyphs in the lights; it wins over the boards. The parts
-that move are `drift` regions with `"ticket": "one-window-rule"`, and content that now runs to the window's edge
+that move are `drift` regions with `"ticket": "one-window-rule"` (or compared with a `shift` when the block only moved), and content that now runs to the window's edge
 instead of stopping at 720 to 960 px uses `"ticket": "full-width-rule"`; a new board compared later does the same, and its pull
 request lists them.
 The consistency test (`pnpm --filter @koklo/e2e test`) fails when a board cited by a sprint 0 ticket is missing from
-`index.json`, when a pending board or region has no reason or ticket, or when a tolerance goes above 2 %.
+`index.json`, when a pending board or region or a shift has no reason or ticket, or when a tolerance goes above 2 %.
 
 ## Compare a screen with its board
 

@@ -57,3 +57,25 @@ test("a region's own tolerance wins over the board's", () => {
     "pass",
   );
 });
+
+test("a shifted region is compared where the built screen holds it", () => {
+  const moved: Region = {
+    ...toolbar,
+    x: 50,
+    width: 300,
+    shift: { x: -20 },
+    ticket: "one-window-rule",
+    reason: "test",
+  };
+  const result = compareRegion(screenWithButton(100), screenWithButton(80), moved, 0.01);
+  assert.equal(result.differing, 0);
+  assert.equal(result.verdict, "pass");
+});
+
+test("a shift that leaves the capture is refused", () => {
+  const out: Region = { ...toolbar, shift: { x: -20 } };
+  assert.throws(
+    () => compareRegion(screenWithButton(100), screenWithButton(100), out, 0.01),
+    /leaves the capture/,
+  );
+});

@@ -42,6 +42,11 @@ export interface Region extends Rect {
   /** For `drift` and `pending`: the ticket or follow-up that closes the gap, and why. */
   readonly reason?: string;
   readonly ticket?: string;
+  /**
+   * Where the built screen holds this part, in pixels from where the board draws it: a layout rule younger than the board
+   * moved it whole (one window, one block), and its content is still compared. Says why in `reason` and `ticket`.
+   */
+  readonly shift?: { readonly x?: number; readonly y?: number };
   /** Only for these variants (all when absent). */
   readonly variants?: readonly Variant[];
 }
