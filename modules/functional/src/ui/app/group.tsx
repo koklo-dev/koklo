@@ -1,16 +1,33 @@
-import { Button, ConfirmDialog, IconButton, Pagination, Table, usePagination } from "@koklo/ui";
-import { useState } from "react";
+import {
+  Button,
+  ConfirmDialog,
+  DEFAULT_PER_PAGE,
+  IconButton,
+  Pagination,
+  SkeletonList,
+  Table,
+} from "@koklo/ui";
+import { type CSSProperties, useRef, useState } from "react";
 import type { FeatureLine, FunctionalApi, GroupLine, SpecVersion } from "./api.ts";
-import { type Messages, paginationLabels, versionLabel } from "./labels.ts";
-import { ConflictPanel, CreateDialog, SaveLine, VersionFilter } from "./parts.tsx";
-import { FIELD, H1, MUTED, NUMBER, PAGE, ROW } from "./styles.ts";
+import { type Messages, paginationLabels, STATES, versionLabel } from "./labels.ts";
+import {
+  ConflictPanel,
+  CreateDialog,
+  chevronColumn,
+  FeatureSearch,
+  SaveLine,
+  VersionFilter,
+} from "./parts.tsx";
+import { BAR, ELLIPSIS, FIELD, FIT, H1, MUTED, NUMBER, PAGE, ROW } from "./styles.ts";
 import { useRecord } from "./use-record.ts";
 
 type Header = { readonly title: string; readonly description: string };
 
 const textOf = (header: Header) => `${header.title}\n${header.description}`;
 
-/** The group's title and description, saved as typed. */
+const SUBTITLE: CSSProperties = { ...MUTED, fontSize: 15 };
+
+/** The group's title and description, saved as typed, laid out as the board reads them. */
 function GroupHeader({
   group,
   version,
@@ -19,6 +36,8 @@ function GroupHeader({
   counts,
   onSaved,
   onDelete,
+  asking,
+  onAsking,
   m,
 }: {
   group: GroupLine;
@@ -28,6 +47,9 @@ function GroupHeader({
   counts: string;
   onSaved(): void;
   onDelete(baseVersion: number): Promise<void>;
+  /** The confirmation of the delete, asked from the bar under the title. */
+  asking: boolean;
+  onAsking(asking: boolean): void;
   m: Messages;
 }) {
   const state = useRecord<Header>(
@@ -41,7 +63,7 @@ function GroupHeader({
         return out.group.version;
       },
       read: async () => {
-        const found = (await api.list()).groups.find((item) => item.id === group.id);
+        const found = (await api.list({ pageSize: 0 })).groups.find((item) => item.id === group.id);
         return found?.version
           ? {
               value: { title: found.title, description: found.description },
@@ -52,41 +74,53 @@ function GroupHeader({
     },
   );
   const { session, value } = state;
-  const [asking, setAsking] = useState(false);
+  // Nothing is said of saving until something was typed.
+  const touched = useRef(false);
+  touched.current ||= state.save !== "saved";
   if (!canWrite) {
     return (
       <div style={{ flex: 1, minInlineSize: 0 }}>
         <h1 style={H1}>{group.title}</h1>
-        <p style={MUTED}>{[group.description, counts].filter(Boolean).join(" · ")}</p>
+        <p style={SUBTITLE}>{[group.description, counts].filter(Boolean).join(" · ")}</p>
       </div>
     );
   }
   return (
-    <div style={{ flex: 1, minInlineSize: 0, display: "grid", gap: 4 }}>
-      <div style={ROW}>
-        <input
-          aria-label={m["functional.group.name"]()}
-          value={value.title}
-          maxLength={120}
-          readOnly={state.busy}
-          onChange={(event) => session.edit({ ...value, title: event.target.value })}
-          style={{ ...FIELD, ...H1, inlineSize: "auto", flex: 1, minInlineSize: 200 }}
-        />
-        <SaveLine save={state.save} m={m} onRetry={() => void session.flush()} />
-        <Button size="sm" icon="delete" disabled={state.busy} onClick={() => setAsking(true)}>
-          {m["functional.group.delete"]()}
-        </Button>
-      </div>
+    <div style={{ flex: "1 1 320px", minInlineSize: 0, display: "grid" }}>
       <input
-        aria-label={m["functional.group.description"]()}
-        placeholder={m["functional.group.description"]()}
-        value={value.description}
-        maxLength={500}
+        aria-label={m["functional.group.name"]()}
+        value={value.title}
+        maxLength={120}
         readOnly={state.busy}
-        onChange={(event) => session.edit({ ...value, description: event.target.value })}
-        style={{ ...FIELD, ...MUTED }}
+        onChange={(event) => session.edit({ ...value, title: event.target.value })}
+        style={{ ...FIELD, ...H1, paddingBlock: 0, textOverflow: "ellipsis" }}
       />
-      <span style={{ ...MUTED, fontSize: 14 }}>{counts}</span>
+      <div style={{ ...ROW, ...SUBTITLE, gap: 4 }}>
+        <input
+          aria-label={m["functional.group.description"]()}
+          placeholder={m["functional.group.description"]()}
+          value={value.description}
+          maxLength={500}
+          readOnly={state.busy}
+          onChange={(event) => session.edit({ ...value, description: event.target.value })}
+          style={
+            {
+              ...FIELD,
+              inlineSize: "auto",
+              maxInlineSize: "100%",
+              fieldSizing: "content",
+              textOverflow: "ellipsis",
+              marginInlineEnd: 0,
+              paddingInlineEnd: 0,
+              paddingBlock: 0,
+            } as CSSProperties
+          }
+        />
+        <span>· {counts}</span>
+        {touched.current ? (
+          <SaveLine save={state.save} m={m} onRetry={() => void session.flush()} />
+        ) : null}
+      </div>
       {state.actionFailed ? <p role="alert">{m["functional.page.actionFailed"]()}</p> : null}
       {state.conflict ? (
         <ConflictPanel
@@ -99,7 +133,7 @@ function GroupHeader({
       ) : null}
       <ConfirmDialog
         open={asking}
-        onOpenChange={setAsking}
+        onOpenChange={onAsking}
         tone="danger"
         title={m["functional.group.deleteTitle"]({ title: value.title })}
         description={m["functional.group.deleteText"]({ count: group.featureCount })}
@@ -116,10 +150,14 @@ function GroupHeader({
   );
 }
 
-/** One group: its features as a list (the paginated list of KO-404 builds on it). */
+/** One group: its features as a list, ten a page (boards FinCadrageGroupe, FinCadrageGroupePage2). */
 export function GroupView({
   group,
   features,
+  total,
+  page,
+  onPage,
+  loading,
   versions,
   version,
   onVersion,
@@ -131,8 +169,14 @@ export function GroupView({
   m,
 }: {
   group: GroupLine;
-  /** The group's features in the version shown. */
+  /** The features of this page. */
   features: readonly FeatureLine[];
+  /** How many match, on every page. */
+  total: number;
+  page: number;
+  onPage(page: number): void;
+  /** The rows of this group are still being read. */
+  loading: boolean;
   versions: readonly SpecVersion[];
   version: string;
   onVersion(version: string): void;
@@ -144,84 +188,132 @@ export function GroupView({
   m: Messages;
 }) {
   const [creating, setCreating] = useState(false);
-  const { rows, pagination } = usePagination(features);
-  const counts = `${m["functional.groups.features"]({ count: features.length })} · ${m[
+  const [deleting, setDeleting] = useState(false);
+  const counts = `${m["functional.groups.features"]({ count: group.featureCount })} · ${m[
     "functional.groups.criteria"
-  ]({ count: features.reduce((sum, feature) => sum + feature.criteriaCount, 0) })}`;
+  ]({ count: group.criteriaCount })}`;
+  const editable = canWrite && group.version !== null;
   return (
     <div style={PAGE}>
-      <div style={{ ...ROW, alignItems: "flex-start", flexWrap: "nowrap", gap: 14 }}>
-        <IconButton icon="chevron_left" label={m["functional.group.back"]()} onClick={onBack} />
+      <div style={{ ...ROW, gap: 14 }}>
+        <IconButton
+          icon="chevron_left"
+          label={m["functional.group.back"]()}
+          onClick={onBack}
+          style={{
+            border: "1px solid var(--ko-border)",
+            borderRadius: 20,
+            inlineSize: 40,
+            blockSize: 40,
+          }}
+        />
         <GroupHeader
           key={group.id}
           group={group}
           version={group.version ?? 1}
           api={api}
-          canWrite={canWrite && group.version !== null}
+          canWrite={editable}
           counts={counts}
           onSaved={onSaved}
           onDelete={async (baseVersion) => {
             await api.deleteGroup({ group: group.id, baseVersion });
             onBack();
           }}
+          asking={deleting}
+          onAsking={setDeleting}
           m={m}
         />
+        <FeatureSearch m={m} />
       </div>
-      <div style={{ ...ROW, justifyContent: "space-between" }}>
+      <div style={BAR}>
         <VersionFilter versions={versions} value={version} onChange={onVersion} m={m} />
-        {canWrite && group.version !== null ? (
-          <Button icon="add" onClick={() => setCreating(true)}>
-            {m["functional.group.add"]()}
-          </Button>
+        {editable ? (
+          <span style={ROW}>
+            <Button icon="add" onClick={() => setCreating(true)}>
+              {m["functional.group.add"]()}
+            </Button>
+            {group.signed ? null : (
+              <IconButton
+                icon="delete"
+                label={m["functional.group.delete"]()}
+                onClick={() => setDeleting(true)}
+              />
+            )}
+          </span>
         ) : null}
       </div>
-      <Table
-        label={m["functional.group.table"]()}
-        rows={rows}
-        rowKey={(feature) => feature.id}
-        onRowClick={(feature) => onOpen(feature.id)}
-        empty={<p style={MUTED}>{m["functional.group.none"]()}</p>}
-        columns={[
-          {
-            id: "number",
-            header: m["functional.group.colNumber"](),
-            width: "90px",
-            cell: (feature) => <span style={NUMBER}>{feature.id}</span>,
-          },
-          {
-            id: "feature",
-            header: m["functional.group.colFeature"](),
-            cell: (feature) => (
-              <span>
-                <strong>{feature.title}</strong>
-                {feature.summary ? <span style={MUTED}> · {feature.summary}</span> : null}
-              </span>
-            ),
-          },
-          {
-            id: "criteria",
-            header: m["functional.groups.colCriteria"](),
-            width: "110px",
-            cell: (feature) => m["functional.groups.criteria"]({ count: feature.criteriaCount }),
-          },
-          {
-            id: "version",
-            header: m["functional.group.colVersion"](),
-            width: "110px",
-            kind: "version",
-            cell: (feature) => versionLabel(m, feature.plannedFor),
-          },
-          {
-            id: "state",
-            header: m["functional.groups.colState"](),
-            width: "100px",
-            cell: () => m["functional.feature.written"](),
-          },
-        ]}
-      />
-      {features.length > 0 ? (
+      {loading ? (
+        <SkeletonList label={m["functional.page.loading"]()} />
+      ) : (
+        <div style={FIT}>
+          <Table
+            className="ko-table--list ko-table--stack"
+            label={m["functional.group.table"]()}
+            rows={features}
+            rowKey={(feature) => feature.id}
+            onRowClick={(feature) => onOpen(feature.id)}
+            empty={<p style={MUTED}>{m["functional.group.none"]()}</p>}
+            columns={[
+              {
+                id: "number",
+                header: m["functional.group.colNumber"](),
+                width: "102px",
+                cell: (feature) => <span style={NUMBER}>{feature.id}</span>,
+              },
+              {
+                id: "feature",
+                header: m["functional.group.colFeature"](),
+                cell: (feature) => (
+                  <span
+                    title={[feature.title, feature.summary].filter(Boolean).join(" · ")}
+                    style={{ ...ELLIPSIS, display: "block" }}
+                  >
+                    <strong>{feature.title}</strong>
+                    {feature.summary ? (
+                      <span style={{ ...MUTED, fontSize: 14 }}> · {feature.summary}</span>
+                    ) : null}
+                  </span>
+                ),
+              },
+              {
+                id: "criteria",
+                header: m["functional.groups.colCriteria"](),
+                width: "116px",
+                cell: (feature) => (
+                  <span style={{ ...MUTED, fontSize: 14 }}>
+                    {m["functional.groups.criteria"]({ count: feature.criteriaCount })}
+                  </span>
+                ),
+              },
+              {
+                id: "version",
+                header: m["functional.group.colVersion"](),
+                width: "166px",
+                cell: (feature) => (
+                  <span style={{ fontSize: 14 }}>{versionLabel(m, feature.plannedFor)}</span>
+                ),
+              },
+              {
+                id: "state",
+                header: m["functional.groups.colState"](),
+                width: "126px",
+                cell: (feature) => (
+                  <strong style={{ fontSize: 14, color: STATES[feature.state].color }}>
+                    {m[STATES[feature.state].label]()}
+                  </strong>
+                ),
+              },
+              chevronColumn<FeatureLine>(m),
+            ]}
+          />
+        </div>
+      )}
+      {!loading && total > 0 ? (
         <Pagination
-          {...pagination}
+          total={total}
+          page={page}
+          perPage={DEFAULT_PER_PAGE}
+          onPageChange={onPage}
           labels={paginationLabels(m, m["functional.group.pages"]())}
           formatRange={(range) => m["functional.page.range"](range)}
         />

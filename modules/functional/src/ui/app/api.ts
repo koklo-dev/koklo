@@ -8,6 +8,8 @@ export interface SpecVersion {
   readonly signed: boolean;
 }
 
+export type FeatureState = "to_review" | "written" | "frozen";
+
 export interface GroupLine {
   readonly id: string;
   readonly title: string;
@@ -15,6 +17,9 @@ export interface GroupLine {
   readonly version: number | null;
   readonly featureCount: number;
   readonly criteriaCount: number;
+  readonly state: "empty" | "written" | "frozen";
+  /** Holds a feature of a signed version: the group cannot be deleted. */
+  readonly signed: boolean;
 }
 
 export interface FeatureLine {
@@ -24,6 +29,7 @@ export interface FeatureLine {
   readonly summary: string;
   readonly criteriaCount: number;
   readonly plannedFor: string | null;
+  readonly state: FeatureState;
 }
 
 export interface Spec {
@@ -31,12 +37,25 @@ export interface Spec {
   readonly versions: readonly SpecVersion[];
   readonly groups: readonly GroupLine[];
   readonly features: readonly FeatureLine[];
+  /** The version the list is filtered on; null when it is not. */
+  readonly version: string | null;
+  readonly total: number;
+  readonly page: number;
+}
+
+/** What `functional.list` is asked for. */
+export interface ListRequest {
+  readonly group?: string;
+  readonly version?: string;
+  readonly page?: number;
+  readonly pageSize?: number;
 }
 
 export interface FeatureDetail {
   readonly canWrite: boolean;
   readonly versions: readonly SpecVersion[];
   readonly feature: FeatureOut;
+  readonly state: FeatureState;
 }
 
 /** The module's operations for the open project. */
@@ -45,7 +64,7 @@ export function functionalApi(host: ModuleHost) {
   const call = <Out>(operation: string, input: object) =>
     host.call<Out>(`functional.${operation}`, { projectId, ...input });
   return {
-    list: (version?: string) => call<Spec>("list", version ? { version } : {}),
+    list: (request: ListRequest = {}) => call<Spec>("list", request),
     get: (feature: string) => call<FeatureDetail>("get", { feature }),
     createGroup: (input: { title: string; description: string }) =>
       call<{ group: { id: string } }>("createGroup", input),

@@ -55,6 +55,8 @@ export const functional = defineModule({
       // The groups are content: the screen gives them to the window's sidebar.
       sidebar: [],
       dynamicSidebar: true,
+      // The page and the "Planned for" filter of the list are in the address.
+      pathInUrl: true,
       desktop: { page: "hidden" },
     }),
   ],

@@ -1,4 +1,4 @@
-/** Pure rules of the Functional spec: the two element kinds, numbering, and what a version holds. */
+/** Pure rules of the Functional spec: the two element kinds and their numbering. */
 
 export const GROUP_KIND = "functional.group";
 export const FEATURE_KIND = "functional.feature";
@@ -67,19 +67,3 @@ export function numbered(
   }));
   return next > nextCriterionNumber(criteria) ? { criteria, nextCriterion: next } : { criteria };
 }
-
-const parts = (number: string) => number.replace(/^v/, "").split(".").map(Number);
-
-/** Negative when `a` is a lower version than `b`. */
-export function compareNumbers(a: string, b: string): number {
-  const [left, right] = [parts(a), parts(b)];
-  return (
-    (left[0] ?? 0) - (right[0] ?? 0) ||
-    (left[1] ?? 0) - (right[1] ?? 0) ||
-    (left[2] ?? 0) - (right[2] ?? 0)
-  );
-}
-
-/** Whether a version holds an element (ADR 0003): planned for it or a lower one; "Later" is in none. */
-export const isIn = (plannedFor: string | null, version: string): boolean =>
-  plannedFor !== null && compareNumbers(plannedFor, version) <= 0;

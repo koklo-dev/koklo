@@ -1,16 +1,24 @@
-import { Button, Pagination, Table, usePagination } from "@koklo/ui";
-import { useMemo } from "react";
+import { Button, DEFAULT_PER_PAGE, Pagination, paginate, Table } from "@koklo/ui";
 import type { GroupLine, SpecVersion } from "./api.ts";
 import { type Messages, paginationLabels } from "./labels.ts";
-import { VersionFilter } from "./parts.tsx";
-import { H1, MUTED, PAGE, ROW } from "./styles.ts";
+import { chevronColumn, FeatureSearch, VersionFilter } from "./parts.tsx";
+import { BAR, ELLIPSIS, FIT, H1, MUTED, PAGE, ROW } from "./styles.ts";
 
-/** The table of the groups (boards FinCadrageFige, FinCadrageEssentiel); the counts follow "Planned for". */
+/** A group is written once it holds a feature, and frozen when all of them are. */
+const GROUP_STATES = {
+  empty: { label: "functional.groups.toWrite", color: "var(--ko-muted)" },
+  written: { label: "functional.groups.written", color: "var(--ko-text)" },
+  frozen: { label: "functional.feature.frozen", color: "var(--ko-green-text)" },
+} as const;
+
+/** The table of the groups (boards FinCadrageEssentiel, FinCadrageFige); the counts follow "Planned for". */
 export function GroupsHome({
   groups,
   versions,
   version,
   onVersion,
+  page,
+  onPage,
   canWrite,
   onAdd,
   onOpen,
@@ -20,73 +28,92 @@ export function GroupsHome({
   versions: readonly SpecVersion[];
   version: string;
   onVersion(version: string): void;
+  page: number;
+  onPage(page: number): void;
   canWrite: boolean;
   onAdd(): void;
   onOpen(id: string): void;
   m: Messages;
 }) {
-  const { rows, pagination } = usePagination(groups);
-  const total = useMemo(
-    () => ({
-      groups: groups.length,
-      features: groups.reduce((sum, group) => sum + group.featureCount, 0),
-      criteria: groups.reduce((sum, group) => sum + group.criteriaCount, 0),
-    }),
-    [groups],
-  );
+  const view = paginate(groups.length, page);
+  const total = {
+    groups: groups.length,
+    features: groups.reduce((sum, group) => sum + group.featureCount, 0),
+    criteria: groups.reduce((sum, group) => sum + group.criteriaCount, 0),
+  };
   return (
     <div style={PAGE}>
-      <div style={ROW}>
-        <h1 style={H1}>{m["functional.groups.title"]()}</h1>
-        <span style={{ ...MUTED, fontSize: 15 }}>{m["functional.groups.counts"](total)}</span>
+      <div style={{ ...BAR, gap: 16 }}>
+        <div style={{ ...ROW, alignItems: "baseline" }}>
+          <h1 style={H1}>{m["functional.groups.title"]()}</h1>
+          <span style={{ ...MUTED, fontSize: 15 }}>{m["functional.groups.counts"](total)}</span>
+        </div>
+        <FeatureSearch m={m} />
+      </div>
+      <div style={BAR}>
+        <VersionFilter versions={versions} value={version} onChange={onVersion} m={m} />
         {canWrite ? (
-          <Button icon="add" onClick={onAdd} style={{ marginInlineStart: "auto" }}>
+          <Button icon="add" onClick={onAdd}>
             {m["functional.groups.add"]()}
           </Button>
         ) : null}
       </div>
-      <VersionFilter versions={versions} value={version} onChange={onVersion} m={m} />
-      <Table
-        label={m["functional.groups.table"]()}
-        rows={rows}
-        rowKey={(group) => group.id}
-        onRowClick={(group) => onOpen(group.id)}
-        columns={[
-          {
-            id: "group",
-            header: m["functional.groups.colGroup"](),
-            cell: (group) => (
-              <span style={{ display: "flex", flexDirection: "column", lineHeight: 1.35 }}>
-                <strong>{group.title}</strong>
-                <span style={MUTED}>{group.description}</span>
-              </span>
-            ),
-          },
-          {
-            id: "features",
-            header: m["functional.groups.colFeatures"](),
-            width: "170px",
-            cell: (group) => m["functional.groups.features"]({ count: group.featureCount }),
-          },
-          {
-            id: "criteria",
-            header: m["functional.groups.colCriteria"](),
-            width: "120px",
-            cell: (group) => m["functional.groups.criteria"]({ count: group.criteriaCount }),
-          },
-          {
-            id: "state",
-            header: m["functional.groups.colState"](),
-            width: "120px",
-            cell: (group) =>
-              group.featureCount > 0
-                ? m["functional.groups.written"]()
-                : m["functional.groups.toWrite"](),
-          },
-        ]}
-      />
+      <div style={FIT}>
+        <Table
+          className="ko-table--list ko-table--stack"
+          label={m["functional.groups.table"]()}
+          rows={groups.slice((view.page - 1) * DEFAULT_PER_PAGE, view.page * DEFAULT_PER_PAGE)}
+          rowKey={(group) => group.id}
+          onRowClick={(group) => onOpen(group.id)}
+          columns={[
+            {
+              id: "group",
+              header: m["functional.groups.colGroup"](),
+              cell: (group) => (
+                <span style={{ display: "flex", flexDirection: "column", lineHeight: 1.35 }}>
+                  <strong style={ELLIPSIS}>{group.title}</strong>
+                  <span style={{ ...MUTED, ...ELLIPSIS, fontSize: 14 }}>{group.description}</span>
+                </span>
+              ),
+            },
+            {
+              id: "features",
+              header: m["functional.groups.colFeatures"](),
+              width: "186px",
+              cell: (group) => (
+                <span style={{ ...MUTED, fontSize: 14 }}>
+                  {m["functional.groups.features"]({ count: group.featureCount })}
+                </span>
+              ),
+            },
+            {
+              id: "criteria",
+              header: m["functional.groups.colCriteria"](),
+              width: "126px",
+              cell: (group) => (
+                <span style={{ ...MUTED, fontSize: 14 }}>
+                  {m["functional.groups.criteria"]({ count: group.criteriaCount })}
+                </span>
+              ),
+            },
+            {
+              id: "state",
+              header: m["functional.groups.colState"](),
+              width: "126px",
+              cell: (group) => (
+                <strong style={{ fontSize: 14, color: GROUP_STATES[group.state].color }}>
+                  {m[GROUP_STATES[group.state].label]()}
+                </strong>
+              ),
+            },
+            chevronColumn<GroupLine>(m),
+          ]}
+        />
+      </div>
       <Pagination
-        {...pagination}
+        total={view.total}
+        page={view.page}
+        onPageChange={onPage}
         labels={paginationLabels(m, m["functional.groups.pages"]())}
         formatRange={(range) => m["functional.page.range"](range)}
       />

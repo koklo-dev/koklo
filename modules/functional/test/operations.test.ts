@@ -119,8 +119,12 @@ describe("the functional operations (KO-403)", () => {
     expect(await client.run("list")).toEqual({
       canWrite: false,
       versions: [],
+      version: null,
       groups: [],
       features: [],
+      total: 0,
+      page: 1,
+      pageSize: null,
     });
     await expect(client.run("get", { feature: "F-001" })).rejects.toThrow();
   });
@@ -177,5 +181,70 @@ describe("what stays fixed (KO-403)", () => {
       await expect(call).rejects.toMatchObject({ messageKey: "functional.error.signed" });
     }
     expect(writes).toHaveLength(before);
+  });
+});
+
+describe("the list's filters and pages (KO-404)", () => {
+  async function twelve() {
+    const made = world();
+    await made.run("createGroup", { title: "Prestations" });
+    await made.run("createGroup", { title: "Réservation" });
+    for (let index = 1; index <= 3; index += 1) {
+      await made.run("createFeature", { group: "prestations", title: `P${index}` });
+    }
+    for (let index = 4; index <= 15; index += 1) {
+      await made.run("createFeature", {
+        group: "reservation",
+        title: `R${index}`,
+        criteria: ["Un.", "Deux."],
+        ...(index === 15 ? { plannedFor: "0.2.0" } : {}),
+      });
+    }
+    return made;
+  }
+  const ids = (out: { features: { id: string }[] }) => out.features.map((feature) => feature.id);
+
+  it("gives a group's features ten at a time, with the total", async () => {
+    const { run } = await twelve();
+    const first = await run("list", { group: "reservation", page: 1 });
+    expect(ids(first)).toEqual(
+      Array.from({ length: 10 }, (_, i) => `F-${String(i + 4).padStart(3, "0")}`),
+    );
+    expect(first).toMatchObject({ total: 12, page: 1, pageSize: 10 });
+    const second = await run("list", { group: "reservation", page: 2 });
+    expect(ids(second)).toEqual(["F-014", "F-015"]);
+    // Past the last page, the last one is given.
+    expect(await run("list", { group: "reservation", page: 9 })).toMatchObject({ page: 2 });
+    expect(await run("list", { pageSize: 0 })).toMatchObject({ features: [], total: 15 });
+    // Nothing asked: every feature, as before.
+    expect((await run("list")).features).toHaveLength(15);
+  });
+
+  it("filters on the planned version alone, the counts following", async () => {
+    const { run } = await twelve();
+    const next = await run("list", { group: "reservation", version: "v0.2.0", page: 1 });
+    expect(ids(next)).toEqual(["F-015"]);
+    expect(next).toMatchObject({ total: 1, version: "0.2.0" });
+    expect(next.groups).toMatchObject([
+      { id: "prestations", featureCount: 0, criteriaCount: 0, state: "empty" },
+      { id: "reservation", featureCount: 1, criteriaCount: 2, state: "written" },
+    ]);
+    expect(await run("list", { version: "current" })).toMatchObject({
+      version: "0.1.0",
+      total: 14,
+    });
+    expect(await run("list", { version: "all" })).toMatchObject({ version: null, total: 15 });
+  });
+
+  it("says what a signed version holds is frozen", async () => {
+    const versions = [{ number: "0.1.0", current: true, signed: false }];
+    const { run } = world({ versions });
+    await run("createGroup", { title: "Rappels" });
+    await run("createFeature", { group: "rappels", title: "E-mail" });
+    versions[0]!.signed = true;
+    const out = await run("list");
+    expect(out.features[0].state).toBe("frozen");
+    expect(out.groups[0]).toMatchObject({ state: "frozen", signed: true });
+    expect((await run("get", { feature: "F-001" })).state).toBe("frozen");
   });
 });

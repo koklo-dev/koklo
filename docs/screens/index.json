@@ -5972,7 +5972,7 @@
       "variants": [
         "light"
       ],
-      "demoState": "desktop",
+      "demoState": "functionalGroups",
       "seedState": "default",
       "status": "pending",
       "reason": "Built in sprint 4 (KO-404, KO-405); compared once the screen exists (KO-408).",
@@ -5990,7 +5990,7 @@
       "variants": [
         "light"
       ],
-      "demoState": "desktop",
+      "demoState": "functionalGroup",
       "seedState": "default",
       "status": "pending",
       "reason": "Built in sprint 4 (KO-404); compared once the screen exists (KO-408).",
@@ -6008,7 +6008,7 @@
       "variants": [
         "light"
       ],
-      "demoState": "desktop",
+      "demoState": "functionalGroupPage2",
       "seedState": "default",
       "status": "pending",
       "reason": "Built in sprint 4 (KO-404); compared once the screen exists (KO-408).",

@@ -5,9 +5,9 @@ export const PAGE: CSSProperties = {
   boxSizing: "border-box",
   display: "flex",
   flexDirection: "column",
-  gap: 18,
+  gap: 16,
   minBlockSize: "100%",
-  padding: "24px 40px",
+  padding: "34px clamp(16px, 4cqi, 40px) 24px",
 };
 export const MUTED: CSSProperties = { margin: 0, color: "var(--ko-muted)" };
 export const ROW: CSSProperties = {
@@ -73,3 +73,7 @@ export const SELECT: CSSProperties = {
   borderRadius: 10,
   fontWeight: 600,
 };
+/** The row under a title: "Planned for" on the left, what the person can do on the right. */
+export const BAR: CSSProperties = { ...ROW, justifyContent: "space-between" };
+/** A table that becomes one column when the window is narrow (`ko-table--stack`). */
+export const FIT: CSSProperties = { containerType: "inline-size" };

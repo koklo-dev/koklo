@@ -8,12 +8,14 @@ const LINE: CSSProperties = {
   display: "flex",
   alignItems: "center",
   gap: 14,
-  padding: "8px 18px",
+  minBlockSize: 47,
+  boxSizing: "border-box",
+  padding: "6px 18px",
   borderBlockEnd: "1px solid var(--ko-border)",
   fontSize: 15,
   lineHeight: 1.5,
 };
-const TAG: CSSProperties = { ...NUMBER, flex: "0 0 30px" };
+const TAG: CSSProperties = { ...NUMBER, flex: "0 0 22px" };
 const TEXT: CSSProperties = {
   ...FIELD,
   flex: 1,
@@ -69,7 +71,7 @@ export function Criteria({
       <div style={BOX}>
         <ol style={{ listStyle: "none", margin: 0, padding: 0 }}>
           {criteria.map((criterion, index) => (
-            <li key={criterion.id} style={LINE}>
+            <li key={criterion.id} className="ko-reveal-row" style={LINE}>
               <span style={TAG}>{criterion.id}</span>
               {editable ? (
                 <>
@@ -93,29 +95,31 @@ export function Criteria({
                     }
                     style={TEXT}
                   />
-                  <IconButton
-                    size="sm"
-                    icon="arrow_upward"
-                    label={m["functional.feature.moveUp"]({ id: criterion.id })}
-                    disabled={index === 0}
-                    onClick={() => move(index, index - 1)}
-                  />
-                  <IconButton
-                    size="sm"
-                    icon="arrow_downward"
-                    label={m["functional.feature.moveDown"]({ id: criterion.id })}
-                    disabled={index === criteria.length - 1}
-                    onClick={() => move(index, index + 1)}
-                  />
-                  <IconButton
-                    size="sm"
-                    icon="close"
-                    label={m["functional.feature.removeCriterion"]({ id: criterion.id })}
-                    onClick={() => {
-                      onChange(criteria.filter((item) => item.id !== criterion.id));
-                      add.current?.focus();
-                    }}
-                  />
+                  <span className="ko-reveal">
+                    <IconButton
+                      size="sm"
+                      icon="arrow_upward"
+                      label={m["functional.feature.moveUp"]({ id: criterion.id })}
+                      disabled={index === 0}
+                      onClick={() => move(index, index - 1)}
+                    />
+                    <IconButton
+                      size="sm"
+                      icon="arrow_downward"
+                      label={m["functional.feature.moveDown"]({ id: criterion.id })}
+                      disabled={index === criteria.length - 1}
+                      onClick={() => move(index, index + 1)}
+                    />
+                    <IconButton
+                      size="sm"
+                      icon="close"
+                      label={m["functional.feature.removeCriterion"]({ id: criterion.id })}
+                      onClick={() => {
+                        onChange(criteria.filter((item) => item.id !== criterion.id));
+                        add.current?.focus();
+                      }}
+                    />
+                  </span>
                 </>
               ) : (
                 <span>{criterion.text}</span>
