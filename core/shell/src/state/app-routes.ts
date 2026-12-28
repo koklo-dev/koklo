@@ -10,7 +10,8 @@ const segments = (path: string) => path.split("/").filter(Boolean);
 /** Matches a window's path against one route path, where `$name` segments capture a parameter. */
 export function matchPath(pattern: string, path: string): Record<string, string> | undefined {
   const expected = segments(pattern);
-  const actual = segments(path);
+  // What follows "?" is the screen's own (a page, a filter): it takes no part in the route.
+  const actual = segments(path.split("?")[0] ?? "");
   if (expected.length !== actual.length) return undefined;
   const params: Record<string, string> = {};
   for (const [index, part] of expected.entries()) {

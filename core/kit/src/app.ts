@@ -76,6 +76,11 @@ export interface AppDefinition extends AppView {
    * `WindowSidebarSection` of `@koklo/shell`: the sidebar is drawn even when the manifest lists none.
    */
   readonly dynamicSidebar?: boolean;
+  /**
+   * The page shown in the app's window is kept in the desktop's address while the window is in front, so a link
+   * reopens it and the browser's back button goes back to the page before.
+   */
+  readonly pathInUrl?: boolean;
   /** Unique in the module; the main window is usually named after the module. */
   readonly id: string;
   /** Message key of the window title. */

@@ -355,6 +355,7 @@ function TeamDesktop({ me }: { me: Me }) {
         ...prev,
         w: rest.length > 0 ? rest.join(",") : undefined,
         f: rest.length > 0 ? focused : undefined,
+        at: next.at,
         ...(asksDialog ? { np: "new" } : {}),
       }),
     });
@@ -404,7 +405,7 @@ function TeamDesktop({ me }: { me: Me }) {
           translate={translate}
           can={can}
           {...(projectId ? {} : { happened: noEventsYet })}
-          windows={{ w: search.w, f: search.f }}
+          windows={{ w: search.w, f: search.f, at: search.at }}
           onWindowsChange={setWindows}
           personId={me.user.id}
           settingsApp={settingsModule.id}

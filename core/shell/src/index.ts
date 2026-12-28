@@ -14,6 +14,11 @@ export { BANNER_DURATION } from "./components/notifications.tsx";
 export type { Appearance } from "./components/quick-actions.tsx";
 export { Shell, type ShellProps } from "./components/shell.tsx";
 export { WidgetCount } from "./components/widget-count.tsx";
+export {
+  WindowBreadcrumb,
+  type WindowBreadcrumbProps,
+  type WindowCrumb,
+} from "./components/window-breadcrumb.tsx";
 export { WindowPane } from "./components/window-pane.tsx";
 export {
   type WindowSidebarEntry,
