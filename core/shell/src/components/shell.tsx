@@ -204,14 +204,37 @@ function useShellState(props: ShellProps) {
   );
   const storage = props.storage === null ? undefined : (props.storage ?? browserStorage());
   const viewport = useViewport();
-  const windows = useDesktopWindows({ ...props, isKnown, storage, viewport, direction });
+  // The page of each window. A ref too, so the address written in the same event already holds the new one.
+  const [paths, setPaths] = useState<Readonly<Record<string, string>>>({});
+  const pathsNow = useRef(paths);
+  pathsNow.current = paths;
+  const inUrl = (key: string) => catalog.find(key)?.app.pathInUrl === true;
+  const windows = useDesktopWindows({
+    ...props,
+    isKnown,
+    storage,
+    viewport,
+    direction,
+    pathOf: (key) => (inUrl(key) ? pathsNow.current[key] : undefined),
+  });
+  // The address decides for the window in front: a link opens its page, and the browser's back button goes back.
+  const urlKey = windows.state.focused;
+  const urlPath = props.windows.at;
+  const urlKept = urlKey !== undefined && inUrl(urlKey);
+  useEffect(() => {
+    const entry = urlKept ? catalog.find(urlKey) : undefined;
+    if (!entry) return;
+    const next = urlPath ?? startPath(entry.app);
+    setPaths((all) =>
+      all[urlKey as string] === next ? all : { ...all, [urlKey as string]: next },
+    );
+  }, [catalog, urlKept, urlKey, urlPath]);
   const [panel, setPanel] = useState<string | null>(null);
   // A docked Koklo (small or beside) stays on the desktop under a panel that opens over it (search, the bell): it is
   // not closed by them, and comes back when that panel closes.
   const [behind, setBehind] = useState(false);
   const koklo = useKokloLayout(storage, props.personId);
   const [layer, setLayer] = useState<HTMLElement | null>(null);
-  const [paths, setPaths] = useState<Readonly<Record<string, string>>>({});
   // An app with no tile (Project info) is opened by the project's name in the top bar; restored from the dock, its
   // window has no dock button to give focus back to when it closes, so focus returns to that name.
   const focus = useKeyboardFocus(layer, (key) =>
@@ -245,9 +268,15 @@ function useShellState(props: ShellProps) {
   });
   const pathOf = (key: string) => {
     const entry = catalog.find(key);
-    return paths[key] ?? (entry ? startPath(entry.app) : "/");
+    const start = entry ? startPath(entry.app) : "/";
+    if (key === urlKey && urlKept) return urlPath ?? start;
+    return paths[key] ?? start;
   };
-  const navigate = (key: string, path: string) => setPaths((all) => ({ ...all, [key]: path }));
+  const navigate = (key: string, path: string) => {
+    pathsNow.current = { ...pathsNow.current, [key]: path };
+    setPaths((all) => ({ ...all, [key]: path }));
+    if (key === urlKey && urlKept) windows.remember();
+  };
   const internals: ShellInternals = {
     m,
     t: props.translate,

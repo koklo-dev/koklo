@@ -37,6 +37,8 @@ const desktopSearch = z.object({
   p: z.string().optional(),
   w: z.string().optional(),
   f: z.string().optional(),
+  /** The page of the window in front, for an app that keeps it in the address. */
+  at: z.string().optional(),
   /** The new project window: `new` for its form, a project's id for the steps of its creation (KO-106). */
   np: z.string().optional(),
   /** Result of the return from GitHub after the app is installed. */

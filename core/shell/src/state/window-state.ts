@@ -32,6 +32,8 @@ export interface OpenWindows {
 export interface WindowsParams {
   readonly w?: string | undefined;
   readonly f?: string | undefined;
+  /** The page of the window in front, for an app that keeps it in the address (`pathInUrl`). */
+  readonly at?: string | undefined;
 }
 
 export const MIN_SIZE: Size = { width: 360, height: 240 };

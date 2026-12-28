@@ -91,7 +91,9 @@ export function WindowSidebar({
           </li>
         ))}
       </ul>
-      {!step && entry.app.dynamicSidebar ? <div ref={sectionRef} /> : null}
+      {!step && entry.app.dynamicSidebar ? (
+        <div ref={sectionRef} className="ko-shell-sidebar__given" />
+      ) : null}
     </nav>
   );
 }

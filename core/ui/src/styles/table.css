@@ -133,3 +133,60 @@
   text-align: center;
   color: var(--ko-muted);
 }
+
+/* A list whose rows open an item (FinCadrageGroupe): a quieter header and tighter rows. */
+.ko-table--list thead tr {
+  background: var(--ko-sunken);
+}
+.ko-table--list th {
+  font-weight: var(--ko-weight-regular);
+}
+.ko-table--list th,
+.ko-table--list td {
+  padding-inline: var(--ko-space-2);
+}
+.ko-table--list th:first-child,
+.ko-table--list td:first-child {
+  padding-inline-start: 18px;
+}
+.ko-table--list th:last-child,
+.ko-table--list td:last-child {
+  padding-inline-end: 18px;
+}
+.ko-table__chevron {
+  display: block;
+  color: var(--ko-muted);
+}
+
+/* In a narrow container (a phone, a small window) each row is one column. The container is the table's parent. */
+@container (inline-size < 620px) {
+  .ko-table--stack table,
+  .ko-table--stack tbody,
+  .ko-table--stack tr,
+  .ko-table--stack td {
+    display: block;
+  }
+  .ko-table--stack colgroup,
+  .ko-table--stack thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .ko-table--stack tr {
+    padding-block: var(--ko-space-2);
+  }
+  .ko-table--stack tbody tr:first-child {
+    border-block-start: 0;
+  }
+  .ko-table--stack td,
+  .ko-table--stack td:first-child,
+  .ko-table--stack td:last-child {
+    padding: 2px var(--ko-space-4);
+    white-space: normal;
+  }
+  .ko-table--stack td:has(> .ko-table__chevron) {
+    display: none;
+  }
+}

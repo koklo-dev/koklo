@@ -75,6 +75,7 @@ const app = z.object({
   ...appView,
   desktop,
   dynamicSidebar: z.boolean().optional(),
+  pathInUrl: z.boolean().optional(),
   color: z.string().optional(),
   folder: z.array(z.string()).max(6).optional(),
   client: clientApp.optional(),

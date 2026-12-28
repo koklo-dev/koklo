@@ -2477,3 +2477,97 @@ a.ko-shell-sync__label:hover {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* A screen's trail in its window's title bar (FinCadrageGroupe), in place of the title. */
+.ko-shell-window__trail {
+  display: flex;
+  min-inline-size: 0;
+}
+
+.ko-shell-window__trail:not(:empty) ~ .ko-shell-window__lights {
+  flex: none;
+}
+
+.ko-shell-window__trail:empty {
+  display: none;
+}
+
+.ko-shell-window__trail:not(:empty) ~ .ko-shell-window__title {
+  display: none;
+}
+
+.ko-shell-window__trail:not(:empty) ~ .ko-shell-window__lights {
+  margin-inline-start: auto;
+}
+
+.ko-shell-trail {
+  min-inline-size: 0;
+  font-size: var(--ko-text-body);
+}
+
+.ko-shell-trail ol {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ko-shell-trail li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-inline-size: 0;
+  white-space: nowrap;
+}
+
+.ko-shell-trail button,
+.ko-shell-trail span[title] {
+  min-inline-size: 0;
+  min-block-size: 24px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ko-shell-trail button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: var(--ko-muted);
+  cursor: pointer;
+}
+
+.ko-shell-trail button:hover {
+  color: var(--ko-text);
+}
+
+.ko-shell-trail span[aria-current] {
+  font-weight: var(--ko-weight-semibold);
+}
+
+.ko-shell-trail__sep {
+  flex: none;
+  color: var(--ko-muted);
+}
+
+/*
+ * A narrow window (a phone) is one column: the entries a screen gives its left bar are content the screen also lists,
+ * so the bar goes when it holds nothing else, and the trail keeps where the window is.
+ */
+@container (inline-size < 620px) {
+  .ko-shell-sidebar__given {
+    display: none;
+  }
+
+  .ko-shell-sidebar:has(> .ko-shell-sidebar__given):has(> .ko-shell-sidebar__items:empty) {
+    display: none;
+  }
+
+  .ko-shell-trail li:not(:last-child),
+  .ko-shell-trail li:last-child .ko-shell-trail__sep {
+    display: none;
+  }
+}

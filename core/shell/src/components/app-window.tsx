@@ -17,6 +17,7 @@ import type { AppWindowProps, ShellAppInfo } from "../types.ts";
 import { ComingUp } from "./coming-up.tsx";
 import { WindowBoundary } from "./error-boundary.tsx";
 import { ModuleTile } from "./module-tile.tsx";
+import { WindowBreadcrumbContext } from "./window-breadcrumb.tsx";
 import { WindowPaneContext } from "./window-pane.tsx";
 import { WindowSidebar } from "./window-sidebar.tsx";
 import { WindowSidebarContext } from "./window-sidebar-section.tsx";
@@ -135,6 +136,8 @@ function WindowHeader(
     /** The window has its sidebar, which already shows the app's tile and name. */
     withSidebar: boolean;
     onPointerHandlers: DragHandlers;
+    /** Where a screen's trail goes (`WindowBreadcrumb`). */
+    trailRef(element: HTMLElement | null): void;
   },
 ) {
   const { t, comingUp } = useShellInternals();
@@ -166,6 +169,7 @@ function WindowHeader(
         </span>
       ) : null}
       {/* Where the window is in its app: the section open, else the app itself (FinBarres, FinPleinEcran). */}
+      <div ref={props.trailRef} className="ko-shell-window__trail" />
       <h2 className="ko-shell-window__title">{section ? t(section.label) : title}</h2>
       <TrafficLights {...props} />
     </header>
@@ -189,6 +193,7 @@ function WindowColumns(
   const { entry } = props;
   const [pane, setPane] = useState<HTMLElement | null>(null);
   const [section, setSection] = useState<HTMLElement | null>(null);
+  const [trail, setTrail] = useState<HTMLElement | null>(null);
   const withSidebar =
     entry.app.sidebar.length > 0 ||
     entry.app.dynamicSidebar === true ||
@@ -206,7 +211,7 @@ function WindowColumns(
         />
       ) : null}
       <div className="ko-shell-window__main">
-        <WindowHeader {...props} withSidebar={withSidebar} />
+        <WindowHeader {...props} withSidebar={withSidebar} trailRef={setTrail} />
         <div className="ko-shell-window__body">
           {/* A screen that throws shows the error state in its window only (KO-028). */}
           <WindowBoundary
@@ -218,7 +223,9 @@ function WindowColumns(
           >
             <WindowPaneContext.Provider value={pane}>
               <WindowSidebarContext.Provider value={section}>
-                <WindowBody entry={entry} path={props.path} onNavigate={props.onNavigate} />
+                <WindowBreadcrumbContext.Provider value={trail}>
+                  <WindowBody entry={entry} path={props.path} onNavigate={props.onNavigate} />
+                </WindowBreadcrumbContext.Provider>
               </WindowSidebarContext.Provider>
             </WindowPaneContext.Provider>
           </WindowBoundary>

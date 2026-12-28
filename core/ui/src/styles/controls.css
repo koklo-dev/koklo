@@ -303,3 +303,30 @@
 .ko-switch__track[data-state="on"] .ko-switch__knob:dir(rtl) {
   transform: translateX(-14px);
 }
+
+/* The taller choice of a list's header ("Prévu pour", FinCadrageGroupe). */
+.ko-segmented--large {
+  border-radius: var(--ko-radius-pill);
+}
+.ko-segmented--large .ko-segmented__item {
+  block-size: 32px;
+  padding-inline: 14px;
+  border-radius: var(--ko-radius-pill);
+  font-size: var(--ko-text-small);
+  color: var(--ko-text);
+}
+
+/* The tools of a row (move, remove) show when the row is pointed at or has the focus; always where nothing hovers. */
+.ko-reveal {
+  display: flex;
+  flex: none;
+}
+@media (hover: hover) {
+  .ko-reveal {
+    opacity: 0;
+  }
+  .ko-reveal-row:hover .ko-reveal,
+  .ko-reveal-row:focus-within .ko-reveal {
+    opacity: 1;
+  }
+}

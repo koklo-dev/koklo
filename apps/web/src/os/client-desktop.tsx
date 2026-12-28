@@ -441,7 +441,7 @@ export function ClientDesktop({ me, team }: { me: Me; team: ReactNode }) {
     openProject: (id) => navigate({ search: { p: id } }),
   };
   const setWindows = (next: WindowsParams) =>
-    navigate({ search: (prev) => ({ ...prev, w: next.w, f: next.f }) });
+    navigate({ search: (prev) => ({ ...prev, w: next.w, f: next.f, at: next.at }) });
   const openIdea = () => setWindows({ w: "idea", f: "idea" });
   if (desk.isError || projects.isError) {
     return (
@@ -465,7 +465,7 @@ export function ClientDesktop({ me, team }: { me: Me; team: ReactNode }) {
         translate={translate}
         can={can}
         happened={(event) => reached.has(event)}
-        windows={{ w: search.w, f: search.f }}
+        windows={{ w: search.w, f: search.f, at: search.at }}
         onWindowsChange={setWindows}
         personId={me.user.id}
         settingsApp="settings"
