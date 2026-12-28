@@ -89,7 +89,7 @@
 .ko-pagination__pages {
   display: flex;
   align-items: center;
-  gap: var(--ko-space-1);
+  gap: var(--ko-space-2);
 }
 .ko-pagination__step,
 .ko-pagination__page {
@@ -144,6 +144,13 @@
 .ko-table--list th,
 .ko-table--list td {
   padding-inline: var(--ko-space-2);
+}
+/* The boards' rows are 39.3 px apart: a long list drifts by a few pixels at 1.5. */
+.ko-table--list th {
+  padding-block: 10px 9.5px;
+}
+.ko-table--list td {
+  line-height: 21.3px;
 }
 .ko-table--list th:first-child,
 .ko-table--list td:first-child {

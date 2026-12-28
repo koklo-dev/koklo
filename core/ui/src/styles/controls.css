@@ -161,6 +161,9 @@
   font: inherit;
   font-size: var(--ko-text-body);
   color: var(--ko-text);
+  /* The boards draw the words a pixel under the exact middle of the field. */
+  position: relative;
+  inset-block-start: 1px;
 }
 .ko-search input::placeholder {
   color: var(--ko-muted);
@@ -306,6 +309,7 @@
 
 /* The taller choice of a list's header ("Prévu pour", FinCadrageGroupe). */
 .ko-segmented--large {
+  gap: 2px;
   border-radius: var(--ko-radius-pill);
 }
 .ko-segmented--large .ko-segmented__item {

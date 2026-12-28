@@ -46,7 +46,7 @@ export const FIELD: CSSProperties = {
   inlineSize: "100%",
   margin: 0,
   padding: "2px 8px",
-  marginInline: -8,
+  marginInline: -9,
   border: "1px solid transparent",
   borderRadius: 10,
   background: "transparent",
@@ -75,5 +75,17 @@ export const SELECT: CSSProperties = {
 };
 /** The row under a title: "Planned for" on the left, what the person can do on the right. */
 export const BAR: CSSProperties = { ...ROW, justifyContent: "space-between" };
+/** The buttons at the end of that row: 2 px taller than "Planned for", which must not move the table under it. */
+export const ACTIONS: CSSProperties = { ...ROW, marginBlock: -1 };
+/** The boards' bold in a list or a banner is semibold, where the browser's `strong` is heavier. */
+export const STRONG: CSSProperties = { fontWeight: 600 };
+/** A title and the line under it, where the boards put them (FinCadrageGroupe, FinCadrageRecherche). */
+export const HEADING: CSSProperties = {
+  display: "grid",
+  gap: 6,
+  paddingBlockStart: 2,
+};
+/** A title row holds the height of the search field, with or without it. */
+export const TITLE_ROW: CSSProperties = { minBlockSize: 40, marginBlock: "-1px 2px" };
 /** A table that becomes one column when the window is narrow (`ko-table--stack`). */
 export const FIT: CSSProperties = { containerType: "inline-size" };

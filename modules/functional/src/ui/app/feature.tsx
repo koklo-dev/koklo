@@ -109,8 +109,8 @@ function FeatureEditor({ detail, groups, api, onSaved, onBack, onGroup, m }: She
   touched.current ||= state.save !== "saved";
   return (
     <div style={{ ...PAGE, gap: 22 }}>
-      <div style={{ display: "grid", gap: 8 }}>
-        <div style={ROW}>
+      <div style={{ display: "grid", gap: 10 }}>
+        <div style={{ ...ROW, marginBlockStart: -1 }}>
           <span style={{ ...NUMBER, fontSize: 14 }}>{feature.id}</span>
           <span style={{ ...MUTED, fontSize: 14 }}>{groupTitle}</span>
           {locked ? (
@@ -134,7 +134,15 @@ function FeatureEditor({ detail, groups, api, onSaved, onBack, onGroup, m }: She
               maxLength={200}
               readOnly={readOnly}
               onChange={(event) => edit({ title: event.target.value })}
-              style={{ ...FIELD, fontSize: 30, fontWeight: 600, letterSpacing: "-0.02em" }}
+              style={{
+                ...FIELD,
+                marginBlockStart: 3,
+                paddingBlock: 0,
+                fontSize: 30,
+                lineHeight: 1.2,
+                fontWeight: 600,
+                letterSpacing: "-0.02em",
+              }}
             />
             <input
               aria-label={m["functional.feature.summary"]()}
@@ -143,7 +151,14 @@ function FeatureEditor({ detail, groups, api, onSaved, onBack, onGroup, m }: She
               maxLength={500}
               readOnly={readOnly}
               onChange={(event) => edit({ summary: event.target.value })}
-              style={{ ...FIELD, ...MUTED, fontSize: 17 }}
+              style={{
+                ...FIELD,
+                ...MUTED,
+                marginBlockStart: 1,
+                paddingBlock: 0,
+                fontSize: 17,
+                lineHeight: 1.4,
+              }}
             />
             {value.description || describing ? (
               <textarea

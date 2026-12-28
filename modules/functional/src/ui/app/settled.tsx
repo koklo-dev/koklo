@@ -177,7 +177,13 @@ export function DismissButton({
   const [asking, setAsking] = useState(false);
   return (
     <>
-      <Button variant="quiet" size="sm" icon="block" onClick={() => setAsking(true)}>
+      <Button
+        variant="quiet"
+        size="sm"
+        icon="block"
+        onClick={() => setAsking(true)}
+        style={{ color: "var(--ko-muted)", fontWeight: 500 }}
+      >
         {m["functional.empty.skip"]()}
       </Button>
       <ReasonDialog
@@ -220,7 +226,7 @@ export function DismissedView({
   };
   return (
     <div style={{ ...PAGE, gap: 20, maxInlineSize: 960 }}>
-      <div style={{ ...ROW, alignItems: "baseline" }}>
+      <div style={{ ...ROW, alignItems: "baseline", marginBlock: "3px 1px" }}>
         <h1 style={H1}>{m["functional.app.title"]()}</h1>
         <span style={{ ...MUTED, fontSize: 15 }}>{m["functional.app.subtitle"]()}</span>
       </div>

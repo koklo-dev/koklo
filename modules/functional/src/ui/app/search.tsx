@@ -10,7 +10,7 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import type { Found, FoundFeature, FunctionalApi } from "./api.ts";
 import { type Messages, paginationLabels, STATES, versionLabel } from "./labels.ts";
 import { chevronColumn } from "./parts.tsx";
-import { BAR, ELLIPSIS, FIT, H1, MUTED, NUMBER, PAGE } from "./styles.ts";
+import { BAR, ELLIPSIS, FIT, H1, HEADING, MUTED, NUMBER, PAGE, STRONG } from "./styles.ts";
 
 /** The results of the words searched; what was found stays on screen while the next words are read. */
 function useSearch(api: FunctionalApi, query: string, page: number) {
@@ -58,8 +58,8 @@ export function SearchResults({
   const none = found?.total === 0;
   return (
     <div style={{ ...PAGE, blockSize: none ? "100%" : undefined }}>
-      <div style={{ ...BAR, gap: 16 }}>
-        <div style={{ minInlineSize: 0 }}>
+      <div style={{ ...BAR, gap: 16, minBlockSize: 40, marginBlock: none ? "-1px 1px" : "0 1px" }}>
+        <div style={found && !none ? { ...HEADING, minInlineSize: 0 } : { minInlineSize: 0 }}>
           <h1 style={{ ...H1, overflowWrap: "anywhere" }}>
             {!found || none
               ? m["functional.search.heading"]()
@@ -71,7 +71,7 @@ export function SearchResults({
             </p>
           ) : null}
         </div>
-        {search}
+        <span style={{ marginBlockEnd: none ? 0 : 2 }}>{search}</span>
       </div>
       {failed ? (
         <div role="alert" style={{ display: "flex", gap: 12 }}>
@@ -106,7 +106,7 @@ export function SearchResults({
                 {
                   id: "number",
                   header: m["functional.group.colNumber"](),
-                  width: "92px",
+                  width: "102px",
                   cell: (feature) => <span style={NUMBER}>{feature.id}</span>,
                 },
                 {
@@ -117,7 +117,7 @@ export function SearchResults({
                       title={[feature.title, feature.summary].filter(Boolean).join(" · ")}
                       style={{ ...ELLIPSIS, display: "block" }}
                     >
-                      <strong>{feature.title}</strong>
+                      <strong style={STRONG}>{feature.title}</strong>
                       {feature.summary ? (
                         <span style={{ ...MUTED, fontSize: 14 }}> · {feature.summary}</span>
                       ) : null}
@@ -127,7 +127,7 @@ export function SearchResults({
                 {
                   id: "group",
                   header: m["functional.groups.colGroup"](),
-                  width: "192px",
+                  width: "206px",
                   cell: (feature) => (
                     <span
                       title={feature.groupTitle}
