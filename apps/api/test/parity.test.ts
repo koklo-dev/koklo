@@ -168,6 +168,22 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
     expect(inventoryOf(optionsWith()).operations).not.toContain("framing.overview");
   });
 
+  it("serves Koklo's proposal of the Functional spec on the screen and MCP, not to the Koklo agent (KO-405)", () => {
+    const inventory = inventoryOf({ ...optionsWith(), previewModules: ["framing", "functional"] });
+    expect(parityProblems(inventory)).toEqual([]);
+    expect(inventory.agentExcluded).toContain("functional.propose");
+    expect(inventory.rpcRoutes).toContain("/rpc/functional/propose");
+    expect(inventory.mcpTools).toContain("functional_propose");
+    expect(inventory.agentTools).not.toContain("functional_propose");
+    for (const tool of ["stopProposal", "keepProposed", "dismissProposed"]) {
+      expect(inventory.mcpTools).toContain(`functional_${tool}`);
+      expect(inventory.agentTools).toContain(`functional_${tool}`);
+    }
+    const off = inventoryOf(optionsWith()).operations.filter((id) => id.startsWith("functional."));
+    expect(off).not.toContain("functional.propose");
+    expect(off).not.toContain("functional.keepProposed");
+  });
+
   it("covers the example module's operations and the platform's own (agent tokens, the bell, search ⌘K)", () => {
     const inventory = inventoryOf(optionsWith(loadModules([example])));
     expect(inventory.operations).toEqual(expect.arrayContaining(COVERED));

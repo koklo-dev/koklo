@@ -5,7 +5,9 @@ import {
   coreAgentConversations,
   coreAgentMessages,
   type Database,
+  pgCredentialLookup,
   projects,
+  routingStoreOf,
 } from "@koklo/db";
 import { type AiUsage, type LlmProvider, type LlmProviderId, llmCredential } from "@koklo/domain";
 import type { TokenCipher } from "@koklo/github";
@@ -44,7 +46,7 @@ import { logger } from "../logger.ts";
 import type { OperationInvoker } from "../operations/invoke.ts";
 import type { PreferencesResolver } from "../preferences.ts";
 import type { ClientStanding, ClientStandingOf } from "./client-standing.ts";
-import { logEvents, pgCredentialLookup, routingStoreOf } from "./proposal-agent.ts";
+import { logEvents } from "./proposal-agent.ts";
 import { type KokloAgentPerson, type KokloAgentTools, kokloAgentSessionOf } from "./tools.ts";
 
 /** Conversations are listed this many at a time ("Plus ancien" loads the next batch). */

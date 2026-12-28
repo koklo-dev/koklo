@@ -298,6 +298,8 @@ describe("the Functional spec written by hand (KO-403)", () => {
       version: null,
       groups: [],
       features: [],
+      toReview: 0,
+      proposal: null,
       total: 0,
       page: 1,
       pageSize: null,

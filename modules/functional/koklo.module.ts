@@ -1,4 +1,5 @@
 import { defineApp, defineModule } from "@koklo/kit";
+import { functionalRuns } from "./src/db/tables.ts";
 import { FEATURE_KIND, GROUP_KIND } from "./src/domain/spec.ts";
 import {
   createFeature,
@@ -8,16 +9,36 @@ import {
 } from "./src/operations/features.ts";
 import { createGroup, deleteGroup, updateGroup } from "./src/operations/groups.ts";
 import { getFeature, listSpec } from "./src/operations/read.ts";
+import { dismissProposed, keepProposed } from "./src/operations/review.ts";
+import { stopProposal } from "./src/operations/run.ts";
+import { privacy } from "./src/privacy.ts";
 
+export { PURPOSES } from "./src/agent/calls.ts";
+export { functionalRuns } from "./src/db/tables.ts";
+export {
+  isRunning,
+  PROPOSAL_QUEUE,
+  type ProposalJob,
+  type RunMode,
+  type RunStatus,
+} from "./src/domain/run.ts";
 export { FEATURE_KIND, GROUP_KIND } from "./src/domain/spec.ts";
 export { functionalMessages } from "./src/messages.ts";
+export { proposeSpec } from "./src/operations/run.ts";
+export { lockSpec } from "./src/operations/shared.ts";
+export {
+  type RunContext,
+  type RunOutcome,
+  type RunPorts,
+  runProposalRun,
+} from "./src/run/engine.ts";
 
 /** One screen for every route, so the window keeps what it holds (the version shown) from one page to the next. */
 const screen = () => import("./src/ui/app/functional-screen.tsx");
 
 /**
  * The Functional module (KO-403): what the site will do, as groups of features with their acceptance criteria, written
- * by hand. A preview module: off unless `KOKLO_PREVIEW_MODULES` lists it, and then it takes the place of the minimal
+ * by hand or proposed by Koklo (KO-405). A preview module: off unless `KOKLO_PREVIEW_MODULES` lists it, and then it takes the place of the minimal
  * Functional app of v0.1.0. It is opened from the Framing folder.
  */
 export const functional = defineModule({
@@ -36,7 +57,14 @@ export const functional = defineModule({
     updateFeature,
     moveFeature,
     deleteFeature,
+    stopProposal,
+    keepProposed,
+    dismissProposed,
   ],
+  // Koklo's proposal runs (KO-405). `functional.propose` queues the worker's job, so the API implements it.
+  tables: [functionalRuns],
+  migrations: new URL("./src/db/migrations/", import.meta.url),
+  privacy,
   // The codecs are registered in `core/sync` (`functionalGroupCodec`, `functionalFeatureCodec`).
   entities: [{ kind: GROUP_KIND }, { kind: FEATURE_KIND }],
   apps: [

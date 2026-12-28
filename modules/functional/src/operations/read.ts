@@ -1,5 +1,6 @@
 import { defineOperation, NotFound, type OperationContext, z } from "@koklo/kit";
 import { byNumber } from "../domain/spec.ts";
+import { latestRun, RunOut } from "./run.ts";
 import {
   FeatureId,
   FeatureOut,
@@ -9,6 +10,7 @@ import {
   GroupOut,
   type StoredFeature,
   signedNumbers,
+  stateOf,
   storedFeatures,
   storedGroups,
   VersionNumber,
@@ -26,7 +28,7 @@ const SpecVersion = z.object({
  */
 const worksOnIt = (ctx: OperationContext) => ctx.can("team.members");
 
-/** A feature's state. "to_review" is what Koklo proposed and nobody kept yet (KO-405). */
+/** A feature's state (`stateOf`). */
 const FeatureState = z.enum(["to_review", "written", "frozen"]);
 
 export const PAGE_SIZE = 10;
@@ -34,7 +36,7 @@ export const PAGE_SIZE = 10;
 export const listSpec = defineOperation({
   id: "functional.list",
   summary:
-    'Lists the project\'s Functional spec: its groups in order, each with its feature and criteria counts, and its features (number, group, title, summary, criteria count, planned version, state). Filters: `group` (one group\'s features), `version` (only the features planned for that version, such as 0.2.0; "current" for the lowest unsigned one; "all" or nothing for every feature), and `page` with `pageSize` (10 by default, 0 for the groups and counts alone). `total` counts the features that match, on every page. Groups are always all listed, their counts following `version`. Also gives the project\'s versions.',
+    'Lists the project\'s Functional spec: its groups in order, each with its feature and criteria counts, and its features (number, group, title, summary, criteria count, planned version, state). Filters: `group` (one group\'s features), `version` (only the features planned for that version, such as 0.2.0; "current" for the lowest unsigned one; "all" or nothing for every feature), and `page` with `pageSize` (10 by default, 0 for the groups and counts alone). `total` counts the features that match, on every page. Groups are always all listed, their counts following `version`. Also gives the project\'s versions, how many features are still to review, and `proposal`, the latest run of functional.propose with its progress.',
   permission: "functional.read",
   effect: "read",
   input: z.object({
@@ -53,7 +55,7 @@ export const listSpec = defineOperation({
       GroupOut.extend({
         featureCount: z.number().int(),
         criteriaCount: z.number().int(),
-        state: z.enum(["empty", "written", "frozen"]),
+        state: z.enum(["empty", "to_review", "written", "frozen"]),
         /** Holds a feature of a signed version, in any version shown: the group cannot be deleted. */
         signed: z.boolean(),
       }),
@@ -70,6 +72,10 @@ export const listSpec = defineOperation({
       }),
     ),
     total: z.number().int(),
+    /** The features Koklo proposed and nobody reviewed yet, in the version shown. */
+    toReview: z.number().int(),
+    /** The latest proposal run of the project (`functional.propose`); null when Koklo was never asked. */
+    proposal: RunOut.nullable(),
     /** The page given back: the last one when the page asked for is past it. */
     page: z.number().int(),
     pageSize: z.number().int().nullable(),
@@ -83,15 +89,19 @@ export const listSpec = defineOperation({
         groups: [],
         features: [],
         total: 0,
+        toReview: 0,
+        proposal: null,
         page: 1,
         pageSize: null,
       };
     }
-    const [canWrite, versions, groups, all] = await Promise.all([
+    const userId = ctx.actor.kind === "system" ? null : ctx.actor.userId;
+    const [canWrite, versions, groups, all, proposal] = await Promise.all([
       ctx.can("functional.write"),
       ctx.spec.versions(),
       storedGroups(ctx),
       storedFeatures(ctx),
+      latestRun(ctx, input.projectId, userId),
     ]);
     const version =
       input.version === "current"
@@ -134,7 +144,9 @@ export const listSpec = defineOperation({
               ? ("empty" as const)
               : own.every(isSigned)
                 ? ("frozen" as const)
-                : ("written" as const),
+                : own.some((feature) => stateOf(feature, signed) === "to_review")
+                  ? ("to_review" as const)
+                  : ("written" as const),
           signed: all.some((feature) => feature.group === group.id && isSigned(feature)),
         };
       }),
@@ -145,9 +157,11 @@ export const listSpec = defineOperation({
         summary: feature.summary,
         criteriaCount: feature.criteria.length,
         plannedFor: feature.plannedFor,
-        state: isSigned(feature) ? ("frozen" as const) : ("written" as const),
+        state: stateOf(feature, signed),
       })),
       total: matching.length,
+      toReview: shown.filter((feature) => stateOf(feature, signed) === "to_review").length,
+      proposal,
       page,
       pageSize: pageSize ?? null,
     };
@@ -174,9 +188,7 @@ export const getFeature = defineOperation({
       ctx.spec.versions(),
       featureOf(ctx, input.feature),
     ]);
-    const state = signedNumbers(versions).has(feature.plannedFor ?? "")
-      ? ("frozen" as const)
-      : ("written" as const);
+    const state = stateOf(feature, signedNumbers(versions));
     return { canWrite, versions: [...versions], feature: featureOut(feature), state };
   },
 });

@@ -16,6 +16,7 @@ import {
   revealLlmCredential,
   unvalidated,
 } from "@koklo/domain";
+import type { ProposalJob } from "@koklo/functional";
 import { createTokenCipher } from "@koklo/github";
 import type { AnyModule, KitLogger, MessageCatalog, ValidatedModules } from "@koklo/kit";
 import { checkAiKey } from "@koklo/llm";
@@ -104,6 +105,8 @@ export type Harness = {
   synced: string[];
   /** The projects handed to the worker to create their repository (KO-106), in order. */
   creations: string[];
+  /** The runs `functional.propose` queued for the worker (KO-405). */
+  proposals: ProposalJob[];
   /** GDPR requests handed to the job (KO-027); run them with `prepareRequest`. */
   privacyRequests: string[];
   mailer: Mailer;
@@ -193,6 +196,7 @@ export function harness(
   const keyChecks: Harness["keyChecks"] = [];
   const synced: string[] = [];
   const creations: string[] = [];
+  const proposals: ProposalJob[] = [];
   const privacyRequests: string[] = [];
   const mailer: Mailer = {
     enabled: true,
@@ -252,6 +256,11 @@ export function harness(
         creations.push(projectId);
       },
     },
+    proposalQueue: {
+      send: async (job) => {
+        proposals.push(job);
+      },
+    },
     privacyQueue: {
       send: async ({ requestId }) => {
         privacyRequests.push(requestId);
@@ -273,7 +282,17 @@ export function harness(
     ...(options.middlewares ? { middlewares: options.middlewares } : {}),
     ...(options.limits ? { limits: options.limits } : {}),
   });
-  return { app, mail, queuedMail, synced, creations, privacyRequests, mailer, keyChecks };
+  return {
+    app,
+    mail,
+    queuedMail,
+    synced,
+    creations,
+    proposals,
+    privacyRequests,
+    mailer,
+    keyChecks,
+  };
 }
 
 function noop() {}

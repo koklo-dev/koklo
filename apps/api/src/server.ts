@@ -1,6 +1,7 @@
 import { serve } from "@hono/node-server";
 import { createDatabase, createPool, runMigrations } from "@koklo/db";
 import type { LlmProvider } from "@koklo/domain";
+import { PROPOSAL_QUEUE } from "@koklo/functional";
 import { keyRingOf } from "@koklo/github";
 import {
   AI_KEY_CHECK_MODELS,
@@ -59,6 +60,8 @@ export async function startApi(start: StartOptions = {}): Promise<void> {
   await boss.createQueue(SYNC_QUEUE, { policy: "stately" }).catch(() => undefined);
   // Project creation (KO-106): the worker takes these jobs; the queue exists before the first project is made.
   await boss.createQueue(CREATION_QUEUE, { policy: "stately" }).catch(() => undefined);
+  // Koklo's proposal runs (KO-405): the worker writes them.
+  await boss.createQueue(PROPOSAL_QUEUE).catch(() => undefined);
   // GDPR requests (KO-027): a request waits for its operation's commit, so a run that does not see it yet retries.
   await boss
     .createQueue(PRIVACY_QUEUE, { retryLimit: 8, retryDelay: 5, retryBackoff: true })
@@ -124,6 +127,16 @@ export async function startApi(start: StartOptions = {}): Promise<void> {
         // A retry sends the same project again: pg-boss keeps one waiting job per project (`singletonKey`).
         send: async ({ projectId }) => {
           await boss.send(CREATION_QUEUE, { projectId }, { singletonKey: projectId });
+        },
+      },
+      proposalQueue: {
+        send: async (job) => {
+          // A run survives a worker restarting: it resumes at the first group not written.
+          await boss.send(PROPOSAL_QUEUE, job, {
+            singletonKey: job.runId,
+            retryLimit: 1,
+            expireInSeconds: 1800,
+          });
         },
       },
       privacyQueue: {

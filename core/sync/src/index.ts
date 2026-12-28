@@ -43,6 +43,7 @@ export {
   type SyncStatusEvent,
 } from "./events.ts";
 export { HeadMovedError, PermanentGitError, type SpecGit, TransientGitError } from "./git-port.ts";
+export { readSpec, readSpecVersions, type SpecWrites, writeSpec } from "./kit-spec.ts";
 export { type MergeResult, merge3, sameJson } from "./merge.ts";
 export { changesOfCommit, commitMessage } from "./message.ts";
 export { SYNC_DEBOUNCE_SECONDS, SYNC_QUEUE, type SyncJob } from "./queue.ts";

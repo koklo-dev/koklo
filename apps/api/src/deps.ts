@@ -7,6 +7,7 @@ import type { MailQueue } from "@koklo/mail";
 import type { CodecRegistry } from "@koklo/sync";
 import type { EventHub } from "./event-hub.ts";
 import type { GithubAccess } from "./github-app.ts";
+import type { ProposalQueue } from "./operations/functional.ts";
 import type { CreationQueue } from "./operations/project-creation.ts";
 import type { PrivacyQueue } from "./privacy/jobs.ts";
 
@@ -68,4 +69,9 @@ export type ApiDeps = {
    * in tests. The worker does it, so no request ever waits for GitHub.
    */
   readonly creationQueue: CreationQueue;
+  /**
+   * Where Koklo's proposal runs go to be written by the worker (KO-405): pg-boss in the API, a list in tests. Absent,
+   * `functional.propose` refuses a run nobody would write.
+   */
+  readonly proposalQueue?: ProposalQueue;
 };

@@ -1,4 +1,5 @@
 import type { AiUsage } from "@koklo/domain";
+import { FUNCTIONAL_ANSWERS } from "./functional-answers.ts";
 
 /** One recorded answer: the text for a text request, the JSON for a JSON request. */
 export interface RecordedAnswer {
@@ -9,6 +10,8 @@ export interface RecordedAnswer {
    * system text replaces `json` (the simulated AI answers each module's proposal in that module's terms).
    */
   readonly byInstructions?: readonly { readonly contains: string; readonly json: unknown }[];
+  /** JSON computed from the framed prompt, when the answer depends on the data (one group among several). */
+  readonly respond?: (prompt: { readonly system: string; readonly text: string }) => unknown;
 }
 
 /**
@@ -59,6 +62,7 @@ export const DEFAULT_RECORDED_ANSWER: RecordedAnswer = {
  * in French like the rest of the demo world. Passed to `new SimulatedLlm(...)` by the development stack.
  */
 export const KOKLO_PROPOSAL_ANSWERS: Readonly<Record<string, RecordedAnswer>> = {
+  ...FUNCTIONAL_ANSWERS,
   koklo_proposal: {
     text: "Proposition simulée.",
     json: {
