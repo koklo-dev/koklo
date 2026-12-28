@@ -6407,8 +6407,8 @@
           "width": 380,
           "height": 724,
           "status": "drift",
-          "ticket": "KO-209, sprint 5 (Review)",
-          "reason": "the shell's Koklo panel differs from the board's: square avatar, wider buttons, a line under its head, and a message without \"dans Relecture\" (the Review app is sprint 5)"
+          "ticket": "KO-1210, sprint 5 (Review)",
+          "reason": "the shell's Koklo panel differs from the board's: square avatar, a line under its head, and a message without \"dans Relecture\" (the Review app is sprint 5)"
         },
         {
           "name": "Koklo panel, what was asked",
@@ -6416,12 +6416,7 @@
           "y": 154,
           "width": 280,
           "height": 50,
-          "status": "compared",
-          "shift": {
-            "y": 4
-          },
-          "ticket": "KO-209",
-          "reason": "the panel's head is 4 px taller than the board's; compared where the message now stands"
+          "status": "compared"
         },
         {
           "name": "Koklo panel, suggestions",
@@ -6429,12 +6424,7 @@
           "y": 343,
           "width": 247,
           "height": 36,
-          "status": "compared",
-          "shift": {
-            "y": 3
-          },
-          "ticket": "KO-209",
-          "reason": "the panel's head is 4 px taller than the board's; compared where the suggestions now stand"
+          "status": "compared"
         }
       ]
     },
@@ -7055,7 +7045,7 @@
           "width": 710,
           "height": 215,
           "status": "drift",
-          "ticket": "KO-406",
+          "ticket": "KO-1210",
           "reason": "the Kit's SearchNoResults draws a bordered box without the board's icon, and the board's second sentence speaks of this project's idea, which the screen does not read"
         }
       ]
@@ -7216,42 +7206,24 @@
           "reason": "the list is edited in place and ends with a row to add a criterion, which the board does not draw; the rows below move down with it"
         },
         {
-          "name": "planned for, label",
+          "name": "planned for, label and control",
           "x": 329,
           "y": 606,
-          "width": 151,
-          "height": 34,
-          "status": "compared",
-          "shift": {
-            "x": -20,
-            "y": 49
-          },
-          "ticket": "one-window-rule",
-          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands; 49 px lower under the row that adds a criterion (KO-403)"
-        },
-        {
-          "name": "planned for, control",
-          "x": 500,
-          "y": 606,
-          "width": 95,
-          "height": 36,
+          "width": 266,
+          "height": 85,
           "status": "drift",
-          "ticket": "KO-403",
-          "reason": "a native select stands where the board draws its own menu button"
+          "ticket": "KO-1210",
+          "reason": "a native select stands where the board draws its own menu button; the line sits about 49 px lower than the board draws it, under the row that adds a criterion (KO-403), and 20 px further left (one window, one block)"
         },
         {
           "name": "history, source, screens",
           "x": 329,
           "y": 648,
           "width": 571,
-          "height": 97,
-          "status": "compared",
-          "shift": {
-            "x": -20,
-            "y": 49
-          },
-          "ticket": "one-window-rule",
-          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands; 49 px lower under the row that adds a criterion (KO-403)"
+          "height": 146,
+          "status": "drift",
+          "ticket": "KO-1210",
+          "reason": "history, source and screens sit about 49 px lower than the board draws it, under the row that adds a criterion (KO-403), and 20 px further left (one window, one block)"
         }
       ]
     },
@@ -7699,19 +7671,16 @@
           "y": 388,
           "width": 468,
           "height": 112,
-          "status": "compared",
-          "shift": {
-            "y": -89
-          },
+          "status": "drift",
           "ticket": "KO-1207",
-          "reason": "the desktop's widgets are shorter than the board's until KO-1207, so this sits higher; compared where it now stands"
+          "reason": "the desktop's widgets are shorter than the board's until KO-1207, so this sits higher than the board draws it"
         },
         {
           "name": "client and Koklo tokens widgets",
           "x": 732,
-          "y": 388,
+          "y": 298,
           "width": 468,
-          "height": 212,
+          "height": 302,
           "status": "pending",
           "ticket": "KO-1207",
           "reason": "the client widget's content and the tokens widget come with the desktop widgets"
@@ -7722,12 +7691,9 @@
           "y": 628,
           "width": 960,
           "height": 138,
-          "status": "compared",
-          "shift": {
-            "y": -172
-          },
+          "status": "drift",
           "ticket": "KO-1207",
-          "reason": "the desktop's widgets are shorter than the board's until KO-1207, so this sits higher; compared where it now stands"
+          "reason": "the desktop's widgets are shorter than the board's until KO-1207, so this sits higher than the board draws it"
         },
         {
           "name": "page dots",
@@ -7888,8 +7854,8 @@
           "width": 380,
           "height": 724,
           "status": "drift",
-          "ticket": "KO-209, sprint 5 (Review)",
-          "reason": "the shell's Koklo panel differs from the board's: square avatar, wider buttons, a line under its head, and a message without \"dans Relecture\" (the Review app is sprint 5)"
+          "ticket": "KO-1210, sprint 5 (Review)",
+          "reason": "the shell's Koklo panel differs from the board's: square avatar, a line under its head, and a message without \"dans Relecture\" (the Review app is sprint 5)"
         },
         {
           "name": "Koklo panel, what was asked",
@@ -7897,12 +7863,7 @@
           "y": 154,
           "width": 280,
           "height": 50,
-          "status": "compared",
-          "shift": {
-            "y": 4
-          },
-          "ticket": "KO-209",
-          "reason": "the panel's head is 4 px taller than the board's; compared where the message now stands"
+          "status": "compared"
         },
         {
           "name": "Koklo panel, suggestions",
@@ -7910,12 +7871,7 @@
           "y": 343,
           "width": 247,
           "height": 36,
-          "status": "compared",
-          "shift": {
-            "y": 3
-          },
-          "ticket": "KO-209",
-          "reason": "the panel's head is 4 px taller than the board's; compared where the suggestions now stand"
+          "status": "compared"
         }
       ]
     }

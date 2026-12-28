@@ -44,7 +44,8 @@ export interface Region extends Rect {
   readonly ticket?: string;
   /**
    * Where the built screen holds this part, in pixels from where the board draws it: a layout rule younger than the board
-   * moved it whole (one window, one block), and its content is still compared. Says why in `reason` and `ticket`.
+   * moved it whole, and its content is still compared. `ticket` is that rule (`one-window-rule` or `full-width-rule`)
+   * and `reason` says why.
    */
   readonly shift?: { readonly x?: number; readonly y?: number };
   /** Only for these variants (all when absent). */

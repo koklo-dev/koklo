@@ -13,8 +13,10 @@ import {
 
 /** Never more: a looser tolerance would hide a real drift. */
 const MAX_TOLERANCE = 0.02;
-/** A shift is a moved block, not a free search for matching pixels. */
-const MAX_SHIFT = 180;
+/** A shift is a block a layout rule moved (the sidebar inside the window), not a free search for matching pixels. */
+const MAX_SHIFT = 40;
+/** Only a rule younger than the boards justifies a shift; any other difference is a `drift` with its follow-up. */
+const SHIFT_TICKETS = ["one-window-rule", "full-width-rule"];
 
 /** Consistency of `docs/screens/index.json` with the tickets and the captures (KO-014). */
 
@@ -86,6 +88,11 @@ function checkRegions(board: string, entry: BoardEntry) {
   for (const region of entry.regions ?? []) {
     const moved = Math.max(Math.abs(region.shift?.x ?? 0), Math.abs(region.shift?.y ?? 0));
     assert.ok(moved <= MAX_SHIFT, `${board}: ${region.name} is shifted more than ${MAX_SHIFT} px`);
+    if (region.shift)
+      assert.ok(
+        SHIFT_TICKETS.includes(region.ticket ?? ""),
+        `${board}: ${region.name} is shifted for ${region.ticket}: only ${SHIFT_TICKETS.join(" or ")} may`,
+      );
     if (region.status !== "compared" || region.shift)
       assert.ok(
         region.reason && region.ticket,

@@ -28,8 +28,7 @@ const CHOICE: CSSProperties = { display: "flex", alignItems: "center", gap: 10, 
 const ALERT: CSSProperties = { margin: 0, fontSize: 13, color: "var(--ko-red-text)" };
 
 /**
- * A person's role, a native list: a menu would open in the shell's layer, under the window's own scrim, which keeps
- * the pointer off everything outside the window. The look is the board's button.
+ * A person's role, a native list, drawn by the browser over the window. The look is the board's button.
  */
 function RoleSelect({
   m,
