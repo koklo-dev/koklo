@@ -80,7 +80,7 @@ Developer, Designer.
 
 ### KO-502 · Review the Functional spec group by group, accept a whole group
 
-**Module** `review`, `functional` · **Size** M · **Status** To do · **Depends on** KO-501
+**Module** `review`, `functional` · **Size** M · **Status** In review · **Depends on** KO-501
 
 **Screens**: `FinRelectureFonctionnel`, `FinRelectureGroupe`, `FinRelectureFin`.
 

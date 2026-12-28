@@ -39,10 +39,11 @@ export const review = defineModule({
       icon: "rate_review",
       color: "#2563eb",
       permission: "review.read",
-      // Later pages (KO-502, KO-503) go under a deliverable: `/deliverable/$deliverable/group/$group`, then a proposal.
+      // A deliverable, then one of its groups (KO-502); KO-503 adds a proposal under it.
       routes: [
         { path: "/", load: screen },
         { path: "/deliverable/$deliverable", load: screen },
+        { path: "/deliverable/$deliverable/group/$group", load: screen },
       ],
       sidebar: [{ id: "home", label: "review.sidebar.home", icon: "home", route: "/" }],
       // The deliverables, with their counts (then a deliverable's groups), are given by the screen.

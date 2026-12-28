@@ -281,6 +281,7 @@ describe("framing.freeze (KO-407)", () => {
       ["functional.updateFeature", { feature: "F-001", baseVersion: 1, title: "Autre" }],
       ["functional.moveFeature", { feature: "F-001", baseVersion: 1, group: other }],
       ["functional.deleteFeature", { feature: "F-001", baseVersion: 1 }],
+      ["functional.acceptGroup", { group }],
       ["functional.propose", {}],
     ];
     for (const [operation, input] of writes) {

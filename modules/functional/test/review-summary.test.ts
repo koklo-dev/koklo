@@ -104,6 +104,8 @@ describe("functional.reviewSummary: what the Review counts (KO-501)", () => {
     expect(functional.review).toEqual({
       deliverable: "functional",
       summary: "functional.reviewSummary",
+      groups: "functional.reviewGroups",
+      acceptGroup: "functional.acceptGroup",
     });
     expect(manifestIssues([functional])).toEqual([]);
   });

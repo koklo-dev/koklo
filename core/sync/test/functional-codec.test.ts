@@ -59,6 +59,18 @@ describe("the Functional spec's files (KO-403)", () => {
     expect(feature.parse(PATH, content)).toEqual({ ok: true, key: "F-001", data: kept });
   });
 
+  it("keeps who proposed a feature and how a person reviewed it (KO-502)", () => {
+    const reviewed = { ...data, proposedBy: "koklo" as const, reviewed: "modified" as const };
+    const content = feature.emit(reviewed);
+    expect(content).toContain("\nproposed_by: koklo\nreviewed: modified\n");
+    expect(feature.parse(PATH, content)).toEqual({ ok: true, key: "F-001", data: reviewed });
+    // A proposal kept before the field existed is read as it is.
+    const kept = feature.emit({ ...data, proposedBy: "koklo" });
+    expect(kept).not.toContain("reviewed");
+    expect(feature.parse(PATH, kept)).toMatchObject({ ok: true, data: { proposedBy: "koklo" } });
+    expect(feature.validate({ ...data, reviewed: "skimmed" }).ok).toBe(false);
+  });
+
   it("keeps the file's name when the title changes, and follows the group", () => {
     const moved = { ...data, title: "Autre titre", group: "agenda" };
     expect(feature.relocate?.(moved, PATH)).toBe(

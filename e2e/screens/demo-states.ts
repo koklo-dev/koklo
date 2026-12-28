@@ -331,6 +331,36 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
       await parkPointer(page);
     },
   },
+  /** FinRelectureFonctionnel: the Functional page of the Review, its groups, 8 of 28 reviewed (KO-502). */
+  reviewFunctional: {
+    path: "/dev/shell?open=review",
+    steps: async (page) => {
+      await page.getByText("20 à relire").click();
+      await page.getByText("8 relues sur 28 · proposées par Koklo ce matin").waitFor();
+      await page.getByRole("table", { name: "Groupes à relire" }).waitFor();
+      await parkPointer(page);
+    },
+  },
+  /** FinRelectureGroupe: Réservation d’un créneau, 5 of its 12 proposals reviewed, "Accepter les 7" (KO-502). */
+  reviewGroup: {
+    path: "/dev/shell?open=review",
+    steps: async (page) => {
+      await page.getByText("20 à relire").click();
+      const groups = page.getByRole("table", { name: "Groupes à relire" });
+      await groups.getByRole("button", { name: /^Réservation d’un créneau/ }).click();
+      await page.getByText("1–10 sur 12").waitFor();
+      await parkPointer(page);
+    },
+  },
+  /** FinRelectureFin: everything reviewed, the green banner, 27 accepted and 1 modified (KO-502). */
+  reviewEnd: {
+    path: "/dev/shell?open=review&review=mid",
+    steps: async (page) => {
+      await page.getByText("Tout est relu", { exact: true }).click();
+      await page.getByRole("button", { name: "Ouvrir le Fonctionnel" }).waitFor();
+      await parkPointer(page);
+    },
+  },
   /** FinConnexion and its states: the address typed, the link sent, the email, expired, GitHub's three states. */
   signin: signIn("idle"),
   "signin-sent": signIn("sent"),

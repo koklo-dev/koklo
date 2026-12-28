@@ -9,7 +9,7 @@ import type { ChatMessage } from "../koklo/use-koklo-chat.ts";
  * from this data, filters and pages included; there is no API.
  */
 export type DemoSpec = "empty" | "writing" | "written" | "frozen";
-const GROUPS = [
+export const GROUPS = [
   [
     "prestations",
     "Prestations",

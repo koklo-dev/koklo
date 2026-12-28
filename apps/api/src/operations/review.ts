@@ -30,7 +30,7 @@ export function reviewOperations(modules: readonly AnyModule[]): readonly AnyOpe
       const number = framing.version.number;
       const counts = new Map<ReviewableDeliverable, Counts>();
       await Promise.all(
-        taking.map(async ({ deliverable, summary }) => {
+        taking.map(async ({ deliverable, summary, groups, acceptGroup }) => {
           try {
             const read = await ctx.call<ReviewSummary>(summary, {
               projectId: input.projectId,
@@ -41,6 +41,8 @@ export function reviewOperations(modules: readonly AnyModule[]): readonly AnyOpe
               reviewed: read.reviewed,
               total: read.total,
               proposedAt: read.proposedAt,
+              groups: groups ?? null,
+              acceptGroup: acceptGroup ?? null,
             });
           } catch (error) {
             // One deliverable that fails to answer leaves its card closed; the others still load.

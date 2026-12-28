@@ -9,8 +9,8 @@ export interface WindowSidebarEntry {
   readonly id: string;
   /** Text already in the reader's language, or typed by a person. */
   readonly label: string;
-  /** At the end of the line. */
-  readonly count?: number;
+  /** At the end of the line: a number, or a short word already in the reader's language ("relu"). */
+  readonly count?: number | string;
   readonly current?: boolean;
   /**
    * Material Symbols Rounded icon name, for a fixed feature the screen gives because the manifest cannot hold what goes
@@ -19,6 +19,11 @@ export interface WindowSidebarEntry {
   readonly icon?: string;
   /** The entry opens nothing yet: shown, announced as unavailable (`aria-disabled`), not clickable. */
   readonly disabled?: boolean;
+  /**
+   * Content listed under the entry, one step in (the groups of the Review's Functional spec under "Fonctionnel"). No
+   * icon of their own; hidden when the window is too narrow for words.
+   */
+  readonly children?: readonly WindowSidebarEntry[];
   onSelect(): void;
 }
 
@@ -43,25 +48,41 @@ export function WindowSidebarSection({ label, entries }: WindowSidebarSectionPro
       </li>
       {entries.map((entry) => (
         <li key={entry.id}>
-          <button
-            type="button"
-            className="ko-shell-sidebar__item"
-            aria-current={entry.current ? "page" : undefined}
-            aria-disabled={entry.disabled ? true : undefined}
-            title={entry.label}
-            onClick={entry.disabled ? undefined : entry.onSelect}
-          >
-            {entry.icon ? (
-              <Icon name={entry.icon} size={20} className="ko-shell-sidebar__icon" />
-            ) : null}
-            <span className="ko-shell-sidebar__label">{entry.label}</span>
-            {entry.count === undefined ? null : (
-              <span className="ko-shell-sidebar__count">{entry.count}</span>
-            )}
-          </button>
+          <Entry entry={entry} />
+          {entry.children && entry.children.length > 0 ? (
+            <ul
+              className="ko-shell-sidebar__items ko-shell-sidebar__items--nested"
+              aria-label={entry.label}
+            >
+              {entry.children.map((child) => (
+                <li key={child.id}>
+                  <Entry entry={child} />
+                </li>
+              ))}
+            </ul>
+          ) : null}
         </li>
       ))}
     </ul>
   );
   return target ? createPortal(section, target) : section;
+}
+
+function Entry({ entry }: { entry: WindowSidebarEntry }) {
+  return (
+    <button
+      type="button"
+      className="ko-shell-sidebar__item"
+      aria-current={entry.current ? "page" : undefined}
+      aria-disabled={entry.disabled ? true : undefined}
+      title={entry.label}
+      onClick={entry.disabled ? undefined : entry.onSelect}
+    >
+      {entry.icon ? <Icon name={entry.icon} size={20} className="ko-shell-sidebar__icon" /> : null}
+      <span className="ko-shell-sidebar__label">{entry.label}</span>
+      {entry.count === undefined ? null : (
+        <span className="ko-shell-sidebar__count">{entry.count}</span>
+      )}
+    </button>
+  );
 }

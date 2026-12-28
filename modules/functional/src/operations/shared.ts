@@ -7,6 +7,7 @@ import {
   type OperationContext,
   z,
 } from "@koklo/kit";
+import { reviewOf } from "../domain/review.ts";
 import {
   FEATURE_KIND,
   type Feature,
@@ -58,6 +59,8 @@ export const FeatureOut = z.object({
   source: z.object({ page: z.string(), version: z.number().int() }).nullable(),
   /** Who proposed it, when nobody wrote it: `koklo`. */
   proposedBy: z.literal("koklo").nullable(),
+  /** How a person reviewed Koklo's proposal (KO-502); null while to review, or for a feature a person wrote. */
+  reviewed: z.enum(["accepted", "modified"]).nullable(),
   /** The element's version, to give back as `baseVersion`. */
   version: z.number().int(),
 });
@@ -123,6 +126,7 @@ const StoredFeature = z.object({
   source: z.object({ page: z.string(), version: z.number() }).optional(),
   proposedBy: z.literal("koklo").optional(),
   toReview: z.literal(true).optional(),
+  reviewed: z.enum(["accepted", "modified"]).optional(),
 });
 
 export type StoredGroup = Group & { readonly version: number };
@@ -173,7 +177,8 @@ export async function storedFeatures(
   return (await ctx.spec.list(FEATURE_KIND)).flatMap((item) => {
     const feature = StoredFeature.safeParse(item.data);
     if (!feature.success) return [];
-    const { addedIn, source, nextCriterion, proposedBy, toReview, ...rest } = feature.data;
+    const { addedIn, source, nextCriterion, proposedBy, toReview, reviewed, ...rest } =
+      feature.data;
     return [
       {
         ...rest,
@@ -182,6 +187,7 @@ export async function storedFeatures(
         ...(source === undefined ? {} : { source }),
         ...(proposedBy === undefined ? {} : { proposedBy }),
         ...(toReview === undefined ? {} : { toReview }),
+        ...(reviewed === undefined ? {} : { reviewed }),
         version: item.version,
         plannedFor: item.plannedFor ?? null,
       },
@@ -227,4 +233,5 @@ export const featureOut = (feature: StoredFeature): FeatureOut => ({
   addedIn: feature.addedIn ?? null,
   source: feature.source ?? null,
   proposedBy: feature.proposedBy ?? null,
+  reviewed: reviewOf(feature),
 });

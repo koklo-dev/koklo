@@ -11,6 +11,9 @@ export interface Counts {
   readonly reviewed: number;
   readonly total: number;
   readonly proposedAt: string | null;
+  /** The module's operations for the deliverable's page (KO-502), when it has them. */
+  readonly groups: string | null;
+  readonly acceptGroup: string | null;
 }
 
 export interface ReviewFacts {
@@ -20,7 +23,14 @@ export interface ReviewFacts {
   readonly counts: ReadonlyMap<ReviewableDeliverable, Counts>;
 }
 
-const NONE: Counts = { toReview: 0, reviewed: 0, total: 0, proposedAt: null };
+const NONE: Counts = {
+  toReview: 0,
+  reviewed: 0,
+  total: 0,
+  proposedAt: null,
+  groups: null,
+  acceptGroup: null,
+};
 
 /** Every deliverable in the folder's order, with its counts, and how many proposals wait in all. */
 export function reviewOf({ dismissed, counts }: ReviewFacts) {

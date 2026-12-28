@@ -222,16 +222,30 @@ export {
   tagRequestId,
 } from "./request-id.ts";
 export type {
+  ReviewAcceptGroup,
+  ReviewAcceptGroupDefinition,
+  ReviewAcceptGroupInput,
   ReviewableDeliverable,
+  ReviewGroups,
+  ReviewGroupsDefinition,
+  ReviewGroupsInput,
   ReviewParticipation,
   ReviewSummary,
   ReviewSummaryDefinition,
   ReviewSummaryInput,
 } from "./review.ts";
 export {
+  defineReviewAcceptGroup,
+  defineReviewGroups,
   defineReviewSummary,
+  REVIEW_ACCEPT_GROUP_OPERATION_NAME,
+  REVIEW_GROUPS_OPERATION_NAME,
   REVIEW_SUMMARY_OPERATION_NAME,
   REVIEWABLE_DELIVERABLES,
+  reviewAcceptGroupInput,
+  reviewAcceptGroupOutput,
+  reviewGroupsInput,
+  reviewGroupsOutput,
   reviewSummaryInput,
   reviewSummaryOutput,
 } from "./review.ts";

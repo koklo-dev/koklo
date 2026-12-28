@@ -24,8 +24,11 @@ and so is not given to the Koklo agent (like the other proposals, KO-208). The c
 | `functional.deleteFeature`   | `functional.write` | Deletes a feature; refused if it belongs to a signed version. Numbers are not reused. |
 | `functional.propose`         | `functional.write` | Asks Koklo to write the spec from the published idea, in the background (below).      |
 | `functional.stopProposal`    | `functional.write` | Stops a run; the groups written stay. Gives up a failed run.                          |
-| `functional.keepProposed`    | `functional.write` | Keeps a feature Koklo proposed: it is written.                                        |
+| `functional.keepProposed`    | `functional.write` | Keeps a feature Koklo proposed, as it is: reviewed as accepted.                       |
 | `functional.dismissProposed` | `functional.write` | Removes a feature Koklo proposed.                                                     |
+| `functional.reviewSummary`   | `functional.read`  | What the Review counts for a version: to review, reviewed, total (KO-501).            |
+| `functional.reviewGroups`    | `functional.read`  | The Review's groups of proposals, and one group's proposals or a search (KO-502).     |
+| `functional.acceptGroup`     | `functional.write` | Accepts every proposal still to review in a group, in one change (KO-502).            |
 
 `functional.list` filters on the server: `group` (one group's features; an unknown one gives an empty list), `version`
 and `page` with `pageSize` (10 by default, 0 for the groups and counts alone). `version` means planned exactly for that
@@ -85,6 +88,18 @@ aside" (the Review app comes later).
 The window with Koklo's panel open in dark mode is `FinCadrageSombre`. Each `FinCadrage*` board has a demo state and is
 compared by `pnpm e2e:screens` (regions and declared drifts in `docs/screens/index.json`); the whole journey runs against
 the real API in `e2e/journey/framing.spec.ts`.
+
+## In the Review (KO-501, KO-502)
+
+The module takes part in the Review app (`review` in its manifest): `functional.reviewSummary` counts, for a version,
+the features Koklo proposed (`proposed_by: koklo`) still to review and reviewed; `functional.reviewGroups` gives the
+groups holding a proposal with their own counts, the proposals of one group or those a search finds (proposals only,
+ten a page), and how many were accepted as they were or modified; `functional.acceptGroup` accepts a group's proposals
+still to review under the spec's lock, refused for a signed or frozen version like any change, and logged once.
+
+A reviewed proposal keeps `proposed_by: koklo`, loses `to_review` and records how it was reviewed, `reviewed: accepted`
+or `reviewed: modified`, in its file like its other fields. A proposal kept before this field existed has none and
+counts as accepted. A proposal set aside is removed, as before.
 
 ## Freezing and setting aside (KO-407)
 

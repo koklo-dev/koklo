@@ -172,7 +172,12 @@ export const moduleShape = z.strictObject({
   availableWhen: availableWhen.optional(),
   requires: names.optional(),
   review: z
-    .strictObject({ deliverable: z.enum(REVIEWABLE_DELIVERABLES), summary: z.string() })
+    .strictObject({
+      deliverable: z.enum(REVIEWABLE_DELIVERABLES),
+      summary: z.string(),
+      groups: z.string().optional(),
+      acceptGroup: z.string().optional(),
+    })
     .optional(),
   seed: seed.optional(),
   privacy: z

@@ -13,19 +13,29 @@ import ReviewScreen from "../src/ui/app/review-screen.tsx";
 
 // The host is the app's: the window reads it with `useModuleHost`, which the test answers with its own.
 let current: ModuleHost;
+const shell = { openApp: vi.fn(), openPanel: vi.fn() };
 vi.mock("@koklo/shell", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@koklo/shell")>()),
   useModuleHost: () => current,
+  useShell: () => shell,
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  shell.openApp.mockClear();
+  shell.openPanel.mockClear();
+});
 
 /** The path the window shows, as the shell would keep it in the address. */
 let at_ = "/";
 
 function Window({ at = "/" }: { at?: string }) {
   const [path, setPath] = useState(at);
-  const params = matchPath("/deliverable/$deliverable", path) ?? {};
+  const route = path.split("?")[0] ?? "/";
+  const params =
+    matchPath("/deliverable/$deliverable/group/$group", route) ??
+    matchPath("/deliverable/$deliverable", route) ??
+    {};
   at_ = path;
   return (
     <FormatProvider locale="fr-FR" timeZone="Africa/Lome">
@@ -39,6 +49,8 @@ const counts = (toReview: number, reviewed: number): Counts => ({
   reviewed,
   total: toReview + reviewed,
   proposedAt: null,
+  groups: null,
+  acceptGroup: null,
 });
 
 /** The Review as the API answers it: the Functional spec takes part, the other deliverables do not yet. */
@@ -59,18 +71,25 @@ const overview = (
 
 function open(answer: () => Promise<ReviewOverview>, at?: string) {
   const call = vi.fn(answer);
-  let changed: (() => void) | undefined;
+  const listeners = new Set<() => void>();
   current = {
     projectId: "p1",
     call,
     can: () => true,
     onChanged: (listener: () => void) => {
-      changed = listener;
-      return () => undefined;
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
     },
   } as unknown as ModuleHost;
   const view = render(<Window {...(at ? { at } : {})} />);
-  return { call, view, user: userEvent.setup(), changed: () => changed?.() };
+  return {
+    call,
+    view,
+    user: userEvent.setup(),
+    changed: () => {
+      for (const listener of listeners) listener();
+    },
+  };
 }
 
 /** What a screen reader reads of an element: its text, the icons (aria-hidden) left out. */
