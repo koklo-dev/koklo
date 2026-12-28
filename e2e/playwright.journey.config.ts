@@ -7,7 +7,8 @@ import { WEB_PORT } from "./journey/constants.ts";
  */
 export default defineConfig({
   testDir: "journey",
-  testMatch: "*.spec.ts",
+  // The framing journey of v0.2.0 runs on its own, with its preview modules (`playwright.framing.config.ts`).
+  testMatch: "journey.spec.ts",
   // One journey on one database: tests share the state they build.
   workers: 1,
   fullyParallel: false,

@@ -51,11 +51,25 @@ interface). Times are compared with the clock of the browser's time zone, comput
 ```sh
 pnpm build
 createdb koklo_journey          # once; or set JOURNEY_DATABASE_URL (default postgres://postgres:postgres@localhost:5432/koklo_journey)
-pnpm --filter @koklo/e2e test:journey                                  # both projects, about a minute
+pnpm --filter @koklo/e2e test:journey                                  # both journeys, about two minutes
 pnpm --filter @koklo/e2e exec playwright test -c playwright.journey.config.ts --project=english-toronto
 ```
 
 CI runs it in the `e2e` job, after the mocked tests, and keeps the screenshots as the `journey-screenshots` artifact.
+
+### The framing journey of v0.2.0 (KO-408)
+
+`journey/framing.spec.ts` runs on the same stack with the preview modules on (`KOKLO_PREVIEW_MODULES=framing,functional`,
+set for the API and the worker by `playwright.framing.config.ts`), in French: **Awa** creates the project and invites
+Marie, opens the Framing folder, writes a group and two features by hand, opens v0.2.0 (`versions.create` over `/rpc`, no
+screen yet), plans one feature for it, finds it by searching, freezes the Functional spec of v0.1.0, sets Architecture
+aside and reads "À décider · Soumettre v0.1.0 à Marie" on her desktop. `test:journey` runs it after the journey of
+v0.1.0, which keeps running without the preview modules; both empty the same database when they start. Its screenshots
+are in `e2e/journey-screenshots/framing/`. Its boards are `FinCadrage*`.
+
+```sh
+pnpm --filter @koklo/e2e exec playwright test -c playwright.framing.config.ts
+```
 
 ### Screenshots of the journey and the boards
 
