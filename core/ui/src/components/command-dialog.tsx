@@ -1,6 +1,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { cx } from "../class-names.ts";
+import { useLayerContainer } from "./layer.tsx";
 
 export interface CommandDialogProps {
   open: boolean;
@@ -8,7 +9,7 @@ export interface CommandDialogProps {
   /** Accessible name of the dialog ("Rechercher"). */
   label: string;
   children: ReactNode;
-  /** Where the dialog is mounted; document.body by default. The theme follows the container. */
+  /** Where the dialog is mounted; the layer provider (the shell), else document.body. */
   container?: HTMLElement | null;
   className?: string;
 }
@@ -25,6 +26,7 @@ export function CommandDialog({
   container,
   className,
 }: CommandDialogProps) {
+  const layer = useLayerContainer(container);
   // Opened by a shortcut as often as by a button: remember what had focus and give it back on close.
   const opener = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
@@ -33,7 +35,7 @@ export function CommandDialog({
   }, [open]);
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal container={container}>
+      <Dialog.Portal container={layer}>
         <Dialog.Overlay className="ko-command__overlay" />
         <Dialog.Content
           aria-label={label}

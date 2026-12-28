@@ -2,6 +2,7 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import type { ReactElement, ReactNode } from "react";
 import { cx } from "../class-names.ts";
 import { Icon } from "./icon.tsx";
+import { useLayerContainer } from "./layer.tsx";
 
 export type MenuEntry =
   | {
@@ -25,18 +26,19 @@ export interface MenuProps {
   trigger: ReactElement;
   entries: MenuEntry[];
   align?: "start" | "end";
-  /** Where the menu is mounted; document.body by default. The theme follows the container. */
+  /** Where the menu is mounted; the layer provider (the shell), else document.body. */
   container?: HTMLElement | null;
   className?: string;
 }
 
 /** A menu under its button. Built on Radix DropdownMenu: arrow keys move, Escape closes, focus returns. */
 export function Menu({ trigger, entries, align = "start", container, className }: MenuProps) {
+  const layer = useLayerContainer(container);
   return (
     // Not modal, for the same reason as ContextMenu: no aria-hidden over focusable content (KO-025).
     <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>
-      <DropdownMenu.Portal container={container}>
+      <DropdownMenu.Portal container={layer}>
         <DropdownMenu.Content align={align} sideOffset={6} className={cx("ko-menu", className)}>
           {entries.map((entry) =>
             entry.kind === "separator" ? (

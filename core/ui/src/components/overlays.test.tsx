@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { Button } from "./button.tsx";
 import { ConfirmDialog } from "./confirm-dialog.tsx";
 import { IconButton } from "./icon-button.tsx";
+import { LayerProvider } from "./layer.tsx";
 import { Menu } from "./menu.tsx";
 import { Modal } from "./modal.tsx";
 
@@ -146,5 +147,22 @@ describe("Modal", () => {
     await user.click(screen.getByRole("button", { name: "Nouveau projet" }));
     await user.click(screen.getByRole("button", { name: "Fermer" }));
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("LayerProvider", () => {
+  it("holds the overlays in the themed element instead of the body", () => {
+    const themed = document.createElement("div");
+    themed.dataset.theme = "dark";
+    document.body.append(themed);
+    render(
+      <LayerProvider container={themed}>
+        <Modal open onOpenChange={() => {}} title="Titre" glyph="bolt" closeLabel="Fermer">
+          Contenu
+        </Modal>
+      </LayerProvider>,
+    );
+    expect(themed.contains(screen.getByRole("dialog"))).toBe(true);
+    themed.remove();
   });
 });
