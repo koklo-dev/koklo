@@ -54,7 +54,7 @@ export function Dock(props: DockProps) {
       onClick={() => props.onApp(entry.key)}
     >
       <ModuleTile
-        color={entry.module.color}
+        color={entry.app.color ?? entry.module.color}
         icon={entry.app.icon}
         folder={entry.app.folder}
         size={48}

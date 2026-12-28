@@ -1,7 +1,7 @@
 import type { Me } from "@koklo/contract";
 import { createTranslator, kitMessages } from "@koklo/kit";
 import { type Crumb, Shell, type WindowsParams } from "@koklo/shell";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import * as webMessages from "../generated/paraglide/messages/_index.js";
 import { useLocale, useMessages } from "../lib/i18n.tsx";
 import { useProposalErrorText, useProposalLabels } from "../lib/proposal-labels.ts";
@@ -9,7 +9,11 @@ import { DesktopContext } from "../os/desktop-context.tsx";
 import { OrgDataProvider } from "../os/org/org-data.tsx";
 import { projectBadge } from "../os/project-stage.ts";
 import { projectInfoModule } from "../os/web-modules.ts";
-import { useWorkspaceModules } from "../os/workspace-modules.ts";
+import {
+  loadWorkspaceModules,
+  NO_WORKSPACE_MODULES,
+  useWorkspaceModules,
+} from "../os/workspace-modules.ts";
 import { NewProjectDialog } from "../projects/new-project-dialog.tsx";
 import { ProjectServicesProvider } from "../projects/services.ts";
 import {
@@ -19,6 +23,7 @@ import {
   demoOrganizationModules,
 } from "./shell-demo.ts";
 import { ClientShellDemo } from "./shell-demo-client.tsx";
+import { withDemoFraming } from "./shell-demo-framing.ts";
 import { demoIdeaHost } from "./shell-demo-idea.ts";
 import { demoOrgProjects, useDemoOrgData } from "./shell-demo-org.ts";
 import { DEMO_PROJECT_ID, demoProjectServices } from "./shell-demo-projects.ts";
@@ -45,13 +50,39 @@ export function ShellPage() {
   return query().get("who") === "marie" ? <ClientShellDemo /> : <TeamShellPage />;
 }
 
+/**
+ * The real Framing module (KO-402), in place of the demo's stand-in once the idea is published: it is a preview module,
+ * which the desktop's loader leaves out without an API to list it.
+ */
+function useFramingDemo() {
+  const [found, setFound] = useState(NO_WORKSPACE_MODULES);
+  useEffect(() => {
+    if (query().get("stage") === "idee") return;
+    void loadWorkspaceModules().then(setFound);
+  }, []);
+  return useMemo(
+    () => ({
+      module: found.modules.find((module) => module.id === "framing"),
+      catalogs: found.catalogs,
+    }),
+    [found],
+  );
+}
+
 function TeamShellPage() {
   const locale = useLocale();
   const m = useMessages();
   const workspace = useWorkspaceModules();
+  const framing = useFramingDemo();
   const translate = useMemo(
-    () => createTranslator([kitMessages, webMessages, ...workspace.catalogs]).forLocale(locale),
-    [locale, workspace.catalogs],
+    () =>
+      createTranslator([
+        kitMessages,
+        webMessages,
+        ...workspace.catalogs,
+        ...framing.catalogs,
+      ]).forLocale(locale),
+    [locale, workspace.catalogs, framing.catalogs],
   );
   // `?open=project-info` starts with Project info open, `?view=org&open=team&team=solo|sent` with the Team app and its
   // state (FinEquipe*); `?np=` opens the new project window (KO-106).
@@ -67,9 +98,12 @@ function TeamShellPage() {
   const ideaOpen = query().get("open") === "idea";
   const host = useMemo(
     () =>
-      ideaOpen
-        ? demoIdeaHost({ proposalLabels, proposalErrorText }, "team")
-        : demoTeamHost(teamDemoOf(query().get("team")), { proposalLabels, proposalErrorText }),
+      withDemoFraming(
+        ideaOpen
+          ? demoIdeaHost({ proposalLabels, proposalErrorText }, "team")
+          : demoTeamHost(teamDemoOf(query().get("team")), { proposalLabels, proposalErrorText }),
+        query().get("framing") === "end",
+      ),
     [ideaOpen, proposalLabels, proposalErrorText],
   );
   const np = query().get("np");
@@ -124,14 +158,15 @@ function TeamShellPage() {
       org
         ? demoOrganizationModules(first, workspace.modules, lea)
         : [
-            ...demoModules.map((demo) =>
-              ideaOpen && demo.id === "idea"
+            ...demoModules.map((demo) => {
+              if (demo.id === "framing") return framing.module ?? demo;
+              return ideaOpen && demo.id === "idea"
                 ? (workspace.modules.find((found) => found.id === "idea") ?? demo)
-                : demo,
-            ),
+                : demo;
+            }),
             projectInfoModule,
           ],
-    [org, first, lea, workspace.modules, ideaOpen],
+    [org, first, lea, workspace.modules, ideaOpen, framing.module],
   );
   // The project's name opens its info, on the overview, and the version badge follows it (KO-107).
   const openInfo = () => setWindows({ w: "project-info", f: "project-info" });

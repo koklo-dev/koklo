@@ -1,0 +1,169 @@
+// @vitest-environment jsdom
+import { createTranslator, kitMessages } from "@koklo/kit";
+import { type ModuleHost, Shell, type ShellProps } from "@koklo/shell";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { framing, framingMessages, framingOf } from "../koklo.module.ts";
+import type { FramingOverview } from "../src/operations/overview.ts";
+
+afterEach(cleanup);
+
+window.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+window.matchMedia ??= ((query: string) => ({
+  matches: false,
+  media: query,
+  addEventListener() {},
+  removeEventListener() {},
+})) as unknown as typeof window.matchMedia;
+
+const overview = (stored: Record<string, string> = {}): FramingOverview => ({
+  version: { number: "0.1.0", state: "framing" },
+  ...framingOf({
+    stored: Object.entries(stored).map(([deliverable, state]) => ({ deliverable, state })),
+    started: new Set(),
+    versionState: "framing",
+  }),
+});
+
+function Desktop({
+  host,
+  translate,
+  overrides,
+}: {
+  host: ModuleHost;
+  translate: ShellProps["translate"];
+  overrides: Partial<ShellProps>;
+}) {
+  const [windows, setWindows] = useState<ShellProps["windows"]>(overrides.windows ?? {});
+  return (
+    <Shell
+      locale="fr"
+      modules={[framing]}
+      translate={translate}
+      host={host}
+      personId="awa"
+      storage={null}
+      {...overrides}
+      windows={windows}
+      onWindowsChange={setWindows}
+    />
+  );
+}
+
+function desktop(answer: () => Promise<unknown>, props: Partial<ShellProps> = {}) {
+  const call = vi.fn(answer);
+  const host = { projectId: "p1", call, can: () => true } as unknown as ModuleHost;
+  const translate = createTranslator([kitMessages, framingMessages]).forLocale("fr");
+  render(<Desktop host={host} translate={translate} overrides={props} />);
+  return { call };
+}
+
+const tile = () =>
+  document.querySelector<HTMLButtonElement>('.ko-shell-grid__app[data-app="framing"]');
+const folder = () => screen.queryByRole("dialog");
+
+async function open() {
+  const button = tile();
+  if (!button) throw new Error("no tile");
+  button.focus();
+  act(() => button.click());
+  await screen.findByRole("heading", { name: /^Cadrage de/ });
+  return button;
+}
+
+/** Each deliverable's name and line, as the folder reads. */
+const lines = () =>
+  within(folder() as HTMLElement)
+    .getAllByRole("listitem")
+    .map((item) => [...item.querySelectorAll("button > span")].slice(1).map((s) => s.textContent));
+
+describe("the Framing folder (KO-402)", () => {
+  it("shows the eight deliverables of a new project, all to start, Functional suggested", async () => {
+    const { call } = desktop(async () => overview());
+    await open();
+    expect(call).toHaveBeenCalledWith("framing.overview", { projectId: "p1" });
+    expect(screen.getByRole("dialog", { name: "Cadrage de v0.1.0" })).toBeTruthy();
+    expect(lines()).toEqual([
+      ["Fonctionnel", "Suggéré par Koklo"],
+      ["Données", "À commencer"],
+      ["Architecture", "À commencer"],
+      ["Technique", "À commencer"],
+      ["Sécurité", "À commencer"],
+      ["Design", "À commencer"],
+      ["Qualité", "À commencer"],
+      ["Versions", "v0.1.0 en cadrage"],
+    ]);
+    expect(
+      screen.getByText(
+        "Dans l’ordre qui vous va · seul le Fonctionnel figé est exigé pour faire valider v0.1.0",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("says Figé and Pas dans v0.1.0, and the version is to submit", async () => {
+    desktop(async () => overview({ functional: "frozen", architecture: "dismissed" }));
+    await open();
+    expect(lines()[0]).toEqual(["Fonctionnel", "Figé"]);
+    expect(lines()[2]).toEqual(["Architecture", "Pas dans v0.1.0"]);
+    expect(lines()[7]).toEqual(["Versions", "À soumettre"]);
+  });
+
+  it("closes on Escape and gives the focus back to the tile", async () => {
+    desktop(async () => overview());
+    const button = await open();
+    expect(folder()?.contains(document.activeElement)).toBe(true);
+    fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
+    expect(folder()).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(button));
+  });
+
+  it("closes on a click outside", async () => {
+    desktop(async () => overview());
+    await open();
+    fireEvent.click(document.querySelector(".ko-shell-folder-view__veil") as Element);
+    expect(folder()).toBeNull();
+  });
+
+  it("opens a deliverable's window, which gives the focus back to the tile when closed", async () => {
+    desktop(async () => overview());
+    const button = await open();
+    act(() =>
+      within(folder() as HTMLElement)
+        .getByRole("button", { name: /^Données/ })
+        .click(),
+    );
+    expect(folder()).toBeNull();
+    expect(await screen.findByRole("heading", { name: "Ce que le site enregistre" })).toBeTruthy();
+    act(() => screen.getByRole("button", { name: "Fermer" }).click());
+    await waitFor(() => expect(document.activeElement).toBe(button));
+  });
+
+  it("says it is loading, then that it failed, and reads again on demand", async () => {
+    let fail = true;
+    desktop(async () => {
+      if (fail) throw new Error("down");
+      return overview();
+    });
+    act(() => tile()?.click());
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    fail = false;
+    act(() => screen.getByRole("button", { name: "Réessayer" }).click());
+    expect(await screen.findByRole("heading", { name: "Cadrage de v0.1.0" })).toBeTruthy();
+  });
+
+  it("has no tile without framing.read", () => {
+    desktop(async () => overview(), { can: (permission) => permission !== "framing.read" });
+    expect(tile()).toBeNull();
+  });
+
+  it("opens as a folder, never as a window from the address", () => {
+    desktop(async () => overview(), { windows: { w: "framing", f: "framing" } });
+    expect(folder()).toBeNull();
+    expect(document.querySelector(".ko-shell-window")).toBeNull();
+  });
+});

@@ -34,6 +34,13 @@ async function openVersions(page: Page) {
   await parkPointer(page);
 }
 
+/** The Framing folder open over the project desktop (FinCadrageDossier*). */
+async function openFraming(page: Page) {
+  await page.locator('.ko-shell-grid__app[data-app="framing"]').click();
+  await page.getByRole("dialog", { name: "Cadrage de v0.1.0" }).waitFor();
+  await parkPointer(page);
+}
+
 async function fullScreen(page: Page) {
   await openVersions(page);
   await page.getByRole("button", { name: "Plein écran", exact: true }).click();
@@ -150,6 +157,8 @@ const aiKeyStep = (state: "idle" | "refused" | "saved" | "ready"): DemoState => 
 });
 
 export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
+  framingFolder: { path: "/dev/shell", steps: openFraming },
+  framingFolderEnd: { path: "/dev/shell?framing=end", steps: openFraming },
   /** FinConnexion and its states: the address typed, the link sent, the email, expired, GitHub's three states. */
   signin: signIn("idle"),
   "signin-sent": signIn("sent"),

@@ -34,7 +34,7 @@ export function WindowSidebar({ entry, path, info, onNavigate, dragHandlers }: W
     <nav aria-label={m["shell.sidebar.label"]({ app: title })} className="ko-shell-sidebar">
       <div className="ko-shell-sidebar__app" {...dragHandlers}>
         <ModuleTile
-          color={entry.module.color}
+          color={entry.app.color ?? entry.module.color}
           icon={entry.app.icon}
           folder={entry.app.folder}
           size={40}

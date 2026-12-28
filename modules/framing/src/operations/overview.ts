@@ -1,0 +1,37 @@
+import { z } from "@koklo/kit";
+import { FRAMING_DELIVERABLES } from "../domain/deliverables.ts";
+
+/**
+ * `framing.overview`, without its `run`: it reads the versions and their deliverables, which are core tables a module
+ * does not reach, so the API implements it (`apps/api/src/operations/framing.ts`), like the versions operations.
+ */
+export const overviewSpec = {
+  id: "framing.overview",
+  summary:
+    "Gives the framing of one version of a project (the current one unless `version` names another, such as 0.2.0): its eight deliverables (functional, data, architecture, technical, security, design, quality, versions), each todo, in_progress, frozen or dismissed, the one Koklo suggests starting with, how many are frozen out of how many to freeze, and whether the version is ready to submit to the client.",
+  permission: "framing.read",
+  effect: "read",
+  input: z.object({
+    projectId: z.uuid(),
+    /** `0.2.0` or `v0.2.0`; the current version when left out. */
+    version: z.string().trim().max(32).optional(),
+  }),
+  output: z.object({
+    version: z.object({
+      number: z.string(),
+      state: z.string(),
+    }),
+    deliverables: z.array(
+      z.object({
+        id: z.enum(FRAMING_DELIVERABLES),
+        state: z.enum(["todo", "in_progress", "frozen", "dismissed"]),
+        suggested: z.boolean(),
+      }),
+    ),
+    frozen: z.number().int(),
+    total: z.number().int(),
+    submittable: z.boolean(),
+  }),
+} as const;
+
+export type FramingOverview = z.infer<typeof overviewSpec.output>;

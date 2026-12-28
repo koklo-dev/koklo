@@ -1,4 +1,5 @@
 import { isModuleEnabled, previewModulesOf } from "@koklo/contract";
+import { framing, framingMessages } from "@koklo/framing";
 import { idea, ideaMessages } from "@koklo/idea";
 import {
   type AnyModule,
@@ -10,10 +11,14 @@ import {
 import { team, teamMessages } from "@koklo/team";
 
 /** The modules this worker runs the subscribers of: the same list as the API's (`apps/api/src/modules.ts`). */
-export const installedModules: readonly AnyModule[] = [idea, team];
+export const installedModules: readonly AnyModule[] = [idea, framing, team];
 
 /** The message catalogs of those modules (`<camelId>Messages`), for the emails they send with `ctx.mail` (KO-108). */
-export const installedMessages: readonly MessageCatalog[] = [ideaMessages, teamMessages];
+export const installedMessages: readonly MessageCatalog[] = [
+  ideaMessages,
+  framingMessages,
+  teamMessages,
+];
 
 /** An invalid manifest stops the worker with the list of issues, like the API. */
 export function loadModules(

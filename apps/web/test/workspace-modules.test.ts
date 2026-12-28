@@ -1,6 +1,6 @@
 import { defineApp, defineModule, defineWidget } from "@koklo/kit";
 import { desktopCatalog } from "@koklo/shell";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { projectModules } from "../src/os/web-modules.ts";
 import {
   enabledWorkspaceModules,
@@ -103,4 +103,19 @@ describe("preview modules on the desktop (KO-401)", () => {
     const none = { modules: [module("idea")], catalogs: [] };
     expect(await enabledWorkspaceModules(none, down)).toBe(none);
   });
+});
+
+describe("the Framing folder in the built app (KO-402)", () => {
+  it("has no tile unless the instance lists framing", async () => {
+    vi.stubEnv("MODE", "production");
+    const found = await loadWorkspaceModules();
+    vi.unstubAllEnvs();
+    expect(found.modules.map((module) => module.id)).toContain("framing");
+    const tiles = async (preview: string[]) => {
+      const { modules } = await enabledWorkspaceModules(found, async () => preview);
+      return desktopCatalog([...projectModules, ...modules]).apps.map((app) => app.key);
+    };
+    expect((await tiles([])).filter((key) => key.startsWith("framing"))).toEqual([]);
+    expect(await tiles(["framing"])).toContain("framing");
+  }, 30_000);
 });

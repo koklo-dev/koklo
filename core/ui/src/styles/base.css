@@ -58,6 +58,12 @@
 .ko-app-tile[data-tile-color="#2563eb"] {
   --ko-tile-from: var(--ko-app-blue-from);
 }
+.ko-app-tile[data-tile-color="#1e40af"] {
+  --ko-tile-from: var(--ko-app-cobalt-from);
+}
+.ko-app-tile[data-tile-color="#c2410c"] {
+  --ko-tile-from: var(--ko-app-rust-from);
+}
 .ko-app-tile[data-tile-color="#d9363e"] {
   --ko-tile-from: var(--ko-app-red-from);
 }

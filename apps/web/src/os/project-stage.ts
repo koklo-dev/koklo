@@ -9,7 +9,7 @@ import type { WebMessageKey, WebMessages } from "../lib/i18n.tsx";
  */
 export const STAGE_APPS: Readonly<Record<ProjectStage, readonly string[]>> = {
   idea: ["idea"],
-  framing: ["features", "review", "versions", "mockups"],
+  framing: ["framing", "features", "review", "versions", "mockups"],
   validation: ["versions"],
   construction: ["tickets", "versions"],
   acceptance: ["acceptance"],

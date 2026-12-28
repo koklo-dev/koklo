@@ -38,7 +38,10 @@ function OptionTile({ option }: { option: SearchOption }) {
   if (option.kind === "koklo")
     return <KokloTile size={30} letter={m["shell.brand.mark"]()} icon="auto_awesome" />;
   const icon = (option.kind === "item" ? option.icon : null) ?? option.entry.app.icon;
-  const color = (option.kind === "item" ? option.color : null) ?? option.entry.module.color;
+  const color =
+    (option.kind === "item" ? option.color : null) ??
+    option.entry.app.color ??
+    option.entry.module.color;
   return <ModuleTile color={color} icon={icon} size={30} iconSize={16} />;
 }
 

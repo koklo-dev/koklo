@@ -48,6 +48,11 @@
   /* One colour per app (tile gradient, from then to). No purple: it belongs to Koklo. */
   --ko-app-blue-from: #5aa2ff;
   --ko-app-blue-to: #2563eb;
+  /* Framing's deliverables: Functional and Data (boards FinCadrage*). */
+  --ko-app-cobalt-from: #4f7df5;
+  --ko-app-cobalt-to: #1e40af;
+  --ko-app-rust-from: #f0935a;
+  --ko-app-rust-to: #c2410c;
   --ko-app-red-from: #f26d6d;
   --ko-app-red-to: #d9363e;
   --ko-app-orange-from: #ff9551;

@@ -92,7 +92,7 @@ parallel baskets; today a project has a version string and no version record.
 
 ### KO-402 · Open the Framing folder of a version
 
-**Module** `framing` · **Size** M · **Status** To do · **Depends on** KO-401, KO-107
+**Module** `framing` · **Size** M · **Status** In review · **Depends on** KO-401, KO-107
 
 **Screens**: `FinCadrageDossier`, `FinCadrageDossierFin`, `FinBureauCadrage` (the Framing tile).
 

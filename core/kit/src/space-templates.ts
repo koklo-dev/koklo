@@ -56,6 +56,12 @@ const OWNER_AND_ADMIN_VERSIONS = ["versions.manage"] as const;
 /** The client side is told no version number (ADR 0003): what it signs comes with `versions.validate`, in sprint 6. */
 const AGENCY_VERSIONS = ["versions.read"] as const;
 
+/** The framing is the agency's preparation, made of versions: the client side reads none of it. */
+const AGENCY_FRAMING = ["framing.*"] as const;
+
+/** Freezing a deliverable for a version, or setting it aside, is for the Owner, the Admin and the Developer (KO-402). */
+const DESIGNER_NOT_FRAMING = ["framing.manage"] as const;
+
 /** Freezing the idea starts the framing: the Designer writes the idea but does not publish it (KO-203). */
 const DESIGNER_NOT = ["idea.publish"] as const;
 
@@ -87,11 +93,20 @@ export const productSpace = defineSpaceTemplate({
         "projects.create",
         ...DESIGNER_NOT,
         ...DESIGNER_NOT_CODE,
+        ...DESIGNER_NOT_FRAMING,
         ...OWNER_AND_ADMIN_VERSIONS,
       ],
     },
   ],
-  defaultModules: ["idea", "functional", "mockups", "tickets", "versions", "project-info"],
+  defaultModules: [
+    "idea",
+    "framing",
+    "functional",
+    "mockups",
+    "tickets",
+    "versions",
+    "project-info",
+  ],
 });
 
 /**
@@ -106,13 +121,13 @@ export const clientSpace = defineSpaceTemplate({
       id: "client",
       name: "kit.role.client",
       permissions: ["*.read", "*.comment", "*.validate"],
-      except: [...INSIDE_SPACE, ...AGENCY_VERSIONS],
+      except: [...INSIDE_SPACE, ...AGENCY_VERSIONS, ...AGENCY_FRAMING],
     },
     {
       id: "viewer",
       name: "kit.role.viewer",
       permissions: ["*.read"],
-      except: [...INSIDE_SPACE, ...AGENCY_VERSIONS],
+      except: [...INSIDE_SPACE, ...AGENCY_VERSIONS, ...AGENCY_FRAMING],
     },
   ],
   defaultModules: ["idea", "functional", "versions", "project-info"],

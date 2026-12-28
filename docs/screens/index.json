@@ -5899,7 +5899,7 @@
       "variants": [
         "light"
       ],
-      "demoState": "desktop",
+      "demoState": "framingFolder",
       "seedState": "default",
       "status": "pending",
       "reason": "Built in sprint 4 (KO-402); compared once the screen exists (KO-408).",
@@ -6118,7 +6118,7 @@
       "variants": [
         "light"
       ],
-      "demoState": "desktop",
+      "demoState": "framingFolderEnd",
       "seedState": "default",
       "status": "pending",
       "reason": "Built in sprint 4 (KO-402, KO-407); compared once the screen exists (KO-408).",

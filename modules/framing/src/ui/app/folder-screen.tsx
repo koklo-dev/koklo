@@ -1,0 +1,111 @@
+import { bindMessages } from "@koklo/kit";
+import { type FolderItem, FolderView, useModuleHost } from "@koklo/shell";
+import { Button, useFormat } from "@koklo/ui";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  DELIVERABLE_LOOKS,
+  type DeliverableState,
+  type FramingDeliverable,
+} from "../../domain/deliverables.ts";
+import { framingMessages } from "../../messages.ts";
+import type { FramingOverview } from "../../operations/overview.ts";
+
+type Messages = ReturnType<typeof bindMessages<typeof framingMessages>>;
+
+type Load =
+  | { readonly phase: "loading" }
+  | { readonly phase: "failed" }
+  | { readonly phase: "ready"; readonly data: FramingOverview };
+
+const VERSION_LINES = {
+  ideas: "framing.version.ideas",
+  framing: "framing.version.framing",
+  with_client: "framing.version.withClient",
+  changes_requested: "framing.version.changesRequested",
+  validated: "framing.version.validated",
+  construction: "framing.version.construction",
+  acceptance: "framing.version.acceptance",
+  delivered: "framing.version.delivered",
+} as const;
+
+const STATES: Readonly<
+  Record<DeliverableState, { readonly key: string; readonly tone: FolderItem["tone"] }>
+> = {
+  todo: { key: "framing.state.todo", tone: "muted" },
+  in_progress: { key: "framing.state.inProgress", tone: "text" },
+  frozen: { key: "framing.state.frozen", tone: "green" },
+  dismissed: { key: "framing.state.dismissed", tone: "muted" },
+};
+
+/** The app a deliverable opens: its own module's when the instance has it, else the window that says what it will hold. */
+const appsOf = (id: FramingDeliverable): readonly string[] =>
+  // The Functional spec: the `functional` module (KO-403), else the minimal Functional app of v0.1.0.
+  id === "functional" ? ["functional", "features", "framing.functional"] : [`framing.${id}`];
+
+function itemsOf(m: Messages, data: FramingOverview): FolderItem[] {
+  const version = data.version.number;
+  const text = (key: string) =>
+    (m[key as keyof Messages] as (input: object) => string)({ version });
+  return data.deliverables.map(({ id, state, suggested }) => {
+    const base = {
+      id,
+      name: text(`framing.deliverable.${id}`),
+      ...DELIVERABLE_LOOKS[id],
+      apps: appsOf(id),
+    };
+    if (id === "versions" && state !== "dismissed") {
+      const stage = VERSION_LINES[data.version.state as keyof typeof VERSION_LINES];
+      return {
+        ...base,
+        line: text(data.submittable ? "framing.version.toSubmit" : stage),
+        tone: "muted" as const,
+      };
+    }
+    if (suggested)
+      return { ...base, line: text("framing.state.suggested"), tone: "koklo" as const };
+    return { ...base, line: text(STATES[state].key), tone: STATES[state].tone };
+  });
+}
+
+/** The Framing folder of the current version (boards FinCadrageDossier, FinCadrageDossierFin). */
+export default function FramingFolder() {
+  const host = useModuleHost();
+  const { locale } = useFormat();
+  const m = useMemo(() => bindMessages(framingMessages, locale), [locale]);
+  const [load, setLoad] = useState<Load>({ phase: "loading" });
+  const { projectId, call } = host;
+  const read = useCallback(() => {
+    let live = true;
+    setLoad({ phase: "loading" });
+    call<FramingOverview>("framing.overview", { projectId }).then(
+      (data) => live && setLoad({ phase: "ready", data }),
+      () => live && setLoad({ phase: "failed" }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [call, projectId]);
+  useEffect(() => read(), [read]);
+
+  if (load.phase === "loading")
+    return (
+      <FolderView title={m["framing.app.title"]()}>
+        <output>{m["framing.load.loading"]()}</output>
+      </FolderView>
+    );
+  if (load.phase === "failed")
+    return (
+      <FolderView title={m["framing.app.title"]()}>
+        <p role="alert">{m["framing.load.failed"]()}</p>
+        <Button onClick={() => read()}>{m["framing.load.retry"]()}</Button>
+      </FolderView>
+    );
+  const version = load.data.version.number;
+  return (
+    <FolderView
+      title={m["framing.folder.title"]({ version })}
+      items={itemsOf(m, load.data)}
+      footer={m["framing.folder.footer"]({ version })}
+    />
+  );
+}
