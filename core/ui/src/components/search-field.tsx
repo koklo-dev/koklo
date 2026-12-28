@@ -12,6 +12,8 @@ export interface SearchFieldProps {
   clearLabel: string;
   /** Key that focuses the field from anywhere on the page; "/" by default, null to turn it off. */
   shortcut?: string | null;
+  /** The field takes the focus when it appears: the list under it was swapped while the person was typing. */
+  focusOnMount?: boolean;
   className?: string;
 }
 
@@ -28,10 +30,16 @@ export function SearchField({
   placeholder,
   clearLabel,
   shortcut = "/",
+  focusOnMount = false,
   className,
 }: SearchFieldProps) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when the field appears.
+  useEffect(() => {
+    if (focusOnMount) input.current?.focus();
+  }, []);
 
   useEffect(() => {
     if (!shortcut) return;

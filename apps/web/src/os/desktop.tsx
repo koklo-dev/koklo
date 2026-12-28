@@ -346,12 +346,13 @@ function TeamDesktop({ me }: { me: Me }) {
     [projectBar, ideaBar, teamBar],
   );
   // The new project app is a dialog over the desktop, not a window: whatever opens it lands on the dialog (KO-106).
-  const setWindows = (next: WindowsParams) => {
+  const setWindows = (next: WindowsParams, options?: { readonly replace?: boolean }) => {
     const keys = (next.w ?? "").split(",").filter(Boolean);
     const asksDialog = keys.includes(newProjectModule.id);
     const rest = keys.filter((key) => key !== newProjectModule.id);
     const focused = next.f === newProjectModule.id ? rest.at(-1) : next.f;
     return navigate({
+      replace: options?.replace === true,
       search: (prev) => ({
         ...prev,
         w: rest.length > 0 ? rest.join(",") : undefined,
