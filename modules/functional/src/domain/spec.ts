@@ -28,7 +28,11 @@ export interface Feature {
   /** Set on what Koklo proposed; `toReview` goes away once a person keeps it (KO-405). */
   readonly proposedBy?: "koklo";
   readonly toReview?: true;
+  /** How a person reviewed it (KO-502): accepted as it was, or modified. None on a proposal kept before it existed. */
+  readonly reviewed?: Reviewed;
 }
+
+export type Reviewed = "accepted" | "modified";
 
 /** Lower case, without accents, one kind of apostrophe: "Rembourse" finds "Remboursée", "l'e" finds "l’e". */
 export const foldText = (text: string): string =>

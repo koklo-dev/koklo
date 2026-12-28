@@ -199,6 +199,7 @@
   "functional.log.proposalStopped": "Proposition de Koklo arrêtée ({count, plural, one {# groupe écrit} other {# groupes écrits}})",
   "functional.log.featureKept": "{id} « {title} » gardée",
   "functional.log.featureDismissed": "{id} « {title} » écartée",
+  "functional.log.groupAccepted": "{count, plural, one {# proposition acceptée} other {# propositions acceptées}} dans « {group} »",
   "functional.run.giveUp": "Ne pas réessayer",
   "functional.run.groupWaiting": "Groupe en attente",
   "functional.run.groupWriting": "Koklo écrit ce groupe",

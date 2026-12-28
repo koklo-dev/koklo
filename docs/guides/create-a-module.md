@@ -235,7 +235,11 @@ when it is false).
 read operation that counts the proposals of a version, made with `defineReviewSummary({ module, permission, run })`
 (input `{ projectId, version? }`, output `{ version, toReview, reviewed, total, proposedAt }`). The Review app lists every
 deliverable and asks the declared modules only, through the operations pipeline; startup refuses a `review` that names
-anything else, and two modules declaring the same deliverable. `functional.reviewSummary` is the example.
+anything else, and two modules declaring the same deliverable. `functional.reviewSummary` is the example. To open the
+deliverable's page with its groups (KO-502), it also names `groups`, a read made with `defineReviewGroups` (the groups of
+proposals with their counts, and the proposals of one group or a search, ten a page), and `acceptGroup`, a logged write
+made with `defineReviewAcceptGroup` (input `{ projectId, group, version? }`): `functional.reviewGroups` and
+`functional.acceptGroup` are the examples.
 
 **What waits for the client.** An app's shared view (`apps[].client`) may declare `attention: { operation, permission, load }`:
 the client's desktop calls the module's own read `operation` with `{ projectId }` (only for a person who holds `permission`, and

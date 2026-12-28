@@ -66,6 +66,11 @@ export const FunctionalFeatureSchema = z.strictObject({
   proposedBy: z.literal("koklo").optional(),
   /** Proposed and not yet kept or set aside by a person. */
   toReview: z.literal(true).optional(),
+  /**
+   * How a person reviewed what Koklo proposed (KO-502): accepted as it was, or modified. A proposal kept before this
+   * field existed has none and counts as accepted.
+   */
+  reviewed: z.enum(["accepted", "modified"]).optional(),
 });
 export type FunctionalFeature = z.infer<typeof FunctionalFeatureSchema>;
 
@@ -80,7 +85,7 @@ export function emitFunctionalGroup({ id, title, position, description }: Functi
 
 export function emitFunctionalFeature(feature: FunctionalFeature): string {
   const { id, title, summary, criteria, nextCriterion, addedIn, source, description } = feature;
-  const { proposedBy, toReview } = feature;
+  const { proposedBy, toReview, reviewed } = feature;
   return (
     frontMatter({
       id,
@@ -90,6 +95,7 @@ export function emitFunctionalFeature(feature: FunctionalFeature): string {
       ...(source === undefined ? {} : { source: { page: source.page, version: source.version } }),
       ...(proposedBy === undefined ? {} : { proposed_by: proposedBy }),
       ...(toReview === undefined ? {} : { to_review: toReview }),
+      ...(reviewed === undefined ? {} : { reviewed }),
       criteria: criteria.map((item) => ({ id: item.id, text: item.text })),
       ...(nextCriterion === undefined ? {} : { next_criterion: nextCriterion }),
     }) + body(`${id} · ${title}`, description)

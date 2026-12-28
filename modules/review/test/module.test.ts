@@ -63,7 +63,11 @@ describe("the Review module (KO-501)", () => {
       pathInUrl: true,
       desktop: { page: "journey" },
     });
-    expect(app?.routes.map((route) => route.path)).toEqual(["/", "/deliverable/$deliverable"]);
+    expect(app?.routes.map((route) => route.path)).toEqual([
+      "/",
+      "/deliverable/$deliverable",
+      "/deliverable/$deliverable/group/$group",
+    ]);
     expect(app?.sidebar.map((item) => item.route)).toEqual(["/"]);
   });
 
@@ -149,6 +153,8 @@ describe("the cards (boards FinRelecture, FinRelectureAccueilMilieu)", () => {
     reviewed,
     total: toReview + reviewed,
     proposedAt: null,
+    groups: null,
+    acceptGroup: null,
   });
 
   it("lists the seven deliverables but Versions, and counts what waits outside what is set aside", () => {

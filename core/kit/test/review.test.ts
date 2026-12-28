@@ -3,9 +3,14 @@ import {
   DELIVERABLE_LOOKS,
   DELIVERABLES,
   defineModule,
+  defineReviewAcceptGroup,
+  defineReviewGroups,
   defineReviewSummary,
   manifestIssues,
   REVIEWABLE_DELIVERABLES,
+  reviewAcceptGroupInput,
+  reviewGroupsInput,
+  reviewGroupsOutput,
   reviewSummaryInput,
   reviewSummaryOutput,
   runOperation,
@@ -73,5 +78,64 @@ describe("taking part in the Review (KO-501)", () => {
     expect(
       manifestIssues([taking("data", "data"), taking("data-copy", "data")], { enabled: ["data"] }),
     ).toEqual([]);
+  });
+
+  it("makes <module>.reviewGroups a read and <module>.acceptGroup a logged write (KO-502)", async () => {
+    const groups = defineReviewGroups({
+      module: "functional",
+      permission: "functional.read",
+      run: async () => ({
+        version: "0.1.0",
+        proposedAt: null,
+        toReview: 1,
+        reviewed: 0,
+        total: 1,
+        accepted: 0,
+        modified: 0,
+        canAccept: true,
+        groups: [],
+        items: [],
+        itemTotal: 0,
+        page: 1,
+      }),
+    });
+    expectTypeOf(groups.id).toEqualTypeOf<"functional.reviewGroups">();
+    expect(groups).toMatchObject({ effect: "read", input: reviewGroupsInput });
+    expect(groups.output).toBe(reviewGroupsOutput);
+    const accept = defineReviewAcceptGroup({
+      module: "functional",
+      permission: "functional.write",
+      run: async ({ input }) => ({ group: input.group, accepted: 2 }),
+      log: ({ output }) => ({ key: "functional.log.groupAccepted", params: output }),
+    });
+    expectTypeOf(accept.id).toEqualTypeOf<"functional.acceptGroup">();
+    expect(accept).toMatchObject({ effect: "write", permission: "functional.write" });
+    expect(accept.input).toBe(reviewAcceptGroupInput);
+    const projectId = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+    expect(await runOperation(accept, { projectId, group: "rappels" }, fakeContext())).toEqual({
+      group: "rappels",
+      accepted: 2,
+    });
+
+    const module = (review: object, operations: unknown[]) =>
+      defineModule({
+        id: "functional",
+        name: "functional",
+        color: "#1e40af",
+        spaces: ["product"],
+        permissions: ["functional.read", "functional.write"],
+        operations: [summary("functional"), ...(operations as never[])],
+        review: { deliverable: "functional", summary: "functional.reviewSummary", ...review },
+      });
+    expect(
+      manifestIssues([module({ groups: groups.id, acceptGroup: accept.id }, [groups, accept])]),
+    ).toEqual([]);
+    expect(manifestIssues([module({ groups: groups.id }, [])])).toEqual([
+      "Module functional takes part in the review with functional.reviewGroups, which is not one of its operations.",
+    ]);
+    // The read named where the write is expected.
+    expect(manifestIssues([module({ acceptGroup: groups.id }, [groups])])).toEqual([
+      "Operation functional.reviewGroups accepts a group of proposals for the review: declare it with defineReviewAcceptGroup({ module, permission, run }).",
+    ]);
   });
 });

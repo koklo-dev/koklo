@@ -1,5 +1,6 @@
 import type { Database } from "@koklo/db";
 import {
+  coreActivity,
   coreRoleGrants,
   coreShares,
   projects,
@@ -90,14 +91,26 @@ function instance(previewModules: readonly Preview[] = ["framing", "functional",
     previewModules,
   });
   return async (user: string, input: Record<string, unknown> = { projectId }) => {
-    const response = await h.app.request(`${PUBLIC_URL}/rpc/review/overview`, {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-test-user": user, origin: PUBLIC_URL },
-      body: JSON.stringify({ json: input }),
-    });
-    const body = (await response.json().catch(() => ({}))) as { json?: Answer };
-    return { status: response.status, json: body.json as Answer };
+    const out = await rpc(h, user, "review.overview", input);
+    return { status: out.status, json: out.json as Answer };
   };
+}
+
+/** One operation through the screen's door, as a person. */
+async function rpc(
+  h: ReturnType<typeof harness>,
+  user: string,
+  operation: string,
+  input: Record<string, unknown>,
+) {
+  const response = await h.app.request(`${PUBLIC_URL}/rpc/${operation.replace(".", "/")}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-test-user": user, origin: PUBLIC_URL },
+    body: JSON.stringify({ json: input }),
+  });
+  // biome-ignore lint/suspicious/noExplicitAny: each test reads the shape its operation returns.
+  const body = (await response.json().catch(() => ({}))) as { json?: any };
+  return { status: response.status, json: body.json };
 }
 
 const currentVersion = async () => {
@@ -129,6 +142,76 @@ async function feature(key: string, how: "proposed" | "kept" | "written") {
     },
   });
 }
+
+describe("reviewing the Functional spec group by group (KO-502)", () => {
+  const h = () =>
+    harness(db, {
+      as: (request) => people[request.headers.get("x-test-user") ?? ""],
+      previewModules: ["framing", "functional", "review"],
+    });
+
+  it("names Functional's operations, lists its groups, and accepts a whole group, logged once", async () => {
+    await db.insert(specEntities).values({
+      projectId,
+      kind: "functional.group",
+      key: "rappels",
+      path: "functional/rappels/_group.md",
+      data: { id: "rappels", title: "Rappels", description: "Avant.", position: 1 },
+    });
+    for (const key of ["F-001", "F-002", "F-003"]) await feature(key, "proposed");
+    await feature("F-004", "kept");
+    const app = h();
+    const overview = await rpc(app, "moussa", "review.overview", { projectId });
+    expect(overview.json.deliverables[0]).toMatchObject({
+      groups: "functional.reviewGroups",
+      acceptGroup: "functional.acceptGroup",
+    });
+    expect(overview.json.deliverables[1]).toMatchObject({ groups: null, acceptGroup: null });
+    const before = await rpc(app, "moussa", "functional.reviewGroups", {
+      projectId,
+      version: "0.1.0",
+      group: "rappels",
+    });
+    expect(before.json).toMatchObject({
+      toReview: 3,
+      reviewed: 1,
+      total: 4,
+      canAccept: true,
+      groups: [{ id: "rappels", title: "Rappels", toReview: 3, reviewed: 1, total: 4 }],
+      itemTotal: 4,
+    });
+    const accepted = await rpc(app, "moussa", "functional.acceptGroup", {
+      projectId,
+      group: "rappels",
+      version: "0.1.0",
+    });
+    expect(accepted).toEqual({ status: 200, json: { group: "Rappels", accepted: 3 } });
+    const after = await rpc(app, "moussa", "functional.reviewGroups", { projectId });
+    expect(after.json).toMatchObject({ toReview: 0, reviewed: 4, accepted: 4, modified: 0 });
+    const stored = await db
+      .select()
+      .from(specEntities)
+      .where(and(eq(specEntities.kind, "functional.feature"), eq(specEntities.key, "F-001")));
+    expect(stored[0]?.data).toMatchObject({ proposedBy: "koklo", reviewed: "accepted" });
+    expect(stored[0]?.data).not.toHaveProperty("toReview");
+    expect((await instance()("moussa")).json.deliverables[0]).toMatchObject({ toReview: 0 });
+    const logged = await db
+      .select()
+      .from(coreActivity)
+      .where(eq(coreActivity.operationId, "functional.acceptGroup"));
+    expect(logged).toMatchObject([
+      {
+        userId: "moussa",
+        messageKey: "functional.log.groupAccepted",
+        messageParams: { group: "Rappels", count: 3 },
+      },
+    ]);
+    // The client side reads none of it, and accepts nothing.
+    expect(
+      (await rpc(app, "marie", "functional.acceptGroup", { projectId, group: "rappels" })).status,
+    ).toBe(403);
+  });
+});
 
 describe("review.overview (KO-501)", () => {
   it("gives the seven deliverables, Functional's counts from functional.reviewSummary", async () => {

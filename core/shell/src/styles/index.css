@@ -814,6 +814,16 @@ button.ko-shell-crumb-badge:hover {
   background: transparent;
 }
 
+/* Content under an entry, one step in (the Review's groups under "Fonctionnel", board FinRelectureFonctionnel). */
+.ko-shell-sidebar__items--nested {
+  padding-block: 2px;
+}
+
+.ko-shell-sidebar__items--nested .ko-shell-sidebar__item {
+  padding-inline-start: 20px;
+  font-size: var(--ko-text-small);
+}
+
 .ko-shell-sidebar__item[aria-current="page"] {
   background: var(--ko-raised);
   box-shadow: var(--ko-shadow-raised);
@@ -841,6 +851,10 @@ button.ko-shell-crumb-badge:hover {
 
   .ko-shell-sidebar__app {
     justify-content: center;
+  }
+
+  .ko-shell-sidebar__items--nested {
+    display: none;
   }
 
   .ko-shell-sidebar__item:has(.ko-shell-sidebar__icon) {

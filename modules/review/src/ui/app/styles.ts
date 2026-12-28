@@ -78,3 +78,54 @@ export const ROUND_BUTTON: CSSProperties = {
   background: "transparent",
   color: "var(--ko-text)",
 };
+export const MUTED: CSSProperties = { margin: 0, color: "var(--ko-muted)" };
+export const STRONG: CSSProperties = { fontWeight: 600 };
+export const ELLIPSIS: CSSProperties = {
+  minInlineSize: 0,
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap",
+};
+export const NUMBER: CSSProperties = {
+  fontFamily: "var(--ko-font-mono)",
+  fontSize: 13,
+  color: "var(--ko-muted)",
+};
+/** A table that becomes one column when the window is narrow (`ko-table--stack`). */
+export const FIT: CSSProperties = { containerType: "inline-size" };
+/** The title row of a deliverable or a group: back, title and lead, then the actions and the search on the right. */
+export const TITLE_ROW: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  flexWrap: "wrap",
+  gap: 14,
+};
+export const ACTIONS: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: 14,
+  marginInlineStart: "auto",
+  // Centred on the title's line rather than on the title and its lead, where the boards draw them.
+  position: "relative",
+  insetBlockStart: -1,
+};
+/** The green bar of what is reviewed (board FinRelectureFonctionnel). */
+export const TRACK: CSSProperties = {
+  blockSize: 6,
+  marginBlock: "-1px -2px",
+  borderRadius: 3,
+  background: "var(--ko-chip)",
+  overflow: "hidden",
+};
+export const DONE_BANNER: CSSProperties = {
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "center",
+  gap: 14,
+  padding: "13.5px 14px 12.5px 18px",
+  borderRadius: 18,
+  background: "var(--ko-green-bg)",
+  lineHeight: 1.3,
+  // Half a pixel more before the table, where the board draws its rows (FinRelectureFin).
+  marginBlockEnd: 0.5,
+};

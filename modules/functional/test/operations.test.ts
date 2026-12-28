@@ -30,6 +30,8 @@ describe("the functional operations (KO-403)", () => {
         "functional.list",
         "functional.moveFeature",
         "functional.reviewSummary",
+        "functional.reviewGroups",
+        "functional.acceptGroup",
         "functional.search",
         "functional.stopProposal",
         "functional.updateFeature",

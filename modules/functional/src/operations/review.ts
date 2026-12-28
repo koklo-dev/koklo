@@ -1,16 +1,19 @@
 import {
   defineOperation,
+  defineReviewAcceptGroup,
+  defineReviewGroups,
   defineReviewSummary,
   Invalid,
+  type KitSpecVersion,
   NotFound,
   type OperationContext,
   z,
 } from "@koklo/kit";
 import { functionalRuns } from "../db/tables.ts";
-import { reviewCounts } from "../domain/review.ts";
-import { FEATURE_KIND } from "../domain/spec.ts";
+import { proposalStateOf, proposalsOf, reviewCounts, reviewedHow } from "../domain/review.ts";
+import { byNumber, FEATURE_KIND, matches } from "../domain/spec.ts";
 import { message } from "../messages.ts";
-import { worksOnIt } from "./read.ts";
+import { PAGE_SIZE, worksOnIt } from "./read.ts";
 import {
   BaseVersion,
   dataOf,
@@ -18,9 +21,11 @@ import {
   FeatureOut,
   featureOf,
   featureOut,
+  groupOf,
   lockSpec,
   refuseLocked,
   storedFeatures,
+  storedGroups,
 } from "./shared.ts";
 
 const input = z.object({ projectId: z.uuid(), feature: FeatureId, baseVersion: BaseVersion });
@@ -31,7 +36,7 @@ const notProposed = () =>
 export const keepProposed = defineOperation({
   id: "functional.keepProposed",
   summary:
-    "Keeps a feature Koklo proposed: it becomes a written feature. baseVersion is the feature's version you read.",
+    "Keeps a feature Koklo proposed, as it is: it is reviewed (accepted) and stays Koklo's proposal. baseVersion is the feature's version you read.",
   permission: "functional.write",
   effect: "write",
   input,
@@ -41,7 +46,8 @@ export const keepProposed = defineOperation({
     const current = await featureOf(ctx, input.feature);
     if (!current.toReview) throw notProposed();
     refuseLocked(await ctx.spec.versions(), current.plannedFor);
-    const { toReview: _, ...data } = dataOf(current);
+    const { toReview: _, ...rest } = dataOf(current);
+    const data = { ...rest, reviewed: "accepted" as const };
     await ctx.spec.write({
       op: "update",
       kind: FEATURE_KIND,
@@ -112,14 +118,141 @@ export const reviewSummary = defineReviewSummary({
       storedFeatures(ctx),
       lastProposedAt(ctx, input.projectId),
     ]);
-    const asked = input.version?.replace(/^v/, "");
-    const version =
-      asked === undefined
-        ? (versions.find((item) => item.current) ?? versions.at(-1))?.number
-        : versions.find((item) => item.number === asked)?.number;
-    if (asked !== undefined && version === undefined) {
-      throw new NotFound({ message: `No version ${asked} in this project` });
-    }
-    return { version: version ?? null, ...reviewCounts(features, version ?? null), proposedAt };
+    const version = versionAsked(versions, input.version);
+    return { version, ...reviewCounts(features, version), proposedAt };
   },
+});
+
+/** The version a review speaks of: the one asked (`0.2.0` or `v0.2.0`), else the current one; null with none. */
+function versionAsked(versions: readonly KitSpecVersion[], asked: string | undefined) {
+  const number = asked?.replace(/^v/, "");
+  const version =
+    number === undefined
+      ? (versions.find((item) => item.current) ?? versions.at(-1))?.number
+      : versions.find((item) => item.number === number)?.number;
+  if (number !== undefined && version === undefined) {
+    throw new NotFound({ message: `No version ${number} in this project` });
+  }
+  return version ?? null;
+}
+
+const NO_GROUPS = {
+  version: null,
+  proposedAt: null,
+  toReview: 0,
+  reviewed: 0,
+  total: 0,
+  accepted: 0,
+  modified: 0,
+  canAccept: false,
+  groups: [],
+  items: [],
+  itemTotal: 0,
+  page: 1,
+};
+
+/**
+ * `functional.reviewGroups` (KO-502): the Functional page of the Review and its group pages. The groups holding one of
+ * Koklo's proposals for the version, with what is reviewed, and the proposals of one group or those the words find.
+ */
+export const reviewGroups = defineReviewGroups({
+  module: "functional",
+  permission: "functional.read",
+  summary:
+    "Gives the review of the Functional spec for one version (the current one unless `version` names another): how many of Koklo's proposals are to review, reviewed (accepted as they were, or modified) and in all, when Koklo last proposed, and the groups holding a proposal with their own counts. With `group`, that group's proposals (number, title, summary, state: to_review, accepted or modified), ten a `page`; with `query`, the proposals whose number, title, summary or criteria hold the words, in every group. Features a person wrote are not proposals and are left out.",
+  async run({ input, ctx }) {
+    if (!(await worksOnIt(ctx))) return NO_GROUPS;
+    const [versions, groups, features, proposedAt, canWrite] = await Promise.all([
+      ctx.spec.versions(),
+      storedGroups(ctx),
+      storedFeatures(ctx),
+      lastProposedAt(ctx, input.projectId),
+      ctx.can("functional.write"),
+    ]);
+    const version = versionAsked(versions, input.version);
+    const proposals = proposalsOf(features, version).sort(byNumber);
+    const counts = reviewCounts(features, version);
+    const words = input.query ?? "";
+    const asked =
+      input.group === undefined && words === ""
+        ? []
+        : proposals.filter(
+            (feature) =>
+              (input.group === undefined || feature.group === input.group) &&
+              (words === "" || matches(feature, words)),
+          );
+    const page = Math.min(input.page ?? 1, Math.max(1, Math.ceil(asked.length / PAGE_SIZE)));
+    return {
+      version,
+      proposedAt,
+      ...counts,
+      ...reviewedHow(proposals),
+      canAccept: canWrite,
+      groups: groups.flatMap((group) => {
+        const own = proposals.filter((feature) => feature.group === group.id);
+        if (own.length === 0) return [];
+        const toReview = own.filter((feature) => feature.toReview === true).length;
+        return [
+          {
+            id: group.id,
+            title: group.title,
+            description: group.description,
+            toReview,
+            reviewed: own.length - toReview,
+            total: own.length,
+          },
+        ];
+      }),
+      items: asked.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((feature) => ({
+        id: feature.id,
+        group: feature.group,
+        title: feature.title,
+        summary: feature.summary,
+        kind: "new" as const,
+        state: proposalStateOf(feature),
+      })),
+      itemTotal: asked.length,
+      page,
+    };
+  },
+});
+
+/**
+ * `functional.acceptGroup` (KO-502): "Accepter les N" of a group page. Every proposal still to review in the group and
+ * planned for the version is accepted as it is, in one change under the spec's lock; a signed or frozen version
+ * refuses it as it refuses any change.
+ */
+export const acceptGroup = defineReviewAcceptGroup({
+  module: "functional",
+  permission: "functional.write",
+  summary:
+    "Accepts, as they are, every feature Koklo proposed that is still to review in one group of the Functional spec and planned for one version (the current one unless `version` names another), in one change. They stay Koklo's proposals and count as accepted. Refused when that version is signed or its Functional spec frozen. Gives the group's title and how many were accepted (0 when none was left).",
+  async run({ input, ctx }) {
+    await lockSpec(ctx, input.projectId);
+    const [versions, group, features] = await Promise.all([
+      ctx.spec.versions(),
+      groupOf(ctx, input.group),
+      storedFeatures(ctx),
+    ]);
+    const version = versionAsked(versions, input.version);
+    refuseLocked(versions, version);
+    const waiting = proposalsOf(features, version)
+      .filter((feature) => feature.group === group.id && feature.toReview === true)
+      .sort(byNumber);
+    for (const feature of waiting) {
+      const { toReview: _, ...rest } = dataOf(feature);
+      await ctx.spec.write({
+        op: "update",
+        kind: FEATURE_KIND,
+        key: feature.id,
+        baseVersion: feature.version,
+        data: { ...rest, reviewed: "accepted" },
+      });
+    }
+    return { group: group.title, accepted: waiting.length };
+  },
+  log: ({ output }) =>
+    output.accepted > 0
+      ? message("functional.log.groupAccepted", { group: output.group, count: output.accepted })
+      : null,
 });
