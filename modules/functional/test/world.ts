@@ -15,6 +15,8 @@ export const PROJECT = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
 const notWired = () => Promise.reject(new Error("not wired in this test"));
 const noop = () => undefined;
 
+type Row = Record<string, unknown>;
+
 type Stored = {
   kind: string;
   key: string;
@@ -82,16 +84,29 @@ export function world(
     return { key, version };
   };
 
-  const db: OperationContext["db"] = {
-    select: notWired,
-    get: notWired,
-    insert: notWired,
-    update: notWired,
+  /** The rows of the module's own table (the proposal runs), newest last. */
+  const rows: Row[] = [];
+  const matches = (row: Row, where: Row = {}) =>
+    Object.entries(where).every(([column, value]) => row[column] === value);
+  const db = {
+    select: async (_table: unknown, query: { where?: Row } = {}) =>
+      rows.filter((row) => matches(row, query.where)).reverse(),
+    get: async (_table: unknown, id: string) => rows.find((row) => row.id === id) ?? null,
+    insert: async (_table: unknown, values: Row) => {
+      const row = { id: `run-${rows.length + 1}`, ...values };
+      rows.push(row);
+      return row;
+    },
+    update: async (_table: unknown, where: Row, values: Row) => {
+      const found = rows.filter((row) => matches(row, where));
+      for (const row of found) Object.assign(row, values);
+      return found;
+    },
     delete: notWired,
-    transaction: (work) => work(db),
+    transaction: (work: (tx: unknown) => unknown) => work(db),
     unscoped: () => db,
     tryLock: () => Promise.resolve(true),
-  };
+  } as unknown as OperationContext["db"];
   const ctx: OperationContext = {
     actor: { kind: "person", userId: "awa" },
     can: (permission) => Promise.resolve(permissions.has(permission)),
@@ -149,5 +164,5 @@ export function world(
     },
   } as unknown as ModuleHost;
 
-  return { ctx, run, host, store, writes, calls, failing };
+  return { ctx, run, host, store, writes, calls, failing, rows };
 }

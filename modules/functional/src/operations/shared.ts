@@ -1,3 +1,4 @@
+import { slugOf } from "@koklo/domain";
 import { Conflict, NotFound, type OperationContext, z } from "@koklo/kit";
 import {
   FEATURE_KIND,
@@ -48,6 +49,8 @@ export const FeatureOut = z.object({
   addedIn: z.string().nullable(),
   /** The idea page it comes from, when known. */
   source: z.object({ page: z.string(), version: z.number().int() }).nullable(),
+  /** Who proposed it, when nobody wrote it: `koklo`. */
+  proposedBy: z.literal("koklo").nullable(),
   /** The element's version, to give back as `baseVersion`. */
   version: z.number().int(),
 });
@@ -84,6 +87,8 @@ const StoredFeature = z.object({
   nextCriterion: z.number().optional(),
   addedIn: z.string().optional(),
   source: z.object({ page: z.string(), version: z.number() }).optional(),
+  proposedBy: z.literal("koklo").optional(),
+  toReview: z.literal(true).optional(),
 });
 
 export type StoredGroup = Group & { readonly version: number };
@@ -92,6 +97,13 @@ export type StoredFeature = Feature & {
   readonly plannedFor: string | null;
 };
 
+/** A feature's state: `to_review` is what Koklo proposed and nobody kept yet (KO-405). */
+export const stateOf = (
+  feature: { readonly toReview?: boolean; readonly plannedFor: string | null },
+  signed: ReadonlySet<string>,
+): "to_review" | "written" | "frozen" =>
+  signed.has(feature.plannedFor ?? "") ? "frozen" : feature.toReview ? "to_review" : "written";
+
 const LOCK_TRIES = 100;
 const LOCK_WAIT_MS = 30;
 
@@ -99,7 +111,10 @@ const LOCK_WAIT_MS = 30;
  * One writer at a time on the shape of a project's Functional spec (folders, positions, which group holds what), until
  * the operation's transaction ends. These writes are short, so a taken lock is tried again for a few seconds.
  */
-export async function lockSpec(ctx: OperationContext, projectId: string): Promise<void> {
+export async function lockSpec(
+  ctx: Pick<OperationContext, "db">,
+  projectId: string,
+): Promise<void> {
   for (let tries = 1; !(await ctx.db.tryLock(`functional-spec:${projectId}`)); tries += 1) {
     if (tries >= LOCK_TRIES) throw new Conflict({ key: "functional.error.busy" });
     await new Promise((resolve) => setTimeout(resolve, LOCK_WAIT_MS));
@@ -107,7 +122,7 @@ export async function lockSpec(ctx: OperationContext, projectId: string): Promis
 }
 
 /** The groups in their order. An element the module cannot read is left out. */
-export async function storedGroups(ctx: OperationContext): Promise<StoredGroup[]> {
+export async function storedGroups(ctx: Pick<OperationContext, "spec">): Promise<StoredGroup[]> {
   return (await ctx.spec.list(GROUP_KIND))
     .flatMap((item) => {
       const group = StoredGroup.safeParse(item.data);
@@ -116,17 +131,21 @@ export async function storedGroups(ctx: OperationContext): Promise<StoredGroup[]
     .sort((a, b) => a.position - b.position || a.id.localeCompare(b.id));
 }
 
-export async function storedFeatures(ctx: OperationContext): Promise<StoredFeature[]> {
+export async function storedFeatures(
+  ctx: Pick<OperationContext, "spec">,
+): Promise<StoredFeature[]> {
   return (await ctx.spec.list(FEATURE_KIND)).flatMap((item) => {
     const feature = StoredFeature.safeParse(item.data);
     if (!feature.success) return [];
-    const { addedIn, source, nextCriterion, ...rest } = feature.data;
+    const { addedIn, source, nextCriterion, proposedBy, toReview, ...rest } = feature.data;
     return [
       {
         ...rest,
         ...(nextCriterion === undefined ? {} : { nextCriterion }),
         ...(addedIn === undefined ? {} : { addedIn }),
         ...(source === undefined ? {} : { source }),
+        ...(proposedBy === undefined ? {} : { proposedBy }),
+        ...(toReview === undefined ? {} : { toReview }),
         version: item.version,
         plannedFor: item.plannedFor ?? null,
       },
@@ -134,7 +153,23 @@ export async function storedFeatures(ctx: OperationContext): Promise<StoredFeatu
   });
 }
 
-export async function featureOf(ctx: OperationContext, id: string): Promise<StoredFeature> {
+/** The group's folder, from its first title; a taken one, even by a deleted group, gets a number. */
+export async function folderFor(
+  ctx: Pick<OperationContext, "spec">,
+  title: string,
+): Promise<string> {
+  const slug = slugOf(title, "group").slice(0, 60).replace(/-+$/, "") || "group";
+  const taken = new Set(await ctx.spec.keys(GROUP_KIND));
+  if (!taken.has(slug)) return slug;
+  let number = 2;
+  while (taken.has(`${slug}-${number}`)) number += 1;
+  return `${slug}-${number}`;
+}
+
+export async function featureOf(
+  ctx: Pick<OperationContext, "spec">,
+  id: string,
+): Promise<StoredFeature> {
   const found = (await storedFeatures(ctx)).find((feature) => feature.id === id);
   if (!found) throw new NotFound({ message: `No feature ${id} in this project` });
   return found;
@@ -155,4 +190,5 @@ export const featureOut = (feature: StoredFeature): FeatureOut => ({
   nextCriterion: nextCriterionNumber(feature.criteria, feature.nextCriterion),
   addedIn: feature.addedIn ?? null,
   source: feature.source ?? null,
+  proposedBy: feature.proposedBy ?? null,
 });

@@ -1,9 +1,9 @@
-import { slugOf } from "@koklo/domain";
-import { Conflict, defineOperation, Invalid, type OperationContext, z } from "@koklo/kit";
+import { Conflict, defineOperation, Invalid, z } from "@koklo/kit";
 import { FEATURE_KIND, GROUP_KIND } from "../domain/spec.ts";
 import { message } from "../messages.ts";
 import {
   BaseVersion,
+  folderFor,
   GroupId,
   GroupOut,
   GroupTitle,
@@ -13,16 +13,6 @@ import {
   storedFeatures,
   storedGroups,
 } from "./shared.ts";
-
-/** The group's folder, from its first title; a taken one, even by a deleted group, gets a number. */
-async function folderFor(ctx: OperationContext, title: string): Promise<string> {
-  const slug = slugOf(title, "group").slice(0, 60).replace(/-+$/, "") || "group";
-  const taken = new Set(await ctx.spec.keys(GROUP_KIND));
-  if (!taken.has(slug)) return slug;
-  let number = 2;
-  while (taken.has(`${slug}-${number}`)) number += 1;
-  return `${slug}-${number}`;
-}
 
 export const createGroup = defineOperation({
   id: "functional.createGroup",

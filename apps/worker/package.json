@@ -21,6 +21,7 @@
     "@koklo/github": "workspace:*",
     "@koklo/idea": "workspace:*",
     "@koklo/kit": "workspace:*",
+    "@koklo/llm": "workspace:*",
     "@koklo/mail": "workspace:*",
     "@koklo/sync": "workspace:*",
     "@koklo/team": "workspace:*",

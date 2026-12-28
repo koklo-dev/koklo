@@ -52,7 +52,7 @@ const databaseUrl =
   const mail = createWriteStream(MAIL_LOG);
   const children: ChildProcess[] = [
     spawn("node", ["src/testing/dev-stack.ts"], { cwd: root("apps/api"), env, stdio: "inherit" }),
-    spawn("node", ["src/main.ts"], {
+    spawn("node", ["src/testing/dev-worker.ts"], {
       cwd: root("apps/worker"),
       env,
       stdio: ["ignore", "pipe", "inherit"],

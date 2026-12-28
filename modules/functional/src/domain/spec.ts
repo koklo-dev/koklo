@@ -25,6 +25,9 @@ export interface Feature {
   readonly nextCriterion?: number;
   readonly addedIn?: string;
   readonly source?: { readonly page: string; readonly version: number };
+  /** Set on what Koklo proposed; `toReview` goes away once a person keeps it (KO-405). */
+  readonly proposedBy?: "koklo";
+  readonly toReview?: true;
 }
 
 const numberOf = (id: string): number => Number(id.replace(/^\D+/, "")) || 0;

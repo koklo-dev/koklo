@@ -7,6 +7,7 @@ import {
 } from "@koklo/contract";
 import { type Executor, users } from "@koklo/db";
 import {
+  type Actor,
   Conflict,
   Forbidden,
   Invalid,
@@ -15,21 +16,21 @@ import {
   type KitSpecVersion,
   NotFound,
 } from "@koklo/kit";
+import { eq } from "drizzle-orm";
+import type { CodecRegistry } from "./codecs.ts";
 import {
-  type CodecRegistry,
   EntityExistsError,
   EntityNotFoundError,
   InvalidEntityError,
-  idOfPlanned,
-  plannedForOf,
-  readEntities,
-  readVersions,
   VersionConflictError,
-  type WriteInput,
-  writeEntity,
-} from "@koklo/sync";
-import { eq } from "drizzle-orm";
-import type { CallScope } from "./context.ts";
+} from "./errors.ts";
+import { idOfPlanned, plannedForOf, readVersions } from "./versions.ts";
+import { readEntities, type WriteInput, writeEntity } from "./write.ts";
+
+/**
+ * The platform's side of `ctx.spec` (KO-401, KO-403): the API's operations and the worker's runs (KO-405) read and
+ * write the spec through these, so both obey the same checks.
+ */
 
 /** What `ctx.spec.write` needs besides the operation's executor: the codecs, and the way to ask for a git sync. */
 export interface SpecWrites {
@@ -100,7 +101,7 @@ async function planning(
 export async function writeSpec(
   executor: Executor,
   writes: SpecWrites,
-  scope: CallScope,
+  scope: { readonly actor: Actor },
   projectId: string,
   change: KitSpecChange,
 ): Promise<{ key: string; version: number }> {

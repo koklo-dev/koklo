@@ -45,6 +45,7 @@ import { accessPolicyOf, enabledModuleIds, installedModules, loadModules } from 
 import { clientDesktopOperations } from "./operations/client-desktop.ts";
 import { coreOperations } from "./operations/core.ts";
 import { framingOperations } from "./operations/framing.ts";
+import { functionalOperations } from "./operations/functional.ts";
 import { createOperationInvoker, type OperationMiddleware } from "./operations/invoke.ts";
 import { projectCreationOperations } from "./operations/project-creation.ts";
 import { projectOperations } from "./operations/projects.ts";
@@ -166,32 +167,38 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
       }),
   });
   const rateLimits = options.rateLimits ?? pgRateLimitStore(deps.db);
-  const registry = createOperationRegistry(modules, [
-    ...agentOperationsOf((ctx, confirmationId, approve) =>
-      turns.decide(kokloScopeOf(ctx), confirmationId, approve),
-    ),
-    ...kokloOperations(turns),
-    ...coreOperations({
-      db: deps.db,
-      modules: modules.modules,
-      publicUrl: options.publicUrl,
-      rateLimits,
-      limits,
-    }),
-    ...projectOperations({ api: deps, access, kindOwners }),
-    ...clientDesktopOperations({ api: deps, access }),
-    ...projectCreationOperations({ api: deps, access }, deps.creationQueue),
-    ...usageOperations({ capMicroUsd: limits.aiMonthlyBudgetMicroUsd }),
-    ...privacyOperations({ access, queue: deps.privacyQueue }),
-    ...ported.flatMap((module) => module.operations),
-    // The framing module's operations read core tables, so they are implemented here (KO-402), when it is on.
-    ...(modules.modules.some((module) => module.id === "framing")
-      ? framingOperations(
-          deps,
-          modules.modules.some((module) => module.id === "functional"),
-        )
-      : []),
-  ]);
+  const registry = createOperationRegistry(
+    modules,
+    [
+      ...agentOperationsOf((ctx, confirmationId, approve) =>
+        turns.decide(kokloScopeOf(ctx), confirmationId, approve),
+      ),
+      ...kokloOperations(turns),
+      ...coreOperations({
+        db: deps.db,
+        modules: modules.modules,
+        publicUrl: options.publicUrl,
+        rateLimits,
+        limits,
+      }),
+      ...projectOperations({ api: deps, access, kindOwners }),
+      ...clientDesktopOperations({ api: deps, access }),
+      ...projectCreationOperations({ api: deps, access }, deps.creationQueue),
+      ...usageOperations({ capMicroUsd: limits.aiMonthlyBudgetMicroUsd }),
+      ...privacyOperations({ access, queue: deps.privacyQueue }),
+      ...ported.flatMap((module) => module.operations),
+      // The framing module's operations read core tables, so they are implemented here (KO-402), when it is on.
+      ...(modules.modules.some((module) => module.id === "framing")
+        ? framingOperations(
+            deps,
+            modules.modules.some((module) => module.id === "functional"),
+          )
+        : []),
+    ],
+    modules.modules.some((module) => module.id === "functional")
+      ? functionalOperations(deps, aiBudget)
+      : [],
+  );
   const invoker = createOperationInvoker({
     db: deps.db,
     registry,

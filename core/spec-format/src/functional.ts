@@ -62,6 +62,10 @@ export const FunctionalFeatureSchema = z.strictObject({
   source: z
     .strictObject({ page: z.string().max(40).regex(SLUG), version: z.number().int().min(1) })
     .optional(),
+  /** Who proposed it, when nobody wrote it (KO-405). Kept once the person keeps it. */
+  proposedBy: z.literal("koklo").optional(),
+  /** Proposed and not yet kept or set aside by a person. */
+  toReview: z.literal(true).optional(),
 });
 export type FunctionalFeature = z.infer<typeof FunctionalFeatureSchema>;
 
@@ -76,6 +80,7 @@ export function emitFunctionalGroup({ id, title, position, description }: Functi
 
 export function emitFunctionalFeature(feature: FunctionalFeature): string {
   const { id, title, summary, criteria, nextCriterion, addedIn, source, description } = feature;
+  const { proposedBy, toReview } = feature;
   return (
     frontMatter({
       id,
@@ -83,6 +88,8 @@ export function emitFunctionalFeature(feature: FunctionalFeature): string {
       summary,
       ...(addedIn === undefined ? {} : { added_in: `v${addedIn}` }),
       ...(source === undefined ? {} : { source: { page: source.page, version: source.version } }),
+      ...(proposedBy === undefined ? {} : { proposed_by: proposedBy }),
+      ...(toReview === undefined ? {} : { to_review: toReview }),
       criteria: criteria.map((item) => ({ id: item.id, text: item.text })),
       ...(nextCriterion === undefined ? {} : { next_criterion: nextCriterion }),
     }) + body(`${id} · ${title}`, description)
@@ -129,12 +136,20 @@ export function parseFunctionalFeature(
   const file = read(path, content);
   if (!file.ok) return file;
   const { raw, text, folder } = file;
-  const { added_in: added, next_criterion: next, ...rest } = raw;
+  const {
+    added_in: added,
+    next_criterion: next,
+    proposed_by: proposedBy,
+    to_review: toReview,
+    ...rest
+  } = raw;
   const data = {
     summary: "",
     criteria: [],
     ...rest,
     ...(next === undefined ? {} : { nextCriterion: next }),
+    ...(proposedBy === undefined ? {} : { proposedBy }),
+    ...(toReview === undefined ? {} : { toReview }),
     ...(typeof added === "string" ? { addedIn: added.replace(/^v/, "") } : {}),
     group: folder,
     description: text,

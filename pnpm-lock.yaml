@@ -290,6 +290,9 @@ importers:
       '@koklo/kit':
         specifier: workspace:*
         version: link:../../core/kit
+      '@koklo/llm':
+        specifier: workspace:*
+        version: link:../../core/llm
       '@koklo/mail':
         specifier: workspace:*
         version: link:../../core/mail
@@ -415,6 +418,9 @@ importers:
 
   core/db:
     dependencies:
+      '@koklo/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
       '@koklo/kit':
         specifier: workspace:*
         version: link:../kit
@@ -759,6 +765,9 @@ importers:
       '@koklo/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@koklo/kit':
+        specifier: workspace:*
+        version: link:../kit
       '@koklo/schema':
         specifier: workspace:*
         version: link:../spec-format

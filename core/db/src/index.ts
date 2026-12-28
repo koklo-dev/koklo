@@ -1,5 +1,6 @@
 export * from "./access-schema.ts";
 export * from "./agents-schema.ts";
+export { pgAiUsageMeter, pgCredentialLookup, routingStoreOf } from "./ai-ports.ts";
 export * from "./auth-schema.ts";
 export { createDatabase, createPool, type Database, type Executor } from "./client.ts";
 export * from "./events-schema.ts";

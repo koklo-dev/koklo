@@ -4,13 +4,15 @@ import { onlySpaceIdOf, sessionIdOf } from "../operations/context.ts";
 import type { KokloTurnScope, KokloTurns } from "./turns.ts";
 
 /**
- * The operations that talk to Koklo (KO-206). `koklo.ask` and `koklo.openTurn` start a model run, and Koklo's own agent
- * already is one: nesting them would be a model inside a model, so Koklo's door has no tool for them (the screen and MCP
+ * The operations that start a model run of Koklo (KO-206, KO-405). `koklo.ask`, `koklo.openTurn` and
+ * `functional.propose` start one, and Koklo's own agent already is one: nesting them would be a model inside a model, so Koklo's door has no tool for them (the screen and MCP
  * serve them; the invoker refuses them on the `agent` door). The conversation lists are plain reads and stay tools.
  */
 export const NESTED_AGENT_OPERATIONS: ReadonlySet<string> = new Set([
   coreOperationSpecs.kokloAsk.id,
   coreOperationSpecs.kokloOpenTurn.id,
+  // Koklo's proposal of the Functional spec, run by the worker (KO-405), like a module's `propose` (KO-208).
+  "functional.propose",
 ]);
 
 export const isNestedAgentOperation = (operation: { readonly id: string }): boolean =>

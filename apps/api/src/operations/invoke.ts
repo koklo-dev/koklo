@@ -12,6 +12,7 @@ import {
   type Translator,
 } from "@koklo/kit";
 import { kitMailOf, type MailJobData, type MailQueue } from "@koklo/mail";
+import type { SpecWrites } from "@koklo/sync";
 import { and, eq } from "drizzle-orm";
 import type { Access, AccessResource, ResourceLocation } from "../access.ts";
 import { isNestedAgentOperation } from "../koklo-agent/operations.ts";
@@ -29,7 +30,6 @@ import {
   OWN_PERMISSION,
   type RegisteredOperation,
 } from "./registry.ts";
-import type { SpecWrites } from "./spec-write.ts";
 
 /** Who calls, as each door establishes it: the screen from the session cookie, MCP from a personal token (KO-004). */
 export interface OperationSession {
@@ -519,6 +519,8 @@ export function createOperationInvoker(options: OperationInvokerOptions): Operat
         const syncs = new Set<string>();
         // The emails of a write operation, queued once it has committed.
         const mails: MailJobData[] = [];
+        // What a platform operation does once it committed (a job for the worker).
+        const later: (() => Promise<unknown>)[] = [];
         const resource: AccessResource = scope.projectId
           ? { type: "project", id: scope.projectId }
           : { type: "organization", id: scope.organizationId };
@@ -553,6 +555,7 @@ export function createOperationInvoker(options: OperationInvokerOptions): Operat
                 },
               }
             : {}),
+          afterCommit: (work: () => Promise<unknown>) => void later.push(work),
           peopleOf: (executor: Executor) => peopleOf(executor, scope, access, resource),
           ...(options.agent && isProposalOperation(entry.operation)
             ? { agent: options.agent(scope) }
@@ -598,6 +601,14 @@ export function createOperationInvoker(options: OperationInvokerOptions): Operat
                   error: error instanceof Error ? error.message : String(error),
                 },
                 "An email could not be queued after a save",
+              );
+            });
+          }
+          for (const work of later) {
+            await work().catch((error: unknown) => {
+              logger.warn(
+                { operationId, error: error instanceof Error ? error.message : String(error) },
+                "Work after a save could not be queued",
               );
             });
           }

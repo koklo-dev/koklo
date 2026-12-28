@@ -24,6 +24,7 @@
     "@koklo/contract": "workspace:*",
     "@koklo/db": "workspace:*",
     "@koklo/domain": "workspace:*",
+    "@koklo/kit": "workspace:*",
     "@koklo/schema": "workspace:*",
     "drizzle-orm": "0.45.4",
     "kysely": "0.29.9"

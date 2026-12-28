@@ -10,9 +10,14 @@ import {
   type Translator,
   withAgent,
 } from "@koklo/kit";
-import { readEntityKeys } from "@koklo/sync";
+import {
+  readEntityKeys,
+  readSpec,
+  readSpecVersions,
+  type SpecWrites,
+  writeSpec,
+} from "@koklo/sync";
 import { kitLoggerOf, logger } from "../logger.ts";
-import { readSpec, readSpecVersions, type SpecWrites, writeSpec } from "./spec-write.ts";
 
 /** Where and for whom an operation runs, once the pre-call checks have passed. */
 export interface CallScope {
@@ -41,6 +46,8 @@ export interface PlatformOperationContext extends OperationContext {
   readonly onlySpaceId?: string | null;
   /** The spaces the call reaches: the person's, and only the one of a token limited to a space. */
   readonly spaces?: () => Promise<ReadonlySet<string>>;
+  /** Work to do once a write's transaction has committed (a job for the worker, which must find the rows). */
+  readonly afterCommit?: (work: () => Promise<unknown>) => void;
 }
 
 /** The executor of a platform operation's context; throws for a module's context, which has none. */
@@ -55,6 +62,13 @@ export function spacesOf(ctx: OperationContext): Promise<ReadonlySet<string>> {
   const { spaces } = ctx as Partial<PlatformOperationContext>;
   if (!spaces) throw new Error("Only the platform's own operations know the spaces of the call.");
   return spaces();
+}
+
+/** Runs `work` once the write operation in progress has committed. */
+export function afterCommit(ctx: OperationContext, work: () => Promise<unknown>): void {
+  const after = (ctx as Partial<PlatformOperationContext>).afterCommit;
+  if (!after) throw new Error("Only the platform's own operations queue work after a commit.");
+  after(work);
 }
 
 /** The browser session a call comes from; null over MCP, or for an agent that is not in one. */
@@ -96,6 +110,8 @@ export interface ContextPorts {
    * `OperationContext`, `defineProposal` is the only code that reads it.
    */
   readonly agent?: KitAgent;
+  /** `afterCommit` of a platform operation. */
+  readonly afterCommit?: (work: () => Promise<unknown>) => void;
 }
 
 /** The operation's context on an executor; `emit` is replaced by the event runtime (KO-007). */
@@ -112,7 +128,13 @@ export function operationContext(
     }
   };
   const context: OperationContext = {
-    ...(platform ? { executor, spaces: ports.spaces } : {}),
+    ...(platform
+      ? {
+          executor,
+          spaces: ports.spaces,
+          ...(ports.afterCommit ? { afterCommit: ports.afterCommit } : {}),
+        }
+      : {}),
     ...scope,
     can: ports.can,
     t: ports.translator.forLocale(scope.locale),

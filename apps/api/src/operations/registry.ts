@@ -115,10 +115,23 @@ function register(operation: AnyOperation, platform: boolean): RegisteredOperati
 export function createOperationRegistry(
   validated: ValidatedModules,
   platform: readonly AnyOperation[] = [],
+  /**
+   * Operations of a module that the platform implements, since they need what a module does not reach (a job queue, the
+   * organization's AI keys): under the module's name, `functional.propose` (KO-405).
+   */
+  moduleOwn: readonly AnyOperation[] = [],
 ): OperationRegistry {
   const fromModules = validated.operations.map((operation) => register(operation, false));
   const own = platform.map((operation) => register(operation, true));
-  const operations = [...fromModules, ...own];
+  const implemented = moduleOwn.map((operation) => register(operation, true));
+  const operations = [...fromModules, ...own, ...implemented];
+  const taken = new Set(fromModules.map((entry) => entry.operation.id));
+  const twice = implemented.filter((entry) => taken.has(entry.operation.id));
+  if (twice.length > 0) {
+    throw new KitManifestError(
+      twice.map((entry) => `Operation ${entry.operation.id} is declared twice.`),
+    );
+  }
   const owners = new Set(operations.map((entry) => entry.ownerId));
   const reserved = new Set<string>(own.map((entry) => entry.ownerId));
   const clashes = [...new Set(fromModules.map((entry) => entry.ownerId))].filter((id) =>
