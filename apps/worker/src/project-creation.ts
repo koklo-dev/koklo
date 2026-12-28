@@ -22,6 +22,8 @@ export interface CreationDeps {
   readonly requestSync: (projectId: string) => Promise<void>;
   readonly log?: (entry: { projectId: string; step: string; failure?: CreationFailure }) => void;
   readonly now?: () => Date;
+  /** Framing is previewed: the new spec is in format 3, with `versions.yaml`. */
+  readonly versioned?: boolean;
 }
 
 type Step = "repository" | "spec";
@@ -53,13 +55,21 @@ async function initialFiles(
   const [author] = creation.createdBy
     ? await deps.db.select({ name: users.name }).from(users).where(eq(users.id, creation.createdBy))
     : [];
-  const versions = await readVersions(deps.db, project.id);
+  const versions = deps.versioned
+    ? [
+        {
+          path: "versions.yaml",
+          content: versionsCodec.emit(versionsData(await readVersions(deps.db, project.id))),
+        },
+      ]
+    : [];
   return [
-    { path: "versions.yaml", content: versionsCodec.emit(versionsData(versions)) },
+    ...versions,
     ...buildInitialSpecFiles({
       projectName: project.name,
       organizationSlug: organization?.slug ?? project.organizationId,
       projectSlug: projectSlugOf(project.name),
+      versioned: deps.versioned === true,
       // The spec is written in the project's content language (ADR 0007), whoever's interface language it was made in.
       contentLocale: project.contentLocale.toLowerCase().startsWith("fr") ? "fr" : "en",
     }),

@@ -48,7 +48,7 @@ are not implemented yet.
 
 | File or field                                    | Role                                                                                 |
 | ------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| `planned_for: v0.2.0` (front matter or YAML)     | Version of the item; empty = "Later", missing = first version                          |
+| `planned_for: v0.2.0` (front matter or YAML)     | Version of the item; empty = "Later", missing = first version                        |
 | `retired_in: v0.3.0`                             | The item disappears from this version on                                             |
 | `_Prévu pour : v0.2.0_` under `### AC-n — titre` | Criterion planned for another version than its feature (never an earlier version)    |
 | `versions.yaml`                                  | All the versions: number, title, goal, state, dates, tag `spec-vX.Y.Z`               |

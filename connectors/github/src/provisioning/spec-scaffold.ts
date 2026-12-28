@@ -6,6 +6,8 @@ export interface SpecScaffoldInput {
   projectSlug: string;
   /** The language the skeleton texts are written in (the project's content language, ADR 0007); French when left out. */
   contentLocale?: "fr" | "en";
+  /** Framing is previewed: the manifest says format 3, which has versions (ADR 0003). Otherwise format 2. */
+  versioned?: boolean;
 }
 
 /** Folders of the spec tree (appendix A §4.0) that have no file at first: Git ignores empty folders. */
@@ -85,7 +87,7 @@ export function buildInitialSpecFiles(input: SpecScaffoldInput): FileWrite[] {
       path: "koklo.project.yaml",
       content: `projet: ${quoted(input.projectSlug)}
 organisation: ${quoted(input.organizationSlug)}
-spec_version: 3
+spec_version: ${input.versioned ? 3 : 2}
 extends: []
 repos: []
 `,

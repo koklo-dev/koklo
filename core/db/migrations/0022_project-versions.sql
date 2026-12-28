@@ -54,4 +54,23 @@ CREATE TRIGGER "projects_first_version" AFTER INSERT ON "projects"
 INSERT INTO "project_versions" ("organization_id", "project_id", "major", "minor", "patch", "state", "created_at")
 SELECT "organization_id", "id", 0, 1, 0, 'framing', "created_at" FROM "projects";--> statement-breakpoint
 UPDATE "spec_entities" SET "planned_version_id" = v."id"
-FROM "project_versions" v WHERE v."project_id" = "spec_entities"."project_id";
+FROM "project_versions" v
+WHERE v."project_id" = "spec_entities"."project_id" AND "spec_entities"."kind" IN ('feature');--> statement-breakpoint
+-- Code from before versions (rolling deploy, rollback) inserts elements without a plan, which would read as "Later" and
+-- drop them from every version: they get the lowest unsigned version instead. Plannable kinds only (PLANNABLE_KINDS).
+-- Code that plans says so in its transaction (koklo.planning), and its null stays "Later". The trigger can go once no
+-- instance can run, or be rolled back to, a release without versions.
+CREATE FUNCTION "spec_entity_default_plan"() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  SELECT "id" INTO NEW."planned_version_id" FROM "project_versions"
+  WHERE "project_id" = NEW."project_id" AND "state" IN ('ideas', 'framing', 'with_client', 'changes_requested')
+  ORDER BY "major", "minor", "patch" LIMIT 1;
+  RETURN NEW;
+END;
+$$;--> statement-breakpoint
+CREATE TRIGGER "spec_entities_default_plan" BEFORE INSERT ON "spec_entities"
+  FOR EACH ROW WHEN (
+    NEW."planned_version_id" IS NULL AND NEW."kind" IN ('feature')
+    AND current_setting('koklo.planning', true) IS DISTINCT FROM 'explicit'
+  )
+  EXECUTE FUNCTION "spec_entity_default_plan"();

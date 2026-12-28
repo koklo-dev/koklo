@@ -353,7 +353,7 @@ describe("a published idea version is frozen (KO-203)", () => {
 
   it("does not apply a push that rewrites it: a conflict is recorded and Koklo's text stays", async () => {
     await publish();
-    expect(git.files().get(versionFile)).toBe(codec.emit(version, "0.1.0"));
+    expect(git.files().get(versionFile)).toBe(codec.emit(version));
     git.push({
       [versionFile]: codec.emit({
         ...version,
@@ -375,7 +375,7 @@ describe("a published idea version is frozen (KO-203)", () => {
       author: alice,
     });
     await sync();
-    expect(git.files().get(versionFile)).toBe(codec.emit(version, "0.1.0"));
+    expect(git.files().get(versionFile)).toBe(codec.emit(version));
     expect(await readSyncStatus(db, projectId)).toMatchObject({ conflicts: 0 });
   });
 

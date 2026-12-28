@@ -8,6 +8,9 @@ import {
   specEntities,
 } from "@koklo/db";
 import { productSpace } from "@koklo/kit";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { createORPCClient, ORPCError } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import type { ContractRouterClient } from "@orpc/contract";
@@ -117,6 +120,56 @@ describe("versions.list and versions.create (KO-401)", () => {
     expect(h.synced).toContain(projectId);
     const log = await awa.activity.list({ projectId });
     expect(log.items.map((entry) => entry.text)).toContain("Version v0.2.0 created");
+  });
+
+  it("never reaches another organization's project, on the screen or over MCP", async () => {
+    await seedMember(db, { id: "bob", name: "bob" }, { id: "org-b", role: "owner" });
+    await grantLegacyRole(db, { organizationId: "org-b", userId: "bob", role: "owner" });
+    const space = await defaultSpaceOf(db, "org-b", productSpace, "bob");
+    const [other] = await db
+      .insert(projects)
+      .values({
+        organizationId: "org-b",
+        spaceId: space.id,
+        name: "Autre",
+        repoOwner: "b",
+        repoName: "autre",
+      })
+      .returning();
+    const theirs = other!.id;
+    const { h, clientOf } = instance();
+    const awa = clientOf("awa");
+    expect(await codeOf(awa.versions.list({ projectId: theirs }))).not.toBe("OK");
+    expect(await codeOf(awa.versions.create({ projectId: theirs, title: "V2" }))).not.toBe("OK");
+
+    const made = await h.app.fetch(
+      new Request(`${PUBLIC_URL}/rpc/agents/createToken`, {
+        method: "POST",
+        headers: { "x-test-user": "awa", origin: PUBLIC_URL, "content-type": "application/json" },
+        body: JSON.stringify({ json: { name: "awa's agent" } }),
+      }),
+    );
+    const { token } = ((await made.json()) as { json: { token: string } }).json;
+    const client = new Client({ name: "test-agent", version: "1.0.0" });
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL(`${PUBLIC_URL}/mcp`), {
+        requestInit: { headers: { authorization: `Bearer ${token}` } },
+        fetch: async (url, init) => h.app.fetch(new Request(url, init)),
+      }),
+    );
+    const call = async (name: string, args: Record<string, unknown>) =>
+      ((await client.callTool({ name, arguments: args })) as CallToolResult).isError === true;
+    // The token works on her own project, and on none of organization B's.
+    expect(await call("versions_list", { projectId })).toBe(false);
+    expect(await call("versions_list", { projectId: theirs })).toBe(true);
+    expect(await call("versions_create", { projectId: theirs, title: "V2" })).toBe(true);
+    await client.close();
+
+    const rows = await db
+      .select()
+      .from(projectVersions)
+      .where(eq(projectVersions.projectId, theirs));
+    expect(rows).toHaveLength(1);
   });
 
   it("refuses a number taken, or before the first version", async () => {

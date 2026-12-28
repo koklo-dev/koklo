@@ -1,3 +1,4 @@
+import { PLANNABLE_KINDS } from "@koklo/contract";
 import { slugOf } from "@koklo/domain";
 import {
   emitFeatureMarkdown,
@@ -53,6 +54,8 @@ export interface Codec {
    * not applied, it is recorded as a conflict (and Koklo's value goes back to git unless someone decides otherwise).
    */
   readonly immutable?: boolean;
+  /** Items of this kind are planned for a version (`PLANNABLE_KINDS`): their files may carry `planned_for`. */
+  readonly plannable?: boolean;
   /**
    * The file is written from tables of the database (`versions.yaml`): it is planned for no version, and a push that
    * changes it is not imported, Koklo's content goes back to git.
@@ -60,10 +63,15 @@ export interface Codec {
   readonly generated?: boolean;
 }
 
-/** The codec of an element planned for a version: its files carry `planned_for`, which is not part of the data. */
+/**
+ * For a plannable kind, adds `planned_for`, which is not part of the data, to what the codec reads and, when asked, to
+ * what it writes. Any other kind is left as it is.
+ */
 function planned(codec: Codec): Codec {
+  if (!PLANNABLE_KINDS.includes(codec.kind)) return codec;
   return {
     ...codec,
+    plannable: true,
     emit: (data, plannedFor) => {
       const content = codec.emit(data);
       return plannedFor === undefined ? content : withPlannedFor(content, plannedFor);
@@ -106,7 +114,7 @@ export const featureCodec: Codec = planned({
  * The `idea-page` kind, declared by the idea module (`entities`): one Markdown file per page, `idea/<slug>.md`.
  * `_index.yaml` and `_synthese.md` live in the same folder but are not pages, so this codec does not own them.
  */
-export const ideaPageCodec: Codec = planned({
+export const ideaPageCodec: Codec = {
   kind: "idea-page",
   validate(data) {
     const parsed = IdeaPageSchema.safeParse(data);
@@ -138,13 +146,13 @@ export const ideaPageCodec: Codec = planned({
     }
     return { ok: true, key: parsed.value.id, data: parsed.value as EntityData };
   },
-});
+};
 
 /**
  * The `idea-version` kind, declared by the idea module (`entities`): a frozen version of the idea, one YAML file per
  * number, `idea/versions/<number>.yaml`. The key is the number.
  */
-export const ideaVersionCodec: Codec = planned({
+export const ideaVersionCodec: Codec = {
   kind: "idea-version",
   immutable: true,
   validate(data) {
@@ -174,7 +182,7 @@ export const ideaVersionCodec: Codec = planned({
     }
     return { ok: true, key: String(parsed.value.number), data: parsed.value as EntityData };
   },
-});
+};
 
 /** The kind of `versions.yaml`: one element per project, written from `project_versions`. */
 export const VERSIONS_KIND = "project-versions";

@@ -1,3 +1,4 @@
+import { previewModulesOf } from "@koklo/contract";
 import { createDatabase, createPool, runMigrations } from "@koklo/db";
 import {
   clearGithubTokenExpired,
@@ -35,6 +36,8 @@ const pool = createPool(databaseUrl);
 const db = createDatabase(pool);
 await runMigrations(db, installedModules);
 const codecs = defaultCodecs();
+// Repositories are written in format 3 (versions) only while framing is previewed (KO-401).
+const versioned = previewModulesOf(process.env.KOKLO_PREVIEW_MODULES).includes("framing");
 const gitFor = gitFactoryFromEnv(process.env, {
   onTokenExpired: async (installation) => {
     if (await markGithubTokenExpired(db, installation)) {
@@ -72,7 +75,7 @@ await boss.work<SyncJob>(
     const attributes = { "koklo.project_id": projectId };
     const started = Date.now();
     const outcome = await inJobSpan({ ...traced, attributes }, () =>
-      runSync({ db, codecs, gitFor }, projectId),
+      runSync({ db, codecs, gitFor, versioned }, projectId),
     );
     logger.info({ projectId, outcome: outcome.kind, ms: Date.now() - started }, "sync");
     if (outcome.kind === "retry") {
@@ -101,6 +104,7 @@ await boss.work<CreationJob>(CREATION_QUEUE, { pollingIntervalSeconds: 0.5 }, as
         {
           db,
           host,
+          versioned,
           requestSync: async (id) => {
             await boss.send(SYNC_QUEUE, { projectId: id }, { singletonKey: id });
           },

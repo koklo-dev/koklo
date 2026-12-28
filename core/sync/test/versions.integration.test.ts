@@ -5,6 +5,7 @@ import {
   specEntities,
   syncConflicts,
 } from "@koklo/db";
+import { emitFeatureMarkdown, FeatureSchema } from "@koklo/schema";
 import { and, asc, eq } from "drizzle-orm";
 import type pg from "pg";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -31,7 +32,7 @@ let git: MemoryGit;
 let v1: string;
 let v2: string;
 
-const sync = () => syncProject({ db, codecs, git }, projectId);
+const sync = () => syncProject({ db, codecs, git, versioned: true }, projectId);
 const FILE = "spec/features/F-001-fonctionnalite-f-001.md";
 const file = () => git.files().get(FILE) ?? "";
 
@@ -243,5 +244,102 @@ describe("versions.yaml", () => {
     git.push({ "spec/versions.yaml": "versions:\n  - number: v7.0.0\n" });
     await sync();
     expect(await db.select().from(specEntities)).toEqual([]);
+  });
+});
+
+describe("framing off: the repository is written as v0.1.0 wrote it", () => {
+  const off = () => syncProject({ db, codecs, git }, projectId);
+  const v010 = (patch: Record<string, unknown> = {}) =>
+    emitFeatureMarkdown(FeatureSchema.parse(feature("F-001", patch)));
+  const MANIFEST = "spec/koklo.project.yaml";
+  const manifest = 'projet: "p"\norganisation: "o"\nspec_version: 2\n';
+
+  it("commits a feature edit byte for byte as v0.1.0, and no versions.yaml", async () => {
+    git.push({ [MANIFEST]: manifest });
+    await off();
+    await create();
+    await off();
+    expect(file()).toBe(v010());
+    await update(1, {}, { priorite: "could" });
+    await off();
+    expect(file()).toBe(v010({ priorite: "could" }));
+    expect(git.files().get(MANIFEST)).toBe(manifest);
+    expect(git.files().has("spec/versions.yaml")).toBe(false);
+  });
+
+  it("reads past a pushed planned_for, and leaves versions.yaml alone", async () => {
+    git.push({
+      [FILE]: codecs.get("feature").emit(feature("F-001"), "9.0.0"),
+      "spec/versions.yaml": "versions: []\n",
+    });
+    await off();
+    expect((await stored()).plannedVersionId).toBe(v1);
+    await update(1, {}, { priorite: "could" });
+    await off();
+    expect(file()).toBe(v010({ priorite: "could" }));
+    expect(git.files().get("spec/versions.yaml")).toBe("versions: []\n");
+  });
+});
+
+describe("framing turned on for a format 2 repository", () => {
+  const MANIFEST = "spec/koklo.project.yaml";
+  const manifest = 'projet: "p"\norganisation: "o"\nspec_version: 2\nextends: []\n';
+
+  it("moves it to format 3 with the next commit: manifest and versions.yaml", async () => {
+    git.push({ [MANIFEST]: manifest });
+    await sync();
+    expect(git.files().get(MANIFEST)).toBe(manifest);
+    await create();
+    expect(await sync()).toMatchObject({ kind: "committed", more: false });
+    expect(git.files().get(MANIFEST)).toBe(manifest.replace("spec_version: 2", "spec_version: 3"));
+    expect(git.files().get("spec/versions.yaml")).toContain("- number: v0.1.0\n");
+    expect(file()).toContain("planned_for: v0.1.0\n");
+    expect(await sync()).toMatchObject({ kind: "idle" });
+  });
+
+  it("leaves a format 1 repository's manifest alone", async () => {
+    const old = 'projet: "p"\norganisation: "o"\n';
+    git.push({ [MANIFEST]: old });
+    await sync();
+    await create();
+    await sync();
+    expect(git.files().get(MANIFEST)).toBe(old);
+    expect(git.files().has("spec/versions.yaml")).toBe(false);
+  });
+});
+
+describe("what is planned (KO-401)", () => {
+  const page = {
+    id: "besoin",
+    title: "Le besoin",
+    status: "draft",
+    required: true,
+    origin: "user",
+    updatedAt: "2026-02-02",
+    contributors: ["Alice"],
+    contentMd: "Un portail.\n",
+  };
+  const write = (plannedVersionId?: string | null) =>
+    writeEntity(db, codecs, {
+      op: "create",
+      projectId,
+      kind: "idea-page",
+      author: alice,
+      data: page,
+      ...(plannedVersionId === undefined ? {} : { plannedVersionId }),
+    });
+
+  it("is not the idea: its pages have no version and no planned_for", async () => {
+    await expect(write(v1)).rejects.toBeInstanceOf(InvalidEntityError);
+    await write();
+    await sync();
+    const [entity] = await db.select().from(specEntities).where(eq(specEntities.key, "besoin"));
+    expect(entity?.plannedVersionId).toBeNull();
+    expect(git.files().get("spec/idea/besoin.md")).not.toContain("planned_for");
+  });
+
+  it("keeps a new element in Later when asked to", async () => {
+    await create({ plannedVersionId: null });
+    expect((await stored()).plannedVersionId).toBeNull();
   });
 });

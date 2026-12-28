@@ -141,6 +141,19 @@ const deps = (host: RepositoryHost, synced: string[] = []) => ({
 });
 
 describe("creating a project's repository with GIT_MODE=local (KO-106)", () => {
+  it("with framing previewed, lays the spec down in format 3 with its version (KO-401)", async () => {
+    const id = await newProject();
+    const host = localRepositoryHost(root);
+    expect(await createProjectRepository({ ...deps(host), versioned: true }, id)).toBe("done");
+    const path = localRepositoryPath(root, "atelier-lumiere", "portail-de-reservation");
+    const show = async (file: string) =>
+      (await exec("git", ["--git-dir", path, "show", `main:${file}`])).stdout;
+    expect(await show("koklo.project.yaml")).toContain("spec_version: 3\n");
+    expect(await show("versions.yaml")).toBe(
+      'versions:\n  - number: v0.1.0\n    title: ""\n    goal: ""\n    state: framing\n',
+    );
+  });
+
   it("creates a bare repository under the git root, lays down the spec and the idea, then asks for the sync", async () => {
     const id = await newProject();
     const synced: string[] = [];
@@ -161,10 +174,12 @@ describe("creating a project's repository with GIT_MODE=local (KO-106)", () => {
     expect(need).toContain("Awa Diallo");
     expect(synced).toEqual([id]);
 
-    // The new project has one version, v0.1.0 in framing, and its repository lists it (KO-401).
-    const listed = (await exec("git", ["--git-dir", path, "show", "main:versions.yaml"])).stdout;
-    expect(listed).toBe(
-      'versions:\n  - number: v0.1.0\n    title: ""\n    goal: ""\n    state: framing\n',
+    // Framing off: the repository is v0.1.0's, without versions.yaml and in format 2.
+    expect(files).not.toContain("versions.yaml");
+    const manifest = (await exec("git", ["--git-dir", path, "show", "main:koklo.project.yaml"]))
+      .stdout;
+    expect(manifest).toBe(
+      'projet: "portail-de-reservation"\norganisation: "atelier-lumiere"\nspec_version: 2\nextends: []\nrepos: []\n',
     );
 
     const status = await readCreation(db, id);
