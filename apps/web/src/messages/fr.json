@@ -1099,5 +1099,11 @@
   "web.legal.notice.content.title": "Contenu",
   "web.legal.notice.content.text": "Les idées, commentaires et fichiers des projets sont saisis par les organisations qui utilisent ce Koklo et par leurs clients, pas par l’exploitant. Pour signaler un contenu, écrivez au contact ci-dessus.",
   "web.legal.notice.contact.title": "Contact",
-  "web.legal.notice.contact.text": "Pour toute question sur ce site, écrivez à {contact}. Pour vos données personnelles, voir la politique de confidentialité."
+  "web.legal.notice.contact.text": "Pour toute question sur ce site, écrivez à {contact}. Pour vos données personnelles, voir la politique de confidentialité.",
+  "web.koklo.functional.further": "Aller plus loin",
+  "web.koklo.functional.enough": "C’est suffisant",
+  "web.koklo.functional.enoughNote": "Très bien. Les propositions restent à relire.",
+  "web.koklo.functional.answer": "Répondre",
+  "web.koklo.functional.answerSent": "Merci, Koklo propose l’essentiel avec vos réponses.",
+  "web.koklo.functional.failed": "Koklo n’a pas pu continuer. Réessayez."
 }

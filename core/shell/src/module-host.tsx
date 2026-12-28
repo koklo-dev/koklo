@@ -30,6 +30,11 @@ export interface ModuleHost {
    * no session to reload.
    */
   leftOrganization?(): void;
+  /**
+   * Opens one of the person's conversations in Koklo's panel (KO-405: the message Koklo writes when a run is done);
+   * the window opens the panel itself. Absent where the host has no conversation.
+   */
+  showConversation?(conversationId: string): void;
   /** What the server said when a call failed, in the person's language; undefined for a failure with no message key. */
   proposalErrorText(error: unknown): string | undefined;
 }

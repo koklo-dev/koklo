@@ -1,12 +1,15 @@
 import { Button, DEFAULT_PER_PAGE, Pagination, paginate, Table } from "@koklo/ui";
+import type { ReactNode } from "react";
 import type { GroupLine, SpecVersion } from "./api.ts";
 import { type Messages, paginationLabels } from "./labels.ts";
 import { chevronColumn, FeatureSearch, VersionFilter } from "./parts.tsx";
+import { ReviewBanner } from "./proposal.tsx";
 import { BAR, ELLIPSIS, FIT, H1, MUTED, PAGE, ROW } from "./styles.ts";
 
 /** A group is written once it holds a feature, and frozen when all of them are. */
 const GROUP_STATES = {
   empty: { label: "functional.groups.toWrite", color: "var(--ko-muted)" },
+  to_review: { label: "functional.groups.toReview", color: "var(--ko-amber-text)" },
   written: { label: "functional.groups.written", color: "var(--ko-text)" },
   frozen: { label: "functional.feature.frozen", color: "var(--ko-green-text)" },
 } as const;
@@ -14,6 +17,8 @@ const GROUP_STATES = {
 /** The table of the groups (boards FinCadrageEssentiel, FinCadrageFige); the counts follow "Planned for". */
 export function GroupsHome({
   groups,
+  toReview,
+  notice,
   versions,
   version,
   onVersion,
@@ -25,6 +30,10 @@ export function GroupsHome({
   m,
 }: {
   groups: readonly GroupLine[];
+  /** Koklo's proposals nobody kept yet: said above the table (board FinCadrageEssentiel). */
+  toReview: number;
+  /** What the latest run still asks of the person. */
+  notice?: ReactNode;
   versions: readonly SpecVersion[];
   version: string;
   onVersion(version: string): void;
@@ -46,10 +55,15 @@ export function GroupsHome({
       <div style={{ ...BAR, gap: 16 }}>
         <div style={{ ...ROW, alignItems: "baseline" }}>
           <h1 style={H1}>{m["functional.groups.title"]()}</h1>
-          <span style={{ ...MUTED, fontSize: 15 }}>{m["functional.groups.counts"](total)}</span>
+          <span style={{ ...MUTED, fontSize: 15 }}>
+            {m["functional.groups.counts"](total)}
+            {notice}
+            {toReview > 0 ? ` ${m["functional.groups.proposedBy"]()}` : null}
+          </span>
         </div>
         <FeatureSearch m={m} />
       </div>
+      {toReview > 0 ? <ReviewBanner count={toReview} m={m} /> : null}
       <div style={BAR}>
         <VersionFilter versions={versions} value={version} onChange={onVersion} m={m} />
         {canWrite ? (

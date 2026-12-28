@@ -370,6 +370,12 @@ function TeamDesktop({ me }: { me: Me }) {
   const proposalLabels = useProposalLabels();
   const proposalErrorText = useProposalErrorText();
   const queryClient = useQueryClient();
+  // The conversation a window asks Koklo's panel to show (KO-405); the count asks again for the same one.
+  const [shown, setShown] = useState<{ id: string; times: number }>();
+  const showConversation = useCallback(
+    (id: string) => setShown((last) => ({ id, times: (last?.times ?? 0) + 1 })),
+    [],
+  );
   const host = useMemo<ModuleHost>(
     () => ({
       projectId,
@@ -378,10 +384,11 @@ function TeamDesktop({ me }: { me: Me }) {
       errorOf: operationErrorOf,
       proposalLabels,
       proposalErrorText,
+      showConversation,
       // The person is no longer in the organization: who is signed in is read again, and the gate takes it from there.
       leftOrganization: () => void queryClient.invalidateQueries(),
     }),
-    [projectId, can, proposalLabels, proposalErrorText, queryClient],
+    [projectId, can, proposalLabels, proposalErrorText, queryClient, showConversation],
   );
   const context: DesktopContextValue = {
     projectId,
@@ -440,6 +447,7 @@ function TeamDesktop({ me }: { me: Me }) {
                 panel.projectId ? (
                   <KokloChat
                     panel={panel}
+                    show={shown}
                     projectId={panel.projectId}
                     version={
                       projects?.find((item) => item.id === panel.projectId)?.version ?? undefined

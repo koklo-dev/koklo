@@ -185,5 +185,9 @@
   "functional.log.proposalStarted": "Koklo invité à proposer le Fonctionnel",
   "functional.log.proposalStopped": "Proposition de Koklo arrêtée ({count, plural, one {# groupe écrit} other {# groupes écrits}})",
   "functional.log.featureKept": "{id} « {title} » gardée",
-  "functional.log.featureDismissed": "{id} « {title} » écartée"
+  "functional.log.featureDismissed": "{id} « {title} » écartée",
+  "functional.run.giveUp": "Ne pas réessayer",
+  "functional.run.groupWaiting": "Groupe en attente",
+  "functional.run.groupWriting": "Koklo écrit ce groupe",
+  "functional.run.groupWritten": "Écrit"
 }

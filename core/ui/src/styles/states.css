@@ -211,3 +211,21 @@
   font-size: var(--ko-text-caption);
   color: var(--ko-muted);
 }
+
+/* Work in progress on one row or in a notice of Koklo (board FinCadrageEcriture). */
+.ko-spinner {
+  display: inline-block;
+  flex: none;
+  box-sizing: border-box;
+  inline-size: 18px;
+  block-size: 18px;
+  border: 2px solid var(--ko-koklo-text);
+  border-block-start-color: transparent;
+  border-radius: 50%;
+  animation: ko-spin 0.9s linear infinite;
+}
+@keyframes ko-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

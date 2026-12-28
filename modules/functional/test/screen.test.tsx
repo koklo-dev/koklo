@@ -13,10 +13,11 @@ import { world } from "./world.ts";
 // The host is the app's: the window reads it with `useModuleHost`, which the test answers with its own.
 let current: ModuleHost;
 const openApp = vi.fn();
+const openPanel = vi.fn();
 vi.mock("@koklo/shell", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@koklo/shell")>()),
   useModuleHost: () => current,
-  useShell: () => ({ openApp }),
+  useShell: () => ({ openApp, openPanel }),
   // The shell's conflict list reads the shell's catalog, which only <Shell> provides: a stand-in with the two choices.
   ConflictList: (props: {
     labels: { keepOurs: string; keepTheirs: string };
@@ -99,7 +100,7 @@ describe("an empty Functional spec (board FinCadrageVide)", () => {
     await screen.findByText(/Koklo lit l’idée publiée \(version 1\)/);
     expect(
       screen.getByRole("button", { name: /Proposer avec Koklo/ }).hasAttribute("disabled"),
-    ).toBe(true);
+    ).toBe(false);
     await a11y(view.container);
     await user.click(screen.getByRole("button", { name: "Écrire moi-même" }));
     await user.type(screen.getByLabelText("Titre"), "Prestations");

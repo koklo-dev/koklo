@@ -99,7 +99,7 @@ export const proposeSpec = {
 export const stopProposal = defineOperation({
   id: "functional.stopProposal",
   summary:
-    "Stops Koklo's proposal run (the id of `proposal` in functional.list). The groups already written stay; no other group appears.",
+    "Stops Koklo's proposal run (the id of `proposal` in functional.list). The groups already written stay; no other group appears. A failed run is given up.",
   permission: "functional.write",
   effect: "write",
   input: z.object({ projectId: z.uuid(), runId: z.uuid() }),
@@ -113,7 +113,10 @@ export const stopProposal = defineOperation({
     if (!run) throw new NotFound({ message: `No proposal run ${input.runId}` });
     const written = (run.groups ?? []).filter((group) => group.written).length;
     const status = run.status as RunStatus;
-    if (!isRunning(status) && status !== "asking") return { stopped: false, written };
+    // A failed run is given up: its retry is no longer offered.
+    if (!isRunning(status) && status !== "asking" && status !== "failed") {
+      return { stopped: false, written };
+    }
     await ctx.db.update(functionalRuns, { id: run.id }, { status: "stopped" });
     return { stopped: true, written };
   },

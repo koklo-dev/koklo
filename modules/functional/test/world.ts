@@ -153,8 +153,13 @@ export function world(
       if (failing.has(id)) throw new Error("down");
       if (id === "idea.get") {
         const published = options.published === undefined ? 1 : options.published;
-        return { published: published === null ? null : { version: published } };
+        return {
+          published: published === null ? null : { version: published },
+          pages: [{ contentMd: Array(200).fill("mot").join(" ") }],
+        };
       }
+      // The API implements `functional.propose` (it queues a run); here it only answers.
+      if (id === "functional.propose") return { runId: "run-1", status: "queued" };
       return run(id.replace("functional.", ""), input);
     }) as ModuleHost["call"],
     can: (permission: string) => permissions.has(permission),
@@ -162,6 +167,8 @@ export function world(
       const key = (error as { messageKey?: string }).messageKey;
       return key ? { key, params: {} } : undefined;
     },
+    proposalErrorText: (error: unknown) => (error as { said?: string }).said,
+    showConversation: (id: string) => calls.push(["showConversation", { id }]),
   } as unknown as ModuleHost;
 
   return { ctx, run, host, store, writes, calls, failing, rows };

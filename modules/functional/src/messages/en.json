@@ -185,5 +185,9 @@
   "functional.log.proposalStarted": "Koklo asked to propose the Functional spec",
   "functional.log.proposalStopped": "Koklo’s proposal stopped ({count, plural, one {# group written} other {# groups written}})",
   "functional.log.featureKept": "{id} “{title}” kept",
-  "functional.log.featureDismissed": "{id} “{title}” set aside"
+  "functional.log.featureDismissed": "{id} “{title}” set aside",
+  "functional.run.giveUp": "Do not retry",
+  "functional.run.groupWaiting": "Group waiting",
+  "functional.run.groupWriting": "Koklo is writing this group",
+  "functional.run.groupWritten": "Written"
 }
