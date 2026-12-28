@@ -5888,6 +5888,279 @@
           "reason": "Koklo's proposal to apply (\"Appliquer\") comes with the Koklo window of the idea (KO-308); the answer form here is the team's own reply (\"Répondre à Marie Lefèvre\")"
         }
       ]
+    },
+    "FinCadrageDossier": {
+      "title": "Cadrage · le dossier, au départ",
+      "module": "framing",
+      "tickets": [
+        "KO-402"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "demoState": "desktop",
+      "seedState": "default",
+      "status": "pending",
+      "reason": "Built in sprint 4 (KO-402); compared once the screen exists (KO-408).",
+      "ticket": "KO-402",
+      "tolerance": 0.01,
+      "regions": []
+    },
+    "FinCadrageVide": {
+      "title": "Fonctionnel · vide",
+      "module": "functional",
+      "tickets": [
+        "KO-403"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "demoState": "desktop",
+      "seedState": "default",
+      "status": "pending",
+      "reason": "Built in sprint 4 (KO-403); compared once the screen exists (KO-408).",
+      "ticket": "KO-403",
+      "tolerance": 0.01,
+      "regions": []
+    },
+    "FinCadrageProposer": {
+      "title": "Fonctionnel · Proposer avec Koklo",
+      "module": "functional",
+      "tickets": [
+        "KO-405"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "demoState": "desktop",
+      "seedState": "default",
+      "status": "pending",
+      "reason": "Built in sprint 4 (KO-405); compared once the screen exists (KO-408).",
+      "ticket": "KO-405",
+      "tolerance": 0.01,
+      "regions": []
+    },
+    "FinCadrageEcriture": {
+      "title": "Fonctionnel · Koklo écrit",
+      "module": "functional",
+      "tickets": [
+        "KO-405"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "demoState": "desktop",
+      "seedState": "default",
+      "status": "pending",
+      "reason": "Built in sprint 4 (KO-405); compared once the screen exists (KO-408).",
+      "ticket": "KO-405",
+      "tolerance": 0.01,
+      "regions": []
+    },
+    "FinCadrageEssentiel": {
+      "title": "Fonctionnel · l’essentiel, à relire",
+      "module": "functional",
+      "tickets": [
+        "KO-404",
+        "KO-405"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "demoState": "desktop",
+      "seedState": "default",
+      "status": "pending",
+      "reason": "Built in sprint 4 (KO-404, KO-405); compared once the screen exists (KO-408).",
+      "ticket": "KO-404",
+      "tolerance": 0.01,
+      "regions": []
+    },
+    "FinCadrageGroupe": {
+      "title": "Fonctionnel · un groupe, page 1 sur 2",
+      "module": "functional",
+      "tickets": [
+        "KO-404"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "demoState": "desktop",
+      "seedState": "default",
+      "status": "pending",
+      "reason": "Built in sprint 4 (KO-404); compared once the screen exists (KO-408).",
+      "ticket": "KO-404",
+      "tolerance": 0.01,
+      "regions": []
+    },
+    "FinCadrageGroupePage2": {
+      "title": "Fonctionnel · un groupe, page 2",
+      "module": "functional",
+      "tickets": [
+        "KO-404"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "demoState": "desktop",
+      "seedState": "default",
+      "status": "pending",
+      "reason": "Built in sprint 4 (KO-404); compared once the screen exists (KO-408).",
+      "ticket": "KO-404",
+      "tolerance": 0.01,
+      "regions": []
+    },
+    "FinCadrageRecherche": {
+      "title": "Fonctionnel · recherche",
+      "module": "functional",
+      "tickets": [
+        "KO-406"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "demoState": "desktop",
+      "seedState": "default",
+      "status": "pending",
+      "reason": "Built in sprint 4 (KO-406); compared once the screen exists (KO-408).",
+      "ticket": "KO-406",
+      "tolerance": 0.01,
+      "regions": []
+    },
+    "FinCadrageRechercheVide": {
+      "title": "Fonctionnel · recherche sans résultat",
+      "module": "functional",
+      "tickets": [
+        "KO-406"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "demoState": "desktop",
+      "seedState": "default",
+      "status": "pending",
+      "reason": "Built in sprint 4 (KO-406); compared once the screen exists (KO-408).",
+      "ticket": "KO-406",
+      "tolerance": 0.01,
+      "regions": []
+    },
+    "FinCadrageFonctionnalite": {
+      "title": "Fonctionnel · une fonctionnalité",
+      "module": "functional",
+      "tickets": [
+        "KO-403",
+        "KO-404"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "demoState": "desktop",
+      "seedState": "default",
+      "status": "pending",
+      "reason": "Built in sprint 4 (KO-403, KO-404); compared once the screen exists (KO-408).",
+      "ticket": "KO-403",
+      "tolerance": 0.01,
+      "regions": []
+    },
+    "FinCadrageFige": {
+      "title": "Fonctionnel · figé",
+      "module": "functional",
+      "tickets": [
+        "KO-407"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "demoState": "desktop",
+      "seedState": "default",
+      "status": "pending",
+      "reason": "Built in sprint 4 (KO-407); compared once the screen exists (KO-408).",
+      "ticket": "KO-407",
+      "tolerance": 0.01,
+      "regions": []
+    },
+    "FinCadrageEcarte": {
+      "title": "Architecture · pas dans v0.1.0",
+      "module": "framing",
+      "tickets": [
+        "KO-407"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "demoState": "desktop",
+      "seedState": "default",
+      "status": "pending",
+      "reason": "Built in sprint 4 (KO-407); compared once the screen exists (KO-408).",
+      "ticket": "KO-407",
+      "tolerance": 0.01,
+      "regions": []
+    },
+    "FinCadrageDossierFin": {
+      "title": "Cadrage · 6 livrables figés",
+      "module": "framing",
+      "tickets": [
+        "KO-402",
+        "KO-407"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "demoState": "desktop",
+      "seedState": "default",
+      "status": "pending",
+      "reason": "Built in sprint 4 (KO-402, KO-407); compared once the screen exists (KO-408).",
+      "ticket": "KO-402",
+      "tolerance": 0.01,
+      "regions": []
+    },
+    "FinCadrageBureau": {
+      "title": "Bureau du projet · cadrage fini",
+      "module": "framing",
+      "tickets": [
+        "KO-407"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "demoState": "desktop",
+      "seedState": "default",
+      "status": "pending",
+      "reason": "Built in sprint 4 (KO-407); compared once the screen exists (KO-408).",
+      "ticket": "KO-407",
+      "tolerance": 0.01,
+      "regions": []
+    },
+    "FinCadrageSombre": {
+      "title": "Fonctionnel · sombre",
+      "module": "functional",
+      "tickets": [
+        "KO-408"
+      ],
+      "source": "engine",
+      "variants": [
+        "dark"
+      ],
+      "demoState": "desktop",
+      "seedState": "default",
+      "status": "pending",
+      "reason": "Built in sprint 4 (KO-408); compared once the screen exists (KO-408).",
+      "ticket": "KO-408",
+      "tolerance": 0.01,
+      "regions": []
     }
   }
 }
