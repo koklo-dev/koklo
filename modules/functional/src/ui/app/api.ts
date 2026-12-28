@@ -1,4 +1,5 @@
 import type { ModuleHost } from "@koklo/shell";
+import type { RunOut } from "../../operations/run.ts";
 import type { FeatureOut } from "../../operations/shared.ts";
 
 /** What the screens read, as `functional.list` and `functional.get` give it. */
@@ -17,7 +18,7 @@ export interface GroupLine {
   readonly version: number | null;
   readonly featureCount: number;
   readonly criteriaCount: number;
-  readonly state: "empty" | "written" | "frozen";
+  readonly state: "empty" | "to_review" | "written" | "frozen";
   /** Holds a feature of a signed version: the group cannot be deleted. */
   readonly signed: boolean;
 }
@@ -41,6 +42,18 @@ export interface Spec {
   readonly version: string | null;
   readonly total: number;
   readonly page: number;
+  /** Features Koklo proposed and nobody kept yet. */
+  readonly toReview: number;
+  /** The latest run of Koklo's proposal, with its progress (KO-405). */
+  readonly proposal: RunOut | null;
+}
+
+/** What `functional.propose` is asked for. */
+export interface ProposeRequest {
+  readonly mode: "essential" | "questions" | "complete" | "further" | "resume";
+  readonly instruction?: string;
+  readonly runId?: string;
+  readonly answers?: readonly string[];
 }
 
 /** What `functional.list` is asked for. */
@@ -75,7 +88,11 @@ export function functionalApi(host: ModuleHost) {
     updateFeature: (input: object) => call<{ feature: FeatureOut }>("updateFeature", input),
     moveFeature: (input: object) => call<{ feature: FeatureOut }>("moveFeature", input),
     deleteFeature: (input: object) => call("deleteFeature", input),
+    propose: (input: ProposeRequest) => call<{ runId: string }>("propose", input),
+    stopProposal: (runId: string) => call<{ written: number }>("stopProposal", { runId }),
+    keepProposed: (input: object) => call<{ feature: FeatureOut }>("keepProposed", input),
+    dismissProposed: (input: object) => call("dismissProposed", input),
   };
 }
 export type FunctionalApi = ReturnType<typeof functionalApi>;
-export type { FeatureOut };
+export type { FeatureOut, RunOut };

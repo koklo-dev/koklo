@@ -44,12 +44,15 @@ export function KokloChat({
   projectId,
   version,
   client: clientView,
+  show,
 }: {
   panel: KokloPanelApi;
   projectId: string;
   version: string | undefined;
   /** Set on a client's desktop (KO-308): her Koklo speaks plainly and prepares comments for the team. */
   client?: ClientKokloView | undefined;
+  /** A conversation a window asks to show (KO-405), read again each time `times` changes. */
+  show?: { readonly id: string; readonly times: number } | undefined;
 }) {
   const m = useMessages();
   const queryClient = useQueryClient();
@@ -98,6 +101,14 @@ export function KokloChat({
     setActive(id);
     setThreadKey((key) => key + 1);
   };
+  // The panel may open for the first time on the conversation asked for, or already hold another one.
+  const times = show?.times;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each request, not each render
+  useEffect(() => {
+    if (!show) return;
+    pick(show.id);
+    void queryClient.invalidateQueries({ queryKey: conversationsKey(projectId) });
+  }, [times]);
   const refresh = () =>
     void queryClient.invalidateQueries({ queryKey: conversationsKey(projectId) });
   const conversations = list.data?.pages.flatMap((page) => page.conversations) ?? [];

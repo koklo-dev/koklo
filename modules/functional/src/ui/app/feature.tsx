@@ -95,6 +95,8 @@ function FeatureEditor({ detail, groups, api, onSaved, onBack, onGroup, m }: She
   const groupTitle = groups.find((item) => item.id === group)?.title ?? group;
   const signed = versions.some((item) => item.signed && item.number === plannedFor);
   const open = versions.filter((item) => !item.signed);
+  // Koklo's proposal, until the person keeps or dismisses it (KO-405).
+  const [proposed, setProposed] = useState(standing === "to_review");
   // What a signed version holds does not change (ADR 0003): it is read, with no edit control.
   const editable = canWrite && !signed;
   const readOnly = !editable || state.busy || state.conflict !== null;
@@ -110,7 +112,7 @@ function FeatureEditor({ detail, groups, api, onSaved, onBack, onGroup, m }: She
             <Badge tone="new">
               {m["functional.feature.frozenFor"]({ version: plannedFor as string })}
             </Badge>
-          ) : standing === "to_review" ? (
+          ) : proposed ? (
             <Badge tone="changed">{m["functional.feature.proposed"]()}</Badge>
           ) : (
             <Badge>{m["functional.feature.written"]()}</Badge>
@@ -266,6 +268,39 @@ function FeatureEditor({ detail, groups, api, onSaved, onBack, onGroup, m }: She
         <Button variant="quiet" icon="chevron_left" onClick={() => onBack(group)}>
           {m["functional.feature.back"]()}
         </Button>
+        {editable && proposed ? (
+          <>
+            <Button
+              variant="primary"
+              icon="check"
+              disabled={state.busy}
+              onClick={() =>
+                void session.act(async (baseVersion) => {
+                  const out = await api.keepProposed({ feature: feature.id, baseVersion });
+                  setProposed(false);
+                  onSaved();
+                  return out.feature.version;
+                })
+              }
+            >
+              {m["functional.review.keep"]()}
+            </Button>
+            <Button
+              icon="close"
+              disabled={state.busy}
+              onClick={() =>
+                void session.act(async (baseVersion) => {
+                  await api.dismissProposed({ feature: feature.id, baseVersion });
+                  onSaved();
+                  onBack(group);
+                  return undefined;
+                })
+              }
+            >
+              {m["functional.review.dismiss"]()}
+            </Button>
+          </>
+        ) : null}
         {editable ? (
           <>
             {value.description || describing ? null : (

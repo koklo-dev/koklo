@@ -355,3 +355,29 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* Koklo's questions before it proposes the Functional spec (KO-405). */
+.ko-chat-questions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.ko-chat-questions label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-self: stretch;
+  font-size: 14px;
+}
+.ko-chat-questions input {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--ko-border-strong);
+  border-radius: 12px;
+  background: var(--ko-raised);
+  color: var(--ko-text);
+  font: inherit;
+}

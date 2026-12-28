@@ -17,6 +17,13 @@ import { FeatureView } from "./feature.tsx";
 import { GroupView } from "./group.tsx";
 import { GroupsHome } from "./groups.tsx";
 import { CreateDialog } from "./parts.tsx";
+import {
+  ProposeDialog,
+  RunNotice,
+  useKokloReply,
+  useRunUpdates,
+  WritingView,
+} from "./proposal.tsx";
 import { PAGE } from "./styles.ts";
 
 /**
@@ -62,6 +69,20 @@ export default function FunctionalScreen({ path, params, navigate }: AppWindowPr
       : { pageSize: 0 }),
   });
   const [creating, setCreating] = useState(false);
+  const [proposing, setProposing] = useState(false);
+  const [runFailed, setRunFailed] = useState(false);
+  const host = useModuleHost();
+  const { openPanel } = useShell();
+  const showKoklo = useCallback(
+    (conversationId: string) => {
+      host.showConversation?.(conversationId);
+      openPanel("koklo");
+    },
+    [host, openPanel],
+  );
+  const run = spec?.proposal;
+  const writing = useRunUpdates(run, reload);
+  useKokloReply(run, showKoklo);
   // The group of the feature last loaded, with its number: never shown for another feature.
   const [loaded, setLoaded] = useState<{ feature: string; group: string }>();
 
@@ -92,6 +113,24 @@ export default function FunctionalScreen({ path, params, navigate }: AppWindowPr
       withAddress(params.group ? groupRoute(params.group) : "/", { version: next, page: 1 }),
     );
   const openGroup = (id: string) => go(groupRoute(id));
+  /** Stops, retries or gives up a run, then reads again; a failure is said and nothing changes. */
+  const act = (call: Promise<unknown>) => {
+    setRunFailed(false);
+    call.then(reload, () => setRunFailed(true));
+  };
+  const notice = (
+    <>
+      <RunNotice
+        run={spec.proposal}
+        canWrite={spec.canWrite}
+        onAnswer={showKoklo}
+        onRetry={(runId) => act(api.propose({ mode: "resume", runId }))}
+        onGiveUp={(runId) => act(api.stopProposal(runId))}
+        m={m}
+      />
+      {runFailed ? <p role="alert">{m["functional.run.stopFailed"]()}</p> : null}
+    </>
+  );
   const shownGroup =
     params.group ?? (loaded && loaded.feature === params.feature ? loaded.group : undefined);
   const group = spec.groups.find((item) => item.id === params.group);
@@ -161,13 +200,23 @@ export default function FunctionalScreen({ path, params, navigate }: AppWindowPr
           onOpen={(id) => go(featureRoute(id), address.page)}
           m={m}
         />
+      ) : writing && run ? (
+        <WritingView run={run} onStop={() => act(api.stopProposal(run.id))} m={m} />
       ) : spec.groups.length === 0 ? (
         <div style={{ ...PAGE, blockSize: "100%" }}>
-          <EmptySpec canWrite={spec.canWrite} onWrite={() => setCreating(true)} m={m} />
+          {notice}
+          <EmptySpec
+            canWrite={spec.canWrite}
+            onWrite={() => setCreating(true)}
+            onPropose={() => setProposing(true)}
+            m={m}
+          />
         </div>
       ) : (
         <GroupsHome
           groups={spec.groups}
+          toReview={spec.toReview}
+          notice={notice}
           versions={spec.versions}
           version={version}
           onVersion={onVersion}
@@ -179,6 +228,13 @@ export default function FunctionalScreen({ path, params, navigate }: AppWindowPr
           m={m}
         />
       )}
+      <ProposeDialog
+        open={proposing}
+        onOpenChange={setProposing}
+        propose={api.propose}
+        onStarted={reload}
+        m={m}
+      />
       <CreateDialog
         open={creating}
         onOpenChange={setCreating}

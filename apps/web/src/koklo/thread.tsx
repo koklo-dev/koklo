@@ -5,6 +5,7 @@ import { useMessages, useTranslate } from "../lib/i18n.tsx";
 import { useProposalLabels } from "../lib/proposal-labels.ts";
 import { useCardDecision } from "./card-decision.ts";
 import { ClientCommentCard, ClientKokloUnavailable, type ClientKokloView } from "./client-card.tsx";
+import { FunctionalNext, FunctionalQuestions } from "./functional-run.tsx";
 import { keysOf } from "./groups.ts";
 import { KokloMarkdown } from "./markdown.tsx";
 import { humanize, rowsOf, sentenceOf } from "./readable.ts";
@@ -165,6 +166,8 @@ function AssistantText({ text, streaming }: { text: string; streaming: boolean }
 function MessageView({
   message,
   streaming,
+  latest,
+  projectId,
   client,
   onSay,
   onEdit,
@@ -172,6 +175,9 @@ function MessageView({
 }: {
   message: ChatMessage;
   streaming: boolean;
+  /** The last message of the thread: what it offers to do is still open. */
+  latest: boolean;
+  projectId: string;
   client: ClientKokloView | undefined;
   onSay(text: string): void;
   onEdit(text: string): void;
@@ -200,6 +206,18 @@ function MessageView({
               onEdit={onEdit}
             />
           );
+        }
+        if (part.type === "data-functional-next" && latest) {
+          const { data } = part as unknown as { data: { runId: string } };
+          return (
+            <FunctionalNext key={key} projectId={projectId} runId={data.runId} onNote={onNote} />
+          );
+        }
+        if (part.type === "data-functional-questions" && latest) {
+          const { data } = part as unknown as {
+            data: { runId: string; questions: readonly string[] };
+          };
+          return <FunctionalQuestions key={key} projectId={projectId} {...data} onNote={onNote} />;
         }
         if (part.type.startsWith("tool-")) {
           const tool = part as unknown as ToolPart;
@@ -318,6 +336,8 @@ export function Thread(props: ThreadProps) {
               key={message.id}
               message={message}
               streaming={working && message === last && message.role === "assistant"}
+              latest={message === last}
+              projectId={props.projectId}
               client={props.client}
               onSay={say}
               onNote={addNote}

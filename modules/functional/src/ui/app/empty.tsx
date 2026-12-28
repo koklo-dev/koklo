@@ -15,36 +15,51 @@ const CENTER: CSSProperties = {
   color: "var(--ko-muted)",
 };
 
-/** The published version of the idea, which Koklo will read; null while unknown or unpublished. */
-function usePublishedIdea(): number | null {
+/** What the dialog and the empty state read of the idea; undefined while unknown. */
+export interface IdeaRead {
+  readonly version: number | null;
+  readonly pages: readonly string[];
+}
+
+export function useIdea(): IdeaRead | undefined {
   const host = useModuleHost();
-  const [version, setVersion] = useState<number | null>(null);
+  const [read, setRead] = useState<IdeaRead>();
   useEffect(() => {
     let live = true;
     host
-      .call<{ published: { version: number } | null }>("idea.get", { projectId: host.projectId })
+      .call<{
+        published: { version: number } | null;
+        pages?: readonly { contentMd: string }[];
+      }>("idea.get", { projectId: host.projectId })
       .then(
-        (idea) => live && setVersion(idea?.published?.version ?? null),
+        (idea) =>
+          live &&
+          setRead({
+            version: idea?.published?.version ?? null,
+            pages: (idea?.pages ?? []).map((page) => page.contentMd),
+          }),
         () => undefined,
       );
     return () => {
       live = false;
     };
   }, [host]);
-  return version;
+  return read;
 }
 
 /** Nothing written yet (board FinCadrageVide). */
 export function EmptySpec({
   canWrite,
   onWrite,
+  onPropose,
   m,
 }: {
   canWrite: boolean;
   onWrite(): void;
+  onPropose(): void;
   m: Messages;
 }) {
-  const idea = usePublishedIdea();
+  const idea = useIdea()?.version ?? null;
   return (
     <div style={CENTER}>
       <span
@@ -71,8 +86,7 @@ export function EmptySpec({
       {canWrite ? (
         <>
           <div style={{ display: "flex", gap: 8, marginBlockStart: 14 }}>
-            {/* KO-405 wires the proposal. */}
-            <Button variant="koklo" icon="auto_awesome" disabled>
+            <Button variant="koklo" icon="auto_awesome" onClick={onPropose}>
               {m["functional.empty.propose"]()}
             </Button>
             <Button variant="quiet" onClick={onWrite}>
