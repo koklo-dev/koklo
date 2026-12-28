@@ -68,13 +68,34 @@ describe("project versions (KO-401)", () => {
     );
     expect(rows).toEqual([
       { key: "F-001", version: "0.1.0" },
-      { key: "besoin", version: "0.1.0" },
+      // The idea comes before any version: it is planned for none.
+      { key: "besoin", version: "" },
     ]);
   });
 
   it("gives every new project v0.1.0 in framing, whoever inserts it", async () => {
     await project(NEW_PROJECT, "site");
     expect(await versionsOf(NEW_PROJECT)).toEqual([{ version: "0.1.0", state: "framing" }]);
+  });
+
+  it("plans what code from before versions inserts for the lowest unsigned version", async () => {
+    await project("00000000-0000-4000-8000-000000000003", "boutique");
+    await db.execute(sql`update project_versions set state = 'construction'
+      where project_id = '00000000-0000-4000-8000-000000000003'`);
+    await db.execute(sql`insert into project_versions (organization_id, project_id, major, minor, patch)
+      values ('lune', '00000000-0000-4000-8000-000000000003', 0, 2, 0)`);
+    await db.execute(sql`insert into spec_entities (project_id, kind, key, path, data)
+      values ('00000000-0000-4000-8000-000000000003', 'feature', 'F-001', 'features/F-001-x.md', '{}'),
+             ('00000000-0000-4000-8000-000000000003', 'idea-page', 'besoin', 'idea/besoin.md', '{}')`);
+    const { rows } = await db.execute<{ key: string; minor: number | null }>(
+      sql`select e.key, v.minor from spec_entities e
+        left join project_versions v on v.id = e.planned_version_id
+        where e.project_id = '00000000-0000-4000-8000-000000000003' order by e.kind`,
+    );
+    expect(rows).toEqual([
+      { key: "F-001", minor: 2 },
+      { key: "besoin", minor: null },
+    ]);
   });
 
   it("refuses a second version with the same number in a project", async () => {

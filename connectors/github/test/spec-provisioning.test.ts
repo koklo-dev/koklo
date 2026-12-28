@@ -77,11 +77,11 @@ describe("the skeleton's texts follow the project's content language (ADR 0007)"
 });
 
 describe("TK-106 initial structure in format v2", () => {
-  it("manifest spec_version 3, sections 01-*, design/rules.yaml, quality/scenarios, no relations.yaml", () => {
+  it("manifest spec_version 2, sections 01-*, design/rules.yaml, quality/scenarios, no relations.yaml", () => {
     const written = files();
     const paths = written.map((file) => file.path);
     expect(written.find((file) => file.path === "koklo.project.yaml")?.content).toContain(
-      "spec_version: 3\n",
+      "spec_version: 2\n",
     );
     for (const expected of [
       "architecture/overview/01-contexte.md",
@@ -211,5 +211,24 @@ describe("TK-93 provisionSpecRepo", () => {
       files: files(),
     }).catch((caught: unknown) => caught)) as Error;
     expect(error.message).not.toContain(secret);
+  });
+});
+
+describe("the manifest's format follows the framing preview (KO-401)", () => {
+  const input = { projectName: "Portail", organizationSlug: "lune", projectSlug: "portail" };
+  const manifestOf = (versioned?: boolean) =>
+    buildInitialSpecFiles({ ...input, ...(versioned === undefined ? {} : { versioned }) }).find(
+      (file) => file.path === "koklo.project.yaml",
+    )?.content;
+
+  it("is v0.1.0's, byte for byte, without it", () => {
+    const v010 =
+      'projet: "portail"\norganisation: "lune"\nspec_version: 2\nextends: []\nrepos: []\n';
+    expect(manifestOf()).toBe(v010);
+    expect(manifestOf(false)).toBe(v010);
+  });
+
+  it("is format 3 with it, the rest unchanged", () => {
+    expect(manifestOf(true)).toBe(manifestOf()?.replace("spec_version: 2", "spec_version: 3"));
   });
 });

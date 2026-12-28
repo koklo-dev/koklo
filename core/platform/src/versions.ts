@@ -31,6 +31,13 @@ const SIGNED_STATES: ReadonlySet<VersionState> = new Set([
 ]);
 export const isSigned = (state: VersionState): boolean => SIGNED_STATES.has(state);
 
+/**
+ * The element kinds that are planned for a version: a positive list. The idea comes before any version, so its pages
+ * and frozen versions are not on it. A kind added here is added to the insert trigger of `spec_entities` too
+ * (migration `project-versions`).
+ */
+export const PLANNABLE_KINDS: readonly string[] = ["feature"];
+
 export interface VersionNumber {
   readonly major: number;
   readonly minor: number;

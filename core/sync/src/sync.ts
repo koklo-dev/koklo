@@ -10,7 +10,8 @@ import {
 } from "@koklo/db";
 import { and, asc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { blobSha } from "./blob.ts";
-import type { CodecRegistry, EntityData } from "./codecs.ts";
+import { type CodecRegistry, type EntityData, VERSIONS_KIND } from "./codecs.ts";
+import { SPEC_MANIFEST } from "./creation.ts";
 import { publish, readSyncStatus } from "./events.ts";
 import { HeadMovedError, PermanentGitError, type SpecGit, TransientGitError } from "./git-port.ts";
 import { merge3, sameJson } from "./merge.ts";
@@ -18,17 +19,25 @@ import { changesOfCommit, commitMessage } from "./message.ts";
 import {
   firstVersionOf,
   idOfPlanned,
+  planExplicitly,
   plannedForOf,
   plannedText,
   readVersions,
   type VersionRow,
+  writeVersionsFile,
 } from "./versions.ts";
+import type { Author } from "./write.ts";
 
 export type SyncDeps = {
   readonly db: Database;
   readonly codecs: CodecRegistry;
   readonly git: SpecGit;
   readonly now?: () => Date;
+  /**
+   * Framing is previewed on this instance: the repository is written in format 3 (`planned_for`, `versions.yaml`,
+   * `spec_version: 3`). Off (the default), what is committed is what v0.1.0 commits.
+   */
+  readonly versioned?: boolean;
 };
 
 export type SyncOutcome =
@@ -50,6 +59,9 @@ export const MAX_CHANGES_PER_COMMIT = 2_000;
 const MAX_HEAD_MOVES = 3;
 
 type Project = typeof projects.$inferSelect;
+
+/** Who signs what Koklo writes by itself. */
+const KOKLO: Author = { id: "koklo", name: "Koklo", email: "noreply@koklo.invalid" };
 
 const gitPath = (project: Project, path: string) =>
   project.specPath ? `${project.specPath}/${path}` : path;
@@ -78,12 +90,13 @@ export async function syncProject(deps: SyncDeps, projectId: string): Promise<Sy
         await reconcileHead(deps, project, state, head);
         continue;
       }
+      const manifest = await upgradeToFormat3(deps, project, head.sha);
       const plan = await planCommit(deps, project);
       if (plan === undefined) {
         await settle(deps, projectId);
         return { kind: "idle" };
       }
-      if (plan.files.length === 0) {
+      if (plan.files.length === 0 && manifest === undefined) {
         await finalizeCommit(deps, projectId, plan.inflight(head.sha), head.sha);
         return {
           kind: "committed",
@@ -103,7 +116,7 @@ export async function syncProject(deps: SyncDeps, projectId: string): Promise<Sy
         sha = await deps.git.commit({
           expectedHeadSha: head.sha,
           message: commitMessage(projectId, plan.changes),
-          files: plan.files.map((file) => ({
+          files: [...(manifest === undefined ? [] : [manifest]), ...plan.files].map((file) => ({
             path: gitPath(project, file.path),
             content: file.content,
           })),
@@ -121,7 +134,7 @@ export async function syncProject(deps: SyncDeps, projectId: string): Promise<Sy
         kind: "committed",
         sha,
         changes: plan.changes.length,
-        files: plan.files.length,
+        files: plan.files.length + (manifest === undefined ? 0 : 1),
         more: plan.more,
       };
     }
@@ -186,6 +199,50 @@ async function settle(deps: SyncDeps, projectId: string): Promise<void> {
   await publish(deps.db, await readSyncStatus(deps.db, projectId));
 }
 
+const FORMAT_2 = /^spec_version:[ \t]*2(?=[ \t]*(?:#.*)?\r?$)/m;
+
+/**
+ * The move of a repository to format 3 (ADR 0003), with the first commit after framing was turned on: `versions.yaml`
+ * is queued as a spec change if Koklo does not hold it yet, and the manifest of a format 2 repository is returned
+ * rewritten, to go in the same commit. Once `versions.yaml` is committed there is nothing left to look at. A format 1
+ * manifest is left alone: moving it takes a migration of its files.
+ */
+async function upgradeToFormat3(
+  deps: SyncDeps,
+  project: Project,
+  headSha: string,
+): Promise<{ readonly path: string; readonly content: string } | undefined> {
+  if (!deps.versioned) return undefined;
+  const [pending] = await deps.db
+    .select({ id: specChanges.id })
+    .from(specChanges)
+    .where(and(eq(specChanges.projectId, project.id), eq(specChanges.sync, "pending")))
+    .limit(1);
+  if (!pending) return undefined;
+  const [held] = await deps.db
+    .select({ sha: specEntities.committedBlobSha })
+    .from(specEntities)
+    .where(and(eq(specEntities.projectId, project.id), eq(specEntities.kind, VERSIONS_KIND)));
+  if (held && held.sha !== null) return undefined;
+
+  const path = gitPath(project, SPEC_MANIFEST);
+  const listing = await deps.git.listFiles(headSha);
+  if (!listing.some((file) => file.path === path)) return undefined;
+  const manifest = await deps.git.readFile(headSha, path);
+  const upgraded = FORMAT_2.test(manifest)
+    ? manifest.replace(FORMAT_2, "spec_version: 3")
+    : undefined;
+  if (upgraded === undefined && !/^spec_version:[ \t]*3\b/m.test(manifest)) return undefined;
+
+  if (!held) {
+    await deps.db.transaction(async (tx) => {
+      await tx.select().from(projects).where(eq(projects.id, project.id)).for("update");
+      await writeVersionsFile(tx, deps.codecs, project.id, KOKLO);
+    });
+  }
+  return upgraded === undefined ? undefined : { path: SPEC_MANIFEST, content: upgraded };
+}
+
 type PlannedFile = {
   readonly entityId: string;
   readonly path: string;
@@ -232,11 +289,12 @@ async function planCommit(deps: SyncDeps, project: Project) {
           continue;
         }
         const codec = deps.codecs.get(entity.kind);
-        // A generated file is planned for no version, and a project without versions writes none.
+        // `versions.yaml` and `planned_for` are format 3: neither is written while framing is off.
+        if (codec.generated && !deps.versioned) continue;
         const plannedFor =
-          codec.generated || versions.length === 0
-            ? undefined
-            : plannedForOf(versions, entity.plannedVersionId);
+          deps.versioned && codec.plannable && versions.length > 0
+            ? plannedForOf(versions, entity.plannedVersionId)
+            : undefined;
         const content = codec.emit(entity.data, plannedFor);
         const sha = blobSha(content);
         if (sha === entity.committedBlobSha) continue;
@@ -377,6 +435,8 @@ async function importHead(deps: SyncDeps, project: Project, headSha: string): Pr
     const codec = deps.codecs.forPath(path);
     if (!codec) continue;
     seen.add(path);
+    // While framing is off, `versions.yaml` is a file Koklo knows nothing of, as in v0.1.0.
+    if (codec.generated && !deps.versioned) continue;
     const entity = byPath.get(path);
     if (entity?.committedBlobSha === file.sha) continue;
     if (codec.generated) {
@@ -385,8 +445,10 @@ async function importHead(deps: SyncDeps, project: Project, headSha: string): Pr
     }
     const parsed = codec.parse(path, await deps.git.readFile(headSha, file.path));
     if (!parsed.ok) continue;
+    // While framing is off, a `planned_for` is read past and changes nothing.
+    const plannedFor = deps.versioned ? parsed.plannedFor : undefined;
     // A version the project does not have is a validation error: the file is not imported.
-    if (parsed.plannedFor && idOfPlanned(versions, parsed.plannedFor) === undefined) continue;
+    if (plannedFor && idOfPlanned(versions, plannedFor) === undefined) continue;
     incoming.push({
       path,
       kind: codec.kind,
@@ -394,7 +456,7 @@ async function importHead(deps: SyncDeps, project: Project, headSha: string): Pr
       sha: file.sha,
       data: parsed.data,
       entityId: entity?.id,
-      ...(parsed.plannedFor === undefined ? {} : { plannedFor: parsed.plannedFor }),
+      ...(plannedFor === undefined ? {} : { plannedFor }),
     });
   }
   for (const entity of known) {
@@ -404,7 +466,7 @@ async function importHead(deps: SyncDeps, project: Project, headSha: string): Pr
       deps.codecs.forPath(entity.path)
     ) {
       if (deps.codecs.forPath(entity.path)?.generated) {
-        overwritten.push({ entityId: entity.id, sha: null });
+        if (deps.versioned) overwritten.push({ entityId: entity.id, sha: null });
         continue;
       }
       incoming.push({
@@ -457,9 +519,9 @@ async function queueRewrite(
     before: entity.data,
     after: entity.data,
     version: entity.version,
-    authorId: "koklo",
-    authorName: "Koklo",
-    authorEmail: "noreply@koklo.invalid",
+    authorId: KOKLO.id,
+    authorName: KOKLO.name,
+    authorEmail: KOKLO.email,
     sync: "pending",
   });
 }
@@ -485,6 +547,9 @@ async function applyIncoming(
           ),
         )
         .for("update");
+  // Whether git has a say on where this element is planned.
+  const planning =
+    deps.versioned === true && deps.codecs.has(item.kind) && deps.codecs.get(item.kind).plannable;
   const pushed = item.data;
   const at = now(deps);
   // A file without `planned_for` is planned for the first version.
@@ -493,6 +558,8 @@ async function applyIncoming(
 
   if (entity === undefined) {
     if (pushed === null || item.key === undefined) return;
+    // Otherwise the database plans a new plannable element by itself.
+    if (planning) await planExplicitly(tx);
     const [created] = await tx
       .insert(specEntities)
       .values({
@@ -501,7 +568,7 @@ async function applyIncoming(
         key: item.key,
         path: item.path,
         data: pushed,
-        plannedVersionId: idOfPlanned(versions, theirPlanned) ?? null,
+        ...(planning ? { plannedVersionId: idOfPlanned(versions, theirPlanned) ?? null } : {}),
         committedBlobSha: item.sha,
         committedData: pushed,
         committedPlannedFor: plannedText(item.plannedFor),
@@ -531,7 +598,8 @@ async function applyIncoming(
         ? null
         : entity.committedPlannedFor;
   const ourPlanned = plannedForOf(versions, entity.plannedVersionId);
-  const moved = versions.length > 0 && (ourPlanned !== basePlanned || theirPlanned !== basePlanned);
+  const moved =
+    planning && versions.length > 0 && (ourPlanned !== basePlanned || theirPlanned !== basePlanned);
   const withPlanned = (data: EntityData | null, planned: string | null): EntityData | null =>
     data === null || !moved ? data : { ...data, planned_for: plannedText(planned) };
   const base = withPlanned(entity.committedData, basePlanned);
@@ -557,7 +625,7 @@ async function applyIncoming(
     const changed = !sameJson(result.data, ours);
     const version = changed ? entity.version + 1 : entity.version;
     const { planned_for: merged, ...data } = result.data ?? {};
-    const planning =
+    const replanned =
       typeof merged === "string"
         ? { plannedVersionId: idOfPlanned(versions, merged === "later" ? null : merged) ?? null }
         : {};
@@ -565,7 +633,7 @@ async function applyIncoming(
       .update(specEntities)
       .set({
         data: result.data === null ? entity.data : data,
-        ...planning,
+        ...replanned,
         deletedAt: result.data === null ? (entity.deletedAt ?? at) : null,
         path: item.path,
         version,

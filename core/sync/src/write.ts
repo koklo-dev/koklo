@@ -8,7 +8,7 @@ import {
   VersionConflictError,
 } from "./errors.ts";
 import { publish, readSyncStatus } from "./events.ts";
-import { planningChange, readVersions } from "./versions.ts";
+import { planExplicitly, planningChange, readVersions } from "./versions.ts";
 
 export type Author = { readonly id: string; readonly name: string; readonly email: string };
 
@@ -122,7 +122,7 @@ export async function writeEntity(
     const planning = planningChange(
       await readVersions(tx, input.projectId),
       existing,
-      codec.generated === true,
+      codec.plannable === true,
       input,
     );
 
@@ -130,6 +130,7 @@ export async function writeEntity(
     let entityId: string;
     let version: number;
     if (existing === undefined) {
+      await planExplicitly(tx);
       const [row] = await tx
         .insert(specEntities)
         .values({

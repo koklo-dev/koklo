@@ -7,7 +7,7 @@ import {
   type VersionState,
 } from "@koklo/contract";
 import { type Executor, projectVersions, specEntities } from "@koklo/db";
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { type CodecRegistry, type EntityData, VERSIONS_KEY, VERSIONS_KIND } from "./codecs.ts";
 import { InvalidEntityError } from "./errors.ts";
 import { type Author, writeEntity } from "./write.ts";
@@ -52,6 +52,15 @@ type Planning = {
 };
 
 /**
+ * Tells the insert trigger of `spec_entities` that this transaction says itself where its elements are planned, so
+ * that a null `planned_version_id` stays "Later". Without it (code from before versions, running during a rolling
+ * deploy or after a rollback) the database plans a plannable element for the lowest unsigned version.
+ */
+export async function planExplicitly(db: Executor): Promise<void> {
+  await db.execute(sql`select set_config('koklo.planning', 'explicit', true)`);
+}
+
+/**
  * What a write does to where an element is planned: a new one takes the current version unless told otherwise, an
  * existing one only moves when asked, never out of or into a version the client signed (ADR 0003). `before` and `after`
  * are what the change log adds to the element's fields.
@@ -59,13 +68,19 @@ type Planning = {
 export function planningChange(
   versions: readonly VersionRow[],
   existing: typeof specEntities.$inferSelect | undefined,
-  generated: boolean,
+  plannable: boolean,
   input: { readonly op: "create" | "update" | "delete" } & Planning,
 ): { set: Planning; before: Record<string, unknown>; after: Record<string, unknown> } {
   const set: { plannedVersionId?: string | null; retiredInVersionId?: string | null } = {};
   const before: Record<string, unknown> = {};
   const after: Record<string, unknown> = {};
-  if (generated || input.op === "delete") return { set, before, after };
+  if (!plannable) {
+    if (input.plannedVersionId || input.retiredInVersionId) {
+      throw new InvalidEntityError("This kind of element is not planned for a version.");
+    }
+    return { set, before, after };
+  }
+  if (input.op === "delete") return { set, before, after };
 
   const check = (id: string | null) => {
     if (id === null) return;

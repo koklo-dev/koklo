@@ -57,8 +57,12 @@ parallel baskets; today a project has a version string and no version record.
   logged change in `spec_changes` like any other.
 - `resolveVersion(projectId, versionId)` in `core/platform`: the elements planned for the version or a lower one, not
   retired in it. Evolutions (`spec_evolutions`) are left to sprint 6.
-- Git: `versions.yaml` at the spec root lists the versions (number, title, goal, state); each element file carries
-  `planned_for` (format `spec_version: 3`); a file without it is read as planned for the first version.
+- Plannable kinds are a positive list (`feature`; KO-403 adds its own). Idea pages and idea versions are not planned:
+  the idea comes before any version.
+- Git, only while `framing` is previewed: `versions.yaml` at the spec root lists the versions (number, title, goal,
+  state); each plannable element's file carries `planned_for` (format `spec_version: 3`); a format 2 repository moves
+  to 3 with its next commit. A file without `planned_for` is read as planned for the first version. Without the flag,
+  what is committed is what v0.1.0 commits.
 - The project's `version` and `stage` shown in the top bar ("v0.1.0 · en cadrage") come from the current version
   (lowest unsigned).
 - The preview flag `KOKLO_PREVIEW_MODULES` (see the decisions above): the API enables a listed module only when the
@@ -66,9 +70,11 @@ parallel baskets; today a project has a version string and no version record.
   `framing` is on.
 
 **Acceptance criteria**
-- Given an instance without `KOKLO_PREVIEW_MODULES`, then no Framing tile shows and the MCP server lists no `framing.*`,
-  `functional.*` or `versions.*` operation.
-- Given a new project, then it has one version, v0.1.0, in framing, and `versions.yaml` lists it in its repository.
+- Given an instance without `KOKLO_PREVIEW_MODULES`, then no Framing tile shows, the temporary Functional operations of
+  v0.1.0 stay as they are, no `framing.*` or `versions.*` operation is listed, and the files written to Git are those of
+  v0.1.0.
+- Given a new project, then it has one version, v0.1.0, in framing; with `framing` previewed, `versions.yaml` lists it
+  in its repository.
 - Given an element planned for v0.2.0, then `resolveVersion` of v0.1.0 leaves it out and that of v0.2.0 holds it.
 - Given an existing project before the migration, then after it the project has v0.1.0 and its elements are planned
   for it.
@@ -101,6 +107,9 @@ parallel baskets; today a project has a version string and no version record.
   frozen).
 - "Suggéré par Koklo" (in Koklo's purple) under the deliverable to start with: the Functional spec while it is not
   started, then none (later sprints add their rule). Free order: nothing is locked.
+- The preview filter applies to the web's production module path (`projectModules` in `apps/web/src/os/web-modules.ts`)
+  too, not only to the modules found in development (`enabledWorkspaceModules`): without `framing`, the built app shows
+  no Framing tile.
 - The sentence under the folder: "Dans l'ordre qui vous va · seul le Fonctionnel figé est exigé pour faire valider
   v0.1.0".
 - Escape or a click outside closes the folder; a deliverable opens its app window.
@@ -163,6 +172,10 @@ parallel baskets; today a project has a version string and no version record.
 **Operations**: `functional.list` (read), `functional.get` (read), `functional.createGroup`, `functional.updateGroup`,
 `functional.deleteGroup`, `functional.createFeature`, `functional.updateFeature`, `functional.moveFeature`,
 `functional.deleteFeature` (write, permission `functional.write`).
+
+- `modules/functional` replaces the temporary `functional` module of v0.1.0 only when `functional` is previewed.
+  Without the flag, the temporary Functional operations of v0.1.0 stay as they are.
+- Add `functional.feature` to the plannable kinds (`PLANNABLE_KINDS` and the insert trigger of `spec_entities`).
 
 **Data**: spec element kinds `functional.group` and `functional.feature` (criteria inside the feature), their codecs
 in `core/sync`; English field names, independent of the legacy French `FeatureSchema` of `core/spec-format`.
