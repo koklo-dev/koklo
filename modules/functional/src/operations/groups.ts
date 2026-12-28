@@ -1,0 +1,128 @@
+import { slugOf } from "@koklo/domain";
+import { Conflict, defineOperation, Invalid, type OperationContext, z } from "@koklo/kit";
+import { FEATURE_KIND, GROUP_KIND } from "../domain/spec.ts";
+import { message } from "../messages.ts";
+import {
+  BaseVersion,
+  GroupId,
+  GroupOut,
+  GroupTitle,
+  groupOf,
+  Summary,
+  storedFeatures,
+  storedGroups,
+} from "./shared.ts";
+
+/** The group's folder, from its first title; a taken one, even by a deleted group, gets a number. */
+async function folderFor(ctx: OperationContext, title: string): Promise<string> {
+  const slug = slugOf(title, "group").slice(0, 60).replace(/-+$/, "") || "group";
+  const taken = new Set(await ctx.spec.keys(GROUP_KIND));
+  if (!taken.has(slug)) return slug;
+  let number = 2;
+  while (taken.has(`${slug}-${number}`)) number += 1;
+  return `${slug}-${number}`;
+}
+
+export const createGroup = defineOperation({
+  id: "functional.createGroup",
+  summary:
+    "Creates a group of features in the Functional spec (a title and an optional one-line description).",
+  permission: "functional.write",
+  effect: "write",
+  input: z.object({
+    projectId: z.uuid(),
+    title: GroupTitle,
+    description: Summary.default(""),
+  }),
+  output: z.object({ group: GroupOut }),
+  async run({ input, ctx }) {
+    const groups = await storedGroups(ctx);
+    const data = {
+      id: await folderFor(ctx, input.title),
+      title: input.title,
+      description: input.description,
+      position: groups.reduce((max, group) => Math.max(max, group.position), 0) + 1,
+    };
+    const { version } = await ctx.spec.write({ op: "create", kind: GROUP_KIND, data });
+    return { group: { id: data.id, title: data.title, description: data.description, version } };
+  },
+  log: ({ output }) => message("functional.log.groupCreated", { group: output.group.title }),
+});
+
+export const updateGroup = defineOperation({
+  id: "functional.updateGroup",
+  summary:
+    "Changes a group's title or description. baseVersion is the group's version you read: a newer one refuses the change.",
+  permission: "functional.write",
+  effect: "write",
+  input: z.object({
+    projectId: z.uuid(),
+    group: GroupId,
+    baseVersion: BaseVersion,
+    title: GroupTitle.optional(),
+    description: Summary.optional(),
+  }),
+  output: z.object({ group: GroupOut, changed: z.boolean() }),
+  async run({ input, ctx }) {
+    const current = await groupOf(ctx, input.group);
+    const title = input.title ?? current.title;
+    const description = input.description ?? current.description;
+    const out = (version: number) => ({ id: current.id, title, description, version });
+    if (title === current.title && description === current.description) {
+      return { group: out(current.version), changed: false };
+    }
+    const { version } = await ctx.spec.write({
+      op: "update",
+      kind: GROUP_KIND,
+      key: current.id,
+      baseVersion: input.baseVersion,
+      data: { id: current.id, title, description, position: current.position },
+    });
+    return { group: out(version), changed: true };
+  },
+  log: ({ output }) =>
+    output.changed ? message("functional.log.groupSaved", { group: output.group.title }) : null,
+  logWindowMinutes: 10,
+});
+
+export const deleteGroup = defineOperation({
+  id: "functional.deleteGroup",
+  summary:
+    "Deletes a group and every feature in it (move a feature first to keep it). baseVersion is the group's version you read.",
+  permission: "functional.write",
+  effect: "write",
+  input: z.object({ projectId: z.uuid(), group: GroupId, baseVersion: BaseVersion }),
+  output: z.object({ title: z.string(), features: z.number().int() }),
+  async run({ input, ctx }) {
+    const group = await groupOf(ctx, input.group);
+    if (group.version !== input.baseVersion) {
+      throw new Conflict({
+        key: "kit.error.editedMeanwhile",
+        params: { version: group.version },
+      });
+    }
+    const [versions, all] = await Promise.all([ctx.spec.versions(), storedFeatures(ctx)]);
+    const own = all.filter((feature) => feature.group === group.id);
+    const signed = new Set(versions.filter((item) => item.signed).map((item) => item.number));
+    if (own.some((feature) => feature.plannedFor !== null && signed.has(feature.plannedFor))) {
+      throw new Invalid({ key: "functional.error.signed", message: "A signed feature stays" });
+    }
+    for (const feature of own) {
+      await ctx.spec.write({
+        op: "delete",
+        kind: FEATURE_KIND,
+        key: feature.id,
+        baseVersion: feature.version,
+      });
+    }
+    await ctx.spec.write({
+      op: "delete",
+      kind: GROUP_KIND,
+      key: group.id,
+      baseVersion: input.baseVersion,
+    });
+    return { title: group.title, features: own.length };
+  },
+  log: ({ output }) =>
+    message("functional.log.groupDeleted", { group: output.title, count: output.features }),
+});

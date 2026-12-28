@@ -157,6 +157,32 @@ const aiKeyStep = (state: "idle" | "refused" | "saved" | "ready"): DemoState => 
 });
 
 export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
+  /** FinCadrageVide: the Functional window before anything is written (KO-403). */
+  functionalEmpty: {
+    path: "/dev/shell?open=functional",
+    ready: async (page) => {
+      await page.getByRole("heading", { name: "Ce que fera le site" }).waitFor();
+    },
+  },
+  /** FinCadrageFonctionnalite: one feature's sheet, reached from its group (KO-403). */
+  functionalFeature: {
+    path: "/dev/shell?open=functional&spec=written",
+    steps: async (page) => {
+      await page
+        .getByRole("button", { name: /^Paiement de l’acompte/ })
+        .first()
+        .click();
+      await page.getByRole("button", { name: "F-016" }).click();
+      await page.getByRole("textbox", { name: "Titre" }).waitFor();
+      await parkPointer(page);
+    },
+    ready: async (page) => {
+      await page
+        .getByRole("button", { name: /^Paiement de l’acompte/ })
+        .first()
+        .waitFor();
+    },
+  },
   framingFolder: { path: "/dev/shell", steps: openFraming },
   framingFolderEnd: { path: "/dev/shell?framing=end", steps: openFraming },
   /** FinConnexion and its states: the address typed, the link sent, the email, expired, GitHub's three states. */

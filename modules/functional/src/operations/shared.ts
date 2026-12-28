@@ -1,0 +1,127 @@
+import { NotFound, type OperationContext, z } from "@koklo/kit";
+import { FEATURE_KIND, type Feature, GROUP_KIND, type Group } from "../domain/spec.ts";
+
+const VERSION = /^v?\d+\.\d+\.\d+$/;
+/** `0.2.0` or `v0.2.0`, given without the `v`. */
+export const VersionNumber = z
+  .string()
+  .trim()
+  .regex(VERSION, "A version number such as 0.2.0")
+  .transform((value) => value.replace(/^v/, ""));
+
+const line = (max: number) =>
+  z
+    .string()
+    .max(max)
+    // One line: what was pasted with line breaks is joined.
+    .transform((value) => value.replace(/[\p{Cc}\u2028\u2029]+/gu, " ").trim());
+
+export const Title = line(200).pipe(z.string().min(1));
+export const GroupTitle = line(120).pipe(z.string().min(1));
+export const Summary = line(500);
+export const CriterionText = line(1000).pipe(z.string().min(1));
+export const Description = z.string().max(20_000);
+export const GroupId = z.string().min(1).max(80);
+export const FeatureId = z.string().min(1).max(16);
+export const BaseVersion = z.number().int().min(1);
+
+export const CriterionOut = z.object({ id: z.string(), text: z.string() });
+
+export const FeatureOut = z.object({
+  id: z.string(),
+  group: z.string(),
+  title: z.string(),
+  summary: z.string(),
+  description: z.string(),
+  criteria: z.array(CriterionOut),
+  /** The version it is planned for; null: "Later". */
+  plannedFor: z.string().nullable(),
+  /** The version it was added in. */
+  addedIn: z.string().nullable(),
+  /** The idea page it comes from, when known. */
+  source: z.object({ page: z.string(), version: z.number().int() }).nullable(),
+  /** The element's version, to give back as `baseVersion`. */
+  version: z.number().int(),
+});
+export type FeatureOut = z.infer<typeof FeatureOut>;
+
+export const GroupOut = z.object({
+  id: z.string(),
+  title: z.string(),
+  description: z.string(),
+  /** The element's version; null for a folder found in git with no group file. */
+  version: z.number().int().nullable(),
+});
+
+const StoredGroup = z.object({
+  id: z.string(),
+  title: z.string(),
+  description: z.string(),
+  position: z.number(),
+});
+
+const StoredFeature = z.object({
+  id: z.string(),
+  group: z.string(),
+  title: z.string(),
+  summary: z.string(),
+  description: z.string(),
+  criteria: z.array(CriterionOut),
+  addedIn: z.string().optional(),
+  source: z.object({ page: z.string(), version: z.number() }).optional(),
+});
+
+export type StoredGroup = Group & { readonly version: number };
+export type StoredFeature = Feature & {
+  readonly version: number;
+  readonly plannedFor: string | null;
+};
+
+/** The groups in their order. An element the module cannot read is left out. */
+export async function storedGroups(ctx: OperationContext): Promise<StoredGroup[]> {
+  return (await ctx.spec.list(GROUP_KIND))
+    .flatMap((item) => {
+      const group = StoredGroup.safeParse(item.data);
+      return group.success ? [{ ...group.data, version: item.version }] : [];
+    })
+    .sort((a, b) => a.position - b.position || a.id.localeCompare(b.id));
+}
+
+export async function storedFeatures(ctx: OperationContext): Promise<StoredFeature[]> {
+  return (await ctx.spec.list(FEATURE_KIND)).flatMap((item) => {
+    const feature = StoredFeature.safeParse(item.data);
+    if (!feature.success) return [];
+    const { addedIn, source, ...rest } = feature.data;
+    return [
+      {
+        ...rest,
+        ...(addedIn === undefined ? {} : { addedIn }),
+        ...(source === undefined ? {} : { source }),
+        version: item.version,
+        plannedFor: item.plannedFor ?? null,
+      },
+    ];
+  });
+}
+
+export async function featureOf(ctx: OperationContext, id: string): Promise<StoredFeature> {
+  const found = (await storedFeatures(ctx)).find((feature) => feature.id === id);
+  if (!found) throw new NotFound({ message: `No feature ${id} in this project` });
+  return found;
+}
+
+export async function groupOf(ctx: OperationContext, id: string): Promise<StoredGroup> {
+  const found = (await storedGroups(ctx)).find((group) => group.id === id);
+  if (!found) throw new NotFound({ message: `No group ${id} in this project` });
+  return found;
+}
+
+/** The element's data, without what is not part of it. */
+export const dataOf = ({ version: _, plannedFor: __, ...data }: StoredFeature) => data;
+
+export const featureOut = (feature: StoredFeature): FeatureOut => ({
+  ...feature,
+  criteria: [...feature.criteria],
+  addedIn: feature.addedIn ?? null,
+  source: feature.source ?? null,
+});

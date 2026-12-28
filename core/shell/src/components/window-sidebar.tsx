@@ -14,6 +14,8 @@ export interface WindowSidebarProps {
   onNavigate(path: string): void;
   /** The app's name and tile at the top move the window, like its title bar. */
   dragHandlers?: ReturnType<ReturnType<typeof useFrameDrag>["handlers"]> | undefined;
+  /** Where the screen's own entries go (`WindowSidebarSection`). */
+  sectionRef?: (element: HTMLElement | null) => void;
 }
 
 /**
@@ -22,7 +24,14 @@ export interface WindowSidebarProps {
  * Before the app's stage, its stage under its name and a single Home entry, on the coming-up screen (KO-012,
  * FinIdeeAppAVenir).
  */
-export function WindowSidebar({ entry, path, info, onNavigate, dragHandlers }: WindowSidebarProps) {
+export function WindowSidebar({
+  entry,
+  path,
+  info,
+  onNavigate,
+  dragHandlers,
+  sectionRef,
+}: WindowSidebarProps) {
   const { m, t, comingUp } = useShellInternals();
   const title = t(entry.app.title);
   const step = comingUp(entry);
@@ -82,6 +91,7 @@ export function WindowSidebar({ entry, path, info, onNavigate, dragHandlers }: W
           </li>
         ))}
       </ul>
+      {!step && entry.app.dynamicSidebar ? <div ref={sectionRef} /> : null}
     </nav>
   );
 }

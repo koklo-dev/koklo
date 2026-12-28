@@ -19,6 +19,7 @@ import { WindowBoundary } from "./error-boundary.tsx";
 import { ModuleTile } from "./module-tile.tsx";
 import { WindowPaneContext } from "./window-pane.tsx";
 import { WindowSidebar } from "./window-sidebar.tsx";
+import { WindowSidebarContext } from "./window-sidebar-section.tsx";
 
 export interface AppWindowFrameProps {
   entry: DesktopApp;
@@ -187,7 +188,11 @@ function WindowColumns(
   const { t, comingUp } = useShellInternals();
   const { entry } = props;
   const [pane, setPane] = useState<HTMLElement | null>(null);
-  const withSidebar = entry.app.sidebar.length > 0 || comingUp(entry) !== undefined;
+  const [section, setSection] = useState<HTMLElement | null>(null);
+  const withSidebar =
+    entry.app.sidebar.length > 0 ||
+    entry.app.dynamicSidebar === true ||
+    comingUp(entry) !== undefined;
   return (
     <div className="ko-shell-window__frame">
       {withSidebar ? (
@@ -197,6 +202,7 @@ function WindowColumns(
           info={props.info}
           onNavigate={props.onNavigate}
           dragHandlers={props.sidebarDragHandlers}
+          sectionRef={setSection}
         />
       ) : null}
       <div className="ko-shell-window__main">
@@ -211,7 +217,9 @@ function WindowColumns(
             }}
           >
             <WindowPaneContext.Provider value={pane}>
-              <WindowBody entry={entry} path={props.path} onNavigate={props.onNavigate} />
+              <WindowSidebarContext.Provider value={section}>
+                <WindowBody entry={entry} path={props.path} onNavigate={props.onNavigate} />
+              </WindowSidebarContext.Provider>
             </WindowPaneContext.Provider>
           </WindowBoundary>
         </div>

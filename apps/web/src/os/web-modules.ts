@@ -143,6 +143,12 @@ export const organizationNewProjectModule = newProjectOn({ page: "hidden" });
 
 /** Apps that need an open project; without one, only Settings and New project make sense. */
 export const projectModules: readonly AnyModule[] = [featuresModule, syncModule, projectInfoModule];
+/** The v0.1.0 Features screen gives way to the Functional module once `functional` is previewed (KO-403). */
+export function projectModulesFor(workspace: readonly AnyModule[]): readonly AnyModule[] {
+  return workspace.some((module) => module.id === "functional")
+    ? projectModules.filter((module) => module !== featuresModule)
+    : projectModules;
+}
 export const accountModules: readonly AnyModule[] = [newProjectModule, settingsModule];
 export const organizationAccountModules: readonly AnyModule[] = [
   organizationNewProjectModule,
