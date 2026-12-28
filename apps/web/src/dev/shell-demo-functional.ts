@@ -79,8 +79,6 @@ export function withDemoFunctional(host: ModuleHost, written: boolean): ModuleHo
       if (operation === "functional.get") {
         return answer({ canWrite: true, versions: VERSIONS, feature: SHEET });
       }
-      // The empty state says which version of the idea Koklo will read.
-      if (operation === "idea.get") return answer({ published: { version: 1 } });
       return host.call<Output>(operation, input);
     },
   };
