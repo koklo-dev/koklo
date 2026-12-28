@@ -17,7 +17,21 @@ export type ServerConfig = {
   previewModules?: readonly string[];
 };
 
-export async function fetchServerConfig(): Promise<ServerConfig> {
+let serverConfig: Promise<ServerConfig> | undefined;
+
+/**
+ * The instance's configuration, asked once per page load and shared (sign-in, Settings, the desktop's preview modules):
+ * it only changes when the server restarts. A failed request is not kept.
+ */
+export function fetchServerConfig(): Promise<ServerConfig> {
+  serverConfig ??= requestServerConfig().catch((error: unknown) => {
+    serverConfig = undefined;
+    throw error;
+  });
+  return serverConfig;
+}
+
+async function requestServerConfig(): Promise<ServerConfig> {
   const response = await fetch("/api/config");
   if (!response.ok) throw new Error(`Unreadable server configuration (HTTP ${response.status})`);
   return (await response.json()) as ServerConfig;

@@ -1,12 +1,21 @@
 import type { Database } from "@koklo/db";
-import { projects, projectVersions, specEntities, versionDeliverables } from "@koklo/db";
+import {
+  coreRoleGrants,
+  coreShares,
+  projects,
+  projectVersions,
+  specEntities,
+  versionDeliverables,
+} from "@koklo/db";
 import { productSpace } from "@koklo/kit";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { and, eq } from "drizzle-orm";
 import type pg from "pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { operationDoorsOf } from "../src/app.ts";
 import type { Actor, ApiDeps } from "../src/deps.ts";
-import { mcpToolsOf } from "../src/mcp/server.ts";
 import { installedModules } from "../src/modules.ts";
 import { defaultSpaceOf, grantLegacyRole } from "../src/spaces.ts";
 import { freshDatabase, harness, PUBLIC_URL, seedMember } from "./helpers.ts";
@@ -53,6 +62,15 @@ beforeEach(async () => {
     })
     .returning();
   projectId = row!.id;
+  // The client is on the project, so it exists for her: what refuses her is the permission, not a hidden project.
+  const [hers] = await db.select().from(coreRoleGrants).where(eq(coreRoleGrants.userId, "marie"));
+  await db.insert(coreShares).values({
+    organizationId: "org-a",
+    resourceKind: "project",
+    resourceId: projectId,
+    fromSpaceId: space.id,
+    toSpaceId: hers!.scopeId,
+  });
 });
 
 afterAll(async () => {
@@ -73,7 +91,31 @@ function instance(previewModules: readonly ("framing" | "functional")[] = ["fram
     const body = (await response.json().catch(() => ({}))) as { json?: Answer };
     return { status: response.status, json: body.json as Answer };
   };
-  return { overview };
+  const token = async (user: string) => {
+    const response = await h.app.request(`${PUBLIC_URL}/rpc/agents/createToken`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-test-user": user, origin: PUBLIC_URL },
+      body: JSON.stringify({ json: { name: `${user}'s agent` } }),
+    });
+    return ((await response.json()) as { json: { token: string } }).json.token;
+  };
+  /** `framing_overview` on the MCP door, with the person's own token: whether it is refused. */
+  const refusedOverMcp = async (user: string) => {
+    const client = new Client({ name: "test-agent", version: "1.0.0" });
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL(`${PUBLIC_URL}/mcp`), {
+        requestInit: { headers: { authorization: `Bearer ${await token(user)}` } },
+        fetch: async (url, init) => h.app.fetch(new Request(url, init)),
+      }),
+    );
+    const result = (await client.callTool({
+      name: "framing_overview",
+      arguments: { projectId },
+    })) as CallToolResult;
+    await client.close();
+    return result.isError === true;
+  };
+  return { overview, refusedOverMcp };
 }
 
 const stateOf = (json: Answer) =>
@@ -152,9 +194,11 @@ describe("framing.overview (KO-402)", () => {
     expect((await overview("awa", { projectId, version: "9.9.9" })).status).toBe(404);
   });
 
-  it("is refused to the client side, and served on the MCP door", async () => {
-    const { overview } = instance();
-    expect((await overview("marie")).status).toBeGreaterThanOrEqual(403);
+  it("is refused to the client side on the screen, over MCP and to the Koklo agent", async () => {
+    const { overview, refusedOverMcp } = instance();
+    expect((await overview("marie")).status).toBe(403);
+    expect(await refusedOverMcp("awa")).toBe(false);
+    expect(await refusedOverMcp("marie")).toBe(true);
     const doors = operationDoorsOf(
       { db, hub: { subscribe: () => () => undefined } } as unknown as ApiDeps,
       {
@@ -165,7 +209,18 @@ describe("framing.overview (KO-402)", () => {
         previewModules: ["framing"],
       },
     );
-    expect(mcpToolsOf(doors.registry).map((tool) => tool.name)).toContain("framing_overview");
+    const asAgent = (userId: string) =>
+      doors
+        .agentTools({ userId, organizationId: "org-a", request: null })
+        .framing_overview?.execute?.(
+          { projectId },
+          { toolCallId: "c1", messages: [], context: {} },
+        );
+    expect(await asAgent("awa")).toMatchObject({ status: "done" });
+    expect(await asAgent("marie")).toMatchObject({
+      status: "error",
+      error: { code: "FORBIDDEN" },
+    });
   });
 
   it("does not exist when the instance does not preview framing", async () => {

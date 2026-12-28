@@ -1,11 +1,12 @@
 import { defineApp, defineModule, defineWidget } from "@koklo/kit";
 import { desktopCatalog } from "@koklo/shell";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { projectModules } from "../src/os/web-modules.ts";
 import {
   enabledWorkspaceModules,
   loadWorkspaceModules,
   NO_WORKSPACE_MODULES,
+  publishWorkspaceModules,
   workspaceModulesOf,
 } from "../src/os/workspace-modules.ts";
 
@@ -102,6 +103,39 @@ describe("preview modules on the desktop (KO-401)", () => {
     expect(ids(await enabledWorkspaceModules(found, down))).toEqual(["idea"]);
     const none = { modules: [module("idea")], catalogs: [] };
     expect(await enabledWorkspaceModules(none, down)).toBe(none);
+  });
+
+  it("does not hold the other modules back while the server answers", async () => {
+    let answer = (_preview: readonly string[]) => {};
+    const published: string[][] = [];
+    const done = publishWorkspaceModules(
+      Promise.resolve(found),
+      (modules) => published.push(ids(modules)),
+      () => new Promise((resolve) => (answer = resolve)),
+    );
+    await vi.waitFor(() => expect(published).toEqual([["idea"]]));
+    answer(["framing"]);
+    await done;
+    expect(published).toEqual([["idea"], ["idea", "framing"]]);
+  });
+});
+
+describe("the server's configuration", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("is asked once and shared, and asked again after a failure", async () => {
+    vi.resetModules();
+    const { fetchServerConfig } = await import("../src/lib/auth.ts");
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValue(Response.json({ previewModules: ["framing"] }));
+    vi.stubGlobal("fetch", request);
+    await expect(fetchServerConfig()).rejects.toThrow("503");
+    const [first, second] = await Promise.all([fetchServerConfig(), fetchServerConfig()]);
+    await fetchServerConfig();
+    expect(first).toBe(second);
+    expect(request).toHaveBeenCalledTimes(2);
   });
 });
 

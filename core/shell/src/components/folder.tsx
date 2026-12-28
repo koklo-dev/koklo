@@ -84,13 +84,35 @@ export function FolderView({ title, items, footer, children }: FolderViewProps) 
 
 /**
  * A folder app open over the blurred desktop (boards FinCadrageDossier*): a click outside closes it, Escape too (the
- * shell's shortcuts), and the shell gives focus back to what opened it. The bars and the dock stay usable, so it is a
- * dialog that does not trap focus.
+ * shell's shortcuts). From the veil or Escape the shell gives focus back to what opened it; a press on another control
+ * (the bars and the dock stay usable, above the veil) closes it and leaves focus to that control. So it is a dialog that
+ * does not trap focus.
  */
-export function FolderLayer({ entry, onClose }: { entry: DesktopApp; onClose(): void }) {
+export function FolderLayer({
+  entry,
+  onClose,
+  onDrop,
+}: {
+  entry: DesktopApp;
+  onClose(): void;
+  /** Closes without giving focus back. */
+  onDrop(): void;
+}) {
   const { t } = useShellInternals();
   const titleId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
+  const veil = useRef<HTMLDivElement>(null);
+  const drop = useRef(onDrop);
+  drop.current = onDrop;
+  useEffect(() => {
+    // Captured on the document: a control that stops the event still counts as outside. The veil has its own click.
+    const outside = ({ target }: PointerEvent) => {
+      if (target === veil.current || dialog.current?.contains(target as Node)) return;
+      drop.current();
+    };
+    document.addEventListener("pointerdown", outside, true);
+    return () => document.removeEventListener("pointerdown", outside, true);
+  }, []);
   useEffect(() => {
     dialog.current?.focus({ preventScroll: true });
   }, []);
@@ -99,7 +121,7 @@ export function FolderLayer({ entry, onClose }: { entry: DesktopApp; onClose(): 
   const Content = lazyComponent<AppWindowProps>(route.load);
   return (
     <>
-      <div aria-hidden="true" className="ko-shell-folder-view__veil" onClick={onClose} />
+      <div ref={veil} aria-hidden="true" className="ko-shell-folder-view__veil" onClick={onClose} />
       <dialog
         ref={dialog}
         open

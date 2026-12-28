@@ -318,6 +318,7 @@ function useShellState(props: ShellProps) {
     folder: {
       entry: folder.key ? catalog.find(folder.key) : undefined,
       close: folder.close,
+      drop: folder.drop,
     },
     focus,
     windows,
@@ -676,6 +677,7 @@ export function Shell(props: ShellProps) {
                   key={state.folder.entry.key}
                   entry={state.folder.entry}
                   onClose={state.folder.close}
+                  onDrop={state.folder.drop}
                 />
               ) : null}
               <ShellDock state={state} props={props} />
