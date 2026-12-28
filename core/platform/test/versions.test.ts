@@ -115,4 +115,17 @@ describe("KOKLO_PREVIEW_MODULES (KO-401)", () => {
     expect(previewModulesOf("framing")).toEqual(["framing"]);
     expect(() => previewModulesOf("framing,idea")).toThrow(/KOKLO_PREVIEW_MODULES.*"idea"/);
   });
+
+  it("turns the Review on with the framing it reviews (KO-501)", () => {
+    expect(previewModulesOf("framing,functional,review")).toEqual([
+      "framing",
+      "functional",
+      "review",
+    ]);
+    expect(previewModulesOf("framing,review")).toEqual(["framing", "review"]);
+    expect(() => previewModulesOf("review")).toThrow(/"review" needs "framing"/);
+    expect(isModuleEnabled("review", ["framing", "functional"])).toBe(false);
+    // Versions comes with KO-506: until then the name is refused like any unknown one.
+    expect(() => previewModulesOf("framing,versions")).toThrow(/"versions"/);
+  });
 });

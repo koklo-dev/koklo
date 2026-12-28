@@ -3,7 +3,7 @@
  * `develop` stays releasable as v0.1.0. The versions operations are served when `framing` is listed. The flag goes away
  * when v0.2.0 ships.
  */
-export const PREVIEW_MODULE_IDS = ["framing", "functional"] as const;
+export const PREVIEW_MODULE_IDS = ["framing", "functional", "review"] as const;
 export type PreviewModuleId = (typeof PREVIEW_MODULE_IDS)[number];
 
 const isPreview = (id: string): id is PreviewModuleId =>
@@ -26,6 +26,12 @@ export function previewModulesOf(value: string | undefined): PreviewModuleId[] {
   if (listed.includes("functional") && !listed.includes("framing")) {
     throw new Error(
       'Invalid configuration (KOKLO_PREVIEW_MODULES: "functional" needs "framing", which holds the only way to open it)',
+    );
+  }
+  // The Review lists the deliverables of the framing folder, and where each one stands for the version.
+  if (listed.includes("review") && !listed.includes("framing")) {
+    throw new Error(
+      'Invalid configuration (KOKLO_PREVIEW_MODULES: "review" needs "framing", whose deliverables it reviews)',
     );
   }
   return listed;

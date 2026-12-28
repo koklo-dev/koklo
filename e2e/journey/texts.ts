@@ -15,6 +15,7 @@ const FOLDERS = [
   "modules/team/src/messages",
   "modules/framing/src/messages",
   "modules/functional/src/messages",
+  "modules/review/src/messages",
   "core/shell/src/messages",
   "core/kit/src/messages",
 ];

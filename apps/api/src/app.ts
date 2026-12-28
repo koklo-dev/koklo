@@ -50,6 +50,7 @@ import { createOperationInvoker, type OperationMiddleware } from "./operations/i
 import { projectCreationOperations } from "./operations/project-creation.ts";
 import { projectOperations } from "./operations/projects.ts";
 import { createOperationRegistry } from "./operations/registry.ts";
+import { reviewOperations } from "./operations/review.ts";
 import { operationsRouter, screenSessionOf, toRpcError } from "./operations/rpc.ts";
 import { temporaryModules } from "./operations/temporary-modules.ts";
 import { operationTracing } from "./operations/tracing.ts";
@@ -193,6 +194,10 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
             deps,
             modules.modules.some((module) => module.id === "functional"),
           )
+        : []),
+      // The Review asks every module that takes part for its counts (KO-501), when it is on.
+      ...(modules.modules.some((module) => module.id === "review")
+        ? reviewOperations(modules.modules)
         : []),
     ],
     modules.modules.some((module) => module.id === "functional")

@@ -30,6 +30,7 @@ import { demoFunctionalKoklo, demoSpecOf } from "./shell-demo-functional-koklo.t
 import { demoIdeaHost } from "./shell-demo-idea.ts";
 import { demoOrgProjects, useDemoOrgData } from "./shell-demo-org.ts";
 import { DEMO_PROJECT_ID, demoProjectServices } from "./shell-demo-projects.ts";
+import { withDemoReview } from "./shell-demo-review.ts";
 import { demoTeamHost, teamDemoOf } from "./shell-demo-team.ts";
 import { useDemoLayers } from "./shell-page-layers.ts";
 import "./shell-page.css";
@@ -54,8 +55,8 @@ export function ShellPage() {
 }
 
 /**
- * The real Framing and Functional modules (KO-402, KO-403), in place of the demo's stand-ins once the idea is
- * published: they are preview modules, which the desktop's loader leaves out without an API to list them.
+ * The real Framing, Functional and Review modules (KO-402, KO-403, KO-501), in place of the demo's stand-ins once the
+ * idea is published: they are preview modules, which the desktop's loader leaves out without an API to list them.
  */
 function useFramingDemo() {
   const [found, setFound] = useState(NO_WORKSPACE_MODULES);
@@ -67,6 +68,7 @@ function useFramingDemo() {
     () => ({
       module: found.modules.find((module) => module.id === "framing"),
       functional: found.modules.find((module) => module.id === "functional"),
+      review: found.modules.find((module) => module.id === "review"),
       catalogs: found.catalogs,
     }),
     [found],
@@ -89,11 +91,14 @@ function TeamShellPage() {
     [locale, workspace.catalogs, framing.catalogs],
   );
   // `?open=project-info` starts with Project info open, `?view=org&open=team&team=solo|sent` with the Team app and its
-  // state (FinEquipe*); `?np=` opens the new project window (KO-106).
+  // state (FinEquipe*), `?open=review` with the Review (`&review=mid`, FinRelectureAccueilMilieu); `?np=` opens the new
+  // project window (KO-106).
   const [windows, setWindows] = useState<WindowsParams>(() => {
     const open = query().get("open");
     return open &&
-      ["project-info", "team", "idea", "functional", "framing.architecture"].includes(open)
+      ["project-info", "team", "idea", "functional", "framing.architecture", "review"].includes(
+        open,
+      )
       ? { w: open, f: open }
       : {};
   });
@@ -103,16 +108,22 @@ function TeamShellPage() {
   const ideaOpen = query().get("open") === "idea";
   const host = useMemo(
     () =>
-      withDemoFunctional(
-        withDemoFraming(
-          ideaOpen
-            ? demoIdeaHost({ proposalLabels, proposalErrorText }, "team")
-            : demoTeamHost(teamDemoOf(query().get("team")), { proposalLabels, proposalErrorText }),
-          query().get("framing") === "end",
-          query().get("spec") === "frozen",
+      withDemoReview(
+        withDemoFunctional(
+          withDemoFraming(
+            ideaOpen
+              ? demoIdeaHost({ proposalLabels, proposalErrorText }, "team")
+              : demoTeamHost(teamDemoOf(query().get("team")), {
+                  proposalLabels,
+                  proposalErrorText,
+                }),
+            query().get("framing") === "end",
+            query().get("spec") === "frozen",
+          ),
+          demoSpecOf(query().get("spec")),
+          query().get("open") === "functional",
         ),
-        demoSpecOf(query().get("spec")),
-        query().get("open") === "functional",
+        query().get("review") === "mid",
       ),
     [ideaOpen, proposalLabels, proposalErrorText],
   );
@@ -175,6 +186,8 @@ function TeamShellPage() {
                 if (!framing.module) return demo;
                 return framingOver ? framing.module : { ...framing.module, widgets: [] };
               }
+              // The Review module (KO-501) takes the stand-in's place, its tile and window.
+              if (demo.id === "review") return framing.review ?? demo;
               if (framingOver && demo.id === "versions") {
                 return {
                   ...demo,
@@ -188,7 +201,17 @@ function TeamShellPage() {
             ...(framing.functional ? [framing.functional] : []),
             projectInfoModule,
           ],
-    [org, first, lea, workspace.modules, ideaOpen, framing.module, framing.functional, framingOver],
+    [
+      org,
+      first,
+      lea,
+      workspace.modules,
+      ideaOpen,
+      framing.module,
+      framing.functional,
+      framing.review,
+      framingOver,
+    ],
   );
   // The project's name opens its info, on the overview, and the version badge follows it (KO-107).
   const openInfo = () => setWindows({ w: "project-info", f: "project-info" });

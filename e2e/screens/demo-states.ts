@@ -315,6 +315,22 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
       await parkPointer(page);
     },
   },
+  /** FinRelecture: the Review's home, 20 of Koklo's 28 proposals to review (KO-501). */
+  reviewHome: {
+    path: "/dev/shell?open=review",
+    ready: async (page) => {
+      await page.getByText("20 à relire").waitFor();
+      await parkPointer(page);
+    },
+  },
+  /** FinRelectureAccueilMilieu: everything reviewed, Architecture set aside from v0.1.0 (KO-501). */
+  reviewMid: {
+    path: "/dev/shell?open=review&review=mid",
+    ready: async (page) => {
+      await page.getByText("Pas dans v0.1.0").waitFor();
+      await parkPointer(page);
+    },
+  },
   /** FinConnexion and its states: the address typed, the link sent, the email, expired, GitHub's three states. */
   signin: signIn("idle"),
   "signin-sent": signIn("sent"),

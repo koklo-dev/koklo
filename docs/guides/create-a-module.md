@@ -230,6 +230,13 @@ template, `*` included. An operation that tells someone is `irreversible` and th
 comments are the example): `ctx.db.tryLock(name)` guards the count-then-insert of a throttle without waiting (refuse the call
 when it is false).
 
+**Taking part in the Review.** A module whose deliverable Koklo writes proposals for (KO-501) declares
+`review: { deliverable, summary }` in its manifest: one of the framing folder's deliverables (Versions aside) and its own
+read operation that counts the proposals of a version, made with `defineReviewSummary({ module, permission, run })`
+(input `{ projectId, version? }`, output `{ version, toReview, reviewed, total, proposedAt }`). The Review app lists every
+deliverable and asks the declared modules only, through the operations pipeline; startup refuses a `review` that names
+anything else, and two modules declaring the same deliverable. `functional.reviewSummary` is the example.
+
 **What waits for the client.** An app's shared view (`apps[].client`) may declare `attention: { operation, permission, load }`:
 the client's desktop calls the module's own read `operation` with `{ projectId }` (only for a person who holds `permission`, and
 only in a space where the module is enabled) and hands its output to the function `load` gives, which returns the lines of

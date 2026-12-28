@@ -3,6 +3,7 @@ import type { App } from "./app.ts";
 import type { AnyJob } from "./job.ts";
 import type { AnyOperation } from "./operation.ts";
 import type { PrivacyHandlers } from "./privacy.ts";
+import type { ReviewParticipation } from "./review.ts";
 import type { KitSeed } from "./seed.ts";
 import type { AnySubscription } from "./subscription.ts";
 import type { AnyTable } from "./table.ts";
@@ -86,6 +87,11 @@ export interface ModuleDefinition {
    * tables holds person data (`person()` columns, or columns named `user_id`, `email`, `*_user_id`, `*_email`).
    */
   readonly privacy?: PrivacyHandlers;
+  /**
+   * The module's deliverable takes part in the Review (KO-501): Koklo proposes, the team reviews in the Review app. The
+   * Review lists the deliverables of the framing folder and asks the declared modules only for their counts.
+   */
+  readonly review?: ReviewParticipation;
   /** Demo data for `pnpm seed` and the named states that reproduce the boards, made with `defineSeed` (KO-016). */
   readonly seed?: KitSeed;
 }

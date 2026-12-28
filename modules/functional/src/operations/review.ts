@@ -1,6 +1,16 @@
-import { defineOperation, Invalid, z } from "@koklo/kit";
+import {
+  defineOperation,
+  defineReviewSummary,
+  Invalid,
+  NotFound,
+  type OperationContext,
+  z,
+} from "@koklo/kit";
+import { functionalRuns } from "../db/tables.ts";
+import { reviewCounts } from "../domain/review.ts";
 import { FEATURE_KIND } from "../domain/spec.ts";
 import { message } from "../messages.ts";
+import { worksOnIt } from "./read.ts";
 import {
   BaseVersion,
   dataOf,
@@ -10,6 +20,7 @@ import {
   featureOut,
   lockSpec,
   refuseLocked,
+  storedFeatures,
 } from "./shared.ts";
 
 const input = z.object({ projectId: z.uuid(), feature: FeatureId, baseVersion: BaseVersion });
@@ -67,4 +78,48 @@ export const dismissProposed = defineOperation({
   },
   log: ({ output }) =>
     message("functional.log.featureDismissed", { id: output.id, title: output.title }),
+});
+
+/** How many runs back Koklo's last writing is looked for: a run that wrote nothing (stopped, failed) is passed over. */
+const RUNS_LOOKED_AT = 10;
+
+/** When Koklo last wrote proposals in the project: the end of its latest run that wrote a group. */
+async function lastProposedAt(ctx: Pick<OperationContext, "db">, projectId: string) {
+  const runs = await ctx.db.select(functionalRuns, {
+    where: { projectId },
+    orderBy: [{ column: "createdAt", direction: "desc" }],
+    limit: RUNS_LOOKED_AT,
+  });
+  const run = runs.find((item) => (item.groups ?? []).some((group) => group.written));
+  return run ? run.updatedAt.toISOString() : null;
+}
+
+/**
+ * `functional.reviewSummary` (KO-501): what the Review app's Functional card counts. The Functional module takes part in
+ * the review (`review` in its manifest) with this operation.
+ */
+export const reviewSummary = defineReviewSummary({
+  module: "functional",
+  permission: "functional.read",
+  summary:
+    "Counts the features Koklo proposed for one version of the project (the current one unless `version` names another, such as 0.2.0): `toReview` (nobody kept them yet), `reviewed` (kept, as they were or modified), `total`, and `proposedAt`, when Koklo last wrote proposals. What the Review app shows on the Functional card.",
+  async run({ input, ctx }) {
+    if (!(await worksOnIt(ctx))) {
+      return { version: null, toReview: 0, reviewed: 0, total: 0, proposedAt: null };
+    }
+    const [versions, features, proposedAt] = await Promise.all([
+      ctx.spec.versions(),
+      storedFeatures(ctx),
+      lastProposedAt(ctx, input.projectId),
+    ]);
+    const asked = input.version?.replace(/^v/, "");
+    const version =
+      asked === undefined
+        ? (versions.find((item) => item.current) ?? versions.at(-1))?.number
+        : versions.find((item) => item.number === asked)?.number;
+    if (asked !== undefined && version === undefined) {
+      throw new NotFound({ message: `No version ${asked} in this project` });
+    }
+    return { version: version ?? null, ...reviewCounts(features, version ?? null), proposedAt };
+  },
 });

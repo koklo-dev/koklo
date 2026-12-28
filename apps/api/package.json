@@ -28,6 +28,7 @@
     "@koklo/kit": "workspace:*",
     "@koklo/llm": "workspace:*",
     "@koklo/mail": "workspace:*",
+    "@koklo/review": "workspace:*",
     "@koklo/sync": "workspace:*",
     "@koklo/team": "workspace:*",
     "@modelcontextprotocol/sdk": "1.32.2",

@@ -1,3 +1,4 @@
+import { Icon } from "@koklo/ui";
 import { createContext, useContext } from "react";
 import { createPortal } from "react-dom";
 
@@ -11,6 +12,13 @@ export interface WindowSidebarEntry {
   /** At the end of the line. */
   readonly count?: number;
   readonly current?: boolean;
+  /**
+   * Material Symbols Rounded icon name, for a fixed feature the screen gives because the manifest cannot hold what goes
+   * with it (the Review's deliverables, with their counts). Content (the Functional spec's groups) has none.
+   */
+  readonly icon?: string;
+  /** The entry opens nothing yet: shown, announced as unavailable (`aria-disabled`), not clickable. */
+  readonly disabled?: boolean;
   onSelect(): void;
 }
 
@@ -23,8 +31,8 @@ export interface WindowSidebarSectionProps {
 /**
  * Entries of the window's sidebar that are content, not fixed features (the Functional spec's groups), which a static
  * manifest cannot list: a screen of an app with `dynamicSidebar` renders this, and it is drawn inside the window's own
- * sidebar (rule "one window, one block"). Outside a window (a test) it is rendered where it stands. No icons: these are
- * content (ux-rules.md).
+ * sidebar (rule "one window, one block"). Outside a window (a test) it is rendered where it stands. Content has no
+ * icon (ux-rules.md); a fixed feature given here keeps its own.
  */
 export function WindowSidebarSection({ label, entries }: WindowSidebarSectionProps) {
   const target = useContext(WindowSidebarContext);
@@ -39,9 +47,13 @@ export function WindowSidebarSection({ label, entries }: WindowSidebarSectionPro
             type="button"
             className="ko-shell-sidebar__item"
             aria-current={entry.current ? "page" : undefined}
+            aria-disabled={entry.disabled ? true : undefined}
             title={entry.label}
-            onClick={entry.onSelect}
+            onClick={entry.disabled ? undefined : entry.onSelect}
           >
+            {entry.icon ? (
+              <Icon name={entry.icon} size={20} className="ko-shell-sidebar__icon" />
+            ) : null}
             <span className="ko-shell-sidebar__label">{entry.label}</span>
             {entry.count === undefined ? null : (
               <span className="ko-shell-sidebar__count">{entry.count}</span>

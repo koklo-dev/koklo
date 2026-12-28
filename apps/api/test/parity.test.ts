@@ -184,6 +184,22 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
     expect(off).not.toContain("functional.keepProposed");
   });
 
+  it("serves the Review on every door only when it is on, and functional.reviewSummary with Functional (KO-501)", () => {
+    const inventory = inventoryOf({
+      ...optionsWith(),
+      previewModules: ["framing", "functional", "review"],
+    });
+    expect(parityProblems(inventory)).toEqual([]);
+    for (const tool of ["review_overview", "functional_reviewSummary"]) {
+      expect(inventory.mcpTools).toContain(tool);
+      expect(inventory.agentTools).toContain(tool);
+    }
+    expect(inventory.rpcRoutes).toContain("/rpc/review/overview");
+    const without = inventoryOf({ ...optionsWith(), previewModules: ["framing", "functional"] });
+    expect(without.operations.filter((id) => id.startsWith("review."))).toEqual([]);
+    expect(without.mcpTools.filter((tool) => tool.startsWith("review_"))).toEqual([]);
+  });
+
   it("covers the example module's operations and the platform's own (agent tokens, the bell, search ⌘K)", () => {
     const inventory = inventoryOf(optionsWith(loadModules([example])));
     expect(inventory.operations).toEqual(expect.arrayContaining(COVERED));
