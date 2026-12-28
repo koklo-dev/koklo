@@ -1,7 +1,18 @@
-import { type Database, specChanges, specEntities } from "@koklo/db";
+import {
+  type Database,
+  projects,
+  projectVersions,
+  specChanges,
+  specEntities,
+  syncConflicts,
+  versionDeliverables,
+} from "@koklo/db";
+import { eq } from "drizzle-orm";
 import type pg from "pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { defaultCodecs, featureCodec } from "../src/codecs.ts";
+import { resolveConflict } from "../src/conflicts.ts";
+import { LockedVersionError } from "../src/locks.ts";
 import { syncProject } from "../src/sync.ts";
 import { MemoryGit } from "../src/testing/memory-git.ts";
 import { writeEntity } from "../src/write.ts";
@@ -99,5 +110,71 @@ describe("an instance without the functional preview (KO-403)", () => {
     await sync(true);
     expect(written()).toEqual([GROUP]);
     expect(await state()).toEqual(["committed"]);
+  });
+});
+
+describe.each(["frozen", "signed"])("a push into a %s version (KO-407)", (lock) => {
+  const codecs = defaultCodecs();
+  const codec = codecs.get("functional.feature");
+  const PATH = "spec/functional/rappels/F-001-rappel.md";
+  const file = (title: string, plannedFor: string | null = "0.1.0") =>
+    codec.emit(
+      { id: "F-001", group: "rappels", title, summary: "", description: "", criteria: [] },
+      plannedFor,
+    );
+  const git = new MemoryGit();
+  const sync = () => syncProject({ db, codecs, git, functional: true, versioned: true }, projectId);
+  const rows = () => db.select().from(specEntities).where(eq(specEntities.key, "F-001"));
+  const lockFirstVersion = async () => {
+    const [version] = await db.select().from(projectVersions);
+    if (lock === "signed") {
+      await db.update(projectVersions).set({ state: "validated" });
+      return;
+    }
+    const [project] = await db.select().from(projects);
+    await db.insert(versionDeliverables).values({
+      versionId: version!.id,
+      organizationId: project!.organizationId,
+      deliverable: "functional",
+      state: "frozen",
+    });
+  };
+
+  beforeEach(async () => {
+    git.push({ [PATH]: null, [GROUP]: null });
+  });
+
+  it("is a conflict that only Koklo's value can settle", async () => {
+    git.push({ [GROUP]: content, [PATH]: file("Rappel") });
+    await sync();
+    await lockFirstVersion();
+    git.push({ [PATH]: file("Changed in git", null), [GROUP]: content.replace("Rappels", "Git") });
+    await sync();
+    const [feature] = await rows();
+    expect(feature?.data).toMatchObject({ title: "Rappel" });
+    expect(feature?.plannedVersionId).not.toBeNull();
+    const conflicts = await db.select().from(syncConflicts);
+    expect(conflicts).toHaveLength(2);
+    expect(conflicts.map((conflict) => conflict.fields)).toEqual([["*"], ["*"]]);
+    const author = { id: "awa", name: "Awa", email: "awa@example.com" };
+    for (const conflict of conflicts) {
+      const input = { projectId, conflictId: conflict.id, author, functional: true };
+      await expect(resolveConflict(db, { ...input, choice: "theirs" })).rejects.toThrow(
+        LockedVersionError,
+      );
+      await resolveConflict(db, { ...input, choice: "ours" });
+    }
+    await sync();
+    expect(git.files().get(PATH)).toContain("title: Rappel\n");
+  });
+
+  it("keeps a new file for Later", async () => {
+    await lockFirstVersion();
+    git.push({ [PATH]: file("New") });
+    await sync();
+    const [feature] = await rows();
+    expect(feature?.plannedVersionId).toBeNull();
+    await sync();
+    expect(git.files().get(PATH)).toContain("planned_for:\n---");
   });
 });

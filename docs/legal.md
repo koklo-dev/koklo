@@ -28,6 +28,9 @@ there is no advertising, no tracking and no sale of data. What the retention job
 what the export and erasure operations do (`apps/api/src/privacy/`) are said as they are. The software is described in
 `LICENSING.md` (Business Source License 1.1).
 
+The reason given when a deliverable is set aside for a version ("Not for this version") is project content, like the
+spec itself: after its author's erasure it stays in the project, no longer attributed to them.
+
 Koklo's authors cannot know who runs a given copy, where it is hosted or on which legal basis, so those facts are **not
 invented**, and they are not in the code either: a release never waits for them, and a public repository holds nobody's
 address. The operator sets them on the API server, as one JSON object in the environment variable `KOKLO_OPERATOR`:

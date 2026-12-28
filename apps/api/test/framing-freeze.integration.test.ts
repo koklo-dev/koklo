@@ -6,19 +6,22 @@ import {
   projects,
   projectVersions,
   specEntities,
+  syncConflicts,
   versionDeliverables,
 } from "@koklo/db";
 import { framingMessages } from "@koklo/framing";
 import { functionalMessages } from "@koklo/functional";
 import { productSpace } from "@koklo/kit";
 import { SimulatedLlm } from "@koklo/llm/testing";
+import { defaultCodecs } from "@koklo/sync";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { eq } from "drizzle-orm";
 import type pg from "pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import type { Actor } from "../src/deps.ts";
+import { operationDoorsOf } from "../src/app.ts";
+import type { Actor, ApiDeps } from "../src/deps.ts";
 import type { Limits } from "../src/limits/config.ts";
 import { installedModules } from "../src/modules.ts";
 import { buildPersonArchive } from "../src/privacy/archive.ts";
@@ -133,7 +136,25 @@ function instance(
   };
   /** What the last tool answered. */
   let answered: unknown;
-  return { h, call, ok, tool, answer: () => JSON.stringify(answered) };
+  /** One tool call of the Koklo agent's door, for `user`: what the model reads back. */
+  const koklo = async (user: string, name: string, input: Json) => {
+    const tools = operationDoorsOf(
+      { db, codecs: defaultCodecs(), requestSync: async () => undefined } as unknown as ApiDeps,
+      {
+        authHandler: async () => new Response(null, { status: 204 }),
+        authSecret: "unused",
+        publicUrl: PUBLIC_URL,
+        loginMethods: { github: false, magicLink: false },
+        previewModules: ["framing", "functional"],
+        messages: [functionalMessages, framingMessages],
+      },
+    ).agentTools({ userId: user, organizationId: "org-a", request: null });
+    return (await tools[name]?.execute?.(
+      { projectId, ...input },
+      { toolCallId: "call-1", messages: [], context: {} },
+    )) as Json;
+  };
+  return { h, call, ok, tool, koklo, answer: () => JSON.stringify(answered) };
 }
 
 async function publishIdea(ok: ReturnType<typeof instance>["ok"]) {
@@ -249,6 +270,7 @@ describe("framing.freeze (KO-407)", () => {
   it("refuses the frozen spec's writes on every door, with the reason", async () => {
     const { ok, call, tool, answer } = instance();
     const group = await written(ok);
+    const other = (await ok("functional.createGroup", { title: "Ailleurs" })).group.id;
     await publishIdea(ok);
     await ok("framing.freeze", freeze);
     const writes: [string, Json][] = [
@@ -257,14 +279,12 @@ describe("framing.freeze (KO-407)", () => {
       ["functional.deleteGroup", { group, baseVersion: 1 }],
       ["functional.createFeature", { group, title: "Autre" }],
       ["functional.updateFeature", { feature: "F-001", baseVersion: 1, title: "Autre" }],
-      ["functional.moveFeature", { feature: "F-001", baseVersion: 1, group: "nowhere" }],
+      ["functional.moveFeature", { feature: "F-001", baseVersion: 1, group: other }],
       ["functional.deleteFeature", { feature: "F-001", baseVersion: 1 }],
       ["functional.propose", {}],
     ];
     for (const [operation, input] of writes) {
       const out = await call(operation, input);
-      // A move to a missing group is not found before anything else.
-      if (operation === "functional.moveFeature") continue;
       expect(out.json.data?.key, operation).toBe("functional.error.frozen");
     }
     const refused = await tool("awa", "functional_updateFeature", {
@@ -277,8 +297,97 @@ describe("framing.freeze (KO-407)", () => {
     expect(answer()).toContain("functional.error.frozen");
     const spec = await ok("functional.list");
     expect(spec.versions).toMatchObject([{ number: "0.1.0", frozen: true, dismissed: false }]);
-    expect(spec.groups).toMatchObject([{ state: "frozen", locked: true }]);
+    expect(spec.groups).toMatchObject([{ state: "frozen", locked: true }, { locked: false }]);
     expect(spec.features.map((feature: Json) => feature.state)).toEqual(["frozen", "frozen"]);
+  });
+
+  it("refuses keeping or setting aside what Koklo proposed, and the Koklo agent's writes", async () => {
+    const { ok, call, koklo } = instance();
+    await written(ok);
+    await ok("framing.freeze", freeze);
+    const [row] = await db
+      .select()
+      .from(specEntities)
+      .where(eq(specEntities.kind, "functional.feature"));
+    // Frozen with a proposal left in it, as a git import could leave one.
+    await db
+      .update(specEntities)
+      .set({ data: { ...(row!.data as object), toReview: true } })
+      .where(eq(specEntities.id, row!.id));
+    const feature = (row!.data as { id: string }).id;
+    for (const operation of ["functional.keepProposed", "functional.dismissProposed"]) {
+      const out = await call(operation, { feature, baseVersion: 1 });
+      expect(out.json.data?.key, operation).toBe("functional.error.frozen");
+    }
+    expect(
+      await koklo("awa", "functional_updateFeature", { feature, baseVersion: 1, title: "Autre" }),
+    ).toMatchObject({ status: "error", error: { key: "functional.error.frozen" } });
+  });
+
+  it("lets an update in before the freeze or refuses it, never after", async () => {
+    const { ok, call } = instance();
+    await written(ok);
+    const [update, frozen] = await Promise.all([
+      call("functional.updateFeature", { feature: "F-001", baseVersion: 1, title: "Raced" }),
+      call("framing.freeze", freeze),
+    ]);
+    expect(frozen.status).toBe(200);
+    const { feature } = await ok("functional.get", { feature: "F-001" });
+    if (update.status === 200) expect(feature.title).toBe("Raced");
+    else {
+      expect(update.json.data.key).toBe("functional.error.frozen");
+      expect(feature.title).not.toBe("Raced");
+    }
+  });
+
+  it("keeps git's value out of a frozen version when a conflict is resolved", async () => {
+    const { ok, call } = instance();
+    await written(ok);
+    const [row] = await db
+      .select()
+      .from(specEntities)
+      .where(eq(specEntities.kind, "functional.feature"));
+    const [conflict] = await db
+      .insert(syncConflicts)
+      .values({
+        projectId,
+        entityId: row!.id,
+        base: row!.data,
+        ours: row!.data,
+        theirs: { ...(row!.data as object), title: "From git" },
+        theirsSha: "0".repeat(40),
+        fields: ["*"],
+      })
+      .returning();
+    await ok("framing.freeze", freeze);
+    const out = await call("conflicts.resolve", { conflictId: conflict!.id, choice: "theirs" });
+    expect(out.json.data).toMatchObject({ key: "functional.error.frozen" });
+    await ok("conflicts.resolve", { conflictId: conflict!.id, choice: "ours" });
+  });
+
+  it("tells open screens each change of state, and nothing when nothing changes", async () => {
+    const { ok } = instance();
+    await written(ok);
+    const listener = await pool.connect();
+    const heard: Json[] = [];
+    listener.on("notification", (message) => {
+      const event = JSON.parse(message.payload ?? "{}") as Json;
+      if (event.type === "framing.changed") heard.push(event);
+    });
+    await listener.query("listen koklo_events");
+    const data = { deliverable: "data", reason: "No" };
+    for (const [operation, input] of [
+      ["framing.freeze", freeze],
+      ["framing.freeze", freeze],
+      ["framing.reopen", freeze],
+      ["framing.dismiss", data],
+      ["framing.restore", { deliverable: "data" }],
+    ] as const) {
+      await ok(operation, input);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    listener.release(true);
+    expect(heard).toEqual(Array(4).fill({ type: "framing.changed", projectId }));
   });
 
   it("leaves what is planned for a later version open", async () => {
@@ -345,6 +454,61 @@ describe("framing.dismiss and framing.restore (KO-407)", () => {
     const out = await call("functional.propose");
     expect(out.json.data.key).toBe("functional.error.dismissed");
     expect(h.proposals).toEqual([]);
+  });
+
+  it("plans nothing into a version the Functional spec is set aside from, on MCP", async () => {
+    await later();
+    const { ok, tool, answer } = instance();
+    const group = (await ok("functional.createGroup", { title: "Prestations" })).group.id;
+    const { feature } = await ok("functional.createFeature", {
+      group,
+      title: "Later one",
+      plannedFor: "0.2.0",
+    });
+    await ok("framing.dismiss", { deliverable: "functional", reason: "No need" });
+    const refused: [string, Json][] = [
+      ["functional_createFeature", { group, title: "Current" }],
+      ["functional_createFeature", { group, title: "Named", plannedFor: "0.1.0" }],
+      ["functional_updateFeature", { feature: feature.id, baseVersion: 1, plannedFor: "0.1.0" }],
+    ];
+    for (const [name, input] of refused) {
+      expect(await tool("awa", name, { projectId, ...input }), name).toBe(true);
+      expect(answer()).toContain("functional.error.dismissed");
+    }
+    // Out of it stays allowed.
+    await db.delete(versionDeliverables);
+    const current = await ok("functional.createFeature", { group, title: "Current" });
+    await db.insert(versionDeliverables).values({
+      versionId: (await db.select().from(projectVersions)).find((row) => row.minor === 1)!.id,
+      organizationId: "org-a",
+      deliverable: "functional",
+      state: "dismissed",
+    });
+    expect(
+      await tool("awa", "functional_updateFeature", {
+        projectId,
+        feature: current.feature.id,
+        baseVersion: 1,
+        title: "Still editable",
+      }),
+    ).toBe(false);
+    expect(
+      await tool("awa", "functional_updateFeature", {
+        projectId,
+        feature: current.feature.id,
+        baseVersion: 2,
+        plannedFor: "0.2.0",
+      }),
+    ).toBe(false);
+  });
+
+  it("does not set aside a Functional spec holding features", async () => {
+    const { ok, tool, answer } = instance();
+    await written(ok);
+    const input = { projectId, deliverable: "functional", reason: "No" };
+    expect(await tool("awa", "framing_dismiss", input)).toBe(true);
+    expect(answer()).toContain("framing.error.notEmpty");
+    expect(await db.select().from(versionDeliverables)).toEqual([]);
   });
 
   it("asks to reopen a frozen deliverable first", async () => {

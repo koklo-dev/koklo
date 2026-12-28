@@ -275,7 +275,12 @@ function TeamDesktop({ me }: { me: Me }) {
   const canManage = organization?.role === "owner" || organization?.role === "admin";
   const projectId = search.p;
   const notifications = useNotifications(workspace.catalogs);
-  useProjectEvents(projectId, notifications.arrive);
+  // What a module's windows and widgets show of the project is read again when one says it changed (KO-407), or
+  // when someone else did.
+  const [listeners] = useState(() => new Set<() => void>());
+  useProjectEvents(projectId, notifications.arrive, () => {
+    for (const listener of listeners) listener();
+  });
   const connection = useConnection();
   const switchOrganization = useSwitchOrganization();
   const firstProject = projects?.[0];
@@ -378,8 +383,6 @@ function TeamDesktop({ me }: { me: Me }) {
     (id: string) => setShown((last) => ({ id, times: (last?.times ?? 0) + 1 })),
     [],
   );
-  // What a module's widget shows of the project is read again when one of its windows says it changed (KO-407).
-  const [listeners] = useState(() => new Set<() => void>());
   const host = useMemo<ModuleHost>(
     () => ({
       projectId,

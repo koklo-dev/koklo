@@ -1,6 +1,20 @@
-import { type Database, projectSync, specChanges, specEntities, syncConflicts } from "@koklo/db";
+import {
+  type Database,
+  projectSync,
+  projects,
+  specChanges,
+  specEntities,
+  syncConflicts,
+} from "@koklo/db";
 import { and, eq, isNull } from "drizzle-orm";
 import { publish, readSyncStatus } from "./events.ts";
+import {
+  groupVersionIds,
+  LockedVersionError,
+  lockedAmong,
+  lockedFunctionalVersions,
+  lockFunctionalSpec,
+} from "./locks.ts";
 import { idOfPlanned, readVersions } from "./versions.ts";
 import type { Author } from "./write.ts";
 
@@ -13,13 +27,28 @@ export class ConflictNotFoundError extends Error {
 
 /**
  * Resolves a conflict. `ours`: the team's value goes back to GitHub. `theirs`: GitHub's value replaces
- * the team's, whose conflicting changes are closed without being committed.
+ * the team's, whose conflicting changes are closed without being committed. While `functional` is previewed, git's
+ * value is refused for what a signed or frozen version holds of the Functional spec (`LockedVersionError`, KO-407).
  */
 export async function resolveConflict(
   db: Database,
-  input: { projectId: string; conflictId: string; choice: "ours" | "theirs"; author: Author },
+  input: {
+    projectId: string;
+    conflictId: string;
+    choice: "ours" | "theirs";
+    author: Author;
+    functional?: boolean;
+  },
 ): Promise<void> {
   await db.transaction(async (tx) => {
+    if (input.functional && input.choice === "theirs") {
+      const [project] = await tx
+        .select({ organizationId: projects.organizationId })
+        .from(projects)
+        .where(eq(projects.id, input.projectId));
+      // Before any row is read: a freeze is either done or waits.
+      if (project) await lockFunctionalSpec(tx, project.organizationId, input.projectId);
+    }
     const [conflict] = await tx
       .select()
       .from(syncConflicts)
@@ -82,6 +111,16 @@ export async function resolveConflict(
                 ) ?? null,
             }
           : {};
+      if (input.functional && entity.kind.startsWith("functional.")) {
+        const locked = await lockedFunctionalVersions(tx, await readVersions(tx, input.projectId));
+        const held = lockedAmong(
+          locked,
+          entity.kind === "functional.group"
+            ? await groupVersionIds(tx, input.projectId, entity.key)
+            : [entity.plannedVersionId, planning.plannedVersionId],
+        );
+        if (held) throw new LockedVersionError(held);
+      }
       await tx
         .update(specEntities)
         .set({

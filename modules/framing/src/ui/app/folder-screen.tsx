@@ -86,6 +86,17 @@ export default function FramingFolder() {
     };
   }, [call, projectId]);
   useEffect(() => read(), [read]);
+  // Someone froze or set aside a deliverable: read again, keeping what is shown meanwhile.
+  useEffect(
+    () =>
+      host.onChanged?.(() => {
+        call<FramingOverview>("framing.overview", { projectId }).then(
+          (data) => setLoad({ phase: "ready", data }),
+          () => undefined,
+        );
+      }),
+    [host.onChanged, call, projectId],
+  );
 
   if (load.phase === "loading")
     return (

@@ -19,10 +19,14 @@ export function useProjectEvents(
   projectId: string | undefined,
   /** A new notification for the person signed in (KO-011). */
   onNotification?: (notificationId: string) => void,
+  /** Someone froze, reopened, set aside or brought back a deliverable (KO-407). */
+  onFraming?: () => void,
 ): void {
   const queryClient = useQueryClient();
   const notified = useRef(onNotification);
   notified.current = onNotification;
+  const framed = useRef(onFraming);
+  framed.current = onFraming;
   const [opening, setOpening] = useState(0);
   useEffect(
     () =>
@@ -78,6 +82,10 @@ export function useProjectEvents(
         queryKey: orpc.conflicts.list.queryKey({ input: { projectId } }),
       });
       void queryClient.invalidateQueries({ queryKey: orpc.functional.listEntities.key() });
+    });
+    source.addEventListener("framing.changed", () => {
+      void queryClient.invalidateQueries({ queryKey: framingKey(projectId) });
+      framed.current?.();
     });
     source.addEventListener("notification.created", (raw) => {
       const event = parse(raw as MessageEvent<string>);

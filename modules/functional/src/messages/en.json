@@ -204,7 +204,7 @@
   "functional.run.groupWriting": "Koklo is writing this group",
   "functional.run.groupWritten": "Written",
   "functional.error.frozen": "The Functional spec is frozen for v{version}: reopen it to change it, or plan the feature for another version.",
-  "functional.error.dismissed": "The Functional spec is set aside for v{version}: Koklo does not propose it for this version.",
+  "functional.error.dismissed": "The Functional spec is set aside for v{version}: restore it first, or choose another version.",
   "functional.feature.lockedByFreeze": "The Functional spec is frozen for v{version}: reopen it to change this feature.",
   "functional.freeze.button": "Freeze for v{version}",
   "functional.freeze.readyTitle": "Everything is reviewed",

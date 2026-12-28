@@ -14,6 +14,12 @@ import { type CodecRegistry, type EntityData, VERSIONS_KIND } from "./codecs.ts"
 import { SPEC_MANIFEST } from "./creation.ts";
 import { publish, readSyncStatus } from "./events.ts";
 import { HeadMovedError, PermanentGitError, type SpecGit, TransientGitError } from "./git-port.ts";
+import {
+  groupVersionIds,
+  lockedAmong,
+  lockedFunctionalVersions,
+  lockFunctionalSpec,
+} from "./locks.ts";
 import { merge3, sameJson } from "./merge.ts";
 import { changesOfCommit, commitMessage } from "./message.ts";
 import {
@@ -541,6 +547,10 @@ async function importHead(deps: SyncDeps, project: Project, headSha: string): Pr
   }
 
   await deps.db.transaction(async (tx) => {
+    // A freeze is either committed before this import reads the versions, or waits for it.
+    if (incoming.some((item) => deps.codecs.get(item.kind).functionalSpec)) {
+      await lockFunctionalSpec(tx, project.organizationId, project.id);
+    }
     for (const item of incoming) {
       await applyIncoming(deps, tx, project.id, headSha, item, versions);
     }
@@ -615,11 +625,18 @@ async function applyIncoming(
   // A file without `planned_for` is planned for the first version.
   const theirPlanned =
     item.plannedFor === undefined ? firstVersionOf(versions) : (item.plannedFor ?? null);
+  // What a signed or frozen version holds of the Functional spec is not rewritten by a push (KO-407). Only while
+  // `functional` is previewed: without it these files are not read at all.
+  const guarded = deps.codecs.has(item.kind) && deps.codecs.get(item.kind).functionalSpec === true;
+  const locked = guarded ? await lockedFunctionalVersions(tx, versions) : [];
 
   if (entity === undefined) {
     if (pushed === null || item.key === undefined) return;
     // Otherwise the database plans a new plannable element by itself.
     if (planning) await planExplicitly(tx);
+    // A new file cannot add to a locked version: it is kept for "Later", and Koklo writes it back so.
+    const refused =
+      planning && lockedAmong(locked, [idOfPlanned(versions, theirPlanned)]) !== undefined;
     const [created] = await tx
       .insert(specEntities)
       .values({
@@ -628,7 +645,9 @@ async function applyIncoming(
         key: item.key,
         path: item.path,
         data: pushed,
-        ...(planning ? { plannedVersionId: idOfPlanned(versions, theirPlanned) ?? null } : {}),
+        ...(planning
+          ? { plannedVersionId: refused ? null : (idOfPlanned(versions, theirPlanned) ?? null) }
+          : {}),
         committedBlobSha: item.sha,
         committedData: pushed,
         committedPlannedFor: plannedText(item.plannedFor),
@@ -647,6 +666,7 @@ async function applyIncoming(
         pushed,
         created.version,
       );
+    if (created && refused) await queueRewrite(tx, { entityId: created.id, sha: item.sha });
     return;
   }
 
@@ -674,8 +694,23 @@ async function applyIncoming(
   // A frozen kind (a published idea version) is never rewritten by a push: any difference is a conflict, whatever
   // the team has pending, and Koklo's value stays.
   const frozen = deps.codecs.has(entity.kind) && deps.codecs.get(entity.kind).immutable === true;
+  // Unless git says what it already said (`theirs` is `base`): then only the team changed it, before the freeze.
+  const held =
+    guarded &&
+    !sameJson(ours, theirs) &&
+    !(open > 0 && sameJson(theirs, base)) &&
+    lockedAmong(
+      locked,
+      entity.kind === "functional.group"
+        ? await groupVersionIds(tx, projectId, entity.key)
+        : [
+            entity.plannedVersionId,
+            ...(moved ? [idOfPlanned(versions, basePlanned)] : []),
+            ...(moved && pushed !== null ? [idOfPlanned(versions, theirPlanned)] : []),
+          ],
+    ) !== undefined;
   const result =
-    frozen && ours !== null && !sameJson(ours, theirs)
+    held || (frozen && ours !== null && !sameJson(ours, theirs))
       ? { ok: false as const, fields: ["*"] as readonly string[] }
       : open === 0
         ? { ok: true as const, data: theirs }
@@ -726,6 +761,8 @@ async function applyIncoming(
       committedBlobSha: item.sha,
       committedData: pushed,
       committedPlannedFor: plannedText(item.plannedFor),
+      // A file moved by hand: keeping Koklo's value then moves it back.
+      ...(guarded && item.sha !== null ? { path: item.path } : {}),
     })
     .where(eq(specEntities.id, entity.id));
   await tx

@@ -12,7 +12,13 @@ import { Button, DEFAULT_PER_PAGE, SkeletonList, useFormat } from "@koklo/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { functionalMessages } from "../../messages.ts";
 import { featureRoute, groupRoute, readAddress, withAddress } from "./address.ts";
-import { functionalApi, isLockedVersion, type ListRequest, type Spec } from "./api.ts";
+import {
+  functionalApi,
+  isLockedVersion,
+  type ListRequest,
+  type Spec,
+  type SpecVersion,
+} from "./api.ts";
 import { EmptySpec } from "./empty.tsx";
 import { FeatureView } from "./feature.tsx";
 import { GroupView } from "./group.tsx";
@@ -61,6 +67,8 @@ function useSpec(path: string, request: ListRequest) {
   }, [api]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: another page, group or filter reads again
   useEffect(() => reload(), [reload, path]);
+  // Someone froze or set aside a deliverable, here or elsewhere.
+  useEffect(() => host.onChanged?.(reload), [host.onChanged, reload]);
   return { api, spec: read?.spec, readFor: read?.request, failed, reload };
 }
 
@@ -174,13 +182,18 @@ export default function FunctionalScreen({ path, params, navigate }: AppWindowPr
     ...(searching ? [{ id: "search", label: m["functional.search.heading"]() }] : []),
   ];
   const search = <FeatureSearch {...field.props} m={m} />;
-  const openVersions = spec.versions.filter((item) => !isLockedVersion(item));
+  const takesFeatures = (item: SpecVersion) => !isLockedVersion(item) && !item.dismissed;
+  const openVersions = spec.versions.filter(takesFeatures);
   const viewed = spec.versions.find((item) => item.number === version);
   // Nothing is written where the list shown is frozen or signed.
-  const canWrite = spec.canWrite && (viewed ? !isLockedVersion(viewed) : openVersions.length > 0);
-  // A new feature takes the current version, unless it is frozen: then the one shown, or the next open one.
+  const canWrite = spec.canWrite && (viewed ? takesFeatures(viewed) : openVersions.length > 0);
+  // A new feature takes the current version, unless it takes none: then the one shown, or the next open one.
   const newPlannedFor =
-    current && isLockedVersion(current) ? (viewed?.number ?? openVersions[0]?.number) : undefined;
+    current && !takesFeatures(current)
+      ? viewed && takesFeatures(viewed)
+        ? viewed.number
+        : openVersions[0]?.number
+      : undefined;
   const manages = framing?.canManage === true && current !== undefined && !current.signed;
   // What the banner and the freeze speak of: the current version, when the list shows it.
   const onCurrent = current !== undefined && version === current.number;

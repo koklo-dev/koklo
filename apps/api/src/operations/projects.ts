@@ -26,10 +26,16 @@ import {
   type AnyOperation,
   defineOperation,
   Forbidden,
+  Invalid,
   NotFound,
   type OperationContext,
 } from "@koklo/kit";
-import { ConflictNotFoundError, readSyncStatus, resolveConflict } from "@koklo/sync";
+import {
+  ConflictNotFoundError,
+  LockedVersionError,
+  readSyncStatus,
+  resolveConflict,
+} from "@koklo/sync";
 import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import type { Access } from "../access.ts";
 import type { ApiDeps } from "../deps.ts";
@@ -397,17 +403,25 @@ function conflictsList({ api, kindOwners }: ProjectOperationsDeps) {
 }
 
 /** Keeps Koklo's value or git's; the sync then runs at once. */
-function conflictsResolve({ api }: ProjectOperationsDeps) {
+function conflictsResolve({ api, kindOwners }: ProjectOperationsDeps) {
   return defineOperation({
     ...coreOperationSpecs.conflictsResolve,
     async run({ input, ctx }) {
       await projectOf(api, ctx, input.projectId);
       const author = await personOf(api, ctx);
       try {
-        await resolveConflict(api.db, { ...input, author });
+        // Its kinds are declared only while `functional` is previewed.
+        const functional = kindOwners?.has("functional.feature") === true;
+        await resolveConflict(api.db, { ...input, author, functional });
       } catch (error) {
         if (error instanceof ConflictNotFoundError) {
           throw new NotFound({ key: "kit.error.conflictGone" });
+        }
+        if (error instanceof LockedVersionError) {
+          throw new Invalid({
+            key: error.signed ? "functional.error.signed" : "functional.error.frozen",
+            params: { version: error.version },
+          });
         }
         throw error;
       }

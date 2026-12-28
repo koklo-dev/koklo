@@ -13,6 +13,7 @@ import {
   GroupId,
   groupOf,
   lockSpec,
+  refuseDismissed,
   refuseLocked,
   Summary,
   Title,
@@ -50,7 +51,9 @@ export const createFeature = defineOperation({
     const group = await groupOf(ctx, input.group);
     const versions = await ctx.spec.versions();
     const addedIn = versions.find((item) => item.current)?.number;
-    refuseLocked(versions, input.plannedFor ?? addedIn ?? null);
+    const target = input.plannedFor ?? addedIn ?? null;
+    refuseLocked(versions, target);
+    refuseDismissed(versions, target);
     let used = await ctx.spec.keys(FEATURE_KIND);
     for (let tries = 1; ; tries += 1) {
       const data = {
@@ -123,6 +126,7 @@ export const updateFeature = defineOperation({
       return { feature: featureOut(current), changed: false };
     }
     await refuseChange(ctx, current.plannedFor, moved ? (input.plannedFor as string | null) : null);
+    if (moved) refuseDismissed(await ctx.spec.versions(), input.plannedFor as string | null);
     await ctx.spec.write({
       op: "update",
       kind: FEATURE_KIND,

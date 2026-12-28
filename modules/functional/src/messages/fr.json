@@ -204,7 +204,7 @@
   "functional.run.groupWriting": "Koklo écrit ce groupe",
   "functional.run.groupWritten": "Écrit",
   "functional.error.frozen": "Le Fonctionnel est figé pour v{version} : rouvrez-le pour le modifier, ou prévoyez la fonctionnalité pour une autre version.",
-  "functional.error.dismissed": "Le Fonctionnel est écarté de v{version} : Koklo ne le propose pas pour cette version.",
+  "functional.error.dismissed": "Le Fonctionnel est écarté de v{version} : rétablissez-le d’abord, ou choisissez une autre version.",
   "functional.feature.lockedByFreeze": "Le Fonctionnel est figé pour v{version} : rouvrez-le pour la modifier.",
   "functional.freeze.button": "Figer pour v{version}",
   "functional.freeze.readyTitle": "Tout est relu",
