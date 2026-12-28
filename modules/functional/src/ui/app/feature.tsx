@@ -200,7 +200,7 @@ function FeatureEditor({ detail, groups, api, onSaved, onBack, m }: SheetProps) 
               ) : null}
               {open.map((item) => (
                 <option key={item.number} value={item.number}>
-                  v{item.number}
+                  {versionLabel(m, item.number)}
                 </option>
               ))}
             </select>

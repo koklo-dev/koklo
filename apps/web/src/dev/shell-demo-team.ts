@@ -128,7 +128,10 @@ export function demoTeamHost(
             ? { roles: ROLES }
             : operation === "team.proposeInvitations"
               ? proposalOf()
-              : {};
+              : // The Functional spec's empty state says which version of the idea Koklo will read.
+                operation === "idea.get"
+                ? { published: { version: 1 } }
+                : {};
       return Promise.resolve(answer as Output);
     },
     ...rest,
