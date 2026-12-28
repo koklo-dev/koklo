@@ -13,6 +13,8 @@ import {
 
 /** Never more: a looser tolerance would hide a real drift. */
 const MAX_TOLERANCE = 0.02;
+/** A shift is a moved block, not a free search for matching pixels. */
+const MAX_SHIFT = 180;
 
 /** Consistency of `docs/screens/index.json` with the tickets and the captures (KO-014). */
 
@@ -82,7 +84,9 @@ function checkCompared(board: string, entry: BoardEntry) {
 
 function checkRegions(board: string, entry: BoardEntry) {
   for (const region of entry.regions ?? []) {
-    if (region.status !== "compared")
+    const moved = Math.max(Math.abs(region.shift?.x ?? 0), Math.abs(region.shift?.y ?? 0));
+    assert.ok(moved <= MAX_SHIFT, `${board}: ${region.name} is shifted more than ${MAX_SHIFT} px`);
+    if (region.status !== "compared" || region.shift)
       assert.ok(
         region.reason && region.ticket,
         `${board}: ${region.name} needs a reason and a ticket`,
@@ -97,7 +101,7 @@ test("a compared board has a demo state, its captures and regions on the capture
     if (entry.status === "compared") checkCompared(board, entry);
 });
 
-test("drifts and pending parts say why and who fixes them; no tolerance above 2 %", () => {
+test("drifts, shifts and pending parts say why and who fixes them; no tolerance above 2 %", () => {
   for (const [board, entry] of Object.entries(index.boards)) checkRegions(board, entry);
 });
 

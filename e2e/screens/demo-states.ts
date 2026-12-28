@@ -192,6 +192,8 @@ function functionalSearch(words: string, shown: string): DemoState {
     steps: async (page) => {
       await page.getByRole("searchbox", { name: "Rechercher une fonctionnalité" }).fill(words);
       await page.getByRole("heading", { name: shown }).waitFor();
+      // The boards show no focus ring on the field.
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
       await parkPointer(page);
     },
     ready: async (page) => {
@@ -259,6 +261,18 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
   /** FinCadrageEssentiel with Koklo's panel: its message and the two ways on (KO-405). */
   functionalProposed: {
     path: "/dev/shell?open=functional&spec=written",
+    steps: async (page) => {
+      await page.getByRole("button", { name: "Koklo", exact: true }).click();
+      await page.getByRole("button", { name: "Aller plus loin" }).waitFor();
+      await parkPointer(page);
+    },
+    ready: async (page) => {
+      await page.getByRole("heading", { name: "Groupes fonctionnels" }).waitFor();
+    },
+  },
+  /** FinCadrageSombre: the same window and Koklo's panel in the dark theme (KO-408). */
+  functionalDark: {
+    path: "/dev/shell?open=functional&spec=written&theme=dark",
     steps: async (page) => {
       await page.getByRole("button", { name: "Koklo", exact: true }).click();
       await page.getByRole("button", { name: "Aller plus loin" }).waitFor();
