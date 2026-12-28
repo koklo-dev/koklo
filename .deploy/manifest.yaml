@@ -11,7 +11,7 @@ name: koklo
 server: vps20
 # GitHub refuse les secrets nommés GITHUB_* : ils sont saisis sous ces noms et remis sous leur nom par `vars`.
 secrets: [OAUTH_GITHUB_CLIENT_ID, OAUTH_GITHUB_CLIENT_SECRET, GH_APP_ID, GH_APP_PRIVATE_KEY, GH_WEBHOOK_SECRET]
-optionalSecrets: [GH_APP_CLIENT_ID, GH_APP_CLIENT_SECRET, GH_APP_SLUG, SENTRY_DSN]
+optionalSecrets: [GH_APP_CLIENT_ID, GH_APP_CLIENT_SECRET, GH_APP_SLUG, SENTRY_DSN, KOKLO_OPERATOR]   # KOKLO_OPERATOR: legal notice facts (docs/legal.md)
 generate: [BETTER_AUTH_SECRET, KOKLO_ENCRYPTION_KEY]
 lockedSecrets: [BETTER_AUTH_SECRET, KOKLO_ENCRYPTION_KEY]     # sessions signées, clés d'IA chiffrées
 vars: { LOG_LEVEL: info, PUBLIC_URL: 'https://${domains.app}', GIT_MODE: github }

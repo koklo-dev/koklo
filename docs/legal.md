@@ -29,9 +29,16 @@ what the export and erasure operations do (`apps/api/src/privacy/`) are said as 
 `LICENSING.md` (Business Source License 1.1).
 
 Koklo's authors cannot know who runs a given copy, where it is hosted or on which legal basis, so those facts are **not
-invented**. They are filled in by the operator in one file:
+invented**, and they are not in the code either: a release never waits for them, and a public repository holds nobody's
+address. The operator sets them on the API server, as one JSON object in the environment variable `KOKLO_OPERATOR`:
 
-[`apps/web/src/legal/operator.ts`](../apps/web/src/legal/operator.ts)
+```sh
+KOKLO_OPERATOR='{"name":"…","legalForm":"…","address":"…","contactEmail":"…","hostName":"…","hostRegion":"…"}'
+```
+
+The API reads it at start (`parseOperator` in `core/platform/src/legal-operator.ts`) and refuses to start on a field
+name it does not know, so a typo never goes unnoticed; the pages read it from `GET /api/legal/operator`. Every field is
+optional:
 
 | Field | Used for |
 | --- | --- |
@@ -44,7 +51,7 @@ invented**. They are filled in by the operator in one file:
 
 A field left at `null` shows on the page as a visible placeholder in square brackets, in the language of the page
 ("[to fill in: operator name]", "[à compléter : nom de l’exploitant]"), and the page says at the top that it is not finished. Nothing
-else is needed: filling the fields and building again removes the banner. The Koklo operated by the project's authors must
+else is needed: setting the fields and restarting the API removes the banner, without a new build. The Koklo operated by the project's authors must
 fill them before the first production deployment (see [`releases/README.md`](releases/README.md)); whoever else runs
 Koklo does the same.
 

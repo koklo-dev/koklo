@@ -1,4 +1,4 @@
-import { KokloContext } from "@koklo/contract";
+import { EMPTY_OPERATOR, KokloContext, type Operator } from "@koklo/contract";
 import { githubInstallations, projects, specChanges, verifications } from "@koklo/db";
 import { verifyWebhookSignature } from "@koklo/github";
 import {
@@ -79,6 +79,8 @@ export type AppOptions = {
   readonly loginMethods: { github: boolean; magicLink: boolean };
   /** `invite-only` (`KOKLO_SIGNUP`): the sign-in screen says that only invited people can create an account. */
   readonly signup?: "open" | "invite-only";
+  /** Who runs this Koklo (`KOKLO_OPERATOR`), served to the legal pages; default: nothing claimed. */
+  readonly operator?: Operator;
   /** What `/health` answers as the version; default `releaseVersion()` (the release's `version.txt`, KO-309). */
   readonly version?: string;
   /**
@@ -278,6 +280,9 @@ export function createApp(deps: ApiDeps, options: AppOptions): Hono {
       signup: options.signup ?? "open",
     }),
   );
+
+  /** The operator's facts for the privacy and legal notices (KO-309), public like the pages that print them. */
+  app.get("/api/legal/operator", (c) => c.json(options.operator ?? EMPTY_OPERATOR));
 
   /**
    * Return from GitHub after the app is installed. The signed state names the person and the organization; it

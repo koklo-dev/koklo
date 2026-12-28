@@ -1,3 +1,4 @@
+import { type Operator, parseOperator } from "@koklo/contract";
 import {
   type GithubAppSettings,
   githubAppFromEnv,
@@ -31,6 +32,8 @@ export type ApiConfig = {
   readonly signup: "open" | "invite-only";
   /** `fake` (`KOKLO_LLM=fake`): the simulated AI answers with recorded replies, no key needed (KO-016). */
   readonly llm: LlmMode;
+  /** Who runs this Koklo, printed by the legal pages (`KOKLO_OPERATOR`, JSON; docs/legal.md). Unset: placeholders. */
+  readonly operator: Operator;
 };
 
 const DEV_SECRET = "koklo-dev-secret-ne-pas-utiliser-en-production";
@@ -88,5 +91,6 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     signup,
     devSignIn: devSignInEnabled(env),
     llm: llmModeOf(env),
+    operator: parseOperator(env.KOKLO_OPERATOR),
   };
 }

@@ -39,4 +39,5 @@ The release is deployed by the infrastructure repository. The v0.1.0 checklist t
 
 - daily encrypted database backups kept off the server;
 - one restore tested on staging and written down in the infrastructure repository;
-- the operator's legal facts filled in `apps/web/src/legal/operator.ts` (see [`docs/legal.md`](../legal.md)).
+- the operator's legal facts set in `KOKLO_OPERATOR` on the production server (see [`docs/legal.md`](../legal.md)); for the
+  Koklo of the project's authors, a secret of the `koklo-production` environment of the deployment repository.

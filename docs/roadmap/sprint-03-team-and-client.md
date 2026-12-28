@@ -202,7 +202,7 @@ as the team (KO-101).
   server, and one restore tested on staging and written down there.
 - [ ] To do after promotion to `main`: release-please opens the `v0.1.0` release pull request; merging it creates the
   tag `v0.1.0`, which deploys to production (staging deploys on each push to `develop`). The operator's facts in
-  `apps/web/src/legal/operator.ts` must be filled in before that.
+  `KOKLO_OPERATOR` must be set on the production server before that (`docs/legal.md`).
 
 **Acceptance criteria**
 - Given the `v0.1.0` tag, then production's `/health` returns `0.1.0` and the journey passes on staging. *(`/health`
