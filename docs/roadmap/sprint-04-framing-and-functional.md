@@ -165,7 +165,8 @@ parallel baskets; today a project has a version string and no version record.
   count goes up by one.
 - Given a feature planned for v0.1.0, when Awa sets "Prévu pour" to v0.2.0, then the list filtered on v0.1.0 no
   longer shows it and Git holds `planned_for: v0.2.0`.
-- Given Léa (Designer, `functional.read` only), then she reads the spec without any edit control.
+- Given a person with `functional.read` without `functional.write`, then they read the spec without any edit control
+  (Designers do write, per the roles board `FinEquipeRoles`).
 
 **States to cover**: empty, loading, saving and save error, insufficient permissions, dark.
 

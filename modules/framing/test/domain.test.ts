@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type FramingDeliverable, framingOf } from "../koklo.module.ts";
+import { deliverableKinds, type FramingDeliverable, framingOf } from "../koklo.module.ts";
 
 const facts = (
   stored: Record<string, string> = {},
@@ -60,5 +60,12 @@ describe("the deliverables of a version (KO-402)", () => {
     ] as const) {
       expect(framingOf(facts({ functional: "frozen" }, [], state)).submittable).toBe(submittable);
     }
+  });
+});
+
+describe("what makes the Functional spec in progress (KO-403)", () => {
+  it("is the v0.1.0 feature while functional is off, the new groups and features while it is on", () => {
+    expect(deliverableKinds(false).functional).toEqual(["feature"]);
+    expect(deliverableKinds(true).functional).toEqual(["functional.group", "functional.feature"]);
   });
 });

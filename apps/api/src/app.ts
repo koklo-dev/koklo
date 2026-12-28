@@ -185,7 +185,12 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
     ...privacyOperations({ access, queue: deps.privacyQueue }),
     ...ported.flatMap((module) => module.operations),
     // The framing module's operations read core tables, so they are implemented here (KO-402), when it is on.
-    ...(modules.modules.some((module) => module.id === "framing") ? framingOperations(deps) : []),
+    ...(modules.modules.some((module) => module.id === "framing")
+      ? framingOperations(
+          deps,
+          modules.modules.some((module) => module.id === "functional"),
+        )
+      : []),
   ]);
   const invoker = createOperationInvoker({
     db: deps.db,

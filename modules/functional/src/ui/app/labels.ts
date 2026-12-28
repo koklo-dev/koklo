@@ -3,8 +3,8 @@ import type { functionalMessages } from "../../messages.ts";
 
 export type Messages = ReturnType<typeof bindMessages<typeof functionalMessages>>;
 
-export const paginationLabels = (m: Messages) => ({
-  navigation: "",
+export const paginationLabels = (m: Messages, navigation: string) => ({
+  navigation,
   previous: m["functional.page.previous"](),
   next: m["functional.page.next"](),
   page: (page: number) => m["functional.page.page"]({ page }),

@@ -87,7 +87,7 @@ export function GroupsHome({
       />
       <Pagination
         {...pagination}
-        labels={{ ...paginationLabels(m), navigation: m["functional.groups.pages"]() }}
+        labels={paginationLabels(m, m["functional.groups.pages"]())}
         formatRange={(range) => m["functional.page.range"](range)}
       />
     </div>

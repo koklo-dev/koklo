@@ -51,6 +51,8 @@ export const FunctionalFeatureSchema = z.strictObject({
       (criteria) => new Set(criteria.map((item) => item.id)).size === criteria.length,
       "two criteria have the same number",
     ),
+  /** The lowest number a new criterion may take, kept once the highest ones were removed: none is given twice. */
+  nextCriterion: z.number().int().min(2).max(10_000).optional(),
   /** The version the feature was added in, `0.1.0`. */
   addedIn: z
     .string()
@@ -73,7 +75,7 @@ export function emitFunctionalGroup({ id, title, position, description }: Functi
 }
 
 export function emitFunctionalFeature(feature: FunctionalFeature): string {
-  const { id, title, summary, criteria, addedIn, source, description } = feature;
+  const { id, title, summary, criteria, nextCriterion, addedIn, source, description } = feature;
   return (
     frontMatter({
       id,
@@ -82,6 +84,7 @@ export function emitFunctionalFeature(feature: FunctionalFeature): string {
       ...(addedIn === undefined ? {} : { added_in: `v${addedIn}` }),
       ...(source === undefined ? {} : { source: { page: source.page, version: source.version } }),
       criteria: criteria.map((item) => ({ id: item.id, text: item.text })),
+      ...(nextCriterion === undefined ? {} : { next_criterion: nextCriterion }),
     }) + body(`${id} · ${title}`, description)
   );
 }
@@ -126,11 +129,12 @@ export function parseFunctionalFeature(
   const file = read(path, content);
   if (!file.ok) return file;
   const { raw, text, folder } = file;
-  const { added_in: added, ...rest } = raw;
+  const { added_in: added, next_criterion: next, ...rest } = raw;
   const data = {
     summary: "",
     criteria: [],
     ...rest,
+    ...(next === undefined ? {} : { nextCriterion: next }),
     ...(typeof added === "string" ? { addedIn: added.replace(/^v/, "") } : {}),
     group: folder,
     description: text,

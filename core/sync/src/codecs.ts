@@ -260,6 +260,11 @@ export class CodecRegistry {
     return codec;
   }
 
+  /** The kinds of the Functional spec, synced only while `functional` is previewed. */
+  functionalKinds(): string[] {
+    return [...this.#byKind.values()].filter((codec) => codec.functionalSpec).map((c) => c.kind);
+  }
+
   has(kind: string): boolean {
     return this.#byKind.has(kind);
   }

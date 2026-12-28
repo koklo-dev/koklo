@@ -1,11 +1,6 @@
 import { currentVersionOf, formatVersion, parseVersion, resolveVersion } from "@koklo/contract";
 import { specEntities, versionDeliverables } from "@koklo/db";
-import {
-  DELIVERABLE_KINDS,
-  type FramingDeliverable,
-  framingOf,
-  overviewSpec,
-} from "@koklo/framing";
+import { deliverableKinds, type FramingDeliverable, framingOf, overviewSpec } from "@koklo/framing";
 import { type AnyOperation, defineOperation, NotFound } from "@koklo/kit";
 import { readVersions } from "@koklo/sync";
 import { and, eq, inArray, isNull } from "drizzle-orm";
@@ -15,7 +10,7 @@ import type { ApiDeps } from "../deps.ts";
  * `framing.overview` (KO-402): the deliverables of one version, from `version_deliverables` and each deliverable's
  * elements. The door has checked that the person reads the project and holds `framing.read` there.
  */
-function framingOverview(api: ApiDeps) {
+function framingOverview(api: ApiDeps, functional: boolean) {
   return defineOperation({
     ...overviewSpec,
     async run({ input, ctx }) {
@@ -28,7 +23,10 @@ function framingOverview(api: ApiDeps) {
           : versions.find((row) => asked && formatVersion(row) === formatVersion(asked));
       if (!version)
         throw new NotFound({ message: `No such version of project ${input.projectId}` });
-      const kinds = Object.entries(DELIVERABLE_KINDS) as [FramingDeliverable, readonly string[]][];
+      const kinds = Object.entries(deliverableKinds(functional)) as [
+        FramingDeliverable,
+        readonly string[],
+      ][];
       const [stored, elements] = await Promise.all([
         api.db
           .select({
@@ -60,7 +58,11 @@ function framingOverview(api: ApiDeps) {
             ),
           ),
       ]);
-      const content = resolveVersion(elements, versions, version.id);
+      const content = [
+        ...resolveVersion(elements, versions, version.id),
+        // A group is planned for no version: a Functional spec with groups and no feature yet is already in progress.
+        ...elements.filter((element) => element.kind === "functional.group"),
+      ];
       const started = new Set(
         kinds
           .filter(([, list]) => content.some((element) => list.includes(element.kind)))
@@ -74,4 +76,6 @@ function framingOverview(api: ApiDeps) {
   });
 }
 
-export const framingOperations = (api: ApiDeps): AnyOperation[] => [framingOverview(api)];
+export const framingOperations = (api: ApiDeps, functional: boolean): AnyOperation[] => [
+  framingOverview(api, functional),
+];

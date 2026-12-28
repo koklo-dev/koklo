@@ -8,7 +8,7 @@ import {
   specEntities,
   syncConflicts,
 } from "@koklo/db";
-import { and, asc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, lte, notInArray, sql } from "drizzle-orm";
 import { blobSha } from "./blob.ts";
 import { type CodecRegistry, type EntityData, VERSIONS_KIND } from "./codecs.ts";
 import { SPEC_MANIFEST } from "./creation.ts";
@@ -258,6 +258,9 @@ type PlannedFile = {
   readonly movedTo?: string;
 };
 
+/** The kinds this instance leaves alone: the Functional spec's while `functional` is off. */
+const heldKinds = (deps: SyncDeps) => (deps.functional ? [] : deps.codecs.functionalKinds());
+
 /**
  * Reads, in one snapshot, the pending changes and the current state of the touched items: the commit carries
  * the present state of each item, and all the changes up to the last one read become `committed` together.
@@ -268,7 +271,14 @@ async function planCommit(deps: SyncDeps, project: Project) {
       const changes = await tx
         .select()
         .from(specChanges)
-        .where(and(eq(specChanges.projectId, project.id), eq(specChanges.sync, "pending")))
+        .where(
+          and(
+            eq(specChanges.projectId, project.id),
+            eq(specChanges.sync, "pending"),
+            // While `functional` is off, its changes are not read: they stay pending and its files are not written.
+            notInArray(specChanges.kind, heldKinds(deps)),
+          ),
+        )
         .orderBy(asc(specChanges.id))
         .limit(MAX_CHANGES_PER_COMMIT + 1);
       if (changes.length === 0) return undefined;
@@ -366,6 +376,7 @@ async function finalizeCommit(
         and(
           eq(specChanges.projectId, projectId),
           eq(specChanges.sync, "pending"),
+          notInArray(specChanges.kind, heldKinds(deps)),
           gte(specChanges.id, inflight.fromChangeId),
           lte(specChanges.id, inflight.toChangeId),
         ),
@@ -384,7 +395,13 @@ async function finalizeCommit(
     const [{ pending } = { pending: 0 }] = await tx
       .select({ pending: sql<number>`count(*)::int` })
       .from(specChanges)
-      .where(and(eq(specChanges.projectId, projectId), eq(specChanges.sync, "pending")));
+      .where(
+        and(
+          eq(specChanges.projectId, projectId),
+          eq(specChanges.sync, "pending"),
+          notInArray(specChanges.kind, heldKinds(deps)),
+        ),
+      );
     await tx
       .update(projectSync)
       .set({
@@ -507,8 +524,9 @@ async function importHead(deps: SyncDeps, project: Project, headSha: string): Pr
   }
 
   // A file moved by hand (a feature dragged to another group's folder) is one element at a new path, not a deletion and
-  // a creation: the two halves are paired by key.
+  // a creation: the two halves are paired by key. Only the Functional spec's files: any other kind behaves as before.
   for (const gone of incoming.filter((item) => item.data === null)) {
+    if (!deps.functional || !deps.codecs.forPath(gone.path)?.functionalSpec) continue;
     const at = incoming.findIndex(
       (item) =>
         item.entityId === undefined &&

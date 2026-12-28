@@ -52,6 +52,13 @@ describe("the Functional spec's files (KO-403)", () => {
     });
   });
 
+  it("keeps the next criterion number when the highest were removed", () => {
+    const kept = { ...data, nextCriterion: 5 };
+    const content = feature.emit(kept);
+    expect(content).toContain("next_criterion: 5");
+    expect(feature.parse(PATH, content)).toEqual({ ok: true, key: "F-001", data: kept });
+  });
+
   it("keeps the file's name when the title changes, and follows the group", () => {
     const moved = { ...data, title: "Autre titre", group: "agenda" };
     expect(feature.relocate?.(moved, PATH)).toBe(

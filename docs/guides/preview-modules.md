@@ -21,6 +21,7 @@ KOKLO_PREVIEW_MODULES=framing,functional
   `functional.listEntities`, `createEntity`, `updateEntity` and `deleteEntity` operations), and the sync leaves the
   repository's `functional/` folder alone. With it on, the Functional module takes that app's place: its operations
   replace those four and the `features` tile is gone.
-- The Functional module is opened from the Framing folder, so list `framing` with `functional`.
+- The Functional module is opened from the Framing folder only: `functional` without `framing` is a configuration
+  error that stops the process.
 
 The list is `PREVIEW_MODULE_IDS` (`core/platform/src/preview-modules.ts`). The flag goes away when v0.2.0 ships.

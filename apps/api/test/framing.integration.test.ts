@@ -194,6 +194,25 @@ describe("framing.overview (KO-402)", () => {
     expect((await overview("awa", { projectId, version: "9.9.9" })).status).toBe(404);
   });
 
+  it("counts the v0.1.0 features without functional, the Functional spec's elements with it", async () => {
+    await addFeature("F-001");
+    const off = instance();
+    const on = instance(["framing", "functional"]);
+    const state = async (at: typeof off) => stateOf((await at.overview("awa")).json).functional;
+    expect([await state(off), await state(on)]).toEqual(["in_progress", "todo"]);
+    await db.delete(specEntities);
+    // A group and no feature yet.
+    await db.insert(specEntities).values({
+      projectId,
+      kind: "functional.group",
+      key: "rappels",
+      path: "functional/rappels/_group.md",
+      data: {},
+      plannedVersionId: null,
+    });
+    expect([await state(off), await state(on)]).toEqual(["todo", "in_progress"]);
+  });
+
   it("is refused to the client side on the screen, over MCP and to the Koklo agent", async () => {
     const { overview, refusedOverMcp } = instance();
     expect((await overview("marie")).status).toBe(403);

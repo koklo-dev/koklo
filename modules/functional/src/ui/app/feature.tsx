@@ -155,6 +155,7 @@ function FeatureEditor({ detail, groups, api, onSaved, onBack, m }: SheetProps) 
       ) : null}
       <Criteria
         criteria={value.criteria}
+        nextCriterion={feature.nextCriterion}
         editable={!readOnly}
         onChange={(criteria) => edit({ criteria })}
         m={m}

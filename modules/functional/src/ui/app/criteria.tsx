@@ -1,6 +1,6 @@
 import { IconButton } from "@koklo/ui";
 import { type CSSProperties, type KeyboardEvent, useId, useRef, useState } from "react";
-import { type Criterion, nextCriterionId } from "../../domain/spec.ts";
+import { type Criterion, nextCriterionNumber } from "../../domain/spec.ts";
 import type { Messages } from "./labels.ts";
 import { BOX, FIELD, H2, NUMBER } from "./styles.ts";
 
@@ -24,11 +24,13 @@ const TEXT: CSSProperties = {
 /** The acceptance criteria: one sentence each, edited in place, added, reordered and removed. */
 export function Criteria({
   criteria,
+  nextCriterion,
   editable,
   onChange,
   m,
 }: {
   criteria: readonly Criterion[];
+  nextCriterion: number;
   editable: boolean;
   onChange(criteria: Criterion[]): void;
   m: Messages;
@@ -37,10 +39,14 @@ export function Criteria({
   const addId = useId();
   const add = useRef<HTMLInputElement>(null);
   const headingId = useId();
+  // Numbers only go up, even for a criterion removed and added again before the save.
+  const mark = useRef(nextCriterion);
+  mark.current = nextCriterionNumber(criteria, Math.max(mark.current, nextCriterion));
+  const nextId = `C${mark.current}`;
   const append = () => {
     const text = adding.trim();
     if (!text) return;
-    onChange([...criteria, { id: nextCriterionId(criteria), text }]);
+    onChange([...criteria, { id: nextId, text }]);
     setAdding("");
   };
   const move = (from: number, to: number) => {
@@ -120,7 +126,7 @@ export function Criteria({
         {editable ? (
           <div style={{ ...LINE, borderBlockEnd: 0 }}>
             <span style={TAG} aria-hidden="true">
-              {nextCriterionId(criteria)}
+              {nextId}
             </span>
             <label
               htmlFor={addId}

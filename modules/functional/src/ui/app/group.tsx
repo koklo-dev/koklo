@@ -222,7 +222,7 @@ export function GroupView({
       {features.length > 0 ? (
         <Pagination
           {...pagination}
-          labels={{ ...paginationLabels(m), navigation: m["functional.group.pages"]() }}
+          labels={paginationLabels(m, m["functional.group.pages"]())}
           formatRange={(range) => m["functional.page.range"](range)}
         />
       ) : null}
