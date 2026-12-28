@@ -40,7 +40,11 @@ signed. `functional.list` also gives `toReview` and `proposal`, the latest run w
 `functional.propose` (implemented in `apps/api`, which holds the job queue and the organization's AI keys) checks the
 published idea, the key, the monthly budget and that no other run is on, records a run (`functional_runs`) and queues it.
 Modes: `essential`, `questions`, `complete`, `further` (what an earlier run left aside) and `resume` (answers to the
-questions, or a retry after a failure).
+questions, or a retry after a failure). Launches are limited per project and per hour
+(`KOKLO_RATE_LIMIT_FUNCTIONAL_RUNS_PER_HOUR`, 10) and runs at once per organization (`KOKLO_FUNCTIONAL_RUNS_ACTIVE`, 3).
+
+A run with no progress for ten minutes, or one that could not be queued, is shown as failed and can be tried again. One
+job per run is queued or active (pg-boss `exclusive`), and the worker checks again that the asker may still write.
 
 The worker (`apps/worker`, `src/run/engine.ts` here) asks for the list of groups, then writes each group's features and
 criteria as soon as ready, with `proposed_by: koklo` and `to_review: true`. A stop or a provider failure keeps what is

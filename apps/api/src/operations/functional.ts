@@ -1,4 +1,4 @@
-import { projects, routingStoreOf } from "@koklo/db";
+import { createKitDatabase, projects, routingStoreOf } from "@koklo/db";
 import {
   functionalRuns,
   isRunning,
@@ -6,6 +6,7 @@ import {
   type ProposalJob,
   proposeSpec,
   type RunStatus,
+  seenAs,
 } from "@koklo/functional";
 import {
   type AnyOperation,
@@ -13,10 +14,13 @@ import {
   defineOperation,
   Invalid,
   type OperationContext,
+  RateLimited,
 } from "@koklo/kit";
 import { assertWithinBudget, guardAgainstPastedKey, type MonthlyBudget } from "@koklo/llm";
 import { eq } from "drizzle-orm";
 import type { ApiDeps } from "../deps.ts";
+import type { Limits } from "../limits/config.ts";
+import type { RateLimitStore } from "../limits/rate-limit-store.ts";
 import { afterCommit, executorOf } from "./context.ts";
 
 /** How `functional.propose` hands a run to the worker: pg-boss in the API, a list in tests. */
@@ -58,11 +62,54 @@ function refuseKeys(texts: readonly string[]): void {
 
 const noRun = () => new Invalid({ key: "functional.error.noRun", message: "No run to carry on" });
 
+/** At most so many runs going on in the organization, and so many launches an hour in the project. */
+async function limitRuns(
+  ctx: OperationContext,
+  spaceId: string,
+  store: RateLimitStore,
+  limits: Limits,
+): Promise<void> {
+  const max = limits.functionalRunsActive;
+  if (max > 0) {
+    // Launches of the whole organization one at a time, so that two cannot both take the last place.
+    await lockSpec(ctx, ctx.organizationId);
+    const organization = createKitDatabase(executorOf(ctx), {
+      organizationId: ctx.organizationId,
+      spaceId,
+      spaces: "organization",
+    });
+    const going = await Promise.all(
+      (["queued", "writing"] as const).map((status) =>
+        organization.select(functionalRuns, { where: { status } }),
+      ),
+    );
+    if (going.flat().filter((run) => isRunning(seenAs(run).status)).length >= max) {
+      throw new RateLimited({
+        key: "functional.error.tooManyRuns",
+        retryAfterSeconds: 60,
+        message: "Too many proposal runs at once for the organization",
+      });
+    }
+  }
+  const hit = await store.hit(`functional-runs:${ctx.projectId}`, limits.functionalRuns);
+  if (!hit.allowed) {
+    throw new RateLimited({
+      retryAfterSeconds: hit.retryAfterSeconds,
+      message: "Too many proposal runs this hour for the project",
+    });
+  }
+}
+
 /**
  * `functional.propose` (KO-405): checks what a run needs, records it, and queues it for the worker once the call has
  * committed. The door has checked `functional.write` on the project.
  */
-function proposeFunctional(api: ApiDeps, budget: MonthlyBudget) {
+function proposeFunctional(
+  api: ApiDeps,
+  budget: MonthlyBudget,
+  rateLimits: RateLimitStore,
+  limits: Limits,
+) {
   return defineOperation({
     ...proposeSpec,
     async run({ input, ctx }) {
@@ -78,11 +125,24 @@ function proposeFunctional(api: ApiDeps, budget: MonthlyBudget) {
         where: { projectId },
         orderBy: [{ column: "createdAt", direction: "desc" }],
       });
-      const latest = runs[0];
+      let latest = runs[0];
+      // A run that stopped making progress is failed for good, so a job coming back late writes nothing.
+      if (latest && isRunning(latest.status as RunStatus)) {
+        const seen = seenAs(latest);
+        if (seen.status === "failed") {
+          await ctx.db.update(functionalRuns, { id: latest.id }, { ...seen });
+          latest = { ...latest, ...seen };
+        }
+      }
       if (latest && isRunning(latest.status as RunStatus)) {
         throw new Conflict({ key: "functional.error.running", message: "A run is already on" });
       }
-      const named = runId === undefined ? undefined : runs.find((run) => run.id === runId);
+      const named =
+        runId === undefined
+          ? undefined
+          : runId === latest?.id
+            ? latest
+            : runs.find((run) => run.id === runId);
       if (runId !== undefined && !named) throw noRun();
       await requireAi(api, ctx.organizationId);
       await assertWithinBudget(budget, ctx.organizationId);
@@ -91,6 +151,8 @@ function proposeFunctional(api: ApiDeps, budget: MonthlyBudget) {
         .from(projects)
         .where(eq(projects.id, projectId));
       if (!project) throw noRun();
+      // What a run costs is bounded on top of the general limits: runs at once, then launches per hour.
+      await limitRuns(ctx, project.spaceId, rateLimits, limits);
 
       let id: string;
       if (mode === "resume") {
@@ -132,8 +194,17 @@ function proposeFunctional(api: ApiDeps, budget: MonthlyBudget) {
         });
         id = row.id;
       }
+      const job = { runId: id, organizationId: ctx.organizationId, spaceId: project.spaceId };
       afterCommit(ctx, () =>
-        queue.send({ runId: id, organizationId: ctx.organizationId, spaceId: project.spaceId }),
+        queue.send(job).catch(async (error: unknown) => {
+          // The run exists but no job will take it: failed, so that it can be tried again at once.
+          await createKitDatabase(api.db, { ...job, spaces: "organization" }).update(
+            functionalRuns,
+            { id, status: "queued" },
+            { status: "failed", errorKey: "functional.run.errorStalled" },
+          );
+          throw error;
+        }),
       );
       return { runId: id, status: "queued" as const };
     },
@@ -142,6 +213,9 @@ function proposeFunctional(api: ApiDeps, budget: MonthlyBudget) {
 }
 
 /** The operations of `modules/functional` the API implements, served when the module is on. */
-export const functionalOperations = (api: ApiDeps, budget: MonthlyBudget): AnyOperation[] => [
-  proposeFunctional(api, budget),
-];
+export const functionalOperations = (
+  api: ApiDeps,
+  budget: MonthlyBudget,
+  rateLimits: RateLimitStore,
+  limits: Limits,
+): AnyOperation[] => [proposeFunctional(api, budget, rateLimits, limits)];

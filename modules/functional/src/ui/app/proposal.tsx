@@ -28,11 +28,8 @@ const NOTICE: CSSProperties = {
   borderRadius: 18,
 };
 const KOKLO_NOTICE: CSSProperties = { ...NOTICE, background: "var(--ko-koklo-bg)" };
-const AMBER_NOTICE: CSSProperties = {
-  ...NOTICE,
-  background: "var(--ko-amber-bg)",
-  color: "var(--ko-amber-text)",
-};
+/** Amber ground and icon, the text in the usual colours (board FinCadrageEssentiel). */
+const AMBER_NOTICE: CSSProperties = { ...NOTICE, background: "var(--ko-amber-bg)" };
 const LINES: CSSProperties = { display: "grid", gap: 2, flex: 1, minInlineSize: 0 };
 
 function Notice({
@@ -40,12 +37,14 @@ function Notice({
   icon,
   title,
   text,
+  textColor,
   children,
 }: {
   style: CSSProperties;
   icon: ReactNode;
   title: string;
   text?: string | undefined;
+  textColor?: string;
   children?: ReactNode;
 }) {
   return (
@@ -53,7 +52,7 @@ function Notice({
       {icon}
       <div style={LINES}>
         <strong>{title}</strong>
-        {text ? <span style={{ fontSize: 14 }}>{text}</span> : null}
+        {text ? <span style={{ fontSize: 14, color: textColor }}>{text}</span> : null}
       </div>
       {children}
     </div>
@@ -65,9 +64,14 @@ export function ReviewBanner({ count, m }: { count: number; m: Messages }) {
   return (
     <Notice
       style={AMBER_NOTICE}
-      icon={<Icon name="rate_review" size={20} />}
+      icon={
+        <span style={{ display: "flex", color: "var(--ko-amber-text)" }}>
+          <Icon name="rate_review" size={20} />
+        </span>
+      }
       title={m["functional.review.banner"]({ count })}
       text={m["functional.review.bannerText"]()}
+      textColor="var(--ko-muted)"
     />
   );
 }
@@ -137,7 +141,7 @@ function ChoiceCard({
   );
 }
 
-/** "Proposer avec Koklo" for the Functional spec (board FinCadrageProposer): how much, a line of guidance, "Lancer". */
+/** The propose dialog of the Functional spec (board FinCadrageProposer): how much, a line of guidance, the launch. */
 export function ProposeDialog({
   open,
   onOpenChange,
@@ -414,6 +418,10 @@ const ERRORS = {
   "functional.run.errorProvider": "functional.run.errorProvider",
   "functional.run.errorCap": "functional.run.errorCap",
   "functional.run.errorNoKey": "functional.run.errorNoKey",
+  "functional.run.errorBusy": "functional.run.errorBusy",
+  "functional.run.errorConfiguration": "functional.run.errorConfiguration",
+  "functional.run.errorNoAccess": "functional.run.errorNoAccess",
+  "functional.run.errorStalled": "functional.run.errorStalled",
 } as const;
 
 /** What a run that is not writing still asks of the person: its questions, or a retry after it failed. */

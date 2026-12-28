@@ -18,9 +18,11 @@ export { functionalRuns } from "./src/db/tables.ts";
 export {
   isRunning,
   PROPOSAL_QUEUE,
+  PROPOSAL_QUEUE_OPTIONS,
   type ProposalJob,
   type RunMode,
   type RunStatus,
+  seenAs,
 } from "./src/domain/run.ts";
 export { FEATURE_KIND, GROUP_KIND } from "./src/domain/spec.ts";
 export { functionalMessages } from "./src/messages.ts";

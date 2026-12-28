@@ -13,10 +13,11 @@ import { defaultCodecs, writeSpec } from "@koklo/sync";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type pg from "pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { Actor } from "../src/deps.ts";
+import { type Limits, readLimits } from "../src/limits/config.ts";
 import { installedModules } from "../src/modules.ts";
 import { defaultSpaceOf, grantLegacyRole } from "../src/spaces.ts";
 import { freshDatabase, harness, PUBLIC_URL, seedMember } from "./helpers.ts";
@@ -77,9 +78,14 @@ afterAll(async () => {
 type Json = Record<string, any>;
 
 function instance(
-  options: { previewModules?: readonly ("framing" | "functional")[]; llm?: boolean } = {},
+  options: {
+    previewModules?: readonly ("framing" | "functional")[];
+    llm?: boolean;
+    limits?: Limits;
+  } = {},
 ) {
   const h = harness(db, {
+    ...(options.limits ? { limits: options.limits } : {}),
     as: (request) => people[request.headers.get("x-test-user") ?? ""],
     previewModules: options.previewModules ?? ["framing", "functional"],
     messages: [functionalMessages],
@@ -245,6 +251,71 @@ describe("asking Koklo for the Functional spec (KO-405)", () => {
     expect((await call("functional.propose", { mode: "resume", runId: first.runId })).status).toBe(
       409,
     );
+  });
+
+  it("takes a run without progress as failed, and lets the person try again", async () => {
+    const { ok, h } = instance();
+    await publishIdea(ok);
+    const first = await ok("functional.propose");
+    await db.execute(sql`update functional_runs set updated_at = now() - interval '11 minutes'`);
+    expect((await ok("functional.list")).proposal).toMatchObject({
+      status: "failed",
+      errorKey: "functional.run.errorStalled",
+    });
+    const again = await ok("functional.propose", { mode: "resume", runId: first.runId });
+    expect(again.runId).toBe(first.runId);
+    expect((await ok("functional.list")).proposal.status).toBe("queued");
+    await db.execute(sql`update functional_runs set updated_at = now() - interval '11 minutes'`);
+    const other = await ok("functional.propose");
+    expect((await runs()).rows.find((run) => run.id === first.runId)?.status).toBe("failed");
+    expect(other.runId).not.toBe(first.runId);
+    expect(h.proposals).toHaveLength(3);
+  });
+
+  it("leaves a run that could not be queued ready to be tried again", async () => {
+    const { ok, h } = instance();
+    await publishIdea(ok);
+    h.proposals.push = () => {
+      throw new Error("The queue is down");
+    };
+    await ok("functional.propose");
+    expect((await ok("functional.list")).proposal).toMatchObject({
+      status: "failed",
+      errorKey: "functional.run.errorStalled",
+    });
+  });
+
+  it("bounds the launches an hour in a project, and the runs at once in the organization", async () => {
+    const { ok, call } = instance({
+      limits: { ...readLimits({}), functionalRuns: { limit: 2, windowSeconds: 3600 } },
+    });
+    await publishIdea(ok);
+    for (let launch = 0; launch < 2; launch += 1) {
+      const { runId } = await ok("functional.propose");
+      await ok("functional.stopProposal", { runId });
+    }
+    expect((await call("functional.propose")).status).toBe(429);
+
+    const busy = instance({ limits: { ...readLimits({}), functionalRunsActive: 1 } });
+    const [project] = await db.select().from(projects).where(eq(projects.id, projectId));
+    const [other] = await db
+      .insert(projects)
+      .values({ ...project!, id: undefined, name: "Autre", repoName: "autre" })
+      .returning();
+    const { kitDb } = await runs();
+    await kitDb.insert(functionalRuns, {
+      projectId: other!.id,
+      userId: "awa",
+      mode: "essential",
+      status: "writing",
+      instruction: "",
+      ideaVersion: 1,
+      locale: "fr",
+      contentLocale: "fr",
+    });
+    const refused = await busy.call("functional.propose");
+    expect(refused.status).toBe(429);
+    expect(refused.json.data.key).toBe("functional.error.tooManyRuns");
   });
 
   it("is asked over MCP by the person's agent, within their permissions", async () => {

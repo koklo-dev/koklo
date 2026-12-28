@@ -1,7 +1,7 @@
 import { serve } from "@hono/node-server";
 import { createDatabase, createPool, runMigrations } from "@koklo/db";
 import type { LlmProvider } from "@koklo/domain";
-import { PROPOSAL_QUEUE } from "@koklo/functional";
+import { PROPOSAL_QUEUE, PROPOSAL_QUEUE_OPTIONS } from "@koklo/functional";
 import { keyRingOf } from "@koklo/github";
 import {
   AI_KEY_CHECK_MODELS,
@@ -61,7 +61,7 @@ export async function startApi(start: StartOptions = {}): Promise<void> {
   // Project creation (KO-106): the worker takes these jobs; the queue exists before the first project is made.
   await boss.createQueue(CREATION_QUEUE, { policy: "stately" }).catch(() => undefined);
   // Koklo's proposal runs (KO-405): the worker writes them.
-  await boss.createQueue(PROPOSAL_QUEUE).catch(() => undefined);
+  await boss.createQueue(PROPOSAL_QUEUE, PROPOSAL_QUEUE_OPTIONS).catch(() => undefined);
   // GDPR requests (KO-027): a request waits for its operation's commit, so a run that does not see it yet retries.
   await boss
     .createQueue(PRIVACY_QUEUE, { retryLimit: 8, retryDelay: 5, retryBackoff: true })

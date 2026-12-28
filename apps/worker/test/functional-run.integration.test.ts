@@ -1,13 +1,17 @@
 import {
   coreAgentMessages,
   coreNotifications,
+  coreRoleGrants,
+  coreSpaceModules,
   coreSpaces,
+  createAccess,
   createDatabase,
   createKitDatabase,
   createPool,
   type Database,
   members,
   organizations,
+  pgAiUsageMeter,
   projects,
   runMigrations,
   specEntities,
@@ -15,6 +19,7 @@ import {
 } from "@koklo/db";
 import type { LlmProvider, LlmRequest } from "@koklo/domain";
 import { functionalRuns, type ProposalJob } from "@koklo/functional";
+import { createAccessPolicy } from "@koklo/kit";
 import { KOKLO_PROPOSAL_ANSWERS, SimulatedLlm } from "@koklo/llm/testing";
 import { defaultCodecs, writeSpec } from "@koklo/sync";
 import { asc, sql } from "drizzle-orm";
@@ -64,6 +69,16 @@ beforeEach(async () => {
     .values({ organizationId: "org", template: "product" })
     .returning();
   spaceId = space!.id;
+  await db
+    .insert(coreSpaceModules)
+    .values({ organizationId: "org", spaceId, moduleId: "functional" });
+  await db.insert(coreRoleGrants).values({
+    organizationId: "org",
+    userId: "awa",
+    scope: "organization",
+    scopeId: "org",
+    role: "owner",
+  });
   const [project] = await db
     .insert(projects)
     .values({
@@ -114,6 +129,7 @@ const simulated = new SimulatedLlm(KOKLO_PROPOSAL_ANSWERS);
 
 const depsOf = (llm: LlmProvider = simulated): FunctionalRunDeps => ({
   db,
+  access: createAccess(db, createAccessPolicy({ modules: installedModules })),
   codecs: defaultCodecs(),
   requestSync: async () => {
     synced += 1;
@@ -277,7 +293,70 @@ describe("a run of Koklo's proposal (KO-405)", () => {
   it("writes nothing for a person who left the organization", async () => {
     const job = await queued();
     await db.delete(members);
-    expect(await runFunctionalJob(depsOf(), job)).toEqual({ kind: "stopped" });
+    expect(await runFunctionalJob(depsOf(), job)).toMatchObject({ kind: "failed" });
     expect(await groupsOf()).toEqual([]);
+  });
+
+  it("fails the run of a person who may no longer write the project", async () => {
+    const job = await queued();
+    await db.update(coreRoleGrants).set({ role: "client" });
+    expect(await runFunctionalJob(depsOf(), job)).toMatchObject({
+      kind: "failed",
+      errorKey: "functional.run.errorNoAccess",
+    });
+    expect(await runOf(job)).toMatchObject({
+      status: "failed",
+      errorKey: "functional.run.errorNoAccess",
+    });
+    expect(await groupsOf()).toEqual([]);
+  });
+
+  it("writes no feature twice when two copies of the job run at once", async () => {
+    const job = await queued();
+    // Both copies are inside their first call before either goes on.
+    let waiting = 0;
+    let release: () => void = () => undefined;
+    const both = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const together = () =>
+      hooked(async (_request, call) => {
+        if (call !== 1) return;
+        waiting += 1;
+        if (waiting === 2) release();
+        await both;
+      });
+    await Promise.all([
+      runFunctionalJob(depsOf(together()), job),
+      runFunctionalJob(depsOf(together()), job),
+    ]);
+    const features = await featuresOf();
+    expect(new Set(features.map((feature) => feature.title)).size).toBe(features.length);
+    expect(await groupsOf()).toHaveLength(6);
+    expect((await runOf(job))?.status).toBe("done");
+  });
+
+  it("asks for no more once the job is given up, and leaves the run to be carried on", async () => {
+    const job = await queued();
+    const given = new AbortController();
+    let calls = 0;
+    const llm = hooked(async (_request, call) => {
+      calls = call;
+      if (call === 2) given.abort();
+    });
+    expect(await runFunctionalJob(depsOf(llm), job, given.signal)).toEqual({ kind: "stopped" });
+    expect(calls).toBe(2);
+    expect((await runOf(job))?.status).toBe("writing");
+    expect(await runFunctionalJob(depsOf(), job)).toMatchObject({ kind: "done", groups: 6 });
+  });
+
+  it("reports a worker without an encryption key as a configuration error", async () => {
+    const job = await queued();
+    const { llm: _, ...rest } = depsOf();
+    const real = { ...rest, budget: { meter: pgAiUsageMeter(db), capMicroUsd: undefined } };
+    expect(await runFunctionalJob(real, job)).toMatchObject({
+      kind: "failed",
+      errorKey: "functional.run.errorConfiguration",
+    });
   });
 });

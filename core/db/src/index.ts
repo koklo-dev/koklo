@@ -1,3 +1,9 @@
+export {
+  type Access,
+  type AccessResource,
+  createAccess,
+  type ResourceLocation,
+} from "./access.ts";
 export * from "./access-schema.ts";
 export * from "./agents-schema.ts";
 export { pgAiUsageMeter, pgCredentialLookup, routingStoreOf } from "./ai-ports.ts";

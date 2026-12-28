@@ -52,6 +52,7 @@ const proposals = (w: ReturnType<typeof world>) =>
 const RUN = "2b0b5c55-8f4e-4c0a-9d61-0b6d2a1f7c33";
 
 const run = (values: Record<string, unknown>) => ({
+  updatedAt: new Date(),
   id: RUN,
   projectId: PROJECT,
   userId: "awa",

@@ -1,3 +1,4 @@
+import { Conflict, type KitSpecChange } from "@koklo/kit";
 import { describe, expect, it } from "vitest";
 import type { AgentCall } from "../src/agent/calls.ts";
 import { type RunPorts, runProposalRun } from "../src/run/engine.ts";
@@ -153,5 +154,35 @@ describe("a proposal run (KO-405)", () => {
     expect(await titlesOf(made)).toEqual(["Book a slot", "Cancel a slot"]);
     expect(await made.ctx.spec.list("functional.group")).toHaveLength(1);
     expect(JSON.stringify(calls[0]?.prompt)).toContain("Booking: Book a slot");
+  });
+
+  it("leaves aside a title another group already holds, whatever its case or accents", async () => {
+    const made = await withIdea();
+    await made.run("createGroup", { title: "Reminders" });
+    await made.run("createFeature", { group: "reminders", title: "Créer un  rappel" });
+    const { port } = ports(made, [groups("Booking"), features("creer un rappel", "Book a slot")], {
+      mode: "further",
+    });
+    expect(await runProposalRun(port)).toMatchObject({ kind: "done", features: 1 });
+    expect(await titlesOf(made)).toEqual(["Créer un  rappel", "Book a slot"]);
+  });
+
+  it("tries the next number when one was taken meanwhile", async () => {
+    const made = await withIdea();
+    const { port } = ports(made, [groups("Booking"), features("Book a slot")]);
+    let refused = false;
+    const spec = {
+      ...made.ctx.spec,
+      write: async (change: KitSpecChange) => {
+        if (!refused && change.kind === "functional.feature") {
+          refused = true;
+          throw new Conflict({ key: "kit.error.alreadyExists" });
+        }
+        return made.ctx.spec.write(change);
+      },
+    };
+    const taken: RunPorts = { ...port, transaction: (work) => work({ db: made.ctx.db, spec }) };
+    expect(await runProposalRun(taken)).toMatchObject({ kind: "done", features: 1 });
+    expect((await made.ctx.spec.list("functional.feature"))[0]?.data.id).toBe("F-002");
   });
 });

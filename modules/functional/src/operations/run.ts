@@ -8,6 +8,7 @@ import {
   RUN_MODES,
   RUN_STATUSES,
   type RunStatus,
+  seenAs,
 } from "../domain/run.ts";
 import { message } from "../messages.ts";
 import { lockSpec } from "./shared.ts";
@@ -47,7 +48,7 @@ export async function latestRun(
     limit: 1,
   });
   if (!run) return null;
-  const status = run.status as RunStatus;
+  const { status, errorKey } = seenAs(run);
   const next = (run.groups ?? []).findIndex((group) => !group.written);
   return {
     id: run.id,
@@ -66,7 +67,7 @@ export async function latestRun(
     })),
     written: (run.groups ?? []).filter((group) => group.written).length,
     questions: [...(run.questions ?? [])],
-    errorKey: run.errorKey ?? null,
+    errorKey,
     conversationId: userId !== null && run.userId === userId ? (run.conversationId ?? null) : null,
   };
 }

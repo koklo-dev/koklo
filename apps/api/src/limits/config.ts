@@ -27,6 +27,10 @@ export interface Limits {
   readonly aiKeyChecks: RateLimitRule;
   /** AI key checks of one organization running at the same time on this process; 0 turns it off. */
   readonly aiKeyChecksConcurrent: number;
+  /** Koklo's proposal runs of the Functional spec (KO-405) launched per project per hour; 0 turns it off. */
+  readonly functionalRuns: RateLimitRule;
+  /** Proposal runs of one organization going on at the same time; 0 turns it off. */
+  readonly functionalRunsActive: number;
   /**
    * Messages a client of the agency may write to Koklo (KO-308), per person: a short burst and a day. The agency's key
    * pays for them, so a client has her own small share; the team's conversations are not counted here.
@@ -97,6 +101,11 @@ export function readLimits(env: NodeJS.ProcessEnv = process.env): Limits {
     },
     aiKeyChecks: perMinute("KOKLO_RATE_LIMIT_AI_KEY_CHECKS_PER_MINUTE", 10),
     aiKeyChecksConcurrent: countOf(env, "KOKLO_AI_KEY_CHECKS_CONCURRENT", 2),
+    functionalRuns: {
+      limit: countOf(env, "KOKLO_RATE_LIMIT_FUNCTIONAL_RUNS_PER_HOUR", 10),
+      windowSeconds: HOUR,
+    },
+    functionalRunsActive: countOf(env, "KOKLO_FUNCTIONAL_RUNS_ACTIVE", 3),
     aiMonthlyBudgetMicroUsd: budgetOf(env),
   };
 }

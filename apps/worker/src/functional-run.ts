@@ -1,10 +1,10 @@
 import {
+  type Access,
   coreAgentConversations,
   coreAgentMessages,
   createKitDatabase,
   type Database,
   type Executor,
-  members,
   pgAiUsageMeter,
   pgCredentialLookup,
   projects,
@@ -14,12 +14,14 @@ import type { AiEventSink, LlmProvider } from "@koklo/domain";
 import { notifyPerson } from "@koklo/events";
 import {
   functionalRuns,
+  isRunning,
   type ProposalJob,
   type RunOutcome,
   type RunPorts,
+  type RunStatus,
   runProposalRun,
 } from "@koklo/functional";
-import { createTranslator, type KitSpecChange, kitMessages } from "@koklo/kit";
+import { Conflict, createTranslator, type KitSpecChange, kitMessages } from "@koklo/kit";
 import {
   AiCapReachedError,
   AiNotConfiguredError,
@@ -47,6 +49,8 @@ export interface FunctionalRunDeps {
   readonly llm?: LlmProvider | undefined;
   readonly cipher: CredentialCipher | null;
   readonly budget: MonthlyBudget;
+  /** `can`, as the API's doors ask it: the asker's right to write is checked again when the job starts. */
+  readonly access: Pick<Access, "can">;
   /** Test only: replaces the provider adapters of the router. */
   readonly providerFor?: Parameters<typeof completerFor>[0]["providerFor"];
 }
@@ -72,9 +76,16 @@ const events: AiEventSink = {
 
 const translator = createTranslator([kitMessages, ...installedMessages]);
 
-function errorKeyOf(error: unknown): string {
+function errorKeyOf(deps: FunctionalRunDeps, error: unknown): string {
   if (error instanceof AiCapReachedError) return "functional.run.errorCap";
-  if (error instanceof AiNotConfiguredError) return "functional.run.errorNoKey";
+  if (error instanceof AiNotConfiguredError) {
+    // Without KOKLO_ENCRYPTION_KEY no stored key can be read: adding one would not help.
+    return !deps.llm && deps.cipher === null
+      ? "functional.run.errorConfiguration"
+      : "functional.run.errorNoKey";
+  }
+  // Someone else was saving the spec: nothing is wrong with the provider.
+  if (error instanceof Conflict) return "functional.run.errorBusy";
   return "functional.run.errorProvider";
 }
 
@@ -86,20 +97,12 @@ const kitDbOf = (db: Executor, job: ProposalJob) =>
     spaces: "organization",
   });
 
-/** Is the person who asked still a member of the organization? A run writes in their name. */
-async function stillMember(db: Executor, organizationId: string, userId: string): Promise<boolean> {
-  const rows = await db
-    .select({ id: members.id })
-    .from(members)
-    .where(and(eq(members.organizationId, organizationId), eq(members.userId, userId)));
-  return rows.length > 0;
-}
-
 function portsOf(
   deps: FunctionalRunDeps,
   job: ProposalJob,
   projectId: string,
   userId: string,
+  signal: AbortSignal | undefined,
 ): RunPorts {
   const complete = completerFor(
     {
@@ -145,7 +148,8 @@ function portsOf(
     written: async () => {
       await deps.requestSync(projectId);
     },
-    errorKeyOf,
+    errorKeyOf: (error) => errorKeyOf(deps, error),
+    signal,
   };
 }
 
@@ -287,6 +291,7 @@ async function report(deps: FunctionalRunDeps, job: ProposalJob, outcome: RunOut
 export async function runFunctionalJob(
   deps: FunctionalRunDeps,
   job: ProposalJob,
+  signal?: AbortSignal,
 ): Promise<RunOutcome> {
   const run = await kitDbOf(deps.db, job).get(functionalRuns, job.runId);
   if (!run?.userId) return { kind: "stopped" };
@@ -294,11 +299,26 @@ export async function runFunctionalJob(
     .select({ spaceId: projects.spaceId })
     .from(projects)
     .where(and(eq(projects.id, run.projectId), eq(projects.organizationId, job.organizationId)));
-  if (!project || !(await stillMember(deps.db, job.organizationId, run.userId))) {
-    return { kind: "stopped" };
-  }
+  if (!project) return { kind: "stopped" };
   const scoped = { ...job, spaceId: project.spaceId };
-  const outcome = await runProposalRun(portsOf(deps, scoped, run.projectId, run.userId));
+  // The run writes in their name: they must still be allowed to, not only be in the organization.
+  const allowed = await deps.access.can(
+    { kind: "person", userId: run.userId },
+    "functional.write",
+    { type: "project", id: run.projectId },
+  );
+  if (!allowed) {
+    if (!isRunning(run.status as RunStatus)) return { kind: "stopped" };
+    const errorKey = "functional.run.errorNoAccess";
+    await kitDbOf(deps.db, scoped).update(
+      functionalRuns,
+      { id: job.runId },
+      { status: "failed", errorKey },
+    );
+    // Nobody is notified: the person has no access to what it would open.
+    return { kind: "failed", errorKey, cause: new Error("The asker may no longer write") };
+  }
+  const outcome = await runProposalRun(portsOf(deps, scoped, run.projectId, run.userId, signal));
   if (outcome.kind === "failed") {
     // For the operator: the error may quote a provider, never the idea.
     logger.warn(

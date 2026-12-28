@@ -1,4 +1,5 @@
 import type { ModuleHost } from "@koklo/shell";
+import type { ChatMessage } from "../koklo/use-koklo-chat.ts";
 
 /**
  * The Functional spec for /dev/shell (`?open=functional`): nothing written yet (boards FinCadrageVide and, from its
@@ -235,3 +236,23 @@ export function withDemoFunctional(
     },
   };
 }
+
+/** The conversation of the written demo, as the worker leaves it. */
+export const demoProposalMessages: ChatMessage[] = [
+  {
+    id: "demo-asked",
+    role: "user",
+    parts: [{ type: "text", text: "Propose l’essentiel du Fonctionnel" }],
+  },
+  {
+    id: "demo-done",
+    role: "assistant",
+    parts: [
+      {
+        type: "text",
+        text: "C’est fait : 6 groupes, 28 fonctionnalités et 72 critères, tirés de l’idée publiée. Tout est à relire. J’ai laissé de côté la liste d’attente, les avis clients et le paiement complet en ligne. Je vais plus loin ?",
+      },
+      { type: "data-functional-next", data: { runId: "demo-run" } },
+    ],
+  },
+] as ChatMessage[];
