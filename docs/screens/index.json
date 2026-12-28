@@ -6105,12 +6105,22 @@
           "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
         },
         {
-          "name": "propose dialog",
+          "name": "propose dialog, the three choices",
           "x": 430,
           "y": 122,
           "width": 581,
-          "height": 615,
+          "height": 400,
           "status": "compared"
+        },
+        {
+          "name": "propose dialog, instructions and buttons",
+          "x": 430,
+          "y": 522,
+          "width": 581,
+          "height": 215,
+          "status": "drift",
+          "ticket": "KO-1210",
+          "reason": "the Kit's field label, textarea border and dialog footer differ from the board's: \"facultatif\" weight, field border tone and the place of Annuler"
         },
         {
           "name": "window behind the veil, beside the dialog",

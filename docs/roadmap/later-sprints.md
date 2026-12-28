@@ -237,7 +237,7 @@ does not record. The form adds a Company field and the row shows the company onl
 
 **Module** `functional`, `core/ui`, `core/shell` · **Size** S · **Status** To do · **Depends on** KO-403, KO-408
 
-**Screens**: `FinCadrageFonctionnalite`, `FinCadrageRechercheVide`, `FinCadrageEssentiel`, `FinCadrageSombre`.
+**Screens**: `FinCadrageFonctionnalite`, `FinCadrageRechercheVide`, `FinCadrageEssentiel`, `FinCadrageSombre`, `FinCadrageProposer`.
 
 **Why**: KO-408 compares every Functional board and leaves a few parts as drifts that no earlier ticket fixes.
 
@@ -249,6 +249,8 @@ does not record. The form adds a Company field and the row shows the company onl
 - A search with no result: the Kit's `SearchNoResults` draws a bordered box without the board's icon, and the board's
   second sentence speaks of the project's idea, which the screen does not read.
 - Koklo's panel head: the board draws a round avatar and no line under the head, the shell a square tile and a line.
+- "Proposer avec Koklo": the instructions field and the footer differ from the board ("facultatif" weight, field border
+  tone, the place of Annuler). Match the board or change it.
 
 **Acceptance criteria**
 - Given each choice, then the board or the screen is changed, and the drifts with `KO-1210` in
