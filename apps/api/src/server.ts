@@ -150,6 +150,7 @@ export async function startApi(start: StartOptions = {}): Promise<void> {
       publicUrl: config.publicUrl,
       loginMethods: { github: config.githubLogin !== undefined, magicLink: mailer.enabled },
       signup: config.signup,
+      operator: config.operator,
       ...(devLinks ? { devSignIn: devSignIn(auth, db, devLinks) } : {}),
     },
   );

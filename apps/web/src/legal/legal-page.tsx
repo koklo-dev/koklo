@@ -1,10 +1,10 @@
+import { EMPTY_OPERATOR, type Operator } from "@koklo/contract";
 import { Icon } from "@koklo/ui";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { FOOTER_LINKS, storedChoice } from "../account/sign-in-screen.tsx";
 import { LocaleProvider, useLocale, useMessages } from "../lib/i18n.tsx";
 import { type Block, NOTICE_SECTIONS, PRIVACY_SECTIONS, type Section } from "./content.ts";
 import "./legal-page.css";
-import { type Operator, operator as shippedOperator } from "./operator.ts";
 import { LEGAL_ROUTES } from "./routes.ts";
 
 export type LegalKind = "privacy" | "legal";
@@ -102,11 +102,11 @@ function Sections({
 /**
  * The privacy notice (`/privacy`) and the legal notice (`/legal`), KO-309: public, readable before any sign-in, in the
  * reader's language with a link to the other one. The text says what Koklo stores; the operator's own facts come from
- * `operator.ts` and show as placeholders until they are filled in.
+ * the server (`/api/legal/operator`, set by `KOKLO_OPERATOR`) and show as placeholders until they are filled in.
  */
 export function LegalPageContent({
   kind,
-  operator = shippedOperator,
+  operator = EMPTY_OPERATOR,
 }: {
   kind: LegalKind;
   operator?: Operator;
@@ -172,12 +172,35 @@ export function LegalPageContent({
   );
 }
 
+/**
+ * The operator's facts as the server serves them. Until they arrive nothing is shown, so the page never flashes its
+ * "not finished" banner; if they cannot be read, the page shows its placeholders rather than nothing.
+ */
+export function useOperator(): Operator | undefined {
+  const [operator, setOperator] = useState<Operator | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    fetch("/api/legal/operator")
+      .then((response) => (response.ok ? (response.json() as Promise<Operator>) : EMPTY_OPERATOR))
+      .catch(() => EMPTY_OPERATOR)
+      .then((facts) => {
+        if (live) setOperator({ ...EMPTY_OPERATOR, ...facts });
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
+  return operator;
+}
+
 /** The route's component: the language comes from `?lang=` when given, else from the browser. */
 export function LegalPage({ kind, lang }: { kind: LegalKind; lang?: LegalLanguage | undefined }) {
   const locale = useLocale();
+  const operator = useOperator();
+  if (!operator) return null;
   return (
     <LocaleProvider locale={lang ?? locale}>
-      <LegalPageContent kind={kind} />
+      <LegalPageContent kind={kind} operator={operator} />
     </LocaleProvider>
   );
 }

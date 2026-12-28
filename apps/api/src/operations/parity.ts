@@ -32,6 +32,8 @@ export const HTTP_ROUTES_OUTSIDE_OPERATIONS: Readonly<Record<string, string>> = 
   "POST /api/invitations/:id/code":
     'A client\'s "send me my code" on her invitation page (KO-305): nobody is signed in, so it is no operation; it sends the 6-digit sign-in code to the address of the invitation and no other, throttled per address and per network address, and answers the same for any id.',
   "GET /api/config": "What the sign-in screen offers, read before anyone is signed in.",
+  "GET /api/legal/operator":
+    "Who runs this Koklo, set on the server (`KOKLO_OPERATOR`), for the public privacy and legal notices: read before anyone is signed in.",
   "GET /api/github/callback": "GitHub sends the browser back here after installing the app.",
   "GET /api/privacy/exports/:id":
     "Downloads an archive prepared by account.exportData or organization.export, from the emailed link (KO-027): reading a file, not an action.",

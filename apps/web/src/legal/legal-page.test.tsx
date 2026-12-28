@@ -1,11 +1,11 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { EMPTY_OPERATOR, OPERATOR_FIELDS, type Operator } from "@koklo/contract";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "../lib/i18n.tsx";
 import enCatalog from "../messages/en.json" with { type: "json" };
 import frCatalog from "../messages/fr.json" with { type: "json" };
 import { keysOf, NOTICE_SECTIONS, PAGE_KEYS, PRIVACY_SECTIONS } from "./content.ts";
-import { LegalPageContent } from "./legal-page.tsx";
-import { OPERATOR_FIELDS, type Operator, operator } from "./operator.ts";
+import { LegalPage, LegalPageContent } from "./legal-page.tsx";
 import { LEGAL_ROUTES } from "./routes.ts";
 
 /**
@@ -13,7 +13,10 @@ import { LEGAL_ROUTES } from "./routes.ts";
  * are filled in, the structure a screen reader needs, and the catalogs that must hold every text of the pages.
  */
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 const FILLED: Operator = {
   name: "Studio Exemple",
@@ -32,10 +35,8 @@ const FILLED: Operator = {
   lastUpdated: "1 January 2027",
 };
 
-/** An operator that has filled in nothing: what a fresh copy of Koklo has, whatever `operator.ts` says today. */
-const EMPTY = Object.fromEntries(
-  OPERATOR_FIELDS.map((field) => [field, null]),
-) as unknown as Operator;
+/** An operator that has filled in nothing: what a fresh copy of Koklo has. */
+const EMPTY = EMPTY_OPERATOR;
 
 function show(kind: "privacy" | "legal", locale: string, who: Operator = EMPTY) {
   return render(
@@ -83,11 +84,23 @@ describe("the operator's facts", () => {
     expect(screen.getByRole("note")).toBeTruthy();
   });
 
-  it("are, as shipped, a null or a text for each field and nothing else", () => {
-    expect(Object.keys(operator).sort()).toEqual([...OPERATOR_FIELDS].sort());
-    for (const field of OPERATOR_FIELDS) {
-      expect(["string", "object"]).toContain(typeof operator[field]);
-    }
+  it("come from the server, never from the code", async () => {
+    const fetchMock = vi.fn(async () =>
+      Response.json({ ...EMPTY_OPERATOR, name: "Studio Exemple" }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    render(<LegalPage kind="legal" lang="en" />);
+    await waitFor(() => expect(document.body.textContent).toContain("Studio Exemple"));
+    expect(fetchMock).toHaveBeenCalledWith("/api/legal/operator");
+  });
+
+  it("show as placeholders when the server cannot be read", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 500 })),
+    );
+    render(<LegalPage kind="privacy" lang="en" />);
+    await waitFor(() => expect(screen.getByRole("note")).toBeTruthy());
   });
 
   it("have a placeholder text in both languages", () => {
