@@ -208,7 +208,8 @@ describe("functional.acceptGroup: accept a whole group (KO-502)", () => {
   it("marks a proposal kept one by one as accepted too", async () => {
     const w = world();
     await seeded(w);
-    const { feature: kept } = await w.run("keepProposed", { feature: "F-003", baseVersion: 1 });
+    await w.run("acceptProposed", { proposal: "F-003", baseVersion: 1 });
+    const kept = (await w.run("get", { feature: "F-003" })).feature;
     expect(kept).toMatchObject({ proposedBy: "koklo", reviewed: "accepted" });
     expect((await w.run("get", { feature: "F-002" })).feature.reviewed).toBe("modified");
     expect((await w.run("get", { feature: "F-004" })).feature.reviewed).toBeNull();

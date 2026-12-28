@@ -316,8 +316,8 @@ describe("framing.freeze (KO-407)", () => {
       .set({ data: { ...(row!.data as object), toReview: true } })
       .where(eq(specEntities.id, row!.id));
     const feature = (row!.data as { id: string }).id;
-    for (const operation of ["functional.keepProposed", "functional.dismissProposed"]) {
-      const out = await call(operation, { feature, baseVersion: 1 });
+    for (const operation of ["functional.acceptProposed", "functional.dismissProposed"]) {
+      const out = await call(operation, { proposal: feature, baseVersion: 1 });
       expect(out.json.data?.key, operation).toBe("functional.error.frozen");
     }
     expect(

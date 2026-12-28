@@ -17,6 +17,7 @@ import {
   deliverableRoute,
   groupRoute,
   HOME,
+  proposalRoute,
   readAddress,
   withAddress,
 } from "./address.ts";
@@ -25,6 +26,7 @@ import { GroupPage } from "./group.tsx";
 import { ReviewHome } from "./home.tsx";
 import { nameOf } from "./labels.ts";
 import { LoadFailed, type ReviewItem, ReviewSearch } from "./parts.tsx";
+import { type Decided, ProposalPage } from "./proposal.tsx";
 import { PAGE } from "./styles.ts";
 
 /**
@@ -150,7 +152,19 @@ export default function ReviewScreen({ path, params, navigate }: AppWindowProps)
       : null,
   );
   const review = groups.review;
-  const group = params.group ? review?.groups.find((item) => item.id === params.group) : undefined;
+  // On a proposal's page, its group is the one it said it is in once read.
+  const [proposalGroup, setProposalGroup] = useState<{ id: string; title: string; of: string }>();
+  const onProposal = shown && params.proposal && line?.proposal ? params.proposal : undefined;
+  const groupId =
+    params.group ?? (onProposal && proposalGroup?.of === onProposal ? proposalGroup.id : undefined);
+  const group = groupId ? review?.groups.find((item) => item.id === groupId) : undefined;
+  const onRead = useCallback(
+    (read: { id: string; title: string }) =>
+      setProposalGroup({ ...read, of: params.proposal ?? "" }),
+    [params.proposal],
+  );
+  // What a decision on a proposal said, for screen readers (the page moves on at once).
+  const [announced, setAnnounced] = useState("");
   const field = useSearchField(path, navigate);
   const [accepting, setAccepting] = useState(false);
   const [said, setSaid] = useState<{ text: string; refused: boolean; group: string } | null>(null);
@@ -164,11 +178,22 @@ export default function ReviewScreen({ path, params, navigate }: AppWindowProps)
           {
             id: "deliverable",
             label: nameOf(m, shown),
-            ...(params.group ? { onSelect: () => navigate(deliverableRoute(shown)) } : {}),
+            ...(params.group || onProposal
+              ? { onSelect: () => navigate(deliverableRoute(shown)) }
+              : {}),
           },
         ]
       : []),
-    ...(shown && group ? [{ id: "group", label: group.title }] : []),
+    ...(shown && group
+      ? [
+          {
+            id: "group",
+            label: group.title,
+            ...(onProposal ? { onSelect: () => navigate(groupRoute(shown, group.id)) } : {}),
+          },
+        ]
+      : []),
+    ...(onProposal ? [{ id: "proposal", label: onProposal }] : []),
   ];
   const sidebar = (
     <WindowSidebarSection
@@ -181,7 +206,7 @@ export default function ReviewScreen({ path, params, navigate }: AppWindowProps)
           label: nameOf(m, id),
           icon: DELIVERABLE_LOOKS[id].icon,
           ...(waiting === undefined ? {} : { count: waiting }),
-          current: id === shown && !group,
+          current: id === shown && !group && !onProposal,
           disabled: !item || !opensPage(item),
           onSelect: () => navigate(deliverableRoute(id)),
           // The groups of the deliverable shown, each with what it has to review, or "relu".
@@ -213,8 +238,23 @@ export default function ReviewScreen({ path, params, navigate }: AppWindowProps)
   const search = <ReviewSearch {...field} m={m} />;
   const clear = () => field.onChange("");
   const ask = () => openPanel("koklo");
+  // A row opens the proposal's page when the module gives one (KO-503), else its own window.
   const openItem = (item: ReviewItem) =>
-    module ? openApp(module, `/feature/${encodeURIComponent(item.id)}`) : undefined;
+    shown && line?.proposal
+      ? navigate(proposalRoute(shown, item.id))
+      : module
+        ? openApp(module, `/feature/${encodeURIComponent(item.id)}`)
+        : undefined;
+  const decided = (done: Decided) => {
+    if (!shown) return;
+    if (done.next) {
+      setAnnounced(done.text);
+      navigate(proposalRoute(shown, done.next));
+    } else {
+      setSaid({ text: done.text, refused: false, group: done.group });
+      navigate(groupRoute(shown, done.group));
+    }
+  };
   const accept = (id: string) => {
     if (!line?.acceptGroup) return;
     setAccepting(true);
@@ -258,7 +298,29 @@ export default function ReviewScreen({ path, params, navigate }: AppWindowProps)
       {sidebar}
       {/* Read again and failed: what was read stays, with the failure above it. */}
       {alert ? <div style={{ padding: "12px 40px 0" }}>{alert}</div> : null}
-      {shown && params.group && !group && !groups.current && !groups.failed ? (
+      {announced ? (
+        <p role="status" className="ko-visually-hidden">
+          {announced}
+        </p>
+      ) : null}
+      {onProposal && shown && line?.proposal ? (
+        <ProposalPage
+          key={onProposal}
+          id={onProposal}
+          version={version}
+          operations={{
+            read: line.proposal,
+            accept: line.acceptProposal,
+            dismiss: line.dismissProposal,
+          }}
+          onBack={(id) => navigate(id ? groupRoute(shown, id) : deliverableRoute(shown))}
+          onOpen={(id) => navigate(proposalRoute(shown, id))}
+          onDecided={decided}
+          onRead={onRead}
+          deliverable={nameOf(m, shown)}
+          m={m}
+        />
+      ) : shown && params.group && !group && !groups.current && !groups.failed ? (
         <div style={PAGE}>
           <SkeletonList label={m["review.load.loading"]()} />
         </div>

@@ -177,6 +177,9 @@ export const moduleShape = z.strictObject({
       summary: z.string(),
       groups: z.string().optional(),
       acceptGroup: z.string().optional(),
+      proposal: z.string().optional(),
+      acceptProposal: z.string().optional(),
+      dismissProposal: z.string().optional(),
     })
     .optional(),
   seed: seed.optional(),

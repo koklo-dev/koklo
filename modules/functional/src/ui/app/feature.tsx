@@ -78,6 +78,8 @@ function FeatureEditor({ detail, groups, api, onSaved, onBack, onGroup, m }: She
       valid,
       save: async (value, baseVersion) => {
         const out = await api.updateFeature({ feature: feature.id, baseVersion, ...value });
+        // Changing what Koklo proposed accepts it as modified (KO-503).
+        if (out.feature.reviewed !== null) setProposed(false);
         onSaved();
         return out.feature.version;
       },
@@ -300,10 +302,10 @@ function FeatureEditor({ detail, groups, api, onSaved, onBack, onGroup, m }: She
               disabled={state.busy}
               onClick={() =>
                 void session.act(async (baseVersion) => {
-                  const out = await api.keepProposed({ feature: feature.id, baseVersion });
+                  const out = await api.acceptProposed({ proposal: feature.id, baseVersion });
                   setProposed(false);
                   onSaved();
-                  return out.feature.version;
+                  return out.version;
                 })
               }
             >
@@ -314,7 +316,7 @@ function FeatureEditor({ detail, groups, api, onSaved, onBack, onGroup, m }: She
               disabled={state.busy}
               onClick={() =>
                 void session.act(async (baseVersion) => {
-                  await api.dismissProposed({ feature: feature.id, baseVersion });
+                  await api.dismissProposed({ proposal: feature.id, baseVersion });
                   onSaved();
                   onBack(group);
                   return undefined;

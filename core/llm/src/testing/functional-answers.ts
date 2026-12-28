@@ -2,7 +2,8 @@ import type { RecordedAnswer } from "./recorded-answers.ts";
 
 /**
  * The simulated answers to Koklo's proposal of the Functional spec (KO-405): the list of groups, each group's features
- * and criteria, and the questions asked first, for the demo project, in French like the rest of the demo world.
+ * and criteria with the reason Koklo gives for each (KO-503), and the questions asked first, for the demo project, in
+ * French like the rest of the demo world.
  */
 type Feature = readonly [
   title: string,
@@ -10,6 +11,36 @@ type Feature = readonly [
   criteria: readonly string[],
   page?: string,
 ];
+
+/** Why Koklo proposes each feature, quoting the idea when it can (KO-503). */
+const REASONS: Readonly<Record<string, string>> = {
+  "Voir les prestations et leurs prix":
+    "L’idée dit : « réserver un créneau en ligne ». Pour réserver, la cliente doit d’abord savoir ce qu’elle choisit et combien cela coûte.",
+  "Choisir sa coiffeuse":
+    "Beaucoup de clientes viennent pour une coiffeuse précise : sans ce choix, elles continueraient d’appeler le salon.",
+  "Voir les créneaux libres":
+    "L’idée dit : « réserver un créneau en ligne, à toute heure ». Voir ce qui est libre est le premier pas.",
+  "Réserver un créneau":
+    "C’est le cœur de l’idée : « que sa clientèle réserve un créneau en ligne », sans passer par le téléphone.",
+  "Annuler ou déplacer son rendez-vous":
+    "L’idée dit : « le téléphone prend une heure par jour ». Annuler sans appeler retire une bonne part de ces appels.",
+  "Payer un acompte en réservant":
+    "L’idée dit : « Un rendez-vous sur cinq n’est pas honoré. » Un petit acompte engage la cliente sans la décourager : c’est la réponse la plus simple.",
+  "Recevoir un rappel la veille":
+    "L’idée dit : « Un rendez-vous sur cinq n’est pas honoré. » Un rappel la veille évite la plupart des oublis.",
+  "Voir l’agenda du jour":
+    "Marie note aujourd’hui les rendez-vous « dans un cahier » : l’agenda en ligne le remplace pour toute l’équipe.",
+  "Ajouter un rendez-vous pris par téléphone":
+    "Le téléphone ne disparaîtra pas du jour au lendemain : sans cette saisie, deux clientes pourraient prendre le même créneau.",
+  "Fermer un créneau":
+    "Sans moyen de bloquer une pause ou un congé, le site proposerait des créneaux où personne n’est là.",
+  "Se connecter à l’agenda":
+    "L’agenda montre le nom des clientes : seule l’équipe du salon doit pouvoir le lire.",
+  "S’inscrire sur la liste d’attente":
+    "Un créneau annulé reste souvent vide : la liste d’attente le redonne à une autre cliente.",
+  "Donner son avis après la visite":
+    "Les avis aident le salon à se faire connaître une fois la réservation en ligne lancée.",
+};
 
 interface Group {
   readonly title: string;
@@ -185,6 +216,7 @@ export const FUNCTIONAL_ANSWERS: Readonly<Record<string, RecordedAnswer>> = {
           summary,
           criteria,
           page: page ?? "besoin",
+          reason: REASONS[name] ?? "",
         })),
         leftOut: [],
       };

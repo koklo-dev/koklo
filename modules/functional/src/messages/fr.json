@@ -198,6 +198,8 @@
   "functional.log.proposalStarted": "Koklo invité à proposer le Fonctionnel",
   "functional.log.proposalStopped": "Proposition de Koklo arrêtée ({count, plural, one {# groupe écrit} other {# groupes écrits}})",
   "functional.log.featureKept": "{id} « {title} » gardée",
+  "functional.log.featureAccepted": "{id} « {title} » acceptée",
+  "functional.log.featureAcceptedModified": "{id} « {title} » acceptée avec des modifications",
   "functional.log.featureDismissed": "{id} « {title} » écartée",
   "functional.log.groupAccepted": "{count, plural, one {# proposition acceptée} other {# propositions acceptées}} dans « {group} »",
   "functional.run.giveUp": "Ne pas réessayer",

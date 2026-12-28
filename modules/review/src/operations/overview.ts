@@ -8,7 +8,7 @@ import { REVIEWABLE_DELIVERABLES, z } from "@koklo/kit";
 export const overviewSpec = {
   id: "review.overview",
   summary:
-    "Gives what waits for the team's review in one version of a project (the current one unless `version` names another, such as 0.2.0): for each deliverable of the framing folder but Versions (functional, data, architecture, technical, security, design, quality), whether it takes part in the review yet, whether it is set aside for the version, and what Koklo proposed there (to review, reviewed, total, when Koklo last proposed), with the operations of its module that list its groups of proposals and accept a whole group; and how many proposals wait in all. The counts of one deliverable come from its own module (functional.reviewSummary for the Functional spec).",
+    "Gives what waits for the team's review in one version of a project (the current one unless `version` names another, such as 0.2.0): for each deliverable of the framing folder but Versions (functional, data, architecture, technical, security, design, quality), whether it takes part in the review yet, whether it is set aside for the version, and what Koklo proposed there (to review, reviewed, total, when Koklo last proposed), with the operations of its module that list its groups of proposals, accept a whole group, and read, accept or set aside one proposal; and how many proposals wait in all. The counts of one deliverable come from its own module (functional.reviewSummary for the Functional spec).",
   permission: "review.read",
   effect: "read",
   input: z.object({
@@ -34,6 +34,10 @@ export const overviewSpec = {
         groups: z.string().nullable(),
         /** Its module's operation accepting a whole group; null when it has none. */
         acceptGroup: z.string().nullable(),
+        /** Its module's operations over one proposal (KO-503): read it whole, accept it, set it aside; null: none. */
+        proposal: z.string().nullable(),
+        acceptProposal: z.string().nullable(),
+        dismissProposal: z.string().nullable(),
       }),
     ),
     /** The proposals still to review in the deliverables not set aside. */

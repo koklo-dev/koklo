@@ -10,6 +10,7 @@ import {
   validateLlmOutput,
 } from "@koklo/domain";
 import { QUESTIONS_MAX, type RunMode } from "../domain/run.ts";
+import { WHY_MAX } from "../domain/spec.ts";
 import {
   commonInstructions,
   completeInstructions,
@@ -136,7 +137,9 @@ const leftOut = list(object({ title: text, reason: text }));
 const SCHEMAS = {
   groups: object({ groups: list(object({ title: text, description: text })), leftOut }),
   features: object({
-    features: list(object({ title: text, summary: text, criteria: list(text), page: text })),
+    features: list(
+      object({ title: text, summary: text, criteria: list(text), page: text, reason: text }),
+    ),
     leftOut,
   }),
   questions: object({ questions: list(text) }),
@@ -206,6 +209,14 @@ const line = (value: unknown, max: number): string =>
         .slice(0, max)
     : invalid();
 
+/** Cut at the last word that fits, with an ellipsis, rather than in the middle of a word. */
+function clip(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max - 1);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > max / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}
+
 export interface LeftOut {
   readonly title: string;
   readonly reason: string;
@@ -251,6 +262,8 @@ export const parseFeatures = (raw: Unvalidated<unknown>) =>
               .filter(Boolean)
               .slice(0, 100),
             page: line(item.page, 40),
+            // Why Koklo proposes it (KO-503). An answer without it still counts: the feature then shows no reason.
+            reason: item.reason === undefined ? "" : clip(line(item.reason, WHY_MAX * 2), WHY_MAX),
           };
         })
         .filter((item) => item.title !== ""),

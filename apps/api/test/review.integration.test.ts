@@ -165,6 +165,9 @@ describe("reviewing the Functional spec group by group (KO-502)", () => {
     expect(overview.json.deliverables[0]).toMatchObject({
       groups: "functional.reviewGroups",
       acceptGroup: "functional.acceptGroup",
+      proposal: "functional.reviewProposal",
+      acceptProposal: "functional.acceptProposed",
+      dismissProposal: "functional.dismissProposed",
     });
     expect(overview.json.deliverables[1]).toMatchObject({ groups: null, acceptGroup: null });
     const before = await rpc(app, "moussa", "functional.reviewGroups", {
@@ -210,6 +213,91 @@ describe("reviewing the Functional spec group by group (KO-502)", () => {
     expect(
       (await rpc(app, "marie", "functional.acceptGroup", { projectId, group: "rappels" })).status,
     ).toBe(403);
+  });
+});
+
+describe("reviewing one proposal (KO-503)", () => {
+  const h = () =>
+    harness(db, {
+      as: (request) => people[request.headers.get("x-test-user") ?? ""],
+      previewModules: ["framing", "functional", "review"],
+    });
+  const why = "L’idée dit : « Un rendez-vous sur cinq n’est pas honoré. »";
+
+  it("reads a proposal with Koklo's reason, accepts it modified, sets another aside, logged", async () => {
+    await db.insert(specEntities).values({
+      projectId,
+      kind: "functional.group",
+      key: "rappels",
+      path: "functional/rappels/_group.md",
+      data: { id: "rappels", title: "Rappels", description: "Avant.", position: 1 },
+    });
+    for (const key of ["F-001", "F-002"]) await feature(key, "proposed");
+    const [first] = await db
+      .select()
+      .from(specEntities)
+      .where(and(eq(specEntities.kind, "functional.feature"), eq(specEntities.key, "F-001")));
+    await db
+      .update(specEntities)
+      .set({ data: { ...(first!.data as object), proposedWhy: why } })
+      .where(eq(specEntities.id, first!.id));
+    const app = h();
+    const read = await rpc(app, "moussa", "functional.reviewProposal", {
+      projectId,
+      proposal: "F-001",
+    });
+    expect(read.json).toMatchObject({
+      canWrite: true,
+      proposal: { id: "F-001", state: "to_review", reason: why },
+      group: { id: "rappels", title: "Rappels" },
+      siblings: [
+        { id: "F-001", state: "to_review" },
+        { id: "F-002", state: "to_review" },
+      ],
+    });
+    const base = read.json.proposal.baseVersion;
+    expect(
+      (
+        await rpc(app, "moussa", "functional.acceptProposed", {
+          projectId,
+          proposal: "F-001",
+          baseVersion: base + 5,
+        })
+      ).status,
+    ).toBe(409);
+    const accepted = await rpc(app, "moussa", "functional.acceptProposed", {
+      projectId,
+      proposal: "F-001",
+      baseVersion: base,
+      title: "Rappel la veille",
+    });
+    expect(accepted.json).toMatchObject({ reviewed: "modified", title: "Rappel la veille" });
+    const dismissed = await rpc(app, "moussa", "functional.dismissProposed", {
+      projectId,
+      proposal: "F-002",
+      baseVersion: 1,
+    });
+    expect(dismissed).toEqual({
+      status: 200,
+      json: { id: "F-002", title: "F-002", group: "rappels" },
+    });
+    const after = await rpc(app, "moussa", "functional.reviewGroups", { projectId });
+    expect(after.json).toMatchObject({ toReview: 0, reviewed: 1, accepted: 0, modified: 1 });
+    const logged = await db
+      .select()
+      .from(coreActivity)
+      .where(eq(coreActivity.operationId, "functional.acceptProposed"));
+    expect(logged).toMatchObject([
+      {
+        messageKey: "functional.log.featureAcceptedModified",
+        messageParams: { id: "F-001", title: "Rappel la veille" },
+      },
+    ]);
+    // The client side reads no proposal.
+    expect(
+      (await rpc(app, "marie", "functional.reviewProposal", { projectId, proposal: "F-001" }))
+        .status,
+    ).not.toBe(200);
   });
 });
 

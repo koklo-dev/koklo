@@ -21,6 +21,13 @@ vi.mock("@koklo/shell", async (importOriginal) => ({
   useShell: () => shell,
 }));
 
+// Radix's radio group measures its hidden input inside a form; jsdom has no ResizeObserver.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+} as unknown as typeof ResizeObserver;
+
 afterEach(() => {
   cleanup();
   shell.openApp.mockClear();
@@ -33,6 +40,7 @@ function Window({ at }: { at: string }) {
   const [path, setPath] = useState(at);
   const route = path.split("?")[0] ?? "/";
   const params =
+    matchPath("/deliverable/$deliverable/proposal/$proposal", route) ??
     matchPath("/deliverable/$deliverable/group/$group", route) ??
     matchPath("/deliverable/$deliverable", route) ??
     {};
@@ -60,7 +68,7 @@ const BOARD: [string, string, number, State[]][] = [
 const thisMorning = () => `${new Date().toISOString().slice(0, 10)}T09:00:00Z`;
 
 /** The Functional module's two operations over the proposals, as the Review calls them by their names. */
-function functional(states: State[][], options: { refuse?: string } = {}) {
+function functional(states: State[][], options: { refuse?: string; conflict?: boolean } = {}) {
   let number = 0;
   const items = BOARD.flatMap(([group, title, size], index) =>
     Array.from({ length: size }, (_, at) => {
@@ -73,6 +81,8 @@ function functional(states: State[][], options: { refuse?: string } = {}) {
         summary: number === 9 ? "Un lien suffit, sans se connecter." : "",
         kind: "new" as const,
         state: (states[index]?.[at] ?? "to_review") as State,
+        plannedFor: "0.1.0" as string | null,
+        version: 1,
       };
     }),
   );
@@ -116,10 +126,93 @@ function functional(states: State[][], options: { refuse?: string } = {}) {
     for (const item of waiting) item.state = "accepted";
     return { group: input.group, accepted: waiting.length };
   };
-  return { items, counts, reviewGroups, acceptGroup };
+  const refused = () => {
+    if (options.refuse) throw Object.assign(new Error("refused"), { said: options.refuse });
+    if (options.conflict)
+      throw Object.assign(new Error("conflict"), { key: "kit.error.editedMeanwhile" });
+  };
+  const find = (id: string) => {
+    const item = items.find((found) => found.id === id);
+    if (!item) throw Object.assign(new Error("gone"), { key: "kit.error.notFound" });
+    return item;
+  };
+  /** F-016 has its criteria and Koklo's reason; the others are proposals made before reasons. */
+  const reviewProposal = (input: { proposal: string }) => {
+    const item = find(input.proposal);
+    return {
+      version: "0.1.0",
+      canWrite: true,
+      proposal: {
+        id: item.id,
+        title: item.title,
+        summary: item.summary,
+        criteria:
+          item.id === "F-016"
+            ? [
+                { id: "C1", text: "Le montant de l’acompte s’affiche avant le paiement." },
+                { id: "C2", text: "La cliente reçoit un reçu par e-mail." },
+              ]
+            : [],
+        nextCriterion: item.id === "F-016" ? 3 : 1,
+        plannedFor: item.plannedFor,
+        kind: "new",
+        state: item.state,
+        reason:
+          item.id === "F-016" ? "L’idée dit : « Un rendez-vous sur cinq n’est pas honoré. »" : null,
+        baseVersion: item.version,
+      },
+      group: { id: item.group, title: item.groupTitle },
+      siblings: items
+        .filter((other) => other.group === item.group)
+        .map((other) => ({ id: other.id, state: other.state })),
+      versions: [
+        { number: "0.1.0", current: true },
+        { number: "0.2.0", current: false },
+      ],
+    };
+  };
+  const acceptProposed = (input: {
+    proposal: string;
+    plannedFor?: string | null;
+    title?: string;
+  }) => {
+    refused();
+    const item = find(input.proposal);
+    const changed = input.title !== undefined && input.title !== item.title;
+    item.state = changed ? "modified" : "accepted";
+    if (input.title) item.title = input.title;
+    if (input.plannedFor !== undefined) item.plannedFor = input.plannedFor;
+    item.version += 1;
+    return {
+      id: item.id,
+      title: item.title,
+      plannedFor: item.plannedFor,
+      reviewed: item.state,
+      version: item.version,
+    };
+  };
+  const dismissProposed = (input: { proposal: string }) => {
+    refused();
+    const item = find(input.proposal);
+    items.splice(items.indexOf(item), 1);
+    return { id: item.id, title: item.title, group: item.group };
+  };
+  return {
+    items,
+    counts,
+    reviewGroups,
+    acceptGroup,
+    reviewProposal,
+    acceptProposed,
+    dismissProposed,
+  };
 }
 
-function open(at: string, spec = functional([]), options: { fail?: () => boolean } = {}) {
+function open(
+  at: string,
+  spec = functional([]),
+  options: { fail?: () => boolean; noProposalPage?: boolean } = {},
+) {
   const listeners = new Set<() => void>();
   const call = vi.fn(async (operation: string, input: Record<string, unknown>) => {
     if (operation === "review.overview") {
@@ -136,6 +229,13 @@ function open(at: string, spec = functional([]), options: { fail?: () => boolean
                 proposedAt: null,
                 groups: "functional.reviewGroups",
                 acceptGroup: "functional.acceptGroup",
+                ...(options.noProposalPage
+                  ? { proposal: null, acceptProposal: null, dismissProposal: null }
+                  : {
+                      proposal: "functional.reviewProposal",
+                      acceptProposal: "functional.acceptProposed",
+                      dismissProposal: "functional.dismissProposed",
+                    }),
               },
             ],
           ]),
@@ -147,6 +247,12 @@ function open(at: string, spec = functional([]), options: { fail?: () => boolean
       return spec.reviewGroups(input);
     }
     if (operation === "functional.acceptGroup") return spec.acceptGroup(input as never);
+    if (operation === "functional.reviewProposal") {
+      if (options.fail?.()) throw new Error("down");
+      return spec.reviewProposal(input as never);
+    }
+    if (operation === "functional.acceptProposed") return spec.acceptProposed(input as never);
+    if (operation === "functional.dismissProposed") return spec.dismissProposed(input as never);
     throw new Error(`not wired: ${operation}`);
   });
   current = {
@@ -154,6 +260,10 @@ function open(at: string, spec = functional([]), options: { fail?: () => boolean
     call,
     can: () => true,
     proposalErrorText: (error: unknown) => (error as { said?: string }).said,
+    errorOf: (error: unknown) => {
+      const key = (error as { key?: string }).key;
+      return key ? { key, params: {} } : undefined;
+    },
     changed: () => {
       for (const listener of listeners) listener();
     },
@@ -337,8 +447,16 @@ describe("a group of the Review (board FinRelectureGroupe)", () => {
     expect(screen.getByText("Ce que Rappels couvre. · 0 relue sur 3")).toBeDefined();
   });
 
-  it("opens a proposal in the Functional spec, and goes back to the deliverable", async () => {
-    const { user } = open("/deliverable/functional/group/reservation", functional(BOARD_STATES));
+  it("opens a proposal's page, or the Functional spec for a module without one", async () => {
+    const first = open("/deliverable/functional/group/reservation", functional(BOARD_STATES));
+    await screen.findByRole("table", { name: "Propositions du groupe" });
+    await first.user.click(screen.getByRole("button", { name: "F-009" }));
+    expect(at_).toBe("/deliverable/functional/proposal/F-009");
+    expect(shell.openApp).not.toHaveBeenCalled();
+    cleanup();
+    const { user } = open("/deliverable/functional/group/reservation", functional(BOARD_STATES), {
+      noProposalPage: true,
+    });
     await screen.findByRole("table", { name: "Propositions du groupe" });
     await user.click(screen.getByRole("button", { name: "F-009" }));
     expect(shell.openApp).toHaveBeenCalledWith("functional", "/feature/F-009");
@@ -363,6 +481,235 @@ describe("everything reviewed (board FinRelectureFin)", () => {
     expect(sidebarGroups().every((entry) => entry.endsWith("relu"))).toBe(true);
     await user.click(screen.getByRole("button", { name: "Ouvrir le Fonctionnel" }));
     expect(shell.openApp).toHaveBeenCalledWith("functional");
+  });
+});
+
+describe("one proposal (boards FinRelectureProposition, FinRelectureSombre)", () => {
+  const PAYMENT = "/deliverable/functional/proposal/F-016";
+
+  it("shows the proposal whole, where it stands in its group, and why Koklo proposes it", async () => {
+    const { call, view } = open(PAYMENT, functional(BOARD_STATES));
+    await screen.findByRole("heading", { level: 1, name: "Proposition 16" });
+    expect(call).toHaveBeenCalledWith("functional.reviewProposal", {
+      projectId: "p1",
+      proposal: "F-016",
+      version: "0.1.0",
+    });
+    expect(screen.getByText("1 sur 4 dans Paiement de l’acompte")).toBeDefined();
+    expect(screen.getByText("Nouvelle · à relire")).toBeDefined();
+    const toolbar = within(screen.getByRole("toolbar", { name: "Décider de cette proposition" }));
+    expect(
+      toolbar
+        .getAllByRole("button")
+        .map((button) => button.getAttribute("aria-label") ?? button.lastChild?.textContent),
+    ).toEqual([
+      "Retour à Paiement de l’acompte",
+      "Écarter",
+      "Modifier",
+      "Accepter",
+      "Proposition précédente",
+      "Proposition suivante",
+    ]);
+    expect(toolbar.getByRole("button", { name: "Proposition précédente" })).toHaveProperty(
+      "disabled",
+      true,
+    );
+    const planned = screen.getByRole("radiogroup", { name: "Prévu pour" });
+    expect(
+      within(planned)
+        .getAllByRole("radio")
+        .map((radio) => radio.textContent),
+    ).toEqual(["v0.1.0", "v0.2.0", "Plus tard"]);
+    expect(
+      within(planned).getByRole("radio", { name: "v0.1.0" }).getAttribute("aria-checked"),
+    ).toBe("true");
+    expect(screen.getByText("Acceptée, elle entre dans la version choisie.")).toBeDefined();
+    const criteria = within(screen.getByRole("region", { name: "Critères d’acceptation" }));
+    expect(criteria.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "C1Le montant de l’acompte s’affiche avant le paiement.",
+      "C2La cliente reçoit un reçu par e-mail.",
+    ]);
+    const why = within(screen.getByRole("region", { name: "Pourquoi Koklo la propose" }));
+    expect(
+      why.getByText("L’idée dit : « Un rendez-vous sur cinq n’est pas honoré. »"),
+    ).toBeDefined();
+    // The trail and the sidebar show the group.
+    expect(screen.getAllByText("F-016")).toHaveLength(2);
+    const entry = within(screen.getByRole("list", { name: "Fonctionnel" })).getByRole("button", {
+      name: /^Paiement de l’acompte/,
+    });
+    expect(entry.getAttribute("aria-current")).toBe("page");
+    await a11y(view.container);
+  });
+
+  it("shows no reason for a proposal made before Koklo gave its reasons", async () => {
+    open("/deliverable/functional/proposal/F-017", functional(BOARD_STATES));
+    await screen.findByRole("heading", { level: 1, name: "Proposition 17" });
+    expect(screen.getByText("2 sur 4 dans Paiement de l’acompte")).toBeDefined();
+    expect(screen.queryByText("Pourquoi Koklo la propose")).toBeNull();
+  });
+
+  it("accepts in the version chosen, then opens the next proposal still to review", async () => {
+    const spec = functional(BOARD_STATES);
+    const { call, user } = open(PAYMENT, spec);
+    await screen.findByRole("heading", { level: 1, name: "Proposition 16" });
+    await user.click(screen.getByRole("radio", { name: "v0.2.0" }));
+    await user.click(screen.getByRole("button", { name: "Accepter" }));
+    expect(call).toHaveBeenCalledWith("functional.acceptProposed", {
+      projectId: "p1",
+      proposal: "F-016",
+      baseVersion: 1,
+      plannedFor: "0.2.0",
+    });
+    await waitFor(() => expect(at_).toBe("/deliverable/functional/proposal/F-017"));
+    await screen.findByRole("heading", { level: 1, name: "Proposition 17" });
+    expect(spec.items.find((item) => item.id === "F-016")).toMatchObject({
+      state: "accepted",
+      plannedFor: "0.2.0",
+    });
+    expect(
+      screen.getAllByRole("status").some((status) => status.textContent === "F-016 acceptée."),
+    ).toBe(true);
+  });
+
+  it("goes back to the group after the last one to review, which then says Relu", async () => {
+    const states = BOARD_STATES.map((list, index) =>
+      index === 2 ? ["accepted", "accepted", "accepted"] : list,
+    ) as State[][];
+    const { user } = open("/deliverable/functional/proposal/F-019", functional(states));
+    await screen.findByRole("heading", { level: 1, name: "Proposition 19" });
+    expect(screen.getByRole("button", { name: "Proposition suivante" })).toHaveProperty(
+      "disabled",
+      true,
+    );
+    await user.click(screen.getByRole("button", { name: "Accepter" }));
+    await waitFor(() => expect(at_).toBe("/deliverable/functional/group/paiement"));
+    await screen.findByText("Ce que Paiement de l’acompte couvre. · 4 relues sur 4");
+    expect(
+      screen
+        .getAllByRole("status")
+        .some((status) =>
+          status.textContent?.includes(
+            "C’était la dernière proposition à relire de « Paiement de l’acompte ».",
+          ),
+        ),
+    ).toBe(true);
+  });
+
+  it("moves up and down the group with the arrows and the keys j and k", async () => {
+    const { user } = open(PAYMENT, functional(BOARD_STATES));
+    await screen.findByRole("heading", { level: 1, name: "Proposition 16" });
+    await user.keyboard("j");
+    await screen.findByRole("heading", { level: 1, name: "Proposition 17" });
+    await user.click(screen.getByRole("button", { name: "Proposition suivante" }));
+    await screen.findByRole("heading", { level: 1, name: "Proposition 18" });
+    await user.keyboard("k");
+    await screen.findByRole("heading", { level: 1, name: "Proposition 17" });
+    expect(at_).toBe("/deliverable/functional/proposal/F-017");
+  });
+
+  it("modifies the proposal in its form; saving accepts it as modified", async () => {
+    const spec = functional(BOARD_STATES);
+    const { call, user } = open(PAYMENT, spec);
+    await screen.findByRole("heading", { level: 1, name: "Proposition 16" });
+    await user.click(screen.getByRole("button", { name: "Modifier" }));
+    const title = screen.getByRole("textbox", { name: "Titre" });
+    await user.clear(title);
+    await user.type(title, "Payer un acompte");
+    // Typing j in a field is a word, not a move.
+    expect(at_).toBe(PAYMENT);
+    await user.clear(screen.getByRole("textbox", { name: "Critère C2" }));
+    await user.click(screen.getByRole("button", { name: "Enregistrer et accepter" }));
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Le titre et chaque critère ont besoin d’un texte.",
+    );
+    await user.click(screen.getByRole("button", { name: "Retirer C2" }));
+    await user.type(
+      screen.getByRole("textbox", { name: "Nouveau critère" }),
+      "Remboursée avant 24 h.{Enter}",
+    );
+    await user.click(screen.getByRole("button", { name: "Enregistrer et accepter" }));
+    expect(call).toHaveBeenCalledWith("functional.acceptProposed", {
+      projectId: "p1",
+      proposal: "F-016",
+      baseVersion: 1,
+      title: "Payer un acompte",
+      summary: "",
+      criteria: [
+        { id: "C1", text: "Le montant de l’acompte s’affiche avant le paiement." },
+        { text: "Remboursée avant 24 h." },
+      ],
+    });
+    await waitFor(() => expect(at_).toBe("/deliverable/functional/proposal/F-017"));
+    expect(spec.items.find((item) => item.id === "F-016")?.state).toBe("modified");
+  });
+
+  it("asks before setting aside, then removes the proposal", async () => {
+    const spec = functional(BOARD_STATES);
+    const { call, user } = open(PAYMENT, spec);
+    await screen.findByRole("heading", { level: 1, name: "Proposition 16" });
+    await user.click(screen.getByRole("button", { name: "Écarter" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getByText("Écarter F-016 « Proposition 16 » ?")).toBeDefined();
+    await user.click(within(dialog).getByRole("button", { name: "Annuler" }));
+    expect(call).not.toHaveBeenCalledWith("functional.dismissProposed", expect.anything());
+    await user.click(screen.getByRole("button", { name: "Écarter" }));
+    await user.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Écarter" }),
+    );
+    expect(call).toHaveBeenCalledWith("functional.dismissProposed", {
+      projectId: "p1",
+      proposal: "F-016",
+      baseVersion: 1,
+    });
+    await waitFor(() => expect(at_).toBe("/deliverable/functional/proposal/F-017"));
+    expect(spec.items.some((item) => item.id === "F-016")).toBe(false);
+  });
+
+  it("says someone changed it meanwhile, and reloads it", async () => {
+    const { call, user } = open(PAYMENT, functional(BOARD_STATES, { conflict: true }));
+    await screen.findByRole("heading", { level: 1, name: "Proposition 16" });
+    await user.click(screen.getByRole("button", { name: "Accepter" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Quelqu’un a changé cette proposition entre-temps.");
+    expect(at_).toBe(PAYMENT);
+    const reads = call.mock.calls.filter(
+      ([operation]) => operation === "functional.reviewProposal",
+    ).length;
+    await user.click(within(alert).getByRole("button", { name: "Recharger" }));
+    await waitFor(() =>
+      expect(
+        call.mock.calls.filter(([operation]) => operation === "functional.reviewProposal").length,
+      ).toBe(reads + 1),
+    );
+  });
+
+  it("says why accepting was refused (the Functional spec frozen)", async () => {
+    const said = "Le Fonctionnel est figé pour v0.1.0 : rouvrez-le pour le modifier.";
+    const { user } = open(PAYMENT, functional(BOARD_STATES, { refuse: said }));
+    await screen.findByRole("heading", { level: 1, name: "Proposition 16" });
+    await user.click(screen.getByRole("button", { name: "Accepter" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(said);
+  });
+
+  it("says Acceptée once reviewed, with nothing left to decide", async () => {
+    open("/deliverable/functional/proposal/F-001", functional(BOARD_STATES));
+    await screen.findByRole("heading", { level: 1, name: "Proposition 1" });
+    expect(screen.getByText("Acceptée")).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Accepter" })).toBeNull();
+    expect(screen.queryByRole("radiogroup")).toBeNull();
+  });
+
+  it("says it could not be read, and tries again; or that it is gone", async () => {
+    let fail = true;
+    const { user } = open(PAYMENT, functional(BOARD_STATES), { fail: () => fail });
+    await screen.findByText("La relecture n’a pas pu être chargée.");
+    fail = false;
+    await user.click(screen.getByRole("button", { name: "Réessayer" }));
+    await screen.findByRole("heading", { level: 1, name: "Proposition 16" });
+    cleanup();
+    open("/deliverable/functional/proposal/F-999", functional(BOARD_STATES));
+    await screen.findByText("Cette proposition n’existe plus : elle a peut-être été écartée.");
   });
 });
 

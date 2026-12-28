@@ -106,6 +106,9 @@ describe("functional.reviewSummary: what the Review counts (KO-501)", () => {
       summary: "functional.reviewSummary",
       groups: "functional.reviewGroups",
       acceptGroup: "functional.acceptGroup",
+      proposal: "functional.reviewProposal",
+      acceptProposal: "functional.acceptProposed",
+      dismissProposal: "functional.dismissProposed",
     });
     expect(manifestIssues([functional])).toEqual([]);
   });

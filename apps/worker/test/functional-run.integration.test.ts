@@ -190,7 +190,14 @@ describe("a run of Koklo's proposal (KO-405)", () => {
         toReview: true,
         source: { version: 1 },
       });
+      // Koklo says why it proposes each one (KO-503).
+      expect(feature.proposedWhy).toEqual(expect.any(String));
     }
+    expect(
+      features.find((feature) => feature.title === "Payer un acompte en réservant"),
+    ).toMatchObject({
+      proposedWhy: expect.stringContaining("« Un rendez-vous sur cinq n’est pas honoré. »"),
+    });
     expect(synced).toBe(6);
     expect((await runOf(job))?.status).toBe("done");
     expect(await notices()).toMatchObject([

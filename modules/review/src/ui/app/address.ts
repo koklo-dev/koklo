@@ -2,9 +2,9 @@ import type { ReviewableDeliverable } from "@koklo/kit";
 import { REVIEW_DELIVERABLES } from "../../domain/cards.ts";
 
 /**
- * The Review's addresses, like the Functional window's: the home `/`, a deliverable's page `/deliverable/<id>` and one
- * of its groups `/deliverable/<id>/group/<group>` (KO-502); KO-503 adds a proposal. What follows "?" is the screen's
- * own: the page of the list (`page`) and the words searched (`q`).
+ * The Review's addresses, like the Functional window's: the home `/`, a deliverable's page `/deliverable/<id>`, one
+ * of its groups `/deliverable/<id>/group/<group>` (KO-502) and one proposal `/deliverable/<id>/proposal/<number>`
+ * (KO-503). What follows "?" is the screen's own: the page of the list (`page`) and the words searched (`q`).
  */
 export const HOME = "/";
 
@@ -12,6 +12,9 @@ export const deliverableRoute = (id: ReviewableDeliverable) => `/deliverable/${i
 
 export const groupRoute = (id: ReviewableDeliverable, group: string) =>
   `/deliverable/${id}/group/${encodeURIComponent(group)}`;
+
+export const proposalRoute = (id: ReviewableDeliverable, proposal: string) =>
+  `/deliverable/${id}/proposal/${encodeURIComponent(proposal)}`;
 
 /** The deliverable a route names; undefined for a hand-typed name that is none. */
 export const deliverableOf = (value: string | undefined): ReviewableDeliverable | undefined =>

@@ -90,7 +90,7 @@ export const proposeInput = z.object({
 export const proposeSpec = {
   id: "functional.propose",
   summary:
-    "Asks Koklo to write the Functional spec from the published idea, in the background, group by group: each group's features and criteria appear as soon as ready, as features to review (functional.keepProposed or functional.dismissProposed). Modes: essential (default), questions (two or three questions first), complete, further (what an earlier run left aside, give its runId) and resume (answer a run's questions or try a failed run again, give its runId). Follow it with functional.list (`proposal`); stop it with functional.stopProposal. One run at a time per project. It spends the organization's AI budget.",
+    "Asks Koklo to write the Functional spec from the published idea, in the background, group by group: each group's features and criteria appear as soon as ready, as features to review (functional.acceptProposed or functional.dismissProposed). Modes: essential (default), questions (two or three questions first), complete, further (what an earlier run left aside, give its runId) and resume (answer a run's questions or try a failed run again, give its runId). Follow it with functional.list (`proposal`); stop it with functional.stopProposal. One run at a time per project. It spends the organization's AI budget.",
   permission: "functional.write",
   effect: "write" as const,
   input: proposeInput,

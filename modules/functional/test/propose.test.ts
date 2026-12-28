@@ -31,9 +31,9 @@ describe("what Koklo proposed (KO-405)", () => {
       groups: [{ state: "to_review", featureCount: 2 }],
     });
 
-    await made.run("keepProposed", { feature: "F-001", baseVersion: 1 });
+    await made.run("acceptProposed", { proposal: "F-001", baseVersion: 1 });
     expect((await made.run("get", { feature: "F-001" })).state).toBe("written");
-    await made.run("dismissProposed", { feature: "F-002", baseVersion: 1 });
+    await made.run("dismissProposed", { proposal: "F-002", baseVersion: 1 });
     expect(await made.run("list")).toMatchObject({
       toReview: 0,
       groups: [{ state: "written", featureCount: 1 }],
@@ -44,10 +44,10 @@ describe("what Koklo proposed (KO-405)", () => {
     const made = world();
     await made.run("createGroup", { title: "Rappels" });
     await made.run("createFeature", { group: "rappels", title: "E-mail" });
-    for (const operation of ["keepProposed", "dismissProposed"]) {
-      await expect(made.run(operation, { feature: "F-001", baseVersion: 1 })).rejects.toMatchObject(
-        { messageKey: "functional.error.notProposed" },
-      );
+    for (const operation of ["acceptProposed", "dismissProposed"]) {
+      await expect(
+        made.run(operation, { proposal: "F-001", baseVersion: 1 }),
+      ).rejects.toMatchObject({ messageKey: "functional.error.notProposed" });
     }
   });
 

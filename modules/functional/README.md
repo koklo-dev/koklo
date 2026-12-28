@@ -19,16 +19,17 @@ and so is not given to the Koklo agent (like the other proposals, KO-208). The c
 | `functional.updateGroup`     | `functional.write` | Changes a group's title or description.                                               |
 | `functional.deleteGroup`     | `functional.write` | Deletes a group and its features; refused if one belongs to a signed version.         |
 | `functional.createFeature`   | `functional.write` | A new feature in a group, with the next number (`F-001`).                             |
-| `functional.updateFeature`   | `functional.write` | Changes title, summary, description, criteria or the version it is planned for.       |
+| `functional.updateFeature`   | `functional.write` | Changes the feature or its planned version; a proposal it changes counts as modified. |
 | `functional.moveFeature`     | `functional.write` | Moves a feature to another group.                                                     |
 | `functional.deleteFeature`   | `functional.write` | Deletes a feature; refused if it belongs to a signed version. Numbers are not reused. |
 | `functional.propose`         | `functional.write` | Asks Koklo to write the spec from the published idea, in the background (below).      |
 | `functional.stopProposal`    | `functional.write` | Stops a run; the groups written stay. Gives up a failed run.                          |
-| `functional.keepProposed`    | `functional.write` | Keeps a feature Koklo proposed, as it is: reviewed as accepted.                       |
+| `functional.acceptProposed`  | `functional.write` | Accepts a proposal, optionally with changes (modified) and a `plannedFor` (KO-503).   |
 | `functional.dismissProposed` | `functional.write` | Removes a feature Koklo proposed.                                                     |
 | `functional.reviewSummary`   | `functional.read`  | What the Review counts for a version: to review, reviewed, total (KO-501).            |
 | `functional.reviewGroups`    | `functional.read`  | The Review's groups of proposals, and one group's proposals or a search (KO-502).     |
 | `functional.acceptGroup`     | `functional.write` | Accepts every proposal still to review in a group, in one change (KO-502).            |
+| `functional.reviewProposal`  | `functional.read`  | One proposal for the Review: whole, with Koklo's reason and its group's (KO-503).     |
 
 `functional.list` filters on the server: `group` (one group's features; an unknown one gives an empty list), `version`
 and `page` with `pageSize` (10 by default, 0 for the groups and counts alone). `version` means planned exactly for that
@@ -100,6 +101,15 @@ still to review under the spec's lock, refused for a signed or frozen version li
 A reviewed proposal keeps `proposed_by: koklo`, loses `to_review` and records how it was reviewed, `reviewed: accepted`
 or `reviewed: modified`, in its file like its other fields. A proposal kept before this field existed has none and
 counts as accepted. A proposal set aside is removed, as before.
+
+Each proposal opens on its own page in the Review (KO-503): `functional.reviewProposal` gives it whole, with its group's
+proposals and the versions it may enter; `functional.acceptProposed` (which replaces sprint 4's `keepProposed`) accepts
+it, in the version chosen (`plannedFor`, null for later), as it is or with the person's changes, then `reviewed:
+modified`; `functional.dismissProposed` removes it. `functional.updateFeature` on one of Koklo's proposals, to review or
+reviewed, whose title, summary, description or criteria change also records `reviewed: modified` (moving it to another
+version does not). Koklo writes why it proposes each feature, one or two sentences quoting the idea when it can: the
+features call asks for `reason` (capped at 600 characters, cut at a word), stored as `proposedWhy` on the feature and
+`proposed_why` in its file. Proposals written before have none, and the Review shows no "Pourquoi" block for them.
 
 ## Freezing and setting aside (KO-407)
 

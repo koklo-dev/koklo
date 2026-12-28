@@ -129,3 +129,11 @@ export const DONE_BANNER: CSSProperties = {
   // Half a pixel more before the table, where the board draws its rows (FinRelectureFin).
   marginBlockEnd: 0.5,
 };
+/** A proposal's sub-titles ("Critères d’acceptation", board FinRelectureProposition). */
+export const H2: CSSProperties = { margin: 0, fontSize: 17, fontWeight: 600 };
+/** The criteria's frame, as the feature sheet draws it. */
+export const BOX: CSSProperties = {
+  border: "1px solid var(--ko-border)",
+  borderRadius: 18,
+  overflow: "hidden",
+};
