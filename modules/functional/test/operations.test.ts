@@ -236,6 +236,20 @@ describe("the list's filters and pages (KO-404)", () => {
     expect(await run("list", { version: "all" })).toMatchObject({ version: null, total: 15 });
   });
 
+  it("gives everything as current when no version is unsigned, and nothing for an unknown group", async () => {
+    const versions = [{ number: "0.1.0", current: true, signed: false }];
+    const { run } = world({ versions });
+    await run("createGroup", { title: "Rappels" });
+    await run("createFeature", { group: "rappels", title: "E-mail" });
+    versions[0]!.signed = true;
+    expect(await run("list", { version: "current" })).toMatchObject({ version: null, total: 1 });
+    expect(await run("list", { group: "nowhere", page: 1 })).toMatchObject({
+      features: [],
+      total: 0,
+      page: 1,
+    });
+  });
+
   it("says what a signed version holds is frozen", async () => {
     const versions = [{ number: "0.1.0", current: true, signed: false }];
     const { run } = world({ versions });

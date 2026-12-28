@@ -85,22 +85,29 @@ export async function publishWorkspaceModules(
 
 let loading: Promise<WorkspaceModules> | undefined;
 
-/** The workspace modules, once loaded; none until then, and none outside development. */
-export function useWorkspaceModules(): WorkspaceModules {
+/**
+ * The workspace modules, once loaded; none until then. `settled` once the server has said which preview modules are on.
+ */
+export function useWorkspaceModules(): WorkspaceModules & { readonly settled: boolean } {
   const [found, setFound] = useState(NO_WORKSPACE_MODULES);
+  const [settled, setSettled] = useState(false);
   useEffect(() => {
     let current = true;
     loading ??= loadWorkspaceModules();
     publishWorkspaceModules(loading, (value) => {
       if (current) setFound(value);
-    }).catch((error: unknown) =>
-      console.error("[koklo] the workspace modules could not load", error),
-    );
+    })
+      .then(() => {
+        if (current) setSettled(true);
+      })
+      .catch((error: unknown) =>
+        console.error("[koklo] the workspace modules could not load", error),
+      );
     return () => {
       current = false;
     };
   }, []);
-  return found;
+  return { ...found, settled };
 }
 
 /** Whether a module puts an app on the organization's desktop (Team): it is shown there, not inside a project. */

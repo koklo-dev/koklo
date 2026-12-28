@@ -347,6 +347,28 @@ describe("a group as a paginated list (KO-404)", () => {
     expect(openApp).toHaveBeenCalledWith("framing");
   });
 
+  it("never shows the previous feature's group in the trail of the next one", async () => {
+    const w = await booked();
+    current = w.host;
+    const view = (id: string) => (
+      <FormatProvider locale="fr-FR" timeZone="Africa/Lome">
+        <FunctionalScreen
+          appKey="functional"
+          path={`/feature/${id}`}
+          params={{ feature: id }}
+          navigate={() => {}}
+        />
+      </FormatProvider>
+    );
+    const { rerender } = render(view("F-001"));
+    await screen.findByDisplayValue("Fonction 1");
+    expect(within(trail()).getByRole("button", { name: "Prestations" })).toBeDefined();
+    rerender(view("F-004"));
+    expect(within(trail()).queryByRole("button", { name: "Prestations" })).toBeNull();
+    await screen.findByDisplayValue("Fonction 4");
+    expect(within(trail()).getByRole("button", { name: "Réservation" })).toBeDefined();
+  });
+
   it("shows only what is planned for v0.2.0, the counts following, and keeps it in the path", async () => {
     const w = await booked();
     await w.run("updateFeature", { feature: "F-015", baseVersion: 1, plannedFor: "0.2.0" });

@@ -17,7 +17,7 @@ import {
 import { useFormat } from "@koklo/ui";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { type ReactNode, useMemo } from "react";
+import { type ReactNode, useCallback, useMemo } from "react";
 import { SignInFrame } from "../account/sign-in-screen.tsx";
 import { firstNameOf, personOf } from "../account/welcome-screen.tsx";
 import { ClientKokloUnavailable } from "../koklo/client-card.tsx";
@@ -30,6 +30,7 @@ import { useProposalErrorText, useProposalLabels } from "../lib/proposal-labels.
 import { clientDesktopModules } from "./client-modules.ts";
 import { DesktopContext, type DesktopContextValue } from "./desktop-context.tsx";
 import { useIdeaBar } from "./idea-bar.ts";
+import { useDropStrayPage } from "./stray-page.ts";
 import {
   appearanceKey,
   parseAppearance,
@@ -442,6 +443,17 @@ export function ClientDesktop({ me, team }: { me: Me; team: ReactNode }) {
   };
   const setWindows = (next: WindowsParams) =>
     navigate({ search: (prev) => ({ ...prev, w: next.w, f: next.f, at: next.at }) });
+  const dropPage = useCallback(
+    () => void navigate({ search: (prev) => ({ ...prev, at: undefined }), replace: true }),
+    [navigate],
+  );
+  // The agency's desktop, handed over to below, does it itself.
+  useDropStrayPage(
+    search,
+    modules,
+    workspace.settled && desk.data !== undefined && desk.data.kind !== "team",
+    dropPage,
+  );
   const openIdea = () => setWindows({ w: "idea", f: "idea" });
   if (desk.isError || projects.isError) {
     return (

@@ -57,8 +57,8 @@ interface SheetProps {
   onSaved(): void;
   /** Back to a group's page. */
   onBack(group: string): void;
-  /** The group the feature is in, for the window's trail and left bar. */
-  onGroup(group: string): void;
+  /** The group the loaded feature is in, for the window's trail and left bar. */
+  onGroup(shown: { feature: string; group: string }): void;
   m: Messages;
 }
 
@@ -69,7 +69,7 @@ function FeatureEditor({ detail, groups, api, onSaved, onBack, onGroup, m }: She
   const [plannedFor, setPlannedFor] = useState(feature.plannedFor);
   const [asking, setAsking] = useState(false);
   const [describing, setDescribing] = useState(false);
-  useEffect(() => onGroup(group), [group, onGroup]);
+  useEffect(() => onGroup({ feature: feature.id, group }), [feature.id, group, onGroup]);
   const state = useRecord<Sheet>(
     feature.id,
     { value: sheetOf(feature), version: feature.version },
