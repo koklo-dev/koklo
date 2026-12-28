@@ -1,6 +1,6 @@
 # Functional
 
-The `functional` module of Koklo (KO-403 to KO-405): what the site will do, as groups of features with their acceptance
+The `functional` module of Koklo (KO-403 to KO-406): what the site will do, as groups of features with their acceptance
 criteria, written by hand or proposed by Koklo, and read as paginated lists. It is a [preview module](../../docs/guides/preview-modules.md): off unless
 `KOKLO_PREVIEW_MODULES` lists `functional`, and then it takes the place of the minimal Functional app of v0.1.0 (the
 `features` tile and its `functional.*Entity` operations). It is opened from the Framing folder.
@@ -14,6 +14,7 @@ and so is not given to the Koklo agent (like the other proposals, KO-208). The c
 | ---------------------------- | ------------------ | ------------------------------------------------------------------------------------- |
 | `functional.list`            | `functional.read`  | The groups with their counts, the features, the versions, filtered and paged (below). |
 | `functional.get`             | `functional.read`  | One feature by its number, with the `version` to give back as `baseVersion`.          |
+| `functional.search`          | `functional.read`  | Features by words, ten a page; also the module's search ⌘K (below).                   |
 | `functional.createGroup`     | `functional.write` | A new group, added after the others.                                                  |
 | `functional.updateGroup`     | `functional.write` | Changes a group's title or description.                                               |
 | `functional.deleteGroup`     | `functional.write` | Deletes a group and its features; refused if one belongs to a signed version.         |
@@ -34,6 +35,13 @@ unsigned one (with no unsigned version, everything), `all` or nothing is everyth
 that match on every page. A feature's
 `state` is `to_review` (proposed by Koklo, neither kept nor set aside), `written`, or `frozen` once its version is
 signed. `functional.list` also gives `toReview` and `proposal`, the latest run with its progress.
+
+## Search (KO-406)
+
+`functional.search` looks for `query` in the numbers, titles, summaries and criteria of every version, case and accents
+aside. It answers `features` (ten a `page`, with `total` and `groupCount`) for the window's results page, and `items`,
+the first `limit` of them with their group, for the desktop's search ⌘K: it is the module's
+[search operation](../../core/kit/src/search.ts), extended with its own fields. The client side is given nothing.
 
 ## Koklo's proposal (KO-405)
 
@@ -65,8 +73,11 @@ The sizes in the dialog ("≈ 30 features in 6 groups") are estimated from the l
 `?for=<version|all>&page=<n>` after a route keeps the "Planned for" filter and the page; the window's page is in the
 desktop's address (`at`, the app's `pathInUrl`). The title bar holds the trail "Framing › Functional › group › F-016".
 The groups and their counts are listed in the window's sidebar. Text is saved as typed; a change made elsewhere in the
-meantime is shown beside yours to choose from. A feature of a signed version has no edit control. The search field is
-there but does not search yet (KO-406); "Not for this version" (KO-407) is shown disabled until its ticket.
+meantime is shown beside yours to choose from. A feature of a signed version has no edit control. "Not for this
+version" (KO-407) is shown disabled until its ticket.
+
+Typing in the field of the header (`/` focuses it) shows the results (`FinCadrageRecherche`, `RechercheVide`) over the
+route shown: `?q=<words>&qp=<page>`, so clearing the field goes back where the person was, after a reload too.
 
 "Propose with Koklo" opens `FinCadrageProposer`; while Koklo writes, `/` shows the groups as they come
 (`FinCadrageEcriture`), with "Stop". Proposed features are counted above the table; their sheet offers "Keep" and "Set
@@ -91,4 +102,4 @@ pnpm --filter @koklo/functional messages # after editing a catalog while `pnpm d
 ```
 
 `/dev/shell?open=functional` shows the empty window, `&spec=writing` Koklo at work, and `&spec=written` the demo's
-groups and features.
+groups and features, where the field in the header searches.

@@ -16,7 +16,7 @@ import { EmptySpec } from "./empty.tsx";
 import { FeatureView } from "./feature.tsx";
 import { GroupView } from "./group.tsx";
 import { GroupsHome } from "./groups.tsx";
-import { CreateDialog } from "./parts.tsx";
+import { CreateDialog, FeatureSearch } from "./parts.tsx";
 import {
   ProposeDialog,
   RunNotice,
@@ -24,6 +24,8 @@ import {
   useRunUpdates,
   WritingView,
 } from "./proposal.tsx";
+import { SearchResults } from "./search.tsx";
+import { useSearchField } from "./search-field.ts";
 import { PAGE } from "./styles.ts";
 
 /**
@@ -83,6 +85,8 @@ export default function FunctionalScreen({ path, params, navigate }: AppWindowPr
   const run = spec?.proposal;
   const writing = useRunUpdates(run, reload);
   useKokloReply(run, showKoklo);
+  const field = useSearchField(path, navigate);
+  const searching = address.query !== "";
   // The group of the feature last loaded, with its number: never shown for another feature.
   const [loaded, setLoaded] = useState<{ feature: string; group: string }>();
 
@@ -104,8 +108,10 @@ export default function FunctionalScreen({ path, params, navigate }: AppWindowPr
   }
   const version = address.version ?? spec.version ?? "all";
   // The filter goes along from page to page; another list starts on its first page.
-  const go = (route: string, page = 1) =>
+  const go = (route: string, page = 1) => {
+    field.leave();
     navigate(withAddress(route, { version: address.version, page }));
+  };
   // From a feature, the group is shown at the page that was left.
   const back = (group: string) => go(groupRoute(group), address.page);
   const onVersion = (next: string) =>
@@ -131,8 +137,9 @@ export default function FunctionalScreen({ path, params, navigate }: AppWindowPr
       {runFailed ? <p role="alert">{m["functional.run.stopFailed"]()}</p> : null}
     </>
   );
-  const shownGroup =
-    params.group ?? (loaded && loaded.feature === params.feature ? loaded.group : undefined);
+  const shownGroup = searching
+    ? undefined
+    : (params.group ?? (loaded && loaded.feature === params.feature ? loaded.group : undefined));
   const group = spec.groups.find((item) => item.id === params.group);
   const trailGroup = spec.groups.find((item) => item.id === shownGroup);
   const trail: WindowCrumb[] = [
@@ -147,8 +154,10 @@ export default function FunctionalScreen({ path, params, navigate }: AppWindowPr
           },
         ]
       : []),
-    ...(params.feature ? [{ id: "feature", label: params.feature }] : []),
+    ...(params.feature && !searching ? [{ id: "feature", label: params.feature }] : []),
+    ...(searching ? [{ id: "search", label: m["functional.search.heading"]() }] : []),
   ];
+  const search = <FeatureSearch {...field.props} m={m} />;
   return (
     <>
       <WindowBreadcrumb label={m["functional.trail.label"]()} items={trail} />
@@ -170,7 +179,21 @@ export default function FunctionalScreen({ path, params, navigate }: AppWindowPr
           </Button>
         </div>
       ) : null}
-      {params.feature ? (
+      {searching ? (
+        <SearchResults
+          api={api}
+          query={address.query}
+          page={address.found}
+          onPage={(found) =>
+            navigate(withAddress(path.split("?")[0] ?? "/", { ...address, found }))
+          }
+          onOpen={(id) => go(featureRoute(id))}
+          onClear={() => field.props.onChange("")}
+          onAsk={() => openPanel("koklo")}
+          search={search}
+          m={m}
+        />
+      ) : params.feature ? (
         <FeatureView
           key={params.feature}
           id={params.feature}
@@ -198,6 +221,7 @@ export default function FunctionalScreen({ path, params, navigate }: AppWindowPr
           onSaved={reload}
           onBack={() => go("/")}
           onOpen={(id) => go(featureRoute(id), address.page)}
+          search={search}
           m={m}
         />
       ) : writing && run ? (
@@ -225,6 +249,7 @@ export default function FunctionalScreen({ path, params, navigate }: AppWindowPr
           canWrite={spec.canWrite}
           onAdd={() => setCreating(true)}
           onOpen={openGroup}
+          search={search}
           m={m}
         />
       )}

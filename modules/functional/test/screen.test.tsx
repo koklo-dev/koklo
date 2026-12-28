@@ -423,3 +423,73 @@ describe("a group as a paginated list (KO-404)", () => {
     expect(screen.queryByRole("button", { name: "Supprimer le groupe" })).toBeNull();
   });
 });
+
+describe("searching the features (boards FinCadrageRecherche, FinCadrageRechercheVide)", () => {
+  async function written() {
+    const w = await seeded();
+    await w.run("createFeature", {
+      group: "rappels",
+      title: "Annuler depuis l’e-mail",
+      summary: "Un lien suffit.",
+    });
+    await w.run("createFeature", {
+      group: "paiement-de-l-acompte",
+      title: "Être remboursée",
+      summary: "Si elle annule plus de 24 h avant.",
+    });
+    return w;
+  }
+  const field = () => screen.getByRole("searchbox", { name: "Rechercher une fonctionnalité" });
+
+  it("focuses the field on /", async () => {
+    const { user } = open(await written());
+    await screen.findByRole("heading", { name: "Groupes fonctionnels" });
+    await user.keyboard("/");
+    expect(document.activeElement).toBe(field());
+    expect((field() as HTMLInputElement).value).toBe("");
+  });
+
+  it("lists what is found with its group, keeps the focus, and clearing goes back", async () => {
+    const { user, view } = open(await written(), "/group/rappels?for=all");
+    await screen.findByRole("textbox", { name: "Nom du groupe" });
+    await user.type(field(), "annul");
+    await screen.findByRole("heading", { name: "Résultats pour « annul »" });
+    expect(screen.getByText("2 fonctionnalités dans 2 groupes")).toBeDefined();
+    const table = screen.getByRole("table", { name: "Résultats de la recherche" });
+    expect(within(table).getByText("F-002")).toBeDefined();
+    expect(within(table).getByText("F-003")).toBeDefined();
+    expect(within(table).getByText("Paiement de l’acompte")).toBeDefined();
+    expect(screen.getByText("1–2 sur 2")).toBeDefined();
+    expect(document.activeElement).toBe(field());
+    expect(at_).toBe("/group/rappels?for=all&q=annul");
+    await a11y(view.container);
+    await user.click(screen.getByRole("button", { name: "Effacer la recherche" }));
+    await screen.findByRole("textbox", { name: "Nom du groupe" });
+    expect(at_).toBe("/group/rappels?for=all");
+    expect((field() as HTMLInputElement).value).toBe("");
+    expect(document.activeElement).toBe(field());
+  });
+
+  it("opens a result's sheet and leaves the search", async () => {
+    const { user } = open(await written(), "/?q=rembours");
+    await user.click(await screen.findByRole("button", { name: "F-003" }));
+    await screen.findByDisplayValue("Être remboursée");
+    expect(at_).toBe("/feature/F-003");
+  });
+
+  it("says nothing matches, and offers to clear or to ask Koklo", async () => {
+    const { user, view } = open(await written());
+    await screen.findByRole("heading", { name: "Groupes fonctionnels" });
+    await user.type(field(), "fidélité");
+    await screen.findByRole("heading", { name: "Aucune fonctionnalité ne parle de « fidélité »" });
+    expect(screen.getByRole("heading", { name: "Recherche" })).toBeDefined();
+    expect(screen.queryByRole("table")).toBeNull();
+    await a11y(view.container);
+    await user.click(screen.getByRole("button", { name: "Demander à Koklo" }));
+    expect(openPanel).toHaveBeenCalledWith("koklo");
+    const [clear] = screen.getAllByRole("button", { name: "Effacer la recherche" }).slice(-1);
+    await user.click(clear as HTMLElement);
+    await screen.findByRole("heading", { name: "Groupes fonctionnels" });
+    expect(at_).toBe("/");
+  });
+});

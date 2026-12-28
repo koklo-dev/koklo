@@ -185,6 +185,21 @@ function functionalGroup(number: 1 | 2): DemoState {
   };
 }
 
+/** The written Functional spec, searched from its header (KO-406). */
+function functionalSearch(words: string, shown: string): DemoState {
+  return {
+    path: "/dev/shell?open=functional&spec=written",
+    steps: async (page) => {
+      await page.getByRole("searchbox", { name: "Rechercher une fonctionnalité" }).fill(words);
+      await page.getByRole("heading", { name: shown }).waitFor();
+      await parkPointer(page);
+    },
+    ready: async (page) => {
+      await page.getByRole("heading", { name: "Groupes fonctionnels" }).waitFor();
+    },
+  };
+}
+
 export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
   /** FinCadrageVide: the Functional window before anything is written (KO-403). */
   functionalEmpty: {
@@ -253,6 +268,13 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
       await page.getByRole("heading", { name: "Groupes fonctionnels" }).waitFor();
     },
   },
+  /** FinCadrageRecherche: the two features found for "annul" (KO-406). */
+  functionalSearch: functionalSearch("annul", "Résultats pour « annul »"),
+  /** FinCadrageRechercheVide: no feature speaks of loyalty (KO-406). */
+  functionalSearchNone: functionalSearch(
+    "fidélité",
+    "Aucune fonctionnalité ne parle de « fidélité »",
+  ),
   framingFolder: { path: "/dev/shell", steps: openFraming },
   framingFolderEnd: { path: "/dev/shell?framing=end", steps: openFraming },
   /** FinConnexion and its states: the address typed, the link sent, the email, expired, GitHub's three states. */

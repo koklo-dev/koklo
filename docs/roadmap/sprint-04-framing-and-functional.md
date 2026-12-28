@@ -281,7 +281,7 @@ control of what enters it.
 
 ### KO-406 · Search the features
 
-**Module** `functional` · **Size** S · **Status** To do · **Depends on** KO-404
+**Module** `functional` · **Size** S · **Status** In review · **Depends on** KO-404
 
 **Screens**: `FinCadrageRecherche`, `FinCadrageRechercheVide`, `FinCadrageFige` (the field with its `/` key).
 

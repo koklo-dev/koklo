@@ -7,17 +7,10 @@ import {
   SkeletonList,
   Table,
 } from "@koklo/ui";
-import { type CSSProperties, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useRef, useState } from "react";
 import type { FeatureLine, FunctionalApi, GroupLine, SpecVersion } from "./api.ts";
 import { type Messages, paginationLabels, STATES, versionLabel } from "./labels.ts";
-import {
-  ConflictPanel,
-  CreateDialog,
-  chevronColumn,
-  FeatureSearch,
-  SaveLine,
-  VersionFilter,
-} from "./parts.tsx";
+import { ConflictPanel, CreateDialog, chevronColumn, SaveLine, VersionFilter } from "./parts.tsx";
 import { BAR, ELLIPSIS, FIELD, FIT, H1, MUTED, NUMBER, PAGE, ROW } from "./styles.ts";
 import { useRecord } from "./use-record.ts";
 
@@ -166,6 +159,7 @@ export function GroupView({
   onSaved,
   onBack,
   onOpen,
+  search,
   m,
 }: {
   group: GroupLine;
@@ -185,6 +179,8 @@ export function GroupView({
   onSaved(): void;
   onBack(): void;
   onOpen(feature: string): void;
+  /** The search field of the header. */
+  search: ReactNode;
   m: Messages;
 }) {
   const [creating, setCreating] = useState(false);
@@ -223,7 +219,7 @@ export function GroupView({
           onAsking={setDeleting}
           m={m}
         />
-        <FeatureSearch m={m} />
+        {search}
       </div>
       <div style={BAR}>
         <VersionFilter versions={versions} value={version} onChange={onVersion} m={m} />

@@ -374,6 +374,97 @@ describe("a group read as a list (KO-404)", () => {
   });
 });
 
+describe("searching the features (KO-406)", () => {
+  async function written() {
+    const made = instance();
+    await made.ok("functional.createGroup", { title: "Réservation d’un créneau" });
+    await made.ok("functional.createGroup", { title: "Paiement de l’acompte" });
+    const add = (group: string, title: string, more: Json = {}) =>
+      made.ok("functional.createFeature", { group, title, ...more });
+    await add("reservation-d-un-creneau", "Annuler depuis l’e-mail");
+    await add("paiement-de-l-acompte", "Être remboursée", {
+      criteria: ["Si elle annule plus de 24 h avant."],
+    });
+    await add("paiement-de-l-acompte", "Payer un acompte", { summary: "Elle paie 10 €." });
+    return made;
+  }
+  const ids = (out: Json) => out.features.map((feature: Json) => feature.id);
+
+  it("finds titles, summaries, criteria and numbers, case and accents aside", async () => {
+    const { ok } = await written();
+    const out = await ok("functional.search", { query: "ANNUL" });
+    expect(ids(out)).toEqual(["F-001", "F-002"]);
+    expect(out).toMatchObject({ total: 2, groupCount: 2, page: 1, pageSize: 10 });
+    expect(out.features[1]).toMatchObject({
+      groupTitle: "Paiement de l’acompte",
+      plannedFor: "0.1.0",
+      state: "written",
+    });
+    expect(ids(await ok("functional.search", { query: "remboursee" }))).toEqual(["F-002"]);
+    expect(ids(await ok("functional.search", { query: "l'e-mail" }))).toEqual(["F-001"]);
+    expect(ids(await ok("functional.search", { query: "elle paie" }))).toEqual(["F-003"]);
+    expect(ids(await ok("functional.search", { query: "f-003" }))).toEqual(["F-003"]);
+    expect(await ok("functional.search", { query: "fidélité" })).toMatchObject({
+      features: [],
+      items: [],
+      total: 0,
+      groupCount: 0,
+    });
+  });
+
+  it("pages by ten with totals", async () => {
+    const { ok } = await written();
+    for (let index = 1; index <= 11; index += 1) {
+      await ok("functional.createFeature", {
+        group: "reservation-d-un-creneau",
+        title: `Annulation ${index}`,
+      });
+    }
+    const first = await ok("functional.search", { query: "annul" });
+    expect(first).toMatchObject({ total: 13, page: 1, groupCount: 2 });
+    expect(first.features).toHaveLength(10);
+    expect(ids(await ok("functional.search", { query: "annul", page: 2 }))).toEqual([
+      "F-012",
+      "F-013",
+      "F-014",
+    ]);
+  });
+
+  it("gives search ⌘K the features with their group", async () => {
+    const { ok } = await written();
+    const out = await ok("search.query", { query: "remboursée" });
+    expect(out.groups).toEqual([
+      {
+        module: "functional",
+        items: [
+          {
+            id: "F-002",
+            title: "Être remboursée",
+            detail: {
+              key: "functional.search.where",
+              params: { number: "F-002", group: "Paiement de l’acompte" },
+            },
+            app: "functional",
+            path: "/feature/F-002",
+          },
+        ],
+      },
+    ]);
+  });
+
+  it("answers an agent over MCP, and gives the client side nothing", async () => {
+    const { tool, answer, ok } = await written();
+    expect(await tool("awa", "functional_search", { projectId, query: "annul" })).toBe(false);
+    expect(answer()).toContain("F-002");
+    expect(await ok("functional.search", { query: "annul" }, "marie")).toMatchObject({
+      features: [],
+      items: [],
+      total: 0,
+    });
+    expect((await ok("search.query", { query: "annul" }, "marie")).groups).toEqual([]);
+  });
+});
+
 describe("concurrent writes (KO-403)", () => {
   it("gives two features added at once distinct numbers", async () => {
     const { ok } = instance();
@@ -483,6 +574,8 @@ describe("the preview flag (KO-403)", () => {
   it("keeps the temporary Functional operations of v0.1.0 without it, and replaces them with it", async () => {
     const { ok, call } = instance([]);
     expect((await call("functional.list")).status).toBe(404);
+    expect((await call("functional.search", { query: "annul" })).status).toBe(404);
+    expect((await call("search.query", { query: "annul" })).json.groups).toEqual([]);
     await ok("functional.createEntity", { kind: "feature", data: legacy });
     const listed = await ok("functional.listEntities", { kind: "feature" });
     expect(listed.items).toHaveLength(1);

@@ -188,6 +188,27 @@ function list(
   };
 }
 
+/** `functional.search` over the demo: titles and summaries, the text the demo features have. */
+function search({ query, page = 1 }: { query: string; page?: number }) {
+  const fold = (text: string) =>
+    text
+      .normalize("NFD")
+      .replace(/\p{Diacritic}/gu, "")
+      .toLowerCase();
+  const found = features().filter((feature) =>
+    [feature.id, feature.title, feature.summary].some((text) => fold(text).includes(fold(query))),
+  );
+  return {
+    features: found.slice((page - 1) * 10, page * 10).map((feature) => ({
+      ...feature,
+      groupTitle: GROUPS.find(([id]) => id === feature.group)?.[1] ?? feature.group,
+    })),
+    total: found.length,
+    groupCount: new Set(found.map((feature) => feature.group)).size,
+    page,
+  };
+}
+
 /** `functional.get` over the demo: F-016 has its criteria, the others their summary. */
 function get(id: string) {
   const line = features().find((feature) => feature.id === id) ?? features()[0];
@@ -229,6 +250,7 @@ export function withDemoFunctional(
     call: <Output>(operation: string, input: unknown) => {
       const answer = (value: unknown) => Promise.resolve(value as Output);
       if (operation === "functional.list") return answer(list(spec, input as object));
+      if (operation === "functional.search") return answer(search(input as { query: string }));
       if (open && operation === "idea.get") return answer(PUBLISHED_IDEA);
       if (operation === "functional.get")
         return answer(get((input as { feature: string }).feature));

@@ -6026,7 +6026,7 @@
       "variants": [
         "light"
       ],
-      "demoState": "desktop",
+      "demoState": "functionalSearch",
       "seedState": "default",
       "status": "pending",
       "reason": "Built in sprint 4 (KO-406); compared once the screen exists (KO-408).",
@@ -6044,7 +6044,7 @@
       "variants": [
         "light"
       ],
-      "demoState": "desktop",
+      "demoState": "functionalSearchNone",
       "seedState": "default",
       "status": "pending",
       "reason": "Built in sprint 4 (KO-406); compared once the screen exists (KO-408).",

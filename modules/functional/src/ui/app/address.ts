@@ -1,28 +1,48 @@
 /**
- * What the window's path holds after "?": the "Planned for" filter and the page of the list, so a link or the back
- * button gives the same list again.
+ * What the window's path holds after "?": the "Planned for" filter, the page of the list, and the words searched with
+ * the page of their results. A search lies over the route it started from, so clearing it goes back there.
  */
 export interface ListAddress {
   /** A version number or "all"; undefined for the current version. */
   readonly version: string | undefined;
   readonly page: number;
+  /** The words searched; empty when nothing is. */
+  readonly query?: string;
+  /** The page of the search results. */
+  readonly found?: number;
 }
 
 const VERSION = /^v?(\d+\.\d+\.\d+)$/;
 
 /** What a hand-typed address holds that is not a version or a page is ignored. */
-export function readAddress(path: string): ListAddress {
+const pageOf = (value: string | null) => {
+  const page = Math.floor(Number(value));
+  return Number.isSafeInteger(page) && page > 1 ? page : 1;
+};
+
+export function readAddress(path: string): Required<ListAddress> {
   const query = new URLSearchParams(path.split("?")[1] ?? "");
-  const page = Math.floor(Number(query.get("page")));
   const asked = query.get("for") ?? "";
   const version = asked === "all" ? asked : VERSION.exec(asked)?.[1];
-  return { version, page: Number.isSafeInteger(page) && page > 1 ? page : 1 };
+  return {
+    version,
+    page: pageOf(query.get("page")),
+    query: (query.get("q") ?? "").trim().slice(0, 200),
+    found: pageOf(query.get("qp")),
+  };
 }
 
-export function withAddress(route: string, { version, page }: ListAddress): string {
+export function withAddress(
+  route: string,
+  { version, page, query: words, found = 1 }: ListAddress,
+): string {
   const query = new URLSearchParams();
   if (version !== undefined) query.set("for", version);
   if (page > 1) query.set("page", String(page));
+  if (words) {
+    query.set("q", words);
+    if (found > 1) query.set("qp", String(found));
+  }
   const text = query.toString();
   return text ? `${route}?${text}` : route;
 }
