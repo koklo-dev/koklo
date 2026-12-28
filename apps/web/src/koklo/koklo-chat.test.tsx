@@ -15,6 +15,12 @@ vi.mock("../lib/api.ts", () => ({
   browserTimeZone: () => "UTC",
 }));
 
+// The panel is drawn inside the shell; only what Koklo's offers open is needed of it here.
+vi.mock("@koklo/shell", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@koklo/shell")>()),
+  useShell: () => ({ openApp: () => undefined }),
+}));
+
 const { KokloChat, contextOf } = await import("./koklo-chat.tsx");
 
 const PROJECT = "11111111-1111-4111-8111-111111111111";
@@ -431,5 +437,42 @@ describe("Koklo's conversation (KO-206)", () => {
     await waitFor(() =>
       expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Write to Koklo" })),
     );
+  });
+});
+
+describe("a conversation a window asks to show (KO-405)", () => {
+  it("opens it in the panel, with what Koklo offers to do next", async () => {
+    listMessages.mockResolvedValue({
+      messages: [
+        {
+          id: "m1",
+          role: "assistant",
+          text: "Done.",
+          parts: [
+            { type: "text", text: "Done." },
+            { type: "data-functional-questions", data: { runId: "r1", questions: ["Deposit?"] } },
+          ],
+          redacted: false,
+          createdAt: new Date().toISOString(),
+        },
+      ],
+    });
+    const id = conversation(1).id;
+    render(
+      <LocaleProvider locale="en">
+        <FormatProvider locale="en" timeZone="UTC">
+          <QueryClientProvider client={new QueryClient()}>
+            <KokloChat
+              panel={panel(false)}
+              projectId={PROJECT}
+              version="0.1.0"
+              show={{ id, times: 1 }}
+            />
+          </QueryClientProvider>
+        </FormatProvider>
+      </LocaleProvider>,
+    );
+    expect(await screen.findByLabelText("Deposit?")).toBeTruthy();
+    expect(listMessages).toHaveBeenCalledWith({ projectId: PROJECT, conversationId: id });
   });
 });
