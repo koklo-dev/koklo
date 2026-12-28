@@ -223,7 +223,7 @@ scenarios (sprints 7 and 13).
 
 ### KO-405 · Let Koklo propose the Functional spec, group by group
 
-**Module** `functional`, `agent` · **Size** L · **Status** To do · **Depends on** KO-403, KO-208
+**Module** `functional`, `agent` · **Size** L · **Status** In review · **Depends on** KO-403, KO-208
 
 **Screens**: `FinCadrageProposer`, `FinCadrageEcriture`, `FinCadrageEssentiel`, `FinKokloPetite*` (the notification).
 

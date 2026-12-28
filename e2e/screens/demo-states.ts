@@ -221,6 +221,38 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
         .waitFor();
     },
   },
+  /** FinCadrageProposer: "Proposer avec Koklo" on the empty Functional spec (KO-405). */
+  functionalPropose: {
+    path: "/dev/shell?open=functional",
+    steps: async (page) => {
+      await page.getByRole("button", { name: "Proposer avec Koklo" }).click();
+      await page.getByText("Koklo lit l’idée publiée, version 1").waitFor();
+      await parkPointer(page);
+    },
+    ready: async (page) => {
+      await page.getByRole("button", { name: "Proposer avec Koklo" }).waitFor();
+    },
+  },
+  /** FinCadrageEcriture: Koklo writing, four groups out of six (KO-405). */
+  functionalWriting: {
+    path: "/dev/shell?open=functional&spec=writing",
+    ready: async (page) => {
+      await page.getByRole("button", { name: "Arrêter" }).waitFor();
+      await parkPointer(page);
+    },
+  },
+  /** FinCadrageEssentiel with Koklo's panel: its message and the two ways on (KO-405). */
+  functionalProposed: {
+    path: "/dev/shell?open=functional&spec=written",
+    steps: async (page) => {
+      await page.getByRole("button", { name: "Koklo", exact: true }).click();
+      await page.getByRole("button", { name: "Aller plus loin" }).waitFor();
+      await parkPointer(page);
+    },
+    ready: async (page) => {
+      await page.getByRole("heading", { name: "Groupes fonctionnels" }).waitFor();
+    },
+  },
   framingFolder: { path: "/dev/shell", steps: openFraming },
   framingFolderEnd: { path: "/dev/shell?framing=end", steps: openFraming },
   /** FinConnexion and its states: the address typed, the link sent, the email, expired, GitHub's three states. */
