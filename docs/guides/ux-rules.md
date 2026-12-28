@@ -47,7 +47,9 @@ bar showed the front app's sections next to a window that was not theirs. The ru
 gap and plain dots. When a sprint builds or checks a screen against its board, the rule wins over the board: build the
 window as above, and declare the parts that move as a `drift` region in `docs/screens/index.json` with
 `"ticket": "one-window-rule"` (or `"full-width-rule"` for content that now runs to the window's edge) and the reason,
-so the comparison reports the gap instead of hiding it. Say it in the
+so the comparison reports the gap instead of hiding it. A block that a
+rule only moved (by 40 px at most) can instead stay compared, with a `shift` giving where it now stands; no other
+ticket may shift a region. Say it in the
 pull request ("Visual check: drifts from the boards because of the one-window rule: …"). The drifts close when the boards
 are redrawn.
 

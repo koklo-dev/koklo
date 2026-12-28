@@ -64,7 +64,8 @@ set for the API and the worker by `playwright.framing.config.ts`), in French: **
 Marie, opens the Framing folder, writes a group and two features by hand, opens v0.2.0 (`versions.create` over `/rpc`, no
 screen yet), plans one feature for it, finds it by searching, freezes the Functional spec of v0.1.0, sets Architecture
 aside and reads "À décider · Soumettre v0.1.0 à Marie" on her desktop. `test:journey` runs it after the journey of
-v0.1.0, which keeps running without the preview modules; both empty the same database when they start. Its screenshots
+v0.1.0 (even when that one fails, and fails if either does), which keeps running without the preview modules; both
+empty the same database when they start. Its screenshots
 are in `e2e/journey-screenshots/framing/`. Its boards are `FinCadrage*`.
 
 ```sh

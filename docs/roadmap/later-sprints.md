@@ -233,6 +233,29 @@ does not record. The form adds a Company field and the row shows the company onl
 
 ---
 
+### KO-1210 · Settle the Functional boards' drifts
+
+**Module** `functional`, `core/ui`, `core/shell` · **Size** S · **Status** To do · **Depends on** KO-403, KO-408
+
+**Screens**: `FinCadrageFonctionnalite`, `FinCadrageRechercheVide`, `FinCadrageEssentiel`, `FinCadrageSombre`.
+
+**Why**: KO-408 compares every Functional board and leaves a few parts as drifts that no earlier ticket fixes.
+
+**To build**
+- "Prévu pour" on a feature: the board draws its own menu button, the screen a native select. Build the button or
+  change the board.
+- The line "Prévu pour", and the history, source and screens under it, sit lower than on the board because the criteria
+  end with a row to add one (KO-403). Draw that row on the board.
+- A search with no result: the Kit's `SearchNoResults` draws a bordered box without the board's icon, and the board's
+  second sentence speaks of the project's idea, which the screen does not read.
+- Koklo's panel head: the board draws a round avatar and no line under the head, the shell a square tile and a line.
+
+**Acceptance criteria**
+- Given each choice, then the board or the screen is changed, and the drifts with `KO-1210` in
+  `docs/screens/index.json` are removed or left to their other ticket only.
+
+---
+
 The projects' Architecture deliverable has no board in the final mockups: it stays dismissable and will join the
 shared deliverable engine once its board exists.
 

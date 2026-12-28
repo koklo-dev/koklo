@@ -145,10 +145,7 @@ test("Awa frames v0.1.0 by hand, plans for v0.2.0, freezes and is told to submit
 
   await test.step("she finds it by searching", async () => {
     await openFunctional();
-    await page
-      .getByRole("radio", { name: t("functional.version.all") })
-      .or(page.getByRole("button", { name: t("functional.version.all") }))
-      .click();
+    await page.getByRole("radio", { name: t("functional.version.all") }).click();
     await page.getByRole("searchbox", { name: t("functional.search.label") }).fill("acompte");
     const results = page.getByRole("table", { name: t("functional.search.table") });
     await expect(results).toContainText(PAY.title);

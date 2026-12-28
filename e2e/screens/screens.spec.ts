@@ -7,6 +7,7 @@ import {
   compareRegion,
   type RegionResult,
   readPng,
+  shiftNote,
   sideBySide,
   writePng,
 } from "./compare.ts";
@@ -64,16 +65,16 @@ function report(name: string, results: readonly RegionResult[], entry: BoardEntr
     .map(
       ({ region, ratio, tolerance, verdict }) =>
         `<tr class="${verdict}"><td>${region.name}</td><td>${region.status}</td><td>${(ratio * 100).toFixed(2)} %</td>` +
-        `<td>${(tolerance * 100).toFixed(2)} %</td><td>${verdict}</td><td>${[region.ticket, region.reason].filter(Boolean).join(" · ")}</td></tr>`,
+        `<td>${(tolerance * 100).toFixed(2)} %</td><td>${verdict}</td><td>${shiftNote(region)}</td><td>${[region.ticket, region.reason].filter(Boolean).join(" · ")}</td></tr>`,
     )
     .join("\n");
   return `<!doctype html><meta charset="utf-8"><title>${name}</title>
 <style>body{font:14px system-ui;margin:24px}img{max-width:100%;border:1px solid #ddd}td,th{padding:4px 8px;text-align:start}
 .fail{background:#fdecec}.reported{color:#5f5c72}</style>
 <h1>${name}</h1><p>${entry.title} · ${entry.module} · ${entry.tickets.join(", ")} · status ${entry.status}${entry.reason ? ` (${entry.reason})` : ""}</p>
-<p>Reference · actual · overlay (red: differing pixels). Outlines: green compared, red known drift, grey pending.</p>
+<p>Reference · actual · overlay (red: differing pixels). Outlines: green compared, red known drift, grey pending; on the actual, a shifted region is outlined where it is compared.</p>
 <img src="${name}.side-by-side.png" alt="${name}: reference, actual and overlay">
-<table><tr><th>Region</th><th>Status</th><th>Differs</th><th>Tolerance</th><th>Verdict</th><th>Note</th></tr>${rows}</table>`;
+<table><tr><th>Region</th><th>Status</th><th>Differs</th><th>Tolerance</th><th>Verdict</th><th>Shift</th><th>Note</th></tr>${rows}</table>`;
 }
 
 /** Writes the board's report (JSON, actual, overlay, side by side, HTML); returns the side-by-side picture's path. */
@@ -161,7 +162,7 @@ test.afterAll(() => {
         ({ region, ratio, tolerance, verdict }) =>
           `<tr class="${verdict}"><td><a href="${board}.${variant}.html">${board}.${variant}</a></td><td>${region.name}</td>` +
           `<td>${region.status}</td><td>${(ratio * 100).toFixed(2)} %</td><td>${(tolerance * 100).toFixed(2)} %</td><td>${verdict}</td>` +
-          `<td>${region.ticket ?? ""}</td></tr>`,
+          `<td>${region.ticket ?? ""}</td><td>${shiftNote(region)}</td></tr>`,
       ),
     )
     .join("\n");
@@ -170,7 +171,7 @@ test.afterAll(() => {
     `<!doctype html><meta charset="utf-8"><title>Screens against boards</title>
 <style>body{font:14px system-ui;margin:24px}td,th{padding:4px 8px;text-align:start}.fail{background:#fdecec}.reported{color:#5f5c72}</style>
 <h1>Screens against boards (KO-014)</h1>
-<table><tr><th>Board</th><th>Region</th><th>Status</th><th>Differs</th><th>Tolerance</th><th>Verdict</th><th>Ticket</th></tr>${rows}</table>`,
+<table><tr><th>Board</th><th>Region</th><th>Status</th><th>Differs</th><th>Tolerance</th><th>Verdict</th><th>Ticket</th><th>Shift</th></tr>${rows}</table>`,
   );
   writeFileSync(join(REPORT, "results.json"), `${JSON.stringify(outcomes, null, 2)}\n`);
 });
@@ -187,8 +188,17 @@ test.afterAll(() => {
           `  ${verdict === "fail" ? "FAIL " : "drift"} ${board}.${variant} › ${region.name}: ${(ratio * 100).toFixed(2)} %${region.ticket ? ` (${region.ticket})` : ""}`,
       ),
   );
-  if (drifts.length > 0)
-    console.log(
-      `\nScreens against boards, drifts:\n${drifts.join("\n")}\nReport: ${join(REPORT, "index.html")}`,
-    );
+  const shifts = outcomes.flatMap(({ board, variant, results }) =>
+    results
+      .filter(({ region }) => region.shift)
+      .map(({ region }) => `  ${board}.${variant} › ${region.name}: ${shiftNote(region)}`),
+  );
+  const sections = [
+    ...(drifts.length > 0 ? [`Screens against boards, drifts:\n${drifts.join("\n")}`] : []),
+    ...(shifts.length > 0
+      ? [`Screens against boards, compared where a rule moved them:\n${shifts.join("\n")}`]
+      : []),
+  ];
+  if (sections.length > 0)
+    console.log(`\n${sections.join("\n")}\nReport: ${join(REPORT, "index.html")}`);
 });

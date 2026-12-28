@@ -1121,8 +1121,14 @@ button.ko-shell-crumb-badge:hover {
 }
 
 .ko-shell-koklo__where {
-  font-size: var(--ko-text-small, 13px);
+  font-size: 13px;
   color: var(--ko-muted);
+}
+
+/* The head is as high as the boards draw it: 32 px buttons beside the two lines. */
+.ko-shell-koklo__head > button {
+  inline-size: 32px;
+  block-size: 32px;
 }
 
 /* Enlarged over the desktop, between the edges (FinKokloPleinEcran): the body gives the conversations their own column. */

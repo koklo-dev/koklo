@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { PNG } from "pngjs";
-import { compareRegion } from "./compare.ts";
+import { compareRegion, shiftNote, sideBySide } from "./compare.ts";
 import type { Region } from "./screens-index.ts";
 
 /** A light desktop-like background with a dark 120 × 40 button whose left edge is at `x`. */
@@ -78,4 +78,21 @@ test("a shift that leaves the capture is refused", () => {
     () => compareRegion(screenWithButton(100), screenWithButton(100), out, 0.01),
     /leaves the capture/,
   );
+});
+
+test("a shifted region is named in the report and outlined on the actual where it is compared", () => {
+  const moved: Region = {
+    ...toolbar,
+    width: 300,
+    x: 40,
+    shift: { x: -20 },
+    ticket: "one-window-rule",
+  };
+  assert.equal(shiftNote(moved), "shift −20,0 · one-window-rule");
+  const { strip } = sideBySide(screenWithButton(100), screenWithButton(80), [moved]);
+  const green = (x: number) => strip.data[(60 * strip.width + x) * 4 + 1] === 163;
+  const actual = 400 + 16;
+  assert.ok(green(40), "board panel: at the board's place");
+  assert.ok(green(actual + 20), "actual panel: at the shifted place");
+  assert.ok(!green(actual + 330), "actual panel: not at the board's place");
 });

@@ -150,6 +150,20 @@ describe("Modal", () => {
   });
 });
 
+/** A root handed over from a ref, as the shell does, with a window open on the first render. */
+function FirstRenderRoot() {
+  const [layer, setLayer] = useState<HTMLElement | null>(null);
+  return (
+    <div ref={setLayer} data-testid="root">
+      <LayerProvider container={layer}>
+        <Modal open onOpenChange={() => {}} title="Titre" glyph="bolt" closeLabel="Fermer">
+          Contenu
+        </Modal>
+      </LayerProvider>
+    </div>
+  );
+}
+
 describe("LayerProvider", () => {
   it("holds the overlays in the themed element instead of the body", () => {
     const themed = document.createElement("div");
@@ -164,5 +178,16 @@ describe("LayerProvider", () => {
     );
     expect(themed.contains(screen.getByRole("dialog"))).toBe(true);
     themed.remove();
+  });
+
+  // The shell hands its root over from a ref: an overlay open on the first render must not stop in document.body.
+  it("never goes through the body, even open on the first render", () => {
+    const observer = new MutationObserver(() => {});
+    observer.observe(document.body, { childList: true });
+    render(<FirstRenderRoot />);
+    const added = observer.takeRecords().flatMap((record) => [...record.addedNodes]);
+    observer.disconnect();
+    expect(added.some((node) => (node as Element).matches('[class^="ko-modal"]'))).toBe(false);
+    expect(screen.getByTestId("root").contains(screen.getByRole("dialog"))).toBe(true);
   });
 });

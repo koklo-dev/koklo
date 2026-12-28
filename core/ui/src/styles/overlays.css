@@ -1,12 +1,17 @@
-/* Confirmation dialog and menus: raised surfaces above the page. */
+/*
+ * Confirmation dialog and menus: raised surfaces above the page. Overlays are mounted in the shell's own stacking
+ * context, so each one needs a z-index above the windows, the bars (50) and Koklo's panel (60).
+ */
 .ko-dialog__overlay {
   position: fixed;
+  z-index: 76;
   inset: 0;
   background: var(--ko-backdrop);
   animation: ko-fade-in var(--ko-duration-base) var(--ko-ease);
 }
 .ko-dialog {
   position: fixed;
+  z-index: 77;
   inset-block-start: 50%;
   inset-inline-start: 50%;
   translate: -50% -50%;
@@ -46,7 +51,9 @@
   margin-block-start: 6px;
 }
 
+/* As high as a dialog, so that a menu opened from a modal window shows over it (it is mounted after it). */
 .ko-menu {
+  z-index: 77;
   display: flex;
   flex-direction: column;
   min-inline-size: 220px;

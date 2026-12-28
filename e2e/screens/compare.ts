@@ -68,6 +68,13 @@ function shifted(rect: Rect, shift: Region["shift"], image: PNG): Rect {
   return moved;
 }
 
+/** What a report says of a shifted region: "shift −20,0 · one-window-rule"; empty when it stands in its place. */
+export function shiftNote({ shift, ticket }: Region): string {
+  if (!shift) return "";
+  const signed = (value = 0) => String(value).replace("-", "−");
+  return `shift ${signed(shift.x)},${signed(shift.y)} · ${ticket}`;
+}
+
 /** Compares one region of two images of the same size. */
 export function compareRegion(
   reference: PNG,
@@ -124,7 +131,7 @@ function outline(image: PNG, rect: Rect, colour: readonly [number, number, numbe
 /**
  * The drift picture: reference, actual and their overlay side by side, like the FinTicketsComparer screen. The overlay
  * is the reference faded with the differing pixels in red; each region is outlined (green compared, red known drift,
- * grey pending).
+ * grey pending). On the actual panel, a shifted region is outlined where it is compared, not where the board draws it.
  */
 export function sideBySide(
   reference: PNG,
@@ -142,10 +149,13 @@ export function sideBySide(
   const gap = 16;
   const strip = new PNG({ width: width * 3 + gap * 2, height });
   strip.data.fill(255);
-  const panels = [reference, actual, diff].map((image) => {
+  const panels = [reference, actual, diff].map((image, index) => {
     const copy = new PNG({ width, height });
     image.data.copy(copy.data);
-    for (const region of regions) outline(copy, region, OUTLINE[region.status]);
+    for (const region of regions) {
+      const rect = index === 1 ? shifted(region, region.shift, actual) : region;
+      outline(copy, rect, OUTLINE[region.status]);
+    }
     return copy;
   });
   panels.forEach((panel, index) => {
