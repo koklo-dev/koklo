@@ -156,6 +156,35 @@ const aiKeyStep = (state: "idle" | "refused" | "saved" | "ready"): DemoState => 
   },
 });
 
+/** A group's window, opened from the left bar. */
+async function openGroup(page: Page, name: string) {
+  await page
+    .getByRole("button", { name: new RegExp(`^${name}`) })
+    .first()
+    .click();
+}
+
+function functionalGroup(number: 1 | 2): DemoState {
+  return {
+    path: "/dev/shell?open=functional&spec=written",
+    steps: async (page) => {
+      await openGroup(page, "Réservation d’un créneau");
+      await page.getByText("1–10 sur 12").waitFor();
+      if (number === 2) {
+        await page.getByRole("button", { name: "Page 2" }).click();
+        await page.getByText("11–12 sur 12").waitFor();
+      }
+      await parkPointer(page);
+    },
+    ready: async (page) => {
+      await page
+        .getByRole("button", { name: /^Réservation/ })
+        .first()
+        .waitFor();
+    },
+  };
+}
+
 export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
   /** FinCadrageVide: the Functional window before anything is written (KO-403). */
   functionalEmpty: {
@@ -164,14 +193,23 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
       await page.getByRole("heading", { name: "Ce que fera le site" }).waitFor();
     },
   },
-  /** FinCadrageFonctionnalite: one feature's sheet, reached from its group (KO-403). */
+  /** FinCadrageEssentiel: the table of the groups of a written Functional spec (KO-404). */
+  functionalGroups: {
+    path: "/dev/shell?open=functional&spec=written",
+    ready: async (page) => {
+      await page.getByRole("heading", { name: "Groupes fonctionnels" }).waitFor();
+      await parkPointer(page);
+    },
+  },
+  /** FinCadrageGroupe: a group of twelve features, its first page (KO-404). */
+  functionalGroup: functionalGroup(1),
+  /** FinCadrageGroupePage2: the two features of its second page (KO-404). */
+  functionalGroupPage2: functionalGroup(2),
+  /** FinCadrageFonctionnalite: one feature's sheet, reached from its group (KO-403, KO-404). */
   functionalFeature: {
     path: "/dev/shell?open=functional&spec=written",
     steps: async (page) => {
-      await page
-        .getByRole("button", { name: /^Paiement de l’acompte/ })
-        .first()
-        .click();
+      await openGroup(page, "Paiement de l’acompte");
       await page.getByRole("button", { name: "F-016" }).click();
       await page.getByRole("textbox", { name: "Titre" }).waitFor();
       await parkPointer(page);

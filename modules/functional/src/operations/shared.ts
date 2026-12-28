@@ -61,6 +61,12 @@ export const GroupOut = z.object({
   version: z.number().int().nullable(),
 });
 
+/** The numbers of the signed versions: what is planned for one is frozen. */
+export const signedNumbers = (
+  versions: readonly { readonly number: string; readonly signed: boolean }[],
+): ReadonlySet<string> =>
+  new Set(versions.filter((version) => version.signed).map((version) => version.number));
+
 const StoredGroup = z.object({
   id: z.string(),
   title: z.string(),

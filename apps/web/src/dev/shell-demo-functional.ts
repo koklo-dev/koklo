@@ -2,83 +2,186 @@ import type { ModuleHost } from "@koklo/shell";
 
 /**
  * The Functional spec for /dev/shell (`?open=functional`): nothing written yet (board FinCadrageVide), or with
- * `&spec=written` the demo's groups and the features of the deposit's payment (board FinCadrageFonctionnalite). The
- * host answers the module's reads from this data; there is no API.
+ * `&spec=written` the demo's six groups and their features, proposed by Koklo and still to review (boards
+ * FinCadrageEssentiel, FinCadrageGroupe, FinCadrageFonctionnalite). The host answers the module's reads from this
+ * data, filters and pages included; there is no API.
  */
 const GROUPS = [
-  ["prestations", "Prestations", 3],
-  ["reservation", "Réservation d’un créneau", 12],
-  ["paiement", "Paiement de l’acompte", 4],
-  ["rappels", "Rappels", 3],
-  ["agenda", "Agenda du salon", 4],
-  ["connexion", "Connexion de l’équipe du salon", 2],
+  [
+    "prestations",
+    "Prestations",
+    "Ce que le salon propose, avec la durée et le prix.",
+    [
+      ["Voir les prestations", "La liste des coupes, couleurs et soins du salon.", 2],
+      ["Voir la durée et le prix", "Chaque prestation affiche sa durée et son prix.", 2],
+      ["Filtrer par type", "Coupe, couleur ou soin, en un geste.", 2],
+    ],
+  ],
+  [
+    "reservation",
+    "Réservation d’un créneau",
+    "De la semaine affichée au rendez-vous confirmé.",
+    [
+      ["Voir les créneaux libres", "La semaine en cours, créneau par créneau.", 3],
+      ["Choisir un créneau", "Un clic réserve le créneau pendant 10 minutes.", 3],
+      ["Choisir une employée", "Facultatif : sinon, la première libre.", 2],
+      ["Réserver sans compte", "Nom, téléphone et e-mail suffisent.", 4],
+      ["Recevoir la confirmation", "Un e-mail avec la date, l’heure et l’adresse.", 3],
+      ["Annuler depuis l’e-mail", "Un lien suffit, sans se connecter.", 3],
+      ["Déplacer un rendez-vous", "Vers un autre créneau libre de la semaine.", 3],
+      ["Garder le créneau pendant le paiement", "Personne d’autre ne peut le prendre.", 2],
+      ["Ajouter à son agenda", "Un fichier pour l’agenda du téléphone.", 2],
+      ["Réserver pour une autre personne", "Pour un enfant ou une proche.", 2],
+      ["Choisir plusieurs prestations", "Coupe et couleur dans le même rendez-vous.", 3],
+      ["Voir ses prochains rendez-vous", "Depuis le lien de l’e-mail.", 2],
+    ],
+  ],
+  [
+    "paiement",
+    "Paiement de l’acompte",
+    "L’acompte de 10 €, le reçu et le remboursement.",
+    [
+      [
+        "Payer un acompte",
+        "Elle paie 10 € en réservant ; la somme est déduite du prix au salon.",
+        5,
+      ],
+      ["Recevoir un reçu", "Par e-mail, juste après le paiement.", 2],
+      ["Être remboursée", "Si elle annule plus de 24 h avant.", 3],
+      ["Libérer le créneau sans paiement", "Au bout de 10 minutes.", 2],
+    ],
+  ],
+  [
+    "rappels",
+    "Rappels",
+    "Ce qui évite les rendez-vous oubliés.",
+    [
+      ["Recevoir un rappel par SMS", "La veille à 18 h, avec l’heure et l’adresse.", 3],
+      ["Recevoir un rappel par e-mail", "Pour celles qui n’ont pas donné de téléphone.", 2],
+      ["Ne plus recevoir de rappels", "Un lien dans chaque rappel.", 2],
+    ],
+  ],
+  [
+    "agenda",
+    "Agenda du salon",
+    "Ce que l’équipe du salon voit et règle.",
+    [
+      ["Voir les rendez-vous du jour", "Par employée, heure par heure.", 3],
+      ["Bloquer des créneaux", "Une pause, une formation, un jour fermé.", 3],
+      ["Marquer une absence", "La cliente n’est pas venue : l’acompte est gardé.", 2],
+      ["Imprimer la semaine", "Une page par jour.", 1],
+    ],
+  ],
+  [
+    "connexion",
+    "Connexion de l’équipe du salon",
+    "Qui entre dans l’espace du salon, et comment.",
+    [
+      ["Se connecter avec un lien par e-mail", "Sans mot de passe à retenir.", 3],
+      ["Gérer les accès des employées", "La gérante ajoute ou retire une employée.", 3],
+    ],
+  ],
 ] as const;
 
-const CRITERIA = [
+const DEPOSIT = [
   "Le montant de l’acompte s’affiche avant le paiement.",
   "Le paiement passe par Stripe : aucune carte n’est enregistrée chez nous.",
   "Sans paiement réussi, le créneau est libéré au bout de 10 minutes.",
   "La cliente reçoit un reçu par e-mail.",
   "Annulée plus de 24 h avant, la réservation est remboursée.",
-].map((text, index) => ({ id: `C${index + 1}`, text }));
-
-const SHEET = {
-  id: "F-016",
-  group: "paiement",
-  title: "Payer un acompte",
-  summary: "Elle paie 10 € en réservant ; la somme est déduite du prix au salon.",
-  description: "",
-  criteria: CRITERIA,
-  plannedFor: "0.1.0",
-  addedIn: "0.1.0",
-  source: { page: "besoin", version: 1 },
-  version: 1,
-};
-
-const OTHERS = ["Rembourser un acompte", "Recevoir un reçu", "Voir les acomptes reçus"];
+];
 
 function features() {
   let number = 0;
-  return GROUPS.flatMap(([group, title, count]) =>
-    Array.from({ length: count }, (_, index) => {
+  return GROUPS.flatMap(([group, , , lines]) =>
+    lines.map(([title, summary, criteriaCount]) => {
       number += 1;
       const id = `F-${String(number).padStart(3, "0")}`;
-      const sheet = id === SHEET.id;
-      const other = group === "paiement" ? OTHERS[index % OTHERS.length] : undefined;
-      return {
-        id,
-        group,
-        title: sheet ? SHEET.title : (other ?? `${title} ${index + 1}`),
-        summary: sheet ? SHEET.summary : "",
-        criteriaCount: sheet ? CRITERIA.length : 2,
-        plannedFor: "0.1.0",
-      };
+      const state = "to_review" as const;
+      return { id, group, title, summary, criteriaCount, plannedFor: "0.1.0", state };
     }),
   );
 }
 
-const VERSIONS = [{ number: "0.1.0", current: true, signed: false }];
+const VERSIONS = [
+  { number: "0.1.0", current: true, signed: false },
+  { number: "0.2.0", current: false, signed: false },
+];
+
+/** `functional.list` over the demo, as the operation filters and pages it. */
+function list(
+  written: boolean,
+  input: { group?: string; version?: string; page?: number; pageSize?: number },
+) {
+  const version =
+    input.version === "current"
+      ? "0.1.0"
+      : input.version === "all"
+        ? null
+        : (input.version ?? null);
+  const shown = (written ? features() : []).filter(
+    (feature) => version === null || feature.plannedFor === version,
+  );
+  const matching = shown.filter((feature) => !input.group || feature.group === input.group);
+  const size = input.pageSize ?? 10;
+  const page = Math.min(input.page ?? 1, Math.max(1, Math.ceil(matching.length / (size || 1))));
+  const groups = (written ? GROUPS : []).map(([id, title, description]) => {
+    const own = shown.filter((feature) => feature.group === id);
+    return {
+      id,
+      title,
+      description,
+      version: 1,
+      featureCount: own.length,
+      criteriaCount: own.reduce((sum, feature) => sum + feature.criteriaCount, 0),
+      state: own.length > 0 ? "written" : "empty",
+      signed: false,
+    };
+  });
+  return {
+    canWrite: true,
+    versions: VERSIONS,
+    version,
+    groups,
+    features: matching.slice((page - 1) * size, page * size),
+    total: matching.length,
+    page,
+    pageSize: size,
+  };
+}
+
+/** `functional.get` over the demo: F-016 has its criteria, the others their summary. */
+function get(id: string) {
+  const line = features().find((feature) => feature.id === id) ?? features()[0];
+  if (!line) throw new Error("no demo feature");
+  const texts =
+    line.id === "F-016" ? DEPOSIT : Array.from({ length: line.criteriaCount }, () => line.summary);
+  const { state, criteriaCount, ...feature } = line;
+  return {
+    canWrite: true,
+    versions: VERSIONS,
+    state,
+    feature: {
+      ...feature,
+      description: "",
+      criteria: texts.map((text, index) => ({ id: `C${index + 1}`, text })),
+      nextCriterion: texts.length + 1,
+      addedIn: "0.1.0",
+      source: { page: "besoin", version: 1 },
+      version: 1,
+    },
+  };
+}
 
 /** The host given, answering the Functional module's reads from the demo. */
 export function withDemoFunctional(host: ModuleHost, written: boolean): ModuleHost {
-  const groups = written
-    ? GROUPS.map(([id, title]) => ({ id, title, description: "", version: 1 }))
-    : [];
   return {
     ...host,
     call: <Output>(operation: string, input: unknown) => {
       const answer = (value: unknown) => Promise.resolve(value as Output);
-      if (operation === "functional.list") {
-        return answer({
-          canWrite: true,
-          versions: VERSIONS,
-          groups: groups.map((group) => ({ ...group, featureCount: 0, criteriaCount: 0 })),
-          features: written ? features() : [],
-        });
-      }
-      if (operation === "functional.get") {
-        return answer({ canWrite: true, versions: VERSIONS, feature: SHEET });
-      }
+      if (operation === "functional.list") return answer(list(written, input as object));
+      if (operation === "functional.get")
+        return answer(get((input as { feature: string }).feature));
       return host.call<Output>(operation, input);
     },
   };

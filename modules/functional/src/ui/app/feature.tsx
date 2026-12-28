@@ -1,5 +1,13 @@
-import { Badge, Button, ConfirmDialog, IconButton, SkeletonList } from "@koklo/ui";
-import { type CSSProperties, type ReactNode, useCallback, useEffect, useId, useState } from "react";
+import { Badge, Button, ConfirmDialog, SkeletonList } from "@koklo/ui";
+import {
+  type CSSProperties,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import type { FeatureDetail, FunctionalApi, GroupLine } from "./api.ts";
 import { Criteria } from "./criteria.tsx";
 import { type Messages, versionLabel } from "./labels.ts";
@@ -49,15 +57,19 @@ interface SheetProps {
   onSaved(): void;
   /** Back to a group's page. */
   onBack(group: string): void;
+  /** The group the feature is in, for the window's trail and left bar. */
+  onGroup(group: string): void;
   m: Messages;
 }
 
 /** The sheet of one feature (board FinCadrageFonctionnalite), edited in place and saved as typed. */
-function FeatureEditor({ detail, groups, api, onSaved, onBack, m }: SheetProps) {
-  const { canWrite, versions, feature } = detail;
+function FeatureEditor({ detail, groups, api, onSaved, onBack, onGroup, m }: SheetProps) {
+  const { canWrite, versions, feature, state: standing } = detail;
   const [group, setGroup] = useState(feature.group);
   const [plannedFor, setPlannedFor] = useState(feature.plannedFor);
   const [asking, setAsking] = useState(false);
+  const [describing, setDescribing] = useState(false);
+  useEffect(() => onGroup(group), [group, onGroup]);
   const state = useRecord<Sheet>(
     feature.id,
     { value: sheetOf(feature), version: feature.version },
@@ -83,24 +95,31 @@ function FeatureEditor({ detail, groups, api, onSaved, onBack, m }: SheetProps) 
   const groupTitle = groups.find((item) => item.id === group)?.title ?? group;
   const signed = versions.some((item) => item.signed && item.number === plannedFor);
   const open = versions.filter((item) => !item.signed);
-  const readOnly = !canWrite || state.busy || state.conflict !== null;
+  // What a signed version holds does not change (ADR 0003): it is read, with no edit control.
+  const editable = canWrite && !signed;
+  const readOnly = !editable || state.busy || state.conflict !== null;
+  const touched = useRef(false);
+  touched.current ||= state.save !== "saved";
   return (
     <div style={{ ...PAGE, gap: 22 }}>
       <div style={{ display: "grid", gap: 8 }}>
         <div style={ROW}>
-          <IconButton
-            icon="chevron_left"
-            label={m["functional.feature.back"]()}
-            onClick={() => onBack(group)}
-          />
           <span style={{ ...NUMBER, fontSize: 14 }}>{feature.id}</span>
           <span style={{ ...MUTED, fontSize: 14 }}>{groupTitle}</span>
-          <Badge>{m["functional.feature.written"]()}</Badge>
-          {canWrite ? (
+          {signed ? (
+            <Badge tone="new">
+              {m["functional.feature.frozenFor"]({ version: plannedFor as string })}
+            </Badge>
+          ) : standing === "to_review" ? (
+            <Badge tone="changed">{m["functional.feature.proposed"]()}</Badge>
+          ) : (
+            <Badge>{m["functional.feature.written"]()}</Badge>
+          )}
+          {editable && touched.current ? (
             <SaveLine save={state.save} m={m} onRetry={() => void session.flush()} />
           ) : null}
         </div>
-        {canWrite ? (
+        {editable ? (
           <>
             <input
               aria-label={m["functional.feature.title"]()}
@@ -119,18 +138,25 @@ function FeatureEditor({ detail, groups, api, onSaved, onBack, m }: SheetProps) 
               onChange={(event) => edit({ summary: event.target.value })}
               style={{ ...FIELD, ...MUTED, fontSize: 17 }}
             />
-            <textarea
-              aria-label={m["functional.feature.description"]()}
-              placeholder={m["functional.feature.description"]()}
-              value={value.description}
-              maxLength={20000}
-              rows={2}
-              readOnly={readOnly}
-              onChange={(event) => edit({ description: event.target.value })}
-              style={
-                { ...FIELD, fontSize: 15, lineHeight: 1.5, fieldSizing: "content" } as CSSProperties
-              }
-            />
+            {value.description || describing ? (
+              <textarea
+                aria-label={m["functional.feature.description"]()}
+                placeholder={m["functional.feature.description"]()}
+                value={value.description}
+                maxLength={20000}
+                rows={2}
+                readOnly={readOnly}
+                onChange={(event) => edit({ description: event.target.value })}
+                style={
+                  {
+                    ...FIELD,
+                    fontSize: 15,
+                    lineHeight: 1.5,
+                    fieldSizing: "content",
+                  } as CSSProperties
+                }
+              />
+            ) : null}
           </>
         ) : (
           <>
@@ -173,7 +199,7 @@ function FeatureEditor({ detail, groups, api, onSaved, onBack, m }: SheetProps) 
           <label htmlFor={planId}>{m["functional.feature.plannedFor"]()}</label>
         </dt>
         <dd style={DEFINITION}>
-          {canWrite && !signed ? (
+          {editable ? (
             <select
               id={planId}
               value={plannedFor ?? ""}
@@ -207,9 +233,11 @@ function FeatureEditor({ detail, groups, api, onSaved, onBack, m }: SheetProps) 
           ) : (
             <strong id={planId}>{versionLabel(m, plannedFor)}</strong>
           )}
-          {canWrite && !signed && plannedFor !== null ? (
+          {canWrite && plannedFor !== null ? (
             <span style={{ ...MUTED, fontSize: 14 }}>
-              {m["functional.feature.editableUntil"]({ version: plannedFor })}
+              {m[signed ? "functional.feature.signed" : "functional.feature.editableUntil"]({
+                version: plannedFor,
+              })}
             </span>
           ) : null}
         </dd>
@@ -234,51 +262,53 @@ function FeatureEditor({ detail, groups, api, onSaved, onBack, m }: SheetProps) 
         </Row>
       </dl>
       {state.actionFailed ? <p role="alert">{m["functional.page.actionFailed"]()}</p> : null}
-      {canWrite ? (
-        <div style={ROW}>
-          <label htmlFor={moveId} style={MUTED}>
-            {m["functional.feature.group"]()}
-          </label>
-          <select
-            id={moveId}
-            value={group}
-            disabled={state.busy}
-            onChange={(event) => {
-              const next = event.target.value;
-              void session.act(async (baseVersion) => {
-                const out = await api.moveFeature({
-                  feature: feature.id,
-                  baseVersion,
-                  group: next,
-                });
-                setGroup(out.feature.group);
-                onSaved();
-                return out.feature.version;
-              });
-            }}
-            style={SELECT}
-          >
-            {groups
-              .filter((item) => item.version !== null || item.id === group)
-              .map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.title}
-                </option>
-              ))}
-          </select>
-          {signed ? null : (
-            <Button
-              size="sm"
-              icon="delete"
+      <div style={ROW}>
+        <Button variant="quiet" icon="chevron_left" onClick={() => onBack(group)}>
+          {m["functional.feature.back"]()}
+        </Button>
+        {editable ? (
+          <>
+            {value.description || describing ? null : (
+              <Button variant="quiet" icon="add" onClick={() => setDescribing(true)}>
+                {m["functional.feature.describe"]()}
+              </Button>
+            )}
+            <label htmlFor={moveId} style={{ ...MUTED, marginInlineStart: "auto" }}>
+              {m["functional.feature.group"]()}
+            </label>
+            <select
+              id={moveId}
+              value={group}
               disabled={state.busy}
-              onClick={() => setAsking(true)}
-              style={{ marginInlineStart: "auto" }}
+              onChange={(event) => {
+                const next = event.target.value;
+                void session.act(async (baseVersion) => {
+                  const out = await api.moveFeature({
+                    feature: feature.id,
+                    baseVersion,
+                    group: next,
+                  });
+                  setGroup(out.feature.group);
+                  onSaved();
+                  return out.feature.version;
+                });
+              }}
+              style={SELECT}
             >
+              {groups
+                .filter((item) => item.version !== null || item.id === group)
+                .map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.title}
+                  </option>
+                ))}
+            </select>
+            <Button size="sm" icon="delete" disabled={state.busy} onClick={() => setAsking(true)}>
               {m["functional.feature.delete"]()}
             </Button>
-          )}
-        </div>
-      ) : null}
+          </>
+        ) : null}
+      </div>
       <ConfirmDialog
         open={asking}
         onOpenChange={setAsking}

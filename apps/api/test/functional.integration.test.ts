@@ -111,9 +111,12 @@ function instance(
     );
     const result = (await client.callTool({ name, arguments: args })) as CallToolResult;
     await client.close();
+    answered = result.structuredContent ?? result.content;
     return result.isError === true;
   };
-  return { h, call, ok, tool };
+  /** What the last tool answered. */
+  let answered: unknown;
+  return { h, call, ok, tool, answer: () => JSON.stringify(answered) };
 }
 
 const sync = (memory: MemoryGit) =>
@@ -292,8 +295,12 @@ describe("the Functional spec written by hand (KO-403)", () => {
     expect(await ok("functional.list", {}, "marie")).toEqual({
       canWrite: false,
       versions: [],
+      version: null,
       groups: [],
       features: [],
+      total: 0,
+      page: 1,
+      pageSize: null,
     });
     expect((await call("functional.get", { feature: "F-001" }, "marie")).status).toBe(404);
     expect((await call("functional.createGroup", { title: "x" }, "marie")).status).toBe(403);
@@ -306,6 +313,62 @@ describe("the Functional spec written by hand (KO-403)", () => {
     expect(await tool("awa", "functional_createFeature", input)).toBe(false);
     expect(await tool("marie", "functional_createFeature", input)).toBe(true);
     expect((await ok("functional.list")).features).toHaveLength(1);
+  });
+});
+
+describe("a group read as a list (KO-404)", () => {
+  async function filled() {
+    const made = instance();
+    await made.ok("versions.create", { title: "Payer en ligne" });
+    await made.ok("functional.createGroup", { title: "Prestations" });
+    await made.ok("functional.createGroup", { title: "Reservation" });
+    for (let index = 1; index <= 15; index += 1) {
+      await made.ok("functional.createFeature", {
+        group: index <= 3 ? "prestations" : "reservation",
+        title: `Feature ${index}`,
+        criteria: ["One."],
+        ...(index === 15 ? { plannedFor: "0.2.0" } : {}),
+      });
+    }
+    return made;
+  }
+  const ids = (out: Json) => out.features.map((feature: Json) => feature.id);
+  const page = (from: number, to: number) =>
+    Array.from({ length: to - from + 1 }, (_, i) => `F-${String(from + i).padStart(3, "0")}`);
+
+  it("pages a group by ten on the screen's door, with totals", async () => {
+    const { ok } = await filled();
+    const first = await ok("functional.list", { group: "reservation", page: 1 });
+    expect(ids(first)).toEqual(page(4, 13));
+    expect(first).toMatchObject({ total: 12, page: 1, pageSize: 10 });
+    const second = await ok("functional.list", { group: "reservation", page: 2 });
+    expect(ids(second)).toEqual(["F-014", "F-015"]);
+  });
+
+  it("filters on the planned version, counts included", async () => {
+    const { ok } = await filled();
+    const out = await ok("functional.list", { group: "reservation", version: "0.2.0", page: 1 });
+    expect(ids(out)).toEqual(["F-015"]);
+    expect(out).toMatchObject({ total: 1, version: "0.2.0" });
+    expect(out.groups).toMatchObject([
+      { id: "prestations", featureCount: 0, criteriaCount: 0 },
+      { id: "reservation", featureCount: 1, criteriaCount: 1 },
+    ]);
+    expect(await ok("functional.list", { version: "current" })).toMatchObject({ total: 14 });
+  });
+
+  it("takes the same filters over MCP", async () => {
+    const { tool, answer } = await filled();
+    const input = { projectId, group: "reservation", version: "0.1.0", page: 2, pageSize: 5 };
+    expect(await tool("awa", "functional_list", input)).toBe(false);
+    expect(answer()).toContain("F-009");
+    expect(answer()).not.toContain("F-008");
+    expect(answer()).not.toContain("F-014");
+  });
+
+  it("refuses a page size past the limit", async () => {
+    const { call } = await filled();
+    expect((await call("functional.list", { pageSize: 500 })).status).toBe(400);
   });
 });
 

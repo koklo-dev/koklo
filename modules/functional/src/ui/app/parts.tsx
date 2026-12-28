@@ -1,5 +1,5 @@
 import { type ConflictLabels, ConflictList, type ShellConflict } from "@koklo/shell";
-import { Button, Modal, Segmented } from "@koklo/ui";
+import { Button, Icon, Modal, SearchField, Segmented } from "@koklo/ui";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import type { SpecVersion } from "./api.ts";
 import type { Messages } from "./labels.ts";
@@ -103,6 +103,7 @@ export function VersionFilter({
         {label}
       </span>
       <Segmented
+        className="ko-segmented--large"
         label={label}
         value={value}
         onValueChange={onChange}
@@ -200,3 +201,30 @@ export function CreateDialog({
     </Modal>
   );
 }
+
+/**
+ * "Rechercher une fonctionnalité" in the window's header. The search itself is KO-406: until then what is typed stays
+ * in the field.
+ */
+export function FeatureSearch({ m }: { m: Messages }) {
+  const [value, setValue] = useState("");
+  return (
+    <SearchField
+      value={value}
+      onChange={setValue}
+      label={m["functional.search.label"]()}
+      placeholder={m["functional.search.label"]()}
+      clearLabel={m["functional.search.clear"]()}
+    />
+  );
+}
+
+/** The last column of a list: the row opens. */
+export const chevronColumn = <Row,>(m: Messages) => ({
+  id: "open",
+  header: <span className="ko-visually-hidden">{m["functional.group.colOpen"]()}</span>,
+  width: "50px",
+  cell: (_: Row) => (
+    <Icon name="chevron_right" size={20} directional className="ko-table__chevron" />
+  ),
+});

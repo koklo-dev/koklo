@@ -104,5 +104,16 @@
   "functional.log.featureCreated": "{id} « {title} » ajoutée",
   "functional.log.featureSaved": "{id} « {title} » modifiée",
   "functional.log.featureMoved": "{id} déplacée vers « {group} »",
-  "functional.log.featureDeleted": "{id} « {title} » supprimée"
+  "functional.log.featureDeleted": "{id} « {title} » supprimée",
+  "functional.search.label": "Rechercher une fonctionnalité",
+  "functional.search.clear": "Effacer la recherche",
+  "functional.group.colOpen": "Ouvrir",
+  "functional.trail.label": "Chemin dans la fenêtre",
+  "functional.trail.framing": "Cadrage",
+  "functional.feature.toReview": "À relire",
+  "functional.feature.frozen": "Figée",
+  "functional.feature.frozenFor": "Figée pour v{version}",
+  "functional.feature.signed": "v{version} est signée : une modification part dans une version suivante.",
+  "functional.feature.describe": "Ajouter une description",
+  "functional.feature.proposed": "À relire · proposée par Koklo"
 }

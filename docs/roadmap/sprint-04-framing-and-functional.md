@@ -188,7 +188,7 @@ scenarios (sprints 7 and 13).
 
 ### KO-404 · Read a group as a paginated list and open a feature
 
-**Module** `functional` · **Size** M · **Status** To do · **Depends on** KO-403
+**Module** `functional` · **Size** M · **Status** In review · **Depends on** KO-403
 
 **Screens**: `FinCadrageGroupe`, `FinCadrageGroupePage2`, `FinCadrageFonctionnalite`.
 

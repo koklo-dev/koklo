@@ -104,5 +104,16 @@
   "functional.log.featureCreated": "{id} “{title}” added",
   "functional.log.featureSaved": "{id} “{title}” changed",
   "functional.log.featureMoved": "{id} moved to “{group}”",
-  "functional.log.featureDeleted": "{id} “{title}” deleted"
+  "functional.log.featureDeleted": "{id} “{title}” deleted",
+  "functional.search.label": "Search a feature",
+  "functional.search.clear": "Clear the search",
+  "functional.group.colOpen": "Open",
+  "functional.trail.label": "Trail in this window",
+  "functional.trail.framing": "Framing",
+  "functional.feature.toReview": "To review",
+  "functional.feature.frozen": "Frozen",
+  "functional.feature.frozenFor": "Frozen for v{version}",
+  "functional.feature.signed": "v{version} is signed: a change goes into a later version.",
+  "functional.feature.describe": "Add a description",
+  "functional.feature.proposed": "To review · proposed by Koklo"
 }

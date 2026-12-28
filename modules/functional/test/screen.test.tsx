@@ -12,9 +12,11 @@ import { world } from "./world.ts";
 
 // The host is the app's: the window reads it with `useModuleHost`, which the test answers with its own.
 let current: ModuleHost;
+const openApp = vi.fn();
 vi.mock("@koklo/shell", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@koklo/shell")>()),
   useModuleHost: () => current,
+  useShell: () => ({ openApp }),
   // The shell's conflict list reads the shell's catalog, which only <Shell> provides: a stand-in with the two choices.
   ConflictList: (props: {
     labels: { keepOurs: string; keepTheirs: string };
@@ -45,10 +47,14 @@ Element.prototype.hasPointerCapture ??= () => false;
 Element.prototype.releasePointerCapture ??= () => {};
 Element.prototype.scrollIntoView ??= () => {};
 
+/** The path the window shows, as the shell would keep it in the address. */
+let at_ = "/";
+
 /** The window as the shell hosts it: the path is state, the params come from the module's routes. */
 function Window({ at = "/" }: { at?: string }) {
   const [path, setPath] = useState(at);
   const params = matchPath("/group/$group", path) ?? matchPath("/feature/$feature", path) ?? {};
+  at_ = path;
   return (
     <FormatProvider locale="fr-FR" timeZone="Africa/Lome">
       <FunctionalScreen appKey="functional" path={path} params={params} navigate={setPath} />
@@ -138,7 +144,7 @@ describe("the groups table and a group (KO-403)", () => {
     await user.type(screen.getByLabelText("Titre"), "Être remboursée");
     await user.click(screen.getByRole("button", { name: "Créer" }));
     await screen.findByDisplayValue("Être remboursée");
-    expect(screen.getByText("F-002")).toBeDefined();
+    expect(screen.getAllByText("F-002")).toHaveLength(2);
   });
 
   it("leaves a feature planned for v0.2.0 out of v0.1.0", async () => {
@@ -263,7 +269,15 @@ describe("a feature's sheet (board FinCadrageFonctionnalite)", () => {
     const names = screen
       .getAllByRole("button")
       .map((b) => b.getAttribute("aria-label") ?? b.textContent);
-    expect(names).toEqual(["Paiement de l’acompte1", "Rappels0", "Retour au groupe"]);
+    // The trail, the left bar, the filter's radios, the way back and the list.
+    expect(names).toEqual([
+      "Cadrage",
+      "Fonctionnel",
+      "Paiement de l’acompte",
+      "Paiement de l’acompte1",
+      "Rappels0",
+      "chevron_leftRetour au groupe",
+    ]);
     cleanup();
     open(reader, "/group/paiement-de-l-acompte");
     await screen.findByRole("heading", { name: "Paiement de l’acompte" });
@@ -272,6 +286,117 @@ describe("a feature's sheet (board FinCadrageFonctionnalite)", () => {
     cleanup();
     open(world({ permissions: ["functional.read", "team.members"] }));
     await screen.findByText("Rien n’est encore écrit.");
-    expect(screen.queryByRole("button")).toBeNull();
+    // Only the step of the trail that goes back to Framing.
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Cadrage"]);
+  });
+});
+
+/** Three features elsewhere, then twelve in "Réservation": F-004 to F-015, as on the boards. */
+async function booked(options: Parameters<typeof world>[0] = {}) {
+  const w = world(options);
+  await w.run("createGroup", { title: "Prestations" });
+  await w.run("createGroup", {
+    title: "Réservation",
+    description: "De la semaine au rendez-vous.",
+  });
+  for (let index = 1; index <= 15; index += 1) {
+    await w.run("createFeature", {
+      group: index <= 3 ? "prestations" : "reservation",
+      title: `Fonction ${index}`,
+      summary: "Un résumé très long ".repeat(12),
+      criteria: ["Un."],
+    });
+  }
+  return w;
+}
+
+const rowNumbers = () =>
+  within(screen.getByRole("table"))
+    .getAllByRole("button")
+    .map((row) => row.textContent);
+const trail = () => screen.getByRole("navigation", { name: "Chemin dans la fenêtre" });
+
+describe("a group as a paginated list (KO-404)", () => {
+  it("shows F-004 to F-013 and 1–10 sur 12, then the last two on page 2", async () => {
+    const { user, view } = open(await booked(), "/group/reservation");
+    await screen.findByText("1–10 sur 12");
+    expect(rowNumbers()).toEqual(
+      Array.from({ length: 10 }, (_, i) => `F-${String(i + 4).padStart(3, "0")}`),
+    );
+    expect(screen.getByText("· 12 fonctionnalités · 12 critères")).toBeDefined();
+    expect(screen.getByRole("searchbox", { name: "Rechercher une fonctionnalité" })).toBeDefined();
+    await a11y(view.container);
+    await user.click(screen.getByRole("button", { name: "Page 2" }));
+    await screen.findByText("11–12 sur 12");
+    expect(rowNumbers()).toEqual(["F-014", "F-015"]);
+    expect(at_).toBe("/group/reservation?page=2");
+  });
+
+  it("goes back from a feature, by the trail, to its group at the page left", async () => {
+    const { user } = open(await booked(), "/group/reservation?page=2");
+    await user.click(await screen.findByRole("button", { name: "F-015" }));
+    await screen.findByDisplayValue("Fonction 15");
+    expect(at_).toBe("/feature/F-015?page=2");
+    expect(within(trail()).getByText("F-015").getAttribute("aria-current")).toBe("page");
+    await user.click(within(trail()).getByRole("button", { name: "Réservation" }));
+    await screen.findByText("11–12 sur 12");
+    expect(at_).toBe("/group/reservation?page=2");
+    await user.click(within(trail()).getByRole("button", { name: "Fonctionnel" }));
+    await screen.findByRole("heading", { name: "Groupes fonctionnels" });
+    await user.click(within(trail()).getByRole("button", { name: "Cadrage" }));
+    expect(openApp).toHaveBeenCalledWith("framing");
+  });
+
+  it("shows only what is planned for v0.2.0, the counts following, and keeps it in the path", async () => {
+    const w = await booked();
+    await w.run("updateFeature", { feature: "F-015", baseVersion: 1, plannedFor: "0.2.0" });
+    const { user } = open(w, "/group/reservation?page=2");
+    await screen.findByText("11–11 sur 11");
+    await user.click(screen.getByRole("radio", { name: "v0.2.0" }));
+    await screen.findByText("1–1 sur 1");
+    expect(rowNumbers()).toEqual(["F-015"]);
+    expect(screen.getByText("· 1 fonctionnalité · 1 critère")).toBeDefined();
+    expect(at_).toBe("/group/reservation?for=0.2.0");
+  });
+
+  it("cuts a long line with an ellipsis and keeps it whole in its title", async () => {
+    open(await booked(), "/group/reservation");
+    const title = await screen.findByText("Fonction 4");
+    const line = title.parentElement as HTMLElement;
+    expect(line.style.textOverflow).toBe("ellipsis");
+    expect(line.title).toContain("Un résumé très long");
+  });
+
+  it("says a group is empty, loading, or could not be loaded", async () => {
+    const w = world();
+    await w.run("createGroup", { title: "Rappels" });
+    w.failing.add("functional.list");
+    const { user } = open(w, "/group/rappels");
+    expect(screen.getByText("Chargement du Fonctionnel…")).toBeDefined();
+    await screen.findByText("Le Fonctionnel n’a pas pu être chargé.");
+    w.failing.clear();
+    await user.click(screen.getByRole("button", { name: "Réessayer" }));
+    await screen.findByText("Aucune fonctionnalité pour cette version.");
+    expect(screen.queryByRole("navigation", { name: "Pagination des fonctionnalités" })).toBeNull();
+  });
+
+  it("gives a feature of a signed version no edit control", async () => {
+    const versions = [{ number: "0.1.0", current: true, signed: false }];
+    const w = await booked({ versions });
+    versions[0]!.signed = true;
+    open(w, "/feature/F-004?for=all");
+    await screen.findByRole("heading", { name: "Fonction 4" });
+    expect(screen.getByText("Figée pour v0.1.0")).toBeDefined();
+    expect(
+      screen.getByText("v0.1.0 est signée : une modification part dans une version suivante."),
+    ).toBeDefined();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Ajouter|Supprimer|Monter/ })).toBeNull();
+    cleanup();
+    open(w, "/group/reservation?for=all");
+    await screen.findByText("1–10 sur 12");
+    expect(screen.getAllByText("Figée")).toHaveLength(10);
+    expect(screen.queryByRole("button", { name: "Supprimer le groupe" })).toBeNull();
   });
 });
