@@ -1,6 +1,6 @@
 import { bindMessages } from "@koklo/kit";
 import { type FolderItem, FolderView, useModuleHost } from "@koklo/shell";
-import { Button, useFormat } from "@koklo/ui";
+import { Button, SkeletonList, useFormat } from "@koklo/ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   DELIVERABLE_LOOKS,
@@ -90,7 +90,7 @@ export default function FramingFolder() {
   if (load.phase === "loading")
     return (
       <FolderView title={m["framing.app.title"]()}>
-        <output>{m["framing.load.loading"]()}</output>
+        <SkeletonList label={m["framing.load.loading"]()} />
       </FolderView>
     );
   if (load.phase === "failed")

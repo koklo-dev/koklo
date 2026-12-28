@@ -26,15 +26,15 @@ export function framingLine(t: Translate, { frozen, total, deliverables }: Frami
 }
 
 /**
- * The Framing tile of the project desktop (KO-402): its line, and whether the server refuses the person its framing
- * (no `framing.read`, or the module is off in the project's space): the tile is then left out. Nothing is asked when the
- * instance does not have the module.
+ * The Framing tile of the project desktop (KO-402): its line, and whether it is left out. It shows only once
+ * `framing.overview` has answered: not while it loads, and not when the server refuses the person (no `framing.read`, or
+ * the module is off in the project's space). Nothing is asked when the instance does not have the module.
  */
 export function useFramingTile(
   projectId: string | undefined,
   modules: readonly AnyModule[],
   t: Translate,
-): { readonly line: string | undefined; readonly refused: boolean } {
+): { readonly line: string | undefined; readonly hidden: boolean } {
   const present = modules.some((module) => module.id === FRAMING);
   const read = useQuery({
     queryKey: framingKey(projectId),
@@ -43,6 +43,8 @@ export function useFramingTile(
     retry: false,
   });
   const line = read.data ? framingLine(t, read.data) : undefined;
+  // A later read that is refused hides it too, although the earlier answer is still held.
   const refused = read.error instanceof ORPCError && read.error.code === "FORBIDDEN";
-  return useMemo(() => ({ line, refused }), [line, refused]);
+  const hidden = read.data === undefined || refused;
+  return useMemo(() => ({ line, hidden }), [line, hidden]);
 }

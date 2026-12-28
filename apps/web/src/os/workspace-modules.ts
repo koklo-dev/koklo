@@ -69,6 +69,20 @@ export async function enabledWorkspaceModules(
   };
 }
 
+/**
+ * Publishes the modules found: first those that need no answer from the server, so they are not held back by it, then,
+ * once it has answered, the ones this instance enables.
+ */
+export async function publishWorkspaceModules(
+  loading: Promise<WorkspaceModules>,
+  publish: (modules: WorkspaceModules) => void,
+  previewOf?: () => Promise<readonly string[]>,
+): Promise<void> {
+  const found = await loading;
+  publish(await enabledWorkspaceModules(found, async () => []));
+  publish(await enabledWorkspaceModules(found, previewOf));
+}
+
 let loading: Promise<WorkspaceModules> | undefined;
 
 /** The workspace modules, once loaded; none until then, and none outside development. */
@@ -76,12 +90,11 @@ export function useWorkspaceModules(): WorkspaceModules {
   const [found, setFound] = useState(NO_WORKSPACE_MODULES);
   useEffect(() => {
     let current = true;
-    loading ??= loadWorkspaceModules().then((found) => enabledWorkspaceModules(found));
-    loading.then(
-      (value) => {
-        if (current) setFound(value);
-      },
-      (error: unknown) => console.error("[koklo] the workspace modules could not load", error),
+    loading ??= loadWorkspaceModules();
+    publishWorkspaceModules(loading, (value) => {
+      if (current) setFound(value);
+    }).catch((error: unknown) =>
+      console.error("[koklo] the workspace modules could not load", error),
     );
     return () => {
       current = false;

@@ -161,7 +161,7 @@ function useDesktopModules(options: {
   canManage: boolean;
   state: OrgState;
   workspace: readonly AnyModule[];
-  /** A permission the server refused her on this project: what needs it is left out. */
+  /** A permission the server has not granted on this project (yet): what needs it is left out. */
   refused: string | undefined;
 }) {
   const { projectId, canManage, state, workspace, refused } = options;
@@ -313,7 +313,7 @@ function TeamDesktop({ me }: { me: Me }) {
     canManage,
     state,
     workspace: workspace.modules,
-    refused: framing.refused ? "framing.read" : undefined,
+    refused: framing.hidden ? "framing.read" : undefined,
   });
   // After the open button, or a click on the project's name: Project info on the page asked, once the project's apps
   // are there.

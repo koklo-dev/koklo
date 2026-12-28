@@ -2412,6 +2412,10 @@ a.ko-shell-sync__label:hover {
   text-align: center;
 }
 
+.ko-shell-folder-view__card--message > [role="status"] {
+  align-self: stretch;
+}
+
 .ko-shell-folder-view__item {
   display: flex;
   flex-direction: column;
@@ -2429,6 +2433,7 @@ a.ko-shell-sync__label:hover {
 
 .ko-shell-folder-view__name {
   margin-block-start: 4px;
+  line-height: normal;
   font-size: var(--ko-text-body);
   font-weight: var(--ko-weight-medium);
   white-space: nowrap;

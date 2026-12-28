@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { framing, framingMessages, framingOf } from "../koklo.module.ts";
+import type { FramingDeliverable } from "../src/domain/deliverables.ts";
 import type { FramingOverview } from "../src/operations/overview.ts";
 
 afterEach(cleanup);
@@ -21,11 +22,14 @@ window.matchMedia ??= ((query: string) => ({
   removeEventListener() {},
 })) as unknown as typeof window.matchMedia;
 
-const overview = (stored: Record<string, string> = {}): FramingOverview => ({
+const overview = (
+  stored: Record<string, string> = {},
+  started: FramingDeliverable[] = [],
+): FramingOverview => ({
   version: { number: "0.1.0", state: "framing" },
   ...framingOf({
     stored: Object.entries(stored).map(([deliverable, state]) => ({ deliverable, state })),
-    started: new Set(),
+    started: new Set(started),
     versionState: "framing",
   }),
 });
@@ -113,6 +117,12 @@ describe("the Framing folder (KO-402)", () => {
     expect(lines()[7]).toEqual(["Versions", "À soumettre"]);
   });
 
+  it("says En cours for a deliverable that is started", async () => {
+    desktop(async () => overview({}, ["data"]));
+    await open();
+    expect(lines()[1]).toEqual(["Données", "En cours"]);
+  });
+
   it("closes on Escape and gives the focus back to the tile", async () => {
     desktop(async () => overview());
     const button = await open();
@@ -127,6 +137,20 @@ describe("the Framing folder (KO-402)", () => {
     await open();
     fireEvent.click(document.querySelector(".ko-shell-folder-view__veil") as Element);
     expect(folder()).toBeNull();
+  });
+
+  it("closes on a press on a control above the veil, which keeps the focus", async () => {
+    desktop(async () => overview());
+    const button = await open();
+    fireEvent.pointerDown(screen.getByRole("heading", { name: /^Cadrage de/ }));
+    expect(folder()).not.toBeNull();
+    const dock = screen.getByRole("navigation", { name: "Dock" });
+    const other = within(dock).getAllByRole("button")[0] as HTMLButtonElement;
+    fireEvent.pointerDown(other);
+    act(() => other.focus());
+    expect(folder()).toBeNull();
+    expect(document.activeElement).toBe(other);
+    expect(document.activeElement).not.toBe(button);
   });
 
   it("opens a deliverable's window, which gives the focus back to the tile when closed", async () => {
@@ -150,6 +174,9 @@ describe("the Framing folder (KO-402)", () => {
       return overview();
     });
     act(() => tile()?.click());
+    expect(within(folder() as HTMLElement).getByRole("status").textContent).toBe(
+      "Chargement du cadrage…",
+    );
     expect(await screen.findByRole("alert")).toBeTruthy();
     fail = false;
     act(() => screen.getByRole("button", { name: "Réessayer" }).click());
