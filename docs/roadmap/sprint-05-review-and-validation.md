@@ -40,7 +40,7 @@ KO-508; KO-509 last.
 
 ### KO-501 · Open the Review app: one card per deliverable
 
-**Module** `review`, `core/kit` · **Size** M · **Status** To do · **Depends on** KO-405, KO-407
+**Module** `review`, `core/kit` · **Size** M · **Status** In review · **Depends on** KO-405, KO-407
 
 **Screens**: `FinRelecture`, `FinRelectureAccueilMilieu`.
 

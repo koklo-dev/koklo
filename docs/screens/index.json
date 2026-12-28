@@ -7895,11 +7895,206 @@
       "variants": [
         "light"
       ],
+      "demoState": "reviewHome",
       "seedState": "default",
-      "status": "pending",
-      "reason": "sprint 5 builds this screen",
+      "status": "compared",
       "tolerance": 0.01,
-      "ticket": "KO-501"
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and breadcrumb",
+          "x": 20,
+          "y": 16,
+          "width": 710,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, app name and groups",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "gap between the left bar and the window",
+          "x": 276,
+          "y": 76,
+          "width": 13,
+          "height": 724,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "window trail",
+          "x": 310,
+          "y": 90,
+          "width": 200,
+          "height": 38,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "window lights",
+          "x": 1300,
+          "y": 90,
+          "width": 120,
+          "height": 38,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "dock",
+          "x": 376,
+          "y": 812,
+          "width": 688,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "title and sentence",
+          "x": 329,
+          "y": 175,
+          "width": 560,
+          "height": 66,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "card Fonctionnel, tile, name and state",
+          "x": 340,
+          "y": 274,
+          "width": 270,
+          "height": 124,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "card Données, tile, name and state",
+          "x": 695,
+          "y": 274,
+          "width": 270,
+          "height": 124,
+          "status": "compared",
+          "shift": {
+            "x": -13
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content is wider and starts further left; each column of cards is compared where it now stands"
+        },
+        {
+          "name": "card Architecture, tile, name and state",
+          "x": 1051,
+          "y": 274,
+          "width": 270,
+          "height": 124,
+          "status": "compared",
+          "shift": {
+            "x": -6
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content is wider and starts further left; each column of cards is compared where it now stands"
+        },
+        {
+          "name": "card Technique, tile, name and state",
+          "x": 340,
+          "y": 440,
+          "width": 270,
+          "height": 124,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "card Sécurité, tile, name and state",
+          "x": 695,
+          "y": 440,
+          "width": 270,
+          "height": 124,
+          "status": "compared",
+          "shift": {
+            "x": -13
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content is wider and starts further left; each column of cards is compared where it now stands"
+        },
+        {
+          "name": "card Design, tile, name and state",
+          "x": 1051,
+          "y": 440,
+          "width": 270,
+          "height": 124,
+          "status": "compared",
+          "shift": {
+            "x": -6
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content is wider and starts further left; each column of cards is compared where it now stands"
+        },
+        {
+          "name": "card Qualité, tile, name and state",
+          "x": 340,
+          "y": 606,
+          "width": 270,
+          "height": 124,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "card Fonctionnel, chevron",
+          "x": 620,
+          "y": 285,
+          "width": 35,
+          "height": 35,
+          "status": "compared",
+          "shift": {
+            "x": -13
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content is wider and starts further left; each column of cards is compared where it now stands"
+        },
+        {
+          "name": "chevrons of the cards that open nothing",
+          "x": 980,
+          "y": 285,
+          "width": 30,
+          "height": 330,
+          "status": "drift",
+          "ticket": "KO-501",
+          "reason": "the board draws a chevron on every card; the ticket wants none on a deliverable that does not take part in the review yet (its card opens nothing, aria-disabled)"
+        }
+      ]
     },
     "FinRelectureAccueilMilieu": {
       "title": "Relecture · en milieu de cadrage",
@@ -7911,11 +8106,213 @@
       "variants": [
         "light"
       ],
+      "demoState": "reviewMid",
       "seedState": "default",
-      "status": "pending",
-      "reason": "sprint 5 builds this screen",
+      "status": "compared",
       "tolerance": 0.01,
-      "ticket": "KO-501"
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and breadcrumb",
+          "x": 20,
+          "y": 16,
+          "width": 710,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, app name and groups",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "gap between the left bar and the window",
+          "x": 276,
+          "y": 76,
+          "width": 13,
+          "height": 724,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "window trail",
+          "x": 310,
+          "y": 90,
+          "width": 200,
+          "height": 38,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "window lights",
+          "x": 1300,
+          "y": 90,
+          "width": 120,
+          "height": 38,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "dock",
+          "x": 376,
+          "y": 812,
+          "width": 688,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "title",
+          "x": 329,
+          "y": 175,
+          "width": 200,
+          "height": 40,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "sentence",
+          "x": 329,
+          "y": 215,
+          "width": 560,
+          "height": 26,
+          "status": "drift",
+          "ticket": "sprint-13-quality",
+          "reason": "the board counts Quality's 3 test scenarios (\"3 propositions de Koklo attendent l’équipe\"); without Quality in the review nothing waits, so the sentence says so"
+        },
+        {
+          "name": "card Fonctionnel, tile, name and state",
+          "x": 340,
+          "y": 274,
+          "width": 270,
+          "height": 124,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "card Données, tile, name and state",
+          "x": 695,
+          "y": 274,
+          "width": 270,
+          "height": 124,
+          "status": "compared",
+          "shift": {
+            "x": -13
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content is wider and starts further left; each column of cards is compared where it now stands"
+        },
+        {
+          "name": "card Architecture, tile, name and state",
+          "x": 1051,
+          "y": 274,
+          "width": 270,
+          "height": 124,
+          "status": "compared",
+          "shift": {
+            "x": -6
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content is wider and starts further left; each column of cards is compared where it now stands"
+        },
+        {
+          "name": "card Technique, tile, name and state",
+          "x": 340,
+          "y": 440,
+          "width": 270,
+          "height": 124,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "card Sécurité, tile, name and state",
+          "x": 695,
+          "y": 440,
+          "width": 270,
+          "height": 124,
+          "status": "compared",
+          "shift": {
+            "x": -13
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content is wider and starts further left; each column of cards is compared where it now stands"
+        },
+        {
+          "name": "card Design, tile, name and state",
+          "x": 1051,
+          "y": 440,
+          "width": 270,
+          "height": 124,
+          "status": "compared",
+          "shift": {
+            "x": -6
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content is wider and starts further left; each column of cards is compared where it now stands"
+        },
+        {
+          "name": "card Qualité, tile, name and state",
+          "x": 340,
+          "y": 606,
+          "width": 270,
+          "height": 124,
+          "status": "drift",
+          "ticket": "sprint-13-quality",
+          "reason": "the board shows Quality with 3 test scenarios proposed by Koklo; Quality takes part in the review only once its module exists (sprint 13), so its card says there is nothing to review"
+        },
+        {
+          "name": "card Fonctionnel, chevron",
+          "x": 620,
+          "y": 285,
+          "width": 35,
+          "height": 35,
+          "status": "compared",
+          "shift": {
+            "x": -13
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content is wider and starts further left; each column of cards is compared where it now stands"
+        },
+        {
+          "name": "chevrons of the cards that open nothing",
+          "x": 980,
+          "y": 285,
+          "width": 30,
+          "height": 330,
+          "status": "drift",
+          "ticket": "KO-501",
+          "reason": "the board draws a chevron on every card; the ticket wants none on a deliverable that does not take part in the review yet (its card opens nothing, aria-disabled)"
+        }
+      ]
     },
     "FinRelectureFonctionnel": {
       "title": "Relecture · le Fonctionnel, par groupe",

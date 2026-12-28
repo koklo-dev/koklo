@@ -59,6 +59,9 @@ const AGENCY_VERSIONS = ["versions.read"] as const;
 /** The framing is the agency's preparation, made of versions: the client side reads none of it. */
 const AGENCY_FRAMING = ["framing.*"] as const;
 
+/** The Review is where the agency decides on what Koklo proposed (KO-501): the client side reads none of it. */
+const AGENCY_REVIEW = ["review.*"] as const;
+
 /** Freezing a deliverable for a version, or setting it aside, is for the Owner, the Admin and the Developer (KO-402). */
 const DESIGNER_NOT_FRAMING = ["framing.manage"] as const;
 
@@ -102,6 +105,7 @@ export const productSpace = defineSpaceTemplate({
     "idea",
     "framing",
     "functional",
+    "review",
     "mockups",
     "tickets",
     "versions",
@@ -121,13 +125,13 @@ export const clientSpace = defineSpaceTemplate({
       id: "client",
       name: "kit.role.client",
       permissions: ["*.read", "*.comment", "*.validate"],
-      except: [...INSIDE_SPACE, ...AGENCY_VERSIONS, ...AGENCY_FRAMING],
+      except: [...INSIDE_SPACE, ...AGENCY_VERSIONS, ...AGENCY_FRAMING, ...AGENCY_REVIEW],
     },
     {
       id: "viewer",
       name: "kit.role.viewer",
       permissions: ["*.read"],
-      except: [...INSIDE_SPACE, ...AGENCY_VERSIONS, ...AGENCY_FRAMING],
+      except: [...INSIDE_SPACE, ...AGENCY_VERSIONS, ...AGENCY_FRAMING, ...AGENCY_REVIEW],
     },
   ],
   defaultModules: ["idea", "functional", "versions", "project-info"],

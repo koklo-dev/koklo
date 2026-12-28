@@ -9,7 +9,7 @@ import {
 } from "./src/operations/features.ts";
 import { createGroup, deleteGroup, updateGroup } from "./src/operations/groups.ts";
 import { getFeature, listSpec } from "./src/operations/read.ts";
-import { dismissProposed, keepProposed } from "./src/operations/review.ts";
+import { dismissProposed, keepProposed, reviewSummary } from "./src/operations/review.ts";
 import { stopProposal } from "./src/operations/run.ts";
 import { searchFeatures } from "./src/operations/search.ts";
 import { privacy } from "./src/privacy.ts";
@@ -64,7 +64,10 @@ export const functional = defineModule({
     stopProposal,
     keepProposed,
     dismissProposed,
+    reviewSummary,
   ],
+  // What Koklo proposes here is reviewed in the Review app (KO-501), which asks this operation for its counts.
+  review: { deliverable: "functional", summary: "functional.reviewSummary" },
   // Koklo's proposal runs (KO-405). `functional.propose` queues the worker's job, so the API implements it.
   tables: [functionalRuns],
   migrations: new URL("./src/db/migrations/", import.meta.url),

@@ -65,6 +65,7 @@ export type {
   StoredObject,
 } from "./context.ts";
 export { authorMessage, DOORS } from "./context.ts";
+export { DELIVERABLE_LOOKS, DELIVERABLES, type Deliverable } from "./deliverables.ts";
 export type {
   KitErrorCode,
   KitErrorOptions,
@@ -220,6 +221,20 @@ export {
   supportCode,
   tagRequestId,
 } from "./request-id.ts";
+export type {
+  ReviewableDeliverable,
+  ReviewParticipation,
+  ReviewSummary,
+  ReviewSummaryDefinition,
+  ReviewSummaryInput,
+} from "./review.ts";
+export {
+  defineReviewSummary,
+  REVIEW_SUMMARY_OPERATION_NAME,
+  REVIEWABLE_DELIVERABLES,
+  reviewSummaryInput,
+  reviewSummaryOutput,
+} from "./review.ts";
 export type { SearchDefinition, SearchInput, SearchOutput, SearchResult } from "./search.ts";
 export {
   defineSearch,

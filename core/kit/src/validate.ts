@@ -24,6 +24,7 @@ import {
 import type { AnyOperation } from "./operation.ts";
 import { privacyIssues } from "./privacy.ts";
 import { proposalIssues } from "./proposal.ts";
+import { reviewDuplicateIssues, reviewIssues } from "./review.ts";
 import { searchIssues } from "./search.ts";
 import { seedStateIssues } from "./seed.ts";
 import type { SpaceTemplate } from "./space.ts";
@@ -214,6 +215,7 @@ function moduleIssues(module: ModuleShape): string[] {
     ),
     ...unloggedWriteIssues(module.operations),
     ...searchIssues(module),
+    ...reviewIssues(module),
     ...proposalIssues(module),
     ...privacyIssues(module),
     ...((module.tables ?? []).length > 0 && module.migrations === undefined
@@ -466,6 +468,7 @@ function analyse(modules: readonly AnyModule[], options: ValidateModulesOptions)
       owners.flatMap((owner) => owner.operations),
     ),
     ...enabledIssues(parsedModules.valid, installed, enabled),
+    ...reviewDuplicateIssues(enabledModules),
     ...templateIssues(enabledModules, options.templates),
     ...unknownEventIssues(parsedModules.valid),
     ...availabilityIssues(parsedModules.valid),

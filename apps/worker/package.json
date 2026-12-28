@@ -23,6 +23,7 @@
     "@koklo/kit": "workspace:*",
     "@koklo/llm": "workspace:*",
     "@koklo/mail": "workspace:*",
+    "@koklo/review": "workspace:*",
     "@koklo/sync": "workspace:*",
     "@koklo/team": "workspace:*",
     "@opentelemetry/api": "1.10.0",

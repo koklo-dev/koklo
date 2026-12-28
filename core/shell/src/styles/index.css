@@ -805,6 +805,15 @@ button.ko-shell-crumb-badge:hover {
   background: var(--ko-hover);
 }
 
+/* An entry that opens nothing yet (a deliverable not in the Review yet) reads as the others, without a hover. */
+.ko-shell-sidebar__item[aria-disabled="true"] {
+  cursor: default;
+}
+
+.ko-shell-sidebar__item[aria-disabled="true"]:hover {
+  background: transparent;
+}
+
 .ko-shell-sidebar__item[aria-current="page"] {
   background: var(--ko-raised);
   box-shadow: var(--ko-shadow-raised);

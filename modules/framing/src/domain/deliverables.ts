@@ -1,32 +1,14 @@
+import { DELIVERABLE_LOOKS, DELIVERABLES, type Deliverable } from "@koklo/kit";
+
 /**
  * The deliverables of a version's framing (boards FinCadrageDossier*), in the folder's order, and what their line in the
  * folder says. Pure: the API gives the facts, the screen gives the words.
  */
-export const FRAMING_DELIVERABLES = [
-  "functional",
-  "data",
-  "architecture",
-  "technical",
-  "security",
-  "design",
-  "quality",
-  "versions",
-] as const;
-export type FramingDeliverable = (typeof FRAMING_DELIVERABLES)[number];
+export const FRAMING_DELIVERABLES = DELIVERABLES;
+export type FramingDeliverable = Deliverable;
 
-/** Each deliverable's fixed icon and colour (the bottom of its tile's gradient), from the boards. */
-export const DELIVERABLE_LOOKS: Readonly<
-  Record<FramingDeliverable, { readonly icon: string; readonly color: string }>
-> = {
-  functional: { icon: "checklist", color: "#1e40af" },
-  data: { icon: "database", color: "#c2410c" },
-  architecture: { icon: "account_tree", color: "#3f4a5a" },
-  technical: { icon: "terminal", color: "#262a33" },
-  security: { icon: "shield", color: "#047857" },
-  design: { icon: "palette", color: "#e11d48" },
-  quality: { icon: "fact_check", color: "#0e7490" },
-  versions: { icon: "sell", color: "#d9363e" },
-};
+/** Each deliverable's fixed icon and colour (the bottom of its tile's gradient), from the boards: the Kit's. */
+export { DELIVERABLE_LOOKS };
 
 /** The six squares of the folder's tile on the desktop (board FinBureauCadrage). */
 export const FOLDER_COLORS = ["#2563eb", "#e8590c", "#7c3aed", "#334155", "#16a34a", "#db2777"];

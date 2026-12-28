@@ -5,6 +5,7 @@
 import { z } from "zod";
 import { DESKTOP_PAGES, JOURNEY_STAGES } from "./app.ts";
 import { OPERATION_EFFECTS } from "./operation.ts";
+import { REVIEWABLE_DELIVERABLES } from "./review.ts";
 import { TABLE_SCOPES } from "./table.ts";
 import { WIDGET_SIZES } from "./widget.ts";
 
@@ -170,6 +171,9 @@ export const moduleShape = z.strictObject({
   subscriptions: z.array(subscription).optional(),
   availableWhen: availableWhen.optional(),
   requires: names.optional(),
+  review: z
+    .strictObject({ deliverable: z.enum(REVIEWABLE_DELIVERABLES), summary: z.string() })
+    .optional(),
   seed: seed.optional(),
   privacy: z
     .object(

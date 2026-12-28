@@ -254,11 +254,13 @@ describe("KOKLO_PREVIEW_MODULES (KO-401)", () => {
 
   it("disables the preview modules it does not list, and no other", () => {
     const module = (id: string) => ({ ...installedModules[0]!, id });
-    const shipped = installedModules.filter((m) => m.id !== "framing" && m.id !== "functional");
-    const all = [...shipped, module("framing"), module("functional")];
+    const preview = ["framing", "functional", "review"];
+    const shipped = installedModules.filter((m) => !preview.includes(m.id));
+    const all = [...shipped, ...preview.map(module)];
     expect(enabledModuleIds(all, [])).toEqual(shipped.map((m) => m.id));
     expect(enabledModuleIds(all, ["framing"])).toContain("framing");
     expect(enabledModuleIds(all, ["framing"])).not.toContain("functional");
+    expect(enabledModuleIds(all, ["framing", "functional"])).not.toContain("review");
     expect(
       loadModules(installedModules, enabledModuleIds(installedModules, [])).modules,
     ).toHaveLength(shipped.length);

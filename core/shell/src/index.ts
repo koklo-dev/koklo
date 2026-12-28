@@ -10,6 +10,7 @@ export {
 } from "./components/conflict-list.tsx";
 export { APPEARANCE_PATH, type DesktopMenuActions } from "./components/desktop-menu.tsx";
 export { type FolderItem, FolderView, type FolderViewProps } from "./components/folder.tsx";
+export { ModuleTile, type ModuleTileProps } from "./components/module-tile.tsx";
 export { BANNER_DURATION } from "./components/notifications.tsx";
 export type { Appearance } from "./components/quick-actions.tsx";
 export { Shell, type ShellProps } from "./components/shell.tsx";
