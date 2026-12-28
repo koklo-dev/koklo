@@ -110,7 +110,12 @@ export function contextFor(at: Seed, overrides: Partial<OperationContext> = {}) 
       jobs: { enqueue: () => Promise.resolve(null) },
       storage: { put: notWired, get: notWired, delete: notWired, signedUrl: notWired },
       vault: { read: notWired, write: notWired, delete: notWired },
-      spec: { list: () => Promise.resolve([]), write: notWired },
+      spec: {
+        list: () => Promise.resolve([]),
+        keys: () => Promise.resolve([]),
+        versions: () => Promise.resolve([]),
+        write: notWired,
+      },
       mail: { send: notWired },
       people: { names: notWired, organizationName: notWired, notify: notWired },
       log: { debug: noop, info: noop, warn: noop, error: noop },

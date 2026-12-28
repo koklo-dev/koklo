@@ -73,7 +73,12 @@ export function subscriptionContext(
       write: unavailable("vault"),
       delete: unavailable("vault"),
     },
-    spec: { list: unavailable("spec"), write: unavailable("spec") },
+    spec: {
+      list: unavailable("spec"),
+      keys: unavailable("spec"),
+      versions: unavailable("spec"),
+      write: unavailable("spec"),
+    },
     mail: { send: unavailable("mail") },
     people: {
       names: unavailable("people"),

@@ -1,11 +1,29 @@
+import {
+  currentVersionOf,
+  formatVersion,
+  isSigned,
+  PLANNABLE_KINDS,
+  type VersionState,
+} from "@koklo/contract";
 import { type Executor, users } from "@koklo/db";
-import { Conflict, Forbidden, Invalid, type KitSpecChange, NotFound } from "@koklo/kit";
+import {
+  Conflict,
+  Forbidden,
+  Invalid,
+  type KitSpecChange,
+  type KitSpecItem,
+  type KitSpecVersion,
+  NotFound,
+} from "@koklo/kit";
 import {
   type CodecRegistry,
   EntityExistsError,
   EntityNotFoundError,
   InvalidEntityError,
+  idOfPlanned,
+  plannedForOf,
   readEntities,
+  readVersions,
   VersionConflictError,
   type WriteInput,
   writeEntity,
@@ -25,6 +43,54 @@ function isUniqueViolation(error: unknown): boolean {
   const code = (value: unknown) =>
     typeof value === "object" && value !== null ? (value as { code?: unknown }).code : undefined;
   return code(error) === "23505" || code((error as { cause?: unknown } | null)?.cause) === "23505";
+}
+
+/** `ctx.spec.versions()`. */
+export async function readSpecVersions(
+  executor: Executor,
+  projectId: string,
+): Promise<KitSpecVersion[]> {
+  const versions = await readVersions(executor, projectId);
+  const current = currentVersionOf(
+    versions.map((row) => ({ ...row, state: row.state as VersionState })),
+  );
+  return versions.map((row) => ({
+    number: formatVersion(row),
+    current: row.id === current?.id,
+    signed: isSigned(row.state as VersionState),
+  }));
+}
+
+/** `ctx.spec.list`: the live elements, with the number of the version each is planned for. */
+export async function readSpec(
+  executor: Executor,
+  projectId: string,
+  kind: string,
+): Promise<KitSpecItem[]> {
+  const rows = await readEntities(executor, projectId, kind);
+  const versions = PLANNABLE_KINDS.includes(kind) ? await readVersions(executor, projectId) : [];
+  return rows.map(({ plannedVersionId, ...item }) =>
+    PLANNABLE_KINDS.includes(kind)
+      ? { ...item, plannedFor: plannedForOf(versions, plannedVersionId) }
+      : item,
+  );
+}
+
+/** The number a module plans an element for, as the id `writeEntity` takes; left out, nothing moves. */
+async function planning(
+  executor: Executor,
+  projectId: string,
+  change: KitSpecChange,
+): Promise<{ plannedVersionId?: string | null }> {
+  if (change.op === "delete" || change.plannedFor === undefined) return {};
+  const id = idOfPlanned(await readVersions(executor, projectId), change.plannedFor);
+  if (id === undefined) {
+    throw new Invalid({
+      key: "kit.error.invalidEntity",
+      params: { reason: `The project has no version ${change.plannedFor}.` },
+    });
+  }
+  return { plannedVersionId: id };
 }
 
 /**
@@ -47,9 +113,12 @@ export async function writeSpec(
     .from(users)
     .where(eq(users.id, scope.actor.userId));
   if (!person) throw new NotFound({ message: `Person ${scope.actor.userId} does not exist` });
+  const planned = await planning(executor, projectId, change);
+  const { plannedFor: _, ...rest } = change as KitSpecChange & { plannedFor?: string | null };
   try {
     const result = await writeEntity(executor, writes.codecs, {
-      ...change,
+      ...rest,
+      ...planned,
       projectId,
       author: person,
     } as WriteInput);

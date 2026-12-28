@@ -2,15 +2,21 @@ import { PLANNABLE_KINDS } from "@koklo/contract";
 import { slugOf } from "@koklo/domain";
 import {
   emitFeatureMarkdown,
+  emitFunctionalFeature,
+  emitFunctionalGroup,
   emitIdeaPage,
   emitIdeaVersion,
   emitVersionsYaml,
   FeatureSchema,
+  FunctionalFeatureSchema,
+  FunctionalGroupSchema,
   IdeaPageSchema,
   IdeaVersionSchema,
   ideaPageFileOf,
   type PlannedFor,
   parseFeatureMarkdown,
+  parseFunctionalFeature,
+  parseFunctionalGroup,
   parseIdeaPageMarkdown,
   parseIdeaVersionYaml,
   parseVersionsYaml,
@@ -57,6 +63,13 @@ export interface Codec {
   /** Items of this kind are planned for a version (`PLANNABLE_KINDS`): their files may carry `planned_for`. */
   readonly plannable?: boolean;
   /**
+   * The path the file takes at the next commit, when what the element says now puts it elsewhere (a feature moved to
+   * another group). The old file is removed by the same commit.
+   */
+  relocate?(data: EntityData, path: string): string;
+  /** Read from git only while `functional` is previewed: without it, what is in the repository is left alone. */
+  readonly functionalSpec?: boolean;
+  /**
    * The file is written from tables of the database (`versions.yaml`): it is planned for no version, and a push that
    * changes it is not imported, Koklo's content goes back to git.
    */
@@ -84,6 +97,27 @@ function planned(codec: Codec): Codec {
       return { ...parsed, plannedFor: split.plannedFor };
     },
   };
+}
+
+function checked(
+  parsed:
+    | { success: true; data: unknown }
+    | { success: false; error: { issues: readonly { path: PropertyKey[]; message: string }[] } },
+): { ok: true; data: EntityData } | { ok: false; message: string } {
+  if (parsed.success) return { ok: true, data: parsed.data as EntityData };
+  const issue = parsed.error.issues[0];
+  return { ok: false, message: `${issue?.path.join(".") ?? ""} : ${issue?.message ?? "invalid"}` };
+}
+
+function readable(
+  parsed:
+    | { ok: true; value: { id: string } }
+    | { ok: false; issues: readonly { message: string }[] },
+): ParseResult {
+  if (!parsed.ok) {
+    return { ok: false, message: parsed.issues.map((issue) => issue.message).join(" ; ") };
+  }
+  return { ok: true, key: parsed.value.id, data: parsed.value as unknown as EntityData };
 }
 
 export const featureCodec: Codec = planned({
@@ -236,6 +270,42 @@ export class CodecRegistry {
   }
 }
 
+/** The `functional.group` kind of the Functional module (KO-403): one file per group, `functional/<group>/_group.md`. */
+export const functionalGroupCodec: Codec = {
+  kind: "functional.group",
+  functionalSpec: true,
+  validate: (data) => checked(FunctionalGroupSchema.safeParse(data)),
+  keyOf: (data) => String(data.id),
+  pathOf: (key) => `functional/${key}/_group.md`,
+  owns: (path) => /^functional\/[a-z0-9][^/]*\/_group\.md$/.test(path),
+  emit: (data) => emitFunctionalGroup(FunctionalGroupSchema.parse(data)),
+  parse: (path, content) => readable(parseFunctionalGroup(path, content)),
+};
+
+/**
+ * The `functional.feature` kind: one file per feature, in its group's folder, its criteria inside. The file's name keeps
+ * the title it was created with; the folder follows the group the feature is in.
+ */
+export const functionalFeatureCodec: Codec = planned({
+  kind: "functional.feature",
+  functionalSpec: true,
+  validate: (data) => checked(FunctionalFeatureSchema.safeParse(data)),
+  keyOf: (data) => String(data.id),
+  pathOf: (key, data) =>
+    `functional/${String(data.group)}/${key}-${slugOf(String(data.title), "feature")}.md`,
+  relocate: (data, path) => `functional/${String(data.group)}/${path.split("/").at(-1)}`,
+  owns: (path) => /^functional\/[a-z0-9][^/]*\/F-\d{3,}[^/]*\.md$/.test(path),
+  emit: (data) => emitFunctionalFeature(FunctionalFeatureSchema.parse(data)),
+  parse: (path, content) => readable(parseFunctionalFeature(path, content)),
+});
+
 /** Supported kinds: the Features deliverable first, the others are added one by one. */
 export const defaultCodecs = (): CodecRegistry =>
-  new CodecRegistry([featureCodec, ideaPageCodec, ideaVersionCodec, versionsCodec]);
+  new CodecRegistry([
+    featureCodec,
+    functionalGroupCodec,
+    functionalFeatureCodec,
+    ideaPageCodec,
+    ideaVersionCodec,
+    versionsCodec,
+  ]);

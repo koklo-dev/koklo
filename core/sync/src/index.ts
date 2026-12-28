@@ -54,6 +54,8 @@ export {
   syncProject,
 } from "./sync.ts";
 export {
+  idOfPlanned,
+  plannedForOf,
   readVersions,
   resolveProjectVersion,
   type VersionRow,
@@ -64,6 +66,7 @@ export {
   type Author,
   type EntityRow,
   readEntities,
+  readEntityKeys,
   type WriteInput,
   type WriteResult,
   writeEntity,

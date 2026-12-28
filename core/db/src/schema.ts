@@ -316,6 +316,8 @@ export type InflightCommit = {
     readonly data: Record<string, unknown> | null;
     /** `planned_for` as the committed file writes it; absent for a file that carries none. */
     readonly plannedFor?: string | null;
+    /** The element's path once committed, when this commit moves its file. */
+    readonly path?: string;
   }[];
 };
 

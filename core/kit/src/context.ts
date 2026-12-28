@@ -116,6 +116,18 @@ export interface KitSpecItem {
   readonly version: number;
   /** The element's data, as its codec validated it. */
   readonly data: Readonly<Record<string, unknown>>;
+  /** The version number it is planned for (`0.1.0`), null for "Later"; only for the plannable kinds. */
+  readonly plannedFor?: string | null;
+}
+
+/** A version of the project, as a module may know it: enough to plan elements for one. */
+export interface KitSpecVersion {
+  /** `0.1.0`. */
+  readonly number: string;
+  /** The one being worked on: the lowest the client has not signed. */
+  readonly current: boolean;
+  /** Signed by the client: its content no longer changes. */
+  readonly signed: boolean;
 }
 
 /** A change to one spec element, as a module asks for it (CONTRIBUTING rule 1: it always goes through `writeEntity`). */
@@ -124,6 +136,8 @@ export type KitSpecChange =
       readonly op: "create";
       readonly kind: string;
       readonly data: Readonly<Record<string, unknown>>;
+      /** The version it is planned for, null for "Later"; left out: the current one. Plannable kinds only. */
+      readonly plannedFor?: string | null;
     }
   | {
       readonly op: "update";
@@ -132,6 +146,14 @@ export type KitSpecChange =
       /** The version the person saw: a different current version is a conflict, nothing is written. */
       readonly baseVersion: number;
       readonly data: Readonly<Record<string, unknown>>;
+      /** Moves the element ("Planned for"); left out: unchanged. */
+      readonly plannedFor?: string | null;
+    }
+  | {
+      readonly op: "delete";
+      readonly kind: string;
+      readonly key: string;
+      readonly baseVersion: number;
     };
 
 /**
@@ -142,8 +164,12 @@ export type KitSpecChange =
 export interface KitSpec {
   /** The elements of one kind, in key order, without the deleted ones. */
   list(kind: string): Promise<readonly KitSpecItem[]>;
+  /** Every key of one kind ever used, deleted elements included: a number is never given twice. */
+  keys(kind: string): Promise<readonly string[]>;
+  /** The project's versions, by number. */
+  versions(): Promise<readonly KitSpecVersion[]>;
   /**
-   * Creates or updates an element. Throws `Conflict` (`kit.error.editedMeanwhile`) when the element changed since
+   * Creates, updates or deletes an element. Throws `Conflict` (`kit.error.editedMeanwhile`) when the element changed since
    * `baseVersion`, `Conflict` (`kit.error.alreadyExists`) when a created one exists, `NotFound` for an update of a
    * missing one, and `Invalid` (`kit.error.invalidEntity`) when its codec refuses the data.
    */

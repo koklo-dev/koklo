@@ -41,7 +41,12 @@ export function context(locale: string): OperationContext {
     jobs: { enqueue: () => Promise.resolve(null) },
     storage: { put: notWired, get: notWired, delete: notWired, signedUrl: notWired },
     vault: { read: notWired, write: notWired, delete: notWired },
-    spec: { list: () => Promise.resolve([]), write: notWired },
+    spec: {
+      list: () => Promise.resolve([]),
+      keys: () => Promise.resolve([]),
+      versions: () => Promise.resolve([]),
+      write: notWired,
+    },
     mail: { send: notWired },
     people: { names: notWired, organizationName: notWired, notify: notWired },
     log: { debug: noop, info: noop, warn: noop, error: noop },
@@ -75,6 +80,7 @@ export function contextWithSpec(
     can: (permission) => Promise.resolve(options.can ? options.can(permission) : true),
     emit: options.emit ?? base.emit,
     spec: {
+      ...base.spec,
       list: (kind) =>
         Promise.resolve(
           [...store.values()]
@@ -84,6 +90,7 @@ export function contextWithSpec(
         ),
       write: (change) => {
         writes.push(change);
+        if (change.op === "delete") return Promise.reject(new Error("not wired in this test"));
         const key =
           change.op === "create" ? String(change.data.id ?? change.data.number) : change.key;
         const kind = change.kind;

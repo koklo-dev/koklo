@@ -36,7 +36,7 @@ export const isSigned = (state: VersionState): boolean => SIGNED_STATES.has(stat
  * and frozen versions are not on it. A kind added here is added to the insert trigger of `spec_entities` too
  * (migration `project-versions`).
  */
-export const PLANNABLE_KINDS: readonly string[] = ["feature"];
+export const PLANNABLE_KINDS: readonly string[] = ["feature", "functional.feature"];
 
 export interface VersionNumber {
   readonly major: number;
