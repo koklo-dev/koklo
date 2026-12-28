@@ -60,6 +60,16 @@ function refuseKeys(texts: readonly string[]): void {
   }
 }
 
+/** Koklo writes into the current version: not one the Functional spec is frozen for or set aside from (KO-407). */
+async function refuseSettled(ctx: OperationContext): Promise<void> {
+  const current = (await ctx.spec.versions()).find((version) => version.current);
+  const state = current?.deliverables?.functional;
+  if (!current || !state) return;
+  const params = { version: current.number };
+  if (state === "frozen") throw new Invalid({ key: "functional.error.frozen", params });
+  throw new Invalid({ key: "functional.error.dismissed", params });
+}
+
 const noRun = () => new Invalid({ key: "functional.error.noRun", message: "No run to carry on" });
 
 /** At most so many runs going on in the organization, and so many launches an hour in the project. */
@@ -121,6 +131,7 @@ function proposeFunctional(
       refuseKeys([instruction, ...(answers ?? [])]);
       // One run per project: two launches at once are serialized here, and the second is refused.
       await lockSpec(ctx, projectId);
+      await refuseSettled(ctx);
       const runs = await ctx.db.select(functionalRuns, {
         where: { projectId },
         orderBy: [{ column: "createdAt", direction: "desc" }],

@@ -6081,7 +6081,7 @@
       "variants": [
         "light"
       ],
-      "demoState": "desktop",
+      "demoState": "functionalFrozen",
       "seedState": "default",
       "status": "pending",
       "reason": "Built in sprint 4 (KO-407); compared once the screen exists (KO-408).",
@@ -6099,7 +6099,7 @@
       "variants": [
         "light"
       ],
-      "demoState": "desktop",
+      "demoState": "deliverableDismissed",
       "seedState": "default",
       "status": "pending",
       "reason": "Built in sprint 4 (KO-407); compared once the screen exists (KO-408).",
@@ -6136,7 +6136,7 @@
       "variants": [
         "light"
       ],
-      "demoState": "desktop",
+      "demoState": "framingDone",
       "seedState": "default",
       "status": "pending",
       "reason": "Built in sprint 4 (KO-407); compared once the screen exists (KO-408).",

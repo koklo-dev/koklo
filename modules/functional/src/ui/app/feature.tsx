@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
-import type { FeatureDetail, FunctionalApi, GroupLine } from "./api.ts";
+import { type FeatureDetail, type FunctionalApi, type GroupLine, isLockedVersion } from "./api.ts";
 import { Criteria } from "./criteria.tsx";
 import { type Messages, versionLabel } from "./labels.ts";
 import { ConflictPanel, SaveLine } from "./parts.tsx";
@@ -93,12 +93,14 @@ function FeatureEditor({ detail, groups, api, onSaved, onBack, onGroup, m }: She
   const moveId = useId();
   const edit = (change: Partial<Sheet>) => session.edit({ ...value, ...change });
   const groupTitle = groups.find((item) => item.id === group)?.title ?? group;
-  const signed = versions.some((item) => item.signed && item.number === plannedFor);
-  const open = versions.filter((item) => !item.signed);
+  const planned = versions.find((item) => item.number === plannedFor);
+  const signed = planned?.signed === true;
+  const locked = planned !== undefined && isLockedVersion(planned);
+  const open = versions.filter((item) => !isLockedVersion(item));
   // Koklo's proposal, until the person keeps or dismisses it (KO-405).
   const [proposed, setProposed] = useState(standing === "to_review");
-  // What a signed version holds does not change (ADR 0003): it is read, with no edit control.
-  const editable = canWrite && !signed;
+  // What a signed (ADR 0003) or frozen version holds does not change: it is read, with no edit control.
+  const editable = canWrite && !locked;
   const readOnly = !editable || state.busy || state.conflict !== null;
   const touched = useRef(false);
   touched.current ||= state.save !== "saved";
@@ -108,7 +110,7 @@ function FeatureEditor({ detail, groups, api, onSaved, onBack, onGroup, m }: She
         <div style={ROW}>
           <span style={{ ...NUMBER, fontSize: 14 }}>{feature.id}</span>
           <span style={{ ...MUTED, fontSize: 14 }}>{groupTitle}</span>
-          {signed ? (
+          {locked ? (
             <Badge tone="new">
               {m["functional.feature.frozenFor"]({ version: plannedFor as string })}
             </Badge>
@@ -237,9 +239,13 @@ function FeatureEditor({ detail, groups, api, onSaved, onBack, onGroup, m }: She
           )}
           {canWrite && plannedFor !== null ? (
             <span style={{ ...MUTED, fontSize: 14 }}>
-              {m[signed ? "functional.feature.signed" : "functional.feature.editableUntil"]({
-                version: plannedFor,
-              })}
+              {m[
+                signed
+                  ? "functional.feature.signed"
+                  : locked
+                    ? "functional.feature.lockedByFreeze"
+                    : "functional.feature.editableUntil"
+              ]({ version: plannedFor })}
             </span>
           ) : null}
         </dd>

@@ -3,7 +3,7 @@ import "../koklo/koklo.css";
 import { type DemoSpec, demoProposalMessages } from "./shell-demo-functional.ts";
 
 export const demoSpecOf = (value: string | null): DemoSpec =>
-  value === "written" || value === "writing" ? value : "empty";
+  value === "written" || value === "writing" || value === "frozen" ? value : "empty";
 
 const noop = () => undefined;
 

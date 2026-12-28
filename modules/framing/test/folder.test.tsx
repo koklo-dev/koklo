@@ -26,7 +26,10 @@ const overview = (
   stored: Record<string, string> = {},
   started: FramingDeliverable[] = [],
 ): FramingOverview => ({
-  version: { number: "0.1.0", state: "framing" },
+  version: { number: "0.1.0", state: "framing", signed: false },
+  canManage: false,
+  client: null,
+  functional: null,
   ...framingOf({
     stored: Object.entries(stored).map(([deliverable, state]) => ({ deliverable, state })),
     started: new Set(started),
@@ -162,7 +165,8 @@ describe("the Framing folder (KO-402)", () => {
         .click(),
     );
     expect(folder()).toBeNull();
-    expect(await screen.findByRole("heading", { name: "Ce que le site enregistre" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Données" })).toBeTruthy();
+    expect(screen.getAllByText("Ce que le site enregistre").length).toBeGreaterThan(0);
     act(() => screen.getByRole("button", { name: "Fermer" }).click());
     await waitFor(() => expect(document.activeElement).toBe(button));
   });

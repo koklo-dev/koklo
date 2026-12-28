@@ -8,7 +8,7 @@ import { FRAMING_DELIVERABLES } from "../domain/deliverables.ts";
 export const overviewSpec = {
   id: "framing.overview",
   summary:
-    "Gives the framing of one version of a project (the current one unless `version` names another, such as 0.2.0): its eight deliverables (functional, data, architecture, technical, security, design, quality, versions), each todo, in_progress, frozen or dismissed, the one Koklo suggests starting with, how many are frozen out of how many to freeze, and whether the version is ready to submit to the client.",
+    "Gives the framing of one version of a project (the current one unless `version` names another, such as 0.2.0): its eight deliverables (functional, data, architecture, technical, security, design, quality, versions), each todo, in_progress, frozen or dismissed (with who did it, when and why), the one Koklo suggests starting with, how many are frozen out of how many to freeze, and whether the version is ready to submit to the client.",
   permission: "framing.read",
   effect: "read",
   input: z.object({
@@ -20,17 +20,29 @@ export const overviewSpec = {
     version: z.object({
       number: z.string(),
       state: z.string(),
+      /** Signed by the client: its deliverables no longer change. */
+      signed: z.boolean(),
     }),
     deliverables: z.array(
       z.object({
         id: z.enum(FRAMING_DELIVERABLES),
         state: z.enum(["todo", "in_progress", "frozen", "dismissed"]),
         suggested: z.boolean(),
+        /** When it is frozen or set aside: who did it (null for a former member), when, and why it is set aside. */
+        changed: z
+          .object({ by: z.string().nullable(), at: z.string(), reason: z.string().nullable() })
+          .optional(),
       }),
     ),
     frozen: z.number().int(),
     total: z.number().int(),
     submittable: z.boolean(),
+    /** Whether the person may freeze and set aside (`framing.manage`). */
+    canManage: z.boolean(),
+    /** The first name of the project's client, to say who will validate; null when none is known. */
+    client: z.string().nullable(),
+    /** What the frozen Functional spec holds for the version; null while it is not frozen. */
+    functional: z.object({ features: z.number().int(), criteria: z.number().int() }).nullable(),
   }),
 } as const;
 

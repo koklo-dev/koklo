@@ -277,6 +277,30 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
   ),
   framingFolder: { path: "/dev/shell", steps: openFraming },
   framingFolderEnd: { path: "/dev/shell?framing=end", steps: openFraming },
+  /** FinCadrageBureau: the project desktop once the framing is over (KO-407). */
+  framingDone: {
+    path: "/dev/shell?framing=end",
+    ready: async (page) => {
+      await page.getByRole("button", { name: /Soumettre v0.1.0 à Marie/ }).waitFor();
+      await parkPointer(page);
+    },
+  },
+  /** FinCadrageFige: the Functional window, frozen for v0.1.0 (KO-407). */
+  functionalFrozen: {
+    path: "/dev/shell?open=functional&spec=frozen",
+    ready: async (page) => {
+      await page.getByRole("heading", { name: "Le Fonctionnel est figé pour v0.1.0" }).waitFor();
+      await parkPointer(page);
+    },
+  },
+  /** FinCadrageEcarte: Architecture set aside from v0.1.0 (KO-407). */
+  deliverableDismissed: {
+    path: "/dev/shell?open=framing.architecture&framing=end",
+    ready: async (page) => {
+      await page.getByRole("heading", { name: "Pas dans v0.1.0" }).waitFor();
+      await parkPointer(page);
+    },
+  },
   /** FinConnexion and its states: the address typed, the link sent, the email, expired, GitHub's three states. */
   signin: signIn("idle"),
   "signin-sent": signIn("sent"),

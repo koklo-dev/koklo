@@ -1,5 +1,12 @@
 import { slugOf } from "@koklo/domain";
-import { Conflict, NotFound, type OperationContext, z } from "@koklo/kit";
+import {
+  Conflict,
+  Invalid,
+  type KitSpecVersion,
+  NotFound,
+  type OperationContext,
+  z,
+} from "@koklo/kit";
 import {
   FEATURE_KIND,
   type Feature,
@@ -64,11 +71,27 @@ export const GroupOut = z.object({
   version: z.number().int().nullable(),
 });
 
-/** The numbers of the signed versions: what is planned for one is frozen. */
-export const signedNumbers = (
-  versions: readonly { readonly number: string; readonly signed: boolean }[],
-): ReadonlySet<string> =>
-  new Set(versions.filter((version) => version.signed).map((version) => version.number));
+/** Signed by the client, or with the Functional spec frozen for it (KO-407): its content does not change. */
+export const isLocked = (version: Pick<KitSpecVersion, "signed" | "deliverables">): boolean =>
+  version.signed || version.deliverables?.functional === "frozen";
+
+/** The numbers of the versions nothing may be planned, changed or removed in. */
+export const lockedNumbers = (versions: readonly KitSpecVersion[]): ReadonlySet<string> =>
+  new Set(versions.filter(isLocked).map((version) => version.number));
+
+/** Refuses a change to what the version `number` holds, saying why: signed (ADR 0003) or frozen (KO-407). */
+export function refuseLocked(versions: readonly KitSpecVersion[], number: string | null): void {
+  const version = versions.find((item) => item.number === number);
+  if (!version || !isLocked(version)) return;
+  if (version.signed) {
+    throw new Invalid({ key: "functional.error.signed", message: "A signed feature stays" });
+  }
+  throw new Invalid({
+    key: "functional.error.frozen",
+    params: { version: version.number },
+    message: `The Functional spec is frozen for v${version.number}`,
+  });
+}
 
 const StoredGroup = z.object({
   id: z.string(),
@@ -100,9 +123,9 @@ export type StoredFeature = Feature & {
 /** A feature's state: `to_review` is what Koklo proposed and nobody kept yet (KO-405). */
 export const stateOf = (
   feature: { readonly toReview?: boolean; readonly plannedFor: string | null },
-  signed: ReadonlySet<string>,
+  locked: ReadonlySet<string>,
 ): "to_review" | "written" | "frozen" =>
-  signed.has(feature.plannedFor ?? "") ? "frozen" : feature.toReview ? "to_review" : "written";
+  locked.has(feature.plannedFor ?? "") ? "frozen" : feature.toReview ? "to_review" : "written";
 
 const LOCK_TRIES = 100;
 const LOCK_WAIT_MS = 30;

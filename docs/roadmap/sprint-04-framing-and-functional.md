@@ -306,7 +306,7 @@ control of what enters it.
 
 ### KO-407 · Freeze a deliverable for a version, or set it aside
 
-**Module** `framing`, `functional` · **Size** M · **Status** To do · **Depends on** KO-402, KO-403
+**Module** `framing`, `functional` · **Size** M · **Status** In review · **Depends on** KO-402, KO-403
 
 **Screens**: `FinCadrageFige`, `FinCadrageEcarte`, `FinCadrageDossierFin`, `FinCadrageBureau`.
 

@@ -1,10 +1,107 @@
-import { currentVersionOf, formatVersion, parseVersion, resolveVersion } from "@koklo/contract";
+import {
+  currentVersionOf,
+  formatVersion,
+  isSigned,
+  parseVersion,
+  resolveVersion,
+} from "@koklo/contract";
 import { specEntities, versionDeliverables } from "@koklo/db";
-import { deliverableKinds, type FramingDeliverable, framingOf, overviewSpec } from "@koklo/framing";
-import { type AnyOperation, defineOperation, NotFound } from "@koklo/kit";
-import { readVersions } from "@koklo/sync";
+import {
+  deliverableKinds,
+  dismissSpec,
+  type FramingDeliverable,
+  framingOf,
+  freezeSpec,
+  overviewSpec,
+  reopenSpec,
+  restoreSpec,
+} from "@koklo/framing";
+import { functionalRuns, isRunning, lockSpec, type RunStatus, seenAs } from "@koklo/functional";
+import {
+  type AnyOperation,
+  Conflict,
+  defineOperation,
+  Invalid,
+  NotFound,
+  type OperationContext,
+} from "@koklo/kit";
+import { readVersions, type VersionRow } from "@koklo/sync";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import type { ApiDeps } from "../deps.ts";
+import { executorOf } from "./context.ts";
+
+/** The version named, or the current one; with every version signed, the latest (what the project last framed). */
+function versionOf(
+  versions: readonly VersionRow[],
+  asked: string | undefined,
+  projectId: string,
+): VersionRow {
+  const number = asked === undefined ? undefined : parseVersion(asked);
+  const version =
+    asked === undefined
+      ? (currentVersionOf(versions) ?? versions.at(-1))
+      : versions.find((row) => number && formatVersion(row) === formatVersion(number));
+  if (!version) throw new NotFound({ message: `No such version of project ${projectId}` });
+  return version;
+}
+
+const storedOf = (ctx: OperationContext, versionId: string) =>
+  executorOf(ctx)
+    .select()
+    .from(versionDeliverables)
+    .where(
+      and(
+        eq(versionDeliverables.organizationId, ctx.organizationId),
+        eq(versionDeliverables.versionId, versionId),
+      ),
+    );
+
+const elementsOf = (ctx: OperationContext, projectId: string, kinds: readonly string[]) =>
+  executorOf(ctx)
+    .select({
+      kind: specEntities.kind,
+      data: specEntities.data,
+      plannedVersionId: specEntities.plannedVersionId,
+      retiredInVersionId: specEntities.retiredInVersionId,
+    })
+    .from(specEntities)
+    .where(
+      and(
+        eq(specEntities.projectId, projectId),
+        inArray(specEntities.kind, [...kinds]),
+        isNull(specEntities.deletedAt),
+      ),
+    );
+
+/** What the Functional spec holds for exactly that version, as the window filtered on it counts it. */
+async function functionalContent(ctx: OperationContext, projectId: string, versionId: string) {
+  const features = (await elementsOf(ctx, projectId, ["functional.feature"])).filter(
+    (element) => element.plannedVersionId === versionId,
+  );
+  const data = features.map(
+    (element) => element.data as { criteria?: unknown[]; toReview?: boolean },
+  );
+  return {
+    features: features.length,
+    criteria: data.reduce((sum, feature) => sum + (feature.criteria?.length ?? 0), 0),
+    toReview: data.filter((feature) => feature.toReview).length,
+  };
+}
+
+/** The first name of the project's client, from what Project info reads; null when there is none. */
+async function clientOf(ctx: OperationContext, projectId: string): Promise<string | null> {
+  try {
+    const { clients } = await ctx.call<{ clients: { name: string; role: string | null }[] }>(
+      "projects.people",
+      { projectId },
+    );
+    const client = clients.find((person) => person.role !== "business") ?? clients[0];
+    return client?.name.trim().split(/\s+/)[0] ?? null;
+  } catch {
+    // Someone who may not read the project's people is told "the client".
+    return null;
+  }
+}
 
 /**
  * `framing.overview` (KO-402): the deliverables of one version, from `version_deliverables` and each deliverable's
@@ -15,48 +112,19 @@ function framingOverview(api: ApiDeps, functional: boolean) {
     ...overviewSpec,
     async run({ input, ctx }) {
       const versions = await readVersions(api.db, input.projectId);
-      const asked = input.version === undefined ? undefined : parseVersion(input.version);
-      const version =
-        input.version === undefined
-          ? // Every version signed: the latest one is what the project last framed.
-            (currentVersionOf(versions) ?? versions.at(-1))
-          : versions.find((row) => asked && formatVersion(row) === formatVersion(asked));
-      if (!version)
-        throw new NotFound({ message: `No such version of project ${input.projectId}` });
+      const version = versionOf(versions, input.version, input.projectId);
       const kinds = Object.entries(deliverableKinds(functional)) as [
         FramingDeliverable,
         readonly string[],
       ][];
-      const [stored, elements] = await Promise.all([
-        api.db
-          .select({
-            deliverable: versionDeliverables.deliverable,
-            state: versionDeliverables.state,
-          })
-          .from(versionDeliverables)
-          .where(
-            and(
-              eq(versionDeliverables.organizationId, ctx.organizationId),
-              eq(versionDeliverables.versionId, version.id),
-            ),
-          ),
-        api.db
-          .select({
-            kind: specEntities.kind,
-            plannedVersionId: specEntities.plannedVersionId,
-            retiredInVersionId: specEntities.retiredInVersionId,
-          })
-          .from(specEntities)
-          .where(
-            and(
-              eq(specEntities.projectId, input.projectId),
-              inArray(
-                specEntities.kind,
-                kinds.flatMap(([, list]) => list),
-              ),
-              isNull(specEntities.deletedAt),
-            ),
-          ),
+      const [stored, elements, canManage] = await Promise.all([
+        storedOf(ctx, version.id),
+        elementsOf(
+          ctx,
+          input.projectId,
+          kinds.flatMap(([, list]) => list),
+        ),
+        ctx.can("framing.manage"),
       ]);
       const content = [
         ...resolveVersion(elements, versions, version.id),
@@ -68,14 +136,154 @@ function framingOverview(api: ApiDeps, functional: boolean) {
           .filter(([, list]) => content.some((element) => list.includes(element.kind)))
           .map(([deliverable]) => deliverable),
       );
+      const framing = framingOf({ stored, started, versionState: version.state });
+      const settled = stored.filter((row) => row.state !== "open");
+      const names = await ctx.people.names(
+        settled.flatMap((row) => (row.changedBy ? [row.changedBy] : [])),
+      );
+      const frozenFunctional = settled.some(
+        (row) => row.deliverable === "functional" && row.state === "frozen",
+      );
+      const counts = frozenFunctional
+        ? await functionalContent(ctx, input.projectId, version.id)
+        : null;
       return {
-        version: { number: formatVersion(version), state: version.state },
-        ...framingOf({ stored, started, versionState: version.state }),
+        version: {
+          number: formatVersion(version),
+          state: version.state,
+          signed: isSigned(version.state),
+        },
+        ...framing,
+        deliverables: framing.deliverables.map((line) => {
+          const row = settled.find((item) => item.deliverable === line.id);
+          return row
+            ? {
+                ...line,
+                changed: {
+                  by: (row.changedBy && names.get(row.changedBy)) || null,
+                  at: row.changedAt.toISOString(),
+                  reason: row.reason,
+                },
+              }
+            : line;
+        }),
+        canManage,
+        // Asked only when a sentence names them.
+        client:
+          framing.submittable ||
+          frozenFunctional ||
+          settled.some((row) => row.state === "dismissed")
+            ? await clientOf(ctx, input.projectId)
+            : null,
+        functional: counts ? { features: counts.features, criteria: counts.criteria } : null,
       };
     },
   });
 }
 
+type State = "open" | "frozen" | "dismissed";
+
+interface Change {
+  readonly deliverable: FramingDeliverable;
+  readonly version: VersionRow;
+  readonly state: State;
+}
+
+/**
+ * One change of a deliverable's state for a version that is not signed. It takes the Functional spec's lock, so that a
+ * write to the spec is either in before a freeze or refused by it. `next` says the state asked for, or null when the
+ * deliverable already is where the call would put it.
+ */
+function framingChange(
+  spec: typeof freezeSpec | typeof reopenSpec | typeof dismissSpec | typeof restoreSpec,
+  next: (change: Change, ctx: OperationContext, projectId: string) => Promise<State | null>,
+) {
+  return defineOperation({
+    ...spec,
+    async run({ input, ctx }) {
+      await lockSpec(ctx, input.projectId);
+      const versions = await readVersions(executorOf(ctx), input.projectId);
+      const version = versionOf(versions, input.version, input.projectId);
+      const number = formatVersion(version);
+      if (isSigned(version.state)) {
+        throw new Invalid({ key: "framing.error.signed", params: { version: number } });
+      }
+      const row = (await storedOf(ctx, version.id)).find(
+        (item) => item.deliverable === input.deliverable,
+      );
+      const current: State = row?.state ?? "open";
+      const { deliverable } = input;
+      const state = await next({ deliverable, version, state: current }, ctx, input.projectId);
+      if (state === null) return { version: number, deliverable, state: current, changed: false };
+      const values = {
+        state,
+        changedBy: ctx.actor.kind === "system" ? null : ctx.actor.userId,
+        changedAt: new Date(),
+        reason: "reason" in input && state === "dismissed" ? (input.reason as string) : null,
+      };
+      await executorOf(ctx)
+        .insert(versionDeliverables)
+        .values({
+          versionId: version.id,
+          organizationId: ctx.organizationId,
+          deliverable,
+          ...values,
+        })
+        .onConflictDoUpdate({
+          target: [versionDeliverables.versionId, versionDeliverables.deliverable],
+          set: values,
+        });
+      return { version: number, deliverable, state, changed: true };
+    },
+  });
+}
+
+/** A run going on would write into what is being frozen or set aside; one that stalled is failed for good. */
+async function refuseWhileWriting(ctx: OperationContext, projectId: string): Promise<void> {
+  const [run] = await ctx.db.select(functionalRuns, {
+    where: { projectId },
+    orderBy: [{ column: "createdAt", direction: "desc" }],
+    limit: 1,
+  });
+  if (!run || !isRunning(run.status as RunStatus)) return;
+  const seen = seenAs(run);
+  if (isRunning(seen.status)) throw new Conflict({ key: "framing.error.writing" });
+  await ctx.db.update(functionalRuns, { id: run.id }, { ...seen });
+}
+
+const framingChanges = (functional: boolean): AnyOperation[] => [
+  framingChange(freezeSpec, async ({ deliverable, version, state }, ctx, projectId) => {
+    const params = { version: formatVersion(version) };
+    if (state === "frozen") return null;
+    if (state === "dismissed") throw new Invalid({ key: "framing.error.dismissed", params });
+    // The other deliverables have no app yet (sprints 6, 7 and 13): there is nothing to freeze in them.
+    if (deliverable !== "functional" || !functional) {
+      throw new Invalid({ key: "framing.error.noContent" });
+    }
+    await refuseWhileWriting(ctx, projectId);
+    const { features, toReview } = await functionalContent(ctx, projectId, version.id);
+    if (toReview > 0) {
+      throw new Invalid({ key: "framing.error.toReview", params: { count: toReview } });
+    }
+    if (features === 0) throw new Invalid({ key: "framing.error.nothingToFreeze", params });
+    return "frozen";
+  }),
+  framingChange(reopenSpec, async ({ state }) => (state === "frozen" ? "open" : null)),
+  framingChange(dismissSpec, async ({ deliverable, version, state }, ctx, projectId) => {
+    if (state === "dismissed") return null;
+    if (state === "frozen") {
+      throw new Invalid({
+        key: "framing.error.frozenFirst",
+        params: { version: formatVersion(version) },
+      });
+    }
+    if (deliverable === "functional" && functional) await refuseWhileWriting(ctx, projectId);
+    return "dismissed";
+  }),
+  framingChange(restoreSpec, async ({ state }) => (state === "dismissed" ? "open" : null)),
+];
+
 export const framingOperations = (api: ApiDeps, functional: boolean): AnyOperation[] => [
   framingOverview(api, functional),
+  ...framingChanges(functional),
 ];

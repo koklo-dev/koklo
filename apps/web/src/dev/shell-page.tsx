@@ -6,6 +6,7 @@ import * as webMessages from "../generated/paraglide/messages/_index.js";
 import { useLocale, useMessages } from "../lib/i18n.tsx";
 import { useProposalErrorText, useProposalLabels } from "../lib/proposal-labels.ts";
 import { DesktopContext } from "../os/desktop-context.tsx";
+import { framingLine } from "../os/framing-tile.ts";
 import { OrgDataProvider } from "../os/org/org-data.tsx";
 import { projectBadge } from "../os/project-stage.ts";
 import { projectInfoModule } from "../os/web-modules.ts";
@@ -23,7 +24,7 @@ import {
   demoOrganizationModules,
 } from "./shell-demo.ts";
 import { ClientShellDemo } from "./shell-demo-client.tsx";
-import { withDemoFraming } from "./shell-demo-framing.ts";
+import { demoOverview, withDemoFraming } from "./shell-demo-framing.ts";
 import { withDemoFunctional } from "./shell-demo-functional.ts";
 import { demoFunctionalKoklo, demoSpecOf } from "./shell-demo-functional-koklo.tsx";
 import { demoIdeaHost } from "./shell-demo-idea.ts";
@@ -91,7 +92,8 @@ function TeamShellPage() {
   // state (FinEquipe*); `?np=` opens the new project window (KO-106).
   const [windows, setWindows] = useState<WindowsParams>(() => {
     const open = query().get("open");
-    return open && ["project-info", "team", "idea", "functional"].includes(open)
+    return open &&
+      ["project-info", "team", "idea", "functional", "framing.architecture"].includes(open)
       ? { w: open, f: open }
       : {};
   });
@@ -107,6 +109,7 @@ function TeamShellPage() {
             ? demoIdeaHost({ proposalLabels, proposalErrorText }, "team")
             : demoTeamHost(teamDemoOf(query().get("team")), { proposalLabels, proposalErrorText }),
           query().get("framing") === "end",
+          query().get("spec") === "frozen",
         ),
         demoSpecOf(query().get("spec")),
         query().get("open") === "functional",
@@ -144,6 +147,7 @@ function TeamShellPage() {
   const peopleCount =
     4 + (query().get("people") === "joined" || query().get("people") === "sent" ? 1 : 0);
   const org = query().get("view") === "org";
+  const framingOver = query().get("framing") === "end";
   const teamState = teamDemoOf(query().get("team"));
   // The Team's sidebar counts the people and the invitations waiting (FinEquipeMembres, FinEquipeSombre).
   const teamCounts = {
@@ -166,7 +170,17 @@ function TeamShellPage() {
         ? demoOrganizationModules(first, workspace.modules, lea)
         : [
             ...demoModules.map((demo) => {
-              if (demo.id === "framing") return framing.module ?? demo;
+              // The framing module's "To decide" takes the demo's place once its framing is over (FinCadrageBureau).
+              if (demo.id === "framing") {
+                if (!framing.module) return demo;
+                return framingOver ? framing.module : { ...framing.module, widgets: [] };
+              }
+              if (framingOver && demo.id === "versions") {
+                return {
+                  ...demo,
+                  widgets: (demo.widgets ?? []).filter((widget) => widget.id !== "decide"),
+                };
+              }
               return ideaOpen && demo.id === "idea"
                 ? (workspace.modules.find((found) => found.id === "idea") ?? demo)
                 : demo;
@@ -174,7 +188,7 @@ function TeamShellPage() {
             ...(framing.functional ? [framing.functional] : []),
             projectInfoModule,
           ],
-    [org, first, lea, workspace.modules, ideaOpen, framing.module, framing.functional],
+    [org, first, lea, workspace.modules, ideaOpen, framing.module, framing.functional, framingOver],
   );
   // The project's name opens its info, on the overview, and the version badge follows it (KO-107).
   const openInfo = () => setWindows({ w: "project-info", f: "project-info" });
@@ -234,7 +248,19 @@ function TeamShellPage() {
                     : { ...projects, onNew: () => setTarget("new") },
                 }
               : {})}
-            {...(org ? {} : { appStatus: layers.appStatus })}
+            {...(org
+              ? {}
+              : {
+                  appStatus: framingOver
+                    ? {
+                        ...layers.appStatus,
+                        framing: {
+                          ...layers.appStatus?.framing,
+                          line: framingLine(translate, demoOverview(true)),
+                        },
+                      }
+                    : layers.appStatus,
+                })}
             {...demoFunctionalKoklo(query().get("open"), query().get("spec"))}
             appInfo={{
               [projectInfoModule.id]: {

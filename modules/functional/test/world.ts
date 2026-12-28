@@ -33,7 +33,12 @@ type Stored = {
 export function world(
   options: {
     permissions?: readonly string[];
-    versions?: { number: string; current: boolean; signed: boolean }[];
+    versions?: {
+      number: string;
+      current: boolean;
+      signed: boolean;
+      deliverables?: Record<string, "frozen" | "dismissed">;
+    }[];
     published?: number | null;
   } = {},
 ) {

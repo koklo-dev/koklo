@@ -10,6 +10,7 @@ export {
 export { CommandDialog, type CommandDialogProps } from "./components/command-dialog.tsx";
 export { ConfirmDialog, type ConfirmDialogProps } from "./components/confirm-dialog.tsx";
 export { ContextMenu, type ContextMenuProps } from "./components/context-menu.tsx";
+export { DecisionCard, type DecisionCardProps } from "./components/decision-card.tsx";
 export {
   EmptyState,
   type EmptyStateProps,
@@ -55,6 +56,7 @@ export {
   type ProposalRunInput,
   type ProposalSource,
 } from "./components/proposal-dialog.tsx";
+export { ReasonDialog, type ReasonDialogProps } from "./components/reason-dialog.tsx";
 export { SearchField, type SearchFieldProps } from "./components/search-field.tsx";
 export { Segmented, type SegmentedOption, type SegmentedProps } from "./components/segmented.tsx";
 export {

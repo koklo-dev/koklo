@@ -1,7 +1,16 @@
 import { defineOperation, Invalid, z } from "@koklo/kit";
 import { FEATURE_KIND } from "../domain/spec.ts";
 import { message } from "../messages.ts";
-import { BaseVersion, dataOf, FeatureId, FeatureOut, featureOf, featureOut } from "./shared.ts";
+import {
+  BaseVersion,
+  dataOf,
+  FeatureId,
+  FeatureOut,
+  featureOf,
+  featureOut,
+  lockSpec,
+  refuseLocked,
+} from "./shared.ts";
 
 const input = z.object({ projectId: z.uuid(), feature: FeatureId, baseVersion: BaseVersion });
 
@@ -17,8 +26,10 @@ export const keepProposed = defineOperation({
   input,
   output: z.object({ feature: FeatureOut }),
   async run({ input, ctx }) {
+    await lockSpec(ctx, input.projectId);
     const current = await featureOf(ctx, input.feature);
     if (!current.toReview) throw notProposed();
+    refuseLocked(await ctx.spec.versions(), current.plannedFor);
     const { toReview: _, ...data } = dataOf(current);
     await ctx.spec.write({
       op: "update",
@@ -42,8 +53,10 @@ export const dismissProposed = defineOperation({
   input,
   output: z.object({ id: z.string(), title: z.string(), group: z.string() }),
   async run({ input, ctx }) {
+    await lockSpec(ctx, input.projectId);
     const current = await featureOf(ctx, input.feature);
     if (!current.toReview) throw notProposed();
+    refuseLocked(await ctx.spec.versions(), current.plannedFor);
     await ctx.spec.write({
       op: "delete",
       kind: FEATURE_KIND,

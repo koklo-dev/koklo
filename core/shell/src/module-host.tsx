@@ -37,6 +37,13 @@ export interface ModuleHost {
   showConversation?(conversationId: string): void;
   /** What the server said when a call failed, in the person's language; undefined for a failure with no message key. */
   proposalErrorText(error: unknown): string | undefined;
+  /**
+   * A window changed something the desktop shows about the project (a deliverable frozen, KO-407): the host reads it
+   * again and tells whoever asked with `onChanged`. Absent where the host keeps nothing to read again.
+   */
+  changed?(): void;
+  /** Calls `listener` after each `changed()`; gives the function that stops it. */
+  onChanged?(listener: () => void): () => void;
 }
 
 const ModuleHostContext = createContext<ModuleHost | null>(null);

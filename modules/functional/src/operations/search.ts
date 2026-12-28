@@ -1,7 +1,7 @@
 import { defineSearch, type OperationContext, searchInput, searchOutput, z } from "@koklo/kit";
 import { byNumber, matches } from "../domain/spec.ts";
 import { FeatureState, PAGE_SIZE, worksOnIt } from "./read.ts";
-import { signedNumbers, stateOf, storedFeatures, storedGroups } from "./shared.ts";
+import { lockedNumbers, stateOf, storedFeatures, storedGroups } from "./shared.ts";
 
 /** A feature found, as a line of the results page. */
 const FoundFeature = z.object({
@@ -57,7 +57,7 @@ export const searchFeatures = defineSearch({
         group: feature.group,
         groupTitle: titleOf(feature.group),
         plannedFor: feature.plannedFor,
-        state: stateOf(feature, all?.signed ?? new Set()),
+        state: stateOf(feature, all?.locked ?? new Set()),
       })),
       total,
       groupCount: new Set((found ?? []).map((feature) => feature.group)).size,
@@ -73,5 +73,5 @@ async function read(ctx: OperationContext) {
     storedGroups(ctx),
     storedFeatures(ctx),
   ]);
-  return { groups, features, signed: signedNumbers(versions) };
+  return { groups, features, locked: lockedNumbers(versions) };
 }

@@ -5,7 +5,7 @@ import {
   PLANNABLE_KINDS,
   type VersionState,
 } from "@koklo/contract";
-import { type Executor, users } from "@koklo/db";
+import { type Executor, users, versionDeliverables } from "@koklo/db";
 import {
   type Actor,
   Conflict,
@@ -16,7 +16,7 @@ import {
   type KitSpecVersion,
   NotFound,
 } from "@koklo/kit";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import type { CodecRegistry } from "./codecs.ts";
 import {
   EntityExistsError,
@@ -55,10 +55,31 @@ export async function readSpecVersions(
   const current = currentVersionOf(
     versions.map((row) => ({ ...row, state: row.state as VersionState })),
   );
+  const settled =
+    versions.length === 0
+      ? []
+      : await executor
+          .select({
+            versionId: versionDeliverables.versionId,
+            deliverable: versionDeliverables.deliverable,
+            state: versionDeliverables.state,
+          })
+          .from(versionDeliverables)
+          .where(
+            inArray(
+              versionDeliverables.versionId,
+              versions.map((row) => row.id),
+            ),
+          );
   return versions.map((row) => ({
     number: formatVersion(row),
     current: row.id === current?.id,
     signed: isSigned(row.state as VersionState),
+    deliverables: Object.fromEntries(
+      settled.flatMap((item) =>
+        item.versionId === row.id && item.state !== "open" ? [[item.deliverable, item.state]] : [],
+      ),
+    ),
   }));
 }
 

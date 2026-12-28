@@ -18,6 +18,7 @@ import { KokloChat } from "../koklo/koklo-chat.tsx";
 import { callOperation, client, orpc } from "../lib/api.ts";
 import { useConnection } from "../lib/connection.ts";
 import { useProjectEvents } from "../lib/events.ts";
+import { framingKey } from "../lib/framing-key.ts";
 import { useLocale, useMessages, useTranslate } from "../lib/i18n.tsx";
 import { useProposalErrorText, useProposalLabels } from "../lib/proposal-labels.ts";
 import { NewProjectDialog } from "../projects/new-project-dialog.tsx";
@@ -377,6 +378,8 @@ function TeamDesktop({ me }: { me: Me }) {
     (id: string) => setShown((last) => ({ id, times: (last?.times ?? 0) + 1 })),
     [],
   );
+  // What a module's widget shows of the project is read again when one of its windows says it changed (KO-407).
+  const [listeners] = useState(() => new Set<() => void>());
   const host = useMemo<ModuleHost>(
     () => ({
       projectId,
@@ -386,10 +389,18 @@ function TeamDesktop({ me }: { me: Me }) {
       proposalLabels,
       proposalErrorText,
       showConversation,
+      changed: () => {
+        void queryClient.invalidateQueries({ queryKey: framingKey(projectId) });
+        for (const listener of listeners) listener();
+      },
+      onChanged: (listener) => {
+        listeners.add(listener);
+        return () => void listeners.delete(listener);
+      },
       // The person is no longer in the organization: who is signed in is read again, and the gate takes it from there.
       leftOrganization: () => void queryClient.invalidateQueries(),
     }),
-    [projectId, can, proposalLabels, proposalErrorText, queryClient, showConversation],
+    [projectId, can, proposalLabels, proposalErrorText, queryClient, showConversation, listeners],
   );
   const context: DesktopContextValue = {
     projectId,

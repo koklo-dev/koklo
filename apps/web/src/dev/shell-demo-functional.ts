@@ -4,11 +4,11 @@ import type { ChatMessage } from "../koklo/use-koklo-chat.ts";
 /**
  * The Functional spec for /dev/shell (`?open=functional`): nothing written yet (boards FinCadrageVide and, from its
  * "Propose with Koklo" button, FinCadrageProposer), with `&spec=writing` Koklo at work, four groups out of six (board
- * FinCadrageEcriture), or with `&spec=written` the demo's six groups and their features, proposed by Koklo and still to
+ * FinCadrageEcriture), with `&spec=frozen` the same groups frozen for v0.1.0 (FinCadrageFige, KO-407), or with `&spec=written` the demo's six groups and their features, proposed by Koklo and still to
  * review (boards FinCadrageEssentiel, FinCadrageGroupe, FinCadrageFonctionnalite). The host answers the module's reads
  * from this data, filters and pages included; there is no API.
  */
-export type DemoSpec = "empty" | "writing" | "written";
+export type DemoSpec = "empty" | "writing" | "written" | "frozen";
 const GROUPS = [
   [
     "prestations",
@@ -110,6 +110,8 @@ const VERSIONS = [
   { number: "0.1.0", current: true, signed: false },
   { number: "0.2.0", current: false, signed: false },
 ];
+const versionsOf = (spec: DemoSpec) =>
+  VERSIONS.map((version) => ({ ...version, frozen: spec === "frozen" && version.current }));
 
 /** How many groups the run that is writing has finished. */
 const WRITTEN_WHILE_WRITING = 4;
@@ -149,9 +151,10 @@ function list(
       : input.version === "all"
         ? null
         : (input.version ?? null);
+  const frozen = spec === "frozen";
   const done = GROUPS.slice(
     0,
-    spec === "written" ? GROUPS.length : spec === "writing" ? WRITTEN_WHILE_WRITING : 0,
+    spec === "written" || frozen ? GROUPS.length : spec === "writing" ? WRITTEN_WHILE_WRITING : 0,
   );
   const shown = features().filter(
     (feature) =>
@@ -170,18 +173,20 @@ function list(
       version: 1,
       featureCount: own.length,
       criteriaCount: own.reduce((sum, feature) => sum + feature.criteriaCount, 0),
-      state: own.length > 0 ? "to_review" : "empty",
-      signed: false,
+      state: frozen ? "frozen" : own.length > 0 ? "to_review" : "empty",
+      locked: frozen,
     };
   });
   return {
     canWrite: true,
-    versions: VERSIONS,
+    versions: versionsOf(spec),
     version,
     groups,
-    features: matching.slice((page - 1) * size, page * size),
+    features: matching
+      .slice((page - 1) * size, page * size)
+      .map((feature) => (frozen ? { ...feature, state: "frozen" } : feature)),
     total: matching.length,
-    toReview: shown.length,
+    toReview: frozen ? 0 : shown.length,
     proposal: spec === "writing" ? writingRun() : null,
     page,
     pageSize: size,
@@ -210,7 +215,7 @@ function search({ query, page = 1 }: { query: string; page?: number }) {
 }
 
 /** `functional.get` over the demo: F-016 has its criteria, the others their summary. */
-function get(id: string) {
+function get(id: string, spec: DemoSpec) {
   const line = features().find((feature) => feature.id === id) ?? features()[0];
   if (!line) throw new Error("no demo feature");
   const texts =
@@ -218,8 +223,8 @@ function get(id: string) {
   const { state, criteriaCount, ...feature } = line;
   return {
     canWrite: true,
-    versions: VERSIONS,
-    state,
+    versions: versionsOf(spec),
+    state: spec === "frozen" ? "frozen" : state,
     feature: {
       ...feature,
       description: "",
@@ -253,7 +258,7 @@ export function withDemoFunctional(
       if (operation === "functional.search") return answer(search(input as { query: string }));
       if (open && operation === "idea.get") return answer(PUBLISHED_IDEA);
       if (operation === "functional.get")
-        return answer(get((input as { feature: string }).feature));
+        return answer(get((input as { feature: string }).feature, spec));
       return host.call<Output>(operation, input);
     },
   };

@@ -143,7 +143,7 @@ describe("framing.overview (KO-402)", () => {
   it("gives a new project its eight deliverables to start, the Functional spec suggested", async () => {
     const { status, json } = await instance().overview("moussa");
     expect(status).toBe(200);
-    expect(json.version).toEqual({ number: "0.1.0", state: "framing" });
+    expect(json.version).toEqual({ number: "0.1.0", state: "framing", signed: false });
     expect(json.deliverables).toHaveLength(8);
     expect(new Set(Object.values(stateOf(json)))).toEqual(new Set(["todo"]));
     expect(json.deliverables[0]).toEqual({ id: "functional", state: "todo", suggested: true });
