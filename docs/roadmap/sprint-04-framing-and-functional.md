@@ -306,7 +306,7 @@ control of what enters it.
 
 ### KO-407 · Freeze a deliverable for a version, or set it aside
 
-**Module** `framing`, `functional` · **Size** M · **Status** In review · **Depends on** KO-402, KO-403
+**Module** `framing`, `functional` · **Size** M · **Status** Done · **Depends on** KO-402, KO-403
 
 **Screens**: `FinCadrageFige`, `FinCadrageEcarte`, `FinCadrageDossierFin`, `FinCadrageBureau`.
 
@@ -352,7 +352,7 @@ control of what enters it.
 
 ### KO-408 · Finish the sprint: dark mode, screen comparison and the framing journey
 
-**Module** `e2e`, `framing`, `functional` · **Size** S · **Status** In review · **Depends on** KO-401 to KO-407
+**Module** `e2e`, `framing`, `functional` · **Size** S · **Status** Done · **Depends on** KO-401 to KO-407
 
 **Screens**: `FinCadrageSombre` and every `FinCadrage*` board.
 
