@@ -239,7 +239,11 @@ anything else, and two modules declaring the same deliverable. `functional.revie
 deliverable's page with its groups (KO-502), it also names `groups`, a read made with `defineReviewGroups` (the groups of
 proposals with their counts, and the proposals of one group or a search, ten a page), and `acceptGroup`, a logged write
 made with `defineReviewAcceptGroup` (input `{ projectId, group, version? }`): `functional.reviewGroups` and
-`functional.acceptGroup` are the examples.
+`functional.acceptGroup` are the examples. To give each proposal its page (KO-503), it names `proposal` (a read made with
+`defineReviewProposal`: the proposal whole, Koklo's reason, its group's proposals and the versions it may enter),
+`acceptProposal` (`defineReviewAcceptProposal`: accepts with an optional `plannedFor` and the person's changes, which make
+it modified) and `dismissProposal` (`defineReviewDismissProposal`): `functional.reviewProposal`,
+`functional.acceptProposed` and `functional.dismissProposed` are the examples.
 
 **What waits for the client.** An app's shared view (`apps[].client`) may declare `attention: { operation, permission, load }`:
 the client's desktop calls the module's own read `operation` with `{ projectId }` (only for a person who holds `permission`, and

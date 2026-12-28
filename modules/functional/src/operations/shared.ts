@@ -61,6 +61,8 @@ export const FeatureOut = z.object({
   proposedBy: z.literal("koklo").nullable(),
   /** How a person reviewed Koklo's proposal (KO-502); null while to review, or for a feature a person wrote. */
   reviewed: z.enum(["accepted", "modified"]).nullable(),
+  /** Why Koklo proposed it (KO-503); null for a feature a person wrote or a proposal made before Koklo gave reasons. */
+  proposedWhy: z.string().nullable(),
   /** The element's version, to give back as `baseVersion`. */
   version: z.number().int(),
 });
@@ -127,6 +129,7 @@ const StoredFeature = z.object({
   proposedBy: z.literal("koklo").optional(),
   toReview: z.literal(true).optional(),
   reviewed: z.enum(["accepted", "modified"]).optional(),
+  proposedWhy: z.string().optional(),
 });
 
 export type StoredGroup = Group & { readonly version: number };
@@ -177,7 +180,7 @@ export async function storedFeatures(
   return (await ctx.spec.list(FEATURE_KIND)).flatMap((item) => {
     const feature = StoredFeature.safeParse(item.data);
     if (!feature.success) return [];
-    const { addedIn, source, nextCriterion, proposedBy, toReview, reviewed, ...rest } =
+    const { addedIn, source, nextCriterion, proposedBy, toReview, reviewed, proposedWhy, ...rest } =
       feature.data;
     return [
       {
@@ -188,6 +191,7 @@ export async function storedFeatures(
         ...(proposedBy === undefined ? {} : { proposedBy }),
         ...(toReview === undefined ? {} : { toReview }),
         ...(reviewed === undefined ? {} : { reviewed }),
+        ...(proposedWhy === undefined ? {} : { proposedWhy }),
         version: item.version,
         plannedFor: item.plannedFor ?? null,
       },
@@ -234,4 +238,5 @@ export const featureOut = (feature: StoredFeature): FeatureOut => ({
   source: feature.source ?? null,
   proposedBy: feature.proposedBy ?? null,
   reviewed: reviewOf(feature),
+  proposedWhy: feature.proposedWhy ?? null,
 });

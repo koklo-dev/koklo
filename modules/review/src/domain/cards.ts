@@ -14,6 +14,10 @@ export interface Counts {
   /** The module's operations for the deliverable's page (KO-502), when it has them. */
   readonly groups: string | null;
   readonly acceptGroup: string | null;
+  /** The module's operations over one proposal (KO-503), when it has them. */
+  readonly proposal: string | null;
+  readonly acceptProposal: string | null;
+  readonly dismissProposal: string | null;
 }
 
 export interface ReviewFacts {
@@ -30,6 +34,9 @@ const NONE: Counts = {
   proposedAt: null,
   groups: null,
   acceptGroup: null,
+  proposal: null,
+  acceptProposal: null,
+  dismissProposal: null,
 };
 
 /** Every deliverable in the folder's order, with its counts, and how many proposals wait in all. */

@@ -1,7 +1,9 @@
 import {
-  defineOperation,
   defineReviewAcceptGroup,
+  defineReviewAcceptProposal,
+  defineReviewDismissProposal,
   defineReviewGroups,
+  defineReviewProposal,
   defineReviewSummary,
   Invalid,
   type KitSpecVersion,
@@ -10,68 +12,95 @@ import {
   z,
 } from "@koklo/kit";
 import { functionalRuns } from "../db/tables.ts";
-import { proposalStateOf, proposalsOf, reviewCounts, reviewedHow } from "../domain/review.ts";
-import { byNumber, FEATURE_KIND, matches } from "../domain/spec.ts";
+import {
+  contentOf,
+  proposalStateOf,
+  proposalsOf,
+  reviewCounts,
+  reviewedHow,
+} from "../domain/review.ts";
+import { byNumber, FEATURE_KIND, matches, nextCriterionNumber, numbered } from "../domain/spec.ts";
 import { message } from "../messages.ts";
 import { PAGE_SIZE, worksOnIt } from "./read.ts";
 import {
-  BaseVersion,
   dataOf,
-  FeatureId,
-  FeatureOut,
   featureOf,
-  featureOut,
   groupOf,
+  isLocked,
   lockSpec,
+  refuseDismissed,
   refuseLocked,
   storedFeatures,
   storedGroups,
 } from "./shared.ts";
 
-const input = z.object({ projectId: z.uuid(), feature: FeatureId, baseVersion: BaseVersion });
-
 const notProposed = () =>
   new Invalid({ key: "functional.error.notProposed", message: "Not a feature to review" });
 
-export const keepProposed = defineOperation({
-  id: "functional.keepProposed",
-  summary:
-    "Keeps a feature Koklo proposed, as it is: it is reviewed (accepted) and stays Koklo's proposal. baseVersion is the feature's version you read.",
+/**
+ * `functional.acceptProposed` (KO-503): "Accepter" on a proposal's page of the Review, and saving its form. The proposal
+ * is accepted as it is, or with the person's changes (it then counts as modified), and enters the version chosen in
+ * "Prévu pour". It replaces sprint 4's `functional.keepProposed`.
+ */
+export const acceptProposed = defineReviewAcceptProposal({
+  module: "functional",
   permission: "functional.write",
-  effect: "write",
-  input,
-  output: z.object({ feature: FeatureOut }),
+  summary:
+    "Accepts a feature Koklo proposed that is still to review: it stays Koklo's proposal and counts as reviewed. Give `plannedFor` to plan it for another unsigned version (0.2.0) or null for later; give `title`, `summary` or the whole `criteria` list (keep each criterion's id, leave it out for a new one) to accept it with your changes, and it counts as modified. baseVersion is the feature's version you read: if it was saved since, nothing is written.",
   async run({ input, ctx }) {
     await lockSpec(ctx, input.projectId);
-    const current = await featureOf(ctx, input.feature);
+    const current = await featureOf(ctx, input.proposal);
     if (!current.toReview) throw notProposed();
-    refuseLocked(await ctx.spec.versions(), current.plannedFor);
-    const { toReview: _, ...rest } = dataOf(current);
-    const data = { ...rest, reviewed: "accepted" as const };
+    const versions = await ctx.spec.versions();
+    refuseLocked(versions, current.plannedFor);
+    const moved = input.plannedFor !== undefined && input.plannedFor !== current.plannedFor;
+    if (moved) {
+      refuseLocked(versions, input.plannedFor ?? null);
+      refuseDismissed(versions, input.plannedFor ?? null);
+    }
+    const { toReview: _, ...stored } = dataOf(current);
+    const { nextCriterion: __, ...kept } = stored;
+    const edited = {
+      ...(input.criteria ? kept : stored),
+      title: input.title ?? stored.title,
+      summary: input.summary ?? stored.summary,
+      ...(input.criteria ? numbered(input.criteria, stored) : {}),
+    };
+    const reviewed = contentOf(edited) === contentOf(current) ? "accepted" : "modified";
     await ctx.spec.write({
       op: "update",
       kind: FEATURE_KIND,
       key: current.id,
       baseVersion: input.baseVersion,
-      data,
+      data: { ...edited, reviewed },
+      ...(moved ? { plannedFor: input.plannedFor ?? null } : {}),
     });
-    return { feature: featureOut(await featureOf(ctx, current.id)) };
+    const saved = await featureOf(ctx, current.id);
+    return {
+      id: saved.id,
+      title: saved.title,
+      plannedFor: saved.plannedFor,
+      reviewed,
+      version: saved.version,
+    };
   },
   log: ({ output }) =>
-    message("functional.log.featureKept", { id: output.feature.id, title: output.feature.title }),
+    message(
+      output.reviewed === "modified"
+        ? "functional.log.featureAcceptedModified"
+        : "functional.log.featureAccepted",
+      { id: output.id, title: output.title },
+    ),
 });
 
-export const dismissProposed = defineOperation({
-  id: "functional.dismissProposed",
-  summary:
-    "Sets aside a feature Koklo proposed: it is removed from the spec (its number is not given again). baseVersion is the feature's version you read.",
+export const dismissProposed = defineReviewDismissProposal({
+  module: "functional",
   permission: "functional.write",
-  effect: "write",
-  input,
-  output: z.object({ id: z.string(), title: z.string(), group: z.string() }),
+  summary:
+    "Sets aside a feature Koklo proposed that is still to review: it is removed from the spec (its number is not given again). baseVersion is the feature's version you read.",
   async run({ input, ctx }) {
     await lockSpec(ctx, input.projectId);
-    const current = await featureOf(ctx, input.feature);
+    const current = await featureOf(ctx, input.proposal);
     if (!current.toReview) throw notProposed();
     refuseLocked(await ctx.spec.versions(), current.plannedFor);
     await ctx.spec.write({
@@ -255,4 +284,64 @@ export const acceptGroup = defineReviewAcceptGroup({
     output.accepted > 0
       ? message("functional.log.groupAccepted", { group: output.group, count: output.accepted })
       : null,
+});
+
+/**
+ * `functional.reviewProposal` (KO-503): a proposal's page in the Review. The feature whole with Koklo's reason, the
+ * proposals of its group for the version in their order, and the versions it may enter.
+ */
+export const reviewProposal = defineReviewProposal({
+  module: "functional",
+  permission: "functional.read",
+  summary:
+    "Gives one feature Koklo proposed (such as F-016) for the Review: title, summary, acceptance criteria, planned version, state (to_review, accepted or modified), `reason` (why Koklo proposed it; null for a proposal made before Koklo gave its reasons) and `baseVersion`; its group with the group's proposals for the version (the current one unless `version` names another) in their order; and the versions it may be planned for. A feature a person wrote is not a proposal.",
+  async run({ input, ctx }) {
+    if (!(await worksOnIt(ctx))) throw new NotFound();
+    const [versions, canWrite, feature, features] = await Promise.all([
+      ctx.spec.versions(),
+      ctx.can("functional.write"),
+      featureOf(ctx, input.proposal),
+      storedFeatures(ctx),
+    ]);
+    if (feature.proposedBy !== "koklo") {
+      throw new NotFound({ message: `${input.proposal} is not a proposal of Koklo` });
+    }
+    const asked = input.version === undefined ? null : versionAsked(versions, input.version);
+    const version = asked ?? feature.plannedFor ?? versionAsked(versions, undefined);
+    const group = await groupOf(ctx, feature.group).catch(() => ({
+      id: feature.group,
+      title: feature.group,
+    }));
+    const siblings = proposalsOf(features, version)
+      .filter((item) => item.group === feature.group)
+      .sort(byNumber);
+    // A proposal planned for later is shown among its group's, where it would stand.
+    if (!siblings.some((item) => item.id === feature.id)) siblings.push(feature);
+    siblings.sort(byNumber);
+    return {
+      version,
+      canWrite,
+      proposal: {
+        id: feature.id,
+        title: feature.title,
+        summary: feature.summary,
+        criteria: [...feature.criteria],
+        nextCriterion: nextCriterionNumber(feature.criteria, feature.nextCriterion),
+        plannedFor: feature.plannedFor,
+        kind: "new" as const,
+        state: proposalStateOf(feature),
+        reason: feature.proposedWhy ?? null,
+        baseVersion: feature.version,
+      },
+      group: { id: group.id, title: group.title },
+      siblings: siblings.map((item) => ({ id: item.id, state: proposalStateOf(item) })),
+      versions: versions
+        .filter(
+          (item) =>
+            !isLocked(item) &&
+            (item.deliverables?.functional !== "dismissed" || item.number === feature.plannedFor),
+        )
+        .map((item) => ({ number: item.number, current: item.current })),
+    };
+  },
 });

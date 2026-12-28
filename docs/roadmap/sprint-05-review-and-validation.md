@@ -117,7 +117,7 @@ in one change.
 
 ### KO-503 · Review one proposal: accept, modify, set aside, and why
 
-**Module** `review`, `functional`, `agent` · **Size** L · **Status** To do · **Depends on** KO-502
+**Module** `review`, `functional`, `agent` · **Size** L · **Status** In review · **Depends on** KO-502
 
 **Screens**: `FinRelectureProposition`, `FinRelectureSombre`.
 

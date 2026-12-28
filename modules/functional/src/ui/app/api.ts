@@ -143,8 +143,10 @@ export function functionalApi(host: ModuleHost) {
     deleteFeature: (input: object) => call("deleteFeature", input),
     propose: (input: ProposeRequest) => call<{ runId: string }>("propose", input),
     stopProposal: (runId: string) => call<{ written: number }>("stopProposal", { runId }),
-    keepProposed: (input: object) => call<{ feature: FeatureOut }>("keepProposed", input),
-    dismissProposed: (input: object) => call("dismissProposed", input),
+    acceptProposed: (input: { proposal: string; baseVersion: number }) =>
+      call<{ version: number }>("acceptProposed", input),
+    dismissProposed: (input: { proposal: string; baseVersion: number }) =>
+      call("dismissProposed", input),
   };
 }
 export type FunctionalApi = ReturnType<typeof functionalApi>;

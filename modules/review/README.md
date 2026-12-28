@@ -30,6 +30,15 @@ or those the words find, ten a page), and `acceptGroup`, a logged write made wit
 `{ projectId, group, version? }`, output `{ group, accepted }`). `review.overview` gives each deliverable the names of
 these operations, and the screen calls them through the module host.
 
+To give each proposal its page (KO-503), the module also names `proposal`, a read made with `defineReviewProposal`
+(input `{ projectId, proposal, version? }`; output: the proposal whole with its criteria, planned version, state,
+`reason` (why Koklo proposed it, null for older proposals) and `baseVersion`, its group, the group's proposals in order,
+and the versions it may enter), `acceptProposal`, a logged write made with `defineReviewAcceptProposal` (input
+`{ projectId, proposal, baseVersion, plannedFor?, title?, summary?, criteria? }`: with changes it counts as modified)
+and `dismissProposal`, a logged write made with `defineReviewDismissProposal` (input `{ projectId, proposal,
+baseVersion }`). The Functional module names `functional.reviewProposal`, `functional.acceptProposed` and
+`functional.dismissProposed`.
+
 The Review reads the declared modules only: Data, Security… join it later without `review` changing. Startup refuses a
 `review` that names no read operation of the module made with `defineReviewSummary`, and two modules answering for one
 deliverable. Only the Functional spec takes part in sprint 5.
@@ -58,7 +67,15 @@ a refusal leaves that card closed) and `framing.overview` for what is set aside,
   with their count to review or "relu".
 - `FinRelectureGroupe` (`/deliverable/<id>/group/<group>`, `src/ui/app/group.tsx`): the group's proposals ten a page
   (N°, Proposition, Type "Nouvelle", État "Acceptée" / "Modifiée" / "À relire"), "Accepter les N" for those still to
-  review; a refusal (frozen, signed) is said in place. A row opens the feature in the Functional window until KO-503
-  gives the proposal its page. After accepting, `changed()` of the module host reads again every window that listens
+  review; a refusal (frozen, signed) is said in place. A row opens the proposal's page (or, for a module that names no
+  `proposal`, the feature in its own window). After accepting, `changed()` of the module host reads again every window that listens
   (this one, the Functional window, the desktop).
 - A deliverable whose module names no `groups` shows its counts only.
+- `FinRelectureProposition`, `FinRelectureSombre` (`/deliverable/<id>/proposal/<number>`, `src/ui/app/proposal.tsx`):
+  back, "1 sur 4 dans <group>", "Écarter" (asks first), "Modifier", "Accepter", and the previous and next proposals of
+  the group (keys `k` and `j`); the number, the group and the state ("Nouvelle · à relire" amber, "Acceptée" or
+  "Modifiée" green), title, summary, "Prévu pour" (the open versions and "Plus tard", sent with the acceptance), the
+  criteria, and "Pourquoi Koklo la propose" when Koklo gave a reason. Accepting or setting aside opens the next proposal
+  still to review in the group, or goes back to the group once none is left. "Modifier" opens the proposal's form in the
+  page (`src/ui/app/proposal-form.tsx`: title, summary, criteria); saving accepts it with the changes, as modified.
+  Someone changed it meanwhile: the page says so and reloads it. A proposal already reviewed shows its state only.

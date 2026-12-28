@@ -60,3 +60,17 @@ export function reviewedHow(proposals: readonly Omit<Proposable, "plannedFor">[]
     modified: how.filter((item) => item === "modified").length,
   };
 }
+
+/** What a person reads and changes of a feature: a change there makes Koklo's proposal "modified" (KO-503). */
+export const contentOf = (feature: {
+  readonly title: string;
+  readonly summary: string;
+  readonly description: string;
+  readonly criteria: readonly { readonly id: string; readonly text: string }[];
+}) =>
+  JSON.stringify([
+    feature.title,
+    feature.summary,
+    feature.description,
+    feature.criteria.map((item) => [item.id, item.text]),
+  ]);

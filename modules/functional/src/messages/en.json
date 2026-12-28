@@ -198,6 +198,8 @@
   "functional.log.proposalStarted": "Koklo asked to propose the Functional spec",
   "functional.log.proposalStopped": "Koklo’s proposal stopped ({count, plural, one {# group written} other {# groups written}})",
   "functional.log.featureKept": "{id} “{title}” kept",
+  "functional.log.featureAccepted": "{id} “{title}” accepted",
+  "functional.log.featureAcceptedModified": "{id} “{title}” accepted with changes",
   "functional.log.featureDismissed": "{id} “{title}” set aside",
   "functional.log.groupAccepted": "{count, plural, one {# proposal accepted} other {# proposals accepted}} in “{group}”",
   "functional.run.giveUp": "Do not retry",

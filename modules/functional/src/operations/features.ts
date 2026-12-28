@@ -1,4 +1,5 @@
 import { Conflict, defineOperation, Invalid, type OperationContext, z } from "@koklo/kit";
+import { contentOf } from "../domain/review.ts";
 import { FEATURE_KIND, nextFeatureId, numbered } from "../domain/spec.ts";
 import { message } from "../messages.ts";
 import {
@@ -90,7 +91,7 @@ export const createFeature = defineOperation({
 export const updateFeature = defineOperation({
   id: "functional.updateFeature",
   summary:
-    "Changes a feature of the Functional spec: title, summary, description, the whole list of acceptance criteria in order (keep each criterion's id; leave it out for a new one) or the version it is planned for. Only what you give changes. baseVersion is the feature's version you read: if it was saved since, nothing is written.",
+    "Changes a feature of the Functional spec: title, summary, description, the whole list of acceptance criteria in order (keep each criterion's id; leave it out for a new one) or the version it is planned for. Only what you give changes. Changing the content of a feature Koklo proposed accepts it as modified. baseVersion is the feature's version you read: if it was saved since, nothing is written.",
   permission: "functional.write",
   effect: "write",
   input: z.object({
@@ -114,7 +115,7 @@ export const updateFeature = defineOperation({
     const current = await featureOf(ctx, input.feature);
     const stored = dataOf(current);
     const { nextCriterion: _, ...kept } = stored;
-    const data = {
+    const edited = {
       ...(input.criteria ? kept : stored),
       title: input.title ?? stored.title,
       summary: input.summary ?? stored.summary,
@@ -122,9 +123,14 @@ export const updateFeature = defineOperation({
       ...(input.criteria ? numbered(input.criteria, stored) : {}),
     };
     const moved = input.plannedFor !== undefined && input.plannedFor !== current.plannedFor;
-    if (!moved && JSON.stringify(data) === JSON.stringify(stored)) {
+    if (!moved && JSON.stringify(edited) === JSON.stringify(stored)) {
       return { feature: featureOut(current), changed: false };
     }
+    // Koklo's proposal whose content a person changed, to review or reviewed already, counts as modified (KO-503).
+    const data =
+      current.proposedBy === "koklo" && contentOf(edited) !== contentOf(stored)
+        ? (({ toReview: _, ...rest }) => ({ ...rest, reviewed: "modified" as const }))(edited)
+        : edited;
     await refuseChange(ctx, current.plannedFor, moved ? (input.plannedFor as string | null) : null);
     if (moved) refuseDismissed(await ctx.spec.versions(), input.plannedFor as string | null);
     await ctx.spec.write({

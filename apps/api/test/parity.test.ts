@@ -175,13 +175,13 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
     expect(inventory.rpcRoutes).toContain("/rpc/functional/propose");
     expect(inventory.mcpTools).toContain("functional_propose");
     expect(inventory.agentTools).not.toContain("functional_propose");
-    for (const tool of ["stopProposal", "keepProposed", "dismissProposed"]) {
+    for (const tool of ["stopProposal", "acceptProposed", "dismissProposed"]) {
       expect(inventory.mcpTools).toContain(`functional_${tool}`);
       expect(inventory.agentTools).toContain(`functional_${tool}`);
     }
     const off = inventoryOf(optionsWith()).operations.filter((id) => id.startsWith("functional."));
     expect(off).not.toContain("functional.propose");
-    expect(off).not.toContain("functional.keepProposed");
+    expect(off).not.toContain("functional.acceptProposed");
   });
 
   it("serves the Review on every door only when it is on, and functional.reviewSummary with Functional (KO-501)", () => {

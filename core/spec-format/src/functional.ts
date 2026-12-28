@@ -10,6 +10,9 @@ import { splitFrontMatter } from "./parse/frontmatter.ts";
 import { loadYaml, tooLarge } from "./parse/yaml.ts";
 import { type EntityParse, parseWithSchema, rawId } from "./parse/zod-issues.ts";
 
+/** The longest reason Koklo may give for a proposal (KO-503). */
+export const FUNCTIONAL_WHY_MAX = 600;
+
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const oneLine = (max: number) =>
   z
@@ -71,6 +74,8 @@ export const FunctionalFeatureSchema = z.strictObject({
    * field existed has none and counts as accepted.
    */
   reviewed: z.enum(["accepted", "modified"]).optional(),
+  /** Why Koklo proposed it (KO-503): one or two sentences, quoting the idea when it can. None on older proposals. */
+  proposedWhy: oneLine(FUNCTIONAL_WHY_MAX).pipe(z.string().min(1)).optional(),
 });
 export type FunctionalFeature = z.infer<typeof FunctionalFeatureSchema>;
 
@@ -85,7 +90,7 @@ export function emitFunctionalGroup({ id, title, position, description }: Functi
 
 export function emitFunctionalFeature(feature: FunctionalFeature): string {
   const { id, title, summary, criteria, nextCriterion, addedIn, source, description } = feature;
-  const { proposedBy, toReview, reviewed } = feature;
+  const { proposedBy, toReview, reviewed, proposedWhy } = feature;
   return (
     frontMatter({
       id,
@@ -96,6 +101,7 @@ export function emitFunctionalFeature(feature: FunctionalFeature): string {
       ...(proposedBy === undefined ? {} : { proposed_by: proposedBy }),
       ...(toReview === undefined ? {} : { to_review: toReview }),
       ...(reviewed === undefined ? {} : { reviewed }),
+      ...(proposedWhy === undefined ? {} : { proposed_why: proposedWhy }),
       criteria: criteria.map((item) => ({ id: item.id, text: item.text })),
       ...(nextCriterion === undefined ? {} : { next_criterion: nextCriterion }),
     }) + body(`${id} · ${title}`, description)
@@ -147,6 +153,7 @@ export function parseFunctionalFeature(
     next_criterion: next,
     proposed_by: proposedBy,
     to_review: toReview,
+    proposed_why: proposedWhy,
     ...rest
   } = raw;
   const data = {
@@ -156,6 +163,7 @@ export function parseFunctionalFeature(
     ...(next === undefined ? {} : { nextCriterion: next }),
     ...(proposedBy === undefined ? {} : { proposedBy }),
     ...(toReview === undefined ? {} : { toReview }),
+    ...(proposedWhy === undefined ? {} : { proposedWhy }),
     ...(typeof added === "string" ? { addedIn: added.replace(/^v/, "") } : {}),
     group: folder,
     description: text,

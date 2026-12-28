@@ -4,13 +4,19 @@ import {
   DELIVERABLES,
   defineModule,
   defineReviewAcceptGroup,
+  defineReviewAcceptProposal,
+  defineReviewDismissProposal,
   defineReviewGroups,
+  defineReviewProposal,
   defineReviewSummary,
   manifestIssues,
   REVIEWABLE_DELIVERABLES,
   reviewAcceptGroupInput,
+  reviewAcceptProposalInput,
+  reviewDismissProposalInput,
   reviewGroupsInput,
   reviewGroupsOutput,
+  reviewProposalOutput,
   reviewSummaryInput,
   reviewSummaryOutput,
   runOperation,
@@ -136,6 +142,81 @@ describe("taking part in the Review (KO-501)", () => {
     // The read named where the write is expected.
     expect(manifestIssues([module({ acceptGroup: groups.id }, [groups])])).toEqual([
       "Operation functional.reviewGroups accepts a group of proposals for the review: declare it with defineReviewAcceptGroup({ module, permission, run }).",
+    ]);
+  });
+
+  it("makes the proposal's read, accept and dismiss operations, checked at startup (KO-503)", async () => {
+    const proposal = defineReviewProposal({
+      module: "functional",
+      permission: "functional.read",
+      run: async ({ input }) => ({
+        version: "0.1.0",
+        canWrite: true,
+        proposal: {
+          id: input.proposal,
+          title: "Payer un acompte",
+          summary: "",
+          criteria: [],
+          nextCriterion: 1,
+          plannedFor: "0.1.0",
+          kind: "new",
+          state: "to_review",
+          reason: null,
+          baseVersion: 1,
+        },
+        group: { id: "paiement", title: "Paiement" },
+        siblings: [{ id: input.proposal, state: "to_review" }],
+        versions: [{ number: "0.1.0", current: true }],
+      }),
+    });
+    expectTypeOf(proposal.id).toEqualTypeOf<"functional.reviewProposal">();
+    expect(proposal).toMatchObject({ effect: "read", output: reviewProposalOutput });
+    const accept = defineReviewAcceptProposal({
+      module: "functional",
+      permission: "functional.write",
+      run: async ({ input }) => ({
+        id: input.proposal,
+        title: input.title ?? "Payer un acompte",
+        plannedFor: input.plannedFor ?? "0.1.0",
+        reviewed: input.title ? "modified" : "accepted",
+        version: input.baseVersion + 1,
+      }),
+      log: () => null,
+    });
+    expectTypeOf(accept.id).toEqualTypeOf<"functional.acceptProposed">();
+    expect(accept).toMatchObject({ effect: "write", input: reviewAcceptProposalInput });
+    const projectId = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+    // "v0.2.0" is given as 0.2.0, and what is pasted on two lines stays on one.
+    expect(
+      await runOperation(
+        accept,
+        { projectId, proposal: "F-016", baseVersion: 1, plannedFor: "v0.2.0", title: " A\nB " },
+        fakeContext(),
+      ),
+    ).toMatchObject({ plannedFor: "0.2.0", title: "A B", reviewed: "modified", version: 2 });
+    const dismiss = defineReviewDismissProposal({
+      module: "functional",
+      permission: "functional.write",
+      run: async ({ input }) => ({ id: input.proposal, title: "x", group: "paiement" }),
+      log: () => null,
+    });
+    expectTypeOf(dismiss.id).toEqualTypeOf<"functional.dismissProposed">();
+    expect(dismiss.input).toBe(reviewDismissProposalInput);
+
+    const module = (review: object, operations: unknown[]) =>
+      defineModule({
+        id: "functional",
+        name: "functional",
+        color: "#1e40af",
+        spaces: ["product"],
+        permissions: ["functional.read", "functional.write"],
+        operations: [summary("functional"), ...(operations as never[])],
+        review: { deliverable: "functional", summary: "functional.reviewSummary", ...review },
+      });
+    const all = { proposal: proposal.id, acceptProposal: accept.id, dismissProposal: dismiss.id };
+    expect(manifestIssues([module(all, [proposal, accept, dismiss])])).toEqual([]);
+    expect(manifestIssues([module({ dismissProposal: accept.id }, [accept])])).toEqual([
+      "Operation functional.acceptProposed sets one proposal aside for the review: declare it with defineReviewDismissProposal({ module, permission, run, log }).",
     ]);
   });
 });

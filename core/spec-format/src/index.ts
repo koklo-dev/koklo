@@ -66,6 +66,7 @@ export {
 export {
   emitFunctionalFeature,
   emitFunctionalGroup,
+  FUNCTIONAL_WHY_MAX,
   type FunctionalFeature,
   FunctionalFeatureSchema,
   type FunctionalGroup,

@@ -30,9 +30,14 @@ export interface Feature {
   readonly toReview?: true;
   /** How a person reviewed it (KO-502): accepted as it was, or modified. None on a proposal kept before it existed. */
   readonly reviewed?: Reviewed;
+  /** Why Koklo proposed it (KO-503): one or two sentences. None on what a person wrote or on older proposals. */
+  readonly proposedWhy?: string;
 }
 
 export type Reviewed = "accepted" | "modified";
+
+/** The longest reason Koklo may give for a proposal: what the feature's file allows (`FUNCTIONAL_WHY_MAX`). */
+export const WHY_MAX = 600;
 
 /** Lower case, without accents, one kind of apostrophe: "Rembourse" finds "Remboursée", "l'e" finds "l’e". */
 export const foldText = (text: string): string =>

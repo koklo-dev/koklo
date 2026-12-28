@@ -11,9 +11,10 @@ import { createGroup, deleteGroup, updateGroup } from "./src/operations/groups.t
 import { getFeature, listSpec } from "./src/operations/read.ts";
 import {
   acceptGroup,
+  acceptProposed,
   dismissProposed,
-  keepProposed,
   reviewGroups,
+  reviewProposal,
   reviewSummary,
 } from "./src/operations/review.ts";
 import { stopProposal } from "./src/operations/run.ts";
@@ -68,19 +69,23 @@ export const functional = defineModule({
     moveFeature,
     deleteFeature,
     stopProposal,
-    keepProposed,
+    acceptProposed,
     dismissProposed,
     reviewSummary,
     reviewGroups,
     acceptGroup,
+    reviewProposal,
   ],
-  // What Koklo proposes here is reviewed in the Review app (KO-501, KO-502): it asks these operations for its counts,
-  // the groups and their proposals, and accepts a whole group with the last one.
+  // What Koklo proposes here is reviewed in the Review app (KO-501 to KO-503): it asks these operations for its counts,
+  // the groups and their proposals, accepts a whole group, then reads, accepts and sets aside one proposal.
   review: {
     deliverable: "functional",
     summary: "functional.reviewSummary",
     groups: "functional.reviewGroups",
     acceptGroup: "functional.acceptGroup",
+    proposal: "functional.reviewProposal",
+    acceptProposal: "functional.acceptProposed",
+    dismissProposal: "functional.dismissProposed",
   },
   // Koklo's proposal runs (KO-405). `functional.propose` queues the worker's job, so the API implements it.
   tables: [functionalRuns],

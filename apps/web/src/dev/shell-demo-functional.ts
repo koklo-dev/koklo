@@ -86,7 +86,8 @@ export const GROUPS = [
   ],
 ] as const;
 
-const DEPOSIT = [
+/** F-016's criteria, as the boards draw them (FinCadrageFonctionnalite, FinRelectureProposition). */
+export const DEPOSIT = [
   "Le montant de l’acompte s’affiche avant le paiement.",
   "Le paiement passe par Stripe : aucune carte n’est enregistrée chez nous.",
   "Sans paiement réussi, le créneau est libéré au bout de 10 minutes.",

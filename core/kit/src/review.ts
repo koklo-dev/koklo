@@ -20,6 +20,13 @@ export const REVIEW_GROUPS_OPERATION_NAME = "reviewGroups";
 /** The write operation that accepts every proposal still to review in a group (KO-502). */
 export const REVIEW_ACCEPT_GROUP_OPERATION_NAME = "acceptGroup";
 
+/** The read operation that gives one proposal whole, with where it stands in its group (KO-503). */
+export const REVIEW_PROPOSAL_OPERATION_NAME = "reviewProposal";
+/** The write operation that accepts one proposal, as it is or with the person's changes (KO-503). */
+export const REVIEW_ACCEPT_PROPOSAL_OPERATION_NAME = "acceptProposed";
+/** The write operation that sets one proposal aside (KO-503). */
+export const REVIEW_DISMISS_PROPOSAL_OPERATION_NAME = "dismissProposed";
+
 /** The deliverables that may take part: every one of the framing folder but Versions, which holds no proposal. */
 export const REVIEWABLE_DELIVERABLES = DELIVERABLES.filter(
   (id): id is Exclude<Deliverable, "versions"> => id !== "versions",
@@ -38,6 +45,12 @@ export interface ReviewParticipation {
   readonly groups?: string;
   /** Its write operation that accepts a whole group, made with `defineReviewAcceptGroup` (KO-502). */
   readonly acceptGroup?: string;
+  /** Its read operation that gives one proposal whole, made with `defineReviewProposal` (KO-503): rows then open it. */
+  readonly proposal?: string;
+  /** Its write operation that accepts one proposal, made with `defineReviewAcceptProposal` (KO-503). */
+  readonly acceptProposal?: string;
+  /** Its write operation that sets one proposal aside, made with `defineReviewDismissProposal` (KO-503). */
+  readonly dismissProposal?: string;
 }
 
 export const reviewSummaryInput = z.object({
@@ -231,6 +244,206 @@ export function defineReviewAcceptGroup<const ModuleId extends string>(
   });
 }
 
+const ProposalId = z.string().min(1).max(40);
+const VersionChoice = z
+  .string()
+  .trim()
+  .regex(/^v?\d+\.\d+\.\d+$/, "A version number such as 0.2.0")
+  .transform((value) => value.replace(/^v/, ""));
+/** One line, what was pasted with line breaks joined. */
+const oneLine = (max: number) =>
+  z
+    .string()
+    .max(max)
+    .transform((value) => value.replace(/[\p{Cc}\u2028\u2029]+/gu, " ").trim());
+const ProposalState = z.enum(["to_review", "accepted", "modified"]);
+
+export const reviewProposalInput = z.object({
+  projectId: z.uuid(),
+  proposal: ProposalId,
+  /** `0.2.0` or `v0.2.0`: the version whose proposals the group lists; the current version when left out. */
+  version: z.string().trim().max(32).optional(),
+});
+
+export const reviewProposalOutput = z.object({
+  /** The version the group's proposals are counted for (`0.1.0`); null when the project has none. */
+  version: z.string().nullable(),
+  /** The person may accept, modify and set aside proposals (a signed or frozen version still refuses, saying why). */
+  canWrite: z.boolean(),
+  proposal: z.object({
+    id: z.string(),
+    title: z.string(),
+    summary: z.string(),
+    /** Its acceptance criteria, numbered (C1…). */
+    criteria: z.array(z.object({ id: z.string(), text: z.string() })),
+    /** The number a new criterion takes. */
+    nextCriterion: z.number().int().min(1),
+    /** The version it is planned for; null: later. */
+    plannedFor: z.string().nullable(),
+    kind: z.enum(["new"]),
+    state: ProposalState,
+    /** Why Koklo proposed it; null for a proposal written before Koklo gave its reasons. */
+    reason: z.string().nullable(),
+    /** The element's version, given back as `baseVersion` to accept, modify or set it aside. */
+    baseVersion: z.number().int().min(1),
+  }),
+  group: z.object({ id: z.string(), title: z.string() }),
+  /** The group's proposals for the version in their order, this one among them: "1 sur 4", previous, next. */
+  siblings: z.array(z.object({ id: z.string(), state: ProposalState })),
+  /** The versions a proposal may be planned for now, in order ("Plus tard" is null and always possible). */
+  versions: z.array(z.object({ number: z.string(), current: z.boolean() })),
+});
+
+export type ReviewProposalInput = z.output<typeof reviewProposalInput>;
+export type ReviewProposal = z.output<typeof reviewProposalOutput>;
+
+export interface ReviewProposalDefinition<ModuleId extends string> {
+  readonly module: ModuleId;
+  readonly permission: string;
+  readonly summary?: string;
+  run(
+    args: OperationRunArgs<ReviewProposalInput, OperationContext>,
+  ): Promise<z.input<typeof reviewProposalOutput>>;
+}
+
+/** The `<module>.reviewProposal` operation: a read with the shared input and output, so the Review can call it. */
+export function defineReviewProposal<const ModuleId extends string>(
+  definition: ReviewProposalDefinition<ModuleId>,
+): Operation<
+  `${ModuleId}.${typeof REVIEW_PROPOSAL_OPERATION_NAME}`,
+  typeof reviewProposalInput,
+  typeof reviewProposalOutput
+> {
+  return defineOperation({
+    id: `${definition.module}.${REVIEW_PROPOSAL_OPERATION_NAME}` as const,
+    summary:
+      definition.summary ??
+      `Gives one proposal of Koklo in ${definition.module} whole (title, summary, criteria, planned version, state, Koklo's reason), its group's proposals in order and the versions it may be planned for.`,
+    permission: definition.permission,
+    input: reviewProposalInput,
+    output: reviewProposalOutput,
+    effect: "read",
+    run: definition.run,
+  });
+}
+
+export const reviewAcceptProposalInput = z.object({
+  projectId: z.uuid(),
+  proposal: ProposalId,
+  /** The proposal's version you read: if it changed since, nothing is written. */
+  baseVersion: z.number().int().min(1),
+  /** The version it enters (`0.2.0`), or null for later; it stays where it is planned when left out. */
+  plannedFor: VersionChoice.nullable().optional(),
+  /** The person's changes ("Modifier"): it is then accepted as modified. */
+  title: oneLine(200).pipe(z.string().min(1)).optional(),
+  summary: oneLine(500).optional(),
+  /** The whole list of criteria in order: keep each one's id, leave it out for a new one. */
+  criteria: z
+    .array(
+      z.object({
+        id: z.string().max(8).optional(),
+        text: oneLine(1000).pipe(z.string().min(1)),
+      }),
+    )
+    .max(100)
+    .optional(),
+});
+
+export const reviewAcceptProposalOutput = z.object({
+  id: z.string(),
+  title: z.string(),
+  /** Where it was planned once accepted; null: later. */
+  plannedFor: z.string().nullable(),
+  /** Accepted as it was, or modified (its content changed). */
+  reviewed: z.enum(["accepted", "modified"]),
+  /** The element's new version. */
+  version: z.number().int().min(1),
+});
+
+export type ReviewAcceptProposalInput = z.output<typeof reviewAcceptProposalInput>;
+export type ReviewAcceptProposal = z.output<typeof reviewAcceptProposalOutput>;
+
+export interface ReviewAcceptProposalDefinition<ModuleId extends string> {
+  readonly module: ModuleId;
+  readonly permission: string;
+  readonly summary?: string;
+  run(
+    args: OperationRunArgs<ReviewAcceptProposalInput, OperationContext>,
+  ): Promise<z.input<typeof reviewAcceptProposalOutput>>;
+  log(args: OperationLogArgs<ReviewAcceptProposalInput, ReviewAcceptProposal>): MessageRef | null;
+}
+
+/** The `<module>.acceptProposed` operation: a write with the shared input and output, so the Review can call it. */
+export function defineReviewAcceptProposal<const ModuleId extends string>(
+  definition: ReviewAcceptProposalDefinition<ModuleId>,
+): Operation<
+  `${ModuleId}.${typeof REVIEW_ACCEPT_PROPOSAL_OPERATION_NAME}`,
+  typeof reviewAcceptProposalInput,
+  typeof reviewAcceptProposalOutput
+> {
+  return defineOperation({
+    id: `${definition.module}.${REVIEW_ACCEPT_PROPOSAL_OPERATION_NAME}` as const,
+    summary:
+      definition.summary ??
+      `Accepts one proposal of Koklo in ${definition.module}, as it is or with changes, optionally planning it for another version.`,
+    permission: definition.permission,
+    input: reviewAcceptProposalInput,
+    output: reviewAcceptProposalOutput,
+    effect: "write",
+    run: definition.run,
+    log: definition.log,
+  });
+}
+
+export const reviewDismissProposalInput = z.object({
+  projectId: z.uuid(),
+  proposal: ProposalId,
+  /** The proposal's version you read: if it changed since, nothing is removed. */
+  baseVersion: z.number().int().min(1),
+});
+
+export const reviewDismissProposalOutput = z.object({
+  id: z.string(),
+  title: z.string(),
+  /** The group it was in. */
+  group: z.string(),
+});
+
+export type ReviewDismissProposalInput = z.output<typeof reviewDismissProposalInput>;
+export type ReviewDismissProposal = z.output<typeof reviewDismissProposalOutput>;
+
+export interface ReviewDismissProposalDefinition<ModuleId extends string> {
+  readonly module: ModuleId;
+  readonly permission: string;
+  readonly summary?: string;
+  run(
+    args: OperationRunArgs<ReviewDismissProposalInput, OperationContext>,
+  ): Promise<z.input<typeof reviewDismissProposalOutput>>;
+  log(args: OperationLogArgs<ReviewDismissProposalInput, ReviewDismissProposal>): MessageRef | null;
+}
+
+/** The `<module>.dismissProposed` operation: a write with the shared input and output, so the Review can call it. */
+export function defineReviewDismissProposal<const ModuleId extends string>(
+  definition: ReviewDismissProposalDefinition<ModuleId>,
+): Operation<
+  `${ModuleId}.${typeof REVIEW_DISMISS_PROPOSAL_OPERATION_NAME}`,
+  typeof reviewDismissProposalInput,
+  typeof reviewDismissProposalOutput
+> {
+  return defineOperation({
+    id: `${definition.module}.${REVIEW_DISMISS_PROPOSAL_OPERATION_NAME}` as const,
+    summary:
+      definition.summary ??
+      `Sets aside one proposal of Koklo in ${definition.module}: it is removed.`,
+    permission: definition.permission,
+    input: reviewDismissProposalInput,
+    output: reviewDismissProposalOutput,
+    effect: "write",
+    run: definition.run,
+    log: definition.log,
+  });
+}
+
 interface DeclaredOperation {
   readonly id: string;
   readonly effect: string;
@@ -257,6 +470,24 @@ const SHAPES = {
     input: reviewAcceptGroupInput,
     output: reviewAcceptGroupOutput,
     says: "accepts a group of proposals for the review: declare it with defineReviewAcceptGroup({ module, permission, run })",
+  },
+  proposal: {
+    effect: "read",
+    input: reviewProposalInput,
+    output: reviewProposalOutput,
+    says: "gives one proposal for the review: declare it with defineReviewProposal({ module, permission, run })",
+  },
+  acceptProposal: {
+    effect: "write",
+    input: reviewAcceptProposalInput,
+    output: reviewAcceptProposalOutput,
+    says: "accepts one proposal for the review: declare it with defineReviewAcceptProposal({ module, permission, run, log })",
+  },
+  dismissProposal: {
+    effect: "write",
+    input: reviewDismissProposalInput,
+    output: reviewDismissProposalOutput,
+    says: "sets one proposal aside for the review: declare it with defineReviewDismissProposal({ module, permission, run, log })",
   },
 } as const;
 

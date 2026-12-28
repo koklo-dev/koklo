@@ -340,19 +340,23 @@ describe("asking Koklo for the Functional spec (KO-405)", () => {
     });
 
     expect(
-      (await call("functional.keepProposed", { feature: "F-001", baseVersion: 1 }, "marie")).status,
+      (await call("functional.acceptProposed", { proposal: "F-001", baseVersion: 1 }, "marie"))
+        .status,
     ).toBe(403);
-    const kept = await ok("functional.keepProposed", { feature: "F-001", baseVersion: 1 });
-    expect(kept.feature).toMatchObject({ proposedBy: "koklo" });
+    const kept = await ok("functional.acceptProposed", { proposal: "F-001", baseVersion: 1 });
+    expect(kept).toMatchObject({ id: "F-001", reviewed: "accepted" });
+    expect((await ok("functional.get", { feature: "F-001" })).feature).toMatchObject({
+      proposedBy: "koklo",
+    });
     expect((await ok("functional.get", { feature: "F-001" })).state).toBe("written");
     expect(
-      (await call("functional.keepProposed", { feature: "F-001", baseVersion: 2 })).status,
+      (await call("functional.acceptProposed", { proposal: "F-001", baseVersion: 2 })).status,
     ).toBe(400);
 
     expect(
       await tool("awa", "functional_dismissProposed", {
         projectId,
-        feature: "F-002",
+        proposal: "F-002",
         baseVersion: 1,
       }),
     ).toBe(false);
@@ -364,7 +368,7 @@ describe("asking Koklo for the Functional spec (KO-405)", () => {
 
   it("has no such operation without the preview flag", async () => {
     const { call } = instance({ previewModules: [] });
-    for (const operation of ["propose", "stopProposal", "keepProposed", "dismissProposed"]) {
+    for (const operation of ["propose", "stopProposal", "acceptProposed", "dismissProposed"]) {
       expect((await call(`functional.${operation}`, { feature: "F-001" })).status, operation).toBe(
         404,
       );

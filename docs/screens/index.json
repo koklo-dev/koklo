@@ -4,13 +4,9 @@
     "FinBarres": {
       "title": "Barres flottantes, mode normal",
       "module": "core/shell",
-      "tickets": [
-        "KO-010"
-      ],
+      "tickets": ["KO-010"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "versions-window",
       "seedState": "default",
       "status": "compared",
@@ -111,13 +107,9 @@
     "FinPleinEcran": {
       "title": "Plein écran, premier usage",
       "module": "core/shell",
-      "tickets": [
-        "KO-010"
-      ],
+      "tickets": ["KO-010"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "versions-full-screen",
       "seedState": "default",
       "status": "compared",
@@ -190,13 +182,9 @@
     "FinPleinEcranDock": {
       "title": "Plein écran, le dock ressort",
       "module": "core/shell",
-      "tickets": [
-        "KO-010"
-      ],
+      "tickets": ["KO-010"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "versions-full-screen-dock",
       "seedState": "default",
       "status": "compared",
@@ -251,14 +239,9 @@
     "FinPleinEcranKoklo": {
       "title": "Plein écran, Koklo ouvert",
       "module": "core/shell",
-      "tickets": [
-        "KO-010",
-        "KO-206"
-      ],
+      "tickets": ["KO-010", "KO-206"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "versions-full-screen-koklo",
       "seedState": "default",
       "status": "pending",
@@ -289,14 +272,9 @@
     "FinBureauCadrage": {
       "title": "Bureau du projet · en cadrage",
       "module": "core/shell",
-      "tickets": [
-        "KO-010",
-        "KO-107"
-      ],
+      "tickets": ["KO-010", "KO-107"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "desktop",
       "seedState": "default",
       "status": "compared",
@@ -399,13 +377,9 @@
     "FinBureauPage2": {
       "title": "Bureau du projet · deuxième page d’apps",
       "module": "core/shell",
-      "tickets": [
-        "KO-010"
-      ],
+      "tickets": ["KO-010"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "desktop-page-2",
       "seedState": "default",
       "status": "compared",
@@ -484,13 +458,9 @@
     "FinBureauSombre": {
       "title": "Bureau du projet · sombre",
       "module": "core/shell",
-      "tickets": [
-        "KO-010"
-      ],
+      "tickets": ["KO-010"],
       "source": "engine",
-      "variants": [
-        "dark"
-      ],
+      "variants": ["dark"],
       "demoState": "desktop-dark",
       "seedState": "default",
       "status": "compared",
@@ -595,13 +565,9 @@
     "FinRecherche": {
       "title": "Recherche ⌘K",
       "module": "core/shell",
-      "tickets": [
-        "KO-011"
-      ],
+      "tickets": ["KO-011"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "search-annul",
       "seedState": "default",
       "status": "compared",
@@ -668,14 +634,9 @@
     "FinNotifications": {
       "title": "Notifications",
       "module": "core/shell",
-      "tickets": [
-        "KO-011",
-        "KO-023"
-      ],
+      "tickets": ["KO-011", "KO-023"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "notifications",
       "seedState": "default",
       "status": "compared",
@@ -726,13 +687,9 @@
     "FinToast": {
       "title": "Notification qui arrive",
       "module": "core/shell",
-      "tickets": [
-        "KO-011"
-      ],
+      "tickets": ["KO-011"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "toast-over-versions",
       "seedState": "default",
       "status": "compared",
@@ -841,13 +798,9 @@
     "FinMenuBureau": {
       "title": "Clic droit sur le bureau",
       "module": "core/shell",
-      "tickets": [
-        "KO-011"
-      ],
+      "tickets": ["KO-011"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "desktop-menu",
       "seedState": "default",
       "status": "compared",
@@ -906,13 +859,9 @@
     "FinActionsRapides": {
       "title": "Actions rapides de l’avatar",
       "module": "core/shell",
-      "tickets": [
-        "KO-011"
-      ],
+      "tickets": ["KO-011"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "quick-actions",
       "seedState": "default",
       "status": "compared",
@@ -963,13 +912,9 @@
     "FinActionsRapidesMarie": {
       "title": "Actions rapides de Marie",
       "module": "core/shell",
-      "tickets": [
-        "KO-011"
-      ],
+      "tickets": ["KO-011"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "quick-actions-marie",
       "seedState": "default",
       "status": "compared",
@@ -996,14 +941,9 @@
     "FinRegles": {
       "title": "FinRegles",
       "module": "core/ui",
-      "tickets": [
-        "KO-009",
-        "KO-023"
-      ],
+      "tickets": ["KO-009", "KO-023"],
       "source": "static",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "viewport": {
         "width": 1440,
         "height": 3440
@@ -1017,13 +957,9 @@
     "FinFiche": {
       "title": "FinFiche",
       "module": "core/ui",
-      "tickets": [
-        "KO-009"
-      ],
+      "tickets": ["KO-009"],
       "source": "static",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "viewport": {
         "width": 1440,
         "height": 1690
@@ -1037,10 +973,7 @@
     "FinComposants": {
       "title": "FinComposants",
       "module": "core/ui",
-      "tickets": [
-        "KO-009",
-        "KO-028"
-      ],
+      "tickets": ["KO-009", "KO-028"],
       "variants": [],
       "seedState": "default",
       "status": "pending",
@@ -1051,15 +984,9 @@
     "FinIdeeProposition": {
       "title": "FinIdeeProposition",
       "module": "core/ui",
-      "tickets": [
-        "KO-205",
-        "KO-208"
-      ],
+      "tickets": ["KO-205", "KO-208"],
       "source": "engine",
-      "variants": [
-        "light",
-        "dark"
-      ],
+      "variants": ["light", "dark"],
       "seedState": "default",
       "status": "pending",
       "reason": "the capture is not exported yet (the mockup source is private) so nothing can be compared: the shared dialog is built (KO-208) and opens from the Idea window with \"Proposer avec Koklo\" (KO-205); it also opens on /dev/propose (demo states propose-dialog and propose-result of e2e/screens/demo-states.ts); export the board, then set demoState to propose-result",
@@ -1069,13 +996,9 @@
     "FinIdeeBureau": {
       "title": "Bureau du projet · idée",
       "module": "core/shell",
-      "tickets": [
-        "KO-201"
-      ],
+      "tickets": ["KO-201"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "seedState": "default",
       "status": "pending",
       "reason": "no capture is in the repository: the window is built from the mockup source (engine.html, the Idée app, boards.json preset) and compared by reading, not by pixels; export the board, then add a demo state",
@@ -1085,15 +1008,9 @@
     "FinIdee": {
       "title": "Idée · le besoin",
       "module": "modules/idea",
-      "tickets": [
-        "KO-201",
-        "KO-202",
-        "KO-203"
-      ],
+      "tickets": ["KO-201", "KO-202", "KO-203"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "seedState": "default",
       "status": "pending",
       "reason": "no capture is in the repository: the window is built from the mockup source (engine.html, the Idée app, boards.json preset) and compared by reading, not by pixels; export the board, then add a demo state",
@@ -1103,13 +1020,9 @@
     "FinIdeePubliee": {
       "title": "Idée · publiée",
       "module": "modules/idea",
-      "tickets": [
-        "KO-203"
-      ],
+      "tickets": ["KO-203"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "seedState": "idea-published",
       "status": "pending",
       "reason": "no capture is in the repository: the window is built from the mockup source (engine.html, the Idée app, boards.json preset) and compared by reading, not by pixels; export the board, then add a demo state (the state needs the published idea: version 1 on the idea's pages)",
@@ -1119,14 +1032,9 @@
     "FinIdeeEcartee": {
       "title": "Idée · page écartée",
       "module": "modules/idea",
-      "tickets": [
-        "KO-202",
-        "KO-205"
-      ],
+      "tickets": ["KO-202", "KO-205"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "seedState": "default",
       "status": "pending",
       "reason": "no capture is in the repository: the window is built from the mockup source (engine.html, the Idée app, boards.json preset, page Concurrence) and compared by reading, not by pixels; a page dismissed in Koklo's proposal looks the same (KO-205); export the board, then add a demo state",
@@ -1136,14 +1044,9 @@
     "FinIdeeKoklo": {
       "title": "Idée · Koklo écrit et propose",
       "module": "modules/idea",
-      "tickets": [
-        "KO-205",
-        "KO-206"
-      ],
+      "tickets": ["KO-205", "KO-206"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "seedState": "default",
       "status": "pending",
       "reason": "no capture is in the repository: the board shows Koklo's panel beside the Idea window while it proposes the pages; KO-205 builds the proposal itself in the shared dialog (compared with FinIdeeProposition), KO-206 builds the panel that follows the open page, and KO-209 puts it beside the app; export the board, then add a demo state",
@@ -1153,13 +1056,9 @@
     "FinKokloPetite": {
       "title": "Koklo en petite fenêtre, au-dessus d’un ticket",
       "module": "core/shell",
-      "tickets": [
-        "KO-207"
-      ],
+      "tickets": ["KO-207"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "seedState": "default",
       "status": "pending",
       "reason": "no capture is in the repository: the board shows Koklo as a 360 by 460 px window at the bottom end, over a Tickets window (Tickets is not built yet, so a demo state needs another app); KO-207 builds the window, export the board, then add a demo state",
@@ -1169,13 +1068,9 @@
     "FinKokloPetiteDeplacee": {
       "title": "Koklo en petite fenêtre · déplacée",
       "module": "core/shell",
-      "tickets": [
-        "KO-207"
-      ],
+      "tickets": ["KO-207"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "seedState": "default",
       "status": "pending",
       "reason": "no capture is in the repository: the board shows the small window moved away from the bottom end; the shell snaps it to a corner (top start) instead of a free place; export the board, then add a demo state",
@@ -1185,13 +1080,9 @@
     "FinKokloACote": {
       "title": "Koklo mis à côté du ticket",
       "module": "core/shell",
-      "tickets": [
-        "KO-209"
-      ],
+      "tickets": ["KO-209"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "seedState": "default",
       "status": "pending",
       "reason": "no capture is in the repository: the board shows Koklo docked at the end side of a Tickets window that shrank to leave it room, titled \"À côté de Tickets\" (Tickets is not built yet, so a demo state needs another app, such as Idea); KO-209 builds it, export the board, then add a demo state",
@@ -1201,13 +1092,9 @@
     "FinKokloACoteSombre": {
       "title": "Koklo mis à côté · sombre",
       "module": "core/shell",
-      "tickets": [
-        "KO-209"
-      ],
+      "tickets": ["KO-209"],
       "source": "engine",
-      "variants": [
-        "dark"
-      ],
+      "variants": ["dark"],
       "seedState": "default",
       "status": "pending",
       "reason": "no capture is in the repository: the board shows Koklo docked at the end side of a Tickets window that shrank to leave it room, titled \"À côté de Tickets\" (Tickets is not built yet, so a demo state needs another app, such as Idea); KO-209 builds it, export the board, then add a demo state and compare it in the dark theme",
@@ -1217,13 +1104,9 @@
     "FinKokloPleinEcran": {
       "title": "Koklo en plein écran",
       "module": "core/shell",
-      "tickets": [
-        "KO-206"
-      ],
+      "tickets": ["KO-206"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "seedState": "default",
       "status": "pending",
       "reason": "no capture is in the repository: the board shows Koklo's conversation over the desktop with the conversation list, the thread at 720 px and a confirmation card (KO-206 builds them); export the board, then add a demo state",
@@ -1233,14 +1116,9 @@
     "FinIdeeSombre": {
       "title": "Idée · sombre",
       "module": "modules/idea",
-      "tickets": [
-        "KO-201",
-        "KO-203"
-      ],
+      "tickets": ["KO-201", "KO-203"],
       "source": "engine",
-      "variants": [
-        "dark"
-      ],
+      "variants": ["dark"],
       "seedState": "default",
       "status": "pending",
       "reason": "no capture is in the repository: the window is built from the mockup source (engine.html, the Idée app, boards.json preset) and compared by reading, not by pixels; export the board, then add a demo state",
@@ -1250,14 +1128,9 @@
     "FinMarieIdee": {
       "title": "Marie · la page qui attend son avis",
       "module": "modules/idea",
-      "tickets": [
-        "KO-203",
-        "KO-307"
-      ],
+      "tickets": ["KO-203", "KO-307"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "seedState": "idea-published",
       "status": "compared",
       "tolerance": 0.01,
@@ -1394,13 +1267,9 @@
     "FinMarieIdeeKoklo": {
       "title": "Marie · Koklo explique un mot",
       "module": "apps/web",
-      "tickets": [
-        "KO-308"
-      ],
+      "tickets": ["KO-308"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "seedState": "idea-published",
       "status": "compared",
       "tolerance": 0.01,
@@ -1487,13 +1356,9 @@
     "FinMarieKokloPetite": {
       "title": "Marie · Koklo en petite fenêtre sur l’avancement",
       "module": "apps/web",
-      "tickets": [
-        "KO-308"
-      ],
+      "tickets": ["KO-308"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "seedState": "idea-published",
       "status": "compared",
       "tolerance": 0.01,
@@ -1582,13 +1447,9 @@
     "FinPagination": {
       "title": "Pagination de base · Fonctionnel › Réservation d’un créneau, page 2",
       "module": "core/ui",
-      "tickets": [
-        "KO-009"
-      ],
+      "tickets": ["KO-009"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "seedState": "default",
       "status": "pending",
       "reason": "pagination inside the Functional app list; the component is on /dev/ui",
@@ -1598,13 +1459,9 @@
     "FinIdeeAppAVenir": {
       "title": "Idée · une app d’une étape à venir",
       "module": "core/shell",
-      "tickets": [
-        "KO-012"
-      ],
+      "tickets": ["KO-012"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "acceptance-coming-up",
       "seedState": "default",
       "status": "compared",
@@ -1703,13 +1560,9 @@
     "FinTicketsComparer": {
       "title": "Tickets · comparer avec l’écran validé",
       "module": "modules/tickets",
-      "tickets": [
-        "KO-014"
-      ],
+      "tickets": ["KO-014"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "seedState": "default",
       "status": "pending",
       "reason": "the Tickets app (model of this comparison report) is not built yet",
@@ -1719,13 +1572,9 @@
     "FinEquipeSeule": {
       "title": "Équipe · seule au départ",
       "module": "modules/team",
-      "tickets": [
-        "KO-301"
-      ],
+      "tickets": ["KO-301"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "team-alone",
       "seedState": "default",
       "status": "compared",
@@ -1772,13 +1621,9 @@
     "FinEquipeMembres": {
       "title": "Équipe · membres",
       "module": "modules/team",
-      "tickets": [
-        "KO-301"
-      ],
+      "tickets": ["KO-301"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "team-members",
       "seedState": "default",
       "status": "compared",
@@ -1825,13 +1670,9 @@
     "FinEquipeInviter": {
       "title": "Équipe · inviter",
       "module": "modules/team",
-      "tickets": [
-        "KO-302"
-      ],
+      "tickets": ["KO-302"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "team-invite-form",
       "seedState": "default",
       "status": "compared",
@@ -1894,13 +1735,9 @@
     "FinEquipeKoklo": {
       "title": "Équipe · Koklo prépare les invitations",
       "module": "modules/team",
-      "tickets": [
-        "KO-302"
-      ],
+      "tickets": ["KO-302"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "team-koklo",
       "seedState": "default",
       "status": "compared",
@@ -1958,13 +1795,9 @@
     "FinEquipeInvitations": {
       "title": "Équipe · suivi des invitations",
       "module": "modules/team",
-      "tickets": [
-        "KO-302"
-      ],
+      "tickets": ["KO-302"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "team-invitations",
       "seedState": "default",
       "status": "compared",
@@ -2043,14 +1876,9 @@
     "FinEquipeRoles": {
       "title": "Équipe · rôles et droits",
       "module": "modules/team",
-      "tickets": [
-        "KO-006",
-        "KO-301"
-      ],
+      "tickets": ["KO-006", "KO-301"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "team-roles",
       "seedState": "default",
       "status": "compared",
@@ -2097,13 +1925,9 @@
     "FinEquipeSombre": {
       "title": "Équipe · sombre",
       "module": "modules/team",
-      "tickets": [
-        "KO-301"
-      ],
+      "tickets": ["KO-301"],
       "source": "engine",
-      "variants": [
-        "dark"
-      ],
+      "variants": ["dark"],
       "demoState": "team-invitations-dark",
       "seedState": "default",
       "status": "compared",
@@ -2150,13 +1974,9 @@
     "FinAgentsDroits": {
       "title": "Agents › Droits",
       "module": "modules/agents",
-      "tickets": [
-        "KO-006"
-      ],
+      "tickets": ["KO-006"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "seedState": "default",
       "status": "pending",
       "reason": "the Agents app is not built yet",
@@ -2166,13 +1986,9 @@
     "FinAgentsBrancher": {
       "title": "Agents › Brancher un agent",
       "module": "modules/agents",
-      "tickets": [
-        "KO-004"
-      ],
+      "tickets": ["KO-004"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "seedState": "default",
       "status": "pending",
       "reason": "the Agents app is not built yet",
@@ -2182,14 +1998,9 @@
     "FinJournal": {
       "title": "Journal du projet",
       "module": "modules/journal",
-      "tickets": [
-        "KO-007",
-        "KO-023"
-      ],
+      "tickets": ["KO-007", "KO-023"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "seedState": "default",
       "status": "pending",
       "reason": "the Journal app is not built yet",
@@ -2199,13 +2010,9 @@
     "FinReglages": {
       "title": "Réglages › Mon compte",
       "module": "modules/settings",
-      "tickets": [
-        "KO-022"
-      ],
+      "tickets": ["KO-022"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "seedState": "default",
       "status": "pending",
       "reason": "the Settings app is not built yet",
@@ -2215,14 +2022,9 @@
     "FinMarieReglages": {
       "title": "Marie · Mon compte",
       "module": "modules/settings",
-      "tickets": [
-        "KO-022",
-        "KO-027"
-      ],
+      "tickets": ["KO-022", "KO-027"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "seedState": "default",
       "status": "pending",
       "reason": "the Settings app is not built yet",
@@ -2232,13 +2034,9 @@
     "FinConnexion": {
       "title": "Connexion, à jouer",
       "module": "apps/web",
-      "tickets": [
-        "KO-101"
-      ],
+      "tickets": ["KO-101"],
       "source": "static",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "signin",
       "seedState": "default",
       "status": "compared",
@@ -2282,13 +2080,9 @@
     "FinConnexionLien": {
       "title": "Connexion, lien envoyé",
       "module": "apps/web",
-      "tickets": [
-        "KO-101"
-      ],
+      "tickets": ["KO-101"],
       "source": "static",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "signin-sent",
       "seedState": "default",
       "status": "compared",
@@ -2331,13 +2125,9 @@
     "FinConnexionEmailLien": {
       "title": "Connexion, e-mail avec le lien et le code",
       "module": "apps/web",
-      "tickets": [
-        "KO-101"
-      ],
+      "tickets": ["KO-101"],
       "source": "static",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "signin-email",
       "seedState": "default",
       "status": "compared",
@@ -2364,13 +2154,9 @@
     "FinConnexionLienExpire": {
       "title": "Connexion, lien expiré",
       "module": "apps/web",
-      "tickets": [
-        "KO-101"
-      ],
+      "tickets": ["KO-101"],
       "source": "static",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "signin-expired",
       "seedState": "default",
       "status": "compared",
@@ -2413,13 +2199,9 @@
     "FinConnexionRedirection": {
       "title": "Connexion, vers GitHub",
       "module": "apps/web",
-      "tickets": [
-        "KO-101"
-      ],
+      "tickets": ["KO-101"],
       "source": "static",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "signin-redirect",
       "seedState": "default",
       "status": "compared",
@@ -2454,13 +2236,9 @@
     "FinConnexionAnnulee": {
       "title": "Connexion, annulée sur GitHub",
       "module": "apps/web",
-      "tickets": [
-        "KO-101"
-      ],
+      "tickets": ["KO-101"],
       "source": "static",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "signin-cancelled",
       "seedState": "default",
       "status": "compared",
@@ -2495,13 +2273,9 @@
     "FinConnexionErreur": {
       "title": "Connexion, GitHub ne répond pas",
       "module": "apps/web",
-      "tickets": [
-        "KO-101"
-      ],
+      "tickets": ["KO-101"],
       "source": "static",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "signin-error",
       "seedState": "default",
       "status": "compared",
@@ -2536,13 +2310,9 @@
     "FinConnexionSombre": {
       "title": "Connexion, sombre",
       "module": "apps/web",
-      "tickets": [
-        "KO-101"
-      ],
+      "tickets": ["KO-101"],
       "source": "static",
-      "variants": [
-        "dark"
-      ],
+      "variants": ["dark"],
       "demoState": "signin-dark",
       "seedState": "default",
       "status": "compared",
@@ -2577,14 +2347,9 @@
     "FinConnexionBienvenue": {
       "title": "Connexion, première fois",
       "module": "apps/web",
-      "tickets": [
-        "KO-102"
-      ],
+      "tickets": ["KO-102"],
       "source": "static",
-      "variants": [
-        "light",
-        "dark"
-      ],
+      "variants": ["light", "dark"],
       "demoState": "welcome",
       "seedState": "default",
       "status": "compared",
@@ -2619,14 +2384,9 @@
     "FinConnexionRetour": {
       "title": "Connexion, retour",
       "module": "apps/web",
-      "tickets": [
-        "KO-102"
-      ],
+      "tickets": ["KO-102"],
       "source": "static",
-      "variants": [
-        "light",
-        "dark"
-      ],
+      "variants": ["light", "dark"],
       "demoState": "welcome-back",
       "seedState": "default",
       "status": "compared",
@@ -2704,14 +2464,9 @@
     "FinMiseEnRouteLangue": {
       "title": "Mise en route, langue et heure",
       "module": "apps/web",
-      "tickets": [
-        "KO-110"
-      ],
+      "tickets": ["KO-110"],
       "source": "static",
-      "variants": [
-        "light",
-        "dark"
-      ],
+      "variants": ["light", "dark"],
       "demoState": "language-step",
       "seedState": "default",
       "status": "compared",
@@ -2787,14 +2542,9 @@
     "FinMiseEnRouteFuseau": {
       "title": "Mise en route, choisir le fuseau",
       "module": "apps/web",
-      "tickets": [
-        "KO-110"
-      ],
+      "tickets": ["KO-110"],
       "source": "static",
-      "variants": [
-        "light",
-        "dark"
-      ],
+      "variants": ["light", "dark"],
       "demoState": "language-step-search",
       "seedState": "default",
       "status": "compared",
@@ -2862,15 +2612,9 @@
     "FinInvitationLangue": {
       "title": "Invitation, langue et heure",
       "module": "apps/web",
-      "tickets": [
-        "KO-110",
-        "KO-303"
-      ],
+      "tickets": ["KO-110", "KO-303"],
       "source": "static",
-      "variants": [
-        "light",
-        "dark"
-      ],
+      "variants": ["light", "dark"],
       "demoState": "language-step-member",
       "seedState": "default",
       "status": "compared",
@@ -2946,15 +2690,9 @@
     "FinMarieLangue": {
       "title": "Marie, langue et heure",
       "module": "apps/web",
-      "tickets": [
-        "KO-110",
-        "KO-305"
-      ],
+      "tickets": ["KO-110", "KO-305"],
       "source": "static",
-      "variants": [
-        "light",
-        "dark"
-      ],
+      "variants": ["light", "dark"],
       "demoState": "language-step-client",
       "seedState": "default",
       "status": "compared",
@@ -3005,14 +2743,9 @@
     "FinMiseEnRouteOrganisation": {
       "title": "Mise en route, organisation",
       "module": "apps/web",
-      "tickets": [
-        "KO-103"
-      ],
+      "tickets": ["KO-103"],
       "source": "static",
-      "variants": [
-        "light",
-        "dark"
-      ],
+      "variants": ["light", "dark"],
       "demoState": "organization-step",
       "seedState": "default",
       "status": "compared",
@@ -3087,14 +2820,9 @@
     "FinMiseEnRouteAdresse": {
       "title": "Mise en route, adresse prise",
       "module": "apps/web",
-      "tickets": [
-        "KO-103"
-      ],
+      "tickets": ["KO-103"],
       "source": "static",
-      "variants": [
-        "light",
-        "dark"
-      ],
+      "variants": ["light", "dark"],
       "demoState": "organization-taken",
       "seedState": "default",
       "status": "compared",
@@ -3169,14 +2897,9 @@
     "FinMiseEnRouteSombre": {
       "title": "Mise en route, sombre",
       "module": "apps/web",
-      "tickets": [
-        "KO-103",
-        "KO-104"
-      ],
+      "tickets": ["KO-103", "KO-104"],
       "source": "static",
-      "variants": [
-        "dark"
-      ],
+      "variants": ["dark"],
       "demoState": "ai-key-step",
       "seedState": "default",
       "status": "compared",
@@ -3287,14 +3010,9 @@
     "FinMiseEnRouteIA": {
       "title": "Mise en route, clé d’IA",
       "module": "apps/web",
-      "tickets": [
-        "KO-104"
-      ],
+      "tickets": ["KO-104"],
       "source": "static",
-      "variants": [
-        "light",
-        "dark"
-      ],
+      "variants": ["light", "dark"],
       "demoState": "ai-key-step",
       "seedState": "default",
       "status": "compared",
@@ -3405,14 +3123,9 @@
     "FinMiseEnRouteCleRefusee": {
       "title": "Mise en route, clé refusée",
       "module": "apps/web",
-      "tickets": [
-        "KO-104"
-      ],
+      "tickets": ["KO-104"],
       "source": "static",
-      "variants": [
-        "light",
-        "dark"
-      ],
+      "variants": ["light", "dark"],
       "demoState": "ai-key-refused",
       "seedState": "default",
       "status": "compared",
@@ -3523,14 +3236,9 @@
     "FinMiseEnRouteCleOK": {
       "title": "Mise en route, clé vérifiée",
       "module": "apps/web",
-      "tickets": [
-        "KO-104"
-      ],
+      "tickets": ["KO-104"],
       "source": "static",
-      "variants": [
-        "light",
-        "dark"
-      ],
+      "variants": ["light", "dark"],
       "demoState": "ai-key-saved",
       "seedState": "default",
       "status": "compared",
@@ -3652,14 +3360,9 @@
     "FinMiseEnRoutePrete": {
       "title": "Mise en route, organisation prête",
       "module": "apps/web",
-      "tickets": [
-        "KO-104"
-      ],
+      "tickets": ["KO-104"],
       "source": "static",
-      "variants": [
-        "light",
-        "dark"
-      ],
+      "variants": ["light", "dark"],
       "demoState": "ai-key-ready",
       "seedState": "default",
       "status": "compared",
@@ -3710,13 +3413,9 @@
     "FinOrgPremierJour": {
       "title": "Bureau de l’organisation · premier jour",
       "module": "core/shell",
-      "tickets": [
-        "KO-105"
-      ],
+      "tickets": ["KO-105"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "org-first-day",
       "seedState": "empty",
       "status": "compared",
@@ -3811,14 +3510,9 @@
     "FinOrg": {
       "title": "Bureau de l’organisation",
       "module": "core/shell",
-      "tickets": [
-        "KO-105",
-        "KO-107"
-      ],
+      "tickets": ["KO-105", "KO-107"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "org",
       "seedState": "default",
       "status": "compared",
@@ -3935,14 +3629,9 @@
     "FinOrgActions": {
       "title": "Bureau de l’organisation · actions rapides",
       "module": "core/shell",
-      "tickets": [
-        "KO-105",
-        "KO-107"
-      ],
+      "tickets": ["KO-105", "KO-107"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "org-actions",
       "seedState": "default",
       "status": "compared",
@@ -4085,14 +3774,9 @@
     "FinOrgNotifications": {
       "title": "Bureau de l’organisation · notifications",
       "module": "core/shell",
-      "tickets": [
-        "KO-105",
-        "KO-107"
-      ],
+      "tickets": ["KO-105", "KO-107"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "org-notifications",
       "seedState": "default",
       "status": "compared",
@@ -4227,14 +3911,9 @@
     "FinOrgSombre": {
       "title": "Bureau de l’organisation · sombre",
       "module": "core/shell",
-      "tickets": [
-        "KO-105",
-        "KO-107"
-      ],
+      "tickets": ["KO-105", "KO-107"],
       "source": "engine",
-      "variants": [
-        "dark"
-      ],
+      "variants": ["dark"],
       "demoState": "org-dark",
       "seedState": "default",
       "status": "compared",
@@ -4353,13 +4032,9 @@
     "FinProjetNouveau": {
       "title": "Nouveau projet",
       "module": "apps/web",
-      "tickets": [
-        "KO-106"
-      ],
+      "tickets": ["KO-106"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "new-project-form",
       "seedState": "empty",
       "status": "compared",
@@ -4436,14 +4111,9 @@
     "FinProjetCreation": {
       "title": "Nouveau projet · création",
       "module": "apps/web",
-      "tickets": [
-        "KO-106",
-        "KO-304"
-      ],
+      "tickets": ["KO-106", "KO-304"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "new-project-making",
       "seedState": "empty",
       "status": "compared",
@@ -4530,13 +4200,9 @@
     "FinProjetPret": {
       "title": "Nouveau projet · prêt",
       "module": "apps/web",
-      "tickets": [
-        "KO-106"
-      ],
+      "tickets": ["KO-106"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "new-project-ready",
       "seedState": "empty",
       "status": "compared",
@@ -4623,13 +4289,9 @@
     "FinProjetSansClient": {
       "title": "Infos du projet · Personnes, sans client",
       "module": "apps/web",
-      "tickets": [
-        "KO-106"
-      ],
+      "tickets": ["KO-106"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "project-people",
       "seedState": "empty",
       "status": "compared",
@@ -4740,13 +4402,9 @@
     "FinProjetInviterClient": {
       "title": "Inviter un client",
       "module": "apps/web",
-      "tickets": [
-        "KO-304"
-      ],
+      "tickets": ["KO-304"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "project-invite-client",
       "seedState": "default",
       "status": "compared",
@@ -4807,14 +4465,9 @@
     "FinProjetPersonnes": {
       "title": "Infos du projet · Personnes, code envoyé",
       "module": "apps/web",
-      "tickets": [
-        "KO-107",
-        "KO-304"
-      ],
+      "tickets": ["KO-107", "KO-304"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "project-people-sent",
       "seedState": "default",
       "status": "compared",
@@ -4925,14 +4578,9 @@
     "FinProjetSombre": {
       "title": "Infos du projet · Personnes, mode sombre",
       "module": "apps/web",
-      "tickets": [
-        "KO-106",
-        "KO-304"
-      ],
+      "tickets": ["KO-106", "KO-304"],
       "source": "engine",
-      "variants": [
-        "dark"
-      ],
+      "variants": ["dark"],
       "demoState": "project-people-dark",
       "seedState": "empty",
       "status": "compared",
@@ -5043,13 +4691,9 @@
     "FinArriveeLea": {
       "title": "Premier bureau de Léa",
       "module": "core/shell",
-      "tickets": [
-        "KO-303"
-      ],
+      "tickets": ["KO-303"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "org-lea",
       "seedState": "default",
       "status": "compared",
@@ -5134,13 +4778,9 @@
     "FinInvitation": {
       "title": "Invitation, à jouer",
       "module": "apps/web",
-      "tickets": [
-        "KO-303"
-      ],
+      "tickets": ["KO-303"],
       "source": "static",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "invitation-email",
       "seedState": "default",
       "status": "compared",
@@ -5186,13 +4826,9 @@
     "FinInvitationAccepter": {
       "title": "Invitation, rejoindre",
       "module": "apps/web",
-      "tickets": [
-        "KO-303"
-      ],
+      "tickets": ["KO-303"],
       "source": "static",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "invitation-open",
       "seedState": "default",
       "status": "compared",
@@ -5229,13 +4865,9 @@
     "FinInvitationArrivee": {
       "title": "Invitation, arrivée",
       "module": "apps/web",
-      "tickets": [
-        "KO-303"
-      ],
+      "tickets": ["KO-303"],
       "source": "static",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "invitation-arrival",
       "seedState": "default",
       "status": "compared",
@@ -5272,13 +4904,9 @@
     "FinInvitationEmail": {
       "title": "Invitation, e-mail reçu",
       "module": "apps/web",
-      "tickets": [
-        "KO-303"
-      ],
+      "tickets": ["KO-303"],
       "source": "static",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "invitation-email",
       "seedState": "default",
       "status": "compared",
@@ -5315,13 +4943,9 @@
     "FinInvitationExpiree": {
       "title": "Invitation, expirée",
       "module": "apps/web",
-      "tickets": [
-        "KO-303"
-      ],
+      "tickets": ["KO-303"],
       "source": "static",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "invitation-expired",
       "seedState": "default",
       "status": "compared",
@@ -5358,13 +4982,9 @@
     "FinInvitationSombre": {
       "title": "Invitation, sombre",
       "module": "apps/web",
-      "tickets": [
-        "KO-303"
-      ],
+      "tickets": ["KO-303"],
       "source": "static",
-      "variants": [
-        "dark"
-      ],
+      "variants": ["dark"],
       "demoState": "invitation-open",
       "seedState": "default",
       "status": "compared",
@@ -5401,13 +5021,9 @@
     "FinMarieInvitation": {
       "title": "Marie, invitation, à jouer",
       "module": "apps/web",
-      "tickets": [
-        "KO-305"
-      ],
+      "tickets": ["KO-305"],
       "source": "static",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "client-email",
       "seedState": "default",
       "status": "compared",
@@ -5444,13 +5060,9 @@
     "FinMarieEmail": {
       "title": "Marie, e-mail avec le code",
       "module": "apps/web",
-      "tickets": [
-        "KO-305"
-      ],
+      "tickets": ["KO-305"],
       "source": "static",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "client-email",
       "seedState": "default",
       "status": "compared",
@@ -5487,13 +5099,9 @@
     "FinMarieCode": {
       "title": "Marie, entrer le code",
       "module": "apps/web",
-      "tickets": [
-        "KO-305"
-      ],
+      "tickets": ["KO-305"],
       "source": "static",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "client-code",
       "seedState": "default",
       "status": "compared",
@@ -5528,13 +5136,9 @@
     "FinMarieCodeFaux": {
       "title": "Marie, code faux",
       "module": "apps/web",
-      "tickets": [
-        "KO-305"
-      ],
+      "tickets": ["KO-305"],
       "source": "static",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "client-code-wrong",
       "seedState": "default",
       "status": "compared",
@@ -5569,13 +5173,9 @@
     "FinMarieCodeSombre": {
       "title": "Marie, code, sombre",
       "module": "apps/web",
-      "tickets": [
-        "KO-305"
-      ],
+      "tickets": ["KO-305"],
       "source": "static",
-      "variants": [
-        "dark"
-      ],
+      "variants": ["dark"],
       "demoState": "client-code",
       "seedState": "default",
       "status": "compared",
@@ -5610,13 +5210,9 @@
     "FinMarieIdeeBureau": {
       "title": "Bureau de Marie, idée",
       "module": "core/shell",
-      "tickets": [
-        "KO-306"
-      ],
+      "tickets": ["KO-306"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "seedState": "default",
       "status": "compared",
       "tolerance": 0.01,
@@ -5697,13 +5293,9 @@
     "FinMarieArrivee": {
       "title": "Marie, arrivée",
       "module": "core/shell",
-      "tickets": [
-        "KO-306"
-      ],
+      "tickets": ["KO-306"],
       "source": "static",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "seedState": "default",
       "status": "compared",
       "tolerance": 0.002,
@@ -5730,13 +5322,9 @@
     "FinMarieIdeeSombre": {
       "title": "Marie · idée, sombre",
       "module": "core/shell",
-      "tickets": [
-        "KO-307"
-      ],
+      "tickets": ["KO-307"],
       "source": "engine",
-      "variants": [
-        "dark"
-      ],
+      "variants": ["dark"],
       "seedState": "default",
       "status": "compared",
       "tolerance": 0.01,
@@ -5817,13 +5405,9 @@
     "FinIdeeCommentaire": {
       "title": "Idée · commentaire de Marie",
       "module": "modules/idea",
-      "tickets": [
-        "KO-307"
-      ],
+      "tickets": ["KO-307"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "seedState": "default",
       "status": "compared",
       "tolerance": 0.01,
@@ -5892,13 +5476,9 @@
     "FinCadrageDossier": {
       "title": "Cadrage · le dossier, au départ",
       "module": "framing",
-      "tickets": [
-        "KO-402"
-      ],
+      "tickets": ["KO-402"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "framingFolder",
       "seedState": "default",
       "status": "compared",
@@ -5961,13 +5541,9 @@
     "FinCadrageVide": {
       "title": "Fonctionnel · vide",
       "module": "functional",
-      "tickets": [
-        "KO-403"
-      ],
+      "tickets": ["KO-403"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "functionalEmpty",
       "seedState": "default",
       "status": "compared",
@@ -6058,13 +5634,9 @@
     "FinCadrageProposer": {
       "title": "Fonctionnel · Proposer avec Koklo",
       "module": "functional",
-      "tickets": [
-        "KO-405"
-      ],
+      "tickets": ["KO-405"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "functionalPropose",
       "seedState": "default",
       "status": "compared",
@@ -6137,13 +5709,9 @@
     "FinCadrageEcriture": {
       "title": "Fonctionnel · Koklo écrit",
       "module": "functional",
-      "tickets": [
-        "KO-405"
-      ],
+      "tickets": ["KO-405"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "functionalWriting",
       "seedState": "default",
       "status": "compared",
@@ -6270,14 +5838,9 @@
     "FinCadrageEssentiel": {
       "title": "Fonctionnel · l’essentiel, à relire",
       "module": "functional",
-      "tickets": [
-        "KO-404",
-        "KO-405"
-      ],
+      "tickets": ["KO-404", "KO-405"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "functionalProposed",
       "seedState": "default",
       "status": "compared",
@@ -6441,13 +6004,9 @@
     "FinCadrageGroupe": {
       "title": "Fonctionnel · un groupe, page 1 sur 2",
       "module": "functional",
-      "tickets": [
-        "KO-404"
-      ],
+      "tickets": ["KO-404"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "functionalGroup",
       "seedState": "default",
       "status": "compared",
@@ -6621,13 +6180,9 @@
     "FinCadrageGroupePage2": {
       "title": "Fonctionnel · un groupe, page 2",
       "module": "functional",
-      "tickets": [
-        "KO-404"
-      ],
+      "tickets": ["KO-404"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "functionalGroupPage2",
       "seedState": "default",
       "status": "compared",
@@ -6801,13 +6356,9 @@
     "FinCadrageRecherche": {
       "title": "Fonctionnel · recherche",
       "module": "functional",
-      "tickets": [
-        "KO-406"
-      ],
+      "tickets": ["KO-406"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "functionalSearch",
       "seedState": "default",
       "status": "compared",
@@ -6948,13 +6499,9 @@
     "FinCadrageRechercheVide": {
       "title": "Fonctionnel · recherche sans résultat",
       "module": "functional",
-      "tickets": [
-        "KO-406"
-      ],
+      "tickets": ["KO-406"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "functionalSearchNone",
       "seedState": "default",
       "status": "compared",
@@ -7063,14 +6610,9 @@
     "FinCadrageFonctionnalite": {
       "title": "Fonctionnel · une fonctionnalité",
       "module": "functional",
-      "tickets": [
-        "KO-403",
-        "KO-404"
-      ],
+      "tickets": ["KO-403", "KO-404"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "functionalFeature",
       "seedState": "default",
       "status": "compared",
@@ -7240,13 +6782,9 @@
     "FinCadrageFige": {
       "title": "Fonctionnel · figé",
       "module": "functional",
-      "tickets": [
-        "KO-407"
-      ],
+      "tickets": ["KO-407"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "functionalFrozen",
       "seedState": "default",
       "status": "compared",
@@ -7436,13 +6974,9 @@
     "FinCadrageEcarte": {
       "title": "Architecture · pas dans v0.1.0",
       "module": "framing",
-      "tickets": [
-        "KO-407"
-      ],
+      "tickets": ["KO-407"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "deliverableDismissed",
       "seedState": "default",
       "status": "compared",
@@ -7559,14 +7093,9 @@
     "FinCadrageDossierFin": {
       "title": "Cadrage · 6 livrables figés",
       "module": "framing",
-      "tickets": [
-        "KO-402",
-        "KO-407"
-      ],
+      "tickets": ["KO-402", "KO-407"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "framingFolderEnd",
       "seedState": "default",
       "status": "compared",
@@ -7629,13 +7158,9 @@
     "FinCadrageBureau": {
       "title": "Bureau du projet · cadrage fini",
       "module": "framing",
-      "tickets": [
-        "KO-407"
-      ],
+      "tickets": ["KO-407"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "framingDone",
       "seedState": "default",
       "status": "compared",
@@ -7718,13 +7243,9 @@
     "FinCadrageSombre": {
       "title": "Fonctionnel · sombre",
       "module": "functional",
-      "tickets": [
-        "KO-408"
-      ],
+      "tickets": ["KO-408"],
       "source": "engine",
-      "variants": [
-        "dark"
-      ],
+      "variants": ["dark"],
       "demoState": "functionalDark",
       "seedState": "default",
       "status": "compared",
@@ -7888,13 +7409,9 @@
     "FinRelecture": {
       "title": "Relecture · une carte par livrable",
       "module": "review",
-      "tickets": [
-        "KO-501"
-      ],
+      "tickets": ["KO-501"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "reviewHome",
       "seedState": "default",
       "status": "compared",
@@ -8099,13 +7616,9 @@
     "FinRelectureAccueilMilieu": {
       "title": "Relecture · en milieu de cadrage",
       "module": "review",
-      "tickets": [
-        "KO-501"
-      ],
+      "tickets": ["KO-501"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "reviewMid",
       "seedState": "default",
       "status": "compared",
@@ -8317,13 +7830,9 @@
     "FinRelectureFonctionnel": {
       "title": "Relecture · le Fonctionnel, par groupe",
       "module": "review",
-      "tickets": [
-        "KO-502"
-      ],
+      "tickets": ["KO-502"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "reviewFunctional",
       "seedState": "default",
       "status": "compared",
@@ -8500,13 +8009,9 @@
     "FinRelectureGroupe": {
       "title": "Relecture · un groupe, tout accepter d’un coup",
       "module": "review",
-      "tickets": [
-        "KO-502"
-      ],
+      "tickets": ["KO-502"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "reviewGroup",
       "seedState": "default",
       "status": "compared",
@@ -8680,29 +8185,180 @@
     "FinRelectureProposition": {
       "title": "Relecture · une proposition, et pourquoi",
       "module": "review",
-      "tickets": [
-        "KO-503"
-      ],
+      "tickets": ["KO-503"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
+      "demoState": "reviewProposal",
       "seedState": "default",
-      "status": "pending",
-      "reason": "sprint 5 builds this screen",
+      "status": "compared",
       "tolerance": 0.01,
-      "ticket": "KO-503"
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and breadcrumb",
+          "x": 20,
+          "y": 16,
+          "width": 710,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, app name and groups",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "gap between the left bar and the window",
+          "x": 276,
+          "y": 76,
+          "width": 13,
+          "height": 724,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "window trail",
+          "x": 310,
+          "y": 90,
+          "width": 460,
+          "height": 38,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "window lights",
+          "x": 1300,
+          "y": 90,
+          "width": 120,
+          "height": 38,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "dock",
+          "x": 376,
+          "y": 812,
+          "width": 688,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "toolbar, back and where the proposal stands",
+          "x": 329,
+          "y": 174,
+          "width": 300,
+          "height": 40,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "toolbar, Écarter, Modifier, Accepter and the arrows",
+          "x": 779,
+          "y": 174,
+          "width": 430,
+          "height": 40,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "number, group and badge",
+          "x": 329,
+          "y": 234,
+          "width": 340,
+          "height": 26,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "title and summary",
+          "x": 329,
+          "y": 270,
+          "width": 560,
+          "height": 80,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "Prévu pour, its choices and its line",
+          "x": 329,
+          "y": 366,
+          "width": 600,
+          "height": 38,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "criteria",
+          "x": 329,
+          "y": 425,
+          "width": 880,
+          "height": 270,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "Pourquoi Koklo la propose",
+          "x": 329,
+          "y": 714,
+          "width": 880,
+          "height": 86,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        }
+      ]
     },
     "FinRelectureFin": {
       "title": "Relecture · tout est relu",
       "module": "review",
-      "tickets": [
-        "KO-502"
-      ],
+      "tickets": ["KO-502"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "demoState": "reviewEnd",
       "seedState": "default",
       "status": "compared",
@@ -8879,13 +8535,9 @@
     "FinRelecturePret": {
       "title": "Fonctionnel · prêt à figer",
       "module": "functional",
-      "tickets": [
-        "KO-504"
-      ],
+      "tickets": ["KO-504"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "seedState": "default",
       "status": "pending",
       "reason": "sprint 5 builds this screen",
@@ -8895,29 +8547,180 @@
     "FinRelectureSombre": {
       "title": "Relecture · proposition, sombre",
       "module": "review",
-      "tickets": [
-        "KO-503"
-      ],
+      "tickets": ["KO-503"],
       "source": "engine",
-      "variants": [
-        "dark"
-      ],
+      "variants": ["dark"],
+      "demoState": "reviewProposalDark",
       "seedState": "default",
-      "status": "pending",
-      "reason": "sprint 5 builds this screen",
+      "status": "compared",
       "tolerance": 0.01,
-      "ticket": "KO-503"
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and breadcrumb",
+          "x": 20,
+          "y": 16,
+          "width": 710,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, app name and groups",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "gap between the left bar and the window",
+          "x": 276,
+          "y": 76,
+          "width": 13,
+          "height": 724,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "window trail",
+          "x": 310,
+          "y": 90,
+          "width": 460,
+          "height": 38,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "window lights",
+          "x": 1300,
+          "y": 90,
+          "width": 120,
+          "height": 38,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "dock",
+          "x": 376,
+          "y": 812,
+          "width": 688,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "toolbar, back and where the proposal stands",
+          "x": 329,
+          "y": 174,
+          "width": 300,
+          "height": 40,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "toolbar, Écarter, Modifier, Accepter and the arrows",
+          "x": 779,
+          "y": 174,
+          "width": 430,
+          "height": 40,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "number, group and badge",
+          "x": 329,
+          "y": 234,
+          "width": 340,
+          "height": 26,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "title and summary",
+          "x": 329,
+          "y": 270,
+          "width": 560,
+          "height": 80,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "Prévu pour, its choices and its line",
+          "x": 329,
+          "y": 366,
+          "width": 600,
+          "height": 38,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "criteria",
+          "x": 329,
+          "y": 425,
+          "width": 880,
+          "height": 270,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "Pourquoi Koklo la propose",
+          "x": 329,
+          "y": 714,
+          "width": 880,
+          "height": 86,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        }
+      ]
     },
     "FinKokloACoteRelecture": {
       "title": "Koklo mis à côté de la Relecture",
       "module": "review",
-      "tickets": [
-        "KO-505"
-      ],
+      "tickets": ["KO-505"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "seedState": "default",
       "status": "pending",
       "reason": "sprint 5 builds this screen",
@@ -8927,13 +8730,9 @@
     "FinMarieValider": {
       "title": "Marie · ce que fera votre site",
       "module": "functional",
-      "tickets": [
-        "KO-507"
-      ],
+      "tickets": ["KO-507"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "seedState": "default",
       "status": "pending",
       "reason": "sprint 5 builds this screen",
@@ -8943,13 +8742,9 @@
     "FinMarieValiderGroupe": {
       "title": "Marie · un groupe à valider",
       "module": "functional",
-      "tickets": [
-        "KO-507"
-      ],
+      "tickets": ["KO-507"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "seedState": "default",
       "status": "pending",
       "reason": "sprint 5 builds this screen",
@@ -8959,13 +8754,9 @@
     "FinMarieGroupeListe": {
       "title": "Marie · les fonctionnalités d’un groupe",
       "module": "functional",
-      "tickets": [
-        "KO-507"
-      ],
+      "tickets": ["KO-507"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "seedState": "default",
       "status": "pending",
       "reason": "sprint 5 builds this screen",
@@ -8975,13 +8766,9 @@
     "FinMarieFonctionnalite": {
       "title": "Marie · une fonctionnalité et ses critères",
       "module": "functional",
-      "tickets": [
-        "KO-507"
-      ],
+      "tickets": ["KO-507"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "seedState": "default",
       "status": "pending",
       "reason": "sprint 5 builds this screen",
@@ -8991,13 +8778,9 @@
     "FinMarieChangement": {
       "title": "Marie · demander un changement",
       "module": "functional",
-      "tickets": [
-        "KO-508"
-      ],
+      "tickets": ["KO-508"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "seedState": "default",
       "status": "pending",
       "reason": "sprint 5 builds this screen",
@@ -9007,13 +8790,9 @@
     "FinMarieReponse": {
       "title": "Marie · la réponse d’Awa",
       "module": "functional",
-      "tickets": [
-        "KO-508"
-      ],
+      "tickets": ["KO-508"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "seedState": "default",
       "status": "pending",
       "reason": "sprint 5 builds this screen",
@@ -9023,13 +8802,9 @@
     "FinMarieValiderSombre": {
       "title": "Marie · à valider, sombre",
       "module": "functional",
-      "tickets": [
-        "KO-507"
-      ],
+      "tickets": ["KO-507"],
       "source": "engine",
-      "variants": [
-        "dark"
-      ],
+      "variants": ["dark"],
       "seedState": "default",
       "status": "pending",
       "reason": "sprint 5 builds this screen",
@@ -9039,13 +8814,9 @@
     "FinVersionsPrete": {
       "title": "Versions · prête pour Marie",
       "module": "versions",
-      "tickets": [
-        "KO-506"
-      ],
+      "tickets": ["KO-506"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "seedState": "default",
       "status": "pending",
       "reason": "sprint 5 builds this screen",
@@ -9055,13 +8826,9 @@
     "FinVersionsSoumettre": {
       "title": "Versions · soumettre v0.1.0 à Marie",
       "module": "versions",
-      "tickets": [
-        "KO-506"
-      ],
+      "tickets": ["KO-506"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "seedState": "default",
       "status": "pending",
       "reason": "sprint 5 builds this screen",
@@ -9071,14 +8838,9 @@
     "FinVersionsChezMarie": {
       "title": "Versions · chez Marie",
       "module": "versions",
-      "tickets": [
-        "KO-506",
-        "KO-508"
-      ],
+      "tickets": ["KO-506", "KO-508"],
       "source": "engine",
-      "variants": [
-        "light"
-      ],
+      "variants": ["light"],
       "seedState": "default",
       "status": "pending",
       "reason": "sprint 5 builds this screen",
@@ -9088,13 +8850,9 @@
     "FinVersionsSombre": {
       "title": "Versions · chez Marie, sombre",
       "module": "versions",
-      "tickets": [
-        "KO-506"
-      ],
+      "tickets": ["KO-506"],
       "source": "engine",
-      "variants": [
-        "dark"
-      ],
+      "variants": ["dark"],
       "seedState": "default",
       "status": "pending",
       "reason": "sprint 5 builds this screen",

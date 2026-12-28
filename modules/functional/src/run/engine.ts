@@ -184,6 +184,7 @@ async function writeGroup(
             },
             proposedBy: "koklo",
             toReview: true,
+            ...(feature.reason === "" ? {} : { proposedWhy: feature.reason }),
           },
         });
         break;

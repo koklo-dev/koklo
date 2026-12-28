@@ -51,6 +51,9 @@ const counts = (toReview: number, reviewed: number): Counts => ({
   proposedAt: null,
   groups: null,
   acceptGroup: null,
+  proposal: null,
+  acceptProposal: null,
+  dismissProposal: null,
 });
 
 /** The Review as the API answers it: the Functional spec takes part, the other deliverables do not yet. */

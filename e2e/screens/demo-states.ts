@@ -53,6 +53,19 @@ async function openPeople(page: Page) {
   await parkPointer(page);
 }
 
+/** The Review open (`open=review`): its Functional page, Paiement de l’acompte, then F-016 (FinRelectureProposition). */
+async function openPaymentProposal(page: Page) {
+  await page.getByText("20 à relire").click();
+  const groups = page.getByRole("table", { name: "Groupes à relire" });
+  await groups.getByRole("button", { name: /^Paiement de l’acompte/ }).click();
+  await page
+    .getByRole("table", { name: "Propositions du groupe" })
+    .getByRole("button", { name: "F-016" })
+    .click();
+  await page.getByText("Pourquoi Koklo la propose").waitFor();
+  await parkPointer(page);
+}
+
 /** The Team app is open (`open=team`): go to one of its pages from the window's sidebar and wait for its title. */
 const openTeam = (section: string) => async (page: Page) => {
   await page.getByRole("button", { name: new RegExp(`^${section}\\b`) }).click();
@@ -360,6 +373,16 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
       await page.getByRole("button", { name: "Ouvrir le Fonctionnel" }).waitFor();
       await parkPointer(page);
     },
+  },
+  /** FinRelectureProposition: F-016 to review, 1 of 4 in Paiement de l’acompte, with Koklo's reason (KO-503). */
+  reviewProposal: {
+    path: "/dev/shell?open=review",
+    steps: openPaymentProposal,
+  },
+  /** FinRelectureSombre: the same proposal in dark mode (KO-503). */
+  reviewProposalDark: {
+    path: "/dev/shell?open=review&theme=dark",
+    steps: openPaymentProposal,
   },
   /** FinConnexion and its states: the address typed, the link sent, the email, expired, GitHub's three states. */
   signin: signIn("idle"),

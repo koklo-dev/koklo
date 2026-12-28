@@ -67,6 +67,7 @@ describe("the Review module (KO-501)", () => {
       "/",
       "/deliverable/$deliverable",
       "/deliverable/$deliverable/group/$group",
+      "/deliverable/$deliverable/proposal/$proposal",
     ]);
     expect(app?.sidebar.map((item) => item.route)).toEqual(["/"]);
   });
@@ -155,6 +156,9 @@ describe("the cards (boards FinRelecture, FinRelectureAccueilMilieu)", () => {
     proposedAt: null,
     groups: null,
     acceptGroup: null,
+    proposal: null,
+    acceptProposal: null,
+    dismissProposal: null,
   });
 
   it("lists the seven deliverables but Versions, and counts what waits outside what is set aside", () => {

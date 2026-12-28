@@ -1,6 +1,8 @@
+import { unvalidated } from "@koklo/domain";
 import { Conflict, type KitSpecChange } from "@koklo/kit";
 import { describe, expect, it } from "vitest";
-import type { AgentCall } from "../src/agent/calls.ts";
+import { type AgentCall, featuresCall, parseFeatures } from "../src/agent/calls.ts";
+import { WHY_MAX } from "../src/domain/spec.ts";
 import { type RunPorts, runProposalRun } from "../src/run/engine.ts";
 import { world } from "./world.ts";
 
@@ -17,6 +19,7 @@ const features = (...titles: string[]) => ({
     summary: "One\nline.",
     criteria: ["First.", "Second."],
     page: "nowhere",
+    reason: "The idea says: “Clients forget.”\nA reminder answers it.",
   })),
   leftOut: [],
 });
@@ -94,6 +97,7 @@ describe("a proposal run (KO-405)", () => {
       toReview: true,
       summary: "One line.",
       source: { page: "besoin", version: 1 },
+      proposedWhy: "The idea says: “Clients forget.” A reminder answers it.",
     });
     for (const call of calls) {
       expect(call.prompt.system).not.toContain("write a poem");
@@ -184,5 +188,61 @@ describe("a proposal run (KO-405)", () => {
     const taken: RunPorts = { ...port, transaction: (work) => work({ db: made.ctx.db, spec }) };
     expect(await runProposalRun(taken)).toMatchObject({ kind: "done", features: 1 });
     expect((await made.ctx.spec.list("functional.feature"))[0]?.data.id).toBe("F-002");
+  });
+});
+
+describe("why Koklo proposes a feature (KO-503)", () => {
+  it("asks for a reason in the features call, in English instructions", () => {
+    const call = featuresCall(
+      {
+        mode: "essential",
+        contentLocale: "fr",
+        idea: [{ page: "besoin", text: "Un rendez-vous sur cinq n’est pas honoré." }],
+        instruction: "",
+        answers: [],
+        existing: [],
+        leftOutBefore: [],
+        correlationId: "run-1",
+      },
+      { title: "Paiement", description: "L’acompte." },
+      [{ title: "Paiement" }],
+    );
+    expect(call.prompt.system).toContain('"reason" (why you propose it');
+    const schema = call.output.kind === "json" ? JSON.stringify(call.output.schema) : "";
+    expect(schema).toContain('"reason"');
+  });
+
+  it("keeps the reason on one line and within its limit, and accepts an answer without it", () => {
+    const feature = { title: "Pay a deposit", summary: "", criteria: [], page: "besoin" };
+    const long = `${"word ".repeat(200)}end`;
+    const [kept, cut, none] = parseFeatures(
+      unvalidated({
+        features: [
+          { ...feature, reason: "  The idea says:\n“No-shows.”  " },
+          { ...feature, title: "Other", reason: long },
+          { ...feature, title: "Third" },
+        ],
+        leftOut: [],
+      }),
+    ).features;
+    expect(kept?.reason).toBe("The idea says: “No-shows.”");
+    expect(cut?.reason.length).toBeLessThanOrEqual(WHY_MAX);
+    expect(cut?.reason.endsWith("…")).toBe(true);
+    expect(none?.reason).toBe("");
+    expect(() =>
+      parseFeatures(unvalidated({ features: [{ ...feature, reason: 3 }], leftOut: [] })),
+    ).toThrow();
+  });
+
+  it("writes no reason when Koklo gave none", async () => {
+    const made = await withIdea();
+    const answer = features("Book a slot");
+    const { port } = ports(made, [
+      groups("Booking"),
+      { ...answer, features: answer.features.map(({ reason: _, ...rest }) => rest) },
+    ]);
+    await runProposalRun(port);
+    const [first] = await made.ctx.spec.list("functional.feature");
+    expect(first?.data).not.toHaveProperty("proposedWhy");
   });
 });
