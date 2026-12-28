@@ -128,6 +128,11 @@ export interface KitSpecVersion {
   readonly current: boolean;
   /** Signed by the client: its content no longer changes. */
   readonly signed: boolean;
+  /**
+   * What the version did with its deliverables (`functional`, `data`…): frozen for it, or set aside ("Not for this
+   * version"). A deliverable that is not listed is open.
+   */
+  readonly deliverables?: Readonly<Partial<Record<string, "frozen" | "dismissed">>>;
 }
 
 /** A change to one spec element, as a module asks for it (CONTRIBUTING rule 1: it always goes through `writeEntity`). */

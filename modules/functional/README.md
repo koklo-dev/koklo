@@ -73,8 +73,7 @@ The sizes in the dialog ("≈ 30 features in 6 groups") are estimated from the l
 `?for=<version|all>&page=<n>` after a route keeps the "Planned for" filter and the page; the window's page is in the
 desktop's address (`at`, the app's `pathInUrl`). The title bar holds the trail "Framing › Functional › group › F-016".
 The groups and their counts are listed in the window's sidebar. Text is saved as typed; a change made elsewhere in the
-meantime is shown beside yours to choose from. A feature of a signed version has no edit control. "Not for this
-version" (KO-407) is shown disabled until its ticket.
+meantime is shown beside yours to choose from. A feature of a signed or frozen version has no edit control.
 
 Typing in the field of the header (`/` focuses it) shows the results (`FinCadrageRecherche`, `RechercheVide`) over the
 route shown: `?q=<words>&qp=<page>`, so clearing the field goes back where the person was, after a reload too.
@@ -82,6 +81,23 @@ route shown: `?q=<words>&qp=<page>`, so clearing the field goes back where the p
 "Propose with Koklo" opens `FinCadrageProposer`; while Koklo writes, `/` shows the groups as they come
 (`FinCadrageEcriture`), with "Stop". Proposed features are counted above the table; their sheet offers "Keep" and "Set
 aside" (the Review app comes later).
+
+## Freezing and setting aside (KO-407)
+
+The state of the Functional spec for a version lives in `version_deliverables` and is changed by the framing's
+operations (`framing.freeze`, `reopen`, `dismiss`, `restore`); `ctx.spec.versions()` tells the module, and
+`functional.list` gives each version's `frozen` and `dismissed`.
+
+- A frozen version is locked like a signed one (`isLocked` in `src/operations/shared.ts`): nothing is planned for it,
+  moved, changed or removed, whatever the door (`functional.error.frozen`). A group holding one of its features is not
+  renamed or deleted. What is planned for another version stays open.
+- `functional.propose` is refused when the current version is frozen or set aside.
+- The window shows the frozen banner (`FinCadrageFige`) with "Reopen" (confirmed) and "See the framing"; "Freeze for
+  v0.1.0" is offered once everything is reviewed, and beside the list while features are still to review. "Not for this
+  version" is on the empty spec; set aside, the window says by whom and why (`src/ui/app/settled.tsx`).
+
+A change pushed to the repository with git, or a conflict resolved, is not checked against the freeze (as for a signed
+version today).
 
 ## The spec elements
 
@@ -101,5 +117,6 @@ pnpm --filter @koklo/functional test    # its tests
 pnpm --filter @koklo/functional messages # after editing a catalog while `pnpm dev` is not running
 ```
 
-`/dev/shell?open=functional` shows the empty window, `&spec=writing` Koklo at work, and `&spec=written` the demo's
+`/dev/shell?open=functional` shows the empty window, `&spec=writing` Koklo at work, `&spec=frozen` the frozen spec, and
+`&spec=written` the demo's
 groups and features, where the field in the header searches.

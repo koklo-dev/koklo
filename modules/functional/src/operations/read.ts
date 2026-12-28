@@ -1,4 +1,10 @@
-import { defineOperation, NotFound, type OperationContext, z } from "@koklo/kit";
+import {
+  defineOperation,
+  type KitSpecVersion,
+  NotFound,
+  type OperationContext,
+  z,
+} from "@koklo/kit";
 import { byNumber } from "../domain/spec.ts";
 import { latestRun, RunOut } from "./run.ts";
 import {
@@ -8,8 +14,8 @@ import {
   featureOut,
   GroupId,
   GroupOut,
+  lockedNumbers,
   type StoredFeature,
-  signedNumbers,
   stateOf,
   storedFeatures,
   storedGroups,
@@ -20,7 +26,20 @@ const SpecVersion = z.object({
   number: z.string(),
   current: z.boolean(),
   signed: z.boolean(),
+  /** The Functional spec is frozen for it (KO-407): what it holds does not change until it is reopened. */
+  frozen: z.boolean(),
+  /** The Functional spec is set aside for it ("Not for this version"). */
+  dismissed: z.boolean(),
 });
+
+const specVersions = (versions: readonly KitSpecVersion[]) =>
+  versions.map(({ number, current, signed, deliverables }) => ({
+    number,
+    current,
+    signed,
+    frozen: deliverables?.functional === "frozen",
+    dismissed: deliverables?.functional === "dismissed",
+  }));
 
 /**
  * The spec being written is the agency's: the client side, who also holds `*.read`, is given nothing until a version is
@@ -56,8 +75,8 @@ export const listSpec = defineOperation({
         featureCount: z.number().int(),
         criteriaCount: z.number().int(),
         state: z.enum(["empty", "to_review", "written", "frozen"]),
-        /** Holds a feature of a signed version, in any version shown: the group cannot be deleted. */
-        signed: z.boolean(),
+        /** Holds a feature of a signed or frozen version: it cannot be renamed or deleted. */
+        locked: z.boolean(),
       }),
     ),
     features: z.array(
@@ -109,8 +128,8 @@ export const listSpec = defineOperation({
         : input.version === "all"
           ? null
           : (input.version ?? null);
-    const signed = signedNumbers(versions);
-    const isSigned = (feature: StoredFeature) => signed.has(feature.plannedFor ?? "");
+    const locked = lockedNumbers(versions);
+    const isHeld = (feature: StoredFeature) => locked.has(feature.plannedFor ?? "");
     const shown = all
       .filter((feature) => version === null || feature.plannedFor === version)
       .sort(byNumber);
@@ -128,7 +147,7 @@ export const listSpec = defineOperation({
       .map((id) => ({ id, title: id, description: "", version: null }));
     return {
       canWrite,
-      versions: [...versions],
+      versions: specVersions(versions),
       version,
       groups: [...groups, ...orphans].map((group) => {
         const own = shown.filter((feature) => feature.group === group.id);
@@ -140,14 +159,15 @@ export const listSpec = defineOperation({
           featureCount: own.length,
           criteriaCount: own.reduce((sum, feature) => sum + feature.criteria.length, 0),
           state:
-            own.length === 0
+            // A frozen version has no group left to write.
+            own.length === 0 && !locked.has(version ?? "")
               ? ("empty" as const)
-              : own.every(isSigned)
+              : own.every(isHeld)
                 ? ("frozen" as const)
-                : own.some((feature) => stateOf(feature, signed) === "to_review")
+                : own.some((feature) => stateOf(feature, locked) === "to_review")
                   ? ("to_review" as const)
                   : ("written" as const),
-          signed: all.some((feature) => feature.group === group.id && isSigned(feature)),
+          locked: all.some((feature) => feature.group === group.id && isHeld(feature)),
         };
       }),
       features: features.map((feature) => ({
@@ -157,10 +177,10 @@ export const listSpec = defineOperation({
         summary: feature.summary,
         criteriaCount: feature.criteria.length,
         plannedFor: feature.plannedFor,
-        state: stateOf(feature, signed),
+        state: stateOf(feature, locked),
       })),
       total: matching.length,
-      toReview: shown.filter((feature) => stateOf(feature, signed) === "to_review").length,
+      toReview: shown.filter((feature) => stateOf(feature, locked) === "to_review").length,
       proposal,
       page,
       pageSize: pageSize ?? null,
@@ -188,7 +208,7 @@ export const getFeature = defineOperation({
       ctx.spec.versions(),
       featureOf(ctx, input.feature),
     ]);
-    const state = stateOf(feature, signedNumbers(versions));
-    return { canWrite, versions: [...versions], feature: featureOut(feature), state };
+    const state = stateOf(feature, lockedNumbers(versions));
+    return { canWrite, versions: specVersions(versions), feature: featureOut(feature), state };
   },
 });

@@ -1,6 +1,6 @@
 import { useModuleHost } from "@koklo/shell";
 import { Button, Icon } from "@koklo/ui";
-import { type CSSProperties, useEffect, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import type { Messages } from "./labels.ts";
 import { MUTED } from "./styles.ts";
 
@@ -52,8 +52,11 @@ export function EmptySpec({
   canWrite,
   onWrite,
   onPropose,
+  skip,
   m,
 }: {
+  /** "Not for this version", for who may set the deliverable aside. */
+  skip?: ReactNode;
   canWrite: boolean;
   onWrite(): void;
   onPropose(): void;
@@ -98,16 +101,11 @@ export function EmptySpec({
               {m["functional.empty.reads"]({ version: idea })}
             </p>
           )}
-          {/* TODO(KO-407): set the deliverable aside for the version; inert until then. */}
-          <div style={{ marginBlockStart: 18 }}>
-            <Button variant="quiet" size="sm" icon="block" disabled>
-              {m["functional.empty.skip"]()}
-            </Button>
-          </div>
         </>
       ) : (
         <p style={MUTED}>{m["functional.empty.nothing"]()}</p>
       )}
+      {skip ? <div style={{ marginBlockStart: 18 }}>{skip}</div> : null}
     </div>
   );
 }

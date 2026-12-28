@@ -21,6 +21,7 @@ import { WindowBreadcrumbContext } from "./window-breadcrumb.tsx";
 import { WindowPaneContext } from "./window-pane.tsx";
 import { WindowSidebar } from "./window-sidebar.tsx";
 import { WindowSidebarContext } from "./window-sidebar-section.tsx";
+import { WindowSubtitleContext } from "./window-subtitle.tsx";
 
 export interface AppWindowFrameProps {
   entry: DesktopApp;
@@ -194,6 +195,7 @@ function WindowColumns(
   const [pane, setPane] = useState<HTMLElement | null>(null);
   const [section, setSection] = useState<HTMLElement | null>(null);
   const [trail, setTrail] = useState<HTMLElement | null>(null);
+  const [subtitle, setSubtitle] = useState<string | undefined>(undefined);
   const withSidebar =
     entry.app.sidebar.length > 0 ||
     entry.app.dynamicSidebar === true ||
@@ -204,7 +206,7 @@ function WindowColumns(
         <WindowSidebar
           entry={entry}
           path={props.path}
-          info={props.info}
+          info={subtitle === undefined ? props.info : { ...props.info, subtitle }}
           onNavigate={props.onNavigate}
           dragHandlers={props.sidebarDragHandlers}
           sectionRef={setSection}
@@ -224,7 +226,9 @@ function WindowColumns(
             <WindowPaneContext.Provider value={pane}>
               <WindowSidebarContext.Provider value={section}>
                 <WindowBreadcrumbContext.Provider value={trail}>
-                  <WindowBody entry={entry} path={props.path} onNavigate={props.onNavigate} />
+                  <WindowSubtitleContext.Provider value={setSubtitle}>
+                    <WindowBody entry={entry} path={props.path} onNavigate={props.onNavigate} />
+                  </WindowSubtitleContext.Provider>
                 </WindowBreadcrumbContext.Provider>
               </WindowSidebarContext.Provider>
             </WindowPaneContext.Provider>

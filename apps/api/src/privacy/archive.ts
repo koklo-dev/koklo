@@ -157,6 +157,12 @@ export async function buildPersonArchive(
       .where(eq(specChanges.authorId, userId))
       .orderBy(asc(specChanges.id)),
   };
+  // The deliverables the person froze or set aside, with the reason they typed (KO-407).
+  const settled = await db
+    .select()
+    .from(versionDeliverables)
+    .where(eq(versionDeliverables.changedBy, userId));
+  if (settled.length > 0) archive["koklo/version-deliverables.json"] = settled;
   const person = { userId: profile.id, email: profile.email.toLowerCase(), name: profile.name };
   for (const module of modules) {
     if (!module.privacy) continue;

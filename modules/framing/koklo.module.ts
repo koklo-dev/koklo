@@ -1,4 +1,4 @@
-import { defineApp, defineModule } from "@koklo/kit";
+import { defineApp, defineModule, defineWidget } from "@koklo/kit";
 import {
   DELIVERABLE_LOOKS,
   FOLDER_COLORS,
@@ -13,6 +13,13 @@ export {
 } from "./src/domain/deliverables.ts";
 export { framingMessages } from "./src/messages.ts";
 export { type FramingOverview, overviewSpec } from "./src/operations/overview.ts";
+export {
+  dismissSpec,
+  type FramingChange,
+  freezeSpec,
+  reopenSpec,
+  restoreSpec,
+} from "./src/operations/states.ts";
 
 /**
  * The Framing module (KO-402): the folder of a version's deliverables on the project desktop. A preview module, off
@@ -27,6 +34,18 @@ export const framing = defineModule({
   // Read: the agency's roles. Manage (freeze, set aside: KO-407): Owner, Admin and Developer.
   permissions: ["framing.read", "framing.manage"],
   operations: [],
+  widgets: [
+    defineWidget({
+      id: "decide",
+      title: "framing.decide.title",
+      icon: "inbox",
+      sizes: ["medium"],
+      permissions: ["framing.read"],
+      emptyState: { message: "framing.decide.empty" },
+      desktop: { page: "journey", order: 2 },
+      load: () => import("./src/ui/widget/decide-widget.tsx"),
+    }),
+  ],
   apps: [
     defineApp({
       id: "framing",

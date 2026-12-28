@@ -13,18 +13,16 @@ import {
   GroupId,
   groupOf,
   lockSpec,
-  type StoredFeature,
+  refuseLocked,
   Summary,
   Title,
   VersionNumber,
 } from "./shared.ts";
 
-/** What a signed version holds does not change (ADR 0003). */
-async function refuseSigned(ctx: OperationContext, feature: StoredFeature): Promise<void> {
+/** What a signed or frozen version holds does not change. */
+async function refuseChange(ctx: OperationContext, ...numbers: (string | null)[]): Promise<void> {
   const versions = await ctx.spec.versions();
-  if (versions.some((item) => item.signed && item.number === feature.plannedFor)) {
-    throw new Invalid({ key: "functional.error.signed", message: "A signed feature stays" });
-  }
+  for (const number of numbers) refuseLocked(versions, number);
 }
 
 /** Two people adding a feature at the same moment take the same number: the second takes the next one. */
@@ -52,6 +50,7 @@ export const createFeature = defineOperation({
     const group = await groupOf(ctx, input.group);
     const versions = await ctx.spec.versions();
     const addedIn = versions.find((item) => item.current)?.number;
+    refuseLocked(versions, input.plannedFor ?? addedIn ?? null);
     let used = await ctx.spec.keys(FEATURE_KIND);
     for (let tries = 1; ; tries += 1) {
       const data = {
@@ -107,6 +106,8 @@ export const updateFeature = defineOperation({
   }),
   output: z.object({ feature: FeatureOut, changed: z.boolean() }),
   async run({ input, ctx }) {
+    // Freezing takes the same lock: a change is either in before the freeze or refused.
+    await lockSpec(ctx, input.projectId);
     const current = await featureOf(ctx, input.feature);
     const stored = dataOf(current);
     const { nextCriterion: _, ...kept } = stored;
@@ -121,7 +122,7 @@ export const updateFeature = defineOperation({
     if (!moved && JSON.stringify(data) === JSON.stringify(stored)) {
       return { feature: featureOut(current), changed: false };
     }
-    await refuseSigned(ctx, current);
+    await refuseChange(ctx, current.plannedFor, moved ? (input.plannedFor as string | null) : null);
     await ctx.spec.write({
       op: "update",
       kind: FEATURE_KIND,
@@ -161,7 +162,7 @@ export const moveFeature = defineOperation({
     if (current.group === group.id) {
       return { feature: featureOut(current), group: group.title, changed: false };
     }
-    await refuseSigned(ctx, current);
+    await refuseChange(ctx, current.plannedFor);
     await ctx.spec.write({
       op: "update",
       kind: FEATURE_KIND,
@@ -190,8 +191,9 @@ export const deleteFeature = defineOperation({
   input: z.object({ projectId: z.uuid(), feature: FeatureId, baseVersion: BaseVersion }),
   output: z.object({ id: z.string(), title: z.string() }),
   async run({ input, ctx }) {
+    await lockSpec(ctx, input.projectId);
     const current = await featureOf(ctx, input.feature);
-    await refuseSigned(ctx, current);
+    await refuseChange(ctx, current.plannedFor);
     await ctx.spec.write({
       op: "delete",
       kind: FEATURE_KIND,

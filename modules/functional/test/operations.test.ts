@@ -264,7 +264,7 @@ describe("the list's filters and pages (KO-404)", () => {
     versions[0]!.signed = true;
     const out = await run("list");
     expect(out.features[0].state).toBe("frozen");
-    expect(out.groups[0]).toMatchObject({ state: "frozen", signed: true });
+    expect(out.groups[0]).toMatchObject({ state: "frozen", locked: true });
     expect((await run("get", { feature: "F-001" })).state).toBe("frozen");
   });
 });

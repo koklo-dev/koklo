@@ -1,4 +1,4 @@
-import { Conflict, defineOperation, Invalid, z } from "@koklo/kit";
+import { Conflict, defineOperation, type OperationContext, z } from "@koklo/kit";
 import { FEATURE_KIND, GROUP_KIND } from "../domain/spec.ts";
 import { message } from "../messages.ts";
 import {
@@ -8,11 +8,22 @@ import {
   GroupOut,
   GroupTitle,
   groupOf,
+  isLocked,
   lockSpec,
+  refuseLocked,
+  type StoredFeature,
   Summary,
   storedFeatures,
   storedGroups,
 } from "./shared.ts";
+
+/** Refuses when the group holds a feature of a signed or frozen version; else gives its features. */
+async function refuseHeld(ctx: OperationContext, groupId: string): Promise<StoredFeature[]> {
+  const [versions, all] = await Promise.all([ctx.spec.versions(), storedFeatures(ctx)]);
+  const own = all.filter((feature) => feature.group === groupId);
+  for (const feature of own) refuseLocked(versions, feature.plannedFor);
+  return own;
+}
 
 export const createGroup = defineOperation({
   id: "functional.createGroup",
@@ -29,6 +40,11 @@ export const createGroup = defineOperation({
   async run({ input, ctx }) {
     // Taken before reading: two groups created at once get different folders and positions.
     await lockSpec(ctx, input.projectId);
+    // With every version signed or frozen there is nothing a new group could hold.
+    const versions = await ctx.spec.versions();
+    if (versions.length > 0 && versions.every(isLocked)) {
+      refuseLocked(versions, versions.find((item) => item.current)?.number ?? null);
+    }
     const groups = await storedGroups(ctx);
     const data = {
       id: await folderFor(ctx, input.title),
@@ -57,6 +73,7 @@ export const updateGroup = defineOperation({
   }),
   output: z.object({ group: GroupOut, changed: z.boolean() }),
   async run({ input, ctx }) {
+    await lockSpec(ctx, input.projectId);
     const current = await groupOf(ctx, input.group);
     const title = input.title ?? current.title;
     const description = input.description ?? current.description;
@@ -64,6 +81,8 @@ export const updateGroup = defineOperation({
     if (title === current.title && description === current.description) {
       return { group: out(current.version), changed: false };
     }
+    // A group is part of the spec of every version it holds a feature of.
+    await refuseHeld(ctx, current.id);
     const { version } = await ctx.spec.write({
       op: "update",
       kind: GROUP_KIND,
@@ -96,12 +115,7 @@ export const deleteGroup = defineOperation({
         params: { version: group.version },
       });
     }
-    const [versions, all] = await Promise.all([ctx.spec.versions(), storedFeatures(ctx)]);
-    const own = all.filter((feature) => feature.group === group.id);
-    const signed = new Set(versions.filter((item) => item.signed).map((item) => item.number));
-    if (own.some((feature) => feature.plannedFor !== null && signed.has(feature.plannedFor))) {
-      throw new Invalid({ key: "functional.error.signed", message: "A signed feature stays" });
-    }
+    const own = await refuseHeld(ctx, group.id);
     for (const feature of own) {
       await ctx.spec.write({
         op: "delete",

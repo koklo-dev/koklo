@@ -7,6 +7,29 @@ export interface SpecVersion {
   readonly number: string;
   readonly current: boolean;
   readonly signed: boolean;
+  /** The Functional spec is frozen for it (KO-407). */
+  readonly frozen?: boolean;
+  /** The Functional spec is set aside for it. */
+  readonly dismissed?: boolean;
+}
+
+/** Nothing is planned, changed or removed in a signed or frozen version. */
+export const isLockedVersion = (version: SpecVersion): boolean =>
+  version.signed || version.frozen === true;
+
+/** What the window reads of `framing.overview` (the framing module's operation). */
+export interface Framing {
+  readonly deliverables: readonly {
+    readonly id: string;
+    readonly changed?: {
+      readonly by: string | null;
+      readonly at: string;
+      readonly reason: string | null;
+    };
+  }[];
+  readonly canManage: boolean;
+  readonly client: string | null;
+  readonly functional: { readonly features: number; readonly criteria: number } | null;
 }
 
 export type FeatureState = "to_review" | "written" | "frozen";
@@ -19,8 +42,8 @@ export interface GroupLine {
   readonly featureCount: number;
   readonly criteriaCount: number;
   readonly state: "empty" | "to_review" | "written" | "frozen";
-  /** Holds a feature of a signed version: the group cannot be deleted. */
-  readonly signed: boolean;
+  /** Holds a feature of a signed or frozen version: it cannot be renamed or deleted. */
+  readonly locked: boolean;
 }
 
 export interface FeatureLine {
@@ -94,7 +117,14 @@ export function functionalApi(host: ModuleHost) {
   const projectId = host.projectId ?? "";
   const call = <Out>(operation: string, input: object) =>
     host.call<Out>(`functional.${operation}`, { projectId, ...input });
+  const framing = <Out>(operation: string, input: object = {}) =>
+    host.call<Out>(`framing.${operation}`, { projectId, ...input });
   return {
+    framing: () => framing<Framing>("overview"),
+    freeze: () => framing("freeze", { deliverable: "functional" }),
+    reopen: () => framing("reopen", { deliverable: "functional" }),
+    dismiss: (reason: string) => framing("dismiss", { deliverable: "functional", reason }),
+    restore: () => framing("restore", { deliverable: "functional" }),
     list: (request: ListRequest = {}) => call<Spec>("list", request),
     search: (query: string, page: number) => call<Found>("search", { query, page }),
     get: (feature: string) => call<FeatureDetail>("get", { feature }),
@@ -102,8 +132,12 @@ export function functionalApi(host: ModuleHost) {
       call<{ group: { id: string } }>("createGroup", input),
     updateGroup: (input: object) => call<{ group: { version: number } }>("updateGroup", input),
     deleteGroup: (input: object) => call("deleteGroup", input),
-    createFeature: (input: { group: string; title: string; summary: string }) =>
-      call<{ feature: FeatureOut }>("createFeature", input),
+    createFeature: (input: {
+      group: string;
+      title: string;
+      summary: string;
+      plannedFor?: string;
+    }) => call<{ feature: FeatureOut }>("createFeature", input),
     updateFeature: (input: object) => call<{ feature: FeatureOut }>("updateFeature", input),
     moveFeature: (input: object) => call<{ feature: FeatureOut }>("moveFeature", input),
     deleteFeature: (input: object) => call("deleteFeature", input),

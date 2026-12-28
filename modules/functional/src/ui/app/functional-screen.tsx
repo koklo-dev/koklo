@@ -3,6 +3,7 @@ import {
   type AppWindowProps,
   useModuleHost,
   useShell,
+  useWindowSubtitle,
   WindowBreadcrumb,
   type WindowCrumb,
   WindowSidebarSection,
@@ -11,7 +12,7 @@ import { Button, DEFAULT_PER_PAGE, SkeletonList, useFormat } from "@koklo/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { functionalMessages } from "../../messages.ts";
 import { featureRoute, groupRoute, readAddress, withAddress } from "./address.ts";
-import { functionalApi, type ListRequest, type Spec } from "./api.ts";
+import { functionalApi, isLockedVersion, type ListRequest, type Spec } from "./api.ts";
 import { EmptySpec } from "./empty.tsx";
 import { FeatureView } from "./feature.tsx";
 import { GroupView } from "./group.tsx";
@@ -26,6 +27,14 @@ import {
 } from "./proposal.tsx";
 import { SearchResults } from "./search.tsx";
 import { useSearchField } from "./search-field.ts";
+import {
+  DismissButton,
+  DismissedView,
+  FrozenBanner,
+  ReadyBanner,
+  useFraming,
+  useSettle,
+} from "./settled.tsx";
 import { PAGE } from "./styles.ts";
 
 /**
@@ -86,6 +95,13 @@ export default function FunctionalScreen({ path, params, navigate }: AppWindowPr
   const writing = useRunUpdates(run, reload);
   useKokloReply(run, showKoklo);
   const field = useSearchField(path, navigate);
+  const framing = useFraming(api, spec);
+  const { refused, settle, done, say } = useSettle(reload, m);
+  const current = spec?.versions.find((item) => item.current);
+  const dismissed = current?.dismissed === true;
+  useWindowSubtitle(
+    dismissed ? m["functional.dismiss.heading"]({ version: current.number }) : undefined,
+  );
   const searching = address.query !== "";
   // The group of the feature last loaded, with its number: never shown for another feature.
   const [loaded, setLoaded] = useState<{ feature: string; group: string }>();
@@ -158,19 +174,55 @@ export default function FunctionalScreen({ path, params, navigate }: AppWindowPr
     ...(searching ? [{ id: "search", label: m["functional.search.heading"]() }] : []),
   ];
   const search = <FeatureSearch {...field.props} m={m} />;
+  const openVersions = spec.versions.filter((item) => !isLockedVersion(item));
+  const viewed = spec.versions.find((item) => item.number === version);
+  // Nothing is written where the list shown is frozen or signed.
+  const canWrite = spec.canWrite && (viewed ? !isLockedVersion(viewed) : openVersions.length > 0);
+  // A new feature takes the current version, unless it is frozen: then the one shown, or the next open one.
+  const newPlannedFor =
+    current && isLockedVersion(current) ? (viewed?.number ?? openVersions[0]?.number) : undefined;
+  const manages = framing?.canManage === true && current !== undefined && !current.signed;
+  // What the banner and the freeze speak of: the current version, when the list shows it.
+  const onCurrent = current !== undefined && version === current.number;
+  const freezable =
+    manages && onCurrent && !current.frozen && !writing && spec.groups.some((g) => g.featureCount);
+  const freeze = () => settle(api.freeze());
+  const banner = (
+    <>
+      {current?.frozen && framing && (onCurrent || version === "all") ? (
+        <FrozenBanner
+          version={current.number}
+          framing={framing}
+          onReopen={manages ? () => settle(api.reopen()) : undefined}
+          m={m}
+        />
+      ) : null}
+      {freezable && spec.toReview === 0 ? (
+        <ReadyBanner
+          version={current.number}
+          client={framing?.client ?? null}
+          onFreeze={freeze}
+          m={m}
+        />
+      ) : null}
+      {refused ? <p role="alert">{refused}</p> : null}
+    </>
+  );
   return (
     <>
       <WindowBreadcrumb label={m["functional.trail.label"]()} items={trail} />
-      <WindowSidebarSection
-        label={m["functional.sidebar.groups"]()}
-        entries={spec.groups.map((item) => ({
-          id: item.id,
-          label: item.title,
-          count: item.featureCount,
-          current: item.id === shownGroup,
-          onSelect: () => openGroup(item.id),
-        }))}
-      />
+      {dismissed ? null : (
+        <WindowSidebarSection
+          label={m["functional.sidebar.groups"]()}
+          entries={spec.groups.map((item) => ({
+            id: item.id,
+            label: item.title,
+            count: item.featureCount,
+            current: item.id === shownGroup,
+            onSelect: () => openGroup(item.id),
+          }))}
+        />
+      )}
       {failed ? (
         <div role="alert" style={{ display: "flex", gap: 12, padding: "12px 40px 0" }}>
           <span>{m["functional.page.loadFailed"]()}</span>
@@ -179,7 +231,15 @@ export default function FunctionalScreen({ path, params, navigate }: AppWindowPr
           </Button>
         </div>
       ) : null}
-      {searching ? (
+      {dismissed ? (
+        <DismissedView
+          version={current.number}
+          framing={framing}
+          onRestore={manages ? () => settle(api.restore()) : undefined}
+          refused={refused}
+          m={m}
+        />
+      ) : searching ? (
         <SearchResults
           api={api}
           query={address.query}
@@ -216,7 +276,8 @@ export default function FunctionalScreen({ path, params, navigate }: AppWindowPr
           versions={spec.versions}
           version={version}
           onVersion={onVersion}
-          canWrite={spec.canWrite}
+          canWrite={canWrite}
+          plannedFor={newPlannedFor}
           api={api}
           onSaved={reload}
           onBack={() => go("/")}
@@ -230,6 +291,19 @@ export default function FunctionalScreen({ path, params, navigate }: AppWindowPr
         <div style={{ ...PAGE, blockSize: "100%" }}>
           {notice}
           <EmptySpec
+            skip={
+              manages ? (
+                <DismissButton
+                  version={current.number}
+                  dismiss={async (reason) => {
+                    await api.dismiss(reason);
+                    done();
+                  }}
+                  failed={say}
+                  m={m}
+                />
+              ) : null
+            }
             canWrite={spec.canWrite}
             onWrite={() => setCreating(true)}
             onPropose={() => setProposing(true)}
@@ -246,7 +320,9 @@ export default function FunctionalScreen({ path, params, navigate }: AppWindowPr
           onVersion={onVersion}
           page={address.page}
           onPage={(page) => go("/", page)}
-          canWrite={spec.canWrite}
+          canWrite={canWrite}
+          banner={banner}
+          onFreeze={freezable && spec.toReview > 0 ? freeze : undefined}
           onAdd={() => setCreating(true)}
           onOpen={openGroup}
           search={search}

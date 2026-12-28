@@ -85,3 +85,87 @@
   border-radius: 17px;
   color: var(--ko-muted);
 }
+
+/* A short reason typed before confirming (ReasonDialog). */
+.ko-reason {
+  display: grid;
+  gap: 8px;
+  padding: 0 24px 24px;
+}
+
+.ko-reason__input {
+  min-block-size: 40px;
+  padding-inline: 12px;
+  border: 1px solid var(--ko-border);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ko-text);
+  font: inherit;
+}
+
+.ko-reason__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-block-start: 8px;
+}
+
+/* A decision that holds for a version (DecisionCard, boards FinCadrageFige, FinCadrageEcarte). */
+.ko-decision {
+  flex: 0 0 auto;
+  border: 1px solid var(--ko-border);
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+.ko-decision__body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px 24px;
+}
+
+.ko-decision__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ko-decision__icon {
+  display: inline-flex;
+  color: var(--ko-muted);
+}
+
+.ko-decision__icon--done {
+  display: inline-flex;
+  color: var(--ko-green-text);
+}
+
+.ko-decision__title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: var(--ko-weight-semibold);
+}
+
+.ko-decision__text {
+  margin: 0;
+  color: var(--ko-muted);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.ko-decision__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px 10px 24px;
+  border-block-start: 1px solid var(--ko-border);
+  background: var(--ko-sunken);
+}
+
+.ko-decision__note {
+  flex: 1;
+  color: var(--ko-muted);
+  font-size: 14px;
+}

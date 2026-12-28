@@ -155,6 +155,7 @@ export function GroupView({
   version,
   onVersion,
   canWrite,
+  plannedFor,
   api,
   onSaved,
   onBack,
@@ -163,6 +164,8 @@ export function GroupView({
   m,
 }: {
   group: GroupLine;
+  /** The version a new feature takes; the current one when left out. */
+  plannedFor?: string | undefined;
   /** The features of this page. */
   features: readonly FeatureLine[];
   /** How many match, on every page. */
@@ -188,7 +191,9 @@ export function GroupView({
   const counts = `${m["functional.groups.features"]({ count: group.featureCount })} · ${m[
     "functional.groups.criteria"
   ]({ count: group.criteriaCount })}`;
-  const editable = canWrite && group.version !== null;
+  const canAdd = canWrite && group.version !== null;
+  // A group holding a frozen or signed feature is part of that version: its header is read.
+  const editable = canAdd && !group.locked;
   return (
     <div style={PAGE}>
       <div style={{ ...ROW, gap: 14 }}>
@@ -223,18 +228,18 @@ export function GroupView({
       </div>
       <div style={BAR}>
         <VersionFilter versions={versions} value={version} onChange={onVersion} m={m} />
-        {editable ? (
+        {canAdd ? (
           <span style={ROW}>
             <Button icon="add" onClick={() => setCreating(true)}>
               {m["functional.group.add"]()}
             </Button>
-            {group.signed ? null : (
+            {editable ? (
               <IconButton
                 icon="delete"
                 label={m["functional.group.delete"]()}
                 onClick={() => setDeleting(true)}
               />
-            )}
+            ) : null}
           </span>
         ) : null}
       </div>
@@ -320,7 +325,12 @@ export function GroupView({
         title={m["functional.form.newFeature"]()}
         lineLabel={m["functional.form.summary"]()}
         create={async (title, summary) => {
-          const { feature } = await api.createFeature({ group: group.id, title, summary });
+          const { feature } = await api.createFeature({
+            group: group.id,
+            title,
+            summary,
+            ...(plannedFor === undefined ? {} : { plannedFor }),
+          });
           onOpen(feature.id);
         }}
         m={m}

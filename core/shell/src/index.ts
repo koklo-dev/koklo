@@ -25,6 +25,7 @@ export {
   WindowSidebarSection,
   type WindowSidebarSectionProps,
 } from "./components/window-sidebar-section.tsx";
+export { useWindowSubtitle } from "./components/window-subtitle.tsx";
 export { type ShellMessages, shellMessages } from "./i18n.ts";
 export { type ModuleHost, useModuleHost } from "./module-host.tsx";
 export { type ShellApi, useShell } from "./shell-context.tsx";

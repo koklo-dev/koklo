@@ -26,10 +26,16 @@ export function GroupsHome({
   onPage,
   canWrite,
   onAdd,
+  onFreeze,
+  banner,
   onOpen,
   search,
   m,
 }: {
+  /** Freezing, offered beside the list while features are still to review: it is then refused, saying how many. */
+  onFreeze?: (() => void) | undefined;
+  /** What holds for the version (frozen), or what can now be done (freeze). */
+  banner?: ReactNode;
   groups: readonly GroupLine[];
   /** Koklo's proposals nobody kept yet: said above the table (board FinCadrageEssentiel). */
   toReview: number;
@@ -67,13 +73,21 @@ export function GroupsHome({
         {search}
       </div>
       {toReview > 0 ? <ReviewBanner count={toReview} m={m} /> : null}
+      {banner}
       <div style={BAR}>
         <VersionFilter versions={versions} value={version} onChange={onVersion} m={m} />
-        {canWrite ? (
-          <Button icon="add" onClick={onAdd}>
-            {m["functional.groups.add"]()}
-          </Button>
-        ) : null}
+        <span style={ROW}>
+          {onFreeze && version !== "all" ? (
+            <Button icon="verified" onClick={onFreeze}>
+              {m["functional.freeze.button"]({ version })}
+            </Button>
+          ) : null}
+          {canWrite ? (
+            <Button icon="add" onClick={onAdd}>
+              {m["functional.groups.add"]()}
+            </Button>
+          ) : null}
+        </span>
       </div>
       <div style={FIT}>
         <Table
