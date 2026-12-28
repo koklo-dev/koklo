@@ -25,7 +25,7 @@ import {
   NotFound,
   type OperationContext,
 } from "@koklo/kit";
-import { readVersions, type VersionRow } from "@koklo/sync";
+import { publish, readVersions, type VersionRow } from "@koklo/sync";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import type { ApiDeps } from "../deps.ts";
 import { executorOf } from "./context.ts";
@@ -201,7 +201,7 @@ function framingChange(
   return defineOperation({
     ...spec,
     async run({ input, ctx }) {
-      await lockSpec(ctx, input.projectId);
+      await lockSpec(ctx, input.projectId, "framing.error.busy");
       const versions = await readVersions(executorOf(ctx), input.projectId);
       const version = versionOf(versions, input.version, input.projectId);
       const number = formatVersion(version);
@@ -233,6 +233,8 @@ function framingChange(
           target: [versionDeliverables.versionId, versionDeliverables.deliverable],
           set: values,
         });
+      // Sent when the change commits, to the agency's open screens (`/events`).
+      await publish(executorOf(ctx), { type: "framing.changed", projectId: input.projectId });
       return { version: number, deliverable, state, changed: true };
     },
   });
@@ -277,7 +279,16 @@ const framingChanges = (functional: boolean): AnyOperation[] => [
         params: { version: formatVersion(version) },
       });
     }
-    if (deliverable === "functional" && functional) await refuseWhileWriting(ctx, projectId);
+    if (deliverable === "functional" && functional) {
+      await refuseWhileWriting(ctx, projectId);
+      const { features } = await functionalContent(ctx, projectId, version.id);
+      if (features > 0) {
+        throw new Invalid({
+          key: "framing.error.notEmpty",
+          params: { version: formatVersion(version), count: features },
+        });
+      }
+    }
     return "dismissed";
   }),
   framingChange(restoreSpec, async ({ state }) => (state === "dismissed" ? "open" : null)),

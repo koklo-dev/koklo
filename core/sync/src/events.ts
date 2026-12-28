@@ -34,7 +34,17 @@ export type ConflictCreatedEvent = {
   readonly key: string;
 };
 
-export type KokloEvent = EntityChangedEvent | SyncStatusEvent | ConflictCreatedEvent;
+/** A deliverable was frozen, reopened, set aside or brought back (KO-407): what shows it reads again. */
+export type FramingChangedEvent = {
+  readonly type: "framing.changed";
+  readonly projectId: string;
+};
+
+export type KokloEvent =
+  | EntityChangedEvent
+  | SyncStatusEvent
+  | ConflictCreatedEvent
+  | FramingChangedEvent;
 
 /** Published when the current transaction commits (NOTIFY is transactional). */
 export async function publish(db: Executor, event: KokloEvent): Promise<void> {

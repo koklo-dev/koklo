@@ -93,6 +93,17 @@ export function refuseLocked(versions: readonly KitSpecVersion[], number: string
   });
 }
 
+/** Refuses to plan a feature into a version the Functional spec is set aside from (KO-407). */
+export function refuseDismissed(versions: readonly KitSpecVersion[], number: string | null): void {
+  const version = versions.find((item) => item.number === number);
+  if (version?.deliverables?.functional !== "dismissed") return;
+  throw new Invalid({
+    key: "functional.error.dismissed",
+    params: { version: version.number },
+    message: `The Functional spec is set aside for v${version.number}`,
+  });
+}
+
 const StoredGroup = z.object({
   id: z.string(),
   title: z.string(),
@@ -137,9 +148,11 @@ const LOCK_WAIT_MS = 30;
 export async function lockSpec(
   ctx: Pick<OperationContext, "db">,
   projectId: string,
+  /** What a caller outside the module says when the lock stays taken. */
+  busy = "functional.error.busy",
 ): Promise<void> {
   for (let tries = 1; !(await ctx.db.tryLock(`functional-spec:${projectId}`)); tries += 1) {
-    if (tries >= LOCK_TRIES) throw new Conflict({ key: "functional.error.busy" });
+    if (tries >= LOCK_TRIES) throw new Conflict({ key: busy });
     await new Promise((resolve) => setTimeout(resolve, LOCK_WAIT_MS));
   }
 }

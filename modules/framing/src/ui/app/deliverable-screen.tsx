@@ -1,5 +1,11 @@
 import { bindMessages } from "@koklo/kit";
-import { type AppWindowProps, useModuleHost, useShell, useWindowSubtitle } from "@koklo/shell";
+import {
+  type AppWindowProps,
+  useModuleHost,
+  useShell,
+  useWindowSubtitle,
+  WindowBreadcrumb,
+} from "@koklo/shell";
 import { Button, DecisionCard, Icon, ReasonDialog, useFormat } from "@koklo/ui";
 import { type CSSProperties, useCallback, useEffect, useMemo, useState } from "react";
 import { FRAMING_DELIVERABLES } from "../../domain/deliverables.ts";
@@ -43,6 +49,7 @@ export default function DeliverableScreen({ appKey }: AppWindowProps) {
     call<FramingOverview>("framing.overview", { projectId }).then(setData, () => undefined);
   }, [call, projectId]);
   useEffect(() => read(), [read]);
+  useEffect(() => host.onChanged?.(read), [host.onChanged, read]);
   const line = data?.deliverables.find((item) => item.id === id);
   const version = data?.version.number ?? "";
   const dismissed = line?.state === "dismissed";
@@ -64,6 +71,15 @@ export default function DeliverableScreen({ appKey }: AppWindowProps) {
   };
   return (
     <div style={PAGE}>
+      {dismissed ? (
+        <WindowBreadcrumb
+          label={m["framing.trail.label"]()}
+          items={[
+            { id: "framing", label: m["framing.app.title"](), onSelect: () => openApp("framing") },
+            { id, label: name },
+          ]}
+        />
+      ) : null}
       <div style={HEADING}>
         <h1 style={{ margin: 0, fontSize: 28, fontWeight: 600, letterSpacing: "-0.02em" }}>
           {name}

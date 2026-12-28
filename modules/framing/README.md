@@ -20,7 +20,9 @@ does not reach: their specs are declared here and the API implements them (`apps
 
 Every change is refused once the client signed the version, and is written in the activity log. Freezing the Functional
 spec is refused while a feature of the version is to review (saying how many), while no feature is planned for it, and
-while Koklo writes. A frozen Functional spec refuses its writes on every door (see the
+while Koklo writes. Setting the Functional spec aside is refused while features are
+planned for the version, and no feature can then be planned for it. A change of state is told to the agency's open
+screens (`framing.changed` on `/events`). A frozen Functional spec refuses its writes on every door (see the
 [Functional module](../functional/README.md)); what is planned for another version stays open.
 
 ## Screens

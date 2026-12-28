@@ -270,5 +270,7 @@ export type ServerEvent =
     }
   | ({ type: "sync.status"; projectId: string } & Omit<SyncStatus, "repo">)
   | { type: "conflict.created"; projectId: string; conflictId: string; kind: string; key: string }
+  /** A deliverable's state changed (KO-407): what shows the framing or the Functional spec reads again. */
+  | { type: "framing.changed"; projectId: string }
   /** A new notification for the person signed in (KO-011): the screen reloads the bell and may show a banner. */
   | { type: "notification.created"; notificationId: string };

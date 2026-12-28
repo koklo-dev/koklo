@@ -1,3 +1,4 @@
+import { useModuleHost } from "@koklo/shell";
 import { Badge, Button, ConfirmDialog, SkeletonList } from "@koklo/ui";
 import {
   type CSSProperties,
@@ -96,7 +97,9 @@ function FeatureEditor({ detail, groups, api, onSaved, onBack, onGroup, m }: She
   const planned = versions.find((item) => item.number === plannedFor);
   const signed = planned?.signed === true;
   const locked = planned !== undefined && isLockedVersion(planned);
-  const open = versions.filter((item) => !isLockedVersion(item));
+  const open = versions.filter(
+    (item) => !isLockedVersion(item) && (!item.dismissed || item.number === plannedFor),
+  );
   // Koklo's proposal, until the person keeps or dismisses it (KO-405).
   const [proposed, setProposed] = useState(standing === "to_review");
   // What a signed (ADR 0003) or frozen version holds does not change: it is read, with no edit control.
@@ -383,6 +386,15 @@ export function FeatureView({
     api.get(id).then(setLoad, () => setLoad("failed"));
   }, [id]);
   useEffect(() => read(), [read]);
+  // Someone froze or reopened it: the versions are read again, the sheet and what is being typed stay.
+  const host = useModuleHost();
+  useEffect(
+    () =>
+      host.onChanged?.(() => {
+        api.get(id).then(setLoad, () => undefined);
+      }),
+    [host.onChanged, api, id],
+  );
   if (load === "loading") {
     return (
       <div style={PAGE}>
