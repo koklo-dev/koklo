@@ -43,7 +43,10 @@ export function reviewOperations(modules: readonly AnyModule[]): readonly AnyOpe
               proposedAt: read.proposedAt,
             });
           } catch (error) {
-            if (!isRefusal(error)) throw error;
+            // One deliverable that fails to answer leaves its card closed; the others still load.
+            if (!isRefusal(error)) {
+              ctx.log.error("review summary failed", { operation: summary, error: String(error) });
+            }
           }
         }),
       );
