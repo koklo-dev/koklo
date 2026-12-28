@@ -8,6 +8,7 @@ import {
   GroupOut,
   GroupTitle,
   groupOf,
+  lockSpec,
   Summary,
   storedFeatures,
   storedGroups,
@@ -36,6 +37,8 @@ export const createGroup = defineOperation({
   }),
   output: z.object({ group: GroupOut }),
   async run({ input, ctx }) {
+    // Taken before reading: two groups created at once get different folders and positions.
+    await lockSpec(ctx, input.projectId);
     const groups = await storedGroups(ctx);
     const data = {
       id: await folderFor(ctx, input.title),
@@ -94,6 +97,8 @@ export const deleteGroup = defineOperation({
   input: z.object({ projectId: z.uuid(), group: GroupId, baseVersion: BaseVersion }),
   output: z.object({ title: z.string(), features: z.number().int() }),
   async run({ input, ctx }) {
+    // No feature can be created or moved into the group while it is being deleted.
+    await lockSpec(ctx, input.projectId);
     const group = await groupOf(ctx, input.group);
     if (group.version !== input.baseVersion) {
       throw new Conflict({

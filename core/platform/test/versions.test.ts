@@ -111,6 +111,8 @@ describe("KOKLO_PREVIEW_MODULES (KO-401)", () => {
   });
 
   it("stops on a name that is no preview module", () => {
+    expect(() => previewModulesOf("functional")).toThrow(/"functional" needs "framing"/);
+    expect(previewModulesOf("framing")).toEqual(["framing"]);
     expect(() => previewModulesOf("framing,idea")).toThrow(/KOKLO_PREVIEW_MODULES.*"idea"/);
   });
 });

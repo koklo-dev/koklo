@@ -1,5 +1,11 @@
-import { NotFound, type OperationContext, z } from "@koklo/kit";
-import { FEATURE_KIND, type Feature, GROUP_KIND, type Group } from "../domain/spec.ts";
+import { Conflict, NotFound, type OperationContext, z } from "@koklo/kit";
+import {
+  FEATURE_KIND,
+  type Feature,
+  GROUP_KIND,
+  type Group,
+  nextCriterionNumber,
+} from "../domain/spec.ts";
 
 const VERSION = /^v?\d+\.\d+\.\d+$/;
 /** `0.2.0` or `v0.2.0`, given without the `v`. */
@@ -34,6 +40,8 @@ export const FeatureOut = z.object({
   summary: z.string(),
   description: z.string(),
   criteria: z.array(CriterionOut),
+  /** The lowest number a new criterion may take. */
+  nextCriterion: z.number().int(),
   /** The version it is planned for; null: "Later". */
   plannedFor: z.string().nullable(),
   /** The version it was added in. */
@@ -67,6 +75,7 @@ const StoredFeature = z.object({
   summary: z.string(),
   description: z.string(),
   criteria: z.array(CriterionOut),
+  nextCriterion: z.number().optional(),
   addedIn: z.string().optional(),
   source: z.object({ page: z.string(), version: z.number() }).optional(),
 });
@@ -76,6 +85,20 @@ export type StoredFeature = Feature & {
   readonly version: number;
   readonly plannedFor: string | null;
 };
+
+const LOCK_TRIES = 100;
+const LOCK_WAIT_MS = 30;
+
+/**
+ * One writer at a time on the shape of a project's Functional spec (folders, positions, which group holds what), until
+ * the operation's transaction ends. These writes are short, so a taken lock is tried again for a few seconds.
+ */
+export async function lockSpec(ctx: OperationContext, projectId: string): Promise<void> {
+  for (let tries = 1; !(await ctx.db.tryLock(`functional-spec:${projectId}`)); tries += 1) {
+    if (tries >= LOCK_TRIES) throw new Conflict({ key: "functional.error.busy" });
+    await new Promise((resolve) => setTimeout(resolve, LOCK_WAIT_MS));
+  }
+}
 
 /** The groups in their order. An element the module cannot read is left out. */
 export async function storedGroups(ctx: OperationContext): Promise<StoredGroup[]> {
@@ -91,10 +114,11 @@ export async function storedFeatures(ctx: OperationContext): Promise<StoredFeatu
   return (await ctx.spec.list(FEATURE_KIND)).flatMap((item) => {
     const feature = StoredFeature.safeParse(item.data);
     if (!feature.success) return [];
-    const { addedIn, source, ...rest } = feature.data;
+    const { addedIn, source, nextCriterion, ...rest } = feature.data;
     return [
       {
         ...rest,
+        ...(nextCriterion === undefined ? {} : { nextCriterion }),
         ...(addedIn === undefined ? {} : { addedIn }),
         ...(source === undefined ? {} : { source }),
         version: item.version,
@@ -122,6 +146,7 @@ export const dataOf = ({ version: _, plannedFor: __, ...data }: StoredFeature) =
 export const featureOut = (feature: StoredFeature): FeatureOut => ({
   ...feature,
   criteria: [...feature.criteria],
+  nextCriterion: nextCriterionNumber(feature.criteria, feature.nextCriterion),
   addedIn: feature.addedIn ?? null,
   source: feature.source ?? null,
 });

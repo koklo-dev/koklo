@@ -22,6 +22,7 @@ export interface Feature {
   readonly summary: string;
   readonly description: string;
   readonly criteria: readonly Criterion[];
+  readonly nextCriterion?: number;
   readonly addedIn?: string;
   readonly source?: { readonly page: string; readonly version: number };
 }
@@ -36,21 +37,35 @@ export const byNumber = (a: { readonly id: string }, b: { readonly id: string })
 export const nextFeatureId = (used: readonly string[]): string =>
   `F-${String(highest(used) + 1).padStart(3, "0")}`;
 
-/** `C1`, `C2`…: after the highest number of the feature's criteria. */
-export const nextCriterionId = (criteria: readonly { readonly id: string }[]): string =>
-  `C${highest(criteria.map((item) => item.id)) + 1}`;
+/**
+ * The number the next criterion takes: after every number the feature ever gave. `stored` is the mark kept on the
+ * feature when its highest criteria were removed.
+ */
+export const nextCriterionNumber = (
+  criteria: readonly { readonly id: string }[],
+  stored = 1,
+): number => Math.max(stored, highest(criteria.map((item) => item.id)) + 1);
 
-/** Gives a number to the criteria that have none (sent without one by an agent), keeping the order. */
+/**
+ * The criteria as they are stored, in the order sent. One sent without a number (by an agent), or with a number the
+ * feature no longer has, takes a new one. `nextCriterion` is kept only when the criteria no longer tell it.
+ */
 export function numbered(
-  criteria: readonly { readonly id?: string | undefined; readonly text: string }[],
-): Criterion[] {
-  const known = criteria.flatMap((item) => (item.id ? [{ id: item.id }] : []));
-  return criteria.map((item) => {
-    if (item.id) return { id: item.id, text: item.text };
-    const id = nextCriterionId(known);
-    known.push({ id });
-    return { id, text: item.text };
-  });
+  sent: readonly { readonly id?: string | undefined; readonly text: string }[],
+  current: { readonly criteria: readonly Criterion[]; readonly nextCriterion?: number } = {
+    criteria: [],
+  },
+): { criteria: Criterion[]; nextCriterion?: number } {
+  const known = new Set(current.criteria.map((item) => item.id));
+  const mark = nextCriterionNumber(current.criteria, current.nextCriterion);
+  const keeps = (id: string) => known.has(id) || numberOf(id) >= mark;
+  const given = sent.flatMap((item) => (item.id && keeps(item.id) ? [{ id: item.id }] : []));
+  let next = nextCriterionNumber(given, mark);
+  const criteria = sent.map((item) => ({
+    id: item.id && keeps(item.id) ? item.id : `C${next++}`,
+    text: item.text,
+  }));
+  return next > nextCriterionNumber(criteria) ? { criteria, nextCriterion: next } : { criteria };
 }
 
 const parts = (number: string) => number.replace(/^v/, "").split(".").map(Number);

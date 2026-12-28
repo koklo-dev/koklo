@@ -21,7 +21,14 @@ export function previewModulesOf(value: string | undefined): PreviewModuleId[] {
       `Invalid configuration (KOKLO_PREVIEW_MODULES: ${PREVIEW_MODULE_IDS.join(", ")}; got "${unknown.join(", ")}")`,
     );
   }
-  return [...new Set(names.filter(isPreview))];
+  const listed = [...new Set(names.filter(isPreview))];
+  // The Functional module is opened from the Framing folder only.
+  if (listed.includes("functional") && !listed.includes("framing")) {
+    throw new Error(
+      'Invalid configuration (KOKLO_PREVIEW_MODULES: "functional" needs "framing", which holds the only way to open it)',
+    );
+  }
+  return listed;
 }
 
 /** Whether a module runs on this instance: every module does, except a preview module that is not listed. */

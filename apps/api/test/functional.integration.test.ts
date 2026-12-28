@@ -92,7 +92,28 @@ function instance(
     expect(out, `${operation}: ${JSON.stringify(out.json)}`).toMatchObject({ status: 200 });
     return out.json;
   };
-  return { h, call, ok };
+  const tokenOf = async (user: string) =>
+    (
+      await h.app.request(`${PUBLIC_URL}/rpc/agents/createToken`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-test-user": user, origin: PUBLIC_URL },
+        body: JSON.stringify({ json: { name: `${user}'s agent` } }),
+      })
+    ).json() as Promise<{ json: { token: string } }>;
+  const tool = async (user: string, name: string, args: Json) => {
+    const client = new Client({ name: "test-agent", version: "1.0.0" });
+    const { json } = await tokenOf(user);
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL(`${PUBLIC_URL}/mcp`), {
+        requestInit: { headers: { authorization: `Bearer ${json.token}` } },
+        fetch: async (url, init) => h.app.fetch(new Request(url, init)),
+      }),
+    );
+    const result = (await client.callTool({ name, arguments: args })) as CallToolResult;
+    await client.close();
+    return result.isError === true;
+  };
+  return { h, call, ok, tool };
 }
 
 const sync = (memory: MemoryGit) =>
@@ -197,17 +218,6 @@ describe("the Functional spec written by hand (KO-403)", () => {
     ).toBe(400);
   });
 
-  it("writes no planned_for while framing is off", async () => {
-    const { ok } = instance(["functional"]);
-    await ok("functional.createGroup", { title: "Rappels" });
-    await ok("functional.createFeature", { group: "rappels", title: "E-mail" });
-    const memory = new MemoryGit();
-    await syncProject({ db, codecs: defaultCodecs(), git: memory, functional: true }, projectId);
-    const file = memory.files().get("functional/rappels/F-001-e-mail.md");
-    expect(file).toBeDefined();
-    expect(file).not.toContain("planned_for");
-  });
-
   it("moves a feature to another group: its file follows, and it keeps its number", async () => {
     const { ok } = instance();
     await ok("functional.createGroup", { title: "Rappels" });
@@ -290,33 +300,117 @@ describe("the Functional spec written by hand (KO-403)", () => {
   });
 
   it("serves the same operations to an agent over MCP, with the person's permissions", async () => {
-    const { h, ok } = instance();
+    const { tool, ok } = instance();
     await ok("functional.createGroup", { title: "Rappels" });
-    const tokenOf = async (user: string) =>
-      (
-        await h.app.request(`${PUBLIC_URL}/rpc/agents/createToken`, {
-          method: "POST",
-          headers: { "content-type": "application/json", "x-test-user": user, origin: PUBLIC_URL },
-          body: JSON.stringify({ json: { name: `${user}'s agent` } }),
-        })
-      ).json() as Promise<{ json: { token: string } }>;
-    const tool = async (user: string, name: string, args: Json) => {
-      const client = new Client({ name: "test-agent", version: "1.0.0" });
-      const { json } = await tokenOf(user);
-      await client.connect(
-        new StreamableHTTPClientTransport(new URL(`${PUBLIC_URL}/mcp`), {
-          requestInit: { headers: { authorization: `Bearer ${json.token}` } },
-          fetch: async (url, init) => h.app.fetch(new Request(url, init)),
-        }),
-      );
-      const result = (await client.callTool({ name, arguments: args })) as CallToolResult;
-      await client.close();
-      return result.isError === true;
-    };
     const input = { projectId, group: "rappels", title: "E-mail" };
     expect(await tool("awa", "functional_createFeature", input)).toBe(false);
     expect(await tool("marie", "functional_createFeature", input)).toBe(true);
     expect((await ok("functional.list")).features).toHaveLength(1);
+  });
+});
+
+describe("concurrent writes (KO-403)", () => {
+  it("gives two features added at once distinct numbers", async () => {
+    const { ok } = instance();
+    await ok("functional.createGroup", { title: "Rappels" });
+    const add = (title: string) => ok("functional.createFeature", { group: "rappels", title });
+    const made = await Promise.all([add("E-mail"), add("SMS")]);
+    expect(made.map((out) => out.feature.id).sort()).toEqual(["F-001", "F-002"]);
+  });
+
+  it("gives two groups of one title their own folder and position", async () => {
+    const { ok } = instance();
+    const add = () => ok("functional.createGroup", { title: "Rappels" });
+    const made = await Promise.all([add(), add()]);
+    expect(made.map((out) => out.group.id).sort()).toEqual(["rappels", "rappels-2"]);
+    const rows = await db.select().from(specEntities);
+    expect(rows.map((row) => row.data.position).sort()).toEqual([1, 2]);
+  });
+
+  it("leaves no feature in a group deleted while one is added to it", async () => {
+    const { ok, call } = instance();
+    await ok("functional.createGroup", { title: "Rappels" });
+    await Promise.all([
+      call("functional.createFeature", { group: "rappels", title: "E-mail" }),
+      call("functional.deleteGroup", { group: "rappels", baseVersion: 1 }),
+    ]);
+    const spec = await ok("functional.list");
+    expect(spec).toMatchObject({ groups: [], features: [] });
+  });
+});
+
+describe("another project and another organization (KO-403)", () => {
+  /** A second project of Awa's organization, and a person of another one. */
+  async function elsewhere() {
+    const [own] = await db.select().from(projects).where(eq(projects.id, projectId));
+    const [second] = await db
+      .insert(projects)
+      .values({
+        organizationId: "org-a",
+        spaceId: own!.spaceId,
+        name: "Vitrine",
+        repoOwner: "atelier",
+        repoName: "vitrine",
+      })
+      .returning();
+    await seedMember(db, { id: "zoe", name: "zoe" }, { id: "org-b", role: "owner" });
+    await grantLegacyRole(db, { organizationId: "org-b", userId: "zoe", role: "owner" });
+    people.zoe = {
+      id: "zoe",
+      name: "zoe",
+      email: "zoe@example.com",
+      image: null,
+      organizationId: "org-b",
+      role: "owner",
+    };
+    return second!.id;
+  }
+
+  const attempts = [
+    ["functional.get", { feature: "F-001" }],
+    ["functional.updateFeature", { feature: "F-001", baseVersion: 1, title: "x" }],
+    ["functional.moveFeature", { feature: "F-001", baseVersion: 1, group: "rappels" }],
+    ["functional.deleteFeature", { feature: "F-001", baseVersion: 1 }],
+    ["functional.updateGroup", { group: "rappels", baseVersion: 1, title: "x" }],
+    ["functional.deleteGroup", { group: "rappels", baseVersion: 1 }],
+    ["functional.createFeature", { group: "rappels", title: "x" }],
+  ] as const;
+
+  async function filled() {
+    const made = instance();
+    await made.ok("functional.createGroup", { title: "Rappels" });
+    await made.ok("functional.createFeature", { group: "rappels", title: "E-mail" });
+    return { ...made, second: await elsewhere() };
+  }
+
+  const untouched = async () => {
+    const rows = await db.select().from(specEntities);
+    expect(rows.map((row) => [row.version, row.deletedAt])).toEqual([
+      [1, null],
+      [1, null],
+    ]);
+  };
+
+  it("finds nothing through the screen", async () => {
+    const { call, second } = await filled();
+    for (const [operation, input] of attempts) {
+      const own = await call(operation, { ...input, projectId: second });
+      expect(own.status, `${operation} in another project`).toBe(404);
+      const theirs = await call(operation, input, "zoe");
+      expect([403, 404], `${operation} from another organization`).toContain(theirs.status);
+    }
+    expect((await call("functional.list", {}, "zoe")).status).toBe(404);
+    await untouched();
+  });
+
+  it("finds nothing over MCP", async () => {
+    const { tool, second } = await filled();
+    for (const [operation, input] of attempts) {
+      const name = operation.replace(".", "_");
+      expect(await tool("awa", name, { ...input, projectId: second }), name).toBe(true);
+      expect(await tool("zoe", name, { ...input, projectId }), name).toBe(true);
+    }
+    await untouched();
   });
 });
 
@@ -332,7 +426,7 @@ describe("the preview flag (KO-403)", () => {
     const [version] = await db.select().from(projectVersions);
     expect(row?.plannedVersionId).toBe(version!.id);
 
-    const on = instance(["functional"]);
+    const on = instance();
     expect((await on.call("functional.listEntities", { kind: "feature" })).status).toBe(404);
     expect((await on.call("functional.list")).status).toBe(200);
   });

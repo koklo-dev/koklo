@@ -6,7 +6,7 @@ import {
 } from "./src/domain/deliverables.ts";
 
 export {
-  DELIVERABLE_KINDS,
+  deliverableKinds,
   FRAMING_DELIVERABLES,
   type FramingDeliverable,
   framingOf,

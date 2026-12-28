@@ -1,4 +1,4 @@
-import { Conflict, defineOperation, Invalid, z } from "@koklo/kit";
+import { Conflict, defineOperation, Invalid, type OperationContext, z } from "@koklo/kit";
 import { FEATURE_KIND, nextFeatureId, numbered } from "../domain/spec.ts";
 import { message } from "../messages.ts";
 import {
@@ -12,10 +12,20 @@ import {
   featureOut,
   GroupId,
   groupOf,
+  lockSpec,
+  type StoredFeature,
   Summary,
   Title,
   VersionNumber,
 } from "./shared.ts";
+
+/** What a signed version holds does not change (ADR 0003). */
+async function refuseSigned(ctx: OperationContext, feature: StoredFeature): Promise<void> {
+  const versions = await ctx.spec.versions();
+  if (versions.some((item) => item.signed && item.number === feature.plannedFor)) {
+    throw new Invalid({ key: "functional.error.signed", message: "A signed feature stays" });
+  }
+}
 
 /** Two people adding a feature at the same moment take the same number: the second takes the next one. */
 const NUMBER_TRIES = 5;
@@ -38,9 +48,10 @@ export const createFeature = defineOperation({
   }),
   output: z.object({ feature: FeatureOut }),
   async run({ input, ctx }) {
+    await lockSpec(ctx, input.projectId);
     const group = await groupOf(ctx, input.group);
     const versions = await ctx.spec.versions();
-    const addedIn = input.plannedFor ?? versions.find((item) => item.current)?.number;
+    const addedIn = versions.find((item) => item.current)?.number;
     let used = await ctx.spec.keys(FEATURE_KIND);
     for (let tries = 1; ; tries += 1) {
       const data = {
@@ -49,7 +60,7 @@ export const createFeature = defineOperation({
         title: input.title,
         summary: input.summary,
         description: input.description,
-        criteria: numbered(input.criteria.map((text) => ({ text }))),
+        ...numbered(input.criteria.map((text) => ({ text }))),
         ...(addedIn === undefined ? {} : { addedIn }),
       };
       try {
@@ -98,17 +109,19 @@ export const updateFeature = defineOperation({
   async run({ input, ctx }) {
     const current = await featureOf(ctx, input.feature);
     const stored = dataOf(current);
+    const { nextCriterion: _, ...kept } = stored;
     const data = {
-      ...stored,
+      ...(input.criteria ? kept : stored),
       title: input.title ?? stored.title,
       summary: input.summary ?? stored.summary,
       description: input.description ?? stored.description,
-      criteria: input.criteria ? numbered(input.criteria) : stored.criteria,
+      ...(input.criteria ? numbered(input.criteria, stored) : {}),
     };
     const moved = input.plannedFor !== undefined && input.plannedFor !== current.plannedFor;
     if (!moved && JSON.stringify(data) === JSON.stringify(stored)) {
       return { feature: featureOut(current), changed: false };
     }
+    await refuseSigned(ctx, current);
     await ctx.spec.write({
       op: "update",
       kind: FEATURE_KIND,
@@ -142,11 +155,13 @@ export const moveFeature = defineOperation({
   }),
   output: z.object({ feature: FeatureOut, group: z.string(), changed: z.boolean() }),
   async run({ input, ctx }) {
+    await lockSpec(ctx, input.projectId);
     const current = await featureOf(ctx, input.feature);
     const group = await groupOf(ctx, input.group);
     if (current.group === group.id) {
       return { feature: featureOut(current), group: group.title, changed: false };
     }
+    await refuseSigned(ctx, current);
     await ctx.spec.write({
       op: "update",
       kind: FEATURE_KIND,
@@ -176,10 +191,7 @@ export const deleteFeature = defineOperation({
   output: z.object({ id: z.string(), title: z.string() }),
   async run({ input, ctx }) {
     const current = await featureOf(ctx, input.feature);
-    const versions = await ctx.spec.versions();
-    if (versions.some((item) => item.signed && item.number === current.plannedFor)) {
-      throw new Invalid({ key: "functional.error.signed", message: "A signed feature stays" });
-    }
+    await refuseSigned(ctx, current);
     await ctx.spec.write({
       op: "delete",
       kind: FEATURE_KIND,

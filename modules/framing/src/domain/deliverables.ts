@@ -32,12 +32,15 @@ export const DELIVERABLE_LOOKS: Readonly<
 export const FOLDER_COLORS = ["#2563eb", "#e8590c", "#7c3aed", "#334155", "#16a34a", "#db2777"];
 
 /**
- * The spec kinds whose elements make a deliverable "in progress": `feature` is the minimal Functional app of v0.1.0,
- * `functional.feature` the Functional spec (KO-403). The other deliverables have no element yet.
+ * The spec kinds whose elements make a deliverable "in progress". The Functional spec is the minimal app of v0.1.0
+ * (`feature`) while `functional` is off, and the Functional module's groups and features (KO-403) while it is on. The
+ * other deliverables have no element yet.
  */
-export const DELIVERABLE_KINDS: Readonly<Partial<Record<FramingDeliverable, readonly string[]>>> = {
-  functional: ["feature", "functional.feature"],
-};
+export const deliverableKinds = (
+  functional: boolean,
+): Readonly<Partial<Record<FramingDeliverable, readonly string[]>>> => ({
+  functional: functional ? ["functional.group", "functional.feature"] : ["feature"],
+});
 
 export type DeliverableState = "todo" | "in_progress" | "frozen" | "dismissed";
 

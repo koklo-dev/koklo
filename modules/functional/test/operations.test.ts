@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { functional } from "../koklo.module.ts";
-import { nextCriterionId, nextFeatureId, numbered } from "../src/domain/spec.ts";
+import { nextCriterionNumber, nextFeatureId, numbered } from "../src/domain/spec.ts";
 import { world } from "./world.ts";
 
 describe("numbering (KO-403)", () => {
   it("goes after the highest number given", () => {
     expect(nextFeatureId([])).toBe("F-001");
     expect(nextFeatureId(["F-009", "F-015"])).toBe("F-016");
-    expect(nextCriterionId([{ id: "C1" }, { id: "C3" }])).toBe("C4");
-    expect(numbered([{ text: "a" }, { id: "C1", text: "b" }, { text: "c" }])).toEqual([
+    expect(nextCriterionNumber([{ id: "C1" }, { id: "C3" }])).toBe(4);
+    expect(numbered([{ text: "a" }, { id: "C1", text: "b" }, { text: "c" }]).criteria).toEqual([
       { id: "C2", text: "a" },
       { id: "C1", text: "b" },
       { id: "C3", text: "c" },
@@ -123,5 +123,59 @@ describe("the functional operations (KO-403)", () => {
       features: [],
     });
     await expect(client.run("get", { feature: "F-001" })).rejects.toThrow();
+  });
+});
+
+describe("what stays fixed (KO-403)", () => {
+  it("never gives a criterion number twice", async () => {
+    const { run } = world();
+    await run("createGroup", { title: "Rappels" });
+    const { feature } = await run("createFeature", {
+      group: "rappels",
+      title: "E-mail",
+      criteria: ["1", "2", "3", "4"],
+    });
+    const removed = await run("updateFeature", {
+      feature: "F-001",
+      baseVersion: 1,
+      criteria: feature.criteria.slice(0, 3),
+    });
+    expect(removed.feature.nextCriterion).toBe(5);
+    const added = await run("updateFeature", {
+      feature: "F-001",
+      baseVersion: 2,
+      // The old number sent back is not taken either.
+      criteria: [...removed.feature.criteria, { id: "C4", text: "5" }],
+    });
+    expect(added.feature.criteria.at(-1)).toEqual({ id: "C5", text: "5" });
+  });
+
+  it("records the current version as the one a feature was added in, not the planned one", async () => {
+    const { run } = world();
+    await run("createGroup", { title: "Rappels" });
+    const out = await run("createFeature", {
+      group: "rappels",
+      title: "SMS",
+      plannedFor: "0.2.0",
+    });
+    expect(out.feature).toMatchObject({ addedIn: "0.1.0", plannedFor: "0.2.0" });
+  });
+
+  it("refuses to change or move a feature of a signed version", async () => {
+    const versions = [{ number: "0.1.0", current: true, signed: false }];
+    const { run, writes } = world({ versions });
+    await run("createGroup", { title: "Rappels" });
+    await run("createGroup", { title: "Agenda" });
+    await run("createFeature", { group: "rappels", title: "E-mail" });
+    versions[0]!.signed = true;
+    const before = writes.length;
+    for (const call of [
+      run("updateFeature", { feature: "F-001", baseVersion: 1, title: "SMS" }),
+      run("updateFeature", { feature: "F-001", baseVersion: 1, plannedFor: null }),
+      run("moveFeature", { feature: "F-001", baseVersion: 1, group: "agenda" }),
+    ]) {
+      await expect(call).rejects.toMatchObject({ messageKey: "functional.error.signed" });
+    }
+    expect(writes).toHaveLength(before);
   });
 });
