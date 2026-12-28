@@ -1,5 +1,5 @@
 import { type AnyModule, type Translate, textDirection } from "@koklo/kit";
-import { cx, FormatProvider, LiveAnnouncer, useAnnounce } from "@koklo/ui";
+import { cx, FormatProvider, LayerProvider, LiveAnnouncer, useAnnounce } from "@koklo/ui";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useBarReveal } from "../hooks/use-bar-reveal.ts";
 import { useDesktopWindows } from "../hooks/use-desktop-windows.ts";
@@ -672,96 +672,101 @@ export function Shell(props: ShellProps) {
             data-theme={props.theme ?? "system"}
             dir={internals.direction}
           >
-            <LiveAnnouncer>
-              <SkipToContent layer={internals.layer} />
-              <BesideAnnouncer
-                app={state.koklo.besideKey && open ? internals.t(open.app.title) : undefined}
-              />
-              <TopBars state={state} props={props} />
-              {props.clientDesktop ? (
-                <ClientDesktopView
-                  desktop={props.clientDesktop}
-                  covered={state.windowShown}
-                  status={appLines}
+            <LayerProvider container={internals.layer}>
+              <LiveAnnouncer>
+                <SkipToContent layer={internals.layer} />
+                <BesideAnnouncer
+                  app={state.koklo.besideKey && open ? internals.t(open.app.title) : undefined}
                 />
-              ) : (
-                <DesktopPages
-                  current={page}
-                  onPage={setPage}
-                  client={props.account?.kind === "client"}
-                  covered={state.windowShown}
-                  veiled={state.folder.entry !== undefined}
-                  menu={props.desktopMenu}
-                  projects={props.projects}
-                  status={appLines}
+                <TopBars state={state} props={props} />
+                {props.clientDesktop ? (
+                  <ClientDesktopView
+                    desktop={props.clientDesktop}
+                    covered={state.windowShown}
+                    status={appLines}
+                  />
+                ) : (
+                  <DesktopPages
+                    current={page}
+                    onPage={setPage}
+                    client={props.account?.kind === "client"}
+                    covered={state.windowShown}
+                    veiled={state.folder.entry !== undefined}
+                    menu={props.desktopMenu}
+                    projects={props.projects}
+                    status={appLines}
+                  />
+                )}
+                <Windows
+                  state={state}
+                  inert={koklo.shown && koklo.view === "expanded"}
+                  appInfo={props.appInfo}
                 />
-              )}
-              <Windows
-                state={state}
-                inert={koklo.shown && koklo.view === "expanded"}
-                appInfo={props.appInfo}
-              />
-              {state.folder.entry ? (
-                <FolderLayer
-                  key={state.folder.entry.key}
-                  entry={state.folder.entry}
-                  onClose={state.folder.close}
-                  onDrop={state.folder.drop}
-                />
-              ) : null}
-              <ShellDock state={state} props={props} />
-              {koklo.shown ? (
-                <KokloPanel
-                  where={kokloWhere}
-                  view={koklo.view}
-                  corner={koklo.corner}
-                  onToggleExpanded={() =>
-                    koklo.view === "expanded" ? koklo.rest() : koklo.expand()
-                  }
-                  onToggleSmall={() => koklo.setMode(koklo.view === "small" ? "panel" : "small")}
-                  onCorner={koklo.setCorner}
-                  onClose={internals.closeKoklo}
-                >
-                  {typeof props.koklo === "function"
-                    ? props.koklo({
-                        mode: koklo.view,
-                        expanded: koklo.view === "expanded",
-                        context: kokloContext,
-                        projectId: props.host?.projectId,
-                      })
-                    : props.koklo}
-                </KokloPanel>
-              ) : null}
-              {state.fullScreen && !state.reveal.shown("bottom") && !koklo.shown ? (
-                <KokloBubble onOpen={() => internals.openPanel("koklo")} />
-              ) : null}
-              {state.fullScreen && !hintSeen ? (
-                <FullScreenHint
-                  onDismiss={() => {
-                    writeFlag(state.storage, hintKey);
-                    setHintSeen(true);
-                  }}
-                />
-              ) : null}
-              {props.notifications && !quiet ? (
-                <NotificationBanner
-                  notifications={props.notifications}
+                {state.folder.entry ? (
+                  <FolderLayer
+                    key={state.folder.entry.key}
+                    entry={state.folder.entry}
+                    onClose={state.folder.close}
+                    onDrop={state.folder.drop}
+                  />
+                ) : null}
+                <ShellDock state={state} props={props} />
+                {koklo.shown ? (
+                  <KokloPanel
+                    where={kokloWhere}
+                    view={koklo.view}
+                    corner={koklo.corner}
+                    onToggleExpanded={() =>
+                      koklo.view === "expanded" ? koklo.rest() : koklo.expand()
+                    }
+                    onToggleSmall={() => koklo.setMode(koklo.view === "small" ? "panel" : "small")}
+                    onCorner={koklo.setCorner}
+                    onClose={internals.closeKoklo}
+                  >
+                    {typeof props.koklo === "function"
+                      ? props.koklo({
+                          mode: koklo.view,
+                          expanded: koklo.view === "expanded",
+                          context: kokloContext,
+                          projectId: props.host?.projectId,
+                        })
+                      : props.koklo}
+                  </KokloPanel>
+                ) : null}
+                {state.fullScreen && !state.reveal.shown("bottom") && !koklo.shown ? (
+                  <KokloBubble onOpen={() => internals.openPanel("koklo")} />
+                ) : null}
+                {state.fullScreen && !hintSeen ? (
+                  <FullScreenHint
+                    onDismiss={() => {
+                      writeFlag(state.storage, hintKey);
+                      setHintSeen(true);
+                    }}
+                  />
+                ) : null}
+                {props.notifications && !quiet ? (
+                  <NotificationBanner
+                    notifications={props.notifications}
+                    overWindow={state.windowShown}
+                  />
+                ) : null}
+                <ConnectionBanner
+                  lost={props.connection === "lost"}
                   overWindow={state.windowShown}
                 />
-              ) : null}
-              <ConnectionBanner lost={props.connection === "lost"} overWindow={state.windowShown} />
-              <SearchPalette
-                open={panel === "search"}
-                onOpenChange={(open) =>
-                  open ? internals.openPanel("search") : internals.closePanel()
-                }
-                search={props.search}
-                scope={props.searchScope}
-                status={appLines}
-                onAskKoklo={() => internals.openPanel("koklo")}
-              />
-              {props.children}
-            </LiveAnnouncer>
+                <SearchPalette
+                  open={panel === "search"}
+                  onOpenChange={(open) =>
+                    open ? internals.openPanel("search") : internals.closePanel()
+                  }
+                  search={props.search}
+                  scope={props.searchScope}
+                  status={appLines}
+                  onAskKoklo={() => internals.openPanel("koklo")}
+                />
+                {props.children}
+              </LiveAnnouncer>
+            </LayerProvider>
           </div>
         </FormatProvider>
       </ModuleHostProvider>

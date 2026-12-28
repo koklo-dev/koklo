@@ -2,6 +2,7 @@ import * as RadixContextMenu from "@radix-ui/react-context-menu";
 import type { ReactElement } from "react";
 import { cx } from "../class-names.ts";
 import { Icon } from "./icon.tsx";
+import { useLayerContainer } from "./layer.tsx";
 import type { MenuEntry } from "./menu.tsx";
 
 export interface ContextMenuProps {
@@ -10,7 +11,7 @@ export interface ContextMenuProps {
   entries: MenuEntry[];
   /** Accessible name of the menu ("Bureau"). */
   label: string;
-  /** Where the menu is mounted; document.body by default. The theme follows the container. */
+  /** Where the menu is mounted; the layer provider (the shell), else document.body. */
   container?: HTMLElement | null;
   className?: string;
 }
@@ -20,12 +21,13 @@ export interface ContextMenuProps {
  * goes back where it was. Same entries and look as `Menu`.
  */
 export function ContextMenu({ children, entries, label, container, className }: ContextMenuProps) {
+  const layer = useLayerContainer(container);
   return (
     // Not modal: Radix would hide the rest of the page with aria-hidden while it stays focusable (axe
     // aria-hidden-focus, KO-025). Arrow keys, Escape and focus return work the same.
     <RadixContextMenu.Root modal={false}>
       <RadixContextMenu.Trigger asChild>{children}</RadixContextMenu.Trigger>
-      <RadixContextMenu.Portal container={container}>
+      <RadixContextMenu.Portal container={layer}>
         {/* Its corner right at the pointer, as on the boards (FinMenuBureau). */}
         <RadixContextMenu.Content
           aria-label={label}

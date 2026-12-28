@@ -3,6 +3,7 @@ import { type ReactNode, type Ref, useLayoutEffect, useRef } from "react";
 import { cx } from "../class-names.ts";
 import { Icon } from "./icon.tsx";
 import { IconButton } from "./icon-button.tsx";
+import { useLayerContainer } from "./layer.tsx";
 
 export interface ModalProps {
   open: boolean;
@@ -27,7 +28,7 @@ export interface ModalProps {
   lift?: number;
   /** What gets focus when the window opens (the first field); the title when left out. */
   initialFocus?: Ref<HTMLElement>;
-  /** Where the window is mounted; document.body by default. The theme follows the container. */
+  /** Where the window is mounted; the layer provider (the shell), else document.body. */
   container?: HTMLElement | null;
   className?: string;
   /** The title's element, for the host to move focus to when the content changes. */
@@ -56,6 +57,7 @@ export function Modal({
   className,
   titleRef,
 }: ModalProps) {
+  const layer = useLayerContainer(container);
   // Opened from a controlled state, not a Radix trigger: remember what had focus and give it back on close.
   const opener = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
@@ -64,7 +66,7 @@ export function Modal({
   }, [open]);
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal container={container}>
+      <Dialog.Portal container={layer}>
         <Dialog.Overlay className="ko-modal__overlay" />
         <Dialog.Content
           aria-describedby={undefined}

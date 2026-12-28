@@ -1,6 +1,7 @@
 import * as AlertDialog from "@radix-ui/react-alert-dialog";
 import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { Button } from "./button.tsx";
+import { useLayerContainer } from "./layer.tsx";
 
 export interface ConfirmDialogProps {
   open: boolean;
@@ -15,7 +16,7 @@ export interface ConfirmDialogProps {
   onConfirm: () => void;
   /** danger only for what removes or deletes. */
   tone?: "default" | "danger";
-  /** Where the dialog is mounted; document.body by default. The theme follows the container. */
+  /** Where the dialog is mounted; the layer provider (the shell), else document.body. */
   container?: HTMLElement | null;
 }
 
@@ -34,6 +35,7 @@ export function ConfirmDialog({
   tone = "default",
   container,
 }: ConfirmDialogProps) {
+  const layer = useLayerContainer(container);
   // The dialog is controlled, without a Radix trigger: remember what had focus before it opened (layout effects
   // run before Radix moves focus into the dialog) and give focus back to it on close.
   const opener = useRef<HTMLElement | null>(null);
@@ -43,7 +45,7 @@ export function ConfirmDialog({
   }, [open]);
   return (
     <AlertDialog.Root open={open} onOpenChange={onOpenChange}>
-      <AlertDialog.Portal container={container}>
+      <AlertDialog.Portal container={layer}>
         <AlertDialog.Overlay className="ko-dialog__overlay" />
         <AlertDialog.Content
           className="ko-dialog"
