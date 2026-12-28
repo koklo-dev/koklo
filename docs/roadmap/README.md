@@ -48,7 +48,7 @@ A sprint lasts about a week (sprint 0 takes three). Sprints are detailed one spr
 | 1 · Getting into Koklo | [sprint-01-onboarding.md](sprint-01-onboarding.md) | `FinConnexion*`, `FinMiseEnRoute*`, `FinOrg*`, `FinProjet*`, `FinBureauCadrage` | Done |
 | 2 · Idea and Koklo | [sprint-02-idea.md](sprint-02-idea.md) | `FinIdee*`, `FinKokloPleinEcran`, `FinKokloPetite*`, `FinKokloACote`, `FinKokloACoteSombre` | Done |
 | 3 · Team and client | [sprint-03-team-and-client.md](sprint-03-team-and-client.md) | `FinEquipe*`, `FinInvitation*`, `FinArriveeLea`, `FinMarie*` (access), `FinMarieIdee*`, `FinMarieKokloPetite` | In progress |
-| 4 · Framing and Functional | [sprint-04-framing-and-functional.md](sprint-04-framing-and-functional.md) | `FinCadrage*` | In progress |
+| 4 · Framing and Functional | [sprint-04-framing-and-functional.md](sprint-04-framing-and-functional.md) | `FinCadrage*` | In review |
 | 5 to 14 | [later-sprints.md](later-sprints.md) | See the file | Overview |
 
 ## Keeping this up to date

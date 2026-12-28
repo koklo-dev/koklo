@@ -35,3 +35,6 @@ screens (`framing.changed` on `/events`). A frozen Functional spec refuses its w
   (`deliverable-screen.tsx`); set aside, it says by whom and why (`FinCadrageEcarte`).
 - `FinCadrageBureau`: "To decide" (`src/ui/widget/decide-widget.tsx`, a widget of the project desktop) offers to submit
   the version once the Functional spec is frozen. The board's progress strip and project widget come with KO-1207.
+
+Each `FinCadrage*` board is compared by `pnpm e2e:screens` in its demo state (regions and declared drifts in
+`docs/screens/index.json`); `e2e/journey/framing.spec.ts` runs the framing journey against the real API.
