@@ -38,6 +38,8 @@ export type SyncDeps = {
    * `spec_version: 3`). Off (the default), what is committed is what v0.1.0 commits.
    */
   readonly versioned?: boolean;
+  /** `functional` is previewed on this instance: its files (`functional/…`) are read from git. */
+  readonly functional?: boolean;
 };
 
 export type SyncOutcome =
@@ -250,6 +252,10 @@ type PlannedFile = {
   readonly blobSha: string | null;
   readonly data: EntityData | null;
   readonly plannedFor?: string | null;
+  /** The removal of a moved element's old file: git only, the element's row is not touched by it. */
+  readonly movedAway?: boolean;
+  /** The element's path once this commit is made. */
+  readonly movedTo?: string;
 };
 
 /**
@@ -297,12 +303,25 @@ async function planCommit(deps: SyncDeps, project: Project) {
             : undefined;
         const content = codec.emit(entity.data, plannedFor);
         const sha = blobSha(content);
-        if (sha === entity.committedBlobSha) continue;
+        // A file that moves is written where it now goes and removed from where it was, even when it says the same.
+        const path = codec.relocate?.(entity.data, entity.path) ?? entity.path;
+        if (path === entity.path && sha === entity.committedBlobSha) continue;
+        if (path !== entity.path && entity.committedBlobSha !== null) {
+          files.push({
+            entityId: entity.id,
+            path: entity.path,
+            content: null,
+            blobSha: null,
+            data: null,
+            movedAway: true,
+          });
+        }
         files.push({
           entityId: entity.id,
-          path: entity.path,
+          path,
           content,
           blobSha: sha,
+          ...(path === entity.path ? {} : { movedTo: path }),
           data: entity.data,
           ...(plannedFor === undefined ? {} : { plannedFor }),
         });
@@ -317,12 +336,15 @@ async function planCommit(deps: SyncDeps, project: Project) {
           fromChangeId: from,
           toChangeId: to,
           baseSha,
-          files: files.map(({ entityId, blobSha: sha, data, plannedFor }) => ({
-            entityId,
-            blobSha: sha,
-            data,
-            ...(plannedFor === undefined ? {} : { plannedFor }),
-          })),
+          files: files
+            .filter((file) => !file.movedAway)
+            .map(({ entityId, blobSha: sha, data, plannedFor, movedTo }) => ({
+              entityId,
+              blobSha: sha,
+              data,
+              ...(plannedFor === undefined ? {} : { plannedFor }),
+              ...(movedTo === undefined ? {} : { path: movedTo }),
+            })),
         }),
       };
     },
@@ -355,6 +377,7 @@ async function finalizeCommit(
           committedBlobSha: file.blobSha,
           committedData: file.data,
           committedPlannedFor: plannedText(file.plannedFor),
+          ...(file.path === undefined ? {} : { path: file.path }),
         })
         .where(eq(specEntities.id, file.entityId));
     }
@@ -437,6 +460,8 @@ async function importHead(deps: SyncDeps, project: Project, headSha: string): Pr
     seen.add(path);
     // While framing is off, `versions.yaml` is a file Koklo knows nothing of, as in v0.1.0.
     if (codec.generated && !deps.versioned) continue;
+    // Nor is the Functional spec read while `functional` is off.
+    if (codec.functionalSpec && !deps.functional) continue;
     const entity = byPath.get(path);
     if (entity?.committedBlobSha === file.sha) continue;
     if (codec.generated) {
@@ -463,7 +488,8 @@ async function importHead(deps: SyncDeps, project: Project, headSha: string): Pr
     if (
       entity.committedBlobSha !== null &&
       !seen.has(entity.path) &&
-      deps.codecs.forPath(entity.path)
+      deps.codecs.forPath(entity.path) &&
+      (deps.functional || !deps.codecs.forPath(entity.path)?.functionalSpec)
     ) {
       if (deps.codecs.forPath(entity.path)?.generated) {
         if (deps.versioned) overwritten.push({ entityId: entity.id, sha: null });
@@ -478,6 +504,22 @@ async function importHead(deps: SyncDeps, project: Project, headSha: string): Pr
         entityId: entity.id,
       });
     }
+  }
+
+  // A file moved by hand (a feature dragged to another group's folder) is one element at a new path, not a deletion and
+  // a creation: the two halves are paired by key.
+  for (const gone of incoming.filter((item) => item.data === null)) {
+    const at = incoming.findIndex(
+      (item) =>
+        item.entityId === undefined &&
+        item.kind === gone.kind &&
+        item.key === gone.key &&
+        item.data,
+    );
+    const arrived = incoming[at];
+    if (!arrived || gone.entityId === undefined) continue;
+    incoming[at] = { ...arrived, entityId: gone.entityId };
+    incoming.splice(incoming.indexOf(gone), 1);
   }
 
   await deps.db.transaction(async (tx) => {

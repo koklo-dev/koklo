@@ -151,8 +151,10 @@ describe("idea.dismissPage and idea.restorePage", () => {
     expect(writes[0]).toMatchObject({ op: "update", baseVersion: 1, data: { dismissed: true } });
     const restored = await runOperation(restorePage, input("pour-qui"), ctx);
     expect(restored).toMatchObject({ changed: true, page: { dismissed: false, version: 3 } });
-    expect(writes[1]?.data).not.toHaveProperty("dismissed");
-    expect(writes[1]?.data).toMatchObject({ contentMd: "Les clientes.", contributors: ["Awa"] });
+    expect(writes[1]).not.toHaveProperty("data.dismissed");
+    expect(writes[1]).toMatchObject({
+      data: { contentMd: "Les clientes.", contributors: ["Awa"] },
+    });
   });
 
   it("changes nothing, and logs nothing, when the page is already as asked", async () => {

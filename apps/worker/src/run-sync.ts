@@ -5,7 +5,13 @@ import type { GitFactory } from "./git-factory.ts";
 
 /** A synchronization job: builds the project's git port, then synchronizes. */
 export async function runSync(
-  deps: { db: Database; codecs: CodecRegistry; gitFor: GitFactory; versioned?: boolean },
+  deps: {
+    db: Database;
+    codecs: CodecRegistry;
+    gitFor: GitFactory;
+    versioned?: boolean;
+    functional?: boolean;
+  },
   projectId: string,
 ): Promise<SyncOutcome> {
   const [project] = await deps.db.select().from(projects).where(eq(projects.id, projectId));
@@ -26,7 +32,13 @@ export async function runSync(
     return syncProject({ db: deps.db, codecs: deps.codecs, git: failing }, projectId);
   }
   return syncProject(
-    { db: deps.db, codecs: deps.codecs, git, versioned: deps.versioned === true },
+    {
+      db: deps.db,
+      codecs: deps.codecs,
+      git,
+      versioned: deps.versioned === true,
+      functional: deps.functional === true,
+    },
     projectId,
   );
 }

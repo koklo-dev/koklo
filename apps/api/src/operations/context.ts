@@ -10,9 +10,9 @@ import {
   type Translator,
   withAgent,
 } from "@koklo/kit";
-import { readEntities } from "@koklo/sync";
+import { readEntityKeys } from "@koklo/sync";
 import { kitLoggerOf, logger } from "../logger.ts";
-import { type SpecWrites, writeSpec } from "./spec-write.ts";
+import { readSpec, readSpecVersions, type SpecWrites, writeSpec } from "./spec-write.ts";
 
 /** Where and for whom an operation runs, once the pre-call checks have passed. */
 export interface CallScope {
@@ -141,7 +141,16 @@ export function operationContext(
       async list(kind) {
         if (scope.projectId === null) throw new Error("ctx.spec needs a call about a project.");
         assertDeclared(kind);
-        return readEntities(executor, scope.projectId, kind);
+        return readSpec(executor, scope.projectId, kind);
+      },
+      async keys(kind) {
+        if (scope.projectId === null) throw new Error("ctx.spec needs a call about a project.");
+        assertDeclared(kind);
+        return readEntityKeys(executor, scope.projectId, kind);
+      },
+      async versions() {
+        if (scope.projectId === null) throw new Error("ctx.spec needs a call about a project.");
+        return readSpecVersions(executor, scope.projectId);
       },
       async write(change) {
         if (scope.projectId === null) throw new Error("ctx.spec needs a call about a project.");

@@ -53,6 +53,7 @@ export type {
   KitSpec,
   KitSpecChange,
   KitSpecItem,
+  KitSpecVersion,
   KitStorage,
   KitVault,
   MailContent,

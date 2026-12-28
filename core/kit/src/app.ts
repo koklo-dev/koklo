@@ -71,6 +71,11 @@ export interface AppView {
 }
 
 export interface AppDefinition extends AppView {
+  /**
+   * The window's sidebar also holds entries the app's screen gives while it runs (the Functional spec's groups), with
+   * `WindowSidebarSection` of `@koklo/shell`: the sidebar is drawn even when the manifest lists none.
+   */
+  readonly dynamicSidebar?: boolean;
   /** Unique in the module; the main window is usually named after the module. */
   readonly id: string;
   /** Message key of the window title. */

@@ -6,7 +6,12 @@ import { context, PROJECT } from "./context.ts";
 
 const withSpec = (items: Awaited<ReturnType<OperationContext["spec"]["list"]>>) => ({
   ...context("fr-FR"),
-  spec: { list: () => Promise.resolve(items), write: () => Promise.reject(new Error("not wired")) },
+  spec: {
+    list: () => Promise.resolve(items),
+    keys: () => Promise.resolve([]),
+    versions: () => Promise.resolve([]),
+    write: () => Promise.reject(new Error("not wired")),
+  },
 });
 
 describe("idea operations", () => {

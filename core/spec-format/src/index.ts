@@ -63,6 +63,16 @@ export {
   generateFixturePage,
   generateFixtureRow,
 } from "./fixture-generator.ts";
+export {
+  emitFunctionalFeature,
+  emitFunctionalGroup,
+  type FunctionalFeature,
+  FunctionalFeatureSchema,
+  type FunctionalGroup,
+  FunctionalGroupSchema,
+  parseFunctionalFeature,
+  parseFunctionalGroup,
+} from "./functional.ts";
 export { jsonSchemas, type SchemaName } from "./json-schemas.ts";
 export {
   MIGRATION_EXTRA_PATHS,

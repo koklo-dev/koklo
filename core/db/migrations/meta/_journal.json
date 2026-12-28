@@ -169,6 +169,13 @@
       "when": 1798446658461,
       "tag": "0023_framing-in-product-spaces",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798451590664,
+      "tag": "0024_plannable-functional-feature",
+      "breakpoints": true
     }
   ]
 }

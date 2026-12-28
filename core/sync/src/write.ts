@@ -48,6 +48,7 @@ export type EntityRow = {
   readonly key: string;
   readonly version: number;
   readonly data: EntityData;
+  readonly plannedVersionId: string | null;
 };
 
 /** The live elements of one kind in a project, in key order. The read side of `writeEntity`: deleted ones are left out. */
@@ -67,7 +68,25 @@ export async function readEntities(
       ),
     )
     .orderBy(asc(specEntities.key));
-  return rows.map((row) => ({ key: row.key, version: row.version, data: row.data }));
+  return rows.map((row) => ({
+    key: row.key,
+    version: row.version,
+    data: row.data,
+    plannedVersionId: row.plannedVersionId,
+  }));
+}
+
+/** Every key of one kind a project has used, deleted elements included. */
+export async function readEntityKeys(
+  db: Executor,
+  projectId: string,
+  kind: string,
+): Promise<string[]> {
+  const rows = await db
+    .select({ key: specEntities.key })
+    .from(specEntities)
+    .where(and(eq(specEntities.projectId, projectId), eq(specEntities.kind, kind)));
+  return rows.map((row) => row.key);
 }
 
 /**
