@@ -34,6 +34,7 @@ import {
   organizationModule,
 } from "./org/org-modules.ts";
 import { appStatusOf, projectBadge, projectLine } from "./project-stage.ts";
+import { useDropStrayPage } from "./stray-page.ts";
 import { useProjectSync } from "./sync-services.ts";
 import {
   appearanceKey,
@@ -360,6 +361,11 @@ function TeamDesktop({ me }: { me: Me }) {
       }),
     });
   };
+  const dropPage = useCallback(
+    () => void navigate({ search: (prev) => ({ ...prev, at: undefined }), replace: true }),
+    [navigate],
+  );
+  useDropStrayPage(search, modules, workspace.settled, dropPage);
   // What module windows ask of the app: the open project and the operations of their module (KO-202).
   const proposalLabels = useProposalLabels();
   const proposalErrorText = useProposalErrorText();

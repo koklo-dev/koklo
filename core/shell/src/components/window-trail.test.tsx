@@ -9,19 +9,22 @@ import { WindowBreadcrumb } from "./window-breadcrumb.tsx";
 
 afterEach(cleanup);
 
+const TRAIL = "Trail";
+const NEXT_PAGE = "Next page";
+
 /** A screen with two pages, its trail in the title bar. */
 function Pages({ path, navigate }: AppWindowProps) {
   return (
     <>
       <WindowBreadcrumb
-        label="Trail"
+        label={TRAIL}
         items={[
           { id: "home", label: "Spec", onSelect: () => navigate("/") },
           { id: "page", label: path },
         ]}
       />
       <button type="button" onClick={() => navigate("/list?page=2")}>
-        Next page
+        {NEXT_PAGE}
       </button>
     </>
   );
@@ -100,5 +103,14 @@ describe("a screen's page in the address and its trail in the title bar (KO-404)
     expect(within(await trail()).getByText("/list?page=2")).toBeTruthy();
     shell.back({ w: "spec", f: "spec" });
     expect(within(await trail()).getByText("/")).toBeTruthy();
+  });
+
+  it("opens the start page for an address no route matches", async () => {
+    for (const at of ["/nowhere?page=2", "/list/%"]) {
+      renderShell({ w: "spec", f: "spec", at });
+      expect(within(await trail()).getByText("/")).toBeTruthy();
+      cleanup();
+    }
+    expect(matchPath("/group/$group", "/group/%")).toBeUndefined();
   });
 });

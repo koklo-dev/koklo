@@ -62,7 +62,8 @@ export default function FunctionalScreen({ path, params, navigate }: AppWindowPr
       : { pageSize: 0 }),
   });
   const [creating, setCreating] = useState(false);
-  const [featureGroup, setFeatureGroup] = useState<string>();
+  // The group of the feature last loaded, with its number: never shown for another feature.
+  const [loaded, setLoaded] = useState<{ feature: string; group: string }>();
 
   if (!spec) {
     return (
@@ -91,7 +92,8 @@ export default function FunctionalScreen({ path, params, navigate }: AppWindowPr
       withAddress(params.group ? groupRoute(params.group) : "/", { version: next, page: 1 }),
     );
   const openGroup = (id: string) => go(groupRoute(id));
-  const shownGroup = params.group ?? (params.feature ? featureGroup : undefined);
+  const shownGroup =
+    params.group ?? (loaded && loaded.feature === params.feature ? loaded.group : undefined);
   const group = spec.groups.find((item) => item.id === params.group);
   const trailGroup = spec.groups.find((item) => item.id === shownGroup);
   const trail: WindowCrumb[] = [
@@ -137,7 +139,7 @@ export default function FunctionalScreen({ path, params, navigate }: AppWindowPr
           api={api}
           onSaved={reload}
           onBack={back}
-          onGroup={setFeatureGroup}
+          onGroup={setLoaded}
           m={m}
         />
       ) : group ? (

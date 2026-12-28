@@ -8,10 +8,15 @@ export interface ListAddress {
   readonly page: number;
 }
 
+const VERSION = /^v?(\d+\.\d+\.\d+)$/;
+
+/** What a hand-typed address holds that is not a version or a page is ignored. */
 export function readAddress(path: string): ListAddress {
   const query = new URLSearchParams(path.split("?")[1] ?? "");
   const page = Math.floor(Number(query.get("page")));
-  return { version: query.get("for") ?? undefined, page: page > 1 ? page : 1 };
+  const asked = query.get("for") ?? "";
+  const version = asked === "all" ? asked : VERSION.exec(asked)?.[1];
+  return { version, page: Number.isSafeInteger(page) && page > 1 ? page : 1 };
 }
 
 export function withAddress(route: string, { version, page }: ListAddress): string {

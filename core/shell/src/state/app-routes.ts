@@ -16,8 +16,14 @@ export function matchPath(pattern: string, path: string): Record<string, string>
   const params: Record<string, string> = {};
   for (const [index, part] of expected.entries()) {
     const value = actual[index] as string;
-    if (part.startsWith("$")) params[part.slice(1)] = decodeURIComponent(value);
-    else if (part !== value) return undefined;
+    if (part.startsWith("$")) {
+      try {
+        params[part.slice(1)] = decodeURIComponent(value);
+      } catch {
+        // A hand-typed address with a broken "%" matches nothing.
+        return undefined;
+      }
+    } else if (part !== value) return undefined;
   }
   return params;
 }
@@ -25,6 +31,13 @@ export function matchPath(pattern: string, path: string): Record<string, string>
 /** Where a window opens: its first sidebar entry, else its first route. */
 export function startPath(view: AppView): string {
   return view.sidebar[0]?.route ?? view.routes[0]?.path ?? "/";
+}
+
+/** A path from the address, kept only if a route matches it: else the window opens on its start page. */
+export function pageOrStart(view: AppView, path: string | undefined): string {
+  return path !== undefined && view.routes.some((route) => matchPath(route.path, path))
+    ? path
+    : startPath(view);
 }
 
 /** The route shown for a path; an unknown path falls back to the start route rather than an empty window. */

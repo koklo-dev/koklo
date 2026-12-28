@@ -9,7 +9,7 @@ import { useViewport } from "../hooks/use-viewport.ts";
 import { shellMessagesFor } from "../i18n.ts";
 import { type ModuleHost, ModuleHostProvider } from "../module-host.tsx";
 import { ShellContext, type ShellInternals, useShellInternals } from "../shell-context.tsx";
-import { startPath } from "../state/app-routes.ts";
+import { pageOrStart, startPath } from "../state/app-routes.ts";
 import { pendingStep } from "../state/coming-up.ts";
 import { type DesktopApp, desktopCatalog } from "../state/desktop-catalog.ts";
 import type { KokloView } from "../state/koklo-window.ts";
@@ -224,7 +224,7 @@ function useShellState(props: ShellProps) {
   useEffect(() => {
     const entry = urlKept ? catalog.find(urlKey) : undefined;
     if (!entry) return;
-    const next = urlPath ?? startPath(entry.app);
+    const next = pageOrStart(entry.app, urlPath);
     setPaths((all) =>
       all[urlKey as string] === next ? all : { ...all, [urlKey as string]: next },
     );
@@ -268,9 +268,8 @@ function useShellState(props: ShellProps) {
   });
   const pathOf = (key: string) => {
     const entry = catalog.find(key);
-    const start = entry ? startPath(entry.app) : "/";
-    if (key === urlKey && urlKept) return urlPath ?? start;
-    return paths[key] ?? start;
+    if (entry && key === urlKey && urlKept) return pageOrStart(entry.app, urlPath);
+    return paths[key] ?? (entry ? startPath(entry.app) : "/");
   };
   const navigate = (key: string, path: string) => {
     pathsNow.current = { ...pathsNow.current, [key]: path };

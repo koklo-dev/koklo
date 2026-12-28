@@ -21,9 +21,12 @@ Every door (screen, MCP, Koklo agent) serves the same operations. The client sid
 | `functional.moveFeature`   | `functional.write` | Moves a feature to another group.                                                     |
 | `functional.deleteFeature` | `functional.write` | Deletes a feature; refused if it belongs to a signed version. Numbers are not reused. |
 
-`functional.list` filters on the server: `group` (one group's features), `version` (only what is planned for that
-version; `current` for the lowest unsigned one, `all` or nothing for everything) and `page` with `pageSize` (10 by
-default, 0 for the groups and counts alone). It answers `total`, the number that match on every page. A feature's
+`functional.list` filters on the server: `group` (one group's features; an unknown one gives an empty list), `version`
+and `page` with `pageSize` (10 by default, 0 for the groups and counts alone). `version` means planned exactly for that
+version (the screen's "Planned for"), unlike `resolveVersion` of
+[ADR 0003](../../docs/adr/0003-parallel-versions.md), which takes that version or lower; `current` is the lowest
+unsigned one (with no unsigned version, everything), `all` or nothing is everything. It answers `total`, the number
+that match on every page. A feature's
 `state` is `written`, or `frozen` once its version is signed; `to_review` waits for Koklo's proposals (KO-405).
 
 ## Screens
