@@ -11,6 +11,7 @@ import { createGroup, deleteGroup, updateGroup } from "./src/operations/groups.t
 import { getFeature, listSpec } from "./src/operations/read.ts";
 import { dismissProposed, keepProposed } from "./src/operations/review.ts";
 import { stopProposal } from "./src/operations/run.ts";
+import { searchFeatures } from "./src/operations/search.ts";
 import { privacy } from "./src/privacy.ts";
 
 export { PURPOSES } from "./src/agent/calls.ts";
@@ -52,6 +53,7 @@ export const functional = defineModule({
   operations: [
     listSpec,
     getFeature,
+    searchFeatures,
     createGroup,
     updateGroup,
     deleteGroup,

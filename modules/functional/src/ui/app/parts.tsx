@@ -202,16 +202,23 @@ export function CreateDialog({
   );
 }
 
-/**
- * "Rechercher une fonctionnalité" in the window's header. The search itself is KO-406: until then what is typed stays
- * in the field.
- */
-export function FeatureSearch({ m }: { m: Messages }) {
-  const [value, setValue] = useState("");
+/** "Rechercher une fonctionnalité" in the window's header; "/" focuses it (KO-406). */
+export function FeatureSearch({
+  value,
+  onChange,
+  focusOnMount,
+  m,
+}: {
+  value: string;
+  onChange(value: string): void;
+  focusOnMount: boolean;
+  m: Messages;
+}) {
   return (
     <SearchField
       value={value}
-      onChange={setValue}
+      onChange={(next) => onChange(next.slice(0, 200))}
+      focusOnMount={focusOnMount}
       label={m["functional.search.label"]()}
       placeholder={m["functional.search.label"]()}
       clearLabel={m["functional.search.clear"]()}

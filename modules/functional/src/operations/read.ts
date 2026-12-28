@@ -26,10 +26,10 @@ const SpecVersion = z.object({
  * The spec being written is the agency's: the client side, who also holds `*.read`, is given nothing until a version is
  * submitted to them (sprint 6). `team.members` is what only the people who work on the project hold.
  */
-const worksOnIt = (ctx: OperationContext) => ctx.can("team.members");
+export const worksOnIt = (ctx: OperationContext) => ctx.can("team.members");
 
 /** A feature's state (`stateOf`). */
-const FeatureState = z.enum(["to_review", "written", "frozen"]);
+export const FeatureState = z.enum(["to_review", "written", "frozen"]);
 
 export const PAGE_SIZE = 10;
 

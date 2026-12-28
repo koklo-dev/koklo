@@ -48,6 +48,24 @@ export interface Spec {
   readonly proposal: RunOut | null;
 }
 
+/** A line of the results page, as `functional.search` gives it. */
+export interface FoundFeature {
+  readonly id: string;
+  readonly title: string;
+  readonly summary: string;
+  readonly group: string;
+  readonly groupTitle: string;
+  readonly plannedFor: string | null;
+  readonly state: FeatureState;
+}
+
+export interface Found {
+  readonly features: readonly FoundFeature[];
+  readonly total: number;
+  readonly groupCount: number;
+  readonly page: number;
+}
+
 /** What `functional.propose` is asked for. */
 export interface ProposeRequest {
   readonly mode: "essential" | "questions" | "complete" | "further" | "resume";
@@ -78,6 +96,7 @@ export function functionalApi(host: ModuleHost) {
     host.call<Out>(`functional.${operation}`, { projectId, ...input });
   return {
     list: (request: ListRequest = {}) => call<Spec>("list", request),
+    search: (query: string, page: number) => call<Found>("search", { query, page }),
     get: (feature: string) => call<FeatureDetail>("get", { feature }),
     createGroup: (input: { title: string; description: string }) =>
       call<{ group: { id: string } }>("createGroup", input),

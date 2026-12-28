@@ -30,6 +30,25 @@ export interface Feature {
   readonly toReview?: true;
 }
 
+/** Lower case, without accents, one kind of apostrophe: "Rembourse" finds "Remboursée", "l'e" finds "l’e". */
+export const foldText = (text: string): string =>
+  text
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .replace(/\u2019/g, "'")
+    .toLowerCase();
+
+/** Whether the words are in the feature's number, title, summary or one of its criteria, case and accents aside. */
+export function matches(
+  feature: Pick<Feature, "id" | "title" | "summary" | "criteria">,
+  words: string,
+): boolean {
+  const wanted = foldText(words);
+  return [feature.id, feature.title, feature.summary, ...feature.criteria.map((item) => item.text)]
+    .map(foldText)
+    .some((text) => text.includes(wanted));
+}
+
 const numberOf = (id: string): number => Number(id.replace(/^\D+/, "")) || 0;
 const highest = (ids: readonly string[]) => ids.reduce((max, id) => Math.max(max, numberOf(id)), 0);
 

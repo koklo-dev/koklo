@@ -2,7 +2,7 @@ import { Button, DEFAULT_PER_PAGE, Pagination, paginate, Table } from "@koklo/ui
 import type { ReactNode } from "react";
 import type { GroupLine, SpecVersion } from "./api.ts";
 import { type Messages, paginationLabels } from "./labels.ts";
-import { chevronColumn, FeatureSearch, VersionFilter } from "./parts.tsx";
+import { chevronColumn, VersionFilter } from "./parts.tsx";
 import { ReviewBanner } from "./proposal.tsx";
 import { BAR, ELLIPSIS, FIT, H1, MUTED, PAGE, ROW } from "./styles.ts";
 
@@ -27,6 +27,7 @@ export function GroupsHome({
   canWrite,
   onAdd,
   onOpen,
+  search,
   m,
 }: {
   groups: readonly GroupLine[];
@@ -42,6 +43,8 @@ export function GroupsHome({
   canWrite: boolean;
   onAdd(): void;
   onOpen(id: string): void;
+  /** The search field of the header. */
+  search: ReactNode;
   m: Messages;
 }) {
   const view = paginate(groups.length, page);
@@ -61,7 +64,7 @@ export function GroupsHome({
             {toReview > 0 ? ` ${m["functional.groups.proposedBy"]()}` : null}
           </span>
         </div>
-        <FeatureSearch m={m} />
+        {search}
       </div>
       {toReview > 0 ? <ReviewBanner count={toReview} m={m} /> : null}
       <div style={BAR}>
