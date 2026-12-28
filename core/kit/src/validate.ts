@@ -163,6 +163,9 @@ function namingIssues(owner: string, module: ModuleShape): Issue[] {
     ...(module.tables ?? []).map((table) => tableNameIssue(id, table.name)),
     ...(module.apps ?? []).map((app) => kebabCaseIssue(`${owner}: app id`, app.id)),
     ...(module.apps ?? []).flatMap((app) =>
+      app.color === undefined ? [] : [colorIssue(`${owner}: app ${app.id}`, app.color)],
+    ),
+    ...(module.apps ?? []).flatMap((app) =>
       (app.folder ?? []).map((color) => colorIssue(`${owner}: app ${app.id} folder`, color)),
     ),
     ...(module.apps ?? []).flatMap((app) => clientViewIssues(owner, app, module)),

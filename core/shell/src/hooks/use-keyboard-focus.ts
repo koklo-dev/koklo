@@ -65,8 +65,8 @@ export function useKeyboardFocus(
 
   return {
     /** An app's window is opening or coming to the front: remember what had focus, then focus the window. */
-    opening(key: string) {
-      const active = document.activeElement;
+    opening(key: string, opener?: HTMLElement) {
+      const active = opener ?? document.activeElement;
       if (
         active instanceof HTMLElement &&
         active !== document.body &&

@@ -29,7 +29,7 @@ export function AppGrid({
             onClick={() => openApp(entry.key)}
           >
             <ModuleTile
-              color={entry.module.color}
+              color={entry.app.color ?? entry.module.color}
               icon={entry.app.icon}
               folder={entry.app.folder}
               size={68}
@@ -182,6 +182,8 @@ export function DesktopPages(props: {
   status?: Readonly<Record<string, ShellAppStatus>> | undefined;
   /** A window is open over the desktop: its pages are emptied and out of reach, as on the boards. */
   covered: boolean;
+  /** A folder is open over the desktop: its pages stay, blurred behind it, out of reach. */
+  veiled?: boolean;
 }) {
   const { current, onPage } = props;
   const { m, catalog } = useShellInternals();
@@ -194,7 +196,7 @@ export function DesktopPages(props: {
       <main
         aria-label={m["shell.desktop.label"]()}
         className={cx("ko-shell-desktop", props.covered && "is-covered")}
-        inert={props.covered}
+        inert={props.covered || props.veiled}
         // Where "Skip to content" and a closing window without opener send focus (KO-025).
         tabIndex={-1}
       >

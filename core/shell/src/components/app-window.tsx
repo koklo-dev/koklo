@@ -155,7 +155,7 @@ function WindowHeader(
       {placement.fullScreen && !props.withSidebar ? (
         <span className="ko-shell-window__app">
           <ModuleTile
-            color={entry.module.color}
+            color={entry.app.color ?? entry.module.color}
             icon={entry.app.icon}
             folder={entry.app.folder}
             size={28}

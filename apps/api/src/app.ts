@@ -44,6 +44,7 @@ import { mcpDoor } from "./mcp/server.ts";
 import { accessPolicyOf, enabledModuleIds, installedModules, loadModules } from "./modules.ts";
 import { clientDesktopOperations } from "./operations/client-desktop.ts";
 import { coreOperations } from "./operations/core.ts";
+import { framingOperations } from "./operations/framing.ts";
 import { createOperationInvoker, type OperationMiddleware } from "./operations/invoke.ts";
 import { projectCreationOperations } from "./operations/project-creation.ts";
 import { projectOperations } from "./operations/projects.ts";
@@ -180,6 +181,8 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
     ...usageOperations({ capMicroUsd: limits.aiMonthlyBudgetMicroUsd }),
     ...privacyOperations({ access, queue: deps.privacyQueue }),
     ...ported.flatMap((module) => module.operations),
+    // The framing module's operations read core tables, so they are implemented here (KO-402), when it is on.
+    ...(modules.modules.some((module) => module.id === "framing") ? framingOperations(deps) : []),
   ]);
   const invoker = createOperationInvoker({
     db: deps.db,

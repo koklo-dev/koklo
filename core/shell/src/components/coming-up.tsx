@@ -20,7 +20,7 @@ export function ComingUp({ entry, step }: ComingUpProps) {
   return (
     <div className="ko-shell-coming-up">
       <ModuleTile
-        color={entry.module.color}
+        color={entry.app.color ?? entry.module.color}
         icon={entry.app.icon}
         folder={entry.app.folder}
         size={68}

@@ -11,7 +11,7 @@ import { type ModuleHost, ModuleHostProvider } from "../module-host.tsx";
 import { ShellContext, type ShellInternals, useShellInternals } from "../shell-context.tsx";
 import { startPath } from "../state/app-routes.ts";
 import { pendingStep } from "../state/coming-up.ts";
-import { desktopCatalog } from "../state/desktop-catalog.ts";
+import { type DesktopApp, desktopCatalog } from "../state/desktop-catalog.ts";
 import type { KokloView } from "../state/koklo-window.ts";
 import {
   fullScreenHintKey,
@@ -40,6 +40,7 @@ import { ConnectionBanner } from "./connection-banner.tsx";
 import type { DesktopMenuActions } from "./desktop-menu.tsx";
 import { DesktopPages } from "./desktop-pages.tsx";
 import { Dock } from "./dock.tsx";
+import { FolderLayer } from "./folder.tsx";
 import { FullScreenHint, KokloBubble } from "./full-screen-hint.tsx";
 import { KokloPanel } from "./koklo-panel.tsx";
 import { NotificationBanner, NotificationBell } from "./notifications.tsx";
@@ -137,6 +138,49 @@ function browserStorage(): KeyValueStorage | undefined {
   }
 }
 
+/**
+ * The folder app open over the desktop (`App.folder`), and the focus around it: it is given back to what opened it,
+ * or to the app's tile when that is gone (search, a deep link).
+ */
+function useFolder(layer: HTMLElement | null, projectId: string | undefined) {
+  const [open, setOpen] = useState<{ key: string; projectId: string | undefined } | null>(null);
+  const opener = useRef<HTMLElement | undefined>(undefined);
+  const restore = useRef<string | null>(null);
+  // Another project's folder is another folder: it closes with the project.
+  const key = open && open.projectId === projectId ? open.key : undefined;
+  useEffect(() => {
+    const closed = restore.current;
+    if (!closed || key || !layer) return;
+    restore.current = null;
+    const from = opener.current;
+    const target =
+      from?.isConnected && from.closest("[inert]") === null
+        ? from
+        : layer.querySelector<HTMLElement>(`.ko-shell-grid__app[data-app="${closed}"]`);
+    (target ?? contentOf(layer))?.focus({ preventScroll: true });
+  });
+  return {
+    key,
+    opener: () => opener.current,
+    show(next: string) {
+      const active = document.activeElement;
+      // Opened again from inside itself, it keeps what first opened it.
+      if (!key && active instanceof HTMLElement && active !== document.body)
+        opener.current = active;
+      setOpen({ key: next, projectId });
+    },
+    close() {
+      if (!key) return;
+      restore.current = key;
+      setOpen(null);
+    },
+    /** Closes without giving focus back: what closed it takes the focus. */
+    drop() {
+      setOpen(null);
+    },
+  };
+}
+
 function useShellState(props: ShellProps) {
   const direction = textDirection(props.locale);
   const m = useMemo(() => shellMessagesFor(props.locale), [props.locale]);
@@ -144,7 +188,20 @@ function useShellState(props: ShellProps) {
     () => desktopCatalog(props.modules, props.can ? { can: props.can } : {}),
     [props.modules, props.can],
   );
-  const isKnown = useCallback((key: string) => catalog.find(key) !== undefined, [catalog]);
+  const happened = props.happened;
+  /** A folder app opens over the desktop, not in a window; before its stage, its window says what it waits for. */
+  const isFolder = useCallback(
+    (entry: DesktopApp) =>
+      (entry.app.folder?.length ?? 0) > 0 && pendingStep(entry.module, happened) === undefined,
+    [happened],
+  );
+  const isKnown = useCallback(
+    (key: string) => {
+      const entry = catalog.find(key);
+      return entry !== undefined && !isFolder(entry);
+    },
+    [catalog, isFolder],
+  );
   const storage = props.storage === null ? undefined : (props.storage ?? browserStorage());
   const viewport = useViewport();
   const windows = useDesktopWindows({ ...props, isKnown, storage, viewport, direction });
@@ -163,6 +220,7 @@ function useShellState(props: ShellProps) {
         undefined)
       : undefined,
   );
+  const folder = useFolder(layer, props.host?.projectId);
   const front = windows.front ? catalog.find(windows.front) : undefined;
   const fullScreen = front ? windows.placement(front.key).fullScreen : false;
   /** An app in front empties the desktop behind it, as on the boards (FinBarres). */
@@ -200,8 +258,15 @@ function useShellState(props: ShellProps) {
     settingsApp:
       props.settingsApp && catalog.find(props.settingsApp) ? props.settingsApp : undefined,
     openApp: (key, path) => {
-      if (path !== undefined && catalog.find(key)) navigate(key, path);
-      if (catalog.find(key)) focus.opening(key);
+      const entry = catalog.find(key);
+      if (entry && isFolder(entry)) {
+        folder.show(key);
+        return;
+      }
+      if (path !== undefined && entry) navigate(key, path);
+      // Opened from a folder, the window gives focus back to what opened the folder.
+      if (entry) focus.opening(key, folder.key ? folder.opener() : undefined);
+      folder.drop();
       windows.open(key);
     },
     closeApp: (key) => {
@@ -209,7 +274,10 @@ function useShellState(props: ShellProps) {
       windows.close(key);
     },
     comingUp: (entry) => pendingStep(entry.module, props.happened),
-    showDesktop: windows.showDesktop,
+    showDesktop: () => {
+      folder.close();
+      windows.showDesktop();
+    },
     panel,
     openPanel: (id) => {
       if (id === "koklo") {
@@ -247,6 +315,10 @@ function useShellState(props: ShellProps) {
   };
   return {
     internals,
+    folder: {
+      entry: folder.key ? catalog.find(folder.key) : undefined,
+      close: folder.close,
+    },
     focus,
     windows,
     front,
@@ -379,8 +451,19 @@ function useShortcuts(state: ShellState) {
     const onKeyDown = (event: KeyboardEvent) => {
       const { internals, windows, focus, koklo, front } = latest.current;
       const { openPanel, closePanel, openApp, settingsApp, panel } = internals;
+      const inKoklo = event.target instanceof Element && event.target.closest(".ko-shell-koklo");
+      const { folder } = latest.current;
+      // The folder is on top of the desktop: Escape closes it, unless search, a panel or Koklo has the keyboard.
+      if (
+        event.key === "Escape" &&
+        folder.entry &&
+        !event.defaultPrevented &&
+        (panel === null || (panel === "koklo" && !inKoklo))
+      ) {
+        folder.close();
+        return;
+      }
       if (event.key === "Escape" && panel === "koklo" && !event.defaultPrevented) {
-        const inKoklo = event.target instanceof Element && event.target.closest(".ko-shell-koklo");
         if (inKoklo || !koklo.docked) internals.closeKoklo();
         return;
       }
@@ -577,6 +660,7 @@ export function Shell(props: ShellProps) {
                   onPage={setPage}
                   client={props.account?.kind === "client"}
                   covered={state.windowShown}
+                  veiled={state.folder.entry !== undefined}
                   menu={props.desktopMenu}
                   projects={props.projects}
                   status={appLines}
@@ -587,6 +671,13 @@ export function Shell(props: ShellProps) {
                 inert={koklo.shown && koklo.view === "expanded"}
                 appInfo={props.appInfo}
               />
+              {state.folder.entry ? (
+                <FolderLayer
+                  key={state.folder.entry.key}
+                  entry={state.folder.entry}
+                  onClose={state.folder.close}
+                />
+              ) : null}
               <ShellDock state={state} props={props} />
               {koklo.shown ? (
                 <KokloPanel

@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { orpc } from "./api.ts";
 import { connection } from "./connection.ts";
+import { framingKey } from "./framing-key.ts";
 import { ideaSectionsKey } from "./idea-sections.ts";
 
 /**
@@ -49,6 +50,8 @@ export function useProjectEvents(
       if (event.kind === "idea-version") {
         void queryClient.invalidateQueries({ queryKey: ideaSectionsKey(projectId) });
       }
+      // A new element puts its deliverable "in progress" on the Framing tile.
+      void queryClient.invalidateQueries({ queryKey: framingKey(projectId) });
       void queryClient.invalidateQueries({
         queryKey: orpc.functional.listEntities.queryKey({ input: { projectId, kind: event.kind } }),
       });

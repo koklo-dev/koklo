@@ -162,6 +162,13 @@
       "when": 1798442499318,
       "tag": "0022_project-versions",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798446658461,
+      "tag": "0023_framing-in-product-spaces",
+      "breakpoints": true
     }
   ]
 }

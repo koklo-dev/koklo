@@ -161,6 +161,11 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
       expect(inventory.agentTools).toContain(tool);
     }
     expect(inventory.rpcRoutes).toContain("/rpc/versions/create");
+    // The framing module's operation, implemented by the platform (KO-402).
+    expect(inventory.mcpTools).toContain("framing_overview");
+    expect(inventory.agentTools).toContain("framing_overview");
+    expect(inventory.rpcRoutes).toContain("/rpc/framing/overview");
+    expect(inventoryOf(optionsWith()).operations).not.toContain("framing.overview");
   });
 
   it("covers the example module's operations and the platform's own (agent tokens, the bell, search ⌘K)", () => {

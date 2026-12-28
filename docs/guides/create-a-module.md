@@ -397,6 +397,10 @@ defineApp({
 });
 ```
 
+A module whose apps have their own colours gives each a `color`. An app with `folder` colours gathers other things (the
+Framing folder): its tile shows those colours and it opens over the desktop instead of in a window; the screen of its
+first route draws `FolderView` from `@koklo/shell` (a title, items that each open an app, a sentence).
+
 A route's file exports its screen as `default`; it receives `AppWindowProps` (`path`, `params`, `navigate`) and can
 call `useShell()` to open another app's window. The `sidebar` entries become the window's own sidebar, inside its frame. A sidebar entry's `icon` is optional: leave it out for content people write (the idea's pages), see [ux-rules](ux-rules.md). The host can leave sections out of the bar for a person (`ShellAppInfo.hidden`, by entry id): the Idea hides, for the client side, the pages `idea.get` did not give.
 

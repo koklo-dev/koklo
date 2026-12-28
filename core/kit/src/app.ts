@@ -82,9 +82,12 @@ export interface AppDefinition extends AppView {
   readonly subtitle?: string;
   /** Where its tile goes on the desktop; `{ page: "more" }` when left out. */
   readonly desktop?: DesktopPlacement;
+  /** `#rrggbb` of this app's tile, for a module whose apps have their own; the module's colour when left out. */
+  readonly color?: string;
   /**
    * The app gathers other things, like the Framing folder of deliverables: its tile is plain and shows these colours
-   * (`#rrggbb`, at most 6), in place of its icon, on the desktop and in the dock.
+   * (`#rrggbb`, at most 6), in place of its icon, on the desktop and in the dock. It opens over the desktop, not in a
+   * window: the screen of its first route draws the shell's `FolderView`.
    */
   readonly folder?: readonly string[];
   /** What a Client space sees of this app, if anything: the module's shared view (ADR 0006, KO-306). */

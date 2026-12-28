@@ -15,7 +15,13 @@ function NotificationTile({ item, size }: { item: ShellNotification; size: numbe
   const entry = catalog.find(item.app);
   const icon = item.icon ?? undefined;
   if (!entry) return <KokloTile size={size} letter={m["shell.brand.mark"]()} icon={icon} />;
-  return <ModuleTile color={entry.module.color} icon={icon ?? entry.app.icon} size={size} />;
+  return (
+    <ModuleTile
+      color={entry.app.color ?? entry.module.color}
+      icon={icon ?? entry.app.icon}
+      size={size}
+    />
+  );
 }
 
 function NotificationRow({ item, onOpen }: { item: ShellNotification; onOpen(): void }) {

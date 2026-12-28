@@ -23,6 +23,7 @@ import { useProposalErrorText, useProposalLabels } from "../lib/proposal-labels.
 import { NewProjectDialog } from "../projects/new-project-dialog.tsx";
 import { ClientDesktop } from "./client-desktop.tsx";
 import { DesktopContext, type DesktopContextValue } from "./desktop-context.tsx";
+import { FRAMING, useFramingTile } from "./framing-tile.ts";
 import { useIdeaBar } from "./idea-bar.ts";
 import { OrgDataProvider } from "./org/org-data.tsx";
 import { useOrganizationData } from "./org/org-data-source.ts";
@@ -160,11 +161,14 @@ function useDesktopModules(options: {
   canManage: boolean;
   state: OrgState;
   workspace: readonly AnyModule[];
+  /** A permission the server refused her on this project: what needs it is left out. */
+  refused: string | undefined;
 }) {
-  const { projectId, canManage, state, workspace } = options;
+  const { projectId, canManage, state, workspace, refused } = options;
   const can = useCallback(
-    (permission: string) => !MANAGER_PERMISSIONS.has(permission) || canManage,
-    [canManage],
+    (permission: string) =>
+      permission !== refused && (!MANAGER_PERMISSIONS.has(permission) || canManage),
+    [canManage, refused],
   );
   const modules = useMemo(() => {
     if (projectId)
@@ -303,11 +307,13 @@ function TeamDesktop({ me }: { me: Me }) {
         : orgData.welcome
           ? "welcome"
           : "busy";
+  const framing = useFramingTile(projectId, workspace.modules, translate);
   const { modules, can } = useDesktopModules({
     projectId,
     canManage,
     state,
     workspace: workspace.modules,
+    refused: framing.refused ? "framing.read" : undefined,
   });
   // After the open button, or a click on the project's name: Project info on the page asked, once the project's apps
   // are there.
@@ -316,16 +322,15 @@ function TeamDesktop({ me }: { me: Me }) {
   const breadcrumb = useBreadcrumb(me, projects, projectId, openInfo);
   const project = projects?.find((item) => item.id === projectId);
   const catalog = useMemo(() => desktopCatalog(modules, { can }), [modules, can]);
-  const appStatus = useMemo(
-    () =>
-      projectId
-        ? appStatusOf(
-            project,
-            catalog.apps.map((entry) => entry.key),
-          )
-        : undefined,
-    [projectId, project, catalog],
-  );
+  const appStatus = useMemo(() => {
+    if (!projectId) return undefined;
+    const status = appStatusOf(
+      project,
+      catalog.apps.map((entry) => entry.key),
+    );
+    if (framing.line) status[FRAMING] = { ...status[FRAMING], line: framing.line };
+    return status;
+  }, [projectId, project, catalog, framing.line]);
   const projectBar = useProjectInfoBar(projectId, true);
   const ideaBar = useIdeaBar(projectId, modules, true);
   // The Team's sidebar counts the agency's people (board FinEquipeMembres); the organization's desktop has no project.
