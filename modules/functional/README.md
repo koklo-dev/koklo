@@ -82,6 +82,10 @@ route shown: `?q=<words>&qp=<page>`, so clearing the field goes back where the p
 (`FinCadrageEcriture`), with "Stop". Proposed features are counted above the table; their sheet offers "Keep" and "Set
 aside" (the Review app comes later).
 
+The window with Koklo's panel open in dark mode is `FinCadrageSombre`. Each `FinCadrage*` board has a demo state and is
+compared by `pnpm e2e:screens` (regions and declared drifts in `docs/screens/index.json`); the whole journey runs against
+the real API in `e2e/journey/framing.spec.ts`.
+
 ## Freezing and setting aside (KO-407)
 
 The state of the Functional spec for a version lives in `version_deliverables` and is changed by the framing's

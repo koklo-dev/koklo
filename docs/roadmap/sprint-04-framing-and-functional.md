@@ -38,7 +38,7 @@ KO-406 in any order, KO-407, and KO-408 last.
 
 ### KO-401 · Give each project its versions and plan elements for one of them
 
-**Module** `core/platform`, `core/db`, `core/sync` · **Size** M · **Status** In review · **Depends on** KO-106
+**Module** `core/platform`, `core/db`, `core/sync` · **Size** M · **Status** Done · **Depends on** KO-106
 
 **Screens**: none of its own; it feeds the "Prévu pour" control of `FinCadrageEssentiel`, `FinCadrageGroupe` and
 `FinCadrageFonctionnalite`.
@@ -92,7 +92,7 @@ parallel baskets; today a project has a version string and no version record.
 
 ### KO-402 · Open the Framing folder of a version
 
-**Module** `framing` · **Size** M · **Status** In review · **Depends on** KO-401, KO-107
+**Module** `framing` · **Size** M · **Status** Done · **Depends on** KO-401, KO-107
 
 **Screens**: `FinCadrageDossier`, `FinCadrageDossierFin`, `FinBureauCadrage` (the Framing tile).
 
@@ -133,7 +133,7 @@ parallel baskets; today a project has a version string and no version record.
 
 ### KO-403 · Write the Functional spec by hand: groups, features, criteria
 
-**Module** `functional` · **Size** L · **Status** In review · **Depends on** KO-401, KO-402
+**Module** `functional` · **Size** L · **Status** Done · **Depends on** KO-401, KO-402
 
 **Screens**: `FinCadrageVide`, `FinCadrageFonctionnalite`, `FinCadrageFige` (the groups table).
 
@@ -188,7 +188,7 @@ scenarios (sprints 7 and 13).
 
 ### KO-404 · Read a group as a paginated list and open a feature
 
-**Module** `functional` · **Size** M · **Status** In review · **Depends on** KO-403
+**Module** `functional` · **Size** M · **Status** Done · **Depends on** KO-403
 
 **Screens**: `FinCadrageGroupe`, `FinCadrageGroupePage2`, `FinCadrageFonctionnalite`.
 
@@ -223,7 +223,7 @@ scenarios (sprints 7 and 13).
 
 ### KO-405 · Let Koklo propose the Functional spec, group by group
 
-**Module** `functional`, `agent` · **Size** L · **Status** In review · **Depends on** KO-403, KO-208
+**Module** `functional`, `agent` · **Size** L · **Status** Done · **Depends on** KO-403, KO-208
 
 **Screens**: `FinCadrageProposer`, `FinCadrageEcriture`, `FinCadrageEssentiel`, `FinKokloPetite*` (the notification).
 
@@ -281,7 +281,7 @@ control of what enters it.
 
 ### KO-406 · Search the features
 
-**Module** `functional` · **Size** S · **Status** In review · **Depends on** KO-404
+**Module** `functional` · **Size** S · **Status** Done · **Depends on** KO-404
 
 **Screens**: `FinCadrageRecherche`, `FinCadrageRechercheVide`, `FinCadrageFige` (the field with its `/` key).
 
@@ -352,7 +352,7 @@ control of what enters it.
 
 ### KO-408 · Finish the sprint: dark mode, screen comparison and the framing journey
 
-**Module** `e2e`, `framing`, `functional` · **Size** S · **Status** To do · **Depends on** KO-401 to KO-407
+**Module** `e2e`, `framing`, `functional` · **Size** S · **Status** In review · **Depends on** KO-401 to KO-407
 
 **Screens**: `FinCadrageSombre` and every `FinCadrage*` board.
 
