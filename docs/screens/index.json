@@ -7884,6 +7884,327 @@
           "status": "compared"
         }
       ]
+    },
+    "FinRelecture": {
+      "title": "Relecture · une carte par livrable",
+      "module": "review",
+      "tickets": [
+        "KO-501"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "sprint 5 builds this screen",
+      "tolerance": 0.01,
+      "ticket": "KO-501"
+    },
+    "FinRelectureAccueilMilieu": {
+      "title": "Relecture · en milieu de cadrage",
+      "module": "review",
+      "tickets": [
+        "KO-501"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "sprint 5 builds this screen",
+      "tolerance": 0.01,
+      "ticket": "KO-501"
+    },
+    "FinRelectureFonctionnel": {
+      "title": "Relecture · le Fonctionnel, par groupe",
+      "module": "review",
+      "tickets": [
+        "KO-502"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "sprint 5 builds this screen",
+      "tolerance": 0.01,
+      "ticket": "KO-502"
+    },
+    "FinRelectureGroupe": {
+      "title": "Relecture · un groupe, tout accepter d’un coup",
+      "module": "review",
+      "tickets": [
+        "KO-502"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "sprint 5 builds this screen",
+      "tolerance": 0.01,
+      "ticket": "KO-502"
+    },
+    "FinRelectureProposition": {
+      "title": "Relecture · une proposition, et pourquoi",
+      "module": "review",
+      "tickets": [
+        "KO-503"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "sprint 5 builds this screen",
+      "tolerance": 0.01,
+      "ticket": "KO-503"
+    },
+    "FinRelectureFin": {
+      "title": "Relecture · tout est relu",
+      "module": "review",
+      "tickets": [
+        "KO-502"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "sprint 5 builds this screen",
+      "tolerance": 0.01,
+      "ticket": "KO-502"
+    },
+    "FinRelecturePret": {
+      "title": "Fonctionnel · prêt à figer",
+      "module": "functional",
+      "tickets": [
+        "KO-504"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "sprint 5 builds this screen",
+      "tolerance": 0.01,
+      "ticket": "KO-504"
+    },
+    "FinRelectureSombre": {
+      "title": "Relecture · proposition, sombre",
+      "module": "review",
+      "tickets": [
+        "KO-503"
+      ],
+      "source": "engine",
+      "variants": [
+        "dark"
+      ],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "sprint 5 builds this screen",
+      "tolerance": 0.01,
+      "ticket": "KO-503"
+    },
+    "FinKokloACoteRelecture": {
+      "title": "Koklo mis à côté de la Relecture",
+      "module": "review",
+      "tickets": [
+        "KO-505"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "sprint 5 builds this screen",
+      "tolerance": 0.01,
+      "ticket": "KO-505"
+    },
+    "FinMarieValider": {
+      "title": "Marie · ce que fera votre site",
+      "module": "functional",
+      "tickets": [
+        "KO-507"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "sprint 5 builds this screen",
+      "tolerance": 0.01,
+      "ticket": "KO-507"
+    },
+    "FinMarieValiderGroupe": {
+      "title": "Marie · un groupe à valider",
+      "module": "functional",
+      "tickets": [
+        "KO-507"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "sprint 5 builds this screen",
+      "tolerance": 0.01,
+      "ticket": "KO-507"
+    },
+    "FinMarieGroupeListe": {
+      "title": "Marie · les fonctionnalités d’un groupe",
+      "module": "functional",
+      "tickets": [
+        "KO-507"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "sprint 5 builds this screen",
+      "tolerance": 0.01,
+      "ticket": "KO-507"
+    },
+    "FinMarieFonctionnalite": {
+      "title": "Marie · une fonctionnalité et ses critères",
+      "module": "functional",
+      "tickets": [
+        "KO-507"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "sprint 5 builds this screen",
+      "tolerance": 0.01,
+      "ticket": "KO-507"
+    },
+    "FinMarieChangement": {
+      "title": "Marie · demander un changement",
+      "module": "functional",
+      "tickets": [
+        "KO-508"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "sprint 5 builds this screen",
+      "tolerance": 0.01,
+      "ticket": "KO-508"
+    },
+    "FinMarieReponse": {
+      "title": "Marie · la réponse d’Awa",
+      "module": "functional",
+      "tickets": [
+        "KO-508"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "sprint 5 builds this screen",
+      "tolerance": 0.01,
+      "ticket": "KO-508"
+    },
+    "FinMarieValiderSombre": {
+      "title": "Marie · à valider, sombre",
+      "module": "functional",
+      "tickets": [
+        "KO-507"
+      ],
+      "source": "engine",
+      "variants": [
+        "dark"
+      ],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "sprint 5 builds this screen",
+      "tolerance": 0.01,
+      "ticket": "KO-507"
+    },
+    "FinVersionsPrete": {
+      "title": "Versions · prête pour Marie",
+      "module": "versions",
+      "tickets": [
+        "KO-506"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "sprint 5 builds this screen",
+      "tolerance": 0.01,
+      "ticket": "KO-506"
+    },
+    "FinVersionsSoumettre": {
+      "title": "Versions · soumettre v0.1.0 à Marie",
+      "module": "versions",
+      "tickets": [
+        "KO-506"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "sprint 5 builds this screen",
+      "tolerance": 0.01,
+      "ticket": "KO-506"
+    },
+    "FinVersionsChezMarie": {
+      "title": "Versions · chez Marie",
+      "module": "versions",
+      "tickets": [
+        "KO-506",
+        "KO-508"
+      ],
+      "source": "engine",
+      "variants": [
+        "light"
+      ],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "sprint 5 builds this screen",
+      "tolerance": 0.01,
+      "ticket": "KO-506"
+    },
+    "FinVersionsSombre": {
+      "title": "Versions · chez Marie, sombre",
+      "module": "versions",
+      "tickets": [
+        "KO-506"
+      ],
+      "source": "engine",
+      "variants": [
+        "dark"
+      ],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "sprint 5 builds this screen",
+      "tolerance": 0.01,
+      "ticket": "KO-506"
     }
   }
 }
