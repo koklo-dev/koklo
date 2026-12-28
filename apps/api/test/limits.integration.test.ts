@@ -400,6 +400,8 @@ describe("the PostgreSQL rate limit store (KO-026)", () => {
       invitationsPerOrganization: { limit: 100, windowSeconds: 86_400 },
       aiKeyChecks: { limit: 10, windowSeconds: 60 },
       aiKeyChecksConcurrent: 2,
+      functionalRuns: { limit: 10, windowSeconds: 3600 },
+      functionalRunsActive: 3,
       aiMonthlyBudgetMicroUsd: undefined,
     });
     const custom = readLimits({

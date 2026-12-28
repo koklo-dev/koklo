@@ -1,5 +1,5 @@
 import { previewModulesOf } from "@koklo/contract";
-import { createDatabase, createPool, runMigrations } from "@koklo/db";
+import { createAccess, createDatabase, createPool, runMigrations } from "@koklo/db";
 import type { LlmProvider } from "@koklo/domain";
 import {
   clearGithubTokenExpired,
@@ -7,8 +7,9 @@ import {
   markGithubTokenExpired,
   startSubscriptionWorker,
 } from "@koklo/events";
-import { PROPOSAL_QUEUE, type ProposalJob } from "@koklo/functional";
+import { PROPOSAL_QUEUE, PROPOSAL_QUEUE_OPTIONS, type ProposalJob } from "@koklo/functional";
 import { keyRingFromEnv, keyRingOf, parseEncryptionKey } from "@koklo/github";
+import { createAccessPolicy } from "@koklo/kit";
 import { llmModeOf } from "@koklo/llm";
 import { MAIL_QUEUE, mailTransportFromEnv, startMailWorker } from "@koklo/mail";
 import {
@@ -153,8 +154,9 @@ export async function startWorker(options: WorkerOptions = {}): Promise<void> {
               ),
             }),
       budget: budgetFromEnv(db, process.env),
+      access: createAccess(db, createAccessPolicy({ modules })),
     };
-    await boss.createQueue(PROPOSAL_QUEUE).catch(() => undefined);
+    await boss.createQueue(PROPOSAL_QUEUE, PROPOSAL_QUEUE_OPTIONS).catch(() => undefined);
     await boss.work<ProposalJob>(
       PROPOSAL_QUEUE,
       { pollingIntervalSeconds: 0.5, localConcurrency: 2 },
@@ -163,7 +165,7 @@ export async function startWorker(options: WorkerOptions = {}): Promise<void> {
         const traced = { queue: PROPOSAL_QUEUE, id: job.id, retryCount: job.retryCount };
         const outcome = await inJobSpan(
           { ...traced, attributes: { "koklo.run_id": job.data.runId } },
-          () => runFunctionalJob(deps, job.data),
+          () => runFunctionalJob(deps, job.data, job.signal),
         );
         logger.info({ runId: job.data.runId, outcome: outcome.kind }, "functional proposal");
       },

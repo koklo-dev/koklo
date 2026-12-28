@@ -221,7 +221,7 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
         .waitFor();
     },
   },
-  /** FinCadrageProposer: "Proposer avec Koklo" on the empty Functional spec (KO-405). */
+  /** FinCadrageProposer: the propose dialog opened on the empty Functional spec (KO-405). */
   functionalPropose: {
     path: "/dev/shell?open=functional",
     steps: async (page) => {

@@ -196,7 +196,7 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
         : []),
     ],
     modules.modules.some((module) => module.id === "functional")
-      ? functionalOperations(deps, aiBudget)
+      ? functionalOperations(deps, aiBudget, rateLimits, limits)
       : [],
   );
   const invoker = createOperationInvoker({

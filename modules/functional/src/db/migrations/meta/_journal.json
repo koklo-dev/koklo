@@ -8,6 +8,13 @@
       "when": 1798459599881,
       "tag": "0000_functional-runs",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798459600881,
+      "tag": "0001_run-project",
+      "breakpoints": true
     }
   ]
 }

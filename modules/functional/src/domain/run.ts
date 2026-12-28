@@ -65,6 +65,23 @@ export const QUESTIONS_MAX = 3;
 
 /** The pg-boss queue of the runs: the API sends, the worker writes. */
 export const PROPOSAL_QUEUE = "functional.proposal";
+/** One job per run at a time (`singletonKey`), and a dead worker's job is noticed within a minute. */
+export const PROPOSAL_QUEUE_OPTIONS = { policy: "exclusive", heartbeatSeconds: 60 } as const;
+
+/** A queued or writing run with no progress for this long is taken as failed: the person can try again. */
+export const STALLED_AFTER_MS = 10 * 60 * 1000;
+
+/** The run's status and error as the person sees them, a stalled run counting as failed. */
+export function seenAs(
+  run: { readonly status: string; readonly errorKey?: string | null; readonly updatedAt: Date },
+  now: number = Date.now(),
+): { status: RunStatus; errorKey: string | null } {
+  const status = run.status as RunStatus;
+  if (isRunning(status) && now - run.updatedAt.getTime() > STALLED_AFTER_MS) {
+    return { status: "failed", errorKey: "functional.run.errorStalled" };
+  }
+  return { status, errorKey: run.errorKey ?? null };
+}
 
 export interface ProposalJob {
   readonly runId: string;

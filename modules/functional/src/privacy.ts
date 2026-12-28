@@ -19,6 +19,8 @@ export const privacy = definePrivacy({
     );
   },
   async exportOrganization({ ctx }) {
-    return { functionalRuns: await ctx.db.select(functionalRuns) };
+    // Nothing to add to the export of an organization that never ran one (and never previewed the module).
+    const runs = await ctx.db.select(functionalRuns);
+    return runs.length === 0 ? {} : { functionalRuns: runs };
   },
 });

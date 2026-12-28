@@ -1,5 +1,5 @@
 import type { Unvalidated } from "@koklo/domain";
-import type { KitDatabase, KitSpec } from "@koklo/kit";
+import { Conflict, type KitDatabase, type KitSpec } from "@koklo/kit";
 import {
   type AgentCall,
   type CallContext,
@@ -44,6 +44,8 @@ export interface RunPorts {
   written(): Promise<void>;
   /** The message key of what stopped a call, for the person to read. */
   errorKeyOf(error: unknown): string;
+  /** Aborted when the job is given up (expired, worker stopping): no further model call is made. */
+  readonly signal?: AbortSignal | undefined;
 }
 
 export type RunOutcome =
@@ -59,8 +61,12 @@ export type RunOutcome =
   | { readonly kind: "stopped" }
   | { readonly kind: "failed"; readonly errorKey: string; readonly cause: unknown };
 
-const same = (a: string, b: string): boolean =>
-  a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
+/** A title as compared: without accents, case or extra spaces. */
+const normalized = (title: string): string =>
+  title.normalize("NFKD").replace(/\p{M}/gu, "").replace(/\s+/g, " ").trim().toLocaleLowerCase();
+const same = (a: string, b: string): boolean => normalized(a) === normalized(b);
+/** A feature number taken by someone else in the meantime: the next one is tried, as `createFeature` does. */
+const NUMBER_TRIES = 5;
 
 /** The run while it still runs, under the spec's lock so a stop cannot slip between the check and a write. */
 async function running(ctx: RunContext, ports: RunPorts) {
@@ -128,10 +134,10 @@ async function writeGroup(
   ]);
   const existing = groups.find((group) => same(group.title, target.title));
   const written = listed.reduce((sum, group) => sum + group.features, 0);
-  const own = features.filter((feature) => feature.group === existing?.id);
+  // Anywhere in the project: "further" must not add under one group what another already holds.
   const fresh = answer.features.filter(
     (feature, at) =>
-      !own.some((other) => same(other.title, feature.title)) &&
+      !features.some((other) => same(other.title, feature.title)) &&
       answer.features.findIndex((other) => same(other.title, feature.title)) === at,
   );
   const kept = fresh.slice(0, Math.min(limits.perGroup, limits.features - written));
@@ -157,27 +163,34 @@ async function writeGroup(
   const used = [...(await ctx.spec.keys(FEATURE_KIND))];
   const addedIn = versions.find((item) => item.current)?.number;
   for (const feature of kept) {
-    const id = nextFeatureId(used);
-    used.push(id);
-    await ctx.spec.write({
-      op: "create",
-      kind: FEATURE_KIND,
-      data: {
-        id,
-        group: groupId as string,
-        title: feature.title,
-        summary: feature.summary,
-        description: "",
-        ...numbered(feature.criteria.map((text) => ({ text }))),
-        ...(addedIn === undefined ? {} : { addedIn }),
-        source: {
-          page: IDEA_PAGES.includes(feature.page) ? feature.page : "besoin",
-          version: run.ideaVersion,
-        },
-        proposedBy: "koklo",
-        toReview: true,
-      },
-    });
+    for (let tries = 1; ; tries += 1) {
+      const id = nextFeatureId(used);
+      used.push(id);
+      try {
+        await ctx.spec.write({
+          op: "create",
+          kind: FEATURE_KIND,
+          data: {
+            id,
+            group: groupId as string,
+            title: feature.title,
+            summary: feature.summary,
+            description: "",
+            ...numbered(feature.criteria.map((text) => ({ text }))),
+            ...(addedIn === undefined ? {} : { addedIn }),
+            source: {
+              page: IDEA_PAGES.includes(feature.page) ? feature.page : "besoin",
+              version: run.ideaVersion,
+            },
+            proposedBy: "koklo",
+            toReview: true,
+          },
+        });
+        break;
+      } catch (error) {
+        if (!(error instanceof Conflict) || tries >= NUMBER_TRIES) throw error;
+      }
+    }
   }
   await ctx.db.update(
     functionalRuns,
@@ -224,6 +237,8 @@ async function listGroups(ports: RunPorts, context: CallContext): Promise<boolea
   return ports.transaction(async (ctx) => {
     const run = await running(ctx, ports);
     if (!run) return false;
+    // Another copy of the job listed them first: its list stands.
+    if (run.groups) return true;
     await ctx.db.update(
       functionalRuns,
       { id: run.id },
@@ -261,6 +276,7 @@ function summaryOf(run: RunRow): RunOutcome {
 }
 
 async function proposal(ports: RunPorts): Promise<RunOutcome> {
+  if (ports.signal?.aborted) return { kind: "stopped" };
   const start = await ports.transaction(async (ctx) => {
     const run = await running(ctx, ports);
     if (!run) return null;
@@ -273,18 +289,28 @@ async function proposal(ports: RunPorts): Promise<RunOutcome> {
     const asked = await askQuestions(ports, context);
     if (asked) return asked;
   }
-  if (!run.groups && !(await listGroups(ports, context))) return { kind: "stopped" };
+  if (!run.groups) {
+    // Stopped while Koklo was thinking of questions, or the job given up: the list is not asked for.
+    const goOn = await ports.transaction(async (ctx) => Boolean(await running(ctx, ports)));
+    if (!goOn || ports.signal?.aborted || !(await listGroups(ports, context))) {
+      return { kind: "stopped" };
+    }
+  }
   for (let index = 0; ; index += 1) {
     const listed = await ports.transaction(async (ctx) => (await running(ctx, ports))?.groups);
     if (!listed) return { kind: "stopped" };
     const group = listed[index];
     if (!group) break;
     if (group.written) continue;
+    // Given up: the run stays as it is, for the retry of the job or of the person.
+    if (ports.signal?.aborted) return { kind: "stopped" };
     const answer = parseFeatures(await ports.ask(featuresCall(context, group, listed)));
     const wrote = await ports.transaction(async (ctx) => {
       // Stopped while Koklo was writing this group: it is not written.
       const current = await running(ctx, ports);
       if (!current) return false;
+      // Another copy of the job wrote it while this one was asking.
+      if (current.groups?.[index]?.written) return true;
       await writeGroup(ctx, current, index, answer);
       return true;
     });
