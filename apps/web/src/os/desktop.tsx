@@ -50,7 +50,7 @@ import {
   organizationAccountModules,
   organizationNewProjectModule,
   projectInfoModule,
-  projectModules,
+  projectModulesFor,
   settingsModule,
   syncModule,
 } from "./web-modules.ts";
@@ -173,7 +173,7 @@ function useDesktopModules(options: {
   const modules = useMemo(() => {
     if (projectId)
       return [
-        ...projectModules,
+        ...projectModulesFor(workspace),
         ...workspace.filter((module) => !isOrganizationModule(module)),
         ...accountModules,
       ];

@@ -1,5 +1,6 @@
 import { isModuleEnabled, previewModulesOf } from "@koklo/contract";
 import { framing } from "@koklo/framing";
+import { functional } from "@koklo/functional";
 import { idea } from "@koklo/idea";
 import {
   type AccessPolicy,
@@ -13,7 +14,7 @@ import {
 import { team } from "@koklo/team";
 
 /** The modules this API serves. Empty until the first module is written with the Kit. */
-export const installedModules: readonly AnyModule[] = [idea, framing, team];
+export const installedModules: readonly AnyModule[] = [idea, framing, functional, team];
 
 /**
  * The modules this instance enables: all of them, except the preview modules `KOKLO_PREVIEW_MODULES` does not list

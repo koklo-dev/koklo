@@ -17,7 +17,10 @@ KOKLO_PREVIEW_MODULES=framing,functional
   (`.deploy/manifest.yaml`); production does not.
 - Migrations run whether a module is on or not, and what a module stored is still exported and erased with a person or
   an organization.
-- The `functional.listEntities`, `createEntity`, `updateEntity` and `deleteEntity` operations of the minimal Functional
-  app are part of v0.1.0: the flag does not remove them.
+- With `functional` off, the minimal Functional app of v0.1.0 is unchanged (its `features` tile and its
+  `functional.listEntities`, `createEntity`, `updateEntity` and `deleteEntity` operations), and the sync leaves the
+  repository's `functional/` folder alone. With it on, the Functional module takes that app's place: its operations
+  replace those four and the `features` tile is gone.
+- The Functional module is opened from the Framing folder, so list `framing` with `functional`.
 
 The list is `PREVIEW_MODULE_IDS` (`core/platform/src/preview-modules.ts`). The flag goes away when v0.2.0 ships.

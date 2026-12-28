@@ -133,7 +133,7 @@ parallel baskets; today a project has a version string and no version record.
 
 ### KO-403 · Write the Functional spec by hand: groups, features, criteria
 
-**Module** `functional` · **Size** L · **Status** To do · **Depends on** KO-401, KO-402
+**Module** `functional` · **Size** L · **Status** In review · **Depends on** KO-401, KO-402
 
 **Screens**: `FinCadrageVide`, `FinCadrageFonctionnalite`, `FinCadrageFige` (the groups table).
 

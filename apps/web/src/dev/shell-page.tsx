@@ -24,6 +24,7 @@ import {
 } from "./shell-demo.ts";
 import { ClientShellDemo } from "./shell-demo-client.tsx";
 import { withDemoFraming } from "./shell-demo-framing.ts";
+import { withDemoFunctional } from "./shell-demo-functional.ts";
 import { demoIdeaHost } from "./shell-demo-idea.ts";
 import { demoOrgProjects, useDemoOrgData } from "./shell-demo-org.ts";
 import { DEMO_PROJECT_ID, demoProjectServices } from "./shell-demo-projects.ts";
@@ -51,8 +52,8 @@ export function ShellPage() {
 }
 
 /**
- * The real Framing module (KO-402), in place of the demo's stand-in once the idea is published: it is a preview module,
- * which the desktop's loader leaves out without an API to list it.
+ * The real Framing and Functional modules (KO-402, KO-403), in place of the demo's stand-ins once the idea is
+ * published: they are preview modules, which the desktop's loader leaves out without an API to list them.
  */
 function useFramingDemo() {
   const [found, setFound] = useState(NO_WORKSPACE_MODULES);
@@ -63,6 +64,7 @@ function useFramingDemo() {
   return useMemo(
     () => ({
       module: found.modules.find((module) => module.id === "framing"),
+      functional: found.modules.find((module) => module.id === "functional"),
       catalogs: found.catalogs,
     }),
     [found],
@@ -88,7 +90,7 @@ function TeamShellPage() {
   // state (FinEquipe*); `?np=` opens the new project window (KO-106).
   const [windows, setWindows] = useState<WindowsParams>(() => {
     const open = query().get("open");
-    return open === "project-info" || open === "team" || open === "idea"
+    return open && ["project-info", "team", "idea", "functional"].includes(open)
       ? { w: open, f: open }
       : {};
   });
@@ -98,11 +100,14 @@ function TeamShellPage() {
   const ideaOpen = query().get("open") === "idea";
   const host = useMemo(
     () =>
-      withDemoFraming(
-        ideaOpen
-          ? demoIdeaHost({ proposalLabels, proposalErrorText }, "team")
-          : demoTeamHost(teamDemoOf(query().get("team")), { proposalLabels, proposalErrorText }),
-        query().get("framing") === "end",
+      withDemoFunctional(
+        withDemoFraming(
+          ideaOpen
+            ? demoIdeaHost({ proposalLabels, proposalErrorText }, "team")
+            : demoTeamHost(teamDemoOf(query().get("team")), { proposalLabels, proposalErrorText }),
+          query().get("framing") === "end",
+        ),
+        query().get("spec") === "written",
       ),
     [ideaOpen, proposalLabels, proposalErrorText],
   );
@@ -164,9 +169,10 @@ function TeamShellPage() {
                 ? (workspace.modules.find((found) => found.id === "idea") ?? demo)
                 : demo;
             }),
+            ...(framing.functional ? [framing.functional] : []),
             projectInfoModule,
           ],
-    [org, first, lea, workspace.modules, ideaOpen, framing.module],
+    [org, first, lea, workspace.modules, ideaOpen, framing.module, framing.functional],
   );
   // The project's name opens its info, on the overview, and the version badge follows it (KO-107).
   const openInfo = () => setWindows({ w: "project-info", f: "project-info" });

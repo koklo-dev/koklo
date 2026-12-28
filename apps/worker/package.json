@@ -17,6 +17,7 @@
     "@koklo/domain": "workspace:*",
     "@koklo/events": "workspace:*",
     "@koklo/framing": "workspace:*",
+    "@koklo/functional": "workspace:*",
     "@koklo/github": "workspace:*",
     "@koklo/idea": "workspace:*",
     "@koklo/kit": "workspace:*",

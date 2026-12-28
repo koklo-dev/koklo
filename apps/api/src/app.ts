@@ -128,7 +128,10 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
     options.modules ?? loadModules(installedModules, enabledModuleIds(installedModules, preview));
   // The temporary modules (KO-019): their permissions go through `can` like any module's.
   const ported = [
-    ...temporaryModules({ api: deps, authSecret: options.authSecret }),
+    // `modules/functional` (KO-403) takes the place of the minimal Functional app of v0.1.0 when it is previewed.
+    ...temporaryModules({ api: deps, authSecret: options.authSecret }).filter(
+      (module) => !modules.modules.some((served) => served.id === module.id),
+    ),
     // Versions (KO-401): served only while the framing they are planned in is turned on.
     ...(preview.includes("framing") ? [versionsModule(deps)] : []),
   ];
