@@ -1,4 +1,13 @@
-import { coreActivity, coreRoleGrants, coreShares, type Database, projects } from "@koklo/db";
+import {
+  coreActivity,
+  coreAgentConfirmations,
+  coreAgentConversations,
+  coreRoleGrants,
+  coreShares,
+  type Database,
+  projects,
+  projectVersions,
+} from "@koklo/db";
 import { framingMessages } from "@koklo/framing";
 import { functionalMessages } from "@koklo/functional";
 import { productSpace } from "@koklo/kit";
@@ -6,7 +15,8 @@ import { versionsMessages } from "@koklo/versions";
 import { eq, inArray } from "drizzle-orm";
 import type pg from "pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import type { Actor } from "../src/deps.ts";
+import { operationDoorsOf } from "../src/app.ts";
+import type { Actor, ApiDeps } from "../src/deps.ts";
 import { installedModules } from "../src/modules.ts";
 import { buildOrganizationArchive } from "../src/privacy/archive.ts";
 import { defaultSpaceOf, grantLegacyRole } from "../src/spaces.ts";
@@ -206,5 +216,144 @@ describe("functional.clientSpec and functional.validateGroup (KO-507)", () => {
     ]);
     const archive = await buildOrganizationArchive(db, installedModules, "org-a");
     expect(JSON.stringify(archive)).toContain('"groupId":"rappels"');
+  });
+});
+
+describe("what she is shown of the versions she was handed (KO-507)", () => {
+  async function desktopOf({ h }: Api, user = "marie") {
+    const response = await h.app.request(`${PUBLIC_URL}/rpc/desktop/get`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-test-user": user, origin: PUBLIC_URL },
+      body: JSON.stringify({ json: {} }),
+    });
+    const body = (await response.json()) as { json: Json };
+    return body.json.projects[0] as Json;
+  }
+
+  it("keeps her group once a version was handed to her, even back in framing with her changes", async () => {
+    const api = instance();
+    await frozen(api);
+    expect(await desktopOf(api)).toMatchObject({ versionHanded: false });
+    await api.ok("versions.submit", { note: "" });
+    expect(await desktopOf(api)).toMatchObject({ stage: "validation", versionHanded: true });
+    // Her changes send the version back to the agency (KO-508): the project reads framing again, her group stays.
+    await db
+      .update(projectVersions)
+      .set({ state: "changes_requested" })
+      .where(eq(projectVersions.projectId, projectId));
+    expect(await desktopOf(api)).toMatchObject({ stage: "framing", versionHanded: true });
+    const spec = await api.ok("functional.clientSpec", {}, "marie");
+    expect(spec).toMatchObject({
+      version: "0.1.0",
+      state: "changes_requested",
+      canValidate: false,
+    });
+    // Taken back into framing before it is handed again: nothing of it is hers.
+    await db
+      .update(projectVersions)
+      .set({ state: "framing" })
+      .where(eq(projectVersions.projectId, projectId));
+    expect(await desktopOf(api)).toMatchObject({ versionHanded: false });
+  });
+});
+
+describe("the agency's reads, asked by the client (KO-507)", () => {
+  it("give her nothing of the spec being written, of Koklo's proposals or of other versions", async () => {
+    const api = instance();
+    await frozen(api);
+    await api.ok("versions.submit", { note: "" });
+    const feature = (await api.ok("functional.list")).features[0].id as string;
+    expect(feature).toMatch(/^F-/);
+
+    // The spec's agency views: empty, or not found for one element (the same answer as for one that does not exist).
+    expect(await api.ok("functional.list", {}, "marie")).toMatchObject({
+      groups: [],
+      features: [],
+      versions: [],
+      total: 0,
+    });
+    expect((await api.call("functional.get", { feature }, "marie")).status).toBe(404);
+    expect(
+      (await api.call("functional.reviewProposal", { proposal: feature }, "marie")).status,
+    ).toBe(404);
+    expect(await api.ok("functional.reviewGroups", {}, "marie")).toMatchObject({
+      groups: [],
+      total: 0,
+    });
+    expect(await api.ok("functional.reviewSummary", {}, "marie")).toMatchObject({
+      version: null,
+      total: 0,
+    });
+    expect(await api.ok("functional.search", { query: "Prestations" }, "marie")).toMatchObject({
+      items: [],
+      features: [],
+      total: 0,
+    });
+    // Of the versions, only hers.
+    expect(await api.ok("functional.validationProgress", { version: "0.2.0" }, "marie")).toEqual({
+      version: null,
+      validated: 0,
+      total: 0,
+    });
+    expect(await api.ok("functional.validationProgress", {}, "marie")).toMatchObject({
+      version: "0.1.0",
+      total: 2,
+    });
+    // The Review and the Versions page are the agency's: her role holds neither `review.read` nor `versions.read`.
+    for (const operation of ["review.overview", "versions.get", "versions.list"]) {
+      expect((await api.call(operation, {}, "marie")).status, operation).toBe(403);
+      expect((await api.call(operation, {}, "paul")).status, operation).toBe(403);
+    }
+    // The agency reads them all.
+    expect((await api.ok("functional.list", {}, "moussa")).total).toBe(3);
+    expect((await api.call("functional.get", { feature }, "moussa")).status).toBe(200);
+    expect((await api.ok("functional.search", { query: "Prestations" }, "moussa")).total).toBe(1);
+    expect((await api.call("review.overview", {}, "moussa")).status).toBe(200);
+    expect((await api.call("versions.get", {}, "moussa")).status).toBe(200);
+  });
+});
+
+describe("functional.validateGroup from an agent (KO-507)", () => {
+  it("waits for her confirmation: it cannot be undone and it tells the team", async () => {
+    const api = instance();
+    await frozen(api);
+    await api.ok("versions.submit", { note: "" });
+    const doors = operationDoorsOf({ db } as ApiDeps, {
+      authHandler: async () => new Response(null, { status: 204 }),
+      authSecret: "unused",
+      publicUrl: PUBLIC_URL,
+      loginMethods: { github: false, magicLink: false },
+      previewModules: ["framing", "functional", "review", "versions"],
+    });
+    const [project] = await db.select().from(projects).where(eq(projects.id, projectId));
+    const [conversation] = await db
+      .insert(coreAgentConversations)
+      .values({
+        organizationId: "org-a",
+        spaceId: project?.spaceId ?? "",
+        projectId,
+        userId: "marie",
+        title: "t",
+      })
+      .returning({ id: coreAgentConversations.id });
+    await expect(
+      doors.invoker.invoke(
+        "agent",
+        "functional.validateGroup",
+        { projectId, group: "rappels" },
+        {
+          actor: { kind: "agent", userId: "marie", agentId: "koklo" },
+          organizationId: "org-a",
+          locale: "fr",
+          timeZone: "UTC",
+          conversationId: conversation?.id ?? "",
+        },
+      ),
+    ).rejects.toMatchObject({ name: "ConfirmationPending" });
+    const validations = await db.execute("select 1 from functional_validations" as never);
+    expect(validations.rows).toEqual([]);
+    expect(await db.select().from(coreAgentConfirmations)).toMatchObject([
+      { status: "pending", operationId: "functional.validateGroup", userId: "marie" },
+    ]);
   });
 });
