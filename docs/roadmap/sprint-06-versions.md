@@ -280,7 +280,7 @@ longer moves.
 
 ### KO-607 · Read the changes of a version, element by element
 
-**Module** `versions`, `functional`, `core/kit` · **Size** L · **Status** To do · **Depends on** KO-604, KO-602
+**Module** `versions`, `functional`, `core/kit` · **Size** L · **Status** In review · **Depends on** KO-604, KO-602
 
 **Screens**: `FinChangements`, `FinChangementsF020`.
 

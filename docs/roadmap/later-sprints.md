@@ -414,6 +414,30 @@ until the Delivery module plans one (sprint 11), so KO-601 says "à prévoir" fo
 - Given each choice, then the board or the screen is changed, and the drifts with `KO-1215` in
   `docs/screens/index.json` are removed.
 
+### KO-1216 · Settle the Changes boards' drifts
+
+**Module** `versions` · **Size** S · **Status** To do · **Depends on** KO-607
+
+**Screens**: `FinChangements`, `FinChangementsF020`, `FinChangementsSombre`.
+
+**Why**: KO-607 compares these boards with the Functional spec alone (sprint 6 decision) and leaves the parts that wait
+for the other deliverables' modules.
+
+**To build**
+
+- `FinChangements`: the board lists design, data and QA rows under the Functional ones and its summary counts 8 changes
+  in 4 deliverables. Each module gives its part of the diff through the `versionChanges` participation when it is built
+  (Design sprint 8, Data and QA later); the rows and the summary then follow by themselves.
+- `FinChangementsF020`, `FinChangementsSombre`: the "what the change touches too" block (a screen, a scenario, a
+  ticket) is left out until those modules exist. Add it with the first module that links an element to a feature.
+- The boards list the rows in their own order; the screen sorts them by deliverable, then by group. Confirm the order or
+  redraw.
+
+**Acceptance criteria**
+
+- Given each choice, then the board or the screen is changed, and the drifts with `KO-1216` in
+  `docs/screens/index.json` are removed.
+
 ---
 
 The projects' Architecture deliverable has no board in the final mockups: it stays dismissable and will join the
