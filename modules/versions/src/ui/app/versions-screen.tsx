@@ -11,6 +11,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { versionsMessages } from "../../messages.ts";
 import type { VersionPage, VersionSent } from "../../operations/specs.ts";
 import {
+  AnswerDialog,
+  type Change,
   Contents,
   type Messages,
   NextCard,
@@ -104,7 +106,21 @@ function useActions(
     setSaid(null);
     setSubmitting(true);
   };
-  return { submitting, setSubmitting, reminding, said, submit, remind, open };
+  /** The answer to one of her change requests, with the module's operation the page gave (KO-508). */
+  const answer = (change: Change, text: string) => {
+    if (!change.answerWith) return Promise.reject(new Error(m["versions.answer.failed"]()));
+    return host.call(change.answerWith, { projectId: host.projectId, id: change.id, text }).then(
+      () => {
+        setSaid({ text: m["versions.answer.done"]({ client }), refused: false });
+        done();
+      },
+      (error: unknown) => {
+        reload();
+        throw new Error(errorText(error, m["versions.answer.failed"]()));
+      },
+    );
+  };
+  return { submitting, setSubmitting, reminding, said, submit, remind, open, answer, setSaid };
 }
 
 /** The window's sidebar: the project's versions with their state; only the current one opens, for now. */
@@ -139,6 +155,7 @@ export default function VersionsScreen(_: AppWindowProps) {
   const number = page?.version.number ?? "";
   const client = page?.client?.firstName ?? m["versions.client.fallbackName"]();
   const act = useActions(number, client, reload, m);
+  const [answering, setAnswering] = useState<Change | null>(null);
   const trail = (
     <WindowBreadcrumb
       label={m["versions.trail.label"]()}
@@ -186,11 +203,22 @@ export default function VersionsScreen(_: AppWindowProps) {
             onInvite: () => openApp(INVITE.app, INVITE.path),
             onOpen: (app) => openApp(app),
             onRemind: act.remind,
+            onAnswer: (change) => {
+              act.setSaid(null);
+              setAnswering(change);
+            },
           }}
           m={m}
         />
         <Contents page={page} onOpen={(deliverable) => openApp(appOf(deliverable))} m={m} />
       </div>
+      <AnswerDialog
+        change={answering}
+        client={client}
+        onClose={() => setAnswering(null)}
+        onConfirm={act.answer}
+        m={m}
+      />
       {page.client && page.blockers.length === 0 ? (
         <SubmitDialog
           open={act.submitting}

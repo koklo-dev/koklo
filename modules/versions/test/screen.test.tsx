@@ -375,3 +375,93 @@ describe("with Marie (board FinVersionsChezMarie)", () => {
     expect(screen.queryByRole("list", { name: "Où en est Marie" })).toBeNull();
   });
 });
+
+const ASKED = "J’aimerais que le SMS commence par le prénom de la cliente.";
+
+/** Marie asked for a change on the Rappels (open), and one on the Agenda that Awa answered. */
+function withChanges(canAnswer = true): VersionPage {
+  return {
+    ...pageOf("sent"),
+    changes: [
+      {
+        id: "11111111-1111-4111-8111-111111111111",
+        deliverable: "functional",
+        part: "Rappels",
+        item: null,
+        text: ASKED,
+        at: "2027-02-08T09:00:00Z",
+        author: "Marie Lefèvre",
+        answer: null,
+        answerWith: canAnswer ? "functional.answerChange" : null,
+      },
+      {
+        id: "22222222-2222-4222-8222-222222222222",
+        deliverable: "functional",
+        part: "Agenda du salon",
+        item: "Bloquer des créneaux",
+        text: "Une demi-journée.",
+        at: "2027-02-08T10:00:00Z",
+        author: "Marie Lefèvre",
+        answer: { text: "C’est prévu.", at: "2027-02-08T12:00:00Z", by: "Awa Diallo" },
+        answerWith: null,
+      },
+    ],
+  } as VersionPage;
+}
+
+describe("her change requests (board FinVersionsChezMarie, KO-508)", () => {
+  it("lists them under her progress, with Répondre on the open one, and sends the answer", async () => {
+    const { call, user, changed, view } = open(async () => withChanges(), {
+      "functional.answerChange": async () => ({}),
+    });
+    await heading("Chez Marie depuis le 7 févr.");
+    const list = screen.getByRole("list", { name: "Les changements demandés par Marie" });
+    expect(
+      within(list)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual([
+      `forumChangement demandé sur Rappels : « ${ASKED} »Répondre`,
+      "forumChangement demandé sur Agenda du salon (Bloquer des créneaux) : « Une demi-journée. » Awa a répondu le 8 févr.",
+    ]);
+    await a11y(view.container);
+    await user.click(within(list).getByRole("button", { name: "Répondre" }));
+    const dialog = await screen.findByRole("dialog", { name: "Répondre à Marie" });
+    expect(within(dialog).getByText("Rappels")).toBeDefined();
+    expect(within(dialog).getByText(`« ${ASKED} »`)).toBeDefined();
+    const send = within(dialog).getByRole("button", { name: "Envoyer la réponse" });
+    expect(send.hasAttribute("disabled")).toBe(true);
+    await user.type(within(dialog).getByRole("textbox", { name: "Votre réponse" }), "Bonne idée.");
+    await user.click(send);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(call).toHaveBeenCalledWith("functional.answerChange", {
+      projectId: "p1",
+      id: "11111111-1111-4111-8111-111111111111",
+      text: "Bonne idée.",
+    });
+    expect((await screen.findByRole("status")).textContent).toBe("Réponse envoyée à Marie.");
+    expect(changed).toHaveBeenCalled();
+  });
+
+  it("keeps the answer and says why when it fails", async () => {
+    const { user } = open(async () => withChanges(), {
+      "functional.answerChange": () => Promise.reject(new Error("down")),
+    });
+    await heading("Chez Marie depuis le 7 févr.");
+    await user.click(screen.getByRole("button", { name: "Répondre" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByRole("textbox"), "Bonne idée.");
+    await user.click(within(dialog).getByRole("button", { name: "Envoyer la réponse" }));
+    expect((await within(dialog).findByRole("alert")).textContent).toBe(
+      "La réponse n’est pas partie. Réessayez dans un instant.",
+    );
+    expect((within(dialog).getByRole("textbox") as HTMLTextAreaElement).value).toBe("Bonne idée.");
+  });
+
+  it("offers no Répondre to someone who may not answer", async () => {
+    open(async () => withChanges(false));
+    await heading("Chez Marie depuis le 7 févr.");
+    expect(screen.getByRole("list", { name: "Les changements demandés par Marie" })).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Répondre" })).toBeNull();
+  });
+});

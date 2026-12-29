@@ -1,4 +1,4 @@
-import { DELIVERABLES, z } from "@koklo/kit";
+import { DELIVERABLES, REVIEWABLE_DELIVERABLES, z } from "@koklo/kit";
 import { VERSION_STATES, VERSION_STEPS } from "../domain/page.ts";
 import { message } from "../messages.ts";
 
@@ -40,22 +40,28 @@ const Progress = z.object({
 });
 
 /**
- * A change the client asked for on the version (KO-508): what it is about, her words, when, and the team's answer. Empty
- * until KO-508 stores them.
+ * A change the client asked for on the version (KO-508), as the deliverable that records it gives it: the part (and
+ * item) it is about, her words, when, who asked, and the team's answer. `answerWith` is the operation that answers it
+ * (the deliverable's own, `functional.answerChange`), null when the person may not answer or it was answered.
  */
 const ChangeRequest = z.object({
   id: z.string(),
-  /** The group (and feature) it is about, as the client saw it. */
-  about: z.string(),
+  deliverable: z.enum(REVIEWABLE_DELIVERABLES),
+  /** The group it is about, by its title, and the feature she asked from, if any. */
+  part: z.string(),
+  item: z.string().nullable(),
   text: z.string(),
   at: z.string(),
-  answer: z.string().nullable(),
+  /** Who asked (a display name); null for a former member. */
+  author: z.string().nullable(),
+  answer: z.object({ text: z.string(), at: z.string(), by: z.string().nullable() }).nullable(),
+  answerWith: z.string().nullable(),
 });
 
 export const getSpec = {
   id: "versions.get",
   summary:
-    "Gives one version of a project (the current one unless `version` names another, such as 0.2.0): its title, goal and state, the project's other versions, its five steps (framing, validation, construction, acceptance, delivery) with the current one, its content (each deliverable with its state and counts), what the client will receive, whether it can be submitted to the client and what keeps it from it (`blockers`), the client who validates, and once submitted who submitted it, when, the note sent, whether the client may be reminded today, and how far the client got.",
+    "Gives one version of a project (the current one unless `version` names another, such as 0.2.0): its title, goal and state, the project's other versions, its five steps (framing, validation, construction, acceptance, delivery) with the current one, its content (each deliverable with its state and counts), what the client will receive, whether it can be submitted to the client and what keeps it from it (`blockers`), the client who validates, and once submitted who submitted it, when, the note sent, whether the client may be reminded today, how far the client got, and the changes she asked for with the team's answers (`changes`, each with the operation that answers it).",
   permission: "versions.read",
   effect: "read",
   input,
