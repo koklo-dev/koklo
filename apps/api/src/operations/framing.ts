@@ -73,19 +73,43 @@ const elementsOf = (ctx: OperationContext, projectId: string, kinds: readonly st
       ),
     );
 
-/** What the Functional spec holds for exactly that version, as the window filtered on it counts it. */
-async function functionalContent(ctx: OperationContext, projectId: string, versionId: string) {
+/**
+ * What the Functional spec holds for exactly that version, as the window filtered on it counts it: the features planned
+ * for it, and those of a lower version whose change is planned for it (KO-604; once the lower version is signed, the
+ * working copy holds that change, KO-605). With the Functional module on, it reads the latter, so a version that only
+ * changes features of the one before it can be frozen and submitted (KO-609); without it, only the features planned.
+ */
+async function functionalContent(
+  ctx: OperationContext,
+  projectId: string,
+  version: VersionRow,
+  functional: boolean,
+) {
   const features = (await elementsOf(ctx, projectId, ["functional.feature"])).filter(
-    (element) => element.plannedVersionId === versionId,
+    (element) => element.plannedVersionId === version.id,
   );
   const data = features.map(
     (element) => element.data as { group?: string; criteria?: unknown[]; toReview?: boolean },
   );
+  const toReview = data.filter((feature) => feature.toReview).length;
+  if (!functional) {
+    return {
+      groups: new Set(data.map((feature) => feature.group ?? "")).size,
+      features: features.length,
+      criteria: data.reduce((sum, feature) => sum + (feature.criteria?.length ?? 0), 0),
+      toReview,
+    };
+  }
+  const listed = await ctx.call<{
+    total: number;
+    groups: readonly { featureCount: number; criteriaCount: number }[];
+  }>("functional.list", { projectId, version: formatVersion(version), pageSize: 0 });
+  const groups = listed.groups.filter((group) => group.featureCount > 0);
   return {
-    groups: new Set(data.map((feature) => feature.group ?? "")).size,
-    features: features.length,
-    criteria: data.reduce((sum, feature) => sum + (feature.criteria?.length ?? 0), 0),
-    toReview: data.filter((feature) => feature.toReview).length,
+    groups: groups.length,
+    features: listed.total,
+    criteria: groups.reduce((sum, group) => sum + group.criteriaCount, 0),
+    toReview,
   };
 }
 
@@ -146,7 +170,7 @@ function framingOverview(api: ApiDeps, functional: boolean) {
         (row) => row.deliverable === "functional" && row.state === "frozen",
       );
       const counts = frozenFunctional
-        ? await functionalContent(ctx, input.projectId, version.id)
+        ? await functionalContent(ctx, input.projectId, version, functional)
         : null;
       return {
         version: {
@@ -284,7 +308,7 @@ const framingChanges = (functional: boolean): AnyOperation[] => [
       throw new Invalid({ key: "framing.error.noContent" });
     }
     await refuseWhileWriting(ctx, projectId);
-    const { features, toReview } = await functionalContent(ctx, projectId, version.id);
+    const { features, toReview } = await functionalContent(ctx, projectId, version, functional);
     if (toReview > 0) {
       throw new Invalid({ key: "framing.error.toReview", params: { count: toReview } });
     }
@@ -302,7 +326,7 @@ const framingChanges = (functional: boolean): AnyOperation[] => [
     }
     if (deliverable === "functional" && functional) {
       await refuseWhileWriting(ctx, projectId);
-      const { features } = await functionalContent(ctx, projectId, version.id);
+      const { features } = await functionalContent(ctx, projectId, version, functional);
       if (features > 0) {
         throw new Invalid({
           key: "framing.error.notEmpty",
