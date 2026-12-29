@@ -10,10 +10,10 @@ import {
   type KitSpecVersion,
   NotFound,
   type OperationContext,
-  type RowOf,
   z,
 } from "@koklo/kit";
-import { functionalValidations } from "../db/tables.ts";
+import { functionalFeatureValidations, functionalValidations } from "../db/tables.ts";
+import { byWaitingFirst, CHANGE_STATES } from "../domain/changes.ts";
 import {
   CLIENT_GROUP_STATES,
   clientGroupState,
@@ -23,29 +23,19 @@ import {
   laterOf,
   validating,
 } from "../domain/client.ts";
-import { byNumber } from "../domain/spec.ts";
+import { byNumber, type Feature } from "../domain/spec.ts";
 import { message } from "../messages.ts";
 import { changeView, peopleOf, requestsFor } from "./changes.ts";
+import {
+  type ChangeCard,
+  type ClientState,
+  cardText,
+  clientStateOf,
+  validationsOf,
+} from "./client-state.ts";
 import { worksOnIt } from "./read.ts";
-import { GroupId, type StoredFeature, storedFeatures, storedHistory } from "./shared.ts";
-import { projectOf, versionGroups, versionNamed } from "./validation-store.ts";
-
-type Validation = RowOf<typeof functionalValidations>;
-
-/**
- * The validations table across the spaces of the organization. The client side reads and writes rows of the project's
- * space, which her own spaces do not include: every query names the organization and the project of the call (checked
- * by the platform before `run`).
- */
-const validationsOf = (ctx: OperationContext) => ctx.db.unscoped();
-
-/** The validations recorded for a version, oldest first. */
-async function validationsFor(ctx: OperationContext, version: string): Promise<Validation[]> {
-  return validationsOf(ctx).select(functionalValidations, {
-    where: { ...projectOf(ctx), version },
-    orderBy: [{ column: "createdAt", direction: "asc" }],
-  });
-}
+import { GroupId, storedFeatures, storedHistory } from "./shared.ts";
+import { projectOf, versionNamed } from "./validation-store.ts";
 
 /**
  * The features of each group that are not in her version and come after it (`Prévu plus tard`, KO-508), oldest plan
@@ -96,7 +86,7 @@ async function nextOf(
 }
 
 /** What she reads of a feature: its title, summary and criteria, by allow-list; numbers and the agency's fields never. */
-const clientFeature = (feature: StoredFeature) => ({
+const clientFeature = (feature: Feature) => ({
   title: feature.title,
   summary: feature.summary,
   criteria: feature.criteria.map((criterion) => criterion.text),
@@ -137,6 +127,70 @@ const ClientGroup = z.object({
   ),
 });
 
+const ClientChangeCard = z.object({
+  /** A feature the version adds, or one it changes. */
+  kind: z.enum(["new", "modified"]),
+  /** The group it is in (its folder and title), to open it. */
+  group: z.object({ id: z.string(), title: z.string() }),
+  /** Its place in the group as she reads it (1 for the first): how she opens it, validates it or asks about it. */
+  feature: z.number().int().min(1),
+  /** The feature's title, as the version holds it. */
+  title: z.string(),
+  /** What it does in her words: its summary, or for a modification the new text. */
+  text: z.string(),
+  /** For a modification that rewrites a line: the words it replaces; null otherwise. */
+  instead: z.string().nullable(),
+  /** Where it comes from: her own request (`requested`, with `requestedAt`), a new group, or its group. */
+  where: z.enum(["requested", "new_group", "group"]),
+  requestedAt: z.string().nullable(),
+  state: z.enum(CHANGE_STATES),
+  /** The fingerprint of the content she reads, to give back to `functional.validateChange`. */
+  fingerprint: z.string(),
+});
+
+/**
+ * What changes in the version handed to her after a signed one (KO-608): whether the version before is live, how many
+ * changes and how many she validated, and the cards (what waits for her first). Null for a first version.
+ */
+const WhatChanges = z
+  .object({
+    /** The version before hers is delivered: her site is live, and does not move until these changes are tried. */
+    live: z.boolean(),
+    total: z.number().int(),
+    validated: z.number().int(),
+    changes: z.array(ClientChangeCard),
+  })
+  .nullable();
+
+/** A change card as she reads it: her words, her group's place, never the feature's number. */
+function cardView(card: ChangeCard): z.infer<typeof ClientChangeCard> {
+  const { text, instead } = cardText(card);
+  return {
+    kind: card.kind,
+    group: { id: card.group.id, title: card.group.title },
+    feature: card.feature.position + 1,
+    title: card.feature.feature.title,
+    text,
+    instead,
+    where: card.requested ? "requested" : card.newGroup ? "new_group" : "group",
+    requestedAt: card.requested?.at ?? null,
+    state: card.state,
+    fingerprint: card.feature.fingerprint,
+  };
+}
+
+/** The changes of her version for her (`WhatChanges`), null without a signed version before it. */
+function whatChangesOf(state: ClientState): z.infer<typeof WhatChanges> {
+  if (!state.previous) return null;
+  const changes = byWaitingFirst(state.changes.map(cardView));
+  return {
+    live: state.previous.state === "delivered",
+    total: changes.length,
+    validated: changes.filter((card) => card.state === "validated").length,
+    changes,
+  };
+}
+
 const nothing = {
   version: null,
   state: null,
@@ -148,6 +202,7 @@ const nothing = {
   next: null,
   agency: { name: "", elide: "no" as const },
   groups: [],
+  whatChanges: null,
 };
 
 export const clientSpec = defineOperation({
@@ -183,37 +238,40 @@ export const clientSpec = defineOperation({
     /** The agency's name, for `L’équipe d’Atelier Lumière reçoit votre demande`, and whether French elides before it. */
     agency: z.object({ name: z.string(), elide: z.enum(["yes", "no"]) }),
     groups: z.array(ClientGroup),
+    /**
+     * What changes in her version from the version before it, when that one or an earlier one is signed (KO-608): the
+     * cards of `Ce qui change`. Null for a first version.
+     */
+    whatChanges: WhatChanges,
   }),
   async run({ ctx }) {
     const versions = await ctx.spec.versions();
     const version = clientVersionOf(versions);
     if (!version) return nothing;
-    const [groups, validations, requests, later, mayValidate, mayRequest, maySign, agency] =
-      await Promise.all([
-        versionGroups(ctx, version.number),
-        validationsFor(ctx, version.number),
-        requestsFor(ctx, version.number),
-        laterByGroup(ctx, version.number, versions),
-        ctx.can("functional.validate"),
-        ctx.can("functional.comment"),
-        ctx.can("versions.validate"),
-        ctx.people.organizationName(),
-      ]);
+    const requests = await requestsFor(ctx, version.number);
+    const [state, later, mayValidate, mayRequest, maySign, agency] = await Promise.all([
+      clientStateOf(ctx, version, versions, requests),
+      laterByGroup(ctx, version.number, versions),
+      ctx.can("functional.validate"),
+      ctx.can("functional.comment"),
+      ctx.can("versions.validate"),
+      ctx.people.organizationName(),
+    ]);
+    const groups = state.groups;
     const submittedBy = version.submitted?.by ?? null;
     const signedBy = version.signature?.by ?? null;
-    const done = new Set(validations.map((row) => row.groupId));
     const canSign =
       maySign &&
       validating(version) &&
       groups.length > 0 &&
-      groups.every(({ group }) => done.has(group.id));
+      groups.every((group) => group.validated !== null);
     // The next version is named only to the person about to sign, in the dialog (KO-605).
     const next = canSign ? await nextOf(ctx, version.number, versions) : null;
     const people = [
       ...new Set([
         ...(submittedBy ? [submittedBy] : []),
         ...(signedBy ? [signedBy] : []),
-        ...validations.flatMap((row) => (row.userId ? [row.userId] : [])),
+        ...groups.flatMap((group) => (group.validated?.by ? [group.validated.by] : [])),
         ...peopleOf(requests),
       ]),
     ];
@@ -233,26 +291,26 @@ export const clientSpec = defineOperation({
         : null,
       next,
       agency: { name: agency, elide: elisionOf(agency) },
-      groups: groups.map(({ group, features }) => {
-        const row = validations.find((item) => item.groupId === group.id);
+      groups: groups.map(({ group, features, validated }) => {
         const asked = requests.filter((item) => item.groupId === group.id);
         return {
           id: group.id,
           title: group.title,
           description: group.description,
-          state: clientGroupState(row !== undefined, asked.length > 0),
-          validated: row
+          state: clientGroupState(validated !== null, asked.length > 0),
+          validated: validated
             ? {
-                at: row.createdAt.toISOString(),
-                by: (row.userId && names.get(row.userId)) || null,
-                mine: row.userId !== null && row.userId === caller,
+                at: validated.at,
+                by: (validated.by && names.get(validated.by)) || null,
+                mine: validated.by !== null && validated.by === caller,
               }
             : null,
-          features: features.map(clientFeature),
+          features: features.map((item) => clientFeature(item.feature)),
           changes: asked.map((item) => changeView(item, group.title, names, caller)),
           later: later.get(group.id) ?? [],
         };
       }),
+      whatChanges: whatChangesOf(state),
     };
   },
 });
@@ -273,12 +331,13 @@ export const validationProgress = defineOperation({
     if (!version || !(hers || (await worksOnIt(ctx)))) {
       return { version: null, validated: 0, total: 0 };
     }
-    const groups = await versionGroups(ctx, version.number);
-    const validations = handedToClient(version) ? await validationsFor(ctx, version.number) : [];
-    const done = new Set(validations.map((row) => row.groupId));
+    const { groups } = await clientStateOf(ctx, version, versions);
     return {
       version: version.number,
-      validated: groups.filter(({ group }) => done.has(group.id)).length,
+      // Before it reaches her, nothing of the version counts as validated, even what an earlier version holds.
+      validated: handedToClient(version)
+        ? groups.filter((group) => group.validated !== null).length
+        : 0,
       total: groups.length,
     };
   },
@@ -309,17 +368,14 @@ export const validateGroup = defineOperation({
         message: "Validating is the client's",
       });
     }
-    const version = clientVersionOf(await ctx.spec.versions());
+    const versions = await ctx.spec.versions();
+    const version = clientVersionOf(versions);
     if (!version || !validating(version)) {
       throw new Invalid({
         key: "functional.error.notWithClient",
         message: "No version waits for the client's validation",
       });
     }
-    const found = (await versionGroups(ctx, version.number)).find(
-      ({ group }) => group.id === input.group,
-    );
-    if (!found) throw new NotFound({ message: `No group ${input.group} in v${version.number}` });
     const { organizationId, projectId } = projectOf(ctx);
     const db = validationsOf(ctx);
     // Two presses at once: the second waits for the first, then finds it.
@@ -328,11 +384,12 @@ export const validateGroup = defineOperation({
     ) {
       throw new Conflict({ key: "functional.error.busy" });
     }
-    const [already] = await db.select(functionalValidations, {
-      where: { organizationId, projectId, version: version.number, groupId: input.group },
-      limit: 1,
-    });
-    if (already) {
+    const found = (await clientStateOf(ctx, version, versions)).groups.find(
+      ({ group }) => group.id === input.group,
+    );
+    if (!found) throw new NotFound({ message: `No group ${input.group} in v${version.number}` });
+    // Validated in this version, or every feature of it validated (carried over from an earlier version, KO-608).
+    if (found.validated) {
       throw new Conflict({
         key: "functional.error.alreadyValidated",
         params: { group: found.group.title },
@@ -369,6 +426,145 @@ export const validateGroup = defineOperation({
   log: ({ output }) =>
     message("functional.log.groupValidated", {
       group: output.group.title,
+      version: output.version,
+    }),
+});
+
+export const clientChanges = defineOperation({
+  id: "functional.clientChanges",
+  summary:
+    "What changes in the version handed to the client after a signed one (KO-608), as she reads it in `Ce qui change`: each feature the version adds or changes from the version before it, in her words (its title, its summary or the new text, and the words it replaces), its group and its place there (never its number), whether it comes from her own request or is in a new group, and whether she validated it (`to_validate`, `validated`, `change_requested`). A feature she validated in an earlier version and unchanged since is not a change; one changed since needs her validation again. `version` is null and `changes` empty while no such version was handed to her.",
+  permission: "functional.read",
+  effect: "read",
+  input: z.object({ projectId: z.uuid() }),
+  output: z.object({
+    version: z.string().nullable(),
+    /** She may validate a change now (`functional.validateChange`). */
+    canValidate: z.boolean(),
+    whatChanges: WhatChanges,
+  }),
+  async run({ ctx }) {
+    const versions = await ctx.spec.versions();
+    const version = clientVersionOf(versions);
+    if (!version) return { version: null, canValidate: false, whatChanges: null };
+    const requests = await requestsFor(ctx, version.number);
+    const [state, mayValidate] = await Promise.all([
+      clientStateOf(ctx, version, versions, requests),
+      ctx.can("functional.validate"),
+    ]);
+    const whatChanges = whatChangesOf(state);
+    return {
+      version: whatChanges ? version.number : null,
+      canValidate: whatChanges !== null && mayValidate && validating(version),
+      whatChanges,
+    };
+  },
+});
+
+export const validateChange = defineOperation({
+  id: "functional.validateChange",
+  summary:
+    "The client validates one change of the version handed to her after a signed one (KO-608): a feature the version adds or changes, named by its group and its place in the group (1 for the first), with the `fingerprint` of the content she read (from functional.clientChanges). Her validation is bound to that content (ADR 0003): it holds in the versions after it while the feature does not change. Recorded, logged, and the team is told in their bell. Only the client side validates, in her own name. Refused while no version waits for her validation, for a feature that is not a change of the version, for one already validated, and when its content changed since she read it.",
+  permission: "functional.validate",
+  // It cannot be undone and it tells the team: from an agent, a person confirms it first.
+  effect: "irreversible",
+  input: z.object({
+    projectId: z.uuid(),
+    group: GroupId,
+    feature: z.number().int().min(1).max(1000),
+    fingerprint: z.string().regex(/^[0-9a-f]{64}$/),
+  }),
+  output: z.object({
+    version: z.string(),
+    group: z.object({ id: z.string(), title: z.string() }),
+    title: z.string(),
+    validatedAt: z.string(),
+  }),
+  async run({ input, ctx }) {
+    if (ctx.actor.kind === "system") {
+      throw new Forbidden({ message: "A change is validated by a person." });
+    }
+    const userId = ctx.actor.userId;
+    // The agency never validates for the client, whatever grants a person holds besides.
+    if (await ctx.can("functional.write")) {
+      throw new Forbidden({
+        key: "functional.error.clientOnly",
+        message: "Validating is the client's",
+      });
+    }
+    const versions = await ctx.spec.versions();
+    const version = clientVersionOf(versions);
+    if (!version || !validating(version)) {
+      throw new Invalid({
+        key: "functional.error.notWithClient",
+        message: "No version waits for the client's validation",
+      });
+    }
+    const { organizationId, projectId } = projectOf(ctx);
+    const db = validationsOf(ctx);
+    // Two presses at once, or her group's validation meanwhile: the second waits for the first, then finds it.
+    if (
+      !(await db.tryLock(`functional-validation:${projectId}:${version.number}:${input.group}`))
+    ) {
+      throw new Conflict({ key: "functional.error.busy" });
+    }
+    const state = await clientStateOf(ctx, version, versions);
+    const card = state.changes.find(
+      (item) => item.group.id === input.group && item.feature.position === input.feature - 1,
+    );
+    if (!card) {
+      throw new NotFound({
+        message: `No change at ${input.group}/${input.feature} in v${version.number}`,
+      });
+    }
+    const title = card.feature.feature.title;
+    if (card.feature.proof) {
+      throw new Conflict({
+        key: "functional.error.changeValidated",
+        params: { title },
+        message: "This change is already validated",
+      });
+    }
+    if (card.feature.fingerprint !== input.fingerprint) {
+      throw new Conflict({
+        key: "functional.error.changeMoved",
+        params: { title },
+        message: "The change was edited since it was read",
+      });
+    }
+    if (ctx.spaceId === null) throw new Error("A validation is written in the project's space.");
+    const row = await db.insert(functionalFeatureValidations, {
+      organizationId,
+      spaceId: ctx.spaceId,
+      projectId,
+      version: version.number,
+      featureId: card.feature.feature.id,
+      groupId: card.group.id,
+      fingerprint: card.feature.fingerprint,
+      userId,
+    });
+    const person = (await ctx.people.names([userId])).get(userId) ?? "";
+    await ctx.people.notify({
+      to: { holding: "functional.write" },
+      app: "functional",
+      path: `/feature/${encodeURIComponent(card.feature.feature.id)}?at=${version.number}`,
+      message: message("functional.notice.changeValidated", {
+        person,
+        named: person === "" ? "no" : "yes",
+        title,
+      }),
+      detail: message("functional.notice.validatedDetail", { version: version.number }),
+    });
+    return {
+      version: version.number,
+      group: { id: card.group.id, title: card.group.title },
+      title,
+      validatedAt: row.createdAt.toISOString(),
+    };
+  },
+  log: ({ output }) =>
+    message("functional.log.changeValidated", {
+      title: output.title,
       version: output.version,
     }),
 });

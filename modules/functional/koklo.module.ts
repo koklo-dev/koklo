@@ -1,12 +1,19 @@
 import { defineApp, defineModule } from "@koklo/kit";
 import {
   functionalChangeRequests,
+  functionalFeatureValidations,
   functionalRuns,
   functionalValidations,
 } from "./src/db/tables.ts";
 import { FEATURE_KIND, GROUP_KIND } from "./src/domain/spec.ts";
 import { answerChange, listChanges, requestChange } from "./src/operations/changes.ts";
-import { clientSpec, validateGroup, validationProgress } from "./src/operations/client.ts";
+import {
+  clientChanges,
+  clientSpec,
+  validateChange,
+  validateGroup,
+  validationProgress,
+} from "./src/operations/client.ts";
 import { diffVersions, requestedFeatures } from "./src/operations/diff.ts";
 import {
   createFeature,
@@ -92,6 +99,8 @@ export const functional = defineModule({
     clientSpec,
     validateGroup,
     validationProgress,
+    clientChanges,
+    validateChange,
     requestChange,
     answerChange,
     listChanges,
@@ -124,9 +133,15 @@ export const functional = defineModule({
     diff: "functional.diff",
     requested: "functional.requested",
   },
-  // Koklo's proposal runs (KO-405), the client's validations of the groups (KO-507) and her change requests (KO-508).
-  // `functional.propose` queues the worker's job, so the API implements it.
-  tables: [functionalRuns, functionalValidations, functionalChangeRequests],
+  // Koklo's proposal runs (KO-405), the client's validations of the groups (KO-507), her change requests (KO-508) and
+  // her validations of the features a later version changes (KO-608). `functional.propose` queues the worker's job, so
+  // the API implements it.
+  tables: [
+    functionalRuns,
+    functionalValidations,
+    functionalChangeRequests,
+    functionalFeatureValidations,
+  ],
   migrations: new URL("./src/db/migrations/", import.meta.url),
   privacy,
   // The codecs are registered in `core/sync` (`functionalGroupCodec`, `functionalFeatureCodec`).

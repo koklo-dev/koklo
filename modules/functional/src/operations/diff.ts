@@ -10,17 +10,8 @@ import {
 } from "@koklo/kit";
 import { functionalChangeRequests } from "../db/tables.ts";
 import { diffFeatures, type Requested } from "../domain/diff.ts";
-import type { Feature } from "../domain/spec.ts";
 import { worksOnIt } from "./read.ts";
-import {
-  featureAt,
-  historyOf,
-  rankOf,
-  storedEvolutions,
-  storedFeatures,
-  storedGroups,
-  storedSnapshots,
-} from "./shared.ts";
+import { storedGroups, versionContents } from "./shared.ts";
 import { projectOf } from "./validation-store.ts";
 
 /** The version a read names (`v0.2.0` or `0.2.0`); NotFound when the project has none of that number. */
@@ -35,7 +26,7 @@ function versionCalled(versions: readonly KitSpecVersion[], number: string): Kit
  * The features a version planned it asked for (KO-607): the change requests whose answer planned them in it, with who
  * asked and when, by feature number.
  */
-async function requestedIn(
+export async function requestedIn(
   ctx: OperationContext,
   version: string,
 ): Promise<ReadonlyMap<string, Requested>> {
@@ -56,30 +47,6 @@ async function requestedIn(
   return requested;
 }
 
-/**
- * The resolved content of each version (ADR 0003): a signed version as the client signed it (its snapshot), any other
- * one computed from the features planned for it or a lower version, each in its state there.
- */
-async function contents(ctx: OperationContext, versions: readonly KitSpecVersion[]) {
-  const [features, evolutions, snapshots] = await Promise.all([
-    storedFeatures(ctx),
-    storedEvolutions(ctx),
-    storedSnapshots(ctx, versions),
-  ]);
-  const history = historyOf(features, evolutions, versions, snapshots);
-  return (number: string): Feature[] => {
-    const signed = snapshots.get(number);
-    if (signed) return [...signed.values()];
-    const rank = rankOf(versions, number);
-    return history.features
-      .filter((feature) => {
-        const base = rankOf(versions, feature.plannedFor);
-        return base !== -1 && base <= rank;
-      })
-      .map((feature) => featureAt(feature, history.evolutions, versions, number).feature);
-  };
-}
-
 export const diffVersions = defineOperation({
   id: "functional.diff",
   summary:
@@ -95,7 +62,7 @@ export const diffVersions = defineOperation({
     const to = versionCalled(versions, input.to);
     if (from.number === to.number) return { from: from.number, to: to.number, changes: [] };
     const [contentOf, groups, requested] = await Promise.all([
-      contents(ctx, versions),
+      versionContents(ctx, versions),
       storedGroups(ctx),
       requestedIn(ctx, to.number),
     ]);
