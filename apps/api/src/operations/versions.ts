@@ -23,6 +23,7 @@ import { lockSpec } from "@koklo/functional";
 import {
   type AnyModule,
   type AnyOperation,
+  type ClientValidationProgress,
   Conflict,
   defineModule,
   defineOperation,
@@ -251,6 +252,35 @@ async function waitingInReview(
   };
 }
 
+/**
+ * How far the client got validating each deliverable of the version (KO-507): every module that records it
+ * (`validation` in its manifest) asked through the operations pipeline, so no module is imported here. A module that
+ * refuses its count to the person says nothing.
+ */
+async function clientProgressOf(
+  ctx: OperationContext,
+  modules: readonly AnyModule[],
+  projectId: string,
+  version: string,
+): Promise<ReadonlyMap<string, ClientValidationProgress>> {
+  const read = await Promise.all(
+    modules.flatMap((module) =>
+      module.validation
+        ? [
+            ctx
+              .call<ClientValidationProgress>(module.validation.progress, { projectId, version })
+              .then((progress) => [module.validation?.deliverable ?? "", progress] as const)
+              .catch((error: unknown) => {
+                if (isRefusal(error)) return null;
+                throw error;
+              }),
+          ]
+        : [],
+    ),
+  );
+  return new Map(read.flatMap((entry) => (entry ? [entry] : [])));
+}
+
 /** What the page and the submission read of a version: the framing, the Review, the client, the submission. */
 async function factsOf(
   modules: readonly AnyModule[],
@@ -277,7 +307,10 @@ async function factsOf(
     hasClient: client !== null,
   });
   const toReview = review.toReview;
-  return { versions, version, number, framing, toReview, client, submission, blockers };
+  const progress = submission
+    ? await clientProgressOf(ctx, modules, input.projectId, number)
+    : new Map<string, ClientValidationProgress>();
+  return { versions, version, number, framing, toReview, client, submission, blockers, progress };
 }
 
 type Facts = Awaited<ReturnType<typeof factsOf>>;
@@ -288,9 +321,16 @@ function partsOf(facts: Facts) {
   const receives = functional
     ? [{ id: "functional" as const, groups: functional.groups, features: functional.features }]
     : [];
-  // KO-507 records her validations per group and asks the Functional module for them here; none until then.
+  // Her validations per group, as the module that records them counts them (KO-507); none counted without it.
   const progress = facts.submission
-    ? receives.map((part) => ({ part: part.id, validated: 0, total: part.groups }))
+    ? receives.map((part) => {
+        const counted = facts.progress.get(part.id);
+        return {
+          part: part.id,
+          validated: counted?.validated ?? 0,
+          total: counted?.total ?? part.groups,
+        };
+      })
     : [];
   return { receives, progress };
 }
