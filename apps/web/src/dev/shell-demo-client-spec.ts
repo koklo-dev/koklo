@@ -189,14 +189,137 @@ function specOf(
   };
 }
 
+/**
+ * `&spec=next` (KO-608, boards FinMarieCeQuiChange, FinMarieCeQuiChangeBureau, FinMarieCeQuiChangeSombre): v0.1.0 signed
+ * and live, v0.2.0 handed to her with three changes, the new deposit amount validated, the loyalty card and the first
+ * name in the SMS waiting for her. What did not change stays validated by her signature of v0.1.0.
+ */
+const NEXT_SIGNED_AT = "2027-02-09T10:00:00.000Z";
+const FP = (letter: string) => letter.repeat(64);
+
+const NEXT_CHANGES = [
+  {
+    kind: "new",
+    group: { id: "fidelite", title: "Fidélité" },
+    feature: 1,
+    title: "Une carte de fidélité",
+    text: "Au bout de 10 rendez-vous, votre cliente a une prestation offerte. Elle voit où elle en est dans son e-mail de confirmation.",
+    instead: null,
+    where: "new_group",
+    requestedAt: null,
+    fingerprint: FP("a"),
+  },
+  {
+    kind: "modified",
+    group: { id: "rappels", title: "Rappels" },
+    feature: 1,
+    title: "Le SMS de rappel dit le prénom",
+    text: "Bonjour Inès, rendez-vous demain à 10 h 30…",
+    instead: "Rappel : rendez-vous demain…",
+    where: "requested",
+    requestedAt: "2027-02-08T09:10:00.000Z",
+    fingerprint: FP("b"),
+  },
+  {
+    kind: "new",
+    group: { id: "paiement", title: "Paiement de l’acompte" },
+    feature: 5,
+    title: "Vous choisissez le montant de l’acompte",
+    text: "Entre 0 et 30 €, prestation par prestation. Aujourd’hui, c’est 10 € pour tout.",
+    instead: null,
+    where: "group",
+    requestedAt: null,
+    fingerprint: FP("c"),
+  },
+] as const;
+
+function nextSpecOf(validated: ReadonlySet<string>) {
+  const cards = NEXT_CHANGES.map((card) => ({
+    ...card,
+    state:
+      card.group.id === "paiement" || validated.has(card.group.id) ? "validated" : "to_validate",
+  }));
+  const done = (id: string) =>
+    cards.every((card) => card.group.id !== id || card.state === "validated");
+  const groups = [
+    ...GROUPS.map(({ validated: _, features, ...group }) => ({
+      ...group,
+      features:
+        group.id === "rappels"
+          ? [
+              feature(
+                "Le SMS de rappel dit le prénom",
+                "La veille à 18 h, avec l’heure et l’adresse.",
+                ["La veille à 18 h.", "« Bonjour Inès, rendez-vous demain à 10 h 30… »"],
+              ),
+              ...features.slice(1),
+            ]
+          : group.id === "paiement"
+            ? [
+                ...features,
+                feature(
+                  "Vous choisissez le montant de l’acompte",
+                  "Entre 0 et 30 €, prestation par prestation.",
+                  2,
+                ),
+              ]
+            : features,
+    })),
+    {
+      id: "fidelite",
+      title: "Fidélité",
+      description: "Ce qui fait revenir les clientes.",
+      features: [
+        feature("Une carte de fidélité", "Au bout de 10 rendez-vous, une prestation offerte.", 3),
+      ],
+    },
+  ].map((group) => ({
+    ...group,
+    state: done(group.id) ? "validated" : "to_validate",
+    validated: done(group.id) ? { at: NEXT_SIGNED_AT, by: "Marie Lefèvre", mine: true } : null,
+    changes: [],
+    later: [],
+  }));
+  const all = cards.every((card) => card.state === "validated");
+  return {
+    version: "0.2.0",
+    state: "with_client",
+    submitted: { at: "2027-03-10T09:30:00.000Z", by: "Awa" },
+    canValidate: true,
+    canRequest: true,
+    canSign: all,
+    signature: null,
+    next: null,
+    agency: { name: "Atelier Lumière", elide: "yes" },
+    groups,
+    whatChanges: {
+      live: true,
+      total: cards.length,
+      validated: cards.filter((card) => card.state === "validated").length,
+      changes: cards,
+    },
+  };
+}
+
 /** The host given, answering the client's spec and her validations from the demo. */
-export function withDemoClientSpec(host: ModuleHost, signable = false): ModuleHost {
+export function withDemoClientSpec(
+  host: ModuleHost,
+  mode: "signable" | "next" | null = null,
+): ModuleHost {
+  const signable = mode === "signable";
   const validated = new Set<string>();
   const asked: Asked[] = [];
   let signedAt: string | null = null;
   return {
     ...host,
     call: <Output>(operation: string, input: unknown) => {
+      if (operation === "functional.clientSpec" && mode === "next")
+        return Promise.resolve(nextSpecOf(validated) as Output);
+      if (operation === "functional.validateChange") {
+        const change = input as { group: string };
+        validated.add(change.group);
+        return Promise.resolve({ version: "0.2.0" } as Output);
+      }
       if (operation === "functional.clientSpec")
         return Promise.resolve(specOf(validated, asked, { signable, signedAt }) as Output);
       if (operation === "projects.get")
