@@ -493,6 +493,50 @@ export function runGitProviderConformance(label: string, factory: ConformanceFac
         expect(error).toMatchObject({ reason: "exists" });
       });
 
+      it("annotated tag, tags by prefix and the tag's release, published once (KO-606)", async () => {
+        const s = await withRepo();
+        const head = await s.provider.writeCommit({
+          auth: s.auth,
+          repo: s.repo,
+          branch: "main",
+          files: [{ path: "versions/v0.1.0/content.yaml", content: "version: v0.1.0\n" }],
+          author: AUTHOR,
+          message: "spec: sign v0.1.0",
+        });
+        const tag = await s.provider.createTag({
+          auth: s.auth,
+          repo: s.repo,
+          ref: head.sha,
+          name: "spec-v0.1.0",
+          message: "Spec v0.1.0 signed",
+          tagger: AUTHOR,
+        });
+        expect(tag).toEqual({ name: "spec-v0.1.0", sha: head.sha });
+        await s.provider.createTag({ auth: s.auth, repo: s.repo, ref: "main", name: "v1.0.0" });
+        expect(await s.provider.listTags({ auth: s.auth, repo: s.repo, prefix: "spec-v" })).toEqual(
+          [{ name: "spec-v0.1.0", sha: head.sha }],
+        );
+        expect(await s.provider.listTags({ auth: s.auth, repo: s.repo, prefix: "nope" })).toEqual(
+          [],
+        );
+        const release = await s.provider.createRelease({
+          auth: s.auth,
+          repo: s.repo,
+          tag: "spec-v0.1.0",
+          name: "v0.1.0",
+          body: "Signed.",
+        });
+        expect(release.tag).toBe("spec-v0.1.0");
+        const again = await s.provider.createRelease({
+          auth: s.auth,
+          repo: s.repo,
+          tag: "spec-v0.1.0",
+          name: "v0.1.0, again",
+          body: "Again.",
+        });
+        expect(again.id).toBe(release.id);
+      });
+
       it("deployments: empty list for a new repository", async () => {
         const s = await withRepo();
         expect(

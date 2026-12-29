@@ -113,6 +113,78 @@ describe("branches and tags", () => {
   });
 });
 
+describe("the signed version's tag and release (KO-606)", () => {
+  it("createTag with a message: tag object, then refs/tags/{name} on it", async () => {
+    const mock = createMockGitHub({
+      [`GET ${REPO}/commits/main`]: { body: { sha: "c1" } },
+      [`POST ${REPO}/git/tags`]: { status: 201, body: { sha: "t1" } },
+      [`POST ${REPO}/git/refs`]: { status: 201, body: {} },
+    });
+    const tag = await providerOn(mock).createTag({
+      auth,
+      repo: repoRef,
+      ref: "main",
+      name: "spec-v0.1.0",
+      message: "Spec v0.1.0 signed",
+      tagger: { name: "Koklo", email: "bot@koklo.dev" },
+    });
+    expect(tag).toEqual({ name: "spec-v0.1.0", sha: "c1" });
+    expect(mock.writes()[0]?.body).toMatchObject({
+      tag: "spec-v0.1.0",
+      message: "Spec v0.1.0 signed",
+      object: "c1",
+      type: "commit",
+      tagger: { name: "Koklo", email: "bot@koklo.dev" },
+    });
+    expect(mock.writes()[1]?.body).toMatchObject({ ref: "refs/tags/spec-v0.1.0", sha: "t1" });
+  });
+
+  it("listTags: matching refs, an annotated tag followed to its commit, sorted by name", async () => {
+    const mock = createMockGitHub({
+      [`GET ${REPO}/git/matching-refs/tags/spec-v`]: {
+        body: [
+          { ref: "refs/tags/spec-v0.2.0", object: { type: "commit", sha: "c2" } },
+          { ref: "refs/tags/spec-v0.1.0", object: { type: "tag", sha: "t1" } },
+        ],
+      },
+      [`GET ${REPO}/git/tags/t1`]: { body: { sha: "t1", object: { type: "commit", sha: "c1" } } },
+    });
+    expect(await providerOn(mock).listTags({ auth, repo: repoRef, prefix: "spec-v" })).toEqual([
+      { name: "spec-v0.1.0", sha: "c1" },
+      { name: "spec-v0.2.0", sha: "c2" },
+    ]);
+  });
+
+  it("createRelease: the one already there is kept, else one is published", async () => {
+    const existing = createMockGitHub({
+      [`GET ${REPO}/releases/tags/spec-v0.1.0`]: {
+        body: { id: 5, html_url: "https://github.com/acme/demo/releases/tag/spec-v0.1.0" },
+      },
+    });
+    const request = { auth, repo: repoRef, tag: "spec-v0.1.0", name: "v0.1.0", body: "Signed." };
+    expect(await providerOn(existing).createRelease(request)).toEqual({
+      id: "5",
+      tag: "spec-v0.1.0",
+      htmlUrl: "https://github.com/acme/demo/releases/tag/spec-v0.1.0",
+    });
+    expect(existing.writes()).toEqual([]);
+
+    const fresh = createMockGitHub({
+      [`POST ${REPO}/releases`]: {
+        status: 201,
+        body: { id: 6, html_url: "https://github.com/acme/demo/releases/tag/spec-v0.1.0" },
+      },
+    });
+    expect((await providerOn(fresh).createRelease(request)).id).toBe("6");
+    expect(fresh.writes()[0]?.body).toMatchObject({
+      tag_name: "spec-v0.1.0",
+      name: "v0.1.0",
+      body: "Signed.",
+      draft: false,
+    });
+  });
+});
+
 describe("pull requests", () => {
   it("createPullRequest: not a draft, state and checks of the head", async () => {
     const mock = createMockGitHub({

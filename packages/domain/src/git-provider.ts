@@ -18,6 +18,7 @@ import type {
   FileContent,
   FileListing,
   GitRef,
+  Release,
   Repo,
   RepoRef,
   Sha,
@@ -37,6 +38,7 @@ import type { WebhookSubscription } from "./git-webhook.ts";
  * lireFichier = readFile, ecrireCommit = writeCommit, creerBranche = createBranch,
  * creerPR = createPullRequest, etatPR = getPullRequestState, fusionner =
  * mergePullRequest, poserTag = createTag, lireDeploiements = listDeployments,
+ * listTags and createRelease (KO-606, the signed version's tag and release),
  * publierCheck = publishCheck, commenterPR = commentPullRequest,
  * abonnerWebhooks = subscribeWebhooks.
  */
@@ -146,8 +148,37 @@ export interface GitProvider {
     method: MergeMethod;
     expectedHeadSha: Sha;
   }): Promise<MergeResult>;
-  /** @throws GitConflictError */
-  createTag(request: { auth: GitAuth; repo: RepoRef; ref: GitRef; name: string }): Promise<Tag>;
+  /**
+   * A tag on the commit of `ref`, never moved once set. Lightweight without `message`; annotated with it (KO-606: the
+   * signed version's `spec-vX.Y.Z`), `tagger` as its author. The SHA returned is the commit's.
+   * @throws GitConflictError `exists`
+   */
+  createTag(request: {
+    auth: GitAuth;
+    repo: RepoRef;
+    ref: GitRef;
+    name: string;
+    message?: string;
+    tagger?: CommitAuthor;
+  }): Promise<Tag>;
+  /**
+   * The tags whose name starts with `prefix`, sorted by name, each with the SHA of the commit it points to (an
+   * annotated tag is followed to its commit). Full list, without exposed pagination.
+   * @throws GitNotFoundError
+   */
+  listTags(request: { auth: GitAuth; repo: RepoRef; prefix: string }): Promise<readonly Tag[]>;
+  /**
+   * The release of the existing tag `tag`, published (not a draft): the one already there for the tag is returned
+   * as it is, so publishing again changes nothing.
+   * @throws GitNotFoundError
+   */
+  createRelease(request: {
+    auth: GitAuth;
+    repo: RepoRef;
+    tag: string;
+    name: string;
+    body: string;
+  }): Promise<Release>;
   /** Full list, without exposed pagination. */
   listDeployments(request: {
     auth: GitAuth;

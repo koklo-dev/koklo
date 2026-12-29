@@ -60,6 +60,9 @@ export type Commit = {
 export type Branch = { readonly name: string; readonly sha: Sha };
 export type Tag = { readonly name: string; readonly sha: Sha };
 
+/** A release published on a tag (KO-606: the signed version's, `spec-vX.Y.Z`). */
+export type Release = { readonly id: string; readonly tag: string; readonly htmlUrl: string };
+
 /** Role of a repository in a project (CDC §4): decides what is read and written there. */
 export const REPO_ROLES = Object.freeze(["spec", "front", "back", "monorepo", "mobile"] as const);
 export type RepoRole = (typeof REPO_ROLES)[number];

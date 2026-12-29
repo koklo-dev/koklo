@@ -14,6 +14,7 @@ import type {
   PullRequest,
   PullRequestComment,
   PullRequestState,
+  Release,
   Repo,
   Tag,
   UserOwnerRole,
@@ -155,6 +156,14 @@ export class FakeGitProvider implements GitProvider {
 
   async createTag(request: Parameters<GitProvider["createTag"]>[0]): Promise<Tag> {
     return { name: request.name, sha: "sha-tag" };
+  }
+
+  async listTags(_request: Parameters<GitProvider["listTags"]>[0]): Promise<readonly Tag[]> {
+    return [];
+  }
+
+  async createRelease(request: Parameters<GitProvider["createRelease"]>[0]): Promise<Release> {
+    return { id: "1", tag: request.tag, htmlUrl: `https://example.test/releases/${request.tag}` };
   }
 
   async listDeployments(

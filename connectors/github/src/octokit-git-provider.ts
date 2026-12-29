@@ -12,6 +12,7 @@ import {
   publishCheck,
 } from "./ops/pull-request.ts";
 import { createRepo, getRepo, listCommits, listFiles, readFile } from "./ops/repository.ts";
+import { createRelease, listTags } from "./ops/tags.ts";
 import { exchangeUserCode, listUserInstallations } from "./ops/user-oauth.ts";
 import { getUserOwnerRole } from "./ops/user-role.ts";
 import type { OctokitGitProviderOptions } from "./options.ts";
@@ -58,6 +59,8 @@ export class OctokitGitProvider implements GitProvider {
   mergePullRequest: GitProvider["mergePullRequest"] = (request) =>
     mergePullRequest(this.#gateway, request);
   createTag: GitProvider["createTag"] = (request) => createTag(this.#gateway, request);
+  listTags: GitProvider["listTags"] = (request) => listTags(this.#gateway, request);
+  createRelease: GitProvider["createRelease"] = (request) => createRelease(this.#gateway, request);
   listDeployments: GitProvider["listDeployments"] = (request) =>
     listDeployments(this.#gateway, request);
   publishCheck: GitProvider["publishCheck"] = (request) => publishCheck(this.#gateway, request);

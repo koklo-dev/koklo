@@ -71,6 +71,10 @@ export class RepositoryState {
   readonly commits = new Map<string, StoredCommit>();
   readonly branches = new Map<string, string>();
   readonly tags = new Map<string, string>();
+  /** The message of each annotated tag (KO-606); a lightweight tag has none. */
+  readonly tagMessages = new Map<string, string>();
+  /** Releases by tag name. */
+  readonly releases = new Map<string, { id: string; name: string; body: string }>();
   readonly pulls: StoredPull[] = [];
   readonly checks: CheckRun[] = [];
   readonly deployments: Deployment[] = [];
