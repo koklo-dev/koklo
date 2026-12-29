@@ -152,6 +152,11 @@ export interface KitSpecVersion {
   /** Signed by the client: its content no longer changes. */
   readonly signed: boolean;
   /**
+   * When the client signed it and who (a user id; null for an erased person), KO-605. Null, or left out, while unsigned
+   * or where the host does not say.
+   */
+  readonly signature?: { readonly at: string; readonly by: string | null } | null;
+  /**
    * What the version did with its deliverables (`functional`, `data`…): frozen for it, or set aside ("Not for this
    * version"). A deliverable that is not listed is open.
    */
@@ -174,6 +179,16 @@ export interface KitSpecEvolution {
   readonly baseVersion: number;
   /** When it was last written, as an ISO instant. */
   readonly updatedAt: string;
+}
+
+/**
+ * An element of a signed version as the client signed it (KO-605, ADR 0002): its content at that version, copied at the
+ * signature, and the fingerprint the signature is bound to.
+ */
+export interface KitSpecSnapshotItem {
+  readonly key: string;
+  readonly data: Readonly<Record<string, unknown>>;
+  readonly fingerprint: string;
 }
 
 /** A change to one spec element, as a module asks for it (CONTRIBUTING rule 1: it always goes through `writeEntity`). */
@@ -226,6 +241,12 @@ export interface KitSpec {
   versions(): Promise<readonly KitSpecVersion[]>;
   /** The live evolutions of one kind's elements (ADR 0003, KO-604), by key then version. Plannable kinds only. */
   evolutions(kind: string): Promise<readonly KitSpecEvolution[]>;
+  /**
+   * The elements of one kind in a signed version (`0.1.0`), as the client signed them (KO-605), by key. A signed version
+   * reads from here: the working copy moves on to the next version at the signature. Empty for an unsigned version, or
+   * one signed before snapshots existed. Plannable kinds only.
+   */
+  snapshot(kind: string, version: string): Promise<readonly KitSpecSnapshotItem[]>;
   /**
    * Creates, updates or deletes an element. Throws `Conflict` (`kit.error.editedMeanwhile`) when the element changed since
    * `baseVersion`, `Conflict` (`kit.error.alreadyExists`) when a created one exists, `NotFound` for an update of a

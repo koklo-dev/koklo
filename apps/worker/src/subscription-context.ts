@@ -78,6 +78,7 @@ export function subscriptionContext(
       keys: unavailable("spec"),
       versions: unavailable("spec"),
       evolutions: unavailable("spec"),
+      snapshot: unavailable("spec"),
       write: unavailable("spec"),
     },
     mail: { send: unavailable("mail") },

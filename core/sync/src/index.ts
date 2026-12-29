@@ -58,14 +58,29 @@ export { HeadMovedError, PermanentGitError, type SpecGit, TransientGitError } fr
 export {
   readSpec,
   readSpecEvolutions,
+  readSpecSnapshot,
   readSpecVersions,
   type SpecWrites,
   writeSpec,
 } from "./kit-spec.ts";
 export { LockedVersionError } from "./locks.ts";
-export { type MergeResult, merge3, sameJson } from "./merge.ts";
+export { type MergeResult, merge3, sameJson, stableJson } from "./merge.ts";
 export { changesOfCommit, commitMessage } from "./message.ts";
-export { SYNC_DEBOUNCE_SECONDS, SYNC_QUEUE, type SyncJob } from "./queue.ts";
+export {
+  SYNC_DEBOUNCE_SECONDS,
+  SYNC_QUEUE,
+  type SyncJob,
+  VERSION_TAG_QUEUE,
+  type VersionTagJob,
+} from "./queue.ts";
+export {
+  contentFingerprint,
+  elementFingerprint,
+  readSnapshot,
+  type Signature,
+  type SnapshotItem,
+  signVersion,
+} from "./snapshot.ts";
 export {
   MAX_CHANGES_PER_COMMIT,
   RETRY_DELAYS_MS,

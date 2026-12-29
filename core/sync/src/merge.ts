@@ -5,6 +5,9 @@ export function sameJson(a: unknown, b: unknown): boolean {
   return stable(a) === stable(b);
 }
 
+/** Canonical JSON: keys sorted, `undefined` left out, so the same content always gives the same text (KO-605). */
+export const stableJson = (value: unknown): string => stable(value);
+
 function stable(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(stable).join(",")}]`;
   if (value !== null && typeof value === "object") {

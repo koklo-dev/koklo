@@ -209,6 +209,32 @@ export function evolutionRefusal(
   return undefined;
 }
 
+/**
+ * Whether the client may sign a version now as far as order goes (ADR 0003, KO-605): every lower-numbered version is
+ * signed (a deleted one is gone from the list), because the content of v0.2.0 includes that of v0.1.0. Undefined when it
+ * may; else the lowest unsigned version below it, which comes first.
+ */
+export function isSignable<Version extends VersionNumber & { readonly state: VersionState }>(
+  version: VersionNumber,
+  versions: readonly Version[],
+): { readonly signable: true } | { readonly signable: false; readonly first: Version } {
+  const first = [...versions]
+    .sort(compareVersions)
+    .find((other) => compareVersions(other, version) < 0 && !isSigned(other.state));
+  return first ? { signable: false, first } : { signable: true };
+}
+
+/**
+ * The version a signed one hands its content on to (KO-605): the lowest version above it, whatever its state. Its
+ * planned evolutions fold into the working copy when the lower one is signed. Undefined when none is above.
+ */
+export function nextAbove<Version extends VersionNumber>(
+  version: VersionNumber,
+  versions: readonly Version[],
+): Version | undefined {
+  return [...versions].sort(compareVersions).find((other) => compareVersions(other, version) > 0);
+}
+
 /** The module id and permissions of the versions operations; `modules/versions` takes them over in sprint 6. */
 export const VERSIONS_MODULE_ID = "versions";
 /** Read the versions (the agency's roles); create one (Owner and Admin, ADR 0003). The client side has neither. */

@@ -160,8 +160,15 @@ export const projectVersions = pgTable(
     state: text("state", { enum: PROJECT_VERSION_STATES }).notNull().default("ideas"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-    /** When the client signed it (sprint 6); null while unsigned. */
+    /** When the client signed it (KO-605); null while unsigned. */
     validatedAt: timestamp("validated_at", { withTimezone: true }),
+    /** Who signed it (KO-605): the client; null while unsigned, or once that person is erased. */
+    validatedBy: text("validated_by").references(() => users.id, { onDelete: "set null" }),
+    /**
+     * The fingerprint of the content the client signed (KO-605, ADR 0002): a SHA-256 over the fingerprints of the
+     * elements copied to `version_entities`. The signature is bound to it, not to a commit. Null while unsigned.
+     */
+    fingerprint: text("fingerprint"),
     deliveredAt: timestamp("delivered_at", { withTimezone: true }),
   },
   (t) => [
@@ -356,6 +363,40 @@ export const specEvolutions = pgTable(
   (t) => [
     uniqueIndex("spec_evolutions_entity_version").on(t.entityId, t.versionId),
     index("spec_evolutions_project").on(t.projectId),
+  ],
+);
+
+/**
+ * The content of a signed version (KO-605, ADR 0002 and 0003): each element of the version, in its state at that version
+ * (its planned evolutions applied), copied when the client signed it, with the fingerprint of that content. A signed
+ * version reads from here from then on: the working copy (`spec_entities`) moves on to the next version.
+ */
+export const versionEntities = pgTable(
+  "version_entities",
+  {
+    versionId: uuid("version_id")
+      .notNull()
+      .references(() => projectVersions.id, { onDelete: "cascade" }),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    /** The element copied; null once the element itself is gone for good (the copy stays). */
+    entityId: uuid("entity_id").references(() => specEntities.id, { onDelete: "set null" }),
+    kind: text("kind").notNull(),
+    key: text("key").notNull(),
+    /** The path of its file when signed. */
+    path: text("path").notNull(),
+    data: jsonb("data").$type<Record<string, unknown>>().notNull(),
+    /** SHA-256 of the element's kind, key and data, in canonical JSON. */
+    fingerprint: text("fingerprint").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.versionId, t.kind, t.key] }),
+    index("version_entities_project").on(t.projectId),
   ],
 );
 
