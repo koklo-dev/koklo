@@ -415,6 +415,35 @@ describe("framing.freeze (KO-407)", () => {
     await ok("functional.createGroup", { title: "Pour plus tard" });
   });
 
+  it("freezes a later version that only changes features of the one before it (KO-609)", async () => {
+    await later();
+    const { ok, call } = instance();
+    await written(ok, 1);
+    const v020 = { ...freeze, version: "0.2.0" };
+    expect((await call("framing.freeze", v020)).json.data.key).toBe(
+      "framing.error.nothingToFreeze",
+    );
+    await ok("functional.updateFeature", {
+      feature: "F-001",
+      baseVersion: 0,
+      forVersion: "0.2.0",
+      criteria: [
+        { id: "C1", text: "One." },
+        { id: "C2", text: "Two, changed." },
+      ],
+    });
+    // The planned change is what v0.2.0 holds: it cannot be set aside, and it freezes.
+    expect((await call("framing.dismiss", { ...v020, reason: "Plus tard" })).json.data.key).toBe(
+      "framing.error.notEmpty",
+    );
+    expect(await ok("framing.freeze", v020)).toMatchObject({ state: "frozen", changed: true });
+    expect((await ok("framing.overview", { version: "0.2.0" })).functional).toEqual({
+      groups: 1,
+      features: 1,
+      criteria: 2,
+    });
+  });
+
   it("is open again once reopened", async () => {
     const { ok } = instance();
     await written(ok);

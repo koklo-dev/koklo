@@ -7,12 +7,13 @@ import {
   projectVersions,
   specChanges,
   specEntities,
+  specEvolutions,
 } from "@koklo/db";
 import { framingMessages } from "@koklo/framing";
 import { functionalMessages } from "@koklo/functional";
 import { productSpace } from "@koklo/kit";
 import { versionsMessages } from "@koklo/versions";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import type pg from "pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { Actor } from "../src/deps.ts";
@@ -190,6 +191,41 @@ describe("a change planned for a later version (KO-604)", () => {
     });
     expect(refused.status).toBe(400);
     expect(JSON.stringify(refused.json)).toContain("functional.error.signed");
+  });
+
+  it("freezes and submits a next version that only changes a feature, its change folded at signature (KO-609)", async () => {
+    const { ok } = instance();
+    await ok("versions.create", { number: "0.2.0" });
+    const { group } = await ok("functional.createGroup", { title: "Rappels" });
+    await ok("functional.createFeature", {
+      group: group.id,
+      title: "Recevoir un rappel par SMS",
+      criteria: ["La veille à 18 h.", "Ça marche aussi sur téléphone.", "Un message clair."],
+      plannedFor: "0.1.0",
+    });
+    await ok("framing.freeze", { deliverable: "functional" });
+    await ok("versions.submit", { note: "" });
+    await ok("functional.updateFeature", {
+      feature: "F-001",
+      baseVersion: 0,
+      forVersion: "0.2.0",
+      criteria,
+    });
+    await ok("functional.validateGroup", { group: group.id }, "marie");
+    await ok("versions.approve", {}, "marie");
+    // The change now lives in the working copy, with no planned change stored: v0.2.0 still holds it.
+    expect(await db.select().from(specEvolutions).where(isNull(specEvolutions.deletedAt))).toEqual(
+      [],
+    );
+    expect(await ok("framing.freeze", { deliverable: "functional" })).toMatchObject({
+      version: "0.2.0",
+      state: "frozen",
+    });
+    expect((await ok("framing.overview")).functional).toMatchObject({ groups: 1, features: 1 });
+    expect(await ok("versions.submit", { note: "" })).toMatchObject({
+      version: "0.2.0",
+      state: "with_client",
+    });
   });
 
   it("refuses the second of two edits of the same change made from the same version", async () => {

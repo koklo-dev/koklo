@@ -19,9 +19,11 @@ The operations read and write core tables (`project_versions`, `version_delivera
 does not reach: their specs are declared here and the API implements them (`apps/api/src/operations/framing.ts`).
 
 Every change is refused once the client signed the version, and is written in the activity log. Freezing the Functional
-spec is refused while a feature of the version is to review (saying how many), while no feature is planned for it, and
-while Koklo writes. Setting the Functional spec aside is refused while features are
-planned for the version, and no feature can then be planned for it. A change of state is told to the agency's open
+spec is refused while a feature of the version is to review (saying how many), while the version holds no feature, and
+while Koklo writes. Setting the Functional spec aside is refused while the version holds features, and no feature can
+then be planned for it. What a version holds is what the Functional window lists for it (`functional.list` with the
+version): the features planned for it and the features of a lower version whose change is planned for it, so a
+version that only changes features of the one before it freezes and is submitted (KO-609). A change of state is told to the agency's open
 screens (`framing.changed` on `/events`). A frozen Functional spec refuses its writes on every door (see the
 [Functional module](../functional/README.md)); what is planned for another version stays open.
 
