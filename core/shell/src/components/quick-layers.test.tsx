@@ -298,6 +298,27 @@ describe("notifications (KO-011)", () => {
     expect(bell.onArrivedDone).toHaveBeenCalledTimes(3);
   });
 
+  it("goes after a few seconds even when the host renders again with new objects (KO-509)", () => {
+    vi.useFakeTimers();
+    const onArrivedDone = vi.fn();
+    const arrived = note("TK-120", true, "TK-120 is ready to review");
+    const { rerenderShell } = renderShell({
+      account: account(),
+      notifications: notifications({ arrived, onArrivedDone }),
+    });
+    // The host's bell refetches and its hook hands a new item and a new callback, more often than the banner lasts.
+    for (let step = 0; step < 4; step += 1) {
+      act(() => vi.advanceTimersByTime(BANNER_DURATION / 2));
+      rerenderShell({
+        notifications: notifications({
+          arrived: { ...arrived },
+          onArrivedDone: () => onArrivedDone(),
+        }),
+      });
+    }
+    expect(onArrivedDone).toHaveBeenCalledOnce();
+  });
+
   it("names the banner's button after the notification, and draws what happened on the app's tile", () => {
     const arrived = { ...note("TK-120", true), icon: "warning", action: "Review" };
     renderShell({ account: account(), notifications: notifications({ arrived }) });

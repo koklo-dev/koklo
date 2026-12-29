@@ -164,11 +164,16 @@ export function NotificationBanner({
     said.current = item.id;
     announce([item.title, item.detail].filter(Boolean).join(". "));
   }, [item, announce]);
+  // The timer belongs to the notification, not to a render: the host hands a new `item` object and a new `done` on each
+  // of its renders (a refetch of the bell, a sync), which would otherwise start the few seconds again forever.
+  const doneRef = useRef(done);
+  doneRef.current = done;
+  const itemId = item?.id;
   useEffect(() => {
-    if (!item || !done) return;
-    const timer = setTimeout(done, BANNER_DURATION);
+    if (!itemId) return;
+    const timer = setTimeout(() => doneRef.current?.(), BANNER_DURATION);
     return () => clearTimeout(timer);
-  }, [item, done]);
+  }, [itemId]);
   if (!item) return null;
   return (
     <div className={cx("ko-shell-banner", overWindow && "is-over-window")}>
