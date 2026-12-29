@@ -1,6 +1,9 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import {
   type AnyOperation,
+  clientChangeAnswerInput,
+  clientChangesInput,
+  clientChangesOutput,
   clientValidationProgressInput,
   clientValidationProgressOutput,
   DELIVERABLE_LOOKS,
@@ -262,5 +265,64 @@ describe("the client's validation of a deliverable (validation, KO-507)", () => 
         moduleWith([progressOf(z.object({}), clientValidationProgressOutput)]),
       ]).join(),
     ).toContain("must be a read with clientValidationProgressInput");
+  });
+
+  const changesOf = (input: unknown, output: unknown) =>
+    defineOperation({
+      id: "spec.changes",
+      summary: "Her change requests.",
+      permission: "spec.read",
+      effect: "read",
+      input: input as typeof clientChangesInput,
+      output: output as typeof clientChangesOutput,
+      run: async () => ({ version: null, changes: [], canAnswer: false }),
+    });
+  const answerOf = (effect: "write" | "irreversible", input: unknown = clientChangeAnswerInput) =>
+    defineOperation({
+      id: "spec.answerChange",
+      summary: "The team answers.",
+      permission: "spec.read",
+      effect,
+      input: input as typeof clientChangeAnswerInput,
+      output: z.object({}),
+      run: async () => ({}),
+      log: () => ({ key: "spec.log.answered" }),
+    });
+  const withChanges = (operations: AnyOperation[], changes = true, answer = true) =>
+    defineModule({
+      id: "spec",
+      name: "Spec",
+      color: "#1e40af",
+      spaces: ["product"],
+      permissions: ["spec.read"],
+      operations: [
+        progressOf(clientValidationProgressInput, clientValidationProgressOutput),
+        ...operations,
+      ],
+      validation: {
+        deliverable: "functional",
+        progress: "spec.validationProgress",
+        ...(changes ? { changes: "spec.changes" } : {}),
+        ...(answer ? { answerChange: "spec.answerChange" } : {}),
+      },
+    });
+
+  it("names the read of her change requests and the irreversible answer, with the Kit's schemas (KO-508)", () => {
+    const changes = changesOf(clientChangesInput, clientChangesOutput);
+    expect(manifestIssues([withChanges([changes, answerOf("irreversible")])])).toEqual([]);
+    expect(manifestIssues([withChanges([changes, answerOf("write")])]).join()).toContain(
+      "must be irreversible",
+    );
+    expect(
+      manifestIssues([
+        withChanges([changesOf(clientChangesInput, z.object({})), answerOf("irreversible")]),
+      ]).join(),
+    ).toContain("must be a read with clientChangesInput");
+    expect(manifestIssues([withChanges([changes])]).join()).toContain(
+      "declares validation with spec.answerChange, which is not one of its operations",
+    );
+    expect(manifestIssues([withChanges([changes], true, false)]).join()).toContain(
+      "changes and answerChange together",
+    );
   });
 });

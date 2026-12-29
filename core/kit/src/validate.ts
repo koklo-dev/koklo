@@ -4,6 +4,9 @@
  */
 import type { z } from "zod";
 import {
+  clientChangeAnswerInput,
+  clientChangesInput,
+  clientChangesOutput,
   clientValidationProgressInput,
   clientValidationProgressOutput,
 } from "./client-validation.ts";
@@ -176,23 +179,56 @@ function clientGroupIssues(
   ];
 }
 
-/** The read that says how far the client got (`validation`, KO-507) is the module's, with the Kit's schemas. */
+/**
+ * The read that says how far the client got (`validation`, KO-507) is the module's, with the Kit's schemas; so are the
+ * read of her change requests and the answer to one (KO-508), which tells her and so is irreversible.
+ */
 function validationIssues(module: ModuleShape): string[] {
   const { validation } = module;
   if (validation === undefined) return [];
-  const op = module.operations.find((item) => item.id === validation.progress);
-  if (op === undefined) {
-    return [
-      `Module ${module.id} declares validation with ${validation.progress}, which is not one of its operations.`,
-    ];
+  const find = (id: string) => module.operations.find((item) => item.id === id);
+  const missing = (id: string) =>
+    `Module ${module.id} declares validation with ${id}, which is not one of its operations.`;
+  const issues: string[] = [];
+  const op = find(validation.progress);
+  if (op === undefined) issues.push(missing(validation.progress));
+  else if (
+    op.effect !== "read" ||
+    op.input !== clientValidationProgressInput ||
+    op.output !== clientValidationProgressOutput
+  ) {
+    issues.push(
+      `Operation ${op.id} must be a read with clientValidationProgressInput and clientValidationProgressOutput of the Kit.`,
+    );
   }
-  return op.effect === "read" &&
-    op.input === clientValidationProgressInput &&
-    op.output === clientValidationProgressOutput
-    ? []
-    : [
-        `Operation ${op.id} must be a read with clientValidationProgressInput and clientValidationProgressOutput of the Kit.`,
-      ];
+  if (validation.changes !== undefined) {
+    const changes = find(validation.changes);
+    if (changes === undefined) issues.push(missing(validation.changes));
+    else if (
+      changes.effect !== "read" ||
+      changes.input !== clientChangesInput ||
+      changes.output !== clientChangesOutput
+    ) {
+      issues.push(
+        `Operation ${changes.id} must be a read with clientChangesInput and clientChangesOutput of the Kit.`,
+      );
+    }
+  }
+  if (validation.answerChange !== undefined) {
+    const answer = find(validation.answerChange);
+    if (answer === undefined) issues.push(missing(validation.answerChange));
+    else if (answer.effect !== "irreversible" || answer.input !== clientChangeAnswerInput) {
+      issues.push(
+        `Operation ${answer.id} must be irreversible (it tells the client) with clientChangeAnswerInput of the Kit.`,
+      );
+    }
+  }
+  if ((validation.changes === undefined) !== (validation.answerChange === undefined)) {
+    issues.push(
+      `Module ${module.id} declares validation changes and answerChange together: a change the team reads, it answers.`,
+    );
+  }
+  return issues;
 }
 
 /**
