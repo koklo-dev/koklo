@@ -109,3 +109,15 @@ export function WidgetBoundary(props: {
     </Boundary>
   );
 }
+
+/**
+ * A part of a window's sidebar drawn by a module's component (`AppDefinition.sections`): when it fails, it is left out,
+ * and the window's own entries and screen stay (the screen says the failure itself).
+ */
+export function SectionBoundary(props: { section: string; children: ReactNode }) {
+  return (
+    <Boundary where={`sidebar section ${props.section}`} fallback={() => null}>
+      {props.children}
+    </Boundary>
+  );
+}

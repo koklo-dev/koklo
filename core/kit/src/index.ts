@@ -16,14 +16,29 @@ export type {
   ClientAppDefinition,
   ClientAttention,
   ClientAttentionItem,
+  ClientGroupDefinition,
   DesktopPage,
   DesktopPlacement,
   JourneyStage,
   LoadComponent,
   SidebarItem,
+  SidebarSection,
+  SidebarSectionProps,
 } from "./app.ts";
 export { DESKTOP_PAGES, defineApp, JOURNEY_STAGES, journeyEvent } from "./app.ts";
-export { clientModulesOf, reachedJourneyEvents } from "./client-view.ts";
+export {
+  type ClientValidationParticipation,
+  type ClientValidationProgress,
+  clientValidationProgressInput,
+  clientValidationProgressOutput,
+} from "./client-validation.ts";
+export {
+  clientGroupsOf,
+  clientModulesOf,
+  type JoiningGroup,
+  reachedJourneyEvents,
+  stageReached,
+} from "./client-view.ts";
 export type {
   ApiKeyAuth,
   Connector,
@@ -56,6 +71,7 @@ export type {
   KitSpecVersion,
   KitStorage,
   KitVault,
+  KitVersionState,
   MailContent,
   MailMessage,
   MessageRef,

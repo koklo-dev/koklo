@@ -1,10 +1,33 @@
-import type { SidebarItem } from "@koklo/kit";
+import type { SidebarItem, SidebarSection, SidebarSectionProps } from "@koklo/kit";
 import { Icon } from "@koklo/ui";
+import { Suspense } from "react";
 import type { useFrameDrag } from "../hooks/use-frame-drag.ts";
+import { lazyComponent } from "../lazy-component.ts";
 import { useShellInternals } from "../shell-context.tsx";
 import type { DesktopApp } from "../state/desktop-catalog.ts";
 import type { ShellAppInfo } from "../types.ts";
+import { SectionBoundary } from "./error-boundary.tsx";
 import { ModuleTile } from "./module-tile.tsx";
+
+/** A part of the sidebar drawn by a module's component (KO-507), under the window's own entries, whatever the page. */
+function Section({
+  section,
+  path,
+  onNavigate,
+}: {
+  section: SidebarSection;
+  path: string;
+  onNavigate(path: string): void;
+}) {
+  const Drawn = lazyComponent<SidebarSectionProps>(section.load);
+  return (
+    <SectionBoundary section={section.id}>
+      <Suspense fallback={null}>
+        <Drawn path={path} navigate={onNavigate} />
+      </Suspense>
+    </SectionBoundary>
+  );
+}
 
 export interface WindowSidebarProps {
   entry: DesktopApp;
@@ -91,6 +114,11 @@ export function WindowSidebar({
           </li>
         ))}
       </ul>
+      {step
+        ? null
+        : (entry.app.sections ?? []).map((section) => (
+            <Section key={section.id} section={section} path={path} onNavigate={onNavigate} />
+          ))}
       {!step && entry.app.dynamicSidebar ? (
         <div ref={sectionRef} className="ko-shell-sidebar__given" />
       ) : null}

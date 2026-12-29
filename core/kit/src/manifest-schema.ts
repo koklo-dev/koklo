@@ -50,7 +50,12 @@ const sidebarItem = z.object({
 const desktop = z
   .strictObject({ page: z.enum(DESKTOP_PAGES), order: z.number().optional() })
   .optional();
-const appView = { routes: z.array(route), sidebar: z.array(sidebarItem) };
+const appView = {
+  routes: z.array(route),
+  sidebar: z.array(sidebarItem),
+  start: z.string().optional(),
+};
+const attention = z.strictObject({ operation: z.string(), permission: z.string(), load: fn });
 
 const clientApp = z.strictObject({
   ...appView,
@@ -62,8 +67,20 @@ const clientApp = z.strictObject({
   order: z.number().int().optional(),
   stage: z.enum(JOURNEY_STAGES).optional(),
   waiting: z.strictObject({ purpose: text, need: text, stage: text }).optional(),
-  attention: z.strictObject({ operation: z.string(), permission: z.string(), load: fn }).optional(),
+  attention: attention.optional(),
   koklo: z.strictObject({ message: z.string().optional() }).optional(),
+});
+
+const clientGroup = z.strictObject({
+  joins: text,
+  label: text,
+  stage: z.enum(JOURNEY_STAGES).optional(),
+  permission: z.string().optional(),
+  routes: z.array(route),
+  sidebar: z.array(sidebarItem),
+  section: fn.optional(),
+  start: z.string().optional(),
+  attention: attention.optional(),
 });
 
 const app = z.object({
@@ -80,6 +97,8 @@ const app = z.object({
   color: z.string().optional(),
   folder: z.array(z.string()).max(6).optional(),
   client: clientApp.optional(),
+  clientGroup: clientGroup.optional(),
+  sections: z.array(z.strictObject({ id: z.string(), load: fn })).optional(),
 });
 
 const widget = z.object({
@@ -181,6 +200,9 @@ export const moduleShape = z.strictObject({
       acceptProposal: z.string().optional(),
       dismissProposal: z.string().optional(),
     })
+    .optional(),
+  validation: z
+    .strictObject({ deliverable: z.enum(REVIEWABLE_DELIVERABLES), progress: z.string() })
     .optional(),
   seed: seed.optional(),
   privacy: z

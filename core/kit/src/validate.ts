@@ -3,6 +3,10 @@
  * a wrong manifest stops the process with the full list of readable issues, rather than failing on the first call.
  */
 import type { z } from "zod";
+import {
+  clientValidationProgressInput,
+  clientValidationProgressOutput,
+} from "./client-validation.ts";
 import type { Connector } from "./connector.ts";
 import { KitManifestError } from "./errors.ts";
 import {
@@ -126,6 +130,72 @@ function clientViewIssues(
 }
 
 /**
+ * A module's part of another app's client window (`apps[].clientGroup`, KO-507): its routes live under `/<module id>`,
+ * its sidebar entries and its start page point at them, and what it asks of her is a read of the module.
+ */
+function clientGroupIssues(
+  owner: string,
+  app: NonNullable<ModuleShape["apps"]>[number],
+  module: ModuleShape,
+): Issue[] {
+  const group = app.clientGroup;
+  if (group === undefined) return [];
+  const label = `${owner}: app ${app.id} client group`;
+  const routes = new Set(group.routes.map((route) => route.path));
+  const prefix = `/${module.id}`;
+  const attention = group.attention;
+  const operation = attention && module.operations.find((op) => op.id === attention.operation);
+  return [
+    // The app it joins may come from a module that is not installed: the group then shows nowhere.
+    kebabCaseIssue(`${label}: joined app`, group.joins),
+    group.routes.length === 0 ? `${label} must have at least one route.` : undefined,
+    ...group.routes
+      .filter((route) => route.path !== prefix && !route.path.startsWith(`${prefix}/`))
+      .map(
+        (route) =>
+          `${label}: route ${route.path} must start with ${prefix}, so it never meets the routes of the window it joins.`,
+      ),
+    ...group.sidebar
+      .filter((item) => !routes.has(item.route))
+      .map(
+        (item) =>
+          `${label}: sidebar entry ${item.id} points at ${item.route}, which is not one of its routes.`,
+      ),
+    group.start !== undefined && !routes.has(group.start)
+      ? `${label}: start ${group.start} is not one of its routes.`
+      : undefined,
+    ...duplicates(group.routes.map((route) => route.path)).map(
+      (path) => `${label} declares the route ${path} more than once.`,
+    ),
+    attention && operation?.effect !== "read"
+      ? `${label}: attention names ${attention.operation}, which must be a read operation of the module.`
+      : undefined,
+    attention && !module.permissions.includes(attention.permission)
+      ? `${label}: attention permission ${attention.permission} must be one of the module's permissions.`
+      : undefined,
+  ];
+}
+
+/** The read that says how far the client got (`validation`, KO-507) is the module's, with the Kit's schemas. */
+function validationIssues(module: ModuleShape): string[] {
+  const { validation } = module;
+  if (validation === undefined) return [];
+  const op = module.operations.find((item) => item.id === validation.progress);
+  if (op === undefined) {
+    return [
+      `Module ${module.id} declares validation with ${validation.progress}, which is not one of its operations.`,
+    ];
+  }
+  return op.effect === "read" &&
+    op.input === clientValidationProgressInput &&
+    op.output === clientValidationProgressOutput
+    ? []
+    : [
+        `Operation ${op.id} must be a read with clientValidationProgressInput and clientValidationProgressOutput of the Kit.`,
+      ];
+}
+
+/**
  * A module's shared view is one app: its stage and its coming-up screen belong to the module, so two apps of one module
  * cannot each be a tile of her desktop with a stage of their own (`clientModulesOf` would make two modules of one id).
  */
@@ -170,6 +240,7 @@ function namingIssues(owner: string, module: ModuleShape): Issue[] {
       (app.folder ?? []).map((color) => colorIssue(`${owner}: app ${app.id} folder`, color)),
     ),
     ...(module.apps ?? []).flatMap((app) => clientViewIssues(owner, app, module)),
+    ...(module.apps ?? []).flatMap((app) => clientGroupIssues(owner, app, module)),
     ...clientAppsIssues(owner, module),
     ...widgetIssues(owner, module),
     ...requiresIssues(owner, module),
@@ -216,6 +287,7 @@ function moduleIssues(module: ModuleShape): string[] {
     ...unloggedWriteIssues(module.operations),
     ...searchIssues(module),
     ...reviewIssues(module),
+    ...validationIssues(module),
     ...proposalIssues(module),
     ...privacyIssues(module),
     ...((module.tables ?? []).length > 0 && module.migrations === undefined
@@ -312,11 +384,16 @@ type PermissionUse = readonly [label: string, permission: string];
 
 function appPermissionUses(moduleId: string, app: NonNullable<ModuleShape["apps"]>[number]) {
   const label = `App ${moduleId}/${app.id}`;
-  const views = app.client === undefined ? [app] : [app, app.client];
+  const views = [
+    app,
+    ...(app.client ? [app.client] : []),
+    ...(app.clientGroup ? [app.clientGroup] : []),
+  ];
   const items = views.flatMap((view) => [...view.routes, ...view.sidebar]);
   return [
     app.permission,
     ...(app.client?.permission === undefined ? [] : [app.client.permission]),
+    ...(app.clientGroup?.permission === undefined ? [] : [app.clientGroup.permission]),
     ...items.flatMap((item) => item.permission ?? []),
   ].map((permission): PermissionUse => [label, permission]);
 }

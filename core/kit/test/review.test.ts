@@ -1,8 +1,12 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import {
+  type AnyOperation,
+  clientValidationProgressInput,
+  clientValidationProgressOutput,
   DELIVERABLE_LOOKS,
   DELIVERABLES,
   defineModule,
+  defineOperation,
   defineReviewAcceptGroup,
   defineReviewAcceptProposal,
   defineReviewDismissProposal,
@@ -20,6 +24,7 @@ import {
   reviewSummaryInput,
   reviewSummaryOutput,
   runOperation,
+  z,
 } from "../src/index.ts";
 import { fakeContext, operation } from "./helpers.ts";
 
@@ -218,5 +223,44 @@ describe("taking part in the Review (KO-501)", () => {
     expect(manifestIssues([module({ dismissProposal: accept.id }, [accept])])).toEqual([
       "Operation functional.acceptProposed sets one proposal aside for the review: declare it with defineReviewDismissProposal({ module, permission, run, log }).",
     ]);
+  });
+});
+
+describe("the client's validation of a deliverable (validation, KO-507)", () => {
+  const progressOf = (input: unknown, output: unknown) =>
+    defineOperation({
+      id: "spec.validationProgress",
+      summary: "How far the client got.",
+      permission: "spec.read",
+      effect: "read",
+      input: input as typeof clientValidationProgressInput,
+      output: output as typeof clientValidationProgressOutput,
+      run: async () => ({ version: null, validated: 0, total: 0 }),
+    });
+  const moduleWith = (operations: AnyOperation[], progress = "spec.validationProgress") =>
+    defineModule({
+      id: "spec",
+      name: "Spec",
+      color: "#1e40af",
+      spaces: ["product"],
+      permissions: ["spec.read"],
+      operations,
+      validation: { deliverable: "functional", progress },
+    });
+
+  it("names a read of the module made with the Kit's schemas", () => {
+    expect(
+      manifestIssues([
+        moduleWith([progressOf(clientValidationProgressInput, clientValidationProgressOutput)]),
+      ]),
+    ).toEqual([]);
+    expect(manifestIssues([moduleWith([], "spec.nothing")]).join()).toContain(
+      "declares validation with spec.nothing, which is not one of its operations",
+    );
+    expect(
+      manifestIssues([
+        moduleWith([progressOf(z.object({}), clientValidationProgressOutput)]),
+      ]).join(),
+    ).toContain("must be a read with clientValidationProgressInput");
   });
 });

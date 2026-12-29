@@ -121,9 +121,27 @@ export interface KitSpecItem {
 }
 
 /** A version of the project, as a module may know it: enough to plan elements for one. */
+/** Where a version stands (ADR 0003), as the platform names its states. */
+export type KitVersionState =
+  | "ideas"
+  | "framing"
+  | "with_client"
+  | "changes_requested"
+  | "validated"
+  | "construction"
+  | "acceptance"
+  | "delivered";
+
 export interface KitSpecVersion {
   /** `0.1.0`. */
   readonly number: string;
+  /** Where it stands; left out where the host does not say (a test's stand-in). */
+  readonly state?: KitVersionState;
+  /**
+   * The version as last handed to the client (KO-506): when, and by whom (a user id; null for an erased person). Null,
+   * or left out, while it was never submitted.
+   */
+  readonly submitted?: { readonly at: string; readonly by: string | null } | null;
   /** The one being worked on: the lowest the client has not signed. */
   readonly current: boolean;
   /** Signed by the client: its content no longer changes. */

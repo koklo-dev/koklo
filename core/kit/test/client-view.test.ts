@@ -14,6 +14,7 @@ import {
 import { operation } from "./helpers.ts";
 
 const load = () => Promise.resolve({});
+const attentionLoad = () => Promise.resolve({ default: () => [] });
 
 const idea = defineModule({
   id: "idea",
@@ -188,5 +189,113 @@ describe("clientModulesOf", () => {
   it("raises every stage up to the current one", () => {
     expect([...reachedJourneyEvents("framing")]).toEqual(["journey.idea", "journey.framing"]);
     expect(reachedJourneyEvents("delivery").size).toBe(JOURNEY_STAGES.length);
+  });
+});
+
+describe("a module's group in another app's client window (clientGroup, KO-507)", () => {
+  const section = () => Promise.resolve({});
+  const progress = defineOperation({
+    id: "spec.clientSpec",
+    summary: "What the client reads.",
+    permission: "spec.read",
+    effect: "read",
+    input: z.object({ projectId: z.uuid() }),
+    output: z.object({}),
+    run: async () => ({}),
+  });
+  const spec = defineModule({
+    id: "spec",
+    name: "Spec",
+    color: "#1e40af",
+    spaces: ["product", "client"],
+    permissions: ["spec.read", "spec.validate"],
+    operations: [progress],
+    apps: [
+      defineApp({
+        id: "spec",
+        title: "spec.app.title",
+        icon: "checklist",
+        permission: "spec.read",
+        routes: [{ path: "/", load }],
+        sidebar: [],
+        clientGroup: {
+          joins: "idea",
+          label: "spec.client.group",
+          stage: "validation",
+          start: "/spec",
+          routes: [
+            { path: "/spec", load },
+            { path: "/spec/$group", load },
+          ],
+          sidebar: [{ id: "all", label: "spec.client.all", route: "/spec" }],
+          section,
+          attention: {
+            operation: "spec.clientSpec",
+            permission: "spec.validate",
+            load: attentionLoad,
+          },
+        },
+      }),
+    ],
+  });
+  const windowOf = (modules: ReturnType<typeof clientModulesOf>) =>
+    modules.find((module) => module.id === "idea")?.apps?.[0];
+
+  it("adds its routes, its entries under its header and its section to the window it joins, once the stage is reached", () => {
+    const at = (stage: (typeof JOURNEY_STAGES)[number]) =>
+      clientModulesOf(
+        [idea, spec],
+        (reached) => JOURNEY_STAGES.indexOf(reached) <= JOURNEY_STAGES.indexOf(stage),
+      );
+    const before = windowOf(at("framing"));
+    expect(before?.routes.map((route) => route.path)).toEqual(["/"]);
+    expect(before?.sections).toBeUndefined();
+    expect(before?.start).toBeUndefined();
+    for (const stage of ["validation", "construction"] as const) {
+      const joined = windowOf(at(stage));
+      expect(joined?.routes.map((route) => route.path)).toEqual(["/", "/spec", "/spec/$group"]);
+      expect(joined?.sidebar.map((item) => [item.id, item.group])).toEqual([
+        ["need", undefined],
+        ["all", "spec.client.group"],
+      ]);
+      expect(joined?.sections).toEqual([{ id: "spec", load: section }]);
+      expect(joined?.start).toBe("/spec");
+    }
+    // It never becomes a tile of its own.
+    expect(at("delivery").map((module) => module.id)).toEqual(["idea"]);
+  });
+
+  it("shows nowhere when the app it joins is not there, and only from the start by default", () => {
+    expect(clientModulesOf([spec])).toEqual([]);
+    expect(windowOf(clientModulesOf([idea, spec]))?.routes).toHaveLength(1);
+  });
+
+  it("is checked: routes under the module's id, entries and start among them, a read for attention", () => {
+    expect(manifestIssues([idea, spec])).toEqual([]);
+    const wrong = defineModule({
+      ...spec,
+      apps: [
+        defineApp({
+          ...(spec.apps[0] as NonNullable<typeof spec.apps>[number]),
+          clientGroup: {
+            joins: "Idea",
+            label: "spec.client.group",
+            start: "/nowhere",
+            routes: [{ path: "/pour-qui", load }],
+            sidebar: [{ id: "all", label: "spec.client.all", route: "/spec" }],
+            attention: { operation: "spec.missing", permission: "spec.other", load: attentionLoad },
+          },
+        }),
+      ],
+    });
+    const issues = manifestIssues([idea, wrong]).join("\n");
+    expect(issues).toContain("route /pour-qui must start with /spec");
+    expect(issues).toContain("sidebar entry all points at /spec, which is not one of its routes");
+    expect(issues).toContain("start /nowhere is not one of its routes");
+    expect(issues).toContain("attention names spec.missing, which must be a read operation");
+    expect(issues).toContain(
+      "attention permission spec.other must be one of the module's permissions",
+    );
+    expect(issues).toContain("joined app");
   });
 });
