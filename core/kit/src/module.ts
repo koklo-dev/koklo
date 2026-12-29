@@ -8,6 +8,7 @@ import type { ReviewParticipation } from "./review.ts";
 import type { KitSeed } from "./seed.ts";
 import type { AnySubscription } from "./subscription.ts";
 import type { AnyTable } from "./table.ts";
+import type { VersionChangesParticipation } from "./version-changes.ts";
 import type { Widget } from "./widget.ts";
 
 /** A spec element kind (codec) brought by the module. Its full shape arrives with the codec registry. */
@@ -98,6 +99,11 @@ export interface ModuleDefinition {
    * declared modules how far she got.
    */
   readonly validation?: ClientValidationParticipation;
+  /**
+   * The module's deliverable gives its part of the changes of a version (KO-607): `versions.diff` asks the declared
+   * modules what changes, element by element, from one version to another.
+   */
+  readonly versionChanges?: VersionChangesParticipation;
   /** Demo data for `pnpm seed` and the named states that reproduce the boards, made with `defineSeed` (KO-016). */
   readonly seed?: KitSeed;
 }

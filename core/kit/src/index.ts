@@ -394,5 +394,18 @@ export {
 } from "./table.ts";
 export type { ValidatedModules, ValidateModulesOptions } from "./validate.ts";
 export { manifestIssues, validateModules } from "./validate.ts";
+export {
+  type VersionChangesParticipation,
+  type VersionDiff,
+  type VersionDiffChange,
+  type VersionDiffLine,
+  type VersionRequests,
+  versionDiffChange,
+  versionDiffInput,
+  versionDiffLine,
+  versionDiffOutput,
+  versionRequestsInput,
+  versionRequestsOutput,
+} from "./version-changes.ts";
 export type { Widget, WidgetDefinition, WidgetEmptyState, WidgetSize } from "./widget.ts";
 export { defineWidget, WIDGET_SIZES } from "./widget.ts";
