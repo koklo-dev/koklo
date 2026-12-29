@@ -90,6 +90,12 @@ export const functionalChangeRequests = defineTable(
     answer: text().optional(),
     answeredByUserId: person().optional(),
     answeredAt: timestamp().optional(),
+    /**
+     * Where the answer planned the change (KO-607): the version (`0.2.0`) and the feature written for it, a planned
+     * modification or a new feature; null while not planned that way.
+     */
+    plannedVersion: text().optional(),
+    plannedFeatureId: text().optional(),
   },
   {
     indexes: [{ columns: ["organizationId", "projectId", "version", "groupId"] }],

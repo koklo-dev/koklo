@@ -83,6 +83,22 @@ export function cleanChangeText(raw: string): string {
   return raw.replace(/\r\n?/g, "\n").replace(UNWANTED, "").trim();
 }
 
+/** The longest title a feature takes from a change request: what a feature's title allows. */
+const REQUEST_TITLE_MAX = 200;
+
+/**
+ * The title of a feature planned from a change request on a whole group (KO-607): her first sentence on one line, cut
+ * at a word with an ellipsis when longer than a title may be.
+ */
+export function titleOfRequest(text: string): string {
+  const line = cleanChangeText(text).replace(/\s+/g, " ").trim();
+  const first = /^(.+?[.!?…])(?:\s|$)/u.exec(line)?.[1] ?? line;
+  if (first.length <= REQUEST_TITLE_MAX) return first;
+  const cut = first.slice(0, REQUEST_TITLE_MAX - 1);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > REQUEST_TITLE_MAX / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}
+
 /**
  * The French `d’` before a vowel or a silent h, `de ` before the rest: "L’équipe d’Atelier Lumière", "de Studio Nord".
  */

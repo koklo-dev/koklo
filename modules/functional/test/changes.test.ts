@@ -214,6 +214,7 @@ describe("functional.answerChange (KO-508)", () => {
       id: asked.id,
       group: { id: "rappels", title: "Rappels" },
       at: expect.any(String),
+      planned: null,
     });
     expect(tables.changes[0]).toMatchObject({
       answer: "Bonne idée, on l’ajoute à la version suivante.",

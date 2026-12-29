@@ -372,5 +372,10 @@
   "functional.client.signedNow": "You signed version {version}.",
   "functional.client.attentionSign": "Sign version {version}",
   "functional.client.attentionSignDetail": "Everything is validated",
-  "functional.client.attentionSignAction": "Sign"
+  "functional.client.attentionSignAction": "Sign",
+  "functional.log.changeAnsweredPlanned": "Answer to the client on “{group}”, change put in v{version} ({id})",
+  "functional.error.planUnknown": "The project has no version v{version}.",
+  "functional.error.planBelow": "A requested change goes into a version above v{version}.",
+  "functional.error.planGroup": "{id} is not in the group of the request.",
+  "functional.error.planLater": "{id} is planned for v{version}, later: open its sheet to change it."
 }

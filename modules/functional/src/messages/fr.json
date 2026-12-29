@@ -372,5 +372,10 @@
   "functional.client.signedNow": "Vous avez signé la version {version}.",
   "functional.client.attentionSign": "Signer la version {version}",
   "functional.client.attentionSignDetail": "Tout est validé",
-  "functional.client.attentionSignAction": "Signer"
+  "functional.client.attentionSignAction": "Signer",
+  "functional.log.changeAnsweredPlanned": "Réponse au client sur « {group} », changement mis dans v{version} ({id})",
+  "functional.error.planUnknown": "Le projet n’a pas de version v{version}.",
+  "functional.error.planBelow": "Un changement demandé se met dans une version au-dessus de v{version}.",
+  "functional.error.planGroup": "{id} n’est pas dans le groupe de la demande.",
+  "functional.error.planLater": "{id} est prévue pour v{version}, plus tard : ouvrez sa fiche pour la changer."
 }
