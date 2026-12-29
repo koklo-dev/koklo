@@ -328,7 +328,7 @@ summaries (sprint 13).
 
 ### KO-509 · Finish the sprint: dark mode, screen comparison and the validation journey
 
-**Module** `e2e`, `review`, `versions`, `functional` · **Size** S · **Status** In review · **Depends on** KO-501 to KO-508
+**Module** `e2e`, `review`, `versions`, `functional` · **Size** S · **Status** Done · **Depends on** KO-501 to KO-508
 
 **Screens**: every board of this sprint.
 
