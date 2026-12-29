@@ -23,6 +23,7 @@ import { lockSpec } from "@koklo/functional";
 import {
   type AnyModule,
   type AnyOperation,
+  type ClientChanges,
   type ClientValidationProgress,
   Conflict,
   defineModule,
@@ -281,6 +282,56 @@ async function clientProgressOf(
   return new Map(read.flatMap((entry) => (entry ? [entry] : [])));
 }
 
+/** A change the client asked for, as the page lists it (`changes` of `versions.get`). */
+type ChangeLine = VersionPage["changes"][number];
+
+/**
+ * The changes the client asked for on the version and the team's answers (KO-508): every module that records them
+ * (`validation.changes` in its manifest) asked through the operations pipeline, so no module is imported here. Each
+ * open one carries the module's operation that answers it, when the person may answer. A module that refuses its
+ * list to the person says nothing.
+ */
+async function changesOf(
+  ctx: OperationContext,
+  modules: readonly AnyModule[],
+  projectId: string,
+  version: string,
+): Promise<ChangeLine[]> {
+  const read = await Promise.all(
+    modules.flatMap((module) => {
+      const validation = module.validation;
+      if (!validation?.changes) return [];
+      return [
+        ctx
+          .call<ClientChanges>(validation.changes, { projectId, version })
+          .then((list) =>
+            list.changes.map(
+              (change): ChangeLine => ({
+                id: change.id,
+                deliverable: validation.deliverable,
+                part: change.part.title,
+                item: change.item,
+                text: change.text,
+                at: change.at,
+                author: change.author,
+                answer: change.answer,
+                answerWith:
+                  list.canAnswer && change.answer === null
+                    ? (validation.answerChange ?? null)
+                    : null,
+              }),
+            ),
+          )
+          .catch((error: unknown) => {
+            if (isRefusal(error)) return [];
+            throw error;
+          }),
+      ];
+    }),
+  );
+  return read.flat().sort((a, b) => a.at.localeCompare(b.at));
+}
+
 /** What the page and the submission read of a version: the framing, the Review, the client, the submission. */
 async function factsOf(
   modules: readonly AnyModule[],
@@ -307,10 +358,24 @@ async function factsOf(
     hasClient: client !== null,
   });
   const toReview = review.toReview;
-  const progress = submission
-    ? await clientProgressOf(ctx, modules, input.projectId, number)
-    : new Map<string, ClientValidationProgress>();
-  return { versions, version, number, framing, toReview, client, submission, blockers, progress };
+  const [progress, changes] = submission
+    ? await Promise.all([
+        clientProgressOf(ctx, modules, input.projectId, number),
+        changesOf(ctx, modules, input.projectId, number),
+      ])
+    : [new Map<string, ClientValidationProgress>(), []];
+  return {
+    versions,
+    version,
+    number,
+    framing,
+    toReview,
+    client,
+    submission,
+    blockers,
+    progress,
+    changes,
+  };
 }
 
 type Facts = Awaited<ReturnType<typeof factsOf>>;
@@ -391,8 +456,7 @@ function pageOf(
             remindRefusal(submission, now, timeZone) === null,
         }
       : null,
-    // KO-508 stores the change requests the client makes on the version.
-    changes: [],
+    changes: facts.changes,
     canManage,
   };
 }
