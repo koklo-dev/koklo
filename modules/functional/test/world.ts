@@ -3,6 +3,7 @@ import {
   createFormatter,
   createTranslator,
   type KitSpecChange,
+  type KitSpecVersion,
   kitMessages,
   NotFound,
   type OperationContext,
@@ -16,6 +17,10 @@ const notWired = () => Promise.reject(new Error("not wired in this test"));
 const noop = () => undefined;
 
 type Row = Record<string, unknown>;
+type Mutable<T> = { -readonly [Key in keyof T]: T[Key] };
+
+/** A version of the spec context, which a test may change in place. */
+export type SpecVersion = Mutable<KitSpecVersion>;
 
 type Stored = {
   kind: string;
@@ -33,13 +38,12 @@ type Stored = {
 export function world(
   options: {
     permissions?: readonly string[];
-    versions?: {
-      number: string;
-      current: boolean;
-      signed: boolean;
-      deliverables?: Record<string, "frozen" | "dismissed">;
-    }[];
+    versions?: Mutable<KitSpecVersion>[];
     published?: number | null;
+    /** Who calls: Awa of the agency by default. */
+    actor?: string;
+    /** The display names `ctx.people.names` knows. */
+    names?: Record<string, string>;
   } = {},
 ) {
   const permissions = new Set(
@@ -89,21 +93,32 @@ export function world(
     return { key, version };
   };
 
-  /** The rows of the module's own table (the proposal runs), newest last. */
+  /** The rows of the module's own tables: the proposal runs (`rows`), the client's validations; newest last. */
   const rows: Row[] = [];
+  const validations: Row[] = [];
+  const tableRows = (table: unknown) =>
+    (table as { name?: string }).name === "functional_validations" ? validations : rows;
   const matches = (row: Row, where: Row = {}) =>
     Object.entries(where).every(([column, value]) => row[column] === value);
   const db = {
-    select: async (_table: unknown, query: { where?: Row } = {}) =>
-      rows.filter((row) => matches(row, query.where)).reverse(),
-    get: async (_table: unknown, id: string) => rows.find((row) => row.id === id) ?? null,
-    insert: async (_table: unknown, values: Row) => {
-      const row = { id: `run-${rows.length + 1}`, ...values };
-      rows.push(row);
+    select: async (table: unknown, query: { where?: Row } = {}) =>
+      tableRows(table)
+        .filter((row) => matches(row, query.where))
+        .reverse(),
+    get: async (table: unknown, id: string) =>
+      tableRows(table).find((row) => row.id === id) ?? null,
+    insert: async (table: unknown, values: Row) => {
+      const into = tableRows(table);
+      const row = {
+        id: `${into === rows ? "run" : "validation"}-${into.length + 1}`,
+        createdAt: new Date("2027-02-08T10:00:00Z"),
+        ...values,
+      };
+      into.push(row);
       return row;
     },
-    update: async (_table: unknown, where: Row, values: Row) => {
-      const found = rows.filter((row) => matches(row, where));
+    update: async (table: unknown, where: Row, values: Row) => {
+      const found = tableRows(table).filter((row) => matches(row, where));
       for (const row of found) Object.assign(row, values);
       return found;
     },
@@ -112,11 +127,14 @@ export function world(
     unscoped: () => db,
     tryLock: () => Promise.resolve(true),
   } as unknown as OperationContext["db"];
+  /** What `ctx.people.notify` was asked. */
+  const notices: unknown[] = [];
+  const names = new Map(Object.entries(options.names ?? {}));
   const ctx: OperationContext = {
-    actor: { kind: "person", userId: "awa" },
+    actor: { kind: "person", userId: options.actor ?? "awa" },
     can: (permission) => Promise.resolve(permissions.has(permission)),
     organizationId: "lune",
-    spaceId: null,
+    spaceId: "space-lune",
     projectId: PROJECT,
     locale: "fr-FR",
     timeZone: "Africa/Lome",
@@ -140,7 +158,15 @@ export function world(
       write,
     },
     mail: { send: notWired },
-    people: { names: notWired, organizationName: notWired, notify: notWired },
+    people: {
+      names: async (ids) =>
+        new Map(ids.flatMap((id) => (names.has(id) ? [[id, names.get(id) as string]] : []))),
+      organizationName: notWired,
+      notify: async (notice) => {
+        notices.push(notice);
+        return 1;
+      },
+    },
     log: { debug: noop, info: noop, warn: noop, error: noop },
   };
 
@@ -176,5 +202,5 @@ export function world(
     showConversation: (id: string) => calls.push(["showConversation", { id }]),
   } as unknown as ModuleHost;
 
-  return { ctx, run, host, store, writes, calls, failing, rows };
+  return { ctx, run, host, store, writes, calls, failing, rows, validations, notices, versions };
 }
