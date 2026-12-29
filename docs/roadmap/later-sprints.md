@@ -258,6 +258,43 @@ does not record. The form adds a Company field and the row shows the company onl
 
 ---
 
+### KO-1211 · Settle the Review and validation boards' drifts
+
+**Module** `review`, `versions`, `functional` · **Size** S · **Status** To do · **Depends on** KO-509
+
+**Screens**: `FinRelectureGroupe`, `FinVersionsPrete`, `FinVersionsSoumettre`, `FinVersionsChezMarie`,
+`FinVersionsSombre`.
+
+**Why**: KO-509 compares every board of sprint 5 and leaves a few parts as drifts that need a decision or a redrawn
+board rather than code.
+
+**To build**
+- "Accepter les 7" (`FinRelectureGroupe`): the button lies 44 px left of the board's because the shared search field is
+  320 px wide since KO-406; same box, but its label's glyphs fall at another fraction of a pixel (2.04 % with the
+  shift, above the 2 % ceiling). Redraw the board with the field's width.
+- "Prête pour Marie" (`FinVersionsPrete`): the board lists "À quoi il ressemble" (screens) and "Comment l’agence le
+  construit" (summaries); the screen lists only the parts with content (KO-506), so the card is shorter and the
+  "Contenu de v0.1.0" table below starts higher. Decide: keep the rule and redraw the board with the Functional spec
+  alone, or show the parts to come.
+- "Contenu de v0.1.0" (`FinVersionsPrete`, `FinVersionsChezMarie`, `FinVersionsSombre`): the board gives counts for
+  Data and Technical and leaves out Architecture set aside; the screen has counts for the Functional spec only (the
+  other modules come later) and lists Architecture as "Écarté". Decide whether a deliverable set aside stays in the
+  table.
+- The word for Marie (`FinVersionsSoumettre`): the board's prefilled text says "votre portail", the screen "votre
+  projet" (Koklo does not know what kind of site a project is). Change the board, or add the kind of site to the project.
+- "Ce qui se passe ensuite" (`FinVersionsSoumettre`) and the lead of "Chez Marie" (`FinVersionsChezMarie`,
+  `FinVersionsSombre`): the board says "elle"; the screen names the client (no pronoun is known), so lines break
+  elsewhere. Change the board, or decide how a client's pronoun is known.
+- Her change requests in "Chez Marie": the board shows the team's summary, "Awa l’a mis dans v0.2.0" and "Voir v0.2.0",
+  and a line for the screens; the screen quotes her words and who answered, until the Changes tab (sprint 6) and the
+  Design module (sprints 7 and 8). Redraw the board for sprint 5, or close the drift with those sprints.
+
+**Acceptance criteria**
+- Given each choice, then the board or the screen is changed, and the drifts with `KO-1211` in
+  `docs/screens/index.json` are removed or left to their other ticket only.
+
+---
+
 The projects' Architecture deliverable has no board in the final mockups: it stays dismissable and will join the
 shared deliverable engine once its board exists.
 

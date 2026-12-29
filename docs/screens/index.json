@@ -8117,8 +8117,8 @@
           "width": 135,
           "height": 45,
           "status": "drift",
-          "ticket": "KO-509",
-          "reason": "the ink button stands before the search field, which is 320 px wide since KO-406 where the board draws it narrower, so it lies 44 px further left, at a fraction of a pixel where its label's glyphs are drawn about 2 % differently (shape and size match: compared by hand with the board moved 44 px). KO-509 compares it again once the boards are redrawn with the field's width"
+          "ticket": "KO-1211",
+          "reason": "the ink button stands before the search field, which is 320 px wide since KO-406 where the board draws it narrower, so it lies 44 px further left. Same box, edges and height as the board's (checked pixel by pixel), but its label's glyphs fall at another fraction of a pixel there: compared with a 44 px shift it differs by 2.04 %, just above the 2 % ceiling of a region. Compared again once the board is redrawn with the field's width"
         },
         {
           "name": "search field",
@@ -9479,9 +9479,7 @@
           "y": 266,
           "width": 540,
           "height": 76,
-          "status": "drift",
-          "ticket": "KO-509",
-          "reason": "the words, the field, the note and the buttons are the board's; the shared Modal sits the dialog a few pixels lower than the board, with a taller title block, so its content starts lower and the field is shorter"
+          "status": "compared"
         },
         {
           "name": "change dialog, label and her words",
@@ -9489,9 +9487,7 @@
           "y": 342,
           "width": 540,
           "height": 168,
-          "status": "drift",
-          "ticket": "KO-509",
-          "reason": "the words, the field, the note and the buttons are the board's; the shared Modal sits the dialog a few pixels lower than the board, with a taller title block, so its content starts lower and the field is shorter"
+          "status": "compared"
         },
         {
           "name": "change dialog, note",
@@ -9499,9 +9495,7 @@
           "y": 510,
           "width": 540,
           "height": 60,
-          "status": "drift",
-          "ticket": "KO-509",
-          "reason": "the words, the field, the note and the buttons are the board's; the shared Modal sits the dialog a few pixels lower than the board, with a taller title block, so its content starts lower and the field is shorter"
+          "status": "compared"
         },
         {
           "name": "change dialog, buttons",
@@ -9509,9 +9503,7 @@
           "y": 570,
           "width": 540,
           "height": 64,
-          "status": "drift",
-          "ticket": "KO-509",
-          "reason": "the words, the field, the note and the buttons are the board's; the shared Modal sits the dialog a few pixels lower than the board, with a taller title block, so its content starts lower and the field is shorter"
+          "status": "compared"
         },
         {
           "name": "dock",
@@ -9844,7 +9836,7 @@
           "width": 880,
           "height": 121,
           "status": "drift",
-          "ticket": "KO-509",
+          "ticket": "KO-1211",
           "reason": "only the parts with content are listed (ticket KO-506): the screens (\"À quoi il ressemble\") and the summaries (\"Comment l’agence le construit\") come with the Design and other deliverables' modules, so the demo version shows the Functional spec alone"
         },
         {
@@ -9854,7 +9846,7 @@
           "width": 880,
           "height": 180,
           "status": "drift",
-          "ticket": "KO-509",
+          "ticket": "KO-1211",
           "reason": "the table lists the seven deliverables with their states, but only the Functional spec has counts this sprint (the other deliverables' modules do not exist yet), and it starts higher because the card above shows only the parts with content"
         }
       ]
@@ -9929,7 +9921,7 @@
           "width": 580,
           "height": 90,
           "status": "drift",
-          "ticket": "KO-509",
+          "ticket": "KO-1211",
           "reason": "the prefilled word says \"votre projet\" instead of \"votre portail\": Koklo does not know what kind of site a project is"
         },
         {
@@ -9939,7 +9931,7 @@
           "width": 580,
           "height": 55,
           "status": "drift",
-          "ticket": "KO-509",
+          "ticket": "KO-1211",
           "reason": "the sentence names the client instead of \"elle\" (no pronoun is known) and says \"la version\", so its lines break elsewhere"
         },
         {
@@ -10053,7 +10045,7 @@
           "width": 880,
           "height": 170,
           "status": "drift",
-          "ticket": "KO-509",
+          "ticket": "KO-1211",
           "reason": "her progress is the board's; the change line quotes her words and says who answered (\"Awa a répondu le 8 févr\") instead of the team's summary and \"Awa l’a mis dans v0.2.0\" with \"Voir v0.2.0\", which wait for the Changes tab (sprint 6); the screens' line waits for the Design module, and the sentence names the client instead of \"Elle\" (no pronoun is known)"
         },
         {
@@ -10063,7 +10055,7 @@
           "width": 880,
           "height": 150,
           "status": "drift",
-          "ticket": "KO-509",
+          "ticket": "KO-1211",
           "reason": "the table lists the seven deliverables with their states, but only the Functional spec has counts this sprint (the other deliverables' modules do not exist yet), and it starts higher because the card above shows only the parts with content"
         }
       ]
@@ -10169,7 +10161,7 @@
           "width": 880,
           "height": 170,
           "status": "drift",
-          "ticket": "KO-509",
+          "ticket": "KO-1211",
           "reason": "her progress is the board's; the change line quotes her words and says who answered (\"Awa a répondu le 8 févr\") instead of the team's summary and \"Awa l’a mis dans v0.2.0\" with \"Voir v0.2.0\", which wait for the Changes tab (sprint 6); the screens' line waits for the Design module, and the sentence names the client instead of \"Elle\" (no pronoun is known)"
         },
         {
@@ -10179,7 +10171,7 @@
           "width": 880,
           "height": 150,
           "status": "drift",
-          "ticket": "KO-509",
+          "ticket": "KO-1211",
           "reason": "the table lists the seven deliverables with their states, but only the Functional spec has counts this sprint (the other deliverables' modules do not exist yet), and it starts higher because the card above shows only the parts with content"
         }
       ]
