@@ -5,7 +5,14 @@ import { BOX, H2, type Messages, MUTED, STRONG } from "./parts.tsx";
 import type { ClientChange, ClientSpec, LaterFeature } from "./use-client-spec.ts";
 
 // The boards' tokens (FinMarieChangement, FinMarieReponse); a module ships no stylesheet.
-const FORM: CSSProperties = { display: "flex", flexDirection: "column", gap: 16 };
+// The board leaves a line between what the request is about and the question; the shared Modal puts its body right
+// under the subtitle.
+const FORM: CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  gap: 16,
+  marginBlockStart: 16,
+};
 const FIELD: CSSProperties = {
   boxSizing: "border-box",
   inlineSize: "100%",
