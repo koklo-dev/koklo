@@ -40,7 +40,7 @@ KO-508; KO-509 last.
 
 ### KO-501 · Open the Review app: one card per deliverable
 
-**Module** `review`, `core/kit` · **Size** M · **Status** In review · **Depends on** KO-405, KO-407
+**Module** `review`, `core/kit` · **Size** M · **Status** Done · **Depends on** KO-405, KO-407
 
 **Screens**: `FinRelecture`, `FinRelectureAccueilMilieu`.
 
@@ -80,7 +80,7 @@ Developer, Designer.
 
 ### KO-502 · Review the Functional spec group by group, accept a whole group
 
-**Module** `review`, `functional` · **Size** M · **Status** In review · **Depends on** KO-501
+**Module** `review`, `functional` · **Size** M · **Status** Done · **Depends on** KO-501
 
 **Screens**: `FinRelectureFonctionnel`, `FinRelectureGroupe`, `FinRelectureFin`.
 
@@ -117,7 +117,7 @@ in one change.
 
 ### KO-503 · Review one proposal: accept, modify, set aside, and why
 
-**Module** `review`, `functional`, `agent` · **Size** L · **Status** In review · **Depends on** KO-502
+**Module** `review`, `functional`, `agent` · **Size** L · **Status** Done · **Depends on** KO-502
 
 **Screens**: `FinRelectureProposition`, `FinRelectureSombre`.
 
@@ -152,7 +152,7 @@ in one change.
 
 ### KO-504 · Hand the review over to the Review app, then freeze
 
-**Module** `functional` · **Size** S · **Status** In review · **Depends on** KO-503
+**Module** `functional` · **Size** S · **Status** Done · **Depends on** KO-503
 
 **Screens**: `FinRelecturePret`, `FinCadrageFige`.
 
@@ -181,7 +181,7 @@ sends the team to the Review and offers to freeze once everything is reviewed.
 
 ### KO-505 · Put Koklo beside the Review
 
-**Module** `review`, `apps/web`, `agent` · **Size** S · **Status** In review · **Depends on** KO-502, KO-209
+**Module** `review`, `apps/web`, `agent` · **Size** S · **Status** Done · **Depends on** KO-502, KO-209
 
 **Screens**: `FinKokloACoteRelecture`.
 
@@ -208,7 +208,7 @@ sends the team to the Review and offers to freeze once everything is reviewed.
 
 ### KO-506 · Submit the version to Marie
 
-**Module** `versions`, `core/platform` · **Size** M · **Status** In review · **Depends on** KO-407, KO-304
+**Module** `versions`, `core/platform` · **Size** M · **Status** Done · **Depends on** KO-407, KO-304
 
 **Screens**: `FinVersionsPrete`, `FinVersionsSoumettre`, `FinVersionsChezMarie`, `FinVersionsSombre`.
 
@@ -248,7 +248,7 @@ sends the team to the Review and offers to freeze once everything is reviewed.
 
 ### KO-507 · Let Marie read what her site will do and validate it group by group
 
-**Module** `functional`, `core/kit`, `core/shell` · **Size** L · **Status** In review · **Depends on** KO-506
+**Module** `functional`, `core/kit`, `core/shell` · **Size** L · **Status** Done · **Depends on** KO-506
 
 **Screens**: `FinMarieValider`, `FinMarieValiderGroupe`, `FinMarieGroupeListe`, `FinMarieFonctionnalite`,
 `FinMarieValiderSombre`.
@@ -292,7 +292,7 @@ summaries (sprint 13).
 
 ### KO-508 · Let Marie ask for a change, and the team answer her
 
-**Module** `functional`, `versions` · **Size** M · **Status** In review · **Depends on** KO-507
+**Module** `functional`, `versions` · **Size** M · **Status** Done · **Depends on** KO-507
 
 **Screens**: `FinMarieChangement`, `FinMarieReponse`, `FinVersionsChezMarie` (the request line).
 
@@ -328,7 +328,7 @@ summaries (sprint 13).
 
 ### KO-509 · Finish the sprint: dark mode, screen comparison and the validation journey
 
-**Module** `e2e`, `review`, `versions`, `functional` · **Size** S · **Status** To do · **Depends on** KO-501 to KO-508
+**Module** `e2e`, `review`, `versions`, `functional` · **Size** S · **Status** In review · **Depends on** KO-501 to KO-508
 
 **Screens**: every board of this sprint.
 
