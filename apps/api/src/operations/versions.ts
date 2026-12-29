@@ -215,35 +215,40 @@ async function submissionOf(ctx: OperationContext, versionId: string) {
   return row;
 }
 
-/** The person may not read that module's counts: it is not counted, the others are. */
+/** The person may not read that module's counts. */
 const isRefusal = (error: unknown) => error instanceof Forbidden || error instanceof NotFound;
 
 /**
  * Koklo's proposals still waiting in the Review for the version: every module taking part (`review` in its manifest)
- * asked for its counts through the operations pipeline, as `review.overview` does, so no module is imported here.
+ * asked for its counts through the operations pipeline, as `review.overview` does, so no module is imported here. A
+ * module that refuses its counts to the person is not taken as empty: `hidden` says so, and the version cannot be
+ * submitted by that person (the platform offers no system call to count for her).
  */
 async function waitingInReview(
   ctx: OperationContext,
   modules: readonly AnyModule[],
   projectId: string,
   version: string,
-): Promise<number> {
+): Promise<{ readonly toReview: number; readonly hidden: boolean }> {
   const counts = await Promise.all(
     modules.flatMap((module) =>
       module.review
         ? [
             ctx
               .call<ReviewSummary>(module.review.summary, { projectId, version })
-              .then((read) => read.toReview)
+              .then((read): number | null => read.toReview)
               .catch((error: unknown) => {
-                if (isRefusal(error)) return 0;
+                if (isRefusal(error)) return null;
                 throw error;
               }),
           ]
         : [],
     ),
   );
-  return counts.reduce((sum, count) => sum + count, 0);
+  return {
+    toReview: counts.reduce<number>((sum, count) => sum + (count ?? 0), 0),
+    hidden: counts.includes(null),
+  };
 }
 
 /** What the page and the submission read of a version: the framing, the Review, the client, the submission. */
@@ -255,7 +260,7 @@ async function factsOf(
   const versions = await readVersions(executorOf(ctx), input.projectId);
   const version = versionOf(versions, input.version, input.projectId);
   const number = formatVersion(version);
-  const [framing, toReview, client, submission] = await Promise.all([
+  const [framing, review, client, submission] = await Promise.all([
     ctx.call<FramingOverview>("framing.overview", { projectId: input.projectId, version: number }),
     waitingInReview(ctx, modules, input.projectId, number),
     validatingClientOf(ctx, input.projectId),
@@ -267,9 +272,11 @@ async function factsOf(
   const blockers: Blocker[] = blockersOf({
     state: version.state,
     functionalFrozen,
-    toReview,
+    toReview: review.toReview,
+    reviewHidden: review.hidden,
     hasClient: client !== null,
   });
+  const toReview = review.toReview;
   return { versions, version, number, framing, toReview, client, submission, blockers };
 }
 
@@ -375,6 +382,8 @@ function refusalOf(blocker: Blocker, facts: Facts): Invalid | Conflict {
       return new Invalid({ key: "versions.error.notFrozen", params: { version } });
     case "toReview":
       return new Invalid({ key: "versions.error.toReview", params: { count: facts.toReview } });
+    case "reviewHidden":
+      return new Invalid({ key: "versions.error.reviewHidden" });
     default:
       return new Invalid({ key: "versions.error.noClient" });
   }

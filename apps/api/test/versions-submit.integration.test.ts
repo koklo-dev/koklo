@@ -10,7 +10,7 @@ import {
 } from "@koklo/db";
 import { framingMessages } from "@koklo/framing";
 import { functionalMessages } from "@koklo/functional";
-import { productSpace } from "@koklo/kit";
+import { Forbidden, productSpace } from "@koklo/kit";
 import { KOKLO_BRAND, renderMail } from "@koklo/mail";
 import { versionsMessages } from "@koklo/versions";
 import { and, eq } from "drizzle-orm";
@@ -18,6 +18,7 @@ import type pg from "pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { Actor } from "../src/deps.ts";
 import { installedModules } from "../src/modules.ts";
+import type { OperationMiddleware } from "../src/operations/invoke.ts";
 import { buildOrganizationArchive } from "../src/privacy/archive.ts";
 import { defaultSpaceOf, grantLegacyRole } from "../src/spaces.ts";
 import { freshDatabase, harness, PUBLIC_URL, seedMember } from "./helpers.ts";
@@ -81,8 +82,10 @@ type Preview = "framing" | "functional" | "review" | "versions";
 function instance(
   previewModules: readonly Preview[] = ["framing", "functional", "review", "versions"],
   refuseMail = false,
+  middlewares: readonly OperationMiddleware[] = [],
 ) {
   const h = harness(db, {
+    middlewares,
     as: (request) => people[request.headers.get("x-test-user") ?? ""],
     previewModules,
     messages: [functionalMessages, framingMessages, versionsMessages],
@@ -204,6 +207,23 @@ describe("versions.submit (KO-506)", () => {
       params: { count: 1 },
     });
     expect((await api.ok("versions.get")).blockers).toEqual(["toReview"]);
+    expect((await versionRow()).state).toBe("framing");
+    expect(api.h.queuedMail).toEqual([]);
+  });
+
+  it("is refused when the Review's counts of a deliverable are refused to the person", async () => {
+    // The Functional module refuses its counts (the person may not read it): what waits there is not known.
+    const refuse: OperationMiddleware = async (invocation, next) => {
+      if (invocation.entry.operation.id === "functional.reviewSummary") throw new Forbidden();
+      return next();
+    };
+    const api = instance(undefined, false, [refuse]);
+    await frozen(instance());
+    const page = await api.ok("versions.get");
+    expect(page).toMatchObject({ blockers: ["reviewHidden"], toReview: 0 });
+    const out = await api.call("versions.submit", { note: NOTE });
+    expect(out.status).toBe(400);
+    expect(out.json.data).toMatchObject({ key: "versions.error.reviewHidden" });
     expect((await versionRow()).state).toBe("framing");
     expect(api.h.queuedMail).toEqual([]);
   });

@@ -60,7 +60,7 @@ export const beforeSubmission = (state: VersionState): boolean =>
 export const withClient = (state: VersionState): boolean => state === "with_client";
 
 /** Why a version cannot be submitted yet, in the order the page says them. */
-export type Blocker = "submitted" | "notFrozen" | "toReview" | "noClient";
+export type Blocker = "submitted" | "notFrozen" | "toReview" | "reviewHidden" | "noClient";
 
 export interface SubmitFacts {
   readonly state: VersionState;
@@ -68,6 +68,11 @@ export interface SubmitFacts {
   readonly functionalFrozen: boolean;
   /** Koklo's proposals still waiting in the Review, every deliverable taking part counted. */
   readonly toReview: number;
+  /**
+   * A deliverable taking part refused its Review counts to the person (Forbidden, NotFound): what waits there is not
+   * known, so the version is not taken as reviewed.
+   */
+  readonly reviewHidden: boolean;
   /** The project has a client account that validates (role Client, arrived). */
   readonly hasClient: boolean;
 }
@@ -78,6 +83,7 @@ export function blockersOf(facts: SubmitFacts): Blocker[] {
   return [
     ...(facts.functionalFrozen ? [] : (["notFrozen"] as const)),
     ...(facts.toReview > 0 ? (["toReview"] as const) : []),
+    ...(facts.reviewHidden ? (["reviewHidden"] as const) : []),
     ...(facts.hasClient ? [] : (["noClient"] as const)),
   ];
 }

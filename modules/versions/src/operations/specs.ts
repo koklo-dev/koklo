@@ -96,7 +96,7 @@ export const getSpec = {
     /** What the client will receive: only the parts with content. */
     receives: z.array(Part),
     /** Why it cannot be submitted (`submitted`: it already was); empty when it can. */
-    blockers: z.array(z.enum(["submitted", "notFrozen", "toReview", "noClient"])),
+    blockers: z.array(z.enum(["submitted", "notFrozen", "toReview", "reviewHidden", "noClient"])),
     /** Koklo's proposals still waiting in the Review for the version. */
     toReview: z.number().int(),
     /** The client account that validates (an arrived Client); null when the project has none. */

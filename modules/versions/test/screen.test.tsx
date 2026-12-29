@@ -32,11 +32,12 @@ const DELIVERABLES = [
   "quality",
 ] as const;
 
-type Kind = "notFrozen" | "toReview" | "ready" | "noClient" | "sent";
+type Kind = "notFrozen" | "toReview" | "reviewHidden" | "ready" | "noClient" | "sent";
 
 const BLOCKERS = {
   notFrozen: ["notFrozen"],
   toReview: ["toReview"],
+  reviewHidden: ["reviewHidden"],
   ready: [],
   noClient: ["noClient"],
   sent: ["submitted"],
@@ -132,6 +133,24 @@ async function a11y(container: HTMLElement) {
 
 const heading = (name: string | RegExp) => screen.findByRole("heading", { name });
 
+/** The page of a version in another state, its last submission kept or not. */
+function inState(
+  kind: Kind,
+  state: VersionPage["version"]["state"],
+  submitted: boolean,
+): VersionPage {
+  const page = pageOf(kind);
+  return {
+    ...page,
+    version: { ...page.version, state },
+    submission: submitted ? pageOf("sent").submission : null,
+    // The API counts her progress from her submission only.
+    progress: submitted ? page.progress : [],
+  };
+}
+
+const CARD_TITLES = /prête pour|^Chez /i;
+
 describe("the version page (board FinVersionsPrete)", () => {
   it("shows the version, its state, its steps, what Marie will receive and its content", async () => {
     const { call, view } = open(async () => pageOf("ready"));
@@ -191,6 +210,38 @@ describe("the version page (board FinVersionsPrete)", () => {
     expect(screen.queryByRole("button", { name: /^Soumettre/ })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Inviter votre client" }));
     expect(shell.openApp).toHaveBeenCalledWith("project-info", "/people");
+  });
+
+  it("says some proposals are hidden from the person, with nothing to open", async () => {
+    open(async () => pageOf("reviewHidden"));
+    await heading("Pas encore prête pour Marie");
+    expect(
+      screen.getByText(
+        "Certaines propositions de Koklo vous sont masquées dans Relecture : quelqu’un qui peut tout relire doit soumettre la version.",
+      ),
+    ).toBeDefined();
+    expect(screen.queryByRole("button", { name: /^Ouvrir (le|la) / })).toBeNull();
+  });
+
+  it("offers to submit again once Marie asked for changes, her last submission kept", async () => {
+    open(async () => inState("ready", "changes_requested", true));
+    await heading("Prête pour Marie");
+    expect(screen.getByRole("button", { name: "Soumettre à Marie" })).toBeDefined();
+    expect(screen.queryByRole("heading", { name: /^Chez Marie/ })).toBeNull();
+  });
+
+  it("has no card once the version is past her validation, submitted or not", async () => {
+    for (const [state, submitted] of [
+      ["validated", true],
+      ["construction", false],
+      ["delivered", false],
+    ] as const) {
+      open(async () => inState("sent", state, submitted));
+      await heading("Version 0.1.0");
+      expect(screen.queryByRole("heading", { name: CARD_TITLES })).toBeNull();
+      expect(screen.queryByRole("button", { name: /^Ouvrir (le|la) / })).toBeNull();
+      cleanup();
+    }
   });
 
   it("leaves the button out for someone who may not submit", async () => {
@@ -315,5 +366,12 @@ describe("with Marie (board FinVersionsChezMarie)", () => {
     open(async () => pageOf("sent", false));
     await heading("Chez Marie depuis le 7 févr.");
     expect(screen.queryByRole("button", { name: "Relancer Marie" })).toBeNull();
+  });
+
+  it("says she has it without a date or a reminder when no submission was stored", async () => {
+    open(async () => inState("sent", "with_client", false));
+    await heading("Chez Marie");
+    expect(screen.queryByRole("button", { name: "Relancer Marie" })).toBeNull();
+    expect(screen.queryByRole("list", { name: "Où en est Marie" })).toBeNull();
   });
 });
