@@ -9,7 +9,7 @@ their reference screens.
 | --- | --- | --- | --- |
 | 4 · Framing and Functional | Framing folder (free deliverables, "Suggéré ensuite", Freeze, "Pas pour cette version"), Functional spec in groups, features and criteria, list model, search, Planned for | `framing`, `functional` | `FinCadrage*` |
 | 5 · Review and validation | Detailed in [sprint-05-review-and-validation.md](sprint-05-review-and-validation.md): Review app, Koklo beside it, submitting the version, Marie validates group by group, change requests and answers | `review`, `versions`, `functional` | `FinRelecture*`, `FinKokloACoteRelecture`, `FinVersionsPrete`, `FinVersionsSoumettre`, `FinVersionsChezMarie`, `FinMarie*` (validation) |
-| 6 · Versions | Parallel versions (ADR 0003), list of versions, version selector, Planned for, sign (submitting comes in sprint 5), `spec-vX.Y.Z` tag, Changes tab, "Ce qui change" for Marie | `versions` | `FinVersions*`, `FinPar*`, `FinChangements*`, `FinMarieToutValide`, `FinMarieSigner*`, `FinMarieCeQuiChange*` |
+| 6 · Versions | Detailed in [sprint-06-versions.md](sprint-06-versions.md): list of versions, new version, Later, version selector on the desktop, planned evolutions, Marie signs, `spec-vX.Y.Z` tag, Changes tab, "Ce qui change" for Marie | `versions`, `functional` | `FinVersions*`, `FinPar*`, `FinChangements*`, `FinMarieToutValide`, `FinMarieSigner*`, `FinMarieCeQuiChange*` |
 
 ## v0.3.0 · Define the interface
 
@@ -150,7 +150,7 @@ ticket can settle page by page.
 
 ### KO-1206 · Make the breadcrumb's version badge a version switcher
 
-**Module** `core/shell`, `versions` · **Size** S · **Status** To do · **Depends on** KO-107, sprint 6 (Versions)
+**Module** `core/shell`, `versions` · **Size** S · **Status** Moved to KO-603 (sprint 6) · **Depends on** KO-107
 
 **Screens**: `FinBureauCadrage`, `FinProjetPersonnes`, `FinProjetSansClient`, `FinProjetSombre`.
 
