@@ -390,6 +390,32 @@ until the Delivery module plans one (sprint 11), so KO-601 says "à prévoir" fo
 
 ---
 
+### KO-1215 · Settle the signature boards' drifts
+
+**Module** `versions`, `functional` · **Size** S · **Status** To do · **Depends on** KO-605
+
+**Screens**: `FinVersionsSignee`, `FinMarieToutValide`, `FinMarieSigner`.
+
+**Why**: KO-605 compares these boards and leaves parts that follow a sprint 6 decision or wait for another module.
+
+**To build**
+
+- `FinVersionsSignee`: the board, drawn after signing, says "en construction" (badge, state, sidebar) and draws
+  "Générer les tickets"; until the Tickets app (sprint 9) the screen says "validée" and has no button (sprint 6
+  decisions). Redraw the board for the "validée" state, or close with sprint 9. The tag line says "repère en attente"
+  until KO-606 sets the tag. The content table lists the deliverables as the Versions page does (KO-506): only the
+  Functional spec has counts this sprint.
+- `FinMarieToutValide`, `FinMarieSigner`: the board says "les écrans aussi", "À quoi il ressemble" and "et ses écrans";
+  the screens are validated with the Design module (sprint 8). The dialog's next-version line wraps and the dialog sits
+  lower than the board's: redraw on the shared dialog's size.
+
+**Acceptance criteria**
+
+- Given each choice, then the board or the screen is changed, and the drifts with `KO-1215` in
+  `docs/screens/index.json` are removed.
+
+---
+
 The projects' Architecture deliverable has no board in the final mockups: it stays dismissable and will join the
 shared deliverable engine once its board exists.
 
