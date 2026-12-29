@@ -11,12 +11,21 @@ import type { ModuleHost } from "@koklo/shell";
  * F-029 and F-020's planned modification (FinVersionsSuivante) and "Plus tard" Marie's F-032 (FinParPlusTard, KO-602).
  * `&versions=desk` (KO-603) the same versions on the desktop, its project card following v0.1.0, or `&follow=0.2.0`
  * v0.2.0 (boards FinParMenu with the badge's menu open, FinParBureauV2, FinParSombre); picking a version in the menu
- * or the card's box follows it. Submitting, reminding, answering and opening a version answer in the demo until the
- * page is reloaded.
+ * or the card's box follows it. `&versions=signed` (KO-605): Marie signed v0.1.0 on 9 February, v0.2.0 in framing is the
+ * current version and v0.3.0 to frame (board FinVersionsSignee on v0.1.0's page). Submitting, reminding, answering and
+ * opening a version answer in the demo until the page is reloaded.
  */
-export type DemoVersions = "ready" | "sent" | "asked" | "noclient" | "all" | "desk";
+export type DemoVersions = "ready" | "sent" | "asked" | "noclient" | "all" | "desk" | "signed";
 
-const DEMO_STATES: readonly DemoVersions[] = ["ready", "sent", "asked", "noclient", "all", "desk"];
+const DEMO_STATES: readonly DemoVersions[] = [
+  "ready",
+  "sent",
+  "asked",
+  "noclient",
+  "all",
+  "desk",
+  "signed",
+];
 
 /** `?versions=` as the demo reads it; null leaves the demo's stand-in in place. */
 export const versionsDemoOf = (value: string | null): DemoVersions | null =>
@@ -133,6 +142,7 @@ function page(state: DemoVersions, sent: boolean, answer: string | null) {
           ]
         : [],
     canManage: true,
+    signature: null,
   };
 }
 
@@ -174,6 +184,19 @@ const DESK: readonly DemoLine[] = ALL.map((line) =>
     : line,
 );
 
+/** The versions of `?versions=signed` (board FinVersionsSignee): v0.1.0 signed by Marie, so v0.2.0 is the current one. */
+const SIGNED: readonly DemoLine[] = ALL.map((line) =>
+  line.number === "0.1.0" ? { ...line, state: "validated" } : line,
+);
+
+/** Marie signed on the boards' 9 February; the tag waits for the worker (KO-606). */
+const SIGNATURE = {
+  at: "2027-02-09T10:00:00Z",
+  by: "Marie Lefèvre",
+  fingerprint: "5d1f0c3a9b7e44c2a8f61d0e7b93c5a2f4e8d6b1c0a9f7e3d2b5c4a6e8f0d1b2",
+  tag: { name: "spec-v0.1.0", state: "pending" },
+};
+
 /** The demo's idea was published on the boards' 2 February. */
 const PROJECT = { name: "Portail de réservation", ideaPublishedAt: "2027-02-02T10:00:00Z" };
 
@@ -184,6 +207,33 @@ const STEP_INDEX: Readonly<Record<string, number>> = {
   with_client: 1,
   construction: 2,
 };
+
+/** The page of a version of `?versions=signed`: v0.1.0 signed by Marie (FinVersionsSignee), the others beside it. */
+function signedPage(lines: ReturnType<typeof list>, asked: string | undefined) {
+  if (asked !== "0.1.0") return pageIn(lines, asked ?? "0.2.0");
+  const base = page("ready", false, null);
+  return {
+    ...base,
+    version: { ...base.version, state: "validated" },
+    versions: lines.versions.map(({ number, state, current }) => ({ number, state, current })),
+    steps: STEP_IDS.map((id, index) => ({
+      id,
+      state: index < 2 ? "done" : index === 2 ? "current" : "todo",
+    })),
+    blockers: ["submitted"],
+    submission: {
+      at: SENT_AT,
+      by: "Awa Diallo",
+      note: "",
+      remindedAt: null,
+      remindable: false,
+    },
+    progress: [],
+    changes: [],
+    project: PROJECT,
+    signature: SIGNATURE,
+  };
+}
 
 /** A version's page on the desktop of `?versions=desk`: its steps and framing as its state says them. */
 function deskPage(lines: ReturnType<typeof list>, asked: string | undefined) {
@@ -304,23 +354,29 @@ function list(state: DemoVersions, sent: boolean, opened: readonly DemoLine[], f
   const lines: readonly DemoLine[] =
     state === "all"
       ? [...ALL, ...opened]
-      : state === "desk"
-        ? [...DESK, ...opened]
-        : [
-            {
-              number: "0.1.0",
-              state: first,
-              content: { planned: 28, features: 28, deliverables: 6 },
-            },
-            {
-              number: "0.2.0",
-              state: "framing",
-              content: { planned: 2, features: 30, deliverables: 0 },
-            },
-          ];
+      : state === "signed"
+        ? [...SIGNED, ...opened]
+        : state === "desk"
+          ? [...DESK, ...opened]
+          : [
+              {
+                number: "0.1.0",
+                state: first,
+                content: { planned: 28, features: 28, deliverables: 6 },
+              },
+              {
+                number: "0.2.0",
+                state: "framing",
+                content: { planned: 2, features: 30, deliverables: 0 },
+              },
+            ];
   const highest = lines.at(-1)?.number.split(".").map(Number) ?? [0, 0, 0];
+  // Once v0.1.0 is signed, the current version is the lowest unsigned one: v0.2.0.
+  const current = lines.find((line) => line.state !== "validated")?.number;
   return {
-    versions: lines.map(lineOf),
+    versions: lines
+      .map(lineOf)
+      .map((line) => (state === "signed" ? { ...line, current: line.number === current } : line)),
     later: 1,
     proposed: `${highest[0]}.${(highest[1] ?? 0) + 1}.0`,
     client: state === "noclient" ? null : "Marie",
@@ -394,6 +450,10 @@ export function withDemoVersions(
         opened.push(line);
         return Promise.resolve(lineOf(line, ALL.length + opened.length - 1) as Output);
       }
+      if (operation === "versions.get" && state === "signed") {
+        const asked = (input as { version?: string }).version;
+        return Promise.resolve(signedPage(list(state, sent, opened), asked) as Output);
+      }
       if (operation === "versions.get" && state === "all") {
         const asked = (input as { version?: string }).version;
         return Promise.resolve(pageIn(list(state, sent, opened), asked) as Output);
@@ -403,7 +463,9 @@ export function withDemoVersions(
       if (operation === "versions.elements") {
         const asked = (input as { version: string | null }).version;
         const elements =
-          state === "all" || state === "desk" ? (ELEMENTS[asked ?? "later"] ?? []) : [];
+          state === "all" || state === "desk" || state === "signed"
+            ? (ELEMENTS[asked ?? "later"] ?? [])
+            : [];
         return Promise.resolve({ version: asked, elements } as Output);
       }
       if (operation === "versions.follow") {

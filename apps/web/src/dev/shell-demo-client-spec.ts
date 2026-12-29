@@ -5,7 +5,9 @@ import type { ModuleHost } from "@koklo/shell";
  * v0.1.0, sent by Awa on 7 February, four validated on the 8th, "Rappels" with the change she asked and Awa's answer
  * (KO-508) and "Agenda du salon" left to validate (boards FinMarieValider, FinMarieValiderGroupe, FinMarieGroupeListe,
  * FinMarieFonctionnalite, FinMarieValiderSombre, FinMarieChangement, FinMarieReponse). There is no API: the host answers
- * `functional.clientSpec` from this data, and a validation or a request holds until the page is reloaded.
+ * `functional.clientSpec` from this data, and a validation or a request holds until the page is reloaded. With
+ * `&spec=signable` (KO-605) every group is validated and she may sign (boards FinMarieToutValide, FinMarieSigner): her
+ * signature holds until the page is reloaded too.
  */
 const VALIDATED_AT = "2027-02-08T10:00:00.000Z";
 
@@ -134,16 +136,29 @@ const GROUPS = [
 
 type Asked = { group: string; feature?: number; text: string };
 
-function specOf(validated: ReadonlySet<string>, asked: readonly Asked[]) {
+/** What v0.2.0 already holds, as the signing dialog says it (board FinMarieSigner). */
+const NEXT = { version: "0.2.0", items: ["Le prénom dans le SMS", "la fidélité"] };
+
+function specOf(
+  validated: ReadonlySet<string>,
+  asked: readonly Asked[],
+  signing: { readonly signable: boolean; readonly signedAt: string | null },
+) {
+  const all =
+    signing.signable || GROUPS.every((group) => group.validated || validated.has(group.id));
+  const signed = signing.signedAt !== null;
   return {
     version: "0.1.0",
-    state: "with_client",
+    state: signed ? "validated" : "with_client",
     submitted: { at: "2027-02-07T09:30:00.000Z", by: "Awa" },
-    canValidate: true,
-    canRequest: true,
+    canValidate: !signed,
+    canRequest: !signed,
+    canSign: all && !signed,
+    signature: signed ? { at: signing.signedAt, by: "Marie Lefèvre" } : null,
+    next: all && !signed ? NEXT : null,
     agency: { name: "Atelier Lumière", elide: "yes" },
     groups: GROUPS.map(({ validated: done, features, ...group }) => {
-      const isValidated = done || validated.has(group.id);
+      const isValidated = done || validated.has(group.id) || signing.signable;
       const changes = [
         ...(group.id === "rappels" ? [RAPPELS_CHANGE] : []),
         ...asked
@@ -175,14 +190,21 @@ function specOf(validated: ReadonlySet<string>, asked: readonly Asked[]) {
 }
 
 /** The host given, answering the client's spec and her validations from the demo. */
-export function withDemoClientSpec(host: ModuleHost): ModuleHost {
+export function withDemoClientSpec(host: ModuleHost, signable = false): ModuleHost {
   const validated = new Set<string>();
   const asked: Asked[] = [];
+  let signedAt: string | null = null;
   return {
     ...host,
     call: <Output>(operation: string, input: unknown) => {
       if (operation === "functional.clientSpec")
-        return Promise.resolve(specOf(validated, asked) as Output);
+        return Promise.resolve(specOf(validated, asked, { signable, signedAt }) as Output);
+      if (operation === "projects.get")
+        return Promise.resolve({ name: "Portail de réservation" } as Output);
+      if (operation === "versions.approve") {
+        signedAt = new Date().toISOString();
+        return Promise.resolve({ version: "0.1.0", state: "validated", at: signedAt } as Output);
+      }
       if (operation === "functional.requestChange") {
         const request = input as Asked;
         asked.push({

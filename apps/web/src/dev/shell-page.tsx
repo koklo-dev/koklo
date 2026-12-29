@@ -120,7 +120,7 @@ function TeamShellPage() {
   const proposalErrorText = useProposalErrorText();
   // `?open=idea` opens the real Idea window on the team's side, with Marie's comment to answer (FinIdeeCommentaire, KO-307).
   const ideaOpen = query().get("open") === "idea";
-  // `?versions=ready|sent|noclient|all` puts the Versions module (KO-506, KO-601) in place of the demo's stand-in.
+  // `?versions=ready|sent|noclient|all|signed` puts the Versions module (KO-506, KO-601, KO-605) in place of the stand-in.
   const versionsDemo = versionsDemoOf(query().get("versions"));
   // `?versions=desk` (KO-603): the version the desktop follows, v0.1.0 unless `&follow=` says another.
   const desk = versionsDemo === "desk";
@@ -264,7 +264,10 @@ function TeamShellPage() {
   const deskLine = deskList?.versions.find((line) => line.number === followed);
   const badge = deskLine
     ? m["web.project.line"]({ version: followed, stage: stateWordOf(translate, deskLine.state) })
-    : projectBadge(m, { version: "0.1.0", stage });
+    : versionsDemo === "signed"
+      ? // Once Marie signed v0.1.0, the desktop follows the current version: v0.2.0, in framing (KO-605).
+        projectBadge(m, { version: "0.2.0", stage: "framing" })
+      : projectBadge(m, { version: "0.1.0", stage });
   const openVersions = (at: string) => setWindows({ w: VERSIONS, f: VERSIONS, at });
   const breadcrumb: Crumb[] = [
     { id: "organization", label: m["web.devShell.crumb.organization"]() },
