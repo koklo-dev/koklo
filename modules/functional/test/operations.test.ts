@@ -17,7 +17,7 @@ describe("numbering (KO-403)", () => {
 });
 
 describe("the functional operations (KO-403)", () => {
-  it("are the ones of the ticket, each write logged", () => {
+  it("are the ones of the ticket, each write or irreversible call logged", () => {
     expect(functional.operations.map((operation) => operation.id).sort()).toEqual(
       [
         "functional.createFeature",
@@ -43,7 +43,7 @@ describe("the functional operations (KO-403)", () => {
       ].sort(),
     );
     for (const operation of functional.operations) {
-      expect(Boolean(operation.log)).toBe(operation.effect === "write");
+      expect(Boolean(operation.log)).toBe(operation.effect !== "read");
     }
   });
 

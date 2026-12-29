@@ -232,7 +232,7 @@ describe("functional.validateGroup (KO-507)", () => {
     const team = await written();
     // The platform checks the permission before `run` (tested over the API): a Viewer holds no `functional.validate`.
     const operation = functional.operations.find((op) => op.id === "functional.validateGroup");
-    expect(operation).toMatchObject({ permission: "functional.validate", effect: "write" });
+    expect(operation).toMatchObject({ permission: "functional.validate", effect: "irreversible" });
     // Someone who holds both (a misconfigured role) is still of the agency.
     await expect(
       as(team, [...MARIE, "functional.write"], "awa").run("validateGroup", { group: "rappels" }),
@@ -243,7 +243,11 @@ describe("functional.validateGroup (KO-507)", () => {
 
 describe("functional.validationProgress (KO-507)", () => {
   it("counts the groups of a named version, none validated before it reaches her", async () => {
-    const team = as(await written(), ["functional.read", "functional.write"], "awa");
+    const team = as(
+      await written(),
+      ["functional.read", "functional.write", "team.members"],
+      "awa",
+    );
     expect(await team.run("validationProgress", { version: "v0.1.0" })).toEqual({
       version: "0.1.0",
       validated: 0,
@@ -255,6 +259,20 @@ describe("functional.validationProgress (KO-507)", () => {
       total: 1,
     });
     expect(await team.run("validationProgress", { version: "9.9.9" })).toEqual({
+      version: null,
+      validated: 0,
+      total: 0,
+    });
+  });
+
+  it("tells the client side of the version handed to her only", async () => {
+    const marie = as(await written(), MARIE, "marie");
+    expect(await marie.run("validationProgress")).toEqual({
+      version: "0.1.0",
+      validated: 0,
+      total: 2,
+    });
+    expect(await marie.run("validationProgress", { version: "0.2.0" })).toEqual({
       version: null,
       validated: 0,
       total: 0,

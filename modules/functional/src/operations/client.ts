@@ -22,6 +22,7 @@ import {
 } from "../domain/client.ts";
 import { byNumber } from "../domain/spec.ts";
 import { message } from "../messages.ts";
+import { worksOnIt } from "./read.ts";
 import { GroupId, type StoredFeature, storedFeatures, storedGroups } from "./shared.ts";
 
 type Validation = RowOf<typeof functionalValidations>;
@@ -175,14 +176,19 @@ function versionNamed(
 export const validationProgress = defineOperation({
   id: "functional.validationProgress",
   summary:
-    "How far the client got validating the Functional spec of a version (the one handed to her unless `version` names another, such as 0.1.0): the groups she validated out of the groups planned for it. Zero out of them while the version was not handed to her.",
+    "How far the client got validating the Functional spec of a version (the one handed to her unless `version` names another, such as 0.1.0): the groups she validated out of the groups planned for it. Zero out of them while the version was not handed to her. The client side is told of the version handed to her only: any other gives no version.",
   permission: "functional.read",
   effect: "read",
   input: clientValidationProgressInput,
   output: clientValidationProgressOutput,
   async run({ input, ctx }): Promise<ClientValidationProgress> {
-    const version = versionNamed(await ctx.spec.versions(), input.version);
-    if (!version) return { version: null, validated: 0, total: 0 };
+    const versions = await ctx.spec.versions();
+    const version = versionNamed(versions, input.version);
+    // The client side is told of the version handed to her only: the agency's other versions are none of hers.
+    const hers = version !== undefined && version.number === clientVersionOf(versions)?.number;
+    if (!version || !(hers || (await worksOnIt(ctx)))) {
+      return { version: null, validated: 0, total: 0 };
+    }
     const groups = await versionGroups(ctx, version.number);
     const validations = handedToClient(version) ? await validationsFor(ctx, version.number) : [];
     const done = new Set(validations.map((row) => row.groupId));
@@ -199,7 +205,8 @@ export const validateGroup = defineOperation({
   summary:
     "The client validates one group of the Functional spec of the version handed to her (KO-507): recorded for the version, the group and her, logged, and the team is told in their bell. Only the client side can validate, in her own name: nobody of the agency, and no agent of an agency member, can do it for her. Refused while no version waits for her validation, for a group the version does not hold, and for a group already validated.",
   permission: "functional.validate",
-  effect: "write",
+  // It cannot be undone and it tells the team: from an agent, a person confirms it first.
+  effect: "irreversible",
   input: z.object({ projectId: z.uuid(), group: GroupId }),
   output: z.object({
     version: z.string(),
