@@ -116,17 +116,27 @@ const widget = (
   size: "small" | "medium" | "large",
   name: string,
   order: number,
+  icon?: string,
 ) =>
   defineWidget({
     id,
     title,
+    ...(icon ? { icon } : {}),
     sizes: [size],
     permissions: [],
     emptyState: { message: "web.devShell.widget.decideEmpty" },
     desktop: { page: "journey", order },
     load: () =>
       import("./shell-demo-screens.tsx").then((file) => ({
-        default: file[name as "ProgressWidget" | "DecideWidget" | "ClientWidget"],
+        default:
+          file[
+            name as
+              | "ProgressWidget"
+              | "DecideWidget"
+              | "ClientWidget"
+              | "FollowingClientWidget"
+              | "AgentsWidget"
+          ],
       })),
   });
 
@@ -142,6 +152,15 @@ const versions: AnyModule = {
     widget("client", "web.devShell.widget.client", "small", "ClientWidget", 3),
   ],
 };
+
+/**
+ * The desktop's other cards beside the Versions project card of `?versions=desk` (boards FinParBureauV2, FinParMenu):
+ * "Cliente" and "Agents au travail", stand-ins until their modules fill them (KO-1207).
+ */
+export const deskWidgets = [
+  widget("client", "web.devShell.widget.client", "small", "FollowingClientWidget", 3, "person"),
+  widget("agents", "web.devShell.widget.agents", "small", "AgentsWidget", 4, "smart_toy"),
+];
 
 export const demoModules: readonly AnyModule[] = [
   demoModule("idea", "web.devShell.app.idea", "lightbulb", "#f59e0b", journey(1), {

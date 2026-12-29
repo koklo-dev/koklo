@@ -9,6 +9,7 @@ import { DesktopContext } from "../os/desktop-context.tsx";
 import { framingLine } from "../os/framing-tile.ts";
 import { OrgDataProvider } from "../os/org/org-data.tsx";
 import { projectBadge, projectBadgeTone } from "../os/project-stage.ts";
+import { stateWordOf, VERSIONS, versionMenuOf, versionsTileOf } from "../os/version-menu.ts";
 import { projectInfoModule } from "../os/web-modules.ts";
 import {
   loadWorkspaceModules,
@@ -22,6 +23,7 @@ import {
   demoModules,
   demoOrganizationHappened,
   demoOrganizationModules,
+  deskWidgets,
 } from "./shell-demo.ts";
 import { ClientShellDemo } from "./shell-demo-client.tsx";
 import { demoOverview, withDemoFraming, writtenOf } from "./shell-demo-framing.ts";
@@ -36,7 +38,7 @@ import { demoOrgProjects, useDemoOrgData } from "./shell-demo-org.ts";
 import { DEMO_PROJECT_ID, demoProjectServices } from "./shell-demo-projects.ts";
 import { withDemoReview } from "./shell-demo-review.ts";
 import { demoTeamHost, teamDemoOf } from "./shell-demo-team.ts";
-import { versionsDemoOf, withDemoVersions } from "./shell-demo-versions.ts";
+import { deskVersionsOf, versionsDemoOf, withDemoVersions } from "./shell-demo-versions.ts";
 import { useDemoLayers } from "./shell-page-layers.ts";
 import "./shell-page.css";
 
@@ -120,6 +122,9 @@ function TeamShellPage() {
   const ideaOpen = query().get("open") === "idea";
   // `?versions=ready|sent|noclient|all` puts the Versions module (KO-506, KO-601) in place of the demo's stand-in.
   const versionsDemo = versionsDemoOf(query().get("versions"));
+  // `?versions=desk` (KO-603): the version the desktop follows, v0.1.0 unless `&follow=` says another.
+  const desk = versionsDemo === "desk";
+  const [followed, setFollowed] = useState(() => query().get("follow") ?? "0.1.0");
   const host = useMemo(
     () =>
       withDemoVersions(
@@ -142,8 +147,9 @@ function TeamShellPage() {
           query().get("review") === "mid",
         ),
         versionsDemo,
+        { followed, onFollow: setFollowed },
       ),
-    [ideaOpen, proposalLabels, proposalErrorText, versionsDemo],
+    [ideaOpen, proposalLabels, proposalErrorText, versionsDemo, followed],
   );
   const np = query().get("np");
   const [target, setTarget] = useState<string | undefined>(
@@ -184,10 +190,12 @@ function TeamShellPage() {
     ...(teamState === "sent" ? { invitations: 2 } : {}),
   };
   const first = query().get("day") === "first";
-  const happened = useMemo(
-    () => (org ? demoOrganizationHappened : demoHappened(query().get("stage"))),
-    [org],
-  );
+  const happened = useMemo(() => {
+    if (org) return demoOrganizationHappened;
+    const base = demoHappened(query().get("stage"));
+    // The desktop of `?versions=desk`: v0.1.0 was signed, its tickets are being built.
+    return desk ? (event: string) => event === "versions.signed" || base(event) : base;
+  }, [org, desk]);
   const layers = useDemoLayers(m, translate, theme(), org);
   const failing = useMemo(() => new Set((query().get("fail") ?? "").split(",")), []);
   const lea = query().get("who") === "lea";
@@ -202,7 +210,14 @@ function TeamShellPage() {
               // The framing module's "To decide" takes the demo's place once its framing is over (FinCadrageBureau).
               if (demo.id === "framing") {
                 if (!framing.module) return demo;
-                return framingOver ? framing.module : { ...framing.module, widgets: [] };
+                return framingOver || desk ? framing.module : { ...framing.module, widgets: [] };
+              }
+              // The project card follows the version picked; the other cards are the demo's (KO-603).
+              if (desk && demo.id === "versions" && framing.versions) {
+                return {
+                  ...framing.versions,
+                  widgets: [...(framing.versions.widgets ?? []), ...deskWidgets],
+                };
               }
               // The Review module (KO-501) takes the stand-in's place, its tile and window.
               if (demo.id === "review") return framing.review ?? demo;
@@ -232,6 +247,7 @@ function TeamShellPage() {
       framing.versions,
       framingOver,
       versionsDemo,
+      desk,
     ],
   );
   // The project's name opens its info, on the overview, and the version badge follows it (KO-107).
@@ -244,7 +260,12 @@ function TeamShellPage() {
         : versionsDemo === "all"
           ? ("construction" as const)
           : ("framing" as const);
-  const badge = projectBadge(m, { version: "0.1.0", stage });
+  const deskList = useMemo(() => (desk ? deskVersionsOf(followed) : undefined), [desk, followed]);
+  const deskLine = deskList?.versions.find((line) => line.number === followed);
+  const badge = deskLine
+    ? m["web.project.line"]({ version: followed, stage: stateWordOf(translate, deskLine.state) })
+    : projectBadge(m, { version: "0.1.0", stage });
+  const openVersions = (at: string) => setWindows({ w: VERSIONS, f: VERSIONS, at });
   const breadcrumb: Crumb[] = [
     { id: "organization", label: m["web.devShell.crumb.organization"]() },
     ...(org
@@ -258,6 +279,15 @@ function TeamShellPage() {
             strong: true,
             ...(badge ? { badge } : {}),
             ...(projectBadgeTone({ stage }) ? { badgeTone: projectBadgeTone({ stage }) } : {}),
+            // The badge's menu chooses the version the desktop follows (KO-603).
+            ...(deskList
+              ? {
+                  versions: versionMenuOf(translate, deskList, {
+                    follow: setFollowed,
+                    open: openVersions,
+                  }),
+                }
+              : {}),
             // The arrow of the badge lists the projects, as the real top bar does.
             options: projects.items.map((item) => ({
               id: item.id,
@@ -301,19 +331,28 @@ function TeamShellPage() {
             {...(org
               ? {}
               : {
-                  appStatus: framingOver
+                  appStatus: deskList
                     ? {
-                        ...layers.appStatus,
-                        review: {
-                          ...layers.appStatus?.review,
-                          line: m["web.devShell.status.reviewNone"](),
-                        },
-                        framing: {
-                          ...layers.appStatus?.framing,
-                          line: framingLine(translate, demoOverview(true)),
-                        },
+                        idea: { line: m["web.devShell.status.idea"]() },
+                        framing: { line: framingLine(translate, demoOverview(true)) },
+                        review: { line: m["web.devShell.status.reviewNone"]() },
+                        [VERSIONS]: { ...versionsTileOf(translate, deskList), current: true },
+                        tickets: { line: m["web.devShell.status.ticketsDone"](), current: true },
+                        team: { line: m["web.devShell.status.team"]() },
                       }
-                    : layers.appStatus,
+                    : framingOver
+                      ? {
+                          ...layers.appStatus,
+                          review: {
+                            ...layers.appStatus?.review,
+                            line: m["web.devShell.status.reviewNone"](),
+                          },
+                          framing: {
+                            ...layers.appStatus?.framing,
+                            line: framingLine(translate, demoOverview(true)),
+                          },
+                        }
+                      : layers.appStatus,
                 })}
             {...demoFunctionalKoklo(query().get("open"), query().get("spec"))}
             {...demoReviewKoklo(query().get("open"), query().get("koklo"))}

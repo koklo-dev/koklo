@@ -10380,10 +10380,165 @@
       "source": "engine",
       "variants": ["light"],
       "seedState": "default",
-      "status": "pending",
-      "reason": "sprint 6 builds this screen",
+      "status": "compared",
       "tolerance": 0.01,
-      "ticket": "KO-603"
+      "demoState": "versionsMenu",
+      "regions": [
+        {
+          "name": "top bar, Koklo mark, breadcrumb and badge",
+          "x": 20,
+          "y": 16,
+          "width": 620,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "badge menu, sentence",
+          "x": 370,
+          "y": 68,
+          "width": 360,
+          "height": 52,
+          "status": "compared"
+        },
+        {
+          "name": "badge menu, v0.1.0",
+          "x": 370,
+          "y": 120,
+          "width": 360,
+          "height": 54,
+          "status": "drift",
+          "ticket": "KO-1213",
+          "reason": "The board says when v0.1.0, being built, goes online; Koklo has no go-live date until Delivery plans one (KO-1213), so the line says how many elements are planned for it, as for the other versions."
+        },
+        {
+          "name": "badge menu, v0.2.0 and v0.3.0",
+          "x": 370,
+          "y": 174,
+          "width": 360,
+          "height": 110,
+          "status": "compared"
+        },
+        {
+          "name": "badge menu, Toutes les versions and Nouvelle version",
+          "x": 370,
+          "y": 284,
+          "width": 360,
+          "height": 108,
+          "status": "compared"
+        },
+        {
+          "name": "project card, figure and sentence, beside the menu",
+          "x": 240,
+          "y": 116,
+          "width": 130,
+          "height": 184,
+          "status": "drift",
+          "ticket": "KO-1207",
+          "reason": "The card of a version being built leads with its tickets (“9 tickets”, its sprint) and “À décider” lists the pull requests and gaps to review: they come from the Tickets module (sprint 9). Until then the card counts the version's features and “À décider” has nothing for a signed version."
+        },
+        {
+          "name": "project card, sentence end, beside the menu",
+          "x": 730,
+          "y": 116,
+          "width": 141,
+          "height": 184,
+          "status": "drift",
+          "ticket": "KO-1207",
+          "reason": "The card of a version being built leads with its tickets (“9 tickets”, its sprint) and “À décider” lists the pull requests and gaps to review: they come from the Tickets module (sprint 9). Until then the card counts the version's features and “À décider” has nothing for a signed version."
+        },
+        {
+          "name": "project card, Versions box",
+          "x": 871,
+          "y": 137,
+          "width": 306,
+          "height": 156,
+          "status": "compared"
+        },
+        {
+          "name": "project card, Idée step",
+          "x": 240,
+          "y": 300,
+          "width": 130,
+          "height": 100,
+          "status": "compared"
+        },
+        {
+          "name": "project card, Construction step",
+          "x": 730,
+          "y": 300,
+          "width": 140,
+          "height": 100,
+          "status": "drift",
+          "ticket": "KO-1207",
+          "reason": "The card of a version being built leads with its tickets (“9 tickets”, its sprint) and “À décider” lists the pull requests and gaps to review: they come from the Tickets module (sprint 9). Until then the card counts the version's features and “À décider” has nothing for a signed version."
+        },
+        {
+          "name": "project card, Recette and Livraison steps",
+          "x": 870,
+          "y": 300,
+          "width": 330,
+          "height": 100,
+          "status": "compared"
+        },
+        {
+          "name": "À décider",
+          "x": 240,
+          "y": 424,
+          "width": 468,
+          "height": 212,
+          "status": "drift",
+          "ticket": "KO-1207",
+          "reason": "The card of a version being built leads with its tickets (“9 tickets”, its sprint) and “À décider” lists the pull requests and gaps to review: they come from the Tickets module (sprint 9). Until then the card counts the version's features and “À décider” has nothing for a signed version."
+        },
+        {
+          "name": "Cliente and Agents au travail (the demo's cards)",
+          "x": 732,
+          "y": 424,
+          "width": 468,
+          "height": 212,
+          "status": "compared"
+        },
+        {
+          "name": "desktop background, left",
+          "x": 0,
+          "y": 80,
+          "width": 230,
+          "height": 560,
+          "status": "compared"
+        },
+        {
+          "name": "desktop background, right",
+          "x": 1210,
+          "y": 80,
+          "width": 230,
+          "height": 560,
+          "status": "compared"
+        },
+        {
+          "name": "app grid",
+          "x": 240,
+          "y": 656,
+          "width": 960,
+          "height": 150,
+          "status": "compared"
+        },
+        {
+          "name": "dock",
+          "x": 376,
+          "y": 812,
+          "width": 688,
+          "height": 72,
+          "status": "compared"
+        }
+      ]
     },
     "FinParBureauV2": {
       "title": "Bureau · suit v0.2.0 pendant que v0.1.0 se construit",
@@ -10392,10 +10547,99 @@
       "source": "engine",
       "variants": ["light"],
       "seedState": "default",
-      "status": "pending",
-      "reason": "sprint 6 builds this screen",
+      "status": "compared",
       "tolerance": 0.01,
-      "ticket": "KO-603"
+      "demoState": "versionsDeskNext",
+      "regions": [
+        {
+          "name": "top bar, Koklo mark, breadcrumb and badge",
+          "x": 20,
+          "y": 16,
+          "width": 620,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "project card, title, figure and sentence",
+          "x": 240,
+          "y": 116,
+          "width": 631,
+          "height": 184,
+          "status": "compared"
+        },
+        {
+          "name": "project card, Versions box",
+          "x": 871,
+          "y": 137,
+          "width": 306,
+          "height": 156,
+          "status": "compared"
+        },
+        {
+          "name": "project card, steps",
+          "x": 240,
+          "y": 300,
+          "width": 960,
+          "height": 100,
+          "status": "compared"
+        },
+        {
+          "name": "À décider",
+          "x": 240,
+          "y": 424,
+          "width": 468,
+          "height": 212,
+          "status": "compared"
+        },
+        {
+          "name": "Cliente and Agents au travail (the demo's cards)",
+          "x": 732,
+          "y": 424,
+          "width": 468,
+          "height": 212,
+          "status": "compared"
+        },
+        {
+          "name": "desktop background, left",
+          "x": 0,
+          "y": 80,
+          "width": 230,
+          "height": 560,
+          "status": "compared"
+        },
+        {
+          "name": "desktop background, right",
+          "x": 1210,
+          "y": 80,
+          "width": 230,
+          "height": 560,
+          "status": "compared"
+        },
+        {
+          "name": "app grid",
+          "x": 240,
+          "y": 656,
+          "width": 960,
+          "height": 150,
+          "status": "compared"
+        },
+        {
+          "name": "dock",
+          "x": 376,
+          "y": 812,
+          "width": 688,
+          "height": 72,
+          "status": "compared"
+        }
+      ]
     },
     "FinParToutes": {
       "title": "Versions › Toutes les versions",
@@ -10971,10 +11215,141 @@
       "source": "engine",
       "variants": ["dark"],
       "seedState": "default",
-      "status": "pending",
-      "reason": "sprint 6 builds this screen",
+      "status": "compared",
       "tolerance": 0.01,
-      "ticket": "KO-603"
+      "demoState": "versionsMenuDark",
+      "regions": [
+        {
+          "name": "top bar, Koklo mark, breadcrumb and badge",
+          "x": 20,
+          "y": 16,
+          "width": 620,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "badge menu, sentence",
+          "x": 370,
+          "y": 68,
+          "width": 360,
+          "height": 52,
+          "status": "compared"
+        },
+        {
+          "name": "badge menu, v0.1.0",
+          "x": 370,
+          "y": 120,
+          "width": 360,
+          "height": 54,
+          "status": "drift",
+          "ticket": "KO-1213",
+          "reason": "The board says when v0.1.0, being built, goes online; Koklo has no go-live date until Delivery plans one (KO-1213), so the line says how many elements are planned for it, as for the other versions."
+        },
+        {
+          "name": "badge menu, v0.2.0 and v0.3.0",
+          "x": 370,
+          "y": 174,
+          "width": 360,
+          "height": 110,
+          "status": "compared"
+        },
+        {
+          "name": "badge menu, Toutes les versions and Nouvelle version",
+          "x": 370,
+          "y": 284,
+          "width": 360,
+          "height": 108,
+          "status": "compared"
+        },
+        {
+          "name": "project card, beside the menu",
+          "x": 240,
+          "y": 116,
+          "width": 130,
+          "height": 184,
+          "status": "compared"
+        },
+        {
+          "name": "project card, sentence end and Versions box",
+          "x": 730,
+          "y": 116,
+          "width": 470,
+          "height": 184,
+          "status": "compared"
+        },
+        {
+          "name": "project card, steps beside the menu",
+          "x": 240,
+          "y": 300,
+          "width": 130,
+          "height": 100,
+          "status": "compared"
+        },
+        {
+          "name": "project card, steps after the menu",
+          "x": 730,
+          "y": 300,
+          "width": 470,
+          "height": 100,
+          "status": "compared"
+        },
+        {
+          "name": "À décider",
+          "x": 240,
+          "y": 424,
+          "width": 468,
+          "height": 212,
+          "status": "compared"
+        },
+        {
+          "name": "Cliente and Agents au travail (the demo's cards)",
+          "x": 732,
+          "y": 424,
+          "width": 468,
+          "height": 212,
+          "status": "compared"
+        },
+        {
+          "name": "desktop background, left",
+          "x": 0,
+          "y": 80,
+          "width": 230,
+          "height": 560,
+          "status": "compared"
+        },
+        {
+          "name": "desktop background, right",
+          "x": 1210,
+          "y": 80,
+          "width": 230,
+          "height": 560,
+          "status": "compared"
+        },
+        {
+          "name": "app grid",
+          "x": 240,
+          "y": 656,
+          "width": 960,
+          "height": 150,
+          "status": "compared"
+        },
+        {
+          "name": "dock",
+          "x": 376,
+          "y": 812,
+          "width": 688,
+          "height": 72,
+          "status": "compared"
+        }
+      ]
     },
     "FinParRelecture": {
       "title": "Relecture · choisir la version d’une proposition",

@@ -9,11 +9,14 @@ import type { ModuleHost } from "@koklo/shell";
  * account yet. `&versions=all` (KO-601): v0.1.0 being built, v0.2.0 in framing, v0.3.0 to frame and one idea for later
  * (boards FinParToutes, then FinParNouvelle once "Nouvelle version" is pressed); v0.3.0 holds F-031 (FinParV3), v0.2.0
  * F-029 and F-020's planned modification (FinVersionsSuivante) and "Plus tard" Marie's F-032 (FinParPlusTard, KO-602).
- * Submitting, reminding, answering and opening a version answer in the demo until the page is reloaded.
+ * `&versions=desk` (KO-603) the same versions on the desktop, its project card following v0.1.0, or `&follow=0.2.0`
+ * v0.2.0 (boards FinParMenu with the badge's menu open, FinParBureauV2, FinParSombre); picking a version in the menu
+ * or the card's box follows it. Submitting, reminding, answering and opening a version answer in the demo until the
+ * page is reloaded.
  */
-export type DemoVersions = "ready" | "sent" | "asked" | "noclient" | "all";
+export type DemoVersions = "ready" | "sent" | "asked" | "noclient" | "all" | "desk";
 
-const DEMO_STATES: readonly DemoVersions[] = ["ready", "sent", "asked", "noclient", "all"];
+const DEMO_STATES: readonly DemoVersions[] = ["ready", "sent", "asked", "noclient", "all", "desk"];
 
 /** `?versions=` as the demo reads it; null leaves the demo's stand-in in place. */
 export const versionsDemoOf = (value: string | null): DemoVersions | null =>
@@ -164,6 +167,78 @@ const ALL: readonly DemoLine[] = [
   },
 ];
 
+/** The versions of `?versions=desk` (boards FinParBureauV2, FinParMenu): v0.2.0 says what it brings. */
+const DESK: readonly DemoLine[] = ALL.map((line) =>
+  line.number === "0.2.0"
+    ? { ...line, goal: "La fidélité et le prénom dans le SMS, demandé par Marie." }
+    : line,
+);
+
+/** The demo's idea was published on the boards' 2 February. */
+const PROJECT = { name: "Portail de réservation", ideaPublishedAt: "2027-02-02T10:00:00Z" };
+
+const STEP_IDS = ["framing", "validation", "construction", "acceptance", "delivery"] as const;
+const STEP_INDEX: Readonly<Record<string, number>> = {
+  ideas: 0,
+  framing: 0,
+  with_client: 1,
+  construction: 2,
+};
+
+/** A version's page on the desktop of `?versions=desk`: its steps and framing as its state says them. */
+function deskPage(lines: ReturnType<typeof list>, asked: string | undefined) {
+  const base = pageIn(lines, asked);
+  const line = lines.versions.find((found) => found.number === base.version.number);
+  const at = STEP_INDEX[line?.state ?? "framing"] ?? 0;
+  const framed = (line?.content.deliverables ?? 0) > 0;
+  return {
+    ...base,
+    steps: STEP_IDS.map((id, index) => ({
+      id,
+      state: index < at ? "done" : index === at ? "current" : "todo",
+    })),
+    framing: framed ? base.framing : { frozen: 0, total: 6, frozenAt: null },
+  };
+}
+
+/**
+ * `framing.overview` of `?versions=desk`: v0.1.0 signed and framed, v0.2.0 with F-029 and F-020's planned
+ * modification still to frame (board FinParBureauV2's "À décider").
+ */
+function deskOverview(version: string | undefined) {
+  const next = version === "0.2.0" || version === "0.3.0";
+  const deliverables = [
+    "functional",
+    "data",
+    "architecture",
+    "technical",
+    "security",
+    "design",
+    "quality",
+    "versions",
+  ].map((id) => ({
+    id,
+    state: next ? "todo" : id === "architecture" ? "dismissed" : "frozen",
+    suggested: false,
+  }));
+  return {
+    version: {
+      number: version ?? "0.1.0",
+      state: next ? (version === "0.2.0" ? "framing" : "ideas") : "construction",
+      signed: !next,
+    },
+    deliverables,
+    frozen: next ? 0 : 6,
+    total: next ? 7 : 6,
+    submittable: false,
+    canManage: true,
+    client: "Marie",
+    toReview: 0,
+    functional: next ? null : { groups: 6, features: 28, criteria: 72 },
+    toFrame: version === "0.2.0" ? ["F-029", "F-020"] : version === "0.3.0" ? ["F-031"] : [],
+  };
+}
+
 const element = (
   id: string,
   title: string,
@@ -224,23 +299,25 @@ const lineOf = (line: DemoLine, index: number) => ({
 });
 
 /** `versions.list` as the demo answers it: the boards' versions, or v0.1.0 and v0.2.0 of the sprint 5 states. */
-function list(state: DemoVersions, sent: boolean, opened: readonly DemoLine[]) {
+function list(state: DemoVersions, sent: boolean, opened: readonly DemoLine[], followed = "0.1.0") {
   const first = page(state, sent, null).version.state;
   const lines: readonly DemoLine[] =
     state === "all"
       ? [...ALL, ...opened]
-      : [
-          {
-            number: "0.1.0",
-            state: first,
-            content: { planned: 28, features: 28, deliverables: 6 },
-          },
-          {
-            number: "0.2.0",
-            state: "framing",
-            content: { planned: 2, features: 30, deliverables: 0 },
-          },
-        ];
+      : state === "desk"
+        ? [...DESK, ...opened]
+        : [
+            {
+              number: "0.1.0",
+              state: first,
+              content: { planned: 28, features: 28, deliverables: 6 },
+            },
+            {
+              number: "0.2.0",
+              state: "framing",
+              content: { planned: 2, features: 30, deliverables: 0 },
+            },
+          ];
   const highest = lines.at(-1)?.number.split(".").map(Number) ?? [0, 0, 0];
   return {
     versions: lines.map(lineOf),
@@ -248,6 +325,7 @@ function list(state: DemoVersions, sent: boolean, opened: readonly DemoLine[]) {
     proposed: `${highest[0]}.${(highest[1] ?? 0) + 1}.0`,
     client: state === "noclient" ? null : "Marie",
     canManage: true,
+    followed,
   };
 }
 
@@ -266,21 +344,45 @@ function pageIn(lines: ReturnType<typeof list>, asked: string | undefined) {
     },
     versions: lines.versions.map(({ number, state, current }) => ({ number, state, current })),
     blockers: line?.state === "construction" ? ["submitted"] : ["notFrozen"],
+    project: PROJECT,
   };
 }
 
+/** The version the desktop of `?versions=desk` follows, and what follows another (KO-603). */
+export interface DemoFollow {
+  readonly followed: string;
+  onFollow(version: string): void;
+}
+
+/** `versions.list` of `?versions=desk`, as the badge's menu and the Versions tile read it in the demo. */
+export const deskVersionsOf = (followed: string) => list("desk", false, [], followed);
+
 /** The host given, answering the Versions module's operations from the demo. */
-export function withDemoVersions(host: ModuleHost, state: DemoVersions | null): ModuleHost {
+export function withDemoVersions(
+  host: ModuleHost,
+  state: DemoVersions | null,
+  follow?: DemoFollow,
+): ModuleHost {
   if (!state) return host;
+  const followed = follow?.followed ?? "0.1.0";
   let sent = false;
   let reminded = false;
   let answer: string | null = null;
   const opened: DemoLine[] = [];
   return {
     ...host,
+    ...(state === "desk" ? { version: followed } : {}),
     call: <Output>(operation: string, input: unknown) => {
       if (operation === "versions.list")
-        return Promise.resolve(list(state, sent, opened) as Output);
+        return Promise.resolve(list(state, sent, opened, followed) as Output);
+      if (state === "desk" && operation === "framing.overview") {
+        const asked = (input as { version?: string }).version;
+        return Promise.resolve(deskOverview(asked) as Output);
+      }
+      if (operation === "versions.get" && state === "desk") {
+        const asked = (input as { version?: string }).version;
+        return Promise.resolve(deskPage(list(state, sent, opened, followed), asked) as Output);
+      }
       if (operation === "versions.create") {
         const { number, goal } = input as { number: string; goal: string };
         const line = {
@@ -296,15 +398,18 @@ export function withDemoVersions(host: ModuleHost, state: DemoVersions | null): 
         const asked = (input as { version?: string }).version;
         return Promise.resolve(pageIn(list(state, sent, opened), asked) as Output);
       }
-      if (operation === "versions.get") return Promise.resolve(page(state, sent, answer) as Output);
+      if (operation === "versions.get")
+        return Promise.resolve({ ...page(state, sent, answer), project: PROJECT } as Output);
       if (operation === "versions.elements") {
         const asked = (input as { version: string | null }).version;
-        const elements = state === "all" ? (ELEMENTS[asked ?? "later"] ?? []) : [];
+        const elements =
+          state === "all" || state === "desk" ? (ELEMENTS[asked ?? "later"] ?? []) : [];
         return Promise.resolve({ version: asked, elements } as Output);
       }
       if (operation === "versions.follow") {
-        // KO-603 makes the desktop follow it; the demo only answers.
-        return Promise.resolve({ version: (input as { version: string }).version } as Output);
+        const version = (input as { version: string | null }).version ?? "0.1.0";
+        follow?.onFollow(version);
+        return Promise.resolve({ version, current: version === "0.1.0" } as Output);
       }
       if (operation === "functional.answerChange") {
         answer = (input as { text: string }).text.trim();
