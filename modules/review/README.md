@@ -88,3 +88,7 @@ a refusal leaves that card closed) and `framing.overview` for what is set aside,
   still to review in the group, or goes back to the group once none is left. "Modifier" opens the proposal's form in the
   page (`src/ui/app/proposal-form.tsx`: title, summary, criteria); saving accepts it with the changes, as modified.
   Someone changed it meanwhile: the page says so and reloads it. A proposal already reviewed shows its state only.
+
+Each board of this module (`FinRelecture*`, `FinKokloACoteRelecture`) is compared by `pnpm e2e:screens` in its demo state
+(regions and declared drifts in `docs/screens/index.json`, follow-ups in KO-1211); `e2e/journey/validation.spec.ts`
+runs the review and validation journey against the real API (KO-509).
