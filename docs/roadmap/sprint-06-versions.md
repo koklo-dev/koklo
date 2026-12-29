@@ -320,7 +320,7 @@ changes.
 
 ### KO-608 · Let Marie read what changes in the next version and validate it
 
-**Module** `functional`, `versions` · **Size** M · **Status** To do · **Depends on** KO-607
+**Module** `functional`, `versions` · **Size** M · **Status** In review · **Depends on** KO-607
 
 **Screens**: `FinMarieCeQuiChange`, `FinMarieCeQuiChangeBureau`.
 
