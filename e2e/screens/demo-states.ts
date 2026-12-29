@@ -43,6 +43,20 @@ async function openAllVersions(page: Page) {
   await parkPointer(page);
 }
 
+/** A page of the Versions window opened from its sidebar (FinParV3, FinVersionsSuivante, FinParPlusTard, KO-602). */
+function openVersionsPage(entry: string, heading: string, table: string) {
+  return async (page: Page) => {
+    const window = page.getByRole("region", { name: "Versions", exact: true });
+    await window
+      .getByRole("button", { name: new RegExp(`^${entry.replaceAll(".", "\\.")}`) })
+      .first()
+      .click();
+    await window.getByRole("heading", { level: 1, name: heading, exact: true }).waitFor();
+    await window.getByRole("table", { name: table }).waitFor();
+    await parkPointer(page);
+  };
+}
+
 /** "Votre projet" at Marie's validation, on the list of groups, a group or a feature (FinMarieValider*, KO-507). */
 function clientSpec(
   at: { theme?: "dark"; group?: string; feature?: string; asking?: string } = {},
@@ -485,6 +499,21 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
   versionsAll: {
     path: "/dev/shell?open=versions&versions=all",
     steps: openAllVersions,
+  },
+  /** FinParV3: v0.3.0, opened beside v0.1.0 and v0.2.0, with F-031 to frame (KO-602). */
+  versionsBeside: {
+    path: "/dev/shell?open=versions&versions=all",
+    steps: openVersionsPage("v0.3.0", "v0.3.0", "Les éléments prévus pour v0.3.0"),
+  },
+  /** FinVersionsSuivante: v0.2.0 in framing, its tabs, F-029 new and F-020 modified (KO-602). */
+  versionsNext: {
+    path: "/dev/shell?open=versions&versions=all",
+    steps: openVersionsPage("v0.2.0", "v0.2.0", "Les éléments prévus pour v0.2.0"),
+  },
+  /** FinParPlusTard: "Plus tard", Marie's F-032 without a version (KO-602). */
+  versionsLater: {
+    path: "/dev/shell?open=versions&versions=all",
+    steps: openVersionsPage("Plus tard", "Plus tard", "Les éléments sans version"),
   },
   /** FinParNouvelle: "Nouvelle version" pressed, Koklo proposing v0.4.0 (KO-601). */
   versionsNew: {

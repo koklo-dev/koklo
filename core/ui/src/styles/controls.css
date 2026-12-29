@@ -319,6 +319,18 @@
   font-size: var(--ko-text-small);
   color: var(--ko-text);
 }
+/* The tabs of a page (a version's "Contenu" / "Changements depuis v0.1.0"): the large pill, roomier, the tab not shown
+   in regular weight. */
+.ko-segmented--page {
+  gap: 0;
+}
+.ko-segmented--page .ko-segmented__item {
+  padding-inline: 16px;
+  font-weight: var(--ko-weight-regular);
+}
+.ko-segmented--page .ko-segmented__item[data-state="active"] {
+  font-weight: var(--ko-weight-semibold);
+}
 
 /* The tools of a row (move, remove) show when the row is pointed at or has the focus; always where nothing hovers. */
 .ko-reveal {

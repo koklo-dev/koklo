@@ -1,22 +1,12 @@
-import type { CSSProperties } from "react";
-import type { VersionsList } from "./list.ts";
+import { ElementsTable } from "./elements.tsx";
 import type { Messages } from "./parts.tsx";
-import { GOAL, H1, LEAD, PILL, TITLE } from "./styles.ts";
-
-const PAGE: CSSProperties = {
-  boxSizing: "border-box",
-  display: "flex",
-  flexDirection: "column",
-  gap: 24,
-  minBlockSize: "100%",
-  padding: "32px clamp(16px, 4cqi, 40px) 24px",
-};
+import { GOAL, H1, PAGE, PILL, TITLE } from "./styles.ts";
 
 /**
- * "Plus tard" (board FinParPlusTard), what KO-601 gives of it: the title, "sans version", what the page is for and how
- * many ideas wait without a version. KO-602 adds the table of those elements and where each comes from.
+ * "Plus tard" (board FinParPlusTard, KO-602): the title, "sans version", what the page is for, then the elements planned
+ * for no version, where each comes from, "Sans version" as their state, and how to place one in a version.
  */
-export function LaterPage({ list, m }: { list: VersionsList; m: Messages }) {
+export function LaterPage({ m }: { m: Messages }) {
   return (
     <div style={PAGE}>
       <div>
@@ -26,8 +16,7 @@ export function LaterPage({ list, m }: { list: VersionsList; m: Messages }) {
         </div>
         <p style={GOAL}>{m["versions.later.lead"]()}</p>
       </div>
-      <p style={{ margin: 0, fontSize: 15 }}>{m["versions.later.count"]({ count: list.later })}</p>
-      <p style={LEAD}>{m["versions.later.closing"]()}</p>
+      <ElementsTable version={null} m={m} />
     </div>
   );
 }

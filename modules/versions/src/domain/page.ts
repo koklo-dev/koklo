@@ -135,3 +135,60 @@ export function numberRefusal(
   if (!number) return { reason: "invalid" };
   return taken.includes(number) ? { reason: "taken", version: number } : null;
 }
+
+/** The states of a version the client signed: its content no longer changes (ADR 0003). */
+const SIGNED: ReadonlySet<VersionState> = new Set([
+  "validated",
+  "construction",
+  "acceptance",
+  "delivered",
+]);
+export const signed = (state: VersionState): boolean => SIGNED.has(state);
+
+/** `0.10.0` after `0.9.0`: version numbers compared as numbers. */
+export function compareNumbers(a: string, b: string): number {
+  const left = a.split(".").map(Number);
+  const right = b.split(".").map(Number);
+  for (let index = 0; index < 3; index += 1) {
+    const difference = (left[index] ?? 0) - (right[index] ?? 0);
+    if (difference !== 0) return difference;
+  }
+  return 0;
+}
+
+interface VersionFacts {
+  readonly number: string;
+  readonly state: VersionState;
+  readonly current: boolean;
+}
+
+/**
+ * Where a version stands among the others, for its page (KO-602): the versions below it by number, the one just below
+ * (what it starts from, and what its Changes tab compares with), and the current one it moves beside.
+ */
+export function placeAmong(number: string, versions: readonly VersionFacts[]) {
+  const lower = versions
+    .filter((version) => compareNumbers(version.number, number) < 0)
+    .sort((a, b) => compareNumbers(a.number, b.number));
+  return {
+    lower: lower.map((version) => version.number),
+    below: lower.at(-1) ?? null,
+    current: versions.find((version) => version.current) ?? null,
+  };
+}
+
+/**
+ * The page a version gets (KO-602): the current one, and a signed one, keep the page of KO-506 (its steps and what comes
+ * next); any other version moves beside the current one, and gets the page of the boards FinParV3 and
+ * FinVersionsSuivante, with its elements.
+ */
+export const besideCurrent = (version: VersionFacts): boolean =>
+  !version.current && !signed(version.state);
+
+/**
+ * Whether a version's page shows the tabs "Contenu" and "Changements depuis vX" (KO-602, filled by KO-607): once a lower
+ * version exists to compare with, and once the version is framed. A version still at the ideas has nothing framed to
+ * compare (board FinParV3 draws none).
+ */
+export const hasChangesTab = (state: VersionState, below: unknown): boolean =>
+  below !== null && state !== "ideas";

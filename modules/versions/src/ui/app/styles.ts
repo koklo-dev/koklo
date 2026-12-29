@@ -171,3 +171,29 @@ export const ACTIONS: CSSProperties = {
   alignItems: "center",
   gap: 8,
 };
+/** A table cell's content: the boards' rows are 45 px apart, roomier than a list of items. */
+export const CELL: CSSProperties = { display: "block", lineHeight: "26px", paddingBlockStart: 2 };
+export const CELL_STRONG: CSSProperties = { ...CELL, ...STRONG };
+export const CELL_MUTED: CSSProperties = {
+  ...CELL,
+  ...MUTED,
+  fontSize: 14,
+  lineHeight: "27px",
+  paddingBlockStart: 1,
+};
+/** A cell that keeps to one line, cut with an ellipsis. */
+export const ELLIPSIS: CSSProperties = {
+  minInlineSize: 0,
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap",
+};
+/** An element's number, `F-031`. */
+export const NUMBER: CSSProperties = {
+  ...CELL,
+  fontFamily: "var(--ko-font-mono)",
+  fontSize: 13,
+  color: "var(--ko-muted)",
+};
+/** An element's state while it waits: "À cadrer", "Sans version". */
+export const WAITING: CSSProperties = { color: "var(--ko-amber-text)" };

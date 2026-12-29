@@ -7,8 +7,9 @@ import type { ModuleHost } from "@koklo/shell";
  * FinVersionsSombre with `&theme=dark`), with her change on the Rappels that Awa answered (KO-508), `&versions=asked`
  * the same with one more request of hers on the Agenda waiting for "Répondre", `&versions=noclient` nobody has a client
  * account yet. `&versions=all` (KO-601): v0.1.0 being built, v0.2.0 in framing, v0.3.0 to frame and one idea for later
- * (boards FinParToutes, then FinParNouvelle once "Nouvelle version" is pressed). Submitting, reminding, answering and
- * opening a version answer in the demo until the page is reloaded.
+ * (boards FinParToutes, then FinParNouvelle once "Nouvelle version" is pressed); v0.3.0 holds F-031 (FinParV3), v0.2.0
+ * F-029 and F-020's planned modification (FinVersionsSuivante) and "Plus tard" Marie's F-032 (FinParPlusTard, KO-602).
+ * Submitting, reminding, answering and opening a version answer in the demo until the page is reloaded.
  */
 export type DemoVersions = "ready" | "sent" | "asked" | "noclient" | "all";
 
@@ -70,6 +71,7 @@ function page(state: DemoVersions, sent: boolean, answer: string | null) {
       title: "Première version",
       goal: "Première version du portail : réserver, payer l’acompte, annuler, être rappelée par SMS.",
       state: withClient ? "with_client" : "framing",
+      createdAt: "2027-01-12T09:00:00Z",
     },
     versions: [
       { number: "0.1.0", state: withClient ? "with_client" : "framing", current: true },
@@ -136,6 +138,8 @@ type DemoLine = {
   readonly state: string;
   readonly content: { planned: number; features: number; deliverables: number };
   readonly goal?: string;
+  /** When it was opened; the demo's 1 February when left out. */
+  readonly createdAt?: string;
 };
 
 /** The versions of `?versions=all` (board FinParToutes): v0.1.0 being built, v0.2.0 in framing, v0.3.0 to frame. */
@@ -145,9 +149,68 @@ const ALL: readonly DemoLine[] = [
     state: "construction",
     content: { planned: 28, features: 28, deliverables: 6 },
   },
-  { number: "0.2.0", state: "framing", content: { planned: 2, features: 30, deliverables: 0 } },
-  { number: "0.3.0", state: "ideas", content: { planned: 1, features: 31, deliverables: 0 } },
+  {
+    number: "0.2.0",
+    state: "framing",
+    content: { planned: 2, features: 30, deliverables: 0 },
+    goal: "Elle reprend ce qui a été gardé pour plus tard, et les demandes de Marie.",
+    createdAt: "2027-02-02T09:00:00Z",
+  },
+  {
+    number: "0.3.0",
+    state: "ideas",
+    content: { planned: 1, features: 31, deliverables: 0 },
+    createdAt: "2027-02-20T09:00:00Z",
+  },
 ];
+
+const element = (
+  id: string,
+  title: string,
+  origin: Record<string, unknown>,
+  more: Record<string, unknown> = {},
+) => ({
+  deliverable: "functional",
+  id,
+  title,
+  change: "new",
+  origin,
+  state: "toFrame",
+  open: { app: "functional", path: `/feature/${id}` },
+  ...more,
+});
+
+/** `versions.elements` of `?versions=all`: the boards FinParV3, FinVersionsSuivante and FinParPlusTard. */
+const ELEMENTS: Readonly<Record<string, readonly unknown[]>> = {
+  "0.3.0": [
+    element("F-031", "Payer en plusieurs fois", {
+      kind: "noted",
+      by: "Awa",
+      at: "2027-02-20T10:00:00Z",
+    }),
+  ],
+  "0.2.0": [
+    element("F-029", "Gagner des points de fidélité", {
+      kind: "idea",
+      page: "perimetre",
+      kept: true,
+    }),
+    element(
+      "F-020",
+      "Le SMS commence par le prénom de la cliente",
+      { kind: "requested", by: "Marie", at: "2027-02-08T10:00:00Z" },
+      { change: "modified" },
+    ),
+  ],
+  later: [
+    element(
+      "F-032",
+      "Offrir une carte cadeau",
+      { kind: "client", by: "Marie", at: "2027-02-12T10:00:00Z" },
+      { state: "unplanned" },
+    ),
+  ],
+};
 
 const lineOf = (line: DemoLine, index: number) => ({
   id: `00000000-0000-4000-8000-00000000060${index}`,
@@ -156,7 +219,7 @@ const lineOf = (line: DemoLine, index: number) => ({
   goal: line.goal ?? "",
   state: line.state,
   current: index === 0,
-  createdAt: "2027-02-01T09:00:00Z",
+  createdAt: line.createdAt ?? "2027-02-01T09:00:00Z",
   content: line.content,
 });
 
@@ -199,6 +262,7 @@ function pageIn(lines: ReturnType<typeof list>, asked: string | undefined) {
       title: "",
       goal: line?.goal ?? "",
       state: line?.state,
+      createdAt: line?.createdAt,
     },
     versions: lines.versions.map(({ number, state, current }) => ({ number, state, current })),
     blockers: line?.state === "construction" ? ["submitted"] : ["notFrozen"],
@@ -233,6 +297,15 @@ export function withDemoVersions(host: ModuleHost, state: DemoVersions | null): 
         return Promise.resolve(pageIn(list(state, sent, opened), asked) as Output);
       }
       if (operation === "versions.get") return Promise.resolve(page(state, sent, answer) as Output);
+      if (operation === "versions.elements") {
+        const asked = (input as { version: string | null }).version;
+        const elements = state === "all" ? (ELEMENTS[asked ?? "later"] ?? []) : [];
+        return Promise.resolve({ version: asked, elements } as Output);
+      }
+      if (operation === "versions.follow") {
+        // KO-603 makes the desktop follow it; the demo only answers.
+        return Promise.resolve({ version: (input as { version: string }).version } as Output);
+      }
       if (operation === "functional.answerChange") {
         answer = (input as { text: string }).text.trim();
         const at = new Date().toISOString();

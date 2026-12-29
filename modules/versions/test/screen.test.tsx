@@ -52,7 +52,13 @@ function pageOf(kind: Kind, canManage = true): VersionPage {
   const frozen = kind !== "notFrozen";
   const state = sent ? "with_client" : "framing";
   return {
-    version: { number: "0.1.0", title: "Première version", goal: "Réserver en ligne.", state },
+    version: {
+      number: "0.1.0",
+      title: "Première version",
+      goal: "Réserver en ligne.",
+      state,
+      createdAt: "2027-01-20T09:00:00Z",
+    },
     versions: [
       { number: "0.1.0", state, current: true },
       { number: "0.2.0", state: "framing", current: false },
