@@ -8,28 +8,32 @@ criteria, written by hand or proposed by Koklo, and read as paginated lists. It 
 ## Operations
 
 Every door (screen, MCP, Koklo agent) serves the same operations, except `functional.propose`, which starts a model run
-and so is not given to the Koklo agent (like the other proposals, KO-208). The client side is given nothing.
+and so is not given to the Koklo agent (like the other proposals, KO-208). The client side is given only the three
+operations of her validation (KO-507, below).
 
-| Operation                    | Permission         | What it does                                                                          |
-| ---------------------------- | ------------------ | ------------------------------------------------------------------------------------- |
-| `functional.list`            | `functional.read`  | The groups with their counts, the features, the versions, filtered and paged (below). |
-| `functional.get`             | `functional.read`  | One feature by its number, with the `version` to give back as `baseVersion`.          |
-| `functional.search`          | `functional.read`  | Features by words, ten a page; also the module's search ⌘K (below).                   |
-| `functional.createGroup`     | `functional.write` | A new group, added after the others.                                                  |
-| `functional.updateGroup`     | `functional.write` | Changes a group's title or description.                                               |
-| `functional.deleteGroup`     | `functional.write` | Deletes a group and its features; refused if one belongs to a signed version.         |
-| `functional.createFeature`   | `functional.write` | A new feature in a group, with the next number (`F-001`).                             |
-| `functional.updateFeature`   | `functional.write` | Changes the feature or its planned version; a proposal it changes counts as modified. |
-| `functional.moveFeature`     | `functional.write` | Moves a feature to another group.                                                     |
-| `functional.deleteFeature`   | `functional.write` | Deletes a feature; refused if it belongs to a signed version. Numbers are not reused. |
-| `functional.propose`         | `functional.write` | Asks Koklo to write the spec from the published idea, in the background (below).      |
-| `functional.stopProposal`    | `functional.write` | Stops a run; the groups written stay. Gives up a failed run.                          |
-| `functional.acceptProposed`  | `functional.write` | Accepts a proposal, optionally with changes (modified) and a `plannedFor` (KO-503).   |
-| `functional.dismissProposed` | `functional.write` | Removes a feature Koklo proposed.                                                     |
-| `functional.reviewSummary`   | `functional.read`  | What the Review counts for a version: to review, reviewed, total (KO-501).            |
-| `functional.reviewGroups`    | `functional.read`  | The Review's groups of proposals, and one group's proposals or a search (KO-502).     |
-| `functional.acceptGroup`     | `functional.write` | Accepts every proposal still to review in a group, in one change (KO-502).            |
-| `functional.reviewProposal`  | `functional.read`  | One proposal for the Review: whole, with Koklo's reason and its group's (KO-503).     |
+| Operation                       | Permission            | What it does                                                                          |
+| ------------------------------- | --------------------- | ------------------------------------------------------------------------------------- |
+| `functional.list`               | `functional.read`     | The groups with their counts, the features, the versions, filtered and paged (below). |
+| `functional.get`                | `functional.read`     | One feature by its number, with the `version` to give back as `baseVersion`.          |
+| `functional.search`             | `functional.read`     | Features by words, ten a page; also the module's search ⌘K (below).                   |
+| `functional.createGroup`        | `functional.write`    | A new group, added after the others.                                                  |
+| `functional.updateGroup`        | `functional.write`    | Changes a group's title or description.                                               |
+| `functional.deleteGroup`        | `functional.write`    | Deletes a group and its features; refused if one belongs to a signed version.         |
+| `functional.createFeature`      | `functional.write`    | A new feature in a group, with the next number (`F-001`).                             |
+| `functional.updateFeature`      | `functional.write`    | Changes the feature or its planned version; a proposal it changes counts as modified. |
+| `functional.moveFeature`        | `functional.write`    | Moves a feature to another group.                                                     |
+| `functional.deleteFeature`      | `functional.write`    | Deletes a feature; refused if it belongs to a signed version. Numbers are not reused. |
+| `functional.propose`            | `functional.write`    | Asks Koklo to write the spec from the published idea, in the background (below).      |
+| `functional.stopProposal`       | `functional.write`    | Stops a run; the groups written stay. Gives up a failed run.                          |
+| `functional.acceptProposed`     | `functional.write`    | Accepts a proposal, optionally with changes (modified) and a `plannedFor` (KO-503).   |
+| `functional.dismissProposed`    | `functional.write`    | Removes a feature Koklo proposed.                                                     |
+| `functional.reviewSummary`      | `functional.read`     | What the Review counts for a version: to review, reviewed, total (KO-501).            |
+| `functional.reviewGroups`       | `functional.read`     | The Review's groups of proposals, and one group's proposals or a search (KO-502).     |
+| `functional.acceptGroup`        | `functional.write`    | Accepts every proposal still to review in a group, in one change (KO-502).            |
+| `functional.reviewProposal`     | `functional.read`     | One proposal for the Review: whole, with Koklo's reason and its group's (KO-503).     |
+| `functional.clientSpec`         | `functional.read`     | What the client reads of her version: groups, features, criteria and states (KO-507). |
+| `functional.validateGroup`      | `functional.validate` | The client validates a group of the version handed to her (KO-507).                   |
+| `functional.validationProgress` | `functional.read`     | How many groups of a version the client validated, for `versions.get` (KO-507).       |
 
 `functional.list` filters on the server: `group` (one group's features; an unknown one gives an empty list), `version`
 and `page` with `pageSize` (10 by default, 0 for the groups and counts alone). `version` means planned exactly for that
@@ -117,6 +121,28 @@ reviewed, whose title, summary, description or criteria change also records `rev
 version does not). Koklo writes why it proposes each feature, one or two sentences quoting the idea when it can: the
 features call asks for `reason` (capped at 600 characters, cut at a word), stored as `proposedWhy` on the feature and
 `proposed_why` in its file. Proposals written before have none, and the Review shows no "Pourquoi" block for them.
+
+## The client's validation (KO-507)
+
+Once a version is handed to the client (submitted, state past framing), the Functional spec joins her "Votre projet"
+window as the sidebar group "Ce que fera votre site" (`clientGroup` in the manifest). She reads the first version
+`with_client`, else the latest one handed to her; she sees only the groups that hold a feature planned for it.
+
+- `functional.clientSpec` gives an allow-list per feature: title, summary and the criteria's texts. No feature or
+  criterion id, no `proposedBy`, `proposedWhy`, `reviewed` or `source`; features are addressed by their position in the
+  group (`/functional/<group>/<n>`), so no `F-` id shows, even in the address.
+- `functional.validateGroup` needs `functional.validate`, a `clientOnly` verb, and refuses anyone holding
+  `functional.write` too. It is refused unless the version is `with_client` (`functional.error.notWithClient`), a
+  group already validated answers a conflict (`functional.error.alreadyValidated`). It records the version, group and
+  person in `functional_validations`, writes `functional.log.groupValidated` and notifies the team holding
+  `functional.write`. A group counts as validated once anyone validated it for that version. Erasing a person keeps the
+  validation without its author.
+- `functional.validationProgress` is the module's `validation` contract: `versions.get` fills its `progress` slot with
+  it ("Ce que fera le site · 4 groupes sur 6 validés").
+- The desktop card "Valider la version 0.1.0" comes from the group's `attention`; a Viewer is not asked.
+- "Demander un changement" and the state "Changement demandé" come with KO-508: the button is placed but hidden behind
+  `CHANGE_REQUESTS` in `src/ui/client/parts.tsx`.
+- Validations are not reset when a version is submitted again.
 
 ## Freezing and setting aside (KO-407)
 

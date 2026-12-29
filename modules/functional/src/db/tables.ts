@@ -40,3 +40,27 @@ export const functionalRuns = defineTable(
     ],
   },
 );
+
+/**
+ * The client's validation of a group of the Functional spec, for a version handed to her (KO-507): one row per version,
+ * group and person. The row lives in the project's space; the client side reaches it only through the module's
+ * operations, which name the organization and the project in every query.
+ */
+export const functionalValidations = defineTable(
+  "functional_validations",
+  {
+    projectId: uuid(),
+    /** The version she validated it for (`0.1.0`). */
+    version: text(),
+    /** The group's folder (`agenda-du-salon`). */
+    groupId: text(),
+    /** Who validated it; null once the person was erased (the validation stays, unsigned). */
+    userId: person().optional(),
+  },
+  {
+    indexes: [
+      { columns: ["organizationId", "projectId", "version"] },
+      { columns: ["projectId", "version", "groupId", "userId"], unique: true },
+    ],
+  },
+);
