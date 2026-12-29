@@ -8,6 +8,7 @@ import {
   resultOf,
   textOf,
 } from "./simulated-prompt.ts";
+import { decideForReview } from "./simulated-review.ts";
 
 /** The model the simulated conversation says it served. */
 export const SIMULATED_CONVERSATION_MODEL = "koklo-simulated-conversation";
@@ -22,6 +23,7 @@ const USAGE = {
  * person said and where they were (the context block the server writes before their message) and answers in a few fixed ways:
  * - "rephrase" with the Idea open on a page: reads the idea (`idea_get`), then rewrites that page (`idea_updatePage`);
  * - "call <tool> <json>": calls that tool with that input, then says what came back;
+ * - "why" with the Review open on a group (KO-505): reads the group, suggests chips, answers from the reasons;
  * - a message with "slow": many short words, one by one, so that a stop can cut the answer;
  * - anything else: a short sentence that repeats the question.
  */
@@ -31,6 +33,8 @@ function decide(
   context: string,
 ): Decision {
   if (/^Audience: client$/m.test(context)) return decideForClient(prompt, tools, context);
+  const review = decideForReview(prompt, tools, context);
+  if (review) return review;
   const french = /^Language: fr/m.test(context);
   const system = context;
   const last = prompt.at(-1);

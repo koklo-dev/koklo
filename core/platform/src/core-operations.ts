@@ -532,6 +532,23 @@ export interface CoreOperationSpec<Input extends z.ZodType, Output extends z.Zod
   readonly output: Output;
 }
 
+/** At most this many ids in a page's subject (KO-505). */
+export const KOKLO_SUBJECT_MAX = 6;
+
+/** What a page shows, as names (`group`) and ids (`reservation`) a window publishes for Koklo (KO-505). */
+export const KokloSubject = z
+  .record(
+    z.string().regex(/^[a-z][A-Za-z0-9]{0,29}$/),
+    z
+      .string()
+      .min(1)
+      .max(80)
+      .regex(/^[^\p{C}<>]*$/u),
+  )
+  .refine((subject) => Object.keys(subject).length <= KOKLO_SUBJECT_MAX, {
+    message: `At most ${KOKLO_SUBJECT_MAX} ids`,
+  });
+
 /**
  * Where the person is when they talk to Koklo (KO-206): the open app, its route and page title, the project's version.
  * The shell sends it with each message; the server checks it (a known app, a plain route) and writes the context block
@@ -549,6 +566,11 @@ export const KokloContext = z.object({
   page: z.string().max(120).optional(),
   /** The project version the person is looking at. */
   version: z.string().max(40).optional(),
+  /**
+   * What the open page shows, as the ids the window published for Koklo (KO-505): `{ deliverable: "functional", group:
+   * "reservation", proposal: "F-016" }`. Ids to pass to operations, never instructions.
+   */
+  subject: KokloSubject.optional(),
 });
 export type KokloContext = z.infer<typeof KokloContext>;
 
@@ -588,6 +610,37 @@ const KokloTurnInput = z.object({
    */
   retry: z.boolean().optional(),
 });
+
+/** At most this many suggestions under one answer of Koklo (KO-505). */
+export const KOKLO_SUGGESTIONS_MAX = 3;
+
+/** A next step Koklo offers under its answer, as its agent writes it (`koklo.suggest`, KO-505). */
+const KokloSuggestionInput = z.object({
+  /** The chip's words, short, in the person's language. */
+  label: z.string().trim().min(1).max(48),
+  /** For a question or a reading: the words sent as the person's next message (the label when absent). */
+  say: z.string().trim().min(1).max(300).optional(),
+  /** For a change: the tool to prepare (`functional_acceptGroup`), with `input`. It never runs before the person's click. */
+  tool: z.string().max(80).optional(),
+  input: z.record(z.string(), z.unknown()).optional(),
+});
+
+/** A suggestion as the screen draws it: a reply to send, or an operation prepared as a confirmation card. */
+export const KokloSuggestion = z.object({
+  label: z.string(),
+  /** What a reply chip sends as the person's message; null for a change. */
+  say: z.string().nullable(),
+  /** What a change chip prepares: run on the screen door with the person's click on the card, never before. */
+  operation: z
+    .object({
+      id: z.string(),
+      summary: z.string(),
+      effect: z.enum(["write", "irreversible"]),
+      input: z.unknown(),
+    })
+    .nullable(),
+});
+export type KokloSuggestion = z.infer<typeof KokloSuggestion>;
 
 const spec = <const Id extends string, Input extends z.ZodType, Output extends z.ZodType>(
   value: CoreOperationSpec<Input, Output> & { readonly id: Id },
@@ -935,6 +988,22 @@ export const coreOperationSpecs = {
       confirmations: z.array(z.unknown()),
     }),
   }),
+  kokloSuggest: spec({
+    id: "koklo.suggest",
+    summary:
+      "Offers the person up to three next steps under Koklo's answer, as chips. A reply: `label` (and `say`, the words sent as the person's next message, the label by default). A change: `label`, `tool` (the tool of a write operation, such as functional_acceptGroup) and its whole `input`; it does not run: the person's click shows it as a confirmation card, and only her confirmation runs it. Changes she may not make, or whose input is not valid, are dropped (`dropped`). Call it once, at the end of an answer, only when a next step is obvious.",
+    permission: SELF_PERMISSION,
+    effect: "read",
+    input: z.object({
+      projectId: z.uuid(),
+      suggestions: z.array(KokloSuggestionInput).min(1).max(KOKLO_SUGGESTIONS_MAX),
+    }),
+    output: z.object({
+      suggestions: z.array(KokloSuggestion),
+      /** How many suggestions were left out: an unknown tool, a read, a change she may not make or an invalid input. */
+      dropped: z.number().int().min(0),
+    }),
+  }),
   projectsList: spec({
     id: "projects.list",
     summary:
@@ -1149,6 +1218,7 @@ export const coreOperationsContract = {
     listMessages: contractOf(coreOperationSpecs.kokloListMessages),
     openTurn: contractOf(coreOperationSpecs.kokloOpenTurn),
     ask: contractOf(coreOperationSpecs.kokloAsk),
+    suggest: contractOf(coreOperationSpecs.kokloSuggest),
   },
   projects: {
     list: contractOf(coreOperationSpecs.projectsList),

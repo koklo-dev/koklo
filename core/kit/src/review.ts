@@ -152,6 +152,11 @@ export const reviewGroupsOutput = z.object({
       /** A new element; sprint 6 adds the changes Koklo proposes to an existing one. */
       kind: z.enum(["new"]),
       state: z.enum(["to_review", "accepted", "modified"]),
+      /**
+       * Why Koklo proposed it (KO-505: Koklo beside the Review answers "why these?" from one read); null for a proposal
+       * written before Koklo gave its reasons, absent for a module that keeps none.
+       */
+      reason: z.string().nullable().optional(),
     }),
   ),
   /** The proposals asked for, on every page. */

@@ -49,6 +49,7 @@ import { type Appearance, QuickActions } from "./quick-actions.tsx";
 import { SearchPalette } from "./search-palette.tsx";
 import { SyncIndicator } from "./sync-indicator.tsx";
 import { TopBar } from "./top-bar.tsx";
+import type { WindowKokloPage } from "./window-koklo.tsx";
 
 export interface ShellProps {
   /** The reader's locale (ADR 0007): the shell's texts and the layout direction follow it. */
@@ -267,6 +268,16 @@ function useShellState(props: ShellProps) {
     active: fullScreen,
     frozen: panel !== null && panel !== "koklo",
   });
+  // What each window's page tells Koklo (KO-505), by window.
+  const [kokloPages, setKokloPages] = useState<Readonly<Record<string, WindowKokloPage>>>({});
+  const setKokloPage = useCallback((key: string, page: WindowKokloPage | undefined) => {
+    setKokloPages((all) => {
+      if (page) return { ...all, [key]: page };
+      if (!(key in all)) return all;
+      const { [key]: _gone, ...rest } = all;
+      return rest;
+    });
+  }, []);
   const pathOf = (key: string) => {
     const entry = catalog.find(key);
     if (entry && key === urlKey && urlKept) return pageOrStart(entry.app, urlPath);
@@ -370,6 +381,8 @@ function useShellState(props: ShellProps) {
     pathOf,
     navigate,
     setLayer,
+    kokloPages,
+    setKokloPage,
   };
 }
 
@@ -411,6 +424,7 @@ function Windows({
         kokloDocking={koklo.besideKey !== undefined}
         inert={inert}
         onKoklo={() => koklo.toggleBeside(key)}
+        onKokloPage={(page) => state.setKokloPage(key, page)}
         onFrame={(frame) => windows.setFrame(key, frame)}
         onNavigate={(path, options) => navigate(key, path, options)}
       />
@@ -645,11 +659,14 @@ export function Shell(props: ShellProps) {
     state.front && !state.windows.placement(state.front.key).minimized ? state.front : undefined;
   const openPath = open ? state.pathOf(open.key) : null;
   const section = open?.app.sidebar.find((item) => item.route === openPath);
+  // What the page itself told Koklo wins over the sidebar's entry (KO-505).
+  const told = open ? state.kokloPages[open.key] : undefined;
   const kokloContext: KokloPanelContext = {
     app: open?.module.id ?? null,
     appTitle: open ? internals.t(open.app.title) : null,
     route: openPath,
-    page: section ? internals.t(section.label) : null,
+    page: told?.title ?? (section ? internals.t(section.label) : null),
+    ...(told?.subject ? { subject: told.subject } : {}),
   };
   const kokloWhere = open
     ? internals.m[koklo.view === "beside" ? "shell.koklo.whereBeside" : "shell.koklo.whereApp"]({

@@ -20,6 +20,7 @@ export {
   type WindowBreadcrumbProps,
   type WindowCrumb,
 } from "./components/window-breadcrumb.tsx";
+export { useKokloPage, type WindowKokloPage } from "./components/window-koklo.tsx";
 export { WindowPane } from "./components/window-pane.tsx";
 export {
   type WindowSidebarEntry,

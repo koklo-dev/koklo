@@ -188,11 +188,13 @@ function redactedParts(parts: readonly UiPart[], say: (key: string) => string): 
 /** What the person says about where they are, without the fields that hold an AI key. */
 function cleanContext(context: KokloContext | undefined): KokloContext | undefined {
   if (!context) return context;
-  const { page, version, ...rest } = context;
+  const { page, version, subject, ...rest } = context;
+  const ids = Object.entries(subject ?? {}).filter(([, id]) => !holdsKey(id));
   return {
     ...rest,
     ...(page !== undefined && !holdsKey(page) ? { page } : {}),
     ...(version !== undefined && !holdsKey(version) ? { version } : {}),
+    ...(ids.length > 0 ? { subject: Object.fromEntries(ids) } : {}),
   };
 }
 
@@ -598,6 +600,7 @@ export function createKokloTurns(options: KokloTurnsOptions) {
       route: context?.route,
       page: context?.page,
       version: context?.version,
+      subject: context?.subject,
       ...(standing
         ? {
             client: {

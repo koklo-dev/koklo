@@ -174,7 +174,7 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
       ...agentOperationsOf((ctx, confirmationId, approve) =>
         turns.decide(kokloScopeOf(ctx), confirmationId, approve),
       ),
-      ...kokloOperations(turns),
+      ...kokloOperations(turns, () => registry),
       ...coreOperations({
         db: deps.db,
         modules: modules.modules,

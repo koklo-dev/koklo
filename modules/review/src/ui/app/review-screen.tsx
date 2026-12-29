@@ -1,10 +1,12 @@
 import { bindMessages, DELIVERABLE_LOOKS, type ReviewGroups } from "@koklo/kit";
 import {
   type AppWindowProps,
+  useKokloPage,
   useModuleHost,
   useShell,
   WindowBreadcrumb,
   type WindowCrumb,
+  type WindowKokloPage,
   WindowSidebarSection,
 } from "@koklo/shell";
 import { SkeletonList, useFormat } from "@koklo/ui";
@@ -85,6 +87,30 @@ function useGroups(operation: string | null, request: GroupsRequest | null) {
   useEffect(() => reload(), [reload]);
   useEffect(() => onChanged?.(reload), [onChanged, reload]);
   return { review: read?.review, current: read?.for === key, failed, reload };
+}
+
+/**
+ * What the Review tells Koklo beside it (KO-505): the page's title, and the ids of the deliverable, group and proposal
+ * shown, named as the deliverable's review operations name them, so Koklo reads the very proposals and their reasons.
+ */
+export function pageForKoklo(shown: {
+  readonly home: string;
+  readonly deliverable: { readonly id: string; readonly title: string } | undefined;
+  readonly group: { readonly id: string; readonly title: string | undefined } | undefined;
+  readonly proposal: string | undefined;
+  readonly version: string;
+}): WindowKokloPage {
+  const { deliverable, group, proposal, version } = shown;
+  if (!deliverable) return { title: shown.home };
+  return {
+    title: proposal ?? group?.title ?? deliverable.title,
+    subject: {
+      deliverable: deliverable.id,
+      ...(group ? { group: group.id } : {}),
+      ...(proposal ? { proposal } : {}),
+      ...(version ? { version } : {}),
+    },
+  };
 }
 
 /** Time to wait after the last key before searching. */
@@ -170,6 +196,18 @@ export default function ReviewScreen({ path, params, navigate }: AppWindowProps)
   const [said, setSaid] = useState<{ text: string; refused: boolean; group: string } | null>(null);
   // The module whose operations the page calls owns the app that opens the deliverable (`functional`).
   const module = line?.groups?.split(".")[0];
+
+  useKokloPage(
+    overview
+      ? pageForKoklo({
+          home: m["review.home.title"](),
+          deliverable: shown ? { id: shown, title: nameOf(m, shown) } : undefined,
+          group: groupId ? { id: groupId, title: group?.title } : undefined,
+          proposal: onProposal,
+          version,
+        })
+      : undefined,
+  );
 
   const trail: WindowCrumb[] = [
     { id: "review", label: m["review.home.title"](), onSelect: () => navigate(HOME) },

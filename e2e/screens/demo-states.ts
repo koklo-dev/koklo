@@ -382,6 +382,21 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
       await parkPointer(page);
     },
   },
+  /** FinKokloACoteRelecture: Koklo beside the Review's Functional page, its answer and two chips (KO-505). */
+  reviewKokloBeside: {
+    path: "/dev/shell?open=review&review=mid&koklo=why",
+    steps: async (page) => {
+      await page.getByText("Tout est relu", { exact: true }).click();
+      await page.getByRole("button", { name: "Ouvrir le Fonctionnel" }).waitFor();
+      await page
+        .getByRole("region", { name: "Relecture", exact: true })
+        .getByRole("button", { name: "Mettre Koklo à côté" })
+        .click();
+      const panel = page.getByRole("complementary", { name: "Koklo" });
+      await panel.getByRole("button", { name: "Accepter les 7" }).waitFor();
+      await parkPointer(page);
+    },
+  },
   /** FinRelectureProposition: F-016 to review, 1 of 4 in Paiement de l’acompte, with Koklo's reason (KO-503). */
   reviewProposal: {
     path: "/dev/shell?open=review",

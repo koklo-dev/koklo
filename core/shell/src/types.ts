@@ -312,8 +312,10 @@ export interface KokloPanelContext {
   readonly appTitle: string | null;
   /** The route inside the app (`/pour-qui`). */
   readonly route: string | null;
-  /** The title of the open page, in the person's language (the sidebar's entry). */
+  /** The title of the open page, in the person's language: what the page told (`useKokloPage`), else its sidebar entry. */
   readonly page: string | null;
+  /** The ids of what the open page shows, as its window published them (`useKokloPage`, KO-505). */
+  readonly subject?: Readonly<Record<string, string>> | undefined;
 }
 
 /**
