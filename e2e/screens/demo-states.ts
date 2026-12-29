@@ -354,7 +354,7 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
       await parkPointer(page);
     },
   },
-  /** FinRelectureGroupe: Réservation d’un créneau, 5 of its 12 proposals reviewed, "Accepter les 7" (KO-502). */
+  /** FinRelectureGroupe: Réservation d’un créneau, 5 of its 12 proposals reviewed, `Accepter les 7` (KO-502). */
   reviewGroup: {
     path: "/dev/shell?open=review",
     steps: async (page) => {

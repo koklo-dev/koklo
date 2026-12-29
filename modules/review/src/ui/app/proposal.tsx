@@ -91,7 +91,7 @@ const WHY: CSSProperties = {
 /**
  * A proposal's page in the Review (boards FinRelectureProposition, FinRelectureSombre): where it stands in its group,
  * "Écarter", "Modifier" and "Accepter", the previous and next proposals (keys k and j); its number, group and state,
- * title and summary, "Prévu pour", its criteria and why Koklo proposes it.
+ * title and summary, `Prévu pour`, its criteria and why Koklo proposes it.
  */
 export function ProposalPage({
   id,
@@ -369,7 +369,7 @@ function Shown({
           type="button"
           style={ROUND_BUTTON}
           aria-label={m["review.proposal.previous"]()}
-          title={`${m["review.proposal.previous"]()} (k)`}
+          title={m["review.proposal.previous"]()}
           aria-keyshortcuts="k"
           disabled={!previous}
           onClick={() => previous && onOpen(previous)}
@@ -380,7 +380,7 @@ function Shown({
           type="button"
           style={{ ...ROUND_BUTTON, marginInlineStart: -2 }}
           aria-label={m["review.proposal.next"]()}
-          title={`${m["review.proposal.next"]()} (j)`}
+          title={m["review.proposal.next"]()}
           aria-keyshortcuts="j"
           disabled={!next}
           onClick={() => next && onOpen(next)}
@@ -507,7 +507,7 @@ function Shown({
   );
 }
 
-/** "Prévu pour": the versions the proposal may enter and "Plus tard", then what accepting does. */
+/** `Prévu pour`: the versions the proposal may enter and "Plus tard", then what accepting does. */
 function Planned({
   label,
   note,

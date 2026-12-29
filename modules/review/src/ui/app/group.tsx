@@ -8,7 +8,7 @@ import { PAGE } from "./styles.ts";
 
 /**
  * A group's page in the Review (board FinRelectureGroupe): its title, description and what is reviewed, its proposals
- * ten a page, and "Accepter les N" for the N still to review, absent when none is left or for who may not accept.
+ * ten a page, and `Accepter les N` for the N still to review, absent when none is left or for who may not accept.
  */
 export function GroupPage({
   group,

@@ -40,7 +40,7 @@ const notProposed = () =>
 /**
  * `functional.acceptProposed` (KO-503): "Accepter" on a proposal's page of the Review, and saving its form. The proposal
  * is accepted as it is, or with the person's changes (it then counts as modified), and enters the version chosen in
- * "Prévu pour". It replaces sprint 4's `functional.keepProposed`.
+ * `Prévu pour`. It replaces sprint 4's `functional.keepProposed`.
  */
 export const acceptProposed = defineReviewAcceptProposal({
   module: "functional",
@@ -247,7 +247,7 @@ export const reviewGroups = defineReviewGroups({
 });
 
 /**
- * `functional.acceptGroup` (KO-502): "Accepter les N" of a group page. Every proposal still to review in the group and
+ * `functional.acceptGroup` (KO-502): `Accepter les N` of a group page. Every proposal still to review in the group and
  * planned for the version is accepted as it is, in one change under the spec's lock; a signed or frozen version
  * refuses it as it refuses any change.
  */

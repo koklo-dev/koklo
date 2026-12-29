@@ -5,12 +5,14 @@ import { WindowSidebarSection } from "./window-sidebar-section.tsx";
 
 afterEach(cleanup);
 
+const LABEL = "Deliverables";
+
 describe("a screen's entries in the window's sidebar", () => {
   it("lists content under an entry, one step in, with a count or a word at the end (KO-502)", async () => {
     const open = vi.fn();
     render(
       <WindowSidebarSection
-        label="Livrables"
+        label={LABEL}
         entries={[
           {
             id: "functional",
