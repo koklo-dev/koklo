@@ -21,7 +21,14 @@ import { type ReactNode, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as webMessages from "../generated/paraglide/messages/_index.js";
 import { LocaleProvider } from "../lib/i18n.tsx";
-import { attentionSourcesOf, journeyOf, useWaitingItems } from "./client-desktop.tsx";
+import {
+  attentionSourcesOf,
+  clientAppStatus,
+  clientBadgeOf,
+  clientDesktopOf,
+  journeyOf,
+  useWaitingItems,
+} from "./client-desktop.tsx";
 import { clientComingModules, clientDesktopModules, clientGroupStage } from "./client-modules.ts";
 import { clientSettingsModule } from "./web-modules.ts";
 
@@ -225,6 +232,60 @@ describe("the six steps", () => {
     const journey = journeyOf(m, "framing", { contact: "Awa Diallo", publishedOn: "2 févr." });
     expect(journey.current).toBe(1);
     expect(journey.steps[0]?.meta).toBe("publiée le 2 févr.");
+  });
+});
+
+describe("her desktop while the next version is prepared (KO-608, board FinMarieCeQuiChangeBureau)", () => {
+  const live = { version: "0.2.0", signed: "0.1.0", live: true };
+  const format = { date: () => "2 févr." };
+  const facts = {
+    firstName: "Marie",
+    contact: "Awa Diallo",
+    agency: "Atelier Lumière",
+    project: "Portail de réservation",
+    ideaPublishedAt: "2027-02-02T10:00:00Z",
+    waiting: [],
+  };
+
+  it("says the site is live and which version is prepared, in the lead, the steps, the badge and the tile", () => {
+    const page = clientDesktopOf(m, format, { ...facts, stage: "framing", release: live });
+    expect(page.lead).toBe("Votre site est en ligne. La version 0.2.0 se prépare.");
+    expect(page.journey?.current).toBe(1);
+    expect(page.journey?.steps.slice(0, 2)).toEqual([
+      { id: "idea", label: "Votre idée", meta: "version 0.1.0 en ligne" },
+      { id: "framing", label: "Préparation", meta: "de la version 0.2.0" },
+    ]);
+    expect(page.aside?.title).toBe("En ligne");
+    expect(page.waiting.emptyText).toBe(
+      "L’équipe prépare la version 0.2.0. Nous vous préviendrons quand ce qui change sera prêt à relire.",
+    );
+    expect(clientBadgeOf(m, "framing", { version: null, release: live })).toBe(
+      "v0.2.0 · en préparation",
+    );
+    expect(clientAppStatus(m, "framing", false, live).idea?.line).toBe(
+      "La version 0.2.0 se prépare",
+    );
+  });
+
+  it("asks her to validate what changes once it is handed to her, and says signed while not live", () => {
+    const page = clientDesktopOf(m, format, { ...facts, stage: "validation", release: live });
+    expect(page.lead).toBe(
+      "Votre site est en ligne. La version 0.2.0 est prête : validez ce qui change, à votre rythme.",
+    );
+    expect(clientBadgeOf(m, "validation", { version: "0.2.0", release: live })).toBe(
+      "v0.2.0 · à valider par vous",
+    );
+    const signed = { ...live, live: false };
+    const before = clientDesktopOf(m, format, { ...facts, stage: "framing", release: signed });
+    expect(before.lead).toBe("Vous avez signé la version 0.1.0. La version 0.2.0 se prépare.");
+    expect(before.journey?.steps[0]?.meta).toBe("version 0.1.0 signée");
+    expect(before.aside?.title).toBe("Pas encore en ligne");
+  });
+
+  it("keeps the first version's words without a signed version", () => {
+    expect(clientBadgeOf(m, "framing", { version: null, release: null })).toBe("en préparation");
+    const page = clientDesktopOf(m, format, { ...facts, stage: "framing" });
+    expect(page.journey?.steps[1]?.meta).toBeUndefined();
   });
 });
 

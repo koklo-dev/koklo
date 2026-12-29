@@ -128,6 +128,13 @@ export const ClientDesktop = z.object({
        * from then on, even when the current version is back in framing or is the next one.
        */
       versionHanded: z.boolean(),
+      /**
+       * The version being prepared after one she signed (KO-608, board FinMarieCeQuiChangeBureau): its number, the
+       * number of the last version she signed and whether that one is live (delivered). The one moment she is told a
+       * number besides the version handed to her: "v0.2.0 · en préparation", "version 0.1.0 en ligne". Null for a first
+       * version, and while no version after a signed one is open.
+       */
+      release: z.object({ version: z.string(), signed: z.string(), live: z.boolean() }).nullable(),
       /** When the idea was published (ISO 8601), once it was. */
       ideaPublishedAt: z.string().nullable(),
       /** The person who shared the project with her space: her contact at the agency. Her name only. */

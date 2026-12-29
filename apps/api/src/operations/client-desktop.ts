@@ -1,4 +1,11 @@
-import { coreOperationSpecs, handedToClient, type VersionState } from "@koklo/contract";
+import {
+  compareVersions,
+  coreOperationSpecs,
+  formatVersion,
+  handedToClient,
+  isSigned,
+  type VersionState,
+} from "@koklo/contract";
 import {
   coreEvents,
   coreRoleGrants,
@@ -95,6 +102,41 @@ async function handedProjectsOf(db: Database, ids: readonly string[]): Promise<S
       .filter((row) => handedToClient({ state: row.state as VersionState, submitted: true }))
       .map((row) => row.projectId),
   );
+}
+
+/**
+ * The version being prepared after one she signed, for each project (KO-608): the project's current version (the lowest
+ * unsigned one) when a signed version comes before it, with the last signed one and whether it is delivered.
+ */
+async function releasesOf(
+  db: Database,
+  ids: readonly string[],
+): Promise<Map<string, { version: string; signed: string; live: boolean }>> {
+  if (ids.length === 0) return new Map();
+  const rows = await db
+    .select({
+      projectId: projectVersions.projectId,
+      major: projectVersions.major,
+      minor: projectVersions.minor,
+      patch: projectVersions.patch,
+      state: projectVersions.state,
+    })
+    .from(projectVersions)
+    .where(inArray(projectVersions.projectId, [...ids]));
+  const releases = new Map<string, { version: string; signed: string; live: boolean }>();
+  for (const id of ids) {
+    const versions = rows.filter((row) => row.projectId === id).sort(compareVersions);
+    const next = versions.findIndex((row) => !isSigned(row.state as VersionState));
+    const signed = versions.slice(0, next === -1 ? 0 : next).at(-1);
+    const current = next === -1 ? undefined : versions[next];
+    if (!current || !signed) continue;
+    releases.set(id, {
+      version: formatVersion(current),
+      signed: formatVersion(signed),
+      live: signed.state === "delivered",
+    });
+  }
+  return releases;
 }
 
 /**
@@ -195,12 +237,16 @@ function desktopGet({ api, access }: ClientDesktopDeps) {
               )
               .where(inArray(users.id, sharers)),
       ]);
-      const [versions, handed] = await Promise.all([
+      const [versions, handed, releases] = await Promise.all([
         currentVersionsOf(
           api,
           rows.map((row) => row.id),
         ),
         handedProjectsOf(
+          api.db,
+          rows.map((row) => row.id),
+        ),
+        releasesOf(
           api.db,
           rows.map((row) => row.id),
         ),
@@ -227,6 +273,7 @@ function desktopGet({ api, access }: ClientDesktopDeps) {
             spaceId: share?.spaceId ?? "",
             stage: stageOf(versions.get(row.id), at !== null),
             versionHanded: handed.has(row.id),
+            release: releases.get(row.id) ?? null,
             ideaPublishedAt: at?.toISOString() ?? null,
             contact: contact ? { name: contact } : null,
           };
