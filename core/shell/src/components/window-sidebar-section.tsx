@@ -30,6 +30,11 @@ export interface WindowSidebarEntry {
 export interface WindowSidebarSectionProps {
   /** The header above the entries. */
   readonly label: string;
+  /**
+   * Entries that stand on their own under the window's, without a header shown (her "Ce qui change" above the groups,
+   * KO-608): `label` then only names the list for a screen reader.
+   */
+  readonly hideLabel?: boolean;
   readonly entries: readonly WindowSidebarEntry[];
 }
 
@@ -39,13 +44,15 @@ export interface WindowSidebarSectionProps {
  * sidebar (rule "one window, one block"). Outside a window (a test) it is rendered where it stands. Content has no
  * icon (ux-rules.md); a fixed feature given here keeps its own.
  */
-export function WindowSidebarSection({ label, entries }: WindowSidebarSectionProps) {
+export function WindowSidebarSection({ label, hideLabel, entries }: WindowSidebarSectionProps) {
   const target = useContext(WindowSidebarContext);
   const section = (
     <ul className="ko-shell-sidebar__items" aria-label={label}>
-      <li aria-hidden="true">
-        <span className="ko-shell-sidebar__group">{label}</span>
-      </li>
+      {hideLabel ? null : (
+        <li aria-hidden="true">
+          <span className="ko-shell-sidebar__group">{label}</span>
+        </li>
+      )}
       {entries.map((entry) => (
         <li key={entry.id}>
           <Entry entry={entry} />
