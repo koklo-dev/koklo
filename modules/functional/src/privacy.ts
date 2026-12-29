@@ -21,7 +21,17 @@ export const privacy = definePrivacy({
     // A request she asked and answered herself is not possible (the two sides differ), but is listed once anyway.
     const changes = [
       ...asked,
-      ...answered.filter((row) => !asked.some((own) => own.id === row.id)),
+      // An answer is the member's own words; the request it answers is the client's, and stays out of his archive.
+      ...answered
+        .filter((row) => !asked.some((own) => own.id === row.id))
+        .map((row) => ({
+          id: row.id,
+          projectId: row.projectId,
+          version: row.version,
+          groupId: row.groupId,
+          answer: row.answer,
+          answeredAt: row.answeredAt,
+        })),
     ];
     return {
       ...(runs.length === 0 ? {} : { functionalRuns: runs }),
