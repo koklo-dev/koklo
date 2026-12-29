@@ -113,3 +113,25 @@ export function remindRefusal(
 
 /** First name: what the page and the emails call the client ("Marie"). */
 export const firstNameOf = (name: string): string => name.trim().split(/\s+/)[0] ?? "";
+
+/** `0.4.0` or `v0.4.0`, as `core/platform` reads a version number: three numbers of at most four digits. */
+const NUMBER = /^v?(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})$/;
+
+/** A typed version number without its `v` (`v0.4.0` gives `0.4.0`); undefined when it is not one. */
+export function versionNumberOf(text: string): string | undefined {
+  const match = NUMBER.exec(text.trim());
+  return match ? `${Number(match[1])}.${Number(match[2])}.${Number(match[3])}` : undefined;
+}
+
+/**
+ * Why a number typed for a new version cannot be taken (KO-601): not a version number, or one the project already has;
+ * null when it can. The API decides in the end (a number below a signed version, a version opened meanwhile).
+ */
+export function numberRefusal(
+  typed: string,
+  taken: readonly string[],
+): { readonly reason: "invalid" } | { readonly reason: "taken"; readonly version: string } | null {
+  const number = versionNumberOf(typed);
+  if (!number) return { reason: "invalid" };
+  return taken.includes(number) ? { reason: "taken", version: number } : null;
+}

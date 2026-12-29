@@ -12,6 +12,11 @@ export interface ModalProps {
   subtitle?: ReactNode;
   /** Icon of the tile before the title (`add`, `check`); no tile without it nor `tile` (a plain dialog, FinVersionsSoumettre). */
   glyph?: string;
+  /**
+   * The plain dialog's look (centred, tighter, no rim): by default when there is no tile. `false` keeps the window's own
+   * look without a tile, pinned with `lift` (FinParNouvelle).
+   */
+  plain?: boolean;
   /** An app's own tile (`AppTile`) instead of the neutral one: a window about an app's task (inviting, in Team). */
   tile?: ReactNode;
   /** The window's width in pixels (580 when left out); never wider than the screen. */
@@ -47,6 +52,7 @@ export function Modal({
   subtitle,
   glyph,
   tile,
+  plain = !tile && !glyph,
   width,
   tone = "default",
   closeLabel,
@@ -70,7 +76,7 @@ export function Modal({
         <Dialog.Overlay className="ko-modal__overlay" />
         <Dialog.Content
           aria-describedby={undefined}
-          className={cx("ko-modal", !tile && !glyph && "ko-modal--plain", className)}
+          className={cx("ko-modal", plain && "ko-modal--plain", className)}
           style={
             lift === undefined && width === undefined
               ? undefined

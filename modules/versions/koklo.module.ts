@@ -6,6 +6,7 @@ export {
   blockersOf,
   dayIn,
   firstNameOf,
+  numberRefusal,
   remindRefusal,
   type StepState,
   stepsOf,
@@ -13,6 +14,7 @@ export {
   VERSION_STEPS,
   type VersionState,
   type VersionStep,
+  versionNumberOf,
   withClient,
 } from "./src/domain/page.ts";
 export { message as versionsMessage, versionsMessages } from "./src/messages.ts";
@@ -28,11 +30,12 @@ export {
 const screen = () => import("./src/ui/app/versions-screen.tsx");
 
 /**
- * The Versions module (KO-506): the page of the version a project works on, its steps and content, and handing it to
- * the client to validate. Versions are core tables (ADR 0003), so the API implements the operations (`getSpec`,
- * `submitSpec`, `remindSpec`), with `versions.list` and `versions.create` that the platform served before this module.
- * Sprint 6 adds the list of versions, parallel versions, signing and the Changes tab. A preview module, off unless
- * `KOKLO_PREVIEW_MODULES` lists it.
+ * The Versions module (KO-506, KO-601): the project's versions side by side (`Toutes les versions`, "Nouvelle version",
+ * "Plus tard"), the page of a version, its steps and content, and handing it to the client to validate. Versions are
+ * core tables (ADR 0003), so the API implements the operations (`getSpec`, `submitSpec`, `remindSpec`), with
+ * `versions.list` and `versions.create` that the platform served before this module. The rest of sprint 6 adds the
+ * pages of the other versions, signing and the Changes tab. A preview module, off unless `KOKLO_PREVIEW_MODULES` lists
+ * it.
  */
 export const versions = defineModule({
   id: "versions",
@@ -52,10 +55,20 @@ export const versions = defineModule({
       icon: DELIVERABLE_LOOKS.versions.icon,
       color: DELIVERABLE_LOOKS.versions.color,
       permission: "versions.read",
-      routes: [{ path: "/", load: screen }],
-      // The versions, with their states, are given by the screen.
-      sidebar: [],
+      // `/` is the current version's page, where the desktop, the notifications and "À décider" open the window; every
+      // version has its page by number, and the elements without a version theirs ("Plus tard").
+      routes: [
+        { path: "/", load: screen },
+        { path: "/all", load: screen },
+        { path: "/version/$version", load: screen },
+        { path: "/later", load: screen },
+      ],
+      start: "/",
+      // `Toutes les versions` first; the versions, with their states, and "Plus tard" are given by the screen.
+      sidebar: [{ id: "all", label: "versions.sidebar.all", icon: "stacks", route: "/all" }],
       dynamicSidebar: true,
+      // The page is in the address, so a reload stays on it.
+      pathInUrl: true,
       desktop: { page: "journey", order: 4 },
     }),
   ],

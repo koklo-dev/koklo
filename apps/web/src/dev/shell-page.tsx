@@ -118,7 +118,7 @@ function TeamShellPage() {
   const proposalErrorText = useProposalErrorText();
   // `?open=idea` opens the real Idea window on the team's side, with Marie's comment to answer (FinIdeeCommentaire, KO-307).
   const ideaOpen = query().get("open") === "idea";
-  // `?versions=ready|sent|noclient` puts the Versions module (KO-506) in place of the demo's stand-in.
+  // `?versions=ready|sent|noclient|all` puts the Versions module (KO-506, KO-601) in place of the demo's stand-in.
   const versionsDemo = versionsDemoOf(query().get("versions"));
   const host = useMemo(
     () =>
@@ -241,7 +241,9 @@ function TeamShellPage() {
       ? ("idea" as const)
       : versionsDemo === "sent"
         ? ("validation" as const)
-        : ("framing" as const);
+        : versionsDemo === "all"
+          ? ("construction" as const)
+          : ("framing" as const);
   const badge = projectBadge(m, { version: "0.1.0", stage });
   const breadcrumb: Crumb[] = [
     { id: "organization", label: m["web.devShell.crumb.organization"]() },
