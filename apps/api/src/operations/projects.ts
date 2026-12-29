@@ -21,6 +21,7 @@ import {
   specEntities,
   syncConflicts,
   users,
+  versionFollows,
 } from "@koklo/db";
 import {
   type AnyOperation,
@@ -71,19 +72,40 @@ async function projectOf(api: ApiDeps, ctx: OperationContext, projectId: string)
   return project;
 }
 
-/** The current version of each project (the lowest unsigned, ADR 0003), and whether it is the project's first. */
-export async function currentVersionsOf(api: ApiDeps, ids: readonly string[]) {
-  const rows =
+/**
+ * The current version of each project (the lowest unsigned, ADR 0003), and whether it is the project's first. With a
+ * person, the version her desktop follows instead, where she picked one (KO-603).
+ */
+export async function currentVersionsOf(
+  api: ApiDeps,
+  ids: readonly string[],
+  follower: string | null = null,
+) {
+  const [rows, follows] =
     ids.length === 0
-      ? []
-      : await api.db
-          .select()
-          .from(projectVersions)
-          .where(inArray(projectVersions.projectId, [...ids]));
+      ? [[], []]
+      : await Promise.all([
+          api.db
+            .select()
+            .from(projectVersions)
+            .where(inArray(projectVersions.projectId, [...ids])),
+          follower === null
+            ? Promise.resolve([])
+            : api.db
+                .select({ versionId: versionFollows.versionId })
+                .from(versionFollows)
+                .where(
+                  and(
+                    eq(versionFollows.userId, follower),
+                    inArray(versionFollows.projectId, [...ids]),
+                  ),
+                ),
+        ]);
+  const followed = new Set(follows.map((row) => row.versionId));
   return new Map(
     ids.map((id) => {
       const versions = rows.filter((row) => row.projectId === id).sort(compareVersions);
-      const current = currentVersionOf(versions);
+      const current = versions.find((row) => followed.has(row.id)) ?? currentVersionOf(versions);
       return [id, current && { ...current, first: current.id === versions[0]?.id }] as const;
     }),
   );
@@ -110,6 +132,7 @@ export interface ProjectFacts {
   readonly agency: boolean;
   /** The idea was published (`idea.published`): the first version is in framing, else still at the idea. */
   readonly ideaPublished: boolean;
+  /** The agency's: the version the person's desktop follows (KO-603); the client's: the current one. */
   readonly version?: CurrentVersion | undefined;
 }
 
@@ -146,7 +169,8 @@ export async function projectFactsOf(
   ids: readonly string[],
 ): Promise<ReadonlyMap<string, ProjectFacts>> {
   if (ids.length === 0) return new Map();
-  const [agency, published, versions] = await Promise.all([
+  const follower = ctx.actor.kind === "system" ? null : ctx.actor.userId;
+  const [agency, published, versions, followed] = await Promise.all([
     access.projectIdsWith(ctx.actor, ctx.organizationId, TEAM_MEMBERS_PERMISSION),
     api.db
       .selectDistinct({ projectId: coreEvents.projectId })
@@ -159,6 +183,8 @@ export async function projectFactsOf(
         ),
       ),
     currentVersionsOf(api, ids),
+    // The agency's desktop follows the version each person picked (KO-603); the client side never does.
+    currentVersionsOf(api, ids, follower),
   ]);
   const done = new Set(published.map((row) => row.projectId));
   return new Map(
@@ -166,7 +192,11 @@ export async function projectFactsOf(
       (id) =>
         [
           id,
-          { agency: agency.has(id), ideaPublished: done.has(id), version: versions.get(id) },
+          {
+            agency: agency.has(id),
+            ideaPublished: done.has(id),
+            version: (agency.has(id) ? followed : versions).get(id),
+          },
         ] as const,
     ),
   );

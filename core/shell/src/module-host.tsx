@@ -9,6 +9,12 @@ export interface ModuleHost {
   /** The open project; undefined on an organization's desktop. */
   readonly projectId: string | undefined;
   /**
+   * The version of the open project the person's desktop follows (KO-603), `0.2.0`: picked in the badge's menu, else the
+   * current one. Undefined while it is not known, or where the host does not say: a window then asks for the current
+   * version, as the operations do when no version is named.
+   */
+  readonly version?: string;
+  /**
    * Runs an operation (`idea.get`) for the open project's person, over the screen's door. Rejects with the error the
    * host's client throws; `operationErrorOf` (`@koklo/contract/client`) reads its message key.
    */

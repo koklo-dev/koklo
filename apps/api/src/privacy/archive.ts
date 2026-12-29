@@ -17,6 +17,7 @@ import {
   specChanges,
   users,
   versionDeliverables,
+  versionFollows,
   versionSubmissions,
 } from "@koklo/db";
 import type { AnyModule, PrivacyFiles } from "@koklo/kit";
@@ -170,6 +171,9 @@ export async function buildPersonArchive(
     .from(versionSubmissions)
     .where(eq(versionSubmissions.submittedBy, userId));
   if (submitted.length > 0) archive["koklo/version-submissions.json"] = submitted;
+  // The version the person's desktop follows in each project where she picked one (KO-603).
+  const follows = await db.select().from(versionFollows).where(eq(versionFollows.userId, userId));
+  if (follows.length > 0) archive["koklo/version-follows.json"] = follows;
   const person = { userId: profile.id, email: profile.email.toLowerCase(), name: profile.name };
   for (const module of modules) {
     if (!module.privacy) continue;

@@ -24,7 +24,7 @@ import {
   InvalidEntityError,
   VersionConflictError,
 } from "./errors.ts";
-import { idOfPlanned, plannedForOf, readVersions } from "./versions.ts";
+import { followedVersionOf, idOfPlanned, plannedForOf, readVersions } from "./versions.ts";
 import { readEntities, type WriteInput, writeEntity } from "./write.ts";
 
 /**
@@ -50,8 +50,11 @@ function isUniqueViolation(error: unknown): boolean {
 export async function readSpecVersions(
   executor: Executor,
   projectId: string,
+  /** The person the call is for: the version her desktop follows is marked (KO-603); none for a system call. */
+  userId: string | null = null,
 ): Promise<KitSpecVersion[]> {
   const versions = await readVersions(executor, projectId);
+  const followed = await followedVersionOf(executor, userId, projectId, versions);
   const current = currentVersionOf(
     versions.map((row) => ({ ...row, state: row.state as VersionState })),
   );
@@ -95,6 +98,7 @@ export async function readSpecVersions(
   return versions.map((row) => ({
     number: formatVersion(row),
     current: row.id === current?.id,
+    followed: row.id === followed?.id,
     signed: isSigned(row.state as VersionState),
     state: row.state as VersionState,
     submitted: submitted.get(row.id) ?? null,

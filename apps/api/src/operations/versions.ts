@@ -13,6 +13,7 @@ import {
   versionOperationSpecs,
 } from "@koklo/contract";
 import {
+  coreEvents,
   coreRoleGrants,
   coreShares,
   coreSpaces,
@@ -23,6 +24,7 @@ import {
   specEntities,
   users,
   versionDeliverables,
+  versionFollows,
   versionSubmissions,
 } from "@koklo/db";
 import type { FramingOverview } from "@koklo/framing";
@@ -42,6 +44,7 @@ import {
   type ReviewSummary,
 } from "@koklo/kit";
 import {
+  followedVersionOf,
   publish,
   readVersions,
   type VersionRow,
@@ -55,6 +58,7 @@ import {
   type ElementOrigin,
   elementsSpec,
   firstNameOf,
+  followSpec,
   getSpec,
   remindRefusal,
   remindSpec,
@@ -140,6 +144,10 @@ async function contentsOf(
   };
 }
 
+/** The person a call is for; null for the platform acting by itself. */
+const userIdOf = (ctx: OperationContext): string | null =>
+  ctx.actor.kind === "system" ? null : ctx.actor.userId;
+
 /**
  * The project's versions with what each holds, the ideas kept for later, Koklo's proposal for the next number, the
  * client who validates and whether the person may open a version (KO-601).
@@ -150,10 +158,11 @@ function versionsList(api: ApiDeps) {
     async run({ input, ctx }) {
       const versions = await readVersions(api.db, input.projectId);
       const current = currentVersionOf(versions)?.id;
-      const [contents, client, canManage] = await Promise.all([
+      const [contents, client, canManage, followed] = await Promise.all([
         contentsOf(api.db, ctx.organizationId, input.projectId, versions),
         validatingClientOf(ctx, input.projectId),
         ctx.can("versions.manage"),
+        followedVersionOf(api.db, userIdOf(ctx), input.projectId, versions),
       ]);
       const empty = { planned: 0, features: 0, deliverables: 0 };
       return {
@@ -165,6 +174,7 @@ function versionsList(api: ApiDeps) {
         proposed: formatVersion(nextVersionOf(versions)),
         client: client ? firstNameOf(client.name) : null,
         canManage,
+        followed: followed ? formatVersion(followed) : null,
       };
     },
   });
@@ -500,12 +510,38 @@ function partsOf(facts: Facts) {
   return { receives, progress };
 }
 
+/** The project as the desktop's project card names it (KO-603): its name and when its idea was published. */
+async function projectNamed(
+  ctx: OperationContext,
+  projectId: string,
+): Promise<VersionPage["project"]> {
+  const db = executorOf(ctx);
+  const [[project], [published]] = await Promise.all([
+    db
+      .select({ name: projects.name })
+      .from(projects)
+      .where(and(eq(projects.id, projectId), eq(projects.organizationId, ctx.organizationId))),
+    db
+      .select({ at: min(coreEvents.occurredAt) })
+      .from(coreEvents)
+      .where(
+        and(
+          eq(coreEvents.organizationId, ctx.organizationId),
+          eq(coreEvents.projectId, projectId),
+          eq(coreEvents.name, "idea.published"),
+        ),
+      ),
+  ]);
+  return { name: project?.name ?? "", ideaPublishedAt: published?.at?.toISOString() ?? null };
+}
+
 function pageOf(
   facts: Facts,
   names: ReadonlyMap<string, string>,
   canManage: boolean,
   now: Date,
   timeZone: string,
+  project: VersionPage["project"],
 ): VersionPage {
   const { framing, submission, client } = facts;
   const current = currentVersionOf(facts.versions)?.id;
@@ -559,6 +595,7 @@ function pageOf(
       : null,
     changes: facts.changes,
     canManage,
+    project,
   };
 }
 
@@ -568,11 +605,12 @@ function versionsGet(modules: readonly AnyModule[]) {
     async run({ input, ctx }) {
       const facts = await factsOf(modules, ctx, input);
       const by = facts.submission?.submittedBy;
-      const [names, canManage] = await Promise.all([
+      const [names, canManage, project] = await Promise.all([
         ctx.people.names(by ? [by] : []),
         ctx.can("versions.manage"),
+        projectNamed(ctx, input.projectId),
       ]);
-      return pageOf(facts, names, canManage, new Date(), ctx.timeZone);
+      return pageOf(facts, names, canManage, new Date(), ctx.timeZone, project);
     },
   });
 }
@@ -1080,9 +1118,53 @@ function versionsDelete(api: ApiDeps) {
 }
 
 /**
+ * Chooses the version the person's desktop follows in a project (KO-603): kept per person and per project. The current
+ * version (or null) removes the choice, so the desktop moves on with the current version once it is signed; any other
+ * version is kept until it is deleted. The person's open screens read again.
+ */
+function versionsFollow() {
+  return defineOperation({
+    ...followSpec,
+    async run({ input, ctx }) {
+      const userId = userIdOf(ctx);
+      if (userId === null) throw new Forbidden({ key: "kit.error.personOnly" });
+      const db = executorOf(ctx);
+      const versions = await readVersions(db, input.projectId);
+      const current = currentVersionOf(versions);
+      const version =
+        input.version === null ? current : versionOf(versions, input.version, input.projectId);
+      if (!version)
+        throw new NotFound({ message: `No such version of project ${input.projectId}` });
+      const mine = and(
+        eq(versionFollows.userId, userId),
+        eq(versionFollows.projectId, input.projectId),
+      );
+      if (version.id === current?.id) {
+        await db.delete(versionFollows).where(mine);
+      } else {
+        await db
+          .insert(versionFollows)
+          .values({
+            userId,
+            organizationId: ctx.organizationId,
+            projectId: input.projectId,
+            versionId: version.id,
+          })
+          .onConflictDoUpdate({
+            target: [versionFollows.userId, versionFollows.projectId],
+            set: { versionId: version.id, updatedAt: new Date() },
+          });
+      }
+      return { version: formatVersion(version), current: version.id === current?.id };
+    },
+  });
+}
+
+/**
  * The Versions module's operations (KO-506, KO-602), when it is on: `versions.list` and `versions.create` as the
  * platform served them, then the page of any version and its elements (or those of "Plus tard"), changing and deleting
- * an unsigned version, submitting it to the client and reminding her. `modules` are the enabled ones,
+ * an unsigned version, choosing the version the person's desktop follows (KO-603), submitting it to the client and
+ * reminding her. `modules` are the enabled ones,
  * whose Review participations count what still waits.
  */
 export function versionsOperations(
@@ -1095,6 +1177,7 @@ export function versionsOperations(
     versionsCreate(api, true),
     versionsGet(modules),
     versionsElements(),
+    versionsFollow(),
     versionsUpdate(api),
     versionsDelete(api),
     versionsSubmit(api, modules, publicUrl),

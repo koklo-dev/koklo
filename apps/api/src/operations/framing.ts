@@ -185,6 +185,18 @@ function framingOverview(api: ApiDeps, functional: boolean) {
         functional: counts
           ? { groups: counts.groups, features: counts.features, criteria: counts.criteria }
           : null,
+        toFrame:
+          isSigned(version.state) || settled.some((row) => row.deliverable === "functional")
+            ? []
+            : elements
+                .filter(
+                  (element) =>
+                    element.kind === "functional.feature" &&
+                    element.plannedVersionId === version.id,
+                )
+                .map((element) => String((element.data as { id?: unknown }).id ?? ""))
+                .filter((key) => key !== "")
+                .sort((a, b) => a.localeCompare(b, "en", { numeric: true })),
       };
     },
   });

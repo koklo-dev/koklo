@@ -1,5 +1,5 @@
 import { cx, Icon, Skeleton } from "@koklo/ui";
-import { type CSSProperties, type KeyboardEvent, Suspense, useId, useRef } from "react";
+import { type CSSProperties, type KeyboardEvent, Suspense, useId, useRef, useState } from "react";
 import { forgetComponent, lazyComponent } from "../lazy-component.ts";
 import { useShellInternals } from "../shell-context.tsx";
 import type { DesktopApp, DesktopPageContent, DesktopWidget } from "../state/desktop-catalog.ts";
@@ -8,6 +8,7 @@ import { DesktopMenu, type DesktopMenuActions } from "./desktop-menu.tsx";
 import { WidgetBoundary } from "./error-boundary.tsx";
 import { ModuleTile } from "./module-tile.tsx";
 import { OrganizationProjects } from "./organization-projects.tsx";
+import { WidgetTitleContext } from "./widget-count.tsx";
 
 export function AppGrid({
   apps,
@@ -71,18 +72,23 @@ function WidgetContent({ entry }: { entry: DesktopWidget }) {
 function WidgetSlot({ entry }: { entry: DesktopWidget }) {
   const { t } = useShellInternals();
   const { widget } = entry;
+  // The widget may say its own title (`WidgetTitle`); the manifest's meanwhile.
+  const [own, setOwn] = useState<string | undefined>(undefined);
+  const title = own ?? t(widget.title);
   return (
-    <section aria-label={t(widget.title)} className="ko-shell-widget" data-size={entry.size}>
+    <section aria-label={title} className="ko-shell-widget" data-size={entry.size}>
       <h2 className="ko-shell-widget__title">
         {widget.icon ? <Icon name={widget.icon} size={18} /> : null}
-        {t(widget.title)}
+        {title}
       </h2>
       <WidgetBoundary
         widget={entry.key}
         title={t(widget.title)}
         onReload={() => forgetComponent(widget.load)}
       >
-        <WidgetContent entry={entry} />
+        <WidgetTitleContext.Provider value={setOwn}>
+          <WidgetContent entry={entry} />
+        </WidgetTitleContext.Provider>
       </WidgetBoundary>
     </section>
   );

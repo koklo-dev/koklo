@@ -57,6 +57,8 @@ export {
   syncProject,
 } from "./sync.ts";
 export {
+  defaultPlanOf,
+  followedVersionOf,
   idOfPlanned,
   plannedForOf,
   readVersions,

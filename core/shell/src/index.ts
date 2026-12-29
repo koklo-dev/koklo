@@ -14,7 +14,7 @@ export { ModuleTile, type ModuleTileProps } from "./components/module-tile.tsx";
 export { BANNER_DURATION } from "./components/notifications.tsx";
 export type { Appearance } from "./components/quick-actions.tsx";
 export { Shell, type ShellProps } from "./components/shell.tsx";
-export { WidgetCount } from "./components/widget-count.tsx";
+export { WidgetCount, WidgetTitle, WidgetTitleContext } from "./components/widget-count.tsx";
 export {
   WindowBreadcrumb,
   type WindowBreadcrumbProps,
@@ -65,6 +65,8 @@ export type {
   AppWindowProps,
   Crumb,
   CrumbOption,
+  CrumbVersion,
+  CrumbVersions,
   KokloPanelApi,
   KokloPanelContext,
   KokloPanelMode,

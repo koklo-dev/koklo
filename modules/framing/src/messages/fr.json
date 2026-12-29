@@ -90,5 +90,7 @@
   "framing.decide.empty": "Rien à décider pour l’instant.",
   "framing.decide.submit": "Soumettre v{version} à {client}",
   "framing.decide.detail": "Versions › v{version} · {count, plural, one {# livrable figé} other {# livrables figés}}",
-  "framing.decide.theClient": "votre client"
+  "framing.decide.theClient": "votre client",
+  "framing.decide.frame": "{count, plural, one {Cadrer l’élément de v{version}} other {Cadrer les # éléments de v{version}}}",
+  "framing.decide.frameDetail": "Cadrage › Fonctionnel · {features}"
 }

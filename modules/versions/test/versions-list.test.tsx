@@ -43,6 +43,7 @@ function listOf(overrides: Partial<VersionsList> = {}): VersionsList {
     proposed: "0.3.0",
     client: "Marie",
     canManage: true,
+    followed: "0.1.0",
     ...overrides,
   };
 }
@@ -225,6 +226,12 @@ describe("Nouvelle version (board FinParNouvelle, KO-601)", () => {
     await user.click(within(dialog).getByRole("button", { name: "Créer la version" }));
     expect(create).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog", { name: "Nouvelle version" })).toBeDefined();
+  });
+
+  it("opens Nouvelle version at once from the badge's menu (KO-603)", async () => {
+    open("/all?new=1", async () => listOf());
+    const dialog = await screen.findByRole("dialog", { name: "Nouvelle version" });
+    expect(within(dialog).getByRole("button", { name: "Créer la version" })).toBeDefined();
   });
 
   it("creates the version, then opens its page and tells the other windows", async () => {

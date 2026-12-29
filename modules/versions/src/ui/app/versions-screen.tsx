@@ -144,7 +144,8 @@ function ListWaiting({ failed, onRetry, m }: { failed: boolean; onRetry(): void;
 
 /**
  * The Versions window: the project's versions in its sidebar (KO-601), `Toutes les versions` with "Nouvelle version",
- * "Plus tard" with the elements of no version, and the page of any version (KO-506, KO-602), the current one at `/`.
+ * "Plus tard" with the elements of no version, and the page of any version (KO-506, KO-602), the one the desktop follows
+ * at `/` (KO-603).
  */
 export default function VersionsScreen({ path, params, navigate }: AppWindowProps) {
   const { locale } = useFormat();
@@ -152,12 +153,18 @@ export default function VersionsScreen({ path, params, navigate }: AppWindowProp
   const host = useModuleHost();
   const place = placeOf(path, params);
   const versions = useVersionsList();
-  const [creating, setCreating] = useState(false);
+  // "Nouvelle version" of the badge's menu opens `Toutes les versions` with the dialog (KO-603).
+  const asksNew = place.page === "all" && new URLSearchParams(path.split("?")[1] ?? "").has("new");
+  const [creating, setCreating] = useState(asksNew);
+  useEffect(() => {
+    if (asksNew) setCreating(true);
+  }, [asksNew]);
   const sidebar = (
     <VersionsSidebar list={versions.list} place={place} onNavigate={navigate} m={m} />
   );
   if (place.page === "version") {
-    return <VersionView number={place.number} sidebar={sidebar} m={m} />;
+    // `/` is the version the desktop follows (KO-603), the current one unless the person picked another.
+    return <VersionView number={place.number ?? host.version} sidebar={sidebar} m={m} />;
   }
   const trail = (
     <WindowBreadcrumb

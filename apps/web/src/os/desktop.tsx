@@ -3,6 +3,7 @@ import { operationErrorOf } from "@koklo/contract/client";
 import type { AnyModule } from "@koklo/kit";
 import {
   type Crumb,
+  type CrumbVersions,
   desktopCatalog,
   type ModuleHost,
   Shell,
@@ -47,6 +48,14 @@ import {
   useSwitchOrganization,
 } from "./top-bar-services.ts";
 import {
+  useDeskVersions,
+  useFollowedBadge,
+  VERSIONS,
+  versionMenuOf,
+  versionsKey,
+  versionsTileOf,
+} from "./version-menu.ts";
+import {
   accountModules,
   newProjectModule,
   organizationAccountModules,
@@ -67,6 +76,11 @@ function useBreadcrumb(
   projectId: string | undefined,
   /** Opens Project info on its overview; none for the client side, who has no such app. */
   openInfo: (() => void) | undefined,
+  /**
+   * The badge's menu of versions (KO-603) and its words for the followed version: the badge's arrow then chooses the
+   * version the desktop follows; the projects stay one step up, on the organization's desktop.
+   */
+  followed?: { readonly menu: CrumbVersions; readonly badge: string | undefined },
 ) {
   const m = useMessages();
   const navigate = useNavigate({ from: "/" });
@@ -97,7 +111,7 @@ function useBreadcrumb(
           : undefined,
     });
   }
-  const badge = project ? projectBadge(m, project) : null;
+  const badge = project ? (followed?.badge ?? projectBadge(m, project)) : null;
   if (project && projects) {
     crumbs.push({
       id: "project",
@@ -108,6 +122,7 @@ function useBreadcrumb(
       ...(openInfo ? { onSelect: openInfo, strong: true } : {}),
       ...(badge ? { badge } : {}),
       ...(badge && projectBadgeTone(project) ? { badgeTone: projectBadgeTone(project) } : {}),
+      ...(badge && followed ? { versions: followed.menu } : {}),
       options:
         projects.length > 1 || badge
           ? projects.map((item) => ({
@@ -267,6 +282,7 @@ export function Desktop({ me }: { me: Me }) {
 
 function TeamDesktop({ me }: { me: Me }) {
   const locale = useLocale();
+  const m = useMessages();
   const workspace = useWorkspaceModules();
   const translate = useTranslate(workspace.catalogs);
   const search = useSearch({ from: "/" });
@@ -315,7 +331,12 @@ function TeamDesktop({ me }: { me: Me }) {
         : orgData.welcome
           ? "welcome"
           : "busy";
+  const project = projects?.find((item) => item.id === projectId);
+  // The version the person's desktop follows (KO-603): `projects.list` tells the agency's roles that one.
+  const followedVersion = project?.version ?? undefined;
+  // The Framing tile stays on the current version (board FinParBureauV2); the card, "À décider" and Versions follow.
   const framing = useFramingTile(projectId, workspace.modules, translate);
+  const deskVersions = useDeskVersions(projectId, workspace.modules);
   const { modules, can } = useDesktopModules({
     projectId,
     canManage,
@@ -327,8 +348,41 @@ function TeamDesktop({ me }: { me: Me }) {
   // are there.
   const [landing, setLanding] = useState<{ project: string; path: string } | undefined>(undefined);
   const openInfo = projectId ? () => setLanding({ project: projectId, path: "/" }) : undefined;
-  const breadcrumb = useBreadcrumb(me, projects, projectId, openInfo);
-  const project = projects?.find((item) => item.id === projectId);
+  const queryClient = useQueryClient();
+  // After a version is followed, opened or moves: the badge, its menu, the tiles and the module widgets read again.
+  const refresh = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: framingKey(projectId) });
+    void queryClient.invalidateQueries({ queryKey: orpc.projects.list.key() });
+    void queryClient.invalidateQueries({ queryKey: versionsKey(projectId) });
+    for (const listener of listeners) listener();
+  }, [queryClient, projectId, listeners]);
+  const openVersions = (page: string) => {
+    const keys = (search.w ?? "").split(",").filter((key) => key && key !== VERSIONS);
+    void setWindows({ w: [...keys, VERSIONS].join(","), f: VERSIONS, at: page });
+  };
+  const versionLine = useCallback(
+    (version: string, state: string) => m["web.project.line"]({ version, stage: state }),
+    [m],
+  );
+  const followedBadge = useFollowedBadge(translate, deskVersions, versionLine);
+  const breadcrumb = useBreadcrumb(
+    me,
+    projects,
+    projectId,
+    openInfo,
+    deskVersions && projectId
+      ? {
+          menu: versionMenuOf(translate, deskVersions, {
+            follow: (version) =>
+              void callOperation("versions.follow", { projectId, version }).then(refresh, () =>
+                refresh(),
+              ),
+            open: openVersions,
+          }),
+          badge: followedBadge,
+        }
+      : undefined,
+  );
   const catalog = useMemo(() => desktopCatalog(modules, { can }), [modules, can]);
   const appStatus = useMemo(() => {
     if (!projectId) return undefined;
@@ -337,8 +391,10 @@ function TeamDesktop({ me }: { me: Me }) {
       catalog.apps.map((entry) => entry.key),
     );
     if (framing.line) status[FRAMING] = { ...status[FRAMING], line: framing.line };
+    const versionsTile = deskVersions ? versionsTileOf(translate, deskVersions) : undefined;
+    if (versionsTile) status[VERSIONS] = { ...status[VERSIONS], ...versionsTile };
     return status;
-  }, [projectId, project, catalog, framing.line]);
+  }, [projectId, project, catalog, framing.line, deskVersions, translate]);
   const projectBar = useProjectInfoBar(projectId, true);
   const ideaBar = useIdeaBar(projectId, modules, true);
   // The Team's sidebar counts the agency's people (board FinEquipeMembres); the organization's desktop has no project.
@@ -377,7 +433,6 @@ function TeamDesktop({ me }: { me: Me }) {
   // What module windows ask of the app: the open project and the operations of their module (KO-202).
   const proposalLabels = useProposalLabels();
   const proposalErrorText = useProposalErrorText();
-  const queryClient = useQueryClient();
   // The conversation a window asks Koklo's panel to show (KO-405); the count asks again for the same one.
   const [shown, setShown] = useState<{ id: string; times: number }>();
   const showConversation = useCallback(
@@ -387,18 +442,16 @@ function TeamDesktop({ me }: { me: Me }) {
   const host = useMemo<ModuleHost>(
     () => ({
       projectId,
+      ...(followedVersion ? { version: followedVersion } : {}),
       call: callOperation,
       can,
       errorOf: operationErrorOf,
       proposalLabels,
       proposalErrorText,
       showConversation,
-      changed: () => {
-        void queryClient.invalidateQueries({ queryKey: framingKey(projectId) });
-        // The version's state may have moved (submitted to the client, KO-506): the badge reads it again.
-        void queryClient.invalidateQueries({ queryKey: orpc.projects.list.key() });
-        for (const listener of listeners) listener();
-      },
+      // The version's state may have moved (submitted to the client, KO-506), or another is followed (KO-603): the
+      // badge, its menu and the tiles read again.
+      changed: refresh,
       onChanged: (listener) => {
         listeners.add(listener);
         return () => void listeners.delete(listener);
@@ -406,7 +459,17 @@ function TeamDesktop({ me }: { me: Me }) {
       // The person is no longer in the organization: who is signed in is read again, and the gate takes it from there.
       leftOrganization: () => void queryClient.invalidateQueries(),
     }),
-    [projectId, can, proposalLabels, proposalErrorText, queryClient, showConversation, listeners],
+    [
+      projectId,
+      followedVersion,
+      can,
+      proposalLabels,
+      proposalErrorText,
+      queryClient,
+      showConversation,
+      listeners,
+      refresh,
+    ],
   );
   const context: DesktopContextValue = {
     projectId,

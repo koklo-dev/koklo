@@ -61,7 +61,7 @@ const ChangeRequest = z.object({
 export const getSpec = {
   id: "versions.get",
   summary:
-    "Gives one version of a project (the current one unless `version` names another, such as 0.2.0): its title, goal and state, the project's other versions, its five steps (framing, validation, construction, acceptance, delivery) with the current one, its content (each deliverable with its state and counts), what the client will receive, whether it can be submitted to the client and what keeps it from it (`blockers`), the client who validates, and once submitted who submitted it, when, the note sent, whether the client may be reminded today, how far the client got, and the changes she asked for with the team's answers (`changes`, each with the operation that answers it).",
+    "Gives one version of a project (the current one unless `version` names another, such as 0.2.0): its title, goal and state, the project's other versions, its five steps (framing, validation, construction, acceptance, delivery) with the current one, its content (each deliverable with its state and counts), what the client will receive, whether it can be submitted to the client and what keeps it from it (`blockers`), the client who validates, the project's name and when its idea was published, and once submitted who submitted it, when, the note sent, whether the client may be reminded today, how far the client got, and the changes she asked for with the team's answers (`changes`, each with the operation that answers it).",
   permission: "versions.read",
   effect: "read",
   input,
@@ -130,6 +130,11 @@ export const getSpec = {
     changes: z.array(ChangeRequest),
     /** Whether the person may submit and remind (`versions.manage`). */
     canManage: z.boolean(),
+    /**
+     * The project, as the desktop's project card names it (KO-603): its name, and when its idea was published (ISO
+     * instant; null before).
+     */
+    project: z.object({ name: z.string(), ideaPublishedAt: z.string().nullable() }),
   }),
 } as const;
 
@@ -297,4 +302,29 @@ export const deleteSpec = {
           to: output.movedTo,
           count: output.moved,
         }),
+} as const;
+
+const followed = z.object({
+  /** The version the person's desktop follows now, `0.2.0`. */
+  version: z.string(),
+  /** It is the project's current version (the lowest unsigned): the desktop moves on with it once it is signed. */
+  current: z.boolean(),
+});
+
+export type VersionFollowed = z.infer<typeof followed>;
+
+export const followSpec = {
+  id: "versions.follow",
+  summary:
+    "Chooses the version of a project the person's desktop follows (`version`, such as 0.2.0; null for the current version): the desktop's badge, project card, apps and \"To decide\" show that version, and a new element is planned for it unless the client signed it. Kept per person and per project, across sessions. Following the current version (or null) keeps the desktop on the current one as versions get signed.",
+  permission: "versions.read",
+  effect: "write",
+  input: z.object({
+    projectId: z.uuid(),
+    /** `0.2.0` or `v0.2.0`; null: the current version. */
+    version: VersionNumber.nullable(),
+  }),
+  output: followed,
+  log: ({ output }: { output: VersionFollowed }) =>
+    message("versions.log.followed", { version: output.version }),
 } as const;

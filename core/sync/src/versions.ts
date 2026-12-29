@@ -6,7 +6,7 @@ import {
   resolveVersion,
   type VersionState,
 } from "@koklo/contract";
-import { type Executor, projectVersions, specEntities } from "@koklo/db";
+import { type Executor, projectVersions, specEntities, versionFollows } from "@koklo/db";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { type CodecRegistry, type EntityData, VERSIONS_KEY, VERSIONS_KIND } from "./codecs.ts";
 import { InvalidEntityError } from "./errors.ts";
@@ -21,6 +21,44 @@ export async function readVersions(db: Executor, projectId: string): Promise<Ver
     .from(projectVersions)
     .where(eq(projectVersions.projectId, projectId));
   return rows.sort(compareVersions);
+}
+
+/**
+ * The version a person's desktop follows in a project (KO-603): the one picked in the badge's menu, else the current one
+ * (the lowest unsigned). Undefined for a project with no version.
+ */
+export async function followedVersionOf(
+  db: Executor,
+  userId: string | null,
+  projectId: string,
+  versions: readonly VersionRow[],
+): Promise<VersionRow | undefined> {
+  const [row] =
+    userId === null
+      ? []
+      : await db
+          .select({ versionId: versionFollows.versionId })
+          .from(versionFollows)
+          .where(and(eq(versionFollows.userId, userId), eq(versionFollows.projectId, projectId)));
+  return (
+    versions.find((version) => version.id === row?.versionId) ??
+    currentVersionOf(versions as VersionRow[])
+  );
+}
+
+/**
+ * Where a new element goes when nothing says (ADR 0003): the version the author's desktop follows, unless the client
+ * signed it; else the current one.
+ */
+export async function defaultPlanOf(
+  db: Executor,
+  userId: string | null,
+  projectId: string,
+  versions: readonly VersionRow[],
+): Promise<string | null> {
+  const followed = await followedVersionOf(db, userId, projectId, versions);
+  if (followed && !isSigned(followed.state as VersionState)) return followed.id;
+  return currentVersionOf(versions as VersionRow[])?.id ?? null;
 }
 
 /** The number of the project's first version, which a file without `planned_for` is planned for. */
@@ -61,15 +99,17 @@ export async function planExplicitly(db: Executor): Promise<void> {
 }
 
 /**
- * What a write does to where an element is planned: a new one takes the current version unless told otherwise, an
- * existing one only moves when asked, never out of or into a version the client signed (ADR 0003). `before` and `after`
- * are what the change log adds to the element's fields.
+ * What a write does to where an element is planned: a new one takes the version its author's desktop follows (else the
+ * current one) unless told otherwise, an existing one only moves when asked, never out of or into a version the client
+ * signed (ADR 0003). `before` and `after` are what the change log adds to the element's fields.
  */
 export function planningChange(
   versions: readonly VersionRow[],
   existing: typeof specEntities.$inferSelect | undefined,
   plannable: boolean,
   input: { readonly op: "create" | "update" | "delete" } & Planning,
+  /** Where a new element goes when the input does not say: the author's followed version (KO-603); the current one. */
+  fallback?: string | null,
 ): { set: Planning; before: Record<string, unknown>; after: Record<string, unknown> } {
   const set: { plannedVersionId?: string | null; retiredInVersionId?: string | null } = {};
   const before: Record<string, unknown> = {};
@@ -99,7 +139,11 @@ export function planningChange(
     const asked = input.plannedVersionId;
     if (asked !== undefined) check(asked);
     set.plannedVersionId =
-      asked !== undefined ? asked : (currentVersionOf(versions as VersionRow[])?.id ?? null);
+      asked !== undefined
+        ? asked
+        : fallback !== undefined
+          ? fallback
+          : (currentVersionOf(versions as VersionRow[])?.id ?? null);
     set.retiredInVersionId = null;
     return { set, before, after };
   }

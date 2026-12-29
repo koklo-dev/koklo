@@ -1,4 +1,4 @@
-import { DELIVERABLE_LOOKS, defineApp, defineModule } from "@koklo/kit";
+import { DELIVERABLE_LOOKS, defineApp, defineModule, defineWidget } from "@koklo/kit";
 
 export {
   type Blocker,
@@ -22,6 +22,7 @@ export {
   deleteSpec,
   ElementOrigin,
   elementsSpec,
+  followSpec,
   getSpec,
   remindSpec,
   submitSpec,
@@ -30,6 +31,7 @@ export {
   type VersionDeleted,
   VersionElement,
   type VersionElements,
+  type VersionFollowed,
   type VersionPage,
   type VersionSent,
 } from "./src/operations/specs.ts";
@@ -38,12 +40,13 @@ export {
 const screen = () => import("./src/ui/app/versions-screen.tsx");
 
 /**
- * The Versions module (KO-506, KO-601, KO-602): the project's versions side by side (`Toutes les versions`, "Nouvelle
- * version"), the page of any version with the elements planned for it, "Plus tard" with those of no version, the
- * current version's steps and content, and handing it to the client to validate. Versions are core tables (ADR 0003),
- * so the API implements the operations (`getSpec`, `elementsSpec`, `updateSpec`, `deleteSpec`, `submitSpec`,
- * `remindSpec`), with `versions.list` and `versions.create` that the platform served before this module. The rest of
- * sprint 6 adds following a version on the desktop, signing and the Changes tab. A preview module, off unless
+ * The Versions module (KO-506, KO-601, KO-602, KO-603): the project's versions side by side (`Toutes les versions`,
+ * "Nouvelle version"), the page of any version with the elements planned for it, "Plus tard" with those of no version,
+ * the current version's steps and content, handing it to the client to validate, and the project card of the desktop,
+ * which follows the version each person picks (the badge's menu is the shell's, fed by the host). Versions are core
+ * tables (ADR 0003), so the API implements the operations (`getSpec`, `elementsSpec`, `updateSpec`, `deleteSpec`,
+ * `submitSpec`, `remindSpec`, `followSpec`), with `versions.list` and `versions.create` that the platform served before
+ * this module. The rest of sprint 6 adds signing and the Changes tab. A preview module, off unless
  * `KOKLO_PREVIEW_MODULES` lists it.
  */
 export const versions = defineModule({
@@ -56,6 +59,19 @@ export const versions = defineModule({
   // What is frozen for the version, and what is set aside, comes from the framing.
   requires: ["framing"],
   operations: [],
+  widgets: [
+    // The project card (KO-603): the version the desktop follows, its steps and the open versions.
+    defineWidget({
+      id: "project",
+      title: "versions.card.label",
+      icon: "flag",
+      sizes: ["large"],
+      permissions: ["versions.read"],
+      emptyState: { message: "versions.card.empty" },
+      desktop: { page: "journey", order: 1 },
+      load: () => import("./src/ui/widget/project-card.tsx"),
+    }),
+  ],
   apps: [
     defineApp({
       id: "versions",

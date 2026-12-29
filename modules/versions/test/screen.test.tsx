@@ -97,6 +97,7 @@ function pageOf(kind: Kind, canManage = true): VersionPage {
     progress: sent ? [{ part: "functional", validated: 4, total: 6 }] : [],
     changes: [],
     canManage,
+    project: { name: "Portail de réservation", ideaPublishedAt: "2027-02-02T10:00:00Z" },
   } as VersionPage;
 }
 

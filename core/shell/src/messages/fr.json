@@ -12,6 +12,7 @@
   "shell.dock.desktop": "Bureau",
   "shell.topBar.home": "Koklo, revenir au bureau",
   "shell.topBar.switch": "{name}, changer de projet",
+  "shell.topBar.versions": "choisir la version que suit le bureau",
   "shell.topBar.breadcrumb": "Où vous êtes",
   "shell.sidebar.label": "Dans {app}",
   "shell.window.controls": "Fenêtre",

@@ -106,6 +106,26 @@
   font-size: var(--ko-text-caption);
   color: var(--ko-muted);
 }
+/* A line that says what the menu is for (the badge's versions, FinParMenu). */
+.ko-menu__note {
+  padding: 8px 10px 6px;
+  font-size: var(--ko-text-caption);
+  line-height: 20px;
+  color: var(--ko-muted);
+}
+/* A choice among several: the check, or its room, then the label (FinParMenu). */
+.ko-menu__item--choice {
+  block-size: auto;
+  min-block-size: 34px;
+  gap: 8px;
+  padding-inline: 4px 10px;
+}
+.ko-menu__check {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  inline-size: 26px;
+}
 .ko-menu__separator {
   block-size: 1px;
   margin: var(--ko-space-1) var(--ko-space-2);
