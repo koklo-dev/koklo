@@ -9,7 +9,13 @@ import {
   GitRateLimitedError,
   type RepoRef,
 } from "@koklo/domain";
-import { HeadMovedError, PermanentGitError, type SpecGit, TransientGitError } from "@koklo/sync";
+import {
+  HeadMovedError,
+  PermanentGitError,
+  type SpecGit,
+  TagExistsError,
+  TransientGitError,
+} from "@koklo/sync";
 
 const BOT = { name: "Koklo", email: "bot@koklo.dev" };
 
@@ -122,5 +128,29 @@ export function githubSpecGit(options: {
         });
         return commit.sha;
       }),
+    tags: (prefix) => call((a) => provider.listTags({ auth: a, repo, prefix })),
+    createTag: async (request) => {
+      try {
+        await call((a) =>
+          provider.createTag({
+            auth: a,
+            repo,
+            ref: request.sha,
+            name: request.name,
+            message: request.message,
+            tagger: BOT,
+          }),
+        );
+      } catch (error) {
+        const cause = error instanceof Error ? error.cause : undefined;
+        if (cause instanceof GitConflictError && cause.reason === "exists") {
+          throw new TagExistsError(request.name);
+        }
+        throw error;
+      }
+    },
+    createRelease: async (request) => {
+      await call((a) => provider.createRelease({ auth: a, repo, ...request }));
+    },
   };
 }

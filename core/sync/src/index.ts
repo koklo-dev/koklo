@@ -8,8 +8,10 @@ export {
   ideaPageCodec,
   ideaVersionCodec,
   type ParseResult,
+  VERSION_CONTENT_KIND,
   VERSIONS_KEY,
   VERSIONS_KIND,
+  versionContentCodec,
   versionsCodec,
 } from "./codecs.ts";
 export { ConflictNotFoundError, resolveConflict } from "./conflicts.ts";
@@ -54,7 +56,13 @@ export {
   relogEvolutionsOf,
   writeEvolution,
 } from "./evolutions.ts";
-export { HeadMovedError, PermanentGitError, type SpecGit, TransientGitError } from "./git-port.ts";
+export {
+  HeadMovedError,
+  PermanentGitError,
+  type SpecGit,
+  TagExistsError,
+  TransientGitError,
+} from "./git-port.ts";
 export {
   readSpec,
   readSpecEvolutions,
@@ -71,6 +79,7 @@ export {
   SYNC_QUEUE,
   type SyncJob,
   VERSION_TAG_QUEUE,
+  VERSION_TAG_QUEUE_OPTIONS,
   type VersionTagJob,
 } from "./queue.ts";
 export {
@@ -88,6 +97,7 @@ export {
   type SyncOutcome,
   syncProject,
 } from "./sync.ts";
+export { recordTagFailure, type TagDeps, type TagOutcome, tagsToSet, tagVersion } from "./tag.ts";
 export {
   defaultPlanOf,
   followedVersionOf,
@@ -95,6 +105,7 @@ export {
   plannedForOf,
   readVersions,
   resolveProjectVersion,
+  tagNameOf,
   type VersionRow,
   versionsData,
   writeVersionsFile,

@@ -10,6 +10,8 @@ export function emitVersionsYaml(file: VersionsFile): string {
         title: version.title,
         goal: version.goal,
         state: version.state,
+        ...(version.signedAt === undefined ? {} : { signed_at: version.signedAt }),
+        ...(version.tag === undefined ? {} : { tag: version.tag }),
       })),
     },
     { lineWidth: 0 },

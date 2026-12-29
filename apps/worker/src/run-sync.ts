@@ -28,6 +28,9 @@ export async function runSync(
       listFiles: () => Promise.reject(error),
       readFile: () => Promise.reject(error),
       commit: () => Promise.reject(error),
+      tags: () => Promise.reject(error),
+      createTag: () => Promise.reject(error),
+      createRelease: () => Promise.reject(error),
     };
     return syncProject({ db: deps.db, codecs: deps.codecs, git: failing }, projectId);
   }

@@ -12,7 +12,8 @@ import {
 import { framingMessages } from "@koklo/framing";
 import { functionalMessages } from "@koklo/functional";
 import { productSpace } from "@koklo/kit";
-import { contentFingerprint } from "@koklo/sync";
+import { contentFingerprint, defaultCodecs, syncProject, tagVersion } from "@koklo/sync";
+import { MemoryGit } from "@koklo/sync/testing";
 import { versionsMessages } from "@koklo/versions";
 import { and, eq, isNull } from "drizzle-orm";
 import type pg from "pg";
@@ -199,8 +200,9 @@ describe("versions.approve (KO-605)", () => {
     expect(page.signature).toMatchObject({
       by: "Marie Lefèvre",
       fingerprint: out.fingerprint,
-      tag: { name: "spec-v0.1.0", state: "pending" },
+      tag: { name: "spec-v0.1.0", state: "pending", sha: null, reason: null },
     });
+    expect(page.handTag).toBeNull();
     // Her side: signed, nothing more to sign.
     expect(await api.ok("functional.clientSpec", {}, "marie")).toMatchObject({
       state: "validated",
@@ -319,5 +321,52 @@ describe("versions.approve (KO-605)", () => {
       expect((await api.call("versions.approve", {}, user)).status, user).toBe(403);
     }
     expect((await versionRow(1))?.state).toBe("with_client");
+  });
+});
+
+describe("the tag of the signed version (KO-606)", () => {
+  it("after the sync and the tag job, the page says Koklo set spec-v0.1.0 on the commit that holds content.yaml", async () => {
+    const api = instance();
+    await validated(api);
+    const out = await api.ok("versions.approve", {}, "marie");
+    const [job] = api.h.tags;
+    if (!job) throw new Error("no tag job");
+    const codecs = defaultCodecs();
+    const git = new MemoryGit();
+    // A fake GitHub: the sync commits the signature (and stops there), then the job tags that commit.
+    expect(await tagVersion({ db, codecs, git }, job)).toEqual({ kind: "waiting" });
+    expect(
+      await syncProject({ db, codecs, git, versioned: true, functional: true }, projectId),
+    ).toMatchObject({ kind: "committed", more: true });
+    const outcome = await tagVersion({ db, codecs, git }, job);
+    expect(outcome).toMatchObject({ kind: "set", tag: "spec-v0.1.0" });
+    const sha = git.tagged.get("spec-v0.1.0")?.sha;
+    expect(git.files(sha).get("versions/v0.1.0/content.yaml")).toContain(
+      `fingerprint: ${out.fingerprint}`,
+    );
+    expect(git.releases.get("spec-v0.1.0")?.body).toContain("Signed by Marie Lefèvre on ");
+
+    const page = await api.ok("versions.get", { version: "0.1.0" }, "moussa");
+    expect(page.signature?.tag).toEqual({ name: "spec-v0.1.0", state: "set", sha, reason: null });
+  });
+
+  it("GitHub down: the page says the tag is pending, then failed once the job has no try left", async () => {
+    const api = instance();
+    await validated(api);
+    await api.ok("versions.approve", {}, "marie");
+    const row = await versionRow(1);
+    await db
+      .update(projectVersions)
+      .set({ tagError: "unreachable" })
+      .where(eq(projectVersions.id, row?.id ?? ""));
+    const pending = await api.ok("versions.get", { version: "0.1.0" }, "moussa");
+    expect(pending.signature?.tag).toMatchObject({ state: "pending", reason: "unreachable" });
+    await db
+      .update(projectVersions)
+      .set({ tagState: "failed", handTagSha: "c".repeat(40), tagError: "taken" })
+      .where(eq(projectVersions.id, row?.id ?? ""));
+    const failed = await api.ok("versions.get", { version: "0.1.0" }, "moussa");
+    expect(failed.signature?.tag).toMatchObject({ state: "failed", reason: "taken", sha: null });
+    expect(failed.handTag).toEqual({ name: "spec-v0.1.0", sha: "c".repeat(40) });
   });
 });

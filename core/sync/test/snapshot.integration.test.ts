@@ -22,6 +22,7 @@ import {
   syncProject,
   writeEntity,
   writeEvolution,
+  writeVersionsFile,
 } from "../src/index.ts";
 import { MemoryGit } from "../src/testing/index.ts";
 import { alice, createProject, feature, freshDatabase } from "./helpers.ts";
@@ -73,14 +74,23 @@ const evolve = (versionId: string, description: string) =>
 
 /** What `versions.approve` does around the signature: the copy and the fold, then the version moves to validated. */
 async function sign(versionId: string) {
-  const signature = await db.transaction((tx) =>
-    signVersion(tx, codecs, { organizationId: "org", projectId, versionId, author: alice }),
+  const at = new Date("2027-02-09T10:00:00.000Z");
+  return db.transaction((tx) =>
+    signVersion(tx, codecs, {
+      organizationId: "org",
+      projectId,
+      versionId,
+      author: alice,
+      at,
+      sealed: async ({ fingerprint }) => {
+        await tx
+          .update(projectVersions)
+          .set({ state: "validated", validatedAt: at, fingerprint })
+          .where(eq(projectVersions.id, versionId));
+        await writeVersionsFile(tx, codecs, projectId, alice);
+      },
+    }),
   );
-  await db
-    .update(projectVersions)
-    .set({ state: "validated", validatedAt: new Date(), fingerprint: signature.fingerprint })
-    .where(eq(projectVersions.id, versionId));
-  return signature;
 }
 
 const descriptionsAt = async (versionId: string) =>
@@ -169,10 +179,49 @@ describe("signVersion (KO-605)", () => {
       { op: "delete", key: "F-001", target: v2 },
     ]);
 
-    await sync();
+    // The first commit stops at the signature (KO-606), the next one folds.
+    expect(await sync()).toMatchObject({ kind: "committed", more: true });
+    expect(git.files().get(MAIN)).toContain("Le SMS part la veille.");
+    expect(await sync()).toMatchObject({ kind: "committed", more: false });
     expect(git.files().get(MAIN)).toContain("Le SMS commence par le prénom.");
     expect(git.files().has(EVOLVED)).toBe(false);
     expect(git.files().get(LATER)).toContain("Le SMS dit aussi l’heure.");
+  });
+
+  it("writes content.yaml before the fold, and the sync's commit that holds it holds what was signed (KO-606)", async () => {
+    // Nothing synced since the change was planned: the signature's own commit still holds v0.1.0's content.
+    await evolve(v2, "Le SMS commence par le prénom.");
+    const before = await db.select().from(specEntities).where(eq(specEntities.key, "F-001"));
+    const signature = await sign(v1);
+    const [version] = await db.select().from(projectVersions).where(eq(projectVersions.id, v1));
+    expect(version).toMatchObject({ tagState: "pending", tagChangeId: signature.tagChangeId });
+
+    const first = await sync();
+    expect(first).toMatchObject({ kind: "committed", more: true });
+    const tagged = git.files();
+    expect(tagged.get(MAIN)).toContain("Le SMS part la veille.");
+    const content = tagged.get("spec/versions/v0.1.0/content.yaml") ?? "";
+    expect(content).toContain("version: v0.1.0\n");
+    expect(content).toContain(`fingerprint: ${signature.fingerprint}\n`);
+    expect(content).toContain("signed_by: Alice\n");
+    expect(content).toContain("signed_at: 2027-02-09T10:00:00.000Z\n");
+    expect(content).toContain(
+      `  - kind: feature\n    id: F-001\n    fingerprint: ${elementFingerprint("feature", "F-001", before[0]?.data)}\n`,
+    );
+    expect(tagged.get("spec/versions.yaml")).toContain(
+      "state: validated\n    signed_at: 2027-02-09T10:00:00.000Z\n",
+    );
+    // A planned change of a signed element waits for the next commit, which folds it into the main tree.
+    expect(tagged.has(EVOLVED)).toBe(false);
+    const [logged] = await db
+      .select({ sync: specChanges.sync, commitSha: specChanges.commitSha })
+      .from(specChanges)
+      .where(eq(specChanges.id, signature.tagChangeId));
+    expect(logged).toEqual({ sync: "committed", commitSha: git.headSha });
+
+    await sync();
+    expect(git.files().get(MAIN)).toContain("Le SMS commence par le prénom.");
+    expect(git.files().has(EVOLVED)).toBe(false);
   });
 
   it("leaves the working copy alone when nothing is planned above, and gives the same fingerprint for the same content", async () => {

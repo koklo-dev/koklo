@@ -142,6 +142,10 @@ export type ProjectVersionState = (typeof PROJECT_VERSION_STATES)[number];
  * project has v0.1.0, in framing, from its creation: a trigger on `projects` inserts it (migration `project_versions`),
  * so no path that makes a project can forget it.
  */
+/** Where the tag of a signed version stands on the spec repository (KO-606). */
+export const VERSION_TAG_STATES = ["pending", "set", "failed"] as const;
+export type VersionTagState = (typeof VERSION_TAG_STATES)[number];
+
 export const projectVersions = pgTable(
   "project_versions",
   {
@@ -169,6 +173,24 @@ export const projectVersions = pgTable(
      * elements copied to `version_entities`. The signature is bound to it, not to a commit. Null while unsigned.
      */
     fingerprint: text("fingerprint"),
+    /**
+     * The last spec change the tagged commit holds (KO-606): the signature's `content.yaml`, written before the next
+     * version's changes are folded in. The sync cuts its commit there, so that commit holds what the client signed and
+     * `spec-vX.Y.Z` goes on it. Null while unsigned.
+     */
+    tagChangeId: bigint("tag_change_id", { mode: "number" }),
+    /** Where the tag `spec-vX.Y.Z` stands (KO-606): pending, set, or failed after its retries. Null while unsigned. */
+    tagState: text("tag_state", { enum: VERSION_TAG_STATES }),
+    /** The commit Koklo set the tag on, and when. */
+    tagSha: text("tag_sha"),
+    taggedAt: timestamp("tagged_at", { withTimezone: true }),
+    /** Why the last attempt did not set it (GitHub unreachable, the name taken by hand…); null once set. */
+    tagError: text("tag_error"),
+    /**
+     * A `spec-vX.Y.Z` tag of this number found on the repository that Koklo did not set (ADR 0002): reported on the
+     * version's page, never imported. The commit it points to.
+     */
+    handTagSha: text("hand_tag_sha"),
     deliveredAt: timestamp("delivered_at", { withTimezone: true }),
   },
   (t) => [
@@ -176,6 +198,10 @@ export const projectVersions = pgTable(
     check(
       "project_versions_number_check",
       sql`${t.major} >= 0 and ${t.minor} >= 0 and ${t.patch} >= 0`,
+    ),
+    check(
+      "project_versions_tag_state_check",
+      sql`${t.tagState} is null or ${t.tagState} in ('pending', 'set', 'failed')`,
     ),
     check(
       "project_versions_state_check",

@@ -137,17 +137,29 @@ export const getSpec = {
     project: z.object({ name: z.string(), ideaPublishedAt: z.string().nullable() }),
     /**
      * The client's signature once she signed (KO-605): when, who (a display name; null for a former member), the
-     * fingerprint of the content she signed, and the tag of the spec repository (`spec-v0.1.0`, KO-606), pending until
-     * Koklo sets it. Null while unsigned.
+     * fingerprint of the content she signed, and the tag of the spec repository (`spec-v0.1.0`, KO-606): pending until
+     * Koklo sets it, set (on commit `sha`), or failed after its retries. `reason` says why the last try did not set it:
+     * the sync had not committed the signature yet, GitHub did not answer, GitHub refuses Koklo's writes, or a tag of
+     * that name was set by hand. Null while unsigned.
      */
     signature: z
       .object({
         at: z.string(),
         by: z.string().nullable(),
         fingerprint: z.string().nullable(),
-        tag: z.object({ name: z.string(), state: z.enum(["pending", "set"]) }),
+        tag: z.object({
+          name: z.string(),
+          state: z.enum(["pending", "set", "failed"]),
+          sha: z.string().nullable(),
+          reason: z.enum(["sync", "unreachable", "blocked", "taken"]).nullable(),
+        }),
       })
       .nullable(),
+    /**
+     * A `spec-vX.Y.Z` tag of this version's number that someone set by hand on the spec repository (ADR 0002, KO-606):
+     * reported, never imported; the commit it points to. Null when there is none (as last seen by the tag job).
+     */
+    handTag: z.object({ name: z.string(), sha: z.string() }).nullable(),
   }),
 } as const;
 

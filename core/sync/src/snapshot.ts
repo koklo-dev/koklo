@@ -2,13 +2,14 @@ import { createHash } from "node:crypto";
 import { compareVersions, formatVersion, nextAbove, resolveVersion } from "@koklo/contract";
 import {
   type Executor,
+  projectVersions,
   specChanges,
   specEntities,
   specEvolutions,
   versionEntities,
 } from "@koklo/db";
 import { and, asc, eq, isNull } from "drizzle-orm";
-import type { CodecRegistry, EntityData } from "./codecs.ts";
+import { type CodecRegistry, type EntityData, VERSION_CONTENT_KIND } from "./codecs.ts";
 import { markPending } from "./events.ts";
 import { stableJson } from "./merge.ts";
 import { readVersions } from "./versions.ts";
@@ -16,9 +17,11 @@ import { type Author, writeEntity } from "./write.ts";
 
 /**
  * The signature of a version (ADR 0002 and 0003, KO-605): its content copied as it stands (`version_entities`), bound
- * to a fingerprint, then the next version's planned evolutions folded into the working copy, in the caller's
- * transaction, every change logged.
+ * to a fingerprint, `versions/vX.Y.Z/content.yaml` written (KO-606), then the next version's planned evolutions folded
+ * into the working copy, in the caller's transaction, every change logged.
  */
+
+const byCodeUnits = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex");
 
@@ -86,6 +89,8 @@ export type Signature = {
   readonly folded: number;
   /** The version whose evolutions were folded (`0.2.0`); null when none is above. */
   readonly next: string | null;
+  /** The change that writes `content.yaml`: the commit that holds it, and nothing folded after it, gets the tag. */
+  readonly tagChangeId: number;
 };
 
 /**
@@ -103,7 +108,18 @@ export async function signVersion(
     readonly organizationId: string;
     readonly projectId: string;
     readonly versionId: string;
+    /** The client who signs: `content.yaml` names her. */
     readonly author: Author;
+    /** When she signs. */
+    readonly at: Date;
+    /**
+     * Called once the content is copied and before anything is folded: the caller moves the version to `validated` and
+     * writes `versions.yaml` there, so that the tagged commit says the version is signed.
+     */
+    readonly sealed?: (seal: {
+      readonly fingerprint: string;
+      readonly elements: number;
+    }) => Promise<void>;
   },
 ): Promise<Signature> {
   const { projectId } = input;
@@ -138,6 +154,32 @@ export async function signVersion(
   }));
   if (copied.length > 0) await db.insert(versionEntities).values(copied);
   const fingerprint = contentFingerprint(copied);
+  await input.sealed?.({ fingerprint, elements: copied.length });
+
+  // `content.yaml`, the last change before the fold (KO-606): the sync cuts its commit there, and the tag goes on it.
+  const written = await writeEntity(db, codecs, {
+    op: "create",
+    projectId,
+    kind: VERSION_CONTENT_KIND,
+    author: input.author,
+    data: {
+      version: formatVersion(version),
+      fingerprint,
+      signedBy: input.author.name,
+      signedAt: input.at.toISOString(),
+      elements: [...copied]
+        .sort((a, b) => byCodeUnits(a.kind, b.kind) || byCodeUnits(a.key, b.key))
+        .map((element) => ({
+          kind: element.kind,
+          id: element.key,
+          fingerprint: element.fingerprint,
+        })),
+    },
+  });
+  await db
+    .update(projectVersions)
+    .set({ tagChangeId: written.changeId, tagState: "pending" })
+    .where(eq(projectVersions.id, version.id));
 
   // The fold: the working copy of each element of the version moves on to the version just above.
   const next = nextAbove(version, versions);
@@ -208,5 +250,6 @@ export async function signVersion(
     elements: copied.length,
     folded,
     next: next ? formatVersion(next) : null,
+    tagChangeId: written.changeId,
   };
 }

@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { blobSha, HeadMovedError } from "@koklo/sync";
+import { blobSha, HeadMovedError, TagExistsError } from "@koklo/sync";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { LocalGit } from "../src/local-git.ts";
 
@@ -58,5 +58,25 @@ describe("local git repository", () => {
         files: [{ path: "y.md", content: "y" }],
       }),
     ).rejects.toBeInstanceOf(HeadMovedError);
+  });
+
+  it("sets an annotated tag on a commit, lists the tags by prefix, and never moves one (KO-606)", async () => {
+    const first = await git.commit({
+      expectedHeadSha: (await git.head()).sha,
+      message: "spec: sign v0.1.0",
+      files: [{ path: "versions/v0.1.0/content.yaml", content: "version: v0.1.0\n" }],
+    });
+    await git.createTag({ name: "spec-v0.1.0", sha: first, message: "Spec v0.1.0 signed\n" });
+    const second = await git.commit({
+      expectedHeadSha: first,
+      message: "b",
+      files: [{ path: "b.md", content: "b" }],
+    });
+    await expect(
+      git.createTag({ name: "spec-v0.1.0", sha: second, message: "again\n" }),
+    ).rejects.toBeInstanceOf(TagExistsError);
+    expect(await git.tags("spec-v")).toEqual([{ name: "spec-v0.1.0", sha: first }]);
+    expect(await git.tags("v")).toEqual([]);
+    await git.createRelease();
   });
 });

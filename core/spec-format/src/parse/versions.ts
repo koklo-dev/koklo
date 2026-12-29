@@ -23,6 +23,13 @@ export const VersionsFileSchema = z.strictObject({
           "acceptance",
           "delivered",
         ]),
+        /** When the client signed it (ISO 8601 instant, KO-606); absent while unsigned. */
+        signedAt: z.iso.datetime().optional(),
+        /** The tag Koklo set on the spec repository once it signed (`spec-v0.1.0`, ADR 0002); absent until then. */
+        tag: z
+          .string()
+          .regex(/^spec-v\d+\.\d+\.\d+$/)
+          .optional(),
       }),
     )
     .max(1000),
@@ -42,9 +49,13 @@ export function parseVersionsYaml(path: string, content: string): EntityParse<Ve
       issues: [structIssue("STRUCT_SCHEMA_VIOLATION", path, "A list of versions is expected.")],
     };
   }
-  const versions = raw.versions.map((version: Record<string, unknown>) => ({
-    ...version,
-    number: typeof version?.number === "string" ? version.number.replace(/^v/, "") : undefined,
-  }));
+  const versions = raw.versions.map((version: Record<string, unknown>) => {
+    const { signed_at: signedAt, ...rest } = version ?? {};
+    return {
+      ...rest,
+      number: typeof version?.number === "string" ? version.number.replace(/^v/, "") : undefined,
+      ...(signedAt === undefined ? {} : { signedAt }),
+    };
+  });
   return parseWithSchema(VersionsFileSchema, path, { ...raw, versions }, undefined);
 }
