@@ -2,6 +2,7 @@ import { bindMessages } from "@koklo/kit";
 import { type AppWindowProps, useModuleHost, useShell, WindowBreadcrumb } from "@koklo/shell";
 import { Button, SkeletonList, useFormat } from "@koklo/ui";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { besideCurrent } from "../../domain/page.ts";
 import { versionsMessages } from "../../messages.ts";
 import type { VersionPage, VersionSent } from "../../operations/specs.ts";
 import { AllVersions } from "./all-versions.tsx";
@@ -19,6 +20,7 @@ import {
   SubmitDialog,
 } from "./parts.tsx";
 import { LATER_ROUTE, placeOf, versionRoute } from "./routes.ts";
+import { SideVersion, VersionTabs } from "./side-version.tsx";
 import { VersionsSidebar } from "./sidebar.tsx";
 import { GOAL, H1, PAGE, TITLE } from "./styles.ts";
 
@@ -142,8 +144,7 @@ function ListWaiting({ failed, onRetry, m }: { failed: boolean; onRetry(): void;
 
 /**
  * The Versions window: the project's versions in its sidebar (KO-601), `Toutes les versions` with "Nouvelle version",
- * "Plus tard", and the page of a version (KO-506), the current one at `/`. KO-602 builds the pages of the other versions
- * and of "Plus tard"; until then another version shows the same page as the current one.
+ * "Plus tard" with the elements of no version, and the page of any version (KO-506, KO-602), the current one at `/`.
  */
 export default function VersionsScreen({ path, params, navigate }: AppWindowProps) {
   const { locale } = useFormat();
@@ -185,7 +186,7 @@ export default function VersionsScreen({ path, params, navigate }: AppWindowProp
       {trail}
       {sidebar}
       {place.page === "later" ? (
-        <LaterPage list={list} m={m} />
+        <LaterPage m={m} />
       ) : (
         <AllVersions
           list={list}
@@ -214,8 +215,10 @@ export default function VersionsScreen({ path, params, navigate }: AppWindowProp
 }
 
 /**
- * A version's page (KO-506): its title and state, its steps, what comes next (submitting it to the client, then where she
- * stands) and its content.
+ * A version's page. The current one, or a signed one (KO-506): its title and state, its steps, what comes next
+ * (submitting it to the client, then where she stands) and its content. Any other version moves beside the current one
+ * (KO-602): its elements, and following it on the desktop. Both get the Content and Changes tabs once a lower version
+ * can be compared with.
  */
 function VersionView({
   number: asked,
@@ -255,6 +258,19 @@ function VersionView({
       </>
     );
   }
+  const facts = page.versions.find((line) => line.number === number);
+  if (facts && besideCurrent(facts)) {
+    return (
+      <>
+        {trail}
+        {sidebar}
+        <div style={PAGE}>
+          {failure}
+          <SideVersion page={page} m={m} />
+        </div>
+      </>
+    );
+  }
   return (
     <>
       {trail}
@@ -268,25 +284,27 @@ function VersionView({
           </div>
           {page.version.goal ? <p style={GOAL}>{page.version.goal}</p> : null}
         </div>
-        <Steps page={page} client={client} m={m} />
-        <NextCard
-          page={page}
-          client={client}
-          reminding={act.reminding}
-          said={act.said}
-          actions={{
-            onSubmit: act.open,
-            onInvite: () => openApp(INVITE.app, INVITE.path),
-            onOpen: (app) => openApp(app),
-            onRemind: act.remind,
-            onAnswer: (change) => {
-              act.setSaid(null);
-              setAnswering(change);
-            },
-          }}
-          m={m}
-        />
-        <Contents page={page} onOpen={(deliverable) => openApp(appOf(deliverable))} m={m} />
+        <VersionTabs page={page} m={m}>
+          <Steps page={page} client={client} m={m} />
+          <NextCard
+            page={page}
+            client={client}
+            reminding={act.reminding}
+            said={act.said}
+            actions={{
+              onSubmit: act.open,
+              onInvite: () => openApp(INVITE.app, INVITE.path),
+              onOpen: (app) => openApp(app),
+              onRemind: act.remind,
+              onAnswer: (change) => {
+                act.setSaid(null);
+                setAnswering(change);
+              },
+            }}
+            m={m}
+          />
+          <Contents page={page} onOpen={(deliverable) => openApp(appOf(deliverable))} m={m} />
+        </VersionTabs>
       </div>
       <AnswerDialog
         change={answering}

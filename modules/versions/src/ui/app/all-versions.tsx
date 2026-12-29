@@ -2,7 +2,7 @@ import { Button, Icon, Pagination, paginate, Table, type TableColumn } from "@ko
 import { type CSSProperties, useId, useState } from "react";
 import type { VersionLine, VersionsList } from "./list.ts";
 import { type Messages, stateWord } from "./parts.tsx";
-import { H1, LEAD, MUTED, STRONG } from "./styles.ts";
+import { CELL_MUTED, CELL_STRONG, H1, LEAD } from "./styles.ts";
 
 /** A row of the table: a version, or "Plus tard" last. */
 type Row =
@@ -23,16 +23,6 @@ const HEAD: CSSProperties = {
   justifyContent: "space-between",
   flexWrap: "wrap",
   gap: 16,
-};
-/** A cell's content: the board's rows are 45 px apart, roomier than a list of items. */
-const CELL: CSSProperties = { display: "block", lineHeight: "26px", paddingBlockStart: 2 };
-const CELL_STRONG: CSSProperties = { ...CELL, ...STRONG };
-const CELL_MUTED: CSSProperties = {
-  ...CELL,
-  ...MUTED,
-  fontSize: 14,
-  lineHeight: "27px",
-  paddingBlockStart: 1,
 };
 const EXPLAIN: CSSProperties = {
   display: "grid",

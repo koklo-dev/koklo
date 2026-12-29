@@ -22,6 +22,8 @@ export interface TabsProps {
    */
   appearance?: "underline" | "segmented";
   className?: string;
+  /** A class added to the tab list, such as `ko-segmented--large` for the larger pill-shaped choice. */
+  listClassName?: string;
 }
 
 /** Tabs only live inside a detail page; the side bar stays the navigation. Arrow keys move between tabs. */
@@ -33,6 +35,7 @@ export function Tabs({
   onValueChange,
   appearance = "underline",
   className,
+  listClassName,
 }: TabsProps) {
   return (
     <RadixTabs.Root
@@ -43,7 +46,7 @@ export function Tabs({
     >
       <RadixTabs.List
         aria-label={label}
-        className={appearance === "segmented" ? "ko-segmented" : "ko-tabs__list"}
+        className={cx(appearance === "segmented" ? "ko-segmented" : "ko-tabs__list", listClassName)}
       >
         {items.map((item) => (
           <RadixTabs.Trigger

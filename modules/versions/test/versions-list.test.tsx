@@ -287,7 +287,7 @@ describe("Nouvelle version (board FinParNouvelle, KO-601)", () => {
   });
 });
 
-describe("the other pages of the window (KO-601, built by KO-602)", () => {
+describe("the other pages of the window (KO-601)", () => {
   it("opens any version's page by its number, its line current in the sidebar", async () => {
     const { call } = open("/version/0.2.0", async () => listOf(), {
       "versions.get": () => new Promise(() => undefined),
@@ -316,11 +316,13 @@ describe("the other pages of the window (KO-601, built by KO-602)", () => {
     );
   });
 
-  it("shows Plus tard with its chip and how many ideas wait without a version", async () => {
-    const { view } = open("/later", async () => listOf());
+  it("shows Plus tard with its chip and, when nothing waits there, says so", async () => {
+    const { view } = open("/later", async () => listOf({ later: 0 }), {
+      "versions.elements": async () => ({ version: null, elements: [] }),
+    });
     await screen.findByRole("heading", { level: 1, name: "Plus tard" });
     expect(screen.getByText("sans version")).toBeDefined();
-    expect(screen.getByText("1 idée attend sans version.")).toBeDefined();
+    expect(await screen.findByText("Rien n’attend sans version pour l’instant.")).toBeDefined();
     const sidebar = screen.getByRole("list", { name: "Versions" });
     expect(
       within(sidebar)
