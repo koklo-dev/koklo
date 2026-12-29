@@ -15,6 +15,14 @@ import { ideaSectionsKey } from "./idea-sections.ts";
  * answered with an error page while it was down) is opened again once the connection is back, and everything shown
  * is reloaded.
  */
+/**
+ * How long the Framing overview waits for the end of a burst of changes before it reads again (KO-509): Koklo writing
+ * a Functional spec or `Accepter les N` sends one `entity.changed` per feature, and each read would otherwise start
+ * again, cancelling the one in flight, a dozen requests in a few milliseconds that count against the person's rate
+ * limit.
+ */
+export const FRAMING_SETTLE = 150;
+
 export function useProjectEvents(
   projectId: string | undefined,
   /** A new notification for the person signed in (KO-011). */
@@ -46,6 +54,14 @@ export function useProjectEvents(
       else connection.check();
     });
     const parse = (event: MessageEvent<string>) => JSON.parse(event.data) as ServerEvent;
+    let framingTimer: ReturnType<typeof setTimeout> | undefined;
+    const refreshFraming = () => {
+      clearTimeout(framingTimer);
+      framingTimer = setTimeout(
+        () => void queryClient.invalidateQueries({ queryKey: framingKey(projectId) }),
+        FRAMING_SETTLE,
+      );
+    };
 
     source.addEventListener("entity.changed", (raw) => {
       const event = parse(raw as MessageEvent<string>);
@@ -55,7 +71,7 @@ export function useProjectEvents(
         void queryClient.invalidateQueries({ queryKey: ideaSectionsKey(projectId) });
       }
       // A new element puts its deliverable "in progress" on the Framing tile.
-      void queryClient.invalidateQueries({ queryKey: framingKey(projectId) });
+      refreshFraming();
       void queryClient.invalidateQueries({
         queryKey: orpc.functional.listEntities.queryKey({ input: { projectId, kind: event.kind } }),
       });
@@ -84,7 +100,7 @@ export function useProjectEvents(
       void queryClient.invalidateQueries({ queryKey: orpc.functional.listEntities.key() });
     });
     source.addEventListener("framing.changed", () => {
-      void queryClient.invalidateQueries({ queryKey: framingKey(projectId) });
+      refreshFraming();
       // A version submitted to the client (KO-506) changes the project's badge.
       void queryClient.invalidateQueries({ queryKey: orpc.projects.list.key() });
       framed.current?.();
@@ -96,7 +112,10 @@ export function useProjectEvents(
       notified.current?.(event.notificationId);
     });
     source.addEventListener("reset", () => void queryClient.invalidateQueries());
-    return () => source.close();
+    return () => {
+      clearTimeout(framingTimer);
+      source.close();
+    };
   }, [projectId, queryClient, opening]);
 }
 
