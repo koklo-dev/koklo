@@ -3,6 +3,7 @@ import { WRITE } from "../client.ts";
 import { staleHead } from "../commit-rules.ts";
 import type { Gateway } from "../gateway.ts";
 import { type Request, repoId, resolveCommitSha, target } from "./shared.ts";
+import { createAnnotatedTag } from "./tags.ts";
 
 /** Deletion = tree entry without content (`sha: null`); write = blob created inline. */
 const treeEntry = (file: FileChange) =>
@@ -96,10 +97,12 @@ function createRef(gw: Gateway, { operation, prefix, request }: NewRef) {
 export const createBranch = (gw: Gateway, request: Request<"createBranch">): Promise<Branch> =>
   createRef(gw, { operation: "createBranch", prefix: "heads", request });
 
-/** Lightweight tag: the port has no tag message (the release is made by Release Please). */
+/** A lightweight tag without a message (code tags come from Release Please); annotated with one (KO-606). */
 export const createTag = (gw: Gateway, request: Request<"createTag">): Promise<Tag> =>
-  createRef(gw, {
-    operation: "createTag",
-    prefix: "tags",
-    request: { auth: request.auth, repo: request.repo, base: request.ref, name: request.name },
-  });
+  request.message === undefined
+    ? createRef(gw, {
+        operation: "createTag",
+        prefix: "tags",
+        request: { auth: request.auth, repo: request.repo, base: request.ref, name: request.name },
+      })
+    : createAnnotatedTag(gw, { ...request, message: request.message });

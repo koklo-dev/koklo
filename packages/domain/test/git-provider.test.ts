@@ -22,6 +22,8 @@ const METHODS = [
   "getPullRequestState",
   "mergePullRequest",
   "createTag",
+  "listTags",
+  "createRelease",
   "listDeployments",
   "publishCheck",
   "commentPullRequest",
@@ -45,7 +47,7 @@ const userAuth: GitAuth = { kind: "user", token: "uat", expiresAt: FAKE_EXPIRES_
 const provider: GitProvider = new FakeGitProvider();
 
 describe("CA3 shape of the GitProvider port", () => {
-  it("exposes exactly the 20 operations (TK-44: listFiles, listCommits; TK-48: exchangeUserCode, listUserInstallations, getUserOwnerRole, appSlug)", () => {
+  it("exposes exactly the 22 operations (TK-44: listFiles, listCommits; TK-48: exchangeUserCode, listUserInstallations, getUserOwnerRole, appSlug; KO-606: listTags, createRelease)", () => {
     expectTypeOf<keyof GitProvider>().toEqualTypeOf<(typeof METHODS)[number]>();
     for (const method of METHODS) {
       expect(typeof provider[method], method).toBe("function");

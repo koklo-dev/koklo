@@ -16,6 +16,7 @@ import {
   type PullRequestComment,
   type PullRequestRef,
   type PullRequestState,
+  type Release,
   type Repo,
   type RepoRef,
   type Tag,
@@ -181,9 +182,49 @@ export class InMemoryGitProvider implements GitProvider {
   }
 
   async createTag(request: Request<"createTag">): Promise<Tag> {
-    const { auth, repo, ref, name } = request;
+    const { auth, repo, ref, name, message } = request;
     this.#authority.assertFresh("createTag", auth);
-    return this.#addRef("createTag", repo, ref, name, (state) => state.tags);
+    const tag = this.#addRef("createTag", repo, ref, name, (state) => state.tags);
+    if (message !== undefined) this.#repo("createTag", repo).tagMessages.set(name, message);
+    return tag;
+  }
+
+  async listTags(request: Request<"listTags">): Promise<readonly Tag[]> {
+    const { auth, repo, prefix } = request;
+    this.#authority.assertFresh("listTags", auth);
+    const state = this.#repo("listTags", repo);
+    return [...state.tags]
+      .filter(([name]) => name.startsWith(prefix))
+      .map(([name, sha]) => ({ name, sha }))
+      .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  }
+
+  async createRelease(request: Request<"createRelease">): Promise<Release> {
+    const { auth, repo, tag, name, body } = request;
+    this.#authority.assertFresh("createRelease", auth);
+    const state = this.#repo("createRelease", repo);
+    if (!state.tags.has(tag))
+      throw this.#notFound("createRelease", "tag", `${repoKey(repo)}@${tag}`);
+    let release = state.releases.get(tag);
+    if (release === undefined) {
+      release = { id: this.#options.nextId(), name, body };
+      state.releases.set(tag, release);
+    }
+    return { id: release.id, tag, htmlUrl: `${state.repo.htmlUrl}/releases/tag/${tag}` };
+  }
+
+  /** Test helper: the message of an annotated tag (undefined for a lightweight one) and the release of a tag. */
+  tagOf(
+    repo: RepoRef,
+    name: string,
+  ): { message?: string; release?: { name: string; body: string } } {
+    const state = this.#repo("tagOf", repo);
+    const message = state.tagMessages.get(name);
+    const release = state.releases.get(name);
+    return {
+      ...(message === undefined ? {} : { message }),
+      ...(release === undefined ? {} : { release: { name: release.name, body: release.body } }),
+    };
   }
 
   async createPullRequest(request: Request<"createPullRequest">): Promise<PullRequest> {

@@ -39,7 +39,7 @@ describe("CA2 incident 33: a fake and a real provider checked by the same suite"
     expect(read("conformance/fake.test.ts")).not.toMatch(/createOctokitGitProvider/);
   });
 
-  it("the suite covers the 13 operations of the port", () => {
+  it("the suite covers the 15 operations of the port", () => {
     const suite = read("conformance/suite.ts");
     for (const op of [
       "authenticate",
@@ -51,6 +51,8 @@ describe("CA2 incident 33: a fake and a real provider checked by the same suite"
       "getPullRequestState",
       "mergePullRequest",
       "createTag",
+      "listTags",
+      "createRelease",
       "listDeployments",
       "publishCheck",
       "commentPullRequest",
