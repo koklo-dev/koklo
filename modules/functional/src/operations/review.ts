@@ -188,7 +188,7 @@ export const reviewGroups = defineReviewGroups({
   module: "functional",
   permission: "functional.read",
   summary:
-    "Gives the review of the Functional spec for one version (the current one unless `version` names another): how many of Koklo's proposals are to review, reviewed (accepted as they were, or modified) and in all, when Koklo last proposed, and the groups holding a proposal with their own counts. With `group`, that group's proposals (number, title, summary, state: to_review, accepted or modified), ten a `page`; with `query`, the proposals whose number, title, summary or criteria hold the words, in every group. Features a person wrote are not proposals and are left out.",
+    "Gives the review of the Functional spec for one version (the current one unless `version` names another): how many of Koklo's proposals are to review, reviewed (accepted as they were, or modified) and in all, when Koklo last proposed, and the groups holding a proposal with their own counts. With `group`, that group's proposals (number, title, summary, state: to_review, accepted or modified), ten a `page`, each with `reason`, why Koklo proposed it (null for a proposal made before Koklo gave its reasons); with `query`, the proposals whose number, title, summary or criteria hold the words, in every group. Features a person wrote are not proposals and are left out.",
   async run({ input, ctx }) {
     if (!(await worksOnIt(ctx))) return NO_GROUPS;
     const [versions, groups, features, proposedAt, canWrite] = await Promise.all([
@@ -239,6 +239,7 @@ export const reviewGroups = defineReviewGroups({
         summary: feature.summary,
         kind: "new" as const,
         state: proposalStateOf(feature),
+        reason: feature.proposedWhy ?? null,
       })),
       itemTotal: asked.length,
       page,

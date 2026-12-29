@@ -1,4 +1,4 @@
-import type { KokloContext, KokloMessage } from "@koklo/contract";
+import { KOKLO_SUBJECT_MAX, type KokloContext, type KokloMessage } from "@koklo/contract";
 import type { KokloPanelApi } from "@koklo/shell";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -17,18 +17,28 @@ const uiMessageOf = (message: KokloMessage): ChatMessage => ({
   parts: message.parts as ChatMessage["parts"],
 });
 
+/** The names and ids of a page's subject the server takes (`KokloSubject` of the contract): others are left out. */
+const SUBJECT_NAME = /^[a-z][A-Za-z0-9]{0,29}$/;
+const SUBJECT_ID = /^[^\p{C}<>]{1,80}$/u;
+
 /** What the panel tells the server about where the person is: only what is open, nothing else. */
 export function contextOf(
   panel: KokloPanelApi,
   version: string | undefined,
 ): KokloContext | undefined {
-  const { app, route, page } = panel.context;
+  const { app, page, subject } = panel.context;
   if (!app) return undefined;
+  // The page of a list and the words searched are the screen's own: the route alone says where the person is.
+  const route = panel.context.route?.split("?")[0];
+  const ids = Object.entries(subject ?? {})
+    .filter(([name, id]) => SUBJECT_NAME.test(name) && SUBJECT_ID.test(id))
+    .slice(0, KOKLO_SUBJECT_MAX);
   return {
     app,
     ...(route && /^\/[A-Za-z0-9/_-]{0,118}$/.test(route) ? { route } : {}),
     ...(page ? { page: page.slice(0, 120) } : {}),
     ...(version ? { version: version.slice(0, 40) } : {}),
+    ...(ids.length > 0 ? { subject: Object.fromEntries(ids) } : {}),
   };
 }
 

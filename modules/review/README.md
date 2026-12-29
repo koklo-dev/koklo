@@ -26,7 +26,7 @@ review: { deliverable: "functional", summary: "functional.reviewSummary" },
 To open the deliverable's page with its groups (KO-502), the module also names `groups`, a read made with
 `defineReviewGroups` (shared input `{ projectId, version?, group?, query?, page? }`; output: the counts, accepted and
 modified, whether the person may accept, the groups holding a proposal with their counts, and the proposals of one group
-or those the words find, ten a page), and `acceptGroup`, a logged write made with `defineReviewAcceptGroup` (input
+or those the words find, ten a page, each with its optional `reason`), and `acceptGroup`, a logged write made with `defineReviewAcceptGroup` (input
 `{ projectId, group, version? }`, output `{ group, accepted }`). `review.overview` gives each deliverable the names of
 these operations, and the screen calls them through the module host.
 
@@ -42,6 +42,15 @@ baseVersion }`). The Functional module names `functional.reviewProposal`, `funct
 The Review reads the declared modules only: Data, Security… join it later without `review` changing. Startup refuses a
 `review` that names no read operation of the module made with `defineReviewSummary`, and two modules answering for one
 deliverable. Only the Functional spec takes part in sprint 5.
+
+## Koklo beside the Review
+
+The Review takes Koklo beside it like any window (KO-209, the purple light: "À côté de Relecture"). Its screen tells
+Koklo what it shows with `useKokloPage` (KO-505): the page's title and the ids of the deliverable, group and proposal
+(`pageForKoklo`), so "why these?" means the group open. Koklo reads them with the deliverable's review operations
+(`functional.reviewGroups` gives each proposal's `reason`, `functional.reviewProposal` one proposal whole) and may
+suggest chips (`koklo.suggest`), such as "Accepter les 7": a change it prepares that runs only when the person confirms
+its card.
 
 ## Operations
 

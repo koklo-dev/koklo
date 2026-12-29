@@ -1,6 +1,13 @@
-import { coreOperationSpecs } from "@koklo/contract";
-import { type AnyOperation, defineOperation, Forbidden, type OperationContext } from "@koklo/kit";
+import { coreOperationSpecs, type KokloSuggestion } from "@koklo/contract";
+import {
+  type AnyOperation,
+  defineOperation,
+  Forbidden,
+  isProposalOperation,
+  type OperationContext,
+} from "@koklo/kit";
 import { onlySpaceIdOf, sessionIdOf } from "../operations/context.ts";
+import type { OperationRegistry } from "../operations/registry.ts";
 import type { KokloTurnScope, KokloTurns } from "./turns.ts";
 
 /**
@@ -33,8 +40,68 @@ export function scopeOf(ctx: OperationContext): KokloTurnScope {
   };
 }
 
+/**
+ * Never offered as a chip: the agents' own operations (approving a confirmation is the person's alone), Koklo's
+ * conversation itself, and what runs a model.
+ */
+const notSuggested = (operation: AnyOperation): boolean =>
+  operation.id.startsWith("agents.") ||
+  operation.id.startsWith("koklo.") ||
+  isProposalOperation(operation) ||
+  isNestedAgentOperation(operation);
+
+type SuggestionInput = {
+  readonly label: string;
+  readonly say?: string | undefined;
+  readonly tool?: string | undefined;
+  readonly input?: Readonly<Record<string, unknown>> | undefined;
+};
+
+/**
+ * `koklo.suggest` (KO-505): the chips under Koklo's answer, checked. A reply keeps its words. A change names a tool of a
+ * write or irreversible operation the person may call, with an input that operation accepts, in this project: it is
+ * given back as the operation to prepare, never run here. Anything else is dropped, and counted.
+ */
+export async function suggestionsOf(
+  registry: OperationRegistry,
+  ctx: Pick<OperationContext, "can">,
+  projectId: string,
+  asked: readonly SuggestionInput[],
+): Promise<{ suggestions: KokloSuggestion[]; dropped: number }> {
+  const suggestions: KokloSuggestion[] = [];
+  for (const item of asked) {
+    if (item.tool === undefined) {
+      suggestions.push({ label: item.label, say: item.say ?? item.label, operation: null });
+      continue;
+    }
+    const entry = registry.operations.find((one) => one.tool === item.tool);
+    const operation = entry?.operation;
+    if (!operation || operation.effect === "read" || notSuggested(operation)) continue;
+    const parsed = operation.input.safeParse(item.input ?? {});
+    if (!parsed.success) continue;
+    const given = item.input ?? {};
+    if ("projectId" in given && given.projectId !== projectId) continue;
+    if (!(await ctx.can(operation.permission))) continue;
+    suggestions.push({
+      label: item.label,
+      say: null,
+      operation: {
+        id: operation.id,
+        summary: operation.summary,
+        effect: operation.effect,
+        // As the agent wrote it: the screen door parses it again when the person confirms.
+        input: given,
+      },
+    });
+  }
+  return { suggestions, dropped: asked.length - suggestions.length };
+}
+
 /** The operations of the person's conversations with Koklo, over the shared turns. */
-export function kokloOperations(turns: KokloTurns): readonly AnyOperation[] {
+export function kokloOperations(
+  turns: KokloTurns,
+  registry?: () => OperationRegistry,
+): readonly AnyOperation[] {
   const listConversations = defineOperation({
     ...coreOperationSpecs.kokloListConversations,
     run: ({ input, ctx }) => turns.listConversations(scopeOf(ctx), input),
@@ -75,5 +142,14 @@ export function kokloOperations(turns: KokloTurns): readonly AnyOperation[] {
     log: () => null,
   });
 
-  return [listConversations, listMessages, openTurn, ask];
+  const suggest = defineOperation({
+    ...coreOperationSpecs.kokloSuggest,
+    run: async ({ input, ctx }) => {
+      const known = registry?.();
+      if (!known) return { suggestions: [], dropped: input.suggestions.length };
+      return suggestionsOf(known, ctx, input.projectId, input.suggestions);
+    },
+  });
+
+  return [listConversations, listMessages, openTurn, ask, suggest];
 }

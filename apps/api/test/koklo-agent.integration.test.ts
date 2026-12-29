@@ -157,6 +157,8 @@ describe("the Koklo agent's tools (KO-005)", () => {
       "agents_denyConfirmation",
       "koklo_listConversations",
       "koklo_listMessages",
+      // The chips under Koklo's answer (KO-505): a read that checks what may become one.
+      "koklo_suggest",
       "notifications_list",
       "notifications_markRead",
       "notifications_markAllRead",

@@ -1,9 +1,10 @@
-import type { KokloContext } from "@koklo/contract";
+import type { KokloContext, KokloSuggestion } from "@koklo/contract";
 import { Button, Icon, ProposalCard, useAnnounce } from "@koklo/ui";
 import { useEffect, useRef, useState } from "react";
+import { callOperation } from "../lib/api.ts";
 import { useMessages, useTranslate } from "../lib/i18n.tsx";
-import { useProposalLabels } from "../lib/proposal-labels.ts";
-import { useCardDecision } from "./card-decision.ts";
+import { useProposalErrorText, useProposalLabels } from "../lib/proposal-labels.ts";
+import { type Decision, useCardDecision } from "./card-decision.ts";
 import { ClientCommentCard, ClientKokloUnavailable, type ClientKokloView } from "./client-card.tsx";
 import { FunctionalNext, FunctionalQuestions } from "./functional-run.tsx";
 import { keysOf } from "./groups.ts";
@@ -30,29 +31,32 @@ interface ToolPart {
   };
 }
 
-/**
- * An irreversible operation Koklo asked for (FinKokloPleinEcran's card): nothing has gone yet. The buttons are the
- * person's own call (`agents.approveConfirmation` or `agents.denyConfirmation`, on the screen door); the decision is then
- * told to Koklo in the thread, whose next identical call runs the operation once.
- */
-function ConfirmationCard({
-  card,
-  onDecided,
+/** What a confirmation card holds and how the person decided, drawn the same for a request and a prepared change. */
+function CardView({
+  title,
+  rows,
+  question,
+  decision,
+  said,
+  failed,
+  busy,
+  approve,
+  deny,
+  onDecide,
 }: {
-  card: NonNullable<NonNullable<ToolPart["output"]>["card"]>;
-  onDecided(approved: boolean): void;
+  title: string;
+  rows: readonly { label: string; value: string }[];
+  question: string;
+  decision: Decision;
+  /** What the card says once decided. */
+  said: string | null;
+  failed: string | null;
+  busy: boolean;
+  approve: string;
+  deny: string;
+  onDecide(approved: boolean): void;
 }) {
   const m = useMessages();
-  const { decision, failed, busy, decide } = useCardDecision(card, onDecided);
-  const title = sentenceOf(card.summary, card.operationId);
-  const rows = rowsOf(card.input, { yes: m["web.koklo.valueYes"](), no: m["web.koklo.valueNo"]() });
-  const said = {
-    approved: "web.koklo.confirmApproved",
-    sent: "web.koklo.confirmApproved",
-    failed: "web.koklo.confirmRunFailed",
-    denied: "web.koklo.confirmDenied",
-    expired: "web.koklo.confirmExpired",
-  } as const;
   return (
     <article className="ko-chat-card" aria-label={title}>
       <header className="ko-chat-card__head">
@@ -67,40 +71,197 @@ function ConfirmationCard({
             <span>{row.value}</span>
           </div>
         ))}
-        {decision === null ? (
-          <p className="ko-chat-card__question">{m["web.koklo.confirmQuestion"]()}</p>
-        ) : null}
+        {decision === null ? <p className="ko-chat-card__question">{question}</p> : null}
       </div>
       <footer className="ko-chat-card__foot">
         {decision !== null ? (
-          <span role="status">{m[said[decision]]()}</span>
+          <span role="status">{said}</span>
         ) : (
           <>
             <Button
               size="sm"
               variant="primary"
               aria-disabled={busy || undefined}
-              onClick={() => void decide(true)}
+              onClick={() => onDecide(true)}
             >
-              {m["web.koklo.confirmApprove"]()}
+              {approve}
             </Button>
             <Button
               size="sm"
               variant="quiet"
               aria-disabled={busy || undefined}
-              onClick={() => void decide(false)}
+              onClick={() => onDecide(false)}
             >
-              {m["web.koklo.confirmDeny"]()}
+              {deny}
             </Button>
             {failed ? (
               <span role="alert" className="ko-chat-card__failed">
-                {m["web.koklo.confirmFailed"]()}
+                {failed}
               </span>
             ) : null}
           </>
         )}
       </footer>
     </article>
+  );
+}
+
+/**
+ * An irreversible operation Koklo asked for (FinKokloPleinEcran's card): nothing has gone yet. The buttons are the
+ * person's own call (`agents.approveConfirmation` or `agents.denyConfirmation`, on the screen door); the decision is then
+ * told to Koklo in the thread, whose next identical call runs the operation once.
+ */
+function ConfirmationCard({
+  card,
+  onDecided,
+}: {
+  card: NonNullable<NonNullable<ToolPart["output"]>["card"]>;
+  onDecided(approved: boolean): void;
+}) {
+  const m = useMessages();
+  const { decision, failed, busy, decide } = useCardDecision(card, onDecided);
+  const said = {
+    approved: "web.koklo.confirmApproved",
+    sent: "web.koklo.confirmApproved",
+    failed: "web.koklo.confirmRunFailed",
+    denied: "web.koklo.confirmDenied",
+    expired: "web.koklo.confirmExpired",
+  } as const;
+  return (
+    <CardView
+      title={sentenceOf(card.summary, card.operationId)}
+      rows={rowsOf(card.input, { yes: m["web.koklo.valueYes"](), no: m["web.koklo.valueNo"]() })}
+      question={m["web.koklo.confirmQuestion"]()}
+      decision={decision}
+      said={decision === null ? null : m[said[decision]]()}
+      failed={failed ? m["web.koklo.confirmFailed"]() : null}
+      busy={busy}
+      approve={m["web.koklo.confirmApprove"]()}
+      deny={m["web.koklo.confirmDeny"]()}
+      onDecide={(approved) => void decide(approved)}
+    />
+  );
+}
+
+type PreparedOperation = NonNullable<KokloSuggestion["operation"]>;
+
+/**
+ * A change Koklo suggested as a chip (KO-505), prepared as a confirmation card once the person pressed it. Nothing has
+ * run: "Confirmer" calls the operation on the screen door, as the person, with the input shown (the server checks it
+ * and her permission again); "Annuler" runs nothing.
+ */
+function PreparedCard({ operation, onDone }: { operation: PreparedOperation; onDone(): void }) {
+  const m = useMessages();
+  const errorText = useProposalErrorText();
+  const [decision, setDecision] = useState<Decision>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const decide = async (approved: boolean) => {
+    if (busy) return;
+    if (!approved) {
+      setDecision("denied");
+      return;
+    }
+    setBusy(true);
+    try {
+      await callOperation(operation.id, operation.input);
+      setDecision("sent");
+      onDone();
+    } catch (error) {
+      setFailed(errorText(error) ?? m["web.koklo.preparedFailed"]());
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <CardView
+      title={sentenceOf(operation.summary, operation.id)}
+      rows={rowsOf(operation.input, {
+        yes: m["web.koklo.valueYes"](),
+        no: m["web.koklo.valueNo"](),
+      })}
+      question={
+        operation.effect === "irreversible"
+          ? m["web.koklo.confirmQuestion"]()
+          : m["web.koklo.preparedQuestion"]()
+      }
+      decision={decision}
+      said={
+        decision === "sent"
+          ? m["web.koklo.preparedDone"]()
+          : decision === "denied"
+            ? m["web.koklo.preparedCancelled"]()
+            : null
+      }
+      failed={failed}
+      busy={busy}
+      approve={m["web.koklo.confirmApprove"]()}
+      deny={m["web.koklo.preparedCancel"]()}
+      onDecide={(approved) => void decide(approved)}
+    />
+  );
+}
+
+/** The suggestions Koklo attached to a message with `koklo.suggest` (KO-505), as its tool gave them back. */
+export function suggestionsOfMessage(message: ChatMessage): KokloSuggestion[] {
+  return message.parts.flatMap((part) => {
+    if (part.type !== SUGGEST_PART) return [];
+    const output = (part as { output?: { status?: string; output?: { suggestions?: unknown } } })
+      .output;
+    const listed = output?.status === "done" ? output.output?.suggestions : undefined;
+    return Array.isArray(listed) ? (listed as KokloSuggestion[]) : [];
+  });
+}
+
+/** The tool part of `koklo.suggest` in a message (the agent's tool `koklo_suggest`). */
+const SUGGEST_PART = "tool-koklo_suggest";
+
+/**
+ * The chips under Koklo's answer (KO-505, FinKokloACoteRelecture). A reply chip sends its words as the person's next
+ * message; a change chip shows its operation as a confirmation card, which runs it only with her click. Shown under
+ * the last answer only, once it is whole; a chip used is gone.
+ */
+function AgentSuggestions({
+  suggestions,
+  onSay,
+}: {
+  suggestions: readonly KokloSuggestion[];
+  onSay(text: string): void;
+}) {
+  const m = useMessages();
+  const [prepared, setPrepared] = useState<KokloSuggestion | null>(null);
+  const [done, setDone] = useState<ReadonlySet<string>>(new Set());
+  const left = suggestions.filter(
+    (item) => !done.has(item.label) && item.label !== prepared?.label,
+  );
+  return (
+    <>
+      {left.length > 0 ? (
+        <ul className="ko-chat-suggestions" data-agent aria-label={m["web.koklo.suggestions"]()}>
+          {left.map((item) => (
+            <li key={item.label}>
+              <button
+                type="button"
+                className="ko-chat-chip"
+                onClick={() => {
+                  if (item.operation) setPrepared(item);
+                  else if (item.say) onSay(item.say);
+                }}
+              >
+                {item.label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {prepared?.operation ? (
+        <PreparedCard
+          key={prepared.label}
+          operation={prepared.operation}
+          onDone={() => setDone((all) => new Set([...all, prepared.label]))}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -184,6 +345,7 @@ function MessageView({
   onNote(text: string): void;
 }) {
   const m = useMessages();
+  const suggestions = message.role === "assistant" ? suggestionsOfMessage(message) : [];
   if (message.role === "user") {
     const text = message.parts.map((part) => (part.type === "text" ? part.text : "")).join("");
     return <div className="ko-chat-user">{text}</div>;
@@ -219,6 +381,8 @@ function MessageView({
           };
           return <FunctionalQuestions key={key} projectId={projectId} {...data} onNote={onNote} />;
         }
+        // Koklo's suggestions are drawn once, under the whole answer.
+        if (part.type === SUGGEST_PART) return null;
         if (part.type.startsWith("tool-")) {
           const tool = part as unknown as ToolPart;
           const output = tool.output;
@@ -262,6 +426,9 @@ function MessageView({
         }
         return null;
       })}
+      {latest && !streaming && suggestions.length > 0 ? (
+        <AgentSuggestions suggestions={suggestions} onSay={onSay} />
+      ) : null}
     </>
   );
 }

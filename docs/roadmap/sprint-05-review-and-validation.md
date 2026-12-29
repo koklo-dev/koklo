@@ -181,7 +181,7 @@ sends the team to the Review and offers to freeze once everything is reviewed.
 
 ### KO-505 · Put Koklo beside the Review
 
-**Module** `review`, `apps/web`, `agent` · **Size** S · **Status** To do · **Depends on** KO-502, KO-209
+**Module** `review`, `apps/web`, `agent` · **Size** S · **Status** In review · **Depends on** KO-502, KO-209
 
 **Screens**: `FinKokloACoteRelecture`.
 

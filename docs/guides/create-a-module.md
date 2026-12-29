@@ -245,6 +245,21 @@ made with `defineReviewAcceptGroup` (input `{ projectId, group, version? }`): `f
 it modified) and `dismissProposal` (`defineReviewDismissProposal`): `functional.reviewProposal`,
 `functional.acceptProposed` and `functional.dismissProposed` are the examples.
 
+**What Koklo knows of the open page, and what it suggests (KO-505).** Koklo's panel sends the open app, its route and
+its page with each message. A screen whose page shows content the sidebar does not name (a group, one proposal) tells
+Koklo what it shows with `useKokloPage({ title, subject })` from `@koklo/shell`: `title` in the person's language, and
+`subject` the ids of what is shown, named as the module's operations name them (`{ deliverable: "functional", group:
+"reservation", proposal: "F-016" }`, six at most, short plain values). The server writes them in the context block
+("Open item: group=reservation; proposal=F-016"), as data, and Koklo reads that content with its tools before it answers;
+it grants nothing. The Review's window is the example (`pageForKoklo`). Under an answer, Koklo may attach up to three
+chips with the platform's `koklo.suggest` (a read, on the three doors like any operation): a reply (`label`, and `say`,
+the words sent as the person's next message) or a change (`label`, `tool` and its whole `input`). The server keeps a
+change only when it names a write or irreversible operation the person may call, with an input that operation accepts,
+in the conversation's project (never `agents.*`, `koklo.*` or a proposal). Nothing runs when Koklo suggests it: the
+person's click on the chip shows the change as the confirmation card, and only "Confirmer" calls the operation, on the
+screen door, as her. So a module has nothing to write for its operations to be suggested: a clear `summary` is the
+card's title.
+
 **What waits for the client.** An app's shared view (`apps[].client`) may declare `attention: { operation, permission, load }`:
 the client's desktop calls the module's own read `operation` with `{ projectId }` (only for a person who holds `permission`, and
 only in a space where the module is enabled) and hands its output to the function `load` gives, which returns the lines of

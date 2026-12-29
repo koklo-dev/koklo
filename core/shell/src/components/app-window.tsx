@@ -1,5 +1,5 @@
 import { cx, Icon, SkeletonList } from "@koklo/ui";
-import { type CSSProperties, Suspense, useState } from "react";
+import { type CSSProperties, Suspense, useCallback, useRef, useState } from "react";
 import { type DragKind, useFrameDrag } from "../hooks/use-frame-drag.ts";
 import { forgetComponent, lazyComponent } from "../lazy-component.ts";
 import { useShellInternals } from "../shell-context.tsx";
@@ -18,6 +18,7 @@ import { ComingUp } from "./coming-up.tsx";
 import { WindowBoundary } from "./error-boundary.tsx";
 import { ModuleTile } from "./module-tile.tsx";
 import { WindowBreadcrumbContext } from "./window-breadcrumb.tsx";
+import { WindowKokloContext, type WindowKokloPage } from "./window-koklo.tsx";
 import { WindowPaneContext } from "./window-pane.tsx";
 import { WindowSidebar } from "./window-sidebar.tsx";
 import { WindowSidebarContext } from "./window-sidebar-section.tsx";
@@ -54,6 +55,8 @@ export interface AppWindowFrameProps {
   /** The subtitle, counts and hidden sections the host adds to the window's sidebar (KO-107). */
   info?: ShellAppInfo | undefined;
   onKoklo(): void;
+  /** What the window's page tells Koklo (`useKokloPage`, KO-505); undefined when it tells nothing more. */
+  onKokloPage?(page: WindowKokloPage | undefined): void;
   onFrame(frame: Frame): void;
   onNavigate: AppWindowProps["navigate"];
 }
@@ -196,6 +199,13 @@ function WindowColumns(
   const [section, setSection] = useState<HTMLElement | null>(null);
   const [trail, setTrail] = useState<HTMLElement | null>(null);
   const [subtitle, setSubtitle] = useState<string | undefined>(undefined);
+  // One setter for the window's life: the screen's effect does not run again because the shell drew itself again.
+  const kokloPage = useRef(props.onKokloPage);
+  kokloPage.current = props.onKokloPage;
+  const setKokloPage = useCallback(
+    (page: WindowKokloPage | undefined) => kokloPage.current?.(page),
+    [],
+  );
   const withSidebar =
     entry.app.sidebar.length > 0 ||
     entry.app.dynamicSidebar === true ||
@@ -227,7 +237,9 @@ function WindowColumns(
               <WindowSidebarContext.Provider value={section}>
                 <WindowBreadcrumbContext.Provider value={trail}>
                   <WindowSubtitleContext.Provider value={setSubtitle}>
-                    <WindowBody entry={entry} path={props.path} onNavigate={props.onNavigate} />
+                    <WindowKokloContext.Provider value={setKokloPage}>
+                      <WindowBody entry={entry} path={props.path} onNavigate={props.onNavigate} />
+                    </WindowKokloContext.Provider>
                   </WindowSubtitleContext.Provider>
                 </WindowBreadcrumbContext.Provider>
               </WindowSidebarContext.Provider>
