@@ -247,6 +247,11 @@ export default function ReviewScreen({ path, params, navigate }: AppWindowProps)
         : undefined;
   const decided = (done: Decided) => {
     if (!shown) return;
+    // A host that does not spread changes: this window reads its counts again itself.
+    if (!host.changed) {
+      reload();
+      groups.reload();
+    }
     if (done.next) {
       setAnnounced(done.text);
       navigate(proposalRoute(shown, done.next));
