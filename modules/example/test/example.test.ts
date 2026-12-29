@@ -55,6 +55,7 @@ function context(
       keys: () => Promise.resolve([]),
       versions: () => Promise.resolve([]),
       evolutions: () => Promise.resolve([]),
+      snapshot: () => Promise.resolve([]),
       write: notWired,
     },
     mail: { send: notWired },

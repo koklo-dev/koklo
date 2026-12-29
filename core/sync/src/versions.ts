@@ -11,6 +11,7 @@ import {
   projectVersions,
   specEntities,
   specEvolutions,
+  versionEntities,
   versionFollows,
 } from "@koklo/db";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
@@ -209,7 +210,8 @@ export async function writeVersionsFile(
 
 /**
  * The content of one of a project's versions (`resolveVersion` of ADR 0003), read from the database: each element in its
- * state at that version, its planned evolutions applied (KO-604).
+ * state at that version, its planned evolutions applied (KO-604). A version the client signed reads from its snapshot
+ * (KO-605): the working copy has moved on to the next version since.
  */
 export async function resolveProjectVersion(db: Executor, projectId: string, versionId: string) {
   const [versions, elements, evolutions] = await Promise.all([
@@ -217,7 +219,7 @@ export async function resolveProjectVersion(db: Executor, projectId: string, ver
     db
       .select()
       .from(specEntities)
-      .where(and(eq(specEntities.projectId, projectId), isNull(specEntities.deletedAt)))
+      .where(eq(specEntities.projectId, projectId))
       .orderBy(asc(specEntities.kind), asc(specEntities.key)),
     db
       .select({
@@ -228,8 +230,25 @@ export async function resolveProjectVersion(db: Executor, projectId: string, ver
       .from(specEvolutions)
       .where(and(eq(specEvolutions.projectId, projectId), isNull(specEvolutions.deletedAt))),
   ]);
+  const version = versions.find((row) => row.id === versionId);
+  if (version && isSigned(version.state as VersionState) && version.fingerprint !== null) {
+    const copied = await db
+      .select({
+        entityId: versionEntities.entityId,
+        kind: versionEntities.kind,
+        key: versionEntities.key,
+        data: versionEntities.data,
+      })
+      .from(versionEntities)
+      .where(eq(versionEntities.versionId, versionId))
+      .orderBy(asc(versionEntities.kind), asc(versionEntities.key));
+    return copied.flatMap((item) => {
+      const element = elements.find((row) => row.kind === item.kind && row.key === item.key);
+      return element ? [{ ...element, data: item.data }] : [];
+    });
+  }
   return resolveVersion(
-    elements,
+    elements.filter((row) => row.deletedAt === null),
     versions,
     versionId,
     evolutions.flatMap((row) =>

@@ -76,6 +76,7 @@ export type {
   KitSpecChange,
   KitSpecEvolution,
   KitSpecItem,
+  KitSpecSnapshotItem,
   KitSpecVersion,
   KitStorage,
   KitVault,

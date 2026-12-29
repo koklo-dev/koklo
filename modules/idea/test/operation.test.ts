@@ -11,6 +11,7 @@ const withSpec = (items: Awaited<ReturnType<OperationContext["spec"]["list"]>>) 
     keys: () => Promise.resolve([]),
     versions: () => Promise.resolve([]),
     evolutions: () => Promise.resolve([]),
+    snapshot: () => Promise.resolve([]),
     write: () => Promise.reject(new Error("not wired")),
   },
 });

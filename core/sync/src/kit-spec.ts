@@ -14,6 +14,7 @@ import {
   type KitSpecChange,
   type KitSpecEvolution,
   type KitSpecItem,
+  type KitSpecSnapshotItem,
   type KitSpecVersion,
   NotFound,
 } from "@koklo/kit";
@@ -26,6 +27,7 @@ import {
   VersionConflictError,
 } from "./errors.ts";
 import { readEvolutions, writeEvolution } from "./evolutions.ts";
+import { readSnapshot } from "./snapshot.ts";
 import { followedVersionOf, idOfPlanned, plannedForOf, readVersions } from "./versions.ts";
 import { readEntities, type WriteInput, writeEntity } from "./write.ts";
 
@@ -102,6 +104,9 @@ export async function readSpecVersions(
     current: row.id === current?.id,
     followed: row.id === followed?.id,
     signed: isSigned(row.state as VersionState),
+    signature: row.validatedAt
+      ? { at: row.validatedAt.toISOString(), by: row.validatedBy ?? null }
+      : null,
     state: row.state as VersionState,
     submitted: submitted.get(row.id) ?? null,
     deliverables: Object.fromEntries(
@@ -141,6 +146,25 @@ export async function readSpecEvolutions(
     revision: item.revision,
     baseVersion: item.baseEntityVersion,
     updatedAt: item.updatedAt.toISOString(),
+  }));
+}
+
+/** `ctx.spec.snapshot`: one kind's elements of a signed version, as the client signed them (KO-605), by key. */
+export async function readSpecSnapshot(
+  executor: Executor,
+  projectId: string,
+  kind: string,
+  number: string,
+): Promise<KitSpecSnapshotItem[]> {
+  if (!PLANNABLE_KINDS.includes(kind)) return [];
+  const version = (await readVersions(executor, projectId)).find(
+    (row) => formatVersion(row) === number.replace(/^v/, ""),
+  );
+  if (!version || !isSigned(version.state as VersionState)) return [];
+  return (await readSnapshot(executor, projectId, version.id, kind)).map((item) => ({
+    key: item.key,
+    data: item.data,
+    fingerprint: item.fingerprint,
   }));
 }
 

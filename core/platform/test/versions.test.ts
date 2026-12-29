@@ -4,6 +4,8 @@ import {
   currentVersionOf,
   evolutionRefusal,
   formatVersion,
+  isSignable,
+  nextAbove,
   nextVersionOf,
   parseVersion,
   resolveVersion,
@@ -188,5 +190,25 @@ describe("KOKLO_PREVIEW_MODULES (KO-401)", () => {
     expect(previewModulesOf("framing,versions")).toEqual(["framing", "versions"]);
     expect(() => previewModulesOf("versions")).toThrow(/"versions" needs "framing"/);
     expect(isModuleEnabled("versions", ["framing"])).toBe(false);
+  });
+});
+
+describe("isSignable and nextAbove (KO-605)", () => {
+  it("signs a version only once every lower one is signed", () => {
+    const v1 = version("v1", "0.1.0", "with_client");
+    const v2 = version("v2", "0.2.0", "with_client");
+    const v3 = version("v3", "0.3.0", "ideas");
+    expect(isSignable(v1, [v2, v1, v3])).toEqual({ signable: true });
+    expect(isSignable(v2, [v2, v1, v3])).toEqual({ signable: false, first: v1 });
+    const signed = { ...v1, state: "validated" as const };
+    expect(isSignable(v2, [v2, signed, v3])).toEqual({ signable: true });
+    // A deleted version is gone from the list: it no longer holds the next one back.
+    expect(isSignable(v3, [v3, signed])).toEqual({ signable: true });
+  });
+
+  it("gives the lowest version above, whatever its state", () => {
+    expect(nextAbove(versions[1] as (typeof versions)[number], versions)?.id).toBe("v2");
+    expect(nextAbove(versions[0] as (typeof versions)[number], versions)?.id).toBe("v10");
+    expect(nextAbove(versions[2] as (typeof versions)[number], versions)).toBeUndefined();
   });
 });

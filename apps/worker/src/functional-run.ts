@@ -34,6 +34,7 @@ import {
   readEntityKeys,
   readSpec,
   readSpecEvolutions,
+  readSpecSnapshot,
   readSpecVersions,
   writeSpec,
 } from "@koklo/sync";
@@ -131,6 +132,7 @@ function portsOf(
             keys: (kind) => readEntityKeys(tx, projectId, kind),
             versions: () => readSpecVersions(tx, projectId),
             evolutions: (kind) => readSpecEvolutions(tx, projectId, kind),
+            snapshot: (kind, version) => readSpecSnapshot(tx, projectId, kind, version),
             // The sync is asked for after the commit, by `written`.
             write: (change: KitSpecChange) =>
               writeSpec(

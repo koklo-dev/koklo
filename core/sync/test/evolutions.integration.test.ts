@@ -64,7 +64,7 @@ beforeEach(async () => {
     data: feature("F-001", { description: "Le SMS part la veille." }),
     plannedVersionId: v1,
   });
-  // No version is signed in the product before KO-605: the fixture signs v0.1.0 by hand.
+  // The fixture marks v0.1.0 signed by hand: the signature itself (`signVersion`, KO-605) has its own tests.
   await db.update(projectVersions).set({ state: "validated" }).where(eq(projectVersions.id, v1));
 });
 
