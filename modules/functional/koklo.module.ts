@@ -124,8 +124,10 @@ export const functional = defineModule({
       // The page and the "Planned for" filter of the list are in the address.
       pathInUrl: true,
       desktop: { page: "hidden" },
-      // "Ce que fera votre site" in the client's "Votre projet", under her idea (KO-507), once a version is with her:
-      // the groups planned for it with their state, each group's features and what must work, and "Valider ce groupe".
+      // "Ce que fera votre site" in the client's "Votre projet", under her idea (KO-507), once a version was handed to
+      // her: the groups planned for it with their state, each group's features and what must work, and "Valider ce
+      // groupe". The desktop counts the validation as reached from then on (`versionHanded`), even when the current
+      // version is back in framing with her changes or is the next one once she signed (`clientVersionOf`).
       clientGroup: {
         joins: "idea",
         label: "functional.client.group",

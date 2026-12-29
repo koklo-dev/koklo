@@ -22,7 +22,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import * as webMessages from "../generated/paraglide/messages/_index.js";
 import { LocaleProvider } from "../lib/i18n.tsx";
 import { attentionSourcesOf, journeyOf, useWaitingItems } from "./client-desktop.tsx";
-import { clientComingModules, clientDesktopModules } from "./client-modules.ts";
+import { clientComingModules, clientDesktopModules, clientGroupStage } from "./client-modules.ts";
 import { clientSettingsModule } from "./web-modules.ts";
 
 /**
@@ -139,6 +139,70 @@ describe("the apps of a client's desktop", () => {
       "acceptance",
       "delivery",
     ]);
+  });
+});
+
+describe("a group that joins her window once a version was handed to her (KO-507)", () => {
+  /** A module whose spec group joins "Votre projet" from the validation on, with its line on the desktop. */
+  const spec = defineModule({
+    id: "spec",
+    name: "Spec",
+    color: "#1e40af",
+    spaces: ["product", "client"],
+    permissions: ["spec.read", "spec.validate"],
+    operations: [],
+    apps: [
+      defineApp({
+        id: "spec",
+        title: "web.apps.features.title",
+        icon: "checklist",
+        permission: "spec.read",
+        routes: [{ path: "/", load }],
+        sidebar: [],
+        desktop: { page: "hidden" },
+        clientGroup: {
+          joins: "idea",
+          label: "web.apps.features.title",
+          stage: "validation",
+          routes: [{ path: "/spec", load }],
+          sidebar: [],
+          attention: {
+            operation: "spec.read",
+            permission: "spec.validate",
+            load: () => Promise.resolve({ default: () => [] }),
+          },
+        },
+      }),
+    ],
+  });
+  const routesOf = (stage: Parameters<typeof clientGroupStage>[0], handed: boolean) =>
+    clientDesktopModules(
+      [idea, spec],
+      ["idea", "spec"],
+      clientGroupStage(stage, handed),
+    )[0]?.apps?.[0]?.routes.map((route) => route.path);
+  const sourcesOf = (stage: Parameters<typeof clientGroupStage>[0], handed: boolean) =>
+    attentionSourcesOf([idea, spec], ["idea", "spec"], clientGroupStage(stage, handed)).map(
+      (source) => source.appId,
+    );
+
+  it("is not there while no version was handed to her", () => {
+    expect(routesOf("framing", false)).toEqual(["/"]);
+    expect(sourcesOf("framing", false)).toEqual([]);
+  });
+
+  it("stays when the version is back in framing with her changes, or once the next one is current", () => {
+    for (const stage of ["framing", "validation", "construction"] as const) {
+      expect(routesOf(stage, true)).toEqual(["/", "/spec"]);
+      expect(sourcesOf(stage, true)).toEqual(["idea"]);
+    }
+  });
+
+  it("goes by the project's own stage once it is later than the validation", () => {
+    expect(clientGroupStage("framing", true)).toBe("validation");
+    expect(clientGroupStage("idea", false)).toBe("idea");
+    expect(clientGroupStage("acceptance", true)).toBe("acceptance");
+    expect(clientGroupStage("construction", false)).toBe("construction");
   });
 });
 

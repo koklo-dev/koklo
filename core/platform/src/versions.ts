@@ -31,6 +31,18 @@ const SIGNED_STATES: ReadonlySet<VersionState> = new Set([
 ]);
 export const isSigned = (state: VersionState): boolean => SIGNED_STATES.has(state);
 
+/** The states of a version the client was never handed, or that the team took back before handing it again. */
+const BEFORE_CLIENT: ReadonlySet<VersionState> = new Set(["ideas", "framing"]);
+
+/**
+ * A version was handed to the client (submitted, KO-506) and is not back in the agency's framing: waiting for her, signed,
+ * or sent back with her changes. The Functional module reads her version by the same rule (`clientVersionOf`, KO-507).
+ */
+export const handedToClient = (version: {
+  readonly state: VersionState;
+  readonly submitted: boolean;
+}): boolean => version.submitted && !BEFORE_CLIENT.has(version.state);
+
 /**
  * The element kinds that are planned for a version: a positive list. The idea comes before any version, so its pages
  * and frozen versions are not on it. A kind added here is added to the insert trigger of `spec_entities` too
