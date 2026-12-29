@@ -17,6 +17,13 @@ const notWired = () => Promise.reject(new Error("not wired in this test"));
 const noop = () => undefined;
 
 type Row = Record<string, unknown>;
+
+/** Each change request a distinct instant, a minute apart, so the order of what was written reads back. */
+let clock = Date.parse("2027-02-08T10:00:00Z");
+const tick = () => {
+  clock += 60_000;
+  return new Date(clock);
+};
 type Mutable<T> = { -readonly [Key in keyof T]: T[Key] };
 
 /** A version of the spec context, which a test may change in place. */
@@ -44,6 +51,10 @@ export function world(
     actor?: string;
     /** The display names `ctx.people.names` knows. */
     names?: Record<string, string>;
+    /** The organization's name `ctx.people.organizationName` gives. */
+    agency?: string;
+    /** The rows of the client's tables, shared with another world (the team and the client on one project). */
+    tables?: { validations: Row[]; changes: Row[] };
   } = {},
 ) {
   const permissions = new Set(
@@ -95,9 +106,16 @@ export function world(
 
   /** The rows of the module's own tables: the proposal runs (`rows`), the client's validations; newest last. */
   const rows: Row[] = [];
-  const validations: Row[] = [];
-  const tableRows = (table: unknown) =>
-    (table as { name?: string }).name === "functional_validations" ? validations : rows;
+  const validations: Row[] = options.tables?.validations ?? [];
+  const changes: Row[] = options.tables?.changes ?? [];
+  const tableRows = (table: unknown) => {
+    const name = (table as { name?: string }).name;
+    return name === "functional_validations"
+      ? validations
+      : name === "functional_change_requests"
+        ? changes
+        : rows;
+  };
   const matches = (row: Row, where: Row = {}) =>
     Object.entries(where).every(([column, value]) => row[column] === value);
   const db = {
@@ -110,8 +128,12 @@ export function world(
     insert: async (table: unknown, values: Row) => {
       const into = tableRows(table);
       const row = {
-        id: `${into === rows ? "run" : "validation"}-${into.length + 1}`,
-        createdAt: new Date("2027-02-08T10:00:00Z"),
+        // The change requests are answered by their uuid.
+        id:
+          into === changes
+            ? `00000000-0000-4000-8000-${String(into.length + 1).padStart(12, "0")}`
+            : `${into === rows ? "run" : "validation"}-${into.length + 1}`,
+        createdAt: into === changes ? tick() : new Date("2027-02-08T10:00:00Z"),
         ...values,
       };
       into.push(row);
@@ -161,7 +183,7 @@ export function world(
     people: {
       names: async (ids) =>
         new Map(ids.flatMap((id) => (names.has(id) ? [[id, names.get(id) as string]] : []))),
-      organizationName: notWired,
+      organizationName: async () => options.agency ?? "Atelier Lumière",
       notify: async (notice) => {
         notices.push(notice);
         return 1;
@@ -202,5 +224,18 @@ export function world(
     showConversation: (id: string) => calls.push(["showConversation", { id }]),
   } as unknown as ModuleHost;
 
-  return { ctx, run, host, store, writes, calls, failing, rows, validations, notices, versions };
+  return {
+    ctx,
+    run,
+    host,
+    store,
+    writes,
+    calls,
+    failing,
+    rows,
+    validations,
+    changes,
+    notices,
+    versions,
+  };
 }

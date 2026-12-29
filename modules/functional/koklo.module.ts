@@ -1,6 +1,11 @@
 import { defineApp, defineModule } from "@koklo/kit";
-import { functionalRuns, functionalValidations } from "./src/db/tables.ts";
+import {
+  functionalChangeRequests,
+  functionalRuns,
+  functionalValidations,
+} from "./src/db/tables.ts";
 import { FEATURE_KIND, GROUP_KIND } from "./src/domain/spec.ts";
+import { answerChange, listChanges, requestChange } from "./src/operations/changes.ts";
 import { clientSpec, validateGroup, validationProgress } from "./src/operations/client.ts";
 import {
   createFeature,
@@ -60,9 +65,9 @@ export const functional = defineModule({
   name: "Functional",
   color: "#1e40af",
   spaces: ["product", "client"],
-  permissions: ["functional.read", "functional.write", "functional.validate"],
-  // The client's own decision: no role of the agency holds it, `*` included (KO-507).
-  clientOnly: ["functional.validate"],
+  permissions: ["functional.read", "functional.write", "functional.validate", "functional.comment"],
+  // The client's own decision and her own words: no role of the agency holds them, `*` included (KO-507, KO-508).
+  clientOnly: ["functional.validate", "functional.comment"],
   operations: [
     listSpec,
     getFeature,
@@ -84,6 +89,9 @@ export const functional = defineModule({
     clientSpec,
     validateGroup,
     validationProgress,
+    requestChange,
+    answerChange,
+    listChanges,
   ],
   // What Koklo proposes here is reviewed in the Review app (KO-501 to KO-503): it asks these operations for its counts,
   // the groups and their proposals, accepts a whole group, then reads, accepts and sets aside one proposal.
@@ -96,11 +104,17 @@ export const functional = defineModule({
     acceptProposal: "functional.acceptProposed",
     dismissProposal: "functional.dismissProposed",
   },
-  // The Versions page ("Chez Marie") asks how far the client got validating the spec of a version (KO-507).
-  validation: { deliverable: "functional", progress: "functional.validationProgress" },
-  // Koklo's proposal runs (KO-405), and the client's validations of the groups (KO-507). `functional.propose` queues
-  // the worker's job, so the API implements it.
-  tables: [functionalRuns, functionalValidations],
+  // The Versions page ("Chez Marie") asks how far the client got validating the spec of a version (KO-507), lists the
+  // changes she asked for and answers them (KO-508).
+  validation: {
+    deliverable: "functional",
+    progress: "functional.validationProgress",
+    changes: "functional.changes",
+    answerChange: "functional.answerChange",
+  },
+  // Koklo's proposal runs (KO-405), the client's validations of the groups (KO-507) and her change requests (KO-508).
+  // `functional.propose` queues the worker's job, so the API implements it.
+  tables: [functionalRuns, functionalValidations, functionalChangeRequests],
   migrations: new URL("./src/db/migrations/", import.meta.url),
   privacy,
   // The codecs are registered in `core/sync` (`functionalGroupCodec`, `functionalFeatureCodec`).

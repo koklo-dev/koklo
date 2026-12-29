@@ -1,4 +1,4 @@
-import { defineTable, integer, json, person, text, uuid } from "@koklo/kit";
+import { defineTable, integer, json, person, text, timestamp, uuid } from "@koklo/kit";
 import { RUN_MODES, RUN_STATUSES, type RunGroup } from "../domain/run.ts";
 
 /**
@@ -62,5 +62,36 @@ export const functionalValidations = defineTable(
       { columns: ["organizationId", "projectId", "version"] },
       { columns: ["projectId", "version", "groupId", "userId"], unique: true },
     ],
+  },
+);
+
+/**
+ * A change the client asked for on a group of the Functional spec, or on one of its features, for a version handed to
+ * her, and the team's answer (KO-508): one row per request, answered once; she asks again with a new row. Like the
+ * validations, the row lives in the project's space and the client side reaches it only through the module's
+ * operations, which name the organization and the project in every query.
+ */
+export const functionalChangeRequests = defineTable(
+  "functional_change_requests",
+  {
+    projectId: uuid(),
+    /** The version she asked it on (`0.1.0`). */
+    version: text(),
+    /** The group's folder (`rappels`). */
+    groupId: text(),
+    /** The feature she asked from, by its number and its title as she read it; null for the whole group. */
+    featureId: text().optional(),
+    featureTitle: text().optional(),
+    /** Who asked; her rows go with her when she is erased. */
+    userId: person().optional(),
+    /** Her words, plain text. */
+    text: text(),
+    /** The team's answer, who wrote it (null once erased) and when; null while unanswered. */
+    answer: text().optional(),
+    answeredByUserId: person().optional(),
+    answeredAt: timestamp().optional(),
+  },
+  {
+    indexes: [{ columns: ["organizationId", "projectId", "version", "groupId"] }],
   },
 );

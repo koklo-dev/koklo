@@ -106,6 +106,8 @@ describe("functional.clientSpec (KO-507)", () => {
           criteria: ["Un e-mail juste après le paiement."],
         },
       ],
+      changes: [],
+      later: [],
     });
   });
 
@@ -136,6 +138,8 @@ describe("functional.clientSpec (KO-507)", () => {
       state: null,
       submitted: null,
       canValidate: false,
+      canRequest: false,
+      agency: { name: "", elide: "no" },
       groups: [],
     });
     const never = withClient().map((version) => ({ ...version, submitted: null }));

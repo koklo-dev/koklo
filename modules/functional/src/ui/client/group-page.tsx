@@ -1,8 +1,10 @@
 import { Button, Icon, Pagination, paginate, useFormat } from "@koklo/ui";
 import { type CSSProperties, useRef, useState } from "react";
+import { Exchange, LaterList } from "./change-parts.tsx";
 import {
   BOX,
   H1,
+  H2,
   LEAD,
   type Messages,
   MUTED,
@@ -38,13 +40,17 @@ const CARD: CSSProperties = {
 type Said = { readonly kind: "busy" } | { readonly kind: "failed"; readonly text: string } | null;
 
 /**
- * A group as the client reads it (boards FinMarieValiderGroupe, FinMarieGroupeListe): back, its title and description,
- * its state; then its features as cards, each with how many things to check, ten a page; then "Valider ce groupe" (and,
- * with KO-508, "Demander un changement") and "Un mot pas clair ?". Once validated: when, by whom, and no button.
+ * A group as the client reads it (boards FinMarieValiderGroupe, FinMarieGroupeListe, FinMarieReponse): back, its title
+ * and description, its state; the changes she asked and the team's answers; then its features as cards
+ * (`Dans cette version` when some come later), each with how many things to check, ten a page; the features planned
+ * later; then
+ * "Valider ce groupe", "Demander un changement" (not while a request waits for its answer) and "Un mot pas clair ?".
+ * Once validated: when, by whom, and no button.
  */
 export function GroupPage({
   group,
   canValidate,
+  canRequest = false,
   onBack,
   onOpen,
   onValidate,
@@ -57,6 +63,8 @@ export function GroupPage({
   group: ClientGroup;
   /** She may validate now (`functional.validate`, the version waits for her). */
   canValidate: boolean;
+  /** She may ask for a change now (`functional.comment`, the version waits for her). */
+  canRequest?: boolean;
   onBack(): void;
   /** Opens a feature by its place in the group (0 for the first). */
   onOpen(index: number): void;
@@ -94,6 +102,8 @@ export function GroupPage({
     }
   };
   const busy = said?.kind === "busy";
+  const waiting = group.changes.some((change) => change.answer === null);
+  const request = canRequest && !waiting ? onRequestChange : undefined;
   return (
     <div style={{ ...NARROW, gap: 18 }}>
       <div style={{ ...ROW, alignItems: "flex-start", flexWrap: "nowrap", gap: 14 }}>
@@ -125,6 +135,10 @@ export function GroupPage({
               ? m["functional.client.validatedBy"]({ person: validated.by, date })
               : m["functional.client.validatedOn"]({ date })}
         </p>
+      ) : null}
+      {group.changes.length > 0 ? <Exchange changes={group.changes} m={m} /> : null}
+      {group.later.length > 0 ? (
+        <h2 style={{ ...H2, margin: "4px 0 -6px" }}>{m["functional.client.inVersion"]()}</h2>
       ) : null}
       <ul style={BOX} aria-label={m["functional.client.featuresTable"]()}>
         {group.features.slice((view.page - 1) * 10, view.page * 10).map((feature, at) => {
@@ -164,6 +178,7 @@ export function GroupPage({
         }}
         formatRange={(range) => m["functional.page.range"](range)}
       />
+      <LaterList later={group.later} m={m} />
       {said?.kind === "failed" ? (
         <p role="alert" style={{ margin: 0 }}>
           {said.text}
@@ -172,19 +187,17 @@ export function GroupPage({
       {validated ? null : (
         <div style={{ ...ROW, gap: 10, paddingInlineEnd: 14 }}>
           {canValidate ? (
-            <>
-              <Button
-                variant="primary"
-                icon="check"
-                disabled={busy}
-                aria-busy={busy || undefined}
-                onClick={() => void validate()}
-              >
-                {m["functional.client.validate"]()}
-              </Button>
-              <RequestChangeButton m={m} onRequest={onRequestChange} />
-            </>
+            <Button
+              variant="primary"
+              icon="check"
+              disabled={busy}
+              aria-busy={busy || undefined}
+              onClick={() => void validate()}
+            >
+              {m["functional.client.validate"]()}
+            </Button>
           ) : null}
+          <RequestChangeButton m={m} onRequest={request} />
           <span style={{ marginInlineStart: "auto" }}>
             <UnclearButton m={m} onAsk={onAsk} />
           </span>

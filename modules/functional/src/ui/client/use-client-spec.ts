@@ -8,7 +8,34 @@ export interface ClientSpec {
   readonly state: string | null;
   readonly submitted: { readonly at: string; readonly by: string | null } | null;
   readonly canValidate: boolean;
+  /** She may ask for a change (KO-508). */
+  readonly canRequest: boolean;
+  readonly agency: { readonly name: string; readonly elide: "yes" | "no" };
   readonly groups: readonly ClientGroup[];
+}
+
+/** A change she asked for on a group, and the team's answer (KO-508). */
+export interface ClientChange {
+  readonly id: string;
+  readonly part: { readonly id: string; readonly title: string };
+  /** The feature she asked from, by its title; null for the whole group. */
+  readonly item: string | null;
+  readonly text: string;
+  readonly at: string;
+  readonly author: string | null;
+  readonly mine: boolean;
+  readonly answer: {
+    readonly text: string;
+    readonly at: string;
+    readonly by: string | null;
+  } | null;
+}
+
+/** A feature of the group planned after her version (`Prévu plus tard`). */
+export interface LaterFeature {
+  readonly title: string;
+  readonly summary: string;
+  readonly when: "next" | "later";
 }
 
 export interface ClientGroup {
@@ -22,6 +49,8 @@ export interface ClientGroup {
     readonly mine: boolean;
   } | null;
   readonly features: readonly ClientFeature[];
+  readonly changes: readonly ClientChange[];
+  readonly later: readonly LaterFeature[];
 }
 
 export interface ClientFeature {

@@ -1,6 +1,7 @@
 import {
   type ClientValidationProgress,
   Conflict,
+  clientChange,
   clientValidationProgressInput,
   clientValidationProgressOutput,
   defineOperation,
@@ -17,13 +18,17 @@ import {
   CLIENT_GROUP_STATES,
   clientGroupState,
   clientVersionOf,
+  elisionOf,
   handedToClient,
+  laterOf,
   validating,
 } from "../domain/client.ts";
 import { byNumber } from "../domain/spec.ts";
 import { message } from "../messages.ts";
+import { changeView, peopleOf, requestsFor } from "./changes.ts";
 import { worksOnIt } from "./read.ts";
-import { GroupId, type StoredFeature, storedFeatures, storedGroups } from "./shared.ts";
+import { GroupId, type StoredFeature, storedFeatures } from "./shared.ts";
+import { projectOf, versionGroups, versionNamed } from "./validation-store.ts";
 
 type Validation = RowOf<typeof functionalValidations>;
 
@@ -34,11 +39,6 @@ type Validation = RowOf<typeof functionalValidations>;
  */
 const validationsOf = (ctx: OperationContext) => ctx.db.unscoped();
 
-function projectOf(ctx: OperationContext): { organizationId: string; projectId: string } {
-  if (ctx.projectId === null) throw new Error("A validation is about a project.");
-  return { organizationId: ctx.organizationId, projectId: ctx.projectId };
-}
-
 /** The validations recorded for a version, oldest first. */
 async function validationsFor(ctx: OperationContext, version: string): Promise<Validation[]> {
   return validationsOf(ctx).select(functionalValidations, {
@@ -47,14 +47,28 @@ async function validationsFor(ctx: OperationContext, version: string): Promise<V
   });
 }
 
-/** The groups of the version she reads, each with its features planned for it; a group with none is left out. */
-async function versionGroups(ctx: OperationContext, version: string) {
-  const [groups, features] = await Promise.all([storedGroups(ctx), storedFeatures(ctx)]);
-  const planned = features.filter((feature) => feature.plannedFor === version).sort(byNumber);
-  return groups.flatMap((group) => {
-    const own = planned.filter((feature) => feature.group === group.id);
-    return own.length === 0 ? [] : [{ group, features: own }];
-  });
+/**
+ * The features of each group that are not in her version and come after it (`Prévu plus tard`, KO-508), oldest plan
+ * first: only what the team kept (no proposal still to review), title and summary, and when as `next` or `later`.
+ */
+async function laterByGroup(
+  ctx: OperationContext,
+  version: string,
+  versions: readonly KitSpecVersion[],
+): Promise<ReadonlyMap<string, { title: string; summary: string; when: "next" | "later" }[]>> {
+  const features = (await storedFeatures(ctx))
+    .filter((feature) => !feature.toReview)
+    .sort(byNumber);
+  const byGroup = new Map<string, { title: string; summary: string; when: "next" | "later" }[]>();
+  for (const feature of features) {
+    if (feature.plannedFor === version) continue;
+    const when = laterOf(feature.plannedFor, version, versions);
+    if (when === null) continue;
+    const list = byGroup.get(feature.group) ?? [];
+    list.push({ title: feature.title, summary: feature.summary, when });
+    byGroup.set(feature.group, list);
+  }
+  return byGroup;
 }
 
 /** What she reads of a feature: its title, summary and criteria, by allow-list; numbers and the agency's fields never. */
@@ -91,6 +105,12 @@ const ClientGroup = z.object({
   /** When it was validated and by whom (a display name, null for a former member), `mine` when by the caller. */
   validated: z.object({ at: z.string(), by: z.string().nullable(), mine: z.boolean() }).nullable(),
   features: z.array(ClientFeature),
+  /** The changes asked on the group for the version and the team's answers, oldest first (KO-508). */
+  changes: z.array(clientChange),
+  /** The group's features planned after her version (`Prévu plus tard`): `next` version or `later`, never a number. */
+  later: z.array(
+    z.object({ title: z.string(), summary: z.string(), when: z.enum(["next", "later"]) }),
+  ),
 });
 
 const nothing = {
@@ -98,13 +118,15 @@ const nothing = {
   state: null,
   submitted: null,
   canValidate: false,
+  canRequest: false,
+  agency: { name: "", elide: "no" as const },
   groups: [],
 };
 
 export const clientSpec = defineOperation({
   id: "functional.clientSpec",
   summary:
-    "What the client reads of the Functional spec (KO-507), once a version was handed to her: the version and who sent it when, then each group of features planned for it (title, description, where it stands for her: to_validate, validated, or change_requested, and who validated it when), with each feature's title, summary and acceptance criteria in order. Feature and criterion numbers, Koklo's proposals and reasons, and the agency's review are never given. Empty while no version was submitted to the client. `canValidate` says whether the caller may validate groups now (functional.validateGroup).",
+    "What the client reads of the Functional spec (KO-507), once a version was handed to her: the version and who sent it when, then each group of features planned for it (title, description, where it stands for her: to_validate, validated, or change_requested, and who validated it when), with each feature's title, summary and acceptance criteria in order. Feature and criterion numbers, Koklo's proposals and reasons, and the agency's review are never given. Empty while no version was submitted to the client. `canValidate` says whether the caller may validate groups now (functional.validateGroup), `canRequest` whether she may ask for a change (functional.requestChange). Each group also gives the changes asked on it with the team's answers, and its features planned after the version (`later`, said as the next version or later, never by number).",
   permission: "functional.read",
   effect: "read",
   input: z.object({ projectId: z.uuid() }),
@@ -116,21 +138,32 @@ export const clientSpec = defineOperation({
     submitted: z.object({ at: z.string(), by: z.string().nullable() }).nullable(),
     /** The caller holds `functional.validate` and the version waits for her validation. */
     canValidate: z.boolean(),
+    /** The caller holds `functional.comment` and the version waits for her: she may ask for a change (KO-508). */
+    canRequest: z.boolean(),
+    /** The agency's name, for `L’équipe d’Atelier Lumière reçoit votre demande`, and whether French elides before it. */
+    agency: z.object({ name: z.string(), elide: z.enum(["yes", "no"]) }),
     groups: z.array(ClientGroup),
   }),
   async run({ ctx }) {
-    const version = clientVersionOf(await ctx.spec.versions());
+    const versions = await ctx.spec.versions();
+    const version = clientVersionOf(versions);
     if (!version) return nothing;
-    const [groups, validations, mayValidate] = await Promise.all([
-      versionGroups(ctx, version.number),
-      validationsFor(ctx, version.number),
-      ctx.can("functional.validate"),
-    ]);
+    const [groups, validations, requests, later, mayValidate, mayRequest, agency] =
+      await Promise.all([
+        versionGroups(ctx, version.number),
+        validationsFor(ctx, version.number),
+        requestsFor(ctx, version.number),
+        laterByGroup(ctx, version.number, versions),
+        ctx.can("functional.validate"),
+        ctx.can("functional.comment"),
+        ctx.people.organizationName(),
+      ]);
     const submittedBy = version.submitted?.by ?? null;
     const people = [
       ...new Set([
         ...(submittedBy ? [submittedBy] : []),
         ...validations.flatMap((row) => (row.userId ? [row.userId] : [])),
+        ...peopleOf(requests),
       ]),
     ];
     const names = await ctx.people.names(people);
@@ -142,13 +175,16 @@ export const clientSpec = defineOperation({
         ? { at: version.submitted.at, by: (submittedBy && names.get(submittedBy)) || null }
         : null,
       canValidate: mayValidate && validating(version),
+      canRequest: mayRequest && validating(version),
+      agency: { name: agency, elide: elisionOf(agency) },
       groups: groups.map(({ group, features }) => {
         const row = validations.find((item) => item.groupId === group.id);
+        const asked = requests.filter((item) => item.groupId === group.id);
         return {
           id: group.id,
           title: group.title,
           description: group.description,
-          state: clientGroupState(row !== undefined),
+          state: clientGroupState(row !== undefined, asked.length > 0),
           validated: row
             ? {
                 at: row.createdAt.toISOString(),
@@ -157,21 +193,13 @@ export const clientSpec = defineOperation({
               }
             : null,
           features: features.map(clientFeature),
+          changes: asked.map((item) => changeView(item, group.title, names, caller)),
+          later: later.get(group.id) ?? [],
         };
       }),
     };
   },
 });
-
-/** The version named, or the one handed to the client; undefined when the project has neither. */
-function versionNamed(
-  versions: readonly KitSpecVersion[],
-  number: string | undefined,
-): KitSpecVersion | undefined {
-  if (number === undefined) return clientVersionOf(versions) ?? undefined;
-  const wanted = number.replace(/^v/, "");
-  return versions.find((version) => version.number === wanted);
-}
 
 export const validationProgress = defineOperation({
   id: "functional.validationProgress",

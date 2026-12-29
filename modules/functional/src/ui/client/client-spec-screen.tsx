@@ -7,13 +7,21 @@ import {
   type WindowCrumb,
 } from "@koklo/shell";
 import { Button, SkeletonList, useFormat } from "@koklo/ui";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CLIENT_HOME, clientFeatureRoute, clientGroupRoute, clientPlaceOf } from "./address.ts";
+import { ChangeDialog } from "./change-parts.tsx";
 import { FeaturePage } from "./feature-page.tsx";
 import { GroupPage } from "./group-page.tsx";
 import { ListPage } from "./list-page.tsx";
 import { MUTED, messagesFor, PAGE } from "./parts.tsx";
-import { useClientSpec } from "./use-client-spec.ts";
+import { type ClientGroup, useClientSpec } from "./use-client-spec.ts";
+
+/** What a change request is about: a group, or one of its features by its place (from 0). */
+type Asking = { readonly group: ClientGroup; readonly feature?: number };
+
+/** She may ask for a change on the group now: the version waits for her, it is not validated, no request waits. */
+const mayAsk = (canRequest: boolean, group: ClientGroup): boolean =>
+  canRequest && !group.validated && !group.changes.some((change) => change.answer === null);
 
 /**
  * "Votre projet › Ce que fera votre site" (KO-507, boards FinMarieValider, FinMarieValiderGroupe, FinMarieGroupeListe,
@@ -29,6 +37,8 @@ export default function ClientSpecScreen({ path, params, navigate }: AppWindowPr
   const { openPanel } = useShell();
   const { load, reload } = useClientSpec();
   const place = clientPlaceOf(path, params);
+  const [asking, setAsking] = useState<Asking | null>(null);
+  const [sent, setSent] = useState("");
   // Coming back to the window reads it again, quietly: the team may have answered meanwhile.
   const first = useRef(true);
   useEffect(() => {
@@ -66,6 +76,44 @@ export default function ClientSpecScreen({ path, params, navigate }: AppWindowPr
   ];
   const breadcrumb = <WindowBreadcrumb label={m["functional.client.trail"]()} items={trail} />;
   const ask = () => openPanel("koklo");
+  const askedFeature =
+    asking?.feature === undefined ? undefined : asking.group.features[asking.feature];
+  // FinMarieChangement: "Demander un changement" on a group or one of its features; the group reads it once sent.
+  const dialog =
+    spec && asking ? (
+      <ChangeDialog
+        open
+        about={
+          askedFeature
+            ? m["functional.change.aboutFeature"]({
+                feature: askedFeature.title,
+                group: asking.group.title,
+              })
+            : asking.group.title
+        }
+        agency={spec.agency}
+        onOpenChange={(open) => {
+          if (!open) setAsking(null);
+        }}
+        onSend={async (text) => {
+          await host.call("functional.requestChange", {
+            projectId: host.projectId,
+            group: asking.group.id,
+            ...(asking.feature === undefined ? {} : { feature: asking.feature + 1 }),
+            text,
+          });
+          setSent(m["functional.change.sent"]());
+          await reload(true);
+        }}
+        errorText={(error) => host.proposalErrorText(error)}
+        m={m}
+      />
+    ) : null;
+  const status = (
+    <p role="status" className="ko-visually-hidden">
+      {sent}
+    </p>
+  );
   if (load.phase === "loading") {
     return (
       <>
@@ -127,12 +175,18 @@ export default function ClientSpecScreen({ path, params, navigate }: AppWindowPr
           key={`${group.id}/${at}`}
           group={group}
           index={at}
-          canRequest={spec.canValidate}
+          canRequest={mayAsk(spec.canRequest, group)}
           onBack={() => navigate(clientGroupRoute(group.id))}
           onOpen={(index) => navigate(clientFeatureRoute(group.id, index))}
           onAsk={ask}
+          onRequestChange={() => {
+            setSent("");
+            setAsking({ group, feature: at });
+          }}
           m={m}
         />
+        {status}
+        {dialog}
       </>
     );
   }
@@ -144,6 +198,7 @@ export default function ClientSpecScreen({ path, params, navigate }: AppWindowPr
           key={group.id}
           group={group}
           canValidate={spec.canValidate}
+          canRequest={mayAsk(spec.canRequest, group)}
           onBack={() => navigate(CLIENT_HOME)}
           onOpen={(index) => navigate(clientFeatureRoute(group.id, index))}
           onValidate={() =>
@@ -152,8 +207,14 @@ export default function ClientSpecScreen({ path, params, navigate }: AppWindowPr
           onValidated={() => reload(true)}
           errorText={(error) => host.proposalErrorText(error)}
           onAsk={ask}
+          onRequestChange={() => {
+            setSent("");
+            setAsking({ group });
+          }}
           m={m}
         />
+        {status}
+        {dialog}
       </>
     );
   }
