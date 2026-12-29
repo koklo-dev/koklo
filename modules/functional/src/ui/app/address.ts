@@ -10,6 +10,8 @@ export interface ListAddress {
   readonly query?: string;
   /** The page of the search results. */
   readonly found?: number;
+  /** The version a feature's sheet is read at (KO-604); undefined: the feature's own. */
+  readonly at?: string | undefined;
 }
 
 const VERSION = /^v?(\d+\.\d+\.\d+)$/;
@@ -20,12 +22,15 @@ const pageOf = (value: string | null) => {
   return Number.isSafeInteger(page) && page > 1 ? page : 1;
 };
 
-export function readAddress(path: string): Required<ListAddress> {
+export function readAddress(
+  path: string,
+): Required<Omit<ListAddress, "at">> & { readonly at: string | undefined } {
   const query = new URLSearchParams(path.split("?")[1] ?? "");
   const asked = query.get("for") ?? "";
   const version = asked === "all" ? asked : VERSION.exec(asked)?.[1];
   return {
     version,
+    at: VERSION.exec(query.get("at") ?? "")?.[1],
     page: pageOf(query.get("page")),
     query: (query.get("q") ?? "").trim().slice(0, 200),
     found: pageOf(query.get("qp")),
@@ -34,10 +39,11 @@ export function readAddress(path: string): Required<ListAddress> {
 
 export function withAddress(
   route: string,
-  { version, page, query: words, found = 1 }: ListAddress,
+  { version, page, query: words, found = 1, at }: ListAddress,
 ): string {
   const query = new URLSearchParams();
   if (version !== undefined) query.set("for", version);
+  if (at !== undefined) query.set("at", at);
   if (page > 1) query.set("page", String(page));
   if (words) {
     query.set("q", words);

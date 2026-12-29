@@ -11,6 +11,7 @@ import {
   createFeature,
   deleteFeature,
   moveFeature,
+  removeEvolution,
   updateFeature,
 } from "./src/operations/features.ts";
 import { createGroup, deleteGroup, updateGroup } from "./src/operations/groups.ts";
@@ -79,6 +80,7 @@ export const functional = defineModule({
     updateFeature,
     moveFeature,
     deleteFeature,
+    removeEvolution,
     stopProposal,
     acceptProposed,
     dismissProposed,

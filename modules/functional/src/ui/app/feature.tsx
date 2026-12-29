@@ -1,5 +1,5 @@
 import { useModuleHost } from "@koklo/shell";
-import { Badge, Button, ConfirmDialog, SkeletonList } from "@koklo/ui";
+import { Badge, Button, ConfirmDialog, Icon, Menu, SkeletonList } from "@koklo/ui";
 import {
   type CSSProperties,
   type ReactNode,
@@ -34,6 +34,18 @@ const valid = (sheet: Sheet) =>
   sheet.title.trim() !== "" && sheet.criteria.every((criterion) => criterion.text.trim() !== "");
 
 const TERM: CSSProperties = { color: "var(--ko-muted)" };
+/** "Voir v0.2.0": a link that stays in the window. */
+const LINK: CSSProperties = {
+  border: 0,
+  padding: 0,
+  paddingBlock: "4px 3px",
+  background: "none",
+  font: "inherit",
+  fontSize: 14,
+  fontWeight: 600,
+  color: "var(--ko-text)",
+  cursor: "pointer",
+};
 const DEFINITION: CSSProperties = {
   margin: 0,
   display: "flex",
@@ -65,12 +77,32 @@ interface SheetProps {
   onBack(group: string): void;
   /** The group the loaded feature is in, for the window's trail and left bar. */
   onGroup(shown: { feature: string; group: string }): void;
+  /** Opens the sheet as the feature will be in a later version (KO-604), or (null) as it is in its own. */
+  onOpenAt?: ((version: string | null) => void) | undefined;
   m: Messages;
 }
 
+/** "v0.2.0" or "v0.2.0, v0.3.0". */
+const numbers = (versions: readonly string[]) => versions.map((number) => `v${number}`).join(", ");
+
 /** The sheet of one feature (board FinCadrageFonctionnalite), edited in place and saved as typed. */
-function FeatureEditor({ detail, groups, api, onSaved, onReview, onBack, onGroup, m }: SheetProps) {
+function FeatureEditor({
+  detail,
+  groups,
+  api,
+  onSaved,
+  onReview,
+  onBack,
+  onGroup,
+  onOpenAt,
+  m,
+}: SheetProps) {
   const { canWrite, versions, feature, state: standing } = detail;
+  // Read at a later version (KO-604): what is typed is that version's planned modification, the feature stays.
+  const at = detail.at ?? null;
+  const changes = detail.changes ?? [];
+  const plannable = detail.plannable ?? [];
+  const [removing, setRemoving] = useState(false);
   const [group, setGroup] = useState(feature.group);
   const [plannedFor, setPlannedFor] = useState(feature.plannedFor);
   const [asking, setAsking] = useState(false);
@@ -82,14 +114,19 @@ function FeatureEditor({ detail, groups, api, onSaved, onReview, onBack, onGroup
     {
       valid,
       save: async (value, baseVersion) => {
-        const out = await api.updateFeature({ feature: feature.id, baseVersion, ...value });
+        const out = await api.updateFeature({
+          feature: feature.id,
+          baseVersion,
+          ...value,
+          ...(at === null ? {} : { forVersion: at }),
+        });
         // Changing what Koklo proposed accepts it as modified (KO-503).
         if (out.feature.reviewed !== null) setProposed(false);
         onSaved();
         return out.feature.version;
       },
       read: async () => {
-        const theirs = (await api.get(feature.id)).feature;
+        const theirs = (await api.get(feature.id, at)).feature;
         setGroup(theirs.group);
         setPlannedFor(theirs.plannedFor);
         return { value: sheetOf(theirs), version: theirs.version };
@@ -103,7 +140,14 @@ function FeatureEditor({ detail, groups, api, onSaved, onReview, onBack, onGroup
   const groupTitle = groups.find((item) => item.id === group)?.title ?? group;
   const planned = versions.find((item) => item.number === plannedFor);
   const signed = planned?.signed === true;
-  const locked = planned !== undefined && isLockedVersion(planned);
+  const target = versions.find((item) => item.number === at);
+  // At a later version, what that version holds is what may be locked; the feature's own version never moves there.
+  const locked =
+    at === null
+      ? planned !== undefined && isLockedVersion(planned)
+      : target !== undefined && isLockedVersion(target);
+  // A feature planned for a later version than the project's first is said to be planned for it (board FinParFicheV2).
+  const first = versions[0];
   const open = versions.filter(
     (item) => !isLockedVersion(item) && (!item.dismissed || item.number === plannedFor),
   );
@@ -120,12 +164,16 @@ function FeatureEditor({ detail, groups, api, onSaved, onReview, onBack, onGroup
         <div style={{ ...ROW, marginBlockStart: -1 }}>
           <span style={{ ...NUMBER, fontSize: 14 }}>{feature.id}</span>
           <span style={{ ...MUTED, fontSize: 14 }}>{groupTitle}</span>
-          {locked ? (
+          {at !== null ? (
+            <Badge tone="changed">{m["functional.feature.changeFor"]({ version: at })}</Badge>
+          ) : locked ? (
             <Badge tone="new">
               {m["functional.feature.frozenFor"]({ version: plannedFor as string })}
             </Badge>
           ) : proposed ? (
             <Badge tone="changed">{m["functional.feature.proposed"]()}</Badge>
+          ) : plannedFor !== null && first !== undefined && plannedFor !== first.number ? (
+            <Badge>{m["functional.feature.plannedForBadge"]({ version: plannedFor })}</Badge>
           ) : (
             <Badge>{m["functional.feature.written"]()}</Badge>
           )}
@@ -189,10 +237,31 @@ function FeatureEditor({ detail, groups, api, onSaved, onReview, onBack, onGroup
           </>
         ) : (
           <>
-            <h1 style={{ margin: 0, fontSize: 30, fontWeight: 600, letterSpacing: "-0.02em" }}>
+            <h1
+              style={{
+                margin: 0,
+                marginBlockStart: 4,
+                fontSize: 30,
+                lineHeight: 1.2,
+                fontWeight: 600,
+                letterSpacing: "-0.02em",
+              }}
+            >
               {value.title}
             </h1>
-            {value.summary ? <p style={{ ...MUTED, fontSize: 17 }}>{value.summary}</p> : null}
+            {value.summary ? (
+              <p
+                style={{
+                  ...MUTED,
+                  marginBlockStart: 3,
+                  marginBlockEnd: 1,
+                  fontSize: 17,
+                  lineHeight: 1.4,
+                }}
+              >
+                {value.summary}
+              </p>
+            ) : null}
             {value.description ? (
               <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{value.description}</p>
             ) : null}
@@ -218,6 +287,7 @@ function FeatureEditor({ detail, groups, api, onSaved, onReview, onBack, onGroup
       <dl
         style={{
           margin: 0,
+          marginBlockStart: -1,
           display: "grid",
           gridTemplateColumns: "160px 1fr",
           gap: "10px 16px",
@@ -228,7 +298,7 @@ function FeatureEditor({ detail, groups, api, onSaved, onReview, onBack, onGroup
           <label htmlFor={planId}>{m["functional.feature.plannedFor"]()}</label>
         </dt>
         <dd style={DEFINITION}>
-          {editable ? (
+          {editable && at === null ? (
             <select
               id={planId}
               value={plannedFor ?? ""}
@@ -260,9 +330,20 @@ function FeatureEditor({ detail, groups, api, onSaved, onReview, onBack, onGroup
               ))}
             </select>
           ) : (
-            <strong id={planId}>{versionLabel(m, plannedFor)}</strong>
+            <span style={{ ...ROW, gap: 6 }}>
+              {signed ? (
+                <span
+                  style={{ display: "inline-flex", marginInlineStart: 1, color: "var(--ko-muted)" }}
+                >
+                  <Icon name="lock" size={15} />
+                </span>
+              ) : null}
+              <strong id={planId} style={{ fontWeight: 600 }}>
+                {versionLabel(m, plannedFor)}
+              </strong>
+            </span>
           )}
-          {canWrite && plannedFor !== null ? (
+          {canWrite && plannedFor !== null && (at === null || signed) ? (
             <span style={{ ...MUTED, fontSize: 14 }}>
               {m[
                 signed
@@ -274,9 +355,53 @@ function FeatureEditor({ detail, groups, api, onSaved, onReview, onBack, onGroup
             </span>
           ) : null}
         </dd>
+        {at !== null ? (
+          <Row term={m["functional.feature.plannedChange"]()}>
+            <span>
+              {feature.version === 0
+                ? m["functional.feature.changeNone"]({ version: at })
+                : m["functional.feature.changingIn"]({ version: at, base: plannedFor ?? "" })}
+            </span>
+            {onOpenAt ? (
+              <button type="button" style={LINK} onClick={() => onOpenAt(null)}>
+                {m["functional.feature.see"]({ version: plannedFor ?? "" })}
+              </button>
+            ) : null}
+          </Row>
+        ) : (
+          changes.map((change, index) => (
+            <Row
+              key={change.version}
+              term={index === 0 ? m["functional.feature.plannedChange"]() : ""}
+            >
+              <span>
+                <strong style={{ fontWeight: 600 }}>{versionLabel(m, change.version)}</strong>
+                {change.line ? ` · ${change.line}` : null}
+              </span>
+              {onOpenAt ? (
+                <button
+                  type="button"
+                  style={{ ...LINK, marginInlineStart: 10 }}
+                  onClick={() => onOpenAt(change.version)}
+                >
+                  {m["functional.feature.see"]({ version: change.version })}
+                </button>
+              ) : null}
+            </Row>
+          ))
+        )}
         {feature.addedIn ? (
           <Row term={m["functional.feature.history"]()}>
-            {m["functional.feature.addedIn"]({ version: feature.addedIn })}
+            {changes.length > 0
+              ? m["functional.feature.historyChanged"]({
+                  added: feature.addedIn,
+                  versions: numbers(changes.map((change) => change.version)),
+                })
+              : plannedFor !== null &&
+                  versions.findIndex((item) => item.number === plannedFor) >
+                    versions.findIndex((item) => item.number === feature.addedIn)
+                ? m["functional.feature.addedFor"]({ version: plannedFor })
+                : m["functional.feature.addedIn"]({ version: feature.addedIn })}
           </Row>
         ) : null}
         {feature.source ? (
@@ -299,7 +424,37 @@ function FeatureEditor({ detail, groups, api, onSaved, onReview, onBack, onGroup
         <Button variant="quiet" icon="chevron_left" onClick={() => onBack(group)}>
           {m["functional.feature.back"]()}
         </Button>
-        {proposed && !locked && onReview && plannedFor ? (
+        {at === null && canWrite && plannable.length > 0 && onOpenAt ? (
+          plannable.length === 1 ? (
+            <Button icon="edit_note" onClick={() => onOpenAt(plannable[0] as string)}>
+              {m["functional.feature.planChange"]()}
+            </Button>
+          ) : (
+            <Menu
+              trigger={<Button icon="edit_note">{m["functional.feature.planChange"]()}</Button>}
+              entries={[
+                { kind: "label", id: "label", label: m["functional.feature.planChangeMenu"]() },
+                ...plannable.map((number) => ({
+                  id: number,
+                  label: m["functional.feature.planChangeIn"]({ version: number }),
+                  onSelect: () => onOpenAt(number),
+                })),
+              ]}
+            />
+          )
+        ) : null}
+        {at !== null && editable && feature.version > 0 ? (
+          <Button
+            size="sm"
+            icon="undo"
+            disabled={state.busy}
+            onClick={() => setRemoving(true)}
+            style={{ marginInlineStart: "auto" }}
+          >
+            {m["functional.feature.removeChange"]()}
+          </Button>
+        ) : null}
+        {at !== null ? null : proposed && !locked && onReview && plannedFor ? (
           <Button
             variant="primary"
             trailingIcon="arrow_forward"
@@ -340,7 +495,12 @@ function FeatureEditor({ detail, groups, api, onSaved, onReview, onBack, onGroup
             </Button>
           </>
         ) : null}
-        {editable ? (
+        {editable && at !== null && !(value.description || describing) ? (
+          <Button variant="quiet" icon="add" onClick={() => setDescribing(true)}>
+            {m["functional.feature.describe"]()}
+          </Button>
+        ) : null}
+        {editable && at === null ? (
           <>
             {value.description || describing ? null : (
               <Button variant="quiet" icon="add" onClick={() => setDescribing(true)}>
@@ -383,6 +543,25 @@ function FeatureEditor({ detail, groups, api, onSaved, onReview, onBack, onGroup
           </>
         ) : null}
       </div>
+      {at !== null ? (
+        <ConfirmDialog
+          open={removing}
+          onOpenChange={setRemoving}
+          tone="danger"
+          title={m["functional.feature.removeChangeTitle"]({ id: feature.id, version: at })}
+          description={m["functional.feature.removeChangeText"]({ version: at })}
+          confirmLabel={m["functional.feature.removeChange"]()}
+          cancelLabel={m["functional.confirm.cancel"]()}
+          onConfirm={() =>
+            void session.act(async (baseVersion) => {
+              await api.removeEvolution({ feature: feature.id, forVersion: at, baseVersion });
+              onSaved();
+              onOpenAt?.(null);
+              return undefined;
+            })
+          }
+        />
+      ) : null}
       <ConfirmDialog
         open={asking}
         onOpenChange={setAsking}
@@ -406,24 +585,25 @@ function FeatureEditor({ detail, groups, api, onSaved, onReview, onBack, onGroup
 /** Reads the feature, then shows its sheet. */
 export function FeatureView({
   id,
+  at,
   ...props
-}: Omit<SheetProps, "detail"> & { readonly id: string }) {
+}: Omit<SheetProps, "detail"> & { readonly id: string; readonly at?: string | undefined }) {
   const { api, m } = props;
   const [load, setLoad] = useState<FeatureDetail | "loading" | "failed">("loading");
   // biome-ignore lint/correctness/useExhaustiveDependencies: the host's calls are stable for a project
   const read = useCallback(() => {
     setLoad("loading");
-    api.get(id).then(setLoad, () => setLoad("failed"));
-  }, [id]);
+    api.get(id, at).then(setLoad, () => setLoad("failed"));
+  }, [id, at]);
   useEffect(() => read(), [read]);
   // Someone froze or reopened it: the versions are read again, the sheet and what is being typed stay.
   const host = useModuleHost();
   useEffect(
     () =>
       host.onChanged?.(() => {
-        api.get(id).then(setLoad, () => undefined);
+        api.get(id, at).then(setLoad, () => undefined);
       }),
-    [host.onChanged, api, id],
+    [host.onChanged, api, id, at],
   );
   if (load === "loading") {
     return (

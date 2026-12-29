@@ -12,7 +12,8 @@ const GROUP_STATES = {
   to_review: { label: "functional.groups.toReview", color: "var(--ko-amber-text)" },
   // Koklo's proposals, all reviewed (board FinRelecturePret).
   reviewed: { label: "functional.groups.reviewed", color: "var(--ko-green-text)" },
-  written: { label: "functional.groups.written", color: "var(--ko-text)" },
+  // Written, its version not frozen yet: "À cadrer" (boards FinParFonctionnelToutes, FinParFonctionnelV2).
+  written: { label: "functional.feature.toFrame", color: "var(--ko-amber-text)" },
   frozen: { label: "functional.feature.frozen", color: "var(--ko-green-text)" },
 } as const;
 
@@ -70,7 +71,15 @@ export function GroupsHome({
         <div style={{ ...ROW, alignItems: "baseline", position: "relative", insetBlockStart: 1 }}>
           <h1 style={H1}>{m["functional.groups.title"]()}</h1>
           <span style={{ ...MUTED, fontSize: 15 }}>
-            {m["functional.groups.counts"](total)}
+            {
+              // Once the project has several versions, a list other than the first version's says what it covers
+              // (boards FinParFonctionnelToutes, FinParFonctionnelV2).
+              version === "all" && versions.length > 1
+                ? m["functional.groups.countsAll"](total)
+                : version !== "all" && versions[0] !== undefined && version !== versions[0].number
+                  ? m["functional.groups.countsFor"]({ ...total, version })
+                  : m["functional.groups.counts"](total)
+            }
             {notice}
             {toReview > 0 ? ` ${m["functional.groups.proposedBy"]()}` : null}
           </span>

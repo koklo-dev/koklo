@@ -29,6 +29,7 @@ describe("the functional operations (KO-403)", () => {
         "functional.acceptProposed",
         "functional.list",
         "functional.moveFeature",
+        "functional.removeEvolution",
         "functional.reviewSummary",
         "functional.reviewGroups",
         "functional.acceptGroup",
@@ -241,8 +242,8 @@ describe("the list's filters and pages (KO-404)", () => {
     const next = await run("list", { group: "reservation", version: "v0.2.0", page: 1 });
     expect(ids(next)).toEqual(["F-015"]);
     expect(next).toMatchObject({ total: 1, version: "0.2.0" });
+    // A group of other versions' features only is left out of a version's list (KO-604).
     expect(next.groups).toMatchObject([
-      { id: "prestations", featureCount: 0, criteriaCount: 0, state: "empty" },
       { id: "reservation", featureCount: 1, criteriaCount: 2, state: "written" },
     ]);
     expect(await run("list", { version: "current" })).toMatchObject({
