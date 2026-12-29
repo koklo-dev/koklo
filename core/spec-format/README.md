@@ -16,6 +16,7 @@ the package returns typed entities and a sorted report.
 | ---------------------------------- | ----------------------------------------------------------- | ---------------------------------------- |
 | `koklo.project.yaml`               | project manifest                                            | `ProjectManifestSchema`                  |
 | `versions.yaml`                    | the project's versions (format 3)                           | `parseVersionsYaml`                      |
+| `versions/vX.Y.Z/content.yaml`     | what the client signed in a version (format 3)              | `parseVersionContentYaml`                |
 | `features/F-*.md`                  | feature (front matter + `## Description` + `AC-n` criteria) | `FeatureSchema`                          |
 | `data/tables/<slug>.yaml`          | table, format v2 (`id: T-<slug>`)                           | `TableV2Schema`                          |
 | `data/tables/T-*.yaml`             | table, format v1 (still read)                               | `TableSchema`                            |
@@ -43,8 +44,10 @@ features); both keys with different values are a schema violation. Any file of
 
 Format 3 (`spec_version: 3`) carries the project's parallel versions: the v2 schemas, plus `planned_for`
 on element files and `versions.yaml`. `splitPlannedFor` / `withPlannedFor` read and write the key,
-`emitVersionsYaml` / `parseVersionsYaml` the file (number, title, goal, state). The other rows of the table
-are not implemented yet.
+`emitVersionsYaml` / `parseVersionsYaml` the file (number, title, goal, state, `signed_at` and `tag` once signed and
+tagged), `emitVersionContentYaml` / `parseVersionContentYaml` a signed version's `content.yaml` (KO-606: `version`,
+`fingerprint`, `signed_by`, `signed_at`, `elements` with `kind`, `id`, `fingerprint`). The other rows of the table are
+not implemented yet.
 
 | File or field                                    | Role                                                                                 |
 | ------------------------------------------------ | ------------------------------------------------------------------------------------ |
