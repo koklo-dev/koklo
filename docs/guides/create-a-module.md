@@ -510,7 +510,9 @@ shows nothing. The `attention` line asks in the joined app's name, so it opens t
 `validation: { deliverable, progress }`, where `progress` is one of its reads built on the Kit's
 `clientValidationProgressInput` and `clientValidationProgressOutput` (`{ version, validated, total }`). `versions.get`
 calls it through the operation layer for its `progress` slot ("Ce que fera le site · 4 groupes sur 6 validés"); a refusal
-gives nothing. To know which version is with her, a module reads `KitSpecVersion.state` and `submitted` (`{ at, by }`
+gives nothing. When she can ask for changes (KO-508), it also names `changes`, a read built on `clientChangesInput` and
+`clientChangesOutput`, and `answerChange`, an irreversible operation taking `clientChangeAnswerInput`: `versions.get`
+lists the requests in its `changes` slot, each open one with the operation that answers it. To know which version is with her, a module reads `KitSpecVersion.state` and `submitted` (`{ at, by }`
 of the latest submission, or null) from its spec context.
 
 An app is never locked. When it only makes sense after a step of the project, the module says so with

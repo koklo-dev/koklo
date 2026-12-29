@@ -35,7 +35,9 @@ async function openVersions(page: Page) {
 }
 
 /** "Votre projet" at Marie's validation, on the list of groups, a group or a feature (FinMarieValider*, KO-507). */
-function clientSpec(at: { theme?: "dark"; group?: string; feature?: string } = {}): DemoState {
+function clientSpec(
+  at: { theme?: "dark"; group?: string; feature?: string; asking?: string } = {},
+): DemoState {
   return {
     path: `/dev/shell?who=marie&stage=validation&open=idea${at.theme ? `&theme=${at.theme}` : ""}`,
     ready: async (page) => {
@@ -51,6 +53,11 @@ function clientSpec(at: { theme?: "dark"; group?: string; feature?: string } = {
       if (at.feature) {
         await window.getByRole("button", { name: new RegExp(`^${at.feature}`) }).click();
         await window.getByRole("heading", { level: 1, name: at.feature }).waitFor();
+      }
+      if (at.asking !== undefined) {
+        await window.getByRole("button", { name: "Demander un changement" }).click();
+        const dialog = page.getByRole("dialog", { name: "Demander un changement" });
+        await dialog.getByRole("textbox").fill(at.asking);
       }
       await parkPointer(page);
     },
@@ -558,6 +565,14 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
     group: "Paiement de l’acompte",
     feature: "Payer un acompte",
   }),
+  /** FinMarieChangement: "Demander un changement" on the Agenda, her words typed (KO-508). */
+  "client-spec-change": clientSpec({
+    group: "Agenda du salon",
+    asking:
+      "Les gérantes doivent pouvoir bloquer une demi-journée, pas seulement une journée entière.",
+  }),
+  /** FinMarieReponse: the Rappels, her request and Awa's answer, what comes in the next version (KO-508). */
+  "client-spec-answer": clientSpec({ group: "Rappels" }),
   /** FinIdeeCommentaire: the team's Idea window on the second page, with Marie's comment to answer (KO-307). */
   "idea-comment": {
     path: "/dev/shell?open=idea&stage=idee",

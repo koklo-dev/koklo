@@ -292,7 +292,7 @@ summaries (sprint 13).
 
 ### KO-508 · Let Marie ask for a change, and the team answer her
 
-**Module** `functional`, `versions` · **Size** M · **Status** To do · **Depends on** KO-507
+**Module** `functional`, `versions` · **Size** M · **Status** In review · **Depends on** KO-507
 
 **Screens**: `FinMarieChangement`, `FinMarieReponse`, `FinVersionsChezMarie` (the request line).
 
