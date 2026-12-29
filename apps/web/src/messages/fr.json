@@ -1118,5 +1118,11 @@
   "web.koklo.functional.enoughNote": "Très bien. Les propositions restent à relire.",
   "web.koklo.functional.answer": "Répondre",
   "web.koklo.functional.answerSent": "Merci, Koklo propose l’essentiel avec vos réponses.",
-  "web.koklo.functional.failed": "Koklo n’a pas pu continuer. Réessayez."
+  "web.koklo.functional.failed": "Koklo n’a pas pu continuer. Réessayez.",
+  "web.devShell.widget.clientFollows": "Marie suit l’avancement",
+  "web.devShell.widget.clientVisit": "Dernière visite hier. Rien n’attend son avis.",
+  "web.devShell.widget.agents": "Agents au travail",
+  "web.devShell.widget.agentsTitle": "2 agents locaux connectés",
+  "web.devShell.widget.agentsText": "Claude Code et Codex, avec les droits de leur personne",
+  "web.devShell.status.ticketsDone": "9 sur 14 terminés"
 }

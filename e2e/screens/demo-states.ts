@@ -57,6 +57,18 @@ function openVersionsPage(entry: string, heading: string, table: string) {
   };
 }
 
+/** The badge's menu (KO-603): the badge pressed once the project card has read its version. */
+function openVersionMenu(badge: string) {
+  return async (page: Page) => {
+    await page.getByRole("region", { name: /^Portail de réservation · v/ }).waitFor();
+    await page
+      .getByRole("button", { name: new RegExp(`^${badge.replaceAll(".", "\\.")},`) })
+      .click();
+    await page.getByRole("menu").getByText("Toutes les versions").waitFor();
+    await parkPointer(page);
+  };
+}
+
 /** "Votre projet" at Marie's validation, on the list of groups, a group or a feature (FinMarieValider*, KO-507). */
 function clientSpec(
   at: { theme?: "dark"; group?: string; feature?: string; asking?: string } = {},
@@ -527,6 +539,29 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
       await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
       await parkPointer(page);
     },
+  },
+  /** FinParMenu: the badge's menu open over the desktop that follows v0.1.0, being built (KO-603). */
+  versionsMenu: {
+    path: "/dev/shell?versions=desk",
+    steps: openVersionMenu("v0.1.0 · en construction"),
+  },
+  /** FinParBureauV2: v0.2.0 picked in the badge's menu, the desktop follows it (KO-603). */
+  versionsDeskNext: {
+    path: "/dev/shell?versions=desk",
+    steps: async (page) => {
+      await openVersionMenu("v0.1.0 · en construction")(page);
+      await page.getByRole("menuitemradio", { name: /^v0\.2\.0/ }).click();
+      await page.getByText("éléments à cadrer", { exact: true }).waitFor();
+      await page.getByText("Cadrer les 2 éléments de v0.2.0").waitFor();
+      // The board draws the badge at rest, not the focus it gets back once the menu closes.
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await parkPointer(page);
+    },
+  },
+  /** FinParSombre: the badge's menu over the desktop that follows v0.2.0, in the dark theme (KO-603). */
+  versionsMenuDark: {
+    path: "/dev/shell?versions=desk&follow=0.2.0&theme=dark",
+    steps: openVersionMenu("v0.2.0 · en cadrage"),
   },
   /** FinConnexion and its states: the address typed, the link sent, the email, expired, GitHub's three states. */
   signin: signIn("idle"),

@@ -1118,5 +1118,11 @@
   "web.koklo.functional.enoughNote": "Good. The proposals stay to review.",
   "web.koklo.functional.answer": "Answer",
   "web.koklo.functional.answerSent": "Thank you, Koklo proposes the essentials with your answers.",
-  "web.koklo.functional.failed": "Koklo could not carry on. Try again."
+  "web.koklo.functional.failed": "Koklo could not carry on. Try again.",
+  "web.devShell.widget.clientFollows": "Marie follows the progress",
+  "web.devShell.widget.clientVisit": "Last visit yesterday. Nothing waits for her opinion.",
+  "web.devShell.widget.agents": "Agents at work",
+  "web.devShell.widget.agentsTitle": "2 local agents connected",
+  "web.devShell.widget.agentsText": "Claude Code and Codex, with their person's rights",
+  "web.devShell.status.ticketsDone": "9 of 14 done"
 }
