@@ -56,7 +56,9 @@ describe("the Versions module (KO-506)", () => {
       dynamicSidebar: true,
       desktop: { page: "journey", order: 4 },
     });
-    expect(versions.permissions).toEqual(["versions.read", "versions.manage"]);
+    expect(versions.permissions).toEqual(["versions.read", "versions.manage", "versions.validate"]);
+    // Signing is the client's (KO-605): the client template's roles get it, the team's never.
+    expect(versions.clientOnly).toEqual(["versions.validate"]);
   });
 
   it("reads with versions.read; submits and reminds with versions.manage, both irreversible", () => {

@@ -248,5 +248,20 @@
   "versions.card.all": "All",
   "versions.card.failed": "The project's versions could not be read.",
   "versions.card.loading": "Reading the project",
-  "versions.side.following": "The desktop follows v{version}."
+  "versions.side.following": "The desktop follows v{version}.",
+  "versions.log.signed": "signed v{version} (fingerprint {fingerprint})",
+  "versions.error.notToSign": "Version {version} is not waiting for your signature.",
+  "versions.error.alreadySigned": "Version {version} is already signed.",
+  "versions.error.lowerUnsigned": "Sign version {lower} first: version {version} contains what it holds.",
+  "versions.error.notAllValidated": "Validate every part of version {version} first.",
+  "versions.notice.signed": "{client} signed v{version}",
+  "versions.notice.signedDetail": "The content of v{version} no longer changes.",
+  "versions.step.signedOn": "signed on {date}",
+  "versions.step.toTickets": "to break down into tickets",
+  "versions.signed.title": "Signed by {client} on {date}",
+  "versions.signed.titleNoName": "Signed on {date}",
+  "versions.signed.lead": "The content of v{version} no longer changes. Any change will go into v{next}.",
+  "versions.signed.leadNoNext": "The content of v{version} no longer changes. Any change will go into a later version.",
+  "versions.signed.tagPending": "Version signed · tag pending",
+  "versions.signed.tagSet": "Version signed: Koklo set the tag {tag} on the repository. Tickets will be linked to this content."
 }

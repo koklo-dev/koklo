@@ -2,6 +2,7 @@ import {
   compareVersions,
   currentVersionOf,
   formatVersion,
+  isSignable,
   isSigned,
   nextVersionOf,
   PLANNABLE_KINDS,
@@ -51,11 +52,13 @@ import {
   publish,
   readVersions,
   relogEvolutionsOf,
+  signVersion,
   type VersionRow,
   writeEntity,
   writeVersionsFile,
 } from "@koklo/sync";
 import {
+  approveSpec,
   type Blocker,
   blockersOf,
   deleteSpec,
@@ -615,6 +618,15 @@ function pageOf(
     changes: facts.changes,
     canManage,
     project,
+    signature: facts.version.validatedAt
+      ? {
+          at: facts.version.validatedAt.toISOString(),
+          by: (facts.version.validatedBy && names.get(facts.version.validatedBy)) || null,
+          fingerprint: facts.version.fingerprint,
+          // Koklo sets it on the spec repository once the sync has committed the signed content (KO-606).
+          tag: { name: `spec-v${facts.number}`, state: "pending" as const },
+        }
+      : null,
   };
 }
 
@@ -623,9 +635,11 @@ function versionsGet(modules: readonly AnyModule[]) {
     ...getSpec,
     async run({ input, ctx }) {
       const facts = await factsOf(modules, ctx, input);
-      const by = facts.submission?.submittedBy;
+      const ids = [facts.submission?.submittedBy, facts.version.validatedBy].flatMap((id) =>
+        id ? [id] : [],
+      );
       const [names, canManage, project] = await Promise.all([
-        ctx.people.names(by ? [by] : []),
+        ctx.people.names(ids),
         ctx.can("versions.manage"),
         projectNamed(ctx, input.projectId),
       ]);
@@ -1273,10 +1287,114 @@ function versionsFollow() {
 }
 
 /**
+ * The client signs the version handed to her (KO-605, ADR 0002 and 0003): only the version waiting for her, once every
+ * part she receives is validated (asked of each module that records it, as the page counts it) and every lower version
+ * is signed. In one transaction: the content is copied with its fingerprint, the version moves to `validated` with who
+ * signed and when, the next version's evolutions fold into the working copy (each write logged), and `versions.yaml`
+ * follows. The team is told; the sync and the tag (KO-606) are asked for once it commits.
+ */
+function versionsApprove(api: ApiDeps, modules: readonly AnyModule[]) {
+  return defineOperation({
+    ...approveSpec,
+    async run({ input, ctx }) {
+      if (ctx.actor.kind === "system") throw new Forbidden({ key: "kit.error.personOnly" });
+      // A write of the spec waits for the signature, and the other way round.
+      await lockSpec(ctx, input.projectId, "versions.error.busy");
+      await lockProject(ctx, input.projectId);
+      const db = executorOf(ctx);
+      const versions = await readVersions(db, input.projectId);
+      const version =
+        input.version === undefined
+          ? versions.find((row) => row.state === "with_client")
+          : versionOf(versions, input.version, input.projectId);
+      if (!version) {
+        throw new Invalid({
+          key: "versions.error.notToSign",
+          params: { version: input.version?.replace(/^v/, "") ?? "" },
+        });
+      }
+      const number = formatVersion(version);
+      const params = { version: number };
+      if (isSigned(version.state))
+        throw new Conflict({ key: "versions.error.alreadySigned", params });
+      if (version.state !== "with_client") {
+        throw new Invalid({ key: "versions.error.notToSign", params });
+      }
+      const order = isSignable(version, versions);
+      if (!order.signable) {
+        throw new Invalid({
+          key: "versions.error.lowerUnsigned",
+          params: { version: number, lower: formatVersion(order.first) },
+        });
+      }
+      // Every part she receives, validated: each module that records her validations says so.
+      const progress = await clientProgressOf(ctx, modules, input.projectId, number);
+      const parts = modules.flatMap((module) => (module.validation ? [module.validation] : []));
+      const complete =
+        parts.length > 0 &&
+        parts.every((part) => {
+          const counted = progress.get(part.deliverable);
+          return (
+            counted !== undefined &&
+            counted.version === number &&
+            counted.total > 0 &&
+            counted.validated === counted.total
+          );
+        });
+      if (!complete) throw new Invalid({ key: "versions.error.notAllValidated", params });
+      const author = await personOf(api, ctx);
+      const signature = await signVersion(db, api.codecs, {
+        organizationId: ctx.organizationId,
+        projectId: input.projectId,
+        versionId: version.id,
+        author,
+      });
+      const at = new Date();
+      const [moved] = await db
+        .update(projectVersions)
+        .set({
+          state: "validated",
+          validatedAt: at,
+          validatedBy: author.id,
+          fingerprint: signature.fingerprint,
+          updatedAt: at,
+        })
+        .where(and(eq(projectVersions.id, version.id), eq(projectVersions.state, "with_client")))
+        .returning({ id: projectVersions.id });
+      if (!moved) throw new Conflict({ key: "versions.error.alreadySigned", params });
+      await writeVersionsFile(db, api.codecs, input.projectId, author);
+      await ctx.people.notify({
+        to: { holding: "versions.read" },
+        app: "versions",
+        path: `/version/${number}`,
+        message: versionsMessage("versions.notice.signed", {
+          version: number,
+          client: firstNameOf(author.name),
+        }),
+        detail: versionsMessage("versions.notice.signedDetail", { version: number }),
+      });
+      // The open screens read again; the sync commits the snapshot's fold and `versions.yaml`, then the tag is set.
+      await publish(db, { type: "framing.changed", projectId: input.projectId });
+      afterCommit(ctx, () => api.requestSync(input.projectId, { immediate: true }));
+      afterCommit(ctx, async () => {
+        await api.tagQueue?.send({ projectId: input.projectId, versionId: version.id });
+      });
+      return {
+        version: number,
+        state: "validated" as const,
+        at: at.toISOString(),
+        fingerprint: signature.fingerprint,
+        elements: signature.elements,
+      };
+    },
+  });
+}
+
+/**
  * The Versions module's operations (KO-506, KO-602), when it is on: `versions.list` and `versions.create` as the
  * platform served them, then the page of any version and its elements (or those of "Plus tard"), changing and deleting
  * an unsigned version, choosing the version the person's desktop follows (KO-603), submitting it to the client and
- * reminding her. `modules` are the enabled ones,
+ * reminding her, and the client's signature (KO-605). `modules` are the enabled ones,
  * whose Review participations count what still waits.
  */
 export function versionsOperations(
@@ -1294,5 +1412,6 @@ export function versionsOperations(
     versionsDelete(api),
     versionsSubmit(api, modules, publicUrl),
     versionsRemind(publicUrl),
+    versionsApprove(api, modules),
   ];
 }

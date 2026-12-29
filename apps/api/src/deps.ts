@@ -4,7 +4,7 @@ import type { LlmProvider, LlmProviderId } from "@koklo/domain";
 import type { TokenCipher } from "@koklo/github";
 import type { AiKeyCheck, AiKeyCheckInput, KokloLanguageModel } from "@koklo/llm";
 import type { MailQueue } from "@koklo/mail";
-import type { CodecRegistry } from "@koklo/sync";
+import type { CodecRegistry, VersionTagJob } from "@koklo/sync";
 import type { EventHub } from "./event-hub.ts";
 import type { GithubAccess } from "./github-app.ts";
 import type { ProposalQueue } from "./operations/functional.ts";
@@ -74,4 +74,10 @@ export type ApiDeps = {
    * `functional.propose` refuses a run nobody would write.
    */
   readonly proposalQueue?: ProposalQueue;
+  /**
+   * Where a signed version goes to have its tag set on the spec repository (ADR 0002): the `version-tag` job of the
+   * worker (KO-606). `versions.approve` (KO-605) queues it once the signature committed. Absent until the worker takes
+   * it: the version page says the tag is pending.
+   */
+  readonly tagQueue?: { send(job: VersionTagJob): Promise<void> };
 };

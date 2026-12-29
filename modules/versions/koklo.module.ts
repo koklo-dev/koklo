@@ -19,6 +19,7 @@ export {
 } from "./src/domain/page.ts";
 export { message as versionsMessage, versionsMessages } from "./src/messages.ts";
 export {
+  approveSpec,
   deleteSpec,
   ElementOrigin,
   elementsSpec,
@@ -27,6 +28,7 @@ export {
   remindSpec,
   submitSpec,
   updateSpec,
+  type VersionApproved,
   type VersionChanged,
   type VersionDeleted,
   VersionElement,
@@ -45,17 +47,20 @@ const screen = () => import("./src/ui/app/versions-screen.tsx");
  * the current version's steps and content, handing it to the client to validate, and the project card of the desktop,
  * which follows the version each person picks (the badge's menu is the shell's, fed by the host). Versions are core
  * tables (ADR 0003), so the API implements the operations (`getSpec`, `elementsSpec`, `updateSpec`, `deleteSpec`,
- * `submitSpec`, `remindSpec`, `followSpec`), with `versions.list` and `versions.create` that the platform served before
- * this module. The rest of sprint 6 adds signing and the Changes tab. A preview module, off unless
+ * `submitSpec`, `remindSpec`, `followSpec`, `approveSpec`), with `versions.list` and `versions.create` that the platform served before
+ * this module. The client signs a version with `versions.approve` (KO-605); the rest of sprint 6 adds tags and the Changes tab. A preview module, off unless
  * `KOKLO_PREVIEW_MODULES` lists it.
  */
 export const versions = defineModule({
   id: "versions",
   name: "Versions",
   color: DELIVERABLE_LOOKS.versions.color,
-  spaces: ["product"],
+  spaces: ["product", "client"],
   // Read: the agency's roles. Manage (create a version, submit it, remind the client): Owner and Admin (ADR 0003).
-  permissions: ["versions.read", "versions.manage"],
+  // Validate (sign a version, KO-605): the client only.
+  permissions: ["versions.read", "versions.manage", "versions.validate"],
+  // The client's own signature: no role of the agency holds it, `*` included (ADR 0002).
+  clientOnly: ["versions.validate"],
   // What is frozen for the version, and what is set aside, comes from the framing.
   requires: ["framing"],
   operations: [],
