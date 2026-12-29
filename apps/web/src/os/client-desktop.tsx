@@ -5,6 +5,7 @@ import {
   type ClientAttention,
   type Formatter,
   reachedJourneyEvents,
+  stageReached,
 } from "@koklo/kit";
 import {
   type Crumb,
@@ -137,18 +138,31 @@ export interface AttentionSource {
   readonly attention: ClientAttention;
 }
 
-/** The apps of the modules enabled in her space that declare an `attention`: the host knows nothing else of them. */
+/**
+ * The apps of the modules enabled in her space that declare an `attention`: the host knows nothing else of them. A
+ * group that joins another app's window (`clientGroup`, KO-507) asks in that app's name, once the project reached its
+ * stage; its line opens that window.
+ */
 export function attentionSourcesOf(
   workspace: readonly AnyModule[],
   enabled: readonly string[],
+  stage: ProjectStage = "idea",
 ): readonly AttentionSource[] {
-  return workspace
-    .filter((module) => enabled.includes(module.id))
-    .flatMap((module) =>
-      (module.apps ?? []).flatMap((app) =>
-        app.client?.attention ? [{ appId: app.id, attention: app.client.attention }] : [],
-      ),
-    );
+  const mine = workspace.filter((module) => enabled.includes(module.id));
+  const shared = new Set(
+    mine.flatMap((module) => (module.apps ?? []).flatMap((app) => (app.client ? [app.id] : []))),
+  );
+  const reached = stageReached(stage);
+  return mine.flatMap((module) =>
+    (module.apps ?? []).flatMap((app) => [
+      ...(app.client?.attention ? [{ appId: app.id, attention: app.client.attention }] : []),
+      ...(app.clientGroup?.attention &&
+      shared.has(app.clientGroup.joins) &&
+      reached(app.clientGroup.stage ?? "idea")
+        ? [{ appId: app.clientGroup.joins, attention: app.clientGroup.attention }]
+        : []),
+    ]),
+  );
 }
 
 const NO_WAITING: readonly ShellWaitingItem[] = [];
@@ -361,14 +375,17 @@ export function ClientDesktop({ me, team }: { me: Me; team: ReactNode }) {
   const [appearance, setAppearance] = usePersonSetting(appearanceKey(me.user.id), parseAppearance);
   const moduleSearch = useModuleSearch(projectId, workspace.catalogs);
   const modules = useMemo(
-    () => [...clientDesktopModules(workspace.modules, space?.modules ?? []), clientSettingsModule],
-    [workspace.modules, space?.modules],
+    () => [
+      ...clientDesktopModules(workspace.modules, space?.modules ?? [], stage),
+      clientSettingsModule,
+    ],
+    [workspace.modules, space?.modules, stage],
   );
   const reached = useMemo(() => reachedJourneyEvents(stage), [stage]);
   const ideaBar = useIdeaBar(projectId, modules, false);
   const sources = useMemo(
-    () => attentionSourcesOf(workspace.modules, space?.modules ?? []),
-    [workspace.modules, space?.modules],
+    () => attentionSourcesOf(workspace.modules, space?.modules ?? [], stage),
+    [workspace.modules, space?.modules, stage],
   );
   const kokloApps = useMemo(
     () => kokloAppsOf(workspace.modules, space?.modules ?? []),

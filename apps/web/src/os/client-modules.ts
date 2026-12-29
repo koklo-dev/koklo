@@ -4,6 +4,7 @@ import {
   defineApp,
   defineModule,
   type JourneyStage,
+  stageReached,
 } from "@koklo/kit";
 import type { WebMessageKey } from "../lib/i18n.tsx";
 
@@ -92,14 +93,19 @@ export const clientComingModules: readonly AnyModule[] = [
 
 /**
  * The apps of a client's desktop: the shared views of the modules enabled in her spaces (`enabled`, from
- * `desktop.get`), then the apps still to come that no module gives yet. Which of them she may open is still the
- * server's call.
+ * `desktop.get`), then the apps still to come that no module gives yet. The groups that join another app's window
+ * (`clientGroup`, KO-507) show once the project stands at their stage (`stage`, where it stands now). Which of them she
+ * may open is still the server's call.
  */
 export function clientDesktopModules(
   workspace: readonly AnyModule[],
   enabled: readonly string[],
+  stage: JourneyStage = "idea",
 ): AnyModule[] {
-  const shared = clientModulesOf(workspace.filter((module) => enabled.includes(module.id)));
+  const shared = clientModulesOf(
+    workspace.filter((module) => enabled.includes(module.id)),
+    stageReached(stage),
+  );
   const given = new Set(shared.flatMap((module) => (module.apps ?? []).map((app) => app.id)));
   const coming = clientComingModules.filter(
     (module) => !(module.apps ?? []).some((app) => given.has(app.id)),
