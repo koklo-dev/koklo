@@ -57,6 +57,27 @@ function openVersionsPage(entry: string, heading: string, table: string) {
   };
 }
 
+/**
+ * v0.2.0's Changes tab (FinChangements, KO-607): the window opens on the version the desktop follows, its tab is
+ * pressed and the list read; `element` then opens that element's before/after (FinChangementsF020).
+ */
+function openChanges(element?: string) {
+  return async (page: Page) => {
+    const window = page.getByRole("region", { name: "Versions", exact: true });
+    await window.getByRole("heading", { level: 1, name: "v0.2.0", exact: true }).waitFor();
+    await window.getByRole("tab", { name: "Changements depuis v0.1.0" }).click();
+    const table = window.getByRole("table", { name: "Ce qui change de v0.1.0 à v0.2.0" });
+    await table.waitFor();
+    if (element) {
+      await table.getByRole("button", { name: new RegExp(`, ${element}$`) }).click();
+      await window.getByRole("heading", { level: 2, name: new RegExp(`^${element} · `) }).waitFor();
+    }
+    // The board draws the page at rest, not the focus the click left.
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await parkPointer(page);
+  };
+}
+
 /** The badge's menu (KO-603): the badge pressed once the project card has read its version. */
 function openVersionMenu(badge: string) {
   return async (page: Page) => {
@@ -645,6 +666,21 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
   versionsMenuDark: {
     path: "/dev/shell?versions=desk&follow=0.2.0&theme=dark",
     steps: openVersionMenu("v0.2.0 · en cadrage"),
+  },
+  /** FinChangements: v0.2.0's changes since v0.1.0, live, the desktop following v0.2.0 (KO-607). */
+  versionsChanges: {
+    path: "/dev/shell?open=versions&versions=changes&follow=0.2.0",
+    steps: openChanges(),
+  },
+  /** FinChangementsF020: F-020's before/after, C2 struck and rewritten, asked for by Marie (KO-607). */
+  versionsChange: {
+    path: "/dev/shell?open=versions&versions=changes&follow=0.2.0",
+    steps: openChanges("F-020"),
+  },
+  /** FinChangementsSombre: the same before/after in the dark theme (KO-607). */
+  versionsChangeDark: {
+    path: "/dev/shell?open=versions&versions=changes&follow=0.2.0&theme=dark",
+    steps: openChanges("F-020"),
   },
   /** FinConnexion and its states: the address typed, the link sent, the email, expired, GitHub's three states. */
   signin: signIn("idle"),

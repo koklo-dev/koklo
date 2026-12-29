@@ -200,7 +200,7 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
     expect(without.mcpTools.filter((tool) => tool.startsWith("review_"))).toEqual([]);
   });
 
-  it("serves the Versions module's operations on every door only when it is on (KO-506, KO-602, KO-603)", () => {
+  it("serves the Versions module's operations on every door only when it is on (KO-506, KO-602, KO-603, KO-607)", () => {
     const inventory = inventoryOf({
       ...optionsWith(),
       previewModules: ["framing", "functional", "review", "versions"],
@@ -211,6 +211,7 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
       "versions_create",
       "versions_get",
       "versions_elements",
+      "versions_diff",
       "versions_follow",
       "versions_update",
       "versions_delete",
@@ -222,6 +223,11 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
     }
     expect(inventory.rpcRoutes).toContain("/rpc/versions/submit");
     expect(inventory.rpcRoutes).toContain("/rpc/versions/follow");
+    expect(inventory.rpcRoutes).toContain("/rpc/versions/diff");
+    for (const tool of ["functional_diff", "functional_requested"]) {
+      expect(inventory.mcpTools).toContain(tool);
+      expect(inventory.agentTools).toContain(tool);
+    }
     const without = inventoryOf({ ...optionsWith(), previewModules: ["framing"] });
     expect(without.operations.filter((id) => id.startsWith("versions."))).toEqual([
       "versions.list",

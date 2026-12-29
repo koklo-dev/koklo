@@ -103,6 +103,7 @@ function open(
       : (answers[operation]?.(input) ?? Promise.reject(new Error("not answered"))),
   );
   const changed = vi.fn();
+  const navigate = vi.fn();
   current = {
     projectId: "p1",
     ...(followed ? { version: followed } : {}),
@@ -114,10 +115,10 @@ function open(
   } as unknown as ModuleHost;
   const view = render(
     <FormatProvider locale="fr-FR" timeZone="Africa/Lome">
-      <VersionsScreen appKey="versions" path={path} params={params} navigate={vi.fn()} />
+      <VersionsScreen appKey="versions" path={path} params={params} navigate={navigate} />
     </FormatProvider>,
   );
-  return { call, changed, view, user: userEvent.setup() };
+  return { call, changed, navigate, view, user: userEvent.setup() };
 }
 
 async function a11y(container: HTMLElement) {
@@ -182,7 +183,7 @@ describe("a version beside the current one (boards FinParV3, FinVersionsSuivante
   });
 
   it("shows the tabs for v0.2.0 in framing, its goal taking the line, a modified row too", async () => {
-    const { user } = open(
+    const { user, navigate } = open(
       "/version/0.2.0",
       {
         "versions.get": async () =>
@@ -228,13 +229,9 @@ describe("a version beside the current one (boards FinParV3, FinVersionsSuivante
       "F-029Gagner des points de fidélitéNouvelleGardée pour plus tard dans l’idéeÀ cadrerchevron_right",
       "F-020Le SMS commence par le prénomModifiéeDemandée par Marie le 8 févr.À cadrerchevron_right",
     ]);
-    // KO-607 fills the second tab.
+    // The second tab has its address (KO-607).
     await user.click(within(tabs).getByRole("tab", { name: "Changements depuis v0.1.0" }));
-    expect(
-      await screen.findByText(
-        "Ce qui change de v0.1.0 à v0.2.0, élément par élément, s’affichera ici.",
-      ),
-    ).toBeDefined();
+    expect(navigate).toHaveBeenCalledWith("/version/0.2.0/changes");
   });
 
   it("says when nothing is planned for the version yet", async () => {

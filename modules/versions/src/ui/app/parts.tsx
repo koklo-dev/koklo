@@ -184,6 +184,8 @@ export interface CardActions {
   onRemind(): void;
   /** Opens the answer to one of her change requests (KO-508). */
   onAnswer?(change: Change): void;
+  /** Opens the page of the version a change was planned in (KO-607): "Voir v0.2.0". */
+  onOpenVersion?(number: string): void;
 }
 
 /** A change the client asked for on the version (KO-508). */
@@ -255,6 +257,14 @@ function changeText(change: Change, m: Messages, date: (at: string) => string): 
   if (!change.answer) return asked;
   const when = date(change.answer.at);
   const by = change.answer.by?.split(/\s+/)[0];
+  // Planned with the answer (KO-607): who put it in which version, with a link to it (board FinVersionsChezMarie).
+  if (change.plannedIn) {
+    return `${asked} ${
+      by
+        ? m["versions.changes.planned"]({ person: by, version: change.plannedIn })
+        : m["versions.changes.plannedNoName"]({ version: change.plannedIn })
+    }`;
+  }
   return `${asked} ${
     by
       ? m["versions.changes.answered"]({ person: by, date: when })
@@ -296,6 +306,14 @@ function ChangeLines({
           {change.answerWith && actions.onAnswer ? (
             <Button variant="quiet" style={CANCEL} onClick={() => actions.onAnswer?.(change)}>
               {m["versions.changes.reply"]()}
+            </Button>
+          ) : change.plannedIn && actions.onOpenVersion ? (
+            <Button
+              variant="quiet"
+              style={CANCEL}
+              onClick={() => change.plannedIn && actions.onOpenVersion?.(change.plannedIn)}
+            >
+              {m["versions.changes.see"]({ version: change.plannedIn })}
             </Button>
           ) : null}
         </li>
@@ -760,44 +778,97 @@ export function SubmitDialog({
   );
 }
 
+/** Where an answer plans the change (KO-607): nowhere, a version by its number, or a version opened for it. */
+export type PlanChoice =
+  | { readonly kind: "none" }
+  | { readonly kind: "version"; readonly number: string }
+  | {
+      readonly kind: "new";
+    };
+
+const NEW_VERSION = "new";
+
+/** The versions a change can go into: the unsigned versions above the one she asked on, lowest first. */
+export function planTargets(page: VersionPage): string[] {
+  return page.versions
+    .filter((line) => compareNumbers(line.number, page.version.number) > 0 && !signed(line.state))
+    .map((line) => line.number)
+    .sort(compareNumbers);
+}
+
+const PLAN_SELECT: CSSProperties = {
+  alignSelf: "flex-start",
+  minBlockSize: 36,
+  padding: "4px 10px",
+  border: "1px solid var(--ko-border-strong)",
+  borderRadius: 10,
+  background: "var(--ko-raised)",
+  color: "var(--ko-text)",
+  font: "inherit",
+  fontSize: 15,
+  fontWeight: 600,
+};
+
 /**
- * "Répondre à Marie" (KO-508): what she asked, on which group and when, the answer, and that she reads it on the group;
- * planning the change stays by hand until the Changes tab (sprint 6). The dialog keeps the answer when it fails.
+ * "Répondre à Marie" (KO-508): what she asked, on which group and when, the answer, and that she reads it on the group.
+ * The version picker (KO-607) plans the change with the answer, in one of the unsigned versions above (or a new version, for
+ * a person who may open one): choosing a version writes the board's answer when none is typed yet. The dialog keeps the
+ * answer when it fails.
  */
 export function AnswerDialog({
   change,
   client,
+  targets,
+  canCreate,
   onClose,
   onConfirm,
   m,
 }: {
   change: Change | null;
   client: string;
+  /** The versions the change can go into (`planTargets`). */
+  targets: readonly string[];
+  /** The person may open a version for it (`versions.manage`). */
+  canCreate: boolean;
   onClose(): void;
   /** Rejects with the reason to show when the answer was not sent. */
-  onConfirm(change: Change, text: string): Promise<void>;
+  onConfirm(change: Change, text: string, plan: PlanChoice): Promise<void>;
   m: Messages;
 }) {
   const format = useFormat();
   const [text, setText] = useState("");
+  const [plan, setPlan] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fieldId = useId();
+  const planId = useId();
   const close = () => {
     if (busy) return;
     setText("");
+    setPlan("");
     setError(null);
     onClose();
+  };
+  const choice: PlanChoice =
+    plan === ""
+      ? { kind: "none" }
+      : plan === NEW_VERSION
+        ? { kind: "new" }
+        : { kind: "version", number: plan };
+  const choose = (next: string) => {
+    setPlan(next);
+    if (next !== "" && text.trim() === "") setText(m["versions.answer.plannedWord"]());
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!change || busy || text.trim() === "") return;
     setBusy(true);
     setError(null);
-    onConfirm(change, text).then(
+    onConfirm(change, text, choice).then(
       () => {
         setBusy(false);
         setText("");
+        setPlan("");
         onClose();
       },
       (failure: unknown) => {
@@ -810,6 +881,7 @@ export function AnswerDialog({
       },
     );
   };
+  const plannable = targets.length > 0 || canCreate;
   return (
     <Modal
       open={change !== null}
@@ -837,6 +909,33 @@ export function AnswerDialog({
               {m["versions.answer.quote"]({ text: change.text })}
             </span>
           </blockquote>
+          {plannable ? (
+            <div style={{ display: "grid", gap: 8 }}>
+              <label htmlFor={planId} style={STRONG}>
+                {m["versions.answer.plan"]()}
+              </label>
+              <select
+                id={planId}
+                value={plan}
+                disabled={busy}
+                onChange={(event) => choose(event.target.value)}
+                style={PLAN_SELECT}
+              >
+                <option value="">{m["versions.answer.planNone"]()}</option>
+                {targets.map((number) => (
+                  <option key={number} value={number}>
+                    {m["versions.answer.planVersion"]({ version: number })}
+                  </option>
+                ))}
+                {canCreate ? (
+                  <option value={NEW_VERSION}>{m["versions.answer.planNew"]()}</option>
+                ) : null}
+              </select>
+              {plan !== "" ? (
+                <p style={{ ...LEAD, fontSize: 14 }}>{m["versions.answer.plannedNote"]()}</p>
+              ) : null}
+            </div>
+          ) : null}
           <label htmlFor={fieldId} style={STRONG}>
             {m["versions.answer.label"]()}
           </label>

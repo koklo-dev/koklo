@@ -1,4 +1,4 @@
-import { DELIVERABLES, REVIEWABLE_DELIVERABLES, z } from "@koklo/kit";
+import { DELIVERABLES, REVIEWABLE_DELIVERABLES, versionDiffChange, z } from "@koklo/kit";
 import { VERSION_STATES, VERSION_STEPS } from "../domain/page.ts";
 import { message } from "../messages.ts";
 
@@ -56,6 +56,8 @@ const ChangeRequest = z.object({
   author: z.string().nullable(),
   answer: z.object({ text: z.string(), at: z.string(), by: z.string().nullable() }).nullable(),
   answerWith: z.string().nullable(),
+  /** The version the answer planned the change in (`0.2.0`, KO-607); null when it did not. */
+  plannedIn: z.string().nullable(),
 });
 
 export const getSpec = {
@@ -382,3 +384,40 @@ export const approveSpec = {
       fingerprint: output.fingerprint.slice(0, 12),
     }),
 } as const;
+
+/** A version as the diff names it: its number and its state. */
+const DiffSide = z.object({ number: z.string(), state: z.enum(VERSION_STATES) });
+
+/** An element that changes, with the deliverable whose module gave it (the Functional spec in sprint 6). */
+export const DiffChange = versionDiffChange.extend({ deliverable: ContentDeliverable });
+export type DiffChange = z.infer<typeof DiffChange>;
+
+export const diffSpec = {
+  id: "versions.diff",
+  summary:
+    "What changes from one version of a project to another, element by element (ADR 0003): `to` is the version whose changes are read (such as 0.2.0), `from` the version compared with, the one just below `to` when left out (any two versions may be compared). Each element new in `to`, modified (what changed: how many of its criteria out of how many, its own fields) or retired, with its deliverable and group, its lines before and after, whether the client asked for it, and its sheet; then the counts. A signed version is read as the client signed it. Each deliverable gives its own part (the Functional spec in this version of Koklo).",
+  permission: "versions.read",
+  effect: "read",
+  input: z.object({
+    projectId: z.uuid(),
+    /** `0.2.0` or `v0.2.0`. */
+    to: VersionNumber,
+    /** `0.1.0` or `v0.1.0`; the version just below `to` when left out. */
+    from: VersionNumber.optional(),
+  }),
+  output: z.object({
+    from: DiffSide,
+    to: DiffSide,
+    /** By deliverable, then as each deliverable orders them (group, then number). */
+    changes: z.array(DiffChange),
+    counts: z.object({
+      new: z.number().int(),
+      modified: z.number().int(),
+      retired: z.number().int(),
+      /** The deliverables with at least one change. */
+      deliverables: z.number().int(),
+    }),
+  }),
+} as const;
+
+export type VersionDiffRead = z.infer<typeof diffSpec.output>;

@@ -6,6 +6,7 @@ import { besideCurrent } from "../../domain/page.ts";
 import { versionsMessages } from "../../messages.ts";
 import type { VersionPage, VersionSent } from "../../operations/specs.ts";
 import { AllVersions } from "./all-versions.tsx";
+import { ChangePage, ChangesList } from "./changes.tsx";
 import { LaterPage } from "./later.tsx";
 import { useVersionsList } from "./list.ts";
 import { NewVersionDialog } from "./new-version-dialog.tsx";
@@ -16,12 +17,21 @@ import {
   HandTagNote,
   type Messages,
   NextCard,
+  type PlanChoice,
+  planTargets,
   StatePill,
   Steps,
   SubmitDialog,
 } from "./parts.tsx";
-import { LATER_ROUTE, placeOf, versionRoute } from "./routes.ts";
-import { SideVersion, VersionTabs } from "./side-version.tsx";
+import {
+  type ChangeRef,
+  changeRoute,
+  changesRoute,
+  LATER_ROUTE,
+  placeOf,
+  versionRoute,
+} from "./routes.ts";
+import { SideVersion, type TabsProps, VersionTabs } from "./side-version.tsx";
 import { VersionsSidebar } from "./sidebar.tsx";
 import { GOAL, H1, PAGE, TITLE } from "./styles.ts";
 
@@ -114,19 +124,41 @@ function useActions(
     setSaid(null);
     setSubmitting(true);
   };
-  /** The answer to one of her change requests, with the module's operation the page gave (KO-508). */
-  const answer = (change: Change, text: string) => {
-    if (!change.answerWith) return Promise.reject(new Error(m["versions.answer.failed"]()));
-    return host.call(change.answerWith, { projectId: host.projectId, id: change.id, text }).then(
-      () => {
-        setSaid({ text: m["versions.answer.done"]({ client }), refused: false });
-        done();
-      },
-      (error: unknown) => {
-        reload();
-        throw new Error(errorText(error, m["versions.answer.failed"]()));
-      },
-    );
+  /**
+   * The answer to one of her change requests, with the module's operation the page gave (KO-508), planning the change
+   * in the version chosen (KO-607): a new version is opened first, with the number Koklo proposes.
+   */
+  const answer = async (change: Change, text: string, plan: PlanChoice) => {
+    const answerWith = change.answerWith;
+    if (!answerWith) throw new Error(m["versions.answer.failed"]());
+    try {
+      const version =
+        plan.kind === "version"
+          ? plan.number
+          : plan.kind === "new"
+            ? (
+                await host.call<{ number: string }>("versions.create", {
+                  projectId: host.projectId,
+                })
+              ).number
+            : null;
+      await host.call(answerWith, {
+        projectId: host.projectId,
+        id: change.id,
+        text,
+        ...(version ? { planIn: { version } } : {}),
+      });
+      setSaid({
+        text: version
+          ? m["versions.answer.donePlanned"]({ client, version })
+          : m["versions.answer.done"]({ client }),
+        refused: false,
+      });
+      done();
+    } catch (error) {
+      reload();
+      throw new Error(errorText(error, m["versions.answer.failed"]()));
+    }
   };
   return { submitting, setSubmitting, reminding, said, submit, remind, open, answer, setSaid };
 }
@@ -165,7 +197,16 @@ export default function VersionsScreen({ path, params, navigate }: AppWindowProp
   );
   if (place.page === "version") {
     // `/` is the version the desktop follows (KO-603), the current one unless the person picked another.
-    return <VersionView number={place.number ?? host.version} sidebar={sidebar} m={m} />;
+    return (
+      <VersionView
+        number={place.number ?? host.version}
+        tab={place.tab ?? "content"}
+        change={place.change}
+        navigate={navigate}
+        sidebar={sidebar}
+        m={m}
+      />
+    );
   }
   const trail = (
     <WindowBreadcrumb
@@ -230,10 +271,16 @@ export default function VersionsScreen({ path, params, navigate }: AppWindowProp
  */
 function VersionView({
   number: asked,
+  tab,
+  change,
+  navigate,
   sidebar,
   m,
 }: {
   number: string | undefined;
+  tab: "content" | "changes";
+  change: ChangeRef | undefined;
+  navigate(path: string): void;
   sidebar: ReactNode;
   m: Messages;
 }) {
@@ -243,14 +290,51 @@ function VersionView({
   const client = page?.client?.firstName ?? m["versions.client.fallbackName"]();
   const act = useActions(number, client, reload, m);
   const [answering, setAnswering] = useState<Change | null>(null);
+  // "v0.2.0 › Changements › F-020" (boards FinChangements, FinChangementsF020): each step back opens its page.
   const trail = (
     <WindowBreadcrumb
       label={m["versions.trail.label"]()}
       items={
-        number ? [{ id: "version", label: m["versions.trail.version"]({ version: number }) }] : []
+        number
+          ? [
+              {
+                id: "version",
+                label: m["versions.trail.version"]({ version: number }),
+                onSelect: () => navigate(versionRoute(number)),
+              },
+              ...(tab === "changes"
+                ? [
+                    {
+                      id: "changes",
+                      label: m["versions.trail.changes"](),
+                      onSelect: () => navigate(changesRoute(number)),
+                    },
+                  ]
+                : []),
+              ...(tab === "changes" && change ? [{ id: "change", label: change.id }] : []),
+            ]
+          : []
       }
     />
   );
+  const tabs: TabsProps = {
+    tab,
+    onTab: (next) => navigate(next === "changes" ? changesRoute(number) : versionRoute(number)),
+    changes: change ? (
+      <ChangePage
+        version={number}
+        change={change}
+        onBack={() => navigate(changesRoute(number))}
+        m={m}
+      />
+    ) : (
+      <ChangesList
+        version={number}
+        onOpen={(opened) => navigate(changeRoute(number, opened.deliverable, opened.id))}
+        m={m}
+      />
+    ),
+  };
   const failure = failed ? (
     <div role="alert" style={{ display: "flex", alignItems: "center", gap: 12 }}>
       <span>{m["versions.load.failed"]()}</span>
@@ -274,7 +358,7 @@ function VersionView({
         {sidebar}
         <div style={PAGE}>
           {failure}
-          <SideVersion page={page} m={m} />
+          <SideVersion page={page} tabs={tabs} m={m} />
         </div>
       </>
     );
@@ -292,7 +376,7 @@ function VersionView({
           </div>
           {page.version.goal ? <p style={GOAL}>{page.version.goal}</p> : null}
         </div>
-        <VersionTabs page={page} m={m}>
+        <VersionTabs page={page} {...tabs} m={m}>
           <Steps page={page} client={client} m={m} />
           <NextCard
             page={page}
@@ -308,6 +392,7 @@ function VersionView({
                 act.setSaid(null);
                 setAnswering(change);
               },
+              onOpenVersion: (planned) => navigate(versionRoute(planned)),
             }}
             m={m}
           />
@@ -318,6 +403,8 @@ function VersionView({
       <AnswerDialog
         change={answering}
         client={client}
+        targets={planTargets(page)}
+        canCreate={page.canManage}
         onClose={() => setAnswering(null)}
         onConfirm={act.answer}
         m={m}
