@@ -45,6 +45,11 @@ interface Entry {
   load: ClientSpecLoad;
   /** The read under way, so two parts asking at once share it. */
   pending: Promise<void> | null;
+  /**
+   * The read asked for while another was under way: that one may have started before a write (a validation) and give
+   * what was there before it, so one more read runs once it ends. Every ask made meanwhile shares it.
+   */
+  again: Promise<void> | null;
   readonly listeners: Set<() => void>;
 }
 
@@ -54,7 +59,7 @@ const LOADING: ClientSpecLoad = { phase: "loading" };
 function entryOf(projectId: string): Entry {
   let entry = entries.get(projectId);
   if (!entry) {
-    entry = { load: LOADING, pending: null, listeners: new Set() };
+    entry = { load: LOADING, pending: null, again: null, listeners: new Set() };
     entries.set(projectId, entry);
   }
   return entry;
@@ -65,10 +70,19 @@ function set(entry: Entry, load: ClientSpecLoad) {
   for (const listener of entry.listeners) listener();
 }
 
-/** Reads the spec again; `quiet` keeps what is shown while it reads (after a validation). */
+/**
+ * Reads the spec again; `quiet` keeps what is shown while it reads (after a validation). Asked while a read is under
+ * way, it reads once more after that one, so what it gives is never older than the ask.
+ */
 export function readClientSpec(call: Call, projectId: string, quiet = false): Promise<void> {
   const entry = entryOf(projectId);
-  if (entry.pending) return entry.pending;
+  if (entry.pending) {
+    entry.again ??= entry.pending.then(() => {
+      entry.again = null;
+      return readClientSpec(call, projectId, quiet);
+    });
+    return entry.again;
+  }
   if (!quiet || entry.load.phase !== "ready") set(entry, LOADING);
   entry.pending = call("functional.clientSpec", { projectId })
     .then(
@@ -83,6 +97,9 @@ export function readClientSpec(call: Call, projectId: string, quiet = false): Pr
     });
   return entry.pending;
 }
+
+/** What was last read of a project's spec, as the window and its sidebar show it. */
+export const clientSpecOf = (projectId: string): ClientSpecLoad => entryOf(projectId).load;
 
 /** Forgets every read (a test starts afresh). */
 export function forgetClientSpecs(): void {
