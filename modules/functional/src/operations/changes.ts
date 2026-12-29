@@ -15,11 +15,23 @@ import {
   z,
 } from "@koklo/kit";
 import { functionalChangeRequests, functionalValidations } from "../db/tables.ts";
-import { cleanChangeText, clientVersionOf, validating } from "../domain/client.ts";
+import { cleanChangeText, clientVersionOf, titleOfRequest, validating } from "../domain/client.ts";
+import { FEATURE_KIND, nextFeatureId } from "../domain/spec.ts";
 import { message } from "../messages.ts";
 import { clientGroupRoute } from "../ui/client/address.ts";
 import { worksOnIt } from "./read.ts";
-import { GroupId } from "./shared.ts";
+import {
+  dataOf,
+  featureAt,
+  featureOf,
+  GroupId,
+  groupOf,
+  lockSpec,
+  rankOf,
+  refuseDismissed,
+  refuseLocked,
+  storedHistory,
+} from "./shared.ts";
 import { projectOf, versionGroups, versionNamed } from "./validation-store.ts";
 
 export type ChangeRequest = RowOf<typeof functionalChangeRequests>;
@@ -79,6 +91,7 @@ export function changeView(
             by: (row.answeredByUserId && names.get(row.answeredByUserId)) || null,
           }
         : null,
+    plannedIn: row.plannedVersion ?? null,
   };
 }
 
@@ -207,10 +220,138 @@ export const requestChange = defineOperation({
     }),
 });
 
+/** Where an answer planned the change (KO-607): the version, the feature written for it, and how. */
+const Planned = z.object({
+  /** `0.2.0`. */
+  version: z.string(),
+  /** `F-020`. */
+  feature: z.string(),
+  title: z.string(),
+  /** `modified`: the feature's modification for that version; `new`: a feature planned for that version itself. */
+  change: z.enum(["new", "modified"]),
+});
+type Planned = z.infer<typeof Planned>;
+
+/** Two people adding a feature at the same moment take the same number: the second takes the next one. */
+const NUMBER_TRIES = 5;
+
+/**
+ * Plans the change a request asks for in a later version (KO-607, ADR 0003): the modification of the feature named (the
+ * one she asked from when none is), written as it stands in that version for the team to edit, or, for a request on the
+ * whole group, a new feature of the group planned for that version, titled after her words. Nothing is written when the
+ * feature already has its modification there or is planned there itself. Refused for an unknown version, one not above
+ * the version she asked on, a signed or frozen one, one the spec is set aside from, and a feature of another group or
+ * planned after that version.
+ */
+async function planChange(
+  ctx: OperationContext,
+  row: ChangeRequest,
+  planIn: { readonly version: string; readonly item?: string | undefined },
+): Promise<Planned> {
+  const { projectId } = projectOf(ctx);
+  await lockSpec(ctx, projectId);
+  const versions = await ctx.spec.versions();
+  const number = planIn.version.replace(/^v/, "");
+  const target = versions.find((version) => version.number === number);
+  if (!target) {
+    throw new Invalid({
+      key: "functional.error.planUnknown",
+      params: { version: number },
+      message: `The project has no version ${number}`,
+    });
+  }
+  if (rankOf(versions, target.number) <= rankOf(versions, row.version)) {
+    throw new Invalid({
+      key: "functional.error.planBelow",
+      params: { version: row.version },
+      message: "A requested change is planned in a version above the one she asked on",
+    });
+  }
+  refuseLocked(versions, target.number);
+  refuseDismissed(versions, target.number);
+  const item = planIn.item ?? row.featureId ?? null;
+  if (item === null) {
+    const group = await groupOf(ctx, row.groupId);
+    const addedIn = versions.find((version) => version.current)?.number;
+    let used = await ctx.spec.keys(FEATURE_KIND);
+    for (let tries = 1; ; tries += 1) {
+      const data = {
+        id: nextFeatureId(used),
+        group: group.id,
+        title: titleOfRequest(row.text),
+        summary: "",
+        description: row.text,
+        criteria: [],
+        ...(addedIn === undefined ? {} : { addedIn }),
+      };
+      try {
+        await ctx.spec.write({ op: "create", kind: FEATURE_KIND, data, plannedFor: target.number });
+      } catch (error) {
+        if (!(error instanceof Conflict) || tries >= NUMBER_TRIES) throw error;
+        used = [...used, data.id];
+        continue;
+      }
+      return { version: target.number, feature: data.id, title: data.title, change: "new" };
+    }
+  }
+  const feature = await featureOf(ctx, item);
+  if (feature.group !== row.groupId) {
+    throw new Invalid({
+      key: "functional.error.planGroup",
+      params: { id: feature.id },
+      message: "The feature planned is one of the group she asked about",
+    });
+  }
+  const planned = { version: target.number, feature: feature.id, title: feature.title };
+  // Of no version yet: it is planned for that version itself.
+  if (feature.plannedFor === null) {
+    await ctx.spec.write({
+      op: "update",
+      kind: FEATURE_KIND,
+      key: feature.id,
+      baseVersion: feature.version,
+      data: dataOf(feature),
+      plannedFor: target.number,
+    });
+    return { ...planned, change: "new" };
+  }
+  if (feature.plannedFor === target.number) return { ...planned, change: "new" };
+  if (rankOf(versions, feature.plannedFor) > rankOf(versions, target.number)) {
+    throw new Invalid({
+      key: "functional.error.planLater",
+      params: { id: feature.id, version: feature.plannedFor },
+      message: "The feature is planned for a later version",
+    });
+  }
+  const { features, evolutions } = await storedHistory(ctx, versions);
+  // A stored modification there (revision 0 is only what a signature left in the working copy) is already the plan.
+  const stored = (change: { id: string; at: string; revision: number }) =>
+    change.id === feature.id && change.at === target.number && change.revision > 0;
+  if (evolutions.some(stored)) {
+    return { ...planned, change: "modified" };
+  }
+  // Its modification starts as the feature stands in that version: the team then writes what she asked for.
+  const at = featureAt(
+    features.find((stored) => stored.id === feature.id) ?? feature,
+    evolutions,
+    versions,
+    target.number,
+  );
+  await ctx.spec.write({
+    op: "update",
+    kind: FEATURE_KIND,
+    key: feature.id,
+    baseVersion: 0,
+    data: dataOf(at.feature),
+    evolution: target.number,
+  });
+  return { ...planned, title: at.feature.title, change: "modified" };
+}
+
 export const answerChange = defineOperation({
   id: "functional.answerChange",
   summary:
-    "The team answers one change the client asked for on the Functional spec (functional.changes gives their ids), in plain text up to 2000 characters. The answer is signed with the display name of the person who writes it, shown to the client on the group, and she is told in her bell. A request is answered once: she asks again if she wants more. The group stays `change_requested` until she validates it. Planning the change is done by hand for now (Planned for); say so in the answer.",
+    "The team answers one change the client asked for on the Functional spec (functional.changes gives their ids), in plain text up to 2000 characters. The answer is signed with the display name of the person who writes it, shown to the client on the group, and she is told in her bell. A request is answered once: she asks again if she wants more. The group stays `change_requested` until she validates it. With `planIn` (`version`, such as 0.2.0, an unsigned version above the one she asked on, and optionally `item`, a feature of the group such as F-020), the answer also plans the change in that version: the modification of the feature (the one she asked from when no item is given) is written for that version, as the feature stands there, for the team to edit; for a request on the whole group and no item, a new feature of the group is planned for that version, titled after her words. The version then lists it as asked for by her. Say so in the answer.",
   permission: "functional.write",
   // It tells the client: from an agent, a person confirms it first.
   effect: "irreversible",
@@ -219,6 +360,8 @@ export const answerChange = defineOperation({
     id: z.uuid(),
     group: z.object({ id: z.string(), title: z.string() }),
     at: z.string(),
+    /** Where the change was planned with the answer (KO-607); null without `planIn`. */
+    planned: Planned.nullable(),
   }),
   async run({ input, ctx }) {
     if (ctx.actor.kind === "system") {
@@ -244,11 +387,17 @@ export const answerChange = defineOperation({
         message: "This request was already answered",
       });
     }
+    const planned = input.planIn ? await planChange(ctx, row, input.planIn) : null;
     const at = new Date();
     await db.update(
       functionalChangeRequests,
       { id: row.id, organizationId, projectId },
-      { answer: text, answeredByUserId: userId, answeredAt: at },
+      {
+        answer: text,
+        answeredByUserId: userId,
+        answeredAt: at,
+        ...(planned ? { plannedVersion: planned.version, plannedFeatureId: planned.feature } : {}),
+      },
     );
     const groups = await versionGroups(ctx, row.version);
     const title = groups.find(({ group }) => group.id === row.groupId)?.group.title ?? row.groupId;
@@ -267,9 +416,16 @@ export const answerChange = defineOperation({
         detail: message("functional.notice.changeAnsweredDetail", {}),
       });
     }
-    return { id: row.id, group: { id: row.groupId, title }, at: at.toISOString() };
+    return { id: row.id, group: { id: row.groupId, title }, at: at.toISOString(), planned };
   },
-  log: ({ output }) => message("functional.log.changeAnswered", { group: output.group.title }),
+  log: ({ output }) =>
+    output.planned
+      ? message("functional.log.changeAnsweredPlanned", {
+          group: output.group.title,
+          id: output.planned.feature,
+          version: output.planned.version,
+        })
+      : message("functional.log.changeAnswered", { group: output.group.title }),
 });
 
 export const listChanges = defineOperation({

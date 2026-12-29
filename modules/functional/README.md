@@ -40,6 +40,8 @@ operations of her validation (KO-507, below).
 | `functional.requestChange`      | `functional.comment`  | The client asks for a change on a group or one of its features (KO-508).              |
 | `functional.answerChange`       | `functional.write`    | The team answers one change request, once; it tells her (KO-508).                     |
 | `functional.changes`            | `functional.read`     | The change requests of a version and their answers, for `versions.get` (KO-508).      |
+| `functional.diff`               | `functional.read`     | The features that change from one version to another, for `versions.diff` (KO-607).   |
+| `functional.requested`          | `functional.read`     | The features planned for a version on the client's request, for Versions (KO-607).    |
 
 `functional.list` filters on the server: `group` (one group's features; an unknown one gives an empty list), `version`
 and `page` with `pageSize` (10 by default, 0 for the groups and counts alone). `version` means planned exactly for that
@@ -212,7 +214,19 @@ window as the sidebar group "Ce que fera votre site" (`clientGroup` in the manif
 - The group reads `change_requested` once a request exists for the version, until she validates it; she may validate
   at any time, before or after the answer, or ask again once answered.
 - `functional.answerChange` answers once (`functional.error.changeAnswered`), signs with the member's display name and
-  tells the author (bell, `/functional/<group>` of her "Votre projet"). Planning the change stays by hand (Planned for).
+  tells the author (bell, `/functional/<group>` of her "Votre projet").
+- `functional.answerChange` takes `planIn` (KO-607): `version`, an unsigned version above the request's
+  (`functional.error.planUnknown`, `planBelow`), and `item`, a feature of the request's group (`planGroup`), the
+  request's feature when left out. A feature planned for "Plus tard" moves into that version; one already planned for
+  it stays as it is; one planned later is refused (`planLater`); otherwise the answer writes an evolution of the
+  feature for that version (ADR 0003), its content unchanged for the team to edit, unless one exists. A request on the
+  whole group writes a new feature in the group, titled from the request's first sentence, its text as description.
+  The request keeps the version and the feature (`planned_version`, `planned_feature_id`), the answer says `planned`
+  and the change log says it. `functional.changes` gives `plannedIn`.
+- `functional.diff` (`from`, `to`) gives the features new, modified or retired between two versions: each version's
+  content resolved as ADR 0003 says (a signed one from its snapshot), the criteria compared by id, the lines before and
+  after. `functional.requested` gives the features planned through a request, with who asked and when. Both are the
+  module's `versionChanges` participation (`core/kit`), which `versions.diff` and `versions.elements` call.
 - `functional.changes` and `functional.answerChange` are the module's `validation.changes` and `answerChange`: the
   Versions page lists the requests in "Chez Marie" with "Répondre". The client side reads the requests of her version.
 - `functional.clientSpec` gives each group its `changes` and `later` (features planned after her version, `next` or

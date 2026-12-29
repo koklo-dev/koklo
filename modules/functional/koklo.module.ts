@@ -7,6 +7,7 @@ import {
 import { FEATURE_KIND, GROUP_KIND } from "./src/domain/spec.ts";
 import { answerChange, listChanges, requestChange } from "./src/operations/changes.ts";
 import { clientSpec, validateGroup, validationProgress } from "./src/operations/client.ts";
+import { diffVersions, requestedFeatures } from "./src/operations/diff.ts";
 import {
   createFeature,
   deleteFeature,
@@ -94,6 +95,8 @@ export const functional = defineModule({
     requestChange,
     answerChange,
     listChanges,
+    diffVersions,
+    requestedFeatures,
   ],
   // What Koklo proposes here is reviewed in the Review app (KO-501 to KO-503): it asks these operations for its counts,
   // the groups and their proposals, accepts a whole group, then reads, accepts and sets aside one proposal.
@@ -113,6 +116,13 @@ export const functional = defineModule({
     progress: "functional.validationProgress",
     changes: "functional.changes",
     answerChange: "functional.answerChange",
+  },
+  // The Changes tab of a version (KO-607) asks what changes in the spec from one version to another, and which features
+  // a version holds because the client asked for them (an answer that planned her change).
+  versionChanges: {
+    deliverable: "functional",
+    diff: "functional.diff",
+    requested: "functional.requested",
   },
   // Koklo's proposal runs (KO-405), the client's validations of the groups (KO-507) and her change requests (KO-508).
   // `functional.propose` queues the worker's job, so the API implements it.
