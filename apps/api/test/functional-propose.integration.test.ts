@@ -361,7 +361,7 @@ describe("asking Koklo for the Functional spec (KO-405)", () => {
       }),
     ).toBe(false);
     const after = await ok("functional.list");
-    expect(after).toMatchObject({ toReview: 0, groups: [{ featureCount: 1, state: "written" }] });
+    expect(after).toMatchObject({ toReview: 0, groups: [{ featureCount: 1, state: "reviewed" }] });
     const rows = await db.select().from(specEntities).where(eq(specEntities.key, "F-002"));
     expect(rows[0]?.deletedAt).not.toBeNull();
   });

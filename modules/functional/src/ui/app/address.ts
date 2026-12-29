@@ -49,3 +49,9 @@ export function withAddress(
 
 export const groupRoute = (id: string) => `/group/${encodeURIComponent(id)}`;
 export const featureRoute = (id: string) => `/feature/${encodeURIComponent(id)}`;
+
+/** The Review app (KO-501), and its addresses for the Functional spec: its page, and one proposal's (KO-502, KO-503). */
+export const REVIEW_APP = "review";
+export const REVIEW_FUNCTIONAL = "/deliverable/functional";
+export const reviewProposalRoute = (feature: string) =>
+  `${REVIEW_FUNCTIONAL}/proposal/${encodeURIComponent(feature)}`;

@@ -36,6 +36,7 @@ function overview({ stored, canManage = true, client = "Marie" }: State): Framin
   });
   return {
     version: { number: "0.1.0", state: "framing", signed: false },
+    toReview: 0,
     ...framed,
     deliverables: framed.deliverables.map((line) =>
       line.state === "dismissed"

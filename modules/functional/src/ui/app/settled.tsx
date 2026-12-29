@@ -12,7 +12,8 @@ const READY: CSSProperties = {
   flexWrap: "wrap",
   alignItems: "center",
   gap: 14,
-  padding: "14px 14px 14px 18px",
+  // 69 px high with its button, as board FinRelecturePret draws it.
+  padding: "14px 14px 14.5px 18px",
   borderRadius: 18,
   background: "var(--ko-green-bg)",
 };
@@ -39,7 +40,7 @@ export function useFraming(api: FunctionalApi, read: unknown): Framing | undefin
 
 /**
  * One change of the deliverable's state (KO-407): the desktop and the window read again; a refusal is said in the
- * server's words ("2 fonctionnalités restent à relire").
+ * server's words (`2 propositions à relire`).
  */
 export function useSettle(reload: () => void, m: Messages) {
   const host = useModuleHost();
@@ -82,7 +83,15 @@ export function ReadyBanner({
       <span style={{ display: "flex", color: "var(--ko-green-text)" }}>
         <Icon name="task_alt" size={22} />
       </span>
-      <span style={{ flex: "1 1 240px", display: "flex", flexDirection: "column" }}>
+      <span
+        style={{
+          flex: "1 1 240px",
+          display: "flex",
+          flexDirection: "column",
+          gap: 2,
+          lineHeight: 1.2,
+        }}
+      >
         <strong style={{ fontSize: 15 }}>{m["functional.freeze.readyTitle"]()}</strong>
         <span style={{ ...MUTED, fontSize: 14 }}>
           {m["functional.freeze.readyText"]({

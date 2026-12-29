@@ -1,5 +1,5 @@
 import { bindMessages } from "@koklo/kit";
-import { type FolderItem, FolderView, useModuleHost } from "@koklo/shell";
+import { type FolderItem, FolderView, useModuleHost, useShell } from "@koklo/shell";
 import { Button, SkeletonList, useFormat } from "@koklo/ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -42,7 +42,14 @@ const appsOf = (id: FramingDeliverable): readonly string[] =>
   // The Functional spec: the `functional` module (KO-403), else the minimal Functional app of v0.1.0.
   id === "functional" ? ["functional", "features", "framing.functional"] : [`framing.${id}`];
 
-function itemsOf(m: Messages, data: FramingOverview): FolderItem[] {
+/** The Review app (KO-501), where Koklo's proposals are reviewed. */
+const REVIEW_APP = "review";
+
+/**
+ * Each deliverable's line. `review`: the person has the Review app, so while Koklo's proposals wait, Koklo suggests it
+ * under the Functional spec (KO-504).
+ */
+function itemsOf(m: Messages, data: FramingOverview, review: boolean): FolderItem[] {
   const version = data.version.number;
   const text = (key: string) =>
     (m[key as keyof Messages] as (input: object) => string)({ version });
@@ -61,6 +68,8 @@ function itemsOf(m: Messages, data: FramingOverview): FolderItem[] {
         tone: "muted" as const,
       };
     }
+    if (id === "functional" && review && data.toReview > 0 && state === "in_progress")
+      return { ...base, line: text("framing.state.review"), tone: "koklo" as const };
     if (suggested)
       return { ...base, line: text("framing.state.suggested"), tone: "koklo" as const };
     return { ...base, line: text(STATES[state].key), tone: STATES[state].tone };
@@ -70,6 +79,7 @@ function itemsOf(m: Messages, data: FramingOverview): FolderItem[] {
 /** The Framing folder of the current version (boards FinCadrageDossier, FinCadrageDossierFin). */
 export default function FramingFolder() {
   const host = useModuleHost();
+  const { hasApp } = useShell();
   const { locale } = useFormat();
   const m = useMemo(() => bindMessages(framingMessages, locale), [locale]);
   const [load, setLoad] = useState<Load>({ phase: "loading" });
@@ -115,7 +125,7 @@ export default function FramingFolder() {
   return (
     <FolderView
       title={m["framing.folder.title"]({ version })}
-      items={itemsOf(m, load.data)}
+      items={itemsOf(m, load.data, hasApp(REVIEW_APP))}
       footer={m["framing.folder.footer"]({ version })}
     />
   );

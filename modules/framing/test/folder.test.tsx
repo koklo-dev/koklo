@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { createTranslator, kitMessages } from "@koklo/kit";
+import { createTranslator, defineApp, defineModule, kitMessages } from "@koklo/kit";
 import { type ModuleHost, Shell, type ShellProps } from "@koklo/shell";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
@@ -25,10 +25,12 @@ window.matchMedia ??= ((query: string) => ({
 const overview = (
   stored: Record<string, string> = {},
   started: FramingDeliverable[] = [],
+  toReview = 0,
 ): FramingOverview => ({
   version: { number: "0.1.0", state: "framing", signed: false },
   canManage: false,
   client: null,
+  toReview,
   functional: null,
   ...framingOf({
     stored: Object.entries(stored).map(([deliverable, state]) => ({ deliverable, state })),
@@ -124,6 +126,47 @@ describe("the Framing folder (KO-402)", () => {
     desktop(async () => overview({}, ["data"]));
     await open();
     expect(lines()[1]).toEqual(["Données", "En cours"]);
+  });
+
+  describe("while Koklo's proposals wait (KO-504)", () => {
+    /** The Review app on the desktop, as an instance with the `review` module has it. */
+    const review = defineModule({
+      id: "review",
+      name: "Review",
+      color: "#2563eb",
+      spaces: ["product"],
+      permissions: ["review.read"],
+      operations: [],
+      apps: [
+        defineApp({
+          id: "review",
+          title: "framing.app.title",
+          icon: "rate_review",
+          color: "#2563eb",
+          permission: "review.read",
+          routes: [{ path: "/", load: async () => ({ default: () => null }) }],
+          sidebar: [],
+        }),
+      ],
+    });
+
+    it("suggests the Review under the Functional spec, in Koklo's colour", async () => {
+      desktop(async () => overview({}, ["functional"], 20), { modules: [framing, review] });
+      await open();
+      expect(lines()[0]).toEqual(["Fonctionnel", "Relecture suggérée"]);
+    });
+
+    it("says En cours again once every proposal is reviewed", async () => {
+      desktop(async () => overview({}, ["functional"], 0), { modules: [framing, review] });
+      await open();
+      expect(lines()[0]).toEqual(["Fonctionnel", "En cours"]);
+    });
+
+    it("suggests nothing where the instance has no Review app", async () => {
+      desktop(async () => overview({}, ["functional"], 20));
+      await open();
+      expect(lines()[0]).toEqual(["Fonctionnel", "En cours"]);
+    });
   });
 
   it("closes on Escape and gives the focus back to the tile", async () => {

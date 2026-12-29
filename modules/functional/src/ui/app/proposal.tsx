@@ -69,8 +69,20 @@ function Notice({
   );
 }
 
-/** "N propositions de Koklo à relire" (board FinCadrageEssentiel). */
-export function ReviewBanner({ count, m }: { count: number; m: Messages }) {
+/**
+ * `N propositions de Koklo à relire` (board FinCadrageEssentiel), with `Ouvrir la Relecture` where the Review app is on
+ * the desktop (KO-504): the proposals are reviewed there.
+ */
+export function ReviewBanner({
+  count,
+  onOpenReview,
+  m,
+}: {
+  count: number;
+  /** Opens the Review on the Functional page; absent where the person has no Review app. */
+  onOpenReview?: (() => void) | undefined;
+  m: Messages;
+}) {
   return (
     <Notice
       style={AMBER_NOTICE}
@@ -82,7 +94,19 @@ export function ReviewBanner({ count, m }: { count: number; m: Messages }) {
       title={m["functional.review.banner"]({ count })}
       text={m["functional.review.bannerText"]()}
       textColor="var(--ko-muted)"
-    />
+    >
+      {onOpenReview ? (
+        <Button
+          variant="primary"
+          trailingIcon="arrow_forward"
+          // The banner keeps the height of its two lines (board FinCadrageEssentiel): the button overlaps its padding.
+          style={{ marginBlock: -8, marginInlineEnd: -6 }}
+          onClick={onOpenReview}
+        >
+          {m["functional.review.open"]()}
+        </Button>
+      ) : null}
+    </Notice>
   );
 }
 

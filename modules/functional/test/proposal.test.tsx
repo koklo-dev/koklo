@@ -12,15 +12,18 @@ import { PROJECT, world } from "./world.ts";
 let current: ModuleHost;
 const openApp = vi.fn();
 const openPanel = vi.fn();
+/** Whether the desktop holds the Review app (the `review` module on, KO-504). */
+let reviewApp = false;
 vi.mock("@koklo/shell", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@koklo/shell")>()),
   useModuleHost: () => current,
-  useShell: () => ({ openApp, openPanel }),
+  useShell: () => ({ openApp, openPanel, hasApp: (key: string) => reviewApp && key === "review" }),
 }));
 
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  reviewApp = false;
 });
 
 window.ResizeObserver ??= class {
@@ -212,7 +215,7 @@ describe("what Koklo proposed", () => {
     expect(screen.getByText(/proposés par Koklo/)).toBeTruthy();
   });
 
-  it("is kept from its sheet, and becomes written", async () => {
+  it("is kept from its sheet where there is no Review app, and becomes written", async () => {
     const w = await proposed();
     const { user, view } = open(w, "/feature/F-001");
     expect(await screen.findByText("À relire · proposée par Koklo")).toBeTruthy();
@@ -223,10 +226,48 @@ describe("what Koklo proposed", () => {
     expect((await w.run("list")).toReview).toBe(0);
   });
 
-  it("is removed when set aside", async () => {
+  it("is removed when set aside where there is no Review app", async () => {
     const w = await proposed();
     const { user } = open(w, "/feature/F-001");
     await user.click(await screen.findByRole("button", { name: "Écarter" }));
     await waitFor(async () => expect((await w.run("list")).total).toBe(0));
+  });
+});
+
+describe("handing the review over to the Review app (KO-504)", () => {
+  it("offers to open the Review on the Functional page", async () => {
+    reviewApp = true;
+    const w = await proposed();
+    const { user, view } = open(w);
+    expect(await screen.findByText("1 proposition de Koklo à relire")).toBeTruthy();
+    expect(await violations(view.container)).toEqual([]);
+    await user.click(screen.getByRole("button", { name: "Ouvrir la Relecture" }));
+    expect(openApp).toHaveBeenCalledWith("review", "/deliverable/functional");
+  });
+
+  it("offers nothing to open where there is no Review app", async () => {
+    const w = await proposed();
+    open(w);
+    expect(await screen.findByText("1 proposition de Koklo à relire")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Ouvrir la Relecture" })).toBeNull();
+  });
+
+  it("links a proposal's sheet to its page in the Review, without Garder or Écarter", async () => {
+    reviewApp = true;
+    const w = await proposed();
+    const { user } = open(w, "/feature/F-001");
+    await user.click(await screen.findByRole("button", { name: "Relire dans la Relecture" }));
+    expect(openApp).toHaveBeenCalledWith("review", "/deliverable/functional/proposal/F-001");
+    expect(screen.queryByRole("button", { name: "Garder" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Écarter" })).toBeNull();
+  });
+
+  it("says Relue for a group whose proposals are all reviewed, and nothing to review", async () => {
+    reviewApp = true;
+    const w = await proposed();
+    await w.run("acceptProposed", { proposal: "F-001", baseVersion: 1 });
+    open(w);
+    expect(await screen.findByText("Relue")).toBeTruthy();
+    expect(screen.queryByText(/à relire/)).toBeNull();
   });
 });

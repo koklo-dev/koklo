@@ -17,7 +17,7 @@ const openPanel = vi.fn();
 vi.mock("@koklo/shell", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@koklo/shell")>()),
   useModuleHost: () => current,
-  useShell: () => ({ openApp, openPanel }),
+  useShell: () => ({ openApp, openPanel, hasApp: () => false }),
   // The shell's conflict list reads the shell's catalog, which only <Shell> provides: a stand-in with the two choices.
   ConflictList: (props: {
     labels: { keepOurs: string; keepTheirs: string };

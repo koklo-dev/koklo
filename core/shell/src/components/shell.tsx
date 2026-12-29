@@ -286,6 +286,7 @@ function useShellState(props: ShellProps) {
     layer,
     settingsApp:
       props.settingsApp && catalog.find(props.settingsApp) ? props.settingsApp : undefined,
+    hasApp: (key) => catalog.find(key) !== undefined,
     openApp: (key, path) => {
       const entry = catalog.find(key);
       if (entry && isFolder(entry)) {

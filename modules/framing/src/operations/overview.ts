@@ -8,7 +8,7 @@ import { FRAMING_DELIVERABLES } from "../domain/deliverables.ts";
 export const overviewSpec = {
   id: "framing.overview",
   summary:
-    "Gives the framing of one version of a project (the current one unless `version` names another, such as 0.2.0): its eight deliverables (functional, data, architecture, technical, security, design, quality, versions), each todo, in_progress, frozen or dismissed (with who did it, when and why), the one Koklo suggests starting with, how many are frozen out of how many to freeze, and whether the version is ready to submit to the client.",
+    "Gives the framing of one version of a project (the current one unless `version` names another, such as 0.2.0): its eight deliverables (functional, data, architecture, technical, security, design, quality, versions), each todo, in_progress, frozen or dismissed (with who did it, when and why), the one Koklo suggests starting with, how many of Koklo's proposals are still to review (`toReview`), how many are frozen out of how many to freeze, and whether the version is ready to submit to the client.",
   permission: "framing.read",
   effect: "read",
   input: z.object({
@@ -41,6 +41,11 @@ export const overviewSpec = {
     canManage: z.boolean(),
     /** The first name of the project's client, to say who will validate; null when none is known. */
     client: z.string().nullable(),
+    /**
+     * The features Koklo proposed for the version that nobody reviewed yet (KO-504): while there are, Koklo suggests
+     * the Review under the Functional spec, and freezing it is refused.
+     */
+    toReview: z.number().int(),
     /** What the frozen Functional spec holds for the version; null while it is not frozen. */
     functional: z.object({ features: z.number().int(), criteria: z.number().int() }).nullable(),
   }),

@@ -5,6 +5,7 @@ import {
   type OperationContext,
   z,
 } from "@koklo/kit";
+import { reviewOf } from "../domain/review.ts";
 import { byNumber } from "../domain/spec.ts";
 import { latestRun, RunOut } from "./run.ts";
 import {
@@ -74,7 +75,8 @@ export const listSpec = defineOperation({
       GroupOut.extend({
         featureCount: z.number().int(),
         criteriaCount: z.number().int(),
-        state: z.enum(["empty", "to_review", "written", "frozen"]),
+        /** `reviewed`: it holds Koklo's proposals and every one of them was reviewed (KO-504). */
+        state: z.enum(["empty", "to_review", "reviewed", "written", "frozen"]),
         /** Holds a feature of a signed or frozen version: it cannot be renamed or deleted. */
         locked: z.boolean(),
       }),
@@ -166,7 +168,9 @@ export const listSpec = defineOperation({
                 ? ("frozen" as const)
                 : own.some((feature) => stateOf(feature, locked) === "to_review")
                   ? ("to_review" as const)
-                  : ("written" as const),
+                  : own.some((feature) => reviewOf(feature) !== null)
+                    ? ("reviewed" as const)
+                    : ("written" as const),
           locked: all.some((feature) => feature.group === group.id && isHeld(feature)),
         };
       }),

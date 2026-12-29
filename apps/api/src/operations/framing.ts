@@ -175,6 +175,12 @@ function framingOverview(api: ApiDeps, functional: boolean) {
           settled.some((row) => row.state === "dismissed")
             ? await clientOf(ctx, input.projectId)
             : null,
+        toReview: elements.filter(
+          (element) =>
+            element.kind === "functional.feature" &&
+            element.plannedVersionId === version.id &&
+            Boolean((element.data as { toReview?: boolean }).toReview),
+        ).length,
         functional: counts ? { features: counts.features, criteria: counts.criteria } : null,
       };
     },

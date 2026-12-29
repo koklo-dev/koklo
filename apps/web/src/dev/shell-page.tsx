@@ -24,7 +24,7 @@ import {
   demoOrganizationModules,
 } from "./shell-demo.ts";
 import { ClientShellDemo } from "./shell-demo-client.tsx";
-import { demoOverview, withDemoFraming } from "./shell-demo-framing.ts";
+import { demoOverview, withDemoFraming, writtenOf } from "./shell-demo-framing.ts";
 import { withDemoFunctional } from "./shell-demo-functional.ts";
 import { demoFunctionalKoklo, demoSpecOf } from "./shell-demo-functional-koklo.tsx";
 import { demoIdeaHost } from "./shell-demo-idea.ts";
@@ -119,6 +119,7 @@ function TeamShellPage() {
                 }),
             query().get("framing") === "end",
             query().get("spec") === "frozen",
+            writtenOf(query().get("spec")),
           ),
           demoSpecOf(query().get("spec")),
           query().get("open") === "functional",
