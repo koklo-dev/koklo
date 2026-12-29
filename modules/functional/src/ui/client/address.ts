@@ -4,6 +4,9 @@
  */
 export const CLIENT_HOME = "/functional";
 
+/** "Ce qui change" (KO-608): the list's route with a view a group's folder can never take. */
+export const CLIENT_CHANGES = `${CLIENT_HOME}?view=changes`;
+
 export const clientGroupRoute = (group: string) => `${CLIENT_HOME}/${encodeURIComponent(group)}`;
 
 export const clientFeatureRoute = (group: string, index: number) =>
@@ -16,6 +19,8 @@ export interface ClientPlace {
   /** The list's page and words, after `?` (`?page=2&q=acompte`). */
   readonly page: number;
   readonly query: string;
+  /** `Ce qui change` instead of the list (KO-608). */
+  readonly changes?: true;
 }
 
 /** Where a path of the window points, from the route's parameters and what follows `?`. */
@@ -25,6 +30,9 @@ export function clientPlaceOf(path: string, params: Readonly<Record<string, stri
   const query = search.get("q") ?? "";
   const position = params.feature === undefined ? undefined : Number.parseInt(params.feature, 10);
   return {
+    ...(params.group === undefined && search.get("view") === "changes"
+      ? { changes: true as const }
+      : {}),
     ...(params.group === undefined ? {} : { group: params.group }),
     ...(position !== undefined && Number.isInteger(position) && position >= 1
       ? { feature: position - 1 }

@@ -18,6 +18,31 @@ export interface ClientSpec {
   readonly next: { readonly version: string; readonly items: readonly string[] } | null;
   readonly agency: { readonly name: string; readonly elide: "yes" | "no" };
   readonly groups: readonly ClientGroup[];
+  /** What changes in her version from the version before, once one before it is signed (KO-608); null otherwise. */
+  readonly whatChanges?: WhatChanges | null;
+}
+
+/** A change of her version, as `Ce qui change` shows it (KO-608). */
+export interface ChangeCard {
+  readonly kind: "new" | "modified";
+  readonly group: { readonly id: string; readonly title: string };
+  /** Its place in the group, from 1. */
+  readonly feature: number;
+  readonly title: string;
+  readonly text: string;
+  readonly instead: string | null;
+  readonly where: "requested" | "new_group" | "group";
+  readonly requestedAt: string | null;
+  readonly state: "to_validate" | "validated" | "change_requested";
+  readonly fingerprint: string;
+}
+
+export interface WhatChanges {
+  /** The version before hers is live. */
+  readonly live: boolean;
+  readonly total: number;
+  readonly validated: number;
+  readonly changes: readonly ChangeCard[];
 }
 
 /** A change she asked for on a group, and the team's answer (KO-508). */

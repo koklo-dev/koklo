@@ -10,6 +10,7 @@ import { Button, SkeletonList, useFormat } from "@koklo/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CLIENT_HOME, clientFeatureRoute, clientGroupRoute, clientPlaceOf } from "./address.ts";
 import { ChangeDialog } from "./change-parts.tsx";
+import { ChangesPage } from "./changes-page.tsx";
 import { FeaturePage } from "./feature-page.tsx";
 import { GroupPage } from "./group-page.tsx";
 import { ListPage } from "./list-page.tsx";
@@ -59,10 +60,21 @@ export default function ClientSpecScreen({ path, params, navigate }: AppWindowPr
   const spec = load.phase === "ready" ? load.spec : undefined;
   const group = place.group ? spec?.groups.find((item) => item.id === place.group) : undefined;
   const feature = group && place.feature !== undefined ? group.features[place.feature] : undefined;
+  // "Ce qui change" (KO-608), once a version is handed to her after a signed one; else the list.
+  const changes = place.changes && !group ? (spec?.whatChanges ?? undefined) : undefined;
+  const change =
+    group && place.feature !== undefined
+      ? spec?.whatChanges?.changes.find(
+          (card) => card.group.id === group.id && card.feature === (place.feature ?? 0) + 1,
+        )
+      : undefined;
   useKokloPage(
     spec
       ? {
-          title: feature?.title ?? group?.title ?? m["functional.client.group"](),
+          title:
+            feature?.title ??
+            group?.title ??
+            (changes ? m["functional.changes.title"]() : m["functional.client.group"]()),
           subject: {
             deliverable: "functional",
             ...(group ? { group: group.id } : {}),
@@ -75,11 +87,13 @@ export default function ClientSpecScreen({ path, params, navigate }: AppWindowPr
   );
   const trail: WindowCrumb[] = [
     { id: "project", label: m["functional.client.project"](), onSelect: () => navigate("/") },
-    {
-      id: "spec",
-      label: m["functional.client.group"](),
-      onSelect: () => navigate(CLIENT_HOME),
-    },
+    changes
+      ? { id: "changes", label: m["functional.changes.title"]() }
+      : {
+          id: "spec",
+          label: m["functional.client.group"](),
+          onSelect: () => navigate(CLIENT_HOME),
+        },
     ...(group
       ? [{ id: "group", label: group.title, onSelect: () => navigate(clientGroupRoute(group.id)) }]
       : []),
@@ -194,6 +208,22 @@ export default function ClientSpecScreen({ path, params, navigate }: AppWindowPr
             setSent("");
             setAsking({ group, feature: at });
           }}
+          change={change}
+          onValidateChange={
+            change && spec.canValidate
+              ? async () => {
+                  await host.call("functional.validateChange", {
+                    projectId: host.projectId,
+                    group: group.id,
+                    feature: change.feature,
+                    fingerprint: change.fingerprint,
+                  });
+                  await reload(true);
+                  host.changed?.();
+                }
+              : undefined
+          }
+          errorText={(error) => host.proposalErrorText(error)}
           m={m}
         />
         {status}
@@ -229,6 +259,46 @@ export default function ClientSpecScreen({ path, params, navigate }: AppWindowPr
       </>
     );
   }
+  // FinMarieSigner: her signature, the version's content no longer moves (KO-605).
+  const signDialog = (
+    <SignDialog
+      open={signing}
+      spec={spec}
+      project={project}
+      onOpenChange={setSigning}
+      onSign={async () => {
+        await host.call("versions.approve", {
+          projectId: host.projectId,
+          version: spec.version ?? undefined,
+        });
+        setSent(m["functional.client.signedNow"]({ version: spec.version ?? "" }));
+        await reload(true);
+        host.changed?.();
+      }}
+      errorText={(error) => host.proposalErrorText(error)}
+      m={m}
+    />
+  );
+  const sign = () => {
+    setSent("");
+    setSigning(true);
+  };
+  if (changes) {
+    return (
+      <>
+        {breadcrumb}
+        <ChangesPage
+          spec={spec}
+          changes={changes}
+          onOpen={(id, at) => navigate(clientFeatureRoute(id, at - 1))}
+          onSign={sign}
+          m={m}
+        />
+        {signDialog}
+        {status}
+      </>
+    );
+  }
   return (
     <>
       {breadcrumb}
@@ -239,30 +309,10 @@ export default function ClientSpecScreen({ path, params, navigate }: AppWindowPr
         onPlace={(next) => navigate(next, { replace: true })}
         onOpen={(id) => navigate(clientGroupRoute(id))}
         onAsk={ask}
-        onSign={() => {
-          setSent("");
-          setSigning(true);
-        }}
+        onSign={sign}
         m={m}
       />
-      {/* FinMarieSigner: her signature, the version's content no longer moves (KO-605). */}
-      <SignDialog
-        open={signing}
-        spec={spec}
-        project={project}
-        onOpenChange={setSigning}
-        onSign={async () => {
-          await host.call("versions.approve", {
-            projectId: host.projectId,
-            version: spec.version ?? undefined,
-          });
-          setSent(m["functional.client.signedNow"]({ version: spec.version ?? "" }));
-          await reload(true);
-          host.changed?.();
-        }}
-        errorText={(error) => host.proposalErrorText(error)}
-        m={m}
-      />
+      {signDialog}
       {status}
     </>
   );
