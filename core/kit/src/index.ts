@@ -27,10 +27,17 @@ export type {
 } from "./app.ts";
 export { DESKTOP_PAGES, defineApp, JOURNEY_STAGES, journeyEvent } from "./app.ts";
 export {
+  type ClientChange,
+  type ClientChanges,
   type ClientValidationParticipation,
   type ClientValidationProgress,
+  clientChange,
+  clientChangeAnswerInput,
+  clientChangesInput,
+  clientChangesOutput,
   clientValidationProgressInput,
   clientValidationProgressOutput,
+  MAX_CLIENT_CHANGE_LENGTH,
 } from "./client-validation.ts";
 export {
   clientGroupsOf,

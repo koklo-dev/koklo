@@ -202,7 +202,12 @@ export const moduleShape = z.strictObject({
     })
     .optional(),
   validation: z
-    .strictObject({ deliverable: z.enum(REVIEWABLE_DELIVERABLES), progress: z.string() })
+    .strictObject({
+      deliverable: z.enum(REVIEWABLE_DELIVERABLES),
+      progress: z.string(),
+      changes: z.string().optional(),
+      answerChange: z.string().optional(),
+    })
     .optional(),
   seed: seed.optional(),
   privacy: z
