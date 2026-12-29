@@ -1,0 +1,319 @@
+// @vitest-environment jsdom
+import type { ModuleHost } from "@koklo/shell";
+import { FormatProvider } from "@koklo/ui";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
+import axe from "axe-core";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { VersionPage } from "../koklo.module.ts";
+import VersionsScreen from "../src/ui/app/versions-screen.tsx";
+
+// The host is the app's: the window reads it with `useModuleHost`, which the test answers with its own.
+let current: ModuleHost;
+const shell = { openApp: vi.fn(), openPanel: vi.fn() };
+vi.mock("@koklo/shell", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@koklo/shell")>()),
+  useModuleHost: () => current,
+  useShell: () => shell,
+}));
+
+afterEach(() => {
+  cleanup();
+  shell.openApp.mockClear();
+});
+
+const DELIVERABLES = [
+  "functional",
+  "data",
+  "architecture",
+  "technical",
+  "security",
+  "design",
+  "quality",
+] as const;
+
+type Kind = "notFrozen" | "toReview" | "ready" | "noClient" | "sent";
+
+const BLOCKERS = {
+  notFrozen: ["notFrozen"],
+  toReview: ["toReview"],
+  ready: [],
+  noClient: ["noClient"],
+  sent: ["submitted"],
+} as const satisfies Record<Kind, readonly string[]>;
+
+const STEPS_SENT = ["done", "current", "todo", "todo", "todo"] as const;
+const STEPS_FRAMING = ["current", "todo", "todo", "todo", "todo"] as const;
+
+/** The page as `versions.get` gives it, for each state the ticket names. */
+function pageOf(kind: Kind, canManage = true): VersionPage {
+  const sent = kind === "sent";
+  const frozen = kind !== "notFrozen";
+  const state = sent ? "with_client" : "framing";
+  return {
+    version: { number: "0.1.0", title: "Première version", goal: "Réserver en ligne.", state },
+    versions: [
+      { number: "0.1.0", state, current: true },
+      { number: "0.2.0", state: "framing", current: false },
+    ],
+    steps: ["framing", "validation", "construction", "acceptance", "delivery"].map((id, index) => ({
+      id,
+      state: (sent ? STEPS_SENT : STEPS_FRAMING)[index],
+    })),
+    framing: { frozen: frozen ? 6 : 3, total: 6, frozenAt: frozen ? "2027-02-06T10:00:00Z" : null },
+    contents: DELIVERABLES.map((id) => ({
+      deliverable: id,
+      state:
+        id === "architecture"
+          ? "dismissed"
+          : id === "functional" && !frozen
+            ? "in_progress"
+            : "frozen",
+      counts: id === "functional" ? { groups: 6, features: 28, criteria: 72 } : null,
+    })),
+    receives: [{ id: "functional", groups: 6, features: 28 }],
+    blockers: [...BLOCKERS[kind]],
+    toReview: kind === "toReview" ? 2 : 0,
+    client:
+      kind === "noClient"
+        ? null
+        : { name: "Marie Lefèvre", firstName: "Marie", company: "Salon Lumière" },
+    submission: sent
+      ? {
+          at: "2027-02-07T09:30:00Z",
+          by: "Awa Diallo",
+          note: "",
+          remindedAt: null,
+          remindable: true,
+        }
+      : null,
+    progress: sent ? [{ part: "functional", validated: 4, total: 6 }] : [],
+    changes: [],
+    canManage,
+  } as VersionPage;
+}
+
+const SENT = { version: "0.1.0", state: "with_client", at: "2027-02-07T09:30:00Z" };
+
+function open(
+  read: () => Promise<VersionPage>,
+  answers: Record<string, (input: unknown) => Promise<unknown>> = {},
+) {
+  const call = vi.fn((operation: string, input: unknown) =>
+    operation === "versions.get"
+      ? read()
+      : (answers[operation]?.(input) ?? Promise.reject(new Error())),
+  );
+  const changed = vi.fn();
+  current = {
+    projectId: "p1",
+    call,
+    can: () => true,
+    changed,
+    onChanged: () => () => undefined,
+    // The API's refusals carry a catalog key; the host turns it into the person's words.
+    proposalErrorText: (error: unknown) =>
+      error instanceof Error && error.message === "versions.error.remindedToday"
+        ? "Une relance est déjà partie aujourd’hui. Vous pourrez relancer demain."
+        : null,
+  } as unknown as ModuleHost;
+  const view = render(
+    <FormatProvider locale="fr-FR" timeZone="Africa/Lome">
+      <VersionsScreen appKey="versions" path="/" params={{}} navigate={() => undefined} />
+    </FormatProvider>,
+  );
+  return { call, changed, view, user: userEvent.setup() };
+}
+
+async function a11y(container: HTMLElement) {
+  const result = await axe.run(container, { rules: { "color-contrast": { enabled: false } } });
+  expect(result.violations.map((violation) => violation.id)).toEqual([]);
+}
+
+const heading = (name: string | RegExp) => screen.findByRole("heading", { name });
+
+describe("the version page (board FinVersionsPrete)", () => {
+  it("shows the version, its state, its steps, what Marie will receive and its content", async () => {
+    const { call, view } = open(async () => pageOf("ready"));
+    expect(screen.getByText("Chargement de la version…")).toBeDefined();
+    const title = await heading("Version 0.1.0");
+    expect(call).toHaveBeenCalledWith("versions.get", { projectId: "p1" });
+    expect(title.parentElement?.textContent).toBe("Version 0.1.0en cadrage");
+    const steps = screen.getByRole("list", { name: "Étapes de v0.1.0" });
+    expect(
+      within(steps)
+        .getAllByRole("listitem")
+        .map((step) => step.getAttribute("aria-current")),
+    ).toEqual(["step", null, null, null, null]);
+    expect(within(steps).getByText("6 figés · prête")).toBeDefined();
+    expect(screen.getByRole("heading", { name: "Prête pour Marie" })).toBeDefined();
+    expect(
+      screen.getByText("6 groupes, 28 fonctionnalités, à valider groupe par groupe"),
+    ).toBeDefined();
+    const table = screen.getByRole("table", { name: "Contenu de v0.1.0" });
+    expect(within(table).getAllByRole("row")).toHaveLength(8);
+    expect(within(table).getAllByRole("row")[1]?.textContent).toMatch(
+      /^Fonctionnel · 6 groupes · 28 fonctionnalités · 72 critères\s*Figé/,
+    );
+    await a11y(view.container);
+  });
+
+  it("opens a deliverable's window from its row", async () => {
+    const { user } = open(async () => pageOf("ready"));
+    await heading("Version 0.1.0");
+    const table = screen.getByRole("table", { name: "Contenu de v0.1.0" });
+    const rows = within(table).getAllByRole("button");
+    await user.click(rows[0] as HTMLElement);
+    await user.click(rows[1] as HTMLElement);
+    expect(shell.openApp.mock.calls.map(([app]) => app)).toEqual(["functional", "framing.data"]);
+  });
+
+  it("says what keeps it while the Functional spec is not frozen, and opens it", async () => {
+    const { user } = open(async () => pageOf("notFrozen"));
+    await heading("Pas encore prête pour Marie");
+    expect(screen.getByText("3 sur 6 figés")).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Soumettre à Marie" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Ouvrir le Fonctionnel" }));
+    expect(shell.openApp).toHaveBeenCalledWith("functional");
+  });
+
+  it("sends to the Review while Koklo's proposals wait there", async () => {
+    const { user } = open(async () => pageOf("toReview"));
+    await heading("Pas encore prête pour Marie");
+    expect(screen.getByText("2 propositions de Koklo attendent dans Relecture.")).toBeDefined();
+    await user.click(screen.getByRole("button", { name: "Ouvrir la Relecture" }));
+    expect(shell.openApp).toHaveBeenCalledWith("review");
+  });
+
+  it("invites the client when the project has no client account", async () => {
+    const { user } = open(async () => pageOf("noClient"));
+    await heading("Prête pour votre client");
+    expect(screen.queryByRole("button", { name: /^Soumettre/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Inviter votre client" }));
+    expect(shell.openApp).toHaveBeenCalledWith("project-info", "/people");
+  });
+
+  it("leaves the button out for someone who may not submit", async () => {
+    open(async () => pageOf("ready", false));
+    await heading("Prête pour Marie");
+    expect(screen.queryByRole("button", { name: "Soumettre à Marie" })).toBeNull();
+  });
+
+  it("says when the page could not be read, and reads it again", async () => {
+    let fails = true;
+    const { user } = open(async () => {
+      if (fails) throw new Error("down");
+      return pageOf("ready");
+    });
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "La version n’a pas pu être chargée.",
+    );
+    fails = false;
+    await user.click(screen.getByRole("button", { name: "Réessayer" }));
+    await heading("Version 0.1.0");
+  });
+});
+
+describe("submitting to Marie (board FinVersionsSoumettre)", () => {
+  it("names her, says nothing waits, writes a word for her, then sends it with the note", async () => {
+    let resolve: (value: unknown) => void = () => undefined;
+    const { call, changed, user, view } = open(async () => pageOf("ready"), {
+      "versions.submit": () => new Promise((done) => (resolve = done)),
+    });
+    await heading("Version 0.1.0");
+    await user.click(screen.getByRole("button", { name: "Soumettre à Marie" }));
+    const dialog = await screen.findByRole("dialog", { name: "Soumettre v0.1.0 à Marie" });
+    expect(within(dialog).getByText("Marie Lefèvre · Salon Lumière")).toBeDefined();
+    expect(within(dialog).getByText("Tout est relu, rien n’attend dans Relecture.")).toBeDefined();
+    const word = within(dialog).getByLabelText("Un mot pour Marie") as HTMLTextAreaElement;
+    expect(word.value).toMatch(/^Bonjour Marie, voici la première version de votre projet\./);
+    await a11y(view.container);
+    await user.clear(word);
+    await user.type(word, "À vous, Marie.");
+    await user.click(within(dialog).getByRole("button", { name: "Soumettre à Marie" }));
+    // Sending: the buttons wait, once.
+    const sending = within(dialog).getByRole("button", { name: "Envoi en cours…" });
+    expect(sending.hasAttribute("disabled")).toBe(true);
+    expect(call).toHaveBeenCalledWith("versions.submit", {
+      projectId: "p1",
+      version: "0.1.0",
+      note: "À vous, Marie.",
+    });
+    resolve(SENT);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(changed).toHaveBeenCalled();
+    expect(screen.getByRole("status").textContent).toBe(
+      "v0.1.0 est chez Marie : l’e-mail est parti.",
+    );
+  });
+
+  it("keeps the dialog and the note when it fails, and says why", async () => {
+    const { user } = open(async () => pageOf("ready"), {
+      "versions.submit": () => Promise.reject(new Error("network")),
+    });
+    await heading("Version 0.1.0");
+    await user.click(screen.getByRole("button", { name: "Soumettre à Marie" }));
+    const dialog = await screen.findByRole("dialog");
+    const word = within(dialog).getByLabelText("Un mot pour Marie") as HTMLTextAreaElement;
+    await user.type(word, " Merci.");
+    await user.click(within(dialog).getByRole("button", { name: "Soumettre à Marie" }));
+    expect((await within(dialog).findByRole("alert")).textContent).toBe(
+      "La version n’a pas pu être soumise. Réessayez dans un instant.",
+    );
+    expect(word.value).toMatch(/Merci\.$/);
+  });
+
+  it("writes the word again once cancelled", async () => {
+    const { user } = open(async () => pageOf("ready"));
+    await heading("Version 0.1.0");
+    await user.click(screen.getByRole("button", { name: "Soumettre à Marie" }));
+    let dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Un mot pour Marie"), " Ajout.");
+    await user.click(within(dialog).getByRole("button", { name: "Annuler" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await user.click(screen.getByRole("button", { name: "Soumettre à Marie" }));
+    dialog = await screen.findByRole("dialog");
+    expect(
+      (within(dialog).getByLabelText("Un mot pour Marie") as HTMLTextAreaElement).value,
+    ).not.toContain("Ajout.");
+  });
+});
+
+describe("with Marie (board FinVersionsChezMarie)", () => {
+  it("says since when, how far she got, and reminds her", async () => {
+    const { call, user, view } = open(async () => pageOf("sent"), {
+      "versions.remind": async () => SENT,
+    });
+    await heading("Chez Marie depuis le 7 févr.");
+    const title = screen.getByRole("heading", { name: "Version 0.1.0" });
+    expect(title.parentElement?.textContent).toBe("Version 0.1.0à valider");
+    const steps = screen.getByRole("list", { name: "Étapes de v0.1.0" });
+    expect(within(steps).getByText("chez Marie")).toBeDefined();
+    expect(
+      within(screen.getByRole("list", { name: "Où en est Marie" })).getByText(
+        "4 groupes sur 6 validés",
+      ),
+    ).toBeDefined();
+    await a11y(view.container);
+    await user.click(screen.getByRole("button", { name: "Relancer Marie" }));
+    expect(call).toHaveBeenCalledWith("versions.remind", { projectId: "p1", version: "0.1.0" });
+    expect((await screen.findByRole("status")).textContent).toBe("Relance envoyée à Marie.");
+  });
+
+  it("says a second reminder on the same day is refused", async () => {
+    const { user } = open(async () => pageOf("sent"), {
+      "versions.remind": () => Promise.reject(new Error("versions.error.remindedToday")),
+    });
+    await heading("Chez Marie depuis le 7 févr.");
+    await user.click(screen.getByRole("button", { name: "Relancer Marie" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Une relance est déjà partie aujourd’hui. Vous pourrez relancer demain.",
+    );
+  });
+
+  it("does not offer to remind her to someone who may not", async () => {
+    open(async () => pageOf("sent", false));
+    await heading("Chez Marie depuis le 7 févr.");
+    expect(screen.queryByRole("button", { name: "Relancer Marie" })).toBeNull();
+  });
+});

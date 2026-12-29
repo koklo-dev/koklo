@@ -407,6 +407,39 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
     path: "/dev/shell?open=review&theme=dark",
     steps: openPaymentProposal,
   },
+  /** FinVersionsPrete: the framing over, v0.1.0 ready for Marie (KO-506). */
+  versionsReady: {
+    path: "/dev/shell?open=versions&versions=ready",
+    ready: async (page) => {
+      await page.getByRole("heading", { name: "Prête pour Marie" }).waitFor();
+      await parkPointer(page);
+    },
+  },
+  /** FinVersionsSoumettre: "Soumettre à Marie" pressed, the word for her already written (KO-506). */
+  versionsSubmit: {
+    path: "/dev/shell?open=versions&versions=ready",
+    steps: async (page) => {
+      await page.getByRole("button", { name: "Soumettre à Marie" }).click();
+      await page.getByRole("dialog", { name: "Soumettre v0.1.0 à Marie" }).waitFor();
+      await parkPointer(page);
+    },
+  },
+  /** FinVersionsChezMarie: v0.1.0 with Marie since 7 February, four of her six groups validated (KO-506). */
+  versionsWithClient: {
+    path: "/dev/shell?open=versions&versions=sent",
+    ready: async (page) => {
+      await page.getByRole("heading", { name: "Chez Marie depuis le 7 févr." }).waitFor();
+      await parkPointer(page);
+    },
+  },
+  /** FinVersionsSombre: the same, in dark mode (KO-506). */
+  versionsWithClientDark: {
+    path: "/dev/shell?open=versions&versions=sent&theme=dark",
+    ready: async (page) => {
+      await page.getByRole("heading", { name: "Chez Marie depuis le 7 févr." }).waitFor();
+      await parkPointer(page);
+    },
+  },
   /** FinConnexion and its states: the address typed, the link sent, the email, expired, GitHub's three states. */
   signin: signIn("idle"),
   "signin-sent": signIn("sent"),

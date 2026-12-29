@@ -85,6 +85,8 @@ export function useProjectEvents(
     });
     source.addEventListener("framing.changed", () => {
       void queryClient.invalidateQueries({ queryKey: framingKey(projectId) });
+      // A version submitted to the client (KO-506) changes the project's badge.
+      void queryClient.invalidateQueries({ queryKey: orpc.projects.list.key() });
       framed.current?.();
     });
     source.addEventListener("notification.created", (raw) => {

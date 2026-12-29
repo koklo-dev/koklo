@@ -11,9 +11,17 @@ import {
 } from "@koklo/kit";
 import { review, reviewMessages } from "@koklo/review";
 import { team, teamMessages } from "@koklo/team";
+import { versions, versionsMessages } from "@koklo/versions";
 
 /** The modules this worker runs the subscribers of: the same list as the API's (`apps/api/src/modules.ts`). */
-export const installedModules: readonly AnyModule[] = [idea, framing, functional, review, team];
+export const installedModules: readonly AnyModule[] = [
+  idea,
+  framing,
+  functional,
+  review,
+  versions,
+  team,
+];
 
 /** The message catalogs of those modules (`<camelId>Messages`), for the emails they send with `ctx.mail` (KO-108). */
 export const installedMessages: readonly MessageCatalog[] = [
@@ -21,6 +29,7 @@ export const installedMessages: readonly MessageCatalog[] = [
   framingMessages,
   functionalMessages,
   reviewMessages,
+  versionsMessages,
   teamMessages,
 ];
 

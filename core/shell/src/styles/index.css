@@ -300,6 +300,14 @@ button.ko-shell-crumb-badge:hover {
   background: var(--ko-selected);
 }
 
+/* The version waits for the client (KO-506): amber, as the boards draw "v0.1.0 · à valider". */
+.ko-shell-crumb-badge--waiting,
+button.ko-shell-crumb-badge--waiting,
+button.ko-shell-crumb-badge--waiting:hover {
+  background: var(--ko-amber-bg);
+  color: var(--ko-amber-text);
+}
+
 /* Dock: fixed at the bottom, centred. */
 .ko-shell-dock {
   position: absolute;

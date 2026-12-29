@@ -34,7 +34,7 @@ import {
   organizationApps,
   organizationModule,
 } from "./org/org-modules.ts";
-import { appStatusOf, projectBadge, projectLine } from "./project-stage.ts";
+import { appStatusOf, projectBadge, projectBadgeTone, projectLine } from "./project-stage.ts";
 import { useDropStrayPage } from "./stray-page.ts";
 import { useProjectSync } from "./sync-services.ts";
 import {
@@ -107,6 +107,7 @@ function useBreadcrumb(
       }),
       ...(openInfo ? { onSelect: openInfo, strong: true } : {}),
       ...(badge ? { badge } : {}),
+      ...(badge && projectBadgeTone(project) ? { badgeTone: projectBadgeTone(project) } : {}),
       options:
         projects.length > 1 || badge
           ? projects.map((item) => ({
@@ -394,6 +395,8 @@ function TeamDesktop({ me }: { me: Me }) {
       showConversation,
       changed: () => {
         void queryClient.invalidateQueries({ queryKey: framingKey(projectId) });
+        // The version's state may have moved (submitted to the client, KO-506): the badge reads it again.
+        void queryClient.invalidateQueries({ queryKey: orpc.projects.list.key() });
         for (const listener of listeners) listener();
       },
       onChanged: (listener) => {

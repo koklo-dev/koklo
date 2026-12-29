@@ -1,0 +1,523 @@
+import type { bindMessages } from "@koklo/kit";
+import { Button, Icon, Modal, Table, useFormat } from "@koklo/ui";
+import { type CSSProperties, type FormEvent, useId, useState } from "react";
+import type { VersionState, VersionStep } from "../../domain/page.ts";
+import type { versionsMessages } from "../../messages.ts";
+import type { VersionPage } from "../../operations/specs.ts";
+import {
+  ACTIONS,
+  BOX,
+  CARD_HEAD,
+  CARD_TITLES,
+  CHECK_LINE,
+  DIALOG_BODY,
+  FILL,
+  FROZEN,
+  H2,
+  H3,
+  LEAD,
+  MUTED,
+  PARTS,
+  PILL,
+  PILL_WAITING,
+  PROGRESS,
+  STATE_CELL,
+  STEP,
+  STEP_BAR,
+  STEP_DETAIL,
+  STEP_NAME,
+  STEPS,
+  STEPS_BOX,
+  STRONG,
+  TEXTAREA,
+  TRACK,
+} from "./styles.ts";
+
+export type Messages = ReturnType<typeof bindMessages<typeof versionsMessages>>;
+
+const STATE_WORDS = {
+  ideas: "versions.state.ideas",
+  framing: "versions.state.framing",
+  with_client: "versions.state.withClient",
+  changes_requested: "versions.state.changesRequested",
+  validated: "versions.state.validated",
+  construction: "versions.state.construction",
+  acceptance: "versions.state.acceptance",
+  delivered: "versions.state.delivered",
+} as const satisfies Record<VersionState, keyof Messages>;
+
+/** A version's state in a few words ("en cadrage", "à valider"). */
+export const stateWord = (m: Messages, state: VersionState): string => m[STATE_WORDS[state]]();
+
+/** The state after the version's number: amber while it waits for the client. */
+export function StatePill({ m, state }: { m: Messages; state: VersionState }) {
+  return <span style={state === "with_client" ? PILL_WAITING : PILL}>{stateWord(m, state)}</span>;
+}
+
+const STEP_WORDS = {
+  framing: "versions.step.framing",
+  validation: "versions.step.validation",
+  construction: "versions.step.construction",
+  acceptance: "versions.step.acceptance",
+  delivery: "versions.step.delivery",
+} as const satisfies Record<VersionStep, keyof Messages>;
+
+const BAR_COLORS = {
+  done: "var(--ko-green)",
+  current: "var(--ko-ink)",
+  todo: "var(--ko-border)",
+} as const;
+
+const ICON_COLORS = {
+  done: "var(--ko-green)",
+  current: "var(--ko-text)",
+  todo: "var(--ko-border-strong)",
+} as const;
+
+const STEP_ICONS = {
+  done: "check_circle",
+  current: "radio_button_checked",
+  todo: "radio_button_unchecked",
+} as const;
+
+/** The five steps, the current one marked (boards FinVersionsPrete, FinVersionsChezMarie). */
+export function Steps({ page, client, m }: { page: VersionPage; client: string; m: Messages }) {
+  const format = useFormat();
+  const { framing } = page;
+  const ready = page.blockers.length === 0;
+  const detailOf = (id: VersionStep, state: "done" | "current" | "todo"): string => {
+    if (id === "framing" && state === "done") {
+      return framing.frozenAt
+        ? m["versions.step.framingDone"]({
+            frozen: framing.frozen,
+            date: format.date(framing.frozenAt, { day: "numeric", month: "short" }),
+          })
+        : "";
+    }
+    if (id === "framing" && state === "current") {
+      return ready
+        ? m["versions.step.framingReady"]({ frozen: framing.frozen })
+        : m["versions.step.framingProgress"]({ frozen: framing.frozen, total: framing.total });
+    }
+    if (id === "validation" && state === "current" && page.submission) {
+      return m["versions.step.withClient"]({ client });
+    }
+    return "";
+  };
+  return (
+    <ol
+      style={{ ...STEPS, ...STEPS_BOX }}
+      aria-label={m["versions.step.label"]({ version: page.version.number })}
+    >
+      {page.steps.map((step) => (
+        <li key={step.id} style={STEP} aria-current={step.state === "current" ? "step" : undefined}>
+          <span aria-hidden="true" style={{ ...STEP_BAR, background: BAR_COLORS[step.state] }} />
+          <span
+            style={{
+              ...STEP_NAME,
+              ...(step.state === "current" ? STRONG : {}),
+              ...(step.state === "todo" ? MUTED : {}),
+            }}
+          >
+            <Icon
+              name={STEP_ICONS[step.state]}
+              size={16}
+              style={{ color: ICON_COLORS[step.state] }}
+            />
+            {m[STEP_WORDS[step.id]]()}
+          </span>
+          <span style={STEP_DETAIL}>{detailOf(step.id, step.state)}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** What the client receives, one line per part with content ("Ce que fera votre site · 6 groupes…"). */
+function Receives({ page, m }: { page: VersionPage; m: Messages }) {
+  return (
+    <dl style={PARTS}>
+      {page.receives.map((part) => (
+        <div key={part.id} style={{ display: "contents" }}>
+          <dt style={STRONG}>{m["versions.part.functional"]()}</dt>
+          <dd style={{ margin: 0, color: "var(--ko-muted)" }}>
+            {m["versions.part.functionalDetail"]({ groups: part.groups, features: part.features })}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** "Relancer Marie": the board's lighter outlined button, narrower and in medium weight. */
+const REMIND: CSSProperties = { paddingInline: 14, fontWeight: 500, background: "transparent" };
+
+/** "Annuler": the board's text button, in medium weight. */
+const CANCEL: CSSProperties = { paddingInline: 14, fontWeight: 500 };
+
+export interface CardActions {
+  onSubmit(): void;
+  onInvite(): void;
+  onOpen(app: "functional" | "review"): void;
+  onRemind(): void;
+}
+
+interface CardProps {
+  readonly page: VersionPage;
+  /** The client's first name, or "votre client". */
+  readonly client: string;
+  readonly actions: CardActions;
+  readonly reminding: boolean;
+  readonly said: { readonly text: string; readonly refused: boolean } | null;
+  readonly m: Messages;
+}
+
+/** What the last action said under the card: done (`status`) or refused (`alert`). */
+function Said({ said }: { said: CardProps["said"] }) {
+  if (!said) return null;
+  return (
+    <p role={said.refused ? "alert" : "status"} style={LEAD}>
+      {said.text}
+    </p>
+  );
+}
+
+/** How far the client got, one line per part (KO-507 fills the groups she validated). */
+function ProgressLines({ page, client, m }: Pick<CardProps, "page" | "client" | "m">) {
+  return (
+    <ul style={PROGRESS} aria-label={m["versions.client.progress"]({ client })}>
+      {page.progress.map((line) => (
+        <li key={line.part} style={{ display: "contents" }}>
+          <span style={STRONG}>{m["versions.progress.functional"]()}</span>
+          <span style={TRACK}>
+            <span
+              style={{
+                ...FILL,
+                inlineSize: `${line.total > 0 ? (line.validated / line.total) * 100 : 0}%`,
+              }}
+            />
+          </span>
+          <span style={MUTED}>
+            {m["versions.progress.groups"]({ validated: line.validated, total: line.total })}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** "Chez Marie depuis le 7 févr." (board FinVersionsChezMarie): where she stands, and "Relancer Marie". */
+function ClientCard({ page, client, actions, reminding, said, m }: CardProps) {
+  const format = useFormat();
+  const titleId = useId();
+  const since = format.date(page.submission?.at ?? "", { day: "numeric", month: "short" });
+  return (
+    <section style={BOX} aria-labelledby={titleId}>
+      <div style={CARD_HEAD}>
+        <div style={CARD_TITLES}>
+          <h2 id={titleId} style={H2}>
+            {m["versions.client.title"]({ client, date: since })}
+          </h2>
+          <p style={LEAD}>{m["versions.client.lead"]({ client })}</p>
+        </div>
+        {page.canManage && page.version.state === "with_client" ? (
+          <Button onClick={actions.onRemind} disabled={reminding} style={REMIND}>
+            {reminding ? m["versions.client.reminding"]() : m["versions.client.remind"]({ client })}
+          </Button>
+        ) : null}
+      </div>
+      {/* KO-508 lists her change requests under her progress. */}
+      <ProgressLines page={page} client={client} m={m} />
+      <Said said={said} />
+    </section>
+  );
+}
+
+/** Not ready yet: the Functional spec to freeze, or Koklo's proposals to review first. */
+function NotReadyCard({ page, client, actions, m }: CardProps) {
+  const titleId = useId();
+  const version = page.version.number;
+  const review = page.blockers.includes("toReview");
+  return (
+    <section style={BOX} aria-labelledby={titleId}>
+      <div style={CARD_HEAD}>
+        <div style={CARD_TITLES}>
+          <h2 id={titleId} style={H2}>
+            {m["versions.notReady.title"]({ client })}
+          </h2>
+          {page.blockers.includes("notFrozen") ? (
+            <p style={LEAD}>{m["versions.notReady.notFrozen"]({ version, client })}</p>
+          ) : null}
+          {review ? (
+            <p style={LEAD}>{m["versions.notReady.toReview"]({ count: page.toReview })}</p>
+          ) : null}
+        </div>
+        <Button onClick={() => actions.onOpen(review ? "review" : "functional")}>
+          {review ? m["versions.notReady.openReview"]() : m["versions.notReady.openFunctional"]()}
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+/** "Prête pour Marie" (board FinVersionsPrete), or "Inviter votre client" when the project has no client account. */
+function ReadyCard({ page, client, actions, said, m }: CardProps) {
+  const titleId = useId();
+  const noClient = page.blockers.includes("noClient");
+  const action = noClient ? (
+    <Button variant="primary" onClick={actions.onInvite}>
+      {m["versions.ready.invite"]()}
+    </Button>
+  ) : (
+    <Button variant="primary" onClick={actions.onSubmit}>
+      {m["versions.ready.submit"]({ client })}
+    </Button>
+  );
+  return (
+    <section style={BOX} aria-labelledby={titleId}>
+      <div style={CARD_HEAD}>
+        <div style={CARD_TITLES}>
+          <h2 id={titleId} style={H2}>
+            {m["versions.ready.title"]({ client })}
+          </h2>
+          <p style={LEAD}>
+            {noClient
+              ? m["versions.ready.noClient"]({ version: page.version.number })
+              : m["versions.ready.lead"]({ client })}
+          </p>
+        </div>
+        {page.canManage ? action : null}
+      </div>
+      <Receives page={page} m={m} />
+      <Said said={said} />
+    </section>
+  );
+}
+
+/**
+ * The block under the steps, by where the version stands: with the client, not ready yet (what keeps it), or ready for
+ * the client, with or without a client account to give it to.
+ */
+export function NextCard(props: CardProps) {
+  if (props.page.submission) return <ClientCard {...props} />;
+  const blocked = props.page.blockers.some((blocker) => blocker !== "noClient");
+  return blocked ? <NotReadyCard {...props} /> : <ReadyCard {...props} />;
+}
+
+const DELIVERABLE_WORDS = {
+  functional: "versions.deliverable.functional",
+  data: "versions.deliverable.data",
+  architecture: "versions.deliverable.architecture",
+  technical: "versions.deliverable.technical",
+  security: "versions.deliverable.security",
+  design: "versions.deliverable.design",
+  quality: "versions.deliverable.quality",
+} as const satisfies Record<VersionPage["contents"][number]["deliverable"], keyof Messages>;
+
+const DELIVERABLE_STATES = {
+  todo: "versions.deliverableState.todo",
+  in_progress: "versions.deliverableState.inProgress",
+  frozen: "versions.deliverableState.frozen",
+  dismissed: "versions.deliverableState.dismissed",
+} as const satisfies Record<VersionPage["contents"][number]["state"], keyof Messages>;
+
+type Line = VersionPage["contents"][number];
+
+/** "Contenu de v0.1.0": each deliverable, what it holds and its state; a row opens the deliverable's window. */
+export function Contents({
+  page,
+  onOpen,
+  m,
+}: {
+  page: VersionPage;
+  onOpen: (deliverable: Line["deliverable"]) => void;
+  m: Messages;
+}) {
+  const titleId = useId();
+  const stateStyle = (line: Line): CSSProperties =>
+    line.state === "frozen" ? FROZEN : line.state === "in_progress" ? {} : MUTED;
+  return (
+    <section
+      style={{ display: "flex", flexDirection: "column", gap: 10 }}
+      aria-labelledby={titleId}
+    >
+      <h2 id={titleId} style={H3}>
+        {m["versions.contents.title"]({ version: page.version.number })}
+      </h2>
+      <Table<Line>
+        className="ko-table--list ko-table--stack"
+        label={m["versions.contents.title"]({ version: page.version.number })}
+        rows={page.contents}
+        rowKey={(line) => line.deliverable}
+        onRowClick={(line) => onOpen(line.deliverable)}
+        columns={[
+          {
+            id: "deliverable",
+            header: m["versions.contents.deliverable"](),
+            cell: (line) => (
+              <span>
+                <span style={STRONG}>{m[DELIVERABLE_WORDS[line.deliverable]]()}</span>
+                {line.counts ? (
+                  <span style={{ ...MUTED, fontSize: 14 }}>
+                    {" · "}
+                    {m["versions.contents.counts"](line.counts)}
+                  </span>
+                ) : null}
+              </span>
+            ),
+          },
+          {
+            id: "state",
+            header: m["versions.contents.state"](),
+            width: "166px",
+            cell: (line) => (
+              <span style={{ ...STATE_CELL, ...stateStyle(line) }}>
+                {m[DELIVERABLE_STATES[line.state]]()}
+              </span>
+            ),
+          },
+          {
+            id: "open",
+            header: (
+              <span className="ko-visually-hidden">{m["versions.contents.openColumn"]()}</span>
+            ),
+            width: "50px",
+            cell: (line) => (
+              <Icon
+                name="chevron_right"
+                size={20}
+                directional
+                className="ko-table__chevron"
+                aria-label={m["versions.contents.open"]({
+                  deliverable: m[DELIVERABLE_WORDS[line.deliverable]](),
+                })}
+              />
+            ),
+          },
+        ]}
+      />
+    </section>
+  );
+}
+
+/** The note and the sending state of the dialog; the note is written again each time it closes. */
+function useSubmitForm(
+  written: string,
+  onOpenChange: (open: boolean) => void,
+  onConfirm: (note: string) => Promise<void>,
+  failed: string,
+) {
+  const [note, setNote] = useState(written);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const change = (next: boolean) => {
+    if (busy) return;
+    if (!next) {
+      setNote(written);
+      setError(null);
+    }
+    onOpenChange(next);
+  };
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    onConfirm(note).then(
+      () => setBusy(false),
+      (failure: unknown) => {
+        setBusy(false);
+        setError(failure instanceof Error && failure.message ? failure.message : failed);
+      },
+    );
+  };
+  return { note, setNote, busy, error, change, submit };
+}
+
+/**
+ * "Soumettre v0.1.0 à Marie" (board FinVersionsSoumettre): who receives it, the line that nothing waits in the Review,
+ * a word for her already written, and what happens next. The dialog stays open with what was typed when it fails.
+ */
+export function SubmitDialog({
+  open,
+  page,
+  onOpenChange,
+  onConfirm,
+  m,
+}: {
+  open: boolean;
+  page: VersionPage;
+  onOpenChange: (open: boolean) => void;
+  /** Rejects with the reason to show when the version was not submitted: the dialog says it and keeps the note. */
+  onConfirm: (note: string) => Promise<void>;
+  m: Messages;
+}) {
+  const client = page.client;
+  const firstName = client?.firstName ?? m["versions.theClient"]();
+  const version = page.version.number;
+  const written = m[version === "0.1.0" ? "versions.submit.wordFirst" : "versions.submit.wordNext"](
+    {
+      client: firstName,
+      version,
+    },
+  );
+  const form = useSubmitForm(written, onOpenChange, onConfirm, m["versions.submit.failed"]());
+  const fieldId = useId();
+  const who = client?.company
+    ? m["versions.submit.who"]({ name: client.name, company: client.company })
+    : client?.name;
+  return (
+    <Modal
+      open={open}
+      onOpenChange={form.change}
+      title={m["versions.submit.title"]({ version, client: firstName })}
+      subtitle={who}
+      closeLabel={m["versions.submit.close"]()}
+    >
+      <form onSubmit={form.submit} style={DIALOG_BODY}>
+        <p style={{ ...CHECK_LINE, margin: 0, fontSize: 15 }}>
+          <Icon name="check_circle" size={20} style={{ color: "var(--ko-green-text)" }} />
+          {m["versions.submit.allReviewed"]()}
+        </p>
+        <label htmlFor={fieldId} style={STRONG}>
+          {m["versions.submit.word"]({ client: firstName })}
+        </label>
+        <textarea
+          id={fieldId}
+          style={TEXTAREA}
+          rows={3}
+          maxLength={2000}
+          value={form.note}
+          onChange={(event) => form.setNote(event.target.value)}
+        />
+        <p style={{ ...LEAD, fontSize: 14 }}>{m["versions.submit.note"]({ client: firstName })}</p>
+        {form.error ? (
+          <p role="alert" style={{ margin: 0, color: "var(--ko-danger)" }}>
+            {form.error}
+          </p>
+        ) : null}
+        <div style={ACTIONS}>
+          <Button
+            variant="quiet"
+            onClick={() => form.change(false)}
+            disabled={form.busy}
+            style={CANCEL}
+          >
+            {m["versions.submit.cancel"]()}
+          </Button>
+          <Button
+            type="submit"
+            variant="primary"
+            icon="send"
+            disabled={form.busy}
+            aria-busy={form.busy}
+          >
+            {form.busy
+              ? m["versions.submit.sending"]()
+              : m["versions.submit.send"]({ client: firstName })}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}

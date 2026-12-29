@@ -1,7 +1,13 @@
 import { bindMessages } from "@koklo/kit";
 import { describe, expect, it } from "vitest";
 import * as webMessages from "../generated/paraglide/messages/_index.js";
-import { appStatusOf, projectBadge, projectLine, STAGE_APPS } from "./project-stage.ts";
+import {
+  appStatusOf,
+  projectBadge,
+  projectBadgeTone,
+  projectLine,
+  STAGE_APPS,
+} from "./project-stage.ts";
 
 const fr = bindMessages(webMessages, "fr");
 const en = bindMessages(webMessages, "en");
@@ -14,6 +20,12 @@ describe("what a project says of its version and stage (KO-107)", () => {
     expect(projectLine(fr, { version: "1.2.0", stage: "delivery" })).toBe("v1.2.0 · en ligne");
     expect(projectBadge(fr, { version: "0.1.0", stage: "framing" })).toBe("v0.1.0 · en cadrage");
     expect(projectBadge(en, { version: "0.1.0", stage: "framing" })).toBe("v0.1.0 · in framing");
+  });
+
+  it("says a version with the client is to validate, in amber (KO-506)", () => {
+    expect(projectBadge(fr, { version: "0.1.0", stage: "validation" })).toBe("v0.1.0 · à valider");
+    expect(projectBadgeTone({ stage: "validation" })).toBe("waiting");
+    expect(projectBadgeTone({ stage: "framing" })).toBeUndefined();
   });
 
   it("says nothing for the client side, who is told neither a version nor a stage", () => {

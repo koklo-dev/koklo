@@ -47,7 +47,10 @@ function CrumbStep({ crumb, current }: { crumb: Crumb; current: boolean }) {
               crumb.badge ? (
                 <button
                   type="button"
-                  className="ko-shell-crumb-badge ko-shell-crumb-badge--switch"
+                  className={cx(
+                    "ko-shell-crumb-badge ko-shell-crumb-badge--switch",
+                    crumb.badgeTone && `ko-shell-crumb-badge--${crumb.badgeTone}`,
+                  )}
                   // The visible text belongs to the name (WCAG 2.5.3): the version and stage, then what it does.
                   aria-label={`${crumb.badge}, ${switchLabel}`}
                 >
@@ -139,7 +142,12 @@ export function TopBar(props: TopBarProps) {
                 ) : null}
                 <CrumbStep crumb={crumb} current={index === steps.length - 1} />
                 {crumb.badge && !(crumb.onSelect && crumb.options?.length) ? (
-                  <span className="ko-shell-crumb-badge">
+                  <span
+                    className={cx(
+                      "ko-shell-crumb-badge",
+                      crumb.badgeTone && `ko-shell-crumb-badge--${crumb.badgeTone}`,
+                    )}
+                  >
                     <Icon name="sell" size={16} />
                     {crumb.badge}
                   </span>

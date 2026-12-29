@@ -55,7 +55,7 @@ import { operationsRouter, screenSessionOf, toRpcError } from "./operations/rpc.
 import { temporaryModules } from "./operations/temporary-modules.ts";
 import { operationTracing } from "./operations/tracing.ts";
 import { usageOperations } from "./operations/usage.ts";
-import { versionsModule } from "./operations/versions.ts";
+import { versionsModule, versionsOperations } from "./operations/versions.ts";
 import { preferencesResolverOf } from "./preferences.ts";
 import { downloadableArchive } from "./privacy/jobs.ts";
 import { privacyOperations } from "./privacy/operations.ts";
@@ -134,8 +134,11 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
     ...temporaryModules({ api: deps, authSecret: options.authSecret }).filter(
       (module) => !modules.modules.some((served) => served.id === module.id),
     ),
-    // Versions (KO-401): served only while the framing they are planned in is turned on.
-    ...(preview.includes("framing") ? [versionsModule(deps)] : []),
+    // Versions (KO-401): served only while the framing they are planned in is turned on, and by the Versions module
+    // (KO-506) when it is on.
+    ...(preview.includes("framing") && !modules.modules.some((module) => module.id === "versions")
+      ? [versionsModule(deps)]
+      : []),
   ];
   const access = createAccess(deps.db, accessPolicyOf([...modules.modules, ...ported]));
   const kindOwners = new Map(
@@ -198,6 +201,10 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
       // The Review asks every module that takes part for its counts (KO-501), when it is on.
       ...(modules.modules.some((module) => module.id === "review")
         ? reviewOperations(modules.modules)
+        : []),
+      // The Versions module's operations read and write core tables (KO-506), when it is on.
+      ...(modules.modules.some((module) => module.id === "versions")
+        ? versionsOperations(deps, modules.modules, options.publicUrl)
         : []),
     ],
     modules.modules.some((module) => module.id === "functional")

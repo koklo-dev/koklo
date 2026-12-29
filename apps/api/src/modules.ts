@@ -13,9 +13,17 @@ import {
 } from "@koklo/kit";
 import { review } from "@koklo/review";
 import { team } from "@koklo/team";
+import { versions } from "@koklo/versions";
 
 /** The modules this API serves. Empty until the first module is written with the Kit. */
-export const installedModules: readonly AnyModule[] = [idea, framing, functional, review, team];
+export const installedModules: readonly AnyModule[] = [
+  idea,
+  framing,
+  functional,
+  review,
+  versions,
+  team,
+];
 
 /**
  * The modules this instance enables: all of them, except the preview modules `KOKLO_PREVIEW_MODULES` does not list

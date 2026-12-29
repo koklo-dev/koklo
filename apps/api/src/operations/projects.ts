@@ -113,9 +113,13 @@ export interface ProjectFacts {
   readonly version?: CurrentVersion | undefined;
 }
 
+/** The one version number the client side is told: the version handed to her to validate (KO-506). */
+const givenToClient = (version: CurrentVersion | undefined): string | null =>
+  version?.state === "with_client" ? formatVersion(version) : null;
+
 /**
- * The project as the caller may read it. The version and the stage are the agency's alone: a Client's call never carries
- * them, whatever door it comes through (ux-rules, "Client side").
+ * The project as the caller may read it. The stage is the agency's alone, and so is the version but the one handed to the
+ * client to validate: a Client's call never carries the rest, whatever door it comes through (ux-rules, "Client side").
  */
 export const projectView = (row: typeof projects.$inferSelect, facts: ProjectFacts) => ({
   id: row.id,
@@ -127,7 +131,11 @@ export const projectView = (row: typeof projects.$inferSelect, facts: ProjectFac
   description: row.description,
   contentLocale: row.contentLocale,
   color: projectColorOf(row.id),
-  version: facts.agency ? (facts.version ? formatVersion(facts.version) : FIRST_VERSION) : null,
+  version: facts.agency
+    ? facts.version
+      ? formatVersion(facts.version)
+      : FIRST_VERSION
+    : givenToClient(facts.version),
   stage: facts.agency ? stageOf(facts.version, facts.ideaPublished) : null,
 });
 

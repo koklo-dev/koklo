@@ -46,8 +46,13 @@ export const overviewSpec = {
      * the Review under the Functional spec, and freezing it is refused.
      */
     toReview: z.number().int(),
-    /** What the frozen Functional spec holds for the version; null while it is not frozen. */
-    functional: z.object({ features: z.number().int(), criteria: z.number().int() }).nullable(),
+    /**
+     * What the frozen Functional spec holds for the version (its groups are those of its features); null while it is not
+     * frozen.
+     */
+    functional: z
+      .object({ groups: z.number().int(), features: z.number().int(), criteria: z.number().int() })
+      .nullable(),
   }),
 } as const;
 

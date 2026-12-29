@@ -86,8 +86,10 @@ export const Project = z.object({
   /** The colour of the project's tile on the organization's desktop, `#rrggbb`. */
   color: z.string().regex(/^#[0-9a-f]{6}$/i),
   /**
-   * The version the project works towards (`0.1.0`), and where it stands: told to the agency's roles only. The client
-   * side sees neither a version number nor a stage name, so both are null for it (ux-rules, "Client side").
+   * The version the project works towards (`0.1.0`), and where it stands: told to the agency's roles. The client side
+   * sees no stage name, and no version number but the one handed to her to validate (KO-506: her badge reads "v0.1.0 · à
+   * valider par vous"), so `stage` is null for her and `version` too while nothing waits for her (ux-rules, "Client
+   * side").
    */
   version: z.string().nullable(),
   stage: ProjectStage.nullable(),

@@ -220,6 +220,36 @@ export const versionDeliverables = pgTable(
 );
 
 /**
+ * A version handed to the client to validate (KO-506): who submitted it, when, the note written to her, the client it was
+ * sent to, and the last time she was reminded (once a day at most). A version may be submitted again after a change she
+ * asked for: the latest row is the one in force.
+ */
+export const versionSubmissions = pgTable(
+  "version_submissions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    versionId: uuid("version_id")
+      .notNull()
+      .references(() => projectVersions.id, { onDelete: "cascade" }),
+    submittedBy: text("submitted_by").references(() => users.id, { onDelete: "set null" }),
+    submittedAt: timestamp("submitted_at", { withTimezone: true }).notNull().defaultNow(),
+    /** The note the person wrote to the client, sent in the email. */
+    note: text("note").notNull().default(""),
+    /** The client account the version was sent to. */
+    clientId: text("client_id").references(() => users.id, { onDelete: "set null" }),
+    remindedAt: timestamp("reminded_at", { withTimezone: true }),
+    reminders: integer("reminders").notNull().default(0),
+  },
+  (t) => [index("version_submissions_version_idx").on(t.versionId, t.submittedAt)],
+);
+
+/**
  * An item of the spec (feature, table, component…). `data` is validated by the kind's zod schema;
  * `version` increases on each write and serves as an optimistic lock per item.
  */

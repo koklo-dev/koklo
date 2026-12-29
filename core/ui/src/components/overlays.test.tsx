@@ -141,6 +141,17 @@ describe("Modal", () => {
     await waitFor(() => expect(document.activeElement).toBe(opener));
   });
 
+  it("is a plain centred dialog without a tile when given no glyph (FinVersionsSoumettre)", () => {
+    render(
+      <Modal open onOpenChange={() => {}} title="Titre" closeLabel="Fermer">
+        Contenu
+      </Modal>,
+    );
+    const dialog = screen.getByRole("dialog", { name: "Titre" });
+    expect(dialog.classList.contains("ko-modal--plain")).toBe(true);
+    expect(dialog.querySelector(".ko-modal__tile")).toBeNull();
+  });
+
   it("closes with its close button", async () => {
     const user = userEvent.setup();
     render(<ModalHarness />);

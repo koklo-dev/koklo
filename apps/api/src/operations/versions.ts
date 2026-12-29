@@ -8,19 +8,48 @@ import {
   VERSIONS_PERMISSIONS,
   versionOperationSpecs,
 } from "@koklo/contract";
-import { projects, projectVersions } from "@koklo/db";
+import {
+  coreRoleGrants,
+  coreShares,
+  coreSpaces,
+  members,
+  projects,
+  projectVersions,
+  users,
+  versionSubmissions,
+} from "@koklo/db";
+import type { FramingOverview } from "@koklo/framing";
+import { lockSpec } from "@koklo/functional";
 import {
   type AnyModule,
+  type AnyOperation,
   Conflict,
   defineModule,
   defineOperation,
+  Forbidden,
   Invalid,
   NotFound,
+  type OperationContext,
+  type ReviewSummary,
 } from "@koklo/kit";
-import { readVersions, type VersionRow, writeVersionsFile } from "@koklo/sync";
-import { and, eq } from "drizzle-orm";
+import { publish, readVersions, type VersionRow, writeVersionsFile } from "@koklo/sync";
+import {
+  type Blocker,
+  blockersOf,
+  firstNameOf,
+  getSpec,
+  remindRefusal,
+  remindSpec,
+  stepsOf,
+  submitSpec,
+  type VersionPage,
+  versionsMessage,
+} from "@koklo/versions";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { ApiDeps } from "../deps.ts";
 import { kitMessage } from "../messages.ts";
+import { afterCommit, executorOf } from "./context.ts";
+import { versionOf } from "./framing.ts";
 import { personOf } from "./projects.ts";
 
 const view = (row: VersionRow, currentId: string | undefined) => ({
@@ -117,4 +146,432 @@ export function versionsModule(api: ApiDeps): AnyModule {
     permissions: [...VERSIONS_PERMISSIONS],
     operations: [versionsList(api), versionsCreate(api)],
   });
+}
+
+/** The client a version goes to: a person of a Client space the project is shared with, holding the Client role. */
+interface ValidatingClient {
+  readonly id: string;
+  readonly name: string;
+  readonly company: string | null;
+}
+
+/**
+ * The project's client who validates (KO-506): the first to arrive among the people holding the Client role (not the
+ * Viewer, who reads only) in a Client space the project is shared with, and still in the organization.
+ */
+async function validatingClientOf(
+  ctx: OperationContext,
+  projectId: string,
+): Promise<ValidatingClient | null> {
+  const db = executorOf(ctx);
+  const [row] = await db
+    .select({ id: users.id, name: users.name, email: users.email, company: coreSpaces.name })
+    .from(coreShares)
+    .innerJoin(
+      coreRoleGrants,
+      and(
+        eq(coreRoleGrants.scope, "space"),
+        // A grant names its space as text.
+        sql`${coreRoleGrants.scopeId} = ${coreShares.toSpaceId}::text`,
+        eq(coreRoleGrants.role, "client"),
+      ),
+    )
+    .innerJoin(coreSpaces, eq(coreSpaces.id, coreShares.toSpaceId))
+    .innerJoin(users, eq(users.id, coreRoleGrants.userId))
+    .innerJoin(
+      members,
+      and(eq(members.userId, users.id), eq(members.organizationId, ctx.organizationId)),
+    )
+    .where(
+      and(
+        eq(coreShares.organizationId, ctx.organizationId),
+        eq(coreShares.resourceKind, "project"),
+        eq(coreShares.resourceId, projectId),
+        inArray(members.role, ["client", "business"]),
+      ),
+    )
+    .orderBy(asc(coreRoleGrants.createdAt), asc(users.id))
+    .limit(1);
+  if (!row) return null;
+  // A person who signed up with her address alone has no name yet: the part before the @ stands for it.
+  const name = row.name.trim() || row.email.split("@")[0] || row.email;
+  // A space made for a person with no company has no name: no company is said.
+  return { id: row.id, name, company: row.company || null };
+}
+
+/** The latest submission of a version: the one in force. */
+async function submissionOf(ctx: OperationContext, versionId: string) {
+  const [row] = await executorOf(ctx)
+    .select()
+    .from(versionSubmissions)
+    .where(
+      and(
+        eq(versionSubmissions.organizationId, ctx.organizationId),
+        eq(versionSubmissions.versionId, versionId),
+      ),
+    )
+    .orderBy(desc(versionSubmissions.submittedAt))
+    .limit(1);
+  return row;
+}
+
+/** The person may not read that module's counts: it is not counted, the others are. */
+const isRefusal = (error: unknown) => error instanceof Forbidden || error instanceof NotFound;
+
+/**
+ * Koklo's proposals still waiting in the Review for the version: every module taking part (`review` in its manifest)
+ * asked for its counts through the operations pipeline, as `review.overview` does, so no module is imported here.
+ */
+async function waitingInReview(
+  ctx: OperationContext,
+  modules: readonly AnyModule[],
+  projectId: string,
+  version: string,
+): Promise<number> {
+  const counts = await Promise.all(
+    modules.flatMap((module) =>
+      module.review
+        ? [
+            ctx
+              .call<ReviewSummary>(module.review.summary, { projectId, version })
+              .then((read) => read.toReview)
+              .catch((error: unknown) => {
+                if (isRefusal(error)) return 0;
+                throw error;
+              }),
+          ]
+        : [],
+    ),
+  );
+  return counts.reduce((sum, count) => sum + count, 0);
+}
+
+/** What the page and the submission read of a version: the framing, the Review, the client, the submission. */
+async function factsOf(
+  modules: readonly AnyModule[],
+  ctx: OperationContext,
+  input: { readonly projectId: string; readonly version?: string | undefined },
+) {
+  const versions = await readVersions(executorOf(ctx), input.projectId);
+  const version = versionOf(versions, input.version, input.projectId);
+  const number = formatVersion(version);
+  const [framing, toReview, client, submission] = await Promise.all([
+    ctx.call<FramingOverview>("framing.overview", { projectId: input.projectId, version: number }),
+    waitingInReview(ctx, modules, input.projectId, number),
+    validatingClientOf(ctx, input.projectId),
+    submissionOf(ctx, version.id),
+  ]);
+  const functionalFrozen = framing.deliverables.some(
+    (line) => line.id === "functional" && line.state === "frozen",
+  );
+  const blockers: Blocker[] = blockersOf({
+    state: version.state,
+    functionalFrozen,
+    toReview,
+    hasClient: client !== null,
+  });
+  return { versions, version, number, framing, toReview, client, submission, blockers };
+}
+
+type Facts = Awaited<ReturnType<typeof factsOf>>;
+
+/** What the client receives and how far she got: the parts with content, the frozen Functional spec now. */
+function partsOf(facts: Facts) {
+  const functional = facts.framing.functional;
+  const receives = functional
+    ? [{ id: "functional" as const, groups: functional.groups, features: functional.features }]
+    : [];
+  // KO-507 records her validations per group and asks the Functional module for them here; none until then.
+  const progress = facts.submission
+    ? receives.map((part) => ({ part: part.id, validated: 0, total: part.groups }))
+    : [];
+  return { receives, progress };
+}
+
+function pageOf(
+  facts: Facts,
+  names: ReadonlyMap<string, string>,
+  canManage: boolean,
+  now: Date,
+  timeZone: string,
+): VersionPage {
+  const { framing, submission, client } = facts;
+  const current = currentVersionOf(facts.versions)?.id;
+  const frozenAt = framing.deliverables
+    .filter((line) => line.state === "frozen" && line.changed)
+    .map((line) => line.changed?.at ?? "")
+    .sort()
+    .at(-1);
+  return {
+    version: {
+      number: facts.number,
+      title: facts.version.title,
+      goal: facts.version.goal,
+      state: facts.version.state,
+    },
+    versions: facts.versions.map((row) => ({
+      number: formatVersion(row),
+      state: row.state,
+      current: row.id === current,
+    })),
+    steps: stepsOf(facts.version.state),
+    framing: { frozen: framing.frozen, total: framing.total, frozenAt: frozenAt ?? null },
+    contents: framing.deliverables.flatMap((line) =>
+      line.id === "versions"
+        ? []
+        : [
+            {
+              deliverable: line.id,
+              state: line.state,
+              counts: line.id === "functional" ? framing.functional : null,
+            },
+          ],
+    ),
+    ...partsOf(facts),
+    blockers: facts.blockers,
+    toReview: facts.toReview,
+    client: client
+      ? { name: client.name, firstName: firstNameOf(client.name), company: client.company }
+      : null,
+    submission: submission
+      ? {
+          at: submission.submittedAt.toISOString(),
+          by: (submission.submittedBy && names.get(submission.submittedBy)) || null,
+          note: submission.note,
+          remindedAt: submission.remindedAt?.toISOString() ?? null,
+          remindable:
+            facts.version.state === "with_client" &&
+            remindRefusal(submission, now, timeZone) === null,
+        }
+      : null,
+    // KO-508 stores the change requests the client makes on the version.
+    changes: [],
+    canManage,
+  };
+}
+
+function versionsGet(modules: readonly AnyModule[]) {
+  return defineOperation({
+    ...getSpec,
+    async run({ input, ctx }) {
+      const facts = await factsOf(modules, ctx, input);
+      const by = facts.submission?.submittedBy;
+      const [names, canManage] = await Promise.all([
+        ctx.people.names(by ? [by] : []),
+        ctx.can("versions.manage"),
+      ]);
+      return pageOf(facts, names, canManage, new Date(), ctx.timeZone);
+    },
+  });
+}
+
+/** The refusal of a submission, from the first thing that keeps it. */
+function refusalOf(blocker: Blocker, facts: Facts): Invalid | Conflict {
+  const version = facts.number;
+  switch (blocker) {
+    case "submitted":
+      return new Conflict({ key: "versions.error.submitted", params: { version } });
+    case "notFrozen":
+      return new Invalid({ key: "versions.error.notFrozen", params: { version } });
+    case "toReview":
+      return new Invalid({ key: "versions.error.toReview", params: { count: facts.toReview } });
+    default:
+      return new Invalid({ key: "versions.error.noClient" });
+  }
+}
+
+/** The link of the client's email: her project's "Votre projet" window (the Idea app's shared view). */
+const projectLinkOf = (publicUrl: string, projectId: string) =>
+  `${publicUrl}/?p=${encodeURIComponent(projectId)}&w=idea&f=idea`;
+
+/** What the emails and the bell say about the version, its project and who sends it. */
+async function wordsOf(ctx: OperationContext, projectId: string, client: ValidatingClient) {
+  const author =
+    ctx.actor.kind === "system"
+      ? ""
+      : ((await ctx.people.names([ctx.actor.userId])).get(ctx.actor.userId) ?? "");
+  const [project] = await executorOf(ctx)
+    .select({ name: projects.name })
+    .from(projects)
+    .where(and(eq(projects.id, projectId), eq(projects.organizationId, ctx.organizationId)));
+  return { author, project: project?.name ?? "", client: firstNameOf(client.name) };
+}
+
+/**
+ * The client's email (a `notice` with the link to her project) and the line in her bell, for a submission or a
+ * reminder. The email is queued once the operation commits, so a rolled-back submission sends nothing.
+ */
+async function tellClient(
+  ctx: OperationContext,
+  publicUrl: string,
+  told: {
+    readonly projectId: string;
+    readonly client: ValidatingClient;
+    readonly version: string;
+    readonly reminder: boolean;
+    readonly note: string;
+  },
+) {
+  const words = await wordsOf(ctx, told.projectId, told.client);
+  const params = { ...words, version: told.version };
+  const body = told.reminder
+    ? versionsMessage("versions.mail.remindBody", params)
+    : told.note
+      ? versionsMessage("versions.mail.submittedBodyNote", { ...params, note: told.note })
+      : versionsMessage("versions.mail.submittedBody", params);
+  await ctx.mail.send({
+    to: { userId: told.client.id },
+    organizationId: ctx.organizationId,
+    content: {
+      template: "notice",
+      subject: told.reminder
+        ? versionsMessage("versions.mail.remindSubject", params)
+        : versionsMessage("versions.mail.submittedSubject", params),
+      body,
+      action: {
+        label: versionsMessage("versions.mail.open", {}),
+        url: projectLinkOf(publicUrl, told.projectId),
+      },
+    },
+  });
+  await ctx.people.notify({
+    to: { holding: "project.read", userIds: [told.client.id] },
+    app: "idea",
+    message: told.reminder
+      ? versionsMessage("versions.notice.reminded", { version: told.version })
+      : versionsMessage("versions.notice.submitted", { version: told.version }),
+    ...(told.reminder
+      ? {}
+      : { detail: versionsMessage("versions.notice.submittedDetail", { author: words.author }) }),
+  });
+  return words;
+}
+
+/** The project row locked, so that two submissions or reminders of one version never cross. */
+async function lockProject(ctx: OperationContext, projectId: string) {
+  const [row] = await executorOf(ctx)
+    .select({ id: projects.id })
+    .from(projects)
+    .where(and(eq(projects.id, projectId), eq(projects.organizationId, ctx.organizationId)))
+    .for("update");
+  if (!row) throw new NotFound({ message: `Project ${projectId} not found` });
+}
+
+/**
+ * Hands the version to the client (KO-506): refused with the reason that keeps it; else the version moves to
+ * `with_client` with `versions.yaml`, the submission is stored with the note, the client gets one email and a line in her
+ * bell, and the team is told.
+ */
+function versionsSubmit(api: ApiDeps, modules: readonly AnyModule[], publicUrl: string) {
+  return defineOperation({
+    ...submitSpec,
+    async run({ input, ctx }) {
+      // A freeze, a reopening or a write of the Functional spec waits for the submission, and the other way round.
+      await lockSpec(ctx, input.projectId, "versions.error.busy");
+      await lockProject(ctx, input.projectId);
+      const facts = await factsOf(modules, ctx, input);
+      const [blocker] = facts.blockers;
+      if (blocker) throw refusalOf(blocker, facts);
+      const client = facts.client;
+      if (!client) throw new Invalid({ key: "versions.error.noClient" });
+      const author = await personOf(api, ctx);
+      const db = executorOf(ctx);
+      const at = new Date();
+      const [moved] = await db
+        .update(projectVersions)
+        .set({ state: "with_client", updatedAt: at })
+        .where(
+          and(
+            eq(projectVersions.id, facts.version.id),
+            inArray(projectVersions.state, ["ideas", "framing", "changes_requested"]),
+          ),
+        )
+        .returning({ id: projectVersions.id });
+      if (!moved) throw refusalOf("submitted", facts);
+      await db.insert(versionSubmissions).values({
+        organizationId: ctx.organizationId,
+        projectId: input.projectId,
+        versionId: facts.version.id,
+        submittedBy: author.id,
+        submittedAt: at,
+        note: input.note,
+        clientId: client.id,
+      });
+      await writeVersionsFile(db, api.codecs, input.projectId, author);
+      const words = await tellClient(ctx, publicUrl, {
+        projectId: input.projectId,
+        client,
+        version: facts.number,
+        reminder: false,
+        note: input.note,
+      });
+      await ctx.people.notify({
+        to: { holding: "versions.read" },
+        app: "versions",
+        message: versionsMessage("versions.notice.submittedTeam", {
+          version: facts.number,
+          client: words.client,
+        }),
+        detail: versionsMessage("versions.notice.submittedTeamDetail", { author: words.author }),
+      });
+      // The open screens read again (the badge, the folder, this page); the sync commits `versions.yaml`.
+      await publish(db, { type: "framing.changed", projectId: input.projectId });
+      afterCommit(ctx, () => api.requestSync(input.projectId));
+      return { version: facts.number, state: "with_client" as const, at: at.toISOString() };
+    },
+  });
+}
+
+/** Sends the client the version's email again (KO-506): once a day at most, the submission's own counted. */
+function versionsRemind(publicUrl: string) {
+  return defineOperation({
+    ...remindSpec,
+    async run({ input, ctx }) {
+      await lockProject(ctx, input.projectId);
+      const versions = await readVersions(executorOf(ctx), input.projectId);
+      const version = versionOf(versions, input.version, input.projectId);
+      const number = formatVersion(version);
+      const submission = await submissionOf(ctx, version.id);
+      if (version.state !== "with_client" || !submission) {
+        throw new Invalid({ key: "versions.error.notWithClient", params: { version: number } });
+      }
+      const at = new Date();
+      const refusal = remindRefusal(submission, at, ctx.timeZone);
+      if (refusal) throw new Conflict({ key: `versions.error.${refusal}` });
+      // The client it was sent to, or the one who validates now if she left.
+      const client = await validatingClientOf(ctx, input.projectId);
+      if (!client) throw new Invalid({ key: "versions.error.noClient" });
+      await executorOf(ctx)
+        .update(versionSubmissions)
+        .set({ remindedAt: at, reminders: submission.reminders + 1 })
+        .where(eq(versionSubmissions.id, submission.id));
+      await tellClient(ctx, publicUrl, {
+        projectId: input.projectId,
+        client,
+        version: number,
+        reminder: true,
+        note: "",
+      });
+      return { version: number, state: version.state, at: at.toISOString() };
+    },
+  });
+}
+
+/**
+ * The Versions module's operations (KO-506), when it is on: `versions.list` and `versions.create` as the platform
+ * served them, then the version page, submitting it to the client and reminding her. `modules` are the enabled ones,
+ * whose Review participations count what still waits.
+ */
+export function versionsOperations(
+  api: ApiDeps,
+  modules: readonly AnyModule[],
+  publicUrl: string,
+): readonly AnyOperation[] {
+  return [
+    versionsList(api),
+    versionsCreate(api),
+    versionsGet(modules),
+    versionsSubmit(api, modules, publicUrl),
+    versionsRemind(publicUrl),
+  ];
 }

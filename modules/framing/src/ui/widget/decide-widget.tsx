@@ -22,12 +22,13 @@ const ROW: CSSProperties = {
 
 /**
  * "To decide" on the project's desktop (board FinCadrageBureau): once the Functional spec is frozen for a version the
- * client has not been given, submitting it is what waits for the team. It opens the Versions app.
+ * client has not been given, submitting it is what waits for the team. It opens the Versions app (KO-506) when the
+ * instance has it, else the window that says what it will hold.
  */
 export default function DecideWidget({ emptyState }: WidgetProps) {
   const { locale } = useFormat();
   const m = useMemo(() => bindMessages(framingMessages, locale), [locale]);
-  const { openApp } = useShell();
+  const { openApp, hasApp } = useShell();
   const host = useModuleHost();
   const { projectId, call, onChanged } = host;
   const [data, setData] = useState<FramingOverview>();
@@ -52,7 +53,11 @@ export default function DecideWidget({ emptyState }: WidgetProps) {
     <>
       <WidgetCount>{items}</WidgetCount>
       {data?.submittable ? (
-        <button type="button" style={ROW} onClick={() => openApp("framing.versions")}>
+        <button
+          type="button"
+          style={ROW}
+          onClick={() => openApp(hasApp("versions") ? "versions" : "framing.versions")}
+        >
           <AppTile color="red" icon={DELIVERABLE_LOOKS.versions.icon} size={36} />
           <span
             style={{
