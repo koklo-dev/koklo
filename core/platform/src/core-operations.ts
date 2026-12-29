@@ -616,10 +616,8 @@ export const KOKLO_SUGGESTIONS_MAX = 3;
 
 /** A next step Koklo offers under its answer, as its agent writes it (`koklo.suggest`, KO-505). */
 const KokloSuggestionInput = z.object({
-  /** The chip's words, short, in the person's language. */
+  /** The chip's words, short, in the person's language. A reply chip sends exactly these words, nothing hidden. */
   label: z.string().trim().min(1).max(48),
-  /** For a question or a reading: the words sent as the person's next message (the label when absent). */
-  say: z.string().trim().min(1).max(300).optional(),
   /** For a change: the tool to prepare (`functional_acceptGroup`), with `input`. It never runs before the person's click. */
   tool: z.string().max(80).optional(),
   input: z.record(z.string(), z.unknown()).optional(),
@@ -627,9 +625,8 @@ const KokloSuggestionInput = z.object({
 
 /** A suggestion as the screen draws it: a reply to send, or an operation prepared as a confirmation card. */
 export const KokloSuggestion = z.object({
+  /** The chip's words; a reply chip (no `operation`) sends them as the person's next message, as shown. */
   label: z.string(),
-  /** What a reply chip sends as the person's message; null for a change. */
-  say: z.string().nullable(),
   /** What a change chip prepares: run on the screen door with the person's click on the card, never before. */
   operation: z
     .object({
@@ -991,7 +988,7 @@ export const coreOperationSpecs = {
   kokloSuggest: spec({
     id: "koklo.suggest",
     summary:
-      "Offers the person up to three next steps under Koklo's answer, as chips. A reply: `label` (and `say`, the words sent as the person's next message, the label by default). A change: `label`, `tool` (the tool of a write operation, such as functional_acceptGroup) and its whole `input`; it does not run: the person's click shows it as a confirmation card, and only her confirmation runs it. Changes she may not make, or whose input is not valid, are dropped (`dropped`). Call it once, at the end of an answer, only when a next step is obvious.",
+      "Offers the person up to three next steps under Koklo's answer, as chips. A reply: `label` only, the exact words sent as the person's next message. A change: `label`, `tool` (the tool of a write operation, such as functional_acceptGroup) and its whole `input`; it does not run: the person's click shows it as a confirmation card, and only her confirmation runs it. Changes she may not make, or whose input is not valid, are dropped (`dropped`). Call it once, at the end of an answer, only when a next step is obvious.",
     permission: SELF_PERMISSION,
     effect: "read",
     input: z.object({
@@ -1002,6 +999,24 @@ export const coreOperationSpecs = {
       suggestions: z.array(KokloSuggestion),
       /** How many suggestions were left out: an unknown tool, a read, a change she may not make or an invalid input. */
       dropped: z.number().int().min(0),
+    }),
+  }),
+  kokloRunSuggestion: spec({
+    id: "koklo.runSuggestion",
+    summary:
+      "Runs the change Koklo suggested as a chip under its last answer in the person's conversation, once she confirmed its card: the operation and input are the ones `koklo.suggest` checked and the conversation stored, run as her with her permissions. Koklo's note that it is done is then written into the conversation, so the chip is not offered again and Koklo knows it ran. A chip that is no longer under the last answer is not found. Only the person, never an agent.",
+    permission: SELF_PERMISSION,
+    effect: "write",
+    input: z.object({
+      projectId: z.uuid(),
+      conversationId: z.uuid(),
+      /** The chip's words, as `koklo.suggest` gave them back. */
+      label: z.string().min(1).max(48),
+    }),
+    output: z.object({
+      operationId: z.string(),
+      /** Koklo's own sentence, as written into the conversation. */
+      note: z.string(),
     }),
   }),
   projectsList: spec({
@@ -1219,6 +1234,7 @@ export const coreOperationsContract = {
     openTurn: contractOf(coreOperationSpecs.kokloOpenTurn),
     ask: contractOf(coreOperationSpecs.kokloAsk),
     suggest: contractOf(coreOperationSpecs.kokloSuggest),
+    runSuggestion: contractOf(coreOperationSpecs.kokloRunSuggestion),
   },
   projects: {
     list: contractOf(coreOperationSpecs.projectsList),

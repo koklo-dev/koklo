@@ -243,7 +243,9 @@ export function useKokloChat(options: KokloChatOptions) {
   const sendMessage = useCallback(({ text }: { text: string }) => send(text, false), [send]);
   const stop = useCallback(() => aborter.current?.abort(), []);
   const retry = useCallback(() => send(lastText.current, true), [send]);
-  return { messages, status, error, sendMessage, stop, retry, addNote };
+  /** The conversation the thread is in now: the one it opened on, or the one its first answer started. */
+  const conversationId = useCallback(() => conversation.current, []);
+  return { messages, status, error, sendMessage, stop, retry, addNote, conversationId };
 }
 
 /** The thread up to the person's last message: what a failed attempt left after it is dropped before trying again. */

@@ -76,7 +76,7 @@ export function decideForReview(
       input: {
         projectId,
         suggestions: [
-          { label: show, say: show },
+          { label: show },
           ...(left > 0
             ? [
                 {

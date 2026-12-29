@@ -216,6 +216,7 @@ describe("the MCP door (KO-004)", () => {
       "koklo_openTurn",
       "koklo_ask",
       "koklo_suggest",
+      "koklo_runSuggestion",
       "notifications_list",
       "notifications_markRead",
       "notifications_markAllRead",

@@ -44,12 +44,10 @@ function DemoReviewThread() {
   const suggestions: KokloSuggestion[] = [
     {
       label: m["web.devShell.koklo.review.show"](),
-      say: m["web.devShell.koklo.review.show"](),
       operation: null,
     },
     {
       label: m["web.devShell.koklo.review.accept"](),
-      say: null,
       operation: {
         id: "functional.acceptGroup",
         summary: m["web.devShell.koklo.review.acceptSummary"](),

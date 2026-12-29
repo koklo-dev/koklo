@@ -50,7 +50,7 @@ Koklo what it shows with `useKokloPage` (KO-505): the page's title and the ids o
 (`pageForKoklo`), so "why these?" means the group open. Koklo reads them with the deliverable's review operations
 (`functional.reviewGroups` gives each proposal's `reason`, `functional.reviewProposal` one proposal whole) and may
 suggest chips (`koklo.suggest`), such as "Accepter les 7": a change it prepares that runs only when the person confirms
-its card.
+its card. The window then reads its counts again (the host's `changed()`, which the Koklo panel calls too).
 
 ## Operations
 

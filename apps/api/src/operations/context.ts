@@ -31,6 +31,11 @@ export interface CallScope {
   readonly sessionId?: string | null;
   /** The only space an agent token reaches, when it is limited to one (KO-004); null otherwise. */
   readonly onlySpaceId?: string | null;
+  /**
+   * The Koklo conversation a call of the Koklo agent is made in, as the server started it (never what the model wrote);
+   * null on the other doors.
+   */
+  readonly conversationId?: string | null;
 }
 
 const unavailable = (what: string, ticket: string) => () =>
@@ -44,6 +49,7 @@ export interface PlatformOperationContext extends OperationContext {
   readonly executor: Executor;
   readonly sessionId?: string | null;
   readonly onlySpaceId?: string | null;
+  readonly conversationId?: string | null;
   /** The spaces the call reaches: the person's, and only the one of a token limited to a space. */
   readonly spaces?: () => Promise<ReadonlySet<string>>;
   /** Work to do once a write's transaction has committed (a job for the worker, which must find the rows). */
@@ -79,6 +85,11 @@ export function sessionIdOf(ctx: OperationContext): string | null {
 /** The only space the call's token reaches, or null when it is not limited to one. */
 export function onlySpaceIdOf(ctx: OperationContext): string | null {
   return (ctx as Partial<PlatformOperationContext>).onlySpaceId ?? null;
+}
+
+/** The Koklo conversation a call of the Koklo agent is made in; null on the screen, over MCP and anywhere else. */
+export function conversationIdOf(ctx: OperationContext): string | null {
+  return (ctx as Partial<PlatformOperationContext>).conversationId ?? null;
 }
 
 export interface ContextPorts {
