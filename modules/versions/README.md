@@ -1,7 +1,8 @@
 # Versions
 
-The `versions` module of Koklo (KO-506, KO-601): the project's versions side by side, opening a new one, the page of a
-version, and handing it to the client to validate. The Versions app ("Plusieurs versions en même temps") lists every
+The `versions` module of Koklo (KO-506, KO-601, KO-602): the project's versions side by side, opening a new one, the
+page of any version with the elements planned for it, the ideas without a version, and handing a version to the client
+to validate. The Versions app ("Plusieurs versions en même temps") lists every
 version in its sidebar and in "Toutes les versions", opens a new one with the number Koklo proposes, and shows a
 version's state, its five steps (framing, validation, construction, acceptance, delivery), what comes next and its
 content, deliverable by deliverable.
@@ -13,8 +14,8 @@ It is a preview module, off unless the instance lists it in `KOKLO_PREVIEW_MODUL
 Versions are core tables (ADR 0003), so the module declares the operations' specs and the API implements them
 (`apps/api/src/operations/versions.ts`), as it does for the framing:
 
-- `versions.get` (read, `versions.read`): the page of a version, the current one unless `version` names another. It
-  gives the steps, the content, what the client will receive (only the parts with content: the Functional spec for
+- `versions.get` (read, `versions.read`): the page of any version, the current one unless `version` names another. It
+  gives when it was opened, the other versions, the steps, the content, what the client will receive (only the parts with content: the Functional spec for
   now), what keeps the version from being submitted (`blockers`: `notFrozen`, `toReview`, `noClient`, `submitted`), the
   client who validates, and once submitted who submitted it, when, the note, whether the client may be reminded today,
   her progress per part and her change requests.
@@ -35,6 +36,20 @@ Versions are core tables (ADR 0003), so the module declares the operations' spec
   signed version (`kit.error.versionTooLow`). Served by the module, it tells the team in its bell, and a click opens the
   new version's page.
 
+- `versions.elements` (read, `versions.read`, KO-602): the elements planned for a version (`version`), or for none
+  (`version` null, "Plus tard"): each with its deliverable, number, title, `change` (`new`; `modified` once KO-604
+  writes evolutions), `origin` (`noted` by a team member, `client` an idea the client wrote, `idea` drawn from the idea,
+  `kept` when kept for a later version, and `requested`, a change the client asked for, KO-607), `state` (`toFrame`,
+  `frozen` once its deliverable is frozen for the version, `unplanned` in "Plus tard") and the window that opens its
+  sheet. Where it comes from is read from its first change in the spec's change log.
+- `versions.update` (write, `versions.manage`, KO-602, no screen yet): a version's number, title or goal, or moves it
+  from the ideas to framing. Refused once signed (`versions.error.signed`), for a number taken, below the last signed
+  version or the first one, and for a new number once the version was handed to the client (her validations and
+  requests name it by number). A new number writes the elements planned for it again, so their files say it.
+- `versions.delete` (irreversible, `versions.manage`, KO-602, no screen yet): deletes an unsigned version; its elements
+  move to `moveTo` (another unsigned version, or null for "Plus tard"), each move logged in the spec's change log, in
+  the operation's transaction, with `versions.yaml`. The project's last version stays.
+
 With the module on, the API serves `versions.list` and `versions.create` from the module too (the team told of a new
 version); with it off, the platform serves them with the same counts and nothing else changes.
 
@@ -48,8 +63,14 @@ The window's pages (`pathInUrl`: the page is in the address):
   ligne with "Plus tard" last, the shared pagination, how versions move forward, and "Nouvelle version" for a person
   with `versions.manage`, which opens the dialog of `FinParNouvelle` (the number proposed by Koklo, a sentence for the
   goal; a number taken or not a number says so under the field).
-- `/version/$version`: any version by its number; until KO-602 another version shows the same page as the current one.
-- `/later`: "Plus tard": its chip, what it is for and how many ideas wait without a version; KO-602 adds the table.
+- `/version/$version`: any version by its number. The current version and a signed one keep the page of `/`; any other
+  version (`FinParV3`, `FinVersionsSuivante`) says when it was opened and beside which versions, then its goal or what
+  it starts from, the card "Elle avance à côté de v0.1.0" with "Suivre v0.3.0 sur le bureau" (it calls
+  `versions.follow`, which KO-603 adds), and the table N° / Fonctionnalité / Changement / D'où elle vient / État of its
+  elements; a row opens the feature's sheet in the Functional app. Once a lower version exists and the version is out
+  of the ideas, its page and the current one's get the tabs "Contenu" and "Changements depuis v0.1.0" (KO-607 fills the
+  second).
+- `/later`: "Plus tard" (`FinParPlusTard`): its chip, what it is for, and the same table with "Sans version".
 
 The sidebar lists "Toutes les versions", then each version with its state in words ("en cadrage", "à cadrer",
 "chez Marie", "validée", "en construction"…), then "Plus tard" with its ideas ("1 idée"). Every line opens its page.
@@ -63,11 +84,12 @@ The sidebar lists "Toutes les versions", then each version with its state in wor
 
 ## Not built yet
 
-The pages of the other versions and of "Plus tard" (KO-602), the version the desktop follows (KO-603), evolutions,
-signing, tags and the Changes tab come with the rest of sprint 6. A planned go-live date comes with Delivery (KO-1213):
+The version the desktop follows (KO-603, `versions.follow`), evolutions ("Modifiée" rows, KO-604), signing, tags and
+the Changes tab (KO-607) come with the rest of sprint 6. Renaming and deleting a version have no screen until a board
+draws them. A planned go-live date comes with Delivery (KO-1213):
 "Mise en ligne" says "à prévoir" until then.
 
-Each board of this module (`FinVersions*`, `FinParToutes`, `FinParNouvelle`) is compared by `pnpm e2e:screens` in its
+Each board of this module (`FinVersions*`, `FinParToutes`, `FinParNouvelle`, `FinParV3`, `FinParPlusTard`) is compared by `pnpm e2e:screens` in its
 demo state (regions and declared drifts in `docs/screens/index.json`, follow-ups in KO-1211 and KO-1213);
 `e2e/journey/validation.spec.ts`
 runs the review and validation journey against the real API (KO-509).

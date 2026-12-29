@@ -83,7 +83,7 @@ it wants, without stopping the others.
 
 ### KO-602 · Open any version, and the ideas without a version
 
-**Module** `versions`, `functional` · **Size** M · **Status** To do · **Depends on** KO-601
+**Module** `versions`, `functional` · **Size** M · **Status** In review · **Depends on** KO-601
 
 **Screens**: `FinParV3`, `FinVersionsSuivante`, `FinParPlusTard`.
 

@@ -11,8 +11,9 @@ KOKLO_PREVIEW_MODULES=framing,functional,review,versions
 - A preview module that is not listed serves no operation on any door (screen, MCP, Koklo agent) and shows no app on
   the desktop. The screen reads the list from `/api/config`.
 - `versions.list` and `versions.create` are served while `framing` is listed. With `versions` listed too, the Versions
-  module takes their place: its app (the page of the current version) and `versions.get`, `versions.submit` and
-  `versions.remind` (KO-506) join them. Without it, no version is ever submitted to the client.
+  module takes their place: its app (the versions, the page of each version and "Plus tard") and `versions.get`,
+  `versions.elements`, `versions.update`, `versions.delete` (KO-602), `versions.submit` and `versions.remind` (KO-506)
+  join them. Without it, no version is ever submitted to the client.
 - Spec repositories are written in format 3 (`planned_for`, `versions.yaml`, `spec_version: 3`) only while `framing` is
   listed. Without it, what is committed to Git is what v0.1.0 commits.
 - Set it on the API and on the worker. Development has it on (`dev.env`), and so does staging
