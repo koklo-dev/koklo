@@ -35,6 +35,12 @@ import { reviewDuplicateIssues, reviewIssues } from "./review.ts";
 import { searchIssues } from "./search.ts";
 import { seedStateIssues } from "./seed.ts";
 import type { SpaceTemplate } from "./space.ts";
+import {
+  versionDiffInput,
+  versionDiffOutput,
+  versionRequestsInput,
+  versionRequestsOutput,
+} from "./version-changes.ts";
 
 export interface ValidateModulesOptions {
   /** Ids of the enabled modules. Defaults to every given module. */
@@ -232,6 +238,44 @@ function validationIssues(module: ModuleShape): string[] {
 }
 
 /**
+ * The module's part of the changes of a version (`versionChanges`, KO-607): reads of the module, with the Kit's schemas,
+ * so `versions.diff` and `versions.elements` read every deliverable alike.
+ */
+function versionChangesIssues(module: ModuleShape): string[] {
+  const { versionChanges } = module;
+  if (versionChanges === undefined) return [];
+  const find = (id: string) => module.operations.find((item) => item.id === id);
+  const missing = (id: string) =>
+    `Module ${module.id} declares versionChanges with ${id}, which is not one of its operations.`;
+  const issues: string[] = [];
+  const diff = find(versionChanges.diff);
+  if (diff === undefined) issues.push(missing(versionChanges.diff));
+  else if (
+    diff.effect !== "read" ||
+    diff.input !== versionDiffInput ||
+    diff.output !== versionDiffOutput
+  ) {
+    issues.push(
+      `Operation ${diff.id} must be a read with versionDiffInput and versionDiffOutput of the Kit.`,
+    );
+  }
+  if (versionChanges.requested !== undefined) {
+    const requested = find(versionChanges.requested);
+    if (requested === undefined) issues.push(missing(versionChanges.requested));
+    else if (
+      requested.effect !== "read" ||
+      requested.input !== versionRequestsInput ||
+      requested.output !== versionRequestsOutput
+    ) {
+      issues.push(
+        `Operation ${requested.id} must be a read with versionRequestsInput and versionRequestsOutput of the Kit.`,
+      );
+    }
+  }
+  return issues;
+}
+
+/**
  * A module's shared view is one app: its stage and its coming-up screen belong to the module, so two apps of one module
  * cannot each be a tile of her desktop with a stage of their own (`clientModulesOf` would make two modules of one id).
  */
@@ -324,6 +368,7 @@ function moduleIssues(module: ModuleShape): string[] {
     ...searchIssues(module),
     ...reviewIssues(module),
     ...validationIssues(module),
+    ...versionChangesIssues(module),
     ...proposalIssues(module),
     ...privacyIssues(module),
     ...((module.tables ?? []).length > 0 && module.migrations === undefined

@@ -209,6 +209,13 @@ export const moduleShape = z.strictObject({
       answerChange: z.string().optional(),
     })
     .optional(),
+  versionChanges: z
+    .strictObject({
+      deliverable: z.enum(REVIEWABLE_DELIVERABLES),
+      diff: z.string(),
+      requested: z.string().optional(),
+    })
+    .optional(),
   seed: seed.optional(),
   privacy: z
     .object(

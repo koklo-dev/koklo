@@ -515,6 +515,14 @@ gives nothing. When she can ask for changes (KO-508), it also names `changes`, a
 lists the requests in its `changes` slot, each open one with the operation that answers it. To know which version is with her, a module reads `KitSpecVersion.state` and `submitted` (`{ at, by }`
 of the latest submission, or null) from its spec context.
 
+**Giving its part of a version's changes.** A deliverable module declares `versionChanges: { deliverable, diff,
+requested? }` (KO-607, ADR 0003). `diff` is one of its reads built on the Kit's `versionDiffInput` and
+`versionDiffOutput` (`{ from, to, changes }`, each change `new`, `modified` or `retired` with its lines before and
+after); `versions.diff` calls it for the Changes tab. `requested`, built on `versionRequestsInput` and
+`versionRequestsOutput`, names the elements planned for a version on the client's request, so `versions.elements` and
+the diff say "Demandée par Marie le 8 févr.". A refusal gives nothing; startup refuses a participation whose reads do
+not use those schemas.
+
 An app is never locked. When it only makes sense after a step of the project, the module says so with
 `availableWhen`: until the step's event has happened, its windows open on the shared "coming up" screen, which says
 what the app will be for, what is needed first, and has a button to the app that unlocks it (KO-012, board

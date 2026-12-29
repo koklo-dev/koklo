@@ -63,6 +63,8 @@ export const clientChange = z.object({
       by: z.string().nullable(),
     })
     .nullable(),
+  /** The version the team planned the change in with its answer (`0.2.0`, KO-607); null when not planned that way. */
+  plannedIn: z.string().nullable(),
 });
 
 export type ClientChange = z.output<typeof clientChange>;
@@ -82,4 +84,15 @@ export const clientChangeAnswerInput = z.object({
   projectId: z.uuid(),
   id: z.uuid(),
   text: z.string().max(MAX_CLIENT_CHANGE_LENGTH),
+  /**
+   * Plans the change with the answer (KO-607): in `version` (`0.2.0`, an unsigned version above the one she asked on),
+   * as a modification of `item` (an element of the part, such as `F-020`; the one she asked from when left out), or as a
+   * new element of the part when she asked about the whole part and no item is given.
+   */
+  planIn: z
+    .object({
+      version: z.string().trim().max(32),
+      item: z.string().trim().min(1).max(80).optional(),
+    })
+    .optional(),
 });

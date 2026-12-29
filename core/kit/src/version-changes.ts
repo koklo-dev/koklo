@@ -1,0 +1,105 @@
+import { z } from "zod";
+import type { ReviewableDeliverable } from "./review.ts";
+
+/**
+ * The changes of a version (KO-607, ADR 0003 "Diff, review and change requests"): what changes from one version to
+ * another, element by element, each deliverable giving its own part. A module whose deliverable holds versioned elements
+ * declares `versionChanges` in its definition, with the read that gives its part of the diff of two resolved versions
+ * (signed ones read from their snapshot) and, when the client's change requests can be planned in a version, the read
+ * that says which of its elements a version holds because she asked for them. `versions.diff` and `versions.elements`
+ * ask the declared modules only, through the operations pipeline, so a deliverable joins without the Versions module
+ * changing.
+ */
+export interface VersionChangesParticipation {
+  /** The deliverable whose elements it compares (`functional`). */
+  readonly deliverable: ReviewableDeliverable;
+  /** The module's own read operation, input `versionDiffInput`, output `versionDiffOutput`. */
+  readonly diff: string;
+  /** Its read of the elements planned in a version at the client's request, input `versionRequestsInput`, output `versionRequestsOutput`. */
+  readonly requested?: string;
+}
+
+const VersionNumber = z.string().trim().max(32);
+
+export const versionDiffInput = z.object({
+  projectId: z.uuid(),
+  /** The version compared from (`0.1.0` or `v0.1.0`), usually the one just below `to`. */
+  from: VersionNumber,
+  /** The version whose changes are read (`0.2.0`). */
+  to: VersionNumber,
+});
+
+/**
+ * One line of an element on the before/after page: an item it holds (a criterion), or one of its own fields when it
+ * changed (`title`, `summary`). `removed`: in the version before only, struck; `added`: in the version after only.
+ */
+export const versionDiffLine = z.object({
+  /** `C2`, `title`, `summary`. */
+  id: z.string(),
+  text: z.string(),
+  mark: z.enum(["same", "removed", "added"]),
+});
+
+export type VersionDiffLine = z.output<typeof versionDiffLine>;
+
+/** An element that changes between the two versions: new in `to`, modified, or retired from it. */
+export const versionDiffChange = z.object({
+  /** `F-020`. */
+  id: z.string(),
+  /** Its title in `to`, or in `from` when retired. */
+  title: z.string(),
+  /** Where it sits in its deliverable (a group of the Functional spec), by its id and title. */
+  part: z.object({ id: z.string(), title: z.string() }),
+  change: z.enum(["new", "modified", "retired"]),
+  /** What changes, counted: the items it holds (`unit`), how many of them changed, and its own fields that changed. */
+  what: z.object({
+    unit: z.enum(["criterion"]),
+    /** Items added, removed or rewritten; all of them for a new or retired element. */
+    changed: z.number().int().min(0),
+    /** The items it holds in `to` (in `from` once retired). */
+    of: z.number().int().min(0),
+    fields: z.array(z.enum(["title", "summary", "description", "part"])),
+  }),
+  /** Its lines in `from`; null when new. */
+  before: z.array(versionDiffLine).nullable(),
+  /** Its lines in `to`; null when retired. */
+  after: z.array(versionDiffLine).nullable(),
+  /** The client asked for it (a change request planned in `to`): who (a display name; null once erased) and when. */
+  requested: z.object({ by: z.string().nullable(), at: z.string() }).nullable(),
+  /** The window and page of its sheet, as it is in `to` (in `from` once retired). */
+  open: z.object({ app: z.string(), path: z.string() }),
+});
+
+export type VersionDiffChange = z.output<typeof versionDiffChange>;
+
+export const versionDiffOutput = z.object({
+  /** `0.1.0`. */
+  from: z.string(),
+  /** `0.2.0`. */
+  to: z.string(),
+  /** By part, then by number. */
+  changes: z.array(versionDiffChange),
+});
+
+export type VersionDiff = z.output<typeof versionDiffOutput>;
+
+export const versionRequestsInput = z.object({
+  projectId: z.uuid(),
+  /** `0.2.0` or `v0.2.0`. */
+  version: VersionNumber,
+});
+
+export const versionRequestsOutput = z.object({
+  /** The elements the version holds because the client asked for them, each with who asked and when. */
+  requested: z.array(
+    z.object({
+      /** `F-020`. */
+      id: z.string(),
+      /** A display name; null once erased. */
+      by: z.string().nullable(),
+      at: z.string(),
+    }),
+  ),
+});
+
+export type VersionRequests = z.output<typeof versionRequestsOutput>;
