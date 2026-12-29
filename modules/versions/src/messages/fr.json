@@ -263,5 +263,8 @@
   "versions.signed.lead": "Le contenu de v{version} ne bouge plus. Tout changement passera dans v{next}.",
   "versions.signed.leadNoNext": "Le contenu de v{version} ne bouge plus. Tout changement passera dans une version suivante.",
   "versions.signed.tagPending": "Version signée · repère en attente",
-  "versions.signed.tagSet": "Version signée : Koklo a posé le repère {tag} sur le dépôt. Les tickets seront reliés à ce contenu."
+  "versions.signed.tagSet": "Version signée : Koklo a posé le repère {tag} sur le dépôt. Les tickets seront reliés à ce contenu.",
+  "versions.signed.tagFailed": "Version signée · Koklo n’a pas pu poser le repère {tag} sur le dépôt. Il réessaiera après le prochain enregistrement sur GitHub.",
+  "versions.signed.tagTaken": "Version signée · un repère {tag} posé à la main existe déjà sur le dépôt. Koklo ne le déplace pas.",
+  "versions.tag.byHand": "Un repère {tag} posé à la main existe sur le dépôt (commit {commit}). Koklo ne l’importe pas."
 }

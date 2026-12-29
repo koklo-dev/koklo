@@ -576,7 +576,7 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
       await parkPointer(page);
     },
   },
-  /** FinVersionsSignee: v0.1.0 signed by Marie on 9 February, its tag still to set (KO-605). */
+  /** FinVersionsSignee: v0.1.0 signed by Marie on 9 February, its tag set on the repository (KO-605, KO-606). */
   versionsSigned: {
     path: "/dev/shell?open=versions&versions=signed",
     ready: async (page) => {
@@ -586,6 +586,7 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
         .first()
         .click();
       await page.getByRole("heading", { name: "Signée par Marie le 9 févr." }).waitFor();
+      await page.getByText("spec-v0.1.0", { exact: true }).waitFor();
       await parkPointer(page);
     },
   },

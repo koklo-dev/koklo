@@ -1,8 +1,8 @@
 # Versions
 
-The `versions` module of Koklo (KO-506, KO-601, KO-602, KO-603, KO-605): the project's versions side by side, opening a new
+The `versions` module of Koklo (KO-506, KO-601, KO-602, KO-603, KO-605, KO-606): the project's versions side by side, opening a new
 one, the page of any version with the elements planned for it, the ideas without a version, the version each person's
-desktop follows, handing a version to the client to validate and her signature. The Versions app ("Plusieurs versions en même temps") lists every
+desktop follows, handing a version to the client to validate, her signature and the tag of what she signed. The Versions app ("Plusieurs versions en même temps") lists every
 version in its sidebar and in "Toutes les versions", opens a new one with the number Koklo proposes, and shows a
 version's state, its five steps (framing, validation, construction, acceptance, delivery), what comes next and its
 content, deliverable by deliverable.
@@ -35,11 +35,23 @@ Versions are core tables (ADR 0003), so the module declares the operations' spec
   version's resolved content into `version_entities` with each element's fingerprint and the content's fingerprint
   (`signVersion` of `core/sync`), folds the next version's evolutions of those elements into the working copy (each
   fold logged in the spec's change log), moves the version to `validated` with who signed, when and the fingerprint,
-  writes `versions.yaml`, tells the team in its bell and logs it with the fingerprint. After the commit it queues the
-  repository tag (`version-tag`, `deps.tagQueue`, KO-606 runs it). The Koklo agent asks for a confirmation first, as
+  writes `versions.yaml` and `versions/vX.Y.Z/content.yaml` (KO-606) before the fold, tells the team in its bell and
+  logs it with the fingerprint. After the commit it queues the repository tag (`version-tag`, `deps.tagQueue`). The Koklo agent asks for a confirmation first, as
   for any irreversible operation. A signed version then reads from its snapshot: `versions.get`, the specs'
   `ctx.spec.snapshot`, and any write, plan into or plan out of it is refused.
-- `versions.get` gives `signature` once signed: when, who, the fingerprint and the tag (`pending` until KO-606 sets it).
+- `versions.get` gives `signature` once signed: when, who, the fingerprint and the tag (`spec-v0.1.0`: `pending`,
+  `set` with its commit, or `failed` after its retries, with the last `reason`: `sync`, `unreachable`, `blocked` or
+  `taken`), and `handTag`, a `spec-vX.Y.Z` of the version's number set by hand on the repository (reported, never
+  imported). No new door: only Koklo sets a tag (ADR 0002).
+
+The tag (KO-606, ADR 0002): the worker's `version-tag` job (`apps/worker/src/version-tag.ts`, `tagVersion` of
+`core/sync`) waits for the sync to commit the signature's `content.yaml` (the sync cuts its commit there, so that
+commit holds what the client signed and the next one folds the next version's changes in), then sets the annotated tag
+`spec-vX.Y.Z` on it and publishes a GitHub release with the client's summary (title, goal, who signed and when, what
+it holds, the fingerprint). `versions.yaml` then says the tag. Every step can run again (a tag already on that commit
+is Koklo's, a release already there stays); pg-boss retries with backoff (12 tries over about six hours), the version
+is `failed` after the last one, and the sync worker queues the job again after its next commit. A `spec-v*` tag set by
+hand is never moved: on the version's own name, the tag fails with `taken`.
 
 - `versions.list` (read, `versions.read`, KO-601): the versions by number, each with what it holds (`content`: the
   elements planned for it alone, the features of its content, the deliverables frozen for it), the count of elements
@@ -97,8 +109,11 @@ The window's pages (`pathInUrl`: the page is in the address):
   second).
 - A signed version (`FinVersionsSignee`, KO-605): the steps say "signée le 9 févr." and "à découper en tickets", the
   card "Signée par Marie le 9 févr." says its content no longer moves and that any change goes to the next version
-  (its number, or "une version suivante"), and the tag line says "repère en attente" until the tag is set (KO-606),
-  then the tag. "Générer les tickets" comes with the Tickets app (sprint 9).
+  (its number, or "une version suivante"), and the tag line (KO-606) says "Version signée : Koklo a posé le repère
+  `spec-v0.1.0` sur le dépôt. Les tickets seront reliés à ce contenu." once set, "Version signée · repère en attente"
+  until then, that Koklo could not set it after its retries, or that a tag of that name set by hand holds it. Any
+  version's page says a `spec-v*` tag of its number set by hand ("Koklo ne l’importe pas"). "Générer les tickets"
+  comes with the Tickets app (sprint 9).
 - `/later`: "Plus tard" (`FinParPlusTard`): its chip, what it is for, and the same table with "Sans version".
 
 The sidebar lists "Toutes les versions", then each version with its state in words ("en cadrage", "à cadrer",
@@ -128,7 +143,7 @@ The desktop (KO-603, boards `FinParMenu`, `FinParBureauV2`, `FinParSombre`, `Fin
 
 ## Not built yet
 
-Tags (KO-606) and the Changes tab (KO-607) come with the rest of sprint 6; "Générer les tickets" and the move to "en
+The Changes tab (KO-607) comes with the rest of sprint 6; "Générer les tickets" and the move to "en
 construction" come with the Tickets app (sprint 9), withdrawing a signature is not planned. The
 badge menu's planned go-live line ("mise en ligne prévue le 4 mars") waits for Delivery (KO-1213), and the project
 card's ticket counts for a version in construction wait for the Tickets app (KO-1207). Renaming and deleting a version have no screen until a board

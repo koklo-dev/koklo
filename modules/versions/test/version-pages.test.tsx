@@ -77,6 +77,7 @@ function pageOf(number: string, overrides: Partial<VersionPage["version"]> = {})
     canManage: true,
     project: { name: "Portail de réservation", ideaPublishedAt: "2027-02-02T10:00:00Z" },
     signature: null,
+    handTag: null,
   };
 }
 

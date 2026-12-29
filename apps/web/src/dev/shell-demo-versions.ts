@@ -143,6 +143,7 @@ function page(state: DemoVersions, sent: boolean, answer: string | null) {
         : [],
     canManage: true,
     signature: null,
+    handTag: null,
   };
 }
 
@@ -189,12 +190,17 @@ const SIGNED: readonly DemoLine[] = ALL.map((line) =>
   line.number === "0.1.0" ? { ...line, state: "validated" } : line,
 );
 
-/** Marie signed on the boards' 9 February; the tag waits for the worker (KO-606). */
+/** Marie signed on the boards' 9 February; the worker has set the tag on the repository since (KO-606). */
 const SIGNATURE = {
   at: "2027-02-09T10:00:00Z",
   by: "Marie Lefèvre",
   fingerprint: "5d1f0c3a9b7e44c2a8f61d0e7b93c5a2f4e8d6b1c0a9f7e3d2b5c4a6e8f0d1b2",
-  tag: { name: "spec-v0.1.0", state: "pending" },
+  tag: {
+    name: "spec-v0.1.0",
+    state: "set",
+    sha: "8c1e2f4a6b9d0c3e5f7a9b1d3c5e7f9a0b2c4d6e",
+    reason: null,
+  },
 };
 
 /** The demo's idea was published on the boards' 2 February. */
@@ -232,6 +238,7 @@ function signedPage(lines: ReturnType<typeof list>, asked: string | undefined) {
     changes: [],
     project: PROJECT,
     signature: SIGNATURE,
+    handTag: null,
   };
 }
 

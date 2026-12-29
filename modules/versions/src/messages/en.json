@@ -263,5 +263,8 @@
   "versions.signed.lead": "The content of v{version} no longer changes. Any change will go into v{next}.",
   "versions.signed.leadNoNext": "The content of v{version} no longer changes. Any change will go into a later version.",
   "versions.signed.tagPending": "Version signed · tag pending",
-  "versions.signed.tagSet": "Version signed: Koklo set the tag {tag} on the repository. Tickets will be linked to this content."
+  "versions.signed.tagSet": "Version signed: Koklo set the tag {tag} on the repository. Tickets will be linked to this content.",
+  "versions.signed.tagFailed": "Version signed · Koklo could not set the tag {tag} on the repository. It will try again after the next save to GitHub.",
+  "versions.signed.tagTaken": "Version signed · a tag {tag} set by hand is already on the repository. Koklo does not move it.",
+  "versions.tag.byHand": "A tag {tag} set by hand is on the repository (commit {commit}). Koklo does not import it."
 }
