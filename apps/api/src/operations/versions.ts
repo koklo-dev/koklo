@@ -19,6 +19,7 @@ import {
   members,
   projects,
   projectVersions,
+  specChanges,
   specEntities,
   users,
   versionDeliverables,
@@ -40,20 +41,31 @@ import {
   type OperationContext,
   type ReviewSummary,
 } from "@koklo/kit";
-import { publish, readVersions, type VersionRow, writeVersionsFile } from "@koklo/sync";
+import {
+  publish,
+  readVersions,
+  type VersionRow,
+  writeEntity,
+  writeVersionsFile,
+} from "@koklo/sync";
 import {
   type Blocker,
   blockersOf,
+  deleteSpec,
+  type ElementOrigin,
+  elementsSpec,
   firstNameOf,
   getSpec,
   remindRefusal,
   remindSpec,
   stepsOf,
   submitSpec,
+  updateSpec,
+  type VersionElement,
   type VersionPage,
   versionsMessage,
 } from "@koklo/versions";
-import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, min, ne, or, sql } from "drizzle-orm";
 import type { ApiDeps } from "../deps.ts";
 import { kitMessage } from "../messages.ts";
 import { afterCommit, executorOf } from "./context.ts";
@@ -508,6 +520,7 @@ function pageOf(
       title: facts.version.title,
       goal: facts.version.goal,
       state: facts.version.state,
+      createdAt: facts.version.createdAt.toISOString(),
     },
     versions: facts.versions.map((row) => ({
       number: formatVersion(row),
@@ -758,9 +771,318 @@ function versionsRemind(publicUrl: string) {
   });
 }
 
+/** The window and page of an element's sheet: the Functional app's feature (KO-602). */
+const sheetOf = (id: string) => ({ app: "functional", path: `/feature/${encodeURIComponent(id)}` });
+
+/** `F-009` before `F-031`, `F-100` after them. */
+const byKey = (a: { readonly id: string }, b: { readonly id: string }) =>
+  a.id.localeCompare(b.id, "en", { numeric: true });
+
+/** The idea page a feature says it comes from (`source.page` of its data, KO-405), if any. */
+function ideaPageOf(data: Record<string, unknown>): string | null {
+  const source = data.source;
+  if (typeof source !== "object" || source === null) return null;
+  const page = (source as { page?: unknown }).page;
+  return typeof page === "string" && page !== "" ? page : null;
+}
+
 /**
- * The Versions module's operations (KO-506), when it is on: `versions.list` and `versions.create` as the platform
- * served them, then the version page, submitting it to the client and reminding her. `modules` are the enabled ones,
+ * The elements planned for a version, or for none (`versionId` null: "Plus tard"), with where each comes from and its
+ * state (KO-602). Where it comes from is read from the element's first change: who wrote it and when, a client's idea
+ * when that person holds a client role, or the idea's page Koklo drew it from. Only new elements exist until KO-604
+ * writes evolutions, which come back here as `modified`.
+ */
+async function elementsIn(
+  ctx: OperationContext,
+  projectId: string,
+  versions: readonly VersionRow[],
+  versionId: string | null,
+): Promise<VersionElement[]> {
+  const db = executorOf(ctx);
+  const rows = await db
+    .select({
+      id: specEntities.id,
+      key: specEntities.key,
+      data: specEntities.data,
+      updatedAt: specEntities.updatedAt,
+    })
+    .from(specEntities)
+    .where(
+      and(
+        eq(specEntities.projectId, projectId),
+        inArray(specEntities.kind, [...PLANNABLE_KINDS]),
+        isNull(specEntities.deletedAt),
+        versionId === null
+          ? isNull(specEntities.plannedVersionId)
+          : eq(specEntities.plannedVersionId, versionId),
+      ),
+    );
+  if (rows.length === 0) return [];
+  const firsts = await db
+    .select({
+      entityId: specChanges.entityId,
+      authorId: specChanges.authorId,
+      authorName: specChanges.authorName,
+      at: specChanges.createdAt,
+    })
+    .from(specChanges)
+    .where(
+      inArray(
+        specChanges.id,
+        db
+          .select({ id: min(specChanges.id) })
+          .from(specChanges)
+          .where(
+            and(
+              eq(specChanges.projectId, projectId),
+              inArray(
+                specChanges.entityId,
+                rows.map((row) => row.id),
+              ),
+            ),
+          )
+          .groupBy(specChanges.entityId),
+      ),
+    );
+  const firstOf = new Map(firsts.map((row) => [row.entityId, row]));
+  const authors = [...new Set(firsts.map((row) => row.authorId))];
+  const clients =
+    authors.length === 0
+      ? []
+      : await db
+          .select({ userId: members.userId })
+          .from(members)
+          .where(
+            and(
+              eq(members.organizationId, ctx.organizationId),
+              inArray(members.userId, authors),
+              inArray(members.role, ["client", "business"]),
+            ),
+          );
+  const isClient = new Set(clients.map((row) => row.userId));
+  const frozen =
+    versionId !== null &&
+    (
+      await db
+        .select({ state: versionDeliverables.state })
+        .from(versionDeliverables)
+        .where(
+          and(
+            eq(versionDeliverables.organizationId, ctx.organizationId),
+            eq(versionDeliverables.versionId, versionId),
+            eq(versionDeliverables.deliverable, "functional"),
+          ),
+        )
+    ).some((row) => row.state === "frozen");
+  const firstVersion = versions[0]?.id;
+  return rows
+    .map((row): VersionElement => {
+      const first = firstOf.get(row.id);
+      const page = ideaPageOf(row.data);
+      const by = first ? firstNameOf(first.authorName) || null : null;
+      const at = (first?.at ?? row.updatedAt).toISOString();
+      const origin: ElementOrigin = page
+        ? { kind: "idea", page, kept: versionId === null || versionId !== firstVersion }
+        : first && isClient.has(first.authorId)
+          ? { kind: "client", by, at }
+          : { kind: "noted", by, at };
+      return {
+        deliverable: "functional",
+        id: row.key,
+        title: typeof row.data.title === "string" ? row.data.title : row.key,
+        change: "new",
+        origin,
+        state: versionId === null ? "unplanned" : frozen ? "frozen" : "toFrame",
+        open: sheetOf(row.key),
+      };
+    })
+    .sort(byKey);
+}
+
+/** The elements of a version, or of "Plus tard" (KO-602). */
+function versionsElements() {
+  return defineOperation({
+    ...elementsSpec,
+    async run({ input, ctx }) {
+      const versions = await readVersions(executorOf(ctx), input.projectId);
+      const version =
+        input.version === null ? null : versionOf(versions, input.version, input.projectId);
+      return {
+        version: version ? formatVersion(version) : null,
+        elements: await elementsIn(ctx, input.projectId, versions, version?.id ?? null),
+      };
+    },
+  });
+}
+
+/**
+ * Writes each element planned for (or retired in) a version again, moved where `to` says or left in place, so that the
+ * sync writes their `planned_for` anew: after a renumbering or a deletion, in the operation's transaction, each change
+ * logged in the spec's change log. Gives how many were planned for it.
+ */
+async function rewriteElementsOf(
+  api: ApiDeps,
+  ctx: OperationContext,
+  projectId: string,
+  versionId: string,
+  author: { readonly id: string; readonly name: string; readonly email: string },
+  to?: string | null,
+): Promise<number> {
+  const db = executorOf(ctx);
+  const rows = await db
+    .select()
+    .from(specEntities)
+    .where(
+      and(
+        eq(specEntities.projectId, projectId),
+        isNull(specEntities.deletedAt),
+        or(
+          eq(specEntities.plannedVersionId, versionId),
+          eq(specEntities.retiredInVersionId, versionId),
+        ),
+      ),
+    )
+    .orderBy(asc(specEntities.kind), asc(specEntities.key));
+  for (const row of rows) {
+    const planned = row.plannedVersionId === versionId;
+    await writeEntity(db, api.codecs, {
+      op: "update",
+      projectId,
+      kind: row.kind,
+      key: row.key,
+      baseVersion: row.version,
+      data: row.data,
+      author,
+      ...(to !== undefined && planned ? { plannedVersionId: to } : {}),
+      ...(to !== undefined && row.retiredInVersionId === versionId
+        ? { retiredInVersionId: to }
+        : {}),
+    });
+  }
+  return rows.filter((row) => row.plannedVersionId === versionId).length;
+}
+
+/** `versions.yaml` written, the open screens told, and the sync asked for once the transaction commits. */
+async function afterVersionsChanged(api: ApiDeps, ctx: OperationContext, projectId: string) {
+  const db = executorOf(ctx);
+  await writeVersionsFile(db, api.codecs, projectId, await personOf(api, ctx));
+  await publish(db, { type: "framing.changed", projectId });
+  afterCommit(ctx, () => api.requestSync(projectId));
+}
+
+/**
+ * Renames, renumbers, retitles an unsigned version or moves it from the ideas to framing (KO-602, ADR 0003). A new number
+ * is refused when taken, below the last signed version (or the first one), and once the version was handed to the
+ * client, whose validations and requests name it by its number; the elements planned for it are written again so their
+ * files say the new number.
+ */
+function versionsUpdate(api: ApiDeps) {
+  return defineOperation({
+    ...updateSpec,
+    async run({ input, ctx }) {
+      await lockSpec(ctx, input.projectId, "versions.error.busy");
+      await lockProject(ctx, input.projectId);
+      const db = executorOf(ctx);
+      const versions = await readVersions(db, input.projectId);
+      const version = versionOf(versions, input.version, input.projectId);
+      const params = { version: formatVersion(version) };
+      if (isSigned(version.state)) throw new Conflict({ key: "versions.error.signed", params });
+      const set: Partial<typeof projectVersions.$inferInsert> = {};
+      if (input.state === "framing" && version.state !== "framing") {
+        if (version.state !== "ideas")
+          throw new Invalid({ key: "versions.error.notIdeas", params });
+        set.state = "framing";
+      }
+      const number = input.number === undefined ? undefined : parseVersion(input.number);
+      if (input.number !== undefined && !number) {
+        throw new Invalid({ key: "kit.error.invalidInput", params: { fields: "number" } });
+      }
+      const renumbered = number !== undefined && compareVersions(number, version) !== 0;
+      if (number && renumbered) {
+        const to = { version: formatVersion(number) };
+        const others = versions.filter((row) => row.id !== version.id);
+        if (others.some((row) => compareVersions(row, number) === 0)) {
+          throw new Conflict({ key: "kit.error.versionExists", params: to });
+        }
+        const floor =
+          others.findLast((row) => isSigned(row.state)) ??
+          (versions[0]?.id === version.id ? undefined : versions[0]);
+        if (floor && compareVersions(number, floor) < 0) {
+          throw new Invalid({ key: "kit.error.versionTooLow", params: to });
+        }
+        if (await submissionOf(ctx, version.id)) {
+          throw new Conflict({ key: "versions.error.renumberSubmitted", params });
+        }
+        Object.assign(set, number);
+      }
+      if (input.title !== undefined) set.title = input.title;
+      if (input.goal !== undefined) set.goal = input.goal;
+      const [row] = await db
+        .update(projectVersions)
+        .set({ ...set, updatedAt: new Date() })
+        .where(eq(projectVersions.id, version.id))
+        .returning();
+      if (!row) throw new NotFound({ message: `No such version of project ${input.projectId}` });
+      if (renumbered) {
+        await rewriteElementsOf(api, ctx, input.projectId, version.id, await personOf(api, ctx));
+      }
+      await afterVersionsChanged(api, ctx, input.projectId);
+      return { version: formatVersion(row), title: row.title, goal: row.goal, state: row.state };
+    },
+  });
+}
+
+/**
+ * Deletes an unsigned version for good (KO-602, ADR 0003): the elements planned for it move to `moveTo` (another unsigned
+ * version, or "Plus tard"), each written with its change logged, the version and what was stored for it go, and
+ * `versions.yaml` follows, all in the operation's transaction. The project's last version stays.
+ */
+function versionsDelete(api: ApiDeps) {
+  return defineOperation({
+    ...deleteSpec,
+    async run({ input, ctx }) {
+      await lockSpec(ctx, input.projectId, "versions.error.busy");
+      await lockProject(ctx, input.projectId);
+      const db = executorOf(ctx);
+      const versions = await readVersions(db, input.projectId);
+      const version = versionOf(versions, input.version, input.projectId);
+      const params = { version: formatVersion(version) };
+      if (isSigned(version.state)) throw new Conflict({ key: "versions.error.signed", params });
+      if (versions.length === 1) throw new Invalid({ key: "versions.error.lastVersion", params });
+      const target =
+        input.moveTo === null ? null : versionOf(versions, input.moveTo, input.projectId);
+      if (target?.id === version.id)
+        throw new Invalid({ key: "versions.error.moveToSelf", params });
+      if (target && isSigned(target.state)) {
+        throw new Conflict({
+          key: "versions.error.signed",
+          params: { version: formatVersion(target) },
+        });
+      }
+      const author = await personOf(api, ctx);
+      const moved = await rewriteElementsOf(
+        api,
+        ctx,
+        input.projectId,
+        version.id,
+        author,
+        target?.id ?? null,
+      );
+      await db.delete(projectVersions).where(eq(projectVersions.id, version.id));
+      await afterVersionsChanged(api, ctx, input.projectId);
+      return {
+        version: formatVersion(version),
+        movedTo: target ? formatVersion(target) : null,
+        moved,
+      };
+    },
+  });
+}
+
+/**
+ * The Versions module's operations (KO-506, KO-602), when it is on: `versions.list` and `versions.create` as the
+ * platform served them, then the page of any version and its elements (or those of "Plus tard"), changing and deleting
+ * an unsigned version, submitting it to the client and reminding her. `modules` are the enabled ones,
  * whose Review participations count what still waits.
  */
 export function versionsOperations(
@@ -772,6 +1094,9 @@ export function versionsOperations(
     versionsList(api),
     versionsCreate(api, true),
     versionsGet(modules),
+    versionsElements(),
+    versionsUpdate(api),
+    versionsDelete(api),
     versionsSubmit(api, modules, publicUrl),
     versionsRemind(publicUrl),
   ];

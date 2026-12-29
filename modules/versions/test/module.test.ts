@@ -9,6 +9,8 @@ import {
   beforeSubmission,
   blockersOf,
   dayIn,
+  deleteSpec,
+  elementsSpec,
   firstNameOf,
   getSpec,
   numberRefusal,
@@ -16,6 +18,7 @@ import {
   remindSpec,
   stepsOf,
   submitSpec,
+  updateSpec,
   versionNumberOf,
   versions,
   withClient,
@@ -76,6 +79,42 @@ describe("the Versions module (KO-506)", () => {
     const output = { version: "0.1.0", state: "with_client" as const, at: "2027-02-07T09:30:00Z" };
     expect(submitSpec.log({ output })).toMatchObject({ key: "versions.log.submitted" });
     expect(remindSpec.log({ output })).toMatchObject({ key: "versions.log.reminded" });
+  });
+});
+
+describe("a version's elements, changing and deleting a version (KO-602)", () => {
+  it("reads the elements with versions.read; changes with versions.manage; deletes for good", () => {
+    expect([elementsSpec.effect, elementsSpec.permission]).toEqual(["read", "versions.read"]);
+    expect([updateSpec.effect, updateSpec.permission]).toEqual(["write", "versions.manage"]);
+    expect([deleteSpec.effect, deleteSpec.permission]).toEqual(["irreversible", "versions.manage"]);
+  });
+
+  it("asks where the elements go when deleting, null for Plus tard, and folds the goal to one line", () => {
+    expect(() => deleteSpec.input.parse({ projectId: PROJECT, version: "0.3.0" })).toThrow();
+    expect(deleteSpec.input.parse({ projectId: PROJECT, version: "0.3.0", moveTo: null })).toEqual({
+      projectId: PROJECT,
+      version: "0.3.0",
+      moveTo: null,
+    });
+    expect(
+      updateSpec.input.parse({ projectId: PROJECT, version: "0.3.0", goal: " Payer\n en  ligne " })
+        .goal,
+    ).toBe("Payer en ligne");
+    expect(() =>
+      updateSpec.input.parse({ projectId: PROJECT, version: "0.3.0", state: "ideas" }),
+    ).toThrow();
+    expect(elementsSpec.input.parse({ projectId: PROJECT, version: null }).version).toBeNull();
+  });
+
+  it("logs the change and where a deleted version's elements went", () => {
+    const changed = { version: "0.4.0", title: "", goal: "", state: "framing" as const };
+    expect(updateSpec.log({ output: changed })).toMatchObject({ key: "versions.log.updated" });
+    expect(deleteSpec.log({ output: { version: "0.3.0", movedTo: null, moved: 1 } })).toMatchObject(
+      { key: "versions.log.deletedLater", params: { version: "0.3.0", count: 1 } },
+    );
+    expect(
+      deleteSpec.log({ output: { version: "0.3.0", movedTo: "0.2.0", moved: 2 } }),
+    ).toMatchObject({ key: "versions.log.deleted", params: { to: "0.2.0", count: 2 } });
   });
 });
 

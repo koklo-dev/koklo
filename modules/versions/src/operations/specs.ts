@@ -71,8 +71,13 @@ export const getSpec = {
       title: z.string(),
       goal: z.string(),
       state: z.enum(VERSION_STATES),
+      /** When it was opened (ISO instant), which the page of a version says (KO-602). */
+      createdAt: z.string(),
     }),
-    /** Every version of the project by number, for the window's sidebar; only the current one has its page for now. */
+    /**
+     * Every version of the project by number: the window's sidebar, and what a version's page says of the others ("en
+     * même temps que v0.1.0 et v0.2.0", "Elle avance à côté de v0.1.0", KO-602).
+     */
     versions: z.array(
       z.object({ number: z.string(), state: z.enum(VERSION_STATES), current: z.boolean() }),
     ),
@@ -168,4 +173,128 @@ export const remindSpec = {
   output: submitted,
   log: ({ output }: { output: VersionSent }) =>
     message("versions.log.reminded", { version: output.version }),
+} as const;
+
+/** One line of text: spaces folded, at most `max` characters. */
+const line = (max: number) =>
+  z
+    .string()
+    .transform((value) => value.replaceAll(/\s+/g, " ").trim())
+    .pipe(z.string().max(max));
+
+/**
+ * Where an element planned for a version comes from (KO-602), as "D'où elle vient" says it: `noted` by a team member,
+ * `client` an idea the client wrote, `idea` drawn from the idea's pages (`kept`: kept there for a later version), and
+ * `requested`, a change the client asked for that was planned in the version (KO-607, with evolutions). `by` is a first
+ * name, null when unknown; `at` an ISO instant.
+ */
+export const ElementOrigin = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("noted"), by: z.string().nullable(), at: z.string() }),
+  z.object({ kind: z.literal("client"), by: z.string().nullable(), at: z.string() }),
+  z.object({ kind: z.literal("idea"), page: z.string(), kept: z.boolean() }),
+  z.object({ kind: z.literal("requested"), by: z.string().nullable(), at: z.string() }),
+]);
+export type ElementOrigin = z.infer<typeof ElementOrigin>;
+
+/**
+ * An element of a version, or of "Plus tard" (KO-602). `change`: `new`, planned for this version itself; `modified`, an
+ * element of a lower version whose evolution is planned for this one (KO-604 writes evolutions). `state`: `toFrame`
+ * while its deliverable is not frozen for the version, `frozen` once it is, `unplanned` for an element of no version.
+ * `open` is the window and page of its sheet.
+ */
+export const VersionElement = z.object({
+  /** The deliverable it belongs to: the Functional spec now; the others join with their modules. */
+  deliverable: z.enum(DELIVERABLES).exclude(["versions"]),
+  /** `F-031`. */
+  id: z.string(),
+  title: z.string(),
+  change: z.enum(["new", "modified"]),
+  origin: ElementOrigin,
+  state: z.enum(["toFrame", "frozen", "unplanned"]),
+  open: z.object({ app: z.string(), path: z.string() }),
+});
+export type VersionElement = z.infer<typeof VersionElement>;
+
+export const elementsSpec = {
+  id: "versions.elements",
+  summary:
+    'Lists the elements planned for one version of a project (`version`, such as 0.3.0), or for no version (`version` null: "Plus tard", the ideas kept for later): each with its deliverable, number and title, whether it is new in that version or a modification of an element of a lower version, where it comes from (noted by whom and when, an idea of the client, drawn from the idea, asked for by the client), its state (to frame, frozen, without a version) and the window that opens it.',
+  permission: "versions.read",
+  effect: "read",
+  input: z.object({
+    projectId: z.uuid(),
+    /** `0.3.0` or `v0.3.0`; null: the elements planned for no version. */
+    version: VersionNumber.nullable(),
+  }),
+  output: z.object({
+    /** `0.3.0`; null for "Plus tard". */
+    version: z.string().nullable(),
+    elements: z.array(VersionElement),
+  }),
+} as const;
+
+export type VersionElements = z.infer<typeof elementsSpec.output>;
+
+const changed = z.object({
+  /** `0.3.0`, after the change. */
+  version: z.string(),
+  title: z.string(),
+  goal: z.string(),
+  state: z.enum(VERSION_STATES),
+});
+
+export type VersionChanged = z.infer<typeof changed>;
+
+export const updateSpec = {
+  id: "versions.update",
+  summary:
+    "Changes an unsigned version of a project (`version`, such as 0.3.0): its number (`number`; refused when taken, below the last signed version, or once the version was handed to the client), its title, its goal, or moves it from the ideas to framing (`state` framing). Refused once the client signed it. The elements planned for it follow a new number.",
+  permission: "versions.manage",
+  effect: "write",
+  input: z.object({
+    projectId: z.uuid(),
+    version: VersionNumber,
+    number: VersionNumber.optional(),
+    title: line(120).optional(),
+    goal: line(500).optional(),
+    /** Only from the ideas to framing. */
+    state: z.literal("framing").optional(),
+  }),
+  output: changed,
+  log: ({ output }: { output: VersionChanged }) =>
+    message("versions.log.updated", { version: output.version }),
+} as const;
+
+const deleted = z.object({
+  /** The version deleted, `0.3.0`. */
+  version: z.string(),
+  /** Where its elements went: a version number, null for "Plus tard". */
+  movedTo: z.string().nullable(),
+  /** How many elements moved. */
+  moved: z.number().int(),
+});
+
+export type VersionDeleted = z.infer<typeof deleted>;
+
+export const deleteSpec = {
+  id: "versions.delete",
+  summary:
+    'Deletes an unsigned version of a project (`version`, such as 0.3.0) for good. The elements planned for it move to `moveTo` (another unsigned version, or null for "Plus tard") in the same transaction, each change logged. Refused once the client signed it, and for the project\'s last version.',
+  permission: "versions.manage",
+  effect: "irreversible",
+  input: z.object({
+    projectId: z.uuid(),
+    version: VersionNumber,
+    /** Where its elements go: another version's number, or null for "Plus tard". */
+    moveTo: VersionNumber.nullable(),
+  }),
+  output: deleted,
+  log: ({ output }: { output: VersionDeleted }) =>
+    output.movedTo === null
+      ? message("versions.log.deletedLater", { version: output.version, count: output.moved })
+      : message("versions.log.deleted", {
+          version: output.version,
+          to: output.movedTo,
+          count: output.moved,
+        }),
 } as const;
