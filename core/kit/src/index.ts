@@ -74,6 +74,7 @@ export type {
   KitProposalRequest,
   KitSpec,
   KitSpecChange,
+  KitSpecEvolution,
   KitSpecItem,
   KitSpecVersion,
   KitStorage,

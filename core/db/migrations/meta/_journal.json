@@ -197,6 +197,13 @@
       "when": 1798540027826,
       "tag": "0027_version-follows",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798544283595,
+      "tag": "0028_spec-evolutions",
+      "breakpoints": true
     }
   ]
 }

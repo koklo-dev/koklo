@@ -1,5 +1,5 @@
-import { type Executor, projectSync, specChanges, specEntities } from "@koklo/db";
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { type Executor, specChanges, specEntities } from "@koklo/db";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import type { CodecRegistry, EntityData } from "./codecs.ts";
 import {
   EntityExistsError,
@@ -7,7 +7,8 @@ import {
   InvalidEntityError,
   VersionConflictError,
 } from "./errors.ts";
-import { publish, readSyncStatus } from "./events.ts";
+import { markPending, publish, readSyncStatus } from "./events.ts";
+import { dropEvolutionsOf, refuseReplanOverEvolutions } from "./evolutions.ts";
 import { defaultPlanOf, planExplicitly, planningChange, readVersions } from "./versions.ts";
 
 export type Author = { readonly id: string; readonly name: string; readonly email: string };
@@ -148,6 +149,10 @@ export async function writeEntity(
         ? await defaultPlanOf(tx, input.author.id, input.projectId, versions)
         : undefined;
     const planning = planningChange(versions, existing, codec.plannable === true, input, fallback);
+    // An element moves no further than below its first planned change (ADR 0003, KO-604).
+    if (existing !== undefined && planning.set.plannedVersionId !== undefined) {
+      await refuseReplanOverEvolutions(tx, existing.id, versions, planning.set.plannedVersionId);
+    }
 
     const now = new Date();
     let entityId: string;
@@ -172,6 +177,8 @@ export async function writeEntity(
     } else {
       version = existing.version + 1;
       entityId = existing.id;
+      // A deleted element takes its planned changes with it: the next commit removes their files.
+      if (input.op === "delete") await dropEvolutionsOf(tx, existing.id, now);
       await tx
         .update(specEntities)
         .set({
@@ -203,16 +210,7 @@ export async function writeEntity(
       .returning({ id: specChanges.id });
     if (!change) throw new Error("journal sans retour");
 
-    await tx
-      .insert(projectSync)
-      .values({ projectId: input.projectId, status: "pending" })
-      .onConflictDoUpdate({
-        target: projectSync.projectId,
-        set: {
-          status: sql`case when ${projectSync.status} = 'idle' then 'pending' else ${projectSync.status} end`,
-          updatedAt: now,
-        },
-      });
+    await markPending(tx, input.projectId, now);
 
     await publish(tx, {
       type: "entity.changed",

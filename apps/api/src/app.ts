@@ -569,6 +569,7 @@ export function createApp(deps: ApiDeps, options: AppOptions): Hono {
             version: change.version,
             deleted: change.op === "delete",
             origin: change.origin,
+            ...(change.targetVersionId === null ? {} : { targetVersionId: change.targetVersionId }),
           });
         }
         if (missed.length === REPLAY_LIMIT) await stream.writeSSE({ event: "reset", data: "{}" });

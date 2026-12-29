@@ -1,3 +1,4 @@
+import { compareVersions, formatVersion, isSigned, type VersionState } from "@koklo/contract";
 import {
   type Database,
   type Executor,
@@ -6,13 +7,27 @@ import {
   projects,
   specChanges,
   specEntities,
+  specEvolutions,
   syncConflicts,
 } from "@koklo/db";
-import { and, asc, eq, gte, inArray, isNull, lte, notInArray, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  notInArray,
+  or,
+  sql,
+} from "drizzle-orm";
 import { blobSha } from "./blob.ts";
 import { type CodecRegistry, type EntityData, VERSIONS_KIND } from "./codecs.ts";
 import { SPEC_MANIFEST } from "./creation.ts";
-import { publish, readSyncStatus } from "./events.ts";
+import { markPending, publish, readSyncStatus } from "./events.ts";
+import { evolutionPathOf, parseEvolutionPath } from "./evolutions.ts";
 import { HeadMovedError, PermanentGitError, type SpecGit, TransientGitError } from "./git-port.ts";
 import {
   groupVersionIds,
@@ -262,6 +277,8 @@ type PlannedFile = {
   readonly movedAway?: boolean;
   /** The element's path once this commit is made. */
   readonly movedTo?: string;
+  /** The file is this evolution's (KO-604): its row records the commit, not the element's. */
+  readonly evolutionId?: string;
 };
 
 /** The kinds this instance leaves alone: the Functional spec's while `functional` is off. */
@@ -342,6 +359,11 @@ async function planCommit(deps: SyncDeps, project: Project) {
           ...(plannedFor === undefined ? {} : { plannedFor }),
         });
       }
+      // The planned evolutions of the touched elements (KO-604), format 3 only: each file under
+      // `versions/vX.Y.Z/evolutions/` written, moved (a renumbered version, a moved feature) or removed.
+      if (deps.versioned) {
+        files.push(...(await evolutionFiles(deps, tx, entities, versions)));
+      }
       const from = taken[0]?.id ?? 0;
       const to = taken.at(-1)?.id ?? 0;
       return {
@@ -354,18 +376,88 @@ async function planCommit(deps: SyncDeps, project: Project) {
           baseSha,
           files: files
             .filter((file) => !file.movedAway)
-            .map(({ entityId, blobSha: sha, data, plannedFor, movedTo }) => ({
-              entityId,
-              blobSha: sha,
-              data,
-              ...(plannedFor === undefined ? {} : { plannedFor }),
-              ...(movedTo === undefined ? {} : { path: movedTo }),
-            })),
+            .map(({ entityId, blobSha: sha, data, plannedFor, movedTo, evolutionId, path }) =>
+              evolutionId === undefined
+                ? {
+                    entityId,
+                    blobSha: sha,
+                    data,
+                    ...(plannedFor === undefined ? {} : { plannedFor }),
+                    ...(movedTo === undefined ? {} : { path: movedTo }),
+                  }
+                : { entityId, evolutionId, blobSha: sha, data, path },
+            ),
         }),
       };
     },
     { isolationLevel: "repeatable read" },
   );
+}
+
+/**
+ * The files of the planned evolutions of these elements (KO-604): each live one written under its version's folder, in
+ * the same format as the element's own file (its `planned_for` stays the base's, in the main tree); a moved one written
+ * where it now goes and removed from where it was; a removed one, or one of a deleted element, removed.
+ */
+async function evolutionFiles(
+  deps: SyncDeps,
+  tx: Executor,
+  entities: readonly (typeof specEntities.$inferSelect)[],
+  versions: readonly VersionRow[],
+): Promise<PlannedFile[]> {
+  if (entities.length === 0) return [];
+  const rows = await tx
+    .select()
+    .from(specEvolutions)
+    .where(
+      and(
+        inArray(
+          specEvolutions.entityId,
+          entities.map((entity) => entity.id),
+        ),
+        or(isNull(specEvolutions.deletedAt), isNotNull(specEvolutions.committedBlobSha)),
+      ),
+    );
+  const files: PlannedFile[] = [];
+  for (const row of rows) {
+    const entity = entities.find((item) => item.id === row.entityId);
+    if (!entity) continue;
+    const codec = deps.codecs.get(entity.kind);
+    const version = versions.find((item) => item.id === row.versionId);
+    const removed = row.deletedAt !== null || entity.deletedAt !== null || version === undefined;
+    const gone = {
+      entityId: entity.id,
+      evolutionId: row.id,
+      content: null,
+      blobSha: null,
+      data: null,
+    };
+    if (removed) {
+      if (row.committedBlobSha !== null && row.committedPath !== null) {
+        files.push({ ...gone, path: row.committedPath });
+      }
+      continue;
+    }
+    const content = codec.emit(row.data);
+    const sha = blobSha(content);
+    const path = evolutionPathOf(
+      formatVersion(version),
+      codec.relocate?.(entity.data, entity.path) ?? entity.path,
+    );
+    if (path === row.committedPath && sha === row.committedBlobSha) continue;
+    if (row.committedPath !== null && path !== row.committedPath && row.committedBlobSha !== null) {
+      files.push({ ...gone, path: row.committedPath, movedAway: true });
+    }
+    files.push({
+      entityId: entity.id,
+      evolutionId: row.id,
+      path,
+      content,
+      blobSha: sha,
+      data: row.data,
+    });
+  }
+  return files;
 }
 
 async function finalizeCommit(
@@ -388,6 +480,17 @@ async function finalizeCommit(
         ),
       );
     for (const file of inflight.files) {
+      if (file.evolutionId !== undefined) {
+        await tx
+          .update(specEvolutions)
+          .set({
+            committedBlobSha: file.blobSha,
+            committedData: file.data,
+            committedPath: file.blobSha === null ? null : (file.path ?? null),
+          })
+          .where(eq(specEvolutions.id, file.evolutionId));
+        continue;
+      }
       await tx
         .update(specEntities)
         .set({
@@ -475,9 +578,48 @@ async function importHead(deps: SyncDeps, project: Project, headSha: string): Pr
   const versions = await readVersions(deps.db, project.id);
   /** Generated files changed outside Koklo: Koklo's content goes back. */
   const overwritten: { readonly entityId: string; readonly sha: string | null }[] = [];
+  // Planned evolutions (KO-604), read from `versions/vX.Y.Z/evolutions/` in format 3 only.
+  const knownEvolutions = deps.versioned
+    ? await deps.db
+        .select({
+          id: specEvolutions.id,
+          committedPath: specEvolutions.committedPath,
+          committedBlobSha: specEvolutions.committedBlobSha,
+          kind: specEntities.kind,
+          key: specEntities.key,
+        })
+        .from(specEvolutions)
+        .innerJoin(specEntities, eq(specEntities.id, specEvolutions.entityId))
+        .where(
+          and(eq(specEvolutions.projectId, project.id), isNotNull(specEvolutions.committedPath)),
+        )
+    : [];
+  const evolutionAt = new Map(knownEvolutions.map((row) => [row.committedPath, row]));
+  const incomingEvolutions: IncomingEvolution[] = [];
+  const seenEvolutions = new Set<string>();
   for (const file of listing) {
     const path = specRelative(project, file.path);
     if (path === undefined) continue;
+    const evolution = parseEvolutionPath(path);
+    if (evolution) {
+      if (!deps.versioned) continue;
+      seenEvolutions.add(path);
+      const known = evolutionAt.get(path);
+      if (known?.committedBlobSha === file.sha) continue;
+      const owner = deps.codecs.forPath(evolution.path);
+      if (!owner?.plannable || (owner.functionalSpec && !deps.functional)) continue;
+      const parsed = owner.parse(evolution.path, await deps.git.readFile(headSha, file.path));
+      if (!parsed.ok) continue;
+      incomingEvolutions.push({
+        path,
+        number: evolution.number,
+        kind: owner.kind,
+        key: parsed.key,
+        sha: file.sha,
+        data: parsed.data,
+      });
+      continue;
+    }
     const codec = deps.codecs.forPath(path);
     if (!codec) continue;
     seen.add(path);
@@ -529,6 +671,21 @@ async function importHead(deps: SyncDeps, project: Project, headSha: string): Pr
     }
   }
 
+  for (const known of knownEvolutions) {
+    const path = known.committedPath as string;
+    const evolution = parseEvolutionPath(path);
+    if (known.committedBlobSha === null || seenEvolutions.has(path) || !evolution) continue;
+    if (deps.codecs.forPath(evolution.path)?.functionalSpec && !deps.functional) continue;
+    incomingEvolutions.push({
+      path,
+      number: evolution.number,
+      kind: known.kind,
+      key: known.key,
+      sha: null,
+      data: null,
+    });
+  }
+
   // A file moved by hand (a feature dragged to another group's folder) is one element at a new path, not a deletion and
   // a creation: the two halves are paired by key. Only the Functional spec's files: any other kind behaves as before.
   for (const gone of incoming.filter((item) => item.data === null)) {
@@ -548,11 +705,16 @@ async function importHead(deps: SyncDeps, project: Project, headSha: string): Pr
 
   await deps.db.transaction(async (tx) => {
     // A freeze is either committed before this import reads the versions, or waits for it.
-    if (incoming.some((item) => deps.codecs.get(item.kind).functionalSpec)) {
+    if (
+      [...incoming, ...incomingEvolutions].some((item) => deps.codecs.get(item.kind).functionalSpec)
+    ) {
       await lockFunctionalSpec(tx, project.organizationId, project.id);
     }
     for (const item of incoming) {
       await applyIncoming(deps, tx, project.id, headSha, item, versions);
+    }
+    for (const item of incomingEvolutions) {
+      await applyIncomingEvolution(deps, tx, project.id, headSha, item, versions);
     }
     for (const file of overwritten) await queueRewrite(tx, file);
     await tx
@@ -564,6 +726,167 @@ async function importHead(deps: SyncDeps, project: Project, headSha: string): Pr
 }
 
 type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
+
+/** A pushed evolution file (KO-604), or the removal of one Koklo had committed (`data` null). */
+type IncomingEvolution = {
+  readonly path: string;
+  /** The version's number, from the folder. */
+  readonly number: string;
+  readonly kind: string;
+  readonly key: string;
+  readonly sha: string | null;
+  readonly data: EntityData | null;
+};
+
+/**
+ * Imports a pushed evolution (KO-604), merged three ways with what the team changed and has not committed yet, as an
+ * element is. Not imported: an evolution of an unknown version or element, or one the element may not have there (in
+ * its own version or a lower one). A push into a signed version, or a merge that conflicts, is refused: Koklo's
+ * evolution stays and the next commit writes it back.
+ */
+async function applyIncomingEvolution(
+  deps: SyncDeps,
+  tx: Tx,
+  projectId: string,
+  headSha: string,
+  item: IncomingEvolution,
+  versions: readonly VersionRow[],
+): Promise<void> {
+  const version = versions.find((row) => formatVersion(row) === item.number);
+  if (!version) return;
+  const [entity] = await tx
+    .select()
+    .from(specEntities)
+    .where(
+      and(
+        eq(specEntities.projectId, projectId),
+        eq(specEntities.kind, item.kind),
+        eq(specEntities.key, item.key),
+        isNull(specEntities.deletedAt),
+      ),
+    )
+    .for("update");
+  if (!entity) return;
+  const [existing] = await tx
+    .select()
+    .from(specEvolutions)
+    .where(and(eq(specEvolutions.entityId, entity.id), eq(specEvolutions.versionId, version.id)))
+    .for("update");
+  const base = versions.find((row) => row.id === entity.plannedVersionId);
+  const above = base !== undefined && compareVersions(version, base) > 0;
+  if (!above) return;
+  const committed = {
+    committedBlobSha: item.sha,
+    committedData: item.data,
+    committedPath: item.sha === null ? null : item.path,
+  };
+  const ours = existing && existing.deletedAt === null ? existing.data : null;
+  const [{ open } = { open: 0 }] = await tx
+    .select({ open: sql<number>`count(*)::int` })
+    .from(specChanges)
+    .where(
+      and(
+        eq(specChanges.entityId, entity.id),
+        eq(specChanges.targetVersionId, version.id),
+        inArray(specChanges.sync, ["pending", "conflict"]),
+      ),
+    );
+  const refused = isSigned(version.state as VersionState);
+  const result = refused
+    ? { ok: false as const, fields: ["*"] }
+    : open === 0
+      ? { ok: true as const, data: item.data }
+      : merge3(existing?.committedData ?? null, ours, item.data);
+  const at = now(deps);
+  if (!result.ok) {
+    // Koklo's value stays: what git now holds is recorded, so that the next commit writes Koklo's back.
+    if (!existing) return;
+    await tx.update(specEvolutions).set(committed).where(eq(specEvolutions.id, existing.id));
+    if (open === 0) {
+      await tx.insert(specChanges).values({
+        projectId,
+        entityId: entity.id,
+        targetVersionId: version.id,
+        kind: entity.kind,
+        key: entity.key,
+        op: ours === null ? "delete" : "upsert",
+        before: ours,
+        after: ours,
+        version: existing.version,
+        authorId: KOKLO.id,
+        authorName: KOKLO.name,
+        authorEmail: KOKLO.email,
+      });
+      await markPending(tx, projectId, at);
+    }
+    return;
+  }
+  const merged = result.data;
+  const changed = !sameJson(merged, ours);
+  const revision = changed ? (existing?.version ?? 0) + 1 : (existing?.version ?? 0);
+  if (existing) {
+    await tx
+      .update(specEvolutions)
+      .set({
+        ...committed,
+        ...(changed
+          ? {
+              data: merged ?? existing.data,
+              version: revision,
+              baseEntityVersion: entity.version,
+              deletedAt: merged === null ? at : null,
+              updatedAt: at,
+              updatedBy: "git",
+            }
+          : {}),
+      })
+      .where(eq(specEvolutions.id, existing.id));
+  } else if (merged !== null) {
+    await tx.insert(specEvolutions).values({
+      projectId,
+      entityId: entity.id,
+      versionId: version.id,
+      data: merged,
+      baseEntityVersion: entity.version,
+      ...committed,
+      updatedBy: "git",
+    });
+  }
+  if (!changed) return;
+  const [change] = await tx
+    .insert(specChanges)
+    .values({
+      projectId,
+      entityId: entity.id,
+      targetVersionId: version.id,
+      kind: entity.kind,
+      key: entity.key,
+      op: merged === null ? "delete" : "upsert",
+      before: ours,
+      after: merged,
+      version: revision,
+      authorId: "git",
+      authorName: "GitHub",
+      authorEmail: "noreply@github.com",
+      origin: "git",
+      sync: "imported",
+      commitSha: headSha,
+    })
+    .returning({ id: specChanges.id });
+  if (change) {
+    await publish(tx, {
+      type: "entity.changed",
+      projectId,
+      changeId: change.id,
+      kind: entity.kind,
+      key: entity.key,
+      version: revision,
+      deleted: merged === null,
+      origin: "git",
+      targetVersionId: version.id,
+    });
+  }
+}
 
 /** A pending change of Koklo's own content, so that the next commit writes it over what was pushed. */
 async function queueRewrite(

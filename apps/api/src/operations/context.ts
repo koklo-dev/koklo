@@ -13,6 +13,7 @@ import {
 import {
   readEntityKeys,
   readSpec,
+  readSpecEvolutions,
   readSpecVersions,
   type SpecWrites,
   writeSpec,
@@ -180,6 +181,11 @@ export function operationContext(
         if (scope.projectId === null) throw new Error("ctx.spec needs a call about a project.");
         assertDeclared(kind);
         return readEntityKeys(executor, scope.projectId, kind);
+      },
+      async evolutions(kind) {
+        if (scope.projectId === null) throw new Error("ctx.spec needs a call about a project.");
+        assertDeclared(kind);
+        return readSpecEvolutions(executor, scope.projectId, kind);
       },
       async versions() {
         if (scope.projectId === null) throw new Error("ctx.spec needs a call about a project.");

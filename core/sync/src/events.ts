@@ -1,4 +1,4 @@
-import type { Executor, SyncStatus } from "@koklo/db";
+import { type Executor, projectSync, type SyncStatus } from "@koklo/db";
 import { sql } from "drizzle-orm";
 
 /** Single Postgres channel: the API listens to it with a single connection and dispatches per project. */
@@ -13,6 +13,8 @@ export type EntityChangedEvent = {
   readonly version: number;
   readonly deleted: boolean;
   readonly origin: "koklo" | "git";
+  /** The change writes the element's evolution for this version (KO-604): `version` is then the evolution's. */
+  readonly targetVersionId?: string;
 };
 
 export type SyncStatusEvent = {
@@ -49,6 +51,20 @@ export type KokloEvent =
 /** Published when the current transaction commits (NOTIFY is transactional). */
 export async function publish(db: Executor, event: KokloEvent): Promise<void> {
   await db.execute(sql`select pg_notify(${EVENTS_CHANNEL}, ${JSON.stringify(event)})`);
+}
+
+/** A change waits for the next commit: an idle project becomes pending (a running sync keeps its own state). */
+export async function markPending(db: Executor, projectId: string, now: Date): Promise<void> {
+  await db
+    .insert(projectSync)
+    .values({ projectId, status: "pending" })
+    .onConflictDoUpdate({
+      target: projectSync.projectId,
+      set: {
+        status: sql`case when ${projectSync.status} = 'idle' then 'pending' else ${projectSync.status} end`,
+        updatedAt: now,
+      },
+    });
 }
 
 /** Synchronization state readable by the screen, computed in one query. */

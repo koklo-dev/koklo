@@ -125,15 +125,30 @@ export interface PlannedElement {
 }
 
 /**
+ * A planned evolution (ADR 0003, KO-604): the full content of an element as it will be from a later version on, written
+ * without touching the element's base.
+ */
+export interface PlannedEvolution<Data = unknown> {
+  readonly entityId: string;
+  readonly versionId: string;
+  readonly data: Data;
+}
+
+/** An element of a version's content, in its state at that version: `evolvedIn` names the evolution applied. */
+export type ResolvedElement<Element> = Element & { readonly evolvedIn?: string };
+
+/**
  * The content of a version (ADR 0003): the elements planned for it or for a lower one, and not retired in it (an element
  * retired in a version is gone from that version on; lower versions keep it). Elements planned for "Later" are in none.
- * Evolutions (`spec_evolutions`) come with sprint 6.
+ * Each element is in its state at that version: the evolution of the highest version not above it replaces its data
+ * (`evolvedIn` then says which one), else its base stays. Evolutions need elements with an `id` and `data`.
  */
 export function resolveVersion<Element extends PlannedElement>(
   elements: readonly Element[],
   versions: readonly (VersionNumber & { readonly id: string })[],
   versionId: string,
-): Element[] {
+  evolutions: readonly PlannedEvolution[] = [],
+): ResolvedElement<Element>[] {
   const byId = new Map(versions.map((version) => [version.id, version]));
   const target = byId.get(versionId);
   if (!target) throw new Error(`Unknown version ${versionId}`);
@@ -141,12 +156,57 @@ export function resolveVersion<Element extends PlannedElement>(
     const version = byId.get(id);
     return version !== undefined && compareVersions(version, target) <= 0;
   };
-  return elements.filter(
-    (element) =>
-      element.plannedVersionId !== null &&
-      notAfter(element.plannedVersionId) &&
-      !(element.retiredInVersionId !== null && notAfter(element.retiredInVersionId)),
-  );
+  // The evolution each element takes at this version: the highest one not above it.
+  const applied = new Map<string, PlannedEvolution>();
+  for (const evolution of evolutions) {
+    if (!notAfter(evolution.versionId)) continue;
+    const held = applied.get(evolution.entityId);
+    const version = byId.get(evolution.versionId) as VersionNumber;
+    if (!held || compareVersions(version, byId.get(held.versionId) as VersionNumber) > 0) {
+      applied.set(evolution.entityId, evolution);
+    }
+  }
+  return elements
+    .filter(
+      (element) =>
+        element.plannedVersionId !== null &&
+        notAfter(element.plannedVersionId) &&
+        !(element.retiredInVersionId !== null && notAfter(element.retiredInVersionId)),
+    )
+    .map((element) => {
+      const id = (element as { readonly id?: unknown }).id;
+      const evolution = typeof id === "string" ? applied.get(id) : undefined;
+      // An evolution is above its element's base: one at or below it is stale and left out.
+      if (!evolution || !isAbove(evolution.versionId, element.plannedVersionId, byId)) {
+        return element;
+      }
+      return { ...element, data: evolution.data, evolvedIn: evolution.versionId };
+    });
+}
+
+function isAbove(
+  versionId: string,
+  baseId: string | null,
+  byId: ReadonlyMap<string, VersionNumber>,
+): boolean {
+  const version = byId.get(versionId);
+  const base = baseId === null ? undefined : byId.get(baseId);
+  return version !== undefined && base !== undefined && compareVersions(version, base) > 0;
+}
+
+/**
+ * Where an element may have an evolution (ADR 0003, KO-604): in a version above its base, that the client has not signed.
+ * Undefined when it may; else why not: `later` (an element of no version has no base to evolve), `notAbove` (the version
+ * is its base's or a lower one: write it in place), `signed`.
+ */
+export function evolutionRefusal(
+  base: (VersionNumber & { readonly state: VersionState }) | undefined,
+  target: VersionNumber & { readonly state: VersionState },
+): "later" | "notAbove" | "signed" | undefined {
+  if (!base) return "later";
+  if (compareVersions(target, base) <= 0) return "notAbove";
+  if (isSigned(target.state)) return "signed";
+  return undefined;
 }
 
 /** The module id and permissions of the versions operations; `modules/versions` takes them over in sprint 6. */

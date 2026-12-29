@@ -276,6 +276,8 @@ export type ServerEvent =
       version: number;
       deleted: boolean;
       origin: "koklo" | "git";
+      /** The change writes the element's evolution for this version (KO-604): `version` is then the evolution's. */
+      targetVersionId?: string;
     }
   | ({ type: "sync.status"; projectId: string } & Omit<SyncStatus, "repo">)
   | { type: "conflict.created"; projectId: string; conflictId: string; kind: string; key: string }

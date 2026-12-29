@@ -158,6 +158,24 @@ export interface KitSpecVersion {
   readonly deliverables?: Readonly<Partial<Record<string, "frozen" | "dismissed">>>;
 }
 
+/**
+ * A planned evolution of a spec element (ADR 0003, KO-604): its full content as it will be from a later version on,
+ * written without touching the element itself (its base, which `list` gives).
+ */
+export interface KitSpecEvolution {
+  /** The element's key. */
+  readonly key: string;
+  /** The version it is planned for (`0.2.0`). */
+  readonly version: string;
+  readonly data: Readonly<Record<string, unknown>>;
+  /** The evolution's own version, to give back as `baseVersion` when changing it. */
+  readonly revision: number;
+  /** The element's version when the evolution was last written: below the element's version, it may need review. */
+  readonly baseVersion: number;
+  /** When it was last written, as an ISO instant. */
+  readonly updatedAt: string;
+}
+
 /** A change to one spec element, as a module asks for it (CONTRIBUTING rule 1: it always goes through `writeEntity`). */
 export type KitSpecChange =
   | {
@@ -177,14 +195,21 @@ export type KitSpecChange =
       /** The version the person saw: a different current version is a conflict, nothing is written. */
       readonly baseVersion: number;
       readonly data: Readonly<Record<string, unknown>>;
-      /** Moves the element ("Planned for"); left out: unchanged. */
+      /** Moves the element ("Planned for"); left out: unchanged. Not with `evolution`. */
       readonly plannedFor?: string | null;
+      /**
+       * Writes the element's evolution for this version (`0.2.0`, ADR 0003) instead of the element itself: `baseVersion`
+       * is then the evolution's revision, 0 when it has none yet. The version must be above the element's and unsigned.
+       */
+      readonly evolution?: string;
     }
   | {
       readonly op: "delete";
       readonly kind: string;
       readonly key: string;
       readonly baseVersion: number;
+      /** Removes the element's evolution for this version instead of the element; `baseVersion` is its revision. */
+      readonly evolution?: string;
     };
 
 /**
@@ -199,6 +224,8 @@ export interface KitSpec {
   keys(kind: string): Promise<readonly string[]>;
   /** The project's versions, by number. */
   versions(): Promise<readonly KitSpecVersion[]>;
+  /** The live evolutions of one kind's elements (ADR 0003, KO-604), by key then version. Plannable kinds only. */
+  evolutions(kind: string): Promise<readonly KitSpecEvolution[]>;
   /**
    * Creates, updates or deletes an element. Throws `Conflict` (`kit.error.editedMeanwhile`) when the element changed since
    * `baseVersion`, `Conflict` (`kit.error.alreadyExists`) when a created one exists, `NotFound` for an update of a

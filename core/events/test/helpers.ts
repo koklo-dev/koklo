@@ -114,6 +114,7 @@ export function contextFor(at: Seed, overrides: Partial<OperationContext> = {}) 
         list: () => Promise.resolve([]),
         keys: () => Promise.resolve([]),
         versions: () => Promise.resolve([]),
+        evolutions: () => Promise.resolve([]),
         write: notWired,
       },
       mail: { send: notWired },

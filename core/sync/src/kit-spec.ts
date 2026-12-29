@@ -12,6 +12,7 @@ import {
   Forbidden,
   Invalid,
   type KitSpecChange,
+  type KitSpecEvolution,
   type KitSpecItem,
   type KitSpecVersion,
   NotFound,
@@ -24,6 +25,7 @@ import {
   InvalidEntityError,
   VersionConflictError,
 } from "./errors.ts";
+import { readEvolutions, writeEvolution } from "./evolutions.ts";
 import { followedVersionOf, idOfPlanned, plannedForOf, readVersions } from "./versions.ts";
 import { readEntities, type WriteInput, writeEntity } from "./write.ts";
 
@@ -125,6 +127,23 @@ export async function readSpec(
   );
 }
 
+/** `ctx.spec.evolutions`: the live evolutions of one kind's elements (KO-604), by key then version. */
+export async function readSpecEvolutions(
+  executor: Executor,
+  projectId: string,
+  kind: string,
+): Promise<KitSpecEvolution[]> {
+  if (!PLANNABLE_KINDS.includes(kind)) return [];
+  return (await readEvolutions(executor, projectId, kind)).map((item) => ({
+    key: item.key,
+    version: item.number,
+    data: item.data,
+    revision: item.revision,
+    baseVersion: item.baseEntityVersion,
+    updatedAt: item.updatedAt.toISOString(),
+  }));
+}
+
 /** The number a module plans an element for, as the id `writeEntity` takes; left out, nothing moves. */
 async function planning(
   executor: Executor,
@@ -140,6 +159,18 @@ async function planning(
     });
   }
   return { plannedVersionId: id };
+}
+
+/** The id of one of the project's versions, by its number. */
+async function versionIdOf(executor: Executor, projectId: string, number: string): Promise<string> {
+  const id = idOfPlanned(await readVersions(executor, projectId), number);
+  if (id === undefined || id === null) {
+    throw new Invalid({
+      key: "kit.error.invalidEntity",
+      params: { reason: `The project has no version ${number}.` },
+    });
+  }
+  return id;
 }
 
 /**
@@ -162,15 +193,33 @@ export async function writeSpec(
     .from(users)
     .where(eq(users.id, scope.actor.userId));
   if (!person) throw new NotFound({ message: `Person ${scope.actor.userId} does not exist` });
-  const planned = await planning(executor, projectId, change);
-  const { plannedFor: _, ...rest } = change as KitSpecChange & { plannedFor?: string | null };
+  const evolution = change.op === "create" ? undefined : change.evolution;
+  const planned = evolution === undefined ? await planning(executor, projectId, change) : {};
+  const {
+    plannedFor: _,
+    evolution: __,
+    ...rest
+  } = change as KitSpecChange & { plannedFor?: string | null; evolution?: string };
   try {
-    const result = await writeEntity(executor, writes.codecs, {
-      ...rest,
-      ...planned,
-      projectId,
-      author: person,
-    } as WriteInput);
+    const result =
+      evolution === undefined
+        ? await writeEntity(executor, writes.codecs, {
+            ...rest,
+            ...planned,
+            projectId,
+            author: person,
+          } as WriteInput)
+        : await writeEvolution(executor, writes.codecs, {
+            projectId,
+            kind: change.kind,
+            key: (change as { key: string }).key,
+            versionId: await versionIdOf(executor, projectId, evolution),
+            author: person,
+            baseVersion: (change as { baseVersion: number }).baseVersion,
+            ...(change.op === "update"
+              ? { op: "upsert" as const, data: change.data }
+              : { op: "delete" as const }),
+          });
     // Only noted here: the invoker asks for the sync once the operation's transaction has committed.
     await writes.requestSync(projectId);
     return { key: result.key, version: result.version };
@@ -184,6 +233,10 @@ export async function writeSpec(
     if (error instanceof EntityNotFoundError) throw new NotFound();
     if (error instanceof EntityExistsError) throw new Conflict({ key: "kit.error.alreadyExists" });
     if (isUniqueViolation(error)) {
+      // Two people started the same evolution at the same moment: the other one won.
+      if (evolution !== undefined) {
+        throw new Conflict({ key: "kit.error.editedMeanwhile", params: { version: 1 } });
+      }
       // Two people created the element at the same moment: the other one won, so this is an edit meanwhile.
       const key = change.op === "create" ? String(change.data.id) : change.key;
       const theirs = (await readEntities(executor, projectId, change.kind)).find(

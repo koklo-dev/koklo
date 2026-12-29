@@ -12,6 +12,7 @@ import {
   projectCreations,
   specChanges,
   specEntities,
+  specEvolutions,
   users,
   verifications,
 } from "@koklo/db";
@@ -192,6 +193,10 @@ export async function erasePerson(
       .update(specEntities)
       .set({ updatedBy: null })
       .where(eq(specEntities.updatedBy, userId));
+    await tx
+      .update(specEvolutions)
+      .set({ updatedBy: null })
+      .where(eq(specEvolutions.updatedBy, userId));
     await scrubJson(tx, coreActivity, [coreActivity.messageParams], person);
     await scrubJson(tx, coreEvents, [coreEvents.payload], person);
     await scrubJson(

@@ -318,6 +318,47 @@ export const specEntities = pgTable(
   ],
 );
 
+/**
+ * Planned evolutions (ADR 0003, KO-604): the full content of an element as it will be in a later version, written without
+ * touching the working copy (`spec_entities`, the element's base). One per element and version. The content of a version
+ * applies the evolution of the highest version not above it (`resolveVersion`). Committed to git under
+ * `versions/vX.Y.Z/evolutions/<path of the element>`.
+ */
+export const specEvolutions = pgTable(
+  "spec_evolutions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    entityId: uuid("entity_id")
+      .notNull()
+      .references(() => specEntities.id, { onDelete: "cascade" }),
+    /**
+     * The version it is planned for. Null only for an evolution set aside when its version was deleted: the row stays
+     * until the sync has removed its file.
+     */
+    versionId: uuid("version_id").references(() => projectVersions.id, { onDelete: "set null" }),
+    data: jsonb("data").$type<Record<string, unknown>>().notNull(),
+    /** Optimistic lock of the evolution itself: two edits of the same evolution never overwrite each other. */
+    version: integer("version").notNull().default(1),
+    /** The base's version (`spec_entities.version`) when the evolution was last written: it needs review once passed. */
+    baseEntityVersion: integer("base_entity_version").notNull(),
+    /** The path of its file in the last known commit (`versions/v0.2.0/evolutions/…`); null: never committed. */
+    committedPath: text("committed_path"),
+    committedBlobSha: text("committed_blob_sha"),
+    /** Content of that blob: the common base of a three-way merge with a push. */
+    committedData: jsonb("committed_data").$type<Record<string, unknown>>(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedBy: text("updated_by"),
+  },
+  (t) => [
+    uniqueIndex("spec_evolutions_entity_version").on(t.entityId, t.versionId),
+    index("spec_evolutions_project").on(t.projectId),
+  ],
+);
+
 export const CHANGE_SYNC_STATES = ["pending", "committed", "conflict", "imported"] as const;
 export type ChangeSyncState = (typeof CHANGE_SYNC_STATES)[number];
 
@@ -350,6 +391,13 @@ export const specChanges = pgTable(
       .default("koklo"),
     sync: text("sync", { enum: CHANGE_SYNC_STATES }).notNull().default("pending"),
     commitSha: text("commit_sha"),
+    /**
+     * The version whose evolution this change writes (ADR 0003, KO-604); null: the working copy (`spec_entities`). The
+     * log, the batched commit and real time know which version a change touches.
+     */
+    targetVersionId: uuid("target_version_id").references(() => projectVersions.id, {
+      onDelete: "set null",
+    }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -373,6 +421,8 @@ export type InflightCommit = {
     readonly plannedFor?: string | null;
     /** The element's path once committed, when this commit moves its file. */
     readonly path?: string;
+    /** The file is this evolution's (KO-604), not the element's own: `path` is then where it is committed. */
+    readonly evolutionId?: string;
   }[];
 };
 

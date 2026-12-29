@@ -33,6 +33,7 @@ import {
   type CodecRegistry,
   readEntityKeys,
   readSpec,
+  readSpecEvolutions,
   readSpecVersions,
   writeSpec,
 } from "@koklo/sync";
@@ -129,6 +130,7 @@ function portsOf(
             list: (kind) => readSpec(tx, projectId, kind),
             keys: (kind) => readEntityKeys(tx, projectId, kind),
             versions: () => readSpecVersions(tx, projectId),
+            evolutions: (kind) => readSpecEvolutions(tx, projectId, kind),
             // The sync is asked for after the commit, by `written`.
             write: (change: KitSpecChange) =>
               writeSpec(
