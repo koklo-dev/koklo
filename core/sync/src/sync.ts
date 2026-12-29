@@ -5,19 +5,23 @@ import {
   type InflightCommit,
   projectSync,
   projects,
+  projectVersions,
   specChanges,
   specEntities,
   specEvolutions,
   syncConflicts,
+  versionEntities,
 } from "@koklo/db";
 import {
   and,
   asc,
   eq,
+  gt,
   gte,
   inArray,
   isNotNull,
   isNull,
+  lt,
   lte,
   notInArray,
   or,
@@ -305,13 +309,64 @@ async function planCommit(deps: SyncDeps, project: Project) {
         .orderBy(asc(specChanges.id))
         .limit(MAX_CHANGES_PER_COMMIT + 1);
       if (changes.length === 0) return undefined;
-      const more = changes.length > MAX_CHANGES_PER_COMMIT;
-      const taken = more ? changes.slice(0, MAX_CHANGES_PER_COMMIT) : changes;
+      let more = changes.length > MAX_CHANGES_PER_COMMIT;
+      let taken = more ? changes.slice(0, MAX_CHANGES_PER_COMMIT) : changes;
+      // A signature cuts the commit (KO-606): the one that holds its `content.yaml` stops there, before the next
+      // version's changes folded into the working copy, so that the tag goes on a tree that holds what was signed.
+      const first = taken[0]?.id ?? 0;
+      const last = taken.at(-1)?.id ?? 0;
+      const [cut] = await tx
+        .select({ id: projectVersions.tagChangeId, versionId: projectVersions.id })
+        .from(projectVersions)
+        .where(
+          and(
+            eq(projectVersions.projectId, project.id),
+            gte(projectVersions.tagChangeId, first),
+            lt(projectVersions.tagChangeId, last),
+          ),
+        )
+        .orderBy(asc(projectVersions.tagChangeId))
+        .limit(1);
+      // What the cut commit writes of an element changed again after the signature: what was signed (its copy) for an
+      // element of the version, its planned changes left as they were committed; the next commit takes the rest.
+      const atCut = new Map<string, EntityData>();
+      const later = new Set<string>();
+      if (cut?.id != null) {
+        const until = cut.id;
+        taken = taken.filter((change) => change.id <= until);
+        more = true;
+        const after = await tx
+          .selectDistinct({ entityId: specChanges.entityId })
+          .from(specChanges)
+          .where(
+            and(
+              eq(specChanges.projectId, project.id),
+              eq(specChanges.sync, "pending"),
+              gt(specChanges.id, until),
+            ),
+          );
+        for (const row of after) later.add(row.entityId);
+        const touched = taken.map((change) => change.entityId).filter((id) => later.has(id));
+        if (touched.length > 0) {
+          const copies = await tx
+            .select({ entityId: versionEntities.entityId, data: versionEntities.data })
+            .from(versionEntities)
+            .where(
+              and(
+                eq(versionEntities.versionId, cut.versionId),
+                inArray(versionEntities.entityId, touched),
+              ),
+            );
+          for (const copy of copies) if (copy.entityId) atCut.set(copy.entityId, copy.data);
+        }
+      }
       const entityIds = [...new Set(taken.map((change) => change.entityId))];
-      const entities = await tx
-        .select()
-        .from(specEntities)
-        .where(inArray(specEntities.id, entityIds));
+      const entities = (
+        await tx.select().from(specEntities).where(inArray(specEntities.id, entityIds))
+      ).map((entity) => {
+        const signed = atCut.get(entity.id);
+        return signed === undefined ? entity : { ...entity, data: signed };
+      });
       const versions = await readVersions(tx, project.id);
       const files: PlannedFile[] = [];
       for (const entity of entities) {
@@ -362,7 +417,8 @@ async function planCommit(deps: SyncDeps, project: Project) {
       // The planned evolutions of the touched elements (KO-604), format 3 only: each file under
       // `versions/vX.Y.Z/evolutions/` written, moved (a renumbered version, a moved feature) or removed.
       if (deps.versioned) {
-        files.push(...(await evolutionFiles(deps, tx, entities, versions)));
+        const settled = entities.filter((entity) => !later.has(entity.id));
+        files.push(...(await evolutionFiles(deps, tx, settled, versions)));
       }
       const from = taken[0]?.id ?? 0;
       const to = taken.at(-1)?.id ?? 0;

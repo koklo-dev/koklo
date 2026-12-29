@@ -18,6 +18,10 @@ import {
   defaultCodecs,
   SYNC_QUEUE,
   type SyncJob,
+  tagsToSet,
+  VERSION_TAG_QUEUE,
+  VERSION_TAG_QUEUE_OPTIONS,
+  type VersionTagJob,
 } from "@koklo/sync";
 import { PgBoss } from "pg-boss";
 import { budgetFromEnv, runFunctionalJob } from "./functional-run.ts";
@@ -30,6 +34,7 @@ import { startRetention } from "./retention.ts";
 import { runSync } from "./run-sync.ts";
 import { jsonLogger, loadSubscriptionContext } from "./subscription-context.ts";
 import { startTelemetry } from "./telemetry.ts";
+import { runVersionTag } from "./version-tag.ts";
 
 export interface WorkerOptions {
   /** The simulated AI (`KOKLO_LLM=fake`), given by the development stack: shipped code never imports a fake. */
@@ -79,6 +84,10 @@ export async function startWorker(options: WorkerOptions = {}): Promise<void> {
   await boss.start();
   await boss.createQueue(SYNC_QUEUE, { policy: "stately" }).catch(() => undefined);
   await boss.createQueue(CREATION_QUEUE, { policy: "stately" }).catch(() => undefined);
+  await boss.createQueue(VERSION_TAG_QUEUE, VERSION_TAG_QUEUE_OPTIONS).catch(() => undefined);
+  /** One waiting tag job per version: a signature, then each commit while its tag is still to set, ask for it. */
+  const requestTag = (job: VersionTagJob) =>
+    boss.send(VERSION_TAG_QUEUE, job, { singletonKey: job.versionId });
 
   await boss.work<SyncJob>(
     SYNC_QUEUE,
@@ -101,6 +110,12 @@ export async function startWorker(options: WorkerOptions = {}): Promise<void> {
         );
       } else if (outcome.kind === "committed" && outcome.more) {
         await boss.send(SYNC_QUEUE, { projectId }, { singletonKey: projectId });
+      }
+      // A commit that holds a signature lets its tag be set (KO-606), also one that failed while GitHub was down.
+      if (outcome.kind === "committed") {
+        for (const versionId of await tagsToSet(db, projectId)) {
+          await requestTag({ projectId, versionId });
+        }
       }
     },
   );
@@ -131,6 +146,34 @@ export async function startWorker(options: WorkerOptions = {}): Promise<void> {
     logger.info({ projectId, outcome }, "project creation");
   });
   logger.info("project creation worker ready");
+
+  // The tag of a signed version on the spec repository (KO-606): `spec-vX.Y.Z` on the commit that holds what the
+  // client signed, and its release. A try that cannot set it yet throws, and pg-boss tries again with backoff.
+  await boss.work<VersionTagJob>(
+    VERSION_TAG_QUEUE,
+    { pollingIntervalSeconds: 1 },
+    async ([job]) => {
+      if (!job) return;
+      const { projectId, versionId } = job.data;
+      const traced = { queue: VERSION_TAG_QUEUE, id: job.id, retryCount: job.retryCount };
+      const attributes = { "koklo.project_id": projectId, "koklo.version_id": versionId };
+      const outcome = await inJobSpan({ ...traced, attributes }, () =>
+        runVersionTag(
+          {
+            db,
+            codecs,
+            gitFor,
+            requestSync: (id) =>
+              boss.send(SYNC_QUEUE, { projectId: id }, { singletonKey: id, startAfter: 0 }),
+          },
+          job.data,
+          job.retryCount,
+        ),
+      );
+      logger.info({ projectId, versionId, outcome: outcome.kind }, "version tag");
+    },
+  );
+  logger.info("version tag worker ready");
 
   // Koklo's proposals of the Functional spec (KO-405): group by group, within the organization's key and budget. With
   // `KOKLO_LLM=fake` and no simulated AI given (only the development stack gives one), no real key is ever used.

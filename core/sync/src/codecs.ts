@@ -6,6 +6,7 @@ import {
   emitFunctionalGroup,
   emitIdeaPage,
   emitIdeaVersion,
+  emitVersionContentYaml,
   emitVersionsYaml,
   FeatureSchema,
   FunctionalFeatureSchema,
@@ -19,8 +20,10 @@ import {
   parseFunctionalGroup,
   parseIdeaPageMarkdown,
   parseIdeaVersionYaml,
+  parseVersionContentYaml,
   parseVersionsYaml,
   splitPlannedFor,
+  VersionContentSchema,
   VersionsFileSchema,
   withPlannedFor,
 } from "@koklo/schema";
@@ -247,6 +250,35 @@ export const versionsCodec: Codec = {
   },
 };
 
+/** The kind of `versions/vX.Y.Z/content.yaml` (KO-606): one element per signed version, keyed by its number. */
+export const VERSION_CONTENT_KIND = "version-content";
+
+const CONTENT_PATH = /^versions\/v((?:0|[1-9]\d{0,3})(?:\.(?:0|[1-9]\d{0,3})){2})\/content\.yaml$/;
+
+/**
+ * `versions/vX.Y.Z/content.yaml`: what the client signed (ADR 0003), written from `version_entities` in the signature's
+ * transaction. Generated like `versions.yaml`: a push that changes it is not imported, Koklo's content goes back.
+ */
+export const versionContentCodec: Codec = {
+  kind: VERSION_CONTENT_KIND,
+  generated: true,
+  validate: (data) => checked(VersionContentSchema.safeParse(data)),
+  keyOf: (data) => String(data.version),
+  pathOf: (key) => `versions/v${key}/content.yaml`,
+  owns: (path) => CONTENT_PATH.test(path),
+  emit: (data) => emitVersionContentYaml(VersionContentSchema.parse(data)),
+  parse(path, content) {
+    const parsed = parseVersionContentYaml(path, content);
+    if (!parsed.ok) {
+      return { ok: false, message: parsed.issues.map((issue) => issue.message).join(" ; ") };
+    }
+    if (CONTENT_PATH.exec(path)?.[1] !== parsed.value.version) {
+      return { ok: false, message: `${path}: the version does not match the folder` };
+    }
+    return { ok: true, key: parsed.value.version, data: parsed.value as EntityData };
+  },
+};
+
 export class CodecRegistry {
   readonly #byKind = new Map<string, Codec>();
 
@@ -313,4 +345,5 @@ export const defaultCodecs = (): CodecRegistry =>
     ideaPageCodec,
     ideaVersionCodec,
     versionsCodec,
+    versionContentCodec,
   ]);

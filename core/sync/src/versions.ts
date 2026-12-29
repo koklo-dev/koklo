@@ -174,8 +174,14 @@ export const versionsData = (versions: readonly VersionRow[]): EntityData => ({
     title: version.title,
     goal: version.goal,
     state: version.state,
+    ...(version.validatedAt ? { signedAt: version.validatedAt.toISOString() } : {}),
+    ...(version.tagState === "set" ? { tag: tagNameOf(version) } : {}),
   })),
 });
+
+/** The tag Koklo sets on the spec repository when the client signs a version (ADR 0002): `spec-v0.1.0`. */
+export const tagNameOf = (version: { major: number; minor: number; patch: number }): string =>
+  `spec-v${formatVersion(version)}`;
 
 /**
  * Writes `versions.yaml` from the project's versions, as a spec change like any other: the next sync commits it. To be

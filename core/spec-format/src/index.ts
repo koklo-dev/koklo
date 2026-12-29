@@ -55,6 +55,7 @@ export { EmitStackError, emitStackYaml } from "./emit/stack-yaml.ts";
 export { emitSummaryMarkdown } from "./emit/summary-markdown.ts";
 export { EmitTableError, emitTableYaml } from "./emit/table-yaml.ts";
 export { emitThreatYaml } from "./emit/threat-yaml.ts";
+export { emitVersionContentYaml } from "./emit/version-content.ts";
 export { emitVersionsYaml } from "./emit/versions.ts";
 export * from "./entities/index.ts";
 export {
@@ -100,6 +101,11 @@ export { isFlowPath, isTableDirPath, type Kind, kindOf, type SpecVersion } from 
 export { parseRuleMarkdown } from "./parse/rule-markdown.ts";
 export { parseSummaryMarkdown } from "./parse/summary-markdown.ts";
 export { parseTableFile } from "./parse/table-file.ts";
+export {
+  parseVersionContentYaml,
+  type VersionContent,
+  VersionContentSchema,
+} from "./parse/version-content.ts";
 export { parseVersionsYaml, type VersionsFile, VersionsFileSchema } from "./parse/versions.ts";
 export {
   type PlannedFor,

@@ -1,7 +1,8 @@
 import { blobSha } from "../blob.ts";
-import { HeadMovedError, type SpecGit } from "../git-port.ts";
+import { HeadMovedError, type SpecGit, TagExistsError } from "../git-port.ts";
 
 type Commit = { sha: string; message: string; files: Map<string, string>; parent: string | null };
+type Op = "head" | "commit" | "listFiles" | "tags" | "createTag" | "createRelease";
 
 /**
  * In-memory git repository, faithful to what the port promises: commits without forcing, real blob SHAs. Lets a test
@@ -11,9 +12,20 @@ export class MemoryGit implements SpecGit {
   readonly commits = new Map<string, Commit>();
   headSha: string;
   /** Errors to throw, in order, on the next call of the named operation. */
-  readonly failures: { op: "head" | "commit" | "listFiles"; error: Error; afterWrite?: boolean }[] =
-    [];
-  calls = { head: 0, listFiles: 0, readFile: 0, commit: 0 };
+  readonly failures: { op: Op; error: Error; afterWrite?: boolean }[] = [];
+  calls = {
+    head: 0,
+    listFiles: 0,
+    readFile: 0,
+    commit: 0,
+    tags: 0,
+    createTag: 0,
+    createRelease: 0,
+  };
+  /** Tags by name: the commit and, for an annotated one, its message (null for a tag set by hand, lightweight). */
+  readonly tagged = new Map<string, { sha: string; message: string | null }>();
+  /** Releases by tag. */
+  readonly releases = new Map<string, { name: string; body: string }>();
   #counter = 0;
 
   constructor(files: Record<string, string> = {}) {
@@ -27,7 +39,7 @@ export class MemoryGit implements SpecGit {
     return sha;
   }
 
-  #fail(op: "head" | "commit" | "listFiles"): { error: Error; afterWrite?: boolean } | undefined {
+  #fail(op: Op): { error: Error; afterWrite?: boolean } | undefined {
     const index = this.failures.findIndex((failure) => failure.op === op);
     if (index === -1) return undefined;
     return this.failures.splice(index, 1)[0];
@@ -48,6 +60,11 @@ export class MemoryGit implements SpecGit {
     }
     this.headSha = this.#store(message, files, this.headSha);
     return this.headSha;
+  }
+
+  /** A tag set by hand, outside Koklo (lightweight). */
+  tagByHand(name: string, sha = this.headSha): void {
+    this.tagged.set(name, { sha, message: null });
   }
 
   async head() {
@@ -89,5 +106,35 @@ export class MemoryGit implements SpecGit {
     this.headSha = this.#store(request.message, files, this.headSha);
     if (failure?.afterWrite) throw failure.error;
     return this.headSha;
+  }
+
+  async tags(prefix: string) {
+    this.calls.tags += 1;
+    const failure = this.#fail("tags");
+    if (failure) throw failure.error;
+    return [...this.tagged]
+      .filter(([name]) => name.startsWith(prefix))
+      .map(([name, tag]) => ({ name, sha: tag.sha }))
+      .sort((a, b) => (a.name < b.name ? -1 : 1));
+  }
+
+  async createTag(request: { name: string; sha: string; message: string }) {
+    this.calls.createTag += 1;
+    const failure = this.#fail("createTag");
+    if (failure && !failure.afterWrite) throw failure.error;
+    if (this.tagged.has(request.name)) throw new TagExistsError(request.name);
+    if (!this.commits.has(request.sha)) throw new Error(`unknown commit ${request.sha}`);
+    this.tagged.set(request.name, { sha: request.sha, message: request.message });
+    if (failure?.afterWrite) throw failure.error;
+  }
+
+  async createRelease(request: { tag: string; name: string; body: string }) {
+    this.calls.createRelease += 1;
+    const failure = this.#fail("createRelease");
+    if (failure) throw failure.error;
+    if (!this.tagged.has(request.tag)) throw new Error(`unknown tag ${request.tag}`);
+    if (!this.releases.has(request.tag)) {
+      this.releases.set(request.tag, { name: request.name, body: request.body });
+    }
   }
 }

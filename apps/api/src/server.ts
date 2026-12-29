@@ -10,7 +10,14 @@ import {
   type KokloLanguageModel,
 } from "@koklo/llm";
 import { createMailQueue, mailTransportFromEnv, pgBossMailQueue } from "@koklo/mail";
-import { CREATION_QUEUE, defaultCodecs, SYNC_DEBOUNCE_SECONDS, SYNC_QUEUE } from "@koklo/sync";
+import {
+  CREATION_QUEUE,
+  defaultCodecs,
+  SYNC_DEBOUNCE_SECONDS,
+  SYNC_QUEUE,
+  VERSION_TAG_QUEUE,
+  VERSION_TAG_QUEUE_OPTIONS,
+} from "@koklo/sync";
 import { PgBoss } from "pg-boss";
 import { createApp } from "./app.ts";
 import { createAuth } from "./auth.ts";
@@ -60,6 +67,8 @@ export async function startApi(start: StartOptions = {}): Promise<void> {
   await boss.createQueue(SYNC_QUEUE, { policy: "stately" }).catch(() => undefined);
   // Project creation (KO-106): the worker takes these jobs; the queue exists before the first project is made.
   await boss.createQueue(CREATION_QUEUE, { policy: "stately" }).catch(() => undefined);
+  // The tag of a signed version (KO-606): the worker sets it once the sync committed the signature.
+  await boss.createQueue(VERSION_TAG_QUEUE, VERSION_TAG_QUEUE_OPTIONS).catch(() => undefined);
   // Koklo's proposal runs (KO-405): the worker writes them.
   await boss.createQueue(PROPOSAL_QUEUE, PROPOSAL_QUEUE_OPTIONS).catch(() => undefined);
   // GDPR requests (KO-027): a request waits for its operation's commit, so a run that does not see it yet retries.
@@ -137,6 +146,12 @@ export async function startApi(start: StartOptions = {}): Promise<void> {
             retryLimit: 1,
             expireInSeconds: 1800,
           });
+        },
+      },
+      tagQueue: {
+        // One waiting job per version: the worker's sync asks again after each commit while the tag is still to set.
+        send: async (job) => {
+          await boss.send(VERSION_TAG_QUEUE, job, { singletonKey: job.versionId });
         },
       },
       privacyQueue: {

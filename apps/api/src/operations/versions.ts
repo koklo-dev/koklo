@@ -53,6 +53,7 @@ import {
   readVersions,
   relogEvolutionsOf,
   signVersion,
+  tagNameOf,
   type VersionRow,
   writeEntity,
   writeVersionsFile,
@@ -557,6 +558,12 @@ async function projectNamed(
   return { name: project?.name ?? "", ideaPublishedAt: published?.at?.toISOString() ?? null };
 }
 
+const TAG_REASONS = ["sync", "unreachable", "blocked", "taken"] as const;
+
+/** Why the tag is not set yet, as the worker wrote it (KO-606); null for none or for a reason this code does not know. */
+const tagReasonOf = (error: string | null): (typeof TAG_REASONS)[number] | null =>
+  TAG_REASONS.find((reason) => reason === error) ?? null;
+
 function pageOf(
   facts: Facts,
   names: ReadonlyMap<string, string>,
@@ -624,8 +631,16 @@ function pageOf(
           by: (facts.version.validatedBy && names.get(facts.version.validatedBy)) || null,
           fingerprint: facts.version.fingerprint,
           // Koklo sets it on the spec repository once the sync has committed the signed content (KO-606).
-          tag: { name: `spec-v${facts.number}`, state: "pending" as const },
+          tag: {
+            name: tagNameOf(facts.version),
+            state: facts.version.tagState ?? "pending",
+            sha: facts.version.tagState === "set" ? facts.version.tagSha : null,
+            reason: facts.version.tagState === "set" ? null : tagReasonOf(facts.version.tagError),
+          },
         }
+      : null,
+    handTag: facts.version.handTagSha
+      ? { name: tagNameOf(facts.version), sha: facts.version.handTagSha }
       : null,
   };
 }
@@ -1343,26 +1358,33 @@ function versionsApprove(api: ApiDeps, modules: readonly AnyModule[]) {
         });
       if (!complete) throw new Invalid({ key: "versions.error.notAllValidated", params });
       const author = await personOf(api, ctx);
+      const at = new Date();
+      // The version moves to validated and `versions.yaml` follows before the fold: the commit the tag goes on
+      // (KO-606) says it is signed and holds `content.yaml`, the next one brings the next version's changes.
       const signature = await signVersion(db, api.codecs, {
         organizationId: ctx.organizationId,
         projectId: input.projectId,
         versionId: version.id,
         author,
+        at,
+        sealed: async ({ fingerprint }) => {
+          const [moved] = await db
+            .update(projectVersions)
+            .set({
+              state: "validated",
+              validatedAt: at,
+              validatedBy: author.id,
+              fingerprint,
+              updatedAt: at,
+            })
+            .where(
+              and(eq(projectVersions.id, version.id), eq(projectVersions.state, "with_client")),
+            )
+            .returning({ id: projectVersions.id });
+          if (!moved) throw new Conflict({ key: "versions.error.alreadySigned", params });
+          await writeVersionsFile(db, api.codecs, input.projectId, author);
+        },
       });
-      const at = new Date();
-      const [moved] = await db
-        .update(projectVersions)
-        .set({
-          state: "validated",
-          validatedAt: at,
-          validatedBy: author.id,
-          fingerprint: signature.fingerprint,
-          updatedAt: at,
-        })
-        .where(and(eq(projectVersions.id, version.id), eq(projectVersions.state, "with_client")))
-        .returning({ id: projectVersions.id });
-      if (!moved) throw new Conflict({ key: "versions.error.alreadySigned", params });
-      await writeVersionsFile(db, api.codecs, input.projectId, author);
       await ctx.people.notify({
         to: { holding: "versions.read" },
         app: "versions",

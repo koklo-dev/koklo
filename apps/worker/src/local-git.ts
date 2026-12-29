@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { HeadMovedError, PermanentGitError, type SpecGit } from "@koklo/sync";
+import { HeadMovedError, PermanentGitError, type SpecGit, TagExistsError } from "@koklo/sync";
 
 const exec = promisify(execFile);
 const ZERO = "0".repeat(40);
@@ -119,4 +119,37 @@ export class LocalGit implements SpecGit {
       await rm(dir, { recursive: true, force: true });
     }
   }
+
+  async tags(prefix: string) {
+    const out = await this.#git([
+      "for-each-ref",
+      "--format=%(refname:strip=2)%00%(*objectname)%00%(objectname)",
+      "refs/tags/",
+    ]);
+    const tags: { name: string; sha: string }[] = [];
+    for (const line of out.split("\n")) {
+      if (!line) continue;
+      const [name = "", peeled = "", sha = ""] = line.split("\0");
+      if (name.startsWith(prefix)) tags.push({ name, sha: peeled || sha });
+    }
+    return tags.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  }
+
+  async createTag(request: { name: string; sha: string; message: string }) {
+    const object = (
+      await this.#git(
+        ["mktag"],
+        `object ${request.sha}\ntype commit\ntag ${request.name}\ntagger Koklo <bot@koklo.local> ${Math.floor(Date.now() / 1000)} +0000\n\n${request.message}`,
+      )
+    ).trim();
+    try {
+      // Created only if the name is free: an existing tag is never moved.
+      await this.#git(["update-ref", `refs/tags/${request.name}`, object, ZERO]);
+    } catch {
+      throw new TagExistsError(request.name);
+    }
+  }
+
+  /** A bare repository has no releases: the tag is all there is. */
+  async createRelease() {}
 }

@@ -76,8 +76,8 @@ export type ApiDeps = {
   readonly proposalQueue?: ProposalQueue;
   /**
    * Where a signed version goes to have its tag set on the spec repository (ADR 0002): the `version-tag` job of the
-   * worker (KO-606). `versions.approve` (KO-605) queues it once the signature committed. Absent until the worker takes
-   * it: the version page says the tag is pending.
+   * worker (KO-606). `versions.approve` (KO-605) queues it once the signature committed; absent in tests that do not
+   * look at it, the version page then says the tag is pending.
    */
   readonly tagQueue?: { send(job: VersionTagJob): Promise<void> };
 };
