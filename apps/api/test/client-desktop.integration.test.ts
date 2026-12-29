@@ -10,6 +10,7 @@ import {
   members,
   projectCreations,
   projects,
+  projectVersions,
   specChanges,
   specEntities,
   users,
@@ -194,6 +195,7 @@ describe("desktop.get (KO-306)", () => {
           spaceId: space?.id,
           stage: "idea",
           versionHanded: false,
+          release: null,
           ideaPublishedAt: null,
           contact: { name: "Awa Diallo" },
         },
@@ -217,6 +219,34 @@ describe("desktop.get (KO-306)", () => {
       stage: "framing",
       ideaPublishedAt: "2026-02-02T10:00:00.000Z",
     });
+  });
+
+  it("tells the version prepared after the one she signed, and whether that one is live (KO-608)", async () => {
+    const { h, portail } = await arrived();
+    expect((await clientOf(h, "marie").desktop.get({})).projects[0]?.release).toBeNull();
+    await db
+      .update(projectVersions)
+      .set({ state: "validated" })
+      .where(eq(projectVersions.projectId, portail.id));
+    await db.insert(projectVersions).values({
+      organizationId: "org-a",
+      projectId: portail.id,
+      major: 0,
+      minor: 2,
+      patch: 0,
+      state: "framing",
+    });
+    const [project] = (await clientOf(h, "marie").desktop.get({})).projects;
+    expect(project).toMatchObject({
+      stage: "framing",
+      release: { version: "0.2.0", signed: "0.1.0", live: false },
+    });
+    await db
+      .update(projectVersions)
+      .set({ state: "delivered" })
+      .where(eq(projectVersions.minor, 1));
+    const [live] = (await clientOf(h, "marie").desktop.get({})).projects;
+    expect(live?.release).toEqual({ version: "0.2.0", signed: "0.1.0", live: true });
   });
 
   it("never shows another company's space, its modules or its projects", async () => {

@@ -56,11 +56,18 @@ const firstOf = (name: string) => firstNameOf(name, "");
 export const clientCanOf = (role: Role | undefined) => (permission: string) =>
   (role === "business" ? /\.read$/ : /\.(read|comment|validate)$/).test(permission);
 
-/** The six steps in her words, the one the project stands at, and the line under the first one. */
+/** The version prepared after one she signed (`release` of `desktop.get`, KO-608). */
+export type ClientRelease = DesktopProject["release"];
+
+/**
+ * The six steps in her words, the one the project stands at, and the line under the first one. For a version prepared
+ * after one she signed (KO-608, board FinMarieCeQuiChangeBureau), the first step says which version is live (or signed)
+ * and the preparation says which version it prepares.
+ */
 export function journeyOf(
   m: WebMessages,
   stage: ProjectStage,
-  facts: { contact: string | null; publishedOn: string | null },
+  facts: { contact: string | null; publishedOn: string | null; release?: ClientRelease },
 ): NonNullable<ShellClientDesktop["journey"]> {
   const stages = [
     "idea",
@@ -70,11 +77,17 @@ export function journeyOf(
     "acceptance",
     "delivery",
   ] as const satisfies readonly ProjectStage[];
-  const meta = facts.publishedOn
-    ? m["web.clientDesktop.meta.published"]({ date: facts.publishedOn })
-    : facts.contact
-      ? m["web.clientDesktop.meta.with"]({ name: firstOf(facts.contact) })
-      : "";
+  const release = facts.release;
+  const meta = release
+    ? release.live
+      ? m["web.clientDesktop.meta.signedLive"]({ version: release.signed })
+      : m["web.clientDesktop.meta.signed"]({ version: release.signed })
+    : facts.publishedOn
+      ? m["web.clientDesktop.meta.published"]({ date: facts.publishedOn })
+      : facts.contact
+        ? m["web.clientDesktop.meta.with"]({ name: firstOf(facts.contact) })
+        : "";
+  const preparing = release ? m["web.clientDesktop.meta.next"]({ version: release.version }) : "";
   return {
     label: m["web.clientDesktop.journey"](),
     current: stages.indexOf(stage),
@@ -82,6 +95,7 @@ export function journeyOf(
       id,
       label: m[`web.clientDesktop.stage.${id}`](),
       ...(index === 0 && meta ? { meta } : {}),
+      ...(id === "framing" && preparing ? { meta: preparing } : {}),
     })),
   };
 }
@@ -90,8 +104,25 @@ export function journeyOf(
 function leadOf(
   m: WebMessages,
   stage: ProjectStage,
-  facts: { contact: string | null; agency: string; project: string; waiting: boolean },
+  facts: {
+    contact: string | null;
+    agency: string;
+    project: string;
+    waiting: boolean;
+    release?: ClientRelease;
+  },
 ): string {
+  const release = facts.release;
+  if (release && stage === "framing") {
+    return release.live
+      ? m["web.clientDesktop.lead.nextLive"]({ version: release.version })
+      : m["web.clientDesktop.lead.nextSigned"](release);
+  }
+  if (release && stage === "validation") {
+    return release.live
+      ? m["web.clientDesktop.lead.nextValidationLive"]({ version: release.version })
+      : m["web.clientDesktop.lead.nextValidation"]({ version: release.version });
+  }
   if (stage === "idea") {
     if (facts.waiting) {
       return m["web.clientDesktop.lead.ideaWaiting"]({
@@ -112,7 +143,10 @@ function leadOf(
 }
 
 /** What the "waiting" card says when it holds nothing, by where the project stands. */
-function emptyTextOf(m: WebMessages, stage: ProjectStage): string {
+function emptyTextOf(m: WebMessages, stage: ProjectStage, release?: ClientRelease): string {
+  if (release && stage === "framing") {
+    return m["web.clientDesktop.waiting.emptyNext"]({ version: release.version });
+  }
   if (stage === "idea" || stage === "framing" || stage === "validation") {
     return m["web.clientDesktop.waiting.emptyBefore"]();
   }
@@ -122,7 +156,15 @@ function emptyTextOf(m: WebMessages, stage: ProjectStage): string {
 }
 
 /** The line under the "Votre projet" tile, from where the project stands. */
-function projectLineOf(m: WebMessages, stage: ProjectStage, waiting: boolean): string {
+function projectLineOf(
+  m: WebMessages,
+  stage: ProjectStage,
+  waiting: boolean,
+  release?: ClientRelease,
+): string {
+  if (release && stage === "framing") {
+    return m["web.clientDesktop.line.next"]({ version: release.version });
+  }
   if (stage === "idea") {
     return waiting ? m["web.clientDesktop.line.ideaWaiting"]() : m["web.clientDesktop.line.idea"]();
   }
@@ -212,13 +254,17 @@ export function clientDesktopOf(
     project: string;
     ideaPublishedAt: string | null;
     waiting: readonly ShellWaitingItem[];
+    /** The version prepared after one she signed (KO-608). */
+    release?: ClientRelease;
   },
 ): ShellClientDesktop {
   const { stage, contact, agency, waiting } = facts;
+  const release = facts.release ?? null;
   const published = facts.ideaPublishedAt
     ? format.date(facts.ideaPublishedAt, { day: "numeric", month: "short" })
     : null;
-  const live = stage === "delivery";
+  // Her site stays live while the next version is prepared (its figures come with Delivery, sprint 11).
+  const live = stage === "delivery" || release?.live === true;
   return {
     greeting: m["web.clientDesktop.greeting"]({ firstName: facts.firstName }),
     lead: leadOf(m, stage, {
@@ -226,17 +272,18 @@ export function clientDesktopOf(
       agency,
       project: facts.project,
       waiting: waiting.some((item) => item.app === "idea"),
+      release,
     }),
     label: m["web.clientDesktop.label"](),
     ...(contact
       ? { contact: { name: contact, detail: m["web.clientDesktop.contact"]({ agency }) } }
       : {}),
-    journey: journeyOf(m, stage, { contact, publishedOn: published }),
+    journey: journeyOf(m, stage, { contact, publishedOn: published, release }),
     waiting: {
       title: m["web.clientDesktop.waiting.title"](),
       items: waiting,
       emptyTitle: m["web.clientDesktop.waiting.empty"](),
-      emptyText: emptyTextOf(m, stage),
+      emptyText: emptyTextOf(m, stage, release),
     },
     aside: {
       icon: "language",
@@ -254,8 +301,27 @@ export function clientAppStatus(
   m: WebMessages,
   stage: ProjectStage,
   reading: boolean,
+  release?: ClientRelease,
 ): Record<string, ShellAppStatus> {
-  return { idea: { line: projectLineOf(m, stage, reading), current: true } };
+  return { idea: { line: projectLineOf(m, stage, reading, release ?? null), current: true } };
+}
+
+/**
+ * The badge after the project's name (KO-506, KO-608): the version handed to her to validate, the version prepared
+ * after one she signed ("v0.2.0 · en préparation"), else the stage in her words.
+ */
+export function clientBadgeOf(
+  m: WebMessages,
+  stage: ProjectStage,
+  facts: { version: string | null; release?: ClientRelease },
+): string {
+  if (stage === "validation" && facts.version) {
+    return m["web.clientDesktop.badge.validationVersion"]({ version: facts.version });
+  }
+  if (stage === "framing" && facts.release) {
+    return m["web.clientDesktop.badge.next"]({ version: facts.release.version });
+  }
+  return m[`web.clientDesktop.badge.${stage}`]();
 }
 
 /** The shared words of the screens before her desktop is there: opening, a failure, nothing shared yet. */
@@ -408,9 +474,14 @@ export function ClientDesktop({ me, team }: { me: Me; team: ReactNode }) {
       project: project.name,
       ideaPublishedAt: current.ideaPublishedAt,
       waiting,
+      release: current.release ?? null,
     });
   }, [current, project, stage, contact, agency, waiting, me.user, format, m]);
-  const appStatus = useMemo(() => clientAppStatus(m, stage, readingIdea), [m, stage, readingIdea]);
+  const release = current?.release ?? null;
+  const appStatus = useMemo(
+    () => clientAppStatus(m, stage, readingIdea, release),
+    [m, stage, readingIdea, release],
+  );
   const breadcrumb = useMemo<Crumb[]>(() => {
     if (!project) return [];
     return [
@@ -418,11 +489,9 @@ export function ClientDesktop({ me, team }: { me: Me; team: ReactNode }) {
         id: "project",
         strong: true,
         label: project.name,
-        // The version handed to her is the one number she is told (KO-506, board FinMarieValider).
-        badge:
-          stage === "validation" && project.version
-            ? m["web.clientDesktop.badge.validationVersion"]({ version: project.version })
-            : m[`web.clientDesktop.badge.${stage}`](),
+        // The version handed to her, or the one prepared after one she signed: the numbers she is told (KO-506,
+        // KO-608, boards FinMarieValider, FinMarieCeQuiChange).
+        badge: clientBadgeOf(m, stage, { version: project.version, release }),
         ...(stage === "validation" ? { badgeTone: "waiting" as const } : {}),
         ariaLabel: m["web.clientDesktop.projectsMenu"]({ name: project.name }),
         ...(shared.length > 1
@@ -444,7 +513,7 @@ export function ClientDesktop({ me, team }: { me: Me; team: ReactNode }) {
           : {}),
       },
     ];
-  }, [project, shared, projects.data, stage, m, navigate]);
+  }, [project, shared, projects.data, stage, m, navigate, release]);
   const proposalLabels = useProposalLabels();
   const proposalErrorText = useProposalErrorText();
   const host = useMemo(
