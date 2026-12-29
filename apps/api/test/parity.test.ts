@@ -200,7 +200,7 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
     expect(without.mcpTools.filter((tool) => tool.startsWith("review_"))).toEqual([]);
   });
 
-  it("serves the Versions module's operations on every door only when it is on (KO-506)", () => {
+  it("serves the Versions module's operations on every door only when it is on (KO-506, KO-602)", () => {
     const inventory = inventoryOf({
       ...optionsWith(),
       previewModules: ["framing", "functional", "review", "versions"],
@@ -210,6 +210,9 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
       "versions_list",
       "versions_create",
       "versions_get",
+      "versions_elements",
+      "versions_update",
+      "versions_delete",
       "versions_submit",
       "versions_remind",
     ]) {

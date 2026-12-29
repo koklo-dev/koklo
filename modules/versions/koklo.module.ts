@@ -19,9 +19,17 @@ export {
 } from "./src/domain/page.ts";
 export { message as versionsMessage, versionsMessages } from "./src/messages.ts";
 export {
+  deleteSpec,
+  ElementOrigin,
+  elementsSpec,
   getSpec,
   remindSpec,
   submitSpec,
+  updateSpec,
+  type VersionChanged,
+  type VersionDeleted,
+  VersionElement,
+  type VersionElements,
   type VersionPage,
   type VersionSent,
 } from "./src/operations/specs.ts";
@@ -30,12 +38,13 @@ export {
 const screen = () => import("./src/ui/app/versions-screen.tsx");
 
 /**
- * The Versions module (KO-506, KO-601): the project's versions side by side (`Toutes les versions`, "Nouvelle version",
- * "Plus tard"), the page of a version, its steps and content, and handing it to the client to validate. Versions are
- * core tables (ADR 0003), so the API implements the operations (`getSpec`, `submitSpec`, `remindSpec`), with
- * `versions.list` and `versions.create` that the platform served before this module. The rest of sprint 6 adds the
- * pages of the other versions, signing and the Changes tab. A preview module, off unless `KOKLO_PREVIEW_MODULES` lists
- * it.
+ * The Versions module (KO-506, KO-601, KO-602): the project's versions side by side (`Toutes les versions`, "Nouvelle
+ * version"), the page of any version with the elements planned for it, "Plus tard" with those of no version, the
+ * current version's steps and content, and handing it to the client to validate. Versions are core tables (ADR 0003),
+ * so the API implements the operations (`getSpec`, `elementsSpec`, `updateSpec`, `deleteSpec`, `submitSpec`,
+ * `remindSpec`), with `versions.list` and `versions.create` that the platform served before this module. The rest of
+ * sprint 6 adds following a version on the desktop, signing and the Changes tab. A preview module, off unless
+ * `KOKLO_PREVIEW_MODULES` lists it.
  */
 export const versions = defineModule({
   id: "versions",
