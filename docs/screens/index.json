@@ -10255,10 +10255,157 @@
       "source": "engine",
       "variants": ["light"],
       "seedState": "default",
-      "status": "pending",
-      "reason": "sprint 6 builds this screen",
+      "demoState": "versionsAll",
+      "status": "compared",
       "tolerance": 0.01,
-      "ticket": "KO-601"
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and breadcrumb",
+          "x": 20,
+          "y": 16,
+          "width": 680,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, app name, versions and Plus tard",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "window lights",
+          "x": 1300,
+          "y": 90,
+          "width": 120,
+          "height": 38,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "dock",
+          "x": 376,
+          "y": 812,
+          "width": 688,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "window title",
+          "x": 305,
+          "y": 96,
+          "width": 170,
+          "height": 26,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "title and sentence",
+          "x": 329,
+          "y": 175,
+          "width": 600,
+          "height": 80,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "Nouvelle version",
+          "x": 1030,
+          "y": 186,
+          "width": 186,
+          "height": 52,
+          "status": "drift",
+          "ticket": "full-width-rule",
+          "reason": "rule \"content takes the window's whole width\" (docs/guides/ux-rules.md): the page is not capped at the board's 880 px, so what stands at its end side (or spreads across it) moved; the rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "table, versions and their content",
+          "x": 329,
+          "y": 275,
+          "width": 420,
+          "height": 221,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "table, state and go-live",
+          "x": 749,
+          "y": 275,
+          "width": 460,
+          "height": 221,
+          "status": "drift",
+          "ticket": "full-width-rule",
+          "reason": "rule \"content takes the window's whole width\" (docs/guides/ux-rules.md): the page is not capped at the board's 880 px, so what stands at its end side (or spreads across it) moved; the rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "go-live of v0.1.0",
+          "x": 990,
+          "y": 326,
+          "width": 130,
+          "height": 26,
+          "status": "drift",
+          "ticket": "KO-1213",
+          "reason": "the screen says \"à prévoir\" for every version: a planned go-live date (\"prévue le 4 mars\") comes with the Delivery module (sprint 11), out of KO-601's scope"
+        },
+        {
+          "name": "pagination range",
+          "x": 329,
+          "y": 520,
+          "width": 120,
+          "height": 36,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "pagination pages",
+          "x": 1070,
+          "y": 515,
+          "width": 150,
+          "height": 46,
+          "status": "drift",
+          "ticket": "full-width-rule",
+          "reason": "rule \"content takes the window's whole width\" (docs/guides/ux-rules.md): the page is not capped at the board's 880 px, so what stands at its end side (or spreads across it) moved; the rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "how versions move forward",
+          "x": 329,
+          "y": 578,
+          "width": 880,
+          "height": 115,
+          "status": "drift",
+          "ticket": "full-width-rule",
+          "reason": "rule \"content takes the window's whole width\" (docs/guides/ux-rules.md): the page is not capped at the board's 880 px, so what stands at its end side (or spreads across it) moved; the rule wins over the board until the boards are redrawn"
+        }
+      ]
     },
     "FinParNouvelle": {
       "title": "Versions · nouvelle version",
@@ -10267,10 +10414,63 @@
       "source": "engine",
       "variants": ["light"],
       "seedState": "default",
-      "status": "pending",
-      "reason": "sprint 6 builds this screen",
+      "demoState": "versionsNew",
+      "status": "compared",
       "tolerance": 0.01,
-      "ticket": "KO-601"
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and breadcrumb",
+          "x": 20,
+          "y": 16,
+          "width": 680,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, app name, versions and Plus tard",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "window lights",
+          "x": 1300,
+          "y": 90,
+          "width": 120,
+          "height": 38,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "dock",
+          "x": 376,
+          "y": 812,
+          "width": 688,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "the dialog",
+          "x": 450,
+          "y": 220,
+          "width": 540,
+          "height": 414,
+          "status": "compared"
+        }
+      ]
     },
     "FinParV3": {
       "title": "Versions › v0.3.0 · ouverte en même temps",

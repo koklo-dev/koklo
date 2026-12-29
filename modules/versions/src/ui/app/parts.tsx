@@ -46,8 +46,14 @@ const STATE_WORDS = {
   delivered: "versions.state.delivered",
 } as const satisfies Record<VersionState, keyof Messages>;
 
-/** A version's state in a few words ("en cadrage", "à valider"). */
-export const stateWord = (m: Messages, state: VersionState): string => m[STATE_WORDS[state]]();
+/**
+ * A version's state in a few words ("en cadrage", "à cadrer"); a version waiting for the client says whom when her name
+ * is known ("chez Marie", KO-601).
+ */
+export const stateWord = (m: Messages, state: VersionState, client?: string | null): string =>
+  state === "with_client" && client
+    ? m["versions.state.withClientName"]({ client })
+    : m[STATE_WORDS[state]]();
 
 /** The state after the version's number: amber while it waits for the client. */
 export function StatePill({ m, state }: { m: Messages; state: VersionState }) {

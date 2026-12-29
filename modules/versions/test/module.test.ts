@@ -11,10 +11,12 @@ import {
   dayIn,
   firstNameOf,
   getSpec,
+  numberRefusal,
   remindRefusal,
   remindSpec,
   stepsOf,
   submitSpec,
+  versionNumberOf,
   versions,
   withClient,
 } from "../koklo.module.ts";
@@ -174,5 +176,36 @@ describe("reminding the client, once a day", () => {
   it("calls the client by her first name", () => {
     expect(firstNameOf("  Marie Lefèvre ")).toBe("Marie");
     expect(firstNameOf("")).toBe("");
+  });
+});
+
+describe("the number of a new version (KO-601)", () => {
+  it("reads v0.4.0 or 0.4.0, and nothing else", () => {
+    expect(versionNumberOf("v0.4.0")).toBe("0.4.0");
+    expect(versionNumberOf(" 1.10.2 ")).toBe("1.10.2");
+    for (const typed of ["0.4", "v0.04.0", "version 1", "", "0.4.0-beta"]) {
+      expect(versionNumberOf(typed)).toBeUndefined();
+    }
+  });
+
+  it("refuses a number the project already has, or one that is not a number", () => {
+    const taken = ["0.1.0", "0.2.0"];
+    expect(numberRefusal("v0.2.0", taken)).toEqual({ reason: "taken", version: "0.2.0" });
+    expect(numberRefusal("0.3", taken)).toEqual({ reason: "invalid" });
+    expect(numberRefusal("v0.3.0", taken)).toBeNull();
+  });
+
+  it("opens on the current version, with Toutes les versions, any version and Plus tard routed", () => {
+    const [app] = versions.apps;
+    expect(app?.start).toBe("/");
+    expect(app?.routes.map((route) => route.path)).toEqual([
+      "/",
+      "/all",
+      "/version/$version",
+      "/later",
+    ]);
+    expect(app?.sidebar).toEqual([
+      { id: "all", label: "versions.sidebar.all", icon: "stacks", route: "/all" },
+    ]);
   });
 });

@@ -152,6 +152,25 @@ describe("Modal", () => {
     expect(dialog.querySelector(".ko-modal__tile")).toBeNull();
   });
 
+  it("keeps the window's own look without a tile when told it is not plain (FinParNouvelle)", () => {
+    render(
+      <Modal
+        open
+        onOpenChange={() => {}}
+        title="Titre"
+        closeLabel="Fermer"
+        plain={false}
+        lift={230}
+      >
+        Contenu
+      </Modal>,
+    );
+    const dialog = screen.getByRole("dialog", { name: "Titre" });
+    expect(dialog.classList.contains("ko-modal--plain")).toBe(false);
+    expect(dialog.querySelector(".ko-modal__tile")).toBeNull();
+    expect(dialog.style.getPropertyValue("--ko-modal-lift")).toBe("230px");
+  });
+
   it("closes with its close button", async () => {
     const user = userEvent.setup();
     render(<ModalHarness />);

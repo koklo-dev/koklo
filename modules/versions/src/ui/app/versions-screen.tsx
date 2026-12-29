@@ -1,15 +1,13 @@
 import { bindMessages } from "@koklo/kit";
-import {
-  type AppWindowProps,
-  useModuleHost,
-  useShell,
-  WindowBreadcrumb,
-  WindowSidebarSection,
-} from "@koklo/shell";
+import { type AppWindowProps, useModuleHost, useShell, WindowBreadcrumb } from "@koklo/shell";
 import { Button, SkeletonList, useFormat } from "@koklo/ui";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { versionsMessages } from "../../messages.ts";
 import type { VersionPage, VersionSent } from "../../operations/specs.ts";
+import { AllVersions } from "./all-versions.tsx";
+import { LaterPage } from "./later.tsx";
+import { useVersionsList } from "./list.ts";
+import { NewVersionDialog } from "./new-version-dialog.tsx";
 import {
   AnswerDialog,
   type Change,
@@ -19,8 +17,9 @@ import {
   StatePill,
   Steps,
   SubmitDialog,
-  stateWord,
 } from "./parts.tsx";
+import { LATER_ROUTE, placeOf, versionRoute } from "./routes.ts";
+import { VersionsSidebar } from "./sidebar.tsx";
 import { GOAL, H1, PAGE, TITLE } from "./styles.ts";
 
 /** Project info's page of the project's people, where the client is invited (KO-304). */
@@ -30,8 +29,11 @@ const INVITE = { app: "project-info", path: "/people" } as const;
 const appOf = (deliverable: string): string =>
   deliverable === "functional" ? "functional" : `framing.${deliverable}`;
 
-/** The version page, read again when something changed here or elsewhere; what was read stays meanwhile. */
-function usePage() {
+/**
+ * A version's page (the current one when `version` is left out), read again when something changed here or elsewhere;
+ * what was read stays meanwhile, until another version is asked for.
+ */
+function usePage(version: string | undefined) {
   const { projectId, call, onChanged } = useModuleHost();
   const [page, setPage] = useState<VersionPage>();
   const [failed, setFailed] = useState(false);
@@ -40,12 +42,15 @@ function usePage() {
     latest.current += 1;
     const mine = latest.current;
     setFailed(false);
-    call<VersionPage>("versions.get", { projectId }).then(
+    call<VersionPage>("versions.get", version ? { projectId, version } : { projectId }).then(
       (read) => mine === latest.current && setPage(read),
       () => mine === latest.current && setFailed(true),
     );
-  }, [call, projectId]);
-  useEffect(() => reload(), [reload]);
+  }, [call, projectId, version]);
+  useEffect(() => {
+    setPage(undefined);
+    reload();
+  }, [reload]);
   // A deliverable frozen, a proposal reviewed, the version submitted: here or in another window.
   useEffect(() => onChanged?.(reload), [onChanged, reload]);
   return { page, failed, reload };
@@ -123,35 +128,106 @@ function useActions(
   return { submitting, setSubmitting, reminding, said, submit, remind, open, answer, setSaid };
 }
 
-/** The window's sidebar: the project's versions with their state; only the current one opens, for now. */
-function VersionList({ page, m }: { page: VersionPage | undefined; m: Messages }) {
-  const number = page?.version.number;
-  return (
-    <WindowSidebarSection
-      label={m["versions.sidebar.versions"]()}
-      entries={(page?.versions ?? []).map((version) => ({
-        id: version.number,
-        label: m["versions.trail.version"]({ version: version.number }),
-        count: stateWord(m, version.state),
-        current: version.number === number,
-        // The other versions have their page in sprint 6.
-        disabled: version.number !== number,
-        onSelect: () => undefined,
-      }))}
-    />
+/** The versions loading, or why they could not be read, with "Réessayer". */
+function ListWaiting({ failed, onRetry, m }: { failed: boolean; onRetry(): void; m: Messages }) {
+  return failed ? (
+    <div role="alert" style={{ display: "flex", alignItems: "center", gap: 12 }}>
+      <span>{m["versions.all.failed"]()}</span>
+      <Button onClick={onRetry}>{m["versions.load.retry"]()}</Button>
+    </div>
+  ) : (
+    <SkeletonList label={m["versions.all.loading"]()} />
   );
 }
 
 /**
- * The Versions window (KO-506): the project's versions in its sidebar, and the page of the current one, its steps, what
- * comes next (submitting it to the client, then where she stands) and its content. The other versions have their page
- * in sprint 6.
+ * The Versions window: the project's versions in its sidebar (KO-601), `Toutes les versions` with "Nouvelle version",
+ * "Plus tard", and the page of a version (KO-506), the current one at `/`. KO-602 builds the pages of the other versions
+ * and of "Plus tard"; until then another version shows the same page as the current one.
  */
-export default function VersionsScreen(_: AppWindowProps) {
+export default function VersionsScreen({ path, params, navigate }: AppWindowProps) {
   const { locale } = useFormat();
   const m = useMemo(() => bindMessages(versionsMessages, locale), [locale]);
+  const host = useModuleHost();
+  const place = placeOf(path, params);
+  const versions = useVersionsList();
+  const [creating, setCreating] = useState(false);
+  const sidebar = (
+    <VersionsSidebar list={versions.list} place={place} onNavigate={navigate} m={m} />
+  );
+  if (place.page === "version") {
+    return <VersionView number={place.number} sidebar={sidebar} m={m} />;
+  }
+  const trail = (
+    <WindowBreadcrumb
+      label={m["versions.trail.label"]()}
+      items={[
+        place.page === "later"
+          ? { id: "later", label: m["versions.trail.later"]() }
+          : { id: "all", label: m["versions.trail.all"]() },
+      ]}
+    />
+  );
+  const list = versions.list;
+  if (!list) {
+    return (
+      <>
+        {trail}
+        {sidebar}
+        <div style={PAGE}>
+          <ListWaiting failed={versions.failed} onRetry={versions.reload} m={m} />
+        </div>
+      </>
+    );
+  }
+  return (
+    <>
+      {trail}
+      {sidebar}
+      {place.page === "later" ? (
+        <LaterPage list={list} m={m} />
+      ) : (
+        <AllVersions
+          list={list}
+          onOpenVersion={(number) => navigate(versionRoute(number))}
+          onOpenLater={() => navigate(LATER_ROUTE)}
+          {...(list.canManage ? { onCreate: () => setCreating(true) } : {})}
+          m={m}
+        />
+      )}
+      {list.canManage ? (
+        <NewVersionDialog
+          open={creating}
+          list={list}
+          onOpenChange={setCreating}
+          onCreated={(made) => {
+            // The sidebar, the desktop and the other windows read again; a host that spreads nothing: this window.
+            if (host.changed) host.changed();
+            else versions.reload();
+            navigate(versionRoute(made.number));
+          }}
+          m={m}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * A version's page (KO-506): its title and state, its steps, what comes next (submitting it to the client, then where she
+ * stands) and its content.
+ */
+function VersionView({
+  number: asked,
+  sidebar,
+  m,
+}: {
+  number: string | undefined;
+  sidebar: ReactNode;
+  m: Messages;
+}) {
   const { openApp } = useShell();
-  const { page, failed, reload } = usePage();
+  const { page, failed, reload } = usePage(asked);
   const number = page?.version.number ?? "";
   const client = page?.client?.firstName ?? m["versions.client.fallbackName"]();
   const act = useActions(number, client, reload, m);
@@ -174,7 +250,7 @@ export default function VersionsScreen(_: AppWindowProps) {
     return (
       <>
         {trail}
-        <VersionList page={page} m={m} />
+        {sidebar}
         <div style={PAGE}>{failure ?? <SkeletonList label={m["versions.load.loading"]()} />}</div>
       </>
     );
@@ -182,7 +258,7 @@ export default function VersionsScreen(_: AppWindowProps) {
   return (
     <>
       {trail}
-      <VersionList page={page} m={m} />
+      {sidebar}
       <div style={PAGE}>
         {failure}
         <div>

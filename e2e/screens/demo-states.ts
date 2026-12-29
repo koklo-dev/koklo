@@ -34,6 +34,15 @@ async function openVersions(page: Page) {
   await parkPointer(page);
 }
 
+/** `Toutes les versions` from the Versions window's sidebar (FinParToutes, KO-601). */
+async function openAllVersions(page: Page) {
+  const window = page.getByRole("region", { name: "Versions", exact: true });
+  await window.getByRole("button", { name: "Toutes les versions" }).first().click();
+  await window.getByRole("heading", { level: 1, name: "Toutes les versions" }).waitFor();
+  await window.getByRole("table", { name: "Les versions du projet" }).waitFor();
+  await parkPointer(page);
+}
+
 /** "Votre projet" at Marie's validation, on the list of groups, a group or a feature (FinMarieValider*, KO-507). */
 function clientSpec(
   at: { theme?: "dark"; group?: string; feature?: string; asking?: string } = {},
@@ -469,6 +478,24 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
     path: "/dev/shell?open=versions&versions=sent&theme=dark",
     ready: async (page) => {
       await page.getByRole("heading", { name: "Chez Marie depuis le 7 févr." }).waitFor();
+      await parkPointer(page);
+    },
+  },
+  /** FinParToutes: v0.1.0 being built, v0.2.0 in framing, v0.3.0 to frame and one idea for later (KO-601). */
+  versionsAll: {
+    path: "/dev/shell?open=versions&versions=all",
+    steps: openAllVersions,
+  },
+  /** FinParNouvelle: "Nouvelle version" pressed, Koklo proposing v0.4.0 (KO-601). */
+  versionsNew: {
+    path: "/dev/shell?open=versions&versions=all",
+    steps: async (page) => {
+      await openAllVersions(page);
+      await page.getByRole("button", { name: "Nouvelle version" }).click();
+      const dialog = page.getByRole("dialog", { name: "Nouvelle version" });
+      await dialog.waitFor();
+      // The board draws the number at rest, not its focus ring.
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
       await parkPointer(page);
     },
   },
