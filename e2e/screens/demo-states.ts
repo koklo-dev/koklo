@@ -282,6 +282,37 @@ function functionalSearch(words: string, shown: string): DemoState {
   };
 }
 
+/** The Functional window of `&spec=versions` (KO-604): v0.1.0 signed, v0.2.0 and v0.3.0 beside it. */
+function functionalVersions(
+  steps: (page: Page) => Promise<void> = async () => undefined,
+): DemoState {
+  return {
+    path: "/dev/shell?open=functional&spec=versions",
+    steps: async (page) => {
+      await steps(page);
+      await parkPointer(page);
+    },
+    ready: async (page) => {
+      await page.getByRole("heading", { name: "Groupes fonctionnels" }).waitFor();
+    },
+  };
+}
+
+/** A "Planned for" segment of the Functional window. */
+async function planFilter(page: Page, version: string) {
+  await page.getByRole("radio", { name: version, exact: true }).click();
+}
+
+/** A feature's sheet, from its group in the list of one version. */
+function versionedSheet(version: string, group: string, feature: string, ready: string): DemoState {
+  return functionalVersions(async (page) => {
+    await planFilter(page, version);
+    await openGroup(page, group);
+    await page.getByRole("button", { name: feature }).click();
+    await page.getByText(ready, { exact: true }).waitFor();
+  });
+}
+
 export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
   /** FinCadrageVide: the Functional window before anything is written (KO-403). */
   functionalEmpty: {
@@ -368,6 +399,29 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
   functionalSearchNone: functionalSearch(
     "fidélité",
     "Aucune fonctionnalité ne parle de « fidélité »",
+  ),
+  /** FinParFonctionnelToutes: every group, all versions (KO-604). */
+  functionalAllVersions: functionalVersions(async (page) => {
+    await page.getByText("7 groupes · 31 fonctionnalités · toutes versions").waitFor();
+  }),
+  /** FinParFonctionnelV2: what v0.2.0 adds and changes (KO-604). */
+  functionalNextVersion: functionalVersions(async (page) => {
+    await planFilter(page, "v0.2.0");
+    await page.getByText("2 groupes · 2 fonctionnalités · prévues pour v0.2.0").waitFor();
+  }),
+  /** FinParGroupe: a group's Version column, all versions (KO-604). */
+  functionalVersionColumn: functionalVersions(async (page) => {
+    await openGroup(page, "Paiement de l’acompte");
+    await page.getByText("v0.3.0 · nouvelle").waitFor();
+  }),
+  /** FinParFicheModif: F-020 of signed v0.1.0, its change planned for v0.2.0 (KO-604). */
+  functionalSignedSheet: versionedSheet("v0.1.0", "Rappels", "F-020", "Modification prévue"),
+  /** FinParFicheV2: F-029 planned for v0.2.0, its select kept (KO-604). */
+  functionalNextSheet: versionedSheet(
+    "v0.2.0",
+    "Fidélité",
+    "F-029",
+    "Prévue pour v0.2.0 · à cadrer",
   ),
   framingFolder: { path: "/dev/shell", steps: openFraming },
   framingFolderEnd: { path: "/dev/shell?framing=end", steps: openFraming },
