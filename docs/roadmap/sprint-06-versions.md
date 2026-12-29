@@ -160,7 +160,7 @@ desktop's context.
 
 ### KO-604 · Plan a change for a later version without touching the current one
 
-**Module** `core/db`, `core/platform`, `core/sync`, `functional` · **Size** L · **Status** To do · **Depends on** KO-602
+**Module** `core/db`, `core/platform`, `core/sync`, `functional` · **Size** L · **Status** In review · **Depends on** KO-602
 
 **Screens**: `FinParFicheModif`, `FinParFicheV2`, `FinParGroupe`, `FinParFonctionnelToutes`, `FinParFonctionnelV2`.
 

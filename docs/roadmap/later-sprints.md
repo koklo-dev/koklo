@@ -5,36 +5,36 @@ their reference screens.
 
 ## v0.2.0 · Frame and get it signed
 
-| Sprint | Content | Modules | Reference screens |
-| --- | --- | --- | --- |
-| 4 · Framing and Functional | Framing folder (free deliverables, "Suggéré ensuite", Freeze, "Pas pour cette version"), Functional spec in groups, features and criteria, list model, search, Planned for | `framing`, `functional` | `FinCadrage*` |
-| 5 · Review and validation | Detailed in [sprint-05-review-and-validation.md](sprint-05-review-and-validation.md): Review app, Koklo beside it, submitting the version, Marie validates group by group, change requests and answers | `review`, `versions`, `functional` | `FinRelecture*`, `FinKokloACoteRelecture`, `FinVersionsPrete`, `FinVersionsSoumettre`, `FinVersionsChezMarie`, `FinMarie*` (validation) |
-| 6 · Versions | Detailed in [sprint-06-versions.md](sprint-06-versions.md): list of versions, new version, Later, version selector on the desktop, planned evolutions, Marie signs, `spec-vX.Y.Z` tag, Changes tab, "Ce qui change" for Marie | `versions`, `functional` | `FinVersions*`, `FinPar*`, `FinChangements*`, `FinMarieToutValide`, `FinMarieSigner*`, `FinMarieCeQuiChange*` |
+| Sprint                     | Content                                                                                                                                                                                                                       | Modules                            | Reference screens                                                                                                                       |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| 4 · Framing and Functional | Framing folder (free deliverables, "Suggéré ensuite", Freeze, "Pas pour cette version"), Functional spec in groups, features and criteria, list model, search, Planned for                                                    | `framing`, `functional`            | `FinCadrage*`                                                                                                                           |
+| 5 · Review and validation  | Detailed in [sprint-05-review-and-validation.md](sprint-05-review-and-validation.md): Review app, Koklo beside it, submitting the version, Marie validates group by group, change requests and answers                        | `review`, `versions`, `functional` | `FinRelecture*`, `FinKokloACoteRelecture`, `FinVersionsPrete`, `FinVersionsSoumettre`, `FinVersionsChezMarie`, `FinMarie*` (validation) |
+| 6 · Versions               | Detailed in [sprint-06-versions.md](sprint-06-versions.md): list of versions, new version, Later, version selector on the desktop, planned evolutions, Marie signs, `spec-vX.Y.Z` tag, Changes tab, "Ce qui change" for Marie | `versions`, `functional`           | `FinVersions*`, `FinPar*`, `FinChangements*`, `FinMarieToutValide`, `FinMarieSigner*`, `FinMarieCeQuiChange*`                           |
 
 ## v0.3.0 · Define the interface
 
-| Sprint | Content | Modules | Reference screens |
-| --- | --- | --- | --- |
-| 7 · Design | Design system proposed by Koklo, reviewed, then editable by hand (inspector), supports, screen list proposed then validated, journeys, "Ce que l'agent de code reçoit" sheet | `design` | `FinDesign*`, `FinMarieEcrans` |
-| 8 · Mockups | Screen-by-screen workshop (Agent, Retouch, Feedback), phone and desktop, local agent (`koklo design push` and `pull`), Koklo's check, validation by Marie | `mockups` | `FinMaquettes*`, `FinMarieEcran*` |
+| Sprint      | Content                                                                                                                                                                      | Modules   | Reference screens                 |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | --------------------------------- |
+| 7 · Design  | Design system proposed by Koklo, reviewed, then editable by hand (inspector), supports, screen list proposed then validated, journeys, "Ce que l'agent de code reçoit" sheet | `design`  | `FinDesign*`, `FinMarieEcrans`    |
+| 8 · Mockups | Screen-by-screen workshop (Agent, Retouch, Feedback), phone and desktop, local agent (`koklo design push` and `pull`), Koklo's check, validation by Marie                    | `mockups` | `FinMaquettes*`, `FinMarieEcran*` |
 
 ## v0.4.0 · Build and deliver
 
-| Sprint | Content | Modules | Reference screens |
-| --- | --- | --- | --- |
-| 9 · Tickets and Agents | Breaking a signed version down, sprints, ticket linked to its screen and scenarios, session and pull request, drift from the mockup is blocking, comparison; Agents app (connect, authorize, permissions, pause, what they did) | `tickets`, `agents` | `FinTickets*`, `FinMarieAvancement*`, `FinAgents*` |
-| 10 · Acceptance | Campaign by groups, automated scenarios and Marie's tests, defects and change requests, acceptance report signed by Marie | `acceptance` | `FinRecette*`, `FinMarieEssai*`, `FinMariePV*` |
-| 11 · Delivery and return | Deployment tracking through GitHub, going live, readable failure, history, wiring; Activity log; back to the desktop and next version; "Votre site" for Marie | `delivery`, `journal` | `FinLivraison*`, `FinMarieSite*`, `FinJournal*`, `FinRetour*`, `FinMarieRetour*` |
+| Sprint                   | Content                                                                                                                                                                                                                         | Modules               | Reference screens                                                                |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- | -------------------------------------------------------------------------------- |
+| 9 · Tickets and Agents   | Breaking a signed version down, sprints, ticket linked to its screen and scenarios, session and pull request, drift from the mockup is blocking, comparison; Agents app (connect, authorize, permissions, pause, what they did) | `tickets`, `agents`   | `FinTickets*`, `FinMarieAvancement*`, `FinAgents*`                               |
+| 10 · Acceptance          | Campaign by groups, automated scenarios and Marie's tests, defects and change requests, acceptance report signed by Marie                                                                                                       | `acceptance`          | `FinRecette*`, `FinMarieEssai*`, `FinMariePV*`                                   |
+| 11 · Delivery and return | Deployment tracking through GitHub, going live, readable failure, history, wiring; Activity log; back to the desktop and next version; "Votre site" for Marie                                                                   | `delivery`, `journal` | `FinLivraison*`, `FinMarieSite*`, `FinJournal*`, `FinRetour*`, `FinMarieRetour*` |
 
 When v0.4.0 ships, Koklo's own tracking moves into Koklo: this folder is frozen and points to the Tickets app.
 
 ## v0.5.0 · Open to contributors
 
-| Sprint | Content | Modules | Reference screens |
-| --- | --- | --- | --- |
-| 12 · Settings | You (account, notifications, appearance, language and region: language, time zone, formats), Organization (general and brand, connections, MCP, security), System; wallpaper; Marie's view | `settings` | `FinReglages*`, `FinMarieReglages*`, `FinBureauFondImage` |
-| 13 · Other deliverables | Shared deliverable engine (sections, groups, table, sheet, YAML), then Data, Technical, Security, Quality; summaries for Marie | `data`, `technical`, `security`, `quality` | `FinDonnees*`, `FinTechnique*`, `FinSecurite*`, `FinQualite*`, `FinLivrablesSombre`, `FinMarieTechnique`, `FinMarieDonnees` |
-| 14 · Catalog and opening | App catalog, `koklo-app.json` standard, `@koklo/app-sdk` and `npm create koklo-app`, isolated frame, `google-analytics` connector and Analytics app, `mcp-remote` connector, hardening of the hosted offer (RLS, per-organization limits) | `catalog`, connectors | `FinCatalogue*`, `FinAnalytics*`, `FinBureauAnalytics` |
+| Sprint                   | Content                                                                                                                                                                                                                                   | Modules                                    | Reference screens                                                                                                           |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| 12 · Settings            | You (account, notifications, appearance, language and region: language, time zone, formats), Organization (general and brand, connections, MCP, security), System; wallpaper; Marie's view                                                | `settings`                                 | `FinReglages*`, `FinMarieReglages*`, `FinBureauFondImage`                                                                   |
+| 13 · Other deliverables  | Shared deliverable engine (sections, groups, table, sheet, YAML), then Data, Technical, Security, Quality; summaries for Marie                                                                                                            | `data`, `technical`, `security`, `quality` | `FinDonnees*`, `FinTechnique*`, `FinSecurite*`, `FinQualite*`, `FinLivrablesSombre`, `FinMarieTechnique`, `FinMarieDonnees` |
+| 14 · Catalog and opening | App catalog, `koklo-app.json` standard, `@koklo/app-sdk` and `npm create koklo-app`, isolated frame, `google-analytics` connector and Analytics app, `mcp-remote` connector, hardening of the hosted offer (RLS, per-organization limits) | `catalog`, connectors                      | `FinCatalogue*`, `FinAnalytics*`, `FinBureauAnalytics`                                                                      |
 
 ### KO-1201 · Edit the organization in Settings, then offer Retour on the onboarding steps
 
@@ -47,11 +47,13 @@ When v0.4.0 ships, Koklo's own tracking moves into Koklo: this folder is frozen 
 operation edits it, so the steps have none; a person who typed the wrong name has no way to fix it.
 
 **To build**
+
 - An operation that edits the organization's name, address and logo, on the three doors (permission
   `settings.manage`), and its Settings screen.
 - Retour on the AI key step (and the language step) goes back to the organization step, which now edits.
 
 **Acceptance criteria**
+
 - Given a created organization, when the Owner edits its name in Settings, then every screen shows the new name.
 - Given the AI key step, when the person presses Retour, then the organization step shows her values and saving them
   edits the organization.
@@ -70,6 +72,7 @@ operation edits it, so the steps have none; a person who typed the wrong name ha
 until the design catches up.
 
 **To build**
+
 - Decide, with Jo, how the interface speaks of a person whose gender it does not know, then update the boards or the
   catalogs to match: role label "Développeuse" (board) against "Développeur·euse" (catalog), "Vous êtes seule pour
   l'instant" against "Vous êtes la seule personne pour l'instant", "Marie est cliente du portail" against "Côté
@@ -82,6 +85,7 @@ until the design catches up.
   shows the key's provider and the figures without them.
 
 **Acceptance criteria**
+
 - Given the chosen wording, then the boards and the catalogs say the same thing and the drifts of these boards are
   removed from `docs/screens/index.json`.
 - Given usage on two projects, when the Owner opens the organization's desktop, then "Koklo ce mois-ci" names the
@@ -100,6 +104,7 @@ until the design catches up.
 **Why**: KO-106 builds the new project window from its boards and keeps two board sentences out on purpose.
 
 **To build**
+
 - Decide how a repository is named from a project's name. The boards show `atelier-lumiere/portail-reservation` for
   "Portail de réservation"; the rule built in KO-106 keeps every word (`portail-de-reservation`), the same in the
   window, the API and the worker. Settle the rule (drop small words or not), then change it in all three at once, or
@@ -109,6 +114,7 @@ until the design catches up.
   KO-1202 and update the board or the catalog.
 
 **Acceptance criteria**
+
 - Given the chosen rule, then the window, `projects.create` and the worker name the repository the same way, and the
   drifts of these boards are removed from `docs/screens/index.json`.
 
@@ -125,10 +131,12 @@ gives a new repository and the one the API, the worker and the creation window a
 decides between the two.
 
 **To build**
+
 - Decide the branch a repository created by Koklo follows (`main`, or `develop` with a `main` for releases), then
   change it in the API's target, the worker and the window at once, or change the boards.
 
 **Acceptance criteria**
+
 - Given the decision, then the creation steps show the same branch as the repository, and the branch drift of
   `FinProjetCreation` and `FinProjetPret` is removed from `docs/screens/index.json`.
 
@@ -143,6 +151,7 @@ a shell problem (how an app's window with a sidebar behaves on a narrow screen),
 ticket can settle page by page.
 
 **Acceptance criteria**
+
 - Given a phone, when Project info is opened, then its pages are reachable and readable, with the keyboard and a screen
   reader, in light and dark.
 
@@ -159,11 +168,13 @@ arrow inside it. The arrow opens the project menu and lists the organization's p
 project has one version until the Versions app exists, so the list of versions cannot be filled yet.
 
 **To build**
+
 - When a project has several versions (ADR 0003), the arrow of the badge also lists the project's open versions, the
   one in progress selected, and picking one moves the desktop and the Versions app to it. The client side still sees
   no version number and keeps the arrow beside the project's name, which lists the projects only.
 
 **Acceptance criteria**
+
 - Given a project with two open versions, then the badge's menu lists the projects and, under them, the two versions.
 
 ---
@@ -181,12 +192,14 @@ puts in its widgets and in the lines of the apps that have started ("Publiée", 
 personnes", "v0.1.0 en cadrage") is each module's own content, which exists only when the module does.
 
 **To build**
+
 - Each module declares `availableWhen` (so that "Après la validation" and its kin show on the real desktop), and
   brings its widget and its `appStatus` line with its ticket (Idea, Framing, Review, Versions, Team); the
   tokens widget comes with KO-1202. The desktop's widgets then match the board, and the `widgets` and `app grid`
   regions of `FinBureauCadrage` become compared.
 
 **Acceptance criteria**
+
 - Given the modules built, then `FinBureauCadrage` compares its widgets and its app grid with no pending region.
 
 ---
@@ -201,6 +214,7 @@ personnes", "v0.1.0 en cadrage") is each module's own content, which exists only
 on the dark tile, under the 3:1 that large text needs, so the shell lightens it. One of the two has to change.
 
 **Acceptance criteria**
+
 - Given the choice, then the board or the shell is changed and the drift of `FinOrgSombre` is removed from
   `docs/screens/index.json`.
 
@@ -217,6 +231,7 @@ not draw, and the boards' client row reads "gérante du Salon Lumière" (her job
 does not record. The form adds a Company field and the row shows the company only.
 
 **To build**
+
 - Decide: draw the Company field on the board, or ask for it another way; and whether the invitation also records
   her job, shown as on the boards ("gérante du Salon Lumière"), or the boards show the company alone.
 - The board's Client role text ("Écrit l'idée, commente et valide…") promises a right the Client role does not have: the
@@ -228,6 +243,7 @@ does not record. The form adds a Company field and the row shows the company onl
   the window should say so ("Elle ne voit que ce projet" is the board's promise and holds for the first project only).
 
 **Acceptance criteria**
+
 - Given the decision, then the invitation window and the client row match their boards and the drifts of
   `FinProjetInviterClient`, `FinProjetPersonnes` and `FinProjetSombre` are removed from `docs/screens/index.json`.
 
@@ -242,6 +258,7 @@ does not record. The form adds a Company field and the row shows the company onl
 **Why**: KO-408 compares every Functional board and leaves a few parts as drifts that no earlier ticket fixes.
 
 **To build**
+
 - "Prévu pour" on a feature: the board draws its own menu button, the screen a native select. Build the button or
   change the board.
 - The line "Prévu pour", and the history, source and screens under it, sit lower than on the board because the criteria
@@ -253,6 +270,7 @@ does not record. The form adds a Company field and the row shows the company onl
   tone, the place of Annuler). Match the board or change it.
 
 **Acceptance criteria**
+
 - Given each choice, then the board or the screen is changed, and the drifts with `KO-1210` in
   `docs/screens/index.json` are removed or left to their other ticket only.
 
@@ -269,6 +287,7 @@ does not record. The form adds a Company field and the row shows the company onl
 board rather than code.
 
 **To build**
+
 - "Accepter les 7" (`FinRelectureGroupe`): the button lies 44 px left of the board's because the shared search field is
   320 px wide since KO-406; same box, but its label's glyphs fall at another fraction of a pixel (2.04 % with the
   shift, above the 2 % ceiling). Redraw the board with the field's width.
@@ -290,8 +309,35 @@ board rather than code.
   Design module (sprints 7 and 8). Redraw the board for sprint 5, or close the drift with those sprints.
 
 **Acceptance criteria**
+
 - Given each choice, then the board or the screen is changed, and the drifts with `KO-1211` in
   `docs/screens/index.json` are removed or left to their other ticket only.
+
+---
+
+### KO-1212 · Merge a lower change into the planned changes above it
+
+**Module** `core/sync`, `functional` · **Size** M · **Status** To do · **Depends on** KO-604
+
+**Why**: KO-604 writes a feature's planned change for a later version as the whole feature (ADR 0003). When the
+feature then changes in its own version (a fix before signature), the planned change above keeps its old copy of the
+untouched fields, so the fix is lost in the later version. ADR 0003 says Koklo merges field by field and reports a
+conflict when the same field changed on both sides.
+
+**To build**
+
+- A write of the base (or of a lower planned change) merges into each higher planned change field by field
+  (`merge3`, as sync, ADR 0001), from `base_entity_version`; a field changed on both sides becomes a conflict to settle
+  on the sheet, and `base_entity_version` moves on.
+- A pushed planned change that conflicts with Koklo's (KO-604 keeps Koklo's value and writes it back) is shown as a
+  `sync_conflicts` row like a feature's, to choose from.
+
+**Acceptance criteria**
+
+- Given F-020 planned to change in v0.2.0 (C2), when C1 changes in v0.1.0, then v0.2.0 resolves to the new C1 and its
+  own C2.
+- Given the same criterion changed in both, then a conflict is shown on the sheet and nothing is lost.
+- Given a pushed planned change that conflicts, then a sync conflict is listed with both values.
 
 ---
 
@@ -305,12 +351,42 @@ board rather than code.
 until the Delivery module plans one (sprint 11), so KO-601 says "à prévoir" for every version.
 
 **To build**
+
 - `versions.list` gives each version's planned go-live (and the date it went live), read from the Delivery module
   through a Kit contract; the table says "prévue le 4 mars", "en ligne depuis le 12 mars", or "à prévoir".
 
 **Acceptance criteria**
+
 - Given v0.1.0 planned to go live on 4 March, then its row says "prévue le 4 mars", and the drift with `KO-1213` in
   `docs/screens/index.json` is removed.
+
+---
+
+### KO-1214 · Settle the versioned Functional boards' drifts
+
+**Module** `functional` · **Size** S · **Status** To do · **Depends on** KO-604
+
+**Screens**: `FinParFicheModif`, `FinParFicheV2`, `FinParGroupe`, `FinParFonctionnelToutes`, `FinParFonctionnelV2`.
+
+**Why**: KO-604 compares these boards and leaves parts that need a redrawn board or a decision.
+
+**To build**
+
+- `FinParGroupe`, `FinParFonctionnelToutes`, `FinParFonctionnelV2`: the board sets "Prévu pour" and the table a pixel
+  higher or lower than `FinCadrageGroupe` and `FinCadrageEssentiel` set the same parts, which the screen follows; some
+  rows' text also falls on half pixels. Redraw on whole pixels, aligned with the FinCadrage boards.
+- `FinParFicheV2`: the criteria end with the row that adds one (KO-403), so the lines below sit 48 px lower; "Prévu
+  pour" is a native select (as KO-1210 notes) and its sentence names the version where the board says "cette version";
+  "Vient de" says "Gardée pour plus tard dans l’idée, le 2 févr.", which Koklo does not record.
+- Screens and test scenarios: `FinParFicheModif` says "Validés par Marie, dans Maquettes" and "3 scénarios, dans
+  Qualité", `FinParFicheV2` "À dessiner avec le Design" and "À écrire avec la Qualité"; the sheet says "Arrivent avec…"
+  until the Design and Quality modules. Settle one sentence, or close with those modules.
+- `FinParGroupe`: the search field's placeholder falls half a pixel off.
+
+**Acceptance criteria**
+
+- Given each choice, then the board or the screen is changed, and the drifts with `KO-1214` in
+  `docs/screens/index.json` are removed.
 
 ---
 
