@@ -6,7 +6,11 @@ import "../koklo/koklo.css";
 import { type DemoSpec, demoProposalMessages } from "./shell-demo-functional.ts";
 
 export const demoSpecOf = (value: string | null): DemoSpec =>
-  value === "written" || value === "writing" || value === "reviewed" || value === "frozen"
+  value === "written" ||
+  value === "writing" ||
+  value === "reviewed" ||
+  value === "frozen" ||
+  value === "versions"
     ? value
     : "empty";
 

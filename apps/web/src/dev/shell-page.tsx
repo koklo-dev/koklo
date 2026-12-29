@@ -257,7 +257,7 @@ function TeamShellPage() {
       ? ("idea" as const)
       : versionsDemo === "sent"
         ? ("validation" as const)
-        : versionsDemo === "all"
+        : versionsDemo === "all" || query().get("spec") === "versions"
           ? ("construction" as const)
           : ("framing" as const);
   const deskList = useMemo(() => (desk ? deskVersionsOf(followed) : undefined), [desk, followed]);

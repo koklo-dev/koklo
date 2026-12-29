@@ -7,10 +7,12 @@ import type { ChatMessage } from "../koklo/use-koklo-chat.ts";
  * FinCadrageEcriture), with `&spec=frozen` the same groups frozen for v0.1.0 (FinCadrageFige, KO-407), with
  * `&spec=written` the demo's six groups and their features, proposed by Koklo and still to review (boards
  * FinCadrageEssentiel, FinCadrageGroupe, FinCadrageFonctionnalite), or with `&spec=reviewed` all of them reviewed, ready
- * to freeze (FinRelecturePret, KO-504). The host answers the module's reads
+ * to freeze (FinRelecturePret, KO-504), or with `&spec=versions` v0.1.0 signed, v0.2.0 and v0.3.0 beside it, F-020's
+ * change planned for v0.2.0 (boards FinParFonctionnelToutes, FinParFonctionnelV2, FinParGroupe, FinParFicheModif,
+ * FinParFicheV2, KO-604). The host answers the module's reads
  * from this data, filters and pages included; there is no API.
  */
-export type DemoSpec = "empty" | "writing" | "written" | "reviewed" | "frozen";
+export type DemoSpec = "empty" | "writing" | "written" | "reviewed" | "frozen" | "versions";
 export const GROUPS = [
   [
     "prestations",
@@ -143,6 +145,157 @@ function writingRun() {
   };
 }
 
+/** The groups and features the versions boards add (KO-604): Fidélité in v0.2.0, two features for v0.3.0. */
+const LOYALTY = ["fidelite", "Fidélité", "Ce qui fait revenir les clientes."] as const;
+const LATER = [
+  {
+    id: "F-029",
+    group: "fidelite",
+    title: "Gagner des points de fidélité",
+    summary: "Un point par rendez-vous, une remise au dixième.",
+    criteriaCount: 3,
+    plannedFor: "0.2.0",
+  },
+  {
+    id: "F-030",
+    group: "prestations",
+    title: "Voir les nouveautés du salon",
+    summary: "Les prestations ajoutées ce mois-ci.",
+    criteriaCount: 2,
+    plannedFor: "0.3.0",
+  },
+  {
+    id: "F-031",
+    group: "paiement",
+    title: "Payer en plusieurs fois",
+    summary: "Pour les prestations de plus de 100 €.",
+    criteriaCount: 2,
+    plannedFor: "0.3.0",
+  },
+];
+/** F-020 as the boards draw it, and its change planned for v0.2.0 (FinParFicheModif). */
+const SMS = [
+  "La veille à 18 h, avec l’heure et l’adresse.",
+  "Ça marche aussi sur téléphone.",
+  "Un message clair s’affiche en cas d’erreur.",
+];
+const SMS_CHANGE = "Le SMS commence par le prénom de la cliente.";
+const LOYALTY_CRITERIA = [
+  "Chaque rendez-vous honoré rapporte un point.",
+  "Au dixième point, la remise s’applique toute seule.",
+  "La cliente voit ses points dans l’e-mail de confirmation.",
+];
+/** v0.1.0 signed and in construction, v0.2.0 in framing, v0.3.0 at the ideas. */
+const VERSIONED = [
+  { number: "0.1.0", current: true, signed: true, frozen: false },
+  { number: "0.2.0", current: false, signed: false, frozen: false },
+  { number: "0.3.0", current: false, signed: false, frozen: false },
+];
+
+/** `functional.list` of `&spec=versions`: what is new in a version and what it modifies, groups of other versions left out. */
+function versionedList(input: {
+  group?: string;
+  version?: string;
+  page?: number;
+  pageSize?: number;
+}) {
+  const version =
+    input.version === undefined || input.version === "all" || input.version === "current"
+      ? null
+      : input.version;
+  const all = [
+    ...features().map((feature) => ({
+      ...feature,
+      evolvedIn: feature.id === "F-020" ? ["0.2.0"] : [],
+    })),
+    ...LATER.map((feature) => ({ ...feature, evolvedIn: [] as string[] })),
+  ].map((feature) => ({
+    ...feature,
+    state: feature.plannedFor === "0.1.0" ? "frozen" : "written",
+  }));
+  const shown = all
+    .filter(
+      (feature) =>
+        version === null || feature.plannedFor === version || feature.evolvedIn.includes(version),
+    )
+    .map((feature) =>
+      version !== null && feature.plannedFor !== version
+        ? { ...feature, state: "written" }
+        : feature,
+    )
+    .sort((a, b) => a.id.localeCompare(b.id));
+  const matching = shown.filter((feature) => !input.group || feature.group === input.group);
+  const size = input.pageSize ?? 10;
+  const page = Math.min(input.page ?? 1, Math.max(1, Math.ceil(matching.length / (size || 1))));
+  const groups = [...GROUPS.map(([id, title, description]) => [id, title, description]), LOYALTY]
+    .map(([id, title, description]) => {
+      const own = shown.filter((feature) => feature.group === id);
+      return {
+        id,
+        title,
+        description,
+        version: 1,
+        featureCount: own.length,
+        criteriaCount: own.reduce((sum, feature) => sum + feature.criteriaCount, 0),
+        state: own.every((feature) => feature.state === "frozen") ? "frozen" : "written",
+        locked: all.some((feature) => feature.group === id && feature.plannedFor === "0.1.0"),
+      };
+    })
+    .filter((group) => group.featureCount > 0 || group.id === input.group);
+  return {
+    canWrite: true,
+    versions: VERSIONED,
+    version,
+    groups,
+    features: matching.slice((page - 1) * size, page * size),
+    total: matching.length,
+    toReview: 0,
+    proposal: null,
+    page,
+    pageSize: size,
+  };
+}
+
+/** `functional.get` of `&spec=versions`: F-020 signed with its change for v0.2.0, F-029 planned for v0.2.0. */
+function versionedGet(id: string, at: string | undefined) {
+  const later = LATER.find((feature) => feature.id === id);
+  const line = later ?? features().find((feature) => feature.id === id) ?? features()[0];
+  if (!line) throw new Error("no demo feature");
+  const texts =
+    id === "F-020"
+      ? at === "0.2.0"
+        ? [SMS[0] as string, SMS_CHANGE, SMS[2] as string]
+        : SMS
+      : id === "F-029"
+        ? LOYALTY_CRITERIA
+        : Array.from({ length: line.criteriaCount }, () => line.summary);
+  const changed = id === "F-020" && at === "0.2.0";
+  return {
+    canWrite: true,
+    versions: VERSIONED,
+    state: line.plannedFor === "0.1.0" && !changed ? "frozen" : "written",
+    at: changed ? "0.2.0" : null,
+    changes: id === "F-020" ? [{ version: "0.2.0", line: SMS_CHANGE, revision: 1 }] : [],
+    plannable: line.plannedFor === "0.3.0" ? [] : id === "F-020" ? ["0.3.0"] : ["0.3.0"],
+    feature: {
+      id: line.id,
+      group: line.group,
+      title: line.title,
+      summary: line.summary,
+      plannedFor: line.plannedFor,
+      description: "",
+      criteria: texts.map((text, index) => ({ id: `C${index + 1}`, text })),
+      nextCriterion: texts.length + 1,
+      addedIn: "0.1.0",
+      source: { page: "besoin", version: 1 },
+      proposedBy: null,
+      reviewed: null,
+      proposedWhy: null,
+      version: 1,
+    },
+  };
+}
+
 /** `functional.list` over the demo, as the operation filters and pages it. */
 function list(
   spec: DemoSpec,
@@ -264,11 +417,19 @@ export function withDemoFunctional(
     ...host,
     call: <Output>(operation: string, input: unknown) => {
       const answer = (value: unknown) => Promise.resolve(value as Output);
-      if (operation === "functional.list") return answer(list(spec, input as object));
+      if (operation === "functional.list") {
+        return answer(
+          spec === "versions" ? versionedList(input as object) : list(spec, input as object),
+        );
+      }
       if (operation === "functional.search") return answer(search(input as { query: string }));
       if (open && operation === "idea.get") return answer(PUBLISHED_IDEA);
-      if (operation === "functional.get")
-        return answer(get((input as { feature: string }).feature, spec));
+      if (operation === "functional.get") {
+        const asked = input as { feature: string; at?: string };
+        return answer(
+          spec === "versions" ? versionedGet(asked.feature, asked.at) : get(asked.feature, spec),
+        );
+      }
       return host.call<Output>(operation, input);
     },
   };
