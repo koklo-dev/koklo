@@ -1,4 +1,4 @@
-import { coreOperationSpecs } from "@koklo/contract";
+import { coreOperationSpecs, handedToClient, type VersionState } from "@koklo/contract";
 import {
   coreEvents,
   coreRoleGrants,
@@ -9,7 +9,9 @@ import {
   members,
   organizations,
   projects,
+  projectVersions,
   users,
+  versionSubmissions,
 } from "@koklo/db";
 import { type AnyOperation, defineOperation } from "@koklo/kit";
 import { and, asc, eq, inArray, min } from "drizzle-orm";
@@ -75,6 +77,24 @@ export async function clientSpacesOf(
     spaces.length > 0 &&
     spaces.every((space) => space.template === "client");
   return { clientSide, spaces, organizationGrant: organizationGrants.length > 0 };
+}
+
+/**
+ * The projects with a version handed to the client (`handedToClient`, KO-507): what she reads of a version shows from
+ * then on, whatever the current version is (back in framing with her changes, or the next one once she signed).
+ */
+async function handedProjectsOf(db: Database, ids: readonly string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const rows = await db
+    .selectDistinct({ projectId: projectVersions.projectId, state: projectVersions.state })
+    .from(projectVersions)
+    .innerJoin(versionSubmissions, eq(versionSubmissions.versionId, projectVersions.id))
+    .where(inArray(projectVersions.projectId, [...ids]));
+  return new Set(
+    rows
+      .filter((row) => handedToClient({ state: row.state as VersionState, submitted: true }))
+      .map((row) => row.projectId),
+  );
 }
 
 /**
@@ -175,10 +195,16 @@ function desktopGet({ api, access }: ClientDesktopDeps) {
               )
               .where(inArray(users.id, sharers)),
       ]);
-      const versions = await currentVersionsOf(
-        api,
-        rows.map((row) => row.id),
-      );
+      const [versions, handed] = await Promise.all([
+        currentVersionsOf(
+          api,
+          rows.map((row) => row.id),
+        ),
+        handedProjectsOf(
+          api.db,
+          rows.map((row) => row.id),
+        ),
+      ]);
       const publishedAt = new Map(published.map((row) => [row.projectId, row.at]));
       const nameOf = new Map(people.map((person) => [person.id, person.name]));
       return {
@@ -200,6 +226,7 @@ function desktopGet({ api, access }: ClientDesktopDeps) {
             id: row.id,
             spaceId: share?.spaceId ?? "",
             stage: stageOf(versions.get(row.id), at !== null),
+            versionHanded: handed.has(row.id),
             ideaPublishedAt: at?.toISOString() ?? null,
             contact: contact ? { name: contact } : null,
           };

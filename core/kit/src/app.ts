@@ -147,7 +147,10 @@ export interface ClientGroupDefinition {
   readonly joins: string;
   /** Message key of the group's header in the sidebar ("Ce que fera votre site"). */
   readonly label: string;
-  /** The stage the project must reach before the group shows; from the start ("idea") when left out. */
+  /**
+   * The stage the project must reach before the group shows; from the start ("idea") when left out. A client's desktop
+   * counts the validation as reached once a version was handed to her, whatever the current version is.
+   */
   readonly stage?: JourneyStage;
   /** Needed to see the group, on top of the joined app's permission. */
   readonly permission?: string;

@@ -28,7 +28,7 @@ import { useConnection } from "../lib/connection.ts";
 import { useProjectEvents } from "../lib/events.ts";
 import { useLocale, useMessages, useTranslate, type WebMessages } from "../lib/i18n.tsx";
 import { useProposalErrorText, useProposalLabels } from "../lib/proposal-labels.ts";
-import { clientDesktopModules } from "./client-modules.ts";
+import { clientDesktopModules, clientGroupStage } from "./client-modules.ts";
 import { DesktopContext, type DesktopContextValue } from "./desktop-context.tsx";
 import { useIdeaBar } from "./idea-bar.ts";
 import { useDropStrayPage } from "./stray-page.ts";
@@ -361,6 +361,8 @@ export function ClientDesktop({ me, team }: { me: Me; team: ReactNode }) {
   const projectId = current?.id;
   const project = projects.data?.find((item) => item.id === projectId);
   const stage: ProjectStage = current?.stage ?? "idea";
+  // Her groups (`clientGroup`) stay once a version was handed to her, whatever the current version is.
+  const groupStage = clientGroupStage(stage, current?.versionHanded ?? false);
   const notifications = useNotifications(workspace.catalogs);
   useProjectEvents(projectId, notifications.arrive);
   const connection = useConnection();
@@ -376,16 +378,16 @@ export function ClientDesktop({ me, team }: { me: Me; team: ReactNode }) {
   const moduleSearch = useModuleSearch(projectId, workspace.catalogs);
   const modules = useMemo(
     () => [
-      ...clientDesktopModules(workspace.modules, space?.modules ?? [], stage),
+      ...clientDesktopModules(workspace.modules, space?.modules ?? [], groupStage),
       clientSettingsModule,
     ],
-    [workspace.modules, space?.modules, stage],
+    [workspace.modules, space?.modules, groupStage],
   );
   const reached = useMemo(() => reachedJourneyEvents(stage), [stage]);
   const ideaBar = useIdeaBar(projectId, modules, false);
   const sources = useMemo(
-    () => attentionSourcesOf(workspace.modules, space?.modules ?? [], stage),
-    [workspace.modules, space?.modules, stage],
+    () => attentionSourcesOf(workspace.modules, space?.modules ?? [], groupStage),
+    [workspace.modules, space?.modules, groupStage],
   );
   const kokloApps = useMemo(
     () => kokloAppsOf(workspace.modules, space?.modules ?? []),

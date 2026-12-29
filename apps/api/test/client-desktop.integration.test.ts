@@ -193,6 +193,7 @@ describe("desktop.get (KO-306)", () => {
           id: portail.id,
           spaceId: space?.id,
           stage: "idea",
+          versionHanded: false,
           ideaPublishedAt: null,
           contact: { name: "Awa Diallo" },
         },

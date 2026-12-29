@@ -92,9 +92,18 @@ export const clientComingModules: readonly AnyModule[] = [
 ];
 
 /**
+ * The stage her groups go by (`clientGroup.stage`, KO-507): where the project stands, or the validation once a version
+ * was handed to her (`versionHanded` of `desktop.get`). What she was given to read stays when the current version is back
+ * in framing with her changes, or is the next one once she signed.
+ */
+export function clientGroupStage(stage: JourneyStage, versionHanded: boolean): JourneyStage {
+  return versionHanded && !stageReached(stage)("validation") ? "validation" : stage;
+}
+
+/**
  * The apps of a client's desktop: the shared views of the modules enabled in her spaces (`enabled`, from
  * `desktop.get`), then the apps still to come that no module gives yet. The groups that join another app's window
- * (`clientGroup`, KO-507) show once the project stands at their stage (`stage`, where it stands now). Which of them she
+ * (`clientGroup`, KO-507) show once `stage` reached theirs (`clientGroupStage`). Which of them she
  * may open is still the server's call.
  */
 export function clientDesktopModules(

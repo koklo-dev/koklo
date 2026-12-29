@@ -8,13 +8,18 @@ import type { KitSpecVersion, KitVersionState } from "@koklo/kit";
 /** The states of a version she was never handed, or that the team took back before handing it again. */
 const BEFORE_HER: ReadonlySet<KitVersionState> = new Set(["ideas", "framing"]);
 
-/** The version was handed to her and is not back in the agency's framing: she reads what it holds. */
+/**
+ * The version was handed to her and is not back in the agency's framing: she reads what it holds. The platform tells her
+ * desktop by the same rule (`handedToClient` of `@koklo/contract`, `versionHanded` of `desktop.get`), so `Ce que fera
+ * votre site` shows exactly while this module has a version for her.
+ */
 export const handedToClient = (version: KitSpecVersion): boolean =>
   Boolean(version.submitted) && !BEFORE_HER.has(version.state ?? "framing");
 
 /**
  * The version she reads: the one waiting for her validation (`with_client`), else the latest one she was handed (signed
- * or sent back with her changes); null while none was.
+ * or sent back with her changes); null while none was. It does not follow the project's current version: after she
+ * signed v0.1.0, v0.2.0 in framing is current and she still reads v0.1.0.
  */
 export function clientVersionOf(versions: readonly KitSpecVersion[]): KitSpecVersion | null {
   const handed = versions.filter(handedToClient);

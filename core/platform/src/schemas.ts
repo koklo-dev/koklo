@@ -121,6 +121,12 @@ export const ClientDesktop = z.object({
       spaceId: z.uuid(),
       /** Where the project stands on its way, the six stages she reads in her own words. */
       stage: ProjectStage,
+      /**
+       * A version was handed to her and is not back in the agency's framing (KO-507): the one waiting for her, one she
+       * signed, or one she sent back with her changes. What she reads of a version (its spec, her validations) shows
+       * from then on, even when the current version is back in framing or is the next one.
+       */
+      versionHanded: z.boolean(),
       /** When the idea was published (ISO 8601), once it was. */
       ideaPublishedAt: z.string().nullable(),
       /** The person who shared the project with her space: her contact at the agency. Her name only. */

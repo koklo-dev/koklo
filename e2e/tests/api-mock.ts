@@ -116,6 +116,7 @@ export const CLIENT_DESKTOP = {
       id: PROJECT_ID,
       spaceId: CLIENT_SPACE_ID,
       stage: "idea",
+      versionHanded: false,
       ideaPublishedAt: null,
       contact: { name: "Awa Diallo" },
     },
