@@ -58,6 +58,8 @@ function clientSpec(
         await window.getByRole("button", { name: "Demander un changement" }).click();
         const dialog = page.getByRole("dialog", { name: "Demander un changement" });
         await dialog.getByRole("textbox").fill(at.asking);
+        // The board draws her words in the field at rest, not its focus ring.
+        await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
       }
       await parkPointer(page);
     },
