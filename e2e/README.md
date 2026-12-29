@@ -72,6 +72,32 @@ are in `e2e/journey-screenshots/framing/`. Its boards are `FinCadrage*`.
 pnpm --filter @koklo/e2e exec playwright test -c playwright.framing.config.ts
 ```
 
+### The validation journey of v0.2.0 (KO-509)
+
+`journey/validation.spec.ts` runs on the same stack with every preview module of v0.2.0 on
+(`KOKLO_PREVIEW_MODULES=framing,functional,review,versions`, `playwright.validation.config.ts`), in French:
+
+1. **Awa** creates the project, publishes the idea and invites **Marie**, who signs in with her code (read in the stub
+   mailbox) so that the project has a client account.
+2. Koklo (the simulated AI) proposes the essential Functional spec: six groups, eleven features.
+3. In the Review app Awa accepts one proposal, modifies the next one ("Enregistrer et accepter"), accepts the rest of its
+   group at once, then every other group ("Accepter les N"); the banner counts ten accepted as they were and one
+   modified.
+4. She freezes the Functional spec and submits v0.1.0 to Marie from the Versions app; Marie gets one e-mail.
+5. Marie validates "Prestations", asks for a change on "Rappels" (the button stays disabled while her words are empty);
+   Awa reads it in "Chez Marie", answers it; Marie reads the answer on the group and validates it; "Chez Marie" counts two
+   groups validated of six.
+
+The run raises the person rate limit (`KOKLO_RATE_LIMIT_PERSON_PER_MINUTE`): the robot does a morning's review in half a
+minute, about the 300 reads a minute a real session is allowed. `test:journey` runs it third, and fails if any of the
+three journeys does. Its screenshots are in `e2e/journey-screenshots/validation/`. Its boards are `FinRelecture*`,
+`FinVersions*`, `FinMarieValider*`, `FinMarieGroupeListe`, `FinMarieFonctionnalite`, `FinMarieChangement` and
+`FinMarieReponse`.
+
+```sh
+pnpm --filter @koklo/e2e exec playwright test -c playwright.validation.config.ts
+```
+
 ### Screenshots of the journey and the boards
 
 The journey does **not** compare its screenshots with the boards pixel by pixel. The boards are drawn with the mockups'

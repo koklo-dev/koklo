@@ -16,6 +16,7 @@ const FOLDERS = [
   "modules/framing/src/messages",
   "modules/functional/src/messages",
   "modules/review/src/messages",
+  "modules/versions/src/messages",
   "core/shell/src/messages",
   "core/kit/src/messages",
 ];
@@ -44,11 +45,12 @@ export function textOf(
 ): string {
   const template = CATALOGS[language][key];
   if (template === undefined) throw new Error(`No ${language} message "${key}"`);
+  // The params first, so that a select's branches may hold one (`{elide, select, yes {d’{agency}} …}`).
   return template
+    .replace(/\{(\w+)\}/g, (_all, name: string) => String(params[name] ?? `{${name}}`))
     .replace(SELECT, (_all, name: string, yes: string, other: string) =>
       params[name] === "yes" ? yes : other,
-    )
-    .replace(/\{(\w+)\}/g, (_all, name: string) => String(params[name] ?? `{${name}}`));
+    );
 }
 
 const escapeRe = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

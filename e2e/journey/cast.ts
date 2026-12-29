@@ -47,3 +47,6 @@ export const FRAMING_CAST: Cast = {
     company: "Salon Lumière",
   },
 };
+
+/** The cast of the validation journey (`validation.spec.ts`, KO-509), which runs on its own database too. */
+export const VALIDATION_CAST: Cast = FRAMING_CAST;
