@@ -103,7 +103,13 @@ export function ClientShellDemo() {
     () =>
       withDemoClientSpec(
         demoIdeaHost({ proposalLabels, proposalErrorText }, "client"),
-        query().get("spec") === "signable" ? "signable" : next ? "next" : null,
+        query().get("spec") === "signable"
+          ? "signable"
+          : query().get("spec") === "signed"
+            ? "signed"
+            : next
+              ? "next"
+              : null,
       ),
     [proposalLabels, proposalErrorText, next],
   );

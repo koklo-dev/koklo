@@ -12498,11 +12498,154 @@
       "tickets": ["KO-609"],
       "source": "engine",
       "variants": ["light"],
+      "demoState": "reviewProposal",
       "seedState": "default",
-      "status": "pending",
-      "reason": "sprint 6 builds this screen",
+      "status": "compared",
       "tolerance": 0.01,
-      "ticket": "KO-609"
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and breadcrumb",
+          "x": 20,
+          "y": 16,
+          "width": 710,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, app name and groups",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "gap between the left bar and the window",
+          "x": 276,
+          "y": 76,
+          "width": 13,
+          "height": 724,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "window trail",
+          "x": 310,
+          "y": 90,
+          "width": 460,
+          "height": 38,
+          "status": "compared",
+          "shift": { "x": -20 },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "window lights",
+          "x": 1300,
+          "y": 90,
+          "width": 120,
+          "height": 38,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "dock",
+          "x": 376,
+          "y": 812,
+          "width": 688,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "toolbar, back and where the proposal stands",
+          "x": 329,
+          "y": 174,
+          "width": 300,
+          "height": 40,
+          "status": "compared",
+          "shift": { "x": -20 },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "toolbar, Écarter, Modifier, Accepter and the arrows",
+          "x": 779,
+          "y": 174,
+          "width": 430,
+          "height": 40,
+          "status": "compared",
+          "shift": { "x": -20 },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "number, group and badge",
+          "x": 329,
+          "y": 234,
+          "width": 340,
+          "height": 26,
+          "status": "compared",
+          "shift": { "x": -20 },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "title and summary",
+          "x": 329,
+          "y": 270,
+          "width": 560,
+          "height": 80,
+          "status": "compared",
+          "shift": { "x": -20 },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "Prévu pour, its choices and its line",
+          "x": 329,
+          "y": 366,
+          "width": 600,
+          "height": 38,
+          "status": "compared",
+          "shift": { "x": -20 },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "criteria",
+          "x": 329,
+          "y": 425,
+          "width": 880,
+          "height": 270,
+          "status": "compared",
+          "shift": { "x": -20 },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "Pourquoi Koklo la propose",
+          "x": 329,
+          "y": 714,
+          "width": 880,
+          "height": 86,
+          "status": "compared",
+          "shift": { "x": -20 },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        }
+      ]
     },
     "FinParMarieGroupe": {
       "title": "Marie · dans cette version, prévu plus tard",
@@ -12510,11 +12653,108 @@
       "tickets": ["KO-609"],
       "source": "engine",
       "variants": ["light"],
+      "demoState": "client-spec-answer",
       "seedState": "default",
-      "status": "pending",
-      "reason": "sprint 6 builds this screen",
+      "status": "compared",
       "tolerance": 0.01,
-      "ticket": "KO-609"
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and project",
+          "x": 20,
+          "y": 16,
+          "width": 195,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, badge and crumb",
+          "x": 226,
+          "y": 16,
+          "width": 372,
+          "height": 44,
+          "status": "drift",
+          "ticket": "KO-506",
+          "reason": "the island is 1px narrower than the board's (the shared top bar), the words are the board's"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, app name and sections",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "drift",
+          "ticket": "KO-507",
+          "reason": "the board draws \"Votre idée\" as one entry, the window's subtitle and the sections to come (\"À quoi il ressemble\", \"Comment l’agence le construit\"); the real sidebar keeps the idea's three pages under the \"Votre idée\" header, has no subtitle and shows only what exists. The groups and their state words are the board's, in the shared sidebar's count style (bolder than the board)"
+        },
+        {
+          "name": "window title",
+          "x": 288,
+          "y": 76,
+          "width": 1132,
+          "height": 66,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so the page is wider and starts about 20px left and a few pixels higher. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "back, title and state",
+          "x": 300,
+          "y": 170,
+          "width": 1110,
+          "height": 70,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so the page is wider and starts about 20px left and a few pixels higher. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "her request and the answer",
+          "x": 300,
+          "y": 250,
+          "width": 1110,
+          "height": 130,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so the page is wider and starts about 20px left and a few pixels higher. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "in this version",
+          "x": 300,
+          "y": 390,
+          "width": 1110,
+          "height": 330,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so the page is wider and starts about 20px left and a few pixels higher. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "planned later",
+          "x": 300,
+          "y": 730,
+          "width": 1110,
+          "height": 70,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so the page is wider and starts about 20px left and a few pixels higher. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "dock",
+          "x": 528,
+          "y": 812,
+          "width": 384,
+          "height": 72,
+          "status": "drift",
+          "ticket": "KO-306",
+          "reason": "the tiles after the separator sit about 1px right of the board and the open-book glyph of Votre projet differs; the dock is the team's dock, not changed here"
+        }
+      ]
     },
     "FinParMarieSombre": {
       "title": "Marie · prévu plus tard, sombre",
@@ -12522,11 +12762,118 @@
       "tickets": ["KO-609"],
       "source": "engine",
       "variants": ["dark"],
+      "demoState": "client-spec-later-dark",
       "seedState": "default",
-      "status": "pending",
-      "reason": "sprint 6 builds this screen",
+      "status": "compared",
       "tolerance": 0.01,
-      "ticket": "KO-609"
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and project",
+          "x": 20,
+          "y": 16,
+          "width": 195,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, badge and crumb",
+          "x": 226,
+          "y": 16,
+          "width": 372,
+          "height": 44,
+          "status": "drift",
+          "ticket": "KO-1215",
+          "reason": "the board, drawn after signing, says \"v0.1.0 · en construction\"; her badge names no version once the project is built (KO-506), and a signed version stays \"validée\" until tickets are generated (sprint 6 decision, sprint 9)"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, app name and sections",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "drift",
+          "ticket": "KO-507",
+          "reason": "the board draws \"Votre idée\" as one entry, the window's subtitle and the sections to come (\"À quoi il ressemble\", \"Comment l’agence le construit\"); the real sidebar keeps the idea's three pages under the \"Votre idée\" header, has no subtitle and shows only what exists. The groups and their state words are the board's, in the shared sidebar's count style (bolder than the board)"
+        },
+        {
+          "name": "window title",
+          "x": 288,
+          "y": 76,
+          "width": 1132,
+          "height": 66,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so the page is wider and starts about 20px left and a few pixels higher. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "back, title and state",
+          "x": 300,
+          "y": 170,
+          "width": 1110,
+          "height": 75,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so the page is wider and starts about 20px left and a few pixels higher. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "validated on",
+          "x": 300,
+          "y": 255,
+          "width": 1110,
+          "height": 30,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so the page is wider and starts about 20px left and a few pixels higher. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "in this version",
+          "x": 300,
+          "y": 300,
+          "width": 1110,
+          "height": 350,
+          "status": "drift",
+          "ticket": "KO-1215",
+          "reason": "the page starts 20px left (rule \"one window, one block\", docs/guides/ux-rules.md); beyond that move, each row's summary sits about 3px lower and \"N choses à vérifier\" 16px further right than the board draws them (1.75 % with the shift), as in FinMarieGroupeListe; the heading, the rows' titles and the card are the board's"
+        },
+        {
+          "name": "pagination",
+          "x": 300,
+          "y": 662,
+          "width": 1110,
+          "height": 44,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so the page is wider and starts about 20px left and a few pixels higher. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "planned later",
+          "x": 300,
+          "y": 715,
+          "width": 1110,
+          "height": 85,
+          "status": "drift",
+          "ticket": "KO-1215",
+          "reason": "the board's planned feature is cut by the window's edge and its title cannot be read: the demo plans \"Payer en plusieurs fois\"; the heading and note sit where the rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md) puts them, about 20px left and 2px higher"
+        },
+        {
+          "name": "dock",
+          "x": 528,
+          "y": 812,
+          "width": 384,
+          "height": 72,
+          "status": "drift",
+          "ticket": "KO-306",
+          "reason": "the tiles after the separator sit about 1px right of the board and the open-book glyph of Votre projet differs; the dock is the team's dock, not changed here"
+        }
+      ]
     },
     "FinChangements": {
       "title": "Versions › v0.2.0 › Changements depuis v0.1.0",
