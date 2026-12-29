@@ -7,6 +7,11 @@ import type { DesktopApp, DesktopCatalog } from "./state/desktop-catalog.ts";
 export interface ShellApi {
   /** Opens an app's window, or brings it back from the dock, and puts it in front; `path` goes to a page of it. */
   openApp(key: string, path?: string): void;
+  /**
+   * Whether the desktop holds that app for the person: its module is enabled on the instance and they may open it. A
+   * window links to another app's page only then (the Functional spec to the Review, KO-504).
+   */
+  hasApp(key: string): boolean;
   closeApp(key: string): void;
   /** Minimizes every window. */
   showDesktop(): void;

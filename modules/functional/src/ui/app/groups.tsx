@@ -6,10 +6,12 @@ import { chevronColumn, VersionFilter } from "./parts.tsx";
 import { ReviewBanner } from "./proposal.tsx";
 import { ACTIONS, BAR, ELLIPSIS, FIT, H1, MUTED, PAGE, ROW, STRONG, TITLE_ROW } from "./styles.ts";
 
-/** A group is written once it holds a feature, and frozen when all of them are. */
+/** A group is written once it holds a feature, reviewed once Koklo's proposals in it all are, and frozen when all of them are. */
 const GROUP_STATES = {
   empty: { label: "functional.groups.toWrite", color: "var(--ko-muted)" },
   to_review: { label: "functional.groups.toReview", color: "var(--ko-amber-text)" },
+  // Koklo's proposals, all reviewed (board FinRelecturePret).
+  reviewed: { label: "functional.groups.reviewed", color: "var(--ko-green-text)" },
   written: { label: "functional.groups.written", color: "var(--ko-text)" },
   frozen: { label: "functional.feature.frozen", color: "var(--ko-green-text)" },
 } as const;
@@ -27,6 +29,7 @@ export function GroupsHome({
   canWrite,
   onAdd,
   onFreeze,
+  onOpenReview,
   banner,
   onOpen,
   search,
@@ -34,6 +37,8 @@ export function GroupsHome({
 }: {
   /** Freezing, offered beside the list while features are still to review: it is then refused, saying how many. */
   onFreeze?: (() => void) | undefined;
+  /** Opens the Review on the Functional page, where the proposals are reviewed (KO-504). */
+  onOpenReview?: (() => void) | undefined;
   /** What holds for the version (frozen), or what can now be done (freeze). */
   banner?: ReactNode;
   groups: readonly GroupLine[];
@@ -72,7 +77,7 @@ export function GroupsHome({
         </div>
         {search}
       </div>
-      {toReview > 0 ? <ReviewBanner count={toReview} m={m} /> : null}
+      {toReview > 0 ? <ReviewBanner count={toReview} onOpenReview={onOpenReview} m={m} /> : null}
       {banner}
       <div style={{ ...BAR, marginBlock: toReview > 0 || banner ? 1 : 0 }}>
         <VersionFilter versions={versions} value={version} onChange={onVersion} m={m} />

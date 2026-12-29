@@ -38,7 +38,7 @@ version (the screen's "Planned for"), unlike `resolveVersion` of
 unsigned one (with no unsigned version, everything), `all` or nothing is everything. It answers `total`, the number
 that match on every page. A feature's
 `state` is `to_review` (proposed by Koklo, neither kept nor set aside), `written`, or `frozen` once its version is
-signed. `functional.list` also gives `toReview` and `proposal`, the latest run with its progress.
+signed; a group's is also `empty`, or `reviewed` when it holds Koklo's proposals and all of them were reviewed. `functional.list` also gives `toReview` and `proposal`, the latest run with its progress.
 
 ## Search (KO-406)
 
@@ -83,8 +83,15 @@ Typing in the field of the header (`/` focuses it) shows the results (`FinCadrag
 route shown: `?q=<words>&qp=<page>`, so clearing the field goes back where the person was, after a reload too.
 
 "Propose with Koklo" opens `FinCadrageProposer`; while Koklo writes, `/` shows the groups as they come
-(`FinCadrageEcriture`), with "Stop". Proposed features are counted above the table; their sheet offers "Keep" and "Set
-aside" (the Review app comes later).
+(`FinCadrageEcriture`), with "Stop". Proposed features are counted above the table.
+
+They are reviewed in the Review app (KO-504): where the desktop holds it (the `review` module on, and `review.read`),
+the banner above the table offers "Open the Review" on its Functional page, and a proposal's sheet links to its page in
+the Review instead of "Keep" and "Set aside". Where it does not, the sheet keeps or sets aside the proposal itself, as in
+sprint 4. A group whose proposals are all reviewed says "Reviewed" (`state: reviewed` in `functional.list`); once
+nothing is left to review, the green banner offers to freeze for the version (`FinRelecturePret`). Freezing while
+proposals wait is refused with how many (`framing.error.toReview`), and the Framing folder suggests the Review under
+the Functional spec meanwhile (`toReview` in `framing.overview`).
 
 The window with Koklo's panel open in dark mode is `FinCadrageSombre`. Each `FinCadrage*` board has a demo state and is
 compared by `pnpm e2e:screens` (regions and declared drifts in `docs/screens/index.json`); the whole journey runs against

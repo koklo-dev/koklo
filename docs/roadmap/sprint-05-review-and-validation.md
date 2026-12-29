@@ -152,7 +152,7 @@ in one change.
 
 ### KO-504 · Hand the review over to the Review app, then freeze
 
-**Module** `functional` · **Size** S · **Status** To do · **Depends on** KO-503
+**Module** `functional` · **Size** S · **Status** In review · **Depends on** KO-503
 
 **Screens**: `FinRelecturePret`, `FinCadrageFige`.
 

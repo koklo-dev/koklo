@@ -41,7 +41,7 @@ export interface GroupLine {
   readonly version: number | null;
   readonly featureCount: number;
   readonly criteriaCount: number;
-  readonly state: "empty" | "to_review" | "written" | "frozen";
+  readonly state: "empty" | "to_review" | "reviewed" | "written" | "frozen";
   /** Holds a feature of a signed or frozen version: it cannot be renamed or deleted. */
   readonly locked: boolean;
 }

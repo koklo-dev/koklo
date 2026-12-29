@@ -4,11 +4,13 @@ import type { ChatMessage } from "../koklo/use-koklo-chat.ts";
 /**
  * The Functional spec for /dev/shell (`?open=functional`): nothing written yet (boards FinCadrageVide and, from its
  * "Propose with Koklo" button, FinCadrageProposer), with `&spec=writing` Koklo at work, four groups out of six (board
- * FinCadrageEcriture), with `&spec=frozen` the same groups frozen for v0.1.0 (FinCadrageFige, KO-407), or with `&spec=written` the demo's six groups and their features, proposed by Koklo and still to
- * review (boards FinCadrageEssentiel, FinCadrageGroupe, FinCadrageFonctionnalite). The host answers the module's reads
+ * FinCadrageEcriture), with `&spec=frozen` the same groups frozen for v0.1.0 (FinCadrageFige, KO-407), with
+ * `&spec=written` the demo's six groups and their features, proposed by Koklo and still to review (boards
+ * FinCadrageEssentiel, FinCadrageGroupe, FinCadrageFonctionnalite), or with `&spec=reviewed` all of them reviewed, ready
+ * to freeze (FinRelecturePret, KO-504). The host answers the module's reads
  * from this data, filters and pages included; there is no API.
  */
-export type DemoSpec = "empty" | "writing" | "written" | "frozen";
+export type DemoSpec = "empty" | "writing" | "written" | "reviewed" | "frozen";
 export const GROUPS = [
   [
     "prestations",
@@ -153,9 +155,14 @@ function list(
         ? null
         : (input.version ?? null);
   const frozen = spec === "frozen";
+  const reviewed = spec === "reviewed";
   const done = GROUPS.slice(
     0,
-    spec === "written" || frozen ? GROUPS.length : spec === "writing" ? WRITTEN_WHILE_WRITING : 0,
+    spec === "written" || reviewed || frozen
+      ? GROUPS.length
+      : spec === "writing"
+        ? WRITTEN_WHILE_WRITING
+        : 0,
   );
   const shown = features().filter(
     (feature) =>
@@ -174,7 +181,7 @@ function list(
       version: 1,
       featureCount: own.length,
       criteriaCount: own.reduce((sum, feature) => sum + feature.criteriaCount, 0),
-      state: frozen ? "frozen" : own.length > 0 ? "to_review" : "empty",
+      state: frozen ? "frozen" : own.length === 0 ? "empty" : reviewed ? "reviewed" : "to_review",
       locked: frozen,
     };
   });
@@ -185,9 +192,11 @@ function list(
     groups,
     features: matching
       .slice((page - 1) * size, page * size)
-      .map((feature) => (frozen ? { ...feature, state: "frozen" } : feature)),
+      .map((feature) =>
+        frozen || reviewed ? { ...feature, state: frozen ? "frozen" : "written" } : feature,
+      ),
     total: matching.length,
-    toReview: frozen ? 0 : shown.length,
+    toReview: frozen || reviewed ? 0 : shown.length,
     proposal: spec === "writing" ? writingRun() : null,
     page,
     pageSize: size,
@@ -225,7 +234,7 @@ function get(id: string, spec: DemoSpec) {
   return {
     canWrite: true,
     versions: versionsOf(spec),
-    state: spec === "frozen" ? "frozen" : state,
+    state: spec === "frozen" ? "frozen" : spec === "reviewed" ? "written" : state,
     feature: {
       ...feature,
       description: "",

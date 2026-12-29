@@ -320,6 +320,14 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
       await parkPointer(page);
     },
   },
+  /** FinRelecturePret: every proposal reviewed, the Functional spec ready to freeze (KO-504). */
+  functionalReady: {
+    path: "/dev/shell?open=functional&spec=reviewed",
+    ready: async (page) => {
+      await page.getByRole("button", { name: "Figer pour v0.1.0" }).waitFor();
+      await parkPointer(page);
+    },
+  },
   /** FinCadrageEcarte: Architecture set aside from v0.1.0 (KO-407). */
   deliverableDismissed: {
     path: "/dev/shell?open=framing.architecture&framing=end",

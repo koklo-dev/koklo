@@ -211,6 +211,8 @@ describe("framing.freeze (KO-407)", () => {
     expect(answer()).toContain("framing.error.toReview");
     expect(answer()).toContain('"count":2');
     expect(await db.select().from(versionDeliverables)).toEqual([]);
+    // The folder reads how many wait, to suggest the Review under the Functional spec (KO-504).
+    expect((await ok("framing.overview")).toReview).toBe(2);
   });
 
   it("is refused when no feature is planned for the version, and for a deliverable with no app", async () => {

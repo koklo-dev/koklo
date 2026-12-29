@@ -17,7 +17,7 @@ const subtitle = vi.fn();
 vi.mock("@koklo/shell", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@koklo/shell")>()),
   useModuleHost: () => current,
-  useShell: () => ({ openApp, openPanel: vi.fn() }),
+  useShell: () => ({ openApp, openPanel: vi.fn(), hasApp: () => false }),
   useWindowSubtitle: (text: string | undefined) => subtitle(text),
 }));
 
@@ -145,12 +145,10 @@ describe("freezing the Functional spec (board FinCadrageFige)", () => {
     for (const item of w.store.values()) {
       if (item.kind === "functional.feature") item.data.toReview = true;
     }
-    refuse("2 fonctionnalités restent à relire");
+    refuse("2 propositions à relire");
     render(<Window />);
     await user.click(await screen.findByRole("button", { name: "Figer pour v0.1.0" }));
-    expect((await screen.findByRole("alert")).textContent).toBe(
-      "2 fonctionnalités restent à relire",
-    );
+    expect((await screen.findByRole("alert")).textContent).toBe("2 propositions à relire");
     expect(screen.queryByText("Tout est relu")).toBeNull();
   });
 

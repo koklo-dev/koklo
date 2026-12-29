@@ -11,7 +11,15 @@ import {
 import { Button, DEFAULT_PER_PAGE, SkeletonList, useFormat } from "@koklo/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { functionalMessages } from "../../messages.ts";
-import { featureRoute, groupRoute, readAddress, withAddress } from "./address.ts";
+import {
+  featureRoute,
+  groupRoute,
+  REVIEW_APP,
+  REVIEW_FUNCTIONAL,
+  readAddress,
+  reviewProposalRoute,
+  withAddress,
+} from "./address.ts";
 import {
   functionalApi,
   isLockedVersion,
@@ -79,7 +87,11 @@ function useSpec(path: string, request: ListRequest) {
 export default function FunctionalScreen({ path, params, navigate }: AppWindowProps) {
   const { locale } = useFormat();
   const m = useMemo(() => bindMessages(functionalMessages, locale), [locale]);
-  const { openApp } = useShell();
+  const { openApp, hasApp } = useShell();
+  // Koklo's proposals are reviewed in the Review app, where the instance has it (KO-504); else on the feature's sheet.
+  const review = hasApp(REVIEW_APP)
+    ? (path: string = REVIEW_FUNCTIONAL) => openApp(REVIEW_APP, path)
+    : undefined;
   const address = readAddress(path);
   const { api, spec, readFor, failed, reload } = useSpec(path, {
     version: address.version ?? "current",
@@ -273,6 +285,7 @@ export default function FunctionalScreen({ path, params, navigate }: AppWindowPr
           groups={spec.groups}
           api={api}
           onSaved={reload}
+          onReview={review ? (id) => review(reviewProposalRoute(id)) : undefined}
           onBack={back}
           onGroup={setLoaded}
           m={m}
@@ -336,6 +349,7 @@ export default function FunctionalScreen({ path, params, navigate }: AppWindowPr
           canWrite={canWrite}
           banner={banner}
           onFreeze={freezable && spec.toReview > 0 ? freeze : undefined}
+          onOpenReview={review ? () => review() : undefined}
           onAdd={() => setCreating(true)}
           onOpen={openGroup}
           search={search}

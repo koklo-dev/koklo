@@ -56,6 +56,11 @@ interface SheetProps {
   groups: readonly GroupLine[];
   api: FunctionalApi;
   onSaved(): void;
+  /**
+   * Opens the proposal's page in the Review, where Koklo's proposals are reviewed (KO-504); absent where the person has
+   * no Review app: the sheet then keeps or sets aside the proposal itself (KO-405).
+   */
+  onReview?: ((feature: string) => void) | undefined;
   /** Back to a group's page. */
   onBack(group: string): void;
   /** The group the loaded feature is in, for the window's trail and left bar. */
@@ -64,7 +69,7 @@ interface SheetProps {
 }
 
 /** The sheet of one feature (board FinCadrageFonctionnalite), edited in place and saved as typed. */
-function FeatureEditor({ detail, groups, api, onSaved, onBack, onGroup, m }: SheetProps) {
+function FeatureEditor({ detail, groups, api, onSaved, onReview, onBack, onGroup, m }: SheetProps) {
   const { canWrite, versions, feature, state: standing } = detail;
   const [group, setGroup] = useState(feature.group);
   const [plannedFor, setPlannedFor] = useState(feature.plannedFor);
@@ -294,7 +299,15 @@ function FeatureEditor({ detail, groups, api, onSaved, onBack, onGroup, m }: She
         <Button variant="quiet" icon="chevron_left" onClick={() => onBack(group)}>
           {m["functional.feature.back"]()}
         </Button>
-        {editable && proposed ? (
+        {proposed && !locked && onReview ? (
+          <Button
+            variant="primary"
+            trailingIcon="arrow_forward"
+            onClick={() => onReview(feature.id)}
+          >
+            {m["functional.review.inReview"]()}
+          </Button>
+        ) : editable && proposed ? (
           <>
             <Button
               variant="primary"

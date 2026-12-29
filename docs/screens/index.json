@@ -8538,11 +8538,159 @@
       "tickets": ["KO-504"],
       "source": "engine",
       "variants": ["light"],
+      "demoState": "functionalReady",
       "seedState": "default",
-      "status": "pending",
-      "reason": "sprint 5 builds this screen",
+      "status": "compared",
       "tolerance": 0.01,
-      "ticket": "KO-504"
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and breadcrumb",
+          "x": 20,
+          "y": 16,
+          "width": 710,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, app name and groups",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "gap between the left bar and the window",
+          "x": 276,
+          "y": 76,
+          "width": 13,
+          "height": 724,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "window trail",
+          "x": 310,
+          "y": 90,
+          "width": 570,
+          "height": 38,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "window lights",
+          "x": 1300,
+          "y": 90,
+          "width": 120,
+          "height": 38,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "dock",
+          "x": 376,
+          "y": 812,
+          "width": 688,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "title and counts",
+          "x": 329,
+          "y": 175,
+          "width": 571,
+          "height": 41,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "search field",
+          "x": 1059,
+          "y": 175,
+          "width": 322,
+          "height": 41,
+          "status": "compared"
+        },
+        {
+          "name": "ready banner, mark and sentence",
+          "x": 329,
+          "y": 234,
+          "width": 640,
+          "height": 70,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "ready banner, freeze button",
+          "x": 1190,
+          "y": 246,
+          "width": 178,
+          "height": 44,
+          "status": "drift",
+          "ticket": "no-padlock rule (KO-012)",
+          "reason": "the board draws a padlock on \"Figer pour v0.1.0\"; no screen of Koklo shows one (KO-012), so the button carries the \"verified\" mark, as the frozen banner of FinCadrageFige does"
+        },
+        {
+          "name": "\"Prévu pour\" control",
+          "x": 329,
+          "y": 321,
+          "width": 311,
+          "height": 40,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "groups table, groups",
+          "x": 329,
+          "y": 378,
+          "width": 541,
+          "height": 420,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "groups table, counts and state",
+          "x": 884,
+          "y": 378,
+          "width": 494,
+          "height": 420,
+          "status": "compared",
+          "tolerance": 0.02,
+          "reason": "the board sets the rows' text half a pixel lower than its own FinCadrageFige does, under a 68.5 px banner; the screen follows FinCadrageFige, so the glyphs' edges differ by a little over 1 %"
+        }
+      ]
     },
     "FinRelectureSombre": {
       "title": "Relecture · proposition, sombre",
