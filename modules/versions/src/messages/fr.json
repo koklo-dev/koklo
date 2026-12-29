@@ -104,5 +104,22 @@
   "versions.notice.submittedTeam": "v{version} est chez {client}",
   "versions.notice.submittedTeamDetail": "Soumise par {author}",
   "versions.log.submitted": "a soumis v{version} au client",
-  "versions.log.reminded": "a relancé le client pour v{version}"
+  "versions.log.reminded": "a relancé le client pour v{version}",
+  "versions.changes.label": "Les changements demandés par {client}",
+  "versions.changes.open": "Changement demandé sur {group} : « {text} »",
+  "versions.changes.openFeature": "Changement demandé sur {group} ({feature}) : « {text} »",
+  "versions.changes.answered": "{person} a répondu le {date}",
+  "versions.changes.answeredNoName": "Répondu le {date}",
+  "versions.changes.reply": "Répondre",
+  "versions.answer.title": "Répondre à {client}",
+  "versions.answer.asked": "Le {date}",
+  "versions.answer.quote": "« {text} »",
+  "versions.answer.label": "Votre réponse",
+  "versions.answer.note": "{client} lit votre réponse sur le groupe, dans Votre projet. Pour mettre le changement dans une version, prévoyez-le à la main (Prévu pour) et dites-le dans votre réponse.",
+  "versions.answer.cancel": "Annuler",
+  "versions.answer.send": "Envoyer la réponse",
+  "versions.answer.sending": "Envoi en cours…",
+  "versions.answer.close": "Fermer",
+  "versions.answer.failed": "La réponse n’est pas partie. Réessayez dans un instant.",
+  "versions.answer.done": "Réponse envoyée à {client}."
 }

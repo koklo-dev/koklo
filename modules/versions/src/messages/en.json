@@ -104,5 +104,22 @@
   "versions.notice.submittedTeam": "v{version} is with {client}",
   "versions.notice.submittedTeamDetail": "Submitted by {author}",
   "versions.log.submitted": "submitted v{version} to the client",
-  "versions.log.reminded": "reminded the client about v{version}"
+  "versions.log.reminded": "reminded the client about v{version}",
+  "versions.changes.label": "The changes {client} asked for",
+  "versions.changes.open": "Change asked on {group}: “{text}”",
+  "versions.changes.openFeature": "Change asked on {group} ({feature}): “{text}”",
+  "versions.changes.answered": "{person} answered on {date}.",
+  "versions.changes.answeredNoName": "Answered on {date}.",
+  "versions.changes.reply": "Answer",
+  "versions.answer.title": "Answer {client}",
+  "versions.answer.asked": "On {date}",
+  "versions.answer.quote": "“{text}”",
+  "versions.answer.label": "Your answer",
+  "versions.answer.note": "{client} reads your answer on the group, in Your project. To put the change in a version, plan it by hand (Planned for) and say so in your answer.",
+  "versions.answer.cancel": "Cancel",
+  "versions.answer.send": "Send the answer",
+  "versions.answer.sending": "Sending…",
+  "versions.answer.close": "Close",
+  "versions.answer.failed": "The answer was not sent. Try again in a moment.",
+  "versions.answer.done": "Answer sent to {client}."
 }

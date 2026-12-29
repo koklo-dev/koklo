@@ -160,7 +160,12 @@ export interface CardActions {
   onInvite(): void;
   onOpen(app: "functional" | "review"): void;
   onRemind(): void;
+  /** Opens the answer to one of her change requests (KO-508). */
+  onAnswer?(change: Change): void;
 }
+
+/** A change the client asked for on the version (KO-508). */
+export type Change = VersionPage["changes"][number];
 
 interface CardProps {
   readonly page: VersionPage;
@@ -207,6 +212,76 @@ function ProgressLines({ page, client, m }: Pick<CardProps, "page" | "client" | 
   );
 }
 
+const CHANGE_LINE: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: 10,
+  margin: 0,
+  paddingBlockStart: 4,
+  fontSize: 15,
+};
+
+/** What a change request says on the card: the group (and feature) and her words, then who answered, if anyone. */
+function changeText(change: Change, m: Messages, date: (at: string) => string): string {
+  const asked = change.item
+    ? m["versions.changes.openFeature"]({
+        group: change.part,
+        feature: change.item,
+        text: change.text,
+      })
+    : m["versions.changes.open"]({ group: change.part, text: change.text });
+  if (!change.answer) return asked;
+  const when = date(change.answer.at);
+  const by = change.answer.by?.split(/\s+/)[0];
+  return `${asked} ${
+    by
+      ? m["versions.changes.answered"]({ person: by, date: when })
+      : m["versions.changes.answeredNoName"]({ date: when })
+  }`;
+}
+
+/**
+ * Her change requests under her progress (board FinVersionsChezMarie's request line): one line each, "Répondre" on the
+ * open ones for a person who may answer; an answered one says who answered and when.
+ */
+function ChangeLines({
+  page,
+  client,
+  actions,
+  m,
+}: Pick<CardProps, "page" | "client" | "actions" | "m">) {
+  const format = useFormat();
+  if (page.changes.length === 0) return null;
+  const date = (at: string) => format.date(at, { day: "numeric", month: "short" });
+  return (
+    <ul
+      style={{
+        margin: 0,
+        padding: 0,
+        listStyle: "none",
+        display: "flex",
+        flexDirection: "column",
+        gap: 6,
+      }}
+      aria-label={m["versions.changes.label"]({ client })}
+    >
+      {page.changes.map((change) => (
+        <li key={change.id} style={CHANGE_LINE}>
+          <Icon name="forum" size={20} style={{ color: "var(--ko-blue-text)", flex: "none" }} />
+          <span dir="auto" style={{ flex: 1, minInlineSize: 0, overflowWrap: "anywhere" }}>
+            {changeText(change, m, date)}
+          </span>
+          {change.answerWith && actions.onAnswer ? (
+            <Button variant="quiet" style={CANCEL} onClick={() => actions.onAnswer?.(change)}>
+              {m["versions.changes.reply"]()}
+            </Button>
+          ) : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
  * `Chez Marie depuis le 7 févr.` (board FinVersionsChezMarie): where she stands, and "Relancer Marie". A version handed
  * over before submissions were stored has no date and no reminder.
@@ -236,8 +311,8 @@ function ClientCard({ page, client, actions, reminding, said, m }: CardProps) {
           </Button>
         ) : null}
       </div>
-      {/* KO-508 lists her change requests under her progress. */}
       <ProgressLines page={page} client={client} m={m} />
+      <ChangeLines page={page} client={client} actions={actions} m={m} />
       <Said said={said} />
     </section>
   );
@@ -537,6 +612,121 @@ export function SubmitDialog({
           </Button>
         </div>
       </form>
+    </Modal>
+  );
+}
+
+/**
+ * "Répondre à Marie" (KO-508): what she asked, on which group and when, the answer, and that she reads it on the group;
+ * planning the change stays by hand until the Changes tab (sprint 6). The dialog keeps the answer when it fails.
+ */
+export function AnswerDialog({
+  change,
+  client,
+  onClose,
+  onConfirm,
+  m,
+}: {
+  change: Change | null;
+  client: string;
+  onClose(): void;
+  /** Rejects with the reason to show when the answer was not sent. */
+  onConfirm(change: Change, text: string): Promise<void>;
+  m: Messages;
+}) {
+  const format = useFormat();
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const fieldId = useId();
+  const close = () => {
+    if (busy) return;
+    setText("");
+    setError(null);
+    onClose();
+  };
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!change || busy || text.trim() === "") return;
+    setBusy(true);
+    setError(null);
+    onConfirm(change, text).then(
+      () => {
+        setBusy(false);
+        setText("");
+        onClose();
+      },
+      (failure: unknown) => {
+        setBusy(false);
+        setError(
+          failure instanceof Error && failure.message
+            ? failure.message
+            : m["versions.answer.failed"](),
+        );
+      },
+    );
+  };
+  return (
+    <Modal
+      open={change !== null}
+      onOpenChange={(open) => {
+        if (!open) close();
+      }}
+      title={m["versions.answer.title"]({ client })}
+      subtitle={
+        change ? (change.item ? `${change.part} · ${change.item}` : change.part) : undefined
+      }
+      closeLabel={m["versions.answer.close"]()}
+    >
+      {change ? (
+        <form onSubmit={submit} style={DIALOG_BODY}>
+          <blockquote style={{ margin: 0, display: "grid", gap: 2 }}>
+            <span style={{ ...MUTED, fontSize: 14 }}>
+              {m["versions.answer.asked"]({
+                date: format.date(change.at, { day: "numeric", month: "short" }),
+              })}
+            </span>
+            <span
+              dir="auto"
+              style={{ fontSize: 15, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}
+            >
+              {m["versions.answer.quote"]({ text: change.text })}
+            </span>
+          </blockquote>
+          <label htmlFor={fieldId} style={STRONG}>
+            {m["versions.answer.label"]()}
+          </label>
+          <textarea
+            id={fieldId}
+            style={TEXTAREA}
+            rows={4}
+            maxLength={2000}
+            value={text}
+            readOnly={busy}
+            onChange={(event) => setText(event.target.value)}
+          />
+          <p style={{ ...LEAD, fontSize: 14 }}>{m["versions.answer.note"]({ client })}</p>
+          {error ? (
+            <p role="alert" style={{ margin: 0, color: "var(--ko-danger)" }}>
+              {error}
+            </p>
+          ) : null}
+          <div style={ACTIONS}>
+            <Button variant="quiet" onClick={close} disabled={busy} style={CANCEL}>
+              {m["versions.answer.cancel"]()}
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              icon="send"
+              disabled={busy || text.trim() === ""}
+              aria-busy={busy || undefined}
+            >
+              {busy ? m["versions.answer.sending"]() : m["versions.answer.send"]()}
+            </Button>
+          </div>
+        </form>
+      ) : null}
     </Modal>
   );
 }
