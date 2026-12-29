@@ -68,6 +68,27 @@ export interface AppView {
   readonly routes: readonly AppRoute[];
   /** The left sidebar. */
   readonly sidebar: readonly SidebarItem[];
+  /** The page the window opens on, one of its routes; its first sidebar entry (else its first route) when left out. */
+  readonly start?: string;
+}
+
+/** What the shell gives the component of a sidebar section (`SidebarSection.load`). */
+export interface SidebarSectionProps {
+  /** The page the window shows, as its routes name it (`/functional/agenda`). */
+  readonly path: string;
+  /** Opens a page of the window. */
+  navigate(path: string): void;
+}
+
+/**
+ * A part of a window's sidebar drawn by a component, under the window's own entries: content entries a manifest cannot
+ * list, and that must show whatever page the window is on (the Functional spec's groups and their state, in the client's
+ * "Votre projet"). The component draws its header and entries with `WindowSidebarSection` of `@koklo/shell`.
+ */
+export interface SidebarSection {
+  readonly id: string;
+  /** Loads the component, given `SidebarSectionProps`. */
+  readonly load: LoadComponent;
 }
 
 export interface AppDefinition extends AppView {
@@ -81,6 +102,11 @@ export interface AppDefinition extends AppView {
    * reopens it and the browser's back button goes back to the page before.
    */
   readonly pathInUrl?: boolean;
+  /**
+   * Parts of the sidebar drawn by a component whatever the page (`SidebarSection`). The host fills it when it joins a
+   * module's `clientGroup` to another app's client window; a module may also give its own.
+   */
+  readonly sections?: readonly SidebarSection[];
   /** Unique in the module; the main window is usually named after the module. */
   readonly id: string;
   /** Message key of the window title. */
@@ -102,6 +128,42 @@ export interface AppDefinition extends AppView {
   readonly folder?: readonly string[];
   /** What a Client space sees of this app, if anything: the module's shared view (ADR 0006, KO-306). */
   readonly client?: ClientAppDefinition;
+  /**
+   * What a Client space sees of this app inside another app's client window, rather than as a tile of its own (KO-507):
+   * a group of that window's sidebar, with its routes. The Functional spec joins the Idea's "Votre projet" as "Ce que fera
+   * votre site", once the version is with the client.
+   */
+  readonly clientGroup?: ClientGroupDefinition;
+}
+
+/**
+ * A module's part of another module's client window (KO-507): a header in that window's sidebar, entries under it
+ * (fixed ones, and a component's), and routes inside the window. The host adds them to the joined app's client view when
+ * both modules are enabled in her space and the project reached `stage`; before, nothing of it shows. The joined module
+ * knows nothing of it: the routes live under `/<module id>` so they never meet the joined app's own.
+ */
+export interface ClientGroupDefinition {
+  /** The id of the app whose client view this group joins (`idea`: her "Votre projet"). */
+  readonly joins: string;
+  /** Message key of the group's header in the sidebar ("Ce que fera votre site"). */
+  readonly label: string;
+  /** The stage the project must reach before the group shows; from the start ("idea") when left out. */
+  readonly stage?: JourneyStage;
+  /** Needed to see the group, on top of the joined app's permission. */
+  readonly permission?: string;
+  /** Routes inside the joined window; every path starts with `/<module id>` (`/functional/$group`). */
+  readonly routes: readonly AppRoute[];
+  /** Fixed entries under the header; they point at the group's routes. Often empty when `section` draws the entries. */
+  readonly sidebar: readonly SidebarItem[];
+  /** The component that draws the header and the entries a manifest cannot list (`SidebarSection`). */
+  readonly section?: LoadComponent;
+  /**
+   * One of the group's routes the joined window opens on while the group shows: what waits for her comes first (the
+   * window keeps its own start page before the stage).
+   */
+  readonly start?: string;
+  /** What the group asks of her on the desktop's "waiting for your opinion" card; its `path` is inside the joined window. */
+  readonly attention?: ClientAttention;
 }
 
 /** One line of "what waits for you" on a client's desktop, already in her words (the module translates it). */

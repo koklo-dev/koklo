@@ -197,6 +197,46 @@ describe("one window, one block (22/12/2026)", () => {
   });
 });
 
+describe("a part of the sidebar drawn by a module (sections, KO-507)", () => {
+  it("draws it under the window's own entries, whatever the page, and opens the page it names", async () => {
+    const idea = moduleWithApp("idea", "journey", 1);
+    const app = idea.apps?.[0];
+    if (!app) throw new Error("no app");
+    const joined: AnyModule = {
+      ...idea,
+      apps: [
+        {
+          ...app,
+          routes: [...app.routes, { path: "/spec", load: screenOf("spec screen") }],
+          start: "/spec",
+          sections: [
+            {
+              id: "spec",
+              load: () =>
+                Promise.resolve({
+                  default: ({ path, navigate }: { path: string; navigate(to: string): void }) => (
+                    <button type="button" onClick={() => navigate("/")}>
+                      {path}
+                    </button>
+                  ),
+                }),
+            },
+          ],
+        },
+      ],
+    };
+    renderShell({ modules: [joined], windows: { w: "idea", f: "idea" } });
+    // The window opens on the page the view names (`start`), not on its first entry.
+    await screen.findByText("spec screen");
+    const sidebar = screen.getByRole("navigation", { name: "In Idea" });
+    const section = await within(sidebar).findByRole("button", { name: "/spec" });
+    expect(within(sidebar).getByRole("button", { name: "The need" })).toBeTruthy();
+    fireEvent.click(section);
+    await screen.findByText("idea screen");
+    expect(within(sidebar).getByRole("button", { name: "/" })).toBeTruthy();
+  });
+});
+
 describe("windows as on the boards (FinBarres)", () => {
   it("empties the desktop behind an open window, and brings it back once minimized", async () => {
     const { rerenderShell } = renderShell({ windows: { w: "idea", f: "idea" } });

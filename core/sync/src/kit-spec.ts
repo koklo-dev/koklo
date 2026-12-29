@@ -5,7 +5,7 @@ import {
   PLANNABLE_KINDS,
   type VersionState,
 } from "@koklo/contract";
-import { type Executor, users, versionDeliverables } from "@koklo/db";
+import { type Executor, users, versionDeliverables, versionSubmissions } from "@koklo/db";
 import {
   type Actor,
   Conflict,
@@ -16,7 +16,7 @@ import {
   type KitSpecVersion,
   NotFound,
 } from "@koklo/kit";
-import { eq, inArray } from "drizzle-orm";
+import { asc, eq, inArray } from "drizzle-orm";
 import type { CodecRegistry } from "./codecs.ts";
 import {
   EntityExistsError,
@@ -71,10 +71,33 @@ export async function readSpecVersions(
               versions.map((row) => row.id),
             ),
           );
+  // The latest submission of each version is the one in force (KO-506): oldest first, so the last one read wins.
+  const submissions =
+    versions.length === 0
+      ? []
+      : await executor
+          .select({
+            versionId: versionSubmissions.versionId,
+            at: versionSubmissions.submittedAt,
+            by: versionSubmissions.submittedBy,
+          })
+          .from(versionSubmissions)
+          .where(
+            inArray(
+              versionSubmissions.versionId,
+              versions.map((row) => row.id),
+            ),
+          )
+          .orderBy(asc(versionSubmissions.submittedAt));
+  const submitted = new Map(
+    submissions.map((item) => [item.versionId, { at: item.at.toISOString(), by: item.by }]),
+  );
   return versions.map((row) => ({
     number: formatVersion(row),
     current: row.id === current?.id,
     signed: isSigned(row.state as VersionState),
+    state: row.state as VersionState,
+    submitted: submitted.get(row.id) ?? null,
     deliverables: Object.fromEntries(
       settled.flatMap((item) =>
         item.versionId === row.id && item.state !== "open" ? [[item.deliverable, item.state]] : [],

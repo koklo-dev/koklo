@@ -28,9 +28,9 @@ export function matchPath(pattern: string, path: string): Record<string, string>
   return params;
 }
 
-/** Where a window opens: its first sidebar entry, else its first route. */
+/** Where a window opens: the page it names (`start`), else its first sidebar entry, else its first route. */
 export function startPath(view: AppView): string {
-  return view.sidebar[0]?.route ?? view.routes[0]?.path ?? "/";
+  return view.start ?? view.sidebar[0]?.route ?? view.routes[0]?.path ?? "/";
 }
 
 /** A path from the address, kept only if a route matches it: else the window opens on its start page. */

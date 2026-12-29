@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import type { App } from "./app.ts";
+import type { ClientValidationParticipation } from "./client-validation.ts";
 import type { AnyJob } from "./job.ts";
 import type { AnyOperation } from "./operation.ts";
 import type { PrivacyHandlers } from "./privacy.ts";
@@ -92,6 +93,11 @@ export interface ModuleDefinition {
    * Review lists the deliverables of the framing folder and asks the declared modules only for their counts.
    */
   readonly review?: ReviewParticipation;
+  /**
+   * The client validates the module's deliverable once a version is handed to her (KO-507): the Versions page asks the
+   * declared modules how far she got.
+   */
+  readonly validation?: ClientValidationParticipation;
   /** Demo data for `pnpm seed` and the named states that reproduce the boards, made with `defineSeed` (KO-016). */
   readonly seed?: KitSeed;
 }
