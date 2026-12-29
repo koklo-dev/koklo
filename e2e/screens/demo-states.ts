@@ -99,10 +99,14 @@ function clientSpec(
     asking?: string;
     signable?: boolean;
     signing?: boolean;
+    signed?: boolean;
   } = {},
 ): DemoState {
+  // The board after her signature (FinParMarieSombre) shows the project being built; KO-1215 settles its badge.
+  const stage = at.signed ? "construction" : "validation";
+  const spec = at.signed ? "&spec=signed" : at.signable ? "&spec=signable" : "";
   return {
-    path: `/dev/shell?who=marie&stage=validation&open=idea${at.signable ? "&spec=signable" : ""}${at.theme ? `&theme=${at.theme}` : ""}`,
+    path: `/dev/shell?who=marie&stage=${stage}&open=idea${spec}${at.theme ? `&theme=${at.theme}` : ""}`,
     ready: async (page) => {
       const window = page.getByRole("region", { name: "Votre projet", exact: true });
       await window.getByRole("heading", { level: 1, name: "Ce que fera votre site" }).waitFor();
@@ -808,6 +812,15 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
   "client-spec-sign-ready": clientSpec({ signable: true }),
   /** FinMarieSigner: the signing dialog, her box ticked (KO-605). */
   "client-spec-signing": clientSpec({ signable: true, signing: true }),
+  /**
+   * FinParMarieSombre: v0.1.0 signed, a group she validated with what is in this version and what is planned later, in
+   * the dark theme (KO-609).
+   */
+  "client-spec-later-dark": clientSpec({
+    theme: "dark",
+    signed: true,
+    group: "Paiement de l’acompte",
+  }),
   /** FinMarieCeQuiChange and FinMarieCeQuiChangeSombre: what changes in v0.2.0, two changes waiting (KO-608). */
   "client-changes": clientChanges(),
   "client-changes-dark": clientChanges("dark"),

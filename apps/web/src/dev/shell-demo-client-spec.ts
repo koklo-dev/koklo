@@ -7,7 +7,8 @@ import type { ModuleHost } from "@koklo/shell";
  * FinMarieFonctionnalite, FinMarieValiderSombre, FinMarieChangement, FinMarieReponse). There is no API: the host answers
  * `functional.clientSpec` from this data, and a validation or a request holds until the page is reloaded. With
  * `&spec=signable` (KO-605) every group is validated and she may sign (boards FinMarieToutValide, FinMarieSigner): her
- * signature holds until the page is reloaded too.
+ * signature holds until the page is reloaded too. With `&spec=signed` (KO-609) she signed v0.1.0 on 9 February and
+ * "Paiement de l’acompte" has a feature planned after it (board FinParMarieSombre).
  */
 const VALIDATED_AT = "2027-02-08T10:00:00.000Z";
 
@@ -26,6 +27,18 @@ const RAPPELS_CHANGE = {
     by: "Awa Diallo",
   },
 };
+
+/** What "Paiement de l’acompte" has planned after her signed version (board FinParMarieSombre). */
+const PAIEMENT_LATER = [
+  {
+    title: "Payer en plusieurs fois",
+    summary: "Pour les prestations de plus de 100 €.",
+    when: "next",
+  },
+];
+
+/** When she signed v0.1.0 with `&spec=signed` (board FinParMarieSombre). */
+const SIGNED_AT = "2027-02-09T10:00:00.000Z";
 
 /** What the Rappels have planned after her version: her request, noted for the next one. */
 const RAPPELS_LATER = [
@@ -142,7 +155,11 @@ const NEXT = { version: "0.2.0", items: ["Le prénom dans le SMS", "la fidélit�
 function specOf(
   validated: ReadonlySet<string>,
   asked: readonly Asked[],
-  signing: { readonly signable: boolean; readonly signedAt: string | null },
+  signing: {
+    readonly signable: boolean;
+    readonly signedAt: string | null;
+    readonly paymentLater?: boolean;
+  },
 ) {
   const all =
     signing.signable || GROUPS.every((group) => group.validated || validated.has(group.id));
@@ -183,7 +200,12 @@ function specOf(
         validated: isValidated ? { at: VALIDATED_AT, by: "Marie Lefèvre", mine: true } : null,
         features,
         changes,
-        later: group.id === "rappels" ? RAPPELS_LATER : [],
+        later:
+          group.id === "rappels"
+            ? RAPPELS_LATER
+            : group.id === "paiement" && signing.paymentLater
+              ? PAIEMENT_LATER
+              : [],
       };
     }),
   };
@@ -304,12 +326,13 @@ function nextSpecOf(validated: ReadonlySet<string>) {
 /** The host given, answering the client's spec and her validations from the demo. */
 export function withDemoClientSpec(
   host: ModuleHost,
-  mode: "signable" | "next" | null = null,
+  mode: "signable" | "signed" | "next" | null = null,
 ): ModuleHost {
-  const signable = mode === "signable";
+  const signable = mode === "signable" || mode === "signed";
+  const paymentLater = mode === "signed";
   const validated = new Set<string>();
   const asked: Asked[] = [];
-  let signedAt: string | null = null;
+  let signedAt: string | null = mode === "signed" ? SIGNED_AT : null;
   return {
     ...host,
     call: <Output>(operation: string, input: unknown) => {
@@ -321,7 +344,9 @@ export function withDemoClientSpec(
         return Promise.resolve({ version: "0.2.0" } as Output);
       }
       if (operation === "functional.clientSpec")
-        return Promise.resolve(specOf(validated, asked, { signable, signedAt }) as Output);
+        return Promise.resolve(
+          specOf(validated, asked, { signable, signedAt, paymentLater }) as Output,
+        );
       if (operation === "projects.get")
         return Promise.resolve({ name: "Portail de réservation" } as Output);
       if (operation === "versions.approve") {
