@@ -123,7 +123,7 @@ change kind and origin), `versions.update`, `versions.delete` (`versions.manage`
 
 ### KO-603 · Choose the version the desktop follows
 
-**Module** `core/shell`, `versions` · **Size** M · **Status** To do · **Depends on** KO-602 (absorbs KO-1206)
+**Module** `core/shell`, `versions` · **Size** M · **Status** In review · **Depends on** KO-602 (absorbs KO-1206)
 
 **Screens**: `FinParMenu`, `FinParBureauV2`, `FinParSombre`.
 

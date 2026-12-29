@@ -6,13 +6,13 @@ module, off unless the instance lists it in `KOKLO_PREVIEW_MODULES` (see
 
 ## Operations
 
-| Operation          | Permission       | What it gives or does                                                                                 |
-| ------------------ | ---------------- | ----------------------------------------------------------------------------------------------------- |
-| `framing.overview` | `framing.read`   | The deliverables of a version (current by default), their states and counts, who froze or set aside.  |
-| `framing.freeze`   | `framing.manage` | Freezes a deliverable for a version: only the Functional spec has content to freeze for now.          |
-| `framing.reopen`   | `framing.manage` | Opens a frozen deliverable again.                                                                     |
-| `framing.dismiss`  | `framing.manage` | Sets a deliverable aside for a version, with a short reason ("Not for this version"), on any of them. |
-| `framing.restore`  | `framing.manage` | Brings a deliverable set aside back.                                                                  |
+| Operation          | Permission       | What it gives or does                                                                                                                         |
+| ------------------ | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `framing.overview` | `framing.read`   | The deliverables of a version (current by default), their states and counts, who froze or set aside, the features still to frame (`toFrame`). |
+| `framing.freeze`   | `framing.manage` | Freezes a deliverable for a version: only the Functional spec has content to freeze for now.                                                  |
+| `framing.reopen`   | `framing.manage` | Opens a frozen deliverable again.                                                                                                             |
+| `framing.dismiss`  | `framing.manage` | Sets a deliverable aside for a version, with a short reason ("Not for this version"), on any of them.                                         |
+| `framing.restore`  | `framing.manage` | Brings a deliverable set aside back.                                                                                                          |
 
 `framing.read` is held by the agency's roles, not by the client side; `framing.manage` by Owner, Admin and Developer.
 The operations read and write core tables (`project_versions`, `version_deliverables`, `spec_entities`), which a module
@@ -34,7 +34,10 @@ screens (`framing.changed` on `/events`). A frozen Functional spec refuses its w
 - The deliverables not built yet open a window that says what they will hold and offers "Not for this version"
   (`deliverable-screen.tsx`); set aside, it says by whom and why (`FinCadrageEcarte`).
 - `FinCadrageBureau`: "To decide" (`src/ui/widget/decide-widget.tsx`, a widget of the project desktop) offers to submit
-  the version once the Functional spec is frozen. The board's progress strip and project widget come with KO-1207.
+  the version once the Functional spec is frozen. It speaks of the version the desktop follows (KO-603, `host.version`):
+  before that, "Cadrer les 2 éléments de v0.2.0" lists the features planned for it still to frame (`framing.overview`'s
+  `toFrame`, board `FinParBureauV2`) and opens the Functional spec on them. The board's progress strip comes with
+  KO-1207; the project card is the Versions module's (KO-603).
 
 Each `FinCadrage*` board is compared by `pnpm e2e:screens` in its demo state (regions and declared drifts in
 `docs/screens/index.json`); `e2e/journey/framing.spec.ts` runs the framing journey against the real API.
