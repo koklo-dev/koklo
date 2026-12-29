@@ -299,7 +299,7 @@ function FeatureEditor({ detail, groups, api, onSaved, onReview, onBack, onGroup
         <Button variant="quiet" icon="chevron_left" onClick={() => onBack(group)}>
           {m["functional.feature.back"]()}
         </Button>
-        {proposed && !locked && onReview ? (
+        {proposed && !locked && onReview && plannedFor ? (
           <Button
             variant="primary"
             trailingIcon="arrow_forward"

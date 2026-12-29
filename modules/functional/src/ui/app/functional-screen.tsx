@@ -349,7 +349,12 @@ export default function FunctionalScreen({ path, params, navigate }: AppWindowPr
           canWrite={canWrite}
           banner={banner}
           onFreeze={freezable && spec.toReview > 0 ? freeze : undefined}
-          onOpenReview={review ? () => review() : undefined}
+          onOpenReview={
+            // The Review lists the current version's proposals: elsewhere the button would open an empty list.
+            review && (address.version === undefined || address.version === current?.number)
+              ? () => review()
+              : undefined
+          }
           onAdd={() => setCreating(true)}
           onOpen={openGroup}
           search={search}
