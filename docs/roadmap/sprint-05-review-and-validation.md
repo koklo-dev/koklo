@@ -248,7 +248,7 @@ sends the team to the Review and offers to freeze once everything is reviewed.
 
 ### KO-507 · Let Marie read what her site will do and validate it group by group
 
-**Module** `functional`, `core/kit`, `core/shell` · **Size** L · **Status** To do · **Depends on** KO-506
+**Module** `functional`, `core/kit`, `core/shell` · **Size** L · **Status** In review · **Depends on** KO-506
 
 **Screens**: `FinMarieValider`, `FinMarieValiderGroupe`, `FinMarieGroupeListe`, `FinMarieFonctionnalite`,
 `FinMarieValiderSombre`.
