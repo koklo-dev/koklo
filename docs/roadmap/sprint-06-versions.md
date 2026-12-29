@@ -204,7 +204,7 @@ an element at a version (`at`).
 
 ### KO-605 · Let Marie sign the version she validated
 
-**Module** `versions`, `functional`, `core/platform` · **Size** L · **Status** To do · **Depends on** KO-604, KO-507
+**Module** `versions`, `functional`, `core/platform` · **Size** L · **Status** In review · **Depends on** KO-604, KO-507
 
 **Screens**: `FinMarieToutValide`, `FinMarieSigner`, `FinVersionsSignee`.
 
