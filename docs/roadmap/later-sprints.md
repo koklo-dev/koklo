@@ -295,6 +295,25 @@ board rather than code.
 
 ---
 
+### KO-1213 · Show a version's planned go-live in "Toutes les versions"
+
+**Module** `versions`, `delivery` · **Size** S · **Status** To do · **Depends on** KO-601, the Delivery module (sprint 11)
+
+**Screens**: `FinParToutes`.
+
+**Why**: the board's "Mise en ligne" column says "prévue le 4 mars" for v0.1.0. A version has no planned go-live date
+until the Delivery module plans one (sprint 11), so KO-601 says "à prévoir" for every version.
+
+**To build**
+- `versions.list` gives each version's planned go-live (and the date it went live), read from the Delivery module
+  through a Kit contract; the table says "prévue le 4 mars", "en ligne depuis le 12 mars", or "à prévoir".
+
+**Acceptance criteria**
+- Given v0.1.0 planned to go live on 4 March, then its row says "prévue le 4 mars", and the drift with `KO-1213` in
+  `docs/screens/index.json` is removed.
+
+---
+
 The projects' Architecture deliverable has no board in the final mockups: it stays dismissable and will join the
 shared deliverable engine once its board exists.
 

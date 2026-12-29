@@ -42,7 +42,7 @@ signature and KO-607 compares), KO-605 before KO-606, KO-607 before KO-608; KO-6
 
 ### KO-601 · List the versions and open a new one
 
-**Module** `versions` · **Size** M · **Status** To do · **Depends on** KO-506
+**Module** `versions` · **Size** M · **Status** In review · **Depends on** KO-506
 
 **Screens**: `FinParToutes`, `FinParNouvelle`.
 
