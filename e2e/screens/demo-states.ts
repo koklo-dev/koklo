@@ -71,10 +71,17 @@ function openVersionMenu(badge: string) {
 
 /** "Votre projet" at Marie's validation, on the list of groups, a group or a feature (FinMarieValider*, KO-507). */
 function clientSpec(
-  at: { theme?: "dark"; group?: string; feature?: string; asking?: string } = {},
+  at: {
+    theme?: "dark";
+    group?: string;
+    feature?: string;
+    asking?: string;
+    signable?: boolean;
+    signing?: boolean;
+  } = {},
 ): DemoState {
   return {
-    path: `/dev/shell?who=marie&stage=validation&open=idea${at.theme ? `&theme=${at.theme}` : ""}`,
+    path: `/dev/shell?who=marie&stage=validation&open=idea${at.signable ? "&spec=signable" : ""}${at.theme ? `&theme=${at.theme}` : ""}`,
     ready: async (page) => {
       const window = page.getByRole("region", { name: "Votre projet", exact: true });
       await window.getByRole("heading", { level: 1, name: "Ce que fera votre site" }).waitFor();
@@ -94,6 +101,14 @@ function clientSpec(
         const dialog = page.getByRole("dialog", { name: "Demander un changement" });
         await dialog.getByRole("textbox").fill(at.asking);
         // The board draws her words in the field at rest, not its focus ring.
+        await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      }
+      if (at.signing) {
+        await window.getByRole("button", { name: "Signer la version" }).click();
+        const dialog = page.getByRole("dialog", { name: "Signer la version 0.1.0" });
+        await dialog.getByText("Portail de réservation", { exact: false }).first().waitFor();
+        // The board draws the box ticked and the button live, at rest.
+        await dialog.getByRole("checkbox").check();
         await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
       }
       await parkPointer(page);
@@ -561,6 +576,19 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
       await parkPointer(page);
     },
   },
+  /** FinVersionsSignee: v0.1.0 signed by Marie on 9 February, its tag still to set (KO-605). */
+  versionsSigned: {
+    path: "/dev/shell?open=versions&versions=signed",
+    ready: async (page) => {
+      const window = page.getByRole("region", { name: "Versions", exact: true });
+      await window
+        .getByRole("button", { name: /^v0\.1\.0/ })
+        .first()
+        .click();
+      await page.getByRole("heading", { name: "Signée par Marie le 9 févr." }).waitFor();
+      await parkPointer(page);
+    },
+  },
   /** FinParToutes: v0.1.0 being built, v0.2.0 in framing, v0.3.0 to frame and one idea for later (KO-601). */
   versionsAll: {
     path: "/dev/shell?open=versions&versions=all",
@@ -720,6 +748,10 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
   }),
   /** FinMarieReponse: the Rappels, her request and Awa's answer, what comes in the next version (KO-508). */
   "client-spec-answer": clientSpec({ group: "Rappels" }),
+  /** FinMarieToutValide: every group validated, Marie may sign v0.1.0 (KO-605). */
+  "client-spec-sign-ready": clientSpec({ signable: true }),
+  /** FinMarieSigner: the signing dialog, her box ticked (KO-605). */
+  "client-spec-signing": clientSpec({ signable: true, signing: true }),
   /** FinIdeeCommentaire: the team's Idea window on the second page, with Marie's comment to answer (KO-307). */
   "idea-comment": {
     path: "/dev/shell?open=idea&stage=idee",

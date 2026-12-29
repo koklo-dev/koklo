@@ -96,7 +96,11 @@ export function ClientShellDemo() {
   const proposalLabels = useProposalLabels();
   const proposalErrorText = useProposalErrorText();
   const host = useMemo(
-    () => withDemoClientSpec(demoIdeaHost({ proposalLabels, proposalErrorText }, "client")),
+    () =>
+      withDemoClientSpec(
+        demoIdeaHost({ proposalLabels, proposalErrorText }, "client"),
+        query().get("spec") === "signable",
+      ),
     [proposalLabels, proposalErrorText],
   );
   // What waits for her comes from the apps' own words, as on her real desktop. At her idea, Awa answered Marie's comment
