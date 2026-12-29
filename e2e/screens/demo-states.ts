@@ -34,6 +34,29 @@ async function openVersions(page: Page) {
   await parkPointer(page);
 }
 
+/** "Votre projet" at Marie's validation, on the list of groups, a group or a feature (FinMarieValider*, KO-507). */
+function clientSpec(at: { theme?: "dark"; group?: string; feature?: string } = {}): DemoState {
+  return {
+    path: `/dev/shell?who=marie&stage=validation&open=idea${at.theme ? `&theme=${at.theme}` : ""}`,
+    ready: async (page) => {
+      const window = page.getByRole("region", { name: "Votre projet", exact: true });
+      await window.getByRole("heading", { level: 1, name: "Ce que fera votre site" }).waitFor();
+      if (at.group) {
+        await window
+          .getByRole("table")
+          .getByRole("row", { name: new RegExp(`^${at.group}`) })
+          .click();
+        await window.getByRole("heading", { level: 1, name: at.group }).waitFor();
+      }
+      if (at.feature) {
+        await window.getByRole("button", { name: new RegExp(`^${at.feature}`) }).click();
+        await window.getByRole("heading", { level: 1, name: at.feature }).waitFor();
+      }
+      await parkPointer(page);
+    },
+  };
+}
+
 /** The Framing folder open over the project desktop (FinCadrageDossier*). */
 async function openFraming(page: Page) {
   await page.locator('.ko-shell-grid__app[data-app="framing"]').click();
@@ -520,6 +543,21 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
       await parkPointer(page);
     },
   },
+  /**
+   * FinMarieValider and FinMarieValiderSombre: "Votre projet" at her validation, open on what her site will do: six
+   * groups of v0.1.0, four validated, one left (KO-507).
+   */
+  "client-spec": clientSpec(),
+  "client-spec-dark": clientSpec({ theme: "dark" }),
+  /** FinMarieValiderGroupe: the group left to validate, with its features and the buttons to answer (KO-507). */
+  "client-spec-group": clientSpec({ group: "Agenda du salon" }),
+  /** FinMarieGroupeListe: a group she validated, its features and the day she did (KO-507). */
+  "client-spec-validated": clientSpec({ group: "Paiement de l’acompte" }),
+  /** FinMarieFonctionnalite: a feature of that group and what must work (KO-507). */
+  "client-spec-feature": clientSpec({
+    group: "Paiement de l’acompte",
+    feature: "Payer un acompte",
+  }),
   /** FinIdeeCommentaire: the team's Idea window on the second page, with Marie's comment to answer (KO-307). */
   "idea-comment": {
     path: "/dev/shell?open=idea&stage=idee",

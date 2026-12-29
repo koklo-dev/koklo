@@ -470,6 +470,49 @@ and a module shares one app with the client side (its stage and coming-up screen
 `permission`. The module must also list `"client"` in `spaces`. Never reuse the agency's window: the client's view shows
 what she may read and do, nothing about the team, costs or versions.
 
+**Joining another app's client window.** A module whose client view belongs in another module's window, instead of a
+tile of its own, declares `clientGroup` on its app (KO-507: the Functional spec joins the Idea's "Votre projet"). Once
+the project reached `stage`, the Kit adds its routes and sidebar entries to the joined app's client view, under the
+`label` header, and the window opens on `start`. A `section` is a lazy component drawn under the window's own entries
+whatever page shows, for entries that come from data (the groups and their state); a section that fails draws nothing.
+
+```ts
+defineApp({
+  id: "functional",
+  // …
+  clientGroup: {
+    joins: "idea", // the app whose client window this group joins
+    label: "functional.client.group", // "Ce que fera votre site", the sidebar header
+    stage: "validation", // shown from this stage on
+    permission: "functional.read", // defaults to the app's permission
+    start: "/functional", // the joined window opens here once the group shows
+    routes: [
+      { path: "/functional", load: () => import("./ui/client/client-spec-screen.tsx") },
+      { path: "/functional/$group", load: () => import("./ui/client/client-spec-screen.tsx") },
+    ],
+    sidebar: [], // fixed entries, if any; each points to one of the routes
+    section: () => import("./ui/client/client-spec-sidebar.tsx"), // gets { path, navigate }
+    attention: {
+      operation: "functional.clientSpec",
+      permission: "functional.validate",
+      load: () => import("./ui/client/attention.ts"),
+    },
+  },
+});
+```
+
+The manifest checks it: `joins` is an app id, every route starts with `/<module id>`, routes are not repeated, sidebar
+entries and `start` are among the routes, and `attention` names a read of the module with one of its permissions. The
+module must not import the joined one: the shell does the merging, and a joined app that is not shared with her simply
+shows nothing. The `attention` line asks in the joined app's name, so it opens that window.
+
+**Counting the client's validation.** A module whose deliverable the client validates declares, at module level,
+`validation: { deliverable, progress }`, where `progress` is one of its reads built on the Kit's
+`clientValidationProgressInput` and `clientValidationProgressOutput` (`{ version, validated, total }`). `versions.get`
+calls it through the operation layer for its `progress` slot ("Ce que fera le site · 4 groupes sur 6 validés"); a refusal
+gives nothing. To know which version is with her, a module reads `KitSpecVersion.state` and `submitted` (`{ at, by }`
+of the latest submission, or null) from its spec context.
+
 An app is never locked. When it only makes sense after a step of the project, the module says so with
 `availableWhen`: until the step's event has happened, its windows open on the shared "coming up" screen, which says
 what the app will be for, what is needed first, and has a button to the app that unlocks it (KO-012, board
