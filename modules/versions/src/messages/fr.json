@@ -248,5 +248,20 @@
   "versions.card.all": "Toutes",
   "versions.card.failed": "Les versions du projet n’ont pas pu être lues.",
   "versions.card.loading": "Lecture du projet",
-  "versions.side.following": "Le bureau suit v{version}."
+  "versions.side.following": "Le bureau suit v{version}.",
+  "versions.log.signed": "a signé v{version} (empreinte {fingerprint})",
+  "versions.error.notToSign": "La version {version} n’attend pas votre signature.",
+  "versions.error.alreadySigned": "La version {version} est déjà signée.",
+  "versions.error.lowerUnsigned": "Signez d’abord la version {lower} : la version {version} contient ce qu’elle contient.",
+  "versions.error.notAllValidated": "Validez d’abord chaque partie de la version {version}.",
+  "versions.notice.signed": "{client} a signé v{version}",
+  "versions.notice.signedDetail": "Le contenu de v{version} ne bouge plus.",
+  "versions.step.signedOn": "signée le {date}",
+  "versions.step.toTickets": "à découper en tickets",
+  "versions.signed.title": "Signée par {client} le {date}",
+  "versions.signed.titleNoName": "Signée le {date}",
+  "versions.signed.lead": "Le contenu de v{version} ne bouge plus. Tout changement passera dans v{next}.",
+  "versions.signed.leadNoNext": "Le contenu de v{version} ne bouge plus. Tout changement passera dans une version suivante.",
+  "versions.signed.tagPending": "Version signée · repère en attente",
+  "versions.signed.tagSet": "Version signée : Koklo a posé le repère {tag} sur le dépôt. Les tickets seront reliés à ce contenu."
 }

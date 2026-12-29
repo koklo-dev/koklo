@@ -1,8 +1,8 @@
 # Versions
 
-The `versions` module of Koklo (KO-506, KO-601, KO-602, KO-603): the project's versions side by side, opening a new
+The `versions` module of Koklo (KO-506, KO-601, KO-602, KO-603, KO-605): the project's versions side by side, opening a new
 one, the page of any version with the elements planned for it, the ideas without a version, the version each person's
-desktop follows, and handing a version to the client to validate. The Versions app ("Plusieurs versions en même temps") lists every
+desktop follows, handing a version to the client to validate and her signature. The Versions app ("Plusieurs versions en même temps") lists every
 version in its sidebar and in "Toutes les versions", opens a new one with the number Koklo proposes, and shows a
 version's state, its five steps (framing, validation, construction, acceptance, delivery), what comes next and its
 content, deliverable by deliverable.
@@ -26,6 +26,20 @@ Versions are core tables (ADR 0003), so the module declares the operations' spec
   "Votre projet"), notifies her and the team, and logs it.
 - `versions.remind` (irreversible, `versions.manage`): sends the e-mail again, once a day at most in the person's time
   zone, the submission's own e-mail counted.
+- `versions.approve` (irreversible, `versions.validate`, KO-605): the client signs the version she was handed
+  (`version`, the one with her when left out). `versions.validate` is client only (`clientOnly`): the client
+  template's roles get it, a team member is refused. Refused before the hand-over (`versions.error.notToSign`), once
+  signed (`versions.error.alreadySigned`, 409), while a lower version is unsigned (`versions.error.lowerUnsigned`,
+  `isSignable` of `core/platform`) and while a part she receives is not wholly validated
+  (`versions.error.notAllValidated`, read through each module's `validation` progress). In one transaction it copies the
+  version's resolved content into `version_entities` with each element's fingerprint and the content's fingerprint
+  (`signVersion` of `core/sync`), folds the next version's evolutions of those elements into the working copy (each
+  fold logged in the spec's change log), moves the version to `validated` with who signed, when and the fingerprint,
+  writes `versions.yaml`, tells the team in its bell and logs it with the fingerprint. After the commit it queues the
+  repository tag (`version-tag`, `deps.tagQueue`, KO-606 runs it). The Koklo agent asks for a confirmation first, as
+  for any irreversible operation. A signed version then reads from its snapshot: `versions.get`, the specs'
+  `ctx.spec.snapshot`, and any write, plan into or plan out of it is refused.
+- `versions.get` gives `signature` once signed: when, who, the fingerprint and the tag (`pending` until KO-606 sets it).
 
 - `versions.list` (read, `versions.read`, KO-601): the versions by number, each with what it holds (`content`: the
   elements planned for it alone, the features of its content, the deliverables frozen for it), the count of elements
@@ -81,12 +95,16 @@ The window's pages (`pathInUrl`: the page is in the address):
   elements; a row opens the feature's sheet in the Functional app. Once a lower version exists and the version is out
   of the ideas, its page and the current one's get the tabs "Contenu" and "Changements depuis v0.1.0" (KO-607 fills the
   second).
+- A signed version (`FinVersionsSignee`, KO-605): the steps say "signée le 9 févr." and "à découper en tickets", the
+  card "Signée par Marie le 9 févr." says its content no longer moves and that any change goes to the next version
+  (its number, or "une version suivante"), and the tag line says "repère en attente" until the tag is set (KO-606),
+  then the tag. "Générer les tickets" comes with the Tickets app (sprint 9).
 - `/later`: "Plus tard" (`FinParPlusTard`): its chip, what it is for, and the same table with "Sans version".
 
 The sidebar lists "Toutes les versions", then each version with its state in words ("en cadrage", "à cadrer",
 "chez Marie", "validée", "en construction"…), then "Plus tard" with its ideas ("1 idée"). Every line opens its page.
 
-The desktop (KO-603, boards `FinParMenu`, `FinParBureauV2`, `FinParSombre`):
+The desktop (KO-603, boards `FinParMenu`, `FinParBureauV2`, `FinParSombre`, `FinVersionsSignee`, `FinMarieToutValide`, `FinMarieSigner`):
 
 - The breadcrumb's badge says the followed version ("v0.2.0 · en cadrage") and opens the menu of `FinParMenu`
   (`core/shell`'s `Crumb.versions`): "Plusieurs versions avancent en même temps…" (left out for a single version), one
@@ -110,7 +128,8 @@ The desktop (KO-603, boards `FinParMenu`, `FinParBureauV2`, `FinParSombre`):
 
 ## Not built yet
 
-Evolutions ("Modifiée" rows, KO-604), signing, tags and the Changes tab (KO-607) come with the rest of sprint 6. The
+Tags (KO-606) and the Changes tab (KO-607) come with the rest of sprint 6; "Générer les tickets" and the move to "en
+construction" come with the Tickets app (sprint 9), withdrawing a signature is not planned. The
 badge menu's planned go-live line ("mise en ligne prévue le 4 mars") waits for Delivery (KO-1213), and the project
 card's ticket counts for a version in construction wait for the Tickets app (KO-1207). Renaming and deleting a version have no screen until a board
 draws them. A planned go-live date comes with Delivery (KO-1213):
@@ -118,6 +137,6 @@ draws them. A planned go-live date comes with Delivery (KO-1213):
 
 Each board of this module (`FinVersions*`, `FinParToutes`, `FinParNouvelle`, `FinParV3`, `FinParPlusTard`,
 `FinParMenu`, `FinParBureauV2`, `FinParSombre`) is compared by `pnpm e2e:screens` in its
-demo state (regions and declared drifts in `docs/screens/index.json`, follow-ups in KO-1207, KO-1211 and KO-1213);
+demo state (regions and declared drifts in `docs/screens/index.json`, follow-ups in KO-1207, KO-1211, KO-1213 and KO-1215);
 `e2e/journey/validation.spec.ts`
 runs the review and validation journey against the real API (KO-509).

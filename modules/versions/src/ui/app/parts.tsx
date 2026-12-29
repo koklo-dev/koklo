@@ -1,7 +1,14 @@
 import type { bindMessages } from "@koklo/kit";
 import { Button, Icon, Modal, Table, useFormat } from "@koklo/ui";
 import { type CSSProperties, type FormEvent, useId, useState } from "react";
-import { beforeSubmission, type VersionState, type VersionStep } from "../../domain/page.ts";
+import {
+  beforeSubmission,
+  compareNumbers,
+  firstNameOf,
+  signed,
+  type VersionState,
+  type VersionStep,
+} from "../../domain/page.ts";
 import type { versionsMessages } from "../../messages.ts";
 import type { VersionPage } from "../../operations/specs.ts";
 import {
@@ -107,6 +114,15 @@ export function Steps({ page, client, m }: { page: VersionPage; client: string; 
     }
     if (id === "validation" && state === "current") {
       return m["versions.step.withClient"]({ client });
+    }
+    if (id === "validation" && state === "done" && page.signature) {
+      return m["versions.step.signedOn"]({
+        date: format.date(page.signature.at, { day: "numeric", month: "short" }),
+      });
+    }
+    // Signed and not cut into tickets yet: the Tickets app (sprint 9) takes it from there.
+    if (id === "construction" && state === "current" && page.version.state === "validated") {
+      return m["versions.step.toTickets"]();
     }
     return "";
   };
@@ -391,14 +407,71 @@ function ReadyCard({ page, client, actions, said, m }: CardProps) {
   );
 }
 
+const TAG_LINE: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: 10,
+  margin: 0,
+  fontSize: 15,
+};
+
+/**
+ * `Signée par Marie le 9 févr.` (board FinVersionsSignee, KO-605): who signed and when, that the content no longer moves
+ * and where a change goes (the next version by number, else `une version suivante`), and the tag line (KO-606: pending
+ * until Koklo sets `spec-v0.1.0`). `Générer les tickets` waits for the Tickets app (sprint 9).
+ */
+function SignedCard({ page, m }: Pick<CardProps, "page" | "m">) {
+  const format = useFormat();
+  const titleId = useId();
+  const signature = page.signature;
+  if (!signature) return null;
+  const date = format.date(signature.at, { day: "numeric", month: "short" });
+  const by = signature.by ? firstNameOf(signature.by) : "";
+  const version = page.version.number;
+  const next = page.versions
+    .map((item) => item.number)
+    .filter((number) => compareNumbers(number, version) > 0)
+    .sort(compareNumbers)[0];
+  return (
+    <section style={BOX} aria-labelledby={titleId}>
+      <div style={CARD_TITLES}>
+        <h2 id={titleId} style={H2}>
+          {by
+            ? m["versions.signed.title"]({ client: by, date })
+            : m["versions.signed.titleNoName"]({ date })}
+        </h2>
+        <p style={LEAD}>
+          {next
+            ? m["versions.signed.lead"]({ version, next })
+            : m["versions.signed.leadNoNext"]({ version })}
+        </p>
+      </div>
+      <p style={TAG_LINE}>
+        {signature.tag.state === "set" ? (
+          <>
+            <Icon name="verified" size={20} style={{ color: "var(--ko-green-text)" }} />
+            {m["versions.signed.tagSet"]({ tag: signature.tag.name })}
+          </>
+        ) : (
+          <>
+            <Icon name="schedule" size={20} style={{ color: "var(--ko-muted)" }} />
+            {m["versions.signed.tagPending"]()}
+          </>
+        )}
+      </p>
+    </section>
+  );
+}
+
 /**
  * The block under the steps, by where the version stands: with the client, not ready yet (what keeps it), or ready for
- * the client, with or without a client account to give it to. A version she asked changes on is submitted again; one
- * past her validation (signed, built, delivered) has no block: its state and its steps say where it stands.
+ * the client, with or without a client account to give it to. A version she asked changes on is submitted again; a
+ * signed one says who signed it and when (KO-605).
  */
 export function NextCard(props: CardProps) {
   const state = props.page.version.state;
   if (state === "with_client") return <ClientCard {...props} />;
+  if (signed(state)) return <SignedCard page={props.page} m={props.m} />;
   if (!beforeSubmission(state)) return null;
   const blocked = props.page.blockers.some((blocker) => blocker !== "noClient");
   return blocked ? <NotReadyCard {...props} /> : <ReadyCard {...props} />;

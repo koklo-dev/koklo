@@ -21,7 +21,7 @@ import { createTokenCipher } from "@koklo/github";
 import type { AnyModule, KitLogger, MessageCatalog, ValidatedModules } from "@koklo/kit";
 import { checkAiKey } from "@koklo/llm";
 import { deliverMail, type MailJobData, type MailQueue, type MailTransport } from "@koklo/mail";
-import { defaultCodecs } from "@koklo/sync";
+import { defaultCodecs, type VersionTagJob } from "@koklo/sync";
 import { sql } from "drizzle-orm";
 import pg from "pg";
 import { type AppOptions, createApp } from "../src/app.ts";
@@ -109,6 +109,8 @@ export type Harness = {
   proposals: ProposalJob[];
   /** GDPR requests handed to the job (KO-027); run them with `prepareRequest`. */
   privacyRequests: string[];
+  /** The signed versions queued for their tag (`version-tag`, KO-605). */
+  tags: VersionTagJob[];
   mailer: Mailer;
   /** The keys the fake AI provider was asked to try (KO-104), in order: what reached "the provider". */
   keyChecks: { provider: string; model: string; baseUrl: string | undefined; apiKey: string }[];
@@ -198,6 +200,7 @@ export function harness(
   const creations: string[] = [];
   const proposals: ProposalJob[] = [];
   const privacyRequests: string[] = [];
+  const tags: VersionTagJob[] = [];
   const mailer: Mailer = {
     enabled: true,
     send: async ({ to, subject, text, html }) => {
@@ -266,6 +269,11 @@ export function harness(
         privacyRequests.push(requestId);
       },
     },
+    tagQueue: {
+      send: async (job) => {
+        tags.push(job);
+      },
+    },
   };
   const app = createApp(deps, {
     authHandler: (request) => auth.handler(request),
@@ -290,6 +298,7 @@ export function harness(
     creations,
     proposals,
     privacyRequests,
+    tags,
     mailer,
     keyChecks,
   };

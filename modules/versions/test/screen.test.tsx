@@ -98,6 +98,7 @@ function pageOf(kind: Kind, canManage = true): VersionPage {
     changes: [],
     canManage,
     project: { name: "Portail de réservation", ideaPublishedAt: "2027-02-02T10:00:00Z" },
+    signature: null,
   } as VersionPage;
 }
 
@@ -237,7 +238,7 @@ describe("the version page (board FinVersionsPrete)", () => {
     expect(screen.queryByRole("heading", { name: /^Chez Marie/ })).toBeNull();
   });
 
-  it("has no card once the version is past her validation, submitted or not", async () => {
+  it("has no card once the version is past her validation with no signature stored", async () => {
     for (const [state, submitted] of [
       ["validated", true],
       ["construction", false],
@@ -470,5 +471,60 @@ describe("her change requests (board FinVersionsChezMarie, KO-508)", () => {
     await heading("Chez Marie depuis le 7 févr.");
     expect(screen.getByRole("list", { name: "Les changements demandés par Marie" })).toBeDefined();
     expect(screen.queryByRole("button", { name: "Répondre" })).toBeNull();
+  });
+});
+
+/** v0.1.0 signed by Marie on 9 February, v0.2.0 and v0.3.0 beside it (board FinVersionsSignee, KO-605). */
+function signedPage(by: string | null = "Marie Lefèvre", next = true): VersionPage {
+  const page = inState("sent", "validated", true);
+  return {
+    ...page,
+    versions: next
+      ? [
+          { number: "0.1.0", state: "validated", current: false },
+          { number: "0.2.0", state: "framing", current: true },
+          { number: "0.3.0", state: "ideas", current: false },
+        ]
+      : [{ number: "0.1.0", state: "validated", current: true }],
+    steps: ["framing", "validation", "construction", "acceptance", "delivery"].map((id, index) => ({
+      id,
+      state: (["done", "done", "current", "todo", "todo"] as const)[index],
+    })),
+    progress: [],
+    signature: {
+      at: "2027-02-09T10:00:00Z",
+      by,
+      fingerprint: "a".repeat(64),
+      tag: { name: "spec-v0.1.0", state: "pending" },
+    },
+  } as VersionPage;
+}
+
+describe("signed by Marie (board FinVersionsSignee, KO-605)", () => {
+  it("says who signed and when, that the content no longer moves, and that the tag is pending", async () => {
+    const { view } = open(async () => signedPage());
+    await heading("Signée par Marie le 9 févr.");
+    expect(screen.getByText("validée")).toBeDefined();
+    expect(
+      screen.getByText("Le contenu de v0.1.0 ne bouge plus. Tout changement passera dans v0.2.0."),
+    ).toBeDefined();
+    expect(screen.getByText("Version signée · repère en attente")).toBeDefined();
+    const steps = screen.getByRole("list", { name: "Étapes de v0.1.0" });
+    expect(within(steps).getByText("signée le 9 févr.")).toBeDefined();
+    expect(within(steps).getByText("à découper en tickets")).toBeDefined();
+    // Tickets come with their app (sprint 9): no `Générer les tickets` yet.
+    expect(screen.queryByRole("button", { name: "Générer les tickets" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Contenu de v0.1.0" })).toBeDefined();
+    await a11y(view.container);
+  });
+
+  it("says a later version when none is open, and leaves the name out for a former member", async () => {
+    open(async () => signedPage(null, false));
+    await heading("Signée le 9 févr.");
+    expect(
+      screen.getByText(
+        "Le contenu de v0.1.0 ne bouge plus. Tout changement passera dans une version suivante.",
+      ),
+    ).toBeDefined();
   });
 });

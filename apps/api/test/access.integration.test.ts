@@ -165,7 +165,7 @@ function context(actor: KitActor, projectId: string): OperationContext {
     jobs: { enqueue: () => Promise.resolve(null) },
     storage: { put: fail, get: fail, delete: fail, signedUrl: fail },
     vault: { read: fail, write: fail, delete: fail },
-    spec: { list: fail, keys: fail, versions: fail, evolutions: fail, write: fail },
+    spec: { list: fail, keys: fail, versions: fail, evolutions: fail, snapshot: fail, write: fail },
     mail: { send: fail },
     people: { names: fail, organizationName: fail, notify: fail },
     log: { debug: noop, info: noop, warn: noop, error: noop },

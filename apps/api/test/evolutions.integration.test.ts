@@ -101,7 +101,10 @@ function instance(
   return { h, call, ok };
 }
 
-/** F-020 in v0.1.0, signed by hand (signing is KO-605), and v0.2.0 opened beside it. */
+/**
+ * F-020 in v0.1.0 and v0.2.0 opened beside it, then v0.1.0 signed through the real path (KO-605): the Functional spec
+ * frozen, the version handed to Marie, her group validated and her signature.
+ */
 async function signed(ok: ReturnType<typeof instance>["ok"]) {
   await ok("versions.create", { number: "0.2.0" });
   const { group } = await ok("functional.createGroup", { title: "Rappels" });
@@ -111,10 +114,15 @@ async function signed(ok: ReturnType<typeof instance>["ok"]) {
     criteria: ["La veille à 18 h.", "Ça marche aussi sur téléphone.", "Un message clair."],
     plannedFor: "0.1.0",
   });
-  await db
-    .update(projectVersions)
-    .set({ state: "validated" })
+  await ok("framing.freeze", { deliverable: "functional" });
+  await ok("versions.submit", { note: "" });
+  await ok("functional.validateGroup", { group: group.id }, "marie");
+  await ok("versions.approve", {}, "marie");
+  const [v1] = await db
+    .select({ state: projectVersions.state })
+    .from(projectVersions)
     .where(and(eq(projectVersions.projectId, projectId), eq(projectVersions.minor, 1)));
+  expect(v1?.state).toBe("validated");
 }
 
 const NEW_C2 = "Le SMS commence par le prénom de la cliente.";
