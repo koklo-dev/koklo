@@ -8,8 +8,8 @@ criteria, written by hand or proposed by Koklo, and read as paginated lists. It 
 ## Operations
 
 Every door (screen, MCP, Koklo agent) serves the same operations, except `functional.propose`, which starts a model run
-and so is not given to the Koklo agent (like the other proposals, KO-208). The client side is given only the three
-operations of her validation (KO-507, below).
+and so is not given to the Koklo agent (like the other proposals, KO-208). The client side is given only the
+operations of her validation (KO-507, KO-508, KO-608, below).
 
 | Operation                       | Permission            | What it does                                                                          |
 | ------------------------------- | --------------------- | ------------------------------------------------------------------------------------- |
@@ -42,6 +42,8 @@ operations of her validation (KO-507, below).
 | `functional.changes`            | `functional.read`     | The change requests of a version and their answers, for `versions.get` (KO-508).      |
 | `functional.diff`               | `functional.read`     | The features that change from one version to another, for `versions.diff` (KO-607).   |
 | `functional.requested`          | `functional.read`     | The features planned for a version on the client's request, for Versions (KO-607).    |
+| `functional.clientChanges`      | `functional.read`     | What changes in her version after a signed one, in her words, and her state (KO-608). |
+| `functional.validateChange`     | `functional.validate` | The client validates one change of that version, bound to its content (KO-608).       |
 
 `functional.list` filters on the server: `group` (one group's features; an unknown one gives an empty list), `version`
 and `page` with `pageSize` (10 by default, 0 for the groups and counts alone). `version` means planned exactly for that
@@ -233,6 +235,44 @@ window as the sidebar group "Ce que fera votre site" (`clientGroup` in the manif
   `later`, never a number; proposals still to review are left out).
 - Rows live in `functional_change_requests`. Erasing the author deletes her requests with their answers; erasing a
   team member keeps the answer without the name.
+
+## What changes in the next version (KO-608)
+
+Once a version is handed to the client after one she signed (v0.2.0 after v0.1.0), she validates what changes, not the
+whole spec again.
+
+- **Her version's content.** The groups she reads hold the version's content as [ADR 0003](../../docs/adr/0003-parallel-versions.md)
+  says it: the features planned for it or a lower version, each in its state there (a signed version as she signed it).
+  `functional.validationProgress`, the groups' validation and `versions.approve` count these groups.
+- **Validations carry over.** A feature's validation is bound to the feature, the version and the fingerprint of its
+  content there (`fingerprintOf` in `src/domain/changes.ts`: SHA-256 of its group, title, summary, description and
+  criteria, the fields the version diff compares). A feature counts as validated in her version when its content there
+  is the one validated: by her signature of a lower version, her validation of its group in a lower version or in this
+  one, or her validation of the feature itself. A group is validated by its own validation in the version, or once every
+  feature of it is. An unchanged group of v0.1.0 so stays "validé" in v0.2.0; a group whose feature changed asks again.
+- `functional.clientSpec` gives `whatChanges` (null for a first version): `live` (the version before is delivered),
+  `total`, `validated` and one card per feature new or modified from the version just below hers (`functional.diff`'s
+  comparison; a retired feature is not a card): its kind, its group and its place there (never its number), its title,
+  the sentence in her words (its summary, or for a modification the new text and the words it replaces, `changeTextOf`),
+  where it comes from (`requested` with the date of her request, `new_group`, or its group), its state (`to_validate`,
+  `validated`, `change_requested` once she asked for a change on it) and the `fingerprint` she read. What waits for her
+  comes first, new before modified. `functional.clientChanges` gives the same to the other doors.
+- `functional.validateChange` (`functional.validate`, client only, irreversible) takes the group, the place and the
+  fingerprint: refused unless the version waits for her (`functional.error.notWithClient`), for what is not a change
+  (not found), once validated (`functional.error.changeValidated`) and when the content changed since she read it
+  (`functional.error.changeMoved`). It records `functional_feature_validations` (version, feature, group, fingerprint,
+  person), logs `functional.log.changeValidated` and tells the team. Once every change is validated, every group is, and
+  `canSign` opens KO-605's banner for that version. She asks for a change on a change with `functional.requestChange`
+  (group and place), as on any feature.
+
+On screen: "Ce qui change" in her sidebar above "Ce que fera votre site", with how many changes wait for her, opens
+`/functional?view=changes` (`FinMarieCeQuiChange`, `FinMarieCeQuiChangeSombre`): the count, the reassurance ("Votre site
+en ligne ne bouge pas…", or "La version que vous avez signée ne bouge pas…" while the version before is not live), and the
+cards, "Voir dans Rappels" opening the feature in its group. The feature's page says "Nouveau" or "Modifié", whether the
+change waits for her, and offers "Valider ce changement" beside "Demander un changement". The desktop's card says "Ce
+qui change dans la prochaine version · Votre projet › 2 changements attendent votre avis" and opens the page
+(`FinMarieCeQuiChangeBureau`); the desktop's lead, steps, badge ("v0.2.0 · en préparation" before the hand-over) and
+tile come from `desktop.get`'s `release` (`apps/web`).
 
 ## Freezing and setting aside (KO-407)
 

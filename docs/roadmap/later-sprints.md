@@ -438,6 +438,34 @@ for the other deliverables' modules.
 - Given each choice, then the board or the screen is changed, and the drifts with `KO-1216` in
   `docs/screens/index.json` are removed.
 
+### KO-1217 · Settle the "Ce qui change" boards' drifts
+
+**Module** `functional`, `apps/web` · **Size** S · **Status** To do · **Depends on** KO-608
+
+**Screens**: `FinMarieCeQuiChange`, `FinMarieCeQuiChangeBureau`, `FinMarieCeQuiChangeSombre`.
+
+**Why**: KO-608 compares these boards and leaves the parts where the boards disagree with the ticket or wait for
+another module.
+
+**To build**
+
+- The boards draw the badge "v0.2.0 · en préparation" and "Préparation" as the current step beside changes that wait
+  for Marie. Changes wait for her only once v0.2.0 is submitted: the screen then says "v0.2.0 · à valider par vous" and
+  "Votre validation"; "en préparation" shows before the hand-over. Redraw the boards in one state or the other.
+- `FinMarieCeQuiChange`: the sidebar lists Rappels as "validé" while its change waits, and leaves out the new Fidélité
+  group. A changed feature needs her validation again (ADR 0003), so the screen says "à valider" and lists the group.
+  The new group's card says "Voir l’écran": until the Design module (sprint 8) it opens the feature, "Voir dans
+  Fidélité".
+- `FinMarieCeQuiChangeBureau`: the lead lists the changes in short words ("la fidélité, le prénom dans le SMS et le
+  montant de l’acompte") that no feature holds; the screen names the version. "Votre site" and its figures, and the
+  lines under Avancement, Vos essais and Votre site, come with Delivery (sprint 11) and the Tickets and Acceptance
+  modules.
+
+**Acceptance criteria**
+
+- Given each choice, then the board or the screen is changed, and the drifts with `KO-1217` in
+  `docs/screens/index.json` are removed.
+
 ---
 
 The projects' Architecture deliverable has no board in the final mockups: it stays dismissable and will join the
