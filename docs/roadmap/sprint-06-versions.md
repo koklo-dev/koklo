@@ -250,7 +250,7 @@ longer moves.
 
 ### KO-606 · Tag the signed version on the repository
 
-**Module** `apps/worker`, `core/sync`, `versions` · **Size** M · **Status** To do · **Depends on** KO-605
+**Module** `apps/worker`, `core/sync`, `versions` · **Size** M · **Status** In review · **Depends on** KO-605
 
 **Screens**: `FinVersionsSignee` (the tag line).
 
