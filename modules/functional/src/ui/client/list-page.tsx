@@ -70,7 +70,13 @@ export function ListPage({
 }) {
   const format = useFormat();
   const validated = spec.groups.filter((group) => group.state === "validated").length;
-  const remaining = spec.groups.filter((group) => group.state === "to_validate");
+  // The groups left to validate come first, as the board says; a group she asked to change still waits for her once
+  // they are done.
+  const toValidate = spec.groups.filter((group) => group.state === "to_validate");
+  const remaining =
+    toValidate.length > 0
+      ? toValidate
+      : spec.groups.filter((group) => group.state === "change_requested");
   const shown = spec.groups.filter((group) => finds(group, query));
   const view = paginate(shown.length, page);
   const date = spec.submitted

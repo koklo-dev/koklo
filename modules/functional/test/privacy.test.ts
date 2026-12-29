@@ -90,7 +90,17 @@ describe("the client's change requests (KO-508)", () => {
       functionalChangeRequests: changes,
     });
     expect(await privacy.exportPerson({ person: { userId: "awa" }, ctx } as never)).toEqual({
-      functionalChangeRequests: [changes[0]],
+      // His answer, without her words or her id.
+      functionalChangeRequests: [
+        {
+          id: "c1",
+          projectId: undefined,
+          version: undefined,
+          groupId: undefined,
+          answer: undefined,
+          answeredAt: undefined,
+        },
+      ],
     });
     await privacy.erasePerson({ person: { userId: "marie" }, ctx } as never);
     expect(done).toContainEqual(["delete", "functional_change_requests", { userId: "marie" }]);
