@@ -174,28 +174,32 @@ export async function storedGroups(ctx: Pick<OperationContext, "spec">): Promise
     .sort((a, b) => a.position - b.position || a.id.localeCompare(b.id));
 }
 
+/** A feature's data as its codec stored it, optional fields left out when absent; null for data the module cannot read. */
+function featureData(data: unknown): Feature | null {
+  const feature = StoredFeature.safeParse(data);
+  if (!feature.success) return null;
+  const { addedIn, source, nextCriterion, proposedBy, toReview, reviewed, proposedWhy, ...rest } =
+    feature.data;
+  return {
+    ...rest,
+    ...(nextCriterion === undefined ? {} : { nextCriterion }),
+    ...(addedIn === undefined ? {} : { addedIn }),
+    ...(source === undefined ? {} : { source }),
+    ...(proposedBy === undefined ? {} : { proposedBy }),
+    ...(toReview === undefined ? {} : { toReview }),
+    ...(reviewed === undefined ? {} : { reviewed }),
+    ...(proposedWhy === undefined ? {} : { proposedWhy }),
+  } as Feature;
+}
+
 export async function storedFeatures(
   ctx: Pick<OperationContext, "spec">,
 ): Promise<StoredFeature[]> {
   return (await ctx.spec.list(FEATURE_KIND)).flatMap((item) => {
-    const feature = StoredFeature.safeParse(item.data);
-    if (!feature.success) return [];
-    const { addedIn, source, nextCriterion, proposedBy, toReview, reviewed, proposedWhy, ...rest } =
-      feature.data;
-    return [
-      {
-        ...rest,
-        ...(nextCriterion === undefined ? {} : { nextCriterion }),
-        ...(addedIn === undefined ? {} : { addedIn }),
-        ...(source === undefined ? {} : { source }),
-        ...(proposedBy === undefined ? {} : { proposedBy }),
-        ...(toReview === undefined ? {} : { toReview }),
-        ...(reviewed === undefined ? {} : { reviewed }),
-        ...(proposedWhy === undefined ? {} : { proposedWhy }),
-        version: item.version,
-        plannedFor: item.plannedFor ?? null,
-      },
-    ];
+    const feature = featureData(item.data);
+    return feature
+      ? [{ ...feature, version: item.version, plannedFor: item.plannedFor ?? null }]
+      : [];
   });
 }
 
@@ -254,10 +258,8 @@ export async function storedEvolutions(
   ctx: Pick<OperationContext, "spec">,
 ): Promise<StoredEvolution[]> {
   return (await ctx.spec.evolutions(FEATURE_KIND)).flatMap((item) => {
-    const feature = StoredFeature.safeParse(item.data);
-    return feature.success
-      ? [{ ...(feature.data as Feature), at: item.version, revision: item.revision }]
-      : [];
+    const feature = featureData(item.data);
+    return feature ? [{ ...feature, at: item.version, revision: item.revision }] : [];
   });
 }
 
@@ -304,6 +306,86 @@ export function featureAt(
     evolvedIn: at,
     revision: at === number ? revision : 0,
   };
+}
+
+/** The features of each signed version as the client signed them (KO-605), by version number then feature number. */
+export async function storedSnapshots(
+  ctx: Pick<OperationContext, "spec">,
+  versions: readonly KitSpecVersion[],
+): Promise<ReadonlyMap<string, ReadonlyMap<string, Feature>>> {
+  const signed = versions.filter((version) => version.signed);
+  const read = await Promise.all(
+    signed.map(async (version) => {
+      const items = await ctx.spec.snapshot(FEATURE_KIND, version.number);
+      const features = items.flatMap((item) => {
+        const feature = featureData(item.data);
+        return feature ? [[feature.id, feature] as const] : [];
+      });
+      return [version.number, new Map(features)] as const;
+    }),
+  );
+  return new Map(read.filter(([, features]) => features.size > 0));
+}
+
+const sameContent = (a: Feature, b: Feature): boolean =>
+  JSON.stringify(dataOf({ ...a, version: 0, plannedFor: null })) ===
+  JSON.stringify(dataOf({ ...b, version: 0, plannedFor: null }));
+
+/**
+ * The features and their planned modifications as the versions read them (KO-605). Once a version is signed, the
+ * working copy of its features moves on to the next version: a feature of a signed version reads as the client signed
+ * it (its snapshot), and what a later signed version holds of it, or what the working copy holds now, reads as its
+ * modification in that version (revision 0: none is stored there, the next write makes one). Features of unsigned
+ * versions, and versions signed before snapshots, are as stored.
+ */
+export function historyOf(
+  features: readonly StoredFeature[],
+  evolutions: readonly StoredEvolution[],
+  versions: readonly KitSpecVersion[],
+  snapshots: ReadonlyMap<string, ReadonlyMap<string, Feature>>,
+): { features: StoredFeature[]; evolutions: StoredEvolution[] } {
+  const extra: StoredEvolution[] = [];
+  const shown = features.map((feature) => {
+    const base = rankOf(versions, feature.plannedFor);
+    const signed = feature.plannedFor === null ? undefined : snapshots.get(feature.plannedFor);
+    const copy = signed?.get(feature.id);
+    if (base === -1 || !copy) return feature;
+    let previous: Feature = copy;
+    for (const version of versions.slice(base + 1)) {
+      if (version.signed) {
+        const held = snapshots.get(version.number)?.get(feature.id);
+        if (held && !sameContent(held, previous)) {
+          extra.push({ ...held, at: version.number, revision: 0 });
+          previous = held;
+        }
+        continue;
+      }
+      // The first unsigned version above: the working copy is the feature's state there, unless a change is stored.
+      const stored = evolutions.some(
+        (item) => item.id === feature.id && item.at === version.number,
+      );
+      if (!stored && !sameContent(feature, previous)) {
+        const { version: _, plannedFor: __, ...data } = feature;
+        extra.push({ ...data, at: version.number, revision: 0 });
+      }
+      break;
+    }
+    return { ...copy, version: feature.version, plannedFor: feature.plannedFor };
+  });
+  return { features: shown, evolutions: [...evolutions, ...extra] };
+}
+
+/** `historyOf` read from the spec: the features, their planned modifications and what the signed versions hold. */
+export async function storedHistory(
+  ctx: Pick<OperationContext, "spec">,
+  versions: readonly KitSpecVersion[],
+): Promise<{ features: StoredFeature[]; evolutions: StoredEvolution[] }> {
+  const [features, evolutions, snapshots] = await Promise.all([
+    storedFeatures(ctx),
+    storedEvolutions(ctx),
+    storedSnapshots(ctx, versions),
+  ]);
+  return historyOf(features, evolutions, versions, snapshots);
 }
 
 /**

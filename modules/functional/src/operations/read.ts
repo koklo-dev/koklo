@@ -15,7 +15,6 @@ import {
   FeatureId,
   FeatureOut,
   featureAt,
-  featureOf,
   featureOut,
   GroupId,
   GroupOut,
@@ -25,9 +24,8 @@ import {
   type StoredEvolution,
   type StoredFeature,
   stateOf,
-  storedEvolutions,
-  storedFeatures,
   storedGroups,
+  storedHistory,
   VersionNumber,
 } from "./shared.ts";
 
@@ -127,12 +125,11 @@ export const listSpec = defineOperation({
       };
     }
     const userId = ctx.actor.kind === "system" ? null : ctx.actor.userId;
-    const [canWrite, versions, groups, all, evolutions, proposal] = await Promise.all([
+    const versions = await ctx.spec.versions();
+    const [canWrite, groups, { features: all, evolutions }, proposal] = await Promise.all([
       ctx.can("functional.write"),
-      ctx.spec.versions(),
       storedGroups(ctx),
-      storedFeatures(ctx),
-      storedEvolutions(ctx),
+      storedHistory(ctx, versions),
       latestRun(ctx, input.projectId, userId),
     ]);
     const version =
@@ -257,12 +254,13 @@ export const getFeature = defineOperation({
   }),
   async run({ input, ctx }) {
     if (!(await worksOnIt(ctx))) throw new NotFound();
-    const [canWrite, versions, feature, evolutions] = await Promise.all([
+    const versions = await ctx.spec.versions();
+    const [canWrite, { features, evolutions }] = await Promise.all([
       ctx.can("functional.write"),
-      ctx.spec.versions(),
-      featureOf(ctx, input.feature),
-      storedEvolutions(ctx),
+      storedHistory(ctx, versions),
     ]);
+    const feature = features.find((item) => item.id === input.feature);
+    if (!feature) throw new NotFound({ message: `No feature ${input.feature} in this project` });
     const planned = evolutionsOf(feature, evolutions, versions);
     const changes = planned.map((item) => ({
       version: item.at,

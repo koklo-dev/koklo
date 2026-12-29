@@ -73,6 +73,16 @@ or one that conflicts with Koklo's, is not taken and Koklo's value is written ba
 version moves its files; deleting a version moves its planned changes to the version that takes its features where that
 stays above the feature, and sets the others aside. `versions.get` counts them in the version's elements as "Modifiée".
 
+### After a signature (KO-605)
+
+Once the client signs a version (`versions.approve`), its features read from the version's snapshot
+(`ctx.spec.snapshot`), and the version's planned changes in the next version are folded into the working copy: the
+feature then holds the next version's content while still planned for the signed one. Every read (`functional.list`,
+`functional.get`, `functional.clientSpec`, the groups' validation, `functional.updateFeature` with `forVersion`) goes
+through `storedHistory`: the feature of a signed version is its snapshot, a later signed snapshot and the working copy
+at the first unsigned version above it read as planned changes of revision 0 when no planned change is stored there.
+The next change for that version is then written as a planned change starting from the working copy.
+
 ## Search (KO-406)
 
 `functional.search` looks for `query` in the numbers, titles, summaries and criteria of every version, case and accents
@@ -179,6 +189,18 @@ window as the sidebar group "Ce que fera votre site" (`clientGroup` in the manif
   it ("Ce que fera le site · 4 groupes sur 6 validés").
 - The desktop card "Valider la version 0.1.0" comes from the group's `attention`; a Viewer is not asked.
 - Validations are not reset when a version is submitted again.
+
+## Signing (KO-605)
+
+- `functional.clientSpec` gives `canSign` (the person holds `versions.validate`, the version is `with_client` and every
+  group is validated), `signature` (when and who, once signed) and `next` (the next version's number and the titles of
+  the features it adds or changes, for the dialog's "Pour la version suivante"; given only once she may sign, null when nothing is planned).
+- Once every group is validated, "Ce que fera votre site" shows the green banner of `FinMarieToutValide` ("Tout est
+  validé", "Signer la version") and the desktop card "Signer la version 0.1.0" (`attention`). The button opens the
+  dialog of `FinMarieSigner`: the project and agency, the summary rows, the box "J’ai lu ce que fera mon site. Je valide
+  la version 0.1.0.", the note and "Pas encore" / "Signer la version", disabled until the box is ticked. Signing calls
+  `versions.approve`; an error says so in the dialog. Once signed, the banner says "Version 0.1.0 signée le …". The
+  screens' row and words ("les écrans aussi", "et ses écrans") join with the Design module (KO-1215).
 
 ## Change requests (KO-508)
 

@@ -84,6 +84,8 @@ export function world(
     }
   >();
   const order = (number: string | null) => versions.findIndex((item) => item.number === number);
+  /** The content of each signed version as signed (KO-605), by version number then key. */
+  const snapshots = new Map<string, Map<string, Record<string, unknown>>>();
 
   /** What `writeEvolution` checks and does, in memory. */
   const evolve = (change: KitSpecChange & { op: "update" | "delete"; evolution: string }) => {
@@ -232,6 +234,11 @@ export function world(
           .filter((item) => !item.deleted && store.get(`${kind}/${item.key}`)?.deleted === false)
           .sort((a, b) => a.key.localeCompare(b.key) || order(a.version) - order(b.version))
           .map(({ deleted: _, ...item }) => ({ ...item, updatedAt: "2027-02-08T10:00:00.000Z" })),
+      snapshot: async (kind, number) =>
+        [...(snapshots.get(number)?.entries() ?? [])]
+          .filter(([key]) => store.get(`${kind}/${key}`) !== undefined)
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([key, data]) => ({ key, data, fingerprint: `fp-${key}` })),
       write,
     },
     mail: { send: notWired },
@@ -279,9 +286,49 @@ export function world(
     showConversation: (id: string) => calls.push(["showConversation", { id }]),
   } as unknown as ModuleHost;
 
+  /**
+   * What `versions.approve` does to the spec (KO-605), in memory: the version's features copied as they are there (their
+   * planned changes applied), the version signed, and the working copy moved on to the next version's content.
+   */
+  const sign = (number: string) => {
+    const rank = order(number);
+    const copy = new Map<string, Record<string, unknown>>();
+    const atRank = (item: Stored, upTo: number) => {
+      const applied = [...evolutions.values()]
+        .filter((change) => change.key === item.key && !change.deleted)
+        .filter((change) => order(change.version) <= upTo)
+        .sort((a, b) => order(a.version) - order(b.version))
+        .at(-1);
+      return applied ? applied.data : item.data;
+    };
+    const mine = [...store.values()].filter(
+      (item) =>
+        !item.deleted &&
+        item.kind === "functional.feature" &&
+        item.plannedFor !== null &&
+        order(item.plannedFor) <= rank,
+    );
+    for (const item of mine) copy.set(item.key, { ...atRank(item, rank) });
+    snapshots.set(number, copy);
+    for (const item of mine) {
+      item.data = { ...atRank(item, rank + 1) };
+      for (const [at, change] of evolutions) {
+        if (change.key === item.key && order(change.version) <= rank + 1) evolutions.delete(at);
+      }
+    }
+    const version = versions.find((item) => item.number === number);
+    if (version) {
+      version.signed = true;
+      version.state = "validated";
+      version.signature = { at: "2027-02-09T10:00:00.000Z", by: "marie" };
+    }
+  };
+
   return {
     ctx,
     run,
+    sign,
+    snapshots,
     host,
     store,
     evolutions,

@@ -44,7 +44,7 @@ function Window({ at }: { at: string }) {
 const C2 = "Ça marche aussi sur téléphone.";
 const NEW_C2 = "Le SMS commence par le prénom de la cliente.";
 
-/** F-001 "Recevoir un rappel par SMS" in v0.1.0, then v0.1.0 signed (the fixture signs it: KO-605 builds signing). */
+/** F-001 "Recevoir un rappel par SMS" in v0.1.0, then v0.1.0 marked signed with no snapshot (KO-605). */
 async function signedSms(more: SpecVersion[] = []) {
   const versions: SpecVersion[] = [
     { number: "0.1.0", current: true, signed: false },

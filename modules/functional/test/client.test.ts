@@ -139,6 +139,9 @@ describe("functional.clientSpec (KO-507)", () => {
       submitted: null,
       canValidate: false,
       canRequest: false,
+      canSign: false,
+      signature: null,
+      next: null,
       agency: { name: "", elide: "no" },
       groups: [],
     });
@@ -159,6 +162,84 @@ describe("functional.clientSpec (KO-507)", () => {
     );
     const spec = await as(await written(), MARIE, "marie", signed).run("clientSpec");
     expect(spec).toMatchObject({ version: "0.1.0", state: "validated", canValidate: false });
+  });
+});
+
+describe("signing from functional.clientSpec (KO-605)", () => {
+  const SIGNER = [...MARIE, "versions.validate"];
+
+  it("lets her sign once every group is validated, and says what comes in the next version", async () => {
+    const team = await written();
+    const marie = as(team, SIGNER);
+    expect(await marie.run("clientSpec")).toMatchObject({
+      canSign: false,
+      signature: null,
+      next: null,
+    });
+    await marie.run("validateGroup", { group: "rappels" });
+    expect(await marie.run("clientSpec")).toMatchObject({ canSign: false, next: null });
+    await marie.run("validateGroup", { group: "paiement-de-l-acompte" });
+    expect(await marie.run("clientSpec")).toMatchObject({
+      canSign: true,
+      next: { version: "0.2.0", items: ["Carte cadeau"] },
+    });
+    // Without the signing permission (a Viewer, or a client without it), no signing.
+    const paul = as(team, VIEWER, "paul");
+    paul.validations.push(...marie.validations);
+    expect((await paul.run("clientSpec")).canSign).toBe(false);
+  });
+
+  it("leaves out the next version when nothing is planned there", async () => {
+    const team = await written();
+    const later = [...team.store.values()].find((item) => item.data.title === "Carte cadeau");
+    if (later) later.plannedFor = null;
+    const marie = as(team, SIGNER);
+    await marie.run("validateGroup", { group: "rappels" });
+    await marie.run("validateGroup", { group: "paiement-de-l-acompte" });
+    expect(await marie.run("clientSpec")).toMatchObject({ canSign: true, next: null });
+  });
+
+  it("names a change planned for the next version by the feature's new title", async () => {
+    const team = await written();
+    const sms = [...team.store.values()].find((item) => item.data.title === "Rappel par SMS");
+    await team.run("updateFeature", {
+      feature: sms?.key,
+      baseVersion: 0,
+      forVersion: "0.2.0",
+      title: "Rappel par SMS avec le prénom",
+    });
+    const her = as(team, SIGNER);
+    for (const [at, change] of team.evolutions) her.evolutions.set(at, change);
+    await her.run("validateGroup", { group: "rappels" });
+    await her.run("validateGroup", { group: "paiement-de-l-acompte" });
+    expect((await her.run("clientSpec")).next).toEqual({
+      version: "0.2.0",
+      items: ["Rappel par SMS avec le prénom", "Carte cadeau"],
+    });
+  });
+
+  it("reads a signed version as she signed it, whatever the working copy holds since", async () => {
+    const team = await written();
+    const sms = [...team.store.values()].find((item) => item.data.title === "Rappel par SMS");
+    await team.run("updateFeature", {
+      feature: sms?.key,
+      baseVersion: 0,
+      forVersion: "0.2.0",
+      criteria: [{ id: "C1", text: "La veille, avec son prénom." }],
+    });
+    const her = as(team, SIGNER);
+    for (const [at, change] of team.evolutions) her.evolutions.set(at, change);
+    her.sign("0.1.0");
+    // The working copy moved on to v0.2.0's content.
+    expect(sms?.data.criteria).toEqual([{ id: "C1", text: "La veille, avec son prénom." }]);
+    const spec = await her.run("clientSpec");
+    expect(spec).toMatchObject({
+      version: "0.1.0",
+      state: "validated",
+      canSign: false,
+      signature: { at: "2027-02-09T10:00:00.000Z", by: "Marie Lefèvre" },
+    });
+    expect(spec.groups[1].features[0].criteria).toEqual(["La veille."]);
   });
 });
 
