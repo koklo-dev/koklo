@@ -89,6 +89,7 @@ a refusal leaves that card closed) and `framing.overview` for what is set aside,
   page (`src/ui/app/proposal-form.tsx`: title, summary, criteria); saving accepts it with the changes, as modified.
   Someone changed it meanwhile: the page says so and reloads it. A proposal already reviewed shows its state only.
 
-Each board of this module (`FinRelecture*`, `FinKokloACoteRelecture`) is compared by `pnpm e2e:screens` in its demo state
+Each board of this module (`FinRelecture*`, `FinKokloACoteRelecture`, and `FinParRelecture`, a proposal's "Prévu pour"
+among v0.1.0, v0.2.0 and "Plus tard", KO-609) is compared by `pnpm e2e:screens` in its demo state
 (regions and declared drifts in `docs/screens/index.json`, follow-ups in KO-1211); `e2e/journey/validation.spec.ts`
 runs the review and validation journey against the real API (KO-509).

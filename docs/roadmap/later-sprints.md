@@ -5,11 +5,11 @@ their reference screens.
 
 ## v0.2.0 · Frame and get it signed
 
-| Sprint                     | Content                                                                                                                                                                                                                       | Modules                            | Reference screens                                                                                                                       |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| 4 · Framing and Functional | Framing folder (free deliverables, "Suggéré ensuite", Freeze, "Pas pour cette version"), Functional spec in groups, features and criteria, list model, search, Planned for                                                    | `framing`, `functional`            | `FinCadrage*`                                                                                                                           |
-| 5 · Review and validation  | Detailed in [sprint-05-review-and-validation.md](sprint-05-review-and-validation.md): Review app, Koklo beside it, submitting the version, Marie validates group by group, change requests and answers                        | `review`, `versions`, `functional` | `FinRelecture*`, `FinKokloACoteRelecture`, `FinVersionsPrete`, `FinVersionsSoumettre`, `FinVersionsChezMarie`, `FinMarie*` (validation) |
-| 6 · Versions               | Detailed in [sprint-06-versions.md](sprint-06-versions.md): list of versions, new version, Later, version selector on the desktop, planned evolutions, Marie signs, `spec-vX.Y.Z` tag, Changes tab, "Ce qui change" for Marie | `versions`, `functional`           | `FinVersions*`, `FinPar*`, `FinChangements*`, `FinMarieToutValide`, `FinMarieSigner*`, `FinMarieCeQuiChange*`                           |
+| Sprint                     | Content                                                                                                                                                                                                                                             | Modules                                         | Reference screens                                                                                                                        |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| 4 · Framing and Functional | Framing folder (free deliverables, "Suggéré ensuite", Freeze, "Pas pour cette version"), Functional spec in groups, features and criteria, list model, search, Planned for                                                                          | `framing`, `functional`                         | `FinCadrage*`                                                                                                                            |
+| 5 · Review and validation  | Detailed in [sprint-05-review-and-validation.md](sprint-05-review-and-validation.md): Review app, Koklo beside it, submitting the version, Marie validates group by group, change requests and answers                                              | `review`, `versions`, `functional`              | `FinRelecture*`, `FinKokloACoteRelecture`, `FinVersionsPrete`, `FinVersionsSoumettre`, `FinVersionsChezMarie`, `FinMarie*` (validation)  |
+| 6 · Versions               | Detailed in [sprint-06-versions.md](sprint-06-versions.md): list of versions, new version, Later, version selector on the desktop, planned evolutions, Marie signs, `spec-vX.Y.Z` tag, Changes tab, "Ce qui change" for Marie, the versions journey | `versions`, `functional`, `review`, `core/sync` | `FinVersionsSignee`, `FinVersionsSuivante`, `FinPar*`, `FinChangements*`, `FinMarieToutValide`, `FinMarieSigner`, `FinMarieCeQuiChange*` |
 
 ## v0.3.0 · Define the interface
 
@@ -394,9 +394,10 @@ until the Delivery module plans one (sprint 11), so KO-601 says "à prévoir" fo
 
 **Module** `versions`, `functional` · **Size** S · **Status** To do · **Depends on** KO-605
 
-**Screens**: `FinVersionsSignee`, `FinMarieToutValide`, `FinMarieSigner`.
+**Screens**: `FinVersionsSignee`, `FinMarieToutValide`, `FinMarieSigner`, `FinParMarieSombre`.
 
-**Why**: KO-605 compares these boards and leaves parts that follow a sprint 6 decision or wait for another module.
+**Why**: KO-605 and KO-609 compare these boards and leave parts that follow a sprint 6 decision or wait for another
+module.
 
 **To build**
 
@@ -408,6 +409,12 @@ until the Delivery module plans one (sprint 11), so KO-601 says "à prévoir" fo
 - `FinMarieToutValide`, `FinMarieSigner`: the board says "les écrans aussi", "À quoi il ressemble" and "et ses écrans";
   the screens are validated with the Design module (sprint 8). The dialog's next-version line wraps and the dialog sits
   lower than the board's: redraw on the shared dialog's size.
+- `FinParMarieSombre` (Marie's group after she signed, KO-609): the board's badge says "v0.1.0 · en construction"; her
+  badge names no version once the project is built (KO-506), and a signed version stays "validée" until tickets are
+  generated (sprint 9). In the group, each feature's summary sits about 3 px lower and "N choses à vérifier" 16 px
+  further right than the board draws them (as in `FinMarieGroupeListe`), and the planned feature under "Prévu plus
+  tard" is cut by the window's edge, so its title cannot be read. Redraw the board in the "validée" state with the
+  rows' spacing of the shared list, or align the list on the board.
 
 **Acceptance criteria**
 
@@ -465,6 +472,48 @@ another module.
 
 - Given each choice, then the board or the screen is changed, and the drifts with `KO-1217` in
   `docs/screens/index.json` are removed.
+
+---
+
+### KO-1218 · Say a module's refusal in its own words in every window
+
+**Module** `apps/web`, `core/kit` · **Size** S · **Status** To do · **Depends on** KO-405
+
+**Why**: a window turns a refused operation into words with the desktop's `proposalErrorText`, which translates with the
+Kit's and the web app's catalogs only. A refusal keyed in another module's catalog then reads "Action dans framing"
+(`kit.message.missing`): the versions journey (KO-609) met it when the Functional window's "Figer pour v0.2.0" was
+refused with `framing.error.nothingToFreeze`.
+
+**To build**
+
+- The desktop translates a failed call's message with every loaded module's catalog (the workspace's and the preview
+  modules').
+
+**Acceptance criteria**
+
+- Given `framing.freeze` refused from the Functional window, then the window says the framing's sentence, not "Action
+  dans framing".
+
+---
+
+### KO-1219 · Move a version from the ideas to framing on screen
+
+**Module** `versions` · **Size** S · **Status** To do · **Depends on** KO-602, a board
+
+**Why**: "Nouvelle version" opens a version at the ideas stage ("à cadrer"), and only `versions.update` with `state:
+framing` moves it on (KO-602: no board draws it, so Koklo, MCP and a local agent can, the screen cannot). Until then
+the version's page has no "Changements depuis" tab (KO-607). The versions journey (KO-609) moves v0.2.0 through the
+operation's door.
+
+**To build**
+
+- Decide when a version leaves the ideas: by hand from its page (a board to draw), or by itself when the first element
+  is framed or the version becomes the current one once the version below is signed.
+
+**Acceptance criteria**
+
+- Given v0.2.0 opened from "Nouvelle version" and v0.1.0 signed, then the team reaches v0.2.0's Changes tab without
+  Koklo or MCP, and `e2e/journey/versions.spec.ts` no longer calls `versions.update` itself.
 
 ---
 
