@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test screens/*.test.ts",
     "test:e2e": "playwright test",
-    "test:journey": "playwright test -c playwright.journey.config.ts; first=$?; playwright test -c playwright.framing.config.ts; second=$?; playwright test -c playwright.validation.config.ts; third=$?; exit $((first || second || third))",
+    "test:journey": "playwright test -c playwright.journey.config.ts; first=$?; playwright test -c playwright.framing.config.ts; second=$?; playwright test -c playwright.validation.config.ts; third=$?; playwright test -c playwright.versions.config.ts; fourth=$?; exit $((first || second || third || fourth))",
     "screens": "node screens/run.ts",
     "screens:export": "node screens/export-boards.ts"
   },
