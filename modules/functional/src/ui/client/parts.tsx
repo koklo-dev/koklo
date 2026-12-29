@@ -160,14 +160,7 @@ export function StateWord({
   );
 }
 
-/**
- * "Demander un changement" on a group or a feature (KO-508). The change request (its dialog and
- * `functional.requestChange`) comes with KO-508: until it lands the button is not drawn, so nobody presses a button that
- * sends nothing. KO-508 sets `CHANGE_REQUESTS` and gives the button its dialog; the screens already place it where
- * the boards draw it.
- */
-export const CHANGE_REQUESTS = false;
-
+/** "Demander un changement" on a group or a feature (KO-508): opens the dialog `FinMarieChangement` draws. */
 export function RequestChangeButton({
   m,
   outlined = false,
@@ -178,9 +171,14 @@ export function RequestChangeButton({
   outlined?: boolean;
   onRequest?: (() => void) | undefined;
 }) {
-  if (!CHANGE_REQUESTS || !onRequest) return null;
+  if (!onRequest) return null;
   return (
-    <Button variant={outlined ? "secondary" : "quiet"} onClick={onRequest}>
+    <Button
+      variant={outlined ? "secondary" : "quiet"}
+      onClick={onRequest}
+      // The board's text action is in medium weight.
+      style={outlined ? undefined : { paddingInline: 14, fontWeight: 500 }}
+    >
       {m["functional.client.requestChange"]()}
     </Button>
   );

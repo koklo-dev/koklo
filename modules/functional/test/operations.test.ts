@@ -40,6 +40,9 @@ describe("the functional operations (KO-403)", () => {
         "functional.clientSpec",
         "functional.validateGroup",
         "functional.validationProgress",
+        "functional.requestChange",
+        "functional.answerChange",
+        "functional.changes",
       ].sort(),
     );
     for (const operation of functional.operations) {

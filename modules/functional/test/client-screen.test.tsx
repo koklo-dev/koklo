@@ -43,6 +43,8 @@ const group = (id: string, title: string, state: string, features: number, valid
     summary: `Résumé ${index + 1}`,
     criteria: Array.from({ length: index + 1 }, (__, at) => `Critère ${at + 1} de ${title}.`),
   })),
+  changes: [] as unknown[],
+  later: [] as unknown[],
 });
 
 /** The boards' six groups, four validated, one to validate, one with a change asked (KO-508's state). */
@@ -52,6 +54,8 @@ function spec(overrides: Record<string, unknown> = {}) {
     state: "with_client",
     submitted: { at: "2027-02-07T09:30:00.000Z", by: "Awa Diallo" },
     canValidate: true,
+    canRequest: true,
+    agency: { name: "Atelier Lumière", elide: "yes" },
     groups: [
       group("prestations", "Prestations", "validated", 3, true),
       group("reservation", "Réservation d’un créneau", "validated", 12, true),
@@ -196,8 +200,7 @@ describe("a group (boards FinMarieValiderGroupe, FinMarieGroupeListe)", () => {
       "Agenda du salon 4Résumé 44 choses à vérifierchevron_right",
     ]);
     expect(screen.getByText("À valider")).toBeDefined();
-    // The change request comes with KO-508: no button that would send nothing.
-    expect(screen.queryByRole("button", { name: "Demander un changement" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Demander un changement" })).toBeDefined();
     await user.click(screen.getByRole("button", { name: /Un mot pas clair/ }));
     expect(openPanel).toHaveBeenCalledWith("koklo");
     read = spec({
@@ -237,16 +240,163 @@ describe("a group (boards FinMarieValiderGroupe, FinMarieGroupeListe)", () => {
     expect(screen.getByRole("button", { name: "Valider ce groupe" })).toBeDefined();
   });
 
-  it("lets a Viewer read, with no button to validate", async () => {
-    open(() => spec({ canValidate: false }), "/functional/agenda");
+  it("lets a Viewer read, with no button to validate or to ask for a change", async () => {
+    open(() => spec({ canValidate: false, canRequest: false }), "/functional/agenda");
     await screen.findByRole("heading", { level: 1, name: "Agenda du salon" });
     expect(screen.queryByRole("button", { name: "Valider ce groupe" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Demander un changement" })).toBeNull();
     expect(screen.getByRole("button", { name: /Un mot pas clair/ })).toBeDefined();
   });
 
   it("says a group the version does not hold is not there", async () => {
     open(() => spec(), "/functional/ailleurs");
     await screen.findByText("Ce groupe n’est pas dans la version que vous validez.");
+  });
+});
+
+const ASKED = "J’aimerais que le SMS commence par le prénom de la cliente.";
+const ANSWER = "Bonne idée. On l’ajoute à la version suivante.";
+
+/** Rappels with her request (answered or not) and a feature planned for the next version (board FinMarieReponse). */
+function withExchange(answered: boolean) {
+  return spec({
+    groups: spec().groups.map((item) =>
+      item.id === "rappels"
+        ? {
+            ...item,
+            changes: [
+              {
+                id: "c1",
+                part: { id: "rappels", title: "Rappels" },
+                item: null,
+                text: ASKED,
+                at: "2027-02-08T09:00:00.000Z",
+                author: "Marie Lefèvre",
+                mine: true,
+                answer: answered
+                  ? { text: ANSWER, at: "2027-02-08T11:00:00.000Z", by: "Awa Diallo" }
+                  : null,
+              },
+            ],
+            later: [
+              {
+                title: "Prénom dans le SMS",
+                summary: "Votre demande sur les rappels.",
+                when: "next",
+              },
+            ],
+          }
+        : item,
+    ),
+  });
+}
+
+describe("asking for a change (boards FinMarieChangement, FinMarieReponse, KO-508)", () => {
+  it("sends her words on the group once she wrote some, then shows the exchange", async () => {
+    let read = spec();
+    const calls: [string, unknown][] = [];
+    const user = open(() => read, "/functional/agenda", calls);
+    await user.click(await screen.findByRole("button", { name: "Demander un changement" }));
+    const dialog = await screen.findByRole("dialog", { name: "Demander un changement" });
+    expect(within(dialog).getByText("Agenda du salon")).toBeDefined();
+    expect(
+      within(dialog).getByText(
+        "Écrivez avec vos mots. L’équipe d’Atelier Lumière reçoit votre demande et vous répond ici ; le reste du groupe ne change pas.",
+      ),
+    ).toBeDefined();
+    const send = within(dialog).getByRole("button", { name: "Envoyer à l’équipe" });
+    expect(send.hasAttribute("disabled")).toBe(true);
+    const field = within(dialog).getByRole("textbox", { name: "Qu’aimeriez-vous changer ?" });
+    await user.type(field, "   ");
+    expect(send.hasAttribute("disabled")).toBe(true);
+    await user.type(field, "Une demi-journée.");
+    read = spec({
+      groups: spec().groups.map((item) =>
+        item.id === "agenda"
+          ? {
+              ...item,
+              state: "change_requested",
+              changes: [
+                {
+                  ...(withExchange(false).groups[3]?.changes[0] as Record<string, unknown>),
+                  text: "Une demi-journée.",
+                },
+              ],
+            }
+          : item,
+      ),
+    });
+    await user.click(send);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(calls).toContainEqual([
+      "functional.requestChange",
+      { projectId: "p", group: "agenda", text: "   Une demi-journée." },
+    ]);
+    const exchange = await screen.findByRole("region", { name: "Vos échanges avec l’équipe" });
+    expect(exchange.textContent).toContain("Vous, le 8 févr. · « Une demi-journée. »");
+    expect(exchange.textContent).toContain("L’équipe a reçu la demande");
+    expect(screen.getByText("Changement demandé")).toBeDefined();
+    // Waiting for the answer, she does not ask again; she may still validate.
+    expect(screen.queryByRole("button", { name: "Demander un changement" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Valider ce groupe" })).toBeDefined();
+  });
+
+  it("keeps her words and says why when the request is refused", async () => {
+    current = hostOf(() => spec());
+    const base = current;
+    current = {
+      ...base,
+      call: (async (operation: string, input: unknown) => {
+        if (operation === "functional.requestChange")
+          throw Object.assign(new Error("no"), { said: "Refusé." });
+        return base.call(operation, input);
+      }) as ModuleHost["call"],
+      proposalErrorText: (error: unknown) => (error as { said?: string }).said,
+    };
+    render(<Window at="/functional/agenda" />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Demander un changement" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByRole("textbox"), "Une demi-journée.");
+    await user.click(within(dialog).getByRole("button", { name: "Envoyer à l’équipe" }));
+    expect((await within(dialog).findByRole("alert")).textContent).toBe("Refusé.");
+    expect((within(dialog).getByRole("textbox") as HTMLTextAreaElement).value).toBe(
+      "Une demi-journée.",
+    );
+    await user.click(within(dialog).getByRole("button", { name: "Annuler" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("shows the team's answer, what comes later, and lets her validate or ask again", async () => {
+    const user = open(() => withExchange(true), "/functional/rappels");
+    const exchange = await screen.findByRole("region", { name: "Vos échanges avec l’équipe" });
+    expect(exchange.textContent).toContain(`MLVous, le 8 févr. · « ${ASKED} »`);
+    expect(exchange.textContent).toContain(`ADAwa, le 8 févr. · « ${ANSWER} »`);
+    expect(screen.getByRole("heading", { name: "Dans cette version" })).toBeDefined();
+    const later = screen.getByRole("region", { name: "Prévu plus tard" });
+    expect(later.textContent).toContain(
+      "Prénom dans le SMSVotre demande sur les rappels.Prochaine version",
+    );
+    expect(screen.getByRole("button", { name: "Valider ce groupe" })).toBeDefined();
+    await user.click(screen.getByRole("button", { name: "Demander un changement" }));
+    await screen.findByRole("dialog", { name: "Demander un changement" });
+    expect((await axe.run(document.body)).violations).toEqual([]);
+  });
+
+  it("asks from a feature, naming it and its group", async () => {
+    const calls: [string, unknown][] = [];
+    const user = open(() => spec(), "/functional/agenda/2", calls);
+    await user.click(await screen.findByRole("button", { name: "Demander un changement" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Agenda du salon 2 · Agenda du salon")).toBeDefined();
+    await user.type(within(dialog).getByRole("textbox"), "Le soir aussi.");
+    await user.click(within(dialog).getByRole("button", { name: "Envoyer à l’équipe" }));
+    await waitFor(() =>
+      expect(calls).toContainEqual([
+        "functional.requestChange",
+        { projectId: "p", group: "agenda", feature: 2, text: "Le soir aussi." },
+      ]),
+    );
   });
 });
 

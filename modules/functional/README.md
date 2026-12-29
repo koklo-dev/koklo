@@ -34,6 +34,9 @@ operations of her validation (KO-507, below).
 | `functional.clientSpec`         | `functional.read`     | What the client reads of her version: groups, features, criteria and states (KO-507). |
 | `functional.validateGroup`      | `functional.validate` | The client validates a group of the version handed to her (KO-507).                   |
 | `functional.validationProgress` | `functional.read`     | How many groups of a version the client validated, for `versions.get` (KO-507).       |
+| `functional.requestChange`      | `functional.comment`  | The client asks for a change on a group or one of its features (KO-508).              |
+| `functional.answerChange`       | `functional.write`    | The team answers one change request, once; it tells her (KO-508).                     |
+| `functional.changes`            | `functional.read`     | The change requests of a version and their answers, for `versions.get` (KO-508).      |
 
 `functional.list` filters on the server: `group` (one group's features; an unknown one gives an empty list), `version`
 and `page` with `pageSize` (10 by default, 0 for the groups and counts alone). `version` means planned exactly for that
@@ -140,9 +143,25 @@ window as the sidebar group "Ce que fera votre site" (`clientGroup` in the manif
 - `functional.validationProgress` is the module's `validation` contract: `versions.get` fills its `progress` slot with
   it ("Ce que fera le site · 4 groupes sur 6 validés").
 - The desktop card "Valider la version 0.1.0" comes from the group's `attention`; a Viewer is not asked.
-- "Demander un changement" and the state "Changement demandé" come with KO-508: the button is placed but hidden behind
-  `CHANGE_REQUESTS` in `src/ui/client/parts.tsx`.
 - Validations are not reset when a version is submitted again.
+
+## Change requests (KO-508)
+
+- `functional.requestChange` needs `functional.comment`, a `clientOnly` verb, and refuses anyone holding
+  `functional.write`. Plain text up to 2000 characters (control and invisible direction characters dropped). A feature
+  is named by its place in the group, its number and title are stored, only the title is shown. Refused unless the
+  version is `with_client`, for a group already validated, and while an earlier request on the group waits for its
+  answer (`functional.error.changeWaiting`). The team holding `functional.write` is told in its bell (opens Versions).
+- The group reads `change_requested` once a request exists for the version, until she validates it; she may validate
+  at any time, before or after the answer, or ask again once answered.
+- `functional.answerChange` answers once (`functional.error.changeAnswered`), signs with the member's display name and
+  tells the author (bell, `/functional/<group>` of her "Votre projet"). Planning the change stays by hand (Planned for).
+- `functional.changes` and `functional.answerChange` are the module's `validation.changes` and `answerChange`: the
+  Versions page lists the requests in "Chez Marie" with "Répondre". The client side reads the requests of her version.
+- `functional.clientSpec` gives each group its `changes` and `later` (features planned after her version, `next` or
+  `later`, never a number; proposals still to review are left out).
+- Rows live in `functional_change_requests`. Erasing the author deletes her requests with their answers; erasing a
+  team member keeps the answer without the name.
 
 ## Freezing and setting aside (KO-407)
 
