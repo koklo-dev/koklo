@@ -13,6 +13,7 @@ import {
   AnswerDialog,
   type Change,
   Contents,
+  HandTagNote,
   type Messages,
   NextCard,
   StatePill,
@@ -310,6 +311,7 @@ function VersionView({
             }}
             m={m}
           />
+          <HandTagNote page={page} m={m} />
           <Contents page={page} onOpen={(deliverable) => openApp(appOf(deliverable))} m={m} />
         </VersionTabs>
       </div>

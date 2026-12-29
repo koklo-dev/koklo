@@ -99,6 +99,7 @@ function pageOf(kind: Kind, canManage = true): VersionPage {
     canManage,
     project: { name: "Portail de réservation", ideaPublishedAt: "2027-02-02T10:00:00Z" },
     signature: null,
+    handTag: null,
   } as VersionPage;
 }
 
@@ -475,7 +476,10 @@ describe("her change requests (board FinVersionsChezMarie, KO-508)", () => {
 });
 
 /** v0.1.0 signed by Marie on 9 February, v0.2.0 and v0.3.0 beside it (board FinVersionsSignee, KO-605). */
-function signedPage(by: string | null = "Marie Lefèvre", next = true): VersionPage {
+type Tag = NonNullable<VersionPage["signature"]>["tag"];
+const PENDING: Tag = { name: "spec-v0.1.0", state: "pending", sha: null, reason: "sync" };
+
+function signedPage(by: string | null = "Marie Lefèvre", next = true, tag = PENDING): VersionPage {
   const page = inState("sent", "validated", true);
   return {
     ...page,
@@ -495,7 +499,7 @@ function signedPage(by: string | null = "Marie Lefèvre", next = true): VersionP
       at: "2027-02-09T10:00:00Z",
       by,
       fingerprint: "a".repeat(64),
-      tag: { name: "spec-v0.1.0", state: "pending" },
+      tag,
     },
   } as VersionPage;
 }
@@ -526,5 +530,59 @@ describe("signed by Marie (board FinVersionsSignee, KO-605)", () => {
         "Le contenu de v0.1.0 ne bouge plus. Tout changement passera dans une version suivante.",
       ),
     ).toBeDefined();
+  });
+});
+
+describe("the tag of the signed version (board FinVersionsSignee, KO-606)", () => {
+  const SHA = "c0ffee0123456789c0ffee0123456789c0ffee01";
+
+  it("says Koklo set spec-v0.1.0 on the repository once the tag is set", async () => {
+    const { view } = open(async () =>
+      signedPage("Marie Lefèvre", true, { ...PENDING, state: "set", sha: SHA, reason: null }),
+    );
+    await heading("Signée par Marie le 9 févr.");
+    // The sentence beside its icon, the tag in a code box.
+    const line = screen.getByText((_, element) =>
+      element?.tagName === "SPAN"
+        ? element.textContent ===
+          "Version signée : Koklo a posé le repère spec-v0.1.0 sur le dépôt. Les tickets seront reliés à ce contenu."
+        : false,
+    );
+    expect(within(line).getByText("spec-v0.1.0").tagName).toBe("CODE");
+    expect(screen.queryByText("Version signée · repère en attente")).toBeNull();
+    await a11y(view.container);
+  });
+
+  it("says when the tag failed after its retries, and when a tag set by hand holds its name", async () => {
+    open(async () =>
+      signedPage("Marie Lefèvre", true, { ...PENDING, state: "failed", reason: "unreachable" }),
+    );
+    await heading("Signée par Marie le 9 févr.");
+    expect(screen.getByText(/Koklo n’a pas pu poser le repère/).textContent).toBe(
+      "Version signée · Koklo n’a pas pu poser le repère spec-v0.1.0 sur le dépôt. Il réessaiera après le prochain enregistrement sur GitHub.",
+    );
+    cleanup();
+
+    open(async () => ({
+      ...signedPage("Marie Lefèvre", true, { ...PENDING, state: "failed", reason: "taken" }),
+      handTag: { name: "spec-v0.1.0", sha: SHA },
+    }));
+    await heading("Signée par Marie le 9 févr.");
+    expect(screen.getByText(/posé à la main existe déjà/).textContent).toBe(
+      "Version signée · un repère spec-v0.1.0 posé à la main existe déjà sur le dépôt. Koklo ne le déplace pas.",
+    );
+    // Said once, in the tag line.
+    expect(screen.queryByText(/Koklo ne l’importe pas/)).toBeNull();
+  });
+
+  it("reports a spec tag set by hand on a version not signed yet, and never imports it", async () => {
+    open(async () => ({
+      ...inState("sent", "with_client", true),
+      handTag: { name: "spec-v0.1.0", sha: SHA },
+    }));
+    await heading("Chez Marie depuis le 7 févr.");
+    expect(screen.getByText(/Koklo ne l’importe pas/).textContent).toBe(
+      "Un repère spec-v0.1.0 posé à la main existe sur le dépôt (commit c0ffee0). Koklo ne l’importe pas.",
+    );
   });
 });

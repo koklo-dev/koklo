@@ -410,15 +410,74 @@ function ReadyCard({ page, client, actions, said, m }: CardProps) {
 const TAG_LINE: CSSProperties = {
   display: "flex",
   alignItems: "center",
-  gap: 10,
+  gap: 14,
   margin: 0,
   fontSize: 15,
 };
 
+/** The tag's name in the sentence, as the board writes it: `spec-v0.1.0` in a code box. */
+const TAG_CODE: CSSProperties = {
+  fontFamily: "var(--ko-font-mono)",
+  fontSize: 14,
+  padding: "2px 6px",
+  borderRadius: 6,
+  background: "var(--ko-sunken)",
+};
+
+/** A sentence with `{tag}` in it, the tag shown as code. */
+function WithTag({ text, tag }: { text: (tag: string) => string; tag: string }) {
+  const [before = "", after = ""] = text("\u0000").split("\u0000");
+  return (
+    <span>
+      {before}
+      <code style={TAG_CODE}>{tag}</code>
+      {after}
+    </span>
+  );
+}
+
+/**
+ * The tag line of a signed version (KO-606): set (`Koklo a posé le repère spec-v0.1.0`), pending while the sync or
+ * GitHub has not let Koklo set it, failed after its retries, or blocked by a tag of that name set by hand, which Koklo
+ * never moves.
+ */
+function TagLine({ tag, m }: { tag: NonNullable<VersionPage["signature"]>["tag"]; m: Messages }) {
+  if (tag.state === "set") {
+    return (
+      <p style={TAG_LINE}>
+        <Icon name="verified" size={20} style={{ color: "var(--ko-green-text)" }} />
+        <WithTag text={(name) => m["versions.signed.tagSet"]({ tag: name })} tag={tag.name} />
+      </p>
+    );
+  }
+  if (tag.reason === "taken") {
+    return (
+      <p style={TAG_LINE}>
+        <Icon name="warning" size={20} style={{ color: "var(--ko-amber-text)" }} />
+        <WithTag text={(name) => m["versions.signed.tagTaken"]({ tag: name })} tag={tag.name} />
+      </p>
+    );
+  }
+  if (tag.state === "failed") {
+    return (
+      <p style={TAG_LINE}>
+        <Icon name="warning" size={20} style={{ color: "var(--ko-amber-text)" }} />
+        <WithTag text={(name) => m["versions.signed.tagFailed"]({ tag: name })} tag={tag.name} />
+      </p>
+    );
+  }
+  return (
+    <p style={TAG_LINE}>
+      <Icon name="schedule" size={20} style={{ color: "var(--ko-muted)" }} />
+      {m["versions.signed.tagPending"]()}
+    </p>
+  );
+}
+
 /**
  * `Signée par Marie le 9 févr.` (board FinVersionsSignee, KO-605): who signed and when, that the content no longer moves
- * and where a change goes (the next version by number, else `une version suivante`), and the tag line (KO-606: pending
- * until Koklo sets `spec-v0.1.0`). `Générer les tickets` waits for the Tickets app (sprint 9).
+ * and where a change goes (the next version by number, else `une version suivante`), and the tag line (KO-606).
+ * `Générer les tickets` waits for the Tickets app (sprint 9).
  */
 function SignedCard({ page, m }: Pick<CardProps, "page" | "m">) {
   const format = useFormat();
@@ -446,20 +505,26 @@ function SignedCard({ page, m }: Pick<CardProps, "page" | "m">) {
             : m["versions.signed.leadNoNext"]({ version })}
         </p>
       </div>
-      <p style={TAG_LINE}>
-        {signature.tag.state === "set" ? (
-          <>
-            <Icon name="verified" size={20} style={{ color: "var(--ko-green-text)" }} />
-            {m["versions.signed.tagSet"]({ tag: signature.tag.name })}
-          </>
-        ) : (
-          <>
-            <Icon name="schedule" size={20} style={{ color: "var(--ko-muted)" }} />
-            {m["versions.signed.tagPending"]()}
-          </>
-        )}
-      </p>
+      <TagLine tag={signature.tag} m={m} />
     </section>
+  );
+}
+
+/**
+ * A `spec-vX.Y.Z` tag of the version's number that someone set by hand (ADR 0002, KO-606): said, with the commit it
+ * points to, and never imported. A signed version whose own tag it blocks says so in its tag line instead.
+ */
+export function HandTagNote({ page, m }: { page: VersionPage; m: Messages }) {
+  const hand = page.handTag;
+  if (!hand || page.signature?.tag.reason === "taken") return null;
+  return (
+    <p style={{ ...TAG_LINE, color: "var(--ko-muted)" }}>
+      <Icon name="info" size={20} />
+      <WithTag
+        text={(name) => m["versions.tag.byHand"]({ tag: name, commit: hand.sha.slice(0, 7) })}
+        tag={hand.name}
+      />
+    </p>
   );
 }
 

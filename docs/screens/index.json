@@ -10179,7 +10179,7 @@
     "FinVersionsSignee": {
       "title": "Versions · signée par Marie",
       "module": "versions",
-      "tickets": ["KO-605"],
+      "tickets": ["KO-605", "KO-606"],
       "source": "engine",
       "variants": ["light"],
       "seedState": "default",
@@ -10270,14 +10270,36 @@
           "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
         },
         {
-          "name": "signed card",
-          "x": 329,
-          "y": 395,
-          "width": 880,
-          "height": 150,
+          "name": "signed card, who signed and where a change goes",
+          "x": 345,
+          "y": 425,
+          "width": 540,
+          "height": 60,
+          "status": "compared",
+          "shift": { "x": -20 },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "signed card, tag line",
+          "x": 345,
+          "y": 490,
+          "width": 770,
+          "height": 34,
+          "status": "compared",
+          "shift": { "x": -20 },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands; the tag is set by the version-tag job (KO-606)"
+        },
+        {
+          "name": "signed card, Générer les tickets",
+          "x": 1010,
+          "y": 420,
+          "width": 190,
+          "height": 56,
           "status": "drift",
           "ticket": "KO-1215",
-          "reason": "no \"Générer les tickets\" button until the Tickets app (sprint 9, sprint 6 decision); the tag line says \"repère en attente\" until the tag job sets it (KO-606), where the board shows the tag set"
+          "reason": "no \"Générer les tickets\" button until the Tickets app (sprint 9, sprint 6 decision)"
         },
         {
           "name": "content of v0.1.0",
