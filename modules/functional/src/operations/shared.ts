@@ -405,3 +405,30 @@ export function changeLineOf(
   if (changed) return changed.text;
   return after.description !== before.description ? after.description : "";
 }
+
+/**
+ * The resolved content of each version (ADR 0003): a signed version as the client signed it (its snapshot), any other
+ * one computed from the features planned for it or a lower version, each in its state there.
+ */
+export async function versionContents(
+  ctx: Pick<OperationContext, "spec">,
+  versions: readonly KitSpecVersion[],
+): Promise<(number: string) => Feature[]> {
+  const [features, evolutions, snapshots] = await Promise.all([
+    storedFeatures(ctx),
+    storedEvolutions(ctx),
+    storedSnapshots(ctx, versions),
+  ]);
+  const history = historyOf(features, evolutions, versions, snapshots);
+  return (number: string): Feature[] => {
+    const signed = snapshots.get(number);
+    if (signed) return [...signed.values()];
+    const rank = rankOf(versions, number);
+    return history.features
+      .filter((feature) => {
+        const base = rankOf(versions, feature.plannedFor);
+        return base !== -1 && base <= rank;
+      })
+      .map((feature) => featureAt(feature, history.evolutions, versions, number).feature);
+  };
+}

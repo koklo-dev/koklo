@@ -14,11 +14,12 @@ import {
   type RowOf,
   z,
 } from "@koklo/kit";
-import { functionalChangeRequests, functionalValidations } from "../db/tables.ts";
+import { functionalChangeRequests } from "../db/tables.ts";
 import { cleanChangeText, clientVersionOf, titleOfRequest, validating } from "../domain/client.ts";
 import { FEATURE_KIND, nextFeatureId } from "../domain/spec.ts";
 import { message } from "../messages.ts";
 import { clientGroupRoute } from "../ui/client/address.ts";
+import { clientStateOf } from "./client-state.ts";
 import { worksOnIt } from "./read.ts";
 import {
   dataOf,
@@ -141,20 +142,13 @@ export const requestChange = defineOperation({
       });
     }
     const text = textOf(input.text);
-    const version = clientVersionOf(await ctx.spec.versions());
+    const versions = await ctx.spec.versions();
+    const version = clientVersionOf(versions);
     if (!version || !validating(version)) {
       throw new Invalid({
         key: "functional.error.notWithClient",
         message: "No version waits for the client's validation",
       });
-    }
-    const found = (await versionGroups(ctx, version.number)).find(
-      ({ group }) => group.id === input.group,
-    );
-    if (!found) throw new NotFound({ message: `No group ${input.group} in v${version.number}` });
-    const feature = input.feature === undefined ? undefined : found.features[input.feature - 1];
-    if (input.feature !== undefined && !feature) {
-      throw new NotFound({ message: `No feature ${input.feature} in ${input.group}` });
     }
     const { organizationId, projectId } = projectOf(ctx);
     const db = requestsOf(ctx);
@@ -164,9 +158,18 @@ export const requestChange = defineOperation({
     ) {
       throw new Conflict({ key: "functional.error.busy" });
     }
+    const found = (await clientStateOf(ctx, version, versions)).groups.find(
+      ({ group }) => group.id === input.group,
+    );
+    if (!found) throw new NotFound({ message: `No group ${input.group} in v${version.number}` });
+    const feature =
+      input.feature === undefined ? undefined : found.features[input.feature - 1]?.feature;
+    if (input.feature !== undefined && !feature) {
+      throw new NotFound({ message: `No feature ${input.feature} in ${input.group}` });
+    }
     const where = { organizationId, projectId, version: version.number, groupId: input.group };
-    const [validated] = await db.select(functionalValidations, { where, limit: 1 });
-    if (validated) {
+    // Validated in this version, or every feature of it validated since an earlier one (KO-608).
+    if (found.validated) {
       throw new Conflict({
         key: "functional.error.alreadyValidated",
         params: { group: found.group.title },

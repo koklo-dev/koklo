@@ -101,3 +101,33 @@ export const functionalChangeRequests = defineTable(
     indexes: [{ columns: ["organizationId", "projectId", "version", "groupId"] }],
   },
 );
+
+/**
+ * The client's validation of one feature of a version handed to her after a signed one (KO-608, ADR 0003): bound to the
+ * feature, the version and the fingerprint of the feature's content in that version. A feature validated once and
+ * unchanged since stays validated in the versions after it; a change to its content needs her validation again. Like
+ * the group validations, the row lives in the project's space and the client side reaches it only through the module's
+ * operations.
+ */
+export const functionalFeatureValidations = defineTable(
+  "functional_feature_validations",
+  {
+    projectId: uuid(),
+    /** The version she validated it in (`0.2.0`). */
+    version: text(),
+    /** The feature's number (`F-020`): never shown to her. */
+    featureId: text(),
+    /** The group it was in when she validated it (`rappels`). */
+    groupId: text(),
+    /** The fingerprint of the feature's content she read (`fingerprintOf`). */
+    fingerprint: text(),
+    /** Who validated it; null once the person was erased (the validation stays, unsigned). */
+    userId: person().optional(),
+  },
+  {
+    indexes: [
+      { columns: ["organizationId", "projectId", "featureId"] },
+      { columns: ["projectId", "version", "featureId", "fingerprint"], unique: true },
+    ],
+  },
+);

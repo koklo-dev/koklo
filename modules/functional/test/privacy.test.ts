@@ -1,14 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { privacy } from "../src/privacy.ts";
 
-const contextWith = (runs: unknown[], validations: unknown[] = [], changes: unknown[] = []) => ({
+const contextWith = (
+  runs: unknown[],
+  validations: unknown[] = [],
+  changes: unknown[] = [],
+  features: unknown[] = [],
+) => ({
   db: {
     select: async (table: { name: string }) =>
       table.name === "functional_validations"
         ? validations
         : table.name === "functional_change_requests"
           ? changes
-          : runs,
+          : table.name === "functional_feature_validations"
+            ? features
+            : runs,
   },
 });
 
@@ -110,6 +117,38 @@ describe("the client's change requests (KO-508)", () => {
       "functional_change_requests",
       { answeredByUserId: "awa" },
       { answeredByUserId: null },
+    ]);
+  });
+});
+
+describe("the client's validations of a change (KO-608)", () => {
+  it("are in the organization's export, in her own, and kept without her name when she is erased", async () => {
+    const row = { id: "f", userId: "marie", featureId: "F-020" };
+    expect(
+      await privacy.exportOrganization?.({ ctx: contextWith([], [], [], [row]) } as never),
+    ).toEqual({ functionalFeatureValidations: [row] });
+    const updates: unknown[] = [];
+    const ctx = {
+      db: {
+        select: async (table: { name: string }, query: { where: unknown }) =>
+          table.name === "functional_feature_validations"
+            ? [{ id: "f", ...(query.where as object) }]
+            : [],
+        update: async (table: { name: string }, where: unknown, values: unknown) => {
+          updates.push([table.name, where, values]);
+        },
+        delete: async () => undefined,
+      },
+    };
+    const person = { userId: "marie" };
+    expect(await privacy.exportPerson({ person, ctx } as never)).toEqual({
+      functionalFeatureValidations: [{ id: "f", userId: "marie" }],
+    });
+    await privacy.erasePerson({ person, ctx } as never);
+    expect(updates).toContainEqual([
+      "functional_feature_validations",
+      { userId: "marie" },
+      { userId: null },
     ]);
   });
 });

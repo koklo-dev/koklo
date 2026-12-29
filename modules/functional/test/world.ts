@@ -55,7 +55,7 @@ export function world(
     /** The organization's name `ctx.people.organizationName` gives. */
     agency?: string;
     /** The rows of the client's tables, shared with another world (the team and the client on one project). */
-    tables?: { validations: Row[]; changes: Row[] };
+    tables?: { validations: Row[]; changes: Row[]; features?: Row[] };
   } = {},
 ) {
   const permissions = new Set(
@@ -160,13 +160,17 @@ export function world(
   const rows: Row[] = [];
   const validations: Row[] = options.tables?.validations ?? [];
   const changes: Row[] = options.tables?.changes ?? [];
+  /** Her validations of the features a later version changes (KO-608). */
+  const featureValidations: Row[] = options.tables?.features ?? [];
   const tableRows = (table: unknown) => {
     const name = (table as { name?: string }).name;
     return name === "functional_validations"
       ? validations
       : name === "functional_change_requests"
         ? changes
-        : rows;
+        : name === "functional_feature_validations"
+          ? featureValidations
+          : rows;
   };
   const matches = (row: Row, where: Row = {}) =>
     Object.entries(where).every(([column, value]) => row[column] === value);
@@ -338,6 +342,7 @@ export function world(
     rows,
     validations,
     changes,
+    featureValidations,
     notices,
     versions,
   };

@@ -370,3 +370,69 @@ describe("the tag of the signed version (KO-606)", () => {
     expect(failed.handTag).toEqual({ name: "spec-v0.1.0", sha: "c".repeat(40) });
   });
 });
+
+describe("what changes in the next version, validated by Marie (KO-608)", () => {
+  it("lists v0.2.0's changes once v0.1.0 is signed, keeps what did not change validated, and lets her sign v0.2.0", async () => {
+    const api = instance();
+    await validated(api);
+    await api.ok("versions.approve", {}, "marie");
+    const { group } = await api.ok("functional.createGroup", { title: "Fidélité" });
+    await api.ok("functional.createFeature", {
+      group: group.id,
+      title: "Une carte de fidélité",
+      summary: "Au bout de 10 rendez-vous, une prestation offerte.",
+      criteria: ["Un tampon par visite."],
+      plannedFor: "0.2.0",
+    });
+    await api.ok("framing.freeze", { deliverable: "functional", version: "0.2.0" });
+    await api.ok("versions.submit", { version: "0.2.0", note: "" });
+    const spec = await api.ok("functional.clientSpec", {}, "marie");
+    expect(spec.version).toBe("0.2.0");
+    expect(spec.whatChanges).toMatchObject({ live: false, total: 2, validated: 0 });
+    expect(spec.whatChanges.changes).toMatchObject([
+      {
+        kind: "new",
+        group: { id: "fidelite" },
+        title: "Une carte de fidélité",
+        where: "new_group",
+      },
+      { kind: "modified", group: { id: "rappels" }, text: NEW_C2, instead: OLD_C2 },
+    ]);
+    const states = Object.fromEntries(
+      spec.groups.map((item: Json) => [item.id, item.state] as const),
+    );
+    expect(states).toEqual({
+      rappels: "to_validate",
+      prestations: "validated",
+      fidelite: "to_validate",
+    });
+    expect(JSON.stringify(spec)).not.toMatch(/F-\d{3}/);
+    // The team cannot validate for her.
+    const [first] = spec.whatChanges.changes;
+    const refused = await api.call("functional.validateChange", {
+      group: first.group.id,
+      feature: first.feature,
+      fingerprint: first.fingerprint,
+    });
+    expect(refused.status).toBe(403);
+    for (const card of spec.whatChanges.changes) {
+      await api.ok(
+        "functional.validateChange",
+        { group: card.group.id, feature: card.feature, fingerprint: card.fingerprint },
+        "marie",
+      );
+    }
+    const after = await api.ok("functional.clientSpec", {}, "marie");
+    expect(after.whatChanges).toMatchObject({ total: 2, validated: 2 });
+    expect(after.canSign).toBe(true);
+    expect(await api.ok("functional.clientChanges", {}, "marie")).toMatchObject({
+      version: "0.2.0",
+      canValidate: true,
+      whatChanges: { total: 2, validated: 2 },
+    });
+    expect(await api.ok("versions.approve", { version: "0.2.0" }, "marie")).toMatchObject({
+      version: "0.2.0",
+      state: "validated",
+    });
+  });
+});

@@ -144,6 +144,7 @@ describe("functional.clientSpec (KO-507)", () => {
       next: null,
       agency: { name: "", elide: "no" },
       groups: [],
+      whatChanges: null,
     });
     const never = withClient().map((version) => ({ ...version, submitted: null }));
     expect((await as(await written(), MARIE, "marie", never).run("clientSpec")).version).toBeNull();
@@ -338,10 +339,11 @@ describe("functional.validationProgress (KO-507)", () => {
       validated: 0,
       total: 2,
     });
+    // v0.2.0 holds what v0.1.0 holds too (ADR 0003, KO-608): its own group and v0.1.0's two.
     expect(await team.run("validationProgress", { version: "0.2.0" })).toEqual({
       version: "0.2.0",
       validated: 0,
-      total: 1,
+      total: 3,
     });
     expect(await team.run("validationProgress", { version: "9.9.9" })).toEqual({
       version: null,
