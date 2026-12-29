@@ -26,7 +26,7 @@
   "versions.step.framingProgress": "{frozen} sur {total} figés",
   "versions.step.framingDone": "{frozen, plural, one {# figé} other {# figés}} le {date}",
   "versions.step.withClient": "chez {client}",
-  "versions.theClient": "votre client",
+  "versions.client.fallbackName": "votre client",
   "versions.ready.title": "Prête pour {client}",
   "versions.ready.lead": "Le Fonctionnel est figé. {client} recevra :",
   "versions.ready.submit": "Soumettre à {client}",
