@@ -6,7 +6,13 @@ import {
   resolveVersion,
   type VersionState,
 } from "@koklo/contract";
-import { type Executor, projectVersions, specEntities, versionFollows } from "@koklo/db";
+import {
+  type Executor,
+  projectVersions,
+  specEntities,
+  specEvolutions,
+  versionFollows,
+} from "@koklo/db";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { type CodecRegistry, type EntityData, VERSIONS_KEY, VERSIONS_KIND } from "./codecs.ts";
 import { InvalidEntityError } from "./errors.ts";
@@ -201,15 +207,33 @@ export async function writeVersionsFile(
   );
 }
 
-/** The content of one of a project's versions (`resolveVersion` of ADR 0003), read from the database. */
+/**
+ * The content of one of a project's versions (`resolveVersion` of ADR 0003), read from the database: each element in its
+ * state at that version, its planned evolutions applied (KO-604).
+ */
 export async function resolveProjectVersion(db: Executor, projectId: string, versionId: string) {
-  const [versions, elements] = await Promise.all([
+  const [versions, elements, evolutions] = await Promise.all([
     readVersions(db, projectId),
     db
       .select()
       .from(specEntities)
       .where(and(eq(specEntities.projectId, projectId), isNull(specEntities.deletedAt)))
       .orderBy(asc(specEntities.kind), asc(specEntities.key)),
+    db
+      .select({
+        entityId: specEvolutions.entityId,
+        versionId: specEvolutions.versionId,
+        data: specEvolutions.data,
+      })
+      .from(specEvolutions)
+      .where(and(eq(specEvolutions.projectId, projectId), isNull(specEvolutions.deletedAt))),
   ]);
-  return resolveVersion(elements, versions, versionId);
+  return resolveVersion(
+    elements,
+    versions,
+    versionId,
+    evolutions.flatMap((row) =>
+      row.versionId === null ? [] : [{ ...row, versionId: row.versionId }],
+    ),
+  );
 }

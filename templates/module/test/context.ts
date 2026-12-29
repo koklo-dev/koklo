@@ -37,6 +37,7 @@ export function context(locale: string): OperationContext {
       list: () => Promise.resolve([]),
       keys: () => Promise.resolve([]),
       versions: () => Promise.resolve([]),
+      evolutions: () => Promise.resolve([]),
       write: notWired,
     },
     mail: { send: notWired },

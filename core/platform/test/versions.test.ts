@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { isModuleEnabled, previewModulesOf } from "../src/preview-modules.ts";
 import {
   currentVersionOf,
+  evolutionRefusal,
   formatVersion,
   nextVersionOf,
   parseVersion,
@@ -52,6 +53,47 @@ describe("resolveVersion (ADR 0003, KO-401)", () => {
 
   it("refuses a version the project does not have", () => {
     expect(() => resolveVersion(elements, versions, "v3")).toThrow("Unknown version v3");
+  });
+});
+
+describe("resolveVersion with evolutions (ADR 0003, KO-604)", () => {
+  const signed = [
+    version("v1", "0.1.0", "validated"),
+    version("v2", "0.2.0"),
+    version("v3", "0.3.0", "ideas"),
+  ];
+  const f020 = {
+    id: "f020",
+    plannedVersionId: "v1",
+    retiredInVersionId: null,
+    data: { c2: "old" },
+  };
+  const later = { id: "later", plannedVersionId: null, retiredInVersionId: null, data: {} };
+  const evolutions = [
+    { entityId: "f020", versionId: "v2", data: { c2: "new" } },
+    { entityId: "f020", versionId: "v3", data: { c2: "newer" } },
+    { entityId: "later", versionId: "v2", data: { c2: "nothing" } },
+  ];
+  const at = (id: string) => resolveVersion([f020, later], signed, id, evolutions);
+
+  it("keeps the base in the signed version and applies the highest evolution not above each version", () => {
+    expect(at("v1")).toEqual([f020]);
+    expect(at("v2")).toEqual([{ ...f020, data: { c2: "new" }, evolvedIn: "v2" }]);
+    expect(at("v3")).toEqual([{ ...f020, data: { c2: "newer" }, evolvedIn: "v3" }]);
+  });
+
+  it("leaves out an evolution at or below the element's base", () => {
+    const moved = { ...f020, plannedVersionId: "v2" };
+    expect(resolveVersion([moved], signed, "v2", evolutions)).toEqual([moved]);
+  });
+
+  it("says where an element may evolve", () => {
+    const [v1, v2] = signed as [(typeof signed)[0], (typeof signed)[0]];
+    expect(evolutionRefusal(v1, v2)).toBeUndefined();
+    expect(evolutionRefusal(undefined, v2)).toBe("later");
+    expect(evolutionRefusal(v2, v1)).toBe("notAbove");
+    expect(evolutionRefusal(v2, v2)).toBe("notAbove");
+    expect(evolutionRefusal(v1, { ...v2, state: "validated" })).toBe("signed");
   });
 });
 

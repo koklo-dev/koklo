@@ -43,8 +43,25 @@ export {
   readSyncStatus,
   type SyncStatusEvent,
 } from "./events.ts";
+export {
+  type EvolutionItem,
+  type EvolutionResult,
+  type EvolutionWrite,
+  evolutionPathOf,
+  moveEvolutionsOf,
+  parseEvolutionPath,
+  readEvolutions,
+  relogEvolutionsOf,
+  writeEvolution,
+} from "./evolutions.ts";
 export { HeadMovedError, PermanentGitError, type SpecGit, TransientGitError } from "./git-port.ts";
-export { readSpec, readSpecVersions, type SpecWrites, writeSpec } from "./kit-spec.ts";
+export {
+  readSpec,
+  readSpecEvolutions,
+  readSpecVersions,
+  type SpecWrites,
+  writeSpec,
+} from "./kit-spec.ts";
 export { LockedVersionError } from "./locks.ts";
 export { type MergeResult, merge3, sameJson } from "./merge.ts";
 export { changesOfCommit, commitMessage } from "./message.ts";
