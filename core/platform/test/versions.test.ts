@@ -3,6 +3,7 @@ import { isModuleEnabled, previewModulesOf } from "../src/preview-modules.ts";
 import {
   currentVersionOf,
   formatVersion,
+  nextVersionOf,
   parseVersion,
   resolveVersion,
   stageOfVersion,
@@ -96,6 +97,20 @@ describe("the current version and the stage told", () => {
     expect(input.parse({ projectId, title: " Payer\n en ligne " })).toEqual({
       projectId,
       title: "Payer en ligne",
+      goal: "",
+    });
+  });
+
+  it("proposes the minor after the highest version, and opens one with a number alone (KO-601)", () => {
+    const at = (minor: number, major = 0) => ({ major, minor, patch: 0 });
+    expect(formatVersion(nextVersionOf([]))).toBe("0.1.0");
+    expect(formatVersion(nextVersionOf([at(3), at(1), { ...at(2), patch: 4 }]))).toBe("0.4.0");
+    expect(formatVersion(nextVersionOf([at(1), at(0, 1)]))).toBe("1.1.0");
+    const projectId = "00000000-0000-4000-8000-000000000000";
+    expect(versionOperationSpecs.create.input.parse({ projectId, number: "v0.4.0" })).toEqual({
+      projectId,
+      number: "v0.4.0",
+      title: "",
       goal: "",
     });
   });

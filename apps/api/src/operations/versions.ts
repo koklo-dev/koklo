@@ -3,9 +3,13 @@ import {
   currentVersionOf,
   formatVersion,
   isSigned,
+  nextVersionOf,
+  PLANNABLE_KINDS,
   parseVersion,
+  resolveVersion,
   VERSIONS_MODULE_ID,
   VERSIONS_PERMISSIONS,
+  type VersionContent,
   versionOperationSpecs,
 } from "@koklo/contract";
 import {
@@ -15,7 +19,9 @@ import {
   members,
   projects,
   projectVersions,
+  specEntities,
   users,
+  versionDeliverables,
   versionSubmissions,
 } from "@koklo/db";
 import type { FramingOverview } from "@koklo/framing";
@@ -47,7 +53,7 @@ import {
   type VersionPage,
   versionsMessage,
 } from "@koklo/versions";
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import type { ApiDeps } from "../deps.ts";
 import { kitMessage } from "../messages.ts";
 import { afterCommit, executorOf } from "./context.ts";
@@ -64,22 +70,100 @@ const view = (row: VersionRow, currentId: string | undefined) => ({
   createdAt: row.createdAt.toISOString(),
 });
 
+/**
+ * What each version holds and what is planned for no version (KO-601): the plannable elements of the project, where
+ * they are planned and retired, and the deliverables frozen for each version.
+ */
+async function contentsOf(
+  db: ApiDeps["db"],
+  organizationId: string,
+  projectId: string,
+  versions: readonly VersionRow[],
+): Promise<{ readonly byVersion: ReadonlyMap<string, VersionContent>; readonly later: number }> {
+  const elements = await db
+    .select({
+      plannedVersionId: specEntities.plannedVersionId,
+      retiredInVersionId: specEntities.retiredInVersionId,
+    })
+    .from(specEntities)
+    .where(
+      and(
+        eq(specEntities.projectId, projectId),
+        inArray(specEntities.kind, [...PLANNABLE_KINDS]),
+        isNull(specEntities.deletedAt),
+      ),
+    );
+  const frozen =
+    versions.length === 0
+      ? []
+      : await db
+          .select({ versionId: versionDeliverables.versionId, count: sql<number>`count(*)::int` })
+          .from(versionDeliverables)
+          .where(
+            and(
+              eq(versionDeliverables.organizationId, organizationId),
+              inArray(
+                versionDeliverables.versionId,
+                versions.map((row) => row.id),
+              ),
+              eq(versionDeliverables.state, "frozen"),
+              ne(versionDeliverables.deliverable, "versions"),
+            ),
+          )
+          .groupBy(versionDeliverables.versionId);
+  const frozenOf = new Map(frozen.map((row) => [row.versionId, row.count]));
+  const byVersion = new Map(
+    versions.map((row) => [
+      row.id,
+      {
+        planned: elements.filter((element) => element.plannedVersionId === row.id).length,
+        features: resolveVersion(elements, versions, row.id).length,
+        deliverables: frozenOf.get(row.id) ?? 0,
+      },
+    ]),
+  );
+  return {
+    byVersion,
+    later: elements.filter((element) => element.plannedVersionId === null).length,
+  };
+}
+
+/**
+ * The project's versions with what each holds, the ideas kept for later, Koklo's proposal for the next number, the
+ * client who validates and whether the person may open a version (KO-601).
+ */
 function versionsList(api: ApiDeps) {
   return defineOperation({
     ...versionOperationSpecs.list,
-    async run({ input }) {
+    async run({ input, ctx }) {
       const versions = await readVersions(api.db, input.projectId);
       const current = currentVersionOf(versions)?.id;
-      return { versions: versions.map((row) => view(row, current)) };
+      const [contents, client, canManage] = await Promise.all([
+        contentsOf(api.db, ctx.organizationId, input.projectId, versions),
+        validatingClientOf(ctx, input.projectId),
+        ctx.can("versions.manage"),
+      ]);
+      const empty = { planned: 0, features: 0, deliverables: 0 };
+      return {
+        versions: versions.map((row) => ({
+          ...view(row, current),
+          content: contents.byVersion.get(row.id) ?? empty,
+        })),
+        later: contents.later,
+        proposed: formatVersion(nextVersionOf(versions)),
+        client: client ? firstNameOf(client.name) : null,
+        canManage,
+      };
     },
   });
 }
 
 /**
  * Opens a version at the Ideas stage (ADR 0003). The version, `versions.yaml` and its change commit together, then the
- * sync is asked for. The project row is locked, so two creations never take the same number.
+ * sync is asked for. The project row is locked, so two creations never take the same number. Served by the Versions
+ * module (`tell`), the team is told in its bell, and a click opens the new version's page (KO-601).
  */
-function versionsCreate(api: ApiDeps) {
+function versionsCreate(api: ApiDeps, tell = false) {
   return defineOperation({
     ...versionOperationSpecs.create,
     async run({ input, ctx }) {
@@ -94,13 +178,8 @@ function versionsCreate(api: ApiDeps) {
           .for("update");
         if (!project) throw new NotFound({ message: `Project ${input.projectId} not found` });
         const versions = await readVersions(tx, project.id);
-        const highest = versions.at(-1);
         const number =
-          input.number === undefined
-            ? highest
-              ? { major: highest.major, minor: highest.minor + 1, patch: 0 }
-              : { major: 0, minor: 1, patch: 0 }
-            : parseVersion(input.number);
+          input.number === undefined ? nextVersionOf(versions) : parseVersion(input.number);
         if (!number)
           throw new Invalid({ key: "kit.error.invalidInput", params: { fields: "number" } });
         const params = { version: formatVersion(number) };
@@ -127,6 +206,15 @@ function versionsCreate(api: ApiDeps) {
         await writeVersionsFile(tx, api.codecs, project.id, author);
         return view(row, currentVersionOf([...versions, row])?.id);
       });
+      if (tell) {
+        await ctx.people.notify({
+          to: { holding: "versions.read" },
+          app: "versions",
+          path: `/version/${output.number}`,
+          message: versionsMessage("versions.notice.created", { version: output.number }),
+          detail: versionsMessage("versions.notice.createdDetail", { author: author.name }),
+        });
+      }
       await api.requestSync(input.projectId);
       return output;
     },
@@ -682,7 +770,7 @@ export function versionsOperations(
 ): readonly AnyOperation[] {
   return [
     versionsList(api),
-    versionsCreate(api),
+    versionsCreate(api, true),
     versionsGet(modules),
     versionsSubmit(api, modules, publicUrl),
     versionsRemind(publicUrl),
