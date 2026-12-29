@@ -208,7 +208,7 @@ function ProgressLines({ page, client, m }: Pick<CardProps, "page" | "client" | 
 }
 
 /**
- * "Chez Marie depuis le 7 févr." (board FinVersionsChezMarie): where she stands, and "Relancer Marie". A version handed
+ * `Chez Marie depuis le 7 févr.` (board FinVersionsChezMarie): where she stands, and "Relancer Marie". A version handed
  * over before submissions were stored has no date and no reminder.
  */
 function ClientCard({ page, client, actions, reminding, said, m }: CardProps) {
@@ -276,7 +276,7 @@ function NotReadyCard({ page, client, actions, m }: CardProps) {
   );
 }
 
-/** "Prête pour Marie" (board FinVersionsPrete), or "Inviter votre client" when the project has no client account. */
+/** `Prête pour Marie` (board FinVersionsPrete), or "Inviter votre client" when the project has no client account. */
 function ReadyCard({ page, client, actions, said, m }: CardProps) {
   const titleId = useId();
   const noClient = page.blockers.includes("noClient");
@@ -472,7 +472,7 @@ export function SubmitDialog({
   m: Messages;
 }) {
   const client = page.client;
-  const firstName = client?.firstName ?? m["versions.theClient"]();
+  const firstName = client?.firstName ?? m["versions.client.fallbackName"]();
   const version = page.version.number;
   const written = m[version === "0.1.0" ? "versions.submit.wordFirst" : "versions.submit.wordNext"](
     {

@@ -26,7 +26,7 @@
   "versions.step.framingProgress": "{frozen} of {total} frozen",
   "versions.step.framingDone": "{frozen} frozen on {date}",
   "versions.step.withClient": "with {client}",
-  "versions.theClient": "your client",
+  "versions.client.fallbackName": "your client",
   "versions.ready.title": "Ready for {client}",
   "versions.ready.lead": "The Functional spec is frozen. {client} will receive:",
   "versions.ready.submit": "Submit to {client}",

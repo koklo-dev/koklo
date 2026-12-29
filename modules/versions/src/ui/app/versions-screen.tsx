@@ -137,7 +137,7 @@ export default function VersionsScreen(_: AppWindowProps) {
   const { openApp } = useShell();
   const { page, failed, reload } = usePage();
   const number = page?.version.number ?? "";
-  const client = page?.client?.firstName ?? m["versions.theClient"]();
+  const client = page?.client?.firstName ?? m["versions.client.fallbackName"]();
   const act = useActions(number, client, reload, m);
   const trail = (
     <WindowBreadcrumb
