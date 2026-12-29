@@ -17,7 +17,12 @@ import {
 import { clientDesktopModules } from "../os/client-modules.ts";
 import { DesktopContext } from "../os/desktop-context.tsx";
 import { clientSettingsModule } from "../os/web-modules.ts";
-import { useWorkspaceModules } from "../os/workspace-modules.ts";
+import {
+  loadWorkspaceModules,
+  NO_WORKSPACE_MODULES,
+  useWorkspaceModules,
+} from "../os/workspace-modules.ts";
+import { withDemoClientSpec } from "./shell-demo-client-spec.ts";
 import { demoIdeaComments, demoIdeaHost } from "./shell-demo-idea.ts";
 import { DEMO_PROJECT_ID } from "./shell-demo-projects.ts";
 import { useDemoLayers } from "./shell-page-layers.ts";
@@ -65,37 +70,67 @@ export function ClientShellDemo() {
   const m = useMessages();
   const format = useFormat();
   const workspace = useWorkspaceModules();
-  const translate = useMemo(
-    () => createTranslator([kitMessages, webMessages, ...workspace.catalogs]).forLocale(locale),
-    [locale, workspace.catalogs],
-  );
   const stage = STAGES[query().get("stage") ?? "idee"] ?? "idea";
-  // What waits for her comes from the apps' own words, as on her real desktop: Awa answered Marie's comment on the
-  // second page. The demo hands the module's function the comments a real read would give.
+  // From her validation on, the Functional spec joins "Votre projet" (KO-507): a preview module, which the desktop's
+  // loader leaves out without an API to list it, so the demo loads it itself.
+  const [preview, setPreview] = useState(NO_WORKSPACE_MODULES);
+  const later = stage !== "idea" && stage !== "framing";
+  useEffect(() => {
+    if (later) void loadWorkspaceModules().then(setPreview);
+  }, [later]);
+  const translate = useMemo(
+    () =>
+      createTranslator([
+        kitMessages,
+        webMessages,
+        ...workspace.catalogs,
+        ...preview.catalogs,
+      ]).forLocale(locale),
+    [locale, workspace.catalogs, preview.catalogs],
+  );
+  const functional = preview.modules.find((module) => module.id === "functional");
+  const shared = useMemo(
+    () => [...workspace.modules, ...(functional ? [functional] : [])],
+    [workspace.modules, functional],
+  );
+  const proposalLabels = useProposalLabels();
+  const proposalErrorText = useProposalErrorText();
+  const host = useMemo(
+    () => withDemoClientSpec(demoIdeaHost({ proposalLabels, proposalErrorText }, "client")),
+    [proposalLabels, proposalErrorText],
+  );
+  // What waits for her comes from the apps' own words, as on her real desktop. At her idea, Awa answered Marie's comment
+  // on the second page: the demo hands the module's function the comments a real read would give. At her validation,
+  // the Functional spec says how many groups are left (KO-507), read through the demo host.
   const [waiting, setWaiting] = useState<readonly ShellWaitingItem[]>([]);
   useEffect(() => {
-    const sources = stage === "idea" ? attentionSourcesOf(workspace.modules, ["idea"]) : [];
+    const sources =
+      stage === "idea"
+        ? attentionSourcesOf(workspace.modules, ["idea"])
+        : stage === "validation"
+          ? attentionSourcesOf(shared, ["idea", "functional"], stage).filter(({ attention }) =>
+              attention.operation.startsWith("functional."),
+            )
+          : [];
     let live = true;
     Promise.all(
-      sources.map(async ({ appId, attention }) =>
-        (await attention.load())
-          .default({ comments: demoIdeaComments(true) }, locale)
-          .map((item) => ({ ...item, app: appId })),
-      ),
+      sources.map(async ({ appId, attention }) => {
+        const output =
+          stage === "idea"
+            ? { comments: demoIdeaComments(true) }
+            : await host.call(attention.operation, { projectId: DEMO_PROJECT_ID });
+        return (await attention.load())
+          .default(output, locale)
+          .map((item) => ({ ...item, app: appId }));
+      }),
     ).then((lists) => live && setWaiting(lists.flat()));
     return () => {
       live = false;
     };
-  }, [workspace.modules, stage, locale]);
-  const proposalLabels = useProposalLabels();
-  const proposalErrorText = useProposalErrorText();
-  const host = useMemo(
-    () => demoIdeaHost({ proposalLabels, proposalErrorText }, "client"),
-    [proposalLabels, proposalErrorText],
-  );
+  }, [workspace.modules, shared, host, stage, locale]);
   const modules = useMemo(
-    () => [...clientDesktopModules(workspace.modules, ["idea"]), clientSettingsModule],
-    [workspace.modules],
+    () => [...clientDesktopModules(shared, ["idea", "functional"], stage), clientSettingsModule],
+    [shared, stage],
   );
   const kokloApps = useMemo(() => kokloAppsOf(workspace.modules, ["idea"]), [workspace.modules]);
   // `?open=idea` starts with "Votre projet" open (FinMarieIdee).
@@ -122,7 +157,12 @@ export function ClientShellDemo() {
       id: "project",
       strong: true,
       label: m["web.devShell.crumb.project"](),
-      badge: m[`web.clientDesktop.badge.${stage}`](),
+      // The version handed to her is the one number she is told (KO-506, board FinMarieValider).
+      badge:
+        stage === "validation"
+          ? m["web.clientDesktop.badge.validationVersion"]({ version: "0.1.0" })
+          : m[`web.clientDesktop.badge.${stage}`](),
+      ...(stage === "validation" ? { badgeTone: "waiting" as const } : {}),
     },
   ];
   const desktop = useMemo(
