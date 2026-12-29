@@ -53,6 +53,8 @@ export interface FeatureLine {
   readonly summary: string;
   readonly criteriaCount: number;
   readonly plannedFor: string | null;
+  /** The versions a modification of it is planned for (KO-604), lowest first. */
+  readonly evolvedIn?: readonly string[];
   readonly state: FeatureState;
 }
 
@@ -105,11 +107,25 @@ export interface ListRequest {
   readonly pageSize?: number;
 }
 
+/** A modification of a feature planned for a later version (KO-604). */
+export interface PlannedChange {
+  readonly version: string;
+  /** What it changes, in one line. */
+  readonly line: string;
+  readonly revision: number;
+}
+
 export interface FeatureDetail {
   readonly canWrite: boolean;
   readonly versions: readonly SpecVersion[];
+  /** As it is in its own version, or (`at`) as it will be in a later one, `version` then its modification's. */
   readonly feature: FeatureOut;
   readonly state: FeatureState;
+  /** The version the sheet is read at; null: the feature's own. */
+  readonly at?: string | null;
+  readonly changes?: readonly PlannedChange[];
+  /** The versions a modification may still be planned for. */
+  readonly plannable?: readonly string[];
 }
 
 /** The module's operations for the open project. */
@@ -127,7 +143,8 @@ export function functionalApi(host: ModuleHost) {
     restore: () => framing("restore", { deliverable: "functional" }),
     list: (request: ListRequest = {}) => call<Spec>("list", request),
     search: (query: string, page: number) => call<Found>("search", { query, page }),
-    get: (feature: string) => call<FeatureDetail>("get", { feature }),
+    get: (feature: string, at?: string | null) =>
+      call<FeatureDetail>("get", { feature, ...(at ? { at } : {}) }),
     createGroup: (input: { title: string; description: string }) =>
       call<{ group: { id: string } }>("createGroup", input),
     updateGroup: (input: object) => call<{ group: { version: number } }>("updateGroup", input),
@@ -141,6 +158,8 @@ export function functionalApi(host: ModuleHost) {
     updateFeature: (input: object) => call<{ feature: FeatureOut }>("updateFeature", input),
     moveFeature: (input: object) => call<{ feature: FeatureOut }>("moveFeature", input),
     deleteFeature: (input: object) => call("deleteFeature", input),
+    removeEvolution: (input: { feature: string; forVersion: string; baseVersion: number }) =>
+      call("removeEvolution", input),
     propose: (input: ProposeRequest) => call<{ runId: string }>("propose", input),
     stopProposal: (runId: string) => call<{ written: number }>("stopProposal", { runId }),
     acceptProposed: (input: { proposal: string; baseVersion: number }) =>

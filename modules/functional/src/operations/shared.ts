@@ -240,3 +240,86 @@ export const featureOut = (feature: StoredFeature): FeatureOut => ({
   reviewed: reviewOf(feature),
   proposedWhy: feature.proposedWhy ?? null,
 });
+
+/** A planned modification of a feature (ADR 0003, KO-604): its content as it will be from a later version on. */
+export type StoredEvolution = Feature & {
+  /** The version it is planned for (`0.2.0`). */
+  readonly at: string;
+  /** The evolution's revision, to give back as `baseVersion` when changing it. */
+  readonly revision: number;
+};
+
+/** The planned modifications of the project's features, by number then version. */
+export async function storedEvolutions(
+  ctx: Pick<OperationContext, "spec">,
+): Promise<StoredEvolution[]> {
+  return (await ctx.spec.evolutions(FEATURE_KIND)).flatMap((item) => {
+    const feature = StoredFeature.safeParse(item.data);
+    return feature.success
+      ? [{ ...(feature.data as Feature), at: item.version, revision: item.revision }]
+      : [];
+  });
+}
+
+/** Where a version stands among the project's versions; -1 for none. */
+export const rankOf = (versions: readonly KitSpecVersion[], number: string | null): number =>
+  versions.findIndex((item) => item.number === number);
+
+/** A feature's planned modifications above its base, lowest version first. */
+export function evolutionsOf(
+  feature: StoredFeature,
+  evolutions: readonly StoredEvolution[],
+  versions: readonly KitSpecVersion[],
+): StoredEvolution[] {
+  const base = rankOf(versions, feature.plannedFor);
+  return evolutions
+    .filter((item) => item.id === feature.id && base !== -1 && rankOf(versions, item.at) > base)
+    .sort((a, b) => rankOf(versions, a.at) - rankOf(versions, b.at));
+}
+
+/**
+ * A feature in its state at a version (`resolveVersion` of ADR 0003): the modification planned for the highest version
+ * not above it, else its base. `revision` is that modification's, 0 when none is planned for that very version.
+ */
+export function featureAt(
+  feature: StoredFeature,
+  evolutions: readonly StoredEvolution[],
+  versions: readonly KitSpecVersion[],
+  number: string,
+): { feature: StoredFeature; evolvedIn: string | null; revision: number } {
+  const rank = rankOf(versions, number);
+  const applied = evolutionsOf(feature, evolutions, versions)
+    .filter((item) => rankOf(versions, item.at) <= rank)
+    .at(-1);
+  if (!applied) return { feature, evolvedIn: null, revision: 0 };
+  const { at, revision, ...data } = applied;
+  return {
+    // The modification's content; where the feature is planned and its group stay the base's.
+    feature: {
+      ...data,
+      group: feature.group,
+      version: feature.version,
+      plannedFor: feature.plannedFor,
+    },
+    evolvedIn: at,
+    revision: at === number ? revision : 0,
+  };
+}
+
+/**
+ * What a planned modification changes, in one line: its new title, else its new summary, else the first criterion it
+ * adds or rewrites, else its description; empty when it changes none of them.
+ */
+export function changeLineOf(
+  before: Pick<Feature, "title" | "summary" | "description" | "criteria">,
+  after: Pick<Feature, "title" | "summary" | "description" | "criteria">,
+): string {
+  if (after.title !== before.title) return after.title;
+  if (after.summary !== before.summary && after.summary !== "") return after.summary;
+  const changed = after.criteria.find(
+    (criterion) =>
+      before.criteria.find((item) => item.id === criterion.id)?.text !== criterion.text,
+  );
+  if (changed) return changed.text;
+  return after.description !== before.description ? after.description : "";
+}

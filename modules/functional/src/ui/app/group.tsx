@@ -156,6 +156,29 @@ function GroupHeader({
   );
 }
 
+/**
+ * What the Version column says (KO-604): the version a feature is planned for, "· nouvelle" when that is not the
+ * project's first version, "· modifiée en v0.2.0" when a change of it is planned for a later one.
+ */
+export function versionCell(
+  m: Messages,
+  feature: Pick<FeatureLine, "plannedFor" | "evolvedIn">,
+  versions: readonly SpecVersion[],
+): string {
+  const planned = feature.plannedFor;
+  if (planned === null) return versionLabel(m, null);
+  const changed = feature.evolvedIn ?? [];
+  if (changed.length > 0) {
+    return m["functional.group.versionChanged"]({
+      version: planned,
+      versions: changed.map((number) => `v${number}`).join(", "),
+    });
+  }
+  return versions[0] !== undefined && versions[0].number !== planned
+    ? m["functional.group.versionNew"]({ version: planned })
+    : versionLabel(m, planned);
+}
+
 /** One group: its features as a list, ten a page (boards FinCadrageGroupe, FinCadrageGroupePage2). */
 export function GroupView({
   group,
@@ -304,7 +327,7 @@ export function GroupView({
                 header: m["functional.group.colVersion"](),
                 width: "166px",
                 cell: (feature) => (
-                  <span style={{ fontSize: 14 }}>{versionLabel(m, feature.plannedFor)}</span>
+                  <span style={{ fontSize: 14 }}>{versionCell(m, feature, versions)}</span>
                 ),
               },
               {

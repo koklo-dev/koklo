@@ -84,7 +84,7 @@ export function ConflictPanel({
   );
 }
 
-/** "Planned for": the project's unsigned versions, then all. */
+/** "Planned for": the project's versions, signed ones included (boards FinParGroupe, FinParFonctionnelV2), then all. */
 export function VersionFilter({
   versions,
   value,
@@ -108,9 +108,7 @@ export function VersionFilter({
         value={value}
         onValueChange={onChange}
         options={[
-          ...versions
-            .filter((version) => !version.signed)
-            .map((version) => ({ value: version.number, label: `v${version.number}` })),
+          ...versions.map((version) => ({ value: version.number, label: `v${version.number}` })),
           { value: "all", label: m["functional.version.all"]() },
         ]}
       />

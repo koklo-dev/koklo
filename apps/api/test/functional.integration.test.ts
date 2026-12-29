@@ -352,10 +352,8 @@ describe("a group read as a list (KO-404)", () => {
     const out = await ok("functional.list", { group: "reservation", version: "0.2.0", page: 1 });
     expect(ids(out)).toEqual(["F-015"]);
     expect(out).toMatchObject({ total: 1, version: "0.2.0" });
-    expect(out.groups).toMatchObject([
-      { id: "prestations", featureCount: 0, criteriaCount: 0 },
-      { id: "reservation", featureCount: 1, criteriaCount: 1 },
-    ]);
+    // Prestations holds only v0.1.0 features: a version's list leaves it out (KO-604, FinParFonctionnelV2).
+    expect(out.groups).toMatchObject([{ id: "reservation", featureCount: 1, criteriaCount: 1 }]);
     expect(await ok("functional.list", { version: "current" })).toMatchObject({ total: 14 });
   });
 

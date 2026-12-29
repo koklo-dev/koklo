@@ -2,6 +2,7 @@ import {
   Conflict,
   createFormatter,
   createTranslator,
+  Invalid,
   type KitSpecChange,
   type KitSpecVersion,
   kitMessages,
@@ -70,8 +71,57 @@ export function world(
   /** Operations that fail until removed. */
   const failing = new Set<string>();
 
+  /** Planned evolutions (KO-604), by `key@version`. */
+  const evolutions = new Map<
+    string,
+    {
+      key: string;
+      version: string;
+      data: Record<string, unknown>;
+      revision: number;
+      baseVersion: number;
+      deleted: boolean;
+    }
+  >();
+  const order = (number: string | null) => versions.findIndex((item) => item.number === number);
+
+  /** What `writeEvolution` checks and does, in memory. */
+  const evolve = (change: KitSpecChange & { op: "update" | "delete"; evolution: string }) => {
+    const element = store.get(`${change.kind}/${change.key}`);
+    if (!element || element.deleted) throw new NotFound();
+    const target = versions.find((item) => item.number === change.evolution);
+    if (
+      !target ||
+      target.signed ||
+      element.plannedFor === null ||
+      order(target.number) <= order(element.plannedFor)
+    ) {
+      throw new Invalid({ key: "kit.error.invalidEntity", params: { reason: "evolution" } });
+    }
+    const at = `${change.key}@${change.evolution}`;
+    const current = evolutions.get(at);
+    const seen = current && !current.deleted ? current.revision : 0;
+    if (seen !== change.baseVersion) {
+      throw new Conflict({ key: "kit.error.editedMeanwhile", params: { version: seen } });
+    }
+    if (change.op === "delete" && seen === 0) throw new NotFound();
+    const revision = (current?.revision ?? 0) + 1;
+    evolutions.set(at, {
+      key: change.key,
+      version: change.evolution,
+      data: change.op === "delete" ? (current?.data ?? {}) : { ...change.data },
+      revision,
+      baseVersion: element.version,
+      deleted: change.op === "delete",
+    });
+    return { key: change.key, version: change.op === "delete" ? 0 : revision };
+  };
+
   const write = async (change: KitSpecChange) => {
     writes.push(change);
+    if (change.op !== "create" && change.evolution !== undefined) {
+      return evolve(change as KitSpecChange & { op: "update"; evolution: string });
+    }
     const key = change.op === "create" ? String(change.data.id) : change.key;
     const at = `${change.kind}/${key}`;
     const current = store.get(at);
@@ -177,6 +227,11 @@ export function world(
       keys: async (kind) =>
         [...store.values()].filter((item) => item.kind === kind).map((item) => item.key),
       versions: async () => versions,
+      evolutions: async (kind) =>
+        [...evolutions.values()]
+          .filter((item) => !item.deleted && store.get(`${kind}/${item.key}`)?.deleted === false)
+          .sort((a, b) => a.key.localeCompare(b.key) || order(a.version) - order(b.version))
+          .map(({ deleted: _, ...item }) => ({ ...item, updatedAt: "2027-02-08T10:00:00.000Z" })),
       write,
     },
     mail: { send: notWired },
@@ -229,6 +284,7 @@ export function world(
     run,
     host,
     store,
+    evolutions,
     writes,
     calls,
     failing,

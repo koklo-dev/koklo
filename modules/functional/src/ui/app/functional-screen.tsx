@@ -280,8 +280,18 @@ export default function FunctionalScreen({ path, params, navigate }: AppWindowPr
         />
       ) : params.feature ? (
         <FeatureView
-          key={params.feature}
+          key={`${params.feature}@${address.at ?? ""}`}
           id={params.feature}
+          at={address.at}
+          onOpenAt={(at) =>
+            navigate(
+              withAddress(featureRoute(params.feature as string), {
+                version: address.version,
+                page: address.page,
+                at: at ?? undefined,
+              }),
+            )
+          }
           groups={spec.groups}
           api={api}
           onSaved={reload}

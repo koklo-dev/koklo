@@ -22,6 +22,7 @@ import {
   projectVersions,
   specChanges,
   specEntities,
+  specEvolutions,
   users,
   versionDeliverables,
   versionFollows,
@@ -45,8 +46,11 @@ import {
 } from "@koklo/kit";
 import {
   followedVersionOf,
+  InvalidEntityError,
+  moveEvolutionsOf,
   publish,
   readVersions,
+  relogEvolutionsOf,
   type VersionRow,
   writeEntity,
   writeVersionsFile,
@@ -128,11 +132,26 @@ async function contentsOf(
           )
           .groupBy(versionDeliverables.versionId);
   const frozenOf = new Map(frozen.map((row) => [row.versionId, row.count]));
+  // The changes of elements of a lower version planned for each version (KO-604) count among what it holds.
+  const evolutions = await db
+    .select({ versionId: specEvolutions.versionId })
+    .from(specEvolutions)
+    .innerJoin(specEntities, eq(specEntities.id, specEvolutions.entityId))
+    .where(
+      and(
+        eq(specEvolutions.projectId, projectId),
+        isNull(specEvolutions.deletedAt),
+        isNull(specEntities.deletedAt),
+        inArray(specEntities.kind, [...PLANNABLE_KINDS]),
+      ),
+    );
   const byVersion = new Map(
     versions.map((row) => [
       row.id,
       {
-        planned: elements.filter((element) => element.plannedVersionId === row.id).length,
+        planned:
+          elements.filter((element) => element.plannedVersionId === row.id).length +
+          evolutions.filter((evolution) => evolution.versionId === row.id).length,
         features: resolveVersion(elements, versions, row.id).length,
         deliverables: frozenOf.get(row.id) ?? 0,
       },
@@ -827,8 +846,8 @@ function ideaPageOf(data: Record<string, unknown>): string | null {
 /**
  * The elements planned for a version, or for none (`versionId` null: "Plus tard"), with where each comes from and its
  * state (KO-602). Where it comes from is read from the element's first change: who wrote it and when, a client's idea
- * when that person holds a client role, or the idea's page Koklo drew it from. Only new elements exist until KO-604
- * writes evolutions, which come back here as `modified`.
+ * when that person holds a client role, or the idea's page Koklo drew it from. The elements of a lower version whose
+ * change is planned for this one (evolutions, KO-604) come as `modified`, with who planned the change and when.
  */
 async function elementsIn(
   ctx: OperationContext,
@@ -855,35 +874,92 @@ async function elementsIn(
           : eq(specEntities.plannedVersionId, versionId),
       ),
     );
-  if (rows.length === 0) return [];
-  const firsts = await db
-    .select({
-      entityId: specChanges.entityId,
-      authorId: specChanges.authorId,
-      authorName: specChanges.authorName,
-      at: specChanges.createdAt,
-    })
-    .from(specChanges)
-    .where(
-      inArray(
-        specChanges.id,
-        db
-          .select({ id: min(specChanges.id) })
-          .from(specChanges)
+  // The elements of a lower version whose change is planned for this one (KO-604): "Modifiée", as they will be there.
+  const modified =
+    versionId === null
+      ? []
+      : await db
+          .select({
+            id: specEntities.id,
+            key: specEntities.key,
+            data: specEvolutions.data,
+            updatedAt: specEvolutions.updatedAt,
+          })
+          .from(specEvolutions)
+          .innerJoin(specEntities, eq(specEntities.id, specEvolutions.entityId))
           .where(
             and(
-              eq(specChanges.projectId, projectId),
-              inArray(
-                specChanges.entityId,
-                rows.map((row) => row.id),
-              ),
+              eq(specEvolutions.projectId, projectId),
+              eq(specEvolutions.versionId, versionId),
+              isNull(specEvolutions.deletedAt),
+              isNull(specEntities.deletedAt),
+              inArray(specEntities.kind, [...PLANNABLE_KINDS]),
             ),
-          )
-          .groupBy(specChanges.entityId),
-      ),
-    );
+          );
+  if (rows.length === 0 && modified.length === 0) return [];
+  // Who planned each change, and when: its first logged change for this version.
+  const changedFirst =
+    modified.length === 0 || versionId === null
+      ? []
+      : await db
+          .select({
+            entityId: specChanges.entityId,
+            authorId: specChanges.authorId,
+            authorName: specChanges.authorName,
+            at: specChanges.createdAt,
+          })
+          .from(specChanges)
+          .where(
+            inArray(
+              specChanges.id,
+              db
+                .select({ id: min(specChanges.id) })
+                .from(specChanges)
+                .where(
+                  and(
+                    eq(specChanges.projectId, projectId),
+                    eq(specChanges.targetVersionId, versionId),
+                    inArray(
+                      specChanges.entityId,
+                      modified.map((row) => row.id),
+                    ),
+                  ),
+                )
+                .groupBy(specChanges.entityId),
+            ),
+          );
+  const firsts =
+    rows.length === 0
+      ? []
+      : await db
+          .select({
+            entityId: specChanges.entityId,
+            authorId: specChanges.authorId,
+            authorName: specChanges.authorName,
+            at: specChanges.createdAt,
+          })
+          .from(specChanges)
+          .where(
+            inArray(
+              specChanges.id,
+              db
+                .select({ id: min(specChanges.id) })
+                .from(specChanges)
+                .where(
+                  and(
+                    eq(specChanges.projectId, projectId),
+                    inArray(
+                      specChanges.entityId,
+                      rows.map((row) => row.id),
+                    ),
+                  ),
+                )
+                .groupBy(specChanges.entityId),
+            ),
+          );
   const firstOf = new Map(firsts.map((row) => [row.entityId, row]));
-  const authors = [...new Set(firsts.map((row) => row.authorId))];
+  const changedOf = new Map(changedFirst.map((row) => [row.entityId, row]));
+  const authors = [...new Set([...firsts, ...changedFirst].map((row) => row.authorId))];
   const clients =
     authors.length === 0
       ? []
@@ -913,6 +989,27 @@ async function elementsIn(
         )
     ).some((row) => row.state === "frozen");
   const firstVersion = versions[0]?.id;
+  const state = versionId === null ? "unplanned" : frozen ? "frozen" : "toFrame";
+  const target = versions.find((row) => row.id === versionId);
+  const number = target ? formatVersion(target) : "";
+  const changes = modified.map((row): VersionElement => {
+    const first = changedOf.get(row.id);
+    const by = first ? firstNameOf(first.authorName) || null : null;
+    const at = (first?.at ?? row.updatedAt).toISOString();
+    return {
+      deliverable: "functional",
+      id: row.key,
+      title: typeof row.data.title === "string" ? row.data.title : row.key,
+      change: "modified",
+      origin:
+        first && isClient.has(first.authorId)
+          ? { kind: "client", by, at }
+          : { kind: "noted", by, at },
+      state,
+      // The sheet opens as the element will be in this version.
+      open: { app: "functional", path: `${sheetOf(row.key).path}?at=${number}` },
+    };
+  });
   return rows
     .map((row): VersionElement => {
       const first = firstOf.get(row.id);
@@ -930,10 +1027,11 @@ async function elementsIn(
         title: typeof row.data.title === "string" ? row.data.title : row.key,
         change: "new",
         origin,
-        state: versionId === null ? "unplanned" : frozen ? "frozen" : "toFrame",
+        state,
         open: sheetOf(row.key),
       };
     })
+    .concat(changes)
     .sort(byKey);
 }
 
@@ -1062,7 +1160,10 @@ function versionsUpdate(api: ApiDeps) {
         .returning();
       if (!row) throw new NotFound({ message: `No such version of project ${input.projectId}` });
       if (renumbered) {
-        await rewriteElementsOf(api, ctx, input.projectId, version.id, await personOf(api, ctx));
+        const author = await personOf(api, ctx);
+        await rewriteElementsOf(api, ctx, input.projectId, version.id, author);
+        // The changes planned for it move to the folder of its new number (KO-604).
+        await relogEvolutionsOf(db, input.projectId, version.id, author);
       }
       await afterVersionsChanged(api, ctx, input.projectId);
       return { version: formatVersion(row), title: row.title, goal: row.goal, state: row.state };
@@ -1098,14 +1199,25 @@ function versionsDelete(api: ApiDeps) {
         });
       }
       const author = await personOf(api, ctx);
-      const moved = await rewriteElementsOf(
-        api,
-        ctx,
-        input.projectId,
-        version.id,
-        author,
-        target?.id ?? null,
-      );
+      // The changes planned for it go where the elements go, when they may; the others are set aside (KO-604).
+      await moveEvolutionsOf(db, input.projectId, version.id, target?.id ?? null, author);
+      let moved: number;
+      try {
+        moved = await rewriteElementsOf(
+          api,
+          ctx,
+          input.projectId,
+          version.id,
+          author,
+          target?.id ?? null,
+        );
+      } catch (error) {
+        // An element moved at or above one of its own planned changes.
+        if (error instanceof InvalidEntityError) {
+          throw new Invalid({ key: "kit.error.invalidEntity", params: { reason: error.message } });
+        }
+        throw error;
+      }
       await db.delete(projectVersions).where(eq(projectVersions.id, version.id));
       await afterVersionsChanged(api, ctx, input.projectId);
       return {
