@@ -90,12 +90,37 @@ pnpm --filter @koklo/e2e exec playwright test -c playwright.framing.config.ts
 
 The run raises the person rate limit (`KOKLO_RATE_LIMIT_PERSON_PER_MINUTE`): the robot does a morning's review in half a
 minute, about the 300 reads a minute a real session is allowed. `test:journey` runs it third, and fails if any of the
-three journeys does. Its screenshots are in `e2e/journey-screenshots/validation/`. Its boards are `FinRelecture*`,
+journeys does. Its screenshots are in `e2e/journey-screenshots/validation/`. Its boards are `FinRelecture*`,
 `FinVersions*`, `FinMarieValider*`, `FinMarieGroupeListe`, `FinMarieFonctionnalite`, `FinMarieChangement` and
 `FinMarieReponse`.
 
 ```sh
 pnpm --filter @koklo/e2e exec playwright test -c playwright.validation.config.ts
+```
+
+### The versions journey of v0.2.0 (KO-609)
+
+`journey/versions.spec.ts` runs on the same stack and preview modules (`playwright.versions.config.ts`), in French:
+
+1. As the validation journey does in short: Awa creates the project, publishes the idea and invites Marie; Koklo
+   proposes the Functional spec, Awa accepts every group in the Review, freezes the spec and submits v0.1.0.
+2. Awa opens v0.2.0 from "Toutes les versions" ("Nouvelle version", the number Koklo proposes, a goal); its page opens.
+3. From the sheet of the SMS reminder (frozen in v0.1.0) she presses "Prévoir une modification" and rewrites C2 for
+   v0.2.0; the sheet of v0.1.0 still shows the old C2 and "Modification prévue".
+4. Marie validates the six groups, reads v0.2.0 in the signing dialog and signs v0.1.0.
+5. The worker's `version-tag` job sets `spec-v0.1.0` on the stack's local Git repository (`GIT_MODE=local`, no
+   GitHub): v0.1.0's page says "Koklo a posé le repère spec-v0.1.0" once the job ran.
+6. v0.2.0 moves from the ideas to framing through `versions.update` over `/rpc` (no screen yet, KO-1219); its tab
+   "Changements depuis v0.1.0" lists the reminder, "Modifié", "1 critère sur 2", and its before/after.
+7. Awa freezes the Functional spec of v0.2.0 (it holds only that change) and submits v0.2.0; Marie reads "Ce qui
+   change", validates the change from the feature, and her window offers to sign v0.2.0.
+
+`test:journey` runs it fourth, and fails if any of the four journeys does. Its screenshots are in
+`e2e/journey-screenshots/versions/`. Its boards are `FinPar*`, `FinVersionsSignee`, `FinChangements*`,
+`FinMarieToutValide`, `FinMarieSigner` and `FinMarieCeQuiChange*`.
+
+```sh
+pnpm --filter @koklo/e2e exec playwright test -c playwright.versions.config.ts
 ```
 
 ### Screenshots of the journey and the boards
