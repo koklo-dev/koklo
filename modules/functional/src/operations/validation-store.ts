@@ -1,7 +1,7 @@
 import type { KitSpecVersion, OperationContext } from "@koklo/kit";
 import { clientVersionOf } from "../domain/client.ts";
 import { byNumber } from "../domain/spec.ts";
-import { storedFeatures, storedGroups } from "./shared.ts";
+import { storedGroups, storedHistory } from "./shared.ts";
 
 /**
  * What the client's validations (KO-507) and change requests (KO-508) share: the project of the call, the groups of a
@@ -13,9 +13,16 @@ export function projectOf(ctx: OperationContext): { organizationId: string; proj
   return { organizationId: ctx.organizationId, projectId: ctx.projectId };
 }
 
-/** The groups of the version she reads, each with its features planned for it; a group with none is left out. */
+/**
+ * The groups of the version she reads, each with its features planned for it; a group with none is left out. A signed
+ * version's features are as she signed them (KO-605), whatever the working copy holds since.
+ */
 export async function versionGroups(ctx: OperationContext, version: string) {
-  const [groups, features] = await Promise.all([storedGroups(ctx), storedFeatures(ctx)]);
+  const versions = await ctx.spec.versions();
+  const [groups, { features }] = await Promise.all([
+    storedGroups(ctx),
+    storedHistory(ctx, versions),
+  ]);
   const planned = features.filter((feature) => feature.plannedFor === version).sort(byNumber);
   return groups.flatMap((group) => {
     const own = planned.filter((feature) => feature.group === group.id);

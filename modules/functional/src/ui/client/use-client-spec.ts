@@ -10,6 +10,12 @@ export interface ClientSpec {
   readonly canValidate: boolean;
   /** She may ask for a change (KO-508). */
   readonly canRequest: boolean;
+  /** Every group is validated and she may sign the version (KO-605). */
+  readonly canSign: boolean;
+  /** Once the version is signed: when, and who (KO-605). */
+  readonly signature: { readonly at: string; readonly by: string | null } | null;
+  /** What the next version holds, for the signing dialog; null when nothing is planned there. */
+  readonly next: { readonly version: string; readonly items: readonly string[] } | null;
   readonly agency: { readonly name: string; readonly elide: "yes" | "no" };
   readonly groups: readonly ClientGroup[];
 }

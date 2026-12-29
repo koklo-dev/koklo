@@ -27,7 +27,7 @@ import { byNumber } from "../domain/spec.ts";
 import { message } from "../messages.ts";
 import { changeView, peopleOf, requestsFor } from "./changes.ts";
 import { worksOnIt } from "./read.ts";
-import { GroupId, type StoredFeature, storedFeatures } from "./shared.ts";
+import { GroupId, type StoredFeature, storedFeatures, storedHistory } from "./shared.ts";
 import { projectOf, versionGroups, versionNamed } from "./validation-store.ts";
 
 type Validation = RowOf<typeof functionalValidations>;
@@ -69,6 +69,30 @@ async function laterByGroup(
     byGroup.set(feature.group, list);
   }
   return byGroup;
+}
+
+/**
+ * What the version after hers holds that is new to her (KO-605, `Pour la version suivante`): the titles of the features
+ * planned for it and of the features it changes, only what the team kept; null when it holds none, or there is none.
+ */
+async function nextOf(
+  ctx: OperationContext,
+  version: string,
+  versions: readonly KitSpecVersion[],
+): Promise<{ version: string; items: string[] } | null> {
+  const after = versions.find((item) => laterOf(item.number, version, versions) === "next");
+  if (!after) return null;
+  const { features, evolutions } = await storedHistory(ctx, versions);
+  const added = features.filter(
+    (feature) => feature.plannedFor === after.number && !feature.toReview,
+  );
+  const changed = features.flatMap((feature) => {
+    if (feature.plannedFor === after.number || feature.toReview) return [];
+    const change = evolutions.find((item) => item.id === feature.id && item.at === after.number);
+    return change ? [{ ...feature, title: change.title }] : [];
+  });
+  const items = [...changed, ...added].sort(byNumber).map((feature) => feature.title);
+  return items.length === 0 ? null : { version: after.number, items };
 }
 
 /** What she reads of a feature: its title, summary and criteria, by allow-list; numbers and the agency's fields never. */
@@ -119,6 +143,9 @@ const nothing = {
   submitted: null,
   canValidate: false,
   canRequest: false,
+  canSign: false,
+  signature: null,
+  next: null,
   agency: { name: "", elide: "no" as const },
   groups: [],
 };
@@ -140,6 +167,19 @@ export const clientSpec = defineOperation({
     canValidate: z.boolean(),
     /** The caller holds `functional.comment` and the version waits for her: she may ask for a change (KO-508). */
     canRequest: z.boolean(),
+    /**
+     * Every group is validated, the version waits for her and the caller holds `versions.validate`: she may sign it
+     * (`versions.approve`, KO-605). The signature itself checks the rest (the lower versions signed).
+     */
+    canSign: z.boolean(),
+    /** Once she signed the version (KO-605): when, and who (a display name; null for a former member). */
+    signature: z.object({ at: z.string(), by: z.string().nullable() }).nullable(),
+    /**
+     * What is planned for the version after hers, as the signing dialog says it (`Pour la version suivante`): its
+     * number and the titles of what it adds or changes (only what the team kept); null when nothing is planned there,
+     * and until she may sign.
+     */
+    next: z.object({ version: z.string(), items: z.array(z.string()) }).nullable(),
     /** The agency's name, for `L’équipe d’Atelier Lumière reçoit votre demande`, and whether French elides before it. */
     agency: z.object({ name: z.string(), elide: z.enum(["yes", "no"]) }),
     groups: z.array(ClientGroup),
@@ -148,7 +188,7 @@ export const clientSpec = defineOperation({
     const versions = await ctx.spec.versions();
     const version = clientVersionOf(versions);
     if (!version) return nothing;
-    const [groups, validations, requests, later, mayValidate, mayRequest, agency] =
+    const [groups, validations, requests, later, mayValidate, mayRequest, maySign, agency] =
       await Promise.all([
         versionGroups(ctx, version.number),
         validationsFor(ctx, version.number),
@@ -156,12 +196,23 @@ export const clientSpec = defineOperation({
         laterByGroup(ctx, version.number, versions),
         ctx.can("functional.validate"),
         ctx.can("functional.comment"),
+        ctx.can("versions.validate"),
         ctx.people.organizationName(),
       ]);
     const submittedBy = version.submitted?.by ?? null;
+    const signedBy = version.signature?.by ?? null;
+    const done = new Set(validations.map((row) => row.groupId));
+    const canSign =
+      maySign &&
+      validating(version) &&
+      groups.length > 0 &&
+      groups.every(({ group }) => done.has(group.id));
+    // The next version is named only to the person about to sign, in the dialog (KO-605).
+    const next = canSign ? await nextOf(ctx, version.number, versions) : null;
     const people = [
       ...new Set([
         ...(submittedBy ? [submittedBy] : []),
+        ...(signedBy ? [signedBy] : []),
         ...validations.flatMap((row) => (row.userId ? [row.userId] : [])),
         ...peopleOf(requests),
       ]),
@@ -176,6 +227,11 @@ export const clientSpec = defineOperation({
         : null,
       canValidate: mayValidate && validating(version),
       canRequest: mayRequest && validating(version),
+      canSign,
+      signature: version.signature
+        ? { at: version.signature.at, by: (signedBy && names.get(signedBy)) || null }
+        : null,
+      next,
       agency: { name: agency, elide: elisionOf(agency) },
       groups: groups.map(({ group, features }) => {
         const row = validations.find((item) => item.groupId === group.id);

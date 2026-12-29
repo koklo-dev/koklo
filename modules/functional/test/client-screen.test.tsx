@@ -158,11 +158,12 @@ describe("Ce que fera votre site (board FinMarieValider)", () => {
     await screen.findByText("11–12 sur 12");
   });
 
-  it("says when every group is validated (signing comes in sprint 6)", async () => {
+  it("says when every group is validated, without signing for a person who may not sign", async () => {
     const all = spec().groups.map((item) => ({ ...item, state: "validated" }));
     open(() => spec({ groups: all }));
     await screen.findByText("Vous avez validé les 6 groupes de la version.");
     expect(screen.queryByRole("button", { name: "Continuer" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Signer la version" })).toBeNull();
   });
 
   it("shows loading, then the failure with a retry, then the list", async () => {
@@ -400,6 +401,123 @@ describe("asking for a change (boards FinMarieChangement, FinMarieReponse, KO-50
   });
 });
 
+/** Every group validated, she may sign; v0.2.0 holds two things already (boards FinMarieToutValide, FinMarieSigner). */
+function readyToSign(overrides: Record<string, unknown> = {}) {
+  const groups = spec().groups.map((item) => ({
+    ...item,
+    state: "validated",
+    validated: { at: "2027-02-08T10:00:00.000Z", by: "Marie Lefèvre", mine: true },
+  }));
+  return spec({
+    groups,
+    canSign: true,
+    signature: null,
+    next: { version: "0.2.0", items: ["Le prénom dans le SMS", "la fidélité"] },
+    ...overrides,
+  });
+}
+
+describe("signing the version (boards FinMarieToutValide, FinMarieSigner, KO-605)", () => {
+  function signingHost(read: () => unknown, calls: [string, unknown][], refuse?: Error) {
+    const host = hostOf(read, calls);
+    const call = host.call;
+    current = {
+      ...host,
+      call: (async (operation: string, input: unknown) => {
+        if (operation === "projects.get") return { name: "Portail de réservation" };
+        if (operation === "versions.approve") {
+          calls.push([operation, input]);
+          if (refuse) throw refuse;
+          return { version: "0.1.0", state: "validated" };
+        }
+        return call(operation, input);
+      }) as ModuleHost["call"],
+      proposalErrorText: (error: unknown) => (error as Error).message,
+    } as ModuleHost;
+  }
+
+  it("shows the green banner, opens the dialog and signs once the box is checked", async () => {
+    let signed = false;
+    const calls: [string, unknown][] = [];
+    signingHost(
+      () =>
+        signed
+          ? readyToSign({
+              state: "validated",
+              canValidate: false,
+              canSign: false,
+              signature: { at: "2027-02-09T10:00:00.000Z", by: "Marie Lefèvre" },
+            })
+          : readyToSign(),
+      calls,
+    );
+    render(<Window at="/functional" />);
+    const user = userEvent.setup();
+    await screen.findByText("Tout est validé");
+    expect(
+      screen.getByText("Signez la version 0.1.0 : l’équipe pourra commencer la construction."),
+    ).toBeDefined();
+    expect(screen.queryByText("Vous avez validé les 6 groupes de la version.")).toBeNull();
+    expect((await axe.run(document.body)).violations).toEqual([]);
+
+    await user.click(screen.getByRole("button", { name: "Signer la version" }));
+    const dialog = await screen.findByRole("dialog", { name: "Signer la version 0.1.0" });
+    await within(dialog).findByText("Portail de réservation · avec Atelier Lumière");
+    expect(
+      within(dialog)
+        .getAllByRole("term")
+        .map((term) => term.textContent),
+    ).toEqual(["Ce que fera votre site", "Pour la version suivante"]);
+    expect(within(dialog).getByText("6 groupes validés, 28 fonctionnalités")).toBeDefined();
+    expect(
+      within(dialog).getByText("Le prénom dans le SMS et la fidélité, dans v0.2.0"),
+    ).toBeDefined();
+    const sign = within(dialog).getByRole("button", { name: "Signer la version" });
+    expect(sign.hasAttribute("disabled")).toBe(true);
+    await user.click(
+      within(dialog).getByRole("checkbox", {
+        name: "J’ai lu ce que fera mon site. Je valide la version 0.1.0.",
+      }),
+    );
+    expect(sign.hasAttribute("disabled")).toBe(false);
+    expect((await axe.run(document.body)).violations).toEqual([]);
+    signed = true;
+    await user.click(sign);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(calls).toContainEqual(["versions.approve", { projectId: "p", version: "0.1.0" }]);
+    await screen.findByText("Version 0.1.0 signée le 9 févr.");
+    expect(screen.queryByRole("button", { name: "Signer la version" })).toBeNull();
+  });
+
+  it("keeps the dialog open and says why when the signature is refused, and leaves out an empty next version", async () => {
+    const calls: [string, unknown][] = [];
+    signingHost(
+      () => readyToSign({ next: null }),
+      calls,
+      new Error("Signez d’abord la version 0.1.0."),
+    );
+    render(<Window at="/functional" />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Signer la version" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).queryByText("Pour la version suivante")).toBeNull();
+    await user.click(within(dialog).getByRole("checkbox"));
+    await user.click(within(dialog).getByRole("button", { name: "Signer la version" }));
+    await within(dialog).findByRole("alert");
+    expect(within(dialog).getByRole("alert").textContent).toBe("Signez d’abord la version 0.1.0.");
+    await user.click(within(dialog).getByRole("button", { name: "Pas encore" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("shows no banner while a group is still to validate", async () => {
+    signingHost(() => spec({ canSign: false, signature: null, next: null }), []);
+    render(<Window at="/functional" />);
+    await screen.findByText("Il reste un groupe à valider : Agenda du salon");
+    expect(screen.queryByText("Tout est validé")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Signer la version" })).toBeNull();
+  });
+});
+
 describe("a feature (board FinMarieFonctionnalite)", () => {
   it("says where it stands, numbers what must work from 1, and moves with the arrows and j and k", async () => {
     const user = open(() => spec(), "/functional/paiement/2");
@@ -445,5 +563,16 @@ describe("what waits for her on her desktop (KO-507)", () => {
     expect(attention(spec({ canValidate: false }), "fr-FR")).toEqual([]);
     expect(attention(spec({ version: null }), "fr-FR")).toEqual([]);
     expect(attention(spec(), "en-US")[0]?.title).toBe("Validate version 0.1.0");
+    // Every group validated and she may sign: the line asks her to sign (KO-605).
+    expect(attention(readyToSign(), "fr-FR")).toEqual([
+      {
+        id: "functional-sign",
+        path: "/functional",
+        title: "Signer la version 0.1.0",
+        detail: "Tout est validé",
+        icon: "signature",
+        action: "Signer",
+      },
+    ]);
   });
 });

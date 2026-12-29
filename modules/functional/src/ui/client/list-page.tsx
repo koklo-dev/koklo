@@ -23,6 +23,7 @@ import {
   STRONG,
   StateWord,
 } from "./parts.tsx";
+import { SignBanner } from "./sign-parts.tsx";
 import type { ClientGroup, ClientSpec } from "./use-client-spec.ts";
 
 const BANNER: CSSProperties = {
@@ -47,8 +48,9 @@ function finds(group: ClientGroup, words: string): boolean {
 }
 
 /**
- * The list of groups (boards FinMarieValider, FinMarieValiderSombre): how many, how many she validated and who sent them
- * when, the search, the banner of what is left (or that all is validated), and the groups, ten a page.
+ * The list of groups (boards FinMarieValider, FinMarieValiderSombre, FinMarieToutValide): how many, how many she
+ * validated and who sent them when, the search, the banner of what is left (or that all is validated, with
+ * `Signer la version` once she may sign, KO-605, or when she signed), and the groups, ten a page.
  */
 export function ListPage({
   spec,
@@ -57,6 +59,7 @@ export function ListPage({
   onPlace,
   onOpen,
   onAsk,
+  onSign,
   m,
 }: {
   spec: ClientSpec;
@@ -66,6 +69,8 @@ export function ListPage({
   onPlace(path: string): void;
   onOpen(group: string): void;
   onAsk(): void;
+  /** Opens the signing dialog (KO-605). */
+  onSign(): void;
   m: Messages;
 }) {
   const format = useFormat();
@@ -132,7 +137,9 @@ export function ListPage({
           </Button>
         </section>
       ) : null}
-      {allDone ? (
+      {spec.signature || (allDone && spec.canSign) ? (
+        <SignBanner spec={spec} onSign={onSign} m={m} />
+      ) : allDone ? (
         <section role="status" style={DONE}>
           <Icon name="check_circle" size={22} style={{ color: "var(--ko-green-text)" }} />
           <div style={{ flex: 1, minInlineSize: 0, display: "grid", gap: 2 }}>

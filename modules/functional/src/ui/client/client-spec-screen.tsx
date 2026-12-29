@@ -14,6 +14,7 @@ import { FeaturePage } from "./feature-page.tsx";
 import { GroupPage } from "./group-page.tsx";
 import { ListPage } from "./list-page.tsx";
 import { MUTED, messagesFor, PAGE } from "./parts.tsx";
+import { SignDialog } from "./sign-parts.tsx";
 import { type ClientGroup, useClientSpec } from "./use-client-spec.ts";
 
 /** What a change request is about: a group, or one of its features by its place (from 0). */
@@ -39,6 +40,16 @@ export default function ClientSpecScreen({ path, params, navigate }: AppWindowPr
   const place = clientPlaceOf(path, params);
   const [asking, setAsking] = useState<Asking | null>(null);
   const [sent, setSent] = useState("");
+  const [signing, setSigning] = useState(false);
+  // The project's name, for the signing dialog (`Portail de réservation · avec Atelier Lumière`).
+  const [project, setProject] = useState("");
+  useEffect(() => {
+    if (!signing || project || !host.projectId) return;
+    host.call<{ name: string }>("projects.get", { projectId: host.projectId }).then(
+      (read) => setProject(read.name),
+      () => undefined,
+    );
+  }, [signing, project, host]);
   // Coming back to the window reads it again, quietly: the team may have answered meanwhile.
   const first = useRef(true);
   useEffect(() => {
@@ -228,8 +239,31 @@ export default function ClientSpecScreen({ path, params, navigate }: AppWindowPr
         onPlace={(next) => navigate(next, { replace: true })}
         onOpen={(id) => navigate(clientGroupRoute(id))}
         onAsk={ask}
+        onSign={() => {
+          setSent("");
+          setSigning(true);
+        }}
         m={m}
       />
+      {/* FinMarieSigner: her signature, the version's content no longer moves (KO-605). */}
+      <SignDialog
+        open={signing}
+        spec={spec}
+        project={project}
+        onOpenChange={setSigning}
+        onSign={async () => {
+          await host.call("versions.approve", {
+            projectId: host.projectId,
+            version: spec.version ?? undefined,
+          });
+          setSent(m["functional.client.signedNow"]({ version: spec.version ?? "" }));
+          await reload(true);
+          host.changed?.();
+        }}
+        errorText={(error) => host.proposalErrorText(error)}
+        m={m}
+      />
+      {status}
     </>
   );
 }

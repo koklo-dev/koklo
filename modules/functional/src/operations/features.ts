@@ -20,7 +20,7 @@ import {
   refuseLocked,
   type StoredFeature,
   Summary,
-  storedEvolutions,
+  storedHistory,
   Title,
   VersionNumber,
 } from "./shared.ts";
@@ -145,8 +145,14 @@ async function updateEvolution(
   }
   refuseLocked(versions, input.at);
   refuseDismissed(versions, input.at);
-  const evolutions = await storedEvolutions(ctx);
-  const at = featureAt(current, evolutions, versions, input.at);
+  // A feature of a signed version reads as signed, and the working copy as its state in the next version (KO-605).
+  const { features, evolutions } = await storedHistory(ctx, versions);
+  const at = featureAt(
+    features.find((item) => item.id === current.id) ?? current,
+    evolutions,
+    versions,
+    input.at,
+  );
   const stored = dataOf(at.feature);
   const data = editedFrom(stored, input);
   if (JSON.stringify(data) === JSON.stringify(stored)) {
