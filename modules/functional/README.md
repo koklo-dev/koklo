@@ -14,13 +14,16 @@ operations of her validation (KO-507, below).
 | Operation                       | Permission            | What it does                                                                          |
 | ------------------------------- | --------------------- | ------------------------------------------------------------------------------------- |
 | `functional.list`               | `functional.read`     | The groups with their counts, the features, the versions, filtered and paged (below). |
-| `functional.get`                | `functional.read`     | One feature by its number, with the `version` to give back as `baseVersion`.          |
+| `functional.get`                | `functional.read`     | One feature by its number, with the `version` to give back as `baseVersion`; `at`     |
+|                                 |                       | reads it as a later version holds it, with its planned changes (KO-604, below).       |
 | `functional.search`             | `functional.read`     | Features by words, ten a page; also the module's search ⌘K (below).                   |
 | `functional.createGroup`        | `functional.write`    | A new group, added after the others.                                                  |
 | `functional.updateGroup`        | `functional.write`    | Changes a group's title or description.                                               |
 | `functional.deleteGroup`        | `functional.write`    | Deletes a group and its features; refused if one belongs to a signed version.         |
 | `functional.createFeature`      | `functional.write`    | A new feature in a group, with the next number (`F-001`).                             |
 | `functional.updateFeature`      | `functional.write`    | Changes the feature or its planned version; a proposal it changes counts as modified. |
+|                                 |                       | With `forVersion`, writes its planned change for that later version (KO-604).         |
+| `functional.removeEvolution`    | `functional.write`    | Removes a feature's planned change for a later version; irreversible (KO-604).        |
 | `functional.moveFeature`        | `functional.write`    | Moves a feature to another group.                                                     |
 | `functional.deleteFeature`      | `functional.write`    | Deletes a feature; refused if it belongs to a signed version. Numbers are not reused. |
 | `functional.propose`            | `functional.write`    | Asks Koklo to write the spec from the published idea, in the background (below).      |
@@ -40,12 +43,35 @@ operations of her validation (KO-507, below).
 
 `functional.list` filters on the server: `group` (one group's features; an unknown one gives an empty list), `version`
 and `page` with `pageSize` (10 by default, 0 for the groups and counts alone). `version` means planned exactly for that
-version (the screen's "Planned for"), unlike `resolveVersion` of
+version (the screen's "Planned for"; since KO-604, also the lower features changed in it), unlike `resolveVersion` of
 [ADR 0003](../../docs/adr/0003-parallel-versions.md), which takes that version or lower; `current` is the lowest
 unsigned one (with no unsigned version, everything), `all` or nothing is everything. It answers `total`, the number
 that match on every page. A feature's
 `state` is `to_review` (proposed by Koklo, neither kept nor set aside), `written`, or `frozen` once its version is
 signed; a group's is also `empty`, or `reviewed` when it holds Koklo's proposals and all of them were reviewed. `functional.list` also gives `toReview` and `proposal`, the latest run with its progress.
+
+## Planned changes (KO-604)
+
+A feature lives in the version it is planned for; to change it in a later version without touching that one, the team
+writes its **planned change** (an evolution, [ADR 0003](../../docs/adr/0003-parallel-versions.md)): the whole feature as
+that version holds it, one per later version. `functional.updateFeature` with `forVersion: "0.2.0"` writes it (its
+`baseVersion` is then the planned change's version, 0 for the first write); a feature of a signed version only changes
+this way (`functional.error.signed` stays for a direct write). The version must be above the feature's, not signed and
+not "Later" (`functional.error.evolutionBelow`). Once a feature has a planned change, it cannot be replanned at or above
+that version (`functional.error.evolutionPlan`); deleting the feature removes its planned changes.
+`functional.removeEvolution` takes one back (irreversible: the feature then reads as its lower version in that one).
+
+`functional.get` with `at: "0.2.0"` gives the feature as v0.2.0 holds it (the planned change of the highest version
+not above it, else the feature itself), `changes` (each planned change: version, what it changes first: title, summary,
+a criterion or the description, and its revision) and `plannable` (the later unsigned versions a change can go to). `functional.list` with a `version`
+gives each feature as that version holds it (`evolvedIn` names the version whose change applies) and also lists the
+features of lower versions changed in it; groups that hold only other versions' features are left out.
+
+Sync writes a planned change to `versions/vX.Y.Z/evolutions/<path of the feature>` in the main file's format and reads
+it back from a push: a pushed file creates, changes or (removed) deletes the planned change; one for a signed version,
+or one that conflicts with Koklo's, is not taken and Koklo's value is written back at the next commit. Renumbering a
+version moves its files; deleting a version moves its planned changes to the version that takes its features where that
+stays above the feature, and sets the others aside. `versions.get` counts them in the version's elements as "Modifiée".
 
 ## Search (KO-406)
 
@@ -80,6 +106,7 @@ The sizes in the dialog ("≈ 30 features in 6 groups") are estimated from the l
 | `/`                 | Nothing written yet (`FinCadrageVide`), or the table of the groups (`FinCadrageEssentiel`).               |
 | `/group/$group`     | One group: title and description edited in place, its features, ten a page (`FinCadrageGroupe`, `Page2`). |
 | `/feature/$feature` | The sheet (`FinCadrageFonctionnalite`): title, summary, criteria, "Planned for", move, delete.            |
+| `…?at=<version>`    | The sheet as a later version holds it, where edits write its planned change (`FinParFicheModif`).         |
 
 `?for=<version|all>&page=<n>` after a route keeps the "Planned for" filter and the page; the window's page is in the
 desktop's address (`at`, the app's `pathInUrl`). The title bar holds the trail "Framing › Functional › group › F-016".
@@ -99,6 +126,14 @@ sprint 4. A group whose proposals are all reviewed says "Reviewed" (`state: revi
 nothing is left to review, the green banner offers to freeze for the version (`FinRelecturePret`). Freezing while
 proposals wait is refused with how many (`framing.error.toReview`), and the Framing folder suggests the Review under
 the Functional spec meanwhile (`toReview` in `framing.overview`).
+
+With versions (KO-604), the sheet of a feature of a signed version shows the lock in "Planned for", the rows "Planned
+change" (with "See v0.2.0") and "History", and "Plan a change" (a menu when several later versions are open)
+(`FinParFicheModif`); a feature planned for a later version keeps its select (`FinParFicheV2`). The "Planned for"
+filter lists every version, signed ones included; "All" shows each feature as its own version
+(`FinParFonctionnelToutes`), a version its content with planned changes applied (`FinParFonctionnelV2`), and the
+group's Version column says "v0.3.0 · new" or "v0.1.0 · changed in v0.2.0" (`FinParGroupe`). A state "written" reads
+"To frame". Each `FinPar*` board of KO-604 has a demo state (`?spec=versions`) and is compared.
 
 The window with Koklo's panel open in dark mode is `FinCadrageSombre`. Each `FinCadrage*` board has a demo state and is
 compared by `pnpm e2e:screens` (regions and declared drifts in `docs/screens/index.json`); the whole journey runs against
