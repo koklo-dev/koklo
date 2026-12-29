@@ -9163,8 +9163,8 @@
           "width": 1110,
           "height": 50,
           "status": "drift",
-          "ticket": "KO-508",
-          "reason": "\"Demander un changement\" is hidden behind a seam (CHANGE_REQUESTS in modules/functional/src/ui/client/parts.tsx) until KO-508 brings change requests"
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so the page is wider and starts about 20px left and a few pixels higher. The rule wins over the board until the boards are redrawn"
         },
         {
           "name": "dock",
@@ -9391,8 +9391,8 @@
           "width": 1110,
           "height": 50,
           "status": "drift",
-          "ticket": "KO-508",
-          "reason": "\"Demander un changement\" is hidden behind a seam (CHANGE_REQUESTS in modules/functional/src/ui/client/parts.tsx) until KO-508 brings change requests"
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so the page is wider and starts about 20px left and a few pixels higher. The rule wins over the board until the boards are redrawn"
         },
         {
           "name": "dock",
@@ -9408,27 +9408,231 @@
     },
     "FinMarieChangement": {
       "title": "Marie · demander un changement",
-      "module": "functional",
+      "module": "modules/functional",
       "tickets": ["KO-508"],
       "source": "engine",
       "variants": ["light"],
       "seedState": "default",
-      "status": "pending",
-      "reason": "sprint 5 builds this screen",
       "tolerance": 0.01,
-      "ticket": "KO-508"
+      "status": "compared",
+      "demoState": "client-spec-change",
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and project",
+          "x": 20,
+          "y": 16,
+          "width": 195,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, badge and crumb",
+          "x": 226,
+          "y": 16,
+          "width": 372,
+          "height": 44,
+          "status": "drift",
+          "ticket": "KO-506",
+          "reason": "the island is 1px narrower than the board's (the shared top bar), the words are the board's"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, app name and sections",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "drift",
+          "ticket": "KO-507",
+          "reason": "the board draws \"Votre idée\" as one entry, the window's subtitle and the sections to come (\"À quoi il ressemble\", \"Comment l’agence le construit\"); the real sidebar keeps the idea's three pages under the \"Votre idée\" header, has no subtitle and shows only what exists. The groups and their state words are the board's, in the shared sidebar's count style (bolder than the board)"
+        },
+        {
+          "name": "window title",
+          "x": 288,
+          "y": 76,
+          "width": 1132,
+          "height": 66,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so the page is wider and starts about 20px left and a few pixels higher. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "page behind the dialog",
+          "x": 300,
+          "y": 142,
+          "width": 1110,
+          "height": 560,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so the page is wider and starts about 20px left and a few pixels higher. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "change dialog, title and what it is about",
+          "x": 450,
+          "y": 266,
+          "width": 540,
+          "height": 76,
+          "status": "drift",
+          "ticket": "KO-509",
+          "reason": "the words, the field, the note and the buttons are the board's; the shared Modal sits the dialog a few pixels lower than the board, with a taller title block, so its content starts lower and the field is shorter"
+        },
+        {
+          "name": "change dialog, label and her words",
+          "x": 450,
+          "y": 342,
+          "width": 540,
+          "height": 168,
+          "status": "drift",
+          "ticket": "KO-509",
+          "reason": "the words, the field, the note and the buttons are the board's; the shared Modal sits the dialog a few pixels lower than the board, with a taller title block, so its content starts lower and the field is shorter"
+        },
+        {
+          "name": "change dialog, note",
+          "x": 450,
+          "y": 510,
+          "width": 540,
+          "height": 60,
+          "status": "drift",
+          "ticket": "KO-509",
+          "reason": "the words, the field, the note and the buttons are the board's; the shared Modal sits the dialog a few pixels lower than the board, with a taller title block, so its content starts lower and the field is shorter"
+        },
+        {
+          "name": "change dialog, buttons",
+          "x": 450,
+          "y": 570,
+          "width": 540,
+          "height": 64,
+          "status": "drift",
+          "ticket": "KO-509",
+          "reason": "the words, the field, the note and the buttons are the board's; the shared Modal sits the dialog a few pixels lower than the board, with a taller title block, so its content starts lower and the field is shorter"
+        },
+        {
+          "name": "dock",
+          "x": 528,
+          "y": 812,
+          "width": 384,
+          "height": 72,
+          "status": "drift",
+          "ticket": "KO-306",
+          "reason": "the tiles after the separator sit about 1px right of the board and the open-book glyph of Votre projet differs; the dock is the team's dock, not changed here"
+        }
+      ]
     },
     "FinMarieReponse": {
       "title": "Marie · la réponse d’Awa",
-      "module": "functional",
+      "module": "modules/functional",
       "tickets": ["KO-508"],
       "source": "engine",
       "variants": ["light"],
       "seedState": "default",
-      "status": "pending",
-      "reason": "sprint 5 builds this screen",
       "tolerance": 0.01,
-      "ticket": "KO-508"
+      "status": "compared",
+      "demoState": "client-spec-answer",
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and project",
+          "x": 20,
+          "y": 16,
+          "width": 195,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, badge and crumb",
+          "x": 226,
+          "y": 16,
+          "width": 372,
+          "height": 44,
+          "status": "drift",
+          "ticket": "KO-506",
+          "reason": "the island is 1px narrower than the board's (the shared top bar), the words are the board's"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, app name and sections",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "drift",
+          "ticket": "KO-507",
+          "reason": "the board draws \"Votre idée\" as one entry, the window's subtitle and the sections to come (\"À quoi il ressemble\", \"Comment l’agence le construit\"); the real sidebar keeps the idea's three pages under the \"Votre idée\" header, has no subtitle and shows only what exists. The groups and their state words are the board's, in the shared sidebar's count style (bolder than the board)"
+        },
+        {
+          "name": "window title",
+          "x": 288,
+          "y": 76,
+          "width": 1132,
+          "height": 66,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so the page is wider and starts about 20px left and a few pixels higher. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "back, title and state",
+          "x": 300,
+          "y": 170,
+          "width": 1110,
+          "height": 70,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so the page is wider and starts about 20px left and a few pixels higher. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "her request and the answer",
+          "x": 300,
+          "y": 250,
+          "width": 1110,
+          "height": 130,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so the page is wider and starts about 20px left and a few pixels higher. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "in this version",
+          "x": 300,
+          "y": 390,
+          "width": 1110,
+          "height": 330,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so the page is wider and starts about 20px left and a few pixels higher. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "planned later",
+          "x": 300,
+          "y": 730,
+          "width": 1110,
+          "height": 70,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so the page is wider and starts about 20px left and a few pixels higher. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "dock",
+          "x": 528,
+          "y": 812,
+          "width": 384,
+          "height": 72,
+          "status": "drift",
+          "ticket": "KO-306",
+          "reason": "the tiles after the separator sit about 1px right of the board and the open-book glyph of Votre projet differs; the dock is the team's dock, not changed here"
+        }
+      ]
     },
     "FinMarieValiderSombre": {
       "title": "Marie · à valider, sombre",
@@ -9849,8 +10053,8 @@
           "width": 880,
           "height": 170,
           "status": "drift",
-          "ticket": "KO-507",
-          "reason": "her progress is a placeholder until KO-507 (validated groups) and her change requests come with KO-508; the screens' line waits for the Design module, and the sentence names the client instead of \"Elle\" (no pronoun is known)"
+          "ticket": "KO-509",
+          "reason": "her progress is the board's; the change line quotes her words and says who answered (\"Awa a répondu le 8 févr\") instead of the team's summary and \"Awa l’a mis dans v0.2.0\" with \"Voir v0.2.0\", which wait for the Changes tab (sprint 6); the screens' line waits for the Design module, and the sentence names the client instead of \"Elle\" (no pronoun is known)"
         },
         {
           "name": "content of v0.1.0",
@@ -9965,8 +10169,8 @@
           "width": 880,
           "height": 170,
           "status": "drift",
-          "ticket": "KO-507",
-          "reason": "her progress is a placeholder until KO-507 (validated groups) and her change requests come with KO-508; the screens' line waits for the Design module, and the sentence names the client instead of \"Elle\" (no pronoun is known)"
+          "ticket": "KO-509",
+          "reason": "her progress is the board's; the change line quotes her words and says who answered (\"Awa a répondu le 8 févr\") instead of the team's summary and \"Awa l’a mis dans v0.2.0\" with \"Voir v0.2.0\", which wait for the Changes tab (sprint 6); the screens' line waits for the Design module, and the sentence names the client instead of \"Elle\" (no pronoun is known)"
         },
         {
           "name": "content of v0.1.0",
