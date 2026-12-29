@@ -8,7 +8,7 @@ import {
   VersionConflictError,
 } from "./errors.ts";
 import { publish, readSyncStatus } from "./events.ts";
-import { planExplicitly, planningChange, readVersions } from "./versions.ts";
+import { defaultPlanOf, planExplicitly, planningChange, readVersions } from "./versions.ts";
 
 export type Author = { readonly id: string; readonly name: string; readonly email: string };
 
@@ -20,7 +20,10 @@ export type WriteInput = {
   | {
       readonly op: "create";
       readonly data: unknown;
-      /** The version it is planned for, null for "Later"; left out: the project's current version. */
+      /**
+       * The version it is planned for, null for "Later"; left out: the one its author's desktop follows (KO-603), else
+       * the project's current version.
+       */
       readonly plannedVersionId?: string | null;
     }
   | {
@@ -137,13 +140,14 @@ export async function writeEntity(
       }
     }
 
-    // Where the element is planned, checked and told in the log when it changes (ADR 0003).
-    const planning = planningChange(
-      await readVersions(tx, input.projectId),
-      existing,
-      codec.plannable === true,
-      input,
-    );
+    // Where the element is planned, checked and told in the log when it changes (ADR 0003). A new one that does not
+    // say goes to the version its author's desktop follows (KO-603).
+    const versions = await readVersions(tx, input.projectId);
+    const fallback =
+      input.op === "create" && input.plannedVersionId === undefined && codec.plannable === true
+        ? await defaultPlanOf(tx, input.author.id, input.projectId, versions)
+        : undefined;
+    const planning = planningChange(versions, existing, codec.plannable === true, input, fallback);
 
     const now = new Date();
     let entityId: string;

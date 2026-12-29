@@ -33,7 +33,7 @@ const NUMBER_TRIES = 5;
 export const createFeature = defineOperation({
   id: "functional.createFeature",
   summary:
-    "Adds a feature to a group of the Functional spec. Koklo numbers it (F-001…) and its criteria (C1…). Without plannedFor it takes the current version.",
+    "Adds a feature to a group of the Functional spec. Koklo numbers it (F-001…) and its criteria (C1…). Without plannedFor it takes the version the person's desktop follows (picked in the version badge), else the current version.",
   permission: "functional.write",
   effect: "write",
   input: z.object({
@@ -52,7 +52,9 @@ export const createFeature = defineOperation({
     const group = await groupOf(ctx, input.group);
     const versions = await ctx.spec.versions();
     const addedIn = versions.find((item) => item.current)?.number;
-    const target = input.plannedFor ?? addedIn ?? null;
+    // A new feature takes the version the person's desktop follows, unless the client signed it (ADR 0003, KO-603).
+    const followed = versions.find((item) => item.followed && !item.signed)?.number;
+    const target = input.plannedFor ?? followed ?? addedIn ?? null;
     refuseLocked(versions, target);
     refuseDismissed(versions, target);
     let used = await ctx.spec.keys(FEATURE_KIND);
@@ -71,7 +73,7 @@ export const createFeature = defineOperation({
           op: "create",
           kind: FEATURE_KIND,
           data,
-          ...(input.plannedFor === undefined ? {} : { plannedFor: input.plannedFor }),
+          ...(target === null ? {} : { plannedFor: target }),
         });
       } catch (error) {
         if (!(error instanceof Conflict) || tries >= NUMBER_TRIES) throw error;

@@ -4,6 +4,8 @@ import {
   specChanges,
   specEntities,
   syncConflicts,
+  users,
+  versionFollows,
 } from "@koklo/db";
 import { emitFeatureMarkdown, FeatureSchema } from "@koklo/schema";
 import { and, asc, eq } from "drizzle-orm";
@@ -115,6 +117,24 @@ describe("planning an element", () => {
     expect(await contentOf(v2)).toEqual([]);
     await sync();
     expect(file()).toContain("planned_for:\n---\n");
+  });
+
+  it("plans a new one for the version its author's desktop follows, unless the client signed it (KO-603)", async () => {
+    await db.insert(users).values({ id: alice.id, name: alice.name, email: alice.email });
+    await db
+      .insert(versionFollows)
+      .values({ userId: alice.id, organizationId: "org", projectId, versionId: v2 });
+    await create();
+    expect((await stored()).plannedVersionId).toBe(v2);
+    // Asked explicitly, it goes where it is told.
+    await db.delete(specEntities);
+    await create({ plannedVersionId: v1 });
+    expect((await stored()).plannedVersionId).toBe(v1);
+    // A followed version the client signed takes nothing new: the current one does.
+    await db.delete(specEntities);
+    await db.update(projectVersions).set({ state: "validated" }).where(eq(projectVersions.id, v2));
+    await create();
+    expect((await stored()).plannedVersionId).toBe(v1);
   });
 
   it("retires it from a version on, lower versions keeping it", async () => {

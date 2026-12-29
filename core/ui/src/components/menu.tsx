@@ -21,10 +21,33 @@ export type MenuEntry =
     }
   | { kind: "separator"; id: string };
 
+/**
+ * What a menu under its button holds besides its entries: a line of text that is not a choice (what the menu is for),
+ * and one choice among several.
+ */
+export type MenuLine =
+  | MenuEntry
+  /** A line of text that is not a choice: what the menu is for. */
+  | { kind: "label"; id: string; label: ReactNode }
+  /**
+   * One choice among several (the version the desktop follows): the chosen one is checked, the check drawn at the start
+   * of every line so the texts line up.
+   */
+  | {
+      kind: "radio";
+      id: string;
+      /** The id of the chosen item; none is checked when it matches none. */
+      value: string | undefined;
+      items: readonly { id: string; label: ReactNode; disabled?: boolean }[];
+      onValueChange(id: string): void;
+      /** Accessible name of the group. */
+      label?: string;
+    };
+
 export interface MenuProps {
   /** The button that opens the menu (a Button or an IconButton). */
   trigger: ReactElement;
-  entries: MenuEntry[];
+  entries: MenuLine[];
   align?: "start" | "end";
   /** Where the menu is mounted; the layer provider (the shell), else document.body. */
   container?: HTMLElement | null;
@@ -43,6 +66,33 @@ export function Menu({ trigger, entries, align = "start", container, className }
           {entries.map((entry) =>
             entry.kind === "separator" ? (
               <DropdownMenu.Separator key={entry.id} className="ko-menu__separator" />
+            ) : entry.kind === "label" ? (
+              <DropdownMenu.Label key={entry.id} className="ko-menu__note">
+                {entry.label}
+              </DropdownMenu.Label>
+            ) : entry.kind === "radio" ? (
+              <DropdownMenu.RadioGroup
+                key={entry.id}
+                value={entry.value ?? ""}
+                onValueChange={entry.onValueChange}
+                aria-label={entry.label}
+              >
+                {entry.items.map((item) => (
+                  <DropdownMenu.RadioItem
+                    key={item.id}
+                    value={item.id}
+                    disabled={item.disabled}
+                    className="ko-menu__item ko-menu__item--choice"
+                  >
+                    <span className="ko-menu__check">
+                      <DropdownMenu.ItemIndicator>
+                        <Icon name="check" size={18} />
+                      </DropdownMenu.ItemIndicator>
+                    </span>
+                    <span className="ko-menu__label">{item.label}</span>
+                  </DropdownMenu.RadioItem>
+                ))}
+              </DropdownMenu.RadioGroup>
             ) : (
               <DropdownMenu.Item
                 key={entry.id}

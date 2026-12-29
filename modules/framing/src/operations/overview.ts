@@ -8,7 +8,7 @@ import { FRAMING_DELIVERABLES } from "../domain/deliverables.ts";
 export const overviewSpec = {
   id: "framing.overview",
   summary:
-    "Gives the framing of one version of a project (the current one unless `version` names another, such as 0.2.0): its eight deliverables (functional, data, architecture, technical, security, design, quality, versions), each todo, in_progress, frozen or dismissed (with who did it, when and why), the one Koklo suggests starting with, how many of Koklo's proposals are still to review (`toReview`), how many are frozen out of how many to freeze, and whether the version is ready to submit to the client.",
+    "Gives the framing of one version of a project (the current one unless `version` names another, such as 0.2.0): its eight deliverables (functional, data, architecture, technical, security, design, quality, versions), each todo, in_progress, frozen or dismissed (with who did it, when and why), the one Koklo suggests starting with, how many of Koklo's proposals are still to review (`toReview`), how many are frozen out of how many to freeze, whether the version is ready to submit to the client, and the features still to frame for it (`toFrame`).",
   permission: "framing.read",
   effect: "read",
   input: z.object({
@@ -53,6 +53,11 @@ export const overviewSpec = {
     functional: z
       .object({ groups: z.number().int(), features: z.number().int(), criteria: z.number().int() })
       .nullable(),
+    /**
+     * The features planned for exactly this version while its Functional spec is neither frozen nor set aside, by number
+     * (KO-603): what the team still frames for it, which "To decide" offers on the desktop that follows it.
+     */
+    toFrame: z.array(z.string()),
   }),
 } as const;
 

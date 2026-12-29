@@ -35,7 +35,7 @@ export {
 export { Icon, type IconProps } from "./components/icon.tsx";
 export { IconButton, type IconButtonProps } from "./components/icon-button.tsx";
 export { Layer, LayerProvider } from "./components/layer.tsx";
-export { Menu, type MenuEntry, type MenuProps } from "./components/menu.tsx";
+export { Menu, type MenuEntry, type MenuLine, type MenuProps } from "./components/menu.tsx";
 export { Modal, type ModalProps } from "./components/modal.tsx";
 export {
   Pagination,

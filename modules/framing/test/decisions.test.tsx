@@ -24,19 +24,28 @@ window.matchMedia ??= ((query: string) => ({
 
 interface State {
   stored: Record<string, string>;
+  toFrame?: string[];
+  number?: string;
   canManage?: boolean;
   client?: string | null;
 }
 
-function overview({ stored, canManage = true, client = "Marie" }: State): FramingOverview {
+function overview({
+  stored,
+  canManage = true,
+  client = "Marie",
+  toFrame = [],
+  number = "0.1.0",
+}: State): FramingOverview {
   const framed = framingOf({
     stored: Object.entries(stored).map(([deliverable, state]) => ({ deliverable, state })),
     started: new Set(),
     versionState: "framing",
   });
   return {
-    version: { number: "0.1.0", state: "framing", signed: false },
+    version: { number, state: "framing", signed: false },
     toReview: 0,
+    toFrame,
     ...framed,
     deliverables: framed.deliverables.map((line) =>
       line.state === "dismissed"
@@ -80,7 +89,7 @@ function Desktop({
 }
 
 /** A desktop over a framing whose stored states the operations change, as the API does. */
-function desktop(state: State, windows?: ShellProps["windows"]) {
+function desktop(state: State, windows?: ShellProps["windows"], version?: string) {
   const listeners = new Set<() => void>();
   const call = vi.fn(async (id: string, input: { deliverable?: string }) => {
     if (id === "framing.dismiss") state.stored[input.deliverable as string] = "dismissed";
@@ -89,6 +98,7 @@ function desktop(state: State, windows?: ShellProps["windows"]) {
   });
   const host = {
     projectId: "p1",
+    ...(version ? { version } : {}),
     call,
     can: () => true,
     proposalErrorText: () => undefined,
@@ -155,6 +165,18 @@ describe('"To decide" on the desktop (board FinCadrageBureau)', () => {
     await waitFor(() =>
       expect(screen.getByRole("region", { name: "Versions", exact: true } as never)).toBeTruthy(),
     );
+  });
+
+  it("offers to frame the features planned for the version the desktop follows (KO-603, board FinParBureauV2)", async () => {
+    const { call } = desktop(
+      { stored: {}, toFrame: ["F-029", "F-020"], number: "0.2.0" },
+      undefined,
+      "0.2.0",
+    );
+    const item = await screen.findByRole("button", { name: /Cadrer les 2 éléments de v0.2.0/ });
+    expect(call).toHaveBeenCalledWith("framing.overview", { projectId: "p1", version: "0.2.0" });
+    expect(item.textContent).toContain("Cadrage › Fonctionnel · F-029, F-020");
+    expect(screen.queryByText("Rien à décider pour l’instant.")).toBeNull();
   });
 
   it("speaks of the client when the project names none", async () => {

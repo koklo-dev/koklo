@@ -58,6 +58,37 @@ describe("ConfirmDialog", () => {
 });
 
 describe("Menu", () => {
+  it("shows a note and a group of choices, one checked, picked with the keyboard", async () => {
+    const user = userEvent.setup();
+    const pick = vi.fn();
+    render(
+      <Menu
+        trigger={<IconButton icon="more_horiz" label="Versions" />}
+        entries={[
+          { kind: "label", id: "intro", label: "Choisissez la version suivie." },
+          {
+            kind: "radio",
+            id: "versions",
+            label: "Versions du projet",
+            value: "0.1.0",
+            onValueChange: pick,
+            items: [
+              { id: "0.1.0", label: "v0.1.0" },
+              { id: "0.2.0", label: "v0.2.0" },
+            ],
+          },
+        ]}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Versions" }));
+    expect(screen.getByText("Choisissez la version suivie.")).toBeDefined();
+    expect(screen.getByRole("group", { name: "Versions du projet" })).toBeDefined();
+    const radios = screen.getAllByRole("menuitemradio");
+    expect(radios.map((radio) => radio.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+    await user.keyboard("{ArrowDown}{ArrowDown}{Enter}");
+    expect(pick).toHaveBeenCalledWith("0.2.0");
+  });
+
   it("opens under its button, moves with the arrows and selects", async () => {
     const user = userEvent.setup();
     const pick = vi.fn();

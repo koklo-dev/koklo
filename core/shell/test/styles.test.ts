@@ -33,6 +33,8 @@ describe("shell stylesheet", () => {
     const foreign = classes.filter(
       (name) =>
         !name?.startsWith("ko-shell") &&
+        // @koklo/ui's menu, restyled under a ko-shell- class (the badge's menu of versions, KO-603).
+        !name?.startsWith("ko-menu") &&
         !["ko-surface", "is-hidden", "is-current", "is-dragging", "is-full-screen"].includes(
           name ?? "",
         ),

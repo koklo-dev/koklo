@@ -32,6 +32,7 @@ const overview = (
   client: null,
   toReview,
   functional: null,
+  toFrame: [],
   ...framingOf({
     stored: Object.entries(stored).map(([deliverable, state]) => ({ deliverable, state })),
     started: new Set(started),

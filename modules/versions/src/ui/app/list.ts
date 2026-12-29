@@ -32,6 +32,8 @@ export interface VersionsList {
   /** The first name of the client who validates; null when the project has none. */
   readonly client: string | null;
   readonly canManage: boolean;
+  /** The version the person's desktop follows (KO-603); null for a project with no version. */
+  readonly followed: string | null;
 }
 
 /**

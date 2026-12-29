@@ -183,7 +183,11 @@ export function operationContext(
       },
       async versions() {
         if (scope.projectId === null) throw new Error("ctx.spec needs a call about a project.");
-        return readSpecVersions(executor, scope.projectId);
+        return readSpecVersions(
+          executor,
+          scope.projectId,
+          scope.actor.kind === "system" ? null : scope.actor.userId,
+        );
       },
       async write(change) {
         if (scope.projectId === null) throw new Error("ctx.spec needs a call about a project.");

@@ -115,6 +115,38 @@ export interface CrumbOption {
   onSelect(): void;
 }
 
+/** One version of the project in the badge's menu (KO-603, board FinParMenu), its texts already translated. */
+export interface CrumbVersion {
+  readonly id: string;
+  /** "v0.2.0". */
+  readonly label: string;
+  /** Under the number, translated by the host: what is planned for it, or its planned go-live. */
+  readonly detail?: string;
+  /** Its state in words, at the end of the line: "en cadrage". */
+  readonly state?: string;
+}
+
+/**
+ * The badge's menu (KO-603, absorbs KO-1206): the project's open versions, the one the desktop follows checked, then the
+ * actions (all the versions, a new version). The host gives every text translated, and follows the version picked.
+ */
+export interface CrumbVersions {
+  /** The sentence above the versions, which says why to pick one; none with a single version. */
+  readonly intro?: string;
+  readonly items: readonly CrumbVersion[];
+  /** The id of the version the desktop follows. */
+  readonly followed: string | undefined;
+  /** Accessible name of the list of versions. */
+  readonly label: string;
+  onFollow(id: string): void;
+  readonly actions?: readonly {
+    readonly id: string;
+    readonly label: string;
+    readonly icon: string;
+    onSelect(): void;
+  }[];
+}
+
 /** One step of the breadcrumb in the top bar, from the organization down to the project. */
 export interface Crumb {
   readonly id: string;
@@ -131,6 +163,11 @@ export interface Crumb {
   readonly badge?: string;
   /** `waiting`: the badge is amber, the version waits for the client ("v0.1.0 · à valider", KO-506). */
   readonly badgeTone?: "waiting";
+  /**
+   * The badge's menu of versions (KO-603): the arrow of the badge then chooses the version the desktop follows, in place
+   * of `options`. The client side has none: her badge stays as it is.
+   */
+  readonly versions?: CrumbVersions;
 }
 
 /** Extra layers a host plugs into the desktop. */

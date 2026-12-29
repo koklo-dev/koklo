@@ -144,6 +144,11 @@ export interface KitSpecVersion {
   readonly submitted?: { readonly at: string; readonly by: string | null } | null;
   /** The one being worked on: the lowest the client has not signed. */
   readonly current: boolean;
+  /**
+   * The one the calling person's desktop follows (KO-603): picked in the badge's menu, else the current one. Left out
+   * where the host does not say (a system call, a test's stand-in).
+   */
+  readonly followed?: boolean;
   /** Signed by the client: its content no longer changes. */
   readonly signed: boolean;
   /**
@@ -159,7 +164,10 @@ export type KitSpecChange =
       readonly op: "create";
       readonly kind: string;
       readonly data: Readonly<Record<string, unknown>>;
-      /** The version it is planned for, null for "Later"; left out: the current one. Plannable kinds only. */
+      /**
+       * The version it is planned for, null for "Later"; left out: the one the person's desktop follows (KO-603), else
+       * the current one. Plannable kinds only.
+       */
       readonly plannedFor?: string | null;
     }
   | {

@@ -98,8 +98,8 @@ export function VersionTabs({
 type Said = { readonly text: string; readonly refused: boolean } | null;
 
 /**
- * Asks the desktop to follow the version (`versions.follow`, which KO-603 adds with the desktop that follows it), then
- * says what happened.
+ * Asks the desktop to follow the version (`versions.follow`, KO-603), then says what happened; the desktop, its badge
+ * and this window read again.
  */
 function useFollow(number: string, m: Messages) {
   const host = useModuleHost();
@@ -132,6 +132,8 @@ function BesideCard({ page, current, m }: { page: VersionPage; current: string; 
   const titleId = useId();
   const number = page.version.number;
   const { following, said, follow } = useFollow(number, m);
+  // The desktop already follows it (KO-603): the card says so in place of the button.
+  const followed = useModuleHost().version === number;
   const client = page.client?.firstName ?? m["versions.client.fallbackName"]();
   return (
     <section style={CARD} aria-labelledby={titleId}>
@@ -142,11 +144,17 @@ function BesideCard({ page, current, m }: { page: VersionPage; current: string; 
           </h2>
           <p style={LEAD}>{m["versions.side.besideText"]({ client })}</p>
         </div>
-        <Button style={FOLLOW} onClick={follow} disabled={following}>
-          {m["versions.side.follow"]({ version: number })}
-        </Button>
+        {followed ? null : (
+          <Button style={FOLLOW} onClick={follow} disabled={following}>
+            {m["versions.side.follow"]({ version: number })}
+          </Button>
+        )}
       </div>
-      {said ? (
+      {followed && !said ? (
+        <p role="status" style={LEAD}>
+          {m["versions.side.following"]({ version: number })}
+        </p>
+      ) : said ? (
         <p role={said.refused ? "alert" : "status"} style={LEAD}>
           {said.text}
         </p>

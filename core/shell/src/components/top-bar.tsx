@@ -1,8 +1,8 @@
-import { cx, Icon, Menu } from "@koklo/ui";
+import { cx, Icon, Menu, type MenuLine } from "@koklo/ui";
 import type { ReactNode } from "react";
 import type { BarHandlers } from "../hooks/use-bar-reveal.ts";
 import { useShellInternals } from "../shell-context.tsx";
-import type { Crumb } from "../types.ts";
+import type { Crumb, CrumbVersions } from "../types.ts";
 
 export interface TopBarProps {
   shown: boolean;
@@ -16,16 +16,58 @@ export interface TopBarProps {
   onSearch?: () => void;
 }
 
+/**
+ * The badge's menu of versions (KO-603, board FinParMenu): what it is for, one line per version (its number, a second
+ * line, its state; the followed one checked), then the actions. A single version is listed without the sentence.
+ */
+function versionEntries(versions: CrumbVersions): MenuLine[] {
+  const actions = versions.actions ?? [];
+  return [
+    ...(versions.intro && versions.items.length > 1
+      ? [{ kind: "label" as const, id: "intro", label: versions.intro }]
+      : []),
+    {
+      kind: "radio",
+      id: "versions",
+      label: versions.label,
+      value: versions.followed,
+      onValueChange: versions.onFollow,
+      items: versions.items.map((item) => ({
+        id: item.id,
+        label: (
+          <span className="ko-shell-version">
+            <span className="ko-shell-version__texts">
+              <span className="ko-shell-version__number">{item.label}</span>
+              {item.detail ? <span className="ko-shell-version__detail">{item.detail}</span> : null}
+            </span>
+            {item.state ? <span className="ko-shell-version__state">{item.state}</span> : null}
+          </span>
+        ),
+      })),
+    },
+    ...(actions.length > 0 ? [{ kind: "separator" as const, id: "actions" }] : []),
+    ...actions.map((action) => ({
+      id: action.id,
+      label: action.label,
+      icon: action.icon,
+      onSelect: action.onSelect,
+    })),
+  ];
+}
+
 function CrumbStep({ crumb, current }: { crumb: Crumb; current: boolean }) {
   const { m } = useShellInternals();
   const className = cx("ko-shell-crumb", current ? "is-current" : crumb.strong && "is-strong");
-  if (crumb.options && crumb.options.length > 0) {
-    const entries = crumb.options.map((option) => ({
-      id: option.id,
-      label: option.label,
-      selected: option.selected,
-      onSelect: option.onSelect,
-    }));
+  const versions = crumb.badge ? crumb.versions : undefined;
+  if (versions || (crumb.options && crumb.options.length > 0)) {
+    const entries: MenuLine[] = versions
+      ? versionEntries(versions)
+      : (crumb.options ?? []).map((option) => ({
+          id: option.id,
+          label: option.label,
+          selected: option.selected,
+          onSelect: option.onSelect,
+        }));
     // A step that opens something and also switches (the project: its info, and the other projects) keeps the two
     // apart: the name opens, the arrow switches. The arrow ends the version badge as the boards draw it; without a
     // badge (the client side) it stands alone beside the name.
@@ -52,7 +94,7 @@ function CrumbStep({ crumb, current }: { crumb: Crumb; current: boolean }) {
                     crumb.badgeTone && `ko-shell-crumb-badge--${crumb.badgeTone}`,
                   )}
                   // The visible text belongs to the name (WCAG 2.5.3): the version and stage, then what it does.
-                  aria-label={`${crumb.badge}, ${switchLabel}`}
+                  aria-label={`${crumb.badge}, ${versions ? m["shell.topBar.versions"]() : switchLabel}`}
                 >
                   <Icon name="sell" size={16} />
                   {crumb.badge}
@@ -69,6 +111,7 @@ function CrumbStep({ crumb, current }: { crumb: Crumb; current: boolean }) {
               )
             }
             entries={entries}
+            {...(versions ? { className: "ko-shell-versions-menu" } : {})}
           />
         </span>
       );
@@ -141,7 +184,7 @@ export function TopBar(props: TopBarProps) {
                   />
                 ) : null}
                 <CrumbStep crumb={crumb} current={index === steps.length - 1} />
-                {crumb.badge && !(crumb.onSelect && crumb.options?.length) ? (
+                {crumb.badge && !(crumb.onSelect && (crumb.options?.length || crumb.versions)) ? (
                   <span
                     className={cx(
                       "ko-shell-crumb-badge",

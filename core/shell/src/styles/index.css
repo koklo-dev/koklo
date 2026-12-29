@@ -308,6 +308,62 @@ button.ko-shell-crumb-badge--waiting:hover {
   color: var(--ko-amber-text);
 }
 
+/* The badge's menu of versions (KO-603, FinParMenu): 360 px, under the top bar, a little before the badge. */
+.ko-menu.ko-shell-versions-menu {
+  box-sizing: border-box;
+  inline-size: 360px;
+  margin-block-start: 10px;
+  margin-inline-start: -10px;
+  padding-block-end: 10px;
+}
+.ko-shell-versions-menu .ko-menu__note {
+  padding: 5px 14px 7px;
+}
+.ko-shell-versions-menu .ko-menu__item--choice {
+  padding-block: 9px;
+  padding-inline: 10px 14px;
+}
+.ko-shell-versions-menu .ko-menu__item:not(.ko-menu__item--choice) {
+  block-size: 38px;
+  padding-inline: 14px;
+  font-size: 15px;
+}
+.ko-shell-versions-menu .ko-menu__separator {
+  margin: 7px 9px 8px;
+}
+.ko-shell-version {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ko-shell-version__texts {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+.ko-shell-version__number {
+  font-size: 15px;
+  font-weight: var(--ko-weight-medium);
+  line-height: 19px;
+}
+/* The version the desktop follows reads stronger, beside its check. */
+[data-state="checked"] .ko-shell-version__number {
+  font-weight: var(--ko-weight-semibold);
+}
+.ko-shell-version__detail,
+.ko-shell-version__state {
+  font-size: var(--ko-text-caption);
+  line-height: 18px;
+  color: var(--ko-muted);
+}
+.ko-shell-version__detail {
+  margin-block-start: -1px;
+}
+.ko-shell-version__state {
+  white-space: nowrap;
+}
+
 /* Dock: fixed at the bottom, centred. */
 .ko-shell-dock {
   position: absolute;

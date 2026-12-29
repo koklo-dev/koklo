@@ -186,7 +186,7 @@ export const versionOperationSpecs = {
   list: {
     id: "versions.list",
     summary:
-      "Lists a project's versions by number, each with its title, goal, state and content (elements planned for it, features of its content, deliverables frozen for it); `current` marks the one being worked on (the lowest the client has not signed). Also gives the count of elements planned for no version (`later`, the ideas kept for later), the number Koklo proposes for a new version (`proposed`, the minor after the highest), the first name of the client who validates, and whether the person may open a version (`canManage`).",
+      "Lists a project's versions by number, each with its title, goal, state and content (elements planned for it, features of its content, deliverables frozen for it); `current` marks the one being worked on (the lowest the client has not signed). Also gives the version the person's desktop follows (`followed`, KO-603), the count of elements planned for no version (`later`, the ideas kept for later), the number Koklo proposes for a new version (`proposed`, the minor after the highest), the first name of the client who validates, and whether the person may open a version (`canManage`).",
     permission: "versions.read",
     effect: "read",
     input: z.object({ projectId: z.uuid() }),
@@ -200,6 +200,11 @@ export const versionOperationSpecs = {
       client: z.string().nullable(),
       /** Whether the person may open a version (`versions.manage`). */
       canManage: z.boolean(),
+      /**
+       * The version the person's desktop follows (KO-603): the one picked in the badge's menu, else the current one;
+       * null for a project with no version.
+       */
+      followed: z.string().nullable(),
     }),
   },
   create: {

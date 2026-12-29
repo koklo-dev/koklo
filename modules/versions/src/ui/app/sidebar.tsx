@@ -18,9 +18,10 @@ export function VersionsSidebar({
   onNavigate(path: string): void;
   m: Messages;
 }) {
+  // `/` shows the version the desktop follows (KO-603).
   const shown =
     place.page === "version"
-      ? (place.number ?? list?.versions.find((line) => line.current)?.number)
+      ? (place.number ?? list?.followed ?? list?.versions.find((line) => line.current)?.number)
       : undefined;
   return (
     <WindowSidebarSection

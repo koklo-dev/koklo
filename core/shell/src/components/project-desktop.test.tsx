@@ -182,6 +182,76 @@ describe("the breadcrumb", () => {
     expect(document.activeElement).toBe(badge);
   });
 
+  it("lists the versions in the badge's menu, the followed one checked, then its actions (KO-603)", async () => {
+    const user = userEvent.setup();
+    const onFollow = vi.fn();
+    const all = vi.fn();
+    renderShell({
+      breadcrumb: project({
+        onSelect: vi.fn(),
+        badge: "v0.1.0 · building",
+        options: [{ id: "a", label: "Portail", selected: true, onSelect: () => undefined }],
+        versions: {
+          intro: "Several versions move at once. Pick the one the desktop follows.",
+          label: "The project's versions",
+          followed: "0.1.0",
+          onFollow,
+          items: [
+            { id: "0.1.0", label: "v0.1.0", detail: "9 tickets", state: "building" },
+            { id: "0.2.0", label: "v0.2.0", detail: "2 planned", state: "framing" },
+          ],
+          actions: [{ id: "all", label: "All versions", icon: "stacks", onSelect: all }],
+        },
+      }),
+    });
+    const nav = screen.getByRole("navigation", { name: "Where you are" });
+    const badge = within(nav).getByRole("button", {
+      name: "v0.1.0 · building, choose the version the desktop follows",
+    });
+    await user.click(badge);
+    expect(
+      await screen.findByText("Several versions move at once. Pick the one the desktop follows."),
+    ).toBeTruthy();
+    // The versions replace the projects: switching goes through the organization's desktop.
+    expect(screen.queryByRole("menuitem", { name: "Portail" })).toBeNull();
+    const radios = screen.getAllByRole("menuitemradio");
+    expect(radios.map((radio) => radio.textContent)).toEqual([
+      "checkv0.1.09 ticketsbuilding",
+      "v0.2.02 plannedframing",
+    ]);
+    expect(radios.map((radio) => radio.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+    await user.click(radios[1] as HTMLElement);
+    expect(onFollow).toHaveBeenCalledWith("0.2.0");
+    await user.click(badge);
+    await user.click(await screen.findByRole("menuitem", { name: "All versions" }));
+    expect(all).toHaveBeenCalledTimes(1);
+  });
+
+  it("says nothing above a single version", async () => {
+    const user = userEvent.setup();
+    renderShell({
+      breadcrumb: project({
+        onSelect: vi.fn(),
+        badge: "v0.1.0 · framing",
+        versions: {
+          intro: "Several versions move at once.",
+          label: "The project's versions",
+          followed: "0.1.0",
+          onFollow: vi.fn(),
+          items: [{ id: "0.1.0", label: "v0.1.0", state: "framing" }],
+        },
+      }),
+    });
+    await user.click(
+      screen.getByRole("button", {
+        name: "v0.1.0 · framing, choose the version the desktop follows",
+      }),
+    );
+    expect(await screen.findByRole("menuitemradio", { name: /v0.1.0/ })).toBeTruthy();
+    expect(screen.queryByText("Several versions move at once.")).toBeNull();
+    expect(screen.queryByRole("separator")).toBeNull();
+  });
+
   it("shows no badge when the step has none (the client side)", () => {
     renderShell({ breadcrumb: project({}) });
     expect(document.querySelector(".ko-shell-crumb-badge")).toBeNull();

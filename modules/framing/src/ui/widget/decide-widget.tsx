@@ -20,23 +20,51 @@ const ROW: CSSProperties = {
   cursor: "pointer",
 };
 
+/** The framing folder's tile, as "To decide" draws it beside the features still to frame (board FinParBureauV2). */
+const FOLDER_TILE: CSSProperties = {
+  display: "inline-flex",
+  flex: "none",
+  alignItems: "center",
+  justifyContent: "center",
+  inlineSize: 36,
+  blockSize: 36,
+  boxSizing: "border-box",
+  borderRadius: 10,
+  border: "1px solid var(--ko-border)",
+  background: "var(--ko-raised)",
+  boxShadow: "var(--ko-shadow-segment)",
+  color: "var(--ko-text)",
+};
+
+const TEXTS: CSSProperties = {
+  position: "relative",
+  insetBlockStart: -1,
+  flex: 1,
+  minInlineSize: 0,
+  display: "flex",
+  flexDirection: "column",
+  lineHeight: 1.3,
+};
+
 /**
- * "To decide" on the project's desktop (board FinCadrageBureau): once the Functional spec is frozen for a version the
- * client has not been given, submitting it is what waits for the team. It opens the Versions app (KO-506) when the
- * instance has it, else the window that says what it will hold.
+ * "To decide" on the project's desktop, for the version the desktop follows (KO-603): once the Functional spec is frozen
+ * for a version the client has not been given, submitting it is what waits for the team (board FinCadrageBureau); it
+ * opens the Versions app (KO-506) when the instance has it, else the window that says what it will hold. Before that,
+ * the features planned for the version still to frame (board FinParBureauV2), which open the Functional spec on it.
  */
 export default function DecideWidget({ emptyState }: WidgetProps) {
   const { locale } = useFormat();
   const m = useMemo(() => bindMessages(framingMessages, locale), [locale]);
   const { openApp, hasApp } = useShell();
   const host = useModuleHost();
-  const { projectId, call, onChanged } = host;
+  const { projectId, call, onChanged, version: followed } = host;
   const [data, setData] = useState<FramingOverview>();
   const read = useCallback(() => {
-    call<FramingOverview>("framing.overview", { projectId }).then(setData, () =>
-      setData(undefined),
-    );
-  }, [call, projectId]);
+    call<FramingOverview>(
+      "framing.overview",
+      followed ? { projectId, version: followed } : { projectId },
+    ).then(setData, () => setData(undefined));
+  }, [call, projectId, followed]);
   useEffect(() => {
     read();
     // Read again after a change made in a window here, and when the person comes back to the page.
@@ -48,11 +76,36 @@ export default function DecideWidget({ emptyState }: WidgetProps) {
     };
   }, [read, onChanged]);
   const version = data?.version.number ?? "";
-  const items = data?.submittable ? 1 : 0;
+  const toFrame = data && !data.submittable ? data.toFrame : [];
+  const items = data?.submittable || toFrame.length > 0 ? 1 : 0;
   return (
     <>
       <WidgetCount>{items}</WidgetCount>
-      {data?.submittable ? (
+      {toFrame.length > 0 ? (
+        <button
+          type="button"
+          style={ROW}
+          onClick={() =>
+            openApp(
+              hasApp("functional") ? "functional" : "framing.functional",
+              `/?for=${encodeURIComponent(version)}`,
+            )
+          }
+        >
+          <span aria-hidden="true" style={FOLDER_TILE}>
+            <Icon name="folder" size={18} />
+          </span>
+          <span style={TEXTS}>
+            <strong style={{ fontWeight: 600 }}>
+              {m["framing.decide.frame"]({ version, count: toFrame.length })}
+            </strong>
+            <span style={{ fontSize: 13, color: "var(--ko-muted)" }}>
+              {m["framing.decide.frameDetail"]({ features: toFrame.join(", ") })}
+            </span>
+          </span>
+          <Icon name="chevron_right" size={20} directional />
+        </button>
+      ) : data?.submittable ? (
         <button
           type="button"
           style={ROW}

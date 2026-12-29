@@ -49,6 +49,7 @@ const list: VersionsList = {
   proposed: "0.4.0",
   client: "Marie",
   canManage: true,
+  followed: "0.1.0",
 };
 
 function pageOf(number: string, overrides: Partial<VersionPage["version"]> = {}): VersionPage {
@@ -74,6 +75,7 @@ function pageOf(number: string, overrides: Partial<VersionPage["version"]> = {})
     progress: [],
     changes: [],
     canManage: true,
+    project: { name: "Portail de réservation", ideaPublishedAt: "2027-02-02T10:00:00Z" },
   };
 }
 
@@ -91,6 +93,7 @@ function open(
   path: string,
   answers: Record<string, (input: unknown) => Promise<unknown>>,
   params: Record<string, string> = {},
+  followed?: string,
 ) {
   const call = vi.fn((operation: string, input: unknown) =>
     operation === "versions.list"
@@ -100,6 +103,7 @@ function open(
   const changed = vi.fn();
   current = {
     projectId: "p1",
+    ...(followed ? { version: followed } : {}),
     call,
     can: () => true,
     changed,
@@ -287,6 +291,34 @@ describe("a version beside the current one (boards FinParV3, FinVersionsSuivante
       "Le bureau suit maintenant v0.3.0.",
     );
     expect(changed).toHaveBeenCalled();
+  });
+
+  it("says the desktop follows it already, in place of the button (KO-603)", async () => {
+    open(
+      "/version/0.3.0",
+      {
+        "versions.get": async () => pageOf("0.3.0"),
+        "versions.elements": async () => ({ version: "0.3.0", elements: [] }),
+      },
+      { version: "0.3.0" },
+      "0.3.0",
+    );
+    expect(await screen.findByText("Le bureau suit v0.3.0.")).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Suivre v0.3.0 sur le bureau" })).toBeNull();
+  });
+
+  it("opens at / on the version the desktop follows (KO-603)", async () => {
+    const { call } = open(
+      "/",
+      {
+        "versions.get": async () => pageOf("0.3.0"),
+        "versions.elements": async () => ({ version: "0.3.0", elements: [] }),
+      },
+      {},
+      "0.3.0",
+    );
+    await screen.findByRole("heading", { level: 1, name: "v0.3.0" });
+    expect(call).toHaveBeenCalledWith("versions.get", { projectId: "p1", version: "0.3.0" });
   });
 
   it("says when the desktop could not follow it", async () => {

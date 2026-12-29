@@ -1,0 +1,407 @@
+import { bindMessages } from "@koklo/kit";
+import { useModuleHost, useShell, type WidgetProps, WidgetTitle } from "@koklo/shell";
+import { Button, Icon, Skeleton, useFormat } from "@koklo/ui";
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { placeAmong, signed, type VersionState, type VersionStep } from "../../domain/page.ts";
+import { versionsMessages } from "../../messages.ts";
+import type { VersionPage } from "../../operations/specs.ts";
+import type { VersionLine, VersionsList } from "../app/list.ts";
+
+type Messages = ReturnType<typeof bindMessages<typeof versionsMessages>>;
+
+/** The card's two columns: what the version stands at, and the box of the open versions (board FinParBureauV2). */
+const TOP: CSSProperties = {
+  display: "grid",
+  gridTemplateColumns: "minmax(0, 1fr) minmax(0, 306px)",
+  columnGap: 30,
+  alignItems: "start",
+};
+const FIGURE: CSSProperties = {
+  display: "flex",
+  alignItems: "baseline",
+  flexWrap: "wrap",
+  gap: 12,
+  margin: 0,
+};
+const BIG: CSSProperties = {
+  fontSize: 56,
+  lineHeight: "52px",
+  fontWeight: 600,
+  letterSpacing: "-0.03em",
+  fontVariantNumeric: "tabular-nums",
+};
+const UNIT: CSSProperties = { fontSize: 20, fontWeight: 500 };
+const SENTENCE: CSSProperties = {
+  margin: "7px 0 0",
+  fontSize: 15,
+  lineHeight: "23px",
+  color: "var(--ko-muted)",
+};
+/** The box of the open versions climbs beside the card's title, as the boards draw it. */
+const BOX: CSSProperties = {
+  boxSizing: "border-box",
+  marginBlockStart: -34,
+  padding: "0 8px 7px",
+  borderRadius: 16,
+  background: "var(--ko-chip)",
+};
+const BOX_HEAD: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "space-between",
+  boxSizing: "border-box",
+  blockSize: 43,
+  paddingBlockStart: 5,
+  paddingInline: 10,
+  fontSize: 13,
+  color: "var(--ko-muted)",
+};
+const ALL: CSSProperties = {
+  border: 0,
+  padding: 0,
+  background: "transparent",
+  color: "var(--ko-text)",
+  font: "inherit",
+  fontWeight: 500,
+  cursor: "pointer",
+  position: "relative",
+  insetBlockStart: 1,
+  marginInlineEnd: 2,
+};
+const ROWS: CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  gap: 2,
+  margin: 0,
+  padding: 0,
+  listStyle: "none",
+};
+const ROW: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "space-between",
+  gap: 12,
+  inlineSize: "100%",
+  blockSize: 34,
+  padding: "2px 10px 0",
+  border: 0,
+  borderRadius: 10,
+  background: "transparent",
+  color: "var(--ko-text)",
+  font: "inherit",
+  fontSize: 15,
+  fontWeight: 500,
+  cursor: "pointer",
+};
+const FOLLOWED: CSSProperties = {
+  ...ROW,
+  background: "var(--ko-raised)",
+  fontWeight: 600,
+  boxShadow: "0 1px 2px rgb(0 0 0 / 0.04)",
+};
+const ROW_STATE: CSSProperties = { fontSize: 13, fontWeight: 400, color: "var(--ko-muted)" };
+const STEPS: CSSProperties = {
+  display: "grid",
+  gridTemplateColumns: "repeat(6, minmax(0, 1fr))",
+  gap: 8,
+  margin: "23px 0 0",
+  padding: 0,
+  listStyle: "none",
+};
+const STEP: CSSProperties = { display: "flex", flexDirection: "column", minInlineSize: 0 };
+const BAR: CSSProperties = { display: "block", blockSize: 6, borderRadius: 3 };
+const STEP_NAME: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: 5,
+  marginBlockStart: 9,
+  fontSize: 15,
+  lineHeight: "20px",
+  whiteSpace: "nowrap",
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+};
+const STEP_DETAIL: CSSProperties = {
+  marginBlockStart: 10,
+  fontSize: 13,
+  lineHeight: "18px",
+  minBlockSize: 18,
+  paddingBlockEnd: 1,
+  color: "var(--ko-muted)",
+};
+
+type StepState = "done" | "current" | "todo";
+
+const BAR_COLORS = {
+  done: "var(--ko-green)",
+  current: "var(--ko-ink)",
+  todo: "var(--ko-border)",
+} as const;
+const ICON_COLORS = {
+  done: "var(--ko-green)",
+  current: "var(--ko-text)",
+  todo: "var(--ko-border-strong)",
+} as const;
+const STEP_ICONS = {
+  done: "check_circle",
+  current: "radio_button_checked",
+  todo: "radio_button_unchecked",
+} as const;
+const STEP_WORDS = {
+  idea: "versions.card.idea",
+  framing: "versions.step.framing",
+  validation: "versions.step.validation",
+  construction: "versions.step.construction",
+  acceptance: "versions.step.acceptance",
+  delivery: "versions.step.delivery",
+} as const satisfies Record<VersionStep | "idea", keyof Messages>;
+
+const STATE_WORDS = {
+  ideas: "versions.state.ideas",
+  framing: "versions.state.framing",
+  with_client: "versions.state.withClient",
+  changes_requested: "versions.state.changesRequested",
+  validated: "versions.state.validated",
+  construction: "versions.state.construction",
+  acceptance: "versions.state.acceptance",
+  delivered: "versions.state.delivered",
+} as const satisfies Record<VersionState, keyof Messages>;
+
+/** What the card reads: the versions and the followed one's page, read again after a change here or elsewhere. */
+function useCard() {
+  const { projectId, call, onChanged, version } = useModuleHost();
+  const [read, setRead] = useState<{ list: VersionsList; page: VersionPage } | null>();
+  const [failed, setFailed] = useState(false);
+  const latest = useRef(0);
+  const reload = useCallback(() => {
+    latest.current += 1;
+    const mine = latest.current;
+    setFailed(false);
+    call<VersionsList>("versions.list", { projectId })
+      .then(async (list) => {
+        const followed = list.followed ?? version;
+        if (!followed) return null;
+        const page = await call<VersionPage>("versions.get", { projectId, version: followed });
+        return { list, page };
+      })
+      .then(
+        (next) => mine === latest.current && setRead(next),
+        () => mine === latest.current && setFailed(true),
+      );
+  }, [call, projectId, version]);
+  useEffect(() => {
+    reload();
+    window.addEventListener("focus", reload);
+    const stop = onChanged?.(reload);
+    return () => {
+      window.removeEventListener("focus", reload);
+      stop?.();
+    };
+  }, [reload, onChanged]);
+  return { read, failed, reload };
+}
+
+/** The big figure and its words: what the followed version stands at. */
+function figureOf(page: VersionPage, line: VersionLine | undefined, m: Messages) {
+  if (signed(page.version.state)) {
+    const count = line?.content.features ?? 0;
+    return { count, unit: m["versions.card.features"]({ count }) };
+  }
+  if (page.framing.frozen > 0) {
+    return {
+      count: page.framing.frozen,
+      unit: m["versions.card.frozen"]({ frozen: page.framing.frozen, total: page.framing.total }),
+    };
+  }
+  const count = line?.content.planned ?? 0;
+  return { count, unit: m["versions.card.toFrame"]({ count }) };
+}
+
+/**
+ * The six steps of the followed version (boards FinParBureauV2, FinBureauCadrage): the idea, then the version's own five.
+ * Under each, what it says now: where the version starts from, what is still to frame, who has it.
+ */
+function CardSteps({ page, line, m }: { page: VersionPage; line?: VersionLine; m: Messages }) {
+  const format = useFormat();
+  const { below } = placeAmong(page.version.number, page.versions);
+  const ideaDone = below !== null || page.project.ideaPublishedAt !== null;
+  const ideaDetail = below
+    ? m["versions.card.from"]({ version: below.number })
+    : page.project.ideaPublishedAt
+      ? m["versions.card.published"]({
+          date: format.date(page.project.ideaPublishedAt, { day: "numeric", month: "short" }),
+        })
+      : "";
+  const framingDetail = (state: StepState): string => {
+    const { frozen, total, frozenAt } = page.framing;
+    if (state === "done") {
+      return frozenAt
+        ? m["versions.step.framingDone"]({
+            frozen,
+            date: format.date(frozenAt, { day: "numeric", month: "short" }),
+          })
+        : "";
+    }
+    if (state !== "current") return "";
+    return frozen > 0
+      ? m["versions.card.framingProgress"]({ frozen, total })
+      : m["versions.card.toFrameDetail"]({ count: line?.content.planned ?? 0 });
+  };
+  const client = page.client?.firstName ?? m["versions.client.fallbackName"]();
+  const steps: { id: VersionStep | "idea"; state: StepState; detail: string }[] = [
+    { id: "idea", state: ideaDone ? "done" : "current", detail: ideaDetail },
+    ...page.steps.map((step) => ({
+      id: step.id,
+      state: !ideaDone && step.state === "current" ? ("todo" as const) : step.state,
+      detail:
+        step.id === "framing"
+          ? framingDetail(step.state)
+          : step.id === "validation" && step.state === "current"
+            ? m["versions.step.withClient"]({ client })
+            : "",
+    })),
+  ];
+  return (
+    <ol style={STEPS} aria-label={m["versions.step.label"]({ version: page.version.number })}>
+      {steps.map((step) => (
+        <li key={step.id} style={STEP} aria-current={step.state === "current" ? "step" : undefined}>
+          <span aria-hidden="true" style={{ ...BAR, background: BAR_COLORS[step.state] }} />
+          <span
+            style={{
+              ...STEP_NAME,
+              ...(step.state === "current" ? { fontWeight: 600 } : {}),
+              ...(step.state === "todo" ? { color: "var(--ko-muted)" } : {}),
+            }}
+          >
+            <Icon
+              name={STEP_ICONS[step.state]}
+              size={15}
+              style={{ color: ICON_COLORS[step.state] }}
+            />
+            {m[STEP_WORDS[step.id]]()}
+          </span>
+          <span style={STEP_DETAIL}>{step.detail}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/**
+ * "Versions" of the project card (KO-603): the open versions, the followed one highlighted; a line follows its version,
+ * "Toutes" opens the Versions app.
+ */
+function VersionsBox({
+  list,
+  followed,
+  onFollow,
+  onAll,
+  m,
+}: {
+  list: VersionsList;
+  followed: string;
+  onFollow(number: string): void;
+  onAll(): void;
+  m: Messages;
+}) {
+  const open = list.versions.filter((version) => version.state !== "delivered");
+  return (
+    <div style={BOX}>
+      <div style={BOX_HEAD}>
+        <span>{m["versions.card.versions"]()}</span>
+        <button type="button" style={ALL} onClick={onAll}>
+          {m["versions.card.all"]()}
+        </button>
+      </div>
+      <ul style={ROWS} aria-label={m["versions.badge.label"]()}>
+        {open.map((version) => {
+          const isFollowed = version.number === followed;
+          return (
+            <li key={version.number}>
+              <button
+                type="button"
+                style={isFollowed ? FOLLOWED : ROW}
+                aria-pressed={isFollowed}
+                onClick={() => (isFollowed ? undefined : onFollow(version.number))}
+              >
+                <span>{m["versions.trail.version"]({ version: version.number })}</span>
+                <span style={ROW_STATE}>{m[STATE_WORDS[version.state]]()}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+/**
+ * The project card of the desktop (KO-603, boards FinParBureauV2 and FinParMenu): the project and the version the desktop
+ * follows, what it stands at (elements to frame, deliverables frozen, features once signed), its goal and whether it
+ * moves beside the current version, its steps, and the box of the open versions, where another one can be followed.
+ */
+export default function ProjectCard({ emptyState }: WidgetProps) {
+  const { locale } = useFormat();
+  const m = useMemo(() => bindMessages(versionsMessages, locale), [locale]);
+  const host = useModuleHost();
+  const { openApp } = useShell();
+  const { read, failed, reload } = useCard();
+  const follow = (number: string) =>
+    void host.call("versions.follow", { projectId: host.projectId, version: number }).then(
+      () => (host.changed ? host.changed() : reload()),
+      () => reload(),
+    );
+  if (failed) {
+    return (
+      <div role="alert" style={{ display: "flex", alignItems: "center", gap: 12 }}>
+        <span>{m["versions.card.failed"]()}</span>
+        <Button onClick={reload}>{m["versions.load.retry"]()}</Button>
+      </div>
+    );
+  }
+  if (read === undefined) {
+    return (
+      <div role="status" aria-busy="true" aria-label={m["versions.card.loading"]()}>
+        <Skeleton width="40%" />
+        <Skeleton width="70%" />
+      </div>
+    );
+  }
+  if (read === null) {
+    return <p style={{ margin: 0, color: "var(--ko-muted)" }}>{emptyState.message}</p>;
+  }
+  const { list, page } = read;
+  const number = page.version.number;
+  const line = list.versions.find((version) => version.number === number);
+  const figure = figureOf(page, line, m);
+  const current = placeAmong(number, page.versions).current;
+  const beside =
+    current && current.number !== number
+      ? m["versions.card.beside"]({ version: current.number })
+      : "";
+  const sentence = [page.version.goal, beside].filter(Boolean).join(" ");
+  return (
+    <>
+      <WidgetTitle>
+        {m["versions.card.title"]({ project: page.project.name, version: number })}
+      </WidgetTitle>
+      <div style={TOP}>
+        <div>
+          <p style={FIGURE}>
+            <span style={BIG}>{figure.count}</span>
+            <span style={UNIT}>{figure.unit}</span>
+          </p>
+          {sentence ? <p style={SENTENCE}>{sentence}</p> : null}
+        </div>
+        <VersionsBox
+          list={list}
+          followed={number}
+          onFollow={follow}
+          onAll={() => openApp("versions", "/all")}
+          m={m}
+        />
+      </div>
+      <CardSteps page={page} {...(line ? { line } : {})} m={m} />
+    </>
+  );
+}

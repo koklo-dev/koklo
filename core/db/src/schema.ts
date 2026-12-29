@@ -250,6 +250,31 @@ export const versionSubmissions = pgTable(
 );
 
 /**
+ * The version a person's desktop follows in a project (KO-603, ADR 0003): picked in the badge's menu, kept across
+ * sessions. No row: the desktop follows the project's current version (the lowest unsigned), and moves on with it. A
+ * deleted version takes its row with it, and the desktop is back on the current one.
+ */
+export const versionFollows = pgTable(
+  "version_follows",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    versionId: uuid("version_id")
+      .notNull()
+      .references(() => projectVersions.id, { onDelete: "cascade" }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.projectId] })],
+);
+
+/**
  * An item of the spec (feature, table, component…). `data` is validated by the kind's zod schema;
  * `version` increases on each write and serves as an optimistic lock per item.
  */
