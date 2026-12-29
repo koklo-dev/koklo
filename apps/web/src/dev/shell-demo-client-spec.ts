@@ -2,12 +2,37 @@ import type { ModuleHost } from "@koklo/shell";
 
 /**
  * What Marie reads of the Functional spec on /dev/shell?who=marie&stage=validation (KO-507): the boards' six groups of
- * v0.1.0, sent by Awa on 7 February, four validated on the 8th, "Rappels" with a change asked (KO-508's state) and
- * "Agenda du salon" left to validate (boards FinMarieValider, FinMarieValiderGroupe, FinMarieGroupeListe,
- * FinMarieFonctionnalite, FinMarieValiderSombre). There is no API: the host answers `functional.clientSpec` from this
- * data, and a validation holds until the page is reloaded.
+ * v0.1.0, sent by Awa on 7 February, four validated on the 8th, "Rappels" with the change she asked and Awa's answer
+ * (KO-508) and "Agenda du salon" left to validate (boards FinMarieValider, FinMarieValiderGroupe, FinMarieGroupeListe,
+ * FinMarieFonctionnalite, FinMarieValiderSombre, FinMarieChangement, FinMarieReponse). There is no API: the host answers
+ * `functional.clientSpec` from this data, and a validation or a request holds until the page is reloaded.
  */
 const VALIDATED_AT = "2027-02-08T10:00:00.000Z";
+
+/** Her request on the Rappels and Awa's answer, both on 8 February (board FinMarieReponse). */
+const RAPPELS_CHANGE = {
+  id: "00000000-0000-4000-8000-000000000508",
+  part: { id: "rappels", title: "Rappels" },
+  item: null,
+  text: "J’aimerais que le SMS commence par le prénom de la cliente.",
+  at: "2027-02-08T09:10:00.000Z",
+  author: "Marie Lefèvre",
+  mine: true,
+  answer: {
+    text: "Bonne idée. On l’ajoute à la version suivante pour ne pas retarder la mise en ligne. Vous pouvez valider le groupe tel qu’il est.",
+    at: "2027-02-08T11:20:00.000Z",
+    by: "Awa Diallo",
+  },
+};
+
+/** What the Rappels have planned after her version: her request, noted for the next one. */
+const RAPPELS_LATER = [
+  {
+    title: "Le prénom de la cliente dans le SMS",
+    summary: "Votre demande sur « Recevoir un rappel par SMS »",
+    when: "next",
+  },
+];
 
 const feature = (title: string, summary: string, checks: number | readonly string[]) => ({
   title,
@@ -77,7 +102,6 @@ const GROUPS = [
     title: "Rappels",
     description: "Ce qui évite les rendez-vous oubliés.",
     validated: false,
-    changeRequested: true,
     features: [
       feature("Recevoir un rappel par SMS", "La veille à 18 h, avec l’heure et l’adresse.", 3),
       feature("Recevoir un rappel par e-mail", "Pour celles qui n’ont pas donné de téléphone.", 2),
@@ -108,25 +132,43 @@ const GROUPS = [
   },
 ] as const;
 
-function specOf(validated: ReadonlySet<string>) {
+type Asked = { group: string; feature?: number; text: string };
+
+function specOf(validated: ReadonlySet<string>, asked: readonly Asked[]) {
   return {
     version: "0.1.0",
     state: "with_client",
     submitted: { at: "2027-02-07T09:30:00.000Z", by: "Awa" },
     canValidate: true,
+    canRequest: true,
+    agency: { name: "Atelier Lumière", elide: "yes" },
     groups: GROUPS.map(({ validated: done, features, ...group }) => {
       const isValidated = done || validated.has(group.id);
+      const changes = [
+        ...(group.id === "rappels" ? [RAPPELS_CHANGE] : []),
+        ...asked
+          .filter((request) => request.group === group.id)
+          .map((request, index) => ({
+            id: `00000000-0000-4000-8000-00000000060${index}`,
+            part: { id: group.id, title: group.title },
+            item:
+              request.feature === undefined ? null : (features[request.feature - 1]?.title ?? null),
+            text: request.text,
+            at: new Date().toISOString(),
+            author: "Marie Lefèvre",
+            mine: true,
+            answer: null,
+          })),
+      ];
       return {
         id: group.id,
         title: group.title,
         description: group.description,
-        state: isValidated
-          ? "validated"
-          : "changeRequested" in group && group.changeRequested
-            ? "change_requested"
-            : "to_validate",
+        state: isValidated ? "validated" : changes.length > 0 ? "change_requested" : "to_validate",
         validated: isValidated ? { at: VALIDATED_AT, by: "Marie Lefèvre", mine: true } : null,
         features,
+        changes,
+        later: group.id === "rappels" ? RAPPELS_LATER : [],
       };
     }),
   };
@@ -135,11 +177,21 @@ function specOf(validated: ReadonlySet<string>) {
 /** The host given, answering the client's spec and her validations from the demo. */
 export function withDemoClientSpec(host: ModuleHost): ModuleHost {
   const validated = new Set<string>();
+  const asked: Asked[] = [];
   return {
     ...host,
     call: <Output>(operation: string, input: unknown) => {
       if (operation === "functional.clientSpec")
-        return Promise.resolve(specOf(validated) as Output);
+        return Promise.resolve(specOf(validated, asked) as Output);
+      if (operation === "functional.requestChange") {
+        const request = input as Asked;
+        asked.push({
+          group: request.group,
+          text: request.text.trim(),
+          ...(request.feature === undefined ? {} : { feature: request.feature }),
+        });
+        return Promise.resolve({ id: "demo", version: "0.1.0" } as Output);
+      }
       if (operation === "functional.validateGroup") {
         const group = (input as { group: string }).group;
         validated.add(group);
