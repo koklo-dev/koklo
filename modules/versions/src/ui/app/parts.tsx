@@ -1,7 +1,7 @@
 import type { bindMessages } from "@koklo/kit";
 import { Button, Icon, Modal, Table, useFormat } from "@koklo/ui";
 import { type CSSProperties, type FormEvent, useId, useState } from "react";
-import type { VersionState, VersionStep } from "../../domain/page.ts";
+import { beforeSubmission, type VersionState, type VersionStep } from "../../domain/page.ts";
 import type { versionsMessages } from "../../messages.ts";
 import type { VersionPage } from "../../operations/specs.ts";
 import {
@@ -99,7 +99,7 @@ export function Steps({ page, client, m }: { page: VersionPage; client: string; 
         ? m["versions.step.framingReady"]({ frozen: framing.frozen })
         : m["versions.step.framingProgress"]({ frozen: framing.frozen, total: framing.total });
     }
-    if (id === "validation" && state === "current" && page.submission) {
+    if (id === "validation" && state === "current") {
       return m["versions.step.withClient"]({ client });
     }
     return "";
@@ -184,6 +184,7 @@ function Said({ said }: { said: CardProps["said"] }) {
 
 /** How far the client got, one line per part (KO-507 fills the groups she validated). */
 function ProgressLines({ page, client, m }: Pick<CardProps, "page" | "client" | "m">) {
+  if (page.progress.length === 0) return null;
   return (
     <ul style={PROGRESS} aria-label={m["versions.client.progress"]({ client })}>
       {page.progress.map((line) => (
@@ -206,21 +207,30 @@ function ProgressLines({ page, client, m }: Pick<CardProps, "page" | "client" | 
   );
 }
 
-/** "Chez Marie depuis le 7 févr." (board FinVersionsChezMarie): where she stands, and "Relancer Marie". */
+/**
+ * "Chez Marie depuis le 7 févr." (board FinVersionsChezMarie): where she stands, and "Relancer Marie". A version handed
+ * over before submissions were stored has no date and no reminder.
+ */
 function ClientCard({ page, client, actions, reminding, said, m }: CardProps) {
   const format = useFormat();
   const titleId = useId();
-  const since = format.date(page.submission?.at ?? "", { day: "numeric", month: "short" });
+  const at = page.submission?.at;
+  const title = at
+    ? m["versions.client.title"]({
+        client,
+        date: format.date(at, { day: "numeric", month: "short" }),
+      })
+    : m["versions.client.titleUndated"]({ client });
   return (
     <section style={BOX} aria-labelledby={titleId}>
       <div style={CARD_HEAD}>
         <div style={CARD_TITLES}>
           <h2 id={titleId} style={H2}>
-            {m["versions.client.title"]({ client, date: since })}
+            {title}
           </h2>
           <p style={LEAD}>{m["versions.client.lead"]({ client })}</p>
         </div>
-        {page.canManage && page.version.state === "with_client" ? (
+        {page.canManage && page.submission ? (
           <Button onClick={actions.onRemind} disabled={reminding} style={REMIND}>
             {reminding ? m["versions.client.reminding"]() : m["versions.client.remind"]({ client })}
           </Button>
@@ -238,6 +248,7 @@ function NotReadyCard({ page, client, actions, m }: CardProps) {
   const titleId = useId();
   const version = page.version.number;
   const review = page.blockers.includes("toReview");
+  const notFrozen = page.blockers.includes("notFrozen");
   return (
     <section style={BOX} aria-labelledby={titleId}>
       <div style={CARD_HEAD}>
@@ -245,16 +256,21 @@ function NotReadyCard({ page, client, actions, m }: CardProps) {
           <h2 id={titleId} style={H2}>
             {m["versions.notReady.title"]({ client })}
           </h2>
-          {page.blockers.includes("notFrozen") ? (
+          {notFrozen ? (
             <p style={LEAD}>{m["versions.notReady.notFrozen"]({ version, client })}</p>
           ) : null}
           {review ? (
             <p style={LEAD}>{m["versions.notReady.toReview"]({ count: page.toReview })}</p>
           ) : null}
+          {page.blockers.includes("reviewHidden") ? (
+            <p style={LEAD}>{m["versions.notReady.reviewHidden"]()}</p>
+          ) : null}
         </div>
-        <Button onClick={() => actions.onOpen(review ? "review" : "functional")}>
-          {review ? m["versions.notReady.openReview"]() : m["versions.notReady.openFunctional"]()}
-        </Button>
+        {review || notFrozen ? (
+          <Button onClick={() => actions.onOpen(review ? "review" : "functional")}>
+            {review ? m["versions.notReady.openReview"]() : m["versions.notReady.openFunctional"]()}
+          </Button>
+        ) : null}
       </div>
     </section>
   );
@@ -296,10 +312,13 @@ function ReadyCard({ page, client, actions, said, m }: CardProps) {
 
 /**
  * The block under the steps, by where the version stands: with the client, not ready yet (what keeps it), or ready for
- * the client, with or without a client account to give it to.
+ * the client, with or without a client account to give it to. A version she asked changes on is submitted again; one
+ * past her validation (signed, built, delivered) has no block: its state and its steps say where it stands.
  */
 export function NextCard(props: CardProps) {
-  if (props.page.submission) return <ClientCard {...props} />;
+  const state = props.page.version.state;
+  if (state === "with_client") return <ClientCard {...props} />;
+  if (!beforeSubmission(state)) return null;
   const blocked = props.page.blockers.some((blocker) => blocker !== "noClient");
   return blocked ? <NotReadyCard {...props} /> : <ReadyCard {...props} />;
 }

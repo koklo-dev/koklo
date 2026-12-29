@@ -113,7 +113,13 @@ describe("the version's steps", () => {
 });
 
 describe("what keeps a version from being submitted", () => {
-  const ready = { state: "framing", functionalFrozen: true, toReview: 0, hasClient: true } as const;
+  const ready = {
+    state: "framing",
+    functionalFrozen: true,
+    toReview: 0,
+    reviewHidden: false,
+    hasClient: true,
+  } as const;
 
   it("is nothing once the Functional spec is frozen, nothing waits in the Review and a client has an account", () => {
     expect(blockersOf(ready)).toEqual([]);
@@ -124,6 +130,10 @@ describe("what keeps a version from being submitted", () => {
       blockersOf({ ...ready, functionalFrozen: false, toReview: 3, hasClient: false }),
     ).toEqual(["notFrozen", "toReview", "noClient"]);
     expect(blockersOf({ ...ready, hasClient: false })).toEqual(["noClient"]);
+    expect(blockersOf({ ...ready, toReview: 1, reviewHidden: true })).toEqual([
+      "toReview",
+      "reviewHidden",
+    ]);
   });
 
   it("is the submission itself once the client has it", () => {
