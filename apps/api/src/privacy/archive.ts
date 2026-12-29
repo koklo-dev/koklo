@@ -17,6 +17,7 @@ import {
   specChanges,
   users,
   versionDeliverables,
+  versionSubmissions,
 } from "@koklo/db";
 import type { AnyModule, PrivacyFiles } from "@koklo/kit";
 import { asc, eq } from "drizzle-orm";
@@ -163,6 +164,12 @@ export async function buildPersonArchive(
     .from(versionDeliverables)
     .where(eq(versionDeliverables.changedBy, userId));
   if (settled.length > 0) archive["koklo/version-deliverables.json"] = settled;
+  // The versions the person submitted to a client, with the note they wrote (KO-506).
+  const submitted = await db
+    .select()
+    .from(versionSubmissions)
+    .where(eq(versionSubmissions.submittedBy, userId));
+  if (submitted.length > 0) archive["koklo/version-submissions.json"] = submitted;
   const person = { userId: profile.id, email: profile.email.toLowerCase(), name: profile.name };
   for (const module of modules) {
     if (!module.privacy) continue;
@@ -234,6 +241,11 @@ export async function buildOrganizationArchive(
       .select()
       .from(versionDeliverables)
       .where(eq(versionDeliverables.organizationId, organizationId)),
+    // The versions handed to the client, who did it and the note they wrote (KO-506).
+    "koklo/version-submissions.json": await db
+      .select()
+      .from(versionSubmissions)
+      .where(eq(versionSubmissions.organizationId, organizationId)),
     // How each project was made, with the client named in the form (KO-106).
     "koklo/project-creations.json": await db
       .select({

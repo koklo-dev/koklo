@@ -9051,10 +9051,114 @@
       "source": "engine",
       "variants": ["light"],
       "seedState": "default",
-      "status": "pending",
-      "reason": "sprint 5 builds this screen",
+      "status": "compared",
       "tolerance": 0.01,
-      "ticket": "KO-506"
+      "demoState": "versionsReady",
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and breadcrumb",
+          "x": 20,
+          "y": 16,
+          "width": 680,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, app name and versions",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "window lights",
+          "x": 1300,
+          "y": 90,
+          "width": 120,
+          "height": 38,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "dock",
+          "x": 376,
+          "y": 812,
+          "width": 688,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "title, state and goal",
+          "x": 329,
+          "y": 175,
+          "width": 600,
+          "height": 80,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "steps",
+          "x": 329,
+          "y": 275,
+          "width": 880,
+          "height": 106,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "ready for Marie, title, sentence and button",
+          "x": 329,
+          "y": 405,
+          "width": 880,
+          "height": 75,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "ready for Marie, what Marie receives",
+          "x": 329,
+          "y": 480,
+          "width": 880,
+          "height": 121,
+          "status": "drift",
+          "ticket": "KO-509",
+          "reason": "only the parts with content are listed (ticket KO-506): the screens (\"À quoi il ressemble\") and the summaries (\"Comment l’agence le construit\") come with the Design and other deliverables' modules, so the demo version shows the Functional spec alone"
+        },
+        {
+          "name": "content of v0.1.0",
+          "x": 329,
+          "y": 620,
+          "width": 880,
+          "height": 180,
+          "status": "drift",
+          "ticket": "KO-509",
+          "reason": "the table lists the seven deliverables with their states, but only the Functional spec has counts this sprint (the other deliverables' modules do not exist yet), and it starts higher because the card above shows only the parts with content"
+        }
+      ]
     },
     "FinVersionsSoumettre": {
       "title": "Versions · soumettre v0.1.0 à Marie",
@@ -9063,10 +9167,91 @@
       "source": "engine",
       "variants": ["light"],
       "seedState": "default",
-      "status": "pending",
-      "reason": "sprint 5 builds this screen",
+      "status": "compared",
       "tolerance": 0.01,
-      "ticket": "KO-506"
+      "demoState": "versionsSubmit",
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and breadcrumb",
+          "x": 20,
+          "y": 16,
+          "width": 680,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, app name and versions",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "window lights",
+          "x": 1300,
+          "y": 90,
+          "width": 120,
+          "height": 38,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "dock",
+          "x": 376,
+          "y": 812,
+          "width": 688,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "submit dialog, title, check and label",
+          "x": 430,
+          "y": 258,
+          "width": 580,
+          "height": 170,
+          "status": "compared"
+        },
+        {
+          "name": "submit dialog, the word for Marie",
+          "x": 430,
+          "y": 430,
+          "width": 580,
+          "height": 90,
+          "status": "drift",
+          "ticket": "KO-509",
+          "reason": "the prefilled word says \"votre projet\" instead of \"votre portail\": Koklo does not know what kind of site a project is"
+        },
+        {
+          "name": "submit dialog, what happens next",
+          "x": 430,
+          "y": 520,
+          "width": 580,
+          "height": 55,
+          "status": "drift",
+          "ticket": "KO-509",
+          "reason": "the sentence names the client instead of \"elle\" (no pronoun is known) and says \"la version\", so its lines break elsewhere"
+        },
+        {
+          "name": "submit dialog, buttons",
+          "x": 430,
+          "y": 575,
+          "width": 580,
+          "height": 62,
+          "status": "compared"
+        }
+      ]
     },
     "FinVersionsChezMarie": {
       "title": "Versions · chez Marie",
@@ -9075,10 +9260,114 @@
       "source": "engine",
       "variants": ["light"],
       "seedState": "default",
-      "status": "pending",
-      "reason": "sprint 5 builds this screen",
+      "status": "compared",
       "tolerance": 0.01,
-      "ticket": "KO-506"
+      "demoState": "versionsWithClient",
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and breadcrumb",
+          "x": 20,
+          "y": 16,
+          "width": 680,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, app name and versions",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "window lights",
+          "x": 1300,
+          "y": 90,
+          "width": 120,
+          "height": 38,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "dock",
+          "x": 376,
+          "y": 812,
+          "width": 688,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "title, state and goal",
+          "x": 329,
+          "y": 175,
+          "width": 600,
+          "height": 80,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "steps",
+          "x": 329,
+          "y": 275,
+          "width": 880,
+          "height": 106,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "with Marie, title and button",
+          "x": 329,
+          "y": 405,
+          "width": 880,
+          "height": 55,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "with Marie, sentence, progress and change requests",
+          "x": 329,
+          "y": 460,
+          "width": 880,
+          "height": 170,
+          "status": "drift",
+          "ticket": "KO-507",
+          "reason": "her progress is a placeholder until KO-507 (validated groups) and her change requests come with KO-508; the screens' line waits for the Design module, and the sentence names the client instead of \"Elle\" (no pronoun is known)"
+        },
+        {
+          "name": "content of v0.1.0",
+          "x": 329,
+          "y": 650,
+          "width": 880,
+          "height": 150,
+          "status": "drift",
+          "ticket": "KO-509",
+          "reason": "the table lists the seven deliverables with their states, but only the Functional spec has counts this sprint (the other deliverables' modules do not exist yet), and it starts higher because the card above shows only the parts with content"
+        }
+      ]
     },
     "FinVersionsSombre": {
       "title": "Versions · chez Marie, sombre",
@@ -9087,10 +9376,114 @@
       "source": "engine",
       "variants": ["dark"],
       "seedState": "default",
-      "status": "pending",
-      "reason": "sprint 5 builds this screen",
+      "status": "compared",
       "tolerance": 0.01,
-      "ticket": "KO-506"
+      "demoState": "versionsWithClientDark",
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and breadcrumb",
+          "x": 20,
+          "y": 16,
+          "width": 680,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, app name and versions",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "window lights",
+          "x": 1300,
+          "y": 90,
+          "width": 120,
+          "height": 38,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "dock",
+          "x": 376,
+          "y": 812,
+          "width": 688,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "title, state and goal",
+          "x": 329,
+          "y": 175,
+          "width": 600,
+          "height": 80,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "steps",
+          "x": 329,
+          "y": 275,
+          "width": 880,
+          "height": 106,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "with Marie, title and button",
+          "x": 329,
+          "y": 405,
+          "width": 880,
+          "height": 55,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "with Marie, sentence, progress and change requests",
+          "x": 329,
+          "y": 460,
+          "width": 880,
+          "height": 170,
+          "status": "drift",
+          "ticket": "KO-507",
+          "reason": "her progress is a placeholder until KO-507 (validated groups) and her change requests come with KO-508; the screens' line waits for the Design module, and the sentence names the client instead of \"Elle\" (no pronoun is known)"
+        },
+        {
+          "name": "content of v0.1.0",
+          "x": 329,
+          "y": 650,
+          "width": 880,
+          "height": 150,
+          "status": "drift",
+          "ticket": "KO-509",
+          "reason": "the table lists the seven deliverables with their states, but only the Functional spec has counts this sprint (the other deliverables' modules do not exist yet), and it starts higher because the card above shows only the parts with content"
+        }
+      ]
     }
   }
 }

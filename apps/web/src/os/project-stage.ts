@@ -54,6 +54,10 @@ export function projectBadge(m: WebMessages, project: Told): string | null {
   });
 }
 
+/** The badge is amber while the version waits for the client (KO-506, board FinVersionsChezMarie). */
+export const projectBadgeTone = (project: Pick<Project, "stage">): "waiting" | undefined =>
+  project.stage === "validation" ? "waiting" : undefined;
+
 /**
  * What the shell is told about the apps of an open project: the apps of its stage are current. The client side gets
  * nothing: a stage is the agency's word (ux-rules, "Client side").

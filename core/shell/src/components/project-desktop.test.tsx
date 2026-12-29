@@ -123,6 +123,13 @@ describe("the breadcrumb", () => {
     expect(onSelect).toHaveBeenCalledTimes(1);
   });
 
+  it("tints the badge amber while the version waits for the client (KO-506)", () => {
+    renderShell({ breadcrumb: project({ badge: "v0.1.0 · to validate", badgeTone: "waiting" }) });
+    const nav = screen.getByRole("navigation", { name: "Where you are" });
+    const badge = within(nav).getByText("v0.1.0 · to validate").closest(".ko-shell-crumb-badge");
+    expect(badge?.classList.contains("ko-shell-crumb-badge--waiting")).toBe(true);
+  });
+
   it("keeps the name that opens and the arrow that switches apart, each with a name of its own", async () => {
     const user = userEvent.setup();
     const onSelect = vi.fn();

@@ -208,7 +208,7 @@ sends the team to the Review and offers to freeze once everything is reviewed.
 
 ### KO-506 · Submit the version to Marie
 
-**Module** `versions`, `core/platform` · **Size** M · **Status** To do · **Depends on** KO-407, KO-304
+**Module** `versions`, `core/platform` · **Size** M · **Status** In review · **Depends on** KO-407, KO-304
 
 **Screens**: `FinVersionsPrete`, `FinVersionsSoumettre`, `FinVersionsChezMarie`, `FinVersionsSombre`.
 

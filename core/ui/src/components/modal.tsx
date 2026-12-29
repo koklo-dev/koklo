@@ -10,8 +10,8 @@ export interface ModalProps {
   onOpenChange: (open: boolean) => void;
   title: ReactNode;
   subtitle?: ReactNode;
-  /** Icon of the tile before the title (`add`, `check`). */
-  glyph: string;
+  /** Icon of the tile before the title (`add`, `check`); no tile without it nor `tile` (a plain dialog, FinVersionsSoumettre). */
+  glyph?: string;
   /** An app's own tile (`AppTile`) instead of the neutral one: a window about an app's task (inviting, in Team). */
   tile?: ReactNode;
   /** The window's width in pixels (580 when left out); never wider than the screen. */
@@ -70,7 +70,7 @@ export function Modal({
         <Dialog.Overlay className="ko-modal__overlay" />
         <Dialog.Content
           aria-describedby={undefined}
-          className={cx("ko-modal", className)}
+          className={cx("ko-modal", !tile && !glyph && "ko-modal--plain", className)}
           style={
             lift === undefined && width === undefined
               ? undefined
@@ -92,11 +92,12 @@ export function Modal({
           }}
         >
           <header className="ko-modal__header">
-            {tile ?? (
-              <span className={cx("ko-modal__tile", tone === "done" && "ko-modal__tile--done")}>
-                <Icon name={glyph} size={24} />
-              </span>
-            )}
+            {tile ??
+              (glyph ? (
+                <span className={cx("ko-modal__tile", tone === "done" && "ko-modal__tile--done")}>
+                  <Icon name={glyph} size={24} />
+                </span>
+              ) : null)}
             <div className="ko-modal__titles">
               <Dialog.Title ref={titleRef} tabIndex={-1} className="ko-modal__title">
                 {title}

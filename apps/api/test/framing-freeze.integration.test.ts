@@ -264,7 +264,7 @@ describe("framing.freeze (KO-407)", () => {
       frozen: 1,
       submittable: true,
       canManage: true,
-      functional: { features: 2, criteria: 4 },
+      functional: { groups: 1, features: 2, criteria: 4 },
     });
     expect((await ok("framing.overview", {}, "lea")).canManage).toBe(false);
   });

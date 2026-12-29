@@ -399,7 +399,12 @@ export function ClientDesktop({ me, team }: { me: Me; team: ReactNode }) {
         id: "project",
         strong: true,
         label: project.name,
-        badge: m[`web.clientDesktop.badge.${stage}`](),
+        // The version handed to her is the one number she is told (KO-506, board FinMarieValider).
+        badge:
+          stage === "validation" && project.version
+            ? m["web.clientDesktop.badge.validationVersion"]({ version: project.version })
+            : m[`web.clientDesktop.badge.${stage}`](),
+        ...(stage === "validation" ? { badgeTone: "waiting" as const } : {}),
         ariaLabel: m["web.clientDesktop.projectsMenu"]({ name: project.name }),
         ...(shared.length > 1
           ? {

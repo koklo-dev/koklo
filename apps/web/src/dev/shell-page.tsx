@@ -8,7 +8,7 @@ import { useProposalErrorText, useProposalLabels } from "../lib/proposal-labels.
 import { DesktopContext } from "../os/desktop-context.tsx";
 import { framingLine } from "../os/framing-tile.ts";
 import { OrgDataProvider } from "../os/org/org-data.tsx";
-import { projectBadge } from "../os/project-stage.ts";
+import { projectBadge, projectBadgeTone } from "../os/project-stage.ts";
 import { projectInfoModule } from "../os/web-modules.ts";
 import {
   loadWorkspaceModules,
@@ -36,6 +36,7 @@ import { demoOrgProjects, useDemoOrgData } from "./shell-demo-org.ts";
 import { DEMO_PROJECT_ID, demoProjectServices } from "./shell-demo-projects.ts";
 import { withDemoReview } from "./shell-demo-review.ts";
 import { demoTeamHost, teamDemoOf } from "./shell-demo-team.ts";
+import { versionsDemoOf, withDemoVersions } from "./shell-demo-versions.ts";
 import { useDemoLayers } from "./shell-page-layers.ts";
 import "./shell-page.css";
 
@@ -73,6 +74,7 @@ function useFramingDemo() {
       module: found.modules.find((module) => module.id === "framing"),
       functional: found.modules.find((module) => module.id === "functional"),
       review: found.modules.find((module) => module.id === "review"),
+      versions: found.modules.find((module) => module.id === "versions"),
       catalogs: found.catalogs,
     }),
     [found],
@@ -100,9 +102,15 @@ function TeamShellPage() {
   const [windows, setWindows] = useState<WindowsParams>(() => {
     const open = query().get("open");
     return open &&
-      ["project-info", "team", "idea", "functional", "framing.architecture", "review"].includes(
-        open,
-      )
+      [
+        "project-info",
+        "team",
+        "idea",
+        "functional",
+        "framing.architecture",
+        "review",
+        "versions",
+      ].includes(open)
       ? { w: open, f: open }
       : {};
   });
@@ -110,27 +118,32 @@ function TeamShellPage() {
   const proposalErrorText = useProposalErrorText();
   // `?open=idea` opens the real Idea window on the team's side, with Marie's comment to answer (FinIdeeCommentaire, KO-307).
   const ideaOpen = query().get("open") === "idea";
+  // `?versions=ready|sent|noclient` puts the Versions module (KO-506) in place of the demo's stand-in.
+  const versionsDemo = versionsDemoOf(query().get("versions"));
   const host = useMemo(
     () =>
-      withDemoReview(
-        withDemoFunctional(
-          withDemoFraming(
-            ideaOpen
-              ? demoIdeaHost({ proposalLabels, proposalErrorText }, "team")
-              : demoTeamHost(teamDemoOf(query().get("team")), {
-                  proposalLabels,
-                  proposalErrorText,
-                }),
-            query().get("framing") === "end",
-            query().get("spec") === "frozen",
-            writtenOf(query().get("spec")),
+      withDemoVersions(
+        withDemoReview(
+          withDemoFunctional(
+            withDemoFraming(
+              ideaOpen
+                ? demoIdeaHost({ proposalLabels, proposalErrorText }, "team")
+                : demoTeamHost(teamDemoOf(query().get("team")), {
+                    proposalLabels,
+                    proposalErrorText,
+                  }),
+              query().get("framing") === "end",
+              query().get("spec") === "frozen",
+              writtenOf(query().get("spec")),
+            ),
+            demoSpecOf(query().get("spec")),
+            query().get("open") === "functional",
           ),
-          demoSpecOf(query().get("spec")),
-          query().get("open") === "functional",
+          query().get("review") === "mid",
         ),
-        query().get("review") === "mid",
+        versionsDemo,
       ),
-    [ideaOpen, proposalLabels, proposalErrorText],
+    [ideaOpen, proposalLabels, proposalErrorText, versionsDemo],
   );
   const np = query().get("np");
   const [target, setTarget] = useState<string | undefined>(
@@ -193,6 +206,7 @@ function TeamShellPage() {
               }
               // The Review module (KO-501) takes the stand-in's place, its tile and window.
               if (demo.id === "review") return framing.review ?? demo;
+              if (versionsDemo && demo.id === "versions") return framing.versions ?? demo;
               if (framingOver && demo.id === "versions") {
                 return {
                   ...demo,
@@ -215,15 +229,20 @@ function TeamShellPage() {
       framing.module,
       framing.functional,
       framing.review,
+      framing.versions,
       framingOver,
+      versionsDemo,
     ],
   );
   // The project's name opens its info, on the overview, and the version badge follows it (KO-107).
   const openInfo = () => setWindows({ w: "project-info", f: "project-info" });
-  const badge = projectBadge(m, {
-    version: "0.1.0",
-    stage: query().get("stage") === "idee" ? "idea" : "framing",
-  });
+  const stage =
+    query().get("stage") === "idee"
+      ? ("idea" as const)
+      : versionsDemo === "sent"
+        ? ("validation" as const)
+        : ("framing" as const);
+  const badge = projectBadge(m, { version: "0.1.0", stage });
   const breadcrumb: Crumb[] = [
     { id: "organization", label: m["web.devShell.crumb.organization"]() },
     ...(org
@@ -236,6 +255,7 @@ function TeamShellPage() {
             onSelect: openInfo,
             strong: true,
             ...(badge ? { badge } : {}),
+            ...(projectBadgeTone({ stage }) ? { badgeTone: projectBadgeTone({ stage }) } : {}),
             // The arrow of the badge lists the projects, as the real top bar does.
             options: projects.items.map((item) => ({
               id: item.id,

@@ -39,8 +39,13 @@ const STATES: Readonly<
 
 /** The app a deliverable opens: its own module's when the instance has it, else the window that says what it will hold. */
 const appsOf = (id: FramingDeliverable): readonly string[] =>
-  // The Functional spec: the `functional` module (KO-403), else the minimal Functional app of v0.1.0.
-  id === "functional" ? ["functional", "features", "framing.functional"] : [`framing.${id}`];
+  // The Functional spec: the `functional` module (KO-403), else the minimal Functional app of v0.1.0. Versions: the
+  // `versions` module (KO-506).
+  id === "functional"
+    ? ["functional", "features", "framing.functional"]
+    : id === "versions"
+      ? ["versions", "framing.versions"]
+      : [`framing.${id}`];
 
 /** The Review app (KO-501), where Koklo's proposals are reviewed. */
 const REVIEW_APP = "review";

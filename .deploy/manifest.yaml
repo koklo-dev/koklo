@@ -42,5 +42,5 @@ buckets:
 mail: {}                          # domaine d'envoi koklo.dev (zones/zones.yaml d'infra)
 
 environments:
-  staging:    { branch: develop, domains: { app: app-staging.koklo.dev }, vars: { APP_ENV: staging, KOKLO_PREVIEW_MODULES: 'framing,functional,review' } }
+  staging:    { branch: develop, domains: { app: app-staging.koklo.dev }, vars: { APP_ENV: staging, KOKLO_PREVIEW_MODULES: 'framing,functional,review,versions' } }
   production: { branch: main, deploy: tag, domains: { app: app.koklo.dev }, vars: { APP_ENV: production } }

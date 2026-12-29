@@ -129,6 +129,8 @@ export interface Crumb {
   readonly strong?: boolean;
   /** A badge after the step ("v0.1.0 · en cadrage"): the project's version and stage, for the agency only. */
   readonly badge?: string;
+  /** `waiting`: the badge is amber, the version waits for the client ("v0.1.0 · à valider", KO-506). */
+  readonly badgeTone?: "waiting";
 }
 
 /** Extra layers a host plugs into the desktop. */

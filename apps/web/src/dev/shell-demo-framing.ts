@@ -56,7 +56,7 @@ export function demoOverview(end: boolean, frozen = false, written: DemoWritten 
     canManage: true,
     client: "Marie",
     toReview: !end && !frozen && written === "proposed" ? 28 : 0,
-    functional: end || frozen ? { features: 28, criteria: 72 } : null,
+    functional: end || frozen ? { groups: 6, features: 28, criteria: 72 } : null,
   };
 }
 

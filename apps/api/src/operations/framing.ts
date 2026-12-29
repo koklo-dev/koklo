@@ -31,7 +31,7 @@ import type { ApiDeps } from "../deps.ts";
 import { executorOf } from "./context.ts";
 
 /** The version named, or the current one; with every version signed, the latest (what the project last framed). */
-function versionOf(
+export function versionOf(
   versions: readonly VersionRow[],
   asked: string | undefined,
   projectId: string,
@@ -79,9 +79,10 @@ async function functionalContent(ctx: OperationContext, projectId: string, versi
     (element) => element.plannedVersionId === versionId,
   );
   const data = features.map(
-    (element) => element.data as { criteria?: unknown[]; toReview?: boolean },
+    (element) => element.data as { group?: string; criteria?: unknown[]; toReview?: boolean },
   );
   return {
+    groups: new Set(data.map((feature) => feature.group ?? "")).size,
     features: features.length,
     criteria: data.reduce((sum, feature) => sum + (feature.criteria?.length ?? 0), 0),
     toReview: data.filter((feature) => feature.toReview).length,
@@ -181,7 +182,9 @@ function framingOverview(api: ApiDeps, functional: boolean) {
             element.plannedVersionId === version.id &&
             Boolean((element.data as { toReview?: boolean }).toReview),
         ).length,
-        functional: counts ? { features: counts.features, criteria: counts.criteria } : null,
+        functional: counts
+          ? { groups: counts.groups, features: counts.features, criteria: counts.criteria }
+          : null,
       };
     },
   });
