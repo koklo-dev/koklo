@@ -50,7 +50,7 @@ A sprint lasts about a week (sprint 0 takes three). Sprints are detailed one spr
 | 3 · Team and client | [sprint-03-team-and-client.md](sprint-03-team-and-client.md) | `FinEquipe*`, `FinInvitation*`, `FinArriveeLea`, `FinMarie*` (access), `FinMarieIdee*`, `FinMarieKokloPetite` | In progress |
 | 4 · Framing and Functional | [sprint-04-framing-and-functional.md](sprint-04-framing-and-functional.md) | `FinCadrage*` | Done |
 | 5 · Review and validation | [sprint-05-review-and-validation.md](sprint-05-review-and-validation.md) | `FinRelecture*`, `FinKokloACoteRelecture`, `FinVersionsPrete`, `FinVersionsSoumettre`, `FinVersionsChezMarie`, `FinMarieValider*`, `FinMarieGroupeListe`, `FinMarieFonctionnalite`, `FinMarieChangement`, `FinMarieReponse` | Done |
-| 6 · Versions | [sprint-06-versions.md](sprint-06-versions.md) | `FinVersionsSignee`, `FinVersionsSuivante`, `FinPar*`, `FinChangements*`, `FinMarieToutValide`, `FinMarieSigner`, `FinMarieCeQuiChange*` | In progress |
+| 6 · Versions | [sprint-06-versions.md](sprint-06-versions.md) | `FinVersionsSignee`, `FinVersionsSuivante`, `FinPar*`, `FinChangements*`, `FinMarieToutValide`, `FinMarieSigner`, `FinMarieCeQuiChange*` | In review |
 | 7 to 14 | [later-sprints.md](later-sprints.md) | See the file | Overview |
 
 ## Keeping this up to date

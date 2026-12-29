@@ -178,7 +178,12 @@ draws them. A planned go-live date comes with Delivery (KO-1213):
 "Mise en ligne" says "à prévoir" until then.
 
 Each board of this module (`FinVersions*`, `FinParToutes`, `FinParNouvelle`, `FinParV3`, `FinParPlusTard`,
-`FinParMenu`, `FinParBureauV2`, `FinParSombre`) is compared by `pnpm e2e:screens` in its
-demo state (regions and declared drifts in `docs/screens/index.json`, follow-ups in KO-1207, KO-1211, KO-1213 and KO-1215);
-`e2e/journey/validation.spec.ts`
-runs the review and validation journey against the real API (KO-509).
+`FinParMenu`, `FinParBureauV2`, `FinParSombre`, `FinChangements`, `FinChangementsF020`, `FinChangementsSombre`, and
+Marie's `FinParMarieGroupe` and `FinParMarieSombre`) is compared by `pnpm e2e:screens` in its demo state (regions and
+declared drifts in `docs/screens/index.json`, follow-ups in KO-1207, KO-1211, KO-1213, KO-1215 and KO-1216);
+`FinChangementsS11` waits for the Design and Mockups modules (sprints 7 and 8).
+`e2e/journey/validation.spec.ts` runs the review and validation journey against the real API (KO-509), and
+`e2e/journey/versions.spec.ts` the versions journey (KO-609): v0.2.0 opened from "Nouvelle version", a change planned
+in it from a feature's sheet, Marie's signature of v0.1.0, the `spec-v0.1.0` tag set by the worker on the stack's local
+Git, the Changes tab, v0.2.0 frozen and submitted, and Marie validating what changes. A version leaves the ideas only
+through `versions.update` for now (KO-1219), which the journey calls itself.

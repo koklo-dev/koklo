@@ -42,7 +42,7 @@ signature and KO-607 compares), KO-605 before KO-606, KO-607 before KO-608; KO-6
 
 ### KO-601 · List the versions and open a new one
 
-**Module** `versions` · **Size** M · **Status** In review · **Depends on** KO-506
+**Module** `versions` · **Size** M · **Status** Done · **Depends on** KO-506
 
 **Screens**: `FinParToutes`, `FinParNouvelle`.
 
@@ -83,7 +83,7 @@ it wants, without stopping the others.
 
 ### KO-602 · Open any version, and the ideas without a version
 
-**Module** `versions`, `functional` · **Size** M · **Status** In review · **Depends on** KO-601
+**Module** `versions`, `functional` · **Size** M · **Status** Done · **Depends on** KO-601
 
 **Screens**: `FinParV3`, `FinVersionsSuivante`, `FinParPlusTard`.
 
@@ -123,7 +123,7 @@ change kind and origin), `versions.update`, `versions.delete` (`versions.manage`
 
 ### KO-603 · Choose the version the desktop follows
 
-**Module** `core/shell`, `versions` · **Size** M · **Status** In review · **Depends on** KO-602 (absorbs KO-1206)
+**Module** `core/shell`, `versions` · **Size** M · **Status** Done · **Depends on** KO-602 (absorbs KO-1206)
 
 **Screens**: `FinParMenu`, `FinParBureauV2`, `FinParSombre`.
 
@@ -160,7 +160,7 @@ desktop's context.
 
 ### KO-604 · Plan a change for a later version without touching the current one
 
-**Module** `core/db`, `core/platform`, `core/sync`, `functional` · **Size** L · **Status** In review · **Depends on** KO-602
+**Module** `core/db`, `core/platform`, `core/sync`, `functional` · **Size** L · **Status** Done · **Depends on** KO-602
 
 **Screens**: `FinParFicheModif`, `FinParFicheV2`, `FinParGroupe`, `FinParFonctionnelToutes`, `FinParFonctionnelV2`.
 
@@ -204,7 +204,7 @@ an element at a version (`at`).
 
 ### KO-605 · Let Marie sign the version she validated
 
-**Module** `versions`, `functional`, `core/platform` · **Size** L · **Status** In review · **Depends on** KO-604, KO-507
+**Module** `versions`, `functional`, `core/platform` · **Size** L · **Status** Done · **Depends on** KO-604, KO-507
 
 **Screens**: `FinMarieToutValide`, `FinMarieSigner`, `FinVersionsSignee`.
 
@@ -250,7 +250,7 @@ longer moves.
 
 ### KO-606 · Tag the signed version on the repository
 
-**Module** `apps/worker`, `core/sync`, `versions` · **Size** M · **Status** In review · **Depends on** KO-605
+**Module** `apps/worker`, `core/sync`, `versions` · **Size** M · **Status** Done · **Depends on** KO-605
 
 **Screens**: `FinVersionsSignee` (the tag line).
 
@@ -280,7 +280,7 @@ longer moves.
 
 ### KO-607 · Read the changes of a version, element by element
 
-**Module** `versions`, `functional`, `core/kit` · **Size** L · **Status** In review · **Depends on** KO-604, KO-602
+**Module** `versions`, `functional`, `core/kit` · **Size** L · **Status** Done · **Depends on** KO-604, KO-602
 
 **Screens**: `FinChangements`, `FinChangementsF020`.
 
@@ -320,7 +320,7 @@ changes.
 
 ### KO-608 · Let Marie read what changes in the next version and validate it
 
-**Module** `functional`, `versions` · **Size** M · **Status** In review · **Depends on** KO-607
+**Module** `functional`, `versions` · **Size** M · **Status** Done · **Depends on** KO-607
 
 **Screens**: `FinMarieCeQuiChange`, `FinMarieCeQuiChangeBureau`.
 
@@ -355,7 +355,7 @@ spec again.
 
 ### KO-609 · Finish the sprint: dark mode, screen comparison and the versions journey
 
-**Module** `e2e`, `versions`, `functional`, `review` · **Size** S · **Status** To do · **Depends on** KO-601 to KO-608
+**Module** `e2e`, `versions`, `functional`, `review` · **Size** S · **Status** In review · **Depends on** KO-601 to KO-608
 
 **Screens**: every board of this sprint, plus `FinParRelecture`, `FinParMarieGroupe` and `FinParMarieSombre` (built in
 sprint 5, compared here).
