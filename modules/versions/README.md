@@ -1,8 +1,8 @@
 # Versions
 
-The `versions` module of Koklo (KO-506, KO-601, KO-602): the project's versions side by side, opening a new one, the
-page of any version with the elements planned for it, the ideas without a version, and handing a version to the client
-to validate. The Versions app ("Plusieurs versions en même temps") lists every
+The `versions` module of Koklo (KO-506, KO-601, KO-602, KO-603): the project's versions side by side, opening a new
+one, the page of any version with the elements planned for it, the ideas without a version, the version each person's
+desktop follows, and handing a version to the client to validate. The Versions app ("Plusieurs versions en même temps") lists every
 version in its sidebar and in "Toutes les versions", opens a new one with the number Koklo proposes, and shows a
 version's state, its five steps (framing, validation, construction, acceptance, delivery), what comes next and its
 content, deliverable by deliverable.
@@ -50,6 +50,15 @@ Versions are core tables (ADR 0003), so the module declares the operations' spec
   move to `moveTo` (another unsigned version, or null for "Plus tard"), each move logged in the spec's change log, in
   the operation's transaction, with `versions.yaml`. The project's last version stays.
 
+- `versions.follow` (write, `versions.read`, KO-603): the version the person's desktop follows in a project (`version`,
+  null for the current one), kept per person and per project (`version_follows`) across sessions. Following the current
+  version (or null) forgets the choice, so the desktop moves on with the current version once it is signed; a deleted
+  version falls back on the current one. `versions.list` gives it back as `followed`, `projects.list` and
+  `projects.get` give it as the agency's `version` and `stage` (the client side keeps the current version), and a new
+  element written without a version is planned for it unless the client signed it (ADR 0003): `functional.createFeature`
+  and any plannable element written through `core/sync`. The desktop passes it to the modules as `host.version`: the
+  Versions window opens on it at `/`, "À décider" (`framing.overview` with `version`, its `toFrame` list) speaks of it.
+
 With the module on, the API serves `versions.list` and `versions.create` from the module too (the team told of a new
 version); with it off, the platform serves them with the same counts and nothing else changes.
 
@@ -57,16 +66,18 @@ version); with it off, the platform serves them with the same counts and nothing
 
 The window's pages (`pathInUrl`: the page is in the address):
 
-- `/`: the current version's page (`FinVersionsPrete`, `FinVersionsSoumettre`, `FinVersionsChezMarie`), where the
-  desktop, the notifications and "À décider" open the window.
+- `/`: the page of the version the desktop follows, the current one unless the person picked another (KO-603;
+  `FinVersionsPrete`, `FinVersionsSoumettre`, `FinVersionsChezMarie`), where the desktop, the notifications and
+  "À décider" open the window.
 - `/all`: "Toutes les versions" (`FinParToutes`), the sidebar's first entry: the table Version / Contenu / État / Mise en
   ligne with "Plus tard" last, the shared pagination, how versions move forward, and "Nouvelle version" for a person
   with `versions.manage`, which opens the dialog of `FinParNouvelle` (the number proposed by Koklo, a sentence for the
-  goal; a number taken or not a number says so under the field).
+  goal; a number taken or not a number says so under the field). `/all?new=1` opens it with the dialog, as the badge's
+  "Nouvelle version" does.
 - `/version/$version`: any version by its number. The current version and a signed one keep the page of `/`; any other
   version (`FinParV3`, `FinVersionsSuivante`) says when it was opened and beside which versions, then its goal or what
   it starts from, the card "Elle avance à côté de v0.1.0" with "Suivre v0.3.0 sur le bureau" (it calls
-  `versions.follow`, which KO-603 adds), and the table N° / Fonctionnalité / Changement / D'où elle vient / État of its
+  `versions.follow`; once the desktop follows it, the card says "Le bureau suit v0.3.0." instead), and the table N° / Fonctionnalité / Changement / D'où elle vient / État of its
   elements; a row opens the feature's sheet in the Functional app. Once a lower version exists and the version is out
   of the ideas, its page and the current one's get the tabs "Contenu" and "Changements depuis v0.1.0" (KO-607 fills the
   second).
@@ -74,6 +85,21 @@ The window's pages (`pathInUrl`: the page is in the address):
 
 The sidebar lists "Toutes les versions", then each version with its state in words ("en cadrage", "à cadrer",
 "chez Marie", "validée", "en construction"…), then "Plus tard" with its ideas ("1 idée"). Every line opens its page.
+
+The desktop (KO-603, boards `FinParMenu`, `FinParBureauV2`, `FinParSombre`):
+
+- The breadcrumb's badge says the followed version ("v0.2.0 · en cadrage") and opens the menu of `FinParMenu`
+  (`core/shell`'s `Crumb.versions`): "Plusieurs versions avancent en même temps…" (left out for a single version), one
+  line per open version with "N éléments prévus" and its state, the followed one checked, then "Toutes les versions"
+  and, with `versions.manage`, "Nouvelle version". Picking one calls `versions.follow` and the desktop reads again. The
+  projects of the organization are reached from its name in the breadcrumb; the client side keeps its badge as KO-507
+  built it.
+- The widget `project` (`versions.read`, first on the desktop): "Portail de réservation · v0.2.0", what the followed
+  version stands at ("2 éléments à cadrer", "N livrables figés sur 7", or its features once signed), its goal and
+  "Elle avance à côté de v0.1.0, à son rythme." for a version beside the current one, its six steps from the idea
+  ("part de v0.1.0", "publiée le 2 févr."), and the box "Versions" of the open versions, the followed one raised: a
+  line follows its version, "Toutes" opens `/all`. Loading, error with "Réessayer" and empty (no version) states.
+- The Versions tile's line says the followed version and its state ("v0.2.0 en cadrage").
 
 ## Extension points
 
@@ -84,12 +110,14 @@ The sidebar lists "Toutes les versions", then each version with its state in wor
 
 ## Not built yet
 
-The version the desktop follows (KO-603, `versions.follow`), evolutions ("Modifiée" rows, KO-604), signing, tags and
-the Changes tab (KO-607) come with the rest of sprint 6. Renaming and deleting a version have no screen until a board
+Evolutions ("Modifiée" rows, KO-604), signing, tags and the Changes tab (KO-607) come with the rest of sprint 6. The
+badge menu's planned go-live line ("mise en ligne prévue le 4 mars") waits for Delivery (KO-1213), and the project
+card's ticket counts for a version in construction wait for the Tickets app (KO-1207). Renaming and deleting a version have no screen until a board
 draws them. A planned go-live date comes with Delivery (KO-1213):
 "Mise en ligne" says "à prévoir" until then.
 
-Each board of this module (`FinVersions*`, `FinParToutes`, `FinParNouvelle`, `FinParV3`, `FinParPlusTard`) is compared by `pnpm e2e:screens` in its
-demo state (regions and declared drifts in `docs/screens/index.json`, follow-ups in KO-1211 and KO-1213);
+Each board of this module (`FinVersions*`, `FinParToutes`, `FinParNouvelle`, `FinParV3`, `FinParPlusTard`,
+`FinParMenu`, `FinParBureauV2`, `FinParSombre`) is compared by `pnpm e2e:screens` in its
+demo state (regions and declared drifts in `docs/screens/index.json`, follow-ups in KO-1207, KO-1211 and KO-1213);
 `e2e/journey/validation.spec.ts`
 runs the review and validation journey against the real API (KO-509).
