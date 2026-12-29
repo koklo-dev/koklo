@@ -137,6 +137,25 @@ function clientSpec(
   };
 }
 
+/**
+ * "Votre projet" open on "Ce qui change" (FinMarieCeQuiChange, FinMarieCeQuiChangeSombre, KO-608): v0.2.0 handed to her
+ * after v0.1.0, which she signed; the page opened from the window's sidebar.
+ */
+function clientChanges(theme?: "dark"): DemoState {
+  return {
+    path: `/dev/shell?who=marie&stage=validation&open=idea&spec=next${theme ? `&theme=${theme}` : ""}`,
+    ready: async (page) => {
+      const window = page.getByRole("region", { name: "Votre projet", exact: true });
+      await window.getByRole("heading", { level: 1, name: "Ce que fera votre site" }).waitFor();
+      await window.getByRole("button", { name: /^Ce qui change/ }).click();
+      await window.getByRole("heading", { level: 1, name: "Ce qui change" }).waitFor();
+      await window.getByRole("list", { name: "Les changements de la prochaine version" }).waitFor();
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await parkPointer(page);
+    },
+  };
+}
+
 /** The Framing folder open over the project desktop (FinCadrageDossier*). */
 async function openFraming(page: Page) {
   await page.locator('.ko-shell-grid__app[data-app="framing"]').click();
@@ -789,6 +808,18 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
   "client-spec-sign-ready": clientSpec({ signable: true }),
   /** FinMarieSigner: the signing dialog, her box ticked (KO-605). */
   "client-spec-signing": clientSpec({ signable: true, signing: true }),
+  /** FinMarieCeQuiChange and FinMarieCeQuiChangeSombre: what changes in v0.2.0, two changes waiting (KO-608). */
+  "client-changes": clientChanges(),
+  "client-changes-dark": clientChanges("dark"),
+  /** FinMarieCeQuiChangeBureau: her desktop while v0.2.0 waits for her, its changes in what waits (KO-608). */
+  "client-changes-desktop": {
+    path: "/dev/shell?who=marie&stage=validation&spec=next",
+    ready: async (page) => {
+      await page.getByRole("list", { name: "Apps" }).getByRole("button").nth(3).waitFor();
+      await page.getByText("Ce qui change dans la prochaine version").waitFor();
+      await parkPointer(page);
+    },
+  },
   /** FinIdeeCommentaire: the team's Idea window on the second page, with Marie's comment to answer (KO-307). */
   "idea-comment": {
     path: "/dev/shell?open=idea&stage=idee",

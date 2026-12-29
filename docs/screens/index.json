@@ -12953,10 +12953,97 @@
       "source": "engine",
       "variants": ["light"],
       "seedState": "default",
-      "status": "pending",
-      "reason": "sprint 6 builds this screen",
+      "status": "compared",
       "tolerance": 0.01,
-      "ticket": "KO-608"
+      "demoState": "client-changes",
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and project",
+          "x": 20,
+          "y": 16,
+          "width": 195,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, badge and crumb",
+          "x": 226,
+          "y": 16,
+          "width": 372,
+          "height": 44,
+          "status": "drift",
+          "ticket": "KO-1217",
+          "reason": "the board draws the badge of before the hand-over (\"v0.2.0 · en préparation\") beside changes that wait for her; changes wait for her only once v0.2.0 is submitted (KO-608), so the badge says \"v0.2.0 · à valider par vous\" and the island is wider"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, app name and sections",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "drift",
+          "ticket": "KO-1217",
+          "reason": "the board draws \"Votre idée\" as one entry, the window's subtitle and the sections to come, and lists Rappels as \"validé\" without the new Fidélité group; the real sidebar keeps the idea's pages under the \"Votre idée\" header and shows only what exists, and a group whose change waits reads \"à valider\" (ADR 0003: a changed feature needs her validation again), so Rappels reads \"à valider\" and Fidélité is listed"
+        },
+        {
+          "name": "window title",
+          "x": 288,
+          "y": 76,
+          "width": 1132,
+          "height": 66,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so the page is wider and starts about 20px left and a few pixels higher. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "title and lead",
+          "x": 320,
+          "y": 170,
+          "width": 980,
+          "height": 70,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so the page is wider and starts about 20px left and a few pixels higher. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "reassurance",
+          "x": 320,
+          "y": 250,
+          "width": 980,
+          "height": 65,
+          "status": "drift",
+          "ticket": "full-width-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so the page is wider and starts about 20px left and a few pixels higher. The rule wins over the board until the boards are redrawn; the band and the cards run to the window's edge (content takes the window's whole width) where the board stops them at 960px"
+        },
+        {
+          "name": "change cards",
+          "x": 320,
+          "y": 318,
+          "width": 980,
+          "height": 470,
+          "status": "drift",
+          "ticket": "full-width-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so the page is wider and starts about 20px left and a few pixels higher. The rule wins over the board until the boards are redrawn; the cards run to the window's edge where the board stops them at 960px; the new group's link says \"Voir dans Fidélité\" where the board says \"Voir l’écran\": the screens come with the Design module (sprint 8)"
+        },
+        {
+          "name": "dock",
+          "x": 528,
+          "y": 812,
+          "width": 384,
+          "height": 72,
+          "status": "drift",
+          "ticket": "KO-306",
+          "reason": "the tiles after the separator sit about 1px right of the board and the open-book glyph of Votre projet differs; the dock is the team's dock, not changed here"
+        }
+      ]
     },
     "FinMarieCeQuiChangeBureau": {
       "title": "Bureau de Marie · 2 changements attendent son avis",
@@ -12965,10 +13052,103 @@
       "source": "engine",
       "variants": ["light"],
       "seedState": "default",
-      "status": "pending",
-      "reason": "sprint 6 builds this screen",
+      "status": "compared",
       "tolerance": 0.01,
-      "ticket": "KO-608"
+      "demoState": "client-changes-desktop",
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and project",
+          "x": 20,
+          "y": 16,
+          "width": 215,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, badge",
+          "x": 236,
+          "y": 16,
+          "width": 232,
+          "height": 44,
+          "status": "drift",
+          "ticket": "KO-1217",
+          "reason": "the board draws the badge of before the hand-over (\"v0.2.0 · en préparation\") beside changes that wait for her; they wait for her only once v0.2.0 is submitted (KO-608), so the badge says \"v0.2.0 · à valider par vous\""
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "greeting and lead",
+          "x": 262,
+          "y": 130,
+          "width": 620,
+          "height": 110,
+          "status": "drift",
+          "ticket": "KO-1217",
+          "reason": "the lead names the version (\"Votre site est en ligne. La version 0.2.0 est prête : validez ce qui change, à votre rythme.\"); the board lists the changes in short words (\"la fidélité, le prénom dans le SMS et le montant de l’acompte\") no feature holds yet"
+        },
+        {
+          "name": "contact",
+          "x": 928,
+          "y": 136,
+          "width": 250,
+          "height": 58,
+          "status": "compared"
+        },
+        {
+          "name": "steps",
+          "x": 262,
+          "y": 255,
+          "width": 916,
+          "height": 70,
+          "status": "drift",
+          "ticket": "KO-1217",
+          "reason": "the board draws \"Préparation\" as the current step beside changes that wait for her; they wait for her only once v0.2.0 is submitted, so \"Votre validation\" is the current step and \"Préparation · de la version 0.2.0\" is done"
+        },
+        {
+          "name": "what waits for her",
+          "x": 240,
+          "y": 366,
+          "width": 588,
+          "height": 212,
+          "status": "compared"
+        },
+        {
+          "name": "Votre site",
+          "x": 852,
+          "y": 366,
+          "width": 348,
+          "height": 212,
+          "status": "drift",
+          "ticket": "KO-1217",
+          "reason": "\"Votre site\" and its figures (38 réservations cette semaine, the address, live since) come with Delivery in sprint 11; until then the card says the site is live"
+        },
+        {
+          "name": "apps",
+          "x": 240,
+          "y": 600,
+          "width": 480,
+          "height": 150,
+          "status": "drift",
+          "ticket": "KO-1217",
+          "reason": "the lines under Avancement, Vos essais and Votre site (\"Construction finie\", \"Procès-verbal signé\", \"En ligne\") come with their modules (sprints 9 to 11); Votre projet says \"À valider\" while v0.2.0 waits for her"
+        },
+        {
+          "name": "dock",
+          "x": 528,
+          "y": 812,
+          "width": 384,
+          "height": 72,
+          "status": "drift",
+          "ticket": "KO-306",
+          "reason": "the tiles after the separator sit about 1px right of the board and the open-book glyph of Votre projet differs; the dock is the team's dock, not changed here"
+        }
+      ]
     },
     "FinMarieCeQuiChangeSombre": {
       "title": "Marie · ce qui change, en sombre",
@@ -12977,10 +13157,97 @@
       "source": "engine",
       "variants": ["dark"],
       "seedState": "default",
-      "status": "pending",
-      "reason": "sprint 6 builds this screen",
+      "status": "compared",
       "tolerance": 0.01,
-      "ticket": "KO-608"
+      "demoState": "client-changes-dark",
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and project",
+          "x": 20,
+          "y": 16,
+          "width": 195,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, badge and crumb",
+          "x": 226,
+          "y": 16,
+          "width": 372,
+          "height": 44,
+          "status": "drift",
+          "ticket": "KO-1217",
+          "reason": "the board draws the badge of before the hand-over (\"v0.2.0 · en préparation\") beside changes that wait for her; changes wait for her only once v0.2.0 is submitted (KO-608), so the badge says \"v0.2.0 · à valider par vous\" and the island is wider"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, app name and sections",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "drift",
+          "ticket": "KO-1217",
+          "reason": "the board draws \"Votre idée\" as one entry, the window's subtitle and the sections to come, and lists Rappels as \"validé\" without the new Fidélité group; the real sidebar keeps the idea's pages under the \"Votre idée\" header and shows only what exists, and a group whose change waits reads \"à valider\" (ADR 0003: a changed feature needs her validation again), so Rappels reads \"à valider\" and Fidélité is listed"
+        },
+        {
+          "name": "window title",
+          "x": 288,
+          "y": 76,
+          "width": 1132,
+          "height": 66,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so the page is wider and starts about 20px left and a few pixels higher. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "title and lead",
+          "x": 320,
+          "y": 170,
+          "width": 980,
+          "height": 70,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so the page is wider and starts about 20px left and a few pixels higher. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "reassurance",
+          "x": 320,
+          "y": 250,
+          "width": 980,
+          "height": 65,
+          "status": "drift",
+          "ticket": "full-width-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so the page is wider and starts about 20px left and a few pixels higher. The rule wins over the board until the boards are redrawn; the band and the cards run to the window's edge (content takes the window's whole width) where the board stops them at 960px"
+        },
+        {
+          "name": "change cards",
+          "x": 320,
+          "y": 318,
+          "width": 980,
+          "height": 470,
+          "status": "drift",
+          "ticket": "full-width-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so the page is wider and starts about 20px left and a few pixels higher. The rule wins over the board until the boards are redrawn; the cards run to the window's edge where the board stops them at 960px; the new group's link says \"Voir dans Fidélité\" where the board says \"Voir l’écran\": the screens come with the Design module (sprint 8)"
+        },
+        {
+          "name": "dock",
+          "x": 528,
+          "y": 812,
+          "width": 384,
+          "height": 72,
+          "status": "drift",
+          "ticket": "KO-306",
+          "reason": "the tiles after the separator sit about 1px right of the board and the open-book glyph of Votre projet differs; the dock is the team's dock, not changed here"
+        }
+      ]
     }
   }
 }

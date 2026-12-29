@@ -10,6 +10,7 @@ import { useProposalErrorText, useProposalLabels } from "../lib/proposal-labels.
 import {
   attentionSourcesOf,
   clientAppStatus,
+  clientBadgeOf,
   clientDesktopOf,
   kokloAppsOf,
   pageLabelOf,
@@ -71,6 +72,9 @@ export function ClientShellDemo() {
   const format = useFormat();
   const workspace = useWorkspaceModules();
   const stage = STAGES[query().get("stage") ?? "idee"] ?? "idea";
+  // `&spec=next` (KO-608): v0.1.0 signed and live, v0.2.0 handed to her with what changes.
+  const next = query().get("spec") === "next";
+  const release = next ? { version: "0.2.0", signed: "0.1.0", live: true } : null;
   // From her validation on, the Functional spec joins "Votre projet" (KO-507): a preview module, which the desktop's
   // loader leaves out without an API to list it, so the demo loads it itself.
   const [preview, setPreview] = useState(NO_WORKSPACE_MODULES);
@@ -99,9 +103,9 @@ export function ClientShellDemo() {
     () =>
       withDemoClientSpec(
         demoIdeaHost({ proposalLabels, proposalErrorText }, "client"),
-        query().get("spec") === "signable",
+        query().get("spec") === "signable" ? "signable" : next ? "next" : null,
       ),
-    [proposalLabels, proposalErrorText],
+    [proposalLabels, proposalErrorText, next],
   );
   // What waits for her comes from the apps' own words, as on her real desktop. At her idea, Awa answered Marie's comment
   // on the second page: the demo hands the module's function the comments a real read would give. At her validation,
@@ -155,17 +159,18 @@ export function ClientShellDemo() {
     project: m["web.devShell.crumb.project"](),
     ideaPublishedAt: stage === "idea" ? null : "2027-02-02T10:00:00Z",
     waiting,
+    release,
   });
   const breadcrumb: Crumb[] = [
     {
       id: "project",
       strong: true,
       label: m["web.devShell.crumb.project"](),
-      // The version handed to her is the one number she is told (KO-506, board FinMarieValider).
-      badge:
-        stage === "validation"
-          ? m["web.clientDesktop.badge.validationVersion"]({ version: "0.1.0" })
-          : m[`web.clientDesktop.badge.${stage}`](),
+      // The version handed to her, or the one prepared after one she signed (KO-506, KO-608).
+      badge: clientBadgeOf(m, stage, {
+        version: stage === "validation" ? (next ? "0.2.0" : "0.1.0") : null,
+        release,
+      }),
       ...(stage === "validation" ? { badgeTone: "waiting" as const } : {}),
     },
   ];
@@ -208,7 +213,7 @@ export function ClientShellDemo() {
         account={layers.account}
         search={layers.search}
         searchScope={m["web.devShell.crumb.project"]()}
-        appStatus={clientAppStatus(m, stage, waiting.length > 0)}
+        appStatus={clientAppStatus(m, stage, waiting.length > 0, release)}
         clientDesktop={clientDesktop}
         koklo={(panel) => (
           <div
