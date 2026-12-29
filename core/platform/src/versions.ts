@@ -73,6 +73,17 @@ export const compareVersions = (a: VersionNumber, b: VersionNumber): number =>
   a.major - b.major || a.minor - b.minor || a.patch - b.patch;
 
 /**
+ * The number Koklo proposes for a new version (KO-601): the minor after the highest one (0.3.0 gives 0.4.0), 0.1.0 for a
+ * project with none. `versions.create` takes it when no number is given.
+ */
+export function nextVersionOf(versions: readonly VersionNumber[]): VersionNumber {
+  const highest = [...versions].sort(compareVersions).at(-1);
+  return highest
+    ? { major: highest.major, minor: highest.minor + 1, patch: 0 }
+    : { major: 0, minor: 1, patch: 0 };
+}
+
+/**
  * The version a project is working on: the lowest one the client has not signed, or the highest one when all are
  * signed. Undefined for a project with no version.
  */
@@ -159,20 +170,42 @@ export type ProjectVersion = z.infer<typeof ProjectVersion>;
 
 const line = (max: number) => z.string().transform(oneLine).pipe(z.string().max(max));
 
+/**
+ * What a version holds, as `Toutes les versions` says it (KO-601): the elements planned for it alone, the features of its
+ * content (planned for it or a lower version, not retired), and the deliverables frozen for it. A version with a frozen
+ * deliverable is framed: its line gives the features and deliverables; any other, the elements planned for it.
+ */
+export const VersionContent = z.object({
+  planned: z.number().int(),
+  features: z.number().int(),
+  deliverables: z.number().int(),
+});
+export type VersionContent = z.infer<typeof VersionContent>;
+
 export const versionOperationSpecs = {
   list: {
     id: "versions.list",
     summary:
-      "Lists a project's versions by number, each with its title, goal and state; `current` marks the one being worked on (the lowest the client has not signed).",
+      "Lists a project's versions by number, each with its title, goal, state and content (elements planned for it, features of its content, deliverables frozen for it); `current` marks the one being worked on (the lowest the client has not signed). Also gives the count of elements planned for no version (`later`, the ideas kept for later), the number Koklo proposes for a new version (`proposed`, the minor after the highest), the first name of the client who validates, and whether the person may open a version (`canManage`).",
     permission: "versions.read",
     effect: "read",
     input: z.object({ projectId: z.uuid() }),
-    output: z.object({ versions: z.array(ProjectVersion) }),
+    output: z.object({
+      versions: z.array(ProjectVersion.extend({ content: VersionContent })),
+      /** Elements planned for no version: "Plus tard". */
+      later: z.number().int(),
+      /** `0.4.0`: the number `versions.create` takes when none is given. */
+      proposed: z.string(),
+      /** The first name of the project's client who validates ("chez Marie"); null when the project has none. */
+      client: z.string().nullable(),
+      /** Whether the person may open a version (`versions.manage`). */
+      canManage: z.boolean(),
+    }),
   },
   create: {
     id: "versions.create",
     summary:
-      "Opens a new version of a project, at the Ideas stage, so that elements can be planned for it. Without a number, the next minor after the highest one is taken (0.1.0 gives 0.2.0).",
+      "Opens a new version of a project, at the Ideas stage, beside the others, so that elements can be planned for it; the team is told. Without a number, the next minor after the highest one is taken (0.1.0 gives 0.2.0). Refused when the number is taken, or below the last signed version.",
     permission: "versions.manage",
     effect: "write",
     input: z.object({
@@ -185,7 +218,8 @@ export const versionOperationSpecs = {
           message: "A version number such as 0.2.0",
         })
         .optional(),
-      title: line(120).pipe(z.string().min(1)),
+      /** A short name; the screen asks only for the number and the goal, so it may be left out. */
+      title: line(120).default(""),
       /** What the version is for, in one sentence. */
       goal: line(500).default(""),
     }),
