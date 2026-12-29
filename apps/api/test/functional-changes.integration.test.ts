@@ -206,6 +206,7 @@ describe("functional.requestChange and functional.answerChange (KO-508)", () => 
         author: "Marie Lefèvre",
         answer: null,
         answerWith: "functional.answerChange",
+        plannedIn: null,
       },
     ]);
     const spec = await api.ok("functional.clientSpec", {}, "marie");

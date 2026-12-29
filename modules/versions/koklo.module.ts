@@ -20,7 +20,9 @@ export {
 export { message as versionsMessage, versionsMessages } from "./src/messages.ts";
 export {
   approveSpec,
+  DiffChange,
   deleteSpec,
+  diffSpec,
   ElementOrigin,
   elementsSpec,
   followSpec,
@@ -31,6 +33,7 @@ export {
   type VersionApproved,
   type VersionChanged,
   type VersionDeleted,
+  type VersionDiffRead,
   VersionElement,
   type VersionElements,
   type VersionFollowed,
@@ -91,6 +94,9 @@ export const versions = defineModule({
         { path: "/", load: screen },
         { path: "/all", load: screen },
         { path: "/version/$version", load: screen },
+        // A version's Changes tab, and the before/after of one of its elements (KO-607).
+        { path: "/version/$version/changes", load: screen },
+        { path: "/version/$version/changes/$deliverable/$element", load: screen },
         { path: "/later", load: screen },
       ],
       start: "/",

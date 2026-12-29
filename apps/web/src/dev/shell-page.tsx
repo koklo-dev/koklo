@@ -122,8 +122,9 @@ function TeamShellPage() {
   const ideaOpen = query().get("open") === "idea";
   // `?versions=ready|sent|noclient|all|signed` puts the Versions module (KO-506, KO-601, KO-605) in place of the stand-in.
   const versionsDemo = versionsDemoOf(query().get("versions"));
-  // `?versions=desk` (KO-603): the version the desktop follows, v0.1.0 unless `&follow=` says another.
-  const desk = versionsDemo === "desk";
+  // `?versions=desk` (KO-603): the version the desktop follows, v0.1.0 unless `&follow=` says another; the same for
+  // `?versions=changes` (KO-607), where the desktop follows v0.2.0 with `&follow=0.2.0`.
+  const desk = versionsDemo === "desk" || versionsDemo === "changes";
   const [followed, setFollowed] = useState(() => query().get("follow") ?? "0.1.0");
   const host = useMemo(
     () =>

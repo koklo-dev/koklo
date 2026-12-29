@@ -13,9 +13,19 @@ import type { ModuleHost } from "@koklo/shell";
  * v0.2.0 (boards FinParMenu with the badge's menu open, FinParBureauV2, FinParSombre); picking a version in the menu
  * or the card's box follows it. `&versions=signed` (KO-605): Marie signed v0.1.0 on 9 February, v0.2.0 in framing is the
  * current version and v0.3.0 to frame (board FinVersionsSignee on v0.1.0's page). Submitting, reminding, answering and
- * opening a version answer in the demo until the page is reloaded.
+ * opening a version answer in the demo until the page is reloaded. `&versions=changes` (KO-607): v0.1.0 live, v0.2.0 in
+ * framing followed by the desktop (`&follow=0.2.0`) with three changes since v0.1.0, F-020's asked for by Marie (boards
+ * FinChangements, FinChangementsF020, FinChangementsSombre); every state with v0.2.0 answers its changes the same way.
  */
-export type DemoVersions = "ready" | "sent" | "asked" | "noclient" | "all" | "desk" | "signed";
+export type DemoVersions =
+  | "ready"
+  | "sent"
+  | "asked"
+  | "noclient"
+  | "all"
+  | "desk"
+  | "signed"
+  | "changes";
 
 const DEMO_STATES: readonly DemoVersions[] = [
   "ready",
@@ -25,6 +35,7 @@ const DEMO_STATES: readonly DemoVersions[] = [
   "all",
   "desk",
   "signed",
+  "changes",
 ];
 
 /** `?versions=` as the demo reads it; null leaves the demo's stand-in in place. */
@@ -189,6 +200,87 @@ const DESK: readonly DemoLine[] = ALL.map((line) =>
 const SIGNED: readonly DemoLine[] = ALL.map((line) =>
   line.number === "0.1.0" ? { ...line, state: "validated" } : line,
 );
+
+/** The versions of `?versions=changes` (board FinChangements): v0.1.0 live, v0.2.0 in framing, v0.3.0 to frame. */
+const LIVE: readonly DemoLine[] = ALL.map((line) =>
+  line.number === "0.1.0" ? { ...line, state: "delivered" } : line,
+);
+
+const lineOfDiff = (id: string, mark: "same" | "removed" | "added", text: string) => ({
+  id,
+  text,
+  mark,
+});
+
+/** The changes of v0.2.0 since v0.1.0 (boards FinChangements, FinChangementsF020): the Functional spec's three. */
+const CHANGES = [
+  {
+    deliverable: "functional",
+    id: "F-029",
+    title: "Gagner des points de fidélité",
+    part: { id: "fidelite", title: "Fidélité" },
+    change: "new",
+    what: { unit: "criterion", changed: 3, of: 3, fields: [] },
+    before: null,
+    after: [
+      lineOfDiff("C1", "added", "Chaque rendez-vous honoré rapporte des points."),
+      lineOfDiff("C2", "added", "La cliente voit ses points dans son espace."),
+      lineOfDiff("C3", "added", "Cent points offrent une remise sur la prestation suivante."),
+    ],
+    requested: null,
+    open: { app: "functional", path: "/feature/F-029?at=0.2.0" },
+  },
+  {
+    deliverable: "functional",
+    id: "F-020",
+    title: "Recevoir un rappel par SMS la veille",
+    part: { id: "rappels", title: "Rappels" },
+    change: "modified",
+    what: { unit: "criterion", changed: 1, of: 3, fields: [] },
+    before: [
+      lineOfDiff("C1", "same", "Le SMS part la veille à 18 h."),
+      lineOfDiff("C2", "removed", "Le SMS rappelle l’heure et le nom du salon."),
+      lineOfDiff("C3", "same", "Un lien permet d’annuler jusqu’à 2 h avant."),
+    ],
+    after: [
+      lineOfDiff("C1", "same", "Le SMS part la veille à 18 h."),
+      lineOfDiff(
+        "C2",
+        "added",
+        "Le SMS commence par le prénom de la cliente, puis l’heure et le nom du salon.",
+      ),
+      lineOfDiff("C3", "same", "Un lien permet d’annuler jusqu’à 2 h avant."),
+    ],
+    requested: { by: "Marie Lefèvre", at: "2027-02-08T10:00:00Z" },
+    open: { app: "functional", path: "/feature/F-020?at=0.2.0" },
+  },
+  {
+    deliverable: "functional",
+    id: "F-030",
+    title: "Choisir le montant de l’acompte",
+    part: { id: "paiement", title: "Paiement de l’acompte" },
+    change: "new",
+    what: { unit: "criterion", changed: 2, of: 2, fields: [] },
+    before: null,
+    after: [
+      lineOfDiff("C1", "added", "Le salon choisit l’acompte par prestation."),
+      lineOfDiff("C2", "added", "La cliente voit le montant avant de payer."),
+    ],
+    requested: null,
+    open: { app: "functional", path: "/feature/F-030?at=0.2.0" },
+  },
+] as const;
+
+/** `versions.diff` of the demo: v0.2.0's changes since v0.1.0, as v0.1.0 stands in the state shown. */
+function diffOf(lines: ReturnType<typeof list>) {
+  const from = lines.versions.find((line) => line.number === "0.1.0");
+  return {
+    from: { number: "0.1.0", state: from?.state ?? "construction" },
+    to: { number: "0.2.0", state: "framing" },
+    changes: CHANGES,
+    counts: { new: 2, modified: 1, retired: 0, deliverables: 1 },
+  };
+}
 
 /** Marie signed on the boards' 9 February; the worker has set the tag on the repository since (KO-606). */
 const SIGNATURE = {
@@ -361,22 +453,24 @@ function list(state: DemoVersions, sent: boolean, opened: readonly DemoLine[], f
   const lines: readonly DemoLine[] =
     state === "all"
       ? [...ALL, ...opened]
-      : state === "signed"
-        ? [...SIGNED, ...opened]
-        : state === "desk"
-          ? [...DESK, ...opened]
-          : [
-              {
-                number: "0.1.0",
-                state: first,
-                content: { planned: 28, features: 28, deliverables: 6 },
-              },
-              {
-                number: "0.2.0",
-                state: "framing",
-                content: { planned: 2, features: 30, deliverables: 0 },
-              },
-            ];
+      : state === "changes"
+        ? [...LIVE, ...opened]
+        : state === "signed"
+          ? [...SIGNED, ...opened]
+          : state === "desk"
+            ? [...DESK, ...opened]
+            : [
+                {
+                  number: "0.1.0",
+                  state: first,
+                  content: { planned: 28, features: 28, deliverables: 6 },
+                },
+                {
+                  number: "0.2.0",
+                  state: "framing",
+                  content: { planned: 2, features: 30, deliverables: 0 },
+                },
+              ];
   const highest = lines.at(-1)?.number.split(".").map(Number) ?? [0, 0, 0];
   // Once v0.1.0 is signed, the current version is the lowest unsigned one: v0.2.0.
   const current = lines.find((line) => line.state !== "validated")?.number;
@@ -434,7 +528,7 @@ export function withDemoVersions(
   const opened: DemoLine[] = [];
   return {
     ...host,
-    ...(state === "desk" ? { version: followed } : {}),
+    ...(state === "desk" || state === "changes" ? { version: followed } : {}),
     call: <Output>(operation: string, input: unknown) => {
       if (operation === "versions.list")
         return Promise.resolve(list(state, sent, opened, followed) as Output);
@@ -461,7 +555,7 @@ export function withDemoVersions(
         const asked = (input as { version?: string }).version;
         return Promise.resolve(signedPage(list(state, sent, opened), asked) as Output);
       }
-      if (operation === "versions.get" && state === "all") {
+      if (operation === "versions.get" && (state === "all" || state === "changes")) {
         const asked = (input as { version?: string }).version;
         return Promise.resolve(pageIn(list(state, sent, opened), asked) as Output);
       }
@@ -470,10 +564,13 @@ export function withDemoVersions(
       if (operation === "versions.elements") {
         const asked = (input as { version: string | null }).version;
         const elements =
-          state === "all" || state === "desk" || state === "signed"
+          state === "all" || state === "desk" || state === "signed" || state === "changes"
             ? (ELEMENTS[asked ?? "later"] ?? [])
             : [];
         return Promise.resolve({ version: asked, elements } as Output);
+      }
+      if (operation === "versions.diff") {
+        return Promise.resolve(diffOf(list(state, sent, opened, followed)) as Output);
       }
       if (operation === "versions.follow") {
         const version = (input as { version: string | null }).version ?? "0.1.0";

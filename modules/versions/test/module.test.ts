@@ -243,6 +243,8 @@ describe("the number of a new version (KO-601)", () => {
       "/",
       "/all",
       "/version/$version",
+      "/version/$version/changes",
+      "/version/$version/changes/$deliverable/$element",
       "/later",
     ]);
     expect(app?.sidebar).toEqual([

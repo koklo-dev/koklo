@@ -47,20 +47,34 @@ export function openedLine(page: VersionPage, m: Messages, locale: string, day: 
   return then ? `${opened} ${then}` : opened;
 }
 
+/** The tab a version's page shows (KO-607): its content, or its changes since the version below, in its address. */
+export type VersionTab = "content" | "changes";
+
+export interface TabsProps {
+  /** The tab shown. */
+  readonly tab: VersionTab;
+  /** Another tab picked: the window's address follows it. */
+  onTab(tab: VersionTab): void;
+  /** The Changes tab's panel (KO-607): the list of what changes, or the before/after of one element. */
+  readonly changes: ReactNode;
+}
+
 /**
  * The tabs "Contenu" and "Changements depuis v0.1.0" of a version's page (KO-602), once a lower version exists and the
- * version is framed; the second one is filled by KO-607. Without them, the content alone.
+ * version is framed; KO-607 fills the second. Without them, the content alone.
  */
 export function VersionTabs({
   page,
+  tab,
+  onTab,
+  changes,
   children,
   m,
-}: {
+}: TabsProps & {
   page: VersionPage;
   children: ReactNode;
   m: Messages;
 }) {
-  const [tab, setTab] = useState("content");
   const { below } = placeAmong(page.version.number, page.versions);
   if (!below || !hasChangesTab(page.version.state, below)) return <>{children}</>;
   return (
@@ -69,7 +83,7 @@ export function VersionTabs({
       appearance="segmented"
       listClassName="ko-segmented--large ko-segmented--page"
       value={tab}
-      onValueChange={setTab}
+      onValueChange={(value) => onTab(value === "changes" ? "changes" : "content")}
       items={[
         {
           value: "content",
@@ -79,16 +93,7 @@ export function VersionTabs({
         {
           value: "changes",
           label: m["versions.tabs.changes"]({ version: below.number }),
-          content: (
-            <div style={PANEL}>
-              <p style={LEAD}>
-                {m["versions.tabs.changesSoon"]({
-                  version: page.version.number,
-                  from: below.number,
-                })}
-              </p>
-            </div>
-          ),
+          content: <div style={PANEL}>{changes}</div>,
         },
       ]}
     />
@@ -168,7 +173,15 @@ function BesideCard({ page, current, m }: { page: VersionPage; current: string; 
  * it was opened and what it starts from, the tabs once it can be compared, the card that says it moves beside the
  * current version with the button that follows it on the desktop, and the elements planned for it.
  */
-export function SideVersion({ page, m }: { page: VersionPage; m: Messages }) {
+export function SideVersion({
+  page,
+  tabs,
+  m,
+}: {
+  page: VersionPage;
+  tabs: TabsProps;
+  m: Messages;
+}) {
   const format = useFormat();
   const { locale } = format;
   const number = page.version.number;
@@ -183,7 +196,7 @@ export function SideVersion({ page, m }: { page: VersionPage; m: Messages }) {
         </div>
         <p style={GOAL}>{openedLine(page, m, locale, day)}</p>
       </div>
-      <VersionTabs page={page} m={m}>
+      <VersionTabs page={page} {...tabs} m={m}>
         {current ? <BesideCard page={page} current={current} m={m} /> : null}
         <ElementsTable version={number} m={m} />
       </VersionTabs>

@@ -37,6 +37,7 @@ import {
   type ClientChanges,
   type ClientValidationProgress,
   Conflict,
+  DELIVERABLES,
   defineModule,
   defineOperation,
   Forbidden,
@@ -44,6 +45,8 @@ import {
   NotFound,
   type OperationContext,
   type ReviewSummary,
+  type VersionDiff,
+  type VersionRequests,
 } from "@koklo/kit";
 import {
   followedVersionOf,
@@ -62,7 +65,9 @@ import {
   approveSpec,
   type Blocker,
   blockersOf,
+  type DiffChange,
   deleteSpec,
+  diffSpec,
   type ElementOrigin,
   elementsSpec,
   firstNameOf,
@@ -452,6 +457,7 @@ async function changesOf(
                   list.canAnswer && change.answer === null
                     ? (validation.answerChange ?? null)
                     : null,
+                plannedIn: change.plannedIn,
               }),
             ),
           )
@@ -880,6 +886,7 @@ function ideaPageOf(data: Record<string, unknown>): string | null {
  */
 async function elementsIn(
   ctx: OperationContext,
+  modules: readonly AnyModule[],
   projectId: string,
   versions: readonly VersionRow[],
   versionId: string | null,
@@ -1021,6 +1028,14 @@ async function elementsIn(
   const state = versionId === null ? "unplanned" : frozen ? "frozen" : "toFrame";
   const target = versions.find((row) => row.id === versionId);
   const number = target ? formatVersion(target) : "";
+  // What the client asked for and an answer planned in this version (KO-607): the origin names her and the date.
+  const requested = target ? await requestedIn(ctx, modules, projectId, number) : new Map();
+  const askedFor = (id: string): ElementOrigin | null => {
+    const asked = requested.get(`functional:${id}`);
+    return asked
+      ? { kind: "requested", by: asked.by ? firstNameOf(asked.by) || null : null, at: asked.at }
+      : null;
+  };
   const changes = modified.map((row): VersionElement => {
     const first = changedOf.get(row.id);
     const by = first ? firstNameOf(first.authorName) || null : null;
@@ -1031,9 +1046,10 @@ async function elementsIn(
       title: typeof row.data.title === "string" ? row.data.title : row.key,
       change: "modified",
       origin:
-        first && isClient.has(first.authorId)
+        askedFor(row.key) ??
+        (first && isClient.has(first.authorId)
           ? { kind: "client", by, at }
-          : { kind: "noted", by, at },
+          : { kind: "noted", by, at }),
       state,
       // The sheet opens as the element will be in this version.
       open: { app: "functional", path: `${sheetOf(row.key).path}?at=${number}` },
@@ -1045,11 +1061,13 @@ async function elementsIn(
       const page = ideaPageOf(row.data);
       const by = first ? firstNameOf(first.authorName) || null : null;
       const at = (first?.at ?? row.updatedAt).toISOString();
-      const origin: ElementOrigin = page
-        ? { kind: "idea", page, kept: versionId === null || versionId !== firstVersion }
-        : first && isClient.has(first.authorId)
-          ? { kind: "client", by, at }
-          : { kind: "noted", by, at };
+      const origin: ElementOrigin =
+        askedFor(row.key) ??
+        (page
+          ? { kind: "idea", page, kept: versionId === null || versionId !== firstVersion }
+          : first && isClient.has(first.authorId)
+            ? { kind: "client", by, at }
+            : { kind: "noted", by, at });
       return {
         deliverable: "functional",
         id: row.key,
@@ -1065,7 +1083,7 @@ async function elementsIn(
 }
 
 /** The elements of a version, or of "Plus tard" (KO-602). */
-function versionsElements() {
+function versionsElements(modules: readonly AnyModule[]) {
   return defineOperation({
     ...elementsSpec,
     async run({ input, ctx }) {
@@ -1074,7 +1092,102 @@ function versionsElements() {
         input.version === null ? null : versionOf(versions, input.version, input.projectId);
       return {
         version: version ? formatVersion(version) : null,
-        elements: await elementsIn(ctx, input.projectId, versions, version?.id ?? null),
+        elements: await elementsIn(ctx, modules, input.projectId, versions, version?.id ?? null),
+      };
+    },
+  });
+}
+
+/**
+ * The elements a version holds because the client asked for them (KO-607), by `deliverable:id`: every module that says
+ * so (`versionChanges.requested` in its manifest) asked through the operations pipeline. A module that refuses it to
+ * the person says nothing.
+ */
+async function requestedIn(
+  ctx: OperationContext,
+  modules: readonly AnyModule[],
+  projectId: string,
+  version: string,
+): Promise<ReadonlyMap<string, VersionRequests["requested"][number]>> {
+  const read = await Promise.all(
+    modules.flatMap((module) => {
+      const part = module.versionChanges;
+      if (!part?.requested) return [];
+      return [
+        ctx
+          .call<VersionRequests>(part.requested, { projectId, version })
+          .then((answer) =>
+            answer.requested.map((asked) => [`${part.deliverable}:${asked.id}`, asked] as const),
+          )
+          .catch((error: unknown) => {
+            if (isRefusal(error)) return [];
+            throw error;
+          }),
+      ];
+    }),
+  );
+  return new Map(read.flat());
+}
+
+/**
+ * What changes from one version to another (KO-607, ADR 0003): every module that gives its part of the diff
+ * (`versionChanges.diff` in its manifest) asked through the operations pipeline, so no module is imported here, in the
+ * order of the framing folder's deliverables. `from` is the version just below `to` when left out. A module that
+ * refuses its part to the person says nothing.
+ */
+function versionsDiff(modules: readonly AnyModule[]) {
+  return defineOperation({
+    ...diffSpec,
+    async run({ input, ctx }) {
+      const versions = await readVersions(executorOf(ctx), input.projectId);
+      const to = versionOf(versions, input.to, input.projectId);
+      const below = versions
+        .filter((row) => compareVersions(row, to) < 0)
+        .sort(compareVersions)
+        .at(-1);
+      const from =
+        input.from === undefined ? below : versionOf(versions, input.from, input.projectId);
+      if (!from) {
+        throw new Invalid({
+          key: "versions.error.noLower",
+          params: { version: formatVersion(to) },
+        });
+      }
+      const parts = modules
+        .flatMap((module) => (module.versionChanges ? [module.versionChanges] : []))
+        .sort((a, b) => DELIVERABLES.indexOf(a.deliverable) - DELIVERABLES.indexOf(b.deliverable));
+      const read = await Promise.all(
+        parts.map((part) =>
+          ctx
+            .call<VersionDiff>(part.diff, {
+              projectId: input.projectId,
+              from: formatVersion(from),
+              to: formatVersion(to),
+            })
+            .then((diff) =>
+              diff.changes.map(
+                (change): DiffChange => ({ ...change, deliverable: part.deliverable }),
+              ),
+            )
+            .catch((error: unknown) => {
+              if (isRefusal(error)) return [];
+              throw error;
+            }),
+        ),
+      );
+      const changes = read.flat();
+      const count = (change: DiffChange["change"]) =>
+        changes.filter((line) => line.change === change).length;
+      return {
+        from: { number: formatVersion(from), state: from.state },
+        to: { number: formatVersion(to), state: to.state },
+        changes,
+        counts: {
+          new: count("new"),
+          modified: count("modified"),
+          retired: count("retired"),
+          deliverables: new Set(changes.map((line) => line.deliverable)).size,
+        },
       };
     },
   });
@@ -1428,7 +1541,8 @@ export function versionsOperations(
     versionsList(api),
     versionsCreate(api, true),
     versionsGet(modules),
-    versionsElements(),
+    versionsElements(modules),
+    versionsDiff(modules),
     versionsFollow(),
     versionsUpdate(api),
     versionsDelete(api),

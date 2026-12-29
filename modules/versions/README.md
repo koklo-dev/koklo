@@ -85,6 +85,18 @@ hand is never moved: on the version's own name, the tag fails with `taken`.
   and any plannable element written through `core/sync`. The desktop passes it to the modules as `host.version`: the
   Versions window opens on it at `/`, "À décider" (`framing.overview` with `version`, its `toFrame` list) speaks of it.
 
+- `versions.diff` (read, `versions.read`, KO-607, ADR 0003): what changes from one version to another (`to`, and
+  `from`, the highest version below `to` when left out; none below says `versions.error.noLower`). The API asks each
+  module that declares the `versionChanges` participation (`core/kit`) for its part through `ctx.call`, in the
+  deliverables' order; this sprint only the Functional spec gives one (`functional.diff`). Each change says its
+  deliverable, number, title, group, `new`, `modified` or `retired`, what changed (`criterion` units: how many of how
+  many, and the fields: title, summary, description, group), its lines before and after (each `same`, `removed` or
+  `added`; null on the side where it does not exist), who asked for it and when, and the window that opens it. A signed
+  version reads from its snapshot. It counts the new, modified and retired changes and the deliverables touched.
+- `versions.elements` and `versions.diff` give `requested` (the client's first name and when she asked) for an
+  element planned through an answer to her change request: the API asks each module's `versionChanges.requested`.
+  `versions.get` gives each change request `plannedIn`, the version the answer put it in.
+
 With the module on, the API serves `versions.list` and `versions.create` from the module too (the team told of a new
 version); with it off, the platform serves them with the same counts and nothing else changes.
 
@@ -105,8 +117,16 @@ The window's pages (`pathInUrl`: the page is in the address):
   it starts from, the card "Elle avance à côté de v0.1.0" with "Suivre v0.3.0 sur le bureau" (it calls
   `versions.follow`; once the desktop follows it, the card says "Le bureau suit v0.3.0." instead), and the table N° / Fonctionnalité / Changement / D'où elle vient / État of its
   elements; a row opens the feature's sheet in the Functional app. Once a lower version exists and the version is out
-  of the ideas, its page and the current one's get the tabs "Contenu" and "Changements depuis v0.1.0" (KO-607 fills the
-  second).
+  of the ideas, its page and the current one's get the tabs "Contenu" and "Changements depuis v0.1.0".
+- `/version/$version/changes` (`FinChangements`, KO-607): the tab "Changements depuis v0.1.0". A summary ("3
+  changements dans 1 livrable : 2 nouveaux, 1 modifié, aucun retiré. v0.1.0 reste en ligne telle quelle.") and the
+  table Livrable › groupe / N° / Élément / Changement / Ce qui change ("1 critère sur 3", "3 critères"), paginated past
+  a page; a row opens its before/after. Loading, error with "Réessayer" and empty states.
+- `/version/$version/changes/$deliverable/$element` (`FinChangementsF020`, `FinChangementsSombre`): the before/after of
+  one element. Back to the list, "F-020 · Recevoir un rappel par SMS la veille", where it sits and "demandée par Marie
+  le 8 févr.", its change, then its lines in each version ("Dans v0.1.0 · en ligne", "Dans v0.2.0 · en cadrage"): the
+  removed line struck on red, the new one bold on green, each named for a screen reader. "Ce que ce changement touche
+  aussi" is left out until a module links an element to a feature (KO-1216).
 - A signed version (`FinVersionsSignee`, KO-605): the steps say "signée le 9 févr." and "à découper en tickets", the
   card "Signée par Marie le 9 févr." says its content no longer moves and that any change goes to the next version
   (its number, or "une version suivante"), and the tag line (KO-606) says "Version signée : Koklo a posé le repère
@@ -138,12 +158,19 @@ The desktop (KO-603, boards `FinParMenu`, `FinParBureauV2`, `FinParSombre`, `Fin
 
 - `progress` (one line per part: `validated` out of `total`): KO-507 fills the groups the client validated; the
   screens join with the Design deliverable.
-- `changes`: the client's change requests and the team's answers, which KO-508 fills.
+- `changes`: the client's change requests and the team's answers, which KO-508 fills. Answering one from "Chez
+  Marie" offers "Mettre dans" (KO-607): an unsigned version above, or "Une nouvelle version" with `versions.manage`
+  (the version is opened first). The answer then calls `functional.answerChange` with `planIn`, its text starts with
+  "On l’ajoute à la version suivante…" when empty, and the request's card says "Awa l’a mis dans v0.2.0." with "Voir
+  v0.2.0".
+- `versionChanges` (`core/kit`): how a deliverable module gives its part of `versions.diff` (`diff`) and the elements
+  planned on the client's request (`requested`). The Functional spec declares it; the other deliverables join with
+  their modules (KO-1216).
 - `receives`: one line per part with content; the screens and the agency's summaries join with their deliverables.
 
 ## Not built yet
 
-The Changes tab (KO-607) comes with the rest of sprint 6; "Générer les tickets" and the move to "en
+"Générer les tickets" and the move to "en
 construction" come with the Tickets app (sprint 9), withdrawing a signature is not planned. The
 badge menu's planned go-live line ("mise en ligne prévue le 4 mars") waits for Delivery (KO-1213), and the project
 card's ticket counts for a version in construction wait for the Tickets app (KO-1207). Renaming and deleting a version have no screen until a board
