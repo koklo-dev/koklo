@@ -38,3 +38,7 @@ serves them as before and nothing else changes.
 
 The list of versions ("Toutes les versions"), the ideas without a version ("Plus tard"), parallel versions, signing,
 tags and the Changes tab come in sprint 6. The sidebar lists the project's versions; only the current one opens.
+
+Each board of this module (`FinVersions*`) is compared by `pnpm e2e:screens` in its demo state
+(regions and declared drifts in `docs/screens/index.json`, follow-ups in KO-1211); `e2e/journey/validation.spec.ts`
+runs the review and validation journey against the real API (KO-509).
