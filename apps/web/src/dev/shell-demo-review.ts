@@ -7,7 +7,7 @@ import { DEPOSIT, GROUPS } from "./shell-demo-functional.ts";
  * were reviewed, Prestations and five of Réservation d’un créneau (boards FinRelecture, FinRelectureFonctionnel,
  * FinRelectureGroupe), or with `&review=mid` all 28 are reviewed, one of them modified, and Architecture is set aside
  * (FinRelectureAccueilMilieu, FinRelectureFin). Only the Functional spec takes part in the review in sprint 5: the other
- * deliverables have nothing to review. "Accepter les N" accepts in the demo, until the page is reloaded. A proposal's
+ * deliverables have nothing to review. `Accepter les N` accepts in the demo, until the page is reloaded. A proposal's
  * page (KO-503, FinRelectureProposition) reads, accepts, modifies and sets aside the demo's proposals the same way.
  */
 const DELIVERABLES = [

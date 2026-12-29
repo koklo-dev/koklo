@@ -54,7 +54,7 @@ export function ProposalForm({
 }: {
   proposal: Proposal;
   busy: boolean;
-  /** "Prévu pour", which the form keeps where the page shows it. */
+  /** `Prévu pour`, which the form keeps where the page shows it. */
   planned: ReactNode;
   onSave(draft: Draft): void;
   onCancel(): void;
