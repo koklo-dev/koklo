@@ -461,7 +461,7 @@ async function confirmationOf(
 ): Promise<ConfirmationClaim | undefined> {
   if (entry.operation.effect !== "irreversible" || door === "screen") return undefined;
   const { actor } = session;
-  const koklo = door === "agent" && actor.kind === "agent" && actor.agentId === KOKLO_AGENT_ID;
+  const koklo = isKokloAgent(door, session);
   const local = door === "mcp" && actor.kind === "agent" && actor.agentId !== KOKLO_AGENT_ID;
   if (!gate || !(koklo || local)) {
     throw new Forbidden({ key: "kit.error.confirmationRequired" });
@@ -474,6 +474,11 @@ async function confirmationOf(
     tokenId: local ? actor.agentId : null,
     conversationId: koklo ? (session.conversationId ?? null) : null,
   });
+}
+
+/** A call of Koklo's own agent, on its own door. */
+function isKokloAgent(door: Door, { actor }: OperationSession): boolean {
+  return door === "agent" && actor.kind === "agent" && actor.agentId === KOKLO_AGENT_ID;
 }
 
 /** The spaces a token restricted to one space still reaches: that one, if the person reaches it. */
@@ -512,7 +517,11 @@ export function createOperationInvoker(options: OperationInvokerOptions): Operat
       const invocation: Invocation = { door, entry, session };
       return chain(middlewares, invocation, async () => {
         const checked = await checkCall(options.db, access, translator, invocation, input);
-        const { scope } = checked;
+        // Koklo's own calls carry the conversation the server runs them in (KO-505): `koklo.suggest` reads its project.
+        const scope: CallScope = {
+          ...checked.scope,
+          conversationId: isKokloAgent(door, session) ? (session.conversationId ?? null) : null,
+        };
         const claim = await confirmationOf(confirmations, invocation, checked);
         let spaces: Promise<ReadonlySet<string>> | undefined;
         // The git sync is asked once the operation has committed, never inside its transaction.

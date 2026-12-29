@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { KokloContext, KokloMessage } from "@koklo/contract";
+import type { KokloContext, KokloMessage, KokloSuggestion } from "@koklo/contract";
 import {
   coreAgentConfirmations,
   coreAgentConversations,
@@ -245,6 +245,26 @@ function clientWindowOf<T extends { readonly role: string }>(messages: readonly 
   const tail = messages.slice(-CLIENT_HISTORY_MESSAGES);
   const first = tail.findIndex((message) => message.role === "user");
   return first < 0 ? tail : tail.slice(first);
+}
+
+/** The tool part `koklo.suggest` leaves in a stored answer (the agent's tool `koklo_suggest`). */
+const SUGGEST_PART = "tool-koklo_suggest";
+
+/** The chip of a stored answer with these words, as `koklo.suggest` checked and gave it back. */
+function storedSuggestion(parts: unknown, label: string): KokloSuggestion | undefined {
+  if (!Array.isArray(parts)) return undefined;
+  for (const part of parts as { type?: unknown; output?: unknown }[]) {
+    if (part?.type !== SUGGEST_PART) continue;
+    const output = part.output as
+      | { status?: unknown; output?: { suggestions?: unknown } }
+      | undefined;
+    if (output?.status !== "done" || !Array.isArray(output.output?.suggestions)) continue;
+    const found = (output.output.suggestions as KokloSuggestion[]).find(
+      (item) => item?.label === label,
+    );
+    if (found) return found;
+  }
+  return undefined;
 }
 
 /** How long the standing read when a turn was opened serves the stream that follows it. */
@@ -903,6 +923,82 @@ export function createKokloTurns(options: KokloTurnsOptions) {
         return output?.status === "confirmation" ? [output.card] : [];
       });
       return { text: textOfParts(parts), confirmations };
+    },
+
+    /**
+     * The project of one of the person's own conversations, as the server stored it when it began; undefined for a
+     * conversation that is not hers. What Koklo writes never says where a conversation is: this does (KO-505).
+     */
+    async projectOfConversation(
+      scope: KokloTurnScope,
+      conversationId: string,
+    ): Promise<string | undefined> {
+      const [own] = await db
+        .select({ projectId: coreAgentConversations.projectId })
+        .from(coreAgentConversations)
+        .where(
+          and(
+            eq(coreAgentConversations.id, conversationId),
+            eq(coreAgentConversations.organizationId, scope.organizationId),
+            eq(coreAgentConversations.userId, scope.userId),
+          ),
+        );
+      return own?.projectId ?? undefined;
+    },
+
+    /**
+     * The person confirmed a change Koklo suggested as a chip (KO-505): the change stored under the conversation's last
+     * answer runs once, through `run` (the screen door, as her), and Koklo's note is written after it. The note becomes
+     * the last message, so the chip is never offered again, even after a reload, and Koklo reads that it ran. The
+     * conversation is held while it runs: a second click waits, then finds the chip gone. A change that failed writes
+     * nothing, and the chip stays.
+     */
+    async runSuggestion(
+      scope: KokloTurnScope,
+      input: { projectId: string; conversationId: string; label: string },
+      run: (operationId: string, operationInput: unknown) => Promise<unknown>,
+    ): Promise<{ operationId: string; note: string }> {
+      await ownConversation(scope, input.projectId, input.conversationId);
+      return db.transaction(async (tx) => {
+        await tx
+          .select({ id: coreAgentConversations.id })
+          .from(coreAgentConversations)
+          .where(eq(coreAgentConversations.id, input.conversationId))
+          .for("update");
+        const [last] = await tx
+          .select({ role: coreAgentMessages.role, parts: coreAgentMessages.parts })
+          .from(coreAgentMessages)
+          .where(eq(coreAgentMessages.conversationId, input.conversationId))
+          .orderBy(desc(coreAgentMessages.seq))
+          .limit(1);
+        const chip =
+          last?.role === "assistant" ? storedSuggestion(last.parts, input.label) : undefined;
+        const change = chip?.operation;
+        const given = change?.input as Record<string, unknown> | undefined;
+        // Only a change of this conversation's project, as `koklo.suggest` kept it.
+        if (!change || given?.projectId !== input.projectId) {
+          throw new NotFound({
+            key: "kit.error.suggestionGone",
+            message: "This suggestion is no longer offered",
+          });
+        }
+        await run(change.id, given);
+        const text = translator.forLocale(scope.locale)("kit.agent.suggestionDone", {
+          label: chip.label,
+        });
+        await tx.insert(coreAgentMessages).values({
+          conversationId: input.conversationId,
+          organizationId: scope.organizationId,
+          role: "assistant",
+          content: text,
+          parts: [{ type: "text", text }],
+        });
+        await tx
+          .update(coreAgentConversations)
+          .set({ updatedAt: new Date() })
+          .where(eq(coreAgentConversations.id, input.conversationId));
+        return { operationId: change.id, note: text };
+      });
     },
 
     async listMessages(scope: KokloTurnScope, projectId: string, conversationId: string) {

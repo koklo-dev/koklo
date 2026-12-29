@@ -43,14 +43,19 @@ const conversation = (index: number): KokloConversation => ({
   updatedAt: new Date(Date.UTC(2026, 2, 4, 10) - index * 60_000).toISOString(),
 });
 
-function draw(expanded: boolean) {
+function draw(expanded: boolean, onChanged?: () => void) {
   return render(
     <LocaleProvider locale="en">
       <FormatProvider locale="en" timeZone="UTC">
         <QueryClientProvider
           client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
         >
-          <KokloChat panel={panel(expanded)} projectId={PROJECT} version="0.1.0" />
+          <KokloChat
+            panel={panel(expanded)}
+            projectId={PROJECT}
+            version="0.1.0"
+            onChanged={onChanged}
+          />
         </QueryClientProvider>
       </FormatProvider>
     </LocaleProvider>,
@@ -272,7 +277,8 @@ describe("Koklo's conversation (KO-206)", () => {
         return sse("Done.");
       }),
     );
-    draw(true);
+    const changed = vi.fn();
+    draw(true, changed);
     fireEvent.click(await screen.findByRole("button", { name: /Conversation 1/ }));
     const card = await screen.findByRole("article", {
       name: "Seals the project's current version",
@@ -293,6 +299,8 @@ describe("Koklo's conversation (KO-206)", () => {
     expect(await within(card).findByText("Confirmed")).toBeTruthy();
     await waitFor(() => expect(bodies[0]?.message).toBe("I confirmed it, go ahead."));
     expect(bodies[0]).toMatchObject({ conversationId: conversation(1).id });
+    // Koklo ran the approved call in that turn: once it is over, the windows read again what changed.
+    await waitFor(() => expect(changed).toHaveBeenCalledTimes(1));
   });
 
   it("keeps the person's decision on the card after a reload, from the server's status", async () => {

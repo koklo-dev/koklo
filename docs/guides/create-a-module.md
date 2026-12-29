@@ -252,13 +252,16 @@ Koklo what it shows with `useKokloPage({ title, subject })` from `@koklo/shell`:
 "reservation", proposal: "F-016" }`, six at most, short plain values). The server writes them in the context block
 ("Open item: group=reservation; proposal=F-016"), as data, and Koklo reads that content with its tools before it answers;
 it grants nothing. The Review's window is the example (`pageForKoklo`). Under an answer, Koklo may attach up to three
-chips with the platform's `koklo.suggest` (a read, on the three doors like any operation): a reply (`label`, and `say`,
-the words sent as the person's next message) or a change (`label`, `tool` and its whole `input`). The server keeps a
-change only when it names a write or irreversible operation the person may call, with an input that operation accepts,
-in the conversation's project (never `agents.*`, `koklo.*` or a proposal). Nothing runs when Koklo suggests it: the
-person's click on the chip shows the change as the confirmation card, and only "Confirmer" calls the operation, on the
-screen door, as her. So a module has nothing to write for its operations to be suggested: a clear `summary` is the
-card's title.
+chips with the platform's `koklo.suggest` (a read, on the three doors like any operation): a reply (`label` alone:
+the chip sends exactly the words it shows, so nothing hidden reaches the conversation) or a change (`label`, `tool` and
+its whole `input`). The server keeps a change only in a Koklo conversation, when it names a write or irreversible
+operation the person may call, with an input that operation accepts and whose `projectId` is the conversation's project
+as the server stored it (an operation without `projectId` is never a chip; never `agents.*`, `koklo.*` or a proposal).
+Nothing runs when Koklo suggests it: the person's click on the chip shows the change as the confirmation card, and only
+"Confirmer" runs it, with `koklo.runSuggestion`: the server runs the change stored under Koklo's last answer, on the
+screen door, as her, then writes Koklo's note into the conversation, so the chip is never offered twice and Koklo knows
+it ran. The panel then calls the host's `changed()`, so a window listening with `onChanged` reads its data again. So a
+module has nothing to write for its operations to be suggested: a clear `summary` is the card's title.
 
 **What waits for the client.** An app's shared view (`apps[].client`) may declare `attention: { operation, permission, load }`:
 the client's desktop calls the module's own read `operation` with `{ projectId }` (only for a person who holds `permission`, and

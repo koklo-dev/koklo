@@ -463,6 +463,7 @@ function TeamDesktop({ me }: { me: Me }) {
                   <KokloChat
                     panel={panel}
                     show={shown}
+                    onChanged={host.changed}
                     projectId={panel.projectId}
                     version={
                       projects?.find((item) => item.id === panel.projectId)?.version ?? undefined

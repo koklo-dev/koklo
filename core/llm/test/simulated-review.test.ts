@@ -98,7 +98,7 @@ describe("the simulated Koklo beside the Review (KO-505)", () => {
     expect(answer.tool?.input).toEqual({
       projectId: PROJECT,
       suggestions: [
-        { label: "Montrer la phrase de l’idée", say: "Montrer la phrase de l’idée" },
+        { label: "Montrer la phrase de l’idée" },
         {
           label: "Accepter les 1",
           tool: "functional_acceptGroup",

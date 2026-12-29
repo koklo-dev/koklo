@@ -143,16 +143,32 @@ function ConfirmationCard({
   );
 }
 
-type PreparedOperation = NonNullable<KokloSuggestion["operation"]>;
+/** Where a chip's change runs: the conversation it was suggested in, on the server (KO-505). */
+interface SuggestionPlace {
+  readonly projectId: string;
+  /** The conversation the thread is in now. */
+  readonly conversationId: () => string | undefined;
+}
 
 /**
  * A change Koklo suggested as a chip (KO-505), prepared as a confirmation card once the person pressed it. Nothing has
- * run: "Confirmer" calls the operation on the screen door, as the person, with the input shown (the server checks it
- * and her permission again); "Annuler" runs nothing.
+ * run: "Confirmer" asks the server to run the change it stored under Koklo's answer (`koklo.runSuggestion`, on the
+ * screen door, as the person, her permission checked again); the server then writes Koklo's note into the
+ * conversation, so the chip is not offered again, even after a reload. "Annuler" runs nothing.
  */
-function PreparedCard({ operation, onDone }: { operation: PreparedOperation; onDone(): void }) {
+function PreparedCard({
+  suggestion,
+  place,
+  onDone,
+}: {
+  suggestion: KokloSuggestion & { operation: NonNullable<KokloSuggestion["operation"]> };
+  place: SuggestionPlace;
+  /** The change ran: Koklo's note, as the server wrote it into the conversation. */
+  onDone(note: string): void;
+}) {
   const m = useMessages();
   const errorText = useProposalErrorText();
+  const { operation } = suggestion;
   const [decision, setDecision] = useState<Decision>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -162,11 +178,20 @@ function PreparedCard({ operation, onDone }: { operation: PreparedOperation; onD
       setDecision("denied");
       return;
     }
+    const conversationId = place.conversationId();
+    if (!conversationId) {
+      setFailed(m["web.koklo.preparedFailed"]());
+      return;
+    }
     setBusy(true);
     try {
-      await callOperation(operation.id, operation.input);
+      const result = await callOperation<{ note: string }>("koklo.runSuggestion", {
+        projectId: place.projectId,
+        conversationId,
+        label: suggestion.label,
+      });
       setDecision("sent");
-      onDone();
+      onDone(result.note);
     } catch (error) {
       setFailed(errorText(error) ?? m["web.koklo.preparedFailed"]());
     } finally {
@@ -217,23 +242,27 @@ export function suggestionsOfMessage(message: ChatMessage): KokloSuggestion[] {
 const SUGGEST_PART = "tool-koklo_suggest";
 
 /**
- * The chips under Koklo's answer (KO-505, FinKokloACoteRelecture). A reply chip sends its words as the person's next
- * message; a change chip shows its operation as a confirmation card, which runs it only with her click. Shown under
- * the last answer only, once it is whole; a chip used is gone.
+ * The chips under Koklo's answer (KO-505, FinKokloACoteRelecture). A reply chip sends exactly its words as the person's
+ * next message; a change chip shows its operation as a confirmation card, which runs it only with her click. Shown under
+ * the last answer only, once it is whole: a change that ran adds Koklo's note after it (stored by the server), so its
+ * chips are gone for good.
  */
 function AgentSuggestions({
   suggestions,
+  place,
   onSay,
+  onNote,
+  onChanged,
 }: {
   suggestions: readonly KokloSuggestion[];
+  place: SuggestionPlace;
   onSay(text: string): void;
+  onNote(text: string): void;
+  onChanged(): void;
 }) {
   const m = useMessages();
   const [prepared, setPrepared] = useState<KokloSuggestion | null>(null);
-  const [done, setDone] = useState<ReadonlySet<string>>(new Set());
-  const left = suggestions.filter(
-    (item) => !done.has(item.label) && item.label !== prepared?.label,
-  );
+  const left = suggestions.filter((item) => item.label !== prepared?.label);
   return (
     <>
       {left.length > 0 ? (
@@ -245,7 +274,7 @@ function AgentSuggestions({
                 className="ko-chat-chip"
                 onClick={() => {
                   if (item.operation) setPrepared(item);
-                  else if (item.say) onSay(item.say);
+                  else onSay(item.label);
                 }}
               >
                 {item.label}
@@ -257,8 +286,13 @@ function AgentSuggestions({
       {prepared?.operation ? (
         <PreparedCard
           key={prepared.label}
-          operation={prepared.operation}
-          onDone={() => setDone((all) => new Set([...all, prepared.label]))}
+          suggestion={{ ...prepared, operation: prepared.operation }}
+          place={place}
+          onDone={(note) => {
+            // The windows read again what the change touched (the Review's counts), then Koklo's note closes the chips.
+            onChanged();
+            onNote(note);
+          }}
         />
       ) : null}
     </>
@@ -329,20 +363,28 @@ function MessageView({
   streaming,
   latest,
   projectId,
+  conversationId,
   client,
   onSay,
   onEdit,
   onNote,
+  onChanged,
+  onApproved,
 }: {
   message: ChatMessage;
   streaming: boolean;
   /** The last message of the thread: what it offers to do is still open. */
   latest: boolean;
   projectId: string;
+  conversationId: () => string | undefined;
   client: ClientKokloView | undefined;
   onSay(text: string): void;
   onEdit(text: string): void;
   onNote(text: string): void;
+  /** Something the windows show changed through Koklo: they read it again. */
+  onChanged(): void;
+  /** The person approved a confirmation card: Koklo runs it on its next turn. */
+  onApproved(): void;
 }) {
   const m = useMessages();
   const suggestions = message.role === "assistant" ? suggestionsOfMessage(message) : [];
@@ -397,6 +439,7 @@ function MessageView({
                   onEdit={() => onEdit(m["web.koklo.client.editMessage"]())}
                   // The server sent (or closed) the request on her click and wrote its own sentence: no model turn.
                   onDecided={(_approved, result) => {
+                    if (result?.outcome === "done") onChanged();
                     if (result?.note) onNote(result.note);
                   }}
                 />
@@ -406,9 +449,10 @@ function MessageView({
               <ConfirmationCard
                 key={key}
                 card={output.card}
-                onDecided={(approved) =>
-                  onSay(m[approved ? "web.koklo.approvedMessage" : "web.koklo.deniedMessage"]())
-                }
+                onDecided={(approved) => {
+                  if (approved) onApproved();
+                  onSay(m[approved ? "web.koklo.approvedMessage" : "web.koklo.deniedMessage"]());
+                }}
               />
             );
           }
@@ -427,7 +471,13 @@ function MessageView({
         return null;
       })}
       {latest && !streaming && suggestions.length > 0 ? (
-        <AgentSuggestions suggestions={suggestions} onSay={onSay} />
+        <AgentSuggestions
+          suggestions={suggestions}
+          place={{ projectId, conversationId }}
+          onSay={onSay}
+          onNote={onNote}
+          onChanged={onChanged}
+        />
       ) : null}
     </>
   );
@@ -448,22 +498,37 @@ export interface ThreadProps {
   readonly focusRequest: number;
   /** Set when the person is a client of the agency (KO-308): her words, her suggestions, her card. */
   readonly client?: ClientKokloView | undefined;
+  /**
+   * Koklo changed something the windows show (a suggested change confirmed, an approved card run): the host reads it
+   * again (`ModuleHost.changed`). Absent where nothing is read again.
+   */
+  readonly onChanged?: (() => void) | undefined;
 }
 
 /** One conversation with Koklo: the thread (centred at 720 px in full screen) and its composer. */
 export function Thread(props: ThreadProps) {
   const m = useMessages();
   const translate = useTranslate();
-  const { messages, sendMessage, status, stop, error, retry, addNote } = useKokloChat({
-    projectId: props.projectId,
-    conversationId: props.conversationId,
-    context: props.context,
-    initialMessages: props.initialMessages,
-    onStarted: (id, refused) => {
-      props.onStarted(id, refused);
-    },
-    onFinished: props.onFinished,
-  });
+  // An approved card runs on Koklo's next turn: once that turn is over, the windows read again what it changed.
+  const approved = useRef(false);
+  const changed = () => props.onChanged?.();
+  const { messages, sendMessage, status, stop, error, retry, addNote, conversationId } =
+    useKokloChat({
+      projectId: props.projectId,
+      conversationId: props.conversationId,
+      context: props.context,
+      initialMessages: props.initialMessages,
+      onStarted: (id, refused) => {
+        props.onStarted(id, refused);
+      },
+      onFinished: () => {
+        if (approved.current) {
+          approved.current = false;
+          changed();
+        }
+        props.onFinished();
+      },
+    });
   const [draft, setDraft] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const end = useRef<HTMLDivElement>(null);
@@ -505,9 +570,14 @@ export function Thread(props: ThreadProps) {
               streaming={working && message === last && message.role === "assistant"}
               latest={message === last}
               projectId={props.projectId}
+              conversationId={conversationId}
               client={props.client}
               onSay={say}
               onNote={addNote}
+              onChanged={changed}
+              onApproved={() => {
+                approved.current = true;
+              }}
               onEdit={(text) => {
                 setDraft(text);
                 input.current?.focus();

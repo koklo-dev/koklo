@@ -55,6 +55,7 @@ export function KokloChat({
   version,
   client: clientView,
   show,
+  onChanged,
 }: {
   panel: KokloPanelApi;
   projectId: string;
@@ -63,6 +64,8 @@ export function KokloChat({
   client?: ClientKokloView | undefined;
   /** A conversation a window asks to show (KO-405), read again each time `times` changes. */
   show?: { readonly id: string; readonly times: number } | undefined;
+  /** Koklo changed something the windows show: the host reads it again (`ModuleHost.changed`). */
+  onChanged?: (() => void) | undefined;
 }) {
   const m = useMessages();
   const queryClient = useQueryClient();
@@ -153,6 +156,7 @@ export function KokloChat({
           expanded={panel.expanded}
           hasPage={panel.context.page !== null}
           client={clientView}
+          onChanged={onChanged}
           focusRequest={focusRequest}
           onStarted={(id, wasRefused) => {
             setActive(id);

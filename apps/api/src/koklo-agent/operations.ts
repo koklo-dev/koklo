@@ -6,7 +6,7 @@ import {
   isProposalOperation,
   type OperationContext,
 } from "@koklo/kit";
-import { onlySpaceIdOf, sessionIdOf } from "../operations/context.ts";
+import { conversationIdOf, onlySpaceIdOf, sessionIdOf } from "../operations/context.ts";
 import type { OperationRegistry } from "../operations/registry.ts";
 import type { KokloTurnScope, KokloTurns } from "./turns.ts";
 
@@ -52,39 +52,40 @@ const notSuggested = (operation: AnyOperation): boolean =>
 
 type SuggestionInput = {
   readonly label: string;
-  readonly say?: string | undefined;
   readonly tool?: string | undefined;
   readonly input?: Readonly<Record<string, unknown>> | undefined;
 };
 
 /**
- * `koklo.suggest` (KO-505): the chips under Koklo's answer, checked. A reply keeps its words. A change names a tool of a
- * write or irreversible operation the person may call, with an input that operation accepts, in this project: it is
- * given back as the operation to prepare, never run here. Anything else is dropped, and counted.
+ * `koklo.suggest` (KO-505): the chips under Koklo's answer, checked. A reply is its label and nothing else: the chip
+ * sends exactly the words it shows. A change names a tool of a write or irreversible operation the person may call, with
+ * an input that operation accepts and that names `projectId`, the project of the conversation as the server holds it
+ * (`project`, undefined outside a conversation: no change then). `ctx.can` must be about that project. A change is given
+ * back as the operation to prepare, never run here. Anything else is dropped, and counted.
  */
 export async function suggestionsOf(
   registry: OperationRegistry,
   ctx: Pick<OperationContext, "can">,
-  projectId: string,
+  project: string | undefined,
   asked: readonly SuggestionInput[],
 ): Promise<{ suggestions: KokloSuggestion[]; dropped: number }> {
   const suggestions: KokloSuggestion[] = [];
   for (const item of asked) {
     if (item.tool === undefined) {
-      suggestions.push({ label: item.label, say: item.say ?? item.label, operation: null });
+      suggestions.push({ label: item.label, operation: null });
       continue;
     }
+    if (project === undefined) continue;
     const entry = registry.operations.find((one) => one.tool === item.tool);
     const operation = entry?.operation;
     if (!operation || operation.effect === "read" || notSuggested(operation)) continue;
-    const parsed = operation.input.safeParse(item.input ?? {});
-    if (!parsed.success) continue;
     const given = item.input ?? {};
-    if ("projectId" in given && given.projectId !== projectId) continue;
+    // A change says where it applies, and only the conversation's project: an operation without one is never a chip.
+    if (given.projectId !== project) continue;
+    if (!operation.input.safeParse(given).success) continue;
     if (!(await ctx.can(operation.permission))) continue;
     suggestions.push({
       label: item.label,
-      say: null,
       operation: {
         id: operation.id,
         summary: operation.summary,
@@ -95,6 +96,24 @@ export async function suggestionsOf(
     });
   }
   return { suggestions, dropped: asked.length - suggestions.length };
+}
+
+/**
+ * The project a chip may change: the one of the conversation Koklo's call runs in, read on the server. Undefined outside
+ * a conversation (the screen, MCP), or when the call itself is about another project, so that `ctx.can` is never asked
+ * about another one than the conversation's.
+ */
+async function suggestedProjectOf(
+  turns: KokloTurns,
+  ctx: OperationContext,
+  projectId: string,
+): Promise<string | undefined> {
+  const conversationId = conversationIdOf(ctx);
+  if (conversationId === null) return undefined;
+  const project = await turns.projectOfConversation(scopeOf(ctx), conversationId);
+  return project !== undefined && project === projectId && ctx.projectId === project
+    ? project
+    : undefined;
 }
 
 /** The operations of the person's conversations with Koklo, over the shared turns. */
@@ -147,9 +166,26 @@ export function kokloOperations(
     run: async ({ input, ctx }) => {
       const known = registry?.();
       if (!known) return { suggestions: [], dropped: input.suggestions.length };
-      return suggestionsOf(known, ctx, input.projectId, input.suggestions);
+      const project = await suggestedProjectOf(turns, ctx, input.projectId);
+      return suggestionsOf(known, ctx, project, input.suggestions);
     },
   });
 
-  return [listConversations, listMessages, openTurn, ask, suggest];
+  const runSuggestion = defineOperation({
+    ...coreOperationSpecs.kokloRunSuggestion,
+    // The change runs through the pipeline as its own call, before this call's transaction opens (none is needed).
+    async prepare({ input, ctx }) {
+      if (ctx.actor.kind !== "person") {
+        throw new Forbidden({ key: "kit.error.personOnly", message: "Only a person can do this" });
+      }
+      return turns.runSuggestion(scopeOf(ctx), input, (id, operationInput) =>
+        ctx.call(id, operationInput),
+      );
+    },
+    run: async ({ prepared }) => prepared as { operationId: string; note: string },
+    // The change logs itself; the note lives in the conversation.
+    log: () => null,
+  });
+
+  return [listConversations, listMessages, openTurn, ask, suggest, runSuggestion];
 }
