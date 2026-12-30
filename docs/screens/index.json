@@ -7800,7 +7800,7 @@
           "height": 124,
           "status": "drift",
           "ticket": "sprint-13-quality",
-          "reason": "the board shows Quality with 3 test scenarios proposed by Koklo; Quality takes part in the review only once its module exists (sprint 13), so its card says there is nothing to review"
+          "reason": "the board shows Quality with 3 test scenarios proposed by Koklo; Quality takes part in the review only once its module exists (sprint 15), so its card says there is nothing to review"
         },
         {
           "name": "card Fonctionnel, chevron",
@@ -13595,6 +13595,171 @@
           "reason": "the tiles after the separator sit about 1px right of the board and the open-book glyph of Votre projet differs; the dock is the team's dock, not changed here"
         }
       ]
+    },
+    "FinDesign": {
+      "title": "Design · aperçu : charte, supports, 14 écrans",
+      "module": "design",
+      "tickets": ["KO-701"],
+      "source": "engine",
+      "variants": ["light"],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "the Design app is built in sprint 7 (docs/roadmap/sprint-07-design.md)",
+      "ticket": "KO-701"
+    },
+    "FinDesignProposition": {
+      "title": "Design · design system proposé par Koklo, à relire",
+      "module": "design",
+      "tickets": ["KO-702"],
+      "source": "engine",
+      "variants": ["light"],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "the Design app is built in sprint 7 (docs/roadmap/sprint-07-design.md)",
+      "ticket": "KO-702"
+    },
+    "FinDesignPropositionAcceptee": {
+      "title": "Design · design system accepté, à envoyer à Marie",
+      "module": "design",
+      "tickets": ["KO-703"],
+      "source": "engine",
+      "variants": ["light"],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "the Design app is built in sprint 7 (docs/roadmap/sprint-07-design.md)",
+      "ticket": "KO-703"
+    },
+    "FinDesignCharte": {
+      "title": "Design › Charte · couleurs, typo, ton",
+      "module": "design",
+      "tickets": ["KO-704"],
+      "source": "engine",
+      "variants": ["light"],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "the Design app is built in sprint 7 (docs/roadmap/sprint-07-design.md)",
+      "ticket": "KO-704"
+    },
+    "FinDesignModifier": {
+      "title": "Design › Charte › Modifier · couleur",
+      "module": "design",
+      "tickets": ["KO-705"],
+      "source": "engine",
+      "variants": ["light"],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "the Design app is built in sprint 7 (docs/roadmap/sprint-07-design.md)",
+      "ticket": "KO-705"
+    },
+    "FinDesignModifierComposant": {
+      "title": "Design › Charte › Modifier · bouton principal",
+      "module": "design",
+      "tickets": ["KO-705"],
+      "source": "engine",
+      "variants": ["light"],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "the Design app is built in sprint 7 (docs/roadmap/sprint-07-design.md)",
+      "ticket": "KO-705"
+    },
+    "FinDesignModifierTypo": {
+      "title": "Design › Charte › Modifier · titres, sombre",
+      "module": "design",
+      "tickets": ["KO-705"],
+      "source": "engine",
+      "variants": ["dark"],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "the Design app is built in sprint 7 (docs/roadmap/sprint-07-design.md)",
+      "ticket": "KO-705"
+    },
+    "FinDesignSupports": {
+      "title": "Design › Supports · téléphone d’abord, ordinateur",
+      "module": "design",
+      "tickets": ["KO-706"],
+      "source": "engine",
+      "variants": ["light"],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "the Design app is built in sprint 7 (docs/roadmap/sprint-07-design.md)",
+      "ticket": "KO-706"
+    },
+    "FinDesignListe": {
+      "title": "Design · liste des écrans proposée, rien n’est dessiné",
+      "module": "design",
+      "tickets": ["KO-707"],
+      "source": "engine",
+      "variants": ["light"],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "the Design app is built in sprint 7 (docs/roadmap/sprint-07-design.md)",
+      "ticket": "KO-707"
+    },
+    "FinDesignEcrans": {
+      "title": "Design › Écrans · tableau des parcours",
+      "module": "design",
+      "tickets": ["KO-708"],
+      "source": "engine",
+      "variants": ["light"],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "the Design app is built in sprint 7 (docs/roadmap/sprint-07-design.md)",
+      "ticket": "KO-708"
+    },
+    "FinDesignParcours": {
+      "title": "Design › Réserver · écrans du parcours",
+      "module": "design",
+      "tickets": ["KO-708"],
+      "source": "engine",
+      "variants": ["light"],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "the Design app is built in sprint 7 (docs/roadmap/sprint-07-design.md)",
+      "ticket": "KO-708"
+    },
+    "FinDesignV2": {
+      "title": "Design › Après la réservation · prévu pour v0.2.0",
+      "module": "design",
+      "tickets": ["KO-708"],
+      "source": "engine",
+      "variants": ["light"],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "the Design app is built in sprint 7 (docs/roadmap/sprint-07-design.md)",
+      "ticket": "KO-708"
+    },
+    "FinDesignFiche": {
+      "title": "Design › S-04 · ce que l’agent de code reçoit",
+      "module": "design",
+      "tickets": ["KO-709"],
+      "source": "engine",
+      "variants": ["light"],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "the Design app is built in sprint 7 (docs/roadmap/sprint-07-design.md)",
+      "ticket": "KO-709"
+    },
+    "FinMarieEcrans": {
+      "title": "Marie · Les écrans, par parcours",
+      "module": "design",
+      "tickets": ["KO-710"],
+      "source": "engine",
+      "variants": ["light"],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "the Design app is built in sprint 7 (docs/roadmap/sprint-07-design.md)",
+      "ticket": "KO-710"
+    },
+    "FinDesignFige": {
+      "title": "Design figé pour v0.1.0 · aperçu",
+      "module": "design",
+      "tickets": ["KO-711"],
+      "source": "engine",
+      "variants": ["light"],
+      "seedState": "default",
+      "status": "pending",
+      "reason": "the Design app is built in sprint 7 (docs/roadmap/sprint-07-design.md)",
+      "ticket": "KO-711"
     }
   }
 }
