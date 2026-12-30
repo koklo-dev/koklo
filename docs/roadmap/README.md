@@ -31,9 +31,9 @@ version 0.4.0; after that, Koklo's own tracking moves into Koklo itself (Tickets
 | --- | --- | --- | --- |
 | v0.1.0 · Organize your ideas | An agency signs up, creates a project, writes the idea with Koklo, invites its team and its client | 0 to 3 | To do |
 | v0.2.0 · Frame and get it signed | From the functional spec to a version signed by the client, parallel versions | 4 to 6 | To do |
-| v0.3.0 · Define the interface | Design system, screen list, validated mockups the coding agent receives as they are | 7 and 8 | To do |
+| v0.3.0 · Define the interface and the technical base | Design system, screen list, validated mockups the coding agent receives as they are; data, architecture and stack defined before the first ticket | 7, 8 and 13 | To do |
 | v0.4.0 · Build and deliver | Tickets linked to screens, agents, acceptance, delivery, activity log | 9 to 11 | To do |
-| v0.5.0 · Open to contributors | Full settings, technical deliverables, app catalog, connectors | 12 to 14 | To do |
+| v0.5.0 · Open to contributors | Full settings, security and quality deliverables, app catalog, connectors | 12, 15 and 14 | To do |
 
 Each version ships through release-please (tag `vX.Y.Z` on `main`), which triggers production (see
 `.deploy/manifest.yaml`).
@@ -51,7 +51,8 @@ A sprint lasts about a week (sprint 0 takes three). Sprints are detailed one spr
 | 4 · Framing and Functional | [sprint-04-framing-and-functional.md](sprint-04-framing-and-functional.md) | `FinCadrage*` | Done |
 | 5 · Review and validation | [sprint-05-review-and-validation.md](sprint-05-review-and-validation.md) | `FinRelecture*`, `FinKokloACoteRelecture`, `FinVersionsPrete`, `FinVersionsSoumettre`, `FinVersionsChezMarie`, `FinMarieValider*`, `FinMarieGroupeListe`, `FinMarieFonctionnalite`, `FinMarieChangement`, `FinMarieReponse` | Done |
 | 6 · Versions | [sprint-06-versions.md](sprint-06-versions.md) | `FinVersionsSignee`, `FinVersionsSuivante`, `FinPar*`, `FinChangements*`, `FinMarieToutValide`, `FinMarieSigner`, `FinMarieCeQuiChange*` | In review |
-| 7 to 14 | [later-sprints.md](later-sprints.md) | See the file | Overview |
+| 7 · Design | [sprint-07-design.md](sprint-07-design.md) | `FinDesign*`, `FinMarieEcrans` | To do |
+| 8 to 15 | [later-sprints.md](later-sprints.md) | See the file (order of work: 8, 13, 9, 10, 11, 12, 15, 14) | Overview |
 
 ## Keeping this up to date
 
