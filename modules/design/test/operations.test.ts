@@ -145,6 +145,7 @@ describe("the Design's other reads", () => {
     expect(await runOperation(getSystem, { projectId: PROJECT }, empty.ctx)).toEqual({
       canWrite: true,
       system: null,
+      client: null,
     });
   });
 

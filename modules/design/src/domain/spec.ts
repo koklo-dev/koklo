@@ -56,6 +56,10 @@ export interface DesignSystem extends Steps {
     readonly states: readonly string[];
   }[];
   readonly why: readonly string[];
+  /** The words the typography sample shows (KO-702). */
+  readonly sample?: { readonly title: string; readonly text: string };
+  /** What Koklo proposed it from (KO-702): the client's logo or not, and how many features of the version. */
+  readonly basis?: { readonly logo: boolean; readonly features: number };
 }
 
 export const SUPPORT_IDS = ["phone", "desktop", "tablet"] as const;

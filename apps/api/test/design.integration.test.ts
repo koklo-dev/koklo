@@ -1,12 +1,14 @@
 import type { Database } from "@koklo/db";
 import { coreRoleGrants, coreShares, projects } from "@koklo/db";
-import { finDesignEntities } from "@koklo/design";
+import { designMessages, finDesignEntities } from "@koklo/design";
 import { productSpace } from "@koklo/kit";
+import { KOKLO_PROPOSAL_ANSWERS, SimulatedLlm } from "@koklo/llm/testing";
 import { defaultCodecs, writeEntity } from "@koklo/sync";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type pg from "pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import type { Actor } from "../src/deps.ts";
+import { operationDoorsOf } from "../src/app.ts";
+import type { Actor, ApiDeps } from "../src/deps.ts";
 import { installedModules } from "../src/modules.ts";
 import { defaultSpaceOf, grantLegacyRole } from "../src/spaces.ts";
 import { freshDatabase, harness, PUBLIC_URL, seedMember } from "./helpers.ts";
@@ -150,5 +152,132 @@ describe("the Design's reads (KO-701)", () => {
   it("serves nothing while the instance does not list design", async () => {
     const call = instance(["framing"]);
     expect((await call("awa", "design.overview")).status).toBe(404);
+  });
+});
+
+/** KO-702: Koklo's proposal of a design system on the three doors, with the simulated AI or without any. */
+describe("Koklo's proposal of a design system (KO-702)", () => {
+  const session = (door: "screen" | "mcp" | "agent") => ({
+    actor:
+      door === "screen"
+        ? ({ kind: "person", userId: "awa" } as const)
+        : ({
+            kind: "agent",
+            userId: "awa",
+            agentId: door === "agent" ? "koklo" : "claude",
+          } as const),
+    organizationId: "org-a",
+    locale: "fr",
+    timeZone: "UTC",
+  });
+
+  function doors(withAi: boolean) {
+    const deps = {
+      db,
+      codecs: defaultCodecs(),
+      requestSync: async () => true,
+      cipher: null,
+      ...(withAi ? { llm: new SimulatedLlm(KOKLO_PROPOSAL_ANSWERS) } : {}),
+    } as unknown as ApiDeps;
+    const served = operationDoorsOf(deps, {
+      authHandler: async () => new Response(null, { status: 204 }),
+      authSecret: "unused",
+      publicUrl: PUBLIC_URL,
+      loginMethods: { github: false, magicLink: false },
+      previewModules: ["framing", "design"],
+      messages: [designMessages],
+    });
+    return (door: "screen" | "mcp" | "agent", operation: string, input: Record<string, unknown>) =>
+      // biome-ignore lint/suspicious/noExplicitAny: each test reads the shape its operation returns.
+      served.invoker.invoke(door, operation, input, session(door)) as Promise<any>;
+  }
+
+  const changesOf = async () =>
+    (
+      await db.execute(
+        sql`select op, "before", "after" from spec_changes where kind = 'design.system' order by id`,
+      )
+    ).rows as {
+      op: string;
+      before: Record<string, unknown> | null;
+      after: Record<string, unknown> | null;
+    }[];
+
+  it("writes the system Koklo proposes on the screen, then another direction that keeps the first in the history", async () => {
+    const invoke = doors(true);
+    const first = await invoke("screen", "design.proposeSystem", { projectId });
+    expect(first.system).toMatchObject({ state: "proposed", proposed: { by: "koklo" } });
+    expect(first.system.colors.map((color: { name: string }) => color.name)).toEqual([
+      "Prune",
+      "Rose poudré",
+      "Crème",
+      "Or",
+      "Encre",
+    ]);
+    expect(first.system.typography.titles.font).toBe("Fraunces");
+    expect(first.system.components).toHaveLength(8);
+    expect(first.supportsProposed).toBe(true);
+    const read = await invoke("screen", "design.system", { projectId });
+    expect(read.system.why).toHaveLength(4);
+    expect((await invoke("screen", "design.supports", { projectId })).supports).toHaveLength(3);
+    const sober = await invoke("mcp", "design.proposeSystem", {
+      projectId,
+      direction: "plus sobre",
+    });
+    expect(sober.system.typography.titles.font).toBe("Inter");
+    const changes = await changesOf();
+    expect(changes.map((change) => change.op)).toEqual(["upsert", "upsert"]);
+    expect(
+      (changes[1]?.before?.typography as { titles: { font: string } } | undefined)?.titles.font,
+    ).toBe("Fraunces");
+    const log = await db.execute(
+      sql`select count(*)::int as n from core_activity where operation_id = 'design.proposeSystem'`,
+    );
+    expect((log.rows[0] as { n: number }).n).toBe(2);
+  });
+
+  it("says no AI is set up and keeps the previous proposal", async () => {
+    await doors(true)("screen", "design.proposeSystem", { projectId });
+    await expect(
+      doors(false)("screen", "design.proposeSystem", { projectId, direction: "plus sobre" }),
+    ).rejects.toMatchObject({ messageKey: "kit.error.agentUnavailable" });
+    const read = await doors(false)("screen", "design.system", { projectId });
+    expect(read.system.typography.titles.font).toBe("Fraunces");
+  });
+
+  it("never nests a model run on Koklo's door: Koklo passes the system it writes in the conversation", async () => {
+    const invoke = doors(true);
+    await expect(invoke("agent", "design.proposeSystem", { projectId })).rejects.toMatchObject({
+      messageKey: "kit.error.agentNested",
+    });
+    const system = {
+      colors: [
+        { name: "Ardoise", value: "#2F3437", usage: "Texte et actions" },
+        { name: "Blanc", value: "#FFFFFF", usage: "Fond" },
+      ],
+      typography: { titles: { font: "Inter", weight: 600 }, text: { font: "Inter" } },
+      components: [{ name: "Bouton principal", tokens: ["Ardoise"] }],
+      why: ["Plus sobre, comme demandé."],
+    };
+    const out = await invoke("agent", "design.proposeSystem", {
+      projectId,
+      direction: "plus sobre",
+      system,
+    });
+    expect(out.system).toMatchObject({ state: "proposed", proposed: { by: "koklo" } });
+    expect(out.system.why).toEqual(["Plus sobre, comme demandé."]);
+    await expect(invoke("agent", "design.dismissSystem", { projectId })).resolves.toEqual({
+      dismissed: true,
+    });
+    expect((await invoke("screen", "design.system", { projectId })).system).toBeNull();
+  });
+
+  it("does not replace a validated system, and the client side may not ask", async () => {
+    await finDesign();
+    await expect(
+      doors(true)("screen", "design.proposeSystem", { projectId }),
+    ).rejects.toMatchObject({ messageKey: "design.error.notProposed" });
+    const call = instance();
+    expect((await call("marie", "design.proposeSystem", { projectId })).status).not.toBe(200);
   });
 });

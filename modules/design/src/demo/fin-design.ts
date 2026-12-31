@@ -180,3 +180,88 @@ export function finDesignEntities(client: string, year?: number) {
     ...journeys.map((journey) => ({ kind: JOURNEY_KIND, key: journey.id, data: journey })),
   ];
 }
+
+/**
+ * The design system Koklo proposed on board FinDesignProposition (KO-702): Prune from the logo Marie gave, Fraunces and
+ * Inter, 8 default components, its four reasons, proposed on 3 Feb. at 9:12 (UTC, the demo's zone), from the idea, the
+ * logo and the 28 features of v0.1.0. The simulated AI answers the same (`core/llm`, `design-answers.ts`).
+ */
+export function finProposedSystem(year = 2027): DesignSystem {
+  const component = (name: string, role: string, tokens: string[], states: string[]) => ({
+    name,
+    role,
+    tokens,
+    states,
+  });
+  return {
+    revision: 1,
+    state: "proposed",
+    proposed: { by: "koklo", at: `${year}-02-03T09:12:00.000Z` },
+    colors: [
+      { name: "Prune", value: "#4A2545", usage: "Repris du logo du salon" },
+      { name: "Rose poudré", value: "#F3D9D6", usage: "Fonds de sélection" },
+      { name: "Crème", value: "#FBF6F1", usage: "Fond des pages" },
+      { name: "Or", value: "#C08A3E", usage: "Petits détails" },
+      { name: "Encre", value: "#1D1B1F", usage: "Texte" },
+    ],
+    typography: {
+      titles: {
+        font: "Fraunces",
+        fallback: "Georgia",
+        weight: 400,
+        sizes: { phone: 28, desktop: 32 },
+        lineHeight: 1.15,
+      },
+      text: {
+        font: "Inter",
+        fallback: "system-ui",
+        weight: 400,
+        sizes: { phone: 15, desktop: 16 },
+        lineHeight: 1.5,
+      },
+    },
+    components: [
+      component(
+        "Bouton principal",
+        "L’action de l’écran",
+        ["Prune", "Crème"],
+        ["pressed", "disabled"],
+      ),
+      component(
+        "Bouton secondaire",
+        "Une action de plus, moins forte",
+        ["Prune", "Crème"],
+        ["pressed"],
+      ),
+      component("Champ de saisie", "Ce que la cliente écrit", ["Encre", "Rose poudré"], ["error"]),
+      component("Case à cocher", "Accepter, recevoir un rappel", ["Prune"], ["checked"]),
+      component("Puce de jour", "Le jour du rendez-vous", ["Rose poudré", "Prune"], ["selected"]),
+      component("Bouton d’heure", "Un créneau libre", ["Prune", "Crème"], ["selected", "disabled"]),
+      component(
+        "Barre d’étapes",
+        "Où en est la réservation",
+        ["Prune", "Rose poudré"],
+        ["current"],
+      ),
+      component("Carte de prestation", "Une prestation, sa durée, son prix", ["Crème", "Or"], []),
+    ],
+    why: [
+      "Le prune vient du logo que Marie a déposé avec l’idée.",
+      "Un titre avec empattement donne le ton d’un salon, le texte reste très lisible.",
+      "Téléphone d’abord : 8 clientes sur 10 réservent depuis leur téléphone (idée, page « Pour qui »).",
+      "8 composants suffisent pour les 28 fonctionnalités de v0.1.0.",
+    ],
+    sample: { title: "Choisissez un créneau", text: "Coupe femme · 45 min · 38 €" },
+    basis: { logo: true, features: 28 },
+  };
+}
+
+/**
+ * Board FinDesignProposition's Design as spec elements: the system Koklo proposed, to review; the window's sidebar
+ * still lists the board's 14 screens in their three journeys, as the board draws them.
+ */
+export function finDesignPropositionEntities(client: string, year?: number) {
+  return finDesignEntities(client, year).map((entity) =>
+    entity.kind === SYSTEM_KIND ? { ...entity, data: finProposedSystem(year) } : entity,
+  );
+}

@@ -253,6 +253,9 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
       "design_screens",
       "design_journeys",
       "design_setLogo",
+      // KO-702: Koklo's proposal is an action of its own, so Koklo's door has it too (it passes its own system there).
+      "design_proposeSystem",
+      "design_dismissSystem",
     ]) {
       expect(inventory.mcpTools).toContain(tool);
       expect(inventory.agentTools).toContain(tool);

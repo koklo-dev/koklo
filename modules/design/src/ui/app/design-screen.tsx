@@ -1,6 +1,7 @@
 import { bindMessages } from "@koklo/kit";
 import {
   type AppWindowProps,
+  useKokloPage,
   useModuleHost,
   useShell,
   WindowBreadcrumb,
@@ -10,8 +11,9 @@ import {
 import { Button, SkeletonList, useFormat } from "@koklo/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { designMessages } from "../../messages.ts";
-import type { DesignOverview } from "../../operations/read.ts";
-import { EmptyOverview, Overview } from "./overview.tsx";
+import type { DesignOverview, SystemRead } from "../../operations/read.ts";
+import { EmptyOverview, Overview, ProposeButton } from "./overview.tsx";
+import { ProposalPage, type Proposing } from "./proposal.tsx";
 import { H1, HEADING, LEAD, PAGE } from "./styles.ts";
 import type { Messages } from "./words.ts";
 
@@ -49,6 +51,33 @@ function useOverview() {
       () => mine === latest.current && setFailed(true),
     );
   }, [call, projectId]);
+  useEffect(() => reload(), [reload]);
+  useEffect(() => onChanged?.(reload), [onChanged, reload]);
+  return { data, failed, reload };
+}
+
+interface SystemAnswer {
+  readonly canWrite: boolean;
+  readonly system: SystemRead | null;
+  readonly client: string | null;
+}
+
+/** The design system, read while the Charte page is open, and again when something changed. */
+function useSystem(open: boolean) {
+  const { projectId, call, onChanged } = useModuleHost();
+  const [data, setData] = useState<SystemAnswer>();
+  const [failed, setFailed] = useState(false);
+  const latest = useRef(0);
+  const reload = useCallback(() => {
+    if (!open) return;
+    latest.current += 1;
+    const mine = latest.current;
+    setFailed(false);
+    call<SystemAnswer>("design.system", { projectId }).then(
+      (read) => mine === latest.current && setData(read),
+      () => mine === latest.current && setFailed(true),
+    );
+  }, [call, projectId, open]);
   useEffect(() => reload(), [reload]);
   useEffect(() => onChanged?.(reload), [onChanged, reload]);
   return { data, failed, reload };
@@ -107,6 +136,80 @@ function PlaceholderOf({ place, data, m }: { place: Place; data: DesignOverview;
   );
 }
 
+/**
+ * The Charte page: the design system Koklo proposed (FinDesignProposition, KO-702), the button to ask for one while
+ * there is none, or the page of KO-704 for an accepted or validated system.
+ */
+function SystemPage({
+  read,
+  failed,
+  onRetry,
+  proposing,
+  onPropose,
+  onDismiss,
+  onAskKoklo,
+  onAddKey,
+  overview,
+  place,
+  m,
+}: {
+  read: SystemAnswer | undefined;
+  failed: boolean;
+  onRetry(): void;
+  proposing: Proposing;
+  onPropose(direction: string): void;
+  onDismiss(): Promise<void>;
+  onAskKoklo(): void;
+  onAddKey(): void;
+  overview: DesignOverview;
+  place: Place;
+  m: Messages;
+}) {
+  if (!read) {
+    return (
+      <div style={PAGE}>
+        <div role="alert" style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <span>{failed ? m["design.load.failed"]() : m["design.load.loading"]()}</span>
+          <Button onClick={onRetry}>{m["design.load.retry"]()}</Button>
+        </div>
+      </div>
+    );
+  }
+  const { system } = read;
+  if (system?.state === "proposed") {
+    return (
+      <ProposalPage
+        read={{ ...read, system }}
+        proposing={proposing}
+        onPropose={onPropose}
+        onDismiss={onDismiss}
+        onAskKoklo={onAskKoklo}
+        onAddKey={onAddKey}
+        m={m}
+      />
+    );
+  }
+  if (!system) {
+    return (
+      <div style={PAGE}>
+        <div style={{ ...HEADING, gap: 12, alignItems: "flex-start" }}>
+          <h1 style={H1}>{m["design.sidebar.system"]()}</h1>
+          <p style={{ ...LEAD, maxInlineSize: 640 }}>{m["design.proposal.none"]()}</p>
+          {read.canWrite ? (
+            <ProposeButton
+              proposing={proposing}
+              onPropose={() => onPropose("")}
+              onAddKey={onAddKey}
+              m={m}
+            />
+          ) : null}
+        </div>
+      </div>
+    );
+  }
+  return <PlaceholderOf place={place} data={overview} m={m} />;
+}
+
 /** Écrans, with its count, then one line per journey with its own (board FinDesign). */
 function DesignSidebar({
   data,
@@ -157,6 +260,9 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
   const { openApp, openPanel } = useShell();
   const place = placeOf(path, params);
   const { data, failed, reload } = useOverview();
+  const system = useSystem(place.page === "system");
+  const [proposing, setProposing] = useState<Proposing>({ kind: "idle" });
+  const proposal = system.data?.system?.state === "proposed" ? system.data.system : undefined;
   const titles: Record<Exclude<Place["page"], "overview" | "journey">, string> = {
     system: m["design.sidebar.system"](),
     supports: m["design.sidebar.supports"](),
@@ -171,20 +277,56 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
       label: m["design.app.title"](),
       ...(place.page === "overview" ? {} : { onSelect: () => navigate("/") }),
     },
-    ...(place.page === "journey"
-      ? [
-          { id: "screens", label: titles.screens, onSelect: () => navigate("/screens") },
-          { id: "journey", label: journey?.title ?? place.journey },
-        ]
-      : place.page === "overview"
-        ? []
-        : [{ id: place.page, label: titles[place.page] }]),
+    ...(place.page === "system" && proposal
+      ? [{ id: "system", label: m["design.proposal.trail"]() }]
+      : place.page === "journey"
+        ? [
+            { id: "screens", label: titles.screens, onSelect: () => navigate("/screens") },
+            { id: "journey", label: journey?.title ?? place.journey },
+          ]
+        : place.page === "overview"
+          ? []
+          : [{ id: place.page, label: titles[place.page] }]),
   ];
+  useKokloPage(
+    place.page === "system" && proposal
+      ? { title: m["design.proposal.trail"](), subject: { deliverable: "design", page: "system" } }
+      : undefined,
+  );
+  const changed = () => {
+    if (host.changed) host.changed();
+    else {
+      reload();
+      system.reload();
+    }
+  };
   const setLogo = async (logo: string | null) => {
     await host.call("design.setLogo", { projectId: host.projectId, logo });
-    if (host.changed) host.changed();
-    else reload();
+    changed();
   };
+  // Koklo proposes in the window (KO-702): the page stays usable, what was there stays until the new one is written.
+  const propose = async (direction: string) => {
+    setProposing({ kind: "running", another: Boolean(data?.system) });
+    try {
+      await host.call("design.proposeSystem", { projectId: host.projectId, direction });
+      setProposing({ kind: "idle" });
+      changed();
+      if (place.page !== "system") navigate("/system");
+    } catch (error) {
+      setProposing({
+        kind: "failed",
+        key: host.errorOf(error)?.key ?? "",
+        text: host.proposalErrorText(error) ?? m["design.proposal.failed"](),
+      });
+    }
+  };
+  const dismiss = async () => {
+    await host.call("design.dismissSystem", { projectId: host.projectId });
+    setProposing({ kind: "idle" });
+    changed();
+    navigate("/");
+  };
+  const addKey = () => openApp("settings");
   const head = (
     <>
       <WindowBreadcrumb label={m["design.trail.label"]()} items={trail} />
@@ -211,10 +353,35 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
   return (
     <>
       {head}
-      {place.page !== "overview" ? (
+      {place.page === "system" && (system.data || system.failed) ? (
+        <SystemPage
+          read={system.data}
+          failed={system.failed}
+          onRetry={system.reload}
+          proposing={proposing}
+          onPropose={(direction) => void propose(direction)}
+          onDismiss={dismiss}
+          onAskKoklo={() => openPanel("koklo")}
+          onAddKey={addKey}
+          overview={data}
+          place={place}
+          m={m}
+        />
+      ) : place.page === "system" ? (
+        <div style={PAGE}>
+          <SkeletonList label={m["design.load.loading"]()} />
+        </div>
+      ) : place.page !== "overview" ? (
         <PlaceholderOf place={place} data={data} m={m} />
       ) : data.empty ? (
-        <EmptyOverview data={data} onPropose={() => openPanel("koklo")} onLogo={setLogo} m={m} />
+        <EmptyOverview
+          data={data}
+          proposing={proposing}
+          onPropose={() => void propose("")}
+          onAddKey={addKey}
+          onLogo={setLogo}
+          m={m}
+        />
       ) : (
         <Overview data={data} onOpen={navigate} m={m} />
       )}

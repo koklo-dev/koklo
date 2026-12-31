@@ -94,6 +94,14 @@ function open(
     projectId: "p1",
     call,
     can: () => true,
+    errorOf: (error: unknown) =>
+      error && typeof error === "object" && "key" in error
+        ? { key: String((error as { key: string }).key), params: {} }
+        : undefined,
+    proposalErrorText: (error: unknown) =>
+      error && typeof error === "object" && "text" in error
+        ? String((error as { text: string }).text)
+        : undefined,
     changed,
     onChanged: () => () => undefined,
   } as unknown as ModuleHost;
@@ -182,7 +190,19 @@ describe("the Design window's overview (board FinDesign, KO-701)", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Espace du salon" })).toBeTruthy();
     expect(screen.getByText("5 écrans")).toBeTruthy();
     cleanup();
-    const { navigate, user } = open(async () => FIN_DESIGN, "/system");
+    const system = async () => ({
+      canWrite: true,
+      system: { state: "validated" },
+      client: "Marie",
+    });
+    const { navigate, user } = open(
+      async () => FIN_DESIGN,
+      "/system",
+      {},
+      {
+        "design.system": system,
+      },
+    );
     expect(await screen.findByRole("heading", { level: 1, name: "Charte" })).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Design" }));
     expect(navigate).toHaveBeenCalledWith("/");
@@ -201,11 +221,10 @@ describe("the Design window's overview (board FinDesign, KO-701)", () => {
 });
 
 describe("the Design before anything exists", () => {
-  it("says so in one sentence and asks Koklo to propose", async () => {
-    const { view, user } = open(async () => EMPTY);
+  it("says so in one sentence and offers to ask Koklo to propose", async () => {
+    const { view } = open(async () => EMPTY);
     expect(await screen.findByText(/Rien n’est encore proposé/)).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Demander à Koklo de proposer" }));
-    expect(shell.openPanel).toHaveBeenCalledWith("koklo");
+    expect(screen.getByRole("button", { name: "Demander à Koklo de proposer" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Logo de la cliente" })).toBeTruthy();
     // The sidebar has Aperçu, Charte, Supports (the manifest's) and Écrans 0, with no journey yet.
     expect(screen.getByRole("button", { name: /Écrans/ }).textContent).toBe("webÉcrans0");
@@ -244,5 +263,225 @@ describe("the Design before anything exists", () => {
     fail = false;
     await user.click(screen.getByRole("button", { name: "Réessayer" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Design" })).toBeTruthy();
+  });
+});
+
+/** `design.system` as board FinDesignProposition shows it (KO-702). */
+const PROPOSED = {
+  canWrite: true,
+  client: "Marie",
+  system: {
+    revision: 1,
+    state: "proposed",
+    proposed: { by: "koklo", name: null, at: "2027-02-03T09:12:00.000Z" },
+    accepted: null,
+    validated: null,
+    colors: [
+      { name: "Prune", value: "#4A2545", usage: "Repris du logo du salon" },
+      { name: "Rose poudré", value: "#F3D9D6", usage: "Fonds de sélection" },
+      { name: "Crème", value: "#FBF6F1", usage: "Fond des pages" },
+      { name: "Or", value: "#C08A3E", usage: "Petits détails" },
+      { name: "Encre", value: "#1D1B1F", usage: "Texte" },
+    ],
+    typography: {
+      titles: {
+        font: "Fraunces",
+        fallback: "Georgia",
+        weight: 400,
+        sizes: { phone: 28 },
+        lineHeight: 1.15,
+      },
+      text: {
+        font: "Inter",
+        fallback: "system-ui",
+        weight: 400,
+        sizes: { phone: 15 },
+        lineHeight: 1.5,
+      },
+    },
+    components: [
+      "Bouton principal",
+      "Bouton secondaire",
+      "Champ de saisie",
+      "Case à cocher",
+      "Puce de jour",
+      "Bouton d’heure",
+      "Barre d’étapes",
+      "Carte de prestation",
+    ].map((name) => ({ name, role: "", tokens: [], states: [] })),
+    why: [
+      "Le prune vient du logo que Marie a déposé avec l’idée.",
+      "Un titre avec empattement donne le ton d’un salon, le texte reste très lisible.",
+    ],
+    sample: { title: "Choisissez un créneau", text: "Coupe femme · 45 min · 38 €" },
+    basis: { logo: true, features: 28 },
+  },
+};
+
+const PROPOSED_OVERVIEW: DesignOverview = {
+  ...FIN_DESIGN,
+  system: { ...(FIN_DESIGN.system as NonNullable<DesignOverview["system"]>), state: "proposed" },
+};
+
+/** A promise the test settles when it wants: Koklo at work meanwhile. */
+function pending<T>() {
+  let settle: { resolve(value: T): void; reject(error: unknown): void } = {
+    resolve: () => undefined,
+    reject: () => undefined,
+  };
+  const promise = new Promise<T>((resolve, reject) => {
+    settle = { resolve, reject };
+  });
+  return { promise, ...settle };
+}
+
+describe("Koklo's proposal of a design system (board FinDesignProposition, KO-702)", () => {
+  it("shows the proposal as the board does", async () => {
+    const { view } = open(
+      async () => PROPOSED_OVERVIEW,
+      "/system",
+      {},
+      {
+        "design.system": async () => PROPOSED,
+      },
+    );
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Design system proposé par Koklo" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        "À partir de l’idée, du logo déposé par Marie et des 28 fonctionnalités. Aucun écran ne l’utilise tant qu’il n’est pas relu et validé.",
+      ),
+    ).toBeTruthy();
+    const trail = screen.getByRole("navigation", { name: "Chemin dans la fenêtre" });
+    expect(trail.textContent).toContain("Proposition de Koklo");
+    const steps = within(screen.getByRole("list", { name: "Où en est le design system" }))
+      .getAllByRole("listitem")
+      .map((step) => step.textContent);
+    expect(steps).toEqual([
+      "checkProposé par Koklole 3 févr., à 9 h 12",
+      "2Relu par l’équipeà faire maintenant",
+      "3Validé par Marieavant le premier écran",
+    ]);
+    expect(screen.getByRole("heading", { name: "Couleurs" })).toBeTruthy();
+    expect(screen.getByText("#4A2545")).toBeTruthy();
+    expect(screen.getByText("Repris du logo du salon")).toBeTruthy();
+    expect(screen.getByText("Choisissez un créneau")).toBeTruthy();
+    expect(screen.getByText("Coupe femme · 45 min · 38 €")).toBeTruthy();
+    expect(screen.getByText("Fraunces et Inter")).toBeTruthy();
+    const chips = within(
+      screen
+        .getByRole("heading", { name: "8 composants par défaut" })
+        .closest("section") as HTMLElement,
+    ).getAllByRole("listitem");
+    expect(chips.map((chip) => chip.textContent)).toContain("Carte de prestation");
+    expect(screen.getByRole("heading", { name: "Pourquoi Koklo le propose" })).toBeTruthy();
+    expect(screen.getByText("Le prune vient du logo que Marie a déposé avec l’idée.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Écarter" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Modifier" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Accepter" }).getAttribute("aria-disabled")).toBe(
+      "true",
+    );
+    await a11y(view.container);
+  });
+
+  it("proposes another direction with a sentence, Koklo at work in the box, and keeps the proposal when it fails", async () => {
+    const asked = pending<unknown>();
+    const propose = vi.fn(() => asked.promise);
+    const { user } = open(
+      async () => PROPOSED_OVERVIEW,
+      "/system",
+      {},
+      {
+        "design.system": async () => PROPOSED,
+        "design.proposeSystem": propose,
+      },
+    );
+    await user.click(await screen.findByRole("button", { name: "Proposer une autre direction" }));
+    await user.type(screen.getByRole("textbox", { name: /Ce qui doit changer/ }), "plus sobre");
+    await user.click(screen.getByRole("button", { name: "Proposer" }));
+    expect(propose).toHaveBeenCalledWith({ projectId: "p1", direction: "plus sobre" });
+    expect(await screen.findByText("Koklo cherche une autre direction…")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Écarter" })).toHaveProperty("disabled", true);
+    asked.reject({ key: "kit.error.agentFailed", text: "Koklo n’a pas pu proposer." });
+    expect(
+      await screen.findByText(
+        "Koklo n’a pas pu proposer. La proposition précédente reste en place.",
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Design system proposé par Koklo" }),
+    ).toBeTruthy();
+  });
+
+  it("sets the proposal aside, and opens Koklo to change it until the inspector comes", async () => {
+    const dismiss = vi.fn(async () => ({ dismissed: true }));
+    const { user, navigate, changed } = open(
+      async () => PROPOSED_OVERVIEW,
+      "/system",
+      {},
+      {
+        "design.system": async () => PROPOSED,
+        "design.dismissSystem": dismiss,
+      },
+    );
+    await user.click(await screen.findByRole("button", { name: "Modifier" }));
+    expect(shell.openPanel).toHaveBeenCalledWith("koklo");
+    await user.click(screen.getByRole("button", { name: "Écarter" }));
+    await waitFor(() => expect(dismiss).toHaveBeenCalledWith({ projectId: "p1" }));
+    expect(changed).toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith("/");
+  });
+
+  it("asks Koklo from the empty state, shows it at work, then opens the proposal", async () => {
+    const asked = pending<unknown>();
+    const { user, navigate, changed } = open(
+      async () => EMPTY,
+      "/",
+      {},
+      {
+        "design.proposeSystem": () => asked.promise,
+      },
+    );
+    await user.click(await screen.findByRole("button", { name: "Demander à Koklo de proposer" }));
+    expect(await screen.findByText("Koklo propose un design system…")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Demander à Koklo de proposer" })).toBeNull();
+    asked.resolve({});
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/system"));
+    expect(changed).toHaveBeenCalled();
+  });
+
+  it("says how to add a key when the organization has none, as the other Koklo actions do", async () => {
+    const { user } = open(
+      async () => EMPTY,
+      "/",
+      {},
+      {
+        "design.proposeSystem": async () => {
+          throw {
+            key: "kit.error.agentUnavailable",
+            text: "Koklo ne peut pas encore proposer ici : aucune IA n’est configurée pour cette organisation.",
+          };
+        },
+      },
+    );
+    await user.click(await screen.findByRole("button", { name: "Demander à Koklo de proposer" }));
+    expect(await screen.findByText(/aucune IA n’est configurée/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Ajouter une clé" }));
+    expect(shell.openApp).toHaveBeenCalledWith("settings");
+    expect(screen.getByRole("button", { name: "Demander à Koklo de proposer" })).toBeTruthy();
+  });
+
+  it("offers to ask Koklo on the Charte page while there is no system", async () => {
+    open(
+      async () => EMPTY,
+      "/system",
+      {},
+      {
+        "design.system": async () => ({ canWrite: true, system: null, client: null }),
+      },
+    );
+    expect(await screen.findByText(/Pas encore de design system/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Demander à Koklo de proposer" })).toBeTruthy();
   });
 });
