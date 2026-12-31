@@ -65,6 +65,11 @@ export type SyncDeps = {
   readonly versioned?: boolean;
   /** `functional` is previewed on this instance: its files (`functional/…`) are read from git. */
   readonly functional?: boolean;
+  /**
+   * `design` is previewed on this instance (KO-701): the Design spec's files are read from and written to git, and the
+   * first commit that holds some moves the repository to format 4 (`spec_version: 4`).
+   */
+  readonly design?: boolean;
 };
 
 export type SyncOutcome =
@@ -117,7 +122,12 @@ export async function syncProject(deps: SyncDeps, projectId: string): Promise<Sy
         await reconcileHead(deps, project, state, head);
         continue;
       }
-      const manifest = await upgradeToFormat3(deps, project, head.sha);
+      const manifest = await upgradeToFormat4(
+        deps,
+        project,
+        head.sha,
+        await upgradeToFormat3(deps, project, head.sha),
+      );
       const plan = await planCommit(deps, project);
       if (plan === undefined) {
         await settle(deps, projectId);
@@ -270,6 +280,45 @@ async function upgradeToFormat3(
   return upgraded === undefined ? undefined : { path: SPEC_MANIFEST, content: upgraded };
 }
 
+const FORMAT_3 = /^spec_version:[ \t]*3(?=[ \t]*(?:#.*)?\r?$)/m;
+
+/**
+ * The move of a repository to format 4 (KO-701), with the first commit that holds a change of the Design spec while
+ * `design` is previewed: the manifest of a format 3 repository (the one `upgradeToFormat3` rewrites in the same commit,
+ * if any) is returned with `spec_version: 4`. Format 4 is format 3 plus the Design spec's files, so nothing else moves;
+ * the legacy screens move as they are read (`migrateIncoming`). A format 1 or 2 manifest is left to the earlier moves.
+ */
+async function upgradeToFormat4(
+  deps: SyncDeps,
+  project: Project,
+  headSha: string,
+  upgraded: { readonly path: string; readonly content: string } | undefined,
+): Promise<{ readonly path: string; readonly content: string } | undefined> {
+  const kinds = deps.codecs.designKinds();
+  if (!deps.design || !deps.versioned || kinds.length === 0) return upgraded;
+  const [pending] = await deps.db
+    .select({ id: specChanges.id })
+    .from(specChanges)
+    .where(
+      and(
+        eq(specChanges.projectId, project.id),
+        eq(specChanges.sync, "pending"),
+        inArray(specChanges.kind, kinds),
+      ),
+    )
+    .limit(1);
+  if (!pending) return upgraded;
+  let content = upgraded?.content;
+  if (content === undefined) {
+    const path = gitPath(project, SPEC_MANIFEST);
+    const listing = await deps.git.listFiles(headSha);
+    if (!listing.some((file) => file.path === path)) return undefined;
+    content = await deps.git.readFile(headSha, path);
+  }
+  if (!FORMAT_3.test(content)) return upgraded;
+  return { path: SPEC_MANIFEST, content: content.replace(FORMAT_3, "spec_version: 4") };
+}
+
 type PlannedFile = {
   readonly entityId: string;
   readonly path: string;
@@ -285,8 +334,15 @@ type PlannedFile = {
   readonly evolutionId?: string;
 };
 
-/** The kinds this instance leaves alone: the Functional spec's while `functional` is off. */
-const heldKinds = (deps: SyncDeps) => (deps.functional ? [] : deps.codecs.functionalKinds());
+/** The kinds this instance leaves alone: the Functional spec's while `functional` is off, the Design spec's too. */
+const heldKinds = (deps: SyncDeps) => [
+  ...(deps.functional ? [] : deps.codecs.functionalKinds()),
+  ...(deps.design ? [] : deps.codecs.designKinds()),
+];
+
+/** A file this instance neither reads nor writes: the Design spec's while `design` is off. */
+const heldOff = (deps: SyncDeps, codec: { readonly designSpec?: boolean } | undefined) =>
+  codec?.designSpec === true && !deps.design;
 
 /**
  * Reads, in one snapshot, the pending changes and the current state of the touched items: the commit carries
@@ -681,8 +737,9 @@ async function importHead(deps: SyncDeps, project: Project, headSha: string): Pr
     seen.add(path);
     // While framing is off, `versions.yaml` is a file Koklo knows nothing of, as in v0.1.0.
     if (codec.generated && !deps.versioned) continue;
-    // Nor is the Functional spec read while `functional` is off.
+    // Nor is the Functional spec read while `functional` is off, nor the Design spec while `design` is.
     if (codec.functionalSpec && !deps.functional) continue;
+    if (heldOff(deps, codec)) continue;
     const entity = byPath.get(path);
     if (entity?.committedBlobSha === file.sha) continue;
     if (codec.generated) {
@@ -710,7 +767,8 @@ async function importHead(deps: SyncDeps, project: Project, headSha: string): Pr
       entity.committedBlobSha !== null &&
       !seen.has(entity.path) &&
       deps.codecs.forPath(entity.path) &&
-      (deps.functional || !deps.codecs.forPath(entity.path)?.functionalSpec)
+      (deps.functional || !deps.codecs.forPath(entity.path)?.functionalSpec) &&
+      !heldOff(deps, deps.codecs.forPath(entity.path))
     ) {
       if (deps.codecs.forPath(entity.path)?.generated) {
         if (deps.versioned) overwritten.push({ entityId: entity.id, sha: null });
@@ -769,6 +827,7 @@ async function importHead(deps: SyncDeps, project: Project, headSha: string): Pr
     for (const item of incoming) {
       await applyIncoming(deps, tx, project.id, headSha, item, versions);
     }
+    await migrateIncoming(deps, tx, project.id, incoming);
     for (const item of incomingEvolutions) {
       await applyIncomingEvolution(deps, tx, project.id, headSha, item, versions);
     }
@@ -782,6 +841,32 @@ async function importHead(deps: SyncDeps, project: Project, headSha: string): Pr
 }
 
 type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
+
+/**
+ * The files just imported that are in an older format of their kind (a legacy `S-01.json` screen, KO-701): each is
+ * queued to be written again, so the next commit moves it to its current path and format.
+ */
+async function migrateIncoming(
+  deps: SyncDeps,
+  tx: Tx,
+  projectId: string,
+  incoming: readonly Incoming[],
+): Promise<void> {
+  for (const item of incoming) {
+    if (item.data === null || !deps.codecs.get(item.kind).migrates?.(item.path)) continue;
+    const [entity] = await tx
+      .select({ id: specEntities.id, path: specEntities.path })
+      .from(specEntities)
+      .where(
+        and(
+          eq(specEntities.projectId, projectId),
+          eq(specEntities.kind, item.kind),
+          eq(specEntities.key, item.key ?? ""),
+        ),
+      );
+    if (entity?.path === item.path) await queueRewrite(tx, { entityId: entity.id, sha: item.sha });
+  }
+}
 
 /** A pushed evolution file (KO-604), or the removal of one Koklo had committed (`data` null). */
 type IncomingEvolution = {
