@@ -135,7 +135,7 @@ overview that says where the design stands.
 
 ### KO-703 · Review the design system and let Marie validate it
 
-**Module** `design`, `review` · **Size** M · **Status** To do · **Depends on** KO-702, KO-505
+**Module** `design`, `review` · **Size** M · **Status** In review · **Depends on** KO-702, KO-505
 
 **Screens**: `FinDesignPropositionAcceptee`, `FinMarieEcrans` (her section).
 
