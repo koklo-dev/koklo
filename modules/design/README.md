@@ -1,6 +1,6 @@
 # Design
 
-The `design` module of Koklo (sprint 7, KO-701 to KO-706): what the client's product will look like. The Design app ("Ce que
+The `design` module of Koklo (sprint 7, KO-701 to KO-707): what the client's product will look like. The Design app ("Ce que
 verra la cliente", the pink palette) is opened from the Framing folder's Design tile. Its sidebar has Aperçu, Charte,
 Supports, then Écrans with its count and one line per journey with its own count. Its overview (board `FinDesign`) says
 where the design system, the supports and the screens stand. It also shows how the Design is made and what the coding
@@ -11,7 +11,9 @@ change on "La charte", in her "Votre projet" under "À quoi il ressemble". Once 
 reference of every screen (board `FinDesignCharte`, KO-704), its components drawn live from the tokens. The team edits
 it by hand in an inspector ("Modifier la charte", boards `FinDesignModifier`, `FinDesignModifierComposant` and
 `FinDesignModifierTypo`, KO-705). The Supports page says on what the screens are drawn and validated (board
-`FinDesignSupports`, KO-706).
+`FinDesignSupports`, KO-706). Once the team accepted the design system, Koklo proposes the list of screens, grouped by
+journey and linked to their features; the team sets screens aside, adds some and validates the list (board
+`FinDesignListe`, KO-707).
 
 It is a preview module, off unless the instance lists it in `KOKLO_PREVIEW_MODULES`, with `framing` (see
 [preview modules](../../docs/guides/preview-modules.md)).
@@ -65,6 +67,38 @@ All of them are served on the three doors (screen, MCP, Koklo agent).
   chosen), logged (`design.log.supportsSet`). Refused on the client side, when no support would be kept
   (`design.error.supportsNoneKept`) and when nothing changes (`design.error.supportsUnchanged`). Koklo still proposes
   the supports with its first design system (`design.proposeSystem`); once some exist, they are the team's.
+- `design.screenList` (read, `design.read`, KO-707): the list of screens as the team reviews it. It gives the list's
+  state and steps with names, every screen by number (its file id, the `number` it shows, title, purpose, journey with
+  its title, features, state, and for a set-aside screen who, when and why), the journeys with their live counts, the
+  version's features (`functional.list`, none where the Functional spec is off) and the ones no kept screen covers, and
+  `systemReady` (the design system is accepted or validated). Before validation, `number` is the one validating gives:
+  the kept screens numbered in order, the set-aside ones skipped (`S-07`, `–`, `S-08` on the board); once validated, the
+  screen's own id.
+- `design.proposeScreens` (write, `design.write`, `asksKoklo`, KO-707): Koklo proposes the list from the features of the
+  current version, the idea, the accepted system's components and the supports (`src/domain/screens.ts`,
+  `screensSourceTexts`). It answers journeys (title, one-line description) and screens in order (title, one-line purpose,
+  the title of its journey, feature ids); the same rules apply whoever wrote it (`screensOfDraft`): one line each, the
+  version's features only, each journey once (a screen naming one the draft does not list opens it, a journey no screen
+  uses is dropped), the depth's limits cut in code ("L'essentiel": at most 24 screens in 6 journeys, 8 features a
+  screen; "Complet": 60, 12, 16). Screens are numbered `S-01` onwards in Koklo's order, journeys get `P-<slug>` from
+  their titles. A new proposal removes the screens and journeys of the one before (the spec's history keeps them; Koklo
+  reads what the team set aside, and why, as the list it replaces) and writes the list `proposed`. Refused until the
+  system is accepted (`design.error.systemNotAccepted`) and once the list is validated (`design.error.listValidated`;
+  screens past `proposed` count as validated, file or not). `direction` is an optional sentence; on Koklo's door the
+  list is passed as `list`, as `system` is for the design system.
+- `design.addScreen` (write, `design.write`, KO-707): "Ajouter un écran": title, purpose, an existing `journey`, or
+  `newJourney` (a title: the journey is opened, or the one with that title reused), or none, and feature ids. It takes
+  the next number and is appended to its journey. The list is created, proposed by the person, when there was none.
+  Refused before the system is accepted and once the list is validated.
+- `design.dismissScreen` (write, `design.write`, KO-707): "Écarter", with why (one line, 300 characters). The screen
+  keeps `dismissed` (by, at, reason): struck through in the list, counted nowhere (sidebar, overview, journeys).
+  `design.restoreScreen` (write) brings it back. Both are refused once the list is validated.
+- `design.validateScreenList` (write, `design.write`, KO-707): "Valider la liste". The kept screens are numbered `S-01`
+  onwards in order and move to `to_draw`; the set-aside ones are numbered after them and keep why; every renamed screen
+  is removed and written again under its number, the journeys follow (`numberedList`). The list moves to `accepted`
+  with who validated it: the team's validation. The client's comes with her screens (KO-710, sprint 8), so step 3 stays
+  "Validée par Marie · puis les écrans un par un". It gives the features no screen covers, said, never blocking. Refused
+  with no list (`design.error.noList`), once validated, and when every screen is set aside (`design.error.listEmpty`).
 - `design.setLogo` (write, `design.write`): the client's logo, a PNG, JPEG or WebP data URL of 80,000 characters at
   most (the screen shrinks it to 128 px); `null` removes it. It is kept in the module's table `design_logos`, one row
   per project, and logged.
@@ -116,12 +150,13 @@ Design and in the bell, not in Review.
 
 ### How Koklo is asked
 
-`design.proposeSystem` is marked `asksKoklo` (core/kit). On the screen and MCP doors the platform hands it the agent,
+`design.proposeSystem` and `design.proposeScreens` (KO-707, `screensInstructions`, `SCREENS_SCHEMA`, the same
+machinery) are marked `asksKoklo` (core/kit). On the screen and MCP doors the platform hands it the agent,
 whose `draft()` makes one model call through `runDraft` (core/llm): the key guard, the module's instructions
 (`src/agent/instructions.ts`), the data framed as untrusted (ADR 0011), the depth, and the JSON schema of the system
 (`DRAFT_SCHEMA`, `src/domain/proposal.ts`). With no AI key it is refused with `kit.error.agentUnavailable` and nothing
-changes. On the Koklo agent door no model run is nested (ADR 0005): Koklo, in conversation, writes the system itself and
-passes it as `system`; without it the operation is refused with `kit.error.agentNested`. A system that does not hold
+changes. On the Koklo agent door no model run is nested (ADR 0005): Koklo, in conversation, writes the system (or the list) itself and
+passes it as `system` (or `list`); without it the operation is refused with `kit.error.agentNested`. A system that does not hold
 (fewer than two colours, a value that is not `#rrggbb`, a font that is not free) is refused and the previous proposal
 stays.
 
@@ -137,8 +172,28 @@ says since when the system is with her and step 3 says when it was sent. Her ope
 the columns, with "Envoyer à Marie" back to send the adjusted system. Once she validates it, `/system` is the charte
 (below). "Proposer une autre direction" shows only while the system is
 proposed. While Koklo proposes, the window shows its progress and what was there stays; a failure
-says why and keeps the previous proposal; with no AI key it offers "Ajouter une clé". The sample is drawn in the system's own fonts, served by the app (below). Écrans and the journeys show a simple page until their ticket (KO-708). The trail reads "Cadrage › Design"; Cadrage opens the Framing app. The banner "L'écran … est
+says why and keeps the previous proposal; with no AI key it offers "Ajouter une clé". The sample is drawn in the system's own fonts, served by the app (below). Écrans, once the list is validated, and the journeys show a simple page until their ticket (KO-708). The trail reads "Cadrage › Design"; Cadrage opens the Framing app. The banner "L'écran … est
 dessiné" comes with the Mockups app (sprint 8).
+
+### The list of screens (KO-707)
+
+The Écrans entry opens the list while the team has not validated it (`/screens`, `src/ui/app/screen-list.tsx`, board
+`FinDesignListe`); once validated, the Écrans page (KO-708) takes the entry over. The list is reachable once the team
+accepted the design system (or the client validated it): the screens start from it. Before, the page says so, with
+"Ouvrir la charte". With the system accepted and no list yet, it says how Koklo proposes, with "Demander à Koklo de
+proposer" and "Ajouter un écran". The list itself: "Liste des écrans proposée", the sentence with the version's real
+feature count, "Ajouter un écran" and "Valider la liste", the three steps ("Proposée par Koklo · 15 écrans en 3
+parcours", counting every screen of the list and its journeys; "Relue par l’équipe · 1 écarté, à valider maintenant";
+"Validée par Marie · puis les écrans un par un", to do), then the table N° / Écran (bold title · purpose) / Parcours /
+Fonctionnalités with "Écarter" on each row. "Écarter" asks why (`ReasonDialog`); a set-aside row shows "–", its title
+struck through, "Écarté par Léa : pas de compte en v0.1.0." and "Rétablir". Under the table, the features of the version
+no kept screen covers (`F-013 Réserver pour une autre personne`…), then "Proposer une autre liste". "Ajouter un écran"
+opens a dialog: Titre, À quoi il sert, Parcours (the list's journeys, "Nouveau parcours…" with its title, or none) and the
+version's features as checkboxes. While Koklo proposes, the page shows its progress and the list stays; a failure says
+why, keeps the list and offers "Ajouter une clé" without a key. "Valider la liste" numbers the kept screens and opens
+the Écrans page. A reader gets the list without its buttons. The trail reads "Cadrage › Design › Liste des écrans
+proposée"; the page tells Koklo it shows the list (`useKokloPage`, `screenList`). At phone width the table stacks.
+Checked in light, dark and at phone width.
 
 ### Supports (KO-706)
 
@@ -249,10 +304,16 @@ core migration `0032_design-in-client-spaces`), as `functional` is.
 - `&design=supports` opens the Supports page on board FinDesign's Design (`designSupports`, board
   `FinDesignSupports`, seed `design-overview`, whose supports are the board's: 390, 1440 and 768 px); a row's sheet
   sets a support in memory and the overview's card follows. Every demo answers `design.supports` (none in `empty`).
+- `pnpm seed --state design-liste` writes board `FinDesignListe`'s Design: the charte Marie validated, and the 15
+  screens Koklo proposed on 4 Feb. in 3 journeys, "Compte cliente" (S-08) set aside by Léa, the list to validate. Once
+  validated, the 14 kept are board FinDesign's, under its numbers.
+- `&design=list` opens the list on the same data (`designListe`, board `FinDesignListe`): Écarter, Rétablir, Ajouter un
+  écran and Valider la liste act in memory. `&design=list-empty` opens it before any list, the charte validated;
+  "Demander à Koklo de proposer" answers the same 15 screens after a short wait.
 - `/dev/shell?who=marie&stage=cadrage&open=idea&design=sent` (or `change`, `validated`, with `&theme=dark`) shows
   Marie's desktop with "La charte" under "À quoi il ressemble"; validating and asking for a change act in memory.
 - In tests, `SimulatedLlm` with `KOKLO_PROPOSAL_ANSWERS` (core/llm) answers a design system proposal with the board's
-  system, or a sober one when the request says "sobre".
+  system, or a sober one when the request says "sobre", and a list of screens with board FinDesignListe's 15.
 
 ## Privacy
 

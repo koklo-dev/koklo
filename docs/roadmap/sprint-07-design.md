@@ -253,7 +253,7 @@ validates on both).
 
 ### KO-707 · Let Koklo propose the list of screens, then validate it
 
-**Module** `design`, `core/agent` · **Size** L · **Status** To do · **Depends on** KO-703
+**Module** `design`, `core/agent` · **Size** L · **Status** In review · **Depends on** KO-703
 
 **Screens**: `FinDesignListe`.
 
