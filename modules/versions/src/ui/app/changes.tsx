@@ -81,6 +81,12 @@ const FIELD_WORDS = {
   summary: "versions.diff.fieldSummary",
   description: "versions.diff.fieldDescription",
   part: "versions.diff.fieldPart",
+  // A screen's own fields (KO-708).
+  purpose: "versions.diff.fieldPurpose",
+  journey: "versions.diff.fieldJourney",
+  states: "versions.diff.fieldStates",
+  data: "versions.diff.fieldData",
+  notes: "versions.diff.fieldNotes",
 } as const satisfies Record<DiffChange["what"]["fields"][number], keyof Messages>;
 
 /** "Fonctionnel › Rappels". */
@@ -91,14 +97,21 @@ const partOf = (m: Messages, change: DiffChange) =>
   });
 
 /**
- * What changes in an element, in a few words: its criteria (all of them for a new or retired one, "1 of 3" for a
- * modified one), else the first of its own fields that changed (its title).
+ * What changes in an element, in a few words: the items it holds, criteria of a feature or features of a screen (all of
+ * them for a new or retired one, "1 of 3" for a modified one), else the first of its own fields that changed (its title).
  */
 export function whatWords(m: Messages, change: DiffChange): string {
   const { what } = change;
-  if (change.change !== "modified") return m["versions.diff.criteria"]({ count: what.of });
+  const features = what.unit === "feature";
+  if (change.change !== "modified") {
+    return features
+      ? m["versions.diff.features"]({ count: what.of })
+      : m["versions.diff.criteria"]({ count: what.of });
+  }
   if (what.changed > 0) {
-    return m["versions.diff.criteriaOf"]({ changed: what.changed, of: what.of });
+    return features
+      ? m["versions.diff.featuresOf"]({ changed: what.changed, of: what.of })
+      : m["versions.diff.criteriaOf"]({ changed: what.changed, of: what.of });
   }
   const field = what.fields[0];
   return field ? m[FIELD_WORDS[field]]() : "";
