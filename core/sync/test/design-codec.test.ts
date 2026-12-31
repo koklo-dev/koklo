@@ -1,0 +1,101 @@
+import { describe, expect, it } from "vitest";
+import { defaultCodecs } from "../src/codecs.ts";
+
+const codecs = defaultCodecs();
+const typeface = {
+  font: "Inter",
+  fallback: "",
+  weight: 400,
+  sizes: { phone: 15 },
+  lineHeight: 1.5,
+};
+
+/** One element of each kind of the Design spec, with its file (KO-701). */
+const cases = [
+  {
+    kind: "design.system",
+    key: "system",
+    path: "design/system.yaml",
+    data: {
+      revision: 2,
+      state: "accepted",
+      colors: [],
+      typography: { titles: typeface, text: typeface },
+      components: [],
+      why: [],
+    },
+  },
+  {
+    kind: "design.supports",
+    key: "supports",
+    path: "design/supports.yaml",
+    data: { supports: [{ id: "phone", priority: "first", width: 390, clientValidates: true }] },
+  },
+  {
+    kind: "design.screen-list",
+    key: "list",
+    path: "design/screens.yaml",
+    data: { state: "proposed", proposed: { by: "koklo", at: "2027-02-04T10:00:00.000Z" } },
+  },
+  {
+    kind: "design.screen",
+    key: "S-12",
+    path: "design/screens/S-12.yaml",
+    data: {
+      id: "S-12",
+      title: "Accès des employées",
+      purpose: "Ajouter ou retirer une employée.",
+      journey: "P-salon",
+      features: ["F-028"],
+      states: [],
+      data: [],
+      notes: {},
+      state: "to_draw",
+    },
+  },
+  {
+    kind: "design.journey",
+    key: "P-espace-du-salon",
+    path: "design/flows/P-espace-du-salon.yaml",
+    data: {
+      id: "P-espace-du-salon",
+      title: "Espace du salon",
+      description: "Ce que voit l’équipe du salon.",
+      position: 3,
+      screens: ["S-12"],
+    },
+  },
+];
+
+describe("the Design spec's codecs (KO-701)", () => {
+  it.each(cases)("$kind: validates, names, writes and reads back its file", (item) => {
+    const codec = codecs.get(item.kind);
+    expect(codec.designSpec).toBe(true);
+    expect(codec.validate(item.data)).toEqual({ ok: true, data: item.data });
+    expect(codec.keyOf(item.data)).toBe(item.key);
+    expect(codec.pathOf(item.key, item.data)).toBe(item.path);
+    expect(codecs.forPath(item.path)?.kind).toBe(item.kind);
+    expect(codec.parse(item.path, codec.emit(item.data))).toEqual({
+      ok: true,
+      key: item.key,
+      data: item.data,
+    });
+    expect(codec.validate({ ...item.data, unknown: 1 }).ok).toBe(false);
+    expect(codec.parse(item.path, "- not a mapping\n").ok).toBe(false);
+  });
+
+  it("lists its kinds, held while the preview is off", () => {
+    expect(codecs.designKinds()).toEqual(cases.map((item) => item.kind));
+  });
+
+  it("moves a legacy screen to its YAML file, and leaves a YAML one where it is", () => {
+    const screen = codecs.get("design.screen");
+    const data = cases[3]?.data as Record<string, unknown>;
+    expect(screen.migrates?.("design/screens/S-12.json")).toBe(true);
+    expect(screen.migrates?.("design/screens/S-12.yaml")).toBe(false);
+    expect(screen.relocate?.(data, "design/screens/S-12.json")).toBe("design/screens/S-12.yaml");
+    expect(screen.relocate?.(data, "design/screens/S-12.yaml")).toBe("design/screens/S-12.yaml");
+    expect(codecs.forPath("design/screens/S-1.yaml")).toBeUndefined();
+    expect(codecs.forPath("design/flows/P-Réserver.yaml")).toBeUndefined();
+  });
+});

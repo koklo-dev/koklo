@@ -1,6 +1,16 @@
 import { PLANNABLE_KINDS } from "@koklo/contract";
 import { slugOf } from "@koklo/domain";
 import {
+  DesignJourneySchema,
+  DesignScreenListSchema,
+  DesignScreenSchema,
+  DesignSupportsSchema,
+  DesignSystemSchema,
+  emitDesignJourney,
+  emitDesignScreen,
+  emitDesignScreenList,
+  emitDesignSupports,
+  emitDesignSystem,
   emitFeatureMarkdown,
   emitFunctionalFeature,
   emitFunctionalGroup,
@@ -14,12 +24,19 @@ import {
   IdeaPageSchema,
   IdeaVersionSchema,
   ideaPageFileOf,
+  journeySlugOf,
   type PlannedFor,
+  parseDesignJourney,
+  parseDesignScreen,
+  parseDesignScreenList,
+  parseDesignSupports,
+  parseDesignSystem,
   parseFeatureMarkdown,
   parseFunctionalFeature,
   parseFunctionalGroup,
   parseIdeaPageMarkdown,
   parseIdeaVersionYaml,
+  parseLegacyDesignScreen,
   parseVersionContentYaml,
   parseVersionsYaml,
   splitPlannedFor,
@@ -72,6 +89,13 @@ export interface Codec {
   relocate?(data: EntityData, path: string): string;
   /** Read from git only while `functional` is previewed: without it, what is in the repository is left alone. */
   readonly functionalSpec?: boolean;
+  /** Read from and written to git only while `design` is previewed (KO-701): without it, `design/` is left alone. */
+  readonly designSpec?: boolean;
+  /**
+   * The file is in an older format of its kind (a legacy `S-01.json` screen): once it is read, Koklo writes it again in
+   * the current format at the next commit (`relocate` gives its new path), which is the migration to format 4.
+   */
+  migrates?(path: string): boolean;
   /**
    * The file is written from tables of the database (`versions.yaml`): it is planned for no version, and a push that
    * changes it is not imported, Koklo's content goes back to git.
@@ -292,6 +316,11 @@ export class CodecRegistry {
     return codec;
   }
 
+  /** The kinds of the Design spec, synced only while `design` is previewed (KO-701). */
+  designKinds(): string[] {
+    return [...this.#byKind.values()].filter((codec) => codec.designSpec).map((c) => c.kind);
+  }
+
   /** The kinds of the Functional spec, synced only while `functional` is previewed. */
   functionalKinds(): string[] {
     return [...this.#byKind.values()].filter((codec) => codec.functionalSpec).map((c) => c.kind);
@@ -336,6 +365,104 @@ export const functionalFeatureCodec: Codec = planned({
   parse: (path, content) => readable(parseFunctionalFeature(path, content)),
 });
 
+/** A file that holds the one element of its kind in a project, under a fixed key. */
+function keyed(
+  key: string,
+  parsed: { ok: true; value: object } | { ok: false; issues: readonly { message: string }[] },
+): ParseResult {
+  if (!parsed.ok) {
+    return { ok: false, message: parsed.issues.map((issue) => issue.message).join(" ; ") };
+  }
+  return { ok: true, key, data: parsed.value as EntityData };
+}
+
+/** The design system (KO-701): one element per project, `design/system.yaml`. */
+export const designSystemCodec: Codec = {
+  kind: "design.system",
+  designSpec: true,
+  validate: (data) => checked(DesignSystemSchema.safeParse(data)),
+  keyOf: () => "system",
+  pathOf: () => "design/system.yaml",
+  owns: (path) => path === "design/system.yaml",
+  emit: (data) => emitDesignSystem(DesignSystemSchema.parse(data)),
+  parse: (path, content) => keyed("system", parseDesignSystem(path, content)),
+};
+
+/** The supports the screens are drawn and validated on (KO-701, KO-706): `design/supports.yaml`. */
+export const designSupportsCodec: Codec = {
+  kind: "design.supports",
+  designSpec: true,
+  validate: (data) => checked(DesignSupportsSchema.safeParse(data)),
+  keyOf: () => "supports",
+  pathOf: () => "design/supports.yaml",
+  owns: (path) => path === "design/supports.yaml",
+  emit: (data) => emitDesignSupports(DesignSupportsSchema.parse(data)),
+  parse: (path, content) => keyed("supports", parseDesignSupports(path, content)),
+};
+
+/** Where the list of screens stands (KO-701, KO-707): `design/screens.yaml`. */
+export const designScreenListCodec: Codec = {
+  kind: "design.screen-list",
+  designSpec: true,
+  validate: (data) => checked(DesignScreenListSchema.safeParse(data)),
+  keyOf: () => "list",
+  pathOf: () => "design/screens.yaml",
+  owns: (path) => path === "design/screens.yaml",
+  emit: (data) => emitDesignScreenList(DesignScreenListSchema.parse(data)),
+  parse: (path, content) => keyed("list", parseDesignScreenList(path, content)),
+};
+
+const LEGACY_SCREEN = /^design\/screens\/S-[^/]*\.json$/;
+const screenPathOf = (key: string) => `design/screens/${key}.yaml`;
+
+/**
+ * One screen (KO-701): `design/screens/S-01.yaml`. A legacy `S-01.json` (spec v1) is read too, and written back as
+ * `S-01.yaml` at the next commit.
+ */
+export const designScreenCodec: Codec = {
+  kind: "design.screen",
+  designSpec: true,
+  validate: (data) => checked(DesignScreenSchema.safeParse(data)),
+  keyOf: (data) => String(data.id),
+  pathOf: (key) => screenPathOf(key),
+  owns: (path) => /^design\/screens\/S-\d{2,4}\.yaml$/.test(path) || LEGACY_SCREEN.test(path),
+  relocate: (data, path) => (LEGACY_SCREEN.test(path) ? screenPathOf(String(data.id)) : path),
+  migrates: (path) => LEGACY_SCREEN.test(path),
+  emit: (data) => emitDesignScreen(DesignScreenSchema.parse(data)),
+  parse: (path, content) =>
+    readable(
+      LEGACY_SCREEN.test(path)
+        ? parseLegacyDesignScreen(path, content)
+        : parseDesignScreen(path, content),
+    ),
+};
+
+/**
+ * A journey (KO-701): `design/flows/P-<slug>.yaml`, the existing flow kind with English keys. A legacy journey in the
+ * same folder does not parse here and is left alone.
+ */
+export const designJourneyCodec: Codec = {
+  kind: "design.journey",
+  designSpec: true,
+  validate: (data) => checked(DesignJourneySchema.safeParse(data)),
+  keyOf: (data) => String(data.id),
+  pathOf: (key) => `design/flows/P-${journeySlugOf(key)}.yaml`,
+  owns: (path) => /^design\/flows\/P-[a-z0-9]+(?:-[a-z0-9]+)*\.yaml$/.test(path),
+  emit: (data) => emitDesignJourney(DesignJourneySchema.parse(data)),
+  parse(path, content) {
+    const parsed = parseDesignJourney(path, content);
+    if (!parsed.ok) return readable(parsed);
+    // The file's name is its key: `P-a.yaml` saying it is `P-b` would shadow another journey.
+    if (path !== `design/flows/${parsed.value.id}.yaml`) {
+      return {
+        ok: false,
+        message: `${path}: the journey ${parsed.value.id} does not match the file name`,
+      };
+    }
+    return readable(parsed);
+  },
+};
+
 /** Supported kinds: the Features deliverable first, the others are added one by one. */
 export const defaultCodecs = (): CodecRegistry =>
   new CodecRegistry([
@@ -346,4 +473,9 @@ export const defaultCodecs = (): CodecRegistry =>
     ideaVersionCodec,
     versionsCodec,
     versionContentCodec,
+    designSystemCodec,
+    designSupportsCodec,
+    designScreenListCodec,
+    designScreenCodec,
+    designJourneyCodec,
   ]);
