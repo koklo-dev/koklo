@@ -44,6 +44,11 @@ export interface SidebarItem {
    * group (the idea's pages sit under "Your idea").
    */
   readonly group?: string;
+  /**
+   * The entry is also the current one on the pages under its route: `/system` stays highlighted on `/system/edit`
+   * (KO-705). Off by default, since an entry and one of its sub-pages may both be listed.
+   */
+  readonly within?: boolean;
 }
 
 /**

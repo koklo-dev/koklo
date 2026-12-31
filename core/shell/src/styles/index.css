@@ -931,7 +931,8 @@ button.ko-shell-crumb-badge--waiting:hover {
 /* The screen's contextual pane (<WindowPane>): the end column, empty and gone until a screen draws in it. */
 .ko-shell-window__pane {
   flex: 0 0 auto;
-  inline-size: min(380px, 42cqi);
+  /* A screen may set its panel's width (<WindowPane width>). */
+  inline-size: min(var(--ko-window-pane-width, 380px), 42cqi);
   display: flex;
   flex-direction: column;
   min-block-size: 0;

@@ -69,6 +69,28 @@ const Typeface = z.strictObject({
   lineHeight: z.number().min(0.8).max(3),
 });
 
+const px = (min: number, max: number) => z.number().int().min(min).max(max);
+
+/**
+ * How a component is drawn, as the team set it by hand in the inspector (KO-705): its fill and its text taken from the
+ * charte's colours (by name), the text's size and weight, its corner radius, height and inline padding, in px. Each
+ * part is optional: what is left out is drawn from the component's tokens, as before.
+ */
+const ComponentLook = z.strictObject({
+  fill: label(60).optional(),
+  text: z
+    .strictObject({
+      color: label(60),
+      size: px(8, 96),
+      weight: z.number().int().min(100).max(900),
+    })
+    .optional(),
+  radius: px(0, 100).optional(),
+  height: px(16, 200).optional(),
+  padding: px(0, 100).optional(),
+});
+export type DesignComponentLook = z.infer<typeof ComponentLook>;
+
 const Component = z.strictObject({
   name: label(80),
   role: oneLine(200),
@@ -76,6 +98,7 @@ const Component = z.strictObject({
   tokens: z.array(label(80)).max(20),
   /** The states it has besides its normal one (pressed, disabled…). */
   states: z.array(label(40)).max(10),
+  look: ComponentLook.optional(),
 });
 
 /** `design/system.yaml`: the design system, with its own revision number (`version 2 de la charte`). */

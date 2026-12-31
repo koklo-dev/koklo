@@ -5,6 +5,7 @@ export {
   DESIGN_SCREEN_ID,
   DESIGN_SCREEN_STATES,
   DESIGN_SUPPORTS,
+  type DesignComponentLook,
   type DesignJourney,
   DesignJourneySchema,
   type DesignScreen,

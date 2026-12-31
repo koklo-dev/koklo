@@ -46,6 +46,7 @@ const sidebarItem = z.object({
   route: z.string(),
   permission: z.string().optional(),
   group: text.optional(),
+  within: z.boolean().optional(),
 });
 const desktop = z
   .strictObject({ page: z.enum(DESKTOP_PAGES), order: z.number().optional() })

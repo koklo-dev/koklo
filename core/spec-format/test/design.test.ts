@@ -99,6 +99,31 @@ describe("the Design spec (KO-701)", () => {
     expect(parseDesignSystem("design/system.yaml", text)).toEqual({ ok: true, value: sent });
   });
 
+  it("keeps how the team set a component by hand (KO-705), and refuses a look out of range", () => {
+    const set: DesignSystem = {
+      ...system,
+      revision: 2,
+      components: [
+        {
+          ...(system.components[0] as DesignSystem["components"][number]),
+          look: {
+            fill: "Prune",
+            text: { color: "Encre", size: 14, weight: 600 },
+            radius: 14,
+            height: 44,
+            padding: 22,
+          },
+        },
+      ],
+    };
+    const text = emitDesignSystem(set);
+    expect(text).toContain("look:");
+    expect(parseDesignSystem("design/system.yaml", text)).toEqual({ ok: true, value: set });
+    expect(
+      parseDesignSystem("design/system.yaml", text.replace("height: 44", "height: 4")).ok,
+    ).toBe(false);
+  });
+
   it("refuses a colour that is not #rrggbb, with the path of the file", () => {
     const text = emitDesignSystem(system).replace("#4A2545", "prune");
     const parsed = parseDesignSystem("design/system.yaml", text);
