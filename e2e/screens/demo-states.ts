@@ -768,6 +768,14 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
     path: "/dev/shell?open=design&design=edit&theme=dark",
     steps: editCharte(/^Choisissez un créneau/),
   },
+  /** FinDesignSupports: the Supports page, phone first, desktop then, the tablet not for v0.1.0 (KO-706). */
+  designSupports: {
+    path: "/dev/shell?open=design&design=supports",
+    ready: async (page) => {
+      await page.getByRole("table", { name: "Supports des écrans" }).waitFor();
+      await parkPointer(page);
+    },
+  },
   versionsChanges: {
     path: "/dev/shell?open=versions&versions=changes&follow=0.2.0",
     steps: openChanges(),
