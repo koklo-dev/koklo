@@ -168,6 +168,7 @@ function contextOf(
         store
           .filter((item) => item.kind === kind)
           .map(({ key, version, data }) => ({ key, version, data })),
+      evolutions: async () => [],
       versions: async () => [{ number: "0.1.0", current: true, signed: false }],
       write: async (change: KitSpecChange) => {
         history.push(change);

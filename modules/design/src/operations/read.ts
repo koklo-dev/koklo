@@ -1,6 +1,7 @@
 import { defineOperation, NotFound, type OperationContext, z } from "@koklo/kit";
 import { designLogos } from "../db/tables.ts";
 import {
+  byNumber,
   type DesignSystem,
   firstNameOf,
   JOURNEY_KIND,
@@ -20,6 +21,15 @@ import {
   SYSTEM_KIND,
   screenCounts,
 } from "../domain/spec.ts";
+import { evolutionsOf, journeyCounts, rankOf, screensOfVersion } from "../domain/versions.ts";
+import {
+  defaultVersionOf,
+  linesOf,
+  storedEvolutions,
+  storedScreens,
+  VersionNumber,
+  versionLines,
+} from "./planned.ts";
 import { changesOut, openRequestOf, requestsOfProject } from "./requests.ts";
 
 const ProjectInput = z.object({ projectId: z.uuid() });
@@ -294,10 +304,35 @@ export const getSupports = defineOperation({
   },
 });
 
+/** A screen as `design.screens` gives it, in its state at the version asked (KO-708). */
+export const ScreenRowOut = ScreenOut.extend({
+  /** The version it is planned for; null: "Later", or a project without versions. */
+  plannedFor: z.string().nullable(),
+  /**
+   * What the version asked says of it: `new` when planned for it and it is not the first version ("nouvel écran"),
+   * `modified` when a change of it is planned for it ("modifié"); null otherwise, or without `versionId`.
+   */
+  change: z.enum(["new", "modified"]).nullable(),
+  /** The versions above its own a change of it is planned for ("v0.1.0 · modifié en v0.2.0"), lowest first. */
+  changedIn: z.array(z.string()),
+  /** The element's version, `baseVersion` of a change of the screen itself (design.updateScreen). */
+  version: z.number().int(),
+  /** Its evolution's revision for the version asked, 0 when it has none: `baseVersion` of a change for that version. */
+  revision: z.number().int(),
+});
+
+const VersionOut = z.object({
+  number: z.string(),
+  signed: z.boolean(),
+  current: z.boolean(),
+  /** The Design is frozen for it (KO-711). */
+  frozen: z.boolean(),
+});
+
 export const listScreens = defineOperation({
   id: "design.screens",
   summary:
-    "Lists the project's screens (design/screens/S-nn.yaml) by number: title, one-line purpose, journey, linked features, state (proposed, to_draw, to_review, with_client, validated) and, for a screen set aside from the list, why. `journey` (P-<slug>) keeps that journey's screens. Also gives where the list of screens stands (proposed, accepted, validated by the client), null before Koklo proposes one.",
+    "Lists the project's screens (design/screens/S-nn.yaml) by number: title, one-line purpose, journey, linked features, state (proposed, to_draw, to_review, with_client, validated), the version each is planned for and, for a screen set aside from the list, why. `versionId` (a version number such as 0.2.0, KO-708) keeps the screens that version touches, each in its state there: those planned for it (`change` new unless it is the first version) and those whose change is planned for it (`change` modified, with the change's `revision`); set-aside screens are then left out. Without it, every screen in its own version, `changedIn` naming the later versions that change it. `journey` (P-<slug>) keeps that journey's screens. Also gives where the list of screens stands (proposed, accepted, validated by the client), the project's versions and `version`, the one the person's desktop follows (else the current one), and the journeys in order with how many of the screens (before `journey` applies) each holds and how many are validated.",
   permission: "design.read",
   effect: "read",
   input: ProjectInput.extend({
@@ -305,26 +340,76 @@ export const listScreens = defineOperation({
       .string()
       .regex(/^P-[a-z0-9-]+$/)
       .optional(),
+    /** A version of the project (`0.2.0`): the screens it touches. */
+    versionId: VersionNumber.optional(),
   }),
   output: z.object({
     canWrite: z.boolean(),
     list: z.object(StepsOut).nullable(),
-    screens: z.array(ScreenOut),
+    screens: z.array(ScreenRowOut),
+    versions: z.array(VersionOut),
+    /** The version the person's desktop follows, else the current one; null for a project without versions. */
+    version: z.string().nullable(),
+    journeys: z.array(
+      z.object({
+        id: z.string(),
+        title: z.string(),
+        description: z.string(),
+        count: z.number().int(),
+        validated: z.number().int(),
+        /** One of its screens is past "to draw". */
+        started: z.boolean(),
+      }),
+    ),
   }),
   async run({ input, ctx }) {
     await refuseClient(ctx);
-    const [canWrite, list, screens] = await Promise.all([
+    const [canWrite, list, screens, journeys, versions] = await Promise.all([
       ctx.can("design.write"),
       single<Steps>(ctx, SCREEN_LIST_KIND),
-      all<Screen>(ctx, SCREEN_KIND),
+      storedScreens(ctx),
+      all<Journey>(ctx, JOURNEY_KIND),
+      versionLines(ctx),
     ]);
-    const shown = screens
-      .filter((screen) => input.journey === undefined || screen.journey === input.journey)
-      .sort((a, b) => a.id.localeCompare(b.id, "en", { numeric: true }));
+    if (input.versionId !== undefined && rankOf(versions, input.versionId) === -1) {
+      throw new NotFound({ key: "design.error.noVersion", params: { version: input.versionId } });
+    }
+    const evolutions = await storedEvolutions(ctx, versions);
+    const rows =
+      input.versionId === undefined
+        ? [...screens]
+            .sort((a, b) => byNumber(a.id, b.id))
+            .map((screen) => ({
+              screen,
+              change: null,
+              changedIn: evolutionsOf(screen, evolutions, versions).map((item) => item.at),
+              revision: 0,
+            }))
+        : screensOfVersion(screens, evolutions, versions, input.versionId);
     return {
       canWrite,
       list: list ? await stepsOut(ctx, list) : null,
-      screens: shown.map(screenOut),
+      screens: rows
+        .filter((row) => input.journey === undefined || row.screen.journey === input.journey)
+        .map((row) => ({
+          ...screenOut(row.screen),
+          plannedFor: row.screen.plannedFor ?? null,
+          change: row.change,
+          changedIn: [...row.changedIn],
+          version: row.screen.version,
+          revision: row.revision,
+        })),
+      versions: versions.map(({ number, signed, current, frozen }) => ({
+        number,
+        signed,
+        current,
+        frozen: frozen === true,
+      })),
+      version: defaultVersionOf(versions),
+      journeys: journeyCounts(
+        journeys,
+        rows.filter((row) => row.screen.dismissed === undefined),
+      ),
     };
   },
 });
@@ -393,24 +478,34 @@ export const overview = defineOperation({
   output: OverviewOut,
   async run({ input, ctx }) {
     await refuseClient(ctx);
-    const [canWrite, system, supports, list, screens, journeys, versions, logos] =
-      await Promise.all([
+    const [canWrite, system, supports, list, stored, journeys, versions, logos] = await Promise.all(
+      [
         ctx.can("design.write"),
         single<DesignSystem>(ctx, SYSTEM_KIND),
         single<{ supports: Support[] }>(ctx, SUPPORTS_KIND),
         single<Steps>(ctx, SCREEN_LIST_KIND),
-        all<Screen>(ctx, SCREEN_KIND),
+        storedScreens(ctx),
         all<Journey>(ctx, JOURNEY_KIND),
         ctx.spec.versions(),
         ctx.db.select(designLogos, { where: { projectId: input.projectId }, limit: 1 }),
-      ]);
+      ],
+    );
+    // The counts follow the version the person's desktop follows (KO-708): the screens it touches.
+    const lines = linesOf(versions);
+    const followed = defaultVersionOf(lines);
+    const screens: Screen[] =
+      followed === null
+        ? stored
+        : screensOfVersion(stored, await storedEvolutions(ctx, lines), lines, followed).map(
+            (row) => row.screen,
+          );
     const systemSteps = system ? await stepsOut(ctx, system) : null;
     const asked = system?.state === "accepted" && system.sent ? await requestsOfProject(ctx) : [];
     const current = versions.find((version) => version.current) ?? versions.at(-1);
     const validator = systemSteps?.validated?.name;
     return {
       canWrite,
-      empty: !system && !supports && !list && screens.length === 0,
+      empty: !system && !supports && !list && stored.length === 0,
       system:
         system && systemSteps
           ? {

@@ -52,6 +52,7 @@ describe("the Design module (KO-701)", () => {
       "/supports",
       "/screens",
       "/journey/$journey",
+      "/screen/$screen",
     ]);
   });
 
@@ -75,6 +76,7 @@ describe("the Design module (KO-701)", () => {
       "design.acceptSystem",
       "design.addScreen",
       "design.clientSystem",
+      "design.diff",
       "design.dismissScreen",
       "design.dismissSystem",
       "design.journeys",
@@ -90,6 +92,7 @@ describe("the Design module (KO-701)", () => {
       "design.setSupports",
       "design.supports",
       "design.system",
+      "design.updateScreen",
       "design.updateSystem",
       "design.validateScreenList",
       "design.validateSystem",

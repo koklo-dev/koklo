@@ -18,6 +18,14 @@ import { EditPage, type SaveResult } from "./edit.tsx";
 import { EmptyOverview, Overview, ProposeButton } from "./overview.tsx";
 import { ProposalPage, type Proposing, type SystemChange } from "./proposal.tsx";
 import { type ScreenAdd, ScreenListPage, type ScreenListRead } from "./screen-list.tsx";
+import {
+  JourneyPage,
+  readScreensAddress,
+  ScreenSheetPage,
+  ScreensPage,
+  type ScreensRead,
+  withScreensAddress,
+} from "./screens.tsx";
 import { H1, HEADING, LEAD, PAGE } from "./styles.ts";
 import {
   type SupportSaveResult,
@@ -34,13 +42,16 @@ export type Place =
   | { readonly page: "edit" }
   | { readonly page: "supports" }
   | { readonly page: "screens" }
-  | { readonly page: "journey"; readonly journey: string };
+  | { readonly page: "journey"; readonly journey: string }
+  | { readonly page: "screen"; readonly screen: string };
 
 export function placeOf(path: string, params: Readonly<Record<string, string>>): Place {
   const route = path.split("?")[0] ?? "/";
   if (route.startsWith("/journey/") && params.journey) {
     return { page: "journey", journey: params.journey };
   }
+  if (route.startsWith("/screen/") && params.screen)
+    return { page: "screen", screen: params.screen };
   if (route === "/system") return { page: "system" };
   if (route === "/system/edit") return { page: "edit" };
   if (route === "/supports") return { page: "supports" };
@@ -141,39 +152,32 @@ function useScreenList(open: boolean) {
   return { data, failed, reload };
 }
 
-/** A page whose content comes with a later ticket of the sprint: its title, its sentence, and that it is coming. */
-function Placeholder({ title, lead, m }: { title: string; lead: string; m: Messages }) {
-  return (
-    <div style={PAGE}>
-      <div style={HEADING}>
-        <h1 style={H1}>{title}</h1>
-        <p style={LEAD}>{lead}</p>
-      </div>
-      <p style={{ ...LEAD, fontSize: 14 }}>{m["design.placeholder.soon"]()}</p>
-    </div>
-  );
-}
-
-function PlaceholderOf({ place, data, m }: { place: Place; data: DesignOverview; m: Messages }) {
-  if (place.page === "screens") {
-    return (
-      <Placeholder
-        title={m["design.sidebar.screens"]()}
-        lead={m["design.placeholder.screens"]()}
-        m={m}
-      />
+/**
+ * The screens of the version picked (KO-708), read while the Écrans page, a journey or a screen is open, and again when
+ * something changed. `all` reads every screen.
+ */
+function useScreens(open: boolean, version: string) {
+  const { projectId, call, onChanged } = useModuleHost();
+  const [data, setData] = useState<{ version: string; read: ScreensRead }>();
+  const [failed, setFailed] = useState(false);
+  const latest = useRef(0);
+  const reload = useCallback(() => {
+    if (!open) return;
+    latest.current += 1;
+    const mine = latest.current;
+    setFailed(false);
+    call<ScreensRead>("design.screens", {
+      projectId,
+      ...(version === "all" ? {} : { versionId: version }),
+    }).then(
+      (read) => mine === latest.current && setData({ version, read }),
+      () => mine === latest.current && setFailed(true),
     );
-  }
-  const journey =
-    place.page === "journey" ? data.journeys.find((item) => item.id === place.journey) : undefined;
-  const count = journey?.count ?? 0;
-  return (
-    <Placeholder
-      title={journey?.title ?? (place.page === "journey" ? place.journey : "")}
-      lead={m["design.placeholder.journeyCount"]({ count })}
-      m={m}
-    />
-  );
+  }, [call, projectId, open, version]);
+  useEffect(() => reload(), [reload]);
+  useEffect(() => onChanged?.(reload), [onChanged, reload]);
+  // What was read for another version is not shown for this one.
+  return { data: data?.version === version ? data.read : undefined, failed, reload };
 }
 
 /**
@@ -255,16 +259,31 @@ function SystemPage({
   );
 }
 
-/** Écrans, with its count, then one line per journey with its own (board FinDesign). */
+/** What the sidebar counts: the screens of a version, and its journeys with theirs. */
+interface SidebarCounts {
+  readonly total: number;
+  readonly journeys: readonly {
+    readonly id: string;
+    readonly title: string;
+    readonly count: number;
+  }[];
+}
+
+/**
+ * Écrans, with its count, then one line per journey with its own (board FinDesign). They count the screens of the
+ * version the page shows (board FinDesignV2: v0.2.0's two), else those of the version the desktop follows; a journey
+ * with none is left out.
+ */
 function DesignSidebar({
-  data,
+  counts,
   place,
-  navigate,
+  browse,
   m,
 }: {
-  data: DesignOverview | undefined;
+  counts: SidebarCounts | undefined;
   place: Place;
-  navigate(path: string): void;
+  /** Opens the Écrans page or a journey, the version picked going along. */
+  browse(route: string): void;
   m: Messages;
 }) {
   return (
@@ -277,16 +296,18 @@ function DesignSidebar({
           label: m["design.sidebar.screens"](),
           icon: "web",
           // "Écrans 0" in the empty state too (KO-701's acceptance criteria).
-          count: data?.screens.total ?? 0,
+          count: counts?.total ?? 0,
           current: place.page === "screens",
-          onSelect: () => navigate("/screens"),
-          children: (data?.journeys ?? []).map((journey) => ({
-            id: journey.id,
-            label: journey.title,
-            count: journey.count,
-            current: place.page === "journey" && place.journey === journey.id,
-            onSelect: () => navigate(`/journey/${encodeURIComponent(journey.id)}`),
-          })),
+          onSelect: () => browse("/screens"),
+          children: (counts?.journeys ?? [])
+            .filter((journey) => journey.count > 0)
+            .map((journey) => ({
+              id: journey.id,
+              label: journey.title,
+              count: journey.count,
+              current: place.page === "journey" && place.journey === journey.id,
+              onSelect: () => browse(`/journey/${encodeURIComponent(journey.id)}`),
+            })),
         },
       ]}
     />
@@ -318,6 +339,32 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
   const [listProposing, setListProposing] = useState<Proposing>({ kind: "idle" });
   // The version the desktop follows names what a support is left out of (KO-706).
   const version = host.version ?? data?.version ?? null;
+  // The screens by journey and by version (KO-708): the version picked in the version filter is in the address, else the
+  // desktop's; `all` for every version, and for a project without versions.
+  const address = readScreensAddress(path);
+  const browsing =
+    data !== undefined &&
+    ((place.page === "screens" && !listOpen) ||
+      place.page === "journey" ||
+      place.page === "screen");
+  const picked = address.version ?? version ?? "all";
+  const screens = useScreens(browsing, picked);
+  const browse = (route: string, page = 1) =>
+    navigate(withScreensAddress(route, { version: address.version, page }));
+  const sidebarCounts: SidebarCounts | undefined =
+    browsing && screens.data
+      ? {
+          total: screens.data.screens.filter((screen) => screen.dismissed === null).length,
+          journeys: screens.data.journeys,
+        }
+      : data
+        ? { total: data.screens.total, journeys: data.journeys }
+        : undefined;
+  const shownScreen =
+    place.page === "screen"
+      ? screens.data?.screens.find((item) => item.id === place.screen)
+      : undefined;
+  const screenJourney = shownScreen?.journey ?? undefined;
   const [proposing, setProposing] = useState<Proposing>({ kind: "idle" });
   // Until the client validates it, the page is Koklo's proposal (FinDesignProposition, FinDesignPropositionAcceptee);
   // once she has, the charte (FinDesignCharte, KO-704).
@@ -329,13 +376,20 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
   const charteTitle = system.data?.product
     ? m["design.charte.title"]({ product: system.data.product })
     : m["design.charte.titleAlone"]();
-  const titles: Record<Exclude<Place["page"], "overview" | "journey" | "edit">, string> = {
+  const titles: Record<
+    Exclude<Place["page"], "overview" | "journey" | "edit" | "screen">,
+    string
+  > = {
     system: m["design.sidebar.system"](),
     supports: m["design.sidebar.supports"](),
     screens: m["design.sidebar.screens"](),
   };
+  const journeyTitle = (id: string) =>
+    (screens.data?.journeys ?? data?.journeys ?? []).find((item) => item.id === id)?.title ?? id;
   const journey =
-    place.page === "journey" ? data?.journeys.find((item) => item.id === place.journey) : undefined;
+    place.page === "journey"
+      ? (screens.data?.journeys ?? data?.journeys)?.find((item) => item.id === place.journey)
+      : undefined;
   const trail: WindowCrumb[] = [
     { id: "framing", label: m["design.trail.framing"](), onSelect: () => openApp("framing") },
     {
@@ -359,12 +413,26 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
             ]
           : place.page === "journey"
             ? [
-                { id: "screens", label: titles.screens, onSelect: () => navigate("/screens") },
+                { id: "screens", label: titles.screens, onSelect: () => browse("/screens") },
                 { id: "journey", label: journey?.title ?? place.journey },
               ]
-            : place.page === "overview"
-              ? []
-              : [{ id: place.page, label: titles[place.page] }]),
+            : place.page === "screen"
+              ? [
+                  { id: "screens", label: titles.screens, onSelect: () => browse("/screens") },
+                  ...(screenJourney
+                    ? [
+                        {
+                          id: "journey",
+                          label: journeyTitle(screenJourney),
+                          onSelect: () => browse(`/journey/${encodeURIComponent(screenJourney)}`),
+                        },
+                      ]
+                    : []),
+                  { id: "screen", label: place.screen },
+                ]
+              : place.page === "overview"
+                ? []
+                : [{ id: place.page, label: titles[place.page] }]),
   ];
   // Koklo knows what "this" is: the proposal, the charte with its revision ("Demander à Koklo", KO-704), or the charte
   // being edited ("Ou demander à Koklo", KO-705).
@@ -395,7 +463,23 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
                   title: m["design.list.title"](),
                   subject: { deliverable: "design", page: "screenList" },
                 }
-              : undefined,
+              : browsing
+                ? {
+                    title:
+                      place.page === "journey"
+                        ? (journey?.title ?? place.journey)
+                        : place.page === "screen"
+                          ? place.screen
+                          : m["design.screens.title"](),
+                    subject: {
+                      deliverable: "design",
+                      page: place.page,
+                      ...(place.page === "journey" ? { journey: place.journey } : {}),
+                      ...(place.page === "screen" ? { screen: place.screen } : {}),
+                      version: picked,
+                    },
+                  }
+                : undefined,
   );
   const changed = () => {
     if (host.changed) host.changed();
@@ -404,6 +488,7 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
       system.reload();
       supports.reload();
       screenList.reload();
+      screens.reload();
     }
   };
   const setLogo = async (logo: string | null) => {
@@ -539,7 +624,7 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
   const head = (
     <>
       <WindowBreadcrumb label={m["design.trail.label"]()} items={trail} />
-      <DesignSidebar data={data} place={place} navigate={navigate} m={m} />
+      <DesignSidebar counts={sidebarCounts} place={place} browse={browse} m={m} />
     </>
   );
   if (!data) {
@@ -638,8 +723,53 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
           onAddKey={addKey}
           m={m}
         />
-      ) : place.page !== "overview" ? (
-        <PlaceholderOf place={place} data={data} m={m} />
+      ) : place.page === "screens" ? (
+        <ScreensPage
+          read={screens.data}
+          failed={screens.failed}
+          onRetry={screens.reload}
+          version={picked}
+          onVersion={(next) => navigate(withScreensAddress("/screens", { version: next, page: 1 }))}
+          page={address.page}
+          onPage={(page) => browse("/screens", page)}
+          onOpen={(id) => browse(`/journey/${encodeURIComponent(id)}`)}
+          m={m}
+        />
+      ) : place.page === "journey" ? (
+        <JourneyPage
+          journeyId={place.journey}
+          read={screens.data}
+          failed={screens.failed}
+          onRetry={screens.reload}
+          version={picked}
+          onVersion={(next) =>
+            navigate(
+              withScreensAddress(`/journey/${encodeURIComponent(place.journey)}`, {
+                version: next,
+                page: 1,
+              }),
+            )
+          }
+          page={address.page}
+          onPage={(page) => browse(`/journey/${encodeURIComponent(place.journey)}`, page)}
+          client={capitalized(clientOf(m, data))}
+          onBack={() => browse("/screens")}
+          onOpen={(id) => browse(`/screen/${encodeURIComponent(id)}`)}
+          m={m}
+        />
+      ) : place.page === "screen" ? (
+        <ScreenSheetPage
+          screen={place.screen}
+          read={screens.data}
+          failed={screens.failed}
+          onRetry={screens.reload}
+          onBack={() =>
+            screenJourney
+              ? browse(`/journey/${encodeURIComponent(screenJourney)}`)
+              : browse("/screens")
+          }
+          m={m}
+        />
       ) : data.empty ? (
         <EmptyOverview
           data={data}

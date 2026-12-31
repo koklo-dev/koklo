@@ -44,6 +44,7 @@ function contextOf(
         entities
           .filter((entity) => entity.kind === kind)
           .map((entity) => ({ key: entity.key, version: 1, data: entity.data })),
+      evolutions: async () => [],
       versions: async () => [
         {
           number: "0.1.0",
