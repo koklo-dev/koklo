@@ -776,6 +776,14 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
       await parkPointer(page);
     },
   },
+  /** FinDesignListe: the list of screens Koklo proposed, "Compte cliente" set aside by Léa, to validate (KO-707). */
+  designListe: {
+    path: "/dev/shell?open=design&design=list",
+    ready: async (page) => {
+      await page.getByRole("table", { name: "Écrans proposés" }).waitFor();
+      await parkPointer(page);
+    },
+  },
   versionsChanges: {
     path: "/dev/shell?open=versions&versions=changes&follow=0.2.0",
     steps: openChanges(),
