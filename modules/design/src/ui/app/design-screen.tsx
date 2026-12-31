@@ -8,11 +8,13 @@ import {
   type WindowCrumb,
   WindowSidebarSection,
 } from "@koklo/shell";
-import { Button, SkeletonList, useFormat } from "@koklo/ui";
+import { Button, SkeletonList, useAnnounce, useFormat } from "@koklo/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { SystemEdit } from "../../domain/edit.ts";
 import { designMessages } from "../../messages.ts";
 import type { DesignOverview, SystemRead } from "../../operations/read.ts";
-import { CharterPage, EditPlaceholder } from "./charte.tsx";
+import { CharterPage } from "./charte.tsx";
+import { EditPage, type SaveResult } from "./edit.tsx";
 import { EmptyOverview, Overview, ProposeButton } from "./overview.tsx";
 import { ProposalPage, type Proposing, type SystemChange } from "./proposal.tsx";
 import { H1, HEADING, LEAD, PAGE } from "./styles.ts";
@@ -189,7 +191,7 @@ function SystemPage({
         onDismiss={onDismiss}
         onAccept={onAccept}
         onSend={onSend}
-        onAskKoklo={onAskKoklo}
+        onEdit={onEdit}
         onAddKey={onAddKey}
         m={m}
       />
@@ -261,6 +263,7 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
   const m = useMemo(() => bindMessages(designMessages, locale), [locale]);
   const host = useModuleHost();
   const { openApp, openPanel } = useShell();
+  const announce = useAnnounce();
   const place = placeOf(path, params);
   const { data, failed, reload } = useOverview();
   const charteOpen = place.page === "system" || place.page === "edit";
@@ -306,16 +309,26 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
             ? []
             : [{ id: place.page, label: titles[place.page] }]),
   ];
-  // Koklo knows what "this" is: the proposal, or the charte with its revision ("Demander à Koklo", KO-704).
+  // Koklo knows what "this" is: the proposal, the charte with its revision ("Demander à Koklo", KO-704), or the charte
+  // being edited ("Ou demander à Koklo", KO-705).
+  const edited = place.page === "edit" ? system.data?.system : undefined;
   useKokloPage(
-    place.page === "system" && proposal
-      ? { title: m["design.proposal.trail"](), subject: { deliverable: "design", page: "system" } }
-      : charteOpen && charte
+    edited
+      ? {
+          title: m["design.edit.title"](),
+          subject: { deliverable: "design", page: "systemEdit", revision: String(edited.revision) },
+        }
+      : place.page === "system" && proposal
         ? {
-            title: charteTitle,
-            subject: { deliverable: "design", page: "system", revision: String(charte.revision) },
+            title: m["design.proposal.trail"](),
+            subject: { deliverable: "design", page: "system" },
           }
-        : undefined,
+        : charteOpen && charte
+          ? {
+              title: charteTitle,
+              subject: { deliverable: "design", page: "system", revision: String(charte.revision) },
+            }
+          : undefined,
   );
   const changed = () => {
     if (host.changed) host.changed();
@@ -359,6 +372,32 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
     navigate("/");
   };
   const addKey = () => openApp("settings");
+  // "Enregistrer" (KO-705): the next revision, then the Charte page; a revision saved meanwhile is the conflict state.
+  const save = async (edit: SystemEdit, baseRevision: number): Promise<SaveResult> => {
+    try {
+      const out = await host.call<{ system: SystemRead }>("design.updateSystem", {
+        projectId: host.projectId,
+        baseRevision,
+        ...edit,
+      });
+      announce(m["design.edit.saved"]({ revision: out.system.revision }));
+      changed();
+      navigate("/system");
+      return { kind: "saved" };
+    } catch (error) {
+      const key = host.errorOf(error)?.key;
+      if (key === "design.error.systemChanged" || key === "kit.error.conflict") {
+        system.reload();
+        return { kind: "conflict" };
+      }
+      if (key === "design.error.editInvalid") return { kind: "invalid" };
+      if (key === "design.error.unchanged") {
+        navigate("/system");
+        return { kind: "saved" };
+      }
+      return { kind: "failed" };
+    }
+  };
   const head = (
     <>
       <WindowBreadcrumb label={m["design.trail.label"]()} items={trail} />
@@ -401,11 +440,34 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
           onEdit={() => navigate("/system/edit")}
           m={m}
         />
-      ) : place.page === "edit" && system.data ? (
-        <EditPlaceholder
-          system={system.data.system}
+      ) : place.page === "edit" && system.data?.system && !system.data.canWrite ? (
+        <div style={PAGE}>
+          <div style={{ ...HEADING, gap: 4 }}>
+            <h1 style={H1}>{m["design.edit.title"]()}</h1>
+            <p style={LEAD}>{m["design.edit.readOnly"]()}</p>
+          </div>
+        </div>
+      ) : place.page === "edit" && system.data?.system ? (
+        <EditPage
+          read={{ ...system.data, system: system.data.system }}
+          onCancel={() => navigate("/system")}
+          onSave={save}
           onAskKoklo={() => openPanel("koklo")}
-          onBack={() => navigate("/system")}
+          m={m}
+        />
+      ) : place.page === "edit" && system.data ? (
+        <SystemPage
+          read={system.data}
+          failed={false}
+          onRetry={system.reload}
+          proposing={proposing}
+          onPropose={(direction) => void propose(direction)}
+          onDismiss={dismiss}
+          onAccept={accept}
+          onSend={send}
+          onAskKoklo={() => openPanel("koklo")}
+          onAddKey={addKey}
+          onEdit={() => navigate("/system/edit")}
           m={m}
         />
       ) : charteOpen ? (

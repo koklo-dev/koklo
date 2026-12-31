@@ -15,7 +15,9 @@ export type DesignDemo =
   | "accepted"
   | "sent"
   | "change"
-  | "validated";
+  | "validated"
+  | "edit"
+  | "edit-conflict";
 
 const DEMOS: readonly DesignDemo[] = [
   "empty",
@@ -24,6 +26,8 @@ const DEMOS: readonly DesignDemo[] = [
   "sent",
   "change",
   "validated",
+  "edit",
+  "edit-conflict",
 ];
 
 /**
@@ -37,7 +41,28 @@ export const designDemoOf = (value: string | null): DesignDemo =>
 
 /** The page the Design window opens on for a demo. */
 export const designDemoAt = (demo: DesignDemo): string | undefined =>
-  demo === "overview" || demo === "empty" ? undefined : "/system";
+  demo === "overview" || demo === "empty"
+    ? undefined
+    : demo === "edit" || demo === "edit-conflict"
+      ? "/system/edit"
+      : "/system";
+
+/**
+ * `&design=edit` (KO-705): "Modifier la charte" on the charte Marie validated (boards FinDesignModifier,
+ * FinDesignModifierComposant, FinDesignModifierTypo); "Enregistrer" writes revision 2 in memory, accepted by Awa, to send
+ * to Marie again. `edit-conflict`: Léa saved revision 2 meanwhile, so the first save is refused and the page offers to
+ * start again from it.
+ */
+const isEdit = (demo: DesignDemo) => demo === "edit" || demo === "edit-conflict";
+
+/** A failure the demo's host reads as the operation's message key, as the real client's errors are. */
+class DemoError extends Error {
+  readonly key: string;
+  constructor(key: string) {
+    super(key);
+    this.key = key;
+  }
+}
 
 /** The usages board FinDesignCharte gives the colours once Marie validated them. */
 const CHARTE_USAGES: Record<string, string> = {
@@ -177,7 +202,7 @@ const koklo = (at: string) => ({ by: "koklo", name: null, at });
 const marie = (at: string) => ({ by: "marie", name: "Marie Lefèvre", at });
 
 function overview(demo: DesignDemo, logo: string | null, proposed: boolean, review: Review) {
-  if (demo === "overview" || demo === "validated") return validatedOverview(logo);
+  if (demo === "overview" || demo === "validated" || isEdit(demo)) return validatedOverview(logo);
   if (demo === "empty" || !proposed) {
     return {
       canWrite: true,
@@ -266,15 +291,80 @@ export function withDemoDesign(host: ModuleHost, demo: DesignDemo): ModuleHost {
   let logo: string | null = null;
   let proposed = demo !== "overview" && demo !== "empty";
   let review: Review =
-    demo === "overview" || demo === "empty" || demo === "validated" ? "proposed" : demo;
+    demo === "overview" || demo === "empty" || demo === "validated" || isEdit(demo)
+      ? "proposed"
+      : demo;
+  // The charte as the edit left it (KO-705): null until saved; Léa's revision 2 in the conflict demo, once refused.
+  let edited: ReturnType<typeof charteSystem> | null = null;
+  let conflict = demo === "edit-conflict";
   return {
     ...host,
+    errorOf: (error) =>
+      error instanceof DemoError ? { key: error.key, params: {} } : host.errorOf(error),
     call: <Output>(operation: string, input: unknown) => {
       const answer = (value: unknown) => Promise.resolve(value as Output);
-      if (operation === "design.overview") return answer(overview(demo, logo, proposed, review));
+      if (operation === "design.overview") {
+        const read = overview(demo, logo, proposed, review);
+        if (!edited || !read.system) return answer(read);
+        return answer({
+          ...read,
+          system: {
+            ...read.system,
+            state: edited.state,
+            accepted: edited.accepted,
+            sent: edited.sent,
+            validated: edited.validated,
+            revision: edited.revision,
+            colors: edited.colors.map(({ name, value }) => ({ name, value })),
+          },
+        });
+      }
+      if (operation === "design.updateSystem") {
+        const edit = input as Pick<
+          ReturnType<typeof charteSystem>,
+          "colors" | "typography" | "components"
+        >;
+        if (conflict) {
+          conflict = false;
+          // Léa saved her own change meanwhile: Or is a touch darker in revision 2.
+          edited = {
+            ...charteSystem(),
+            revision: 2,
+            colors: charteSystem().colors.map((color) =>
+              color.name === "Or" ? { ...color, value: "#B07A30" } : color,
+            ),
+          };
+          return Promise.reject(new DemoError("design.error.systemChanged"));
+        }
+        const before = edited ?? charteSystem();
+        // Saving takes a moment, as a write does, so "Enregistrement…" shows.
+        return new Promise<Output>((resolve) =>
+          setTimeout(() => {
+            edited = {
+              ...before,
+              ...edit,
+              revision: before.revision + 1,
+              state: "accepted",
+              accepted: { ...AWA, at: new Date().toISOString() },
+              sent: null,
+              validated: null,
+            } as unknown as ReturnType<typeof charteSystem>;
+            resolve({ system: edited, backToClient: true } as Output);
+          }, 600),
+        );
+      }
       if (operation === "design.system") {
+        if (edited) {
+          return answer({
+            canWrite: true,
+            system: edited,
+            client: "Marie",
+            product: "Salon Lumière",
+            changes: [],
+          });
+        }
         // The validated charte (KO-704): board FinDesignCharte, also the overview's Charte.
-        if (demo === "overview" || demo === "validated") {
+        if (demo === "overview" || demo === "validated" || isEdit(demo)) {
           return answer({
             canWrite: true,
             system: charteSystem(),
@@ -297,6 +387,9 @@ export function withDemoDesign(host: ModuleHost, demo: DesignDemo): ModuleHost {
       }
       if (operation === "design.sendSystem") {
         review = "sent";
+        if (edited) {
+          edited = { ...edited, sent: { ...AWA, at: new Date().toISOString() } };
+        }
         return answer({ sentAt: AWA.at, client: "Marie" });
       }
       if (operation === "design.proposeSystem") {

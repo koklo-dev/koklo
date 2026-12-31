@@ -221,29 +221,4 @@ describe("the validated charte (board FinDesignCharte, KO-704)", () => {
       await screen.findByRole("heading", { level: 1, name: "Charte de Salon Lumière" }),
     ).toBeTruthy();
   });
-
-  it("opens Modifier la charte as a placeholder until the inspector (KO-705)", async () => {
-    const { user, navigate } = open(async () => charte(), "/system/edit");
-    expect(
-      await screen.findByRole("heading", { level: 1, name: "Modifier la charte" }),
-    ).toBeTruthy();
-    expect(
-      screen.getByText(
-        "Touchez un élément pour le régler. Enregistrer crée la version 2 de la charte.",
-      ),
-    ).toBeTruthy();
-    expect(screen.getByRole("navigation").textContent).toContain("Modifier");
-    await user.click(screen.getByRole("button", { name: "Retour à la charte" }));
-    expect(navigate).toHaveBeenCalledWith("/system");
-    await user.click(screen.getByRole("button", { name: "Demander à Koklo" }));
-    expect(shell.openPanel).toHaveBeenCalledWith("koklo");
-  });
-
-  it("links the inspector to the proposal while the system is not validated", async () => {
-    const proposed = charte((system) => ({ ...system, state: "proposed" }));
-    const { user, navigate } = open(async () => proposed, "/system/edit");
-    expect(await screen.findByText(/n’est pas encore validée/)).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Voir la proposition" }));
-    expect(navigate).toHaveBeenCalledWith("/system");
-  });
 });
