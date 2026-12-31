@@ -12,6 +12,7 @@ import { Button, SkeletonList, useAnnounce, useFormat } from "@koklo/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SystemEdit } from "../../domain/edit.ts";
 import { designMessages } from "../../messages.ts";
+import type { Brief } from "../../operations/brief.ts";
 import type { DesignOverview, SystemRead } from "../../operations/read.ts";
 import { CharterPage } from "./charte.tsx";
 import { EditPage, type SaveResult } from "./edit.tsx";
@@ -21,11 +22,11 @@ import { type ScreenAdd, ScreenListPage, type ScreenListRead } from "./screen-li
 import {
   JourneyPage,
   readScreensAddress,
-  ScreenSheetPage,
   ScreensPage,
   type ScreensRead,
   withScreensAddress,
 } from "./screens.tsx";
+import { ScreenSheetPage, type SheetPatch, type SheetSaveResult } from "./sheet.tsx";
 import { H1, HEADING, LEAD, PAGE } from "./styles.ts";
 import {
   type SupportSaveResult,
@@ -181,6 +182,38 @@ function useScreens(open: boolean, version: string) {
 }
 
 /**
+ * A screen's sheet (KO-709), read while it is open, and again when something changed; `versionId` reads it as a later
+ * version has it (`?at=` from the Changes tab, or the version picked). `missing` when the screen does not exist.
+ */
+function useBrief(screen: string | undefined, versionId: string | undefined) {
+  const { projectId, call, onChanged, errorOf } = useModuleHost();
+  const [data, setData] = useState<{ key: string; read: Brief }>();
+  const [failed, setFailed] = useState<"failed" | "missing">();
+  const latest = useRef(0);
+  const key = `${screen ?? ""}@${versionId ?? ""}`;
+  const reload = useCallback(() => {
+    if (!screen) return;
+    latest.current += 1;
+    const mine = latest.current;
+    setFailed(undefined);
+    call<Brief>("design.brief", {
+      projectId,
+      screenId: screen,
+      ...(versionId ? { versionId } : {}),
+    }).then(
+      (read) => mine === latest.current && setData({ key, read }),
+      (error) =>
+        mine === latest.current &&
+        setFailed(errorOf(error)?.key === "design.error.noScreen" ? "missing" : "failed"),
+    );
+  }, [call, errorOf, projectId, screen, versionId, key]);
+  useEffect(() => reload(), [reload]);
+  useEffect(() => onChanged?.(reload), [onChanged, reload]);
+  // What was read for another screen or version is not shown for this one.
+  return { data: data?.key === key ? data.read : undefined, failed, reload };
+}
+
+/**
  * The Charte page: the design system Koklo proposed (FinDesignProposition, KO-702), accepted and sent to the client
  * (FinDesignPropositionAcceptee, KO-703), the charte she validated (FinDesignCharte, KO-704), or the button to ask for
  * one while there is none.
@@ -277,11 +310,14 @@ interface SidebarCounts {
 function DesignSidebar({
   counts,
   place,
+  screenJourney,
   browse,
   m,
 }: {
   counts: SidebarCounts | undefined;
   place: Place;
+  /** The journey of the screen whose sheet is open (board FinDesignFiche: Réserver stays current). */
+  screenJourney: string | undefined;
   /** Opens the Écrans page or a journey, the version picked going along. */
   browse(route: string): void;
   m: Messages;
@@ -305,7 +341,9 @@ function DesignSidebar({
               id: journey.id,
               label: journey.title,
               count: journey.count,
-              current: place.page === "journey" && place.journey === journey.id,
+              current:
+                (place.page === "journey" && place.journey === journey.id) ||
+                (place.page === "screen" && screenJourney === journey.id),
               onSelect: () => browse(`/journey/${encodeURIComponent(journey.id)}`),
             })),
         },
@@ -360,11 +398,16 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
       : data
         ? { total: data.screens.total, journeys: data.journeys }
         : undefined;
+  // A screen's sheet (KO-709): as the version asked has it (`?at=` from the Changes tab), else the version picked.
+  const sheetAt =
+    new URLSearchParams(path.split("?")[1] ?? "").get("at")?.replace(/^v/, "") ??
+    (address.version === "all" ? undefined : address.version);
+  const brief = useBrief(place.page === "screen" ? place.screen : undefined, sheetAt);
   const shownScreen =
     place.page === "screen"
       ? screens.data?.screens.find((item) => item.id === place.screen)
       : undefined;
-  const screenJourney = shownScreen?.journey ?? undefined;
+  const screenJourney = brief.data?.screen.journey?.id ?? shownScreen?.journey ?? undefined;
   const [proposing, setProposing] = useState<Proposing>({ kind: "idle" });
   // Until the client validates it, the page is Koklo's proposal (FinDesignProposition, FinDesignPropositionAcceptee);
   // once she has, the charte (FinDesignCharte, KO-704).
@@ -469,7 +512,9 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
                       place.page === "journey"
                         ? (journey?.title ?? place.journey)
                         : place.page === "screen"
-                          ? place.screen
+                          ? brief.data
+                            ? `${brief.data.screen.id} · ${brief.data.screen.title}`
+                            : place.screen
                           : m["design.screens.title"](),
                     subject: {
                       deliverable: "design",
@@ -489,6 +534,7 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
       supports.reload();
       screenList.reload();
       screens.reload();
+      brief.reload();
     }
   };
   const setLogo = async (logo: string | null) => {
@@ -608,6 +654,30 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
       return { kind: "failed" };
     }
   };
+  // A screen's sheet edited in place (KO-709): one field at a time, at the version read.
+  const saveSheet = async (patch: SheetPatch): Promise<SheetSaveResult> => {
+    const read = brief.data;
+    if (!read) return "failed";
+    try {
+      await host.call("design.updateScreen", {
+        projectId: host.projectId,
+        screenId: read.screen.id,
+        baseVersion: read.screen.baseVersion,
+        ...(read.screen.at ? { versionId: read.screen.at } : {}),
+        ...patch,
+      });
+      announce(m["design.sheet.saved"]({ id: read.screen.id }));
+      changed();
+      return "saved";
+    } catch (error) {
+      const key = host.errorOf(error)?.key;
+      if (key === "kit.error.conflict") {
+        brief.reload();
+        return "conflict";
+      }
+      return key === "design.error.versionLocked" ? "locked" : "failed";
+    }
+  };
   // A row's sheet (KO-706): one support's priority and whether the client validates on it.
   const saveSupport = async (set: SupportSet): Promise<SupportSaveResult> => {
     try {
@@ -624,7 +694,13 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
   const head = (
     <>
       <WindowBreadcrumb label={m["design.trail.label"]()} items={trail} />
-      <DesignSidebar counts={sidebarCounts} place={place} browse={browse} m={m} />
+      <DesignSidebar
+        counts={sidebarCounts}
+        place={place}
+        screenJourney={screenJourney}
+        browse={browse}
+        m={m}
+      />
     </>
   );
   if (!data) {
@@ -759,15 +835,14 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
         />
       ) : place.page === "screen" ? (
         <ScreenSheetPage
+          key={`${place.screen}@${sheetAt ?? ""}`}
           screen={place.screen}
-          read={screens.data}
-          failed={screens.failed}
-          onRetry={screens.reload}
-          onBack={() =>
-            screenJourney
-              ? browse(`/journey/${encodeURIComponent(screenJourney)}`)
-              : browse("/screens")
-          }
+          read={brief.data}
+          failed={brief.failed === "failed"}
+          missing={brief.failed === "missing"}
+          onRetry={brief.reload}
+          client={capitalized(clientOf(m, data))}
+          onSave={saveSheet}
           m={m}
         />
       ) : data.empty ? (

@@ -358,16 +358,3 @@ describe("a journey's screens (boards FinDesignParcours and FinDesignV2, KO-708)
     ).toBeTruthy();
   });
 });
-
-describe("a screen's sheet until KO-709", () => {
-  it("names the screen and says its sheet comes soon", async () => {
-    const { view } = open("/screen/S-04", async () => ECRANS);
-    expect(
-      await screen.findByRole("heading", { level: 1, name: "S-04 · Vos coordonnées" }),
-    ).toBeTruthy();
-    expect(
-      screen.getByText("La fiche de l’écran, ce que l’agent de code reçoit, arrive bientôt."),
-    ).toBeTruthy();
-    await a11y(view.container);
-  });
-});

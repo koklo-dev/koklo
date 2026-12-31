@@ -19,7 +19,7 @@ const SUPPORT_NAMES = {
   tablet: ["design.support.tablet", "design.support.tabletLower"],
 } as const;
 
-const supportName = (m: Messages, id: SupportId, lower = false) =>
+export const supportName = (m: Messages, id: SupportId, lower = false) =>
   m[SUPPORT_NAMES[id][lower ? 1 : 0]]();
 
 /** "Charte validée par Marie · 3 écrans validés sur 14, 1 chez Marie, 1 à relire". */
@@ -70,7 +70,7 @@ export function systemCardLine(m: Messages, data: DesignOverview, day: DayOf): s
 }
 
 /** "téléphone et ordinateur", "téléphone, ordinateur et tablette": names joined the French way. */
-function joined(m: Messages, names: readonly string[]): string | undefined {
+export function joined(m: Messages, names: readonly string[]): string | undefined {
   if (names.length === 0) return undefined;
   if (names.length === 1) return names[0];
   return m["design.support.and"]({
