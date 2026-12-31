@@ -44,4 +44,14 @@ describe("design catalogs: parity between languages", () => {
     expect(fr["design.agent.title"]).toBe("Ce que l’agent de code reçoit pour chaque écran");
     expect(fr["design.empty.propose"]).toBe("Demander à Koklo de proposer");
   });
+
+  it("uses board FinDesignFiche's texts in French (KO-709)", () => {
+    const fr = catalog("fr");
+    expect(fr["design.sheet.receives"]).toBe("Ce que l’agent de code reçoit");
+    expect(fr["design.sheet.notDrawn"]).toBe("Pas encore dessiné");
+    expect(fr["design.sheet.pullBy"]).toBe("ou par le serveur MCP, avec les droits de la personne");
+    expect(fr["design.sheet.drift"]).toBe(
+      "À la pull request, un écart de plus de {px} px avec cet écran bloque.",
+    );
+  });
 });
