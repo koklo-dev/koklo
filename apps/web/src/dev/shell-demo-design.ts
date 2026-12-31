@@ -8,8 +8,8 @@ import { GROUPS } from "./shell-demo-functional.ts";
  * (board FinDesignProposition, KO-702), the window opening on its page; `accepted`, `sent` and `change` after it
  * (KO-703, below). `design.proposeSystem` and `design.dismissSystem` act in memory: proposing again answers the same system after a short wait, so the progress shows.
  * `supports` opens the Supports page (board FinDesignSupports, KO-706). `list` and `list-empty` open the list of screens
- * (board FinDesignListe, KO-707, below). Écrans, once the list is validated, and the journeys are placeholders until
- * KO-708.
+ * (board FinDesignListe, KO-707, below). `screens`, `journey` and `v2` browse the screens by journey and by version
+ * (boards FinDesignEcrans, FinDesignParcours and FinDesignV2, KO-708, below).
  */
 export type DesignDemo =
   | "overview"
@@ -23,7 +23,10 @@ export type DesignDemo =
   | "edit-conflict"
   | "supports"
   | "list"
-  | "list-empty";
+  | "list-empty"
+  | "screens"
+  | "journey"
+  | "v2";
 
 const DEMOS: readonly DesignDemo[] = [
   "empty",
@@ -37,6 +40,9 @@ const DEMOS: readonly DesignDemo[] = [
   "supports",
   "list",
   "list-empty",
+  "screens",
+  "journey",
+  "v2",
 ];
 
 /**
@@ -52,13 +58,15 @@ export const designDemoOf = (value: string | null): DesignDemo =>
 export const designDemoAt = (demo: DesignDemo): string | undefined =>
   demo === "overview" || demo === "empty"
     ? undefined
-    : demo === "supports"
-      ? "/supports"
-      : isList(demo)
-        ? "/screens"
-        : demo === "edit" || demo === "edit-conflict"
-          ? "/system/edit"
-          : "/system";
+    : isBrowse(demo)
+      ? BROWSE_AT[demo]
+      : demo === "supports"
+        ? "/supports"
+        : isList(demo)
+          ? "/screens"
+          : demo === "edit" || demo === "edit-conflict"
+            ? "/system/edit"
+            : "/system";
 
 /**
  * `&design=supports` (KO-706): the Supports page of board FinDesignSupports, on board FinDesign's Design; a row's sheet
@@ -227,6 +235,162 @@ const LIST_FEATURES = GROUPS.flatMap(([, , , lines]) => lines.map(([title]) => t
 const byId = (a: DemoScreen, b: DemoScreen) => a.id.localeCompare(b.id, "en", { numeric: true });
 
 /**
+ * `&design=screens` (KO-708): the Écrans page once the list is validated (board FinDesignEcrans), v0.1.0 being framed
+ * and v0.2.0 opened; `journey` opens the journey Réserver (board FinDesignParcours); `v2` opens the journey P-apres for
+ * v0.2.0 (board FinDesignV2): v0.1.0 is being built, its screens validated, S-14 changed for v0.2.0 and S-15 new there.
+ * `design.screens` answers the screens a version touches, as the module does; the version filter reads again.
+ */
+type BrowseDemo = "screens" | "journey" | "v2";
+const isBrowse = (demo: DesignDemo): demo is BrowseDemo =>
+  demo === "screens" || demo === "journey" || demo === "v2";
+const BROWSE_AT: Record<BrowseDemo, string> = {
+  screens: "/screens",
+  journey: "/journey/P-resa",
+  v2: "/journey/P-apres?for=0.2.0",
+};
+
+type BrowseState = "to_draw" | "to_review" | "with_client" | "validated";
+type BrowseScreen = {
+  id: string;
+  title: string;
+  purpose: string;
+  journey: string;
+  features: string[];
+  plannedFor: string;
+};
+
+/** Board FinDesign's 14 screens, then S-15, new in v0.2.0. */
+const BROWSE_SCREENS: BrowseScreen[] = [
+  ["S-01", "Accueil du salon", "resa", ["F-001"], "Le salon, ses horaires et « Réserver »."],
+  [
+    "S-02",
+    "Prestations",
+    "resa",
+    ["F-001", "F-002", "F-003"],
+    "La liste, avec la durée et le prix.",
+  ],
+  [
+    "S-03",
+    "Détail d’une prestation",
+    "resa",
+    ["F-002", "F-014"],
+    "Ce qui est compris, et « Choisir ».",
+  ],
+  [
+    "S-04",
+    "Choix du créneau",
+    "resa",
+    ["F-004", "F-005", "F-006"],
+    "La semaine, les heures libres, l’employée.",
+  ],
+  ["S-05", "Vos coordonnées", "resa", ["F-007"], "Nom, téléphone et e-mail, sans compte."],
+  ["S-06", "Paiement de l’acompte", "resa", ["F-016", "F-011"], "L’acompte de 10 €, par Stripe."],
+  ["S-07", "Confirmation", "resa", ["F-008", "F-012"], "Le rendez-vous, et l’ajout à l’agenda."],
+  [
+    "S-08",
+    "Votre rendez-vous",
+    "apres",
+    ["F-009", "F-010", "F-015"],
+    "Annuler ou déplacer depuis l’e-mail.",
+  ],
+  ["S-09", "Connexion de l’équipe", "salon", ["F-027"], "Un lien reçu par e-mail."],
+  ["S-10", "Agenda du jour", "salon", ["F-023", "F-025"], "Par employée, heure par heure."],
+  ["S-11", "Bloquer un créneau", "salon", ["F-024"], "Une pause, une formation, un jour fermé."],
+  ["S-12", "Accès des employées", "salon", ["F-028"], "Ajouter ou retirer une employée."],
+  ["S-13", "Impression de la semaine", "salon", ["F-026"], "Une page par jour."],
+  [
+    "S-14",
+    "E-mails et SMS",
+    "apres",
+    ["F-008", "F-020", "F-021"],
+    "Confirmation, reçu et rappels.",
+  ],
+  ["S-15", "Vos points de fidélité", "apres", ["F-029"], "Les points gagnés et la remise."],
+].map(([id, title, journey, features, purpose]) => ({
+  id: id as string,
+  title: title as string,
+  purpose: purpose as string,
+  journey: `P-${journey as string}`,
+  features: features as string[],
+  plannedFor: id === "S-15" ? "0.2.0" : "0.1.0",
+}));
+
+const BROWSE_JOURNEYS = [
+  { id: "P-resa", title: "Réserver", description: "De l’accueil à la confirmation." },
+  {
+    id: "P-apres",
+    title: "Après la réservation",
+    description: "Ce que la cliente reçoit ensuite.",
+  },
+  { id: "P-salon", title: "Espace du salon", description: "Ce que voit l’équipe du salon." },
+];
+
+/** The versions of a browse demo: v0.1.0 framed with v0.2.0 opened, or v0.1.0 built with v0.2.0 and v0.3.0. */
+function browseVersions(demo: BrowseDemo) {
+  return demo === "v2"
+    ? [
+        { number: "0.1.0", signed: true, current: false, frozen: true },
+        { number: "0.2.0", signed: false, current: true, frozen: false },
+        { number: "0.3.0", signed: false, current: false, frozen: false },
+      ]
+    : [
+        { number: "0.1.0", signed: false, current: true, frozen: false },
+        { number: "0.2.0", signed: false, current: false, frozen: false },
+      ];
+}
+
+/** A screen's state in a browse demo: board FinDesign's, or all of v0.1.0 validated once it is built. */
+function browseState(demo: BrowseDemo, id: string): BrowseState {
+  if (id === "S-15") return "to_draw";
+  if (demo === "v2") return "validated";
+  if (["S-01", "S-02", "S-03"].includes(id)) return "validated";
+  return id === "S-04" ? "with_client" : id === "S-05" ? "to_review" : "to_draw";
+}
+
+/** `design.screens` for a browse demo: the screens a version touches (S-14 changed for v0.2.0), or all of them. */
+function browseRead(demo: BrowseDemo, versionId: string | undefined) {
+  const versions = browseVersions(demo);
+  const browseRow = (screen: BrowseScreen) => ({
+    ...screen,
+    states: [] as string[],
+    data: [] as string[],
+    state: browseState(demo, screen.id),
+    dismissed: null,
+    version: 1,
+    revision: 0,
+    change: null as "new" | "modified" | null,
+    changedIn: screen.id === "S-14" ? ["0.2.0"] : ([] as string[]),
+  });
+  const rows = BROWSE_SCREENS.flatMap((screen) => {
+    const row = browseRow(screen);
+    if (versionId === undefined) return [row];
+    if (screen.plannedFor === versionId) {
+      return [{ ...row, change: versionId === "0.1.0" ? null : ("new" as const) }];
+    }
+    if (screen.id === "S-14" && versionId === "0.2.0") {
+      return [{ ...row, change: "modified" as const, changedIn: [], revision: 1 }];
+    }
+    return [];
+  });
+  return {
+    canWrite: true,
+    list: null,
+    screens: rows,
+    versions,
+    version: versions.find((version) => version.current)?.number ?? null,
+    journeys: BROWSE_JOURNEYS.map((journey) => {
+      const own = rows.filter((row) => row.journey === journey.id);
+      return {
+        ...journey,
+        count: own.length,
+        validated: own.filter((row) => row.state === "validated").length,
+        started: own.some((row) => row.state !== "to_draw"),
+      };
+    }),
+  };
+}
+
+/**
  * `&design=edit` (KO-705): "Modifier la charte" on the charte Marie validated (boards FinDesignModifier,
  * FinDesignModifierComposant, FinDesignModifierTypo); "Enregistrer" writes revision 2 in memory, accepted by Awa, to send
  * to Marie again. `edit-conflict`: Léa saved revision 2 meanwhile, so the first save is refused and the page offers to
@@ -386,7 +550,8 @@ function overview(demo: DesignDemo, logo: string | null, proposed: boolean, revi
     demo === "validated" ||
     demo === "supports" ||
     isEdit(demo) ||
-    isList(demo)
+    isList(demo) ||
+    isBrowse(demo)
   )
     return validatedOverview(logo);
   if (demo === "empty" || !proposed) {
@@ -478,7 +643,8 @@ export function withDemoDesign(host: ModuleHost, demo: DesignDemo): ModuleHost {
     demo === "validated" ||
     demo === "supports" ||
     isEdit(demo) ||
-    isList(demo)
+    isList(demo) ||
+    isBrowse(demo)
       ? "proposed"
       : demo;
   // The list of screens (KO-707): Koklo's 15, "Compte cliente" set aside by Léa; none yet in `list-empty`.
@@ -577,6 +743,38 @@ export function withDemoDesign(host: ModuleHost, demo: DesignDemo): ModuleHost {
     call: <Output>(operation: string, input: unknown) => {
       const answer = (value: unknown) => Promise.resolve(value as Output);
       if (operation === "design.screenList") return answer(listRead());
+      if (operation === "design.screens") {
+        const versionId = (input as { versionId?: string }).versionId;
+        if (isBrowse(demo)) return answer(browseRead(demo, versionId));
+        if (!isList(demo)) return answer(browseRead("screens", versionId));
+        // The list once validated in memory (KO-707): its kept screens, to draw, all for v0.1.0.
+        const kept = [...screens].sort(byId).filter((screen) => !screen.dismissed);
+        const rows = kept.map((screen) => ({
+          ...screen,
+          states: [],
+          data: [],
+          state: "to_draw",
+          plannedFor: "0.1.0",
+          change: null,
+          changedIn: [],
+          version: 1,
+          revision: 0,
+        }));
+        return answer({
+          canWrite: true,
+          list: null,
+          screens: versionId === undefined || versionId === "0.1.0" ? rows : [],
+          versions: [{ number: "0.1.0", signed: false, current: true, frozen: false }],
+          version: "0.1.0",
+          journeys: LIST_JOURNEYS.map((journey) => ({
+            ...journey,
+            description: "",
+            count: rows.filter((row) => row.journey === journey.id).length,
+            validated: 0,
+            started: false,
+          })),
+        });
+      }
       if (operation === "design.proposeScreens") {
         // Koklo takes a moment, as a model run does, so the progress shows.
         return new Promise<Output>((resolve) =>
@@ -713,7 +911,8 @@ export function withDemoDesign(host: ModuleHost, demo: DesignDemo): ModuleHost {
           demo === "validated" ||
           demo === "supports" ||
           isEdit(demo) ||
-          isList(demo)
+          isList(demo) ||
+          isBrowse(demo)
         ) {
           return answer({
             canWrite: true,
