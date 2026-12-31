@@ -1,9 +1,10 @@
 import { DELIVERABLE_LOOKS, defineApp, defineModule } from "@koklo/kit";
 import { designChangeRequests, designLogos } from "./src/db/tables.ts";
-import { CLIENT_HOME } from "./src/domain/address.ts";
+import { CLIENT_HOME, CLIENT_SCREENS } from "./src/domain/address.ts";
 import { DESIGN_KINDS } from "./src/domain/spec.ts";
 import { getBrief } from "./src/operations/brief.ts";
 import { clientSystem, requestSystemChange, validateSystem } from "./src/operations/client.ts";
+import { clientScreens as readClientScreens } from "./src/operations/client-screens.ts";
 import { setLogo } from "./src/operations/logo.ts";
 import { dismissSystem, proposeSystem } from "./src/operations/propose.ts";
 import {
@@ -60,12 +61,16 @@ const screen = () => import("./src/ui/app/design-screen.tsx");
 /** The client's page "La charte" in her "Votre projet" (KO-703). */
 const clientScreen = () => import("./src/ui/client/client-system-screen.tsx");
 
+/** Her screens by journey, and one she opens, in the same section (KO-710). */
+const clientScreens = () => import("./src/ui/client/client-screens-screen.tsx");
+
 /**
  * The Design module (sprint 7, KO-701): what the client's product will look like, before a single screen is drawn. Its
  * overview says where the design system, the supports and the screens stand; the design system, the supports and the
  * list of screens are spec elements (`design/…`, format 4) whose codecs are registered in `core/sync`. Koklo proposes
  * them (KO-702 `design.proposeSystem` and KO-707 `design.proposeScreens`, `asksKoklo` operations served on the three doors), the team reviews them
- * and sends them to the client, who validates them in her "Votre projet" (KO-703 `design.clientSystem`, KO-710). It is opened from the
+ * and sends them to the client, who validates them in her "Votre projet" (KO-703 `design.clientSystem`; her screens by journey, KO-710
+ * `design.clientScreens`). It is opened from the
  * Framing folder's Design tile. A preview module, off unless `KOKLO_PREVIEW_MODULES` lists it.
  */
 export const design = defineModule({
@@ -107,6 +112,8 @@ export const design = defineModule({
     diffVersions,
     // A screen's sheet (KO-709): what the coding agent receives, also `koklo design pull S-04`.
     getBrief,
+    // Her screens by journey in her "Votre projet" (KO-710), once the team validated the list.
+    readClientScreens,
   ],
   // The Changes tab of Versions lists the screens added, changed and removed (KO-708, the Kit contract of KO-607).
   versionChanges: {
@@ -157,13 +164,17 @@ export const design = defineModule({
       pathInUrl: true,
       desktop: { page: "hidden" },
       // "À quoi il ressemble" in the client's "Votre projet" (KO-703, the sprint's decision): "La charte" once the team
-      // sent her the design system, with "Valider" and "Demander un changement". Before, the section draws nothing. Her
-      // screens (KO-710) join the same section.
+      // sent her the design system, with "Valider" and "Demander un changement"; `Les écrans` once the team validated
+      // their list (KO-710, board FinMarieEcrans). Before, the section draws nothing.
       clientGroup: {
         joins: "idea",
         label: "design.client.group",
         stage: "framing",
-        routes: [{ path: CLIENT_HOME, load: clientScreen }],
+        routes: [
+          { path: CLIENT_HOME, load: clientScreen },
+          { path: CLIENT_SCREENS, load: clientScreens },
+          { path: `${CLIENT_SCREENS}/$screen`, load: clientScreens },
+        ],
         sidebar: [],
         section: () => import("./src/ui/client/client-system-sidebar.tsx"),
         // The desktop's "waiting for your opinion" card: the charte to validate (`design.clientSystem`).

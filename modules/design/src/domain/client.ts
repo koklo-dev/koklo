@@ -2,7 +2,15 @@
  * The client's side of the design system (KO-703): where "La charte" stands for her and the words she types. Pure: the
  * operations read the spec and the requests, these functions decide.
  */
-import type { DesignSystem } from "./spec.ts";
+import {
+  byNumber,
+  type DesignSystem,
+  type Journey,
+  liveScreens,
+  type Screen,
+  type ScreenState,
+  type Steps,
+} from "./spec.ts";
 
 /** Where "La charte" stands for her: to validate, validated, or a change she asked for that waits for the team. */
 export const CLIENT_SYSTEM_STATES = ["to_validate", "validated", "change_requested"] as const;
@@ -40,3 +48,65 @@ export function cleanChangeText(raw: string): string {
 /** Whether French elides before the agency's name: `l’équipe d’Atelier Lumière`. */
 export const elisionOf = (name: string): "yes" | "no" =>
   /^[aeiouyhàâäéèêëîïôöùûü]/i.test(name.trim()) ? "yes" : "no";
+
+/**
+ * A screen as she reads it (KO-710, board FinMarieEcrans): `Validé` once she validated it, `À valider` while it waits
+ * for her opinion, `Pas encore prêt` before (proposed, to draw, drawn and with the team).
+ */
+export const CLIENT_SCREEN_STATES = ["validated", "to_validate", "not_ready"] as const;
+export type ClientScreenState = (typeof CLIENT_SCREEN_STATES)[number];
+
+export const clientScreenStateOf = (state: ScreenState): ClientScreenState =>
+  state === "validated" ? "validated" : state === "with_client" ? "to_validate" : "not_ready";
+
+/** She reads her screens once the team validated their list (KO-707: the list is then `accepted`, or `validated`). */
+export const screensSharedWithClient = (list: Steps | undefined): boolean =>
+  list?.state === "accepted" || list?.state === "validated";
+
+export interface ClientScreen {
+  readonly id: string;
+  readonly title: string;
+  readonly purpose: string;
+  readonly state: ClientScreenState;
+}
+
+export interface ClientJourney {
+  /** Null for the screens of no journey, last. */
+  readonly id: string | null;
+  readonly title: string;
+  readonly screens: readonly ClientScreen[];
+}
+
+/**
+ * Her screens by journey (board FinMarieEcrans): the journeys in their order, each with its live screens in the
+ * journey's order (then by number for one it does not list), the journeys without a screen left out; the screens of no
+ * journey (or of one that is gone) come last. Set-aside screens are never hers.
+ */
+export function clientJourneysOf(
+  journeys: readonly Journey[],
+  screens: readonly Screen[],
+): ClientJourney[] {
+  const live = liveScreens(screens);
+  const ordered = [...journeys].sort((a, b) => a.position - b.position || byNumber(a.id, b.id));
+  const known = new Set(ordered.map((journey) => journey.id));
+  const out = (screen: Screen): ClientScreen => ({
+    id: screen.id,
+    title: screen.title,
+    purpose: screen.purpose,
+    state: clientScreenStateOf(screen.state),
+  });
+  const rankIn = (journey: Journey, id: string) => {
+    const at = journey.screens.indexOf(id);
+    return at === -1 ? Number.MAX_SAFE_INTEGER : at;
+  };
+  const groups: ClientJourney[] = ordered.flatMap((journey) => {
+    const mine = live
+      .filter((screen) => screen.journey === journey.id)
+      .sort((a, b) => rankIn(journey, a.id) - rankIn(journey, b.id) || byNumber(a.id, b.id));
+    return mine.length > 0
+      ? [{ id: journey.id, title: journey.title, screens: mine.map(out) }]
+      : [];
+  });
+  const loose = live.filter((screen) => screen.journey === null || !known.has(screen.journey));
+  return loose.length > 0 ? [...groups, { id: null, title: "", screens: loose.map(out) }] : groups;
+}
