@@ -1,6 +1,6 @@
 # Design
 
-The `design` module of Koklo (sprint 7, KO-701 to KO-709): what the client's product will look like. The Design app ("Ce que
+The `design` module of Koklo (sprint 7, KO-701 to KO-710): what the client's product will look like. The Design app ("Ce que
 verra la cliente", the pink palette) is opened from the Framing folder's Design tile. Its sidebar has Aperçu, Charte,
 Supports, then Écrans with its count and one line per journey with its own count. Its overview (board `FinDesign`) says
 where the design system, the supports and the screens stand. It also shows how the Design is made and what the coding
@@ -16,7 +16,8 @@ journey and linked to their features; the team sets screens aside, adds some and
 `FinDesignListe`, KO-707). Then the Écrans page lists the journeys of the version picked in "Prévu pour", and a journey
 its screens, each with its version and state (boards `FinDesignEcrans`, `FinDesignParcours` and `FinDesignV2`,
 KO-708). Screens follow versions as features do. A screen's sheet says exactly what the coding agent receives for it,
-and `koklo design pull S-04` writes it in the code's repository (board `FinDesignFiche`, KO-709).
+and `koklo design pull S-04` writes it in the code's repository (board `FinDesignFiche`, KO-709). The client reads
+her screens by journey in her "Votre projet", under "La charte" (board `FinMarieEcrans`, KO-710).
 
 It is a preview module, off unless the instance lists it in `KOKLO_PREVIEW_MODULES`, with `framing` (see
 [preview modules](../../docs/guides/preview-modules.md)).
@@ -186,9 +187,19 @@ All of them are served on the three doors (screen, MCP, Koklo agent).
   she answered. A request is open while that `sent.at` is the current one, so a new sending closes it. The team gets a
   line in its bell, and the request shows above the system on its Charte page.
 
+- `design.clientScreens` (read, `design.read`, KO-710, `src/operations/client-screens.ts`): her screens, once the team
+  validated the list (`accepted` or `validated`; before, `shared` is false and nothing else is given). The screens of
+  the version her desktop follows (else the current one), set-aside ones left out, by journey in their order (each
+  journey's own order of its screens; a journey without a screen left out; screens of no journey last, `id` null), each
+  with its title, purpose and her state: `validated` ("Validé"), `to_validate` (`with_client`, "À valider") or
+  `not_ready` (proposed, to draw or to review: "Pas encore prêt"). It also gives the counts (total, validated, to
+  validate), the version and `validatesOn`, the supports she validates every screen on, first first. Never the
+  features, notes, states to code or data.
+
 `design.validate` is `clientOnly`, like `versions.validate`: only the client's roles hold it. The two client operations
 also refuse anyone who holds `design.write`. The team's reads (`design.overview`, `design.system`, `design.supports`,
-`design.screens`, `design.journeys`) are refused to the client: she reads `design.clientSystem` only. The Review
+`design.screens`, `design.journeys`, `design.screenList`, `design.brief`) are refused to the client: she reads
+`design.clientSystem` and `design.clientScreens` only. The Review
 module's contracts count Koklo's proposals; no contract gathers client change requests, so a request shows in the
 Design and in the bell, not in Review.
 
@@ -366,6 +377,17 @@ box. A Viewer reads the page with no buttons. The desktop's "waiting for your op
 charte waits for her (`src/ui/client/attention.ts`). There is no board for this page: it follows her other pages. It
 was checked in light, dark and at phone width.
 
+**Les écrans** (KO-710, board `FinMarieEcrans`, `src/ui/client/client-screens-screen.tsx`): the section's second entry,
+"Les écrans" with their count, once the team validated the list (`design.clientScreens`); "La charte" stays above it.
+The page says "3 écrans validés sur 14 · 1 attend votre avis. Chaque écran se valide sur téléphone et sur
+ordinateur." (the supports she validates on, from the Supports page), then one card per journey: each screen's title
+in bold, its purpose, and her word, "Validé" (green), "À valider" (amber) or "Pas encore prêt" (grey). A screen that
+waits for her or that she validated has a chevron and opens `/design/ecrans/S-nn`: a read-only page until the Mockups
+app draws it (sprint 8, boards `FinMarieEcran*`, where she validates it): its title, her word, its purpose and journey,
+and the place of the drawing. A screen not ready has no chevron and does not open, even from its address. The page and
+the sidebar share one read (`use-client-screens.ts`). It has its loading and error states (with "Réessayer"); in a
+narrow window the state and chevron go under the screen's words. Checked in light, dark and narrow widths.
+
 The `design` module is now in client spaces too (`spaces: ["product", "client"]`, and `clientSpace.defaultModules`,
 core migration `0032_design-in-client-spaces`), as `functional` is.
 
@@ -408,6 +430,10 @@ core migration `0032_design-in-client-spaces`), as `functional` is.
   construction"). Every demo answers `design.screens`, by version.
 - `/dev/shell?who=marie&stage=cadrage&open=idea&design=sent` (or `change`, `validated`, with `&theme=dark`) shows
   Marie's desktop with "La charte" under "À quoi il ressemble"; validating and asking for a change act in memory.
+- `pnpm seed --state design-marie-ecrans` writes board `FinMarieEcrans`'s Design (the same as `design-ecrans`):
+  `/dev/shell?who=marie&stage=validation&open=idea&design=screens` (demo state `client-screens`, `client-screens-dark`
+  with `&theme=dark`) shows Marie's "Votre projet" with "La charte" validated and "Les écrans" under it; the window
+  opens on her Functional spec, "Les écrans" is one click away. `&design=screens-failed` fails the screens' read.
 - In tests, `SimulatedLlm` with `KOKLO_PROPOSAL_ANSWERS` (core/llm) answers a design system proposal with the board's
   system, or a sober one when the request says "sobre", and a list of screens with board FinDesignListe's 15.
 
