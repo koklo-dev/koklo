@@ -158,6 +158,25 @@ function clientSpec(
 }
 
 /**
+ * "Votre projet" at her validation, open on `Les écrans` from "À quoi il ressemble" (FinMarieEcrans, KO-710): the charte
+ * she validated, board FinDesign's 14 screens by journey, 3 validated and S-04 waiting for her.
+ */
+function clientScreens(theme?: "dark"): DemoState {
+  return {
+    path: `/dev/shell?who=marie&stage=validation&open=idea&design=screens${theme ? `&theme=${theme}` : ""}`,
+    ready: async (page) => {
+      const window = page.getByRole("region", { name: "Votre projet", exact: true });
+      await window.getByRole("heading", { level: 1, name: "Ce que fera votre site" }).waitFor();
+      await window.getByRole("button", { name: /^Les écrans/ }).click();
+      await window.getByRole("heading", { level: 1, name: "Les écrans" }).waitFor();
+      await window.getByRole("list", { name: "Écrans du parcours Réserver" }).waitFor();
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await parkPointer(page);
+    },
+  };
+}
+
+/**
  * "Votre projet" open on "Ce qui change" (FinMarieCeQuiChange, FinMarieCeQuiChangeSombre, KO-608): v0.2.0 handed to her
  * after v0.1.0, which she signed; the page opened from the window's sidebar.
  */
@@ -914,6 +933,9 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
    * FinMarieValider and FinMarieValiderSombre: "Votre projet" at her validation, open on what her site will do: six
    * groups of v0.1.0, four validated, one left (KO-507).
    */
+  /** FinMarieEcrans: `Les écrans` in "Votre projet", by journey (KO-710); dark for the sprint's dark check. */
+  "client-screens": clientScreens(),
+  "client-screens-dark": clientScreens("dark"),
   "client-spec": clientSpec(),
   "client-spec-dark": clientSpec({ theme: "dark" }),
   /** FinMarieValiderGroupe: the group left to validate, with its features and the buttons to answer (KO-507). */

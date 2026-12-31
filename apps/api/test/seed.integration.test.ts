@@ -308,6 +308,24 @@ describe("pnpm seed (KO-016)", () => {
     expect(evolutions.rows).toEqual([{ key: "S-14" }]);
   });
 
+  it("writes Marie's screens of board FinMarieEcrans for design-marie-ecrans (KO-710): v0.1.0's 14, the list validated", async () => {
+    const result = await runSeed(db, [fixture, framing, design], "design-marie-ecrans");
+    expect(result.steps).toContain("design:design-marie-ecrans");
+    const planned = await db.execute<{ key: string; number: string }>(
+      sql`select e.key, v.major || '.' || v.minor || '.' || v.patch as number from spec_entities e
+        join project_versions v on v.id = e.planned_version_id
+        where e.kind = 'design.screen' and e.deleted_at is null order by e.key`,
+    );
+    expect(planned.rows.filter((row) => row.number === "0.1.0")).toHaveLength(14);
+    const [list] = (
+      await db
+        .select({ data: specEntities.data })
+        .from(specEntities)
+        .where(sql`${specEntities.kind} = 'design.screen-list'`)
+    ).map((item) => item.data as Record<string, unknown>);
+    expect(list).toMatchObject({ state: "validated" });
+  });
+
   it("fills S-04's sheet for design-fiche (KO-709), written through writeEntity with its texts and components", async () => {
     const result = await runSeed(db, [fixture, framing, design], "design-fiche");
     expect(result.steps).toContain("design:design-fiche");
