@@ -1,0 +1,179 @@
+/**
+ * The kinds of the Design spec (KO-701) and what the overview says of them. Pure: the operations read the spec, these
+ * functions count; the screen gives the words. The schemas and files are the platform's (`@koklo/schema`, codecs in
+ * `core/sync`), which a module does not import: the data here is typed as the codecs validate it.
+ */
+
+export const SYSTEM_KIND = "design.system";
+export const SUPPORTS_KIND = "design.supports";
+export const SCREEN_LIST_KIND = "design.screen-list";
+export const SCREEN_KIND = "design.screen";
+export const JOURNEY_KIND = "design.journey";
+
+export const DESIGN_KINDS = [
+  SYSTEM_KIND,
+  SUPPORTS_KIND,
+  SCREEN_LIST_KIND,
+  SCREEN_KIND,
+  JOURNEY_KIND,
+] as const;
+
+/** Who did a step and when: a person's id, or `koklo`. */
+export interface Step {
+  readonly by: string;
+  readonly at: string;
+}
+
+export type ProposalState = "proposed" | "accepted" | "validated";
+
+export interface Steps {
+  readonly state: ProposalState;
+  readonly proposed?: Step;
+  readonly accepted?: Step;
+  readonly validated?: Step;
+}
+
+export interface Typeface {
+  readonly font: string;
+  readonly fallback: string;
+  readonly weight: number;
+  readonly sizes: { readonly phone?: number; readonly desktop?: number; readonly tablet?: number };
+  readonly lineHeight: number;
+}
+
+export interface DesignSystem extends Steps {
+  readonly revision: number;
+  readonly colors: readonly {
+    readonly name: string;
+    readonly value: string;
+    readonly usage: string;
+  }[];
+  readonly typography: { readonly titles: Typeface; readonly text: Typeface };
+  readonly components: readonly {
+    readonly name: string;
+    readonly role: string;
+    readonly tokens: readonly string[];
+    readonly states: readonly string[];
+  }[];
+  readonly why: readonly string[];
+}
+
+export const SUPPORT_IDS = ["phone", "desktop", "tablet"] as const;
+export type SupportId = (typeof SUPPORT_IDS)[number];
+export const SUPPORT_PRIORITIES = ["first", "then", "excluded"] as const;
+export type SupportPriority = (typeof SUPPORT_PRIORITIES)[number];
+
+export interface Support {
+  readonly id: SupportId;
+  readonly priority: SupportPriority;
+  readonly width: number;
+  readonly clientValidates: boolean;
+}
+
+export const SCREEN_STATES = [
+  "proposed",
+  "to_draw",
+  "to_review",
+  "with_client",
+  "validated",
+] as const;
+export type ScreenState = (typeof SCREEN_STATES)[number];
+
+export interface Screen {
+  readonly id: string;
+  readonly title: string;
+  readonly purpose: string;
+  readonly journey: string | null;
+  readonly features: readonly string[];
+  readonly states: readonly string[];
+  readonly data: readonly string[];
+  readonly notes: Partial<Record<SupportId, string>>;
+  readonly state: ScreenState;
+  readonly dismissed?: Step & { readonly reason: string };
+}
+
+export interface Journey {
+  readonly id: string;
+  readonly title: string;
+  readonly description: string;
+  readonly position: number;
+  readonly screens: readonly string[];
+}
+
+/** By number: `S-2` before `S-10`. */
+export const byNumber = (a: string, b: string) => a.localeCompare(b, "en", { numeric: true });
+
+/** The screens that count: the ones not set aside from the list. */
+export const liveScreens = (screens: readonly Screen[]): Screen[] =>
+  screens.filter((screen) => screen.dismissed === undefined).sort((a, b) => byNumber(a.id, b.id));
+
+export interface ScreenCounts {
+  readonly total: number;
+  readonly validated: number;
+  readonly withClient: number;
+  readonly toReview: number;
+}
+
+/** "3 écrans validés sur 14, 1 chez Marie, 1 à relire". */
+export function screenCounts(screens: readonly Screen[]): ScreenCounts {
+  const live = liveScreens(screens);
+  const count = (state: ScreenState) => live.filter((screen) => screen.state === state).length;
+  return {
+    total: live.length,
+    validated: count("validated"),
+    withClient: count("with_client"),
+    toReview: count("to_review"),
+  };
+}
+
+/** The journeys in their order, each with the number of its live screens (the window's sidebar). */
+export function journeyLines(journeys: readonly Journey[], screens: readonly Screen[]) {
+  const live = liveScreens(screens);
+  return [...journeys]
+    .sort((a, b) => a.position - b.position || byNumber(a.id, b.id))
+    .map((journey) => ({
+      id: journey.id,
+      title: journey.title,
+      description: journey.description,
+      count: live.filter((screen) => screen.journey === journey.id).length,
+    }));
+}
+
+/** The supports in the boards' order: first, then, the excluded ones. */
+export const orderedSupports = (supports: readonly Support[]): Support[] =>
+  [...supports].sort(
+    (a, b) =>
+      SUPPORT_PRIORITIES.indexOf(a.priority) - SUPPORT_PRIORITIES.indexOf(b.priority) ||
+      SUPPORT_IDS.indexOf(a.id) - SUPPORT_IDS.indexOf(b.id),
+  );
+
+export type HowStepId = "system" | "list" | "screens" | "frozen";
+export type HowStepState = "done" | "now" | "todo";
+
+export interface HowFacts {
+  readonly system: ProposalState | null;
+  readonly list: ProposalState | null;
+  readonly counts: ScreenCounts;
+  readonly frozen: boolean;
+}
+
+/**
+ * The four steps of "Comment se fait le Design": Design system, Liste des écrans, Écrans un par un, Figé avec la
+ * version. Each one is done once the client validated it (the screens: all of them), and the first one not done is
+ * the one to do now.
+ */
+export function howSteps(facts: HowFacts): { id: HowStepId; state: HowStepState }[] {
+  const done: Record<HowStepId, boolean> = {
+    system: facts.frozen || facts.system === "validated",
+    list: facts.frozen || facts.list === "validated",
+    screens:
+      facts.frozen || (facts.counts.total > 0 && facts.counts.validated === facts.counts.total),
+    frozen: facts.frozen,
+  };
+  const ids: HowStepId[] = ["system", "list", "screens", "frozen"];
+  const now = ids.find((id) => !done[id]);
+  return ids.map((id) => ({ id, state: done[id] ? "done" : id === now ? "now" : "todo" }));
+}
+
+/** The first word of a person's name: "Marie" for "Marie Lefèvre". */
+export const firstNameOf = (name: string): string => name.trim().split(/\s+/)[0] ?? "";

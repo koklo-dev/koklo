@@ -1,0 +1,181 @@
+import type { bindMessages } from "@koklo/kit";
+import { type HowStepId, howSteps, type SupportId } from "../../domain/spec.ts";
+import type { designMessages } from "../../messages.ts";
+import type { DesignOverview } from "../../operations/read.ts";
+
+export type Messages = ReturnType<typeof bindMessages<typeof designMessages>>;
+/** Formats an ISO instant as the boards' short day, "3 févr.". */
+export type DayOf = (iso: string) => string;
+
+const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** The client's first name, or "la cliente" when the Design does not name her yet. */
+export const clientOf = (m: Messages, data: DesignOverview) =>
+  data.client ?? m["design.client.fallback"]();
+
+const SUPPORT_NAMES = {
+  phone: ["design.support.phone", "design.support.phoneLower"],
+  desktop: ["design.support.desktop", "design.support.desktopLower"],
+  tablet: ["design.support.tablet", "design.support.tabletLower"],
+} as const;
+
+const supportName = (m: Messages, id: SupportId, lower = false) =>
+  m[SUPPORT_NAMES[id][lower ? 1 : 0]]();
+
+/** "Charte validée par Marie · 3 écrans validés sur 14, 1 chez Marie, 1 à relire". */
+export function overviewLine(m: Messages, data: DesignOverview): string {
+  const client = clientOf(m, data);
+  const system = data.system
+    ? {
+        validated: m["design.line.systemValidated"]({ client }),
+        accepted: m["design.line.systemAccepted"]({ client }),
+        proposed: m["design.line.systemProposed"](),
+      }[data.system.state]
+    : m["design.line.systemNone"]();
+  const { total, validated, withClient, toReview } = data.screens;
+  const screens =
+    total === 0
+      ? m["design.line.screensNone"]()
+      : [
+          m["design.line.screens"]({ validated, total }),
+          ...(withClient > 0 ? [m["design.line.withClient"]({ count: withClient, client })] : []),
+          ...(toReview > 0 ? [m["design.line.toReview"]({ count: toReview })] : []),
+        ].join(", ");
+  return `${system} · ${screens}`;
+}
+
+/** The Charte card's line. */
+export function systemCardLine(m: Messages, data: DesignOverview, day: DayOf): string {
+  const client = clientOf(m, data);
+  const system = data.system;
+  if (!system) return m["design.card.systemNone"]();
+  if (system.state === "validated") {
+    const at = system.validated?.at;
+    // The sentence ends after the day: "le 3 févr. Les agents…", never "févr.. Les".
+    return m["design.card.systemValidated"]({ client, date: at ? day(at).replace(/\.$/, "") : "" });
+  }
+  return system.state === "accepted"
+    ? m["design.card.systemAccepted"]({ client })
+    : m["design.card.systemProposed"]();
+}
+
+/** "téléphone et ordinateur": the supports the client validates on. */
+function validatedOn(m: Messages, data: DesignOverview): string | undefined {
+  const names = data.supports
+    .filter((support) => support.clientValidates && support.priority !== "excluded")
+    .map((support) => supportName(m, support.id, true));
+  if (names.length === 0) return undefined;
+  if (names.length === 1) return names[0];
+  return m["design.support.and"]({
+    first: names.slice(0, -1).join(", "),
+    second: names.at(-1) ?? "",
+  });
+}
+
+/** The Écrans card's line. */
+export function screensCardLine(m: Messages, data: DesignOverview): string {
+  if (data.screens.total === 0) return m["design.card.screensEmpty"]();
+  const client = clientOf(m, data);
+  const supports = validatedOn(m, data);
+  return supports
+    ? m["design.card.screensLine"]({ client, supports })
+    : m["design.card.screensLineNoSupport"]({ client });
+}
+
+const EXCLUDED = {
+  phone: "design.card.excludedPhone",
+  desktop: "design.card.excludedDesktop",
+  tablet: "design.card.excludedTablet",
+} as const;
+
+/** The Supports card: its headline ("Téléphone d’abord, puis ordinateur") and its line. */
+export function supportsCard(m: Messages, data: DesignOverview): readonly [string, string] {
+  const kept = data.supports.filter((support) => support.priority !== "excluded");
+  const [first, then] = kept;
+  if (!first) return [m["design.card.supportsNone"](), m["design.card.supportsNoneLine"]()];
+  const headline = then
+    ? m["design.card.supportsBoth"]({
+        first: supportName(m, first.id),
+        second: supportName(m, then.id, true),
+      })
+    : m["design.card.supportsOne"]({ first: supportName(m, first.id) });
+  const version = data.version ?? "";
+  const excluded = data.supports
+    .filter((support) => support.priority === "excluded")
+    .map((support) => m[EXCLUDED[support.id]]({ version }));
+  const on = kept.filter((support) => support.clientValidates);
+  const client = capitalized(clientOf(m, data));
+  const validates =
+    on.length === 0
+      ? []
+      : on.length === kept.length && kept.length === 2
+        ? [m["design.card.validatesAll"]({ client })]
+        : [m["design.card.validatesOne"]({ client, support: validatedOn(m, data) ?? "" })];
+  return [headline, [...excluded, ...validates].join(" ")];
+}
+
+export interface HowLine {
+  readonly id: HowStepId;
+  readonly state: "done" | "now" | "todo";
+  readonly label: string;
+  readonly detail: string;
+}
+
+function systemDetail(m: Messages, data: DesignOverview, day: DayOf, client: string) {
+  const system = data.system;
+  if (!system) return m["design.how.systemNone"]();
+  if (system.state === "validated") {
+    const at = system.validated?.at;
+    return m["design.how.systemValidated"]({ client, date: at ? day(at) : "" });
+  }
+  return system.state === "accepted"
+    ? m["design.how.systemAccepted"]({ client })
+    : m["design.how.systemProposed"]();
+}
+
+function listDetail(m: Messages, data: DesignOverview, day: DayOf, client: string) {
+  const list = data.list;
+  const count = data.screens.total;
+  if (!list) return m["design.how.listNone"]();
+  if (list.state === "validated") {
+    const at = list.validated?.at;
+    return m["design.how.listValidated"]({ count, client, date: at ? day(at) : "" });
+  }
+  return list.state === "accepted"
+    ? m["design.how.listAccepted"]({ count, client })
+    : m["design.how.listProposed"]({ count });
+}
+
+/** The four steps of "Comment se fait le Design", in words. */
+export function howLines(m: Messages, data: DesignOverview, day: DayOf): HowLine[] {
+  const client = clientOf(m, data);
+  const { total, validated } = data.screens;
+  const details: Record<HowStepId, readonly [string, string]> = {
+    system: [m["design.how.system"](), systemDetail(m, data, day, client)],
+    list: [m["design.how.list"](), listDetail(m, data, day, client)],
+    screens: [
+      m["design.how.screens"](),
+      total === 0
+        ? m["design.how.screensNone"]()
+        : m["design.how.screensCount"]({ validated, total }),
+    ],
+    frozen: [
+      m["design.how.frozen"](),
+      data.frozenFor
+        ? m["design.how.frozenFor"]({ version: data.frozenFor })
+        : total === 0
+          ? m["design.how.frozenWhenNone"]()
+          : m["design.how.frozenWhen"]({ total }),
+    ],
+  };
+  return howSteps({
+    system: data.system?.state ?? null,
+    list: data.list?.state ?? null,
+    counts: data.screens,
+    frozen: data.frozenFor !== null,
+  }).map((step) => ({
+    ...step,
+    label: details[step.id][0],
+    detail: details[step.id][1],
+  }));
+}
