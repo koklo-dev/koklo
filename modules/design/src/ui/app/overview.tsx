@@ -101,7 +101,7 @@ function FreezeButton({
   };
   return (
     <span style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-start" }}>
-      <Button variant="primary" icon="lock" onClick={freeze} disabled={busy}>
+      <Button variant="primary" icon="verified" onClick={freeze} disabled={busy}>
         {m["design.freeze.button"]({ version })}
       </Button>
       {failed ? (
@@ -179,7 +179,7 @@ export function Overview({
       </div>
       {data.frozenFor ? (
         <p style={FROZEN} role="note" aria-label={m["design.frozen.label"]()}>
-          <Icon name="lock" size={20} style={FROZEN_ICON} />
+          <Icon name="verified" size={20} style={FROZEN_ICON} />
           <span>
             <strong>{m["design.frozen.title"]({ version: data.frozenFor })}</strong>{" "}
             {m["design.frozen.text"]()}

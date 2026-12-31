@@ -187,7 +187,7 @@ describe("the Design window's overview (board FinDesign, KO-701)", () => {
     }));
     const banner = await screen.findByRole("note", { name: "Design figé" });
     expect(banner.textContent).toBe(
-      "lockFigé pour v0.1.0. Chaque écran validé part dans les tickets avec tout ce qu’il faut pour le coder à l’identique.",
+      "verifiedFigé pour v0.1.0. Chaque écran validé part dans les tickets avec tout ce qu’il faut pour le coder à l’identique.",
     );
     expect(
       screen.getByText("Figé pour v0.1.0 le 6 févr. · 14 écrans validés par Marie"),
