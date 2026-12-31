@@ -250,7 +250,7 @@ describe("the list of screens Koklo proposed (board FinDesignListe, KO-707)", ()
       screen.getByText("Une fonctionnalité de v0.1.0 n’est couverte par aucun écran :"),
     ).toBeTruthy();
     expect(screen.getByText("Réserver pour une autre personne", { exact: false })).toBeTruthy();
-    // The trail and the sidebar: Cadrage › Design › Liste des écrans proposée, Écrans current.
+    // The trail: `Cadrage › Design › Liste des écrans proposée`.
     const trail = screen.getByRole("navigation", { name: "Chemin dans la fenêtre" });
     expect(trail.textContent).toContain("Liste des écrans proposée");
     await a11y(view.container);

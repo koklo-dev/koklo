@@ -309,7 +309,7 @@ function AddScreenDialog({
   );
 }
 
-/** The features of the version that no kept screen covers, said under the table before "Valider la liste". */
+/** The features of the version that no kept screen covers, said under the table before `Valider la liste`. */
 function Uncovered({ read, m }: { read: ScreenListRead; m: Messages }) {
   const count = read.uncovered.length;
   if (count === 0 || read.features.length === 0) return null;
@@ -339,7 +339,7 @@ function Uncovered({ read, m }: { read: ScreenListRead; m: Messages }) {
 
 /**
  * The list of screens (board FinDesignListe, KO-707): its title and the sentence with the version's feature count,
- * "Ajouter un écran" and "Valider la liste", the three steps (proposed with its counts, reviewed by the team with what was
+ * `Ajouter un écran` and `Valider la liste`, the three steps (proposed with its counts, reviewed by the team with what was
  * set aside, validated by the client with her screens), then the table N° / Écran / Parcours / Fonctionnalités with
  * "Écarter" on each row; a set-aside row is struck through, says who set it aside and why, and offers "Rétablir". The
  * features no kept screen covers are said under it. Before the list exists: Koklo proposes it (or a screen is added by
