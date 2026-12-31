@@ -165,7 +165,7 @@ overview that says where the design stands.
 
 ### KO-704 · Read the validated design system
 
-**Module** `design` · **Size** M · **Status** To do · **Depends on** KO-703
+**Module** `design` · **Size** M · **Status** In review · **Depends on** KO-703
 
 **Screens**: `FinDesignCharte`.
 
