@@ -1,6 +1,6 @@
 # Design
 
-The `design` module of Koklo (sprint 7, KO-701 to KO-708): what the client's product will look like. The Design app ("Ce que
+The `design` module of Koklo (sprint 7, KO-701 to KO-709): what the client's product will look like. The Design app ("Ce que
 verra la cliente", the pink palette) is opened from the Framing folder's Design tile. Its sidebar has Aperçu, Charte,
 Supports, then Écrans with its count and one line per journey with its own count. Its overview (board `FinDesign`) says
 where the design system, the supports and the screens stand. It also shows how the Design is made and what the coding
@@ -15,7 +15,8 @@ it by hand in an inspector ("Modifier la charte", boards `FinDesignModifier`, `F
 journey and linked to their features; the team sets screens aside, adds some and validates the list (board
 `FinDesignListe`, KO-707). Then the Écrans page lists the journeys of the version picked in "Prévu pour", and a journey
 its screens, each with its version and state (boards `FinDesignEcrans`, `FinDesignParcours` and `FinDesignV2`,
-KO-708). Screens follow versions as features do.
+KO-708). Screens follow versions as features do. A screen's sheet says exactly what the coding agent receives for it,
+and `koklo design pull S-04` writes it in the code's repository (board `FinDesignFiche`, KO-709).
 
 It is a preview module, off unless the instance lists it in `KOKLO_PREVIEW_MODULES`, with `framing` (see
 [preview modules](../../docs/guides/preview-modules.md)).
@@ -26,13 +27,13 @@ The Design lives in the project's spec repository, under `design/`. Each kind ha
 (`designSystemCodec`, `designSupportsCodec`, `designScreenListCodec`, `designScreenCodec`, `designJourneyCodec`). Its
 schema is in `core/spec-format` (`design.ts`). Every change goes through `writeEntity`.
 
-| Kind                 | File                         | Holds                                                                    |
-| -------------------- | ---------------------------- | ------------------------------------------------------------------------ |
-| `design.system`      | `design/system.yaml`         | revision, steps, colours, typography, components, why, sample, basis     |
-| `design.supports`    | `design/supports.yaml`       | phone, desktop, tablet: priority, width, whether the client validates    |
-| `design.screen-list` | `design/screens.yaml`        | where the list of screens stands (proposed, accepted, validated)         |
-| `design.screen`      | `design/screens/S-nn.yaml`   | title, purpose, journey, features, states, data, notes, state, dismissed |
-| `design.journey`     | `design/flows/P-<slug>.yaml` | title, description, position, screens in order                           |
+| Kind                 | File                         | Holds                                                                                       |
+| -------------------- | ---------------------------- | ------------------------------------------------------------------------------------------- |
+| `design.system`      | `design/system.yaml`         | revision, steps, colours, typography, components, why, sample, basis                        |
+| `design.supports`    | `design/supports.yaml`       | phone, desktop, tablet: priority, width, whether the client validates                       |
+| `design.screen-list` | `design/screens.yaml`        | where the list of screens stands (proposed, accepted, validated)                            |
+| `design.screen`      | `design/screens/S-nn.yaml`   | title, purpose, journey, features, components, texts, states, data, notes, state, dismissed |
+| `design.journey`     | `design/flows/P-<slug>.yaml` | title, description, position, screens in order                                              |
 
 - A component may keep a `look` (KO-705), how the team set it by hand: `fill` and `text.color` name colours of the
   system, `text.size` (8–96) and `text.weight` (100–900), `radius` (0–100), `height` (16–200) and `padding` (the inline
@@ -73,14 +74,28 @@ All of them are served on the three doors (screen, MCP, Koklo agent).
   (null: Plus tard) and `revision` (the evolution's, 0 when there is none). It also gives `versions` (number, signed,
   current, Design frozen), `version` (the one the desktop follows, else the current one) and `journeys` with
   `description`, `count`, `validated` and `started` (a screen past drawing) over the screens given.
-- `design.updateScreen` (write, `design.write`, KO-708): changes a screen's title, purpose, features, states, data or
-  notes, and moves it to another version with `plannedFor` (null for Plus tard), at `baseVersion`. With a `versionId`
+- `design.updateScreen` (write, `design.write`, KO-708, KO-709): changes a screen's title, purpose, features, the
+  design system's components it uses or expects (by name, repeats dropped), its exact texts in reading order, states,
+  data or notes (an empty note removes it), and moves it to another version with `plannedFor` (null for Plus tard), at `baseVersion`. With a `versionId`
   above the screen's own version, the change is written as the screen's evolution for that version (ADR 0003), the
   screen itself left as its version has it; `baseVersion` is then the evolution's revision (0 for a first one). A screen
   of a signed version, or of one whose Design is frozen, is changed only that way (`design.error.versionLocked`); a
   version that is not above the screen's own is refused (`design.error.evolutionBelow`), so is a move with an evolution
   (`design.error.evolutionPlan`) and a set-aside screen. The journey is not changed here. A change is logged
   ("a modifié l’écran S-05", "a prévu un changement de l’écran S-14 pour v0.2.0").
+- `design.brief` (read, `design.read`, KO-709, `src/operations/brief.ts`): a screen's sheet as structured data, what
+  the coding agent receives. The screen (number, title, purpose, journey, state, `plannedFor`, and `baseVersion` and
+  `locked` for an edit), the mockup (`not_drawn` until the Mockups app stores one, sprint 8) with the supports kept,
+  the first one first, the components it names, each with its role and whether the design system holds one of that name
+  (`Liste déroulante` is expected, not in the charte), the system's revision, state and colours, the exact texts, the
+  states to code, the data shown (`from: "screen"`: the screen's own list; the Data spec is not written in Koklo yet),
+  the features with their titles and criteria counts read through `functional.list` (null where the Functional spec is
+  off or unreadable, no import of the module) and their total, the per-support notes of the supports kept, the command
+  `koklo design pull S-04` and `driftLimit` (4 px). `versionId` reads the screen as a later version has it (its
+  evolution, ADR 0003). On MCP it is the tool `design_brief`; `koklo design pull <S-nn>` (apps/cli) calls it with the
+  person's token and writes `.koklo/screens/<S-nn>/brief.json` and a readable `brief.md`; without `design.read` it is
+  refused and nothing is written. Refused for an unknown or set-aside screen (`design.error.noScreen`) and to the
+  client side.
 - `design.diff` (read, `design.read`, KO-708): the module's part of `versions.diff` (`versionChanges: { deliverable:
   "design" }`, the Kit contract of KO-607). It compares the screens of two versions (a signed one as its snapshot has
   them): new, modified and retired screens, by journey, a screen's features as its items (`unit: "feature"`) and its
@@ -236,11 +251,37 @@ Version / État: "Validé par Marie" (green), "Chez Marie" (blue), "À relire" (
 version the Version column says "v0.2.0 · modifié" or "v0.2.0 · nouvel écran"; in Toutes, "v0.1.0 · modifié en v0.2.0"
 or "Plus tard". The version picked is in the address (`?for=0.2.0`, `?for=all`), with the page (`?page=2`); without it
 the window shows the version the desktop follows. The sidebar counts follow the version picked: on `FinDesignV2` it
-shows only "Après la réservation". A row opens `/screen/$screen`, the screen's sheet: its number, title and purpose, and
-a sentence until KO-709. Each page says when the screens are read, when they could not be (with Réessayer), and when a
+shows only "Après la réservation". A row opens `/screen/$screen`, the screen's sheet (below). Each page says when the screens are read, when they could not be (with Réessayer), and when a
 version or a journey has none. The trail reads "Cadrage › Design › Écrans › Réserver"; the pages tell Koklo what they
 show (`useKokloPage`, `screens`, `journey`, `screen`, with the version). At phone width the tables stack. Checked in
 light, dark and at phone width.
+
+### A screen's sheet (KO-709)
+
+`/screen/$screen` (`src/ui/app/sheet.tsx`, board `FinDesignFiche`) reads `design.brief` (as a later version has it
+with `?at=0.2.0`, from the Changes tab, or `?for=`): "S-04 · Réserver · prévu pour v0.1.0" (`Plus tard`, `· tel qu’en
+v0.2.0`) with the screen's state as a chip ("Chez Marie", "À relire", "Validé par Marie"…), the title and purpose, the
+mockup on the main support and "Ce que l’agent de code reçoit": Maquette ("Pas encore dessinée, téléphone et
+ordinateur"), Composants de la charte, Textes exacts ("9 textes, dont « Choisissez un créneau » et « Continuer »": the
+count, the first and the last), États à coder, Données affichées, Fonctionnalités ("F-004, F-005, F-006 · 8 critères",
+the ids alone when the Functional spec cannot count them) and Selon le support ("Téléphone : … Ordinateur : …"). What is
+not said yet reads "Pas encore dit". Then the command `koklo design pull S-04` "ou par le serveur MCP, avec les droits de
+la personne", and "À la pull request, un écart de plus de 4 px avec cet écran bloque."
+
+- **The mockup** is drawn in sprint 8 (the sprint's decision): the device frame of the main support (a phone, a tablet
+  or a desktop) stays, with "Pas encore dessiné" inside on the charte's page colour, so the Mockups app draws inside it.
+  "Ouvrir dans Maquettes" is hidden until then (not disabled: a button that never works is noise); the drift line keeps
+  the button's height.
+- **Editing in place.** For someone who holds `design.write`, on a version that is neither signed nor frozen, the values
+  of Composants de la charte, Textes exacts, États à coder, Données affichées and Selon le support are buttons (a hover
+  background and a pencil, the board's look at rest) that open the row's editor in the table: one text area with one
+  item per line, or one per support kept for the notes. Enregistrer calls `design.updateScreen` for that field at the
+  version read (`versionId` for a later one); Échap or Annuler writes nothing; a newer save meanwhile says so and reads
+  the sheet again. A reader, or a locked version, reads the same sheet without buttons.
+- The sidebar keeps the screen's journey current and the trail reads "Cadrage › Design › Écrans › Réserver › S-04"; the
+  page tells Koklo which screen it shows. While it reads, a skeleton; a failure says why with Réessayer; an unknown
+  screen says so. At phone width the frame comes first and the table stacks, each name above its value. Checked in
+  light, dark and at phone width.
 
 ### Supports (KO-706)
 
