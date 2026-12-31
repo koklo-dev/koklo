@@ -136,7 +136,7 @@ export const STEP_DETAIL: CSSProperties = {
   lineHeight: 1.35,
   color: "var(--ko-muted)",
 };
-/** "Ce que l’agent de code reçoit pour chaque écran": a sunken box. */
+/** `Ce que l’agent de code reçoit pour chaque écran`: a sunken box. */
 export const SUNKEN: CSSProperties = {
   display: "flex",
   flexDirection: "column",

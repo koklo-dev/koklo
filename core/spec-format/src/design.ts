@@ -74,7 +74,7 @@ const Component = z.strictObject({
   states: z.array(label(40)).max(10),
 });
 
-/** `design/system.yaml`: the design system, with its own revision number ("version 2 de la charte"). */
+/** `design/system.yaml`: the design system, with its own revision number (`version 2 de la charte`). */
 export const DesignSystemSchema = z.strictObject({
   revision: z.number().int().min(1).max(10_000),
   ...Steps,

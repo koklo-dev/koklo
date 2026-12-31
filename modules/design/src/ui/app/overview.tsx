@@ -76,7 +76,7 @@ function Step({ step }: { step: HowLine }) {
   );
 }
 
-/** "Comment se fait le Design" and "Ce que l’agent de code reçoit pour chaque écran", under both states of the page. */
+/** `Comment se fait le Design` and `Ce que l’agent de code reçoit pour chaque écran`, under both states of the page. */
 function HowItWorks({ data, m }: { data: DesignOverview; m: Messages }) {
   const { date } = useFormat();
   const day = (iso: string) => date(iso, DAY);
@@ -104,7 +104,7 @@ function HowItWorks({ data, m }: { data: DesignOverview; m: Messages }) {
 
 /**
  * The Design's overview (board FinDesign): where it stands in one line, the cards Charte, Écrans and Supports, then how
- * the Design is made and what the coding agent receives. The banner "L’écran … est dessiné" comes with the Mockups app
+ * the Design is made and what the coding agent receives. The banner `L’écran … est dessiné` comes with the Mockups app
  * (sprint 8).
  */
 export function Overview({

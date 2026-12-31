@@ -158,8 +158,8 @@ export interface HowFacts {
 }
 
 /**
- * The four steps of "Comment se fait le Design": Design system, Liste des écrans, Écrans un par un, Figé avec la
- * version. Each one is done once the client validated it (the screens: all of them), and the first one not done is
+ * The four steps of `Comment se fait le Design`: `Design system`, `Liste des écrans`, `Écrans un par un`,
+ * `Figé avec la version`. Each one is done once the client validated it (the screens: all of them), and the first one not done is
  * the one to do now.
  */
 export function howSteps(facts: HowFacts): { id: HowStepId; state: HowStepState }[] {
