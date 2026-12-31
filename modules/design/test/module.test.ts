@@ -63,13 +63,21 @@ describe("the Design module (KO-701)", () => {
       );
     }
     expect(design.operations.map((operation) => operation.id).sort()).toEqual([
+      "design.dismissSystem",
       "design.journeys",
       "design.overview",
+      "design.proposeSystem",
       "design.screens",
       "design.setLogo",
       "design.supports",
       "design.system",
     ]);
+  });
+
+  it("lets Koklo write only through design.proposeSystem, an action of its own (KO-702)", () => {
+    expect(
+      design.operations.filter((operation) => operation.asksKoklo).map((operation) => operation.id),
+    ).toEqual(["design.proposeSystem"]);
   });
 
   it("takes a small picture as a data URL for the logo, never a link", () => {

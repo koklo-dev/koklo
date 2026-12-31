@@ -58,7 +58,13 @@ export const SystemOut = z.object({
     }),
   ),
   why: z.array(z.string()),
+  /** The words of the typography sample (KO-702); null when Koklo gave none. */
+  sample: z.object({ title: z.string(), text: z.string() }).nullable(),
+  /** What Koklo proposed it from (KO-702): the client's logo or not, how many features; null when not said. */
+  basis: z.object({ logo: z.boolean(), features: z.number().int() }).nullable(),
 });
+
+export type SystemRead = z.infer<typeof SystemOut>;
 
 export const SupportOut = z.object({
   id: z.enum(SUPPORT_IDS),
@@ -137,38 +143,67 @@ function journeysOut(journeys: readonly Journey[], screens: readonly Screen[]) {
   });
 }
 
+/** The design system as the operations give it: the steps with the names of who did them. */
+export async function systemOut(ctx: OperationContext, system: DesignSystem) {
+  return {
+    revision: system.revision,
+    ...(await stepsOut(ctx, system)),
+    colors: system.colors.map((color) => ({ ...color })),
+    typography: {
+      titles: { ...system.typography.titles, sizes: { ...system.typography.titles.sizes } },
+      text: { ...system.typography.text, sizes: { ...system.typography.text.sizes } },
+    },
+    components: system.components.map((component) => ({
+      ...component,
+      tokens: [...component.tokens],
+      states: [...component.states],
+    })),
+    why: [...system.why],
+    sample: system.sample ? { ...system.sample } : null,
+    basis: system.basis ? { ...system.basis } : null,
+  };
+}
+
+/** The first name of the project's client (who validates), from the project's people; null when none can be read. */
+export async function projectClientOf(ctx: OperationContext): Promise<string | null> {
+  if (!ctx.projectId) return null;
+  try {
+    const { clients } = await ctx.call<{ clients: { name: string; role: string | null }[] }>(
+      "projects.people",
+      { projectId: ctx.projectId },
+    );
+    const client = clients.find((person) => person.role !== "business") ?? clients[0];
+    return client ? firstNameOf(client.name) || null : null;
+  } catch {
+    // Someone who may not read the project's people reads the catalog's word for the client (`la cliente`).
+    return null;
+  }
+}
+
 export const getSystem = defineOperation({
   id: "design.system",
   summary:
-    "Gives the project's design system (design/system.yaml): its revision, its state (proposed by Koklo, accepted by the team, validated by the client) with who did each step and when, its colours (name, #rrggbb value, usage), its typography (titles and text: font, fallback, weight, size per support, line height), its components (name, role, the tokens they use, their states) and Koklo's reasons. Null while there is none.",
+    "Gives the project's design system (design/system.yaml): its revision, its state (proposed by Koklo, accepted by the team, validated by the client) with who did each step and when, its colours (name, #rrggbb value, usage), its typography (titles and text: font, fallback, weight, size per support, line height), its components (name, role, the tokens they use, their states), Koklo's reasons, the words of its typography sample and what Koklo proposed it from (the client's logo, the number of features). Null while there is none. Also gives the first name of the client who validates it.",
   permission: "design.read",
   effect: "read",
   input: ProjectInput,
-  output: z.object({ canWrite: z.boolean(), system: SystemOut.nullable() }),
+  output: z.object({
+    canWrite: z.boolean(),
+    system: SystemOut.nullable(),
+    /** The first name of the project's client, who validates the system; null when none is known. */
+    client: z.string().nullable(),
+  }),
   async run({ ctx }) {
     const [canWrite, system] = await Promise.all([
       ctx.can("design.write"),
       single<DesignSystem>(ctx, SYSTEM_KIND),
     ]);
-    if (!system) return { canWrite, system: null };
-    return {
-      canWrite,
-      system: {
-        revision: system.revision,
-        ...(await stepsOut(ctx, system)),
-        colors: system.colors.map((color) => ({ ...color })),
-        typography: {
-          titles: { ...system.typography.titles },
-          text: { ...system.typography.text },
-        },
-        components: system.components.map((component) => ({
-          ...component,
-          tokens: [...component.tokens],
-          states: [...component.states],
-        })),
-        why: [...system.why],
-      },
-    };
+    if (!system) return { canWrite, system: null, client: null };
+    const out = await systemOut(ctx, system);
+    // Who validated it names the client; before that, the project's people do.
+    const validator = out.validated?.name;
+    const client = validator ? firstNameOf(validator) : await projectClientOf(ctx);
+    return { canWrite, system: out, client };
   },
 });
 

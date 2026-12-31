@@ -2,6 +2,7 @@ import { Button, Icon, useFormat } from "@koklo/ui";
 import type { ReactNode } from "react";
 import type { DesignOverview } from "../../operations/read.ts";
 import { LogoPicker } from "./logo.tsx";
+import { ProposalFailure, ProposalProgress, type Proposing } from "./proposal.tsx";
 import {
   BIG,
   CARD,
@@ -163,18 +164,47 @@ export function Overview({
   );
 }
 
+/** "Demander à Koklo de proposer", Koklo at work in its place, or why it could not (with how to add a key). */
+export function ProposeButton({
+  proposing,
+  onPropose,
+  onAddKey,
+  m,
+}: {
+  proposing: Proposing;
+  onPropose(): void;
+  onAddKey(): void;
+  m: Messages;
+}) {
+  if (proposing.kind === "running") return <ProposalProgress another={false} m={m} />;
+  return (
+    <>
+      <Button variant="primary" icon="auto_awesome" onClick={onPropose}>
+        {m["design.empty.propose"]()}
+      </Button>
+      {proposing.kind === "failed" ? (
+        <ProposalFailure failure={proposing} kept={false} onAddKey={onAddKey} m={m} />
+      ) : null}
+    </>
+  );
+}
+
 /**
- * Before anything exists: one sentence, "Demander à Koklo de proposer" (KO-702 makes it propose; until then it opens
- * Koklo) and the client's optional logo.
+ * Before anything exists: one sentence, "Demander à Koklo de proposer" (Koklo proposes the design system, KO-702) and
+ * the client's optional logo, which Koklo reads.
  */
 export function EmptyOverview({
   data,
+  proposing,
   onPropose,
+  onAddKey,
   onLogo,
   m,
 }: {
   data: DesignOverview;
+  proposing: Proposing;
   onPropose(): void;
+  onAddKey(): void;
   onLogo(logo: string | null): Promise<void>;
   m: Messages;
 }) {
@@ -184,9 +214,7 @@ export function EmptyOverview({
         <h1 style={H1}>{m["design.overview.title"]()}</h1>
         <p style={{ ...LEAD, maxInlineSize: 640 }}>{m["design.empty.text"]()}</p>
         {data.canWrite ? (
-          <Button variant="primary" icon="auto_awesome" onClick={onPropose}>
-            {m["design.empty.propose"]()}
-          </Button>
+          <ProposeButton proposing={proposing} onPropose={onPropose} onAddKey={onAddKey} m={m} />
         ) : null}
       </div>
       <LogoPicker logo={data.logo} canWrite={data.canWrite} onChange={onLogo} m={m} />

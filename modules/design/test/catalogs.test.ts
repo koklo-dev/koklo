@@ -29,7 +29,9 @@ describe("design catalogs: parity between languages", () => {
   it("keeps the same placeholders in both languages", () => {
     const fr = catalog("fr");
     const en = catalog("en");
-    const names = (text: string) => [...text.matchAll(/\{(\w+)/g)].map((match) => match[1]).sort();
+    // A placeholder is `{name}` or `{name, plural, …}`; the words opening a plural's branch (`{de la …}`) are not one.
+    const names = (text: string) =>
+      [...text.matchAll(/\{(\w+)(?=[,}])/g)].map((match) => match[1]).sort();
     for (const key of Object.keys(fr)) {
       expect([key, names(en[key] ?? "")]).toEqual([key, names(fr[key] ?? "")]);
     }
