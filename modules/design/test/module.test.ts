@@ -1,0 +1,92 @@
+import {
+  CORE_PERMISSIONS,
+  defineModule,
+  manifestIssues,
+  SHIPPED_SPACE_TEMPLATES,
+} from "@koklo/kit";
+import { describe, expect, it } from "vitest";
+import { DESIGN_KINDS, design } from "../koklo.module.ts";
+import { LOGO_MAX_LENGTH, Logo, setLogo } from "../src/operations/logo.ts";
+
+const framing = defineModule({
+  id: "framing",
+  name: "Framing",
+  color: "#334155",
+  spaces: ["product"],
+  permissions: ["framing.read"],
+  operations: [],
+});
+
+const options = { corePermissions: CORE_PERMISSIONS, templates: SHIPPED_SPACE_TEMPLATES };
+
+describe("the Design module (KO-701)", () => {
+  it("is a valid manifest that needs the framing", () => {
+    expect(manifestIssues([framing, design], options)).toEqual([]);
+    expect(manifestIssues([framing, design], { ...options, enabled: ["design"] })).toEqual([
+      "Module design requires framing, which is disabled.",
+    ]);
+  });
+
+  it("opens a pink palette window, off the desktop, with Aperçu, Charte and Supports fixed", () => {
+    const [app] = design.apps;
+    expect(app).toMatchObject({
+      id: "design",
+      title: "design.app.title",
+      subtitle: "design.app.subtitle",
+      icon: "palette",
+      color: "#e11d48",
+      permission: "design.read",
+      dynamicSidebar: true,
+      pathInUrl: true,
+      desktop: { page: "hidden" },
+    });
+    expect(app?.sidebar?.map((entry) => [entry.id, entry.icon, entry.route])).toEqual([
+      ["overview", "home", "/"],
+      ["system", "palette", "/system"],
+      ["supports", "devices", "/supports"],
+    ]);
+    expect(app?.routes.map((route) => route.path)).toEqual([
+      "/",
+      "/system",
+      "/supports",
+      "/screens",
+      "/journey/$journey",
+    ]);
+  });
+
+  it("declares the Design spec's kinds and its permissions", () => {
+    expect(design.entities?.map((entity) => entity.kind)).toEqual([...DESIGN_KINDS]);
+    expect(design.permissions).toEqual(["design.read", "design.write"]);
+    for (const operation of design.operations) {
+      expect(operation.permission).toBe(
+        operation.effect === "read" ? "design.read" : "design.write",
+      );
+    }
+    expect(design.operations.map((operation) => operation.id).sort()).toEqual([
+      "design.journeys",
+      "design.overview",
+      "design.screens",
+      "design.setLogo",
+      "design.supports",
+      "design.system",
+    ]);
+  });
+
+  it("takes a small picture as a data URL for the logo, never a link", () => {
+    const png = "data:image/png;base64,iVBORw0KGgo=";
+    expect(Logo.parse(png)).toBe(png);
+    expect(() => Logo.parse("https://example.com/logo.png")).toThrow();
+    expect(() => Logo.parse("data:image/svg+xml;base64,PHN2Zz4=")).toThrow();
+    expect(() => Logo.parse(`data:image/png;base64,${"A".repeat(LOGO_MAX_LENGTH)}`)).toThrow();
+    expect(
+      setLogo.log?.({ input: { projectId: "x", logo: null }, output: { logo: null } }),
+    ).toEqual({
+      key: "design.log.logoRemoved",
+      params: {},
+    });
+    expect(setLogo.log?.({ input: { projectId: "x", logo: png }, output: { logo: png } })).toEqual({
+      key: "design.log.logoSet",
+      params: {},
+    });
+  });
+});

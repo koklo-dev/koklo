@@ -1,0 +1,322 @@
+import { defineOperation, type OperationContext, z } from "@koklo/kit";
+import { designLogos } from "../db/tables.ts";
+import {
+  type DesignSystem,
+  firstNameOf,
+  JOURNEY_KIND,
+  type Journey,
+  journeyLines,
+  liveScreens,
+  orderedSupports,
+  SCREEN_KIND,
+  SCREEN_LIST_KIND,
+  SCREEN_STATES,
+  type Screen,
+  type Steps,
+  SUPPORT_IDS,
+  SUPPORT_PRIORITIES,
+  SUPPORTS_KIND,
+  type Support,
+  SYSTEM_KIND,
+  screenCounts,
+} from "../domain/spec.ts";
+
+const ProjectInput = z.object({ projectId: z.uuid() });
+
+/** Who did a step and when; `name` is the person's display name, null for Koklo or a former member. */
+const StepOut = z.object({ by: z.string(), name: z.string().nullable(), at: z.string() });
+const StepsOut = {
+  state: z.enum(["proposed", "accepted", "validated"]),
+  proposed: StepOut.nullable(),
+  accepted: StepOut.nullable(),
+  validated: StepOut.nullable(),
+};
+
+const TypefaceOut = z.object({
+  font: z.string(),
+  fallback: z.string(),
+  weight: z.number(),
+  sizes: z.object({
+    phone: z.number().optional(),
+    desktop: z.number().optional(),
+    tablet: z.number().optional(),
+  }),
+  lineHeight: z.number(),
+});
+
+export const SystemOut = z.object({
+  revision: z.number().int(),
+  ...StepsOut,
+  colors: z.array(z.object({ name: z.string(), value: z.string(), usage: z.string() })),
+  typography: z.object({ titles: TypefaceOut, text: TypefaceOut }),
+  components: z.array(
+    z.object({
+      name: z.string(),
+      role: z.string(),
+      tokens: z.array(z.string()),
+      states: z.array(z.string()),
+    }),
+  ),
+  why: z.array(z.string()),
+});
+
+export const SupportOut = z.object({
+  id: z.enum(SUPPORT_IDS),
+  priority: z.enum(SUPPORT_PRIORITIES),
+  width: z.number().int(),
+  clientValidates: z.boolean(),
+});
+
+export const ScreenOut = z.object({
+  id: z.string(),
+  title: z.string(),
+  purpose: z.string(),
+  journey: z.string().nullable(),
+  features: z.array(z.string()),
+  state: z.enum(SCREEN_STATES),
+  /** Set aside from the list (KO-707), with why; null for a screen that counts. */
+  dismissed: z.object({ reason: z.string(), at: z.string() }).nullable(),
+});
+
+export const JourneyOut = z.object({
+  id: z.string(),
+  title: z.string(),
+  description: z.string(),
+  position: z.number().int(),
+  /** Its screens in order (those set aside left out). */
+  screens: z.array(z.string()),
+  /** How many screens it holds, set aside ones left out. */
+  count: z.number().int(),
+});
+
+/** The one element of a kind that holds a single file (`design/system.yaml`), or undefined. */
+async function single<T>(ctx: OperationContext, kind: string): Promise<T | undefined> {
+  const [item] = await ctx.spec.list(kind);
+  return item?.data as T | undefined;
+}
+
+const all = async <T>(ctx: OperationContext, kind: string): Promise<T[]> =>
+  (await ctx.spec.list(kind)).map((item) => item.data as T);
+
+/** The steps of a proposal with the names of who did them (Koklo and former members have none). */
+async function stepsOut(ctx: OperationContext, steps: Steps) {
+  const people = [steps.proposed, steps.accepted, steps.validated].flatMap((step) =>
+    step && step.by !== "koklo" ? [step.by] : [],
+  );
+  const names = people.length > 0 ? await ctx.people.names(people) : new Map<string, string>();
+  const out = (step: Steps["proposed"]) =>
+    step ? { by: step.by, name: names.get(step.by) ?? null, at: step.at } : null;
+  return {
+    state: steps.state,
+    proposed: out(steps.proposed),
+    accepted: out(steps.accepted),
+    validated: out(steps.validated),
+  };
+}
+
+const screenOut = (screen: Screen) => ({
+  id: screen.id,
+  title: screen.title,
+  purpose: screen.purpose,
+  journey: screen.journey,
+  features: [...screen.features],
+  state: screen.state,
+  dismissed: screen.dismissed ? { reason: screen.dismissed.reason, at: screen.dismissed.at } : null,
+});
+
+function journeysOut(journeys: readonly Journey[], screens: readonly Screen[]) {
+  const live = new Set(liveScreens(screens).map((screen) => screen.id));
+  const lines = journeyLines(journeys, screens);
+  return lines.map((line) => {
+    const journey = journeys.find((item) => item.id === line.id) as Journey;
+    return {
+      ...line,
+      position: journey.position,
+      screens: journey.screens.filter((id) => live.has(id)),
+    };
+  });
+}
+
+export const getSystem = defineOperation({
+  id: "design.system",
+  summary:
+    "Gives the project's design system (design/system.yaml): its revision, its state (proposed by Koklo, accepted by the team, validated by the client) with who did each step and when, its colours (name, #rrggbb value, usage), its typography (titles and text: font, fallback, weight, size per support, line height), its components (name, role, the tokens they use, their states) and Koklo's reasons. Null while there is none.",
+  permission: "design.read",
+  effect: "read",
+  input: ProjectInput,
+  output: z.object({ canWrite: z.boolean(), system: SystemOut.nullable() }),
+  async run({ ctx }) {
+    const [canWrite, system] = await Promise.all([
+      ctx.can("design.write"),
+      single<DesignSystem>(ctx, SYSTEM_KIND),
+    ]);
+    if (!system) return { canWrite, system: null };
+    return {
+      canWrite,
+      system: {
+        revision: system.revision,
+        ...(await stepsOut(ctx, system)),
+        colors: system.colors.map((color) => ({ ...color })),
+        typography: {
+          titles: { ...system.typography.titles },
+          text: { ...system.typography.text },
+        },
+        components: system.components.map((component) => ({
+          ...component,
+          tokens: [...component.tokens],
+          states: [...component.states],
+        })),
+        why: [...system.why],
+      },
+    };
+  },
+});
+
+export const getSupports = defineOperation({
+  id: "design.supports",
+  summary:
+    "Gives the supports the screens are drawn and validated on (design/supports.yaml): phone, desktop and tablet, each with its priority (first, then, or excluded from the version), its width in px and whether the client validates every screen on it. Empty while none is chosen.",
+  permission: "design.read",
+  effect: "read",
+  input: ProjectInput,
+  output: z.object({ canWrite: z.boolean(), supports: z.array(SupportOut) }),
+  async run({ ctx }) {
+    const [canWrite, file] = await Promise.all([
+      ctx.can("design.write"),
+      single<{ supports: Support[] }>(ctx, SUPPORTS_KIND),
+    ]);
+    return { canWrite, supports: orderedSupports(file?.supports ?? []) };
+  },
+});
+
+export const listScreens = defineOperation({
+  id: "design.screens",
+  summary:
+    "Lists the project's screens (design/screens/S-nn.yaml) by number: title, one-line purpose, journey, linked features, state (proposed, to_draw, to_review, with_client, validated) and, for a screen set aside from the list, why. `journey` (P-<slug>) keeps that journey's screens. Also gives where the list of screens stands (proposed, accepted, validated by the client), null before Koklo proposes one.",
+  permission: "design.read",
+  effect: "read",
+  input: ProjectInput.extend({
+    journey: z
+      .string()
+      .regex(/^P-[a-z0-9-]+$/)
+      .optional(),
+  }),
+  output: z.object({
+    canWrite: z.boolean(),
+    list: z.object(StepsOut).nullable(),
+    screens: z.array(ScreenOut),
+  }),
+  async run({ input, ctx }) {
+    const [canWrite, list, screens] = await Promise.all([
+      ctx.can("design.write"),
+      single<Steps>(ctx, SCREEN_LIST_KIND),
+      all<Screen>(ctx, SCREEN_KIND),
+    ]);
+    const shown = screens
+      .filter((screen) => input.journey === undefined || screen.journey === input.journey)
+      .sort((a, b) => a.id.localeCompare(b.id, "en", { numeric: true }));
+    return {
+      canWrite,
+      list: list ? await stepsOut(ctx, list) : null,
+      screens: shown.map(screenOut),
+    };
+  },
+});
+
+export const listJourneys = defineOperation({
+  id: "design.journeys",
+  summary:
+    "Lists the project's journeys (design/flows/P-<slug>.yaml) in their order: title, one-line description, its screens in order and how many there are (screens set aside from the list left out).",
+  permission: "design.read",
+  effect: "read",
+  input: ProjectInput,
+  output: z.object({ journeys: z.array(JourneyOut) }),
+  async run({ ctx }) {
+    const [journeys, screens] = await Promise.all([
+      all<Journey>(ctx, JOURNEY_KIND),
+      all<Screen>(ctx, SCREEN_KIND),
+    ]);
+    return { journeys: journeysOut(journeys, screens) };
+  },
+});
+
+export const OverviewOut = z.object({
+  canWrite: z.boolean(),
+  /** Nothing yet: no design system, no supports, no screen. */
+  empty: z.boolean(),
+  system: z
+    .object({
+      ...StepsOut,
+      revision: z.number().int(),
+      colors: z.array(z.object({ name: z.string(), value: z.string() })),
+    })
+    .nullable(),
+  supports: z.array(SupportOut),
+  list: z.object(StepsOut).nullable(),
+  screens: z.object({
+    total: z.number().int(),
+    validated: z.number().int(),
+    withClient: z.number().int(),
+    toReview: z.number().int(),
+  }),
+  journeys: z.array(z.object({ id: z.string(), title: z.string(), count: z.number().int() })),
+  /** The version being worked on (`0.1.0`), null for a project without versions. */
+  version: z.string().nullable(),
+  /** The version the Design is frozen for (KO-711); null while it is not. */
+  frozenFor: z.string().nullable(),
+  /** The first name of who validates for the client, as the design system's validation names her; null otherwise. */
+  client: z.string().nullable(),
+  /** The client's logo (a data URL), null when none was given. */
+  logo: z.string().nullable(),
+});
+export type DesignOverview = z.infer<typeof OverviewOut>;
+
+export const overview = defineOperation({
+  id: "design.overview",
+  summary:
+    "Gives where the project's Design stands (the Design app's overview): the design system's state and colours, the supports, where the list of screens stands, how many screens there are and how many are validated by the client, with her, or to review, the journeys with their screen counts, the version the Design is frozen for, the client's first name and her logo. `empty` says nothing was proposed yet.",
+  permission: "design.read",
+  effect: "read",
+  input: ProjectInput,
+  output: OverviewOut,
+  async run({ input, ctx }) {
+    const [canWrite, system, supports, list, screens, journeys, versions, logos] =
+      await Promise.all([
+        ctx.can("design.write"),
+        single<DesignSystem>(ctx, SYSTEM_KIND),
+        single<{ supports: Support[] }>(ctx, SUPPORTS_KIND),
+        single<Steps>(ctx, SCREEN_LIST_KIND),
+        all<Screen>(ctx, SCREEN_KIND),
+        all<Journey>(ctx, JOURNEY_KIND),
+        ctx.spec.versions(),
+        ctx.db.select(designLogos, { where: { projectId: input.projectId }, limit: 1 }),
+      ]);
+    const systemSteps = system ? await stepsOut(ctx, system) : null;
+    const current = versions.find((version) => version.current) ?? versions.at(-1);
+    const validator = systemSteps?.validated?.name;
+    return {
+      canWrite,
+      empty: !system && !supports && !list && screens.length === 0,
+      system:
+        system && systemSteps
+          ? {
+              ...systemSteps,
+              revision: system.revision,
+              colors: system.colors.map(({ name, value }) => ({ name, value })),
+            }
+          : null,
+      supports: orderedSupports(supports?.supports ?? []),
+      list: list ? await stepsOut(ctx, list) : null,
+      screens: screenCounts(screens),
+      journeys: journeyLines(journeys, screens).map(({ id, title, count }) => ({
+        id,
+        title,
+        count,
+      })),
+      version: current?.number ?? null,
+      frozenFor: current?.deliverables?.design === "frozen" ? current.number : null,
+      client: validator ? firstNameOf(validator) : null,
+      logo: logos[0]?.logo ?? null,
+    };
+  },
+});
