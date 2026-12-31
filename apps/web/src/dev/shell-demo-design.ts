@@ -3,18 +3,86 @@ import type { ModuleHost } from "@koklo/shell";
 /**
  * The Design module's reads for /dev/shell (KO-701): `?open=design` opens its window on board FinDesign, Marie having
  * validated the design system on 3 February and the list of 14 screens on the 4th; `&design=empty` before anything is
- * proposed, with the client's logo place. The window's pages other than the overview are placeholders until KO-704+.
+ * proposed, with the client's logo place; `&design=proposed` on the design system Koklo has just proposed, to review
+ * (board FinDesignProposition, KO-702), the window opening on its page. `design.proposeSystem` and
+ * `design.dismissSystem` act in memory: proposing again answers the same system after a short wait, so the progress shows.
+ * The window's other pages are placeholders until KO-704+.
  */
-export type DesignDemo = "overview" | "empty";
+export type DesignDemo = "overview" | "empty" | "proposed";
 
 export const designDemoOf = (value: string | null): DesignDemo =>
-  value === "empty" ? "empty" : "overview";
+  value === "empty" ? "empty" : value === "proposed" ? "proposed" : "overview";
+
+/** The page the Design window opens on for a demo. */
+export const designDemoAt = (demo: DesignDemo): string | undefined =>
+  demo === "proposed" ? "/system" : undefined;
+
+const COLORS = [
+  { name: "Prune", value: "#4A2545", usage: "Repris du logo du salon" },
+  { name: "Rose poudré", value: "#F3D9D6", usage: "Fonds de sélection" },
+  { name: "Crème", value: "#FBF6F1", usage: "Fond des pages" },
+  { name: "Or", value: "#C08A3E", usage: "Petits détails" },
+  { name: "Encre", value: "#1D1B1F", usage: "Texte" },
+];
+
+const component = (name: string, role: string, tokens: string[], states: string[]) => ({
+  name,
+  role,
+  tokens,
+  states,
+});
+
+/** The design system of board FinDesignProposition, as `design.system` gives it. */
+function proposedSystem() {
+  return {
+    revision: 1,
+    state: "proposed",
+    proposed: koklo("2027-02-03T09:12:00Z"),
+    accepted: null,
+    validated: null,
+    colors: COLORS,
+    typography: {
+      titles: {
+        font: "Fraunces",
+        fallback: "Georgia",
+        weight: 400,
+        sizes: { phone: 28, desktop: 32 },
+        lineHeight: 1.15,
+      },
+      text: {
+        font: "Inter",
+        fallback: "system-ui",
+        weight: 400,
+        sizes: { phone: 15, desktop: 16 },
+        lineHeight: 1.5,
+      },
+    },
+    components: [
+      component("Bouton principal", "L’action de l’écran", ["Prune", "Crème"], ["pressed"]),
+      component("Bouton secondaire", "Une action de plus, moins forte", ["Prune"], ["pressed"]),
+      component("Champ de saisie", "Ce que la cliente écrit", ["Encre"], ["error"]),
+      component("Case à cocher", "Accepter, recevoir un rappel", ["Prune"], ["checked"]),
+      component("Puce de jour", "Le jour du rendez-vous", ["Rose poudré"], ["selected"]),
+      component("Bouton d’heure", "Un créneau libre", ["Prune"], ["selected"]),
+      component("Barre d’étapes", "Où en est la réservation", ["Prune"], ["current"]),
+      component("Carte de prestation", "Une prestation, sa durée, son prix", ["Or"], []),
+    ],
+    why: [
+      "Le prune vient du logo que Marie a déposé avec l’idée.",
+      "Un titre avec empattement donne le ton d’un salon, le texte reste très lisible.",
+      "Téléphone d’abord : 8 clientes sur 10 réservent depuis leur téléphone (idée, page « Pour qui »).",
+      "8 composants suffisent pour les 28 fonctionnalités de v0.1.0.",
+    ],
+    sample: { title: "Choisissez un créneau", text: "Coupe femme · 45 min · 38 €" },
+    basis: { logo: true, features: 28 },
+  };
+}
 
 const koklo = (at: string) => ({ by: "koklo", name: null, at });
 const marie = (at: string) => ({ by: "marie", name: "Marie Lefèvre", at });
 
-function overview(demo: DesignDemo, logo: string | null) {
-  if (demo === "empty") {
+function overview(demo: DesignDemo, logo: string | null, proposed: boolean) {
+  if (demo === "empty" || (demo === "proposed" && !proposed)) {
     return {
       canWrite: true,
       empty: true,
@@ -29,6 +97,28 @@ function overview(demo: DesignDemo, logo: string | null) {
       logo,
     };
   }
+  if (demo === "proposed") {
+    const system = proposedSystem();
+    return {
+      ...validatedOverview(logo),
+      system: {
+        state: system.state,
+        proposed: system.proposed,
+        accepted: null,
+        validated: null,
+        revision: 1,
+        colors: COLORS.map(({ name, value }) => ({ name, value })),
+      },
+      list: null,
+      screens: { total: 14, validated: 0, withClient: 0, toReview: 0 },
+      client: null,
+    };
+  }
+  return validatedOverview(logo);
+}
+
+/** Board FinDesign's overview: the system and the list validated by Marie, 3 screens on 14. */
+function validatedOverview(logo: string | null) {
   return {
     canWrite: true,
     empty: false,
@@ -70,14 +160,39 @@ function overview(demo: DesignDemo, logo: string | null) {
   };
 }
 
-/** Answers `design.overview` and `design.setLogo` (kept in memory) for the demo project. */
+/**
+ * Answers `design.overview`, `design.system`, `design.setLogo`, `design.proposeSystem` and `design.dismissSystem`
+ * (kept in memory) for the demo project.
+ */
 export function withDemoDesign(host: ModuleHost, demo: DesignDemo): ModuleHost {
   let logo: string | null = null;
+  let proposed = demo === "proposed";
   return {
     ...host,
     call: <Output>(operation: string, input: unknown) => {
       const answer = (value: unknown) => Promise.resolve(value as Output);
-      if (operation === "design.overview") return answer(overview(demo, logo));
+      if (operation === "design.overview") return answer(overview(demo, logo, proposed));
+      if (operation === "design.system") {
+        if (demo === "overview") return host.call<Output>(operation, input);
+        return answer({
+          canWrite: true,
+          system: proposed ? proposedSystem() : null,
+          client: "Marie",
+        });
+      }
+      if (operation === "design.proposeSystem") {
+        // Koklo takes a moment, as a model run does, so the progress shows.
+        return new Promise<Output>((resolve) =>
+          setTimeout(() => {
+            proposed = true;
+            resolve({ system: proposedSystem(), supportsProposed: false, notices: [] } as Output);
+          }, 1500),
+        );
+      }
+      if (operation === "design.dismissSystem") {
+        proposed = false;
+        return answer({ dismissed: true });
+      }
       if (operation === "design.setLogo") {
         logo = (input as { logo: string | null }).logo;
         return answer({ logo });

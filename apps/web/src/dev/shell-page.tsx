@@ -26,7 +26,7 @@ import {
   deskWidgets,
 } from "./shell-demo.ts";
 import { ClientShellDemo } from "./shell-demo-client.tsx";
-import { designDemoOf, withDemoDesign } from "./shell-demo-design.ts";
+import { designDemoAt, designDemoOf, withDemoDesign } from "./shell-demo-design.ts";
 import { demoOverview, withDemoFraming, writtenOf } from "./shell-demo-framing.ts";
 import { withDemoFunctional } from "./shell-demo-functional.ts";
 import {
@@ -116,7 +116,12 @@ function TeamShellPage() {
         "versions",
         "design",
       ].includes(open)
-      ? { w: open, f: open }
+      ? {
+          w: open,
+          f: open,
+          // `&design=proposed` opens the Design on the system Koklo proposed (FinDesignProposition, KO-702).
+          ...(open === "design" ? { at: designDemoAt(designDemoOf(query().get("design"))) } : {}),
+        }
       : {};
   });
   const proposalLabels = useProposalLabels();
