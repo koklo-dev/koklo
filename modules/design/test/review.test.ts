@@ -1,4 +1,9 @@
-import { type KitSpecChange, type OperationContext, runOperation } from "@koklo/kit";
+import {
+  type KitSpecChange,
+  type KitSpecVersion,
+  type OperationContext,
+  runOperation,
+} from "@koklo/kit";
 import { describe, expect, it, vi } from "vitest";
 import { finCharteSystem, finProposedSystem } from "../src/demo/fin-design.ts";
 import { cleanChangeText, clientSystemState, elisionOf } from "../src/domain/client.ts";
@@ -24,7 +29,7 @@ interface Stored {
 }
 
 /** One project's Design and its change requests, kept in memory and shared by the team's and the client's calls. */
-function world(system?: DesignSystem) {
+function world(system?: DesignSystem, versions: readonly KitSpecVersion[] = []) {
   const store: Stored[] = system
     ? [{ key: "system", version: 1, data: system as unknown as Record<string, unknown> }]
     : [];
@@ -54,7 +59,7 @@ function world(system?: DesignSystem) {
       spec: {
         list: async (kind: string) =>
           kind === "design.system" ? store.map((item) => ({ ...item })) : [],
-        versions: async () => [],
+        versions: async () => versions,
         write: async (change: KitSpecChange) => {
           writes.push(change);
           const item = store[0];
@@ -378,6 +383,32 @@ describe("the team edits the design system by hand (KO-705)", () => {
     const out = await runOperation(updateSystem, edit(charte, { components }), w.lea());
     expect(out.system.components[0]).toMatchObject({ look: { fill: "Or", radius: 20 } });
     expect(out.system.components[1]?.look).toBeNull();
+  });
+
+  it("refuses any edit while the Design is frozen for its version (KO-711)", async () => {
+    const charte = finCharteSystem(MARIE, LEA, LEA);
+    const frozen = {
+      number: "0.1.0",
+      current: false,
+      signed: true,
+      deliverables: { design: "frozen" },
+    };
+    const w = world(charte, [frozen as KitSpecVersion]);
+    await expect(
+      runOperation(updateSystem, edit(charte, { colors: prune(charte, "#5A2D55") }), w.lea()),
+    ).rejects.toMatchObject({ messageKey: "design.error.frozen", params: { version: "0.1.0" } });
+    expect(w.writes).toEqual([]);
+    // v0.2.0 opened after it: the Design works for it, and the charte changes again.
+    const next = world(charte, [
+      frozen as KitSpecVersion,
+      { number: "0.2.0", current: true, signed: false },
+    ]);
+    const out = await runOperation(
+      updateSystem,
+      edit(charte, { colors: prune(charte, "#5A2D55") }),
+      next.lea(),
+    );
+    expect(out.system.revision).toBe(2);
   });
 
   it("refuses a stale revision, an edit that does not hold, an unchanged one, and the client", async () => {

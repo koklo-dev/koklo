@@ -5,6 +5,7 @@ import {
   type Executor,
   migrationOrder,
   projectVersions,
+  versionDeliverables,
 } from "@koklo/db";
 import { type AnyModule, type SeedSpec, type SeedWorld, seedPlanOf } from "@koklo/kit";
 import {
@@ -125,6 +126,16 @@ export async function runSeed(
           author,
           baseVersion: 0,
           data,
+        });
+      },
+      deliverable: async (number, deliverable, settled, at) => {
+        await tx.insert(versionDeliverables).values({
+          versionId: await versionId(number),
+          organizationId: world.organizationId,
+          deliverable: deliverable as (typeof versionDeliverables.$inferInsert)["deliverable"],
+          state: settled,
+          changedBy: author.id,
+          changedAt: new Date(at),
         });
       },
     };

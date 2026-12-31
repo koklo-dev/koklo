@@ -566,5 +566,16 @@
   "design.error.evolutionPlan": "Un changement prévu pour une version suivante ne déplace pas l’écran : changez « Prévu pour » à part.",
   "design.error.evolutionBelow": "Un changement se prévoit pour une version au-dessus de celle de l’écran, pas pour v{version}.",
   "design.error.versionLocked": "v{version} est signée ou son Design figé : prévoyez le changement pour une version suivante.",
-  "design.error.noVersion": "Le projet n’a pas de version v{version}."
+  "design.error.noVersion": "Le projet n’a pas de version v{version}.",
+  "design.line.frozen": "Figé pour v{version} le {date}",
+  "design.line.frozenNoDate": "Figé pour v{version}",
+  "design.line.frozenScreens": "{count, plural, =0 {aucun écran validé par {client}} one {# écran validé par {client}} other {# écrans validés par {client}}}",
+  "design.frozen.label": "Design figé",
+  "design.frozen.title": "Figé pour v{version}.",
+  "design.frozen.text": "Chaque écran validé part dans les tickets avec tout ce qu’il faut pour le coder à l’identique.",
+  "design.how.frozenOn": "le {date}, pour v{version}",
+  "design.freeze.button": "Figer pour v{version}",
+  "design.freeze.failed": "Le Design n’a pas pu être figé : {reason}",
+  "design.error.frozen": "Le Design est figé pour v{version} : rouvrez-le dans le Cadrage, ou ouvrez une nouvelle version, pour changer la charte ou les supports.",
+  "design.freeze.retry": "Réessayez dans un instant."
 }

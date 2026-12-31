@@ -22,6 +22,7 @@ import {
   screenCounts,
 } from "../domain/spec.ts";
 import { evolutionsOf, journeyCounts, rankOf, screensOfVersion } from "../domain/versions.ts";
+import { designVersionOf, frozenOf } from "./frozen.ts";
 import {
   defaultVersionOf,
   linesOf,
@@ -266,10 +267,13 @@ export const getSystem = defineOperation({
   }),
   async run({ ctx }) {
     await refuseClient(ctx);
-    const [canWrite, system] = await Promise.all([
+    const [may, system, versions] = await Promise.all([
       ctx.can("design.write"),
       single<DesignSystem>(ctx, SYSTEM_KIND),
+      ctx.spec.versions(),
     ]);
+    // A Design frozen with its version is read, not changed (KO-711).
+    const canWrite = may && frozenOf(versions) === null;
     if (!system) return { canWrite, system: null, client: null, product: null, changes: [] };
     const [out, requests, people] = await Promise.all([
       systemOut(ctx, system),
@@ -296,11 +300,15 @@ export const getSupports = defineOperation({
   output: z.object({ canWrite: z.boolean(), supports: z.array(SupportOut) }),
   async run({ ctx }) {
     await refuseClient(ctx);
-    const [canWrite, file] = await Promise.all([
+    const [may, file, versions] = await Promise.all([
       ctx.can("design.write"),
       single<{ supports: Support[] }>(ctx, SUPPORTS_KIND),
+      ctx.spec.versions(),
     ]);
-    return { canWrite, supports: orderedSupports(file?.supports ?? []) };
+    return {
+      canWrite: may && frozenOf(versions) === null,
+      supports: orderedSupports(file?.supports ?? []),
+    };
   },
 });
 
@@ -458,6 +466,13 @@ export const OverviewOut = z.object({
   version: z.string().nullable(),
   /** The version the Design is frozen for (KO-711); null while it is not. */
   frozenFor: z.string().nullable(),
+  /** When it was frozen (KO-711, `Figé pour v0.1.0 le 6 févr.`); null while it is not, or where the host does not say. */
+  frozenAt: z.string().nullable(),
+  /**
+   * The person may freeze the Design for the current version now (`framing.freeze`, KO-711): she holds
+   * `framing.manage`, the client validated the design system, the list is validated and every screen is validated.
+   */
+  canFreeze: z.boolean(),
   /**
    * The first name of who validates for the client, as the design system's validation names her, or the project's people
    * once there is a system; null otherwise.
@@ -471,16 +486,17 @@ export type DesignOverview = z.infer<typeof OverviewOut>;
 export const overview = defineOperation({
   id: "design.overview",
   summary:
-    "Gives where the project's Design stands (the Design app's overview): the design system's state (with when it was sent to the client, and whether she asked for a change since) and colours, the supports, where the list of screens stands, how many screens there are and how many are validated by the client, with her, or to review, the journeys with their screen counts, the version the Design is frozen for, the client's first name and her logo. `empty` says nothing was proposed yet.",
+    "Gives where the project's Design stands (the Design app's overview): the design system's state (with when it was sent to the client, and whether she asked for a change since) and colours, the supports, where the list of screens stands, how many screens there are and how many are validated by the client, with her, or to review, the journeys with their screen counts, the version the Design is frozen for and since when (KO-711), whether the person may freeze it now (framing.freeze, design), the client's first name and her logo. `empty` says nothing was proposed yet.",
   permission: "design.read",
   effect: "read",
   input: ProjectInput,
   output: OverviewOut,
   async run({ input, ctx }) {
     await refuseClient(ctx);
-    const [canWrite, system, supports, list, stored, journeys, versions, logos] = await Promise.all(
-      [
+    const [canWrite, manages, system, supports, list, stored, journeys, versions, logos] =
+      await Promise.all([
         ctx.can("design.write"),
+        ctx.can("framing.manage"),
         single<DesignSystem>(ctx, SYSTEM_KIND),
         single<{ supports: Support[] }>(ctx, SUPPORTS_KIND),
         single<Steps>(ctx, SCREEN_LIST_KIND),
@@ -488,8 +504,7 @@ export const overview = defineOperation({
         all<Journey>(ctx, JOURNEY_KIND),
         ctx.spec.versions(),
         ctx.db.select(designLogos, { where: { projectId: input.projectId }, limit: 1 }),
-      ],
-    );
+      ]);
     // The counts follow the version the person's desktop follows (KO-708): the screens it touches.
     const lines = linesOf(versions);
     const followed = defaultVersionOf(lines);
@@ -501,7 +516,9 @@ export const overview = defineOperation({
           );
     const systemSteps = system ? await stepsOut(ctx, system) : null;
     const asked = system?.state === "accepted" && system.sent ? await requestsOfProject(ctx) : [];
-    const current = versions.find((version) => version.current) ?? versions.at(-1);
+    const current = designVersionOf(versions);
+    const frozen = frozenOf(versions);
+    const counts = screenCounts(screens);
     const validator = systemSteps?.validated?.name;
     return {
       canWrite,
@@ -517,14 +534,25 @@ export const overview = defineOperation({
           : null,
       supports: orderedSupports(supports?.supports ?? []),
       list: list ? await stepsOut(ctx, list) : null,
-      screens: screenCounts(screens),
+      screens: counts,
       journeys: journeyLines(journeys, screens).map(({ id, title, count }) => ({
         id,
         title,
         count,
       })),
       version: current?.number ?? null,
-      frozenFor: current?.deliverables?.design === "frozen" ? current.number : null,
+      frozenFor: frozen?.version ?? null,
+      frozenAt: frozen?.at ?? null,
+      // The last step comes after the three others (`quand les 14 sont validés`).
+      canFreeze:
+        manages &&
+        frozen === null &&
+        current !== undefined &&
+        !current.signed &&
+        system?.state === "validated" &&
+        (list?.state === "accepted" || list?.state === "validated") &&
+        counts.total > 0 &&
+        counts.validated === counts.total,
       // Who validated the system names the client; before that, once there is a system, the project's people do.
       client: validator
         ? firstNameOf(validator)

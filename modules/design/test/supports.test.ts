@@ -17,6 +17,7 @@ const BOARD: Support[] = [
 function contextOf(
   supports?: Support[],
   permissions = ["design.read", "design.write", "team.members"],
+  design?: "frozen",
 ) {
   let file = supports ? { key: "supports", version: 1, data: { supports } } : undefined;
   const writes: Record<string, unknown>[] = [];
@@ -27,6 +28,14 @@ function contextOf(
     can: async (permission: string) => permissions.includes(permission),
     spec: {
       list: async (kind: string) => (kind === SUPPORTS_KIND && file ? [file] : []),
+      versions: async () => [
+        {
+          number: "0.1.0",
+          current: true,
+          signed: false,
+          deliverables: design ? { design } : {},
+        },
+      ],
       write: async (change: Record<string, unknown>) => {
         writes.push(change);
         file = {
@@ -174,5 +183,23 @@ describe("design.setSupports (KO-706)", () => {
         ctx,
       ),
     ).rejects.toThrow();
+  });
+});
+
+describe("the supports once the Design is frozen (KO-711)", () => {
+  it("are read without edit, and setting one is refused", async () => {
+    const { ctx, writes } = contextOf(BOARD, undefined, "frozen");
+    expect((await runOperation(getSupports, { projectId: PROJECT }, ctx)).canWrite).toBe(false);
+    await expect(
+      runOperation(
+        setSupports,
+        {
+          projectId: PROJECT,
+          supports: [{ id: "tablet", priority: "then", clientValidates: true }],
+        },
+        ctx,
+      ),
+    ).rejects.toMatchObject({ messageKey: "design.error.frozen", params: { version: "0.1.0" } });
+    expect(writes).toEqual([]);
   });
 });

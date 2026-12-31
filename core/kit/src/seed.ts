@@ -57,6 +57,16 @@ export interface SeedSpec {
   version?(number: string, state: KitVersionState): Promise<void>;
   /** Writes an element's planned evolution for a version above its own (ADR 0003, KO-604): its full content there. */
   evolve?(kind: string, key: string, version: string, data: unknown): Promise<void>;
+  /**
+   * Freezes a deliverable for one of the demo project's versions (or sets it aside), as `framing.freeze` would, at the
+   * instant given (KO-711: the Design frozen for v0.1.0 on 6 Feb.). Call it before signing the version.
+   */
+  deliverable?(
+    number: string,
+    deliverable: string,
+    state: "frozen" | "dismissed",
+    at: string,
+  ): Promise<void>;
 }
 
 /** The two states of the platform: `empty` (no data at all) and `default` (the demo world and every module's seed). */

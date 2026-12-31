@@ -161,6 +161,11 @@ export interface KitSpecVersion {
    * version"). A deliverable that is not listed is open.
    */
   readonly deliverables?: Readonly<Partial<Record<string, "frozen" | "dismissed">>>;
+  /**
+   * When each deliverable of `deliverables` got to its state (an ISO instant), KO-711: the Design's overview says the day
+   * it was frozen. Left out where the host does not say.
+   */
+  readonly deliverablesAt?: Readonly<Partial<Record<string, string>>>;
 }
 
 /**

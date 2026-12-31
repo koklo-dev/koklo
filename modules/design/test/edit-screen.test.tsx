@@ -63,6 +63,8 @@ const OVERVIEW = {
   journeys: [{ id: "P-resa", title: "Réserver", count: 7 }],
   version: "0.1.0",
   frozenFor: null,
+  frozenAt: null,
+  canFreeze: false,
   client: "Marie",
   logo: null,
 } as DesignOverview;

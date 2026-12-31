@@ -169,3 +169,17 @@ export const ROW: CSSProperties = {
   flexWrap: "wrap",
   gap: 8,
 };
+/** `Figé pour v0.1.0.` (FinDesignFige, KO-711): a green band with the lock, across the page. */
+export const FROZEN: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: 16,
+  margin: 0,
+  padding: "14px 18px",
+  borderRadius: 16,
+  background: "var(--ko-green-bg)",
+  color: "var(--ko-text)",
+  fontSize: 15,
+  lineHeight: 1.45,
+};
+export const FROZEN_ICON: CSSProperties = { flex: "0 0 auto", color: "var(--ko-green-text)" };

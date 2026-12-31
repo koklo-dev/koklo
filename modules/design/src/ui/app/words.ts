@@ -22,9 +22,20 @@ const SUPPORT_NAMES = {
 export const supportName = (m: Messages, id: SupportId, lower = false) =>
   m[SUPPORT_NAMES[id][lower ? 1 : 0]]();
 
-/** "Charte validée par Marie · 3 écrans validés sur 14, 1 chez Marie, 1 à relire". */
-export function overviewLine(m: Messages, data: DesignOverview): string {
+/**
+ * "Charte validée par Marie · 3 écrans validés sur 14, 1 chez Marie, 1 à relire"; once frozen (KO-711), "Figé pour
+ * v0.1.0 le 6 févr. · 14 écrans validés par Marie".
+ */
+export function overviewLine(m: Messages, data: DesignOverview, day?: DayOf): string {
   const client = clientOf(m, data);
+  if (data.frozenFor) {
+    const version = data.frozenFor;
+    const frozen =
+      data.frozenAt && day
+        ? m["design.line.frozen"]({ version, date: day(data.frozenAt) })
+        : m["design.line.frozenNoDate"]({ version });
+    return `${frozen} · ${m["design.line.frozenScreens"]({ count: data.screens.validated, client })}`;
+  }
   const system = data.system
     ? {
         validated: m["design.line.systemValidated"]({ client }),
@@ -188,7 +199,9 @@ export function howLines(m: Messages, data: DesignOverview, day: DayOf): HowLine
     frozen: [
       m["design.how.frozen"](),
       data.frozenFor
-        ? m["design.how.frozenFor"]({ version: data.frozenFor })
+        ? data.frozenAt
+          ? m["design.how.frozenOn"]({ version: data.frozenFor, date: day(data.frozenAt) })
+          : m["design.how.frozenFor"]({ version: data.frozenFor })
         : total === 0
           ? m["design.how.frozenWhenNone"]()
           : m["design.how.frozenWhen"]({ total }),

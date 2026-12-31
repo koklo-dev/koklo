@@ -42,6 +42,8 @@ const base: DesignOverview = {
   journeys: [],
   version: "0.1.0",
   frozenFor: null,
+  frozenAt: null,
+  canFreeze: false,
   client: null,
   logo: null,
 };
@@ -78,7 +80,9 @@ describe("the overview's words before the client validates", () => {
       supports: [],
       frozenFor: "0.1.0",
     };
-    expect(overviewLine(m, accepted)).toContain("Charte acceptée, à envoyer à Marie");
+    expect(overviewLine(m, { ...accepted, frozenFor: null })).toContain(
+      "Charte acceptée, à envoyer à Marie",
+    );
     expect(systemCardLine(m, accepted, day)).toContain("à faire valider par Marie");
     expect(screensCardLine(m, accepted)).toBe("Dessinés un par un, validés par Marie.");
     expect(supportsCard(m, accepted)).toEqual([
@@ -88,6 +92,34 @@ describe("the overview's words before the client validates", () => {
     const lines = howLines(m, accepted, day);
     expect(lines.map((line) => line.state)).toEqual(["done", "done", "done", "done"]);
     expect(lines[1]?.detail).toBe("5 écrans, relue, à envoyer à Marie");
+  });
+
+  it("says since when the Design is frozen, and how many screens Marie validated (KO-711)", () => {
+    const frozen: DesignOverview = {
+      ...base,
+      client: "Marie",
+      system: { ...SYSTEM, state: "validated", validated: KOKLO },
+      list: { ...LIST, state: "validated", validated: KOKLO },
+      screens: { total: 14, validated: 14, withClient: 0, toReview: 0 },
+      frozenFor: "0.1.0",
+      frozenAt: "2027-02-06T10:00:00.000Z",
+    };
+    const dayOf = (iso: string) =>
+      new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" }).format(
+        new Date(iso),
+      );
+    expect(overviewLine(m, frozen, dayOf)).toBe(
+      "Figé pour v0.1.0 le 6 févr. · 14 écrans validés par Marie",
+    );
+    expect(overviewLine(m, { ...frozen, frozenAt: null }, dayOf)).toBe(
+      "Figé pour v0.1.0 · 14 écrans validés par Marie",
+    );
+    expect(howLines(m, frozen, dayOf).map((line) => [line.state, line.detail])).toEqual([
+      ["done", "Proposé par Koklo, relu, validé par Marie le 1 févr."],
+      ["done", "14 écrans, validée par Marie le 1 févr."],
+      ["done", "14 sur 14 validés"],
+      ["done", "le 6 févr., pour v0.1.0"],
+    ]);
   });
 
   it("says when the design system is with the client, and when she asks for a change (KO-703)", () => {

@@ -34,6 +34,7 @@ export {
   finDesign,
   finDesignCharteEntities,
   finDesignEntities,
+  finDesignFrozenEntities,
   finDesignListeEntities,
   finDesignPropositionEntities,
   finProposedSystem,

@@ -196,6 +196,7 @@ export function operationDoorsOf(deps: ApiDeps, options: AppOptions) {
         ? framingOperations(
             deps,
             modules.modules.some((module) => module.id === "functional"),
+            modules.modules.some((module) => module.id === "design"),
           )
         : []),
       // The Review asks every module that takes part for its counts (KO-501), when it is on.

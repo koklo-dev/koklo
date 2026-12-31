@@ -65,6 +65,7 @@
   "framing.error.signed": "v{version} is signed: its deliverables no longer change.",
   "framing.error.nothingToFreeze": "There is nothing to freeze: no feature is planned for v{version}.",
   "framing.error.noContent": "This deliverable has nothing to freeze yet.",
+  "framing.error.designNotReady": "The Design is frozen once the design system and the list of screens are validated, and every screen of v{version} validated by the client{count, plural, =0 {} one {: # screen is still waiting} other {: # screens are still waiting}}.",
   "framing.error.toReview": "{count, plural, one {# proposal to review} other {# proposals to review}}",
   "framing.error.writing": "Koklo is still writing the Functional spec: wait until it is done, or stop it.",
   "framing.error.dismissed": "This deliverable is set aside from v{version}: restore it first.",

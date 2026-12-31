@@ -52,7 +52,7 @@ export const freezeSpec = {
   ...change,
   id: "framing.freeze",
   summary:
-    "Freezes a deliverable for a version that is not signed yet: what it holds for that version no longer changes until it is reopened. Only the Functional spec (`functional`) has content to freeze for now; it is refused while a feature is still to review, when no feature is planned for the version, or while Koklo writes.",
+    "Freezes a deliverable for a version that is not signed yet: what it holds for that version no longer changes until it is reopened. The Functional spec (`functional`) is refused while a feature is still to review, when no feature is planned for the version, or while Koklo writes. The Design (`design`, with the Design module on, KO-711) is refused until the client validated the design system, the list of screens is validated and every screen planned for the version is validated by the client. The other deliverables have nothing to freeze yet.",
   input,
   log: logged("framing.log.frozen"),
 };
