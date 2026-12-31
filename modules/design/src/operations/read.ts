@@ -1,4 +1,4 @@
-import { defineOperation, type OperationContext, z } from "@koklo/kit";
+import { defineOperation, NotFound, type OperationContext, z } from "@koklo/kit";
 import { designLogos } from "../db/tables.ts";
 import {
   type DesignSystem,
@@ -20,6 +20,7 @@ import {
   SYSTEM_KIND,
   screenCounts,
 } from "../domain/spec.ts";
+import { changesOut, openRequestOf, requestsOfProject } from "./requests.ts";
 
 const ProjectInput = z.object({ projectId: z.uuid() });
 
@@ -29,8 +30,36 @@ const StepsOut = {
   state: z.enum(["proposed", "accepted", "validated"]),
   proposed: StepOut.nullable(),
   accepted: StepOut.nullable(),
+  /** When the team last sent it to the client to validate (KO-703); null before. */
+  sent: StepOut.nullable(),
   validated: StepOut.nullable(),
 };
+
+/**
+ * The Design being prepared is the agency's: the client side, who holds `design.read` to read "La charte" once it is sent
+ * to her (KO-703, `design.clientSystem`), reads none of the team's pages. `team.members` is what only the people who work
+ * on the project hold.
+ */
+export const worksOnIt = (ctx: OperationContext) => ctx.can("team.members");
+
+/** Refuses the team's reads to the client side (`worksOnIt`). */
+export async function refuseClient(ctx: OperationContext): Promise<void> {
+  if (!(await worksOnIt(ctx))) throw new NotFound({ message: "The Design is the agency's." });
+}
+
+/** A change the client asked for on the design system (KO-703), as the team reads it on the Charte page. */
+export const ChangeOut = z.object({
+  id: z.uuid(),
+  /** Her words. */
+  text: z.string(),
+  at: z.string(),
+  /** Who asked (a display name); null for a former member. */
+  author: z.string().nullable(),
+  /** The revision of the system she read. */
+  revision: z.number().int(),
+  /** Asked since the team last sent the system to her: it waits for the team. */
+  open: z.boolean(),
+});
 
 const TypefaceOut = z.object({
   font: z.string(),
@@ -106,7 +135,7 @@ const all = async <T>(ctx: OperationContext, kind: string): Promise<T[]> =>
 
 /** The steps of a proposal with the names of who did them (Koklo and former members have none). */
 async function stepsOut(ctx: OperationContext, steps: Steps) {
-  const people = [steps.proposed, steps.accepted, steps.validated].flatMap((step) =>
+  const people = [steps.proposed, steps.accepted, steps.sent, steps.validated].flatMap((step) =>
     step && step.by !== "koklo" ? [step.by] : [],
   );
   const names = people.length > 0 ? await ctx.people.names(people) : new Map<string, string>();
@@ -116,6 +145,7 @@ async function stepsOut(ctx: OperationContext, steps: Steps) {
     state: steps.state,
     proposed: out(steps.proposed),
     accepted: out(steps.accepted),
+    sent: out(steps.sent),
     validated: out(steps.validated),
   };
 }
@@ -183,7 +213,7 @@ export async function projectClientOf(ctx: OperationContext): Promise<string | n
 export const getSystem = defineOperation({
   id: "design.system",
   summary:
-    "Gives the project's design system (design/system.yaml): its revision, its state (proposed by Koklo, accepted by the team, validated by the client) with who did each step and when, its colours (name, #rrggbb value, usage), its typography (titles and text: font, fallback, weight, size per support, line height), its components (name, role, the tokens they use, their states), Koklo's reasons, the words of its typography sample and what Koklo proposed it from (the client's logo, the number of features). Null while there is none. Also gives the first name of the client who validates it.",
+    "Gives the project's design system (design/system.yaml): its revision, its state (proposed by Koklo, accepted by the team, validated by the client) with who did each step and when, and when the team last sent it to the client to validate, its colours (name, #rrggbb value, usage), its typography (titles and text: font, fallback, weight, size per support, line height), its components (name, role, the tokens they use, their states), Koklo's reasons, the words of its typography sample and what Koklo proposed it from (the client's logo, the number of features). Null while there is none. Also gives the first name of the client who validates it, and the changes she asked for on it (KO-703), oldest first, each `open` while the team has not sent the system to her again since. The agency's: the client side reads her page with design.clientSystem.",
   permission: "design.read",
   effect: "read",
   input: ProjectInput,
@@ -192,18 +222,24 @@ export const getSystem = defineOperation({
     system: SystemOut.nullable(),
     /** The first name of the project's client, who validates the system; null when none is known. */
     client: z.string().nullable(),
+    /** The changes the client asked for (KO-703), oldest first. */
+    changes: z.array(ChangeOut),
   }),
   async run({ ctx }) {
+    await refuseClient(ctx);
     const [canWrite, system] = await Promise.all([
       ctx.can("design.write"),
       single<DesignSystem>(ctx, SYSTEM_KIND),
     ]);
-    if (!system) return { canWrite, system: null, client: null };
-    const out = await systemOut(ctx, system);
+    if (!system) return { canWrite, system: null, client: null, changes: [] };
+    const [out, requests] = await Promise.all([systemOut(ctx, system), requestsOfProject(ctx)]);
     // Who validated it names the client; before that, the project's people do.
     const validator = out.validated?.name;
     const client = validator ? firstNameOf(validator) : await projectClientOf(ctx);
-    return { canWrite, system: out, client };
+    const changes = (await changesOut(ctx, requests, system)).map(
+      ({ mine: _mine, ...change }) => change,
+    );
+    return { canWrite, system: out, client, changes };
   },
 });
 
@@ -216,6 +252,7 @@ export const getSupports = defineOperation({
   input: ProjectInput,
   output: z.object({ canWrite: z.boolean(), supports: z.array(SupportOut) }),
   async run({ ctx }) {
+    await refuseClient(ctx);
     const [canWrite, file] = await Promise.all([
       ctx.can("design.write"),
       single<{ supports: Support[] }>(ctx, SUPPORTS_KIND),
@@ -242,6 +279,7 @@ export const listScreens = defineOperation({
     screens: z.array(ScreenOut),
   }),
   async run({ input, ctx }) {
+    await refuseClient(ctx);
     const [canWrite, list, screens] = await Promise.all([
       ctx.can("design.write"),
       single<Steps>(ctx, SCREEN_LIST_KIND),
@@ -267,6 +305,7 @@ export const listJourneys = defineOperation({
   input: ProjectInput,
   output: z.object({ journeys: z.array(JourneyOut) }),
   async run({ ctx }) {
+    await refuseClient(ctx);
     const [journeys, screens] = await Promise.all([
       all<Journey>(ctx, JOURNEY_KIND),
       all<Screen>(ctx, SCREEN_KIND),
@@ -284,6 +323,8 @@ export const OverviewOut = z.object({
       ...StepsOut,
       revision: z.number().int(),
       colors: z.array(z.object({ name: z.string(), value: z.string() })),
+      /** The client asked for a change since it was last sent to her (KO-703). */
+      changeRequested: z.boolean(),
     })
     .nullable(),
   supports: z.array(SupportOut),
@@ -299,7 +340,10 @@ export const OverviewOut = z.object({
   version: z.string().nullable(),
   /** The version the Design is frozen for (KO-711); null while it is not. */
   frozenFor: z.string().nullable(),
-  /** The first name of who validates for the client, as the design system's validation names her; null otherwise. */
+  /**
+   * The first name of who validates for the client, as the design system's validation names her, or the project's people
+   * once there is a system; null otherwise.
+   */
   client: z.string().nullable(),
   /** The client's logo (a data URL), null when none was given. */
   logo: z.string().nullable(),
@@ -309,12 +353,13 @@ export type DesignOverview = z.infer<typeof OverviewOut>;
 export const overview = defineOperation({
   id: "design.overview",
   summary:
-    "Gives where the project's Design stands (the Design app's overview): the design system's state and colours, the supports, where the list of screens stands, how many screens there are and how many are validated by the client, with her, or to review, the journeys with their screen counts, the version the Design is frozen for, the client's first name and her logo. `empty` says nothing was proposed yet.",
+    "Gives where the project's Design stands (the Design app's overview): the design system's state (with when it was sent to the client, and whether she asked for a change since) and colours, the supports, where the list of screens stands, how many screens there are and how many are validated by the client, with her, or to review, the journeys with their screen counts, the version the Design is frozen for, the client's first name and her logo. `empty` says nothing was proposed yet.",
   permission: "design.read",
   effect: "read",
   input: ProjectInput,
   output: OverviewOut,
   async run({ input, ctx }) {
+    await refuseClient(ctx);
     const [canWrite, system, supports, list, screens, journeys, versions, logos] =
       await Promise.all([
         ctx.can("design.write"),
@@ -327,6 +372,7 @@ export const overview = defineOperation({
         ctx.db.select(designLogos, { where: { projectId: input.projectId }, limit: 1 }),
       ]);
     const systemSteps = system ? await stepsOut(ctx, system) : null;
+    const asked = system?.state === "accepted" && system.sent ? await requestsOfProject(ctx) : [];
     const current = versions.find((version) => version.current) ?? versions.at(-1);
     const validator = systemSteps?.validated?.name;
     return {
@@ -338,6 +384,7 @@ export const overview = defineOperation({
               ...systemSteps,
               revision: system.revision,
               colors: system.colors.map(({ name, value }) => ({ name, value })),
+              changeRequested: openRequestOf(asked, system) !== undefined,
             }
           : null,
       supports: orderedSupports(supports?.supports ?? []),
@@ -350,7 +397,8 @@ export const overview = defineOperation({
       })),
       version: current?.number ?? null,
       frozenFor: current?.deliverables?.design === "frozen" ? current.number : null,
-      client: validator ? firstNameOf(validator) : null,
+      // Who validated the system names the client; before that, once there is a system, the project's people do.
+      client: validator ? firstNameOf(validator) : system ? await projectClientOf(ctx) : null,
       logo: logos[0]?.logo ?? null,
     };
   },

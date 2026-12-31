@@ -28,7 +28,11 @@ export function overviewLine(m: Messages, data: DesignOverview): string {
   const system = data.system
     ? {
         validated: m["design.line.systemValidated"]({ client }),
-        accepted: m["design.line.systemAccepted"]({ client }),
+        accepted: data.system.changeRequested
+          ? m["design.line.systemChange"]({ client: capitalized(client) })
+          : data.system.sent
+            ? m["design.line.systemSent"]({ client })
+            : m["design.line.systemAccepted"]({ client }),
         proposed: m["design.line.systemProposed"](),
       }[data.system.state]
     : m["design.line.systemNone"]();
@@ -53,6 +57,12 @@ export function systemCardLine(m: Messages, data: DesignOverview, day: DayOf): s
     const at = system.validated?.at;
     // The sentence ends after the day: `le 3 févr. Les agents…`, never `févr.. Les`.
     return m["design.card.systemValidated"]({ client, date: at ? day(at).replace(/\.$/, "") : "" });
+  }
+  if (system.state === "accepted" && system.changeRequested) {
+    return m["design.card.systemChange"]({ client: capitalized(client) });
+  }
+  if (system.state === "accepted" && system.sent) {
+    return m["design.card.systemSent"]({ client, date: day(system.sent.at) });
   }
   return system.state === "accepted"
     ? m["design.card.systemAccepted"]({ client })
@@ -128,6 +138,10 @@ function systemDetail(m: Messages, data: DesignOverview, day: DayOf, client: str
     const at = system.validated?.at;
     return m["design.how.systemValidated"]({ client, date: at ? day(at) : "" });
   }
+  if (system.state === "accepted" && system.changeRequested) {
+    return m["design.how.systemChange"]({ client });
+  }
+  if (system.state === "accepted" && system.sent) return m["design.how.systemSent"]({ client });
   return system.state === "accepted"
     ? m["design.how.systemAccepted"]({ client })
     : m["design.how.systemProposed"]();

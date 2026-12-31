@@ -33,6 +33,7 @@ const FIN_DESIGN: DesignOverview = {
     state: "validated",
     proposed: KOKLO,
     accepted: KOKLO,
+    sent: KOKLO,
     validated: MARIE,
     revision: 2,
     colors: [
@@ -42,6 +43,7 @@ const FIN_DESIGN: DesignOverview = {
       { name: "Or", value: "#C08A3E" },
       { name: "Encre", value: "#1D1B1F" },
     ],
+    changeRequested: false,
   },
   supports: [
     { id: "phone", priority: "first", width: 390, clientValidates: true },
@@ -52,6 +54,7 @@ const FIN_DESIGN: DesignOverview = {
     state: "validated",
     proposed: KOKLO,
     accepted: KOKLO,
+    sent: null,
     validated: { ...MARIE, at: "2027-02-04T10:00:00.000Z" },
   },
   screens: { total: 14, validated: 3, withClient: 1, toReview: 1 },
@@ -190,11 +193,7 @@ describe("the Design window's overview (board FinDesign, KO-701)", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Espace du salon" })).toBeTruthy();
     expect(screen.getByText("5 écrans")).toBeTruthy();
     cleanup();
-    const system = async () => ({
-      canWrite: true,
-      system: { state: "validated" },
-      client: "Marie",
-    });
+    const system = async () => ({ ...PROPOSED, system: VALIDATED });
     const { navigate, user } = open(
       async () => FIN_DESIGN,
       "/system",
@@ -204,6 +203,7 @@ describe("the Design window's overview (board FinDesign, KO-701)", () => {
       },
     );
     expect(await screen.findByRole("heading", { level: 1, name: "Charte" })).toBeTruthy();
+    expect(screen.getByText(/^Validée par Marie le 5 févr\. Un écran dessiné/)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Design" }));
     expect(navigate).toHaveBeenCalledWith("/");
   });
@@ -275,6 +275,7 @@ const PROPOSED = {
     state: "proposed",
     proposed: { by: "koklo", name: null, at: "2027-02-03T09:12:00.000Z" },
     accepted: null,
+    sent: null,
     validated: null,
     colors: [
       { name: "Prune", value: "#4A2545", usage: "Repris du logo du salon" },
@@ -318,6 +319,20 @@ const PROPOSED = {
   },
 };
 
+const LEA = { by: "u-lea", name: "Léa Martin", at: "2027-02-04T09:00:00.000Z" };
+const SENT_AT = { by: "u-awa", name: "Awa Diallo", at: "2027-02-04T11:00:00.000Z" };
+
+/** The same system accepted by Léa (board FinDesignPropositionAcceptee, KO-703). */
+const ACCEPTED = { ...PROPOSED.system, state: "accepted", accepted: LEA };
+
+/** Validated by Marie on 5 Feb. (KO-703). */
+const VALIDATED = {
+  ...ACCEPTED,
+  state: "validated",
+  sent: SENT_AT,
+  validated: { by: "u-marie", name: "Marie Lefèvre", at: "2027-02-05T10:00:00.000Z" },
+};
+
 const PROPOSED_OVERVIEW: DesignOverview = {
   ...FIN_DESIGN,
   system: { ...(FIN_DESIGN.system as NonNullable<DesignOverview["system"]>), state: "proposed" },
@@ -334,6 +349,139 @@ function pending<T>() {
   });
   return { promise, ...settle };
 }
+
+const stepsText = () =>
+  within(screen.getByRole("list", { name: "Où en est le design system" }))
+    .getAllByRole("listitem")
+    .map((step) => step.textContent);
+
+describe("the design system reviewed and sent to the client (board FinDesignPropositionAcceptee, KO-703)", () => {
+  it("accepts the proposal: Léa named in step 2, then Modifier and Envoyer à Marie", async () => {
+    let read: unknown = PROPOSED;
+    const accept = vi.fn(async () => {
+      read = { ...PROPOSED, system: ACCEPTED };
+      return { system: ACCEPTED };
+    });
+    const { user, changed } = open(
+      async () => PROPOSED_OVERVIEW,
+      "/system",
+      {},
+      {
+        "design.system": async () => read,
+        "design.acceptSystem": accept,
+      },
+    );
+    await user.click(await screen.findByRole("button", { name: "Accepter" }));
+    await waitFor(() => expect(accept).toHaveBeenCalledWith({ projectId: "p1" }));
+    expect(changed).toHaveBeenCalled();
+    cleanup();
+    const { view } = open(
+      async () => PROPOSED_OVERVIEW,
+      "/system",
+      {},
+      { "design.system": async () => read },
+    );
+    expect(await screen.findByRole("button", { name: "Envoyer à Marie" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Modifier" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Écarter" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Accepter" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Proposer une autre direction" })).toBeNull();
+    expect(stepsText()).toEqual([
+      "checkProposé par Koklole 3 févr., à 9 h 12",
+      "checkRelu par l’équipeaccepté par Léa",
+      "3Validé par Marieavant le premier écran",
+    ]);
+    expect(
+      screen.getByRole("navigation", { name: "Chemin dans la fenêtre" }).textContent,
+    ).toContain("Proposition de Koklo");
+    await a11y(view.container);
+  });
+
+  it("sends it to Marie, then says since when she has it", async () => {
+    const send = vi.fn(async () => ({ sentAt: SENT_AT.at, client: "Marie" }));
+    const { user } = open(
+      async () => PROPOSED_OVERVIEW,
+      "/system",
+      {},
+      {
+        "design.system": async () => ({ ...PROPOSED, system: ACCEPTED }),
+        "design.sendSystem": send,
+      },
+    );
+    await user.click(await screen.findByRole("button", { name: "Envoyer à Marie" }));
+    await waitFor(() => expect(send).toHaveBeenCalledWith({ projectId: "p1" }));
+    expect(await screen.findByText("Charte envoyée à Marie.")).toBeTruthy();
+    cleanup();
+    open(
+      async () => PROPOSED_OVERVIEW,
+      "/system",
+      {},
+      { "design.system": async () => ({ ...PROPOSED, system: { ...ACCEPTED, sent: SENT_AT } }) },
+    );
+    expect(await screen.findByText("Chez Marie depuis le 4 févr.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Envoyer à Marie" })).toBeNull();
+    expect(stepsText()[2]).toBe("3Validé par Marieenvoyé le 4 févr.");
+  });
+
+  it("shows Marie's change request to the team, and lets them send it again", async () => {
+    const change = {
+      id: "c1",
+      text: "Un rose un peu plus soutenu, s’il vous plaît.",
+      at: "2027-02-05T08:00:00.000Z",
+      author: "Marie Lefèvre",
+      revision: 1,
+      open: true,
+    };
+    const { view } = open(
+      async () => PROPOSED_OVERVIEW,
+      "/system",
+      {},
+      {
+        "design.system": async () => ({
+          ...PROPOSED,
+          system: { ...ACCEPTED, sent: SENT_AT },
+          changes: [change],
+        }),
+      },
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Marie demande un changement" }),
+    ).toBeTruthy();
+    expect(screen.getByText(/« Un rose un peu plus soutenu, s’il vous plaît\. »/)).toBeTruthy();
+    expect(screen.getByText("Marie Lefèvre, le 5 févr.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Envoyer à Marie" })).toBeTruthy();
+    expect(stepsText()[2]).toBe("3Validé par Mariechangement demandé le 5 févr.");
+    await a11y(view.container);
+  });
+
+  it("checks the three steps once Marie validated it", async () => {
+    open(
+      async () => FIN_DESIGN,
+      "/system",
+      {},
+      { "design.system": async () => ({ ...PROPOSED, system: VALIDATED }) },
+    );
+    await screen.findByRole("heading", { level: 1, name: "Charte" });
+    expect(stepsText()).toEqual([
+      "checkProposé par Koklole 3 févr., à 9 h 12",
+      "checkRelu par l’équipeaccepté par Léa",
+      "checkValidé par Mariele 5 févr.",
+    ]);
+    expect(screen.queryByRole("button", { name: /Envoyer/ })).toBeNull();
+  });
+
+  it("shows no button to someone who may not write", async () => {
+    open(
+      async () => PROPOSED_OVERVIEW,
+      "/system",
+      {},
+      { "design.system": async () => ({ ...PROPOSED, canWrite: false, system: ACCEPTED }) },
+    );
+    await screen.findByRole("heading", { level: 1, name: "Design system proposé par Koklo" });
+    expect(screen.queryByRole("button", { name: "Envoyer à Marie" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Modifier" })).toBeNull();
+  });
+});
 
 describe("Koklo's proposal of a design system (board FinDesignProposition, KO-702)", () => {
   it("shows the proposal as the board does", async () => {
@@ -379,9 +527,7 @@ describe("Koklo's proposal of a design system (board FinDesignProposition, KO-70
     expect(screen.getByText("Le prune vient du logo que Marie a déposé avec l’idée.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Écarter" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Modifier" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Accepter" }).getAttribute("aria-disabled")).toBe(
-      "true",
-    );
+    expect(screen.getByRole("button", { name: "Accepter" })).toHaveProperty("disabled", false);
     await a11y(view.container);
   });
 

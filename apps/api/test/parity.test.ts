@@ -256,11 +256,18 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
       // KO-702: Koklo's proposal is an action of its own, so Koklo's door has it too (it passes its own system there).
       "design_proposeSystem",
       "design_dismissSystem",
+      // KO-703: the team accepts and sends the design system, the client reads, validates or asks for a change.
+      "design_acceptSystem",
+      "design_sendSystem",
+      "design_clientSystem",
+      "design_validateSystem",
+      "design_requestSystemChange",
     ]) {
       expect(inventory.mcpTools).toContain(tool);
       expect(inventory.agentTools).toContain(tool);
     }
     expect(inventory.rpcRoutes).toContain("/rpc/design/overview");
+    expect(inventory.rpcRoutes).toContain("/rpc/design/validateSystem");
     const without = inventoryOf({ ...optionsWith(), previewModules: ["framing"] });
     expect(without.operations.filter((id) => id.startsWith("design."))).toEqual([]);
     expect(without.mcpTools.filter((tool) => tool.startsWith("design_"))).toEqual([]);

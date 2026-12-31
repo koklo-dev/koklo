@@ -1,6 +1,8 @@
 import { DELIVERABLE_LOOKS, defineApp, defineModule } from "@koklo/kit";
-import { designLogos } from "./src/db/tables.ts";
+import { designChangeRequests, designLogos } from "./src/db/tables.ts";
+import { CLIENT_HOME } from "./src/domain/address.ts";
 import { DESIGN_KINDS } from "./src/domain/spec.ts";
+import { clientSystem, requestSystemChange, validateSystem } from "./src/operations/client.ts";
 import { setLogo } from "./src/operations/logo.ts";
 import { dismissSystem, proposeSystem } from "./src/operations/propose.ts";
 import {
@@ -10,6 +12,8 @@ import {
   listScreens,
   overview,
 } from "./src/operations/read.ts";
+import { acceptSystem, sendSystem } from "./src/operations/review.ts";
+import { privacy } from "./src/privacy.ts";
 import { designSeed } from "./src/seed.ts";
 
 export {
@@ -36,19 +40,26 @@ export type { DesignOverview, SystemRead } from "./src/operations/read.ts";
 /** One screen for every route, so the window keeps what it read from one page to the next. */
 const screen = () => import("./src/ui/app/design-screen.tsx");
 
+/** The client's page "La charte" in her "Votre projet" (KO-703). */
+const clientScreen = () => import("./src/ui/client/client-system-screen.tsx");
+
 /**
  * The Design module (sprint 7, KO-701): what the client's product will look like, before a single screen is drawn. Its
  * overview says where the design system, the supports and the screens stand; the design system, the supports and the
  * list of screens are spec elements (`design/…`, format 4) whose codecs are registered in `core/sync`. Koklo proposes
- * them (KO-702 `design.proposeSystem`, an `asksKoklo` operation served on the three doors; KO-707), the team reviews them and the client validates them (KO-703, KO-710). It is opened from the
+ * them (KO-702 `design.proposeSystem`, an `asksKoklo` operation served on the three doors; KO-707), the team reviews them
+ * and sends them to the client, who validates them in her "Votre projet" (KO-703 `design.clientSystem`, KO-710). It is opened from the
  * Framing folder's Design tile. A preview module, off unless `KOKLO_PREVIEW_MODULES` lists it.
  */
 export const design = defineModule({
   id: "design",
   name: "Design",
   color: DELIVERABLE_LOOKS.design.color,
-  spaces: ["product"],
-  permissions: ["design.read", "design.write"],
+  // The client side reads and validates "La charte" in her "Votre projet" (KO-703).
+  spaces: ["product", "client"],
+  permissions: ["design.read", "design.write", "design.validate"],
+  // The client's own decision: no role of the agency holds it, `*` included (KO-703, like functional.validate).
+  clientOnly: ["design.validate"],
   // Opened from the Framing folder, where the Design is one of the version's deliverables.
   requires: ["framing"],
   operations: [
@@ -60,10 +71,16 @@ export const design = defineModule({
     setLogo,
     proposeSystem,
     dismissSystem,
+    acceptSystem,
+    sendSystem,
+    clientSystem,
+    validateSystem,
+    requestSystemChange,
   ],
   // The client's logo (sprint 7 decision): one small picture per project.
-  tables: [designLogos],
+  tables: [designLogos, designChangeRequests],
   migrations: new URL("./src/db/migrations/", import.meta.url),
+  privacy,
   // The codecs are registered in `core/sync` (`designSystemCodec`, `designScreenCodec`…).
   entities: DESIGN_KINDS.map((kind) => ({ kind })),
   seed: designSeed,
@@ -92,6 +109,23 @@ export const design = defineModule({
       // The page is in the address, so a reload stays on it.
       pathInUrl: true,
       desktop: { page: "hidden" },
+      // "À quoi il ressemble" in the client's "Votre projet" (KO-703, the sprint's decision): "La charte" once the team
+      // sent her the design system, with "Valider" and "Demander un changement". Before, the section draws nothing. Her
+      // screens (KO-710) join the same section.
+      clientGroup: {
+        joins: "idea",
+        label: "design.client.group",
+        stage: "framing",
+        routes: [{ path: CLIENT_HOME, load: clientScreen }],
+        sidebar: [],
+        section: () => import("./src/ui/client/client-system-sidebar.tsx"),
+        // The desktop's "waiting for your opinion" card: the charte to validate (`design.clientSystem`).
+        attention: {
+          operation: "design.clientSystem",
+          permission: "design.validate",
+          load: () => import("./src/ui/client/attention.ts"),
+        },
+      },
     }),
   ],
 });

@@ -21,6 +21,7 @@ import {
   SYSTEM_KIND,
 } from "../domain/spec.ts";
 import { message } from "../messages.ts";
+import { held } from "./held.ts";
 import { SystemOut, systemOut } from "./read.ts";
 
 const TypefaceIn = z.object({
@@ -108,12 +109,6 @@ const ModelDraft = z.object({
   sample: z.object({ title: z.string(), text: z.string() }).optional(),
   why: z.array(z.string()).max(100).optional(),
 });
-
-/** The single file of a kind (`design/system.yaml`), with its key and version for a write. */
-async function held<T>(ctx: OperationContext, kind: string) {
-  const [item] = await ctx.spec.list(kind);
-  return item ? { key: item.key, version: item.version, data: item.data as T } : undefined;
-}
 
 /** A system the team accepted or the client validated is not replaced by a proposal (KO-703, KO-705 change it). */
 function refuseSettled(system: DesignSystem | undefined) {

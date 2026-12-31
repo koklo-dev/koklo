@@ -1,5 +1,6 @@
 import { Button, Icon, useFormat } from "@koklo/ui";
 import { type CSSProperties, type ReactNode, useId, useState } from "react";
+import { firstNameOf } from "../../domain/spec.ts";
 import type { SystemRead } from "../../operations/read.ts";
 import {
   DOT_DONE,
@@ -34,7 +35,7 @@ const HEAD: CSSProperties = {
   flexWrap: "wrap",
   gap: 16,
 };
-const ACTIONS: CSSProperties = { ...ROW, gap: 6, marginInlineStart: "auto" };
+const ACTIONS: CSSProperties = { ...ROW, gap: 8, marginInlineStart: "auto" };
 const COLUMNS: CSSProperties = {
   display: "flex",
   flexWrap: "wrap",
@@ -132,7 +133,41 @@ const INPUT: CSSProperties = {
   resize: "none",
 };
 
+const CHANGE: CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  gap: 6,
+  margin: 0,
+  padding: "14px 18px",
+  borderRadius: 18,
+  background: "var(--ko-blue-bg)",
+  fontSize: 15,
+  lineHeight: 1.5,
+};
+// Her words as she wrote them: line breaks kept, nothing read as markup (React puts them in as text).
+const WORDS: CSSProperties = { margin: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" };
+
 const Spinner = () => <span aria-hidden="true" className="ko-spinner" />;
+
+/** A change the client asked for, as `design.system` gives it (KO-703). */
+export interface SystemChange {
+  readonly id: string;
+  readonly text: string;
+  readonly at: string;
+  readonly author: string | null;
+  readonly revision: number;
+  readonly open: boolean;
+}
+
+/** Where the design system stands for the team's page (KO-703). */
+type Stage = "proposed" | "accepted" | "sent" | "change" | "validated";
+
+function stageOf(system: SystemRead, open: SystemChange | undefined): Stage {
+  if (system.state === "validated") return "validated";
+  if (system.state === "proposed") return "proposed";
+  if (!system.sent) return "accepted";
+  return open ? "change" : "sent";
+}
 
 /** Relative luminance of `#rrggbb`, to pick the sample's background (the lightest colour) and text (the darkest). */
 export function luminanceOf(value: string): number {
@@ -296,24 +331,69 @@ export function ProposalProgress({ another, m }: { another: boolean; m: Messages
   );
 }
 
+/** The client's request that waits for the team (KO-703): who, when, her words, and what to do with it. */
+function OpenChange({
+  change,
+  client,
+  day,
+  m,
+}: {
+  change: SystemChange;
+  client: string;
+  day: string;
+  m: Messages;
+}) {
+  return (
+    <section style={CHANGE} aria-labelledby="design-change">
+      <h2 id="design-change" style={{ ...H2, fontSize: 15 }}>
+        {m["design.review.changeTitle"]({ client })}
+      </h2>
+      <p style={WORDS}>
+        <strong style={{ fontWeight: 600 }}>
+          {change.author
+            ? m["design.review.changeBy"]({ person: change.author, date: day })
+            : m["design.review.changeByNobody"]({ date: day })}
+        </strong>
+        {" · "}
+        {m["design.review.changeQuote"]({ text: change.text })}
+      </p>
+      <p style={{ margin: 0, color: "var(--ko-muted)", fontSize: 14 }}>
+        {m["design.review.changeNote"]({ client })}
+      </p>
+    </section>
+  );
+}
+
 /**
- * The design system Koklo proposed (board FinDesignProposition): title, where it comes from, `Écarter`, `Modifier` and
- * `Accepter`, the three steps, `Couleurs`, `Typographie`, the default components and `Pourquoi Koklo le propose` with
- * `Proposer une autre direction`. `Modifier` opens Koklo until the inspector (KO-705); `Accepter` comes with KO-703.
+ * The design system on its way to the client (boards FinDesignProposition, FinDesignPropositionAcceptee): title, where
+ * it comes from, the three steps, `Couleurs`, `Typographie`, the default components and `Pourquoi Koklo le propose`.
+ * Proposed: `Écarter`, `Modifier`, `Accepter` and `Proposer une autre direction`. Accepted (KO-703): `Modifier` and
+ * `Envoyer à Marie`; once sent, the day it reached her in place of the button, until she asks for a change (shown above
+ * the colours) and it can be sent again. Validated: the three steps checked and the day she did. `Modifier` opens Koklo
+ * until the inspector (KO-705).
  */
 export function ProposalPage({
   read,
   proposing,
   onPropose,
   onDismiss,
+  onAccept,
+  onSend,
   onAskKoklo,
   onAddKey,
   m,
 }: {
-  read: { readonly canWrite: boolean; readonly system: SystemRead; readonly client: string | null };
+  read: {
+    readonly canWrite: boolean;
+    readonly system: SystemRead;
+    readonly client: string | null;
+    readonly changes?: readonly SystemChange[];
+  };
   proposing: Proposing;
   onPropose(direction: string): void;
   onDismiss(): Promise<void>;
+  onAccept(): Promise<void>;
+  onSend(): Promise<void>;
   onAskKoklo(): void;
   onAddKey(): void;
   m: Messages;
@@ -324,7 +404,28 @@ export function ProposalPage({
   const [asking, setAsking] = useState(false);
   const [dismissing, setDismissing] = useState(false);
   const [dismissFailed, setDismissFailed] = useState(false);
+  const [acting, setActing] = useState<"accept" | "send" | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  const [said, setSaid] = useState("");
   const running = proposing.kind === "running";
+  const day = (at: string) => date(at, { day: "numeric", month: "short" });
+  const open = (read.changes ?? []).filter((change) => change.open).at(-1);
+  const stage = stageOf(system, open);
+  const act = async (which: "accept" | "send") => {
+    setActing(which);
+    setFailed(null);
+    setSaid("");
+    try {
+      await (which === "accept" ? onAccept() : onSend());
+      if (which === "send") setSaid(m["design.review.sentNow"]({ client }));
+    } catch {
+      setFailed(
+        which === "accept" ? m["design.review.acceptFailed"]() : m["design.review.sendFailed"](),
+      );
+    } finally {
+      setActing(null);
+    }
+  };
   const proposed = system.proposed;
   const when = proposed
     ? (() => {
@@ -363,33 +464,78 @@ export function ProposalPage({
     <div style={{ ...PAGE, gap: 20 }}>
       <div style={HEAD}>
         <div style={{ ...HEADING, gap: 4, flex: "1 1 420px", maxInlineSize: 760 }}>
-          <h1 style={H1}>{m["design.proposal.title"]()}</h1>
-          <p style={{ ...LEAD, lineHeight: 1.47 }}>{proposalLine(m, system, client)}</p>
+          {stage === "validated" ? (
+            <>
+              <h1 style={H1}>{m["design.review.validatedTitle"]()}</h1>
+              <p style={{ ...LEAD, lineHeight: 1.47 }}>
+                {m["design.review.validatedLine"]({
+                  client,
+                  date: system.validated ? day(system.validated.at).replace(/\.$/, "") : "",
+                })}
+              </p>
+            </>
+          ) : (
+            <>
+              <h1 style={H1}>{m["design.proposal.title"]()}</h1>
+              <p style={{ ...LEAD, lineHeight: 1.47 }}>{proposalLine(m, system, client)}</p>
+            </>
+          )}
         </div>
         {canWrite ? (
           <div style={ACTIONS}>
+            {stage === "proposed" ? (
+              <Button
+                variant="quiet"
+                disabled={running || dismissing || acting !== null}
+                onClick={() => void dismiss()}
+                style={{ fontSize: 15 }}
+              >
+                {m["design.proposal.dismiss"]()}
+              </Button>
+            ) : null}
             <Button
-              variant="quiet"
-              disabled={running || dismissing}
-              onClick={() => void dismiss()}
+              disabled={running || dismissing || acting !== null}
+              onClick={onAskKoklo}
               style={{ fontSize: 15 }}
             >
-              {m["design.proposal.dismiss"]()}
-            </Button>
-            <Button disabled={running || dismissing} onClick={onAskKoklo} style={{ fontSize: 15 }}>
               {m["design.proposal.edit"]()}
             </Button>
-            <Button
-              variant="primary"
-              aria-disabled="true"
-              title={m["design.proposal.soon"]()}
-              style={{ fontSize: 15 }}
-            >
-              {m["design.proposal.accept"]()}
-            </Button>
+            {stage === "proposed" ? (
+              <Button
+                variant="primary"
+                disabled={running || dismissing || acting !== null}
+                aria-busy={acting === "accept" || undefined}
+                onClick={() => void act("accept")}
+                style={{ fontSize: 15 }}
+              >
+                {m["design.proposal.accept"]()}
+              </Button>
+            ) : stage === "accepted" || stage === "change" ? (
+              <Button
+                variant="primary"
+                disabled={acting !== null}
+                aria-busy={acting === "send" || undefined}
+                onClick={() => void act("send")}
+                style={{ fontSize: 15 }}
+              >
+                {m["design.review.send"]({ client })}
+              </Button>
+            ) : stage === "sent" && system.sent ? (
+              <span style={{ paddingInline: 8, fontSize: 15, color: "var(--ko-muted)" }}>
+                {m["design.review.withClient"]({ client, day: day(system.sent.at) })}
+              </span>
+            ) : null}
           </div>
         ) : null}
       </div>
+      <p role="status" className="ko-visually-hidden">
+        {said}
+      </p>
+      {failed ? (
+        <p role="alert" style={{ margin: 0, fontSize: 14 }}>
+          {failed}
+        </p>
+      ) : null}
       {dismissFailed ? (
         <p role="alert" style={{ margin: 0, fontSize: 14 }}>
           {m["design.proposal.dismissFailed"]()}
@@ -398,18 +544,35 @@ export function ProposalPage({
       <ol style={{ ...STEPS, padding: "16px 18px" }} aria-label={m["design.proposal.steps"]()}>
         <Step state="done" number={1} name={proposer} detail={when} />
         <Step
-          state="now"
+          state={stage === "proposed" ? "now" : "done"}
           number={2}
           name={m["design.proposal.stepReviewed"]()}
-          detail={m["design.proposal.stepReviewedNow"]()}
+          detail={
+            stage === "proposed"
+              ? m["design.proposal.stepReviewedNow"]()
+              : system.accepted?.name
+                ? m["design.review.stepAcceptedBy"]({ name: firstNameOf(system.accepted.name) })
+                : m["design.review.stepAccepted"]()
+          }
         />
         <Step
-          state="todo"
+          state={stage === "validated" ? "done" : stage === "proposed" ? "todo" : "now"}
           number={3}
           name={m["design.proposal.stepValidated"]({ client })}
-          detail={m["design.proposal.stepValidatedWhen"]()}
+          detail={
+            stage === "validated" && system.validated
+              ? m["design.review.stepValidatedOn"]({ day: day(system.validated.at) })
+              : stage === "change" && open
+                ? m["design.review.stepChange"]({ day: day(open.at) })
+                : stage === "sent" && system.sent
+                  ? m["design.review.stepSent"]({ day: day(system.sent.at) })
+                  : m["design.proposal.stepValidatedWhen"]()
+          }
         />
       </ol>
+      {stage === "change" && open ? (
+        <OpenChange change={open} client={client} day={day(open.at)} m={m} />
+      ) : null}
       <div style={COLUMNS}>
         <div style={LEFT}>
           <Section title={m["design.proposal.colors"]()}>
@@ -510,7 +673,7 @@ export function ProposalPage({
               }}
               m={m}
             />
-          ) : canWrite ? (
+          ) : canWrite && stage === "proposed" ? (
             <button type="button" style={LINK} onClick={() => setAsking(true)}>
               {m["design.proposal.another"]()}
             </button>

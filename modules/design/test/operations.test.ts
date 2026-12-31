@@ -25,12 +25,15 @@ function contextOf(
   } = {},
 ) {
   const entities = options.entities ?? [];
-  const permissions = new Set(options.permissions ?? ["design.read", "design.write"]);
+  const permissions = new Set(
+    options.permissions ?? ["design.read", "design.write", "team.members"],
+  );
   const logos: Row[] = [];
   let next = 0;
   const ctx = {
     organizationId: "org",
     projectId: PROJECT,
+    actor: { kind: "person", userId: "awa" },
     can: async (permission: string) => permissions.has(permission),
     people: {
       names: async (ids: readonly string[]) =>
@@ -70,6 +73,8 @@ function contextOf(
           1,
         );
       },
+      // The client's change requests (KO-703): none here.
+      unscoped: () => ({ select: async () => [] }),
     },
   } as unknown as OperationContext;
   return { ctx, logos };
@@ -95,7 +100,10 @@ describe("design.overview (KO-701)", () => {
   });
 
   it("reads board FinDesign: the validated design system, the supports, 3 screens validated on 14", async () => {
-    const { ctx } = contextOf({ entities: finDesignEntities(MARIE), permissions: ["design.read"] });
+    const { ctx } = contextOf({
+      entities: finDesignEntities(MARIE),
+      permissions: ["design.read", "team.members"],
+    });
     const read = await runOperation(overview, { projectId: PROJECT }, ctx);
     expect(read.canWrite).toBe(false);
     expect(read.empty).toBe(false);
@@ -146,6 +154,7 @@ describe("the Design's other reads", () => {
       canWrite: true,
       system: null,
       client: null,
+      changes: [],
     });
   });
 

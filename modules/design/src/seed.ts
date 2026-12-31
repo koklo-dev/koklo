@@ -1,11 +1,20 @@
 import { defineSeed } from "@koklo/kit";
-import { finDesignEntities, finDesignPropositionEntities } from "./demo/fin-design.ts";
+import { designChangeRequests } from "./db/tables.ts";
+import {
+  finAcceptedSystem,
+  finDesignAcceptedEntities,
+  finDesignEntities,
+  finDesignPropositionEntities,
+} from "./demo/fin-design.ts";
 
 /**
  * The Design's demo data (KO-701). `design-overview` reproduces board FinDesign: Marie validated the design system on
  * 3 Feb. and the list of 14 screens on 4 Feb.; 3 screens are validated, S-04 is with her and S-05 is to review.
  * `design-proposition` reproduces board FinDesignProposition (KO-702): the design system Koklo proposed on 3 Feb., to
- * review. The default state holds no Design, as a new project's: the empty state.
+ * review. `design-accepted` reproduces board FinDesignPropositionAcceptee (KO-703): Léa accepted it, it is to send to
+ * Marie. `design-sent` has Awa send it to Marie (her page "La charte" to validate, no board), and
+ * `design-change-requested` adds Marie's request for a change, which the team reads on the Charte page. The default
+ * state holds no Design, as a new project's: the empty state.
  */
 export const designSeed = defineSeed({
   states: [
@@ -29,6 +38,49 @@ export const designSeed = defineSeed({
         for (const entity of finDesignPropositionEntities(world.people.marie.id)) {
           await spec.create(entity.kind, entity.data);
         }
+      },
+    },
+    {
+      name: "design-accepted",
+      summary:
+        "The design system of board FinDesignPropositionAcceptee: Koklo's proposal accepted by Léa, to send to Marie.",
+      async run({ world, spec }) {
+        if (!spec) return;
+        const { marie, lea } = world.people;
+        for (const entity of finDesignAcceptedEntities(marie.id, lea.id)) {
+          await spec.create(entity.kind, entity.data);
+        }
+      },
+    },
+    {
+      name: "design-sent",
+      summary:
+        "The accepted design system sent by Awa to Marie, who reads it in Votre projet as La charte, to validate.",
+      async run({ world, spec }) {
+        if (!spec) return;
+        const { marie, lea, awa } = world.people;
+        for (const entity of finDesignAcceptedEntities(marie.id, lea.id, { sentBy: awa.id })) {
+          await spec.create(entity.kind, entity.data);
+        }
+      },
+    },
+    {
+      name: "design-change-requested",
+      summary:
+        "Marie asked for a change on the design system sent to her: the team reads it on the Charte page.",
+      extends: "design-sent",
+      async run({ world, db }) {
+        await db.insert(designChangeRequests, {
+          spaceId: world.spaces.client,
+          projectId: world.project.id,
+          ...(() => {
+            const system = finAcceptedSystem(world.people.lea.id, { sentBy: world.people.awa.id });
+            // It answers the sending of 4 Feb.: it waits for the team.
+            return { revision: system.revision, sentAt: system.sent?.at ?? "" };
+          })(),
+          userId: world.people.marie.id,
+          text: "Le rose poudré est un peu pâle : pouvez-vous le rendre plus soutenu ?",
+        });
       },
     },
   ],

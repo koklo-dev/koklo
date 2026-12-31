@@ -4,18 +4,51 @@ import type { ModuleHost } from "@koklo/shell";
  * The Design module's reads for /dev/shell (KO-701): `?open=design` opens its window on board FinDesign, Marie having
  * validated the design system on 3 February and the list of 14 screens on the 4th; `&design=empty` before anything is
  * proposed, with the client's logo place; `&design=proposed` on the design system Koklo has just proposed, to review
- * (board FinDesignProposition, KO-702), the window opening on its page. `design.proposeSystem` and
- * `design.dismissSystem` act in memory: proposing again answers the same system after a short wait, so the progress shows.
+ * (board FinDesignProposition, KO-702), the window opening on its page; `accepted`, `sent` and `change` after it
+ * (KO-703, below). `design.proposeSystem` and `design.dismissSystem` act in memory: proposing again answers the same system after a short wait, so the progress shows.
  * The window's other pages are placeholders until KO-704+.
  */
-export type DesignDemo = "overview" | "empty" | "proposed";
+export type DesignDemo = "overview" | "empty" | "proposed" | "accepted" | "sent" | "change";
 
+const DEMOS: readonly DesignDemo[] = ["empty", "proposed", "accepted", "sent", "change"];
+
+/**
+ * `&design=accepted` (KO-703): the proposal accepted by Léa, to send to Marie (board FinDesignPropositionAcceptee);
+ * `sent`, sent to Marie on 4 February; `change`, Marie asked for a change the next morning. "Accepter" and "Envoyer à
+ * Marie" act in memory.
+ */
 export const designDemoOf = (value: string | null): DesignDemo =>
-  value === "empty" ? "empty" : value === "proposed" ? "proposed" : "overview";
+  DEMOS.find((demo) => demo === value) ?? "overview";
 
 /** The page the Design window opens on for a demo. */
 export const designDemoAt = (demo: DesignDemo): string | undefined =>
-  demo === "proposed" ? "/system" : undefined;
+  demo === "overview" || demo === "empty" ? undefined : "/system";
+
+/** Where the reviewed system stands in a demo (KO-703). */
+type Review = "proposed" | "accepted" | "sent" | "change";
+
+const LEA = { by: "lea", name: "Léa Martin", at: "2027-02-04T09:00:00Z" };
+const AWA = { by: "awa", name: "Awa Diallo", at: "2027-02-04T11:00:00Z" };
+const CHANGE = {
+  id: "00000000-0000-4000-8000-000000000703",
+  text: "Le rose poudré est un peu pâle : pouvez-vous le rendre plus soutenu ?",
+  at: "2027-02-05T08:30:00Z",
+  author: "Marie Lefèvre",
+  revision: 1,
+  open: true,
+};
+
+/** The system of a demo as `design.system` gives it: Koklo's proposal, accepted by Léa, sent by Awa. */
+function reviewedSystem(review: Review) {
+  const system = proposedSystem();
+  if (review === "proposed") return system;
+  return {
+    ...system,
+    state: "accepted",
+    accepted: LEA,
+    sent: review === "accepted" ? null : AWA,
+  };
+}
 
 const COLORS = [
   { name: "Prune", value: "#4A2545", usage: "Repris du logo du salon" },
@@ -38,7 +71,8 @@ function proposedSystem() {
     revision: 1,
     state: "proposed",
     proposed: koklo("2027-02-03T09:12:00Z"),
-    accepted: null,
+    accepted: null as typeof LEA | null,
+    sent: null as typeof AWA | null,
     validated: null,
     colors: COLORS,
     typography: {
@@ -81,8 +115,8 @@ function proposedSystem() {
 const koklo = (at: string) => ({ by: "koklo", name: null, at });
 const marie = (at: string) => ({ by: "marie", name: "Marie Lefèvre", at });
 
-function overview(demo: DesignDemo, logo: string | null, proposed: boolean) {
-  if (demo === "empty" || (demo === "proposed" && !proposed)) {
+function overview(demo: DesignDemo, logo: string | null, proposed: boolean, review: Review) {
+  if (demo === "empty" || (demo !== "overview" && !proposed)) {
     return {
       canWrite: true,
       empty: true,
@@ -97,17 +131,19 @@ function overview(demo: DesignDemo, logo: string | null, proposed: boolean) {
       logo,
     };
   }
-  if (demo === "proposed") {
-    const system = proposedSystem();
+  if (demo !== "overview") {
+    const system = reviewedSystem(review);
     return {
       ...validatedOverview(logo),
       system: {
         state: system.state,
         proposed: system.proposed,
-        accepted: null,
+        accepted: system.accepted,
+        sent: system.sent,
         validated: null,
         revision: 1,
         colors: COLORS.map(({ name, value }) => ({ name, value })),
+        changeRequested: review === "change",
       },
       list: null,
       screens: { total: 14, validated: 0, withClient: 0, toReview: 0 },
@@ -126,6 +162,7 @@ function validatedOverview(logo: string | null) {
       state: "validated",
       proposed: koklo("2027-01-31T10:00:00Z"),
       accepted: koklo("2027-02-01T10:00:00Z"),
+      sent: koklo("2027-02-01T10:00:00Z"),
       validated: marie("2027-02-03T10:00:00Z"),
       revision: 2,
       colors: [
@@ -135,6 +172,7 @@ function validatedOverview(logo: string | null) {
         { name: "Or", value: "#C08A3E" },
         { name: "Encre", value: "#1D1B1F" },
       ],
+      changeRequested: false,
     },
     supports: [
       { id: "phone", priority: "first", width: 390, clientValidates: true },
@@ -145,6 +183,7 @@ function validatedOverview(logo: string | null) {
       state: "validated",
       proposed: koklo("2027-02-03T10:00:00Z"),
       accepted: koklo("2027-02-04T10:00:00Z"),
+      sent: null,
       validated: marie("2027-02-04T10:00:00Z"),
     },
     screens: { total: 14, validated: 3, withClient: 1, toReview: 1 },
@@ -161,24 +200,34 @@ function validatedOverview(logo: string | null) {
 }
 
 /**
- * Answers `design.overview`, `design.system`, `design.setLogo`, `design.proposeSystem` and `design.dismissSystem`
- * (kept in memory) for the demo project.
+ * Answers `design.overview`, `design.system`, `design.setLogo`, `design.proposeSystem`, `design.dismissSystem`,
+ * `design.acceptSystem` and `design.sendSystem` (kept in memory) for the demo project.
  */
 export function withDemoDesign(host: ModuleHost, demo: DesignDemo): ModuleHost {
   let logo: string | null = null;
-  let proposed = demo === "proposed";
+  let proposed = demo !== "overview" && demo !== "empty";
+  let review: Review = demo === "overview" || demo === "empty" ? "proposed" : demo;
   return {
     ...host,
     call: <Output>(operation: string, input: unknown) => {
       const answer = (value: unknown) => Promise.resolve(value as Output);
-      if (operation === "design.overview") return answer(overview(demo, logo, proposed));
+      if (operation === "design.overview") return answer(overview(demo, logo, proposed, review));
       if (operation === "design.system") {
         if (demo === "overview") return host.call<Output>(operation, input);
         return answer({
           canWrite: true,
-          system: proposed ? proposedSystem() : null,
+          system: proposed ? reviewedSystem(review) : null,
           client: "Marie",
+          changes: review === "change" ? [CHANGE] : [],
         });
+      }
+      if (operation === "design.acceptSystem") {
+        review = "accepted";
+        return answer({ system: reviewedSystem(review) });
+      }
+      if (operation === "design.sendSystem") {
+        review = "sent";
+        return answer({ sentAt: AWA.at, client: "Marie" });
       }
       if (operation === "design.proposeSystem") {
         // Koklo takes a moment, as a model run does, so the progress shows.
