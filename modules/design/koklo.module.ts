@@ -13,6 +13,14 @@ import {
   overview,
 } from "./src/operations/read.ts";
 import { acceptSystem, sendSystem } from "./src/operations/review.ts";
+import {
+  addScreen,
+  dismissScreen,
+  getScreenList,
+  proposeScreens,
+  restoreScreen,
+  validateScreenList,
+} from "./src/operations/screens.ts";
 import { setSupports } from "./src/operations/supports.ts";
 import { updateSystem } from "./src/operations/update.ts";
 import { privacy } from "./src/privacy.ts";
@@ -23,8 +31,10 @@ export {
   finDesign,
   finDesignCharteEntities,
   finDesignEntities,
+  finDesignListeEntities,
   finDesignPropositionEntities,
   finProposedSystem,
+  finScreenList,
 } from "./src/demo/fin-design.ts";
 export { FREE_FONTS } from "./src/domain/fonts.ts";
 export {
@@ -51,7 +61,7 @@ const clientScreen = () => import("./src/ui/client/client-system-screen.tsx");
  * The Design module (sprint 7, KO-701): what the client's product will look like, before a single screen is drawn. Its
  * overview says where the design system, the supports and the screens stand; the design system, the supports and the
  * list of screens are spec elements (`design/…`, format 4) whose codecs are registered in `core/sync`. Koklo proposes
- * them (KO-702 `design.proposeSystem`, an `asksKoklo` operation served on the three doors; KO-707), the team reviews them
+ * them (KO-702 `design.proposeSystem` and KO-707 `design.proposeScreens`, `asksKoklo` operations served on the three doors), the team reviews them
  * and sends them to the client, who validates them in her "Votre projet" (KO-703 `design.clientSystem`, KO-710). It is opened from the
  * Framing folder's Design tile. A preview module, off unless `KOKLO_PREVIEW_MODULES` lists it.
  */
@@ -82,6 +92,13 @@ export const design = defineModule({
     requestSystemChange,
     updateSystem,
     setSupports,
+    // The list of screens (KO-707): Koklo proposes it, the team trims and validates it.
+    getScreenList,
+    proposeScreens,
+    addScreen,
+    dismissScreen,
+    restoreScreen,
+    validateScreenList,
   ],
   // The client's logo (sprint 7 decision): one small picture per project.
   tables: [designLogos, designChangeRequests],

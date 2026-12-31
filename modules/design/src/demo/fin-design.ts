@@ -338,3 +338,58 @@ export function finDesignCharteEntities(client: string, lea: string, awa: string
       : entity,
   );
 }
+
+/**
+ * Board FinDesignListe's list (KO-707): the 15 screens Koklo proposed on 4 Feb. in its order, "Compte cliente" after
+ * the confirmation, set aside by Léa ("pas de compte en v0.1.0"); the others are board FinDesign's 14, under the
+ * numbers Koklo gave them (S-09 onwards take their FinDesign number once the list is validated). The list is to review.
+ */
+export function finScreenList(lea: string, year = 2027) {
+  const at = (time: string) => `${year}-02-04T${time}:00.000Z`;
+  const finished = finDesign(lea, year);
+  const account: Screen = {
+    id: "S-08",
+    title: "Compte cliente",
+    purpose: "Ses rendez-vous et ses coordonnées gardées.",
+    journey: "P-resa",
+    features: [],
+    states: [],
+    data: [],
+    notes: {},
+    state: "proposed",
+    dismissed: { by: lea, at: at("10:30"), reason: "pas de compte en v0.1.0." },
+  };
+  const renumber = (id: string) => {
+    const number = Number(id.slice(2));
+    return number >= 8 ? `S-${String(number + 1).padStart(2, "0")}` : id;
+  };
+  // Koklo's order: the eight screens of Réserver, then "Votre rendez-vous", the salon's five, then the e-mails.
+  const screens: Screen[] = [
+    ...finished.screens.map(
+      (screen): Screen => ({ ...screen, id: renumber(screen.id), state: "proposed" }),
+    ),
+    account,
+  ].sort((a, b) => a.id.localeCompare(b.id, "en", { numeric: true }));
+  const journeys: Journey[] = finished.journeys.map((journey) => ({
+    ...journey,
+    screens: [
+      ...journey.screens.map(renumber),
+      ...(journey.id === "P-resa" ? [account.id] : []),
+    ].sort((a, b) => a.localeCompare(b, "en", { numeric: true })),
+  }));
+  const list: Steps = { state: "proposed", proposed: { by: "koklo", at: at("09:00") } };
+  return { list, screens, journeys };
+}
+
+/** Board FinDesignListe's Design as spec elements: the charte Marie validated, the supports and Koklo's list to review. */
+export function finDesignListeEntities(client: string, lea: string, awa: string, year?: number) {
+  const { supports } = finDesign(client, year);
+  const { list, screens, journeys } = finScreenList(lea, year);
+  return [
+    { kind: SYSTEM_KIND, key: "system", data: finCharteSystem(client, lea, awa, year) },
+    { kind: SUPPORTS_KIND, key: "supports", data: supports },
+    { kind: SCREEN_LIST_KIND, key: "list", data: list },
+    ...screens.map((screen) => ({ kind: SCREEN_KIND, key: screen.id, data: screen })),
+    ...journeys.map((journey) => ({ kind: JOURNEY_KIND, key: journey.id, data: journey })),
+  ];
+}

@@ -3,7 +3,8 @@ import type { RecordedAnswer } from "./recorded-answers.ts";
 /**
  * The simulated answers to Koklo's draft of a design system (KO-702, `trace.purpose` `koklo-draft`), for the demo
  * project, in French like the rest of the demo world: board FinDesignProposition's system (Prune from the salon's logo,
- * Fraunces and Inter, 8 components), and a soberer one when the person's direction asks for it ("plus sobre").
+ * Fraunces and Inter, 8 components), and a soberer one when the person's direction asks for it ("plus sobre"); and to
+ * Koklo's list of screens (KO-707): board FinDesignListe's 15 screens in 3 journeys.
  */
 const SALON = {
   colors: [
@@ -123,12 +124,73 @@ const SOBER = {
   ],
 };
 
+/**
+ * Board FinDesignListe's list (KO-707): 15 screens in 3 journeys, in the order Koklo proposes them. "Compte cliente"
+ * comes after the confirmation; once Léa sets it aside and the list is validated, the 14 others are board FinDesign's.
+ */
+const screen = (title: string, journey: string, features: string[], purpose: string) => ({
+  title,
+  purpose,
+  journey,
+  features,
+});
+const RESA = "Réserver";
+const APRES = "Après la réservation";
+const SALON_SPACE = "Espace du salon";
+
+const SCREENS = {
+  journeys: [
+    { title: RESA, description: "De l’accueil à la confirmation." },
+    { title: APRES, description: "Ce que la cliente reçoit ensuite." },
+    { title: SALON_SPACE, description: "Ce que voit l’équipe du salon." },
+  ],
+  screens: [
+    screen("Accueil du salon", RESA, ["F-001"], "Le salon, ses horaires et « Réserver »."),
+    screen("Prestations", RESA, ["F-001", "F-002", "F-003"], "La liste, avec la durée et le prix."),
+    screen(
+      "Détail d’une prestation",
+      RESA,
+      ["F-002", "F-014"],
+      "Ce qui est compris, et « Choisir ».",
+    ),
+    screen(
+      "Choix du créneau",
+      RESA,
+      ["F-004", "F-005", "F-006"],
+      "La semaine, les heures libres, l’employée.",
+    ),
+    screen("Vos coordonnées", RESA, ["F-007"], "Nom, téléphone et e-mail, sans compte."),
+    screen("Paiement de l’acompte", RESA, ["F-016", "F-011"], "L’acompte de 10 €, par Stripe."),
+    screen("Confirmation", RESA, ["F-008", "F-012"], "Le rendez-vous, et l’ajout à l’agenda."),
+    screen("Compte cliente", RESA, [], "Ses rendez-vous et ses coordonnées gardées."),
+    screen(
+      "Votre rendez-vous",
+      APRES,
+      ["F-009", "F-010", "F-015"],
+      "Annuler ou déplacer depuis l’e-mail.",
+    ),
+    screen("Connexion de l’équipe", SALON_SPACE, ["F-027"], "Un lien reçu par e-mail."),
+    screen("Agenda du jour", SALON_SPACE, ["F-023", "F-025"], "Par employée, heure par heure."),
+    screen(
+      "Bloquer un créneau",
+      SALON_SPACE,
+      ["F-024"],
+      "Une pause, une formation, un jour fermé.",
+    ),
+    screen("Accès des employées", SALON_SPACE, ["F-028"], "Ajouter ou retirer une employée."),
+    screen("Impression de la semaine", SALON_SPACE, ["F-026"], "Une page par jour."),
+    screen("E-mails et SMS", APRES, ["F-008", "F-020", "F-021"], "Confirmation, reçu et rappels."),
+  ],
+};
+
 export const DESIGN_ANSWERS: Readonly<Record<string, RecordedAnswer>> = {
   koklo_draft: {
     text: "Proposition simulée.",
     json: {},
-    // The Design's instructions name the design system; the person's direction is in the framed data (`user`).
+    // The Design's instructions name the list of screens (KO-707) or the design system; the person's direction is in
+    // the framed data (`user`).
     respond: ({ system, text }) => {
+      if (system.includes("list of screens")) return SCREENS;
       if (!system.includes("design system")) return {};
       const { user } = JSON.parse(text) as { user?: string };
       return /sobre/i.test(user ?? "") ? SOBER : SALON;

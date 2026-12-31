@@ -541,3 +541,144 @@ describe("the supports the screens are drawn and validated on (KO-706)", () => {
     ]);
   });
 });
+
+/** KO-707: Koklo proposes the list of screens, the team sets one aside, adds one and validates the list, on the three doors. */
+describe("the list of screens Koklo proposes and the team validates (KO-707)", () => {
+  const session = (door: "screen" | "mcp" | "agent") => ({
+    actor:
+      door === "screen"
+        ? ({ kind: "person", userId: "awa" } as const)
+        : ({
+            kind: "agent",
+            userId: "awa",
+            agentId: door === "agent" ? "koklo" : "claude",
+          } as const),
+    organizationId: "org-a",
+    locale: "fr",
+    timeZone: "UTC",
+  });
+
+  function doors(withAi: boolean) {
+    const deps = {
+      db,
+      codecs: defaultCodecs(),
+      requestSync: async () => true,
+      cipher: null,
+      ...(withAi ? { llm: new SimulatedLlm(KOKLO_PROPOSAL_ANSWERS) } : {}),
+    } as unknown as ApiDeps;
+    const served = operationDoorsOf(deps, {
+      authHandler: async () => new Response(null, { status: 204 }),
+      authSecret: "unused",
+      publicUrl: PUBLIC_URL,
+      loginMethods: { github: false, magicLink: false },
+      previewModules: ["framing", "design"],
+      messages: [designMessages],
+    });
+    return (door: "screen" | "mcp" | "agent", operation: string, input: Record<string, unknown>) =>
+      // biome-ignore lint/suspicious/noExplicitAny: each test reads the shape its operation returns.
+      served.invoker.invoke(door, operation, input, session(door)) as Promise<any>;
+  }
+
+  /** The charte Marie validated, with its supports: no list yet. */
+  const charteOnly = () =>
+    finDesign(
+      finDesignCharteEntities("marie", "awa", "awa").filter(
+        (entity) => entity.kind === "design.system" || entity.kind === "design.supports",
+      ),
+    );
+
+  it("proposes board FinDesignListe's 15 screens, sets Compte cliente aside, validates the list and numbers the 14", async () => {
+    await charteOnly();
+    const invoke = doors(true);
+    const proposed = await invoke("screen", "design.proposeScreens", { projectId });
+    expect(proposed).toMatchObject({ screens: 15, journeys: 3 });
+    const read = await invoke("mcp", "design.screenList", { projectId });
+    expect(read.list).toMatchObject({ state: "proposed", proposed: { by: "koklo" } });
+    expect(read.rows[7]).toMatchObject({ id: "S-08", title: "Compte cliente", number: "S-08" });
+    const aside = await invoke("mcp", "design.dismissScreen", {
+      projectId,
+      screenId: "S-08",
+      reason: "pas de compte en v0.1.0",
+    });
+    expect(aside.title).toBe("Compte cliente");
+    const after = await invoke("screen", "design.screenList", { projectId });
+    expect(after.rows[7]).toMatchObject({
+      number: null,
+      dismissed: { name: "Awa Diallo", reason: "pas de compte en v0.1.0" },
+    });
+    expect(after.rows[8]).toMatchObject({ id: "S-09", number: "S-08", title: "Votre rendez-vous" });
+    expect((await invoke("screen", "design.overview", { projectId })).screens.total).toBe(14);
+    // Koklo's own door validates the list as the person who asks.
+    const validated = await invoke("agent", "design.validateScreenList", { projectId });
+    expect(validated.screens).toBe(14);
+    const screens = await invoke("screen", "design.screens", { projectId });
+    expect(
+      screens.screens.map(
+        (screen: { id: string; title: string }) => `${screen.id} ${screen.title}`,
+      ),
+    ).toContain("S-14 E-mails et SMS");
+    expect(screens.list).toMatchObject({ state: "accepted", accepted: { by: "awa" } });
+    const journeys = (await invoke("screen", "design.journeys", { projectId })).journeys;
+    expect(journeys.map((journey: { count: number }) => journey.count)).toEqual([7, 2, 5]);
+    // Every change went through writeEntity, logged.
+    const files = await db.execute(
+      sql`select count(*)::int as n from spec_changes where kind = 'design.screen'`,
+    );
+    expect((files.rows[0] as { n: number }).n).toBeGreaterThan(15);
+    const log = await db.execute(
+      sql`select operation_id from core_activity where operation_id like 'design.%' order by occurred_at`,
+    );
+    expect((log.rows as { operation_id: string }[]).map((row) => row.operation_id)).toEqual([
+      "design.proposeScreens",
+      "design.dismissScreen",
+      "design.validateScreenList",
+    ]);
+    await expect(invoke("screen", "design.proposeScreens", { projectId })).rejects.toMatchObject({
+      messageKey: "design.error.listValidated",
+    });
+  });
+
+  it("waits for the accepted charte", async () => {
+    await finDesign(
+      finDesignPropositionEntities("marie").filter((entity) => entity.kind === "design.system"),
+    );
+    await expect(
+      doors(true)("screen", "design.proposeScreens", { projectId }),
+    ).rejects.toMatchObject({ messageKey: "design.error.systemNotAccepted" });
+  });
+
+  it("never nests a model run on Koklo's door, and keeps the list when no AI is set up", async () => {
+    await charteOnly();
+    const invoke = doors(true);
+    await expect(invoke("agent", "design.proposeScreens", { projectId })).rejects.toMatchObject({
+      messageKey: "kit.error.agentNested",
+    });
+    const out = await invoke("agent", "design.proposeScreens", {
+      projectId,
+      list: {
+        journeys: [{ title: "Réserver", description: "De l’accueil à la confirmation." }],
+        screens: [
+          { title: "Accueil", purpose: "Le salon.", journey: "Réserver", features: ["F-001"] },
+        ],
+      },
+    });
+    expect(out).toMatchObject({ screens: 1, journeys: 1 });
+    await expect(
+      doors(false)("screen", "design.proposeScreens", { projectId }),
+    ).rejects.toMatchObject({ messageKey: "kit.error.agentUnavailable" });
+    const added = await invoke("mcp", "design.addScreen", {
+      projectId,
+      title: "Prestations",
+      journey: "P-reserver",
+    });
+    expect(added).toEqual({ id: "S-02", journey: "P-reserver" });
+    const read = await invoke("screen", "design.screenList", { projectId });
+    expect(read.rows.map((row: { title: string }) => row.title)).toEqual([
+      "Accueil",
+      "Prestations",
+    ]);
+    const call = instance();
+    expect((await call("marie", "design.screenList", { projectId })).status).not.toBe(200);
+    expect((await call("marie", "design.validateScreenList", { projectId })).status).not.toBe(200);
+  });
+});

@@ -121,7 +121,7 @@ function refuseSettled(system: DesignSystem | undefined) {
 }
 
 /** The idea's pages that hold text, through `idea.get` (the person's own right to read it); none when it cannot. */
-async function ideaPages(ctx: OperationContext, projectId: string) {
+export async function ideaPages(ctx: OperationContext, projectId: string) {
   try {
     const idea = await ctx.call<{
       pages: { id: string; contentMd: string; dismissed: boolean }[];
@@ -142,7 +142,7 @@ async function ideaPages(ctx: OperationContext, projectId: string) {
 }
 
 /** The features of the current version, through `functional.list`; none where the Functional spec cannot be read. */
-async function versionFeatures(ctx: OperationContext, projectId: string) {
+export async function versionFeatures(ctx: OperationContext, projectId: string) {
   try {
     const listed = await ctx.call<{
       version: string | null;
@@ -177,7 +177,7 @@ async function sourcesOf(ctx: OperationContext, projectId: string): Promise<Draf
 }
 
 /** Who proposes: Koklo when the model wrote it or Koklo's own door calls; otherwise the person whose agent wrote it. */
-function proposerOf(ctx: OperationContext, written: boolean): string {
+export function proposerOf(ctx: OperationContext, written: boolean): string {
   const { actor } = ctx;
   if (!written || actor.kind === "system") return "koklo";
   if (actor.kind === "agent" && actor.agentId === "koklo") return "koklo";

@@ -73,12 +73,17 @@ describe("the Design module (KO-701)", () => {
     }
     expect(design.operations.map((operation) => operation.id).sort()).toEqual([
       "design.acceptSystem",
+      "design.addScreen",
       "design.clientSystem",
+      "design.dismissScreen",
       "design.dismissSystem",
       "design.journeys",
       "design.overview",
+      "design.proposeScreens",
       "design.proposeSystem",
       "design.requestSystemChange",
+      "design.restoreScreen",
+      "design.screenList",
       "design.screens",
       "design.sendSystem",
       "design.setLogo",
@@ -86,14 +91,15 @@ describe("the Design module (KO-701)", () => {
       "design.supports",
       "design.system",
       "design.updateSystem",
+      "design.validateScreenList",
       "design.validateSystem",
     ]);
   });
 
-  it("lets Koklo write only through design.proposeSystem, an action of its own (KO-702)", () => {
+  it("lets Koklo write only through design.proposeSystem and design.proposeScreens, actions of their own (KO-702, KO-707)", () => {
     expect(
       design.operations.filter((operation) => operation.asksKoklo).map((operation) => operation.id),
-    ).toEqual(["design.proposeSystem"]);
+    ).toEqual(["design.proposeSystem", "design.proposeScreens"]);
   });
 
   it("joins the client's Votre projet as À quoi il ressemble, with La charte, from the framing (KO-703)", () => {
