@@ -143,6 +143,11 @@ For an agent that speaks stdio, `koklo mcp` (`apps/cli`) serves the same tools a
   "env": { "KOKLO_URL": "http://localhost:4000", "KOKLO_TOKEN": "koklo_pat_…" } } } }
 ```
 
+`koklo design pull S-04` (same `KOKLO_URL` and `KOKLO_TOKEN`, `--project <id or name>` or `KOKLO_PROJECT` when the
+person has several projects) writes a screen's sheet, what the coding agent receives, in `.koklo/screens/S-04/`:
+`brief.json` (the `design.brief` tool's answer) and `brief.md` (readable). It reads with the token's rights: without
+`design.read` it is refused and nothing is written.
+
 ## Layout
 
 The repository follows a core, modules and connectors layout ([ADR 0004](docs/adr/0004-modules-and-kit.md)); the
@@ -153,7 +158,7 @@ only `@koklo/kit`, `@koklo/ui` and `@koklo/shell`, a connector only `@koklo/kit`
 | --- | --- |
 | `apps/api` | Hono API: operations on `/rpc` and `/mcp`, Better Auth, SSE stream `/events`, GitHub installation and webhook |
 | `apps/worker` | pg-boss worker: sync with GitHub or a local git repository |
-| `apps/cli` | `koklo` command line: `koklo mcp` serves the MCP tools over stdio for a local agent |
+| `apps/cli` | `koklo` command line: `koklo mcp` serves the MCP tools over stdio for a local agent; `koklo design pull` writes a screen's sheet |
 | `apps/web` | Vite, React, TanStack Router and Query screen: the Koklo OS desktop |
 | `core/sync` | the heart: database write, batched commit, import, merge, conflicts |
 | `core/db` | Drizzle schema and migrations |
