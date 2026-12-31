@@ -5,6 +5,7 @@ import {
   finDesignAcceptedEntities,
   finDesignCharteEntities,
   finDesignEntities,
+  finDesignFicheEntities,
   finDesignListeEntities,
   finDesignPropositionEntities,
   finDesignVersionEntities,
@@ -25,7 +26,10 @@ import { SCREEN_KIND } from "./domain/spec.ts";
  * cliente" set aside by Léa, the list to validate. `design-ecrans` reproduces boards FinDesignEcrans and
  * FinDesignParcours (KO-708): board FinDesign's Design with v0.1.0 being framed and v0.2.0 opened, its 14 screens
  * planned for v0.1.0 and S-15 for v0.2.0. `design-v2` reproduces board FinDesignV2: v0.1.0 being built, its screens
- * validated, S-14 changed for v0.2.0 and S-15 new there, v0.3.0 opened. The default state holds no Design, as a new
+ * validated, S-14 changed for v0.2.0 and S-15 new there, v0.3.0 opened. `design-fiche` reproduces board FinDesignFiche
+ * (KO-709): board FinDesignParcours's Design, the charte Marie validated, S-04 with her and its sheet filled (its
+ * features' criteria come from the Functional spec, which no seed fills: the sheet then names them without a count).
+ * The default state holds no Design, as a new
  * project's: the empty state.
  */
 export const designSeed = defineSeed({
@@ -109,6 +113,20 @@ export const designSeed = defineSeed({
         await spec.version("0.1.0", "framing");
         await spec.version("0.2.0", "ideas");
         for (const entity of finDesignVersionEntities(world.people.marie.id)) {
+          await spec.create(entity.kind, entity.data, entity.plannedFor);
+        }
+      },
+    },
+    {
+      name: "design-fiche",
+      summary:
+        "S-04's sheet of board FinDesignFiche: Chez Marie, its components, 9 texts, states, data and per-support notes, the mockup not drawn yet.",
+      async run({ world, spec }) {
+        if (!spec?.version) return;
+        const { marie, lea, awa } = world.people;
+        await spec.version("0.1.0", "framing");
+        await spec.version("0.2.0", "ideas");
+        for (const entity of finDesignFicheEntities(marie.id, lea.id, awa.id)) {
           await spec.create(entity.kind, entity.data, entity.plannedFor);
         }
       },

@@ -106,6 +106,10 @@ export interface Screen {
   readonly purpose: string;
   readonly journey: string | null;
   readonly features: readonly string[];
+  /** The design system's components it uses or expects, by name (KO-709); left out while none is said. */
+  readonly components?: readonly string[];
+  /** The exact texts it shows, in reading order (KO-709); left out while none is said. */
+  readonly texts?: readonly string[];
   readonly states: readonly string[];
   readonly data: readonly string[];
   readonly notes: Partial<Record<SupportId, string>>;

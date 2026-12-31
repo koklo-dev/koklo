@@ -273,6 +273,9 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
       "design_dismissScreen",
       "design_restoreScreen",
       "design_validateScreenList",
+      // KO-708, KO-709: the team changes a screen's sheet; the sheet itself, which `koklo design pull` writes locally.
+      "design_updateScreen",
+      "design_brief",
     ]) {
       expect(inventory.mcpTools).toContain(tool);
       expect(inventory.agentTools).toContain(tool);
@@ -283,6 +286,7 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
     expect(inventory.rpcRoutes).toContain("/rpc/design/setSupports");
     expect(inventory.rpcRoutes).toContain("/rpc/design/proposeScreens");
     expect(inventory.rpcRoutes).toContain("/rpc/design/validateScreenList");
+    expect(inventory.rpcRoutes).toContain("/rpc/design/brief");
     const without = inventoryOf({ ...optionsWith(), previewModules: ["framing"] });
     expect(without.operations.filter((id) => id.startsWith("design."))).toEqual([]);
     expect(without.mcpTools.filter((tool) => tool.startsWith("design_"))).toEqual([]);

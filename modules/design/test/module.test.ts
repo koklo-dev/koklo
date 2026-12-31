@@ -75,6 +75,7 @@ describe("the Design module (KO-701)", () => {
     expect(design.operations.map((operation) => operation.id).sort()).toEqual([
       "design.acceptSystem",
       "design.addScreen",
+      "design.brief",
       "design.clientSystem",
       "design.diff",
       "design.dismissScreen",

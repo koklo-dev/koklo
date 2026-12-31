@@ -1,0 +1,232 @@
+import { type KitSpecChange, type OperationContext, runOperation } from "@koklo/kit";
+import { describe, expect, it } from "vitest";
+import { design } from "../koklo.module.ts";
+import { finDesignFicheEntities, finEmailsChange } from "../src/demo/fin-design.ts";
+import { getBrief } from "../src/operations/brief.ts";
+import { updateScreen } from "../src/operations/versions.ts";
+
+const PROJECT = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+const MARIE = "5d2f1b7e-0c4a-4e8b-9f3a-1b2c3d4e5f60";
+
+/** The Functional spec of v0.1.0 as `functional.list` gives it: F-004, F-005, F-006 with 3, 3 and 2 criteria. */
+const FEATURES = [
+  { id: "F-004", title: "Voir les créneaux libres", criteriaCount: 3 },
+  { id: "F-005", title: "Choisir un créneau", criteriaCount: 3 },
+  { id: "F-006", title: "Choisir une employée", criteriaCount: 2 },
+];
+
+interface Stored {
+  kind: string;
+  key: string;
+  version: number;
+  data: Record<string, unknown>;
+  plannedFor?: string | null;
+}
+
+/** Board FinDesignFiche's spec in memory; `functional`: what `functional.list` answers, or that it fails. */
+function contextOf(
+  options: {
+    functional?: "ok" | "off";
+    team?: boolean;
+    write?: boolean;
+    signed?: boolean;
+    evolution?: boolean;
+  } = {},
+) {
+  const store: Stored[] = finDesignFicheEntities(MARIE, "lea", "awa").map((entity) => ({
+    kind: entity.kind,
+    key: entity.key,
+    version: 1,
+    data: JSON.parse(JSON.stringify(entity.data)),
+    ...(entity.plannedFor === undefined ? {} : { plannedFor: entity.plannedFor }),
+  }));
+  const calls: { operation: string; input: unknown }[] = [];
+  const writes: KitSpecChange[] = [];
+  const ctx = {
+    organizationId: "org",
+    projectId: PROJECT,
+    actor: { kind: "person", userId: "awa" },
+    can: async (permission: string) =>
+      permission === "team.members"
+        ? options.team !== false
+        : permission === "design.write"
+          ? options.write !== false
+          : true,
+    people: { names: async () => new Map() },
+    call: async (operation: string, input: unknown) => {
+      calls.push({ operation, input });
+      if (options.functional === "off") throw new Error("functional is off");
+      return { features: FEATURES, total: FEATURES.length };
+    },
+    spec: {
+      list: async (kind: string) =>
+        store
+          .filter((item) => item.kind === kind)
+          .map(({ key, version, data, plannedFor }) => ({
+            key,
+            version,
+            data,
+            ...(plannedFor === undefined ? {} : { plannedFor }),
+          })),
+      versions: async () => [
+        { number: "0.1.0", current: !options.signed, signed: options.signed === true },
+        { number: "0.2.0", current: options.signed === true, signed: false },
+      ],
+      evolutions: async () =>
+        options.evolution
+          ? [{ key: "S-14", version: "0.2.0", data: finEmailsChange(MARIE), revision: 2 }]
+          : [],
+      snapshot: async () => [],
+      write: async (change: KitSpecChange) => {
+        writes.push(change);
+        if (change.op !== "update") throw new Error("not here");
+        const item = store.find((entry) => entry.kind === change.kind && entry.key === change.key);
+        if (!item || item.version !== change.baseVersion) throw new Error("conflict");
+        item.data = { ...change.data };
+        item.version += 1;
+        return { key: item.key, version: item.version };
+      },
+    },
+    db: { select: async () => [] },
+  } as unknown as OperationContext;
+  return { ctx, store, calls, writes };
+}
+
+describe("design.brief (KO-709): what the coding agent receives", () => {
+  it("gives S-04's sheet: Chez Marie, not drawn, its components, texts, states, data, notes", async () => {
+    const { ctx } = contextOf();
+    const brief = await runOperation(getBrief, { projectId: PROJECT, screenId: "S-04" }, ctx);
+    expect(brief.screen).toEqual({
+      id: "S-04",
+      title: "Choix du créneau",
+      purpose: "La semaine, les heures libres, l’employée.",
+      journey: { id: "P-resa", title: "Réserver" },
+      state: "with_client",
+      plannedFor: "0.1.0",
+      at: null,
+      baseVersion: 1,
+      locked: false,
+    });
+    expect(brief.mockup).toEqual({ state: "not_drawn", supports: ["phone", "desktop"] });
+    expect(brief.components.map((component) => [component.name, component.inSystem])).toEqual([
+      ["Barre d’étapes", true],
+      ["Puce de jour", true],
+      ["Bouton d’heure", true],
+      ["Liste déroulante", false],
+      ["Bouton principal", true],
+    ]);
+    expect(brief.components[0]?.role).toBe("Où en est la réservation");
+    expect(brief.texts).toHaveLength(9);
+    expect([brief.texts[0], brief.texts.at(-1)]).toEqual(["Choisissez un créneau", "Continuer"]);
+    expect(brief.states).toEqual([
+      "Chargement",
+      "Aucun créneau libre cette semaine",
+      "Créneau pris entre-temps",
+    ]);
+    expect(brief.data).toEqual({
+      from: "screen",
+      fields: ["Créneau.début", "Créneau.libre", "Employée.prénom", "Prestation.durée"],
+    });
+    expect(brief.notes.map((note) => note.support)).toEqual(["phone", "desktop"]);
+    expect(brief.system).toMatchObject({ revision: 1, state: "validated" });
+    expect(brief.command).toBe("koklo design pull S-04");
+    expect(brief.driftLimit).toBe(4);
+  });
+
+  it("lists S-04's features F-004, F-005, F-006 with their 8 criteria, through functional.list", async () => {
+    const { ctx, calls } = contextOf();
+    const brief = await runOperation(getBrief, { projectId: PROJECT, screenId: "s-04" }, ctx);
+    expect(brief.features).toEqual([
+      { id: "F-004", title: "Voir les créneaux libres", criteria: 3 },
+      { id: "F-005", title: "Choisir un créneau", criteria: 3 },
+      { id: "F-006", title: "Choisir une employée", criteria: 2 },
+    ]);
+    expect(brief.criteria).toBe(8);
+    expect(calls).toEqual([
+      {
+        operation: "functional.list",
+        input: { projectId: PROJECT, version: "0.1.0", page: 1, pageSize: 100 },
+      },
+    ]);
+  });
+
+  it("names the features without counts where the Functional spec cannot be read", async () => {
+    const { ctx } = contextOf({ functional: "off" });
+    const brief = await runOperation(getBrief, { projectId: PROJECT, screenId: "S-04" }, ctx);
+    expect(brief.features.map((feature) => feature.criteria)).toEqual([null, null, null]);
+    expect(brief.criteria).toBeNull();
+  });
+
+  it("reads a screen as a later version has it, and says when its version is locked", async () => {
+    const { ctx } = contextOf({ signed: true, evolution: true });
+    const there = await runOperation(
+      getBrief,
+      { projectId: PROJECT, screenId: "S-14", versionId: "v0.2.0" },
+      ctx,
+    );
+    expect(there.screen).toMatchObject({ at: "0.2.0", baseVersion: 2, locked: false });
+    expect(there.data.fields).toEqual(["Points de fidélité gagnés"]);
+    const own = await runOperation(getBrief, { projectId: PROJECT, screenId: "S-14" }, ctx);
+    expect(own.screen).toMatchObject({ at: null, baseVersion: 1, locked: true });
+    expect(own.data.fields).toEqual([]);
+  });
+
+  it("refuses an unknown screen, an unknown version, and the client side", async () => {
+    await expect(
+      runOperation(getBrief, { projectId: PROJECT, screenId: "S-99" }, contextOf().ctx),
+    ).rejects.toMatchObject({ messageKey: "design.error.noScreen" });
+    await expect(
+      runOperation(
+        getBrief,
+        { projectId: PROJECT, screenId: "S-04", versionId: "0.9.0" },
+        contextOf().ctx,
+      ),
+    ).rejects.toMatchObject({ messageKey: "design.error.noVersion" });
+    await expect(
+      runOperation(
+        getBrief,
+        { projectId: PROJECT, screenId: "S-04" },
+        contextOf({ team: false }).ctx,
+      ),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
+  it("is a read of design.read, served on the three doors with the module's operations", () => {
+    const operation = design.operations.find((item) => item.id === "design.brief");
+    expect(operation).toMatchObject({ permission: "design.read", effect: "read" });
+  });
+});
+
+describe("design.updateScreen edits the sheet in place (KO-709)", () => {
+  it("writes the components, texts, states, data and per-support notes of S-04", async () => {
+    const { ctx, store } = contextOf();
+    const out = await runOperation(
+      updateScreen,
+      {
+        projectId: PROJECT,
+        screenId: "S-04",
+        baseVersion: 1,
+        components: ["Barre d’étapes", " Barre d’étapes ", "Bouton principal"],
+        texts: ["Choisissez un créneau", "Continuer", "Continuer"],
+        states: ["Chargement"],
+        data: ["Créneau.début"],
+        notes: { phone: "", desktop: "la semaine à droite." },
+      },
+      ctx,
+    );
+    expect(out.changed).toBe(true);
+    expect(out.screen).toMatchObject({
+      components: ["Barre d’étapes", "Bouton principal"],
+      texts: ["Choisissez un créneau", "Continuer", "Continuer"],
+      states: ["Chargement"],
+      data: ["Créneau.début"],
+      notes: { desktop: "la semaine à droite." },
+    });
+    const saved = store.find((item) => item.key === "S-04")?.data;
+    expect(saved).toMatchObject({ notes: { desktop: "la semaine à droite." } });
+    expect(saved?.notes).not.toHaveProperty("phone");
+    const brief = await runOperation(getBrief, { projectId: PROJECT, screenId: "S-04" }, ctx);
+    expect(brief.screen.baseVersion).toBe(2);
+    expect(brief.notes).toEqual([{ support: "desktop", text: "la semaine à droite." }]);
+  });
+});

@@ -2,6 +2,7 @@ import { DELIVERABLE_LOOKS, defineApp, defineModule } from "@koklo/kit";
 import { designChangeRequests, designLogos } from "./src/db/tables.ts";
 import { CLIENT_HOME } from "./src/domain/address.ts";
 import { DESIGN_KINDS } from "./src/domain/spec.ts";
+import { getBrief } from "./src/operations/brief.ts";
 import { clientSystem, requestSystemChange, validateSystem } from "./src/operations/client.ts";
 import { setLogo } from "./src/operations/logo.ts";
 import { dismissSystem, proposeSystem } from "./src/operations/propose.ts";
@@ -50,6 +51,7 @@ export {
   screenCounts,
 } from "./src/domain/spec.ts";
 export { designMessages } from "./src/messages.ts";
+export type { Brief } from "./src/operations/brief.ts";
 export type { DesignOverview, SystemRead } from "./src/operations/read.ts";
 
 /** One screen for every route, so the window keeps what it read from one page to the next. */
@@ -103,6 +105,8 @@ export const design = defineModule({
     // The screens by version (KO-708): a change planned for a later version, and the Design's part of its changes.
     updateScreen,
     diffVersions,
+    // A screen's sheet (KO-709): what the coding agent receives, also `koklo design pull S-04`.
+    getBrief,
   ],
   // The Changes tab of Versions lists the screens added, changed and removed (KO-708, the Kit contract of KO-607).
   versionChanges: {
@@ -132,7 +136,7 @@ export const design = defineModule({
         { path: "/supports", load: screen },
         { path: "/screens", load: screen },
         { path: "/journey/$journey", load: screen },
-        // A screen's sheet (KO-709); a placeholder until then.
+        // A screen's sheet (KO-709): what the coding agent receives.
         { path: "/screen/$screen", load: screen },
       ],
       // Aperçu, Charte and Supports are fixed; Écrans, with its count, and one line per journey come from the screen.

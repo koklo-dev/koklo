@@ -454,3 +454,59 @@ export function finEmailsChange(client: string, year?: number): Screen {
   const screen = finDesign(client, year).screens.find((item) => item.id === "S-14") as Screen;
   return { ...screen, data: ["Points de fidélité gagnés"], state: "validated" };
 }
+
+/**
+ * S-04's sheet as board FinDesignFiche fills it (KO-709): the charte's components it uses ("Liste déroulante", not in
+ * the charte yet, expected), its 9 exact texts in reading order, its states to code, the data it shows and what differs
+ * on the phone and on the desktop.
+ */
+export function finSheetFields(): Pick<
+  Screen,
+  "components" | "texts" | "states" | "data" | "notes"
+> {
+  return {
+    components: [
+      "Barre d’étapes",
+      "Puce de jour",
+      "Bouton d’heure",
+      "Liste déroulante",
+      "Bouton principal",
+    ],
+    texts: [
+      "Choisissez un créneau",
+      "Étape 2 sur 4",
+      "Coupe femme · 45 min · 38 €",
+      "Avec : la première libre",
+      "Aucun créneau libre cette semaine",
+      "Voir la semaine suivante",
+      "Ce créneau vient d’être pris",
+      "Choisissez-en un autre",
+      "Continuer",
+    ],
+    states: ["Chargement", "Aucun créneau libre cette semaine", "Créneau pris entre-temps"],
+    data: ["Créneau.début", "Créneau.libre", "Employée.prénom", "Prestation.durée"],
+    notes: {
+      phone: "trois heures par ligne, bouton collé en bas.",
+      desktop: "le résumé à gauche, la semaine à droite.",
+    },
+  };
+}
+
+/**
+ * Board FinDesignFiche's Design (KO-709): board FinDesignParcours's, v0.1.0 being framed, the charte of board
+ * FinDesignCharte, and S-04 "Chez Marie" with its sheet filled.
+ */
+export function finDesignFicheEntities(
+  client: string,
+  lea: string,
+  awa: string,
+  year?: number,
+): PlannedEntity[] {
+  return finDesignVersionEntities(client, { year }).map((entity) =>
+    entity.kind === SYSTEM_KIND
+      ? { ...entity, data: finCharteSystem(client, lea, awa, year) }
+      : entity.kind === SCREEN_KIND && entity.key === "S-04"
+        ? { ...entity, data: { ...(entity.data as Screen), ...finSheetFields() } }
+        : entity,
+  );
+}
