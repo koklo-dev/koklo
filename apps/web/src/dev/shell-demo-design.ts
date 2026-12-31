@@ -10,7 +10,9 @@ import { GROUPS } from "./shell-demo-functional.ts";
  * `supports` opens the Supports page (board FinDesignSupports, KO-706). `list` and `list-empty` open the list of screens
  * (board FinDesignListe, KO-707, below). `screens`, `journey` and `v2` browse the screens by journey and by version
  * (boards FinDesignEcrans, FinDesignParcours and FinDesignV2, KO-708, below). `sheet` opens S-04's sheet, what the
- * coding agent receives (board FinDesignFiche, KO-709, below).
+ * coding agent receives (board FinDesignFiche, KO-709, below). `frozen` is board FinDesignFige (KO-711): the Design
+ * frozen for v0.1.0 on 6 February, its 14 screens validated by Marie; the charte and the supports read without their
+ * edit buttons.
  */
 export type DesignDemo =
   | "overview"
@@ -28,7 +30,8 @@ export type DesignDemo =
   | "screens"
   | "journey"
   | "v2"
-  | "sheet";
+  | "sheet"
+  | "frozen";
 
 const DEMOS: readonly DesignDemo[] = [
   "empty",
@@ -46,6 +49,7 @@ const DEMOS: readonly DesignDemo[] = [
   "journey",
   "v2",
   "sheet",
+  "frozen",
 ];
 
 /**
@@ -59,7 +63,7 @@ export const designDemoOf = (value: string | null): DesignDemo =>
 
 /** The page the Design window opens on for a demo. */
 export const designDemoAt = (demo: DesignDemo): string | undefined =>
-  demo === "overview" || demo === "empty"
+  demo === "overview" || demo === "empty" || demo === "frozen"
     ? undefined
     : isBrowse(demo)
       ? BROWSE_AT[demo]
@@ -656,6 +660,7 @@ const koklo = (at: string) => ({ by: "koklo", name: null, at });
 const marie = (at: string) => ({ by: "marie", name: "Marie Lefèvre", at });
 
 function overview(demo: DesignDemo, logo: string | null, proposed: boolean, review: Review) {
+  if (demo === "frozen") return frozenOverview(logo);
   if (
     demo === "overview" ||
     demo === "validated" ||
@@ -676,6 +681,8 @@ function overview(demo: DesignDemo, logo: string | null, proposed: boolean, revi
       journeys: [],
       version: "0.1.0",
       frozenFor: null,
+      frozenAt: null,
+      canFreeze: false,
       client: null,
       logo,
     };
@@ -735,9 +742,21 @@ function validatedOverview(logo: string | null) {
       { id: "P-salon", title: "Espace du salon", count: 5 },
     ],
     version: "0.1.0",
-    frozenFor: null,
+    frozenFor: null as string | null,
+    frozenAt: null as string | null,
+    canFreeze: false,
     client: "Marie",
     logo,
+  };
+}
+
+/** Board FinDesignFige (KO-711): the same Design frozen for v0.1.0 on 6 February, its 14 screens validated by Marie. */
+function frozenOverview(logo: string | null) {
+  return {
+    ...validatedOverview(logo),
+    screens: { total: 14, validated: 14, withClient: 0, toReview: 0 },
+    frozenFor: "0.1.0",
+    frozenAt: "2027-02-06T10:00:00Z",
   };
 }
 
@@ -751,9 +770,10 @@ export function withDemoDesign(host: ModuleHost, demo: DesignDemo): ModuleHost {
   const sheets = new Map<string, SheetFields & { version: number }>([
     ["S-04", { ...BOARD_SHEET, version: 1 }],
   ]);
-  let proposed = demo !== "overview" && demo !== "empty";
+  let proposed = demo !== "overview" && demo !== "empty" && demo !== "frozen";
   let review: Review =
     demo === "overview" ||
+    demo === "frozen" ||
     demo === "empty" ||
     demo === "validated" ||
     demo === "supports" ||
@@ -987,7 +1007,10 @@ export function withDemoDesign(host: ModuleHost, demo: DesignDemo): ModuleHost {
       }
       if (operation === "design.supports") {
         const read = overviewRead();
-        return answer({ canWrite: true, supports: read.empty ? [] : read.supports });
+        return answer({
+          canWrite: demo !== "frozen",
+          supports: read.empty ? [] : read.supports,
+        });
       }
       if (operation === "design.setSupports") {
         const [set] = (input as { supports: DemoSupport[] }).supports;
@@ -1057,7 +1080,16 @@ export function withDemoDesign(host: ModuleHost, demo: DesignDemo): ModuleHost {
             changes: [],
           });
         }
-        // The validated charte (KO-704): board FinDesignCharte, also the overview's Charte.
+        // The validated charte (KO-704): board FinDesignCharte, also the overview's Charte. Frozen (KO-711), it reads.
+        if (demo === "frozen") {
+          return answer({
+            canWrite: false,
+            system: charteSystem(),
+            client: "Marie",
+            product: "Salon Lumière",
+            changes: [],
+          });
+        }
         if (
           demo === "overview" ||
           demo === "validated" ||

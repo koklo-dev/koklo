@@ -15537,10 +15537,135 @@
       "tickets": ["KO-711"],
       "source": "engine",
       "variants": ["light"],
-      "seedState": "default",
-      "status": "pending",
-      "reason": "the Design app is built in sprint 7 (docs/roadmap/sprint-07-design.md)",
-      "ticket": "KO-711"
+      "seedState": "design-frozen",
+      "demoState": "designFige",
+      "status": "compared",
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "top bar, Koklo mark, breadcrumb and v0.1.0 · en construction",
+          "x": 20,
+          "y": 16,
+          "width": 697,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, app name, Aperçu, Charte, Supports, Écrans and the journeys",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "window lights",
+          "x": 1300,
+          "y": 90,
+          "width": 120,
+          "height": 38,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "dock",
+          "x": 376,
+          "y": 812,
+          "width": 688,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "window trail Cadrage › Design",
+          "x": 305,
+          "y": 96,
+          "width": 170,
+          "height": 26,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "title and Figé pour v0.1.0 le 6 févr. · 14 écrans validés par Marie",
+          "x": 329,
+          "y": 175,
+          "width": 520,
+          "height": 70,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "banner Figé pour v0.1.0, the lock and its sentence",
+          "x": 329,
+          "y": 261,
+          "width": 800,
+          "height": 50,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "cards Charte, Écrans (14 validés sur 14) and Supports",
+          "x": 329,
+          "y": 331,
+          "width": 1050,
+          "height": 170,
+          "status": "drift",
+          "ticket": "full-width-rule",
+          "reason": "rule \"content takes the window's whole width\" (docs/guides/ux-rules.md): the page is not capped at the board's 880 px, so what stands at its end side (or spreads across it) moved; the rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "Comment se fait le Design, title",
+          "x": 329,
+          "y": 520,
+          "width": 260,
+          "height": 26,
+          "status": "drift",
+          "ticket": "full-width-rule",
+          "reason": "rule \"content takes the window's whole width\" (docs/guides/ux-rules.md): the cards above are wider than the board's, so their lines wrap differently and the block ends 3 px higher; the title follows (and stands 20 px further left, rule \"one window, one block\"). The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "Comment se fait le Design, the four steps checked",
+          "x": 329,
+          "y": 557,
+          "width": 1050,
+          "height": 93,
+          "status": "drift",
+          "ticket": "full-width-rule",
+          "reason": "rule \"content takes the window's whole width\" (docs/guides/ux-rules.md): the page is not capped at the board's 880 px, so what stands at its end side (or spreads across it) moved; the rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "Ce que l'agent de code reçoit pour chaque écran",
+          "x": 329,
+          "y": 670,
+          "width": 1050,
+          "height": 130,
+          "status": "drift",
+          "ticket": "full-width-rule",
+          "reason": "rule \"content takes the window's whole width\" (docs/guides/ux-rules.md): the page is not capped at the board's 880 px, so what stands at its end side (or spreads across it) moved; the rule wins over the board until the boards are redrawn"
+        }
+      ]
     }
   }
 }
