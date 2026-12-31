@@ -315,7 +315,7 @@ next.
 
 ### KO-709 · Open a screen's sheet: what the coding agent receives
 
-**Module** `design`, `apps/cli`, `core/mcp` · **Size** M · **Status** To do · **Depends on** KO-708
+**Module** `design`, `apps/cli`, `core/mcp` · **Size** M · **Status** In review · **Depends on** KO-708
 
 **Screens**: `FinDesignFiche`.
 
