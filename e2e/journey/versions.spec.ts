@@ -269,7 +269,12 @@ test("Awa opens v0.2.0 and plans a change in it, Marie signs v0.1.0, then valida
     ).toBeVisible();
     const c2 = awa.getByRole("textbox", { name: t("functional.feature.criterion", { id: "C2" }) });
     await expect(c2).toHaveValue(C2_BEFORE);
+    // The save line reads "saved" before the first save too: wait for the save itself.
+    const saved = awa.waitForResponse(
+      (response) => response.url().includes("updateFeature") && response.ok(),
+    );
     await c2.fill(C2_AFTER);
+    await saved;
     await expect(awa.getByText(t("functional.save.saved")).first()).toBeVisible();
     await shot(awa, "change-planned");
     // Back on the sheet as v0.1.0 holds it: the old criterion, and the change planned in v0.2.0.
