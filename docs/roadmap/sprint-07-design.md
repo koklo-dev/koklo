@@ -192,7 +192,7 @@ overview that says where the design stands.
 
 ### KO-705 · Edit the design system by hand in an inspector
 
-**Module** `design` · **Size** L · **Status** To do · **Depends on** KO-704
+**Module** `design` · **Size** L · **Status** In review · **Depends on** KO-704
 
 **Screens**: `FinDesignModifier`, `FinDesignModifierComposant`, `FinDesignModifierTypo`.
 
