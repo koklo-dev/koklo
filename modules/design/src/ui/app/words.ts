@@ -23,8 +23,8 @@ export const supportName = (m: Messages, id: SupportId, lower = false) =>
   m[SUPPORT_NAMES[id][lower ? 1 : 0]]();
 
 /**
- * "Charte validée par Marie · 3 écrans validés sur 14, 1 chez Marie, 1 à relire"; once frozen (KO-711), "Figé pour
- * v0.1.0 le 6 févr. · 14 écrans validés par Marie".
+ * "Charte validée par Marie · 3 écrans validés sur 14, 1 chez Marie, 1 à relire".
+ * Once frozen (KO-711), the version and its day come first, then the screens the client validated.
  */
 export function overviewLine(m: Messages, data: DesignOverview, day?: DayOf): string {
   const client = clientOf(m, data);
