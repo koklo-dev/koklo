@@ -24,6 +24,6 @@
   "devDependencies": {
     "@commitlint/cli": "21.3.0",
     "@commitlint/config-conventional": "21.3.0",
-    "turbo": "2.11.10"
+    "turbo": "2.11.17"
   }
 }
