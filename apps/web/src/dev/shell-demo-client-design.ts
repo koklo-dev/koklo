@@ -1,16 +1,33 @@
 import type { ModuleHost } from "@koklo/shell";
+import { demoClientScreens } from "./shell-demo-design.ts";
 
 /**
  * What Marie reads of the design system on /dev/shell?who=marie (KO-703): `&design=sent`, the charte Awa sent her on 4
  * February, to validate; `&design=change`, the change she asked for the next morning, which waits for the team;
  * `&design=validated`, the charte she validated on 5 February. There is no API: the host answers `design.clientSystem`
  * from this data, and a validation or a request holds until the page is reloaded. No board draws her side (the sprint's
- * decision): the page follows her other pages.
+ * decision): the page follows her other pages. `&design=screens` (KO-710, board FinMarieEcrans): the charte validated and
+ * the list of screens the team validated, `Les écrans` under "La charte" (`design.clientScreens`); before, the other
+ * demos answer that the list is not hers yet.
  */
-export type ClientDesignDemo = "sent" | "change" | "validated";
+export type ClientDesignDemo = "sent" | "change" | "validated" | "screens" | "screens-failed";
 
 export const clientDesignDemoOf = (value: string | null): ClientDesignDemo | null =>
-  value === "sent" || value === "change" || value === "validated" ? value : null;
+  value === "sent" ||
+  value === "change" ||
+  value === "validated" ||
+  value === "screens" ||
+  value === "screens-failed"
+    ? value
+    : null;
+
+const NO_SCREENS = {
+  shared: false,
+  version: null,
+  counts: { total: 0, validated: 0, toValidate: 0 },
+  validatesOn: [],
+  journeys: [],
+};
 
 const SENT = { at: "2027-02-04T11:00:00.000Z", by: "Awa Diallo" };
 const VALIDATED_AT = "2027-02-05T10:00:00.000Z";
@@ -49,10 +66,14 @@ const SYSTEM = {
   ],
 };
 
-/** Answers `design.clientSystem`, `design.validateSystem` and `design.requestSystemChange` in memory. */
+/**
+ * Answers `design.clientSystem`, `design.validateSystem`, `design.requestSystemChange` and `design.clientScreens` in
+ * memory; `screens-failed` fails the screens' read, so the page's error shows.
+ */
 export function withDemoClientDesign(host: ModuleHost, demo: ClientDesignDemo | null): ModuleHost {
   if (!demo) return host;
-  let validatedAt: string | null = demo === "validated" ? VALIDATED_AT : null;
+  const screens = demo === "screens" || demo === "screens-failed";
+  let validatedAt: string | null = demo === "validated" || screens ? VALIDATED_AT : null;
   let change: typeof CHANGE | null = demo === "change" ? CHANGE : null;
   const read = () => {
     const waiting = change !== null && validatedAt === null;
@@ -71,6 +92,10 @@ export function withDemoClientDesign(host: ModuleHost, demo: ClientDesignDemo | 
     ...host,
     call: <Output>(operation: string, input: unknown) => {
       if (operation === "design.clientSystem") return Promise.resolve(read() as Output);
+      if (operation === "design.clientScreens") {
+        if (demo === "screens-failed") return Promise.reject(new Error("demo: unreachable"));
+        return Promise.resolve((screens ? demoClientScreens() : NO_SCREENS) as Output);
+      }
       if (operation === "design.validateSystem") {
         validatedAt = new Date().toISOString();
         return Promise.resolve({ validatedAt } as Output);

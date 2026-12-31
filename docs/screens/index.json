@@ -15416,10 +15416,120 @@
       "tickets": ["KO-710"],
       "source": "engine",
       "variants": ["light"],
-      "seedState": "default",
-      "status": "pending",
-      "reason": "the Design app is built in sprint 7 (docs/roadmap/sprint-07-design.md)",
-      "ticket": "KO-710"
+      "seedState": "design-marie-ecrans",
+      "demoState": "client-screens",
+      "status": "compared",
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and project",
+          "x": 20,
+          "y": 16,
+          "width": 195,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, badge and crumb",
+          "x": 226,
+          "y": 16,
+          "width": 372,
+          "height": 44,
+          "status": "drift",
+          "ticket": "KO-710",
+          "reason": "the demo stands at her validation, where the Functional spec's groups the board draws in the sidebar show, so the badge reads \"v0.1.0 · à valider par vous\" where the board says \"en préparation\" (the board mixes the framing badge and the validation sidebar)"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, Votre projet, Votre idée, Ce que fera votre site, À quoi il ressemble with Les écrans current",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "drift",
+          "ticket": "KO-710",
+          "reason": "the board draws \"Votre idée\" as one entry, the window's subtitle and the section to come (\"Comment l’agence le construit\": Vos données, La technique, La sécurité, Les essais, not built yet); the real sidebar keeps the idea's three pages under the \"Votre idée\" header, has no subtitle and shows only the sections that exist. Under \"À quoi il ressemble\" it also lists \"La charte\" (KO-703, the sprint's decision), above \"Les écrans\" and their count, which are the board's. Rule \"one window, one block\" also moves it inside the window"
+        },
+        {
+          "name": "window trail Votre projet › Les écrans and lights",
+          "x": 288,
+          "y": 76,
+          "width": 1132,
+          "height": 66,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "title Les écrans and the line",
+          "x": 329,
+          "y": 176,
+          "width": 700,
+          "height": 64,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "journey Réserver and its seven screens",
+          "x": 329,
+          "y": 262,
+          "width": 960,
+          "height": 312,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "journey Après la réservation and its two screens",
+          "x": 329,
+          "y": 594,
+          "width": 960,
+          "height": 114,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "journey Espace du salon, its first screen",
+          "x": 329,
+          "y": 728,
+          "width": 960,
+          "height": 72,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "dock",
+          "x": 528,
+          "y": 812,
+          "width": 384,
+          "height": 72,
+          "status": "drift",
+          "ticket": "KO-306",
+          "reason": "the tiles after the separator sit about 1px right of the board and the open-book glyph of Votre projet differs; the dock is the team's dock, not changed here (as on board FinMarieValider)"
+        }
+      ]
     },
     "FinDesignFige": {
       "title": "Design figé pour v0.1.0 · aperçu",

@@ -1,4 +1,4 @@
-import { defineSeed } from "@koklo/kit";
+import { defineSeed, type SeedArgs } from "@koklo/kit";
 import { designChangeRequests } from "./db/tables.ts";
 import {
   finAcceptedSystem,
@@ -29,9 +29,20 @@ import { SCREEN_KIND } from "./domain/spec.ts";
  * validated, S-14 changed for v0.2.0 and S-15 new there, v0.3.0 opened. `design-fiche` reproduces board FinDesignFiche
  * (KO-709): board FinDesignParcours's Design, the charte Marie validated, S-04 with her and its sheet filled (its
  * features' criteria come from the Functional spec, which no seed fills: the sheet then names them without a count).
- * The default state holds no Design, as a new
+ * `design-marie-ecrans` is the same Design as Marie reads it (board FinMarieEcrans, KO-710): `Les écrans` in her "Votre
+ * projet", by journey. The default state holds no Design, as a new
  * project's: the empty state.
  */
+/** Board FinDesign's Design with v0.1.0 being framed and v0.2.0 opened: 14 screens for v0.1.0, S-15 for v0.2.0. */
+async function screensByVersion({ world, spec }: SeedArgs): Promise<void> {
+  if (!spec?.version) return;
+  await spec.version("0.1.0", "framing");
+  await spec.version("0.2.0", "ideas");
+  for (const entity of finDesignVersionEntities(world.people.marie.id)) {
+    await spec.create(entity.kind, entity.data, entity.plannedFor);
+  }
+}
+
 export const designSeed = defineSeed({
   states: [
     {
@@ -108,14 +119,13 @@ export const designSeed = defineSeed({
       name: "design-ecrans",
       summary:
         "The screens of boards FinDesignEcrans and FinDesignParcours: v0.1.0 being framed with its 14 screens in 3 journeys, S-15 planned for v0.2.0.",
-      async run({ world, spec }) {
-        if (!spec?.version) return;
-        await spec.version("0.1.0", "framing");
-        await spec.version("0.2.0", "ideas");
-        for (const entity of finDesignVersionEntities(world.people.marie.id)) {
-          await spec.create(entity.kind, entity.data, entity.plannedFor);
-        }
-      },
+      run: screensByVersion,
+    },
+    {
+      name: "design-marie-ecrans",
+      summary:
+        "Marie's screens of board FinMarieEcrans: the list validated by the team, v0.1.0's 14 screens by journey, 3 validated and S-04 waiting for her.",
+      run: screensByVersion,
     },
     {
       name: "design-fiche",

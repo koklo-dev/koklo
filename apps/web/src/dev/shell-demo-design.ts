@@ -1114,3 +1114,39 @@ export function withDemoDesign(host: ModuleHost, demo: DesignDemo): ModuleHost {
     },
   };
 }
+
+/**
+ * `design.clientScreens` as Marie reads it on /dev/shell?who=marie&design=screens (KO-710, board FinMarieEcrans): board
+ * FinDesign's 14 screens of v0.1.0 by journey, S-01 to S-03 validated, S-04 waiting for her, the others not ready (S-05,
+ * drawn, is still with the team); she validates on phone and desktop.
+ */
+export function demoClientScreens() {
+  const stateOf = (id: string) => {
+    const state = browseState("screens", id);
+    return state === "validated"
+      ? "validated"
+      : state === "with_client"
+        ? "to_validate"
+        : "not_ready";
+  };
+  const screens = BROWSE_SCREENS.filter((screen) => screen.plannedFor === "0.1.0");
+  const journeys = BROWSE_JOURNEYS.map((journey) => ({
+    id: journey.id,
+    title: journey.title,
+    screens: screens
+      .filter((screen) => screen.journey === journey.id)
+      .map(({ id, title, purpose }) => ({ id, title, purpose, state: stateOf(id) })),
+  }));
+  const all = journeys.flatMap((journey) => journey.screens);
+  return {
+    shared: true,
+    version: "0.1.0",
+    counts: {
+      total: all.length,
+      validated: all.filter((screen) => screen.state === "validated").length,
+      toValidate: all.filter((screen) => screen.state === "to_validate").length,
+    },
+    validatesOn: ["phone", "desktop"],
+    journeys,
+  };
+}
