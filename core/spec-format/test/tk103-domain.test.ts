@@ -5,10 +5,10 @@ import {
   emitFlowYaml,
   emitRolesYaml,
   emitRuleMarkdown,
-  type Flow,
   flowProposalSchema,
   isFlowPath,
   kindOf,
+  type LegacyFlow,
   parseRuleMarkdown,
   parseSpecFiles,
   roleProposalSchema,
@@ -54,7 +54,24 @@ describe("user flows: reading, emission, references", () => {
       acteur: "Visiteur",
       depart: { libelle: "Ouvrir la page", ecran: "S-register" },
     });
-    expect(spec.flows[0]?.value.etapes).toHaveLength(2);
+    expect((spec.flows[0]?.value as LegacyFlow | undefined)?.etapes).toHaveLength(2);
+  });
+
+  it("a journey of the Design spec (format 4, KO-701) is read too, its screens left to the Design module", () => {
+    const content =
+      "id: P-reserver\ntitle: Réserver\ndescription: De l’accueil à la confirmation.\nposition: 1\nscreens:\n  - S-01\n";
+    const { spec, issues } = parseSpecFiles([{ path: "design/flows/P-reserver.yaml", content }]);
+    expect(issues).toEqual([]);
+    expect(spec.flows[0]?.value).toEqual({
+      id: "P-reserver",
+      title: "Réserver",
+      description: "De l’accueil à la confirmation.",
+      position: 1,
+      screens: ["S-01"],
+    });
+    expect(checkSpec(withFiles({ "design/flows/P-reserver.yaml": content })).issues).toEqual(
+      checkSpec(withFiles({})).issues,
+    );
   });
 
   it("an invalid journey is dropped with a diagnostic, never an exception", () => {
@@ -67,11 +84,11 @@ describe("user flows: reading, emission, references", () => {
 
   it("emitFlowYaml is read back identically and idempotent", () => {
     const flow = parseSpecFiles([{ path: FLOW_PATH, content: flowYaml() }]).spec.flows[0]
-      ?.value as Flow;
+      ?.value as LegacyFlow;
     const text = emitFlowYaml(flow);
     const again = parseSpecFiles([{ path: FLOW_PATH, content: text }]).spec.flows[0]?.value;
     expect(again).toEqual(flow);
-    expect(emitFlowYaml(again as Flow)).toBe(text);
+    expect(emitFlowYaml(again as LegacyFlow)).toBe(text);
   });
 
   it("reference: a journey citing S-absent or F-999 is refused by rule 4", () => {

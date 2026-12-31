@@ -44,23 +44,24 @@ describe("case 1: v1 and v2 read during the transition", () => {
   });
 });
 
-describe("case 2: spec_version 1 | 2 | 3", () => {
-  it("accepts 2 and 3, refuses 4 (STRUCT_UNSUPPORTED_SPEC_VERSION)", () => {
+describe("case 2: spec_version 1 | 2 | 3 | 4", () => {
+  it("accepts 2, 3 and 4, refuses 5 (STRUCT_UNSUPPORTED_SPEC_VERSION)", () => {
     const base = { projet: "p", organisation: "o" };
     expect(ProjectManifestSchema.safeParse({ ...base, spec_version: 2 }).success).toBe(true);
     expect(ProjectManifestSchema.safeParse({ ...base, spec_version: 3 }).success).toBe(true);
-    expect(ProjectManifestSchema.safeParse({ ...base, spec_version: 4 }).success).toBe(false);
+    expect(ProjectManifestSchema.safeParse({ ...base, spec_version: 4 }).success).toBe(true);
+    expect(ProjectManifestSchema.safeParse({ ...base, spec_version: 5 }).success).toBe(false);
     const content = (v2Files().find((f) => f.path === MANIFEST)?.content ?? "").replace(
       "spec_version: 2",
-      "spec_version: 4",
+      "spec_version: 5",
     );
     const { issues } = parseSpecFiles([{ path: MANIFEST, content }]);
     expect(codes(issues)).toEqual(["STRUCT_UNSUPPORTED_SPEC_VERSION"]);
   });
 
-  it("the manifest's JSON Schema lists 1, 2 and 3", () => {
+  it("the manifest's JSON Schema lists 1, 2, 3 and 4", () => {
     const props = (jsonSchemas.project as { properties: Record<string, unknown> }).properties;
-    expect(props.spec_version).toMatchObject({ enum: [1, 2, 3] });
+    expect(props.spec_version).toMatchObject({ enum: [1, 2, 3, 4] });
   });
 
   it("reads a format 3 spec: version 2 entities, and planned_for on any file (KO-401)", () => {
