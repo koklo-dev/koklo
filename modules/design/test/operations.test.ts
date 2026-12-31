@@ -190,7 +190,7 @@ describe("the Design's other reads", () => {
   it("gives the supports in their order", async () => {
     const { ctx } = contextOf({ entities: finDesignEntities(MARIE) });
     const { supports } = await runOperation(getSupports, { projectId: PROJECT }, ctx);
-    expect(supports.map((support) => support.width)).toEqual([390, 1280, 834]);
+    expect(supports.map((support) => support.width)).toEqual([390, 1440, 768]);
   });
 
   it("lists the screens by number, those of one journey, and leaves set-aside ones out of the counts", async () => {

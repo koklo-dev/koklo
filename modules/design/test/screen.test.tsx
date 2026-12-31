@@ -16,6 +16,13 @@ vi.mock("@koklo/shell", async (importOriginal) => ({
   useShell: () => shell,
 }));
 
+// Radix measures its radio items (the sheet's priority, KO-706); jsdom has no ResizeObserver.
+window.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+
 afterEach(() => {
   cleanup();
   shell.openApp.mockClear();
@@ -47,8 +54,8 @@ const FIN_DESIGN: DesignOverview = {
   },
   supports: [
     { id: "phone", priority: "first", width: 390, clientValidates: true },
-    { id: "desktop", priority: "then", width: 1280, clientValidates: true },
-    { id: "tablet", priority: "excluded", width: 834, clientValidates: false },
+    { id: "desktop", priority: "then", width: 1440, clientValidates: true },
+    { id: "tablet", priority: "excluded", width: 768, clientValidates: false },
   ],
   list: {
     state: "validated",
@@ -188,13 +195,12 @@ describe("the Design window's overview (board FinDesign, KO-701)", () => {
     expect(navigate).toHaveBeenCalledWith("/journey/P-apres");
   });
 
-  it("shows a simple page for Supports, Écrans and a journey until their tickets", async () => {
-    open(async () => FIN_DESIGN, "/journey/P-salon", { journey: "P-salon" });
+  it("shows a simple page for Écrans and a journey until their tickets", async () => {
+    const { navigate, user } = open(async () => FIN_DESIGN, "/journey/P-salon", {
+      journey: "P-salon",
+    });
     expect(await screen.findByRole("heading", { level: 1, name: "Espace du salon" })).toBeTruthy();
     expect(screen.getByText("5 écrans")).toBeTruthy();
-    cleanup();
-    const { navigate, user } = open(async () => FIN_DESIGN, "/supports");
-    expect(await screen.findByRole("heading", { level: 1, name: "Supports" })).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Design" }));
     expect(navigate).toHaveBeenCalledWith("/");
   });
@@ -625,5 +631,156 @@ describe("Koklo's proposal of a design system (board FinDesignProposition, KO-70
     );
     expect(await screen.findByText(/Pas encore de design system/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Demander à Koklo de proposer" })).toBeTruthy();
+  });
+});
+
+describe("the Supports page (board FinDesignSupports, KO-706)", () => {
+  const supportsOf = (canWrite = true, supports = FIN_DESIGN.supports) => ({
+    "design.supports": async () => ({ canWrite, supports }),
+  });
+
+  it("shows the table as the board does, the tablet not for v0.1.0, and the line about Prévu pour", async () => {
+    const { view } = open(async () => FIN_DESIGN, "/supports", {}, supportsOf());
+    const table = await screen.findByRole("table", { name: "Supports des écrans" });
+    expect(screen.getByRole("heading", { level: 1, name: "Supports" })).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Sur quoi la cliente et le salon utilisent le site. Chaque écran est dessiné et validé sur les supports retenus.",
+      ),
+    ).toBeTruthy();
+    const rows = within(table)
+      .getAllByRole("row")
+      .map((row) =>
+        within(row)
+          .queryAllByRole("cell")
+          .map((cell) => cell.textContent),
+      );
+    expect(rows.slice(1)).toEqual([
+      ["Téléphone", "D’abord", "390 px", "Oui"],
+      ["Ordinateur", "Ensuite", "1440 px", "Oui"],
+      ["Tablette", "Pas pour v0.1.0", "768 px", "Non"],
+    ]);
+    expect(within(table).getByRole("columnheader", { name: "Marie valide dessus" })).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Ajouter la tablette plus tard se fait avec « Prévu pour » : les écrans à redessiner partent dans la version choisie.",
+      ),
+    ).toBeTruthy();
+    await a11y(view.container);
+  });
+
+  it("names the version the desktop follows", async () => {
+    open(async () => FIN_DESIGN, "/supports", {}, supportsOf());
+    current = { ...current, version: "0.2.0" } as ModuleHost;
+    cleanup();
+    render(
+      <FormatProvider locale="fr-FR" timeZone="Africa/Lome">
+        <DesignScreen appKey="design" path="/supports" params={{}} navigate={vi.fn()} />
+      </FormatProvider>,
+    );
+    expect(await screen.findByText("Pas pour v0.2.0")).toBeTruthy();
+  });
+
+  it("opens a row's sheet, sets the tablet next with Marie validating on it, and reads again", async () => {
+    const setSupports = vi.fn(async () => ({ supports: [] }));
+    const { call, changed, user } = open(
+      async () => FIN_DESIGN,
+      "/supports",
+      {},
+      {
+        ...supportsOf(),
+        "design.setSupports": setSupports,
+      },
+    );
+    await user.click(await screen.findByRole("button", { name: "Tablette" }));
+    const sheet = screen.getByRole("dialog", { name: "Tablette" });
+    expect(within(sheet).getByText("Support des écrans · 768 px")).toBeTruthy();
+    const validates = within(sheet).getByRole("switch", { name: "Marie valide dessus" });
+    expect(validates.hasAttribute("disabled")).toBe(true);
+    expect(within(sheet).getByText("Pas sur un support qui n’est pas retenu.")).toBeTruthy();
+    await user.click(within(sheet).getByRole("radio", { name: "Ensuite" }));
+    await user.click(validates);
+    await user.click(within(sheet).getByRole("button", { name: "Enregistrer" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(call).toHaveBeenCalledWith("design.setSupports", {
+      projectId: "p1",
+      supports: [{ id: "tablet", priority: "then", clientValidates: true }],
+    });
+    expect(changed).toHaveBeenCalled();
+  });
+
+  it("says which support comes next when another is set first, and why a save is refused", async () => {
+    const { user } = open(
+      async () => FIN_DESIGN,
+      "/supports",
+      {},
+      {
+        ...supportsOf(),
+        "design.setSupports": async () => Promise.reject({ key: "design.error.supportsNoneKept" }),
+      },
+    );
+    await user.click(await screen.findByRole("button", { name: "Ordinateur" }));
+    const sheet = screen.getByRole("dialog", { name: "Ordinateur" });
+    await user.click(within(sheet).getByRole("radio", { name: "D’abord" }));
+    expect(within(sheet).getByText("Téléphone passera ensuite.")).toBeTruthy();
+    await user.click(within(sheet).getByRole("radio", { name: "Pas pour v0.1.0" }));
+    await user.click(within(sheet).getByRole("button", { name: "Enregistrer" }));
+    expect((await within(sheet).findByRole("alert")).textContent).toBe(
+      "Gardez au moins un support : les écrans sont dessinés dessus.",
+    );
+    // Annuler writes nothing and closes the sheet.
+    await user.click(within(sheet).getByRole("button", { name: "Annuler" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("opens no sheet for someone who may not write", async () => {
+    open(async () => FIN_DESIGN, "/supports", {}, supportsOf(false));
+    await screen.findByRole("table", { name: "Supports des écrans" });
+    expect(screen.queryByRole("button", { name: "Tablette" })).toBeNull();
+    expect(screen.getByText("Votre rôle ne permet pas de changer les supports.")).toBeTruthy();
+  });
+
+  it("says Koklo proposes the supports with the charte while none is chosen", async () => {
+    open(async () => EMPTY, "/supports", {}, supportsOf(true, []));
+    expect(
+      await screen.findByText(
+        "Pas encore de supports. Koklo les propose avec la charte, à partir de l’idée et de la page « Pour qui ».",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole("table")).toBeNull();
+  });
+
+  it("says when the supports could not be read, and reads them again", async () => {
+    let fail = true;
+    const { user } = open(
+      async () => FIN_DESIGN,
+      "/supports",
+      {},
+      {
+        "design.supports": async () => {
+          if (fail) throw new Error("down");
+          return { canWrite: true, supports: FIN_DESIGN.supports };
+        },
+      },
+    );
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Le Design n’a pas pu être lu.",
+    );
+    fail = false;
+    await user.click(screen.getByRole("button", { name: "Réessayer" }));
+    expect(await screen.findByRole("table", { name: "Supports des écrans" })).toBeTruthy();
+  });
+
+  it("keeps the overview's Supports card in step: the tablet next says so", async () => {
+    open(async () => ({
+      ...FIN_DESIGN,
+      supports: [
+        { id: "phone", priority: "first", width: 390, clientValidates: true },
+        { id: "desktop", priority: "then", width: 1440, clientValidates: true },
+        { id: "tablet", priority: "then", width: 768, clientValidates: true },
+      ],
+    }));
+    expect(await screen.findByText("Téléphone d’abord, puis ordinateur et tablette")).toBeTruthy();
+    expect(screen.getByText("Marie valide sur téléphone, ordinateur et tablette.")).toBeTruthy();
   });
 });

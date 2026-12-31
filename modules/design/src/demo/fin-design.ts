@@ -126,8 +126,8 @@ export function finDesign(client: string, year = 2027) {
   const supports: { supports: Support[] } = {
     supports: [
       { id: "phone", priority: "first", width: 390, clientValidates: true },
-      { id: "desktop", priority: "then", width: 1280, clientValidates: true },
-      { id: "tablet", priority: "excluded", width: 834, clientValidates: false },
+      { id: "desktop", priority: "then", width: 1440, clientValidates: true },
+      { id: "tablet", priority: "excluded", width: 768, clientValidates: false },
     ],
   };
   const list: Steps = {

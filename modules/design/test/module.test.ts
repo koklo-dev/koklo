@@ -82,6 +82,7 @@ describe("the Design module (KO-701)", () => {
       "design.screens",
       "design.sendSystem",
       "design.setLogo",
+      "design.setSupports",
       "design.supports",
       "design.system",
       "design.updateSystem",
