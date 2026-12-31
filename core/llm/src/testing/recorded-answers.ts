@@ -1,4 +1,5 @@
 import type { AiUsage } from "@koklo/domain";
+import { DESIGN_ANSWERS } from "./design-answers.ts";
 import { FUNCTIONAL_ANSWERS } from "./functional-answers.ts";
 
 /** One recorded answer: the text for a text request, the JSON for a JSON request. */
@@ -59,10 +60,11 @@ export const DEFAULT_RECORDED_ANSWER: RecordedAnswer = {
 
 /**
  * The simulated answer to a Koklo proposal run (`trace.purpose` `koklo-proposal`, KO-204): the shared structured output,
- * in French like the rest of the demo world. Passed to `new SimulatedLlm(...)` by the development stack.
+ * in French like the rest of the demo world; and to a draft (`koklo-draft`, KO-702): the Design's system. Passed to `new SimulatedLlm(...)` by the development stack.
  */
 export const KOKLO_PROPOSAL_ANSWERS: Readonly<Record<string, RecordedAnswer>> = {
   ...FUNCTIONAL_ANSWERS,
+  ...DESIGN_ANSWERS,
   koklo_proposal: {
     text: "Proposition simulée.",
     json: {
