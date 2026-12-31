@@ -362,8 +362,8 @@ function OpenChange({
  * it comes from, the three steps, `Couleurs`, `Typographie`, the default components and `Pourquoi Koklo le propose`.
  * Proposed: `Écarter`, `Modifier`, `Accepter` and `Proposer une autre direction`. Accepted (KO-703): `Modifier` and
  * `Envoyer à Marie`; once sent, the day it reached her in place of the button, until she asks for a change (shown above
- * the colours) and it can be sent again. Validated: the three steps checked and the day she did. `Modifier` opens Koklo
- * until the inspector (KO-705).
+ * the colours) and it can be sent again. Validated: the three steps checked and the day she did. `Modifier` opens the
+ * inspector (KO-705).
  */
 export function ProposalPage({
   read,
@@ -372,7 +372,7 @@ export function ProposalPage({
   onDismiss,
   onAccept,
   onSend,
-  onAskKoklo,
+  onEdit,
   onAddKey,
   m,
 }: {
@@ -387,7 +387,8 @@ export function ProposalPage({
   onDismiss(): Promise<void>;
   onAccept(): Promise<void>;
   onSend(): Promise<void>;
-  onAskKoklo(): void;
+  /** "Modifier": the inspector (KO-705). */
+  onEdit(): void;
   onAddKey(): void;
   m: Messages;
 }) {
@@ -476,7 +477,7 @@ export function ProposalPage({
             ) : null}
             <Button
               disabled={running || dismissing || acting !== null}
-              onClick={onAskKoklo}
+              onClick={onEdit}
               style={{ fontSize: 15 }}
             >
               {m["design.proposal.edit"]()}

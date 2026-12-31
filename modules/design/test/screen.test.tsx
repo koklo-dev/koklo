@@ -556,7 +556,7 @@ describe("Koklo's proposal of a design system (board FinDesignProposition, KO-70
     ).toBeTruthy();
   });
 
-  it("sets the proposal aside, and opens Koklo to change it until the inspector comes", async () => {
+  it("sets the proposal aside, and opens the inspector to change it (KO-705)", async () => {
     const dismiss = vi.fn(async () => ({ dismissed: true }));
     const { user, navigate, changed } = open(
       async () => PROPOSED_OVERVIEW,
@@ -568,7 +568,7 @@ describe("Koklo's proposal of a design system (board FinDesignProposition, KO-70
       },
     );
     await user.click(await screen.findByRole("button", { name: "Modifier" }));
-    expect(shell.openPanel).toHaveBeenCalledWith("koklo");
+    expect(navigate).toHaveBeenCalledWith("/system/edit");
     await user.click(screen.getByRole("button", { name: "Écarter" }));
     await waitFor(() => expect(dismiss).toHaveBeenCalledWith({ projectId: "p1" }));
     expect(changed).toHaveBeenCalled();
