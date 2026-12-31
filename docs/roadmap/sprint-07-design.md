@@ -227,7 +227,7 @@ overview that says where the design stands.
 
 ### KO-706 · Choose the supports the screens are drawn and validated on
 
-**Module** `design` · **Size** S · **Status** To do · **Depends on** KO-701
+**Module** `design` · **Size** S · **Status** In review · **Depends on** KO-701
 
 **Screens**: `FinDesignSupports`.
 
