@@ -14174,10 +14174,163 @@
       "tickets": ["KO-705"],
       "source": "engine",
       "variants": ["light"],
-      "seedState": "default",
-      "status": "pending",
-      "reason": "the Design app is built in sprint 7 (docs/roadmap/sprint-07-design.md)",
-      "ticket": "KO-705"
+      "seedState": "design-charte",
+      "status": "compared",
+      "demoState": "designModifier",
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and breadcrumb",
+          "x": 20,
+          "y": 16,
+          "width": 668,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, app name, Aperçu, Charte, Supports, Écrans and the journeys",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "window lights",
+          "x": 1300,
+          "y": 90,
+          "width": 120,
+          "height": 38,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn. Also, the inspector is the window's end column (<WindowPane>), beside the title bar rather than under it, so the lights stand at the end of the title bar, left of the inspector"
+        },
+        {
+          "name": "dock",
+          "x": 376,
+          "y": 812,
+          "width": 688,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "window trail Cadrage › Design › Charte › Modifier",
+          "x": 305,
+          "y": 96,
+          "width": 330,
+          "height": 26,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "title Modifier la charte and its sentence",
+          "x": 317,
+          "y": 172,
+          "width": 540,
+          "height": 64,
+          "status": "compared",
+          "shift": {
+            "x": -12
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window and the inspector is its end column, so the page starts 12 px further left; compared where it now stands"
+        },
+        {
+          "name": "Annuler",
+          "x": 890,
+          "y": 180,
+          "width": 72,
+          "height": 48,
+          "status": "compared",
+          "shift": {
+            "x": -8
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the page between the inner sidebar and the inspector column ends 8 px further left; compared where it now stands"
+        },
+        {
+          "name": "Enregistrer",
+          "x": 966,
+          "y": 180,
+          "width": 129,
+          "height": 48,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the page ends 8 px further left, so the button stands 8 px left of the board's, at its height and size (40 px, 112 px wide); compared there it differs by about 1.5 % because the label's glyphs land on another sub-pixel inside the dark pill. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "Couleurs",
+          "x": 317,
+          "y": 255,
+          "width": 775,
+          "height": 150,
+          "status": "drift",
+          "ticket": "full-width-rule",
+          "reason": "rule \"content takes the window's whole width\" with rule \"one window, one block\": the page between the inner sidebar and the inspector starts 12 px further left and is 4 px wider, so the five swatches stand up to 12 px left of the board's; names, values and the selection outline match the board"
+        },
+        {
+          "name": "Typographie",
+          "x": 317,
+          "y": 415,
+          "width": 775,
+          "height": 140,
+          "status": "drift",
+          "ticket": "board-export-fonts",
+          "reason": "the board export strips the mockups' web fonts (export-boards.ts), so the board draws Fraunces in a system serif and Inter in Koklo's own font; the page draws them with the free fonts the app serves (@fontsource, KO-704). The text sample shows the charte's one line of sample (\"Coupe femme · 45 min · 38 €\"): the board's second line (\"Acompte de 10 €\") is no word the design system holds. Follow-up: embed the free fonts in the board export"
+        },
+        {
+          "name": "Composants",
+          "x": 317,
+          "y": 570,
+          "width": 775,
+          "height": 230,
+          "status": "drift",
+          "ticket": "board-export-fonts",
+          "reason": "the text sample has one line (above), so the components stand 22 px higher; the board export strips the web fonts (components' labels in Inter on the page). The charte holds eight components, all shown in the board's order (primary, secondary, field, hours, days, then the checkbox, steps and card), so \"+ Ajouter un composant\" comes after the eighth, below the fold, where the board draws it sixth with only five components. Follow-up: embed the free fonts in the board export"
+        },
+        {
+          "name": "Utilisée dans … écrans and Ou demander à Koklo",
+          "x": 1140,
+          "y": 610,
+          "width": 260,
+          "height": 170,
+          "status": "drift",
+          "ticket": "KO-711",
+          "reason": "the box counts the screens that use the element from the spec: a screen records the components and colours it uses with its mockup, drawn from sprint 8 (Mockups), so no screen holds any yet and the box reads \"Utilisée dans aucun écran\" where the board says 14. The count follows when screens are drawn"
+        },
+        {
+          "name": "inspector, Couleur Prune: Nom, Valeur, Usage",
+          "x": 1140,
+          "y": 160,
+          "width": 260,
+          "height": 290,
+          "status": "compared"
+        },
+        {
+          "name": "contrast line",
+          "x": 1140,
+          "y": 452,
+          "width": 260,
+          "height": 24,
+          "status": "drift",
+          "ticket": "KO-705",
+          "reason": "the line is computed live (WCAG 2): Crème #FBF6F1 on Prune #4A2545 is 11,9:1, where the board writes 11,2:1; the page shows the true ratio"
+        }
+      ]
     },
     "FinDesignModifierComposant": {
       "title": "Design › Charte › Modifier · bouton principal",
@@ -14185,10 +14338,171 @@
       "tickets": ["KO-705"],
       "source": "engine",
       "variants": ["light"],
-      "seedState": "default",
-      "status": "pending",
-      "reason": "the Design app is built in sprint 7 (docs/roadmap/sprint-07-design.md)",
-      "ticket": "KO-705"
+      "seedState": "design-charte",
+      "status": "compared",
+      "demoState": "designModifierComposant",
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and breadcrumb",
+          "x": 20,
+          "y": 16,
+          "width": 668,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, app name, Aperçu, Charte, Supports, Écrans and the journeys",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "window lights",
+          "x": 1300,
+          "y": 90,
+          "width": 120,
+          "height": 38,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn. Also, the inspector is the window's end column (<WindowPane>), beside the title bar rather than under it, so the lights stand at the end of the title bar, left of the inspector"
+        },
+        {
+          "name": "dock",
+          "x": 376,
+          "y": 812,
+          "width": 688,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "window trail Cadrage › Design › Charte › Modifier",
+          "x": 305,
+          "y": 96,
+          "width": 330,
+          "height": 26,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "title Modifier la charte and its sentence",
+          "x": 317,
+          "y": 172,
+          "width": 540,
+          "height": 64,
+          "status": "compared",
+          "shift": {
+            "x": -12
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window and the inspector is its end column, so the page starts 12 px further left; compared where it now stands"
+        },
+        {
+          "name": "Annuler",
+          "x": 890,
+          "y": 180,
+          "width": 72,
+          "height": 48,
+          "status": "compared",
+          "shift": {
+            "x": -8
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the page between the inner sidebar and the inspector column ends 8 px further left; compared where it now stands"
+        },
+        {
+          "name": "Enregistrer",
+          "x": 966,
+          "y": 180,
+          "width": 129,
+          "height": 48,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the page ends 8 px further left, so the button stands 8 px left of the board's, at its height and size (40 px, 112 px wide); compared there it differs by about 1.5 % because the label's glyphs land on another sub-pixel inside the dark pill. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "Couleurs",
+          "x": 317,
+          "y": 255,
+          "width": 775,
+          "height": 150,
+          "status": "drift",
+          "ticket": "full-width-rule",
+          "reason": "rule \"content takes the window's whole width\" with rule \"one window, one block\": the page between the inner sidebar and the inspector starts 12 px further left and is 4 px wider, so the five swatches stand up to 12 px left of the board's; names, values and the selection outline match the board"
+        },
+        {
+          "name": "Typographie",
+          "x": 317,
+          "y": 415,
+          "width": 775,
+          "height": 140,
+          "status": "drift",
+          "ticket": "board-export-fonts",
+          "reason": "the board export strips the mockups' web fonts (export-boards.ts), so the board draws Fraunces in a system serif and Inter in Koklo's own font; the page draws them with the free fonts the app serves (@fontsource, KO-704). The text sample shows the charte's one line of sample (\"Coupe femme · 45 min · 38 €\"): the board's second line (\"Acompte de 10 €\") is no word the design system holds. Follow-up: embed the free fonts in the board export"
+        },
+        {
+          "name": "Composants",
+          "x": 317,
+          "y": 570,
+          "width": 775,
+          "height": 230,
+          "status": "drift",
+          "ticket": "board-export-fonts",
+          "reason": "the text sample has one line (above), so the components stand 22 px higher; the board export strips the web fonts (components' labels in Inter on the page). The charte holds eight components, all shown in the board's order (primary, secondary, field, hours, days, then the checkbox, steps and card), so \"+ Ajouter un composant\" comes after the eighth, below the fold, where the board draws it sixth with only five components. Follow-up: embed the free fonts in the board export"
+        },
+        {
+          "name": "Utilisée dans … écrans and Ou demander à Koklo",
+          "x": 1140,
+          "y": 610,
+          "width": 260,
+          "height": 170,
+          "status": "drift",
+          "ticket": "KO-711",
+          "reason": "the box counts the screens that use the element from the spec: a screen records the components and colours it uses with its mockup, drawn from sprint 8 (Mockups), so no screen holds any yet and the box reads \"Utilisée dans aucun écran\" where the board says 14. The count follows when screens are drawn"
+        },
+        {
+          "name": "inspector, Composant Bouton principal: Fond, Texte",
+          "x": 1140,
+          "y": 160,
+          "width": 260,
+          "height": 210,
+          "status": "compared"
+        },
+        {
+          "name": "inspector, Rayon, Hauteur, Marge interne",
+          "x": 1140,
+          "y": 375,
+          "width": 260,
+          "height": 225,
+          "status": "drift",
+          "ticket": "KO-705",
+          "reason": "the board's inspector says 14 px, 44 px and 22 px while its own button is drawn 40 px high; the inspector shows the values the button is drawn with (12 px, 40 px, 20 px), so what the team sets is what the coding agent receives"
+        },
+        {
+          "name": "inspector, État and the sentence on states",
+          "x": 1140,
+          "y": 605,
+          "width": 260,
+          "height": 120,
+          "status": "compared"
+        }
+      ]
     },
     "FinDesignModifierTypo": {
       "title": "Design › Charte › Modifier · titres, sombre",
@@ -14196,10 +14510,161 @@
       "tickets": ["KO-705"],
       "source": "engine",
       "variants": ["dark"],
-      "seedState": "default",
-      "status": "pending",
-      "reason": "the Design app is built in sprint 7 (docs/roadmap/sprint-07-design.md)",
-      "ticket": "KO-705"
+      "seedState": "design-charte",
+      "status": "compared",
+      "demoState": "designModifierTypo",
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and breadcrumb",
+          "x": 20,
+          "y": 16,
+          "width": 668,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, app name, Aperçu, Charte, Supports, Écrans and the journeys",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "window lights",
+          "x": 1300,
+          "y": 90,
+          "width": 120,
+          "height": 38,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn. Also, the inspector is the window's end column (<WindowPane>), beside the title bar rather than under it, so the lights stand at the end of the title bar, left of the inspector"
+        },
+        {
+          "name": "dock",
+          "x": 376,
+          "y": 812,
+          "width": 688,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "window trail Cadrage › Design › Charte › Modifier",
+          "x": 305,
+          "y": 96,
+          "width": 330,
+          "height": 26,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "title Modifier la charte and its sentence",
+          "x": 317,
+          "y": 172,
+          "width": 540,
+          "height": 64,
+          "status": "compared",
+          "shift": {
+            "x": -12
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window and the inspector is its end column, so the page starts 12 px further left; compared where it now stands"
+        },
+        {
+          "name": "Annuler",
+          "x": 890,
+          "y": 180,
+          "width": 72,
+          "height": 48,
+          "status": "compared",
+          "shift": {
+            "x": -8
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the page between the inner sidebar and the inspector column ends 8 px further left; compared where it now stands"
+        },
+        {
+          "name": "Enregistrer",
+          "x": 966,
+          "y": 180,
+          "width": 129,
+          "height": 48,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the page ends 8 px further left, so the button stands 8 px left of the board's, at its height and size (40 px, 112 px wide); compared there it differs by about 1.5 % because the label's glyphs land on another sub-pixel inside the dark pill. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "Couleurs",
+          "x": 317,
+          "y": 255,
+          "width": 775,
+          "height": 150,
+          "status": "drift",
+          "ticket": "full-width-rule",
+          "reason": "rule \"content takes the window's whole width\" with rule \"one window, one block\": the page between the inner sidebar and the inspector starts 12 px further left and is 4 px wider, so the five swatches stand up to 12 px left of the board's; names, values and the selection outline match the board"
+        },
+        {
+          "name": "Typographie",
+          "x": 317,
+          "y": 415,
+          "width": 775,
+          "height": 140,
+          "status": "drift",
+          "ticket": "board-export-fonts",
+          "reason": "the board export strips the mockups' web fonts (export-boards.ts), so the board draws Fraunces in a system serif and Inter in Koklo's own font; the page draws them with the free fonts the app serves (@fontsource, KO-704). The text sample shows the charte's one line of sample (\"Coupe femme · 45 min · 38 €\"): the board's second line (\"Acompte de 10 €\") is no word the design system holds. Follow-up: embed the free fonts in the board export"
+        },
+        {
+          "name": "Composants",
+          "x": 317,
+          "y": 570,
+          "width": 775,
+          "height": 230,
+          "status": "drift",
+          "ticket": "board-export-fonts",
+          "reason": "the text sample has one line (above), so the components stand 22 px higher; the board export strips the web fonts (components' labels in Inter on the page). The charte holds eight components, all shown in the board's order (primary, secondary, field, hours, days, then the checkbox, steps and card), so \"+ Ajouter un composant\" comes after the eighth, below the fold, where the board draws it sixth with only five components. Follow-up: embed the free fonts in the board export"
+        },
+        {
+          "name": "Utilisée dans … écrans and Ou demander à Koklo",
+          "x": 1140,
+          "y": 640,
+          "width": 260,
+          "height": 150,
+          "status": "drift",
+          "ticket": "KO-711",
+          "reason": "the box counts the screens that use the element from the spec: a screen records the components and colours it uses with its mockup, drawn from sprint 8 (Mockups), so no screen holds any yet and the box reads \"Utilisée dans aucun écran\" where the board says 14. The count follows when screens are drawn"
+        },
+        {
+          "name": "inspector, Typographie Titres: Police, En secours, Graisse, Taille, Interligne",
+          "x": 1140,
+          "y": 160,
+          "width": 260,
+          "height": 440,
+          "status": "compared"
+        },
+        {
+          "name": "Police libre, servie par le site lui-même",
+          "x": 1140,
+          "y": 605,
+          "width": 260,
+          "height": 26,
+          "status": "compared"
+        }
+      ]
     },
     "FinDesignSupports": {
       "title": "Design › Supports · téléphone d’abord, ordinateur",

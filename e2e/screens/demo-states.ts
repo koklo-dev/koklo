@@ -34,6 +34,22 @@ async function openVersions(page: Page) {
   await parkPointer(page);
 }
 
+/**
+ * "Modifier la charte" (KO-705): waits for the charte's own fonts, then touches the element whose name matches, so its
+ * inspector opens in the window's end column.
+ */
+function editCharte(element: RegExp) {
+  return async (page: Page) => {
+    await page.getByRole("heading", { level: 1, name: "Modifier la charte" }).waitFor();
+    await page.locator('[data-fonts="ready"]').waitFor();
+    await page.getByRole("button", { name: element }).click();
+    await page.getByRole("complementary", { name: "Réglages de l’élément" }).waitFor();
+    // The boards show the selection at rest, not the focus ring of the touch.
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await parkPointer(page);
+  };
+}
+
 /** `Toutes les versions` from the Versions window's sidebar (FinParToutes, KO-601). */
 async function openAllVersions(page: Page) {
   const window = page.getByRole("region", { name: "Versions", exact: true });
@@ -736,6 +752,21 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
       await page.locator('[data-fonts="ready"]').waitFor();
       await parkPointer(page);
     },
+  },
+  /** FinDesignModifier: "Modifier la charte" on the validated charte, Prune selected in the inspector (KO-705). */
+  designModifier: {
+    path: "/dev/shell?open=design&design=edit",
+    steps: editCharte(/^Prune/),
+  },
+  /** FinDesignModifierComposant: the same page, the primary button selected (KO-705). */
+  designModifierComposant: {
+    path: "/dev/shell?open=design&design=edit",
+    steps: editCharte(/^Bouton principal$/),
+  },
+  /** FinDesignModifierTypo: the same page in the dark theme, the titles' typeface selected (KO-705). */
+  designModifierTypo: {
+    path: "/dev/shell?open=design&design=edit&theme=dark",
+    steps: editCharte(/^Choisissez un créneau/),
   },
   versionsChanges: {
     path: "/dev/shell?open=versions&versions=changes&follow=0.2.0",
