@@ -53,3 +53,6 @@ export const VALIDATION_CAST: Cast = FRAMING_CAST;
 
 /** The cast of the versions journey (`versions.spec.ts`, KO-609), which runs on its own database too. */
 export const VERSIONS_CAST: Cast = FRAMING_CAST;
+
+/** The cast of the design journey (`design.spec.ts`, KO-711), which runs on its own database too. */
+export const DESIGN_CAST: Cast = FRAMING_CAST;

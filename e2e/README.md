@@ -115,12 +115,39 @@ pnpm --filter @koklo/e2e exec playwright test -c playwright.validation.config.ts
 7. Awa freezes the Functional spec of v0.2.0 (it holds only that change) and submits v0.2.0; Marie reads "Ce qui
    change", validates the change from the feature, and her window offers to sign v0.2.0.
 
-`test:journey` runs it fourth, and fails if any of the four journeys does. Its screenshots are in
+`test:journey` runs it fourth. Its screenshots are in
 `e2e/journey-screenshots/versions/`. Its boards are `FinPar*`, `FinVersionsSignee`, `FinChangements*`,
 `FinMarieToutValide`, `FinMarieSigner` and `FinMarieCeQuiChange*`.
 
 ```sh
 pnpm --filter @koklo/e2e exec playwright test -c playwright.versions.config.ts
+```
+
+### The design journey of sprint 7 (KO-711)
+
+`journey/design.spec.ts` runs on the same stack with the preview modules `framing` and `design`
+(`playwright.design.config.ts`), in French:
+
+1. As the other journeys do in short: Awa creates the project, publishes the idea and invites Marie, who opens her
+   desktop.
+2. Awa opens the Design from the Framing folder's Design tile: the empty state. "Demander à Koklo de proposer": the
+   simulated AI's design system (Prune, Fraunces and Inter) shows as "Design system proposé par Koklo".
+3. She accepts it and presses "Envoyer à Marie"; Marie opens "La charte" in "Votre projet" (her words, no hex code) and
+   validates it.
+4. Awa opens the validated charte, "Modifier", touches Prune and sets it to #5A2D55, "Enregistrer": revision 2, accepted
+   again, which she sends to Marie; Marie has it to validate again and validates it.
+5. On Écrans, Koklo proposes the list (15 screens in 3 journeys); Awa sets "Compte cliente" aside with its reason and
+   presses "Valider la liste": the Écrans page lists the journeys. She opens Réserver (7 screens), then S-04's sheet,
+   which shows `koklo design pull S-04`.
+6. Awa creates a personal agent token (`agents.createToken` over `/rpc`), and `koklo design pull S-04` (apps/cli, run
+   with that token against the stack's API) writes `.koklo/screens/S-04/brief.json` and `brief.md` in a throwaway
+   folder: S-04, "Choix du créneau", the charte's revision 2.
+
+`test:journey` runs it fifth, and fails if any of the five journeys does. Its screenshots are in
+`e2e/journey-screenshots/design/`. Its boards are `FinDesign*` and `FinMarieEcrans`.
+
+```sh
+pnpm --filter @koklo/e2e exec playwright test -c playwright.design.config.ts
 ```
 
 ### Screenshots of the journey and the boards
