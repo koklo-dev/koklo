@@ -28,6 +28,19 @@ export interface ComponentToken {
   /** The names of the colours and typefaces it uses. */
   readonly tokens: readonly string[];
   readonly states: readonly string[];
+  /** How the team set it by hand (KO-705); what it leaves out comes from the tokens. */
+  readonly look?: LookToken | null | undefined;
+}
+
+/** A component's look as the spec keeps it (KO-705): colours by name, sizes in px, each part optional. */
+export interface LookToken {
+  readonly fill?: string | undefined;
+  readonly text?:
+    | { readonly color: string; readonly size: number; readonly weight: number }
+    | undefined;
+  readonly radius?: number | undefined;
+  readonly height?: number | undefined;
+  readonly padding?: number | undefined;
 }
 
 /** `#rrggbb` as its three channels, 0 to 255; black for anything else. */
@@ -226,3 +239,165 @@ export const genericOf = (fallback: string): "serif" | "sans-serif" =>
   !/sans/i.test(fallback)
     ? "serif"
     : "sans-serif";
+
+/** The value of the system's colour of that name (case and spaces aside); undefined for a name it does not hold. */
+export function colorNamed(
+  system: Pick<SystemTokens, "colors">,
+  name: string | undefined,
+): string | undefined {
+  if (!name) return undefined;
+  const wanted = name.trim().toLowerCase();
+  return system.colors.find((color) => color.name.trim().toLowerCase() === wanted)?.value;
+}
+
+/** The name of the system's colour of that value; undefined when it holds none (white, a mix). */
+export function nameOfColor(
+  system: Pick<SystemTokens, "colors">,
+  value: string,
+): string | undefined {
+  return system.colors.find((color) => color.value.toLowerCase() === value.toLowerCase())?.name;
+}
+
+/** The parts of a component's look the inspector sets, by kind: what the renderer draws for it. */
+export type LookPart = "fill" | "text" | "radius" | "height" | "padding";
+
+export const LOOK_PARTS: Readonly<Record<ComponentKind, readonly LookPart[]>> = {
+  primary: ["fill", "text", "radius", "height", "padding"],
+  secondary: ["fill", "text", "radius", "height", "padding"],
+  hour: ["fill", "text", "radius", "height"],
+  day: ["fill", "text", "radius", "height"],
+  field: ["fill", "text", "radius", "height", "padding"],
+  checkbox: ["fill", "text", "radius"],
+  steps: ["fill"],
+  card: ["fill", "text", "radius", "padding"],
+  other: ["fill", "text", "radius", "height", "padding"],
+};
+
+/**
+ * A component as it is drawn: its fill, its text (colour, size in px, weight), its radius, height and inline padding,
+ * and its outline. The defaults are the renderer's for its kind, its colours from its tokens (`colorsOf`); what the
+ * team set by hand (`look`, KO-705) wins. A colour the look names that the system no longer holds is left out.
+ */
+export interface DrawnLook {
+  readonly fill: string;
+  readonly text: { readonly color: string; readonly size: number; readonly weight: number };
+  readonly radius: number;
+  readonly height: number;
+  readonly padding: number;
+  readonly border: string;
+}
+
+export function lookOf(
+  component: ComponentToken,
+  system: Pick<SystemTokens, "colors">,
+  kind: ComponentKind = kindOf(component),
+  palette: Palette = paletteOf(system),
+): DrawnLook {
+  const colors = colorsOf(component, system, palette);
+  const set = component.look ?? {};
+  const chosen = colorNamed(system, set.fill);
+  const base: Record<
+    ComponentKind,
+    Omit<DrawnLook, "text"> & { text: Omit<DrawnLook["text"], "color"> }
+  > = {
+    primary: {
+      fill: colors.strong,
+      border: colors.strong,
+      radius: 12,
+      height: 40,
+      padding: 20,
+      text: { size: 14, weight: 600 },
+    },
+    secondary: {
+      fill: palette.raised,
+      border: colors.strong,
+      radius: 12,
+      height: 40,
+      padding: 18,
+      text: { size: 14, weight: 600 },
+    },
+    hour: {
+      fill: colors.strong,
+      border: colors.strong,
+      radius: 8,
+      height: 34,
+      padding: 0,
+      text: { size: 13, weight: 600 },
+    },
+    day: {
+      fill: colors.strong,
+      border: colors.strong,
+      radius: 10,
+      height: 48,
+      padding: 0,
+      text: { size: 14, weight: 600 },
+    },
+    field: {
+      fill: palette.raised,
+      border: palette.line,
+      radius: 12,
+      height: 44,
+      padding: 12,
+      text: { size: 14, weight: 400 },
+    },
+    checkbox: {
+      fill: colors.strong,
+      border: colors.strong,
+      radius: 6,
+      height: 22,
+      padding: 0,
+      text: { size: 14, weight: 400 },
+    },
+    steps: {
+      fill: colors.strong,
+      border: colors.strong,
+      radius: 3,
+      height: 6,
+      padding: 0,
+      text: { size: 14, weight: 400 },
+    },
+    card: {
+      fill: palette.raised,
+      border: palette.line,
+      radius: 14,
+      height: 0,
+      padding: 14,
+      text: { size: 14, weight: 600 },
+    },
+    other: {
+      fill: colors.soft,
+      border: colors.strong,
+      radius: 16,
+      height: 32,
+      padding: 12,
+      text: { size: 13, weight: 600 },
+    },
+  };
+  const drawn = base[kind];
+  const fill = chosen ?? drawn.fill;
+  // What reads on the fill: the text of what is filled, the component's own colour on what stays light.
+  const defaultText: Record<ComponentKind, string> = {
+    primary: textOn(fill, palette),
+    secondary: colors.strong,
+    hour: textOn(fill, palette),
+    day: textOn(fill, palette),
+    field: colors.strong,
+    checkbox: palette.ink,
+    steps: palette.ink,
+    card: palette.ink,
+    other: colors.strong === colors.soft ? palette.ink : colors.strong,
+  };
+  return {
+    fill,
+    border:
+      chosen && (kind === "primary" || kind === "hour" || kind === "day") ? chosen : drawn.border,
+    radius: set.radius ?? drawn.radius,
+    height: set.height ?? drawn.height,
+    padding: set.padding ?? drawn.padding,
+    text: {
+      color: colorNamed(system, set.text?.color) ?? defaultText[kind],
+      size: set.text?.size ?? drawn.text.size,
+      weight: set.text?.weight ?? drawn.text.weight,
+    },
+  };
+}

@@ -84,6 +84,7 @@ describe("the Design module (KO-701)", () => {
       "design.setLogo",
       "design.supports",
       "design.system",
+      "design.updateSystem",
       "design.validateSystem",
     ]);
   });

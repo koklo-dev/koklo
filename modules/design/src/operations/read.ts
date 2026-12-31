@@ -84,6 +84,16 @@ export const SystemOut = z.object({
       role: z.string(),
       tokens: z.array(z.string()),
       states: z.array(z.string()),
+      /** How the team set it by hand (KO-705): colours by name, sizes in px; null when it is drawn from its tokens. */
+      look: z
+        .object({
+          fill: z.string().optional(),
+          text: z.object({ color: z.string(), size: z.number(), weight: z.number() }).optional(),
+          radius: z.number().optional(),
+          height: z.number().optional(),
+          padding: z.number().optional(),
+        })
+        .nullable(),
     }),
   ),
   why: z.array(z.string()),
@@ -187,6 +197,12 @@ export async function systemOut(ctx: OperationContext, system: DesignSystem) {
       ...component,
       tokens: [...component.tokens],
       states: [...component.states],
+      look: component.look
+        ? {
+            ...component.look,
+            ...(component.look.text ? { text: { ...component.look.text } } : {}),
+          }
+        : null,
     })),
     why: [...system.why],
     sample: system.sample ? { ...system.sample } : null,
@@ -221,7 +237,7 @@ export async function projectClientOf(
 export const getSystem = defineOperation({
   id: "design.system",
   summary:
-    "Gives the project's design system (design/system.yaml): its revision, its state (proposed by Koklo, accepted by the team, validated by the client) with who did each step and when, and when the team last sent it to the client to validate, its colours (name, #rrggbb value, usage), its typography (titles and text: font, fallback, weight, size per support, line height), its components (name, role, the tokens they use, their states), Koklo's reasons, the words of its typography sample and what Koklo proposed it from (the client's logo, the number of features). Null while there is none. Also gives the first name of the client who validates it, and the changes she asked for on it (KO-703), oldest first, each `open` while the team has not sent the system to her again since. The agency's: the client side reads her page with design.clientSystem.",
+    "Gives the project's design system (design/system.yaml): its revision, its state (proposed by Koklo, accepted by the team, validated by the client) with who did each step and when, and when the team last sent it to the client to validate, its colours (name, #rrggbb value, usage), its typography (titles and text: font, fallback, weight, size per support, line height), its components (name, role, the tokens they use, their states, and how the team set them by hand: fill and text colour by name, text size and weight, radius, height, inline padding), Koklo's reasons, the words of its typography sample and what Koklo proposed it from (the client's logo, the number of features). Null while there is none. Also gives the first name of the client who validates it, and the changes she asked for on it (KO-703), oldest first, each `open` while the team has not sent the system to her again since. The agency's: the client side reads her page with design.clientSystem.",
   permission: "design.read",
   effect: "read",
   input: ProjectInput,

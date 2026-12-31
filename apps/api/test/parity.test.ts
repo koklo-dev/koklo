@@ -262,12 +262,15 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
       "design_clientSystem",
       "design_validateSystem",
       "design_requestSystemChange",
+      // KO-705: the team edits the design system by hand in the inspector.
+      "design_updateSystem",
     ]) {
       expect(inventory.mcpTools).toContain(tool);
       expect(inventory.agentTools).toContain(tool);
     }
     expect(inventory.rpcRoutes).toContain("/rpc/design/overview");
     expect(inventory.rpcRoutes).toContain("/rpc/design/validateSystem");
+    expect(inventory.rpcRoutes).toContain("/rpc/design/updateSystem");
     const without = inventoryOf({ ...optionsWith(), previewModules: ["framing"] });
     expect(without.operations.filter((id) => id.startsWith("design."))).toEqual([]);
     expect(without.mcpTools.filter((tool) => tool.startsWith("design_"))).toEqual([]);
