@@ -1,6 +1,6 @@
 import { type OperationContext, runOperation } from "@koklo/kit";
 import { describe, expect, it } from "vitest";
-import { finDesignEntities } from "../src/demo/fin-design.ts";
+import { finDesignEntities, finDesignFrozenEntities } from "../src/demo/fin-design.ts";
 import { howSteps, screenCounts } from "../src/domain/spec.ts";
 import { setLogo } from "../src/operations/logo.ts";
 import {
@@ -22,6 +22,7 @@ function contextOf(
     entities?: { kind: string; key: string; data: unknown }[];
     permissions?: string[];
     design?: string;
+    designAt?: string;
   } = {},
 ) {
   const entities = options.entities ?? [];
@@ -51,6 +52,7 @@ function contextOf(
           current: true,
           signed: false,
           deliverables: options.design ? { design: options.design } : {},
+          ...(options.designAt ? { deliverablesAt: { design: options.designAt } } : {}),
         },
       ],
     },
@@ -95,6 +97,8 @@ describe("design.overview (KO-701)", () => {
       journeys: [],
       version: "0.1.0",
       frozenFor: null,
+      frozenAt: null,
+      canFreeze: false,
       client: null,
       logo: null,
     });
@@ -137,9 +141,37 @@ describe("design.overview (KO-701)", () => {
     ]);
   });
 
-  it("says which version the Design is frozen for", async () => {
-    const { ctx } = contextOf({ entities: finDesignEntities(MARIE), design: "frozen" });
-    expect((await runOperation(overview, { projectId: PROJECT }, ctx)).frozenFor).toBe("0.1.0");
+  it("says which version the Design is frozen for, and since when (KO-711)", async () => {
+    const { ctx } = contextOf({
+      entities: finDesignFrozenEntities(MARIE),
+      design: "frozen",
+      designAt: "2027-02-06T10:00:00.000Z",
+      permissions: ["design.read", "design.write", "framing.manage", "team.members"],
+    });
+    const read = await runOperation(overview, { projectId: PROJECT }, ctx);
+    expect([read.frozenFor, read.frozenAt, read.canFreeze]).toEqual([
+      "0.1.0",
+      "2027-02-06T10:00:00.000Z",
+      false,
+    ]);
+    expect(read.screens).toEqual({ total: 14, validated: 14, withClient: 0, toReview: 0 });
+    // Frozen, the charte and the supports read without their edit buttons.
+    expect((await runOperation(getSystem, { projectId: PROJECT }, ctx)).canWrite).toBe(false);
+    expect((await runOperation(getSupports, { projectId: PROJECT }, ctx)).canWrite).toBe(false);
+  });
+
+  it("lets who manages the framing freeze the Design once every screen is validated (KO-711)", async () => {
+    const manager = ["design.read", "design.write", "framing.manage", "team.members"];
+    const ready = contextOf({ entities: finDesignFrozenEntities(MARIE), permissions: manager });
+    expect((await runOperation(overview, { projectId: PROJECT }, ready.ctx)).canFreeze).toBe(true);
+    // Board FinDesign: 3 screens validated on 14, not yet.
+    const early = contextOf({ entities: finDesignEntities(MARIE), permissions: manager });
+    expect((await runOperation(overview, { projectId: PROJECT }, early.ctx)).canFreeze).toBe(false);
+    // Without framing.manage, never.
+    const designer = contextOf({ entities: finDesignFrozenEntities(MARIE) });
+    expect((await runOperation(overview, { projectId: PROJECT }, designer.ctx)).canFreeze).toBe(
+      false,
+    );
   });
 });
 

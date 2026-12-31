@@ -72,6 +72,8 @@ const FIN_DESIGN: DesignOverview = {
   ],
   version: "0.1.0",
   frozenFor: null,
+  frozenAt: null,
+  canFreeze: false,
   client: "Marie",
   logo: null,
 };
@@ -174,6 +176,68 @@ describe("the Design window's overview (board FinDesign, KO-701)", () => {
     expect(
       screen.getByRole("heading", { name: "Ce que l’agent de code reçoit pour chaque écran" }),
     ).toBeTruthy();
+  });
+
+  it("says the Design is frozen for v0.1.0, every step checked (board FinDesignFige, KO-711)", async () => {
+    const { view } = open(async () => ({
+      ...FIN_DESIGN,
+      screens: { total: 14, validated: 14, withClient: 0, toReview: 0 },
+      frozenFor: "0.1.0",
+      frozenAt: "2027-02-06T10:00:00.000Z",
+    }));
+    const banner = await screen.findByRole("note", { name: "Design figé" });
+    expect(banner.textContent).toBe(
+      "lockFigé pour v0.1.0. Chaque écran validé part dans les tickets avec tout ce qu’il faut pour le coder à l’identique.",
+    );
+    expect(
+      screen.getByText("Figé pour v0.1.0 le 6 févr. · 14 écrans validés par Marie"),
+    ).toBeTruthy();
+    const steps = within(
+      screen
+        .getByRole("heading", { name: "Comment se fait le Design" })
+        .closest("section") as HTMLElement,
+    ).getAllByRole("listitem");
+    expect(steps.map((step) => step.textContent)).toEqual([
+      "checkDesign systemProposé par Koklo, relu, validé par Marie le 3 févr.",
+      "checkListe des écrans14 écrans, validée par Marie le 4 févr.",
+      "checkÉcrans un par un14 sur 14 validés",
+      "checkFigé avec la versionle 6 févr., pour v0.1.0",
+    ]);
+    expect(screen.queryByRole("button", { name: /^Figer/ })).toBeNull();
+    await a11y(view.container);
+  });
+
+  it("freezes the Design once every screen is validated, and says why when it is refused (KO-711)", async () => {
+    let refuse = true;
+    const { call, changed, user } = open(
+      async () => ({
+        ...FIN_DESIGN,
+        screens: { total: 14, validated: 14, withClient: 0, toReview: 0 },
+        canFreeze: true,
+      }),
+      "/",
+      {},
+      {
+        "framing.freeze": async () => {
+          if (refuse) throw { text: "Un écran attend encore." };
+          return { state: "frozen" };
+        },
+      },
+    );
+    await user.click(await screen.findByRole("button", { name: "Figer pour v0.1.0" }));
+    expect(await screen.findByRole("alert")).toHaveProperty(
+      "textContent",
+      "Le Design n’a pas pu être figé : Un écran attend encore.",
+    );
+    expect(changed).not.toHaveBeenCalled();
+    refuse = false;
+    await user.click(screen.getByRole("button", { name: "Figer pour v0.1.0" }));
+    await waitFor(() => expect(changed).toHaveBeenCalled());
+    expect(call).toHaveBeenCalledWith("framing.freeze", {
+      projectId: "p1",
+      deliverable: "design",
+      version: "0.1.0",
+    });
   });
 
   it("puts Écrans with its count and one line per journey in the sidebar, and Cadrage › Design in the trail", async () => {

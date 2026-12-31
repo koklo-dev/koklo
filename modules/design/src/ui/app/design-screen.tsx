@@ -537,6 +537,20 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
       brief.reload();
     }
   };
+  // `Figer pour v0.1.0` (KO-711): the Framing freezes the Design for the current version.
+  const freeze = async (number: string): Promise<string | null> => {
+    try {
+      await host.call("framing.freeze", {
+        projectId: host.projectId,
+        deliverable: "design",
+        version: number,
+      });
+      changed();
+      return null;
+    } catch (error) {
+      return host.proposalErrorText(error) ?? m["design.freeze.retry"]();
+    }
+  };
   const setLogo = async (logo: string | null) => {
     await host.call("design.setLogo", { projectId: host.projectId, logo });
     changed();
@@ -855,7 +869,7 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
           m={m}
         />
       ) : (
-        <Overview data={{ ...data, version }} onOpen={navigate} m={m} />
+        <Overview data={{ ...data, version }} onOpen={navigate} onFreeze={freeze} m={m} />
       )}
     </>
   );

@@ -1,5 +1,5 @@
 import { Button, Icon, useFormat } from "@koklo/ui";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import type { DesignOverview } from "../../operations/read.ts";
 import { LogoPicker } from "./logo.tsx";
 import { ProposalFailure, ProposalProgress, type Proposing } from "./proposal.tsx";
@@ -14,6 +14,8 @@ import {
   DOT_NOW,
   DOT_TODO,
   FILL,
+  FROZEN,
+  FROZEN_ICON,
   H1,
   H2,
   HEADING,
@@ -77,8 +79,50 @@ function Step({ step }: { step: HowLine }) {
   );
 }
 
+/**
+ * `Figer pour v0.1.0` (KO-711): once the three first steps are done, for someone who holds `framing.manage`. Freezing
+ * is the Framing's (`framing.freeze`); a refusal says why under the button.
+ */
+function FreezeButton({
+  version,
+  onFreeze,
+  m,
+}: {
+  version: string;
+  onFreeze(version: string): Promise<string | null>;
+  m: Messages;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const freeze = async () => {
+    setBusy(true);
+    setFailed(await onFreeze(version));
+    setBusy(false);
+  };
+  return (
+    <span style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-start" }}>
+      <Button variant="primary" icon="lock" onClick={freeze} disabled={busy}>
+        {m["design.freeze.button"]({ version })}
+      </Button>
+      {failed ? (
+        <span role="alert" style={{ fontSize: 13, color: "var(--ko-red-text)" }}>
+          {m["design.freeze.failed"]({ reason: failed })}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 /** `Comment se fait le Design` and `Ce que l’agent de code reçoit pour chaque écran`, under both states of the page. */
-function HowItWorks({ data, m }: { data: DesignOverview; m: Messages }) {
+function HowItWorks({
+  data,
+  onFreeze,
+  m,
+}: {
+  data: DesignOverview;
+  onFreeze?: (version: string) => Promise<string | null>;
+  m: Messages;
+}) {
   const { date } = useFormat();
   const day = (iso: string) => date(iso, DAY);
   return (
@@ -92,6 +136,9 @@ function HowItWorks({ data, m }: { data: DesignOverview; m: Messages }) {
             <Step key={step.id} step={step} />
           ))}
         </ol>
+        {data.canFreeze && data.version && onFreeze ? (
+          <FreezeButton version={data.version} onFreeze={onFreeze} m={m} />
+        ) : null}
       </section>
       <section style={SUNKEN} aria-labelledby="design-agent">
         <h2 id="design-agent" style={H2}>
@@ -111,10 +158,13 @@ function HowItWorks({ data, m }: { data: DesignOverview; m: Messages }) {
 export function Overview({
   data,
   onOpen,
+  onFreeze,
   m,
 }: {
   data: DesignOverview;
   onOpen(path: string): void;
+  /** Freezes the Design for the version; gives why it was refused, or null. */
+  onFreeze?: (version: string) => Promise<string | null>;
   m: Messages;
 }) {
   const { date } = useFormat();
@@ -125,8 +175,17 @@ export function Overview({
     <div style={PAGE}>
       <div style={HEADING}>
         <h1 style={H1}>{m["design.overview.title"]()}</h1>
-        <p style={LEAD}>{overviewLine(m, data)}</p>
+        <p style={LEAD}>{overviewLine(m, data, day)}</p>
       </div>
+      {data.frozenFor ? (
+        <p style={FROZEN} role="note" aria-label={m["design.frozen.label"]()}>
+          <Icon name="lock" size={20} style={FROZEN_ICON} />
+          <span>
+            <strong>{m["design.frozen.title"]({ version: data.frozenFor })}</strong>{" "}
+            {m["design.frozen.text"]()}
+          </span>
+        </p>
+      ) : null}
       <ul style={CARDS}>
         <Card name={m["design.card.system"]()} onOpen={() => onOpen("/system")}>
           {data.system && data.system.colors.length > 0 ? (
@@ -159,7 +218,7 @@ export function Overview({
           <span style={CARD_LINE}>{supportsLine}</span>
         </Card>
       </ul>
-      <HowItWorks data={data} m={m} />
+      <HowItWorks data={data} {...(onFreeze ? { onFreeze } : {})} m={m} />
     </div>
   );
 }

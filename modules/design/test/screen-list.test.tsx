@@ -72,6 +72,8 @@ const FIN_DESIGN: DesignOverview = {
   ],
   version: "0.1.0",
   frozenFor: null,
+  frozenAt: null,
+  canFreeze: false,
   client: "Marie",
   logo: null,
 };

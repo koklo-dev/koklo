@@ -65,6 +65,7 @@
   "framing.error.signed": "v{version} est signée : ses livrables ne changent plus.",
   "framing.error.nothingToFreeze": "Il n’y a rien à figer : aucune fonctionnalité n’est prévue pour v{version}.",
   "framing.error.noContent": "Ce livrable n’a encore rien à figer.",
+  "framing.error.designNotReady": "Le Design se fige une fois la charte et la liste des écrans validées, et chaque écran de v{version} validé par la cliente{count, plural, =0 {} one { : # écran attend encore} other { : # écrans attendent encore}}.",
   "framing.error.toReview": "{count, plural, one {# proposition à relire} other {# propositions à relire}}",
   "framing.error.writing": "Koklo écrit encore le Fonctionnel : attendez qu’il ait fini, ou arrêtez-le.",
   "framing.error.dismissed": "Ce livrable est écarté de v{version} : rétablissez-le d’abord.",

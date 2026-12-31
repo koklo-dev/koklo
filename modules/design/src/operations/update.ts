@@ -3,6 +3,7 @@ import { editedSystem, editIssues, HEX, type SystemEdit, unchanged } from "../do
 import { FREE_FONTS } from "../domain/fonts.ts";
 import { type DesignSystem, SYSTEM_KIND } from "../domain/spec.ts";
 import { message } from "../messages.ts";
+import { refuseFrozen } from "./frozen.ts";
 import { held } from "./held.ts";
 import { refuseClient, SystemOut, systemOut } from "./read.ts";
 
@@ -100,7 +101,7 @@ function editFrom(input: z.infer<typeof UpdateSystemInput>): SystemEdit {
 export const updateSystem = defineOperation({
   id: "design.updateSystem",
   summary:
-    'Saves the design system edited by hand ("Modifier la charte", KO-705): the whole list of colours (name, #rrggbb value, usage; renaming a colour means renaming it in the components too), the two typefaces (titles and text: a free font, its fallback, weight, size in px per support, line height) and the components (name, role, the colour names they use, their states, and optionally how they are drawn: fill and text colour by name, text size and weight, radius, height, inline padding in px). Give everything as design.system gives it, changed where you want. It writes the next revision of design/system.yaml (revision n+1), accepted by you; a system the client had validated, or had with her, goes back to accepted and is to send to her again (design.sendSystem). baseRevision is the revision you read: if it was saved since, nothing is written. An edit that changes nothing is refused.',
+    'Saves the design system edited by hand ("Modifier la charte", KO-705): the whole list of colours (name, #rrggbb value, usage; renaming a colour means renaming it in the components too), the two typefaces (titles and text: a free font, its fallback, weight, size in px per support, line height) and the components (name, role, the colour names they use, their states, and optionally how they are drawn: fill and text colour by name, text size and weight, radius, height, inline padding in px). Give everything as design.system gives it, changed where you want. It writes the next revision of design/system.yaml (revision n+1), accepted by you; a system the client had validated, or had with her, goes back to accepted and is to send to her again (design.sendSystem). baseRevision is the revision you read: if it was saved since, nothing is written. An edit that changes nothing is refused, and so is any edit while the Design is frozen for its version (KO-711).',
   permission: "design.write",
   effect: "write",
   input: UpdateSystemInput,
@@ -114,6 +115,7 @@ export const updateSystem = defineOperation({
     if (ctx.actor.kind === "system") {
       throw new Forbidden({ message: "Editing the design system is done by a person." });
     }
+    await refuseFrozen(ctx);
     const current = await held<DesignSystem>(ctx, SYSTEM_KIND);
     if (!current) throw new NotFound({ key: "design.error.noSystem", message: "No design system" });
     if (current.data.revision !== input.baseRevision) {

@@ -298,12 +298,50 @@ async function refuseWhileWriting(ctx: OperationContext, projectId: string): Pro
   await ctx.db.update(functionalRuns, { id: run.id }, { ...seen });
 }
 
-const framingChanges = (functional: boolean): AnyOperation[] => [
+/**
+ * The Design is ready to freeze for a version (KO-711) once the client validated the design system, the team (or the
+ * client) validated the list of screens, and every screen planned for that version, set-aside ones left out, is
+ * validated by the client: the four steps of `Comment se fait le Design`, the last one being the freeze. Read from the
+ * spec's elements, without importing the module.
+ */
+async function refuseDesignNotReady(ctx: OperationContext, projectId: string, version: VersionRow) {
+  const elements = await elementsOf(ctx, projectId, [
+    "design.system",
+    "design.screen-list",
+    "design.screen",
+  ]);
+  const stateOf = (kind: string) =>
+    (elements.find((element) => element.kind === kind)?.data as { state?: string } | undefined)
+      ?.state;
+  const screens = elements
+    .filter(
+      (element) => element.kind === "design.screen" && element.plannedVersionId === version.id,
+    )
+    .map((element) => element.data as { state?: string; dismissed?: unknown });
+  const waiting = screens.filter((screen) => !screen.dismissed && screen.state !== "validated");
+  const list = stateOf("design.screen-list");
+  if (
+    stateOf("design.system") !== "validated" ||
+    (list !== "accepted" && list !== "validated") ||
+    waiting.length > 0
+  ) {
+    throw new Invalid({
+      key: "framing.error.designNotReady",
+      params: { version: formatVersion(version), count: waiting.length },
+    });
+  }
+}
+
+const framingChanges = (functional: boolean, design: boolean): AnyOperation[] => [
   framingChange(freezeSpec, async ({ deliverable, version, state }, ctx, projectId) => {
     const params = { version: formatVersion(version) };
     if (state === "frozen") return null;
     if (state === "dismissed") throw new Invalid({ key: "framing.error.dismissed", params });
-    // The other deliverables have no app yet (sprints 6, 7 and 13): there is nothing to freeze in them.
+    if (deliverable === "design" && design) {
+      await refuseDesignNotReady(ctx, projectId, version);
+      return "frozen";
+    }
+    // The other deliverables have no app yet (sprints 8 to 13): there is nothing to freeze in them.
     if (deliverable !== "functional" || !functional) {
       throw new Invalid({ key: "framing.error.noContent" });
     }
@@ -339,7 +377,8 @@ const framingChanges = (functional: boolean): AnyOperation[] => [
   framingChange(restoreSpec, async ({ state }) => (state === "dismissed" ? "open" : null)),
 ];
 
-export const framingOperations = (api: ApiDeps, functional: boolean): AnyOperation[] => [
-  framingOverview(api, functional),
-  ...framingChanges(functional),
-];
+export const framingOperations = (
+  api: ApiDeps,
+  functional: boolean,
+  design = false,
+): AnyOperation[] => [framingOverview(api, functional), ...framingChanges(functional, design)];

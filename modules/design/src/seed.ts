@@ -6,10 +6,12 @@ import {
   finDesignCharteEntities,
   finDesignEntities,
   finDesignFicheEntities,
+  finDesignFrozenEntities,
   finDesignListeEntities,
   finDesignPropositionEntities,
   finDesignVersionEntities,
   finEmailsChange,
+  finFrozenAt,
 } from "./demo/fin-design.ts";
 import { SCREEN_KIND } from "./domain/spec.ts";
 
@@ -30,7 +32,9 @@ import { SCREEN_KIND } from "./domain/spec.ts";
  * (KO-709): board FinDesignParcours's Design, the charte Marie validated, S-04 with her and its sheet filled (its
  * features' criteria come from the Functional spec, which no seed fills: the sheet then names them without a count).
  * `design-marie-ecrans` is the same Design as Marie reads it (board FinMarieEcrans, KO-710): `Les écrans` in her "Votre
- * projet", by journey. The default state holds no Design, as a new
+ * projet", by journey. `design-frozen` reproduces board FinDesignFige (KO-711): board FinDesign's Design, its 14 screens
+ * validated by Marie, frozen for v0.1.0 on 6 Feb., then v0.1.0 signed and being built. The default state holds no
+ * Design, as a new
  * project's: the empty state.
  */
 /** Board FinDesign's Design with v0.1.0 being framed and v0.2.0 opened: 14 screens for v0.1.0, S-15 for v0.2.0. */
@@ -156,6 +160,21 @@ export const designSeed = defineSeed({
         }
         await spec.evolve(SCREEN_KIND, "S-14", "0.2.0", finEmailsChange(marie));
         // Marie signed v0.1.0: it is being built.
+        await spec.version("0.1.0", "construction");
+      },
+    },
+    {
+      name: "design-frozen",
+      summary:
+        "The Design of board FinDesignFige: its 14 screens validated by Marie, frozen for v0.1.0 on 6 Feb., v0.1.0 being built.",
+      async run({ world, spec }) {
+        if (!spec?.version || !spec.deliverable) return;
+        await spec.version("0.1.0", "framing");
+        for (const entity of finDesignFrozenEntities(world.people.marie.id)) {
+          await spec.create(entity.kind, entity.data);
+        }
+        await spec.deliverable("0.1.0", "design", "frozen", finFrozenAt());
+        // Marie signed v0.1.0 since: it is being built, its Design still frozen.
         await spec.version("0.1.0", "construction");
       },
     },

@@ -182,6 +182,21 @@ export function finDesignEntities(client: string, year?: number) {
 }
 
 /**
+ * Board FinDesignFige's Design (KO-711): board FinDesign's, its 14 screens validated by Marie, ready to freeze for
+ * v0.1.0 (the seed freezes it on 6 Feb., `FROZEN_AT`).
+ */
+export function finDesignFrozenEntities(client: string, year?: number) {
+  return finDesignEntities(client, year).map((entity) =>
+    entity.kind === SCREEN_KIND
+      ? { ...entity, data: { ...(entity.data as Screen), state: "validated" as ScreenState } }
+      : entity,
+  );
+}
+
+/** When the Design of board FinDesignFige was frozen for v0.1.0. */
+export const finFrozenAt = (year = 2027) => `${year}-02-06T10:00:00.000Z`;
+
+/**
  * The design system Koklo proposed on board FinDesignProposition (KO-702): Prune from the logo Marie gave, Fraunces and
  * Inter, 8 default components, its four reasons, proposed on 3 Feb. at 9:12 (UTC, the demo's zone), from the idea, the
  * logo and the 28 features of v0.1.0. The simulated AI answers the same (`core/llm`, `design-answers.ts`).

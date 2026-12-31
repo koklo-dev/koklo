@@ -5,11 +5,13 @@ import {
   coreShares,
   coreSpaceModules,
   projects,
+  versionDeliverables,
 } from "@koklo/db";
 import {
   designMessages,
   finDesignCharteEntities,
   finDesignEntities,
+  finDesignFrozenEntities,
   finDesignPropositionEntities,
 } from "@koklo/design";
 import { productSpace } from "@koklo/kit";
@@ -720,5 +722,65 @@ describe("the client's screens by journey (KO-710)", () => {
     const { status, json } = await instance()("marie", "design.clientScreens");
     expect(status).toBe(200);
     expect(json).toMatchObject({ shared: false, journeys: [] });
+  });
+});
+
+/** KO-711: the Design frozen with its version by the Framing, and what it then refuses. */
+describe("the Design frozen with its version (KO-711)", () => {
+  const freeze = () => ({ projectId, deliverable: "design" });
+
+  it("waits for every screen of the version to be validated by the client", async () => {
+    await finDesign();
+    const call = instance();
+    expect((await call("awa", "design.overview")).json.canFreeze).toBe(false);
+    const refused = await call("awa", "framing.freeze", freeze());
+    expect(refused.status).toBe(400);
+    expect(refused.json.data).toMatchObject({
+      key: "framing.error.designNotReady",
+      params: { version: "0.1.0", count: 11 },
+    });
+    expect(await db.select().from(versionDeliverables)).toEqual([]);
+  });
+
+  it("freezes board FinDesignFige's Design, then refuses changing its charte, supports and screens in v0.1.0", async () => {
+    await finDesign(finDesignFrozenEntities("marie"));
+    const call = instance();
+    expect((await call("awa", "design.overview")).json.canFreeze).toBe(true);
+    const frozen = await call("awa", "framing.freeze", freeze());
+    expect(frozen.status).toBe(200);
+    expect(frozen.json).toMatchObject({ version: "0.1.0", state: "frozen", changed: true });
+    const read = (await call("awa", "design.overview")).json;
+    expect(read.frozenFor).toBe("0.1.0");
+    expect(Date.parse(read.frozenAt)).not.toBeNaN();
+    expect(read.canFreeze).toBe(false);
+    expect(read.screens).toEqual({ total: 14, validated: 14, withClient: 0, toReview: 0 });
+    const system = (await call("awa", "design.system")).json;
+    expect(system.canWrite).toBe(false);
+    const edit = await call("awa", "design.updateSystem", {
+      projectId,
+      baseRevision: system.system.revision,
+      colors: system.system.colors.map((color: { name: string }) =>
+        color.name === "Prune" ? { ...color, value: "#5A2D55" } : color,
+      ),
+      typography: system.system.typography,
+      components: system.system.components,
+    });
+    expect(edit.status).toBe(400);
+    expect(edit.json.data).toMatchObject({
+      key: "design.error.frozen",
+      params: { version: "0.1.0" },
+    });
+    const supports = await call("awa", "design.setSupports", {
+      projectId,
+      supports: [{ id: "tablet", priority: "then", clientValidates: true }],
+    });
+    expect(supports.json.data.key).toBe("design.error.frozen");
+    const screen = await call("awa", "design.updateScreen", {
+      projectId,
+      screenId: "S-04",
+      baseVersion: 1,
+      title: "Choisir un créneau",
+    });
+    expect(screen.json.data.key).toBe("design.error.versionLocked");
   });
 });

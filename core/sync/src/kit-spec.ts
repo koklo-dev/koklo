@@ -70,6 +70,7 @@ export async function readSpecVersions(
             versionId: versionDeliverables.versionId,
             deliverable: versionDeliverables.deliverable,
             state: versionDeliverables.state,
+            changedAt: versionDeliverables.changedAt,
           })
           .from(versionDeliverables)
           .where(
@@ -112,6 +113,13 @@ export async function readSpecVersions(
     deliverables: Object.fromEntries(
       settled.flatMap((item) =>
         item.versionId === row.id && item.state !== "open" ? [[item.deliverable, item.state]] : [],
+      ),
+    ),
+    deliverablesAt: Object.fromEntries(
+      settled.flatMap((item) =>
+        item.versionId === row.id && item.state !== "open"
+          ? [[item.deliverable, item.changedAt.toISOString()]]
+          : [],
       ),
     ),
   }));

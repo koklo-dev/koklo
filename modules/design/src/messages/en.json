@@ -566,5 +566,16 @@
   "design.error.evolutionPlan": "A change planned for a later version does not move the screen: change “Planned for” separately.",
   "design.error.evolutionBelow": "A change is planned for a version above the screen's own, not for v{version}.",
   "design.error.versionLocked": "v{version} is signed or its Design frozen: plan the change for a later version.",
-  "design.error.noVersion": "The project has no version v{version}."
+  "design.error.noVersion": "The project has no version v{version}.",
+  "design.line.frozen": "Frozen for v{version} on {date}",
+  "design.line.frozenNoDate": "Frozen for v{version}",
+  "design.line.frozenScreens": "{count, plural, =0 {no screen validated by {client}} one {# screen validated by {client}} other {# screens validated by {client}}}",
+  "design.frozen.label": "Design frozen",
+  "design.frozen.title": "Frozen for v{version}.",
+  "design.frozen.text": "Each validated screen goes into the tickets with everything needed to build it exactly.",
+  "design.how.frozenOn": "on {date}, for v{version}",
+  "design.freeze.button": "Freeze for v{version}",
+  "design.freeze.failed": "The Design could not be frozen: {reason}",
+  "design.error.frozen": "The Design is frozen for v{version}: reopen it in Framing, or open a new version, to change the design system or the supports.",
+  "design.freeze.retry": "Try again in a moment."
 }
