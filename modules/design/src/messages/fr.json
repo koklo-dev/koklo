@@ -577,5 +577,6 @@
   "design.freeze.button": "Figer pour v{version}",
   "design.freeze.failed": "Le Design n’a pas pu être figé : {reason}",
   "design.error.frozen": "Le Design est figé pour v{version} : rouvrez-le dans le Cadrage, ou ouvrez une nouvelle version, pour changer la charte ou les supports.",
-  "design.freeze.retry": "Réessayez dans un instant."
+  "design.freeze.retry": "Réessayez dans un instant.",
+  "design.freeze.notReady": "la charte, la liste des écrans et chaque écran de v{version} doivent être validés par la cliente{count, plural, =0 {} one { : # écran attend encore} other { : # écrans attendent encore}}."
 }

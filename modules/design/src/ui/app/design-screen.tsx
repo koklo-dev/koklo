@@ -548,6 +548,14 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
       changed();
       return null;
     } catch (error) {
+      // The Framing's refusal, said in the Design's words (the desktop translates only its own catalogs, KO-1218).
+      const refused = host.errorOf(error);
+      if (refused?.key === "framing.error.designNotReady") {
+        return m["design.freeze.notReady"]({
+          version: number,
+          count: Number(refused.params.count ?? 0),
+        });
+      }
       return host.proposalErrorText(error) ?? m["design.freeze.retry"]();
     }
   };
