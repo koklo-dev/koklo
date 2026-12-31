@@ -1,6 +1,6 @@
 # Design
 
-The `design` module of Koklo (sprint 7, KO-701 to KO-705): what the client's product will look like. The Design app ("Ce que
+The `design` module of Koklo (sprint 7, KO-701 to KO-706): what the client's product will look like. The Design app ("Ce que
 verra la cliente", the pink palette) is opened from the Framing folder's Design tile. Its sidebar has Aperçu, Charte,
 Supports, then Écrans with its count and one line per journey with its own count. Its overview (board `FinDesign`) says
 where the design system, the supports and the screens stand. It also shows how the Design is made and what the coding
@@ -10,7 +10,8 @@ team accepts it and sends it to the client (board `FinDesignPropositionAcceptee`
 change on "La charte", in her "Votre projet" under "À quoi il ressemble". Once validated, the Charte page is the
 reference of every screen (board `FinDesignCharte`, KO-704), its components drawn live from the tokens. The team edits
 it by hand in an inspector ("Modifier la charte", boards `FinDesignModifier`, `FinDesignModifierComposant` and
-`FinDesignModifierTypo`, KO-705).
+`FinDesignModifierTypo`, KO-705). The Supports page says on what the screens are drawn and validated (board
+`FinDesignSupports`, KO-706).
 
 It is a preview module, off unless the instance lists it in `KOKLO_PREVIEW_MODULES`, with `framing` (see
 [preview modules](../../docs/guides/preview-modules.md)).
@@ -55,6 +56,15 @@ All of them are served on the three doors (screen, MCP, Koklo agent).
 - `design.screens` (read, `design.read`): the screens by number, those of one journey with `journey`, and the list's
   state.
 - `design.journeys` (read, `design.read`): the journeys in order, with their live screens and counts.
+- `design.setSupports` (write, `design.write`, KO-706): the supports the screens are drawn and validated on. For each
+  support named (phone, desktop, tablet): its priority (`first`, `then`, `excluded`), whether the client validates every
+  screen on it, and optionally its width (240–3840 px; kept, or 390, 1440, 768 for a new one). The supports not named
+  stay as they are (`supportsAfter`, `src/domain/spec.ts`). Only one support comes first: setting one first puts the one
+  that was first next; when none is first any more, the first kept one (phone, desktop, tablet) becomes first. The client
+  validates on no excluded support. It writes `design/supports.yaml` through `writeEntity` (created when none was
+  chosen), logged (`design.log.supportsSet`). Refused on the client side, when no support would be kept
+  (`design.error.supportsNoneKept`) and when nothing changes (`design.error.supportsUnchanged`). Koklo still proposes
+  the supports with its first design system (`design.proposeSystem`); once some exist, they are the team's.
 - `design.setLogo` (write, `design.write`): the client's logo, a PNG, JPEG or WebP data URL of 80,000 characters at
   most (the screen shrinks it to 128 px); `null` removes it. It is kept in the module's table `design_logos`, one row
   per project, and logged.
@@ -127,8 +137,25 @@ says since when the system is with her and step 3 says when it was sent. Her ope
 the columns, with "Envoyer à Marie" back to send the adjusted system. Once she validates it, `/system` is the charte
 (below). "Proposer une autre direction" shows only while the system is
 proposed. While Koklo proposes, the window shows its progress and what was there stays; a failure
-says why and keeps the previous proposal; with no AI key it offers "Ajouter une clé". The sample is drawn in the system's own fonts, served by the app (below). Supports, Écrans and the journeys show a simple page until their tickets (KO-706, KO-708). The trail reads "Cadrage › Design"; Cadrage opens the Framing app. The banner "L'écran … est
+says why and keeps the previous proposal; with no AI key it offers "Ajouter une clé". The sample is drawn in the system's own fonts, served by the app (below). Écrans and the journeys show a simple page until their ticket (KO-708). The trail reads "Cadrage › Design"; Cadrage opens the Framing app. The banner "L'écran … est
 dessiné" comes with the Mockups app (sprint 8).
+
+### Supports (KO-706)
+
+`/supports` (`src/ui/app/supports.tsx`, board `FinDesignSupports`) shows "Supports", its sentence, then the table
+Support / Priorité / Largeur / "Marie valide dessus" (the client's first name, from the overview): "D’abord",
+"Ensuite", or "Pas pour v0.1.0" for a support left out of the version, greyed. The version is the one the desktop
+follows (`host.version`, KO-603), else the current one. Under it, the line about "Prévu pour", about the support left out
+("Ajouter la tablette plus tard…") or about any support when none or two are. For someone who holds `design.write`, a
+row opens a small sheet (a `Modal`, like the client's change dialog): Priorité (D’abord, Ensuite, Pas pour v0.1.0, saying
+which support then comes next when another one is set first) and "Marie valide dessus" (a switch, off and disabled for
+an excluded support); Enregistrer calls `design.setSupports` for that support, Annuler writes nothing, and a refusal
+stays in the sheet. A reader gets no sheet and one line saying so. While nothing is chosen, the page says Koklo proposes
+the supports with the charte; while it reads, a skeleton; when it fails, why, with Réessayer. At phone width the table
+stacks, each row saying "Marie valide dessus" or not. The page tells Koklo it shows the supports (`useKokloPage`). The
+overview's Supports card follows the same supports: "Téléphone d’abord, puis ordinateur", "… puis ordinateur et
+tablette" once the tablet comes next, the support left out of the version, and where the client validates. Checked in
+light, dark and at phone width.
 
 ### The charte (KO-704)
 
@@ -219,6 +246,9 @@ core migration `0032_design-in-client-spaces`), as `functional` is.
   "Modifier la charte" on it (`designModifier`, `designModifierComposant`, `designModifierTypo` with `&theme=dark`;
   boards `FinDesignModifier*`, seed `design-charte`); Enregistrer acts in memory. `&design=edit-conflict` does the same,
   but the first save meets Léa's revision 2.
+- `&design=supports` opens the Supports page on board FinDesign's Design (`designSupports`, board
+  `FinDesignSupports`, seed `design-overview`, whose supports are the board's: 390, 1440 and 768 px); a row's sheet
+  sets a support in memory and the overview's card follows. Every demo answers `design.supports` (none in `empty`).
 - `/dev/shell?who=marie&stage=cadrage&open=idea&design=sent` (or `change`, `validated`, with `&theme=dark`) shows
   Marie's desktop with "La charte" under "À quoi il ressemble"; validating and asking for a change act in memory.
 - In tests, `SimulatedLlm` with `KOKLO_PROPOSAL_ANSWERS` (core/llm) answers a design system proposal with the board's
