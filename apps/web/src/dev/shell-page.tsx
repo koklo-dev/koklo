@@ -26,6 +26,7 @@ import {
   deskWidgets,
 } from "./shell-demo.ts";
 import { ClientShellDemo } from "./shell-demo-client.tsx";
+import { designDemoOf, withDemoDesign } from "./shell-demo-design.ts";
 import { demoOverview, withDemoFraming, writtenOf } from "./shell-demo-framing.ts";
 import { withDemoFunctional } from "./shell-demo-functional.ts";
 import {
@@ -77,6 +78,7 @@ function useFramingDemo() {
       functional: found.modules.find((module) => module.id === "functional"),
       review: found.modules.find((module) => module.id === "review"),
       versions: found.modules.find((module) => module.id === "versions"),
+      design: found.modules.find((module) => module.id === "design"),
       catalogs: found.catalogs,
     }),
     [found],
@@ -112,6 +114,7 @@ function TeamShellPage() {
         "framing.architecture",
         "review",
         "versions",
+        "design",
       ].includes(open)
       ? { w: open, f: open }
       : {};
@@ -120,6 +123,8 @@ function TeamShellPage() {
   const proposalErrorText = useProposalErrorText();
   // `?open=idea` opens the real Idea window on the team's side, with Marie's comment to answer (FinIdeeCommentaire, KO-307).
   const ideaOpen = query().get("open") === "idea";
+  // `?open=design` opens the Design module on board FinDesign, `&design=empty` before anything is proposed (KO-701).
+  const designDemo = designDemoOf(query().get("design"));
   // `?versions=ready|sent|noclient|all|signed` puts the Versions module (KO-506, KO-601, KO-605) in place of the stand-in.
   const versionsDemo = versionsDemoOf(query().get("versions"));
   // `?versions=desk` (KO-603): the version the desktop follows, v0.1.0 unless `&follow=` says another; the same for
@@ -128,29 +133,32 @@ function TeamShellPage() {
   const [followed, setFollowed] = useState(() => query().get("follow") ?? "0.1.0");
   const host = useMemo(
     () =>
-      withDemoVersions(
-        withDemoReview(
-          withDemoFunctional(
-            withDemoFraming(
-              ideaOpen
-                ? demoIdeaHost({ proposalLabels, proposalErrorText }, "team")
-                : demoTeamHost(teamDemoOf(query().get("team")), {
-                    proposalLabels,
-                    proposalErrorText,
-                  }),
-              query().get("framing") === "end",
-              query().get("spec") === "frozen",
-              writtenOf(query().get("spec")),
+      withDemoDesign(
+        withDemoVersions(
+          withDemoReview(
+            withDemoFunctional(
+              withDemoFraming(
+                ideaOpen
+                  ? demoIdeaHost({ proposalLabels, proposalErrorText }, "team")
+                  : demoTeamHost(teamDemoOf(query().get("team")), {
+                      proposalLabels,
+                      proposalErrorText,
+                    }),
+                query().get("framing") === "end",
+                query().get("spec") === "frozen",
+                writtenOf(query().get("spec")),
+              ),
+              demoSpecOf(query().get("spec")),
+              query().get("open") === "functional",
             ),
-            demoSpecOf(query().get("spec")),
-            query().get("open") === "functional",
+            query().get("review") === "mid",
           ),
-          query().get("review") === "mid",
+          versionsDemo,
+          { followed, onFollow: setFollowed },
         ),
-        versionsDemo,
-        { followed, onFollow: setFollowed },
+        designDemo,
       ),
-    [ideaOpen, proposalLabels, proposalErrorText, versionsDemo, followed],
+    [ideaOpen, proposalLabels, proposalErrorText, versionsDemo, followed, designDemo],
   );
   const np = query().get("np");
   const [target, setTarget] = useState<string | undefined>(
@@ -234,6 +242,7 @@ function TeamShellPage() {
                 : demo;
             }),
             ...(framing.functional ? [framing.functional] : []),
+            ...(framing.design ? [framing.design] : []),
             projectInfoModule,
           ],
     [
@@ -246,6 +255,7 @@ function TeamShellPage() {
       framing.functional,
       framing.review,
       framing.versions,
+      framing.design,
       framingOver,
       versionsDemo,
       desk,

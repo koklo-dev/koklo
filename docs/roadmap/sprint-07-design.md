@@ -61,7 +61,7 @@ Order: KO-701 (the app and its data), KO-702 then KO-703 (the system is proposed
 
 ### KO-701 · Open the Design app and its overview
 
-**Module** `design` (new) · **Size** M · **Status** To do · **Depends on** KO-401, KO-604
+**Module** `design` (new) · **Size** M · **Status** In review · **Depends on** KO-401, KO-604
 
 **Screens**: `FinDesign`.
 

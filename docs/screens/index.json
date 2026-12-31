@@ -10276,7 +10276,9 @@
           "width": 540,
           "height": 60,
           "status": "compared",
-          "shift": { "x": -20 },
+          "shift": {
+            "x": -20
+          },
           "ticket": "one-window-rule",
           "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
         },
@@ -10287,7 +10289,9 @@
           "width": 770,
           "height": 34,
           "status": "compared",
-          "shift": { "x": -20 },
+          "shift": {
+            "x": -20
+          },
           "ticket": "one-window-rule",
           "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands; the tag is set by the version-tag job (KO-606)"
         },
@@ -13602,10 +13606,132 @@
       "tickets": ["KO-701"],
       "source": "engine",
       "variants": ["light"],
-      "seedState": "default",
-      "status": "pending",
-      "reason": "the Design app is built in sprint 7 (docs/roadmap/sprint-07-design.md)",
-      "ticket": "KO-701"
+      "seedState": "design-overview",
+      "demoState": "designOverview",
+      "status": "compared",
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and breadcrumb",
+          "x": 20,
+          "y": 16,
+          "width": 668,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, app name, Aperçu, Charte, Supports, Écrans and the journeys",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "window lights",
+          "x": 1300,
+          "y": 90,
+          "width": 120,
+          "height": 38,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "dock",
+          "x": 376,
+          "y": 812,
+          "width": 688,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "window trail Cadrage › Design",
+          "x": 305,
+          "y": 96,
+          "width": 170,
+          "height": 26,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "title and where the Design stands",
+          "x": 329,
+          "y": 175,
+          "width": 520,
+          "height": 70,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "cards Charte, Écrans and Supports",
+          "x": 329,
+          "y": 261,
+          "width": 1050,
+          "height": 170,
+          "status": "drift",
+          "ticket": "full-width-rule",
+          "reason": "rule \"content takes the window's whole width\" (docs/guides/ux-rules.md): the page is not capped at the board's 880 px, so what stands at its end side (or spreads across it) moved; the rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "banner L'écran Vos coordonnées est dessiné",
+          "x": 329,
+          "y": 451,
+          "width": 1050,
+          "height": 94,
+          "status": "drift",
+          "ticket": "sprint 8 (Mockups)",
+          "reason": "the banner \"L'écran Vos coordonnées est dessiné\" and its \"Ouvrir dans Maquettes\" come with the Mockups app (sprint 8), out of KO-701's scope: the overview shows no banner yet"
+        },
+        {
+          "name": "Comment se fait le Design, title",
+          "x": 329,
+          "y": 565,
+          "width": 260,
+          "height": 26,
+          "status": "drift",
+          "ticket": "sprint 8 (Mockups)",
+          "reason": "the title stands 114 px higher than on the board (and 20 px further left, rule \"one window, one block\"): the banner \"L'écran Vos coordonnées est dessiné\" above it comes with the Mockups app (sprint 8), out of KO-701's scope. compared at its built place (114 px up, 20 px left) it is under the 1 % tolerance"
+        },
+        {
+          "name": "Comment se fait le Design, the four steps",
+          "x": 329,
+          "y": 601,
+          "width": 1050,
+          "height": 93,
+          "status": "drift",
+          "ticket": "full-width-rule",
+          "reason": "rule \"content takes the window's whole width\" (docs/guides/ux-rules.md): the page is not capped at the board's 880 px, so what stands at its end side (or spreads across it) moved; the rule wins over the board until the boards are redrawn; the block also stands 114 px higher, the banner above it not being shown yet (sprint 8)"
+        },
+        {
+          "name": "Ce que l'agent de code reçoit pour chaque écran",
+          "x": 329,
+          "y": 714,
+          "width": 1050,
+          "height": 86,
+          "status": "drift",
+          "ticket": "full-width-rule",
+          "reason": "rule \"content takes the window's whole width\" (docs/guides/ux-rules.md): the page is not capped at the board's 880 px, so what stands at its end side (or spreads across it) moved; the rule wins over the board until the boards are redrawn; the box also stands 114 px higher, the banner above it not being shown yet (sprint 8)"
+        }
+      ]
     },
     "FinDesignProposition": {
       "title": "Design · design system proposé par Koklo, à relire",
