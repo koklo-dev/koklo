@@ -715,6 +715,14 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
       await parkPointer(page);
     },
   },
+  /** FinDesignPropositionAcceptee: the system accepted by Léa, to send to Marie (KO-703). */
+  designPropositionAcceptee: {
+    path: "/dev/shell?open=design&design=accepted",
+    ready: async (page) => {
+      await page.getByRole("button", { name: "Envoyer à Marie" }).waitFor();
+      await parkPointer(page);
+    },
+  },
   versionsChanges: {
     path: "/dev/shell?open=versions&versions=changes&follow=0.2.0",
     steps: openChanges(),
