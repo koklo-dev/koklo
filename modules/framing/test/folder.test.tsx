@@ -170,6 +170,36 @@ describe("the Framing folder (KO-402)", () => {
     });
   });
 
+  it("opens the Design module's window from the Design tile where the instance has it (KO-701)", async () => {
+    const design = defineModule({
+      id: "design",
+      name: "Design",
+      color: "#e11d48",
+      spaces: ["product"],
+      permissions: ["design.read"],
+      operations: [],
+      apps: [
+        defineApp({
+          id: "design",
+          title: "framing.app.title",
+          icon: "palette",
+          color: "#e11d48",
+          permission: "design.read",
+          routes: [{ path: "/", load: async () => ({ default: () => <p>Design module</p> }) }],
+          sidebar: [],
+        }),
+      ],
+    });
+    desktop(async () => overview(), { modules: [framing, design] });
+    await open();
+    act(() =>
+      within(folder() as HTMLElement)
+        .getByRole("button", { name: /^Design/ })
+        .click(),
+    );
+    expect(await screen.findByText("Design module")).toBeTruthy();
+  });
+
   it("closes on Escape and gives the focus back to the tile", async () => {
     desktop(async () => overview());
     const button = await open();

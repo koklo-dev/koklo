@@ -1,4 +1,5 @@
 import { isModuleEnabled, previewModulesOf } from "@koklo/contract";
+import { design, designMessages } from "@koklo/design";
 import { framing, framingMessages } from "@koklo/framing";
 import { functional, functionalMessages } from "@koklo/functional";
 import { idea, ideaMessages } from "@koklo/idea";
@@ -20,6 +21,7 @@ export const installedModules: readonly AnyModule[] = [
   functional,
   review,
   versions,
+  design,
   team,
 ];
 
@@ -30,6 +32,7 @@ export const installedMessages: readonly MessageCatalog[] = [
   functionalMessages,
   reviewMessages,
   versionsMessages,
+  designMessages,
   teamMessages,
 ];
 

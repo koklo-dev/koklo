@@ -11,6 +11,8 @@ export async function runSync(
     gitFor: GitFactory;
     versioned?: boolean;
     functional?: boolean;
+    /** The Design is previewed: its `design/` files are synchronized, in format 4 (KO-701). */
+    design?: boolean;
   },
   projectId: string,
 ): Promise<SyncOutcome> {
@@ -41,6 +43,7 @@ export async function runSync(
       git,
       versioned: deps.versioned === true,
       functional: deps.functional === true,
+      design: deps.design === true,
     },
     projectId,
   );

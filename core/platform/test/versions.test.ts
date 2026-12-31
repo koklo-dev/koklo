@@ -191,6 +191,13 @@ describe("KOKLO_PREVIEW_MODULES (KO-401)", () => {
     expect(() => previewModulesOf("versions")).toThrow(/"versions" needs "framing"/);
     expect(isModuleEnabled("versions", ["framing"])).toBe(false);
   });
+
+  it("turns the Design on with the framing whose folder opens it (KO-701)", () => {
+    expect(previewModulesOf("framing,design")).toEqual(["framing", "design"]);
+    expect(() => previewModulesOf("design")).toThrow(/"design" needs "framing"/);
+    expect(isModuleEnabled("design", ["framing"])).toBe(false);
+    expect(isModuleEnabled("design", ["framing", "design"])).toBe(true);
+  });
 });
 
 describe("isSignable and nextAbove (KO-605)", () => {
