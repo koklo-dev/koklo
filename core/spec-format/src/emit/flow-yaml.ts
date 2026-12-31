@@ -1,5 +1,5 @@
 import { stringify } from "yaml";
-import { type Flow, FlowSchema } from "../entities/index.ts";
+import { type LegacyFlow, LegacyFlowSchema } from "../entities/index.ts";
 import { toPointer } from "../parse/zod-issues.ts";
 
 /** Typed error: `path` is the JSON pointer of the refused value. */
@@ -22,8 +22,8 @@ const step = (value: { libelle: string; ecran?: string | undefined }) => ({
  * Journey -> canonical YAML (`design/flows/P-<slug>.yaml`): keys in a FIXED order, new objects (no anchor).
  * Pure; only throws `EmitFlowError`. `parseFlowFile(emit(f))` returns `f`, and emission is idempotent.
  */
-export function emitFlowYaml(flow: Flow): string {
-  const checked = FlowSchema.safeParse(flow);
+export function emitFlowYaml(flow: LegacyFlow): string {
+  const checked = LegacyFlowSchema.safeParse(flow);
   if (!checked.success) {
     const issue = checked.error.issues[0];
     throw new EmitFlowError(issue?.message ?? "parcours invalide", toPointer(issue?.path ?? []));

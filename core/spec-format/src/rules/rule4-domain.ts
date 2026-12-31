@@ -1,4 +1,4 @@
-import type { Permission, Role, RolesFile } from "../entities/index.ts";
+import { isLegacyFlow, type Permission, type Role, type RolesFile } from "../entities/index.ts";
 import type { ParsedSpec } from "../types.ts";
 import type { SpecIndex } from "./index.ts";
 import { type Collect, checkLinks, type Emit } from "./rule4-links.ts";
@@ -52,15 +52,20 @@ function referencingLinks(spec: ParsedSpec, index: SpecIndex, at: Collect): void
     checkLinks([...tablesAndEndpoints(r, index), features], at(path, r.id));
   }
   for (const { path, value: flow } of spec.flows) {
+    // A journey of the Design spec (format 4) names screens of `design/screens/*.yaml`, which this legacy check does
+    // not read (the Design module checks them), and no feature.
+    const legacy = isLegacyFlow(flow);
     const screens: Link = {
-      items: [flow.depart, ...flow.etapes].flatMap((step) => (step.ecran ? [step.ecran] : [])),
+      items: legacy
+        ? [flow.depart, ...flow.etapes].flatMap((step) => (step.ecran ? [step.ecran] : []))
+        : [],
       base: "/etapes",
       known: index.screens,
       code: "R4_UNKNOWN_SCREEN",
       label: "L'écran",
     };
     checkLinks(
-      [screens, featureLink(flow.fonctionnalites, "/fonctionnalites", index)],
+      [screens, featureLink(legacy ? flow.fonctionnalites : [], "/fonctionnalites", index)],
       at(path, flow.id),
     );
   }
