@@ -712,6 +712,7 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
     path: "/dev/shell?open=design&design=proposed",
     ready: async (page) => {
       await page.getByRole("heading", { name: "Design system proposé par Koklo" }).waitFor();
+      await page.locator('[data-fonts="ready"]').waitFor();
       await parkPointer(page);
     },
   },
@@ -720,6 +721,19 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
     path: "/dev/shell?open=design&design=accepted",
     ready: async (page) => {
       await page.getByRole("button", { name: "Envoyer à Marie" }).waitFor();
+      await page.locator('[data-fonts="ready"]').waitFor();
+      await parkPointer(page);
+    },
+  },
+  /**
+   * FinDesignCharte: the charte Marie validated, its components drawn from the tokens (KO-704). It waits for the
+   * system's own fonts (Fraunces, Inter), served by the app, so the samples never capture a fallback.
+   */
+  designCharte: {
+    path: "/dev/shell?open=design&design=validated",
+    ready: async (page) => {
+      await page.getByRole("heading", { name: "Charte de Salon Lumière" }).waitFor();
+      await page.locator('[data-fonts="ready"]').waitFor();
       await parkPointer(page);
     },
   },
