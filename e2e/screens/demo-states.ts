@@ -835,6 +835,17 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
       await parkPointer(page);
     },
   },
+  /**
+   * FinDesignFige: the overview once the Design is frozen for v0.1.0 on 6 Feb., its 14 screens validated by Marie,
+   * v0.1.0 being built (KO-711).
+   */
+  designFige: {
+    path: "/dev/shell?open=design&design=frozen&spec=versions",
+    ready: async (page) => {
+      await page.getByRole("note", { name: "Design figé" }).waitFor();
+      await parkPointer(page);
+    },
+  },
   versionsChanges: {
     path: "/dev/shell?open=versions&versions=changes&follow=0.2.0",
     steps: openChanges(),
