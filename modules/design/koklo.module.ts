@@ -13,6 +13,7 @@ import {
   overview,
 } from "./src/operations/read.ts";
 import { acceptSystem, sendSystem } from "./src/operations/review.ts";
+import { setSupports } from "./src/operations/supports.ts";
 import { updateSystem } from "./src/operations/update.ts";
 import { privacy } from "./src/privacy.ts";
 import { designSeed } from "./src/seed.ts";
@@ -80,6 +81,7 @@ export const design = defineModule({
     validateSystem,
     requestSystemChange,
     updateSystem,
+    setSupports,
   ],
   // The client's logo (sprint 7 decision): one small picture per project.
   tables: [designLogos, designChangeRequests],

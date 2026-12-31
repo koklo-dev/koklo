@@ -6,7 +6,8 @@ import type { ModuleHost } from "@koklo/shell";
  * proposed, with the client's logo place; `&design=proposed` on the design system Koklo has just proposed, to review
  * (board FinDesignProposition, KO-702), the window opening on its page; `accepted`, `sent` and `change` after it
  * (KO-703, below). `design.proposeSystem` and `design.dismissSystem` act in memory: proposing again answers the same system after a short wait, so the progress shows.
- * The window's other pages are placeholders until KO-704+.
+ * `supports` opens the Supports page (board FinDesignSupports, KO-706). Écrans and the journeys are placeholders until
+ * KO-708.
  */
 export type DesignDemo =
   | "overview"
@@ -17,7 +18,8 @@ export type DesignDemo =
   | "change"
   | "validated"
   | "edit"
-  | "edit-conflict";
+  | "edit-conflict"
+  | "supports";
 
 const DEMOS: readonly DesignDemo[] = [
   "empty",
@@ -28,6 +30,7 @@ const DEMOS: readonly DesignDemo[] = [
   "validated",
   "edit",
   "edit-conflict",
+  "supports",
 ];
 
 /**
@@ -43,9 +46,63 @@ export const designDemoOf = (value: string | null): DesignDemo =>
 export const designDemoAt = (demo: DesignDemo): string | undefined =>
   demo === "overview" || demo === "empty"
     ? undefined
-    : demo === "edit" || demo === "edit-conflict"
-      ? "/system/edit"
-      : "/system";
+    : demo === "supports"
+      ? "/supports"
+      : demo === "edit" || demo === "edit-conflict"
+        ? "/system/edit"
+        : "/system";
+
+/**
+ * `&design=supports` (KO-706): the Supports page of board FinDesignSupports, on board FinDesign's Design; a row's sheet
+ * sets a support in memory (`design.setSupports`), and the overview's Supports card follows. Every demo answers
+ * `design.supports`: none before anything is proposed.
+ */
+const BOARD_SUPPORTS = [
+  { id: "phone", priority: "first", width: 390, clientValidates: true },
+  { id: "desktop", priority: "then", width: 1440, clientValidates: true },
+  { id: "tablet", priority: "excluded", width: 768, clientValidates: false },
+] as const;
+
+type DemoSupport = {
+  id: "phone" | "desktop" | "tablet";
+  priority: "first" | "then" | "excluded";
+  width: number;
+  clientValidates: boolean;
+};
+
+const ORDER = ["first", "then", "excluded"] as const;
+const IDS = ["phone", "desktop", "tablet"] as const;
+
+/** The supports once one is set, as `design.setSupports` applies it: one first, none validated on when excluded. */
+function supportsWith(
+  current: readonly DemoSupport[],
+  set: DemoSupport,
+): DemoSupport[] | undefined {
+  let next = current.map((support) =>
+    support.id === set.id
+      ? {
+          ...support,
+          priority: set.priority,
+          clientValidates: set.priority !== "excluded" && set.clientValidates,
+        }
+      : set.priority === "first" && support.priority === "first"
+        ? { ...support, priority: "then" as const }
+        : support,
+  );
+  const kept = next.filter((support) => support.priority !== "excluded");
+  if (kept.length === 0) return undefined;
+  if (!next.some((support) => support.priority === "first")) {
+    const promoted = kept[0]?.id;
+    next = next.map((support) =>
+      support.id === promoted ? { ...support, priority: "first" as const } : support,
+    );
+  }
+  return next.sort(
+    (a, b) =>
+      ORDER.indexOf(a.priority) - ORDER.indexOf(b.priority) ||
+      IDS.indexOf(a.id) - IDS.indexOf(b.id),
+  );
+}
 
 /**
  * `&design=edit` (KO-705): "Modifier la charte" on the charte Marie validated (boards FinDesignModifier,
@@ -202,7 +259,8 @@ const koklo = (at: string) => ({ by: "koklo", name: null, at });
 const marie = (at: string) => ({ by: "marie", name: "Marie Lefèvre", at });
 
 function overview(demo: DesignDemo, logo: string | null, proposed: boolean, review: Review) {
-  if (demo === "overview" || demo === "validated" || isEdit(demo)) return validatedOverview(logo);
+  if (demo === "overview" || demo === "validated" || demo === "supports" || isEdit(demo))
+    return validatedOverview(logo);
   if (demo === "empty" || !proposed) {
     return {
       canWrite: true,
@@ -258,11 +316,7 @@ function validatedOverview(logo: string | null) {
       ],
       changeRequested: false,
     },
-    supports: [
-      { id: "phone", priority: "first", width: 390, clientValidates: true },
-      { id: "desktop", priority: "then", width: 1280, clientValidates: true },
-      { id: "tablet", priority: "excluded", width: 834, clientValidates: false },
-    ],
+    supports: BOARD_SUPPORTS.map((support) => ({ ...support })),
     list: {
       state: "validated",
       proposed: koklo("2027-02-03T10:00:00Z"),
@@ -291,20 +345,42 @@ export function withDemoDesign(host: ModuleHost, demo: DesignDemo): ModuleHost {
   let logo: string | null = null;
   let proposed = demo !== "overview" && demo !== "empty";
   let review: Review =
-    demo === "overview" || demo === "empty" || demo === "validated" || isEdit(demo)
+    demo === "overview" ||
+    demo === "empty" ||
+    demo === "validated" ||
+    demo === "supports" ||
+    isEdit(demo)
       ? "proposed"
       : demo;
   // The charte as the edit left it (KO-705): null until saved; Léa's revision 2 in the conflict demo, once refused.
   let edited: ReturnType<typeof charteSystem> | null = null;
   let conflict = demo === "edit-conflict";
+  // The supports as a row's sheet left them (KO-706): null until one is set.
+  let supports: DemoSupport[] | null = null;
+  const overviewRead = () => {
+    const read = overview(demo, logo, proposed, review);
+    return supports ? { ...read, supports } : read;
+  };
   return {
     ...host,
     errorOf: (error) =>
       error instanceof DemoError ? { key: error.key, params: {} } : host.errorOf(error),
     call: <Output>(operation: string, input: unknown) => {
       const answer = (value: unknown) => Promise.resolve(value as Output);
+      if (operation === "design.supports") {
+        const read = overviewRead();
+        return answer({ canWrite: true, supports: read.empty ? [] : read.supports });
+      }
+      if (operation === "design.setSupports") {
+        const [set] = (input as { supports: DemoSupport[] }).supports;
+        const current = overviewRead().supports as DemoSupport[];
+        const next = set ? supportsWith(current, set) : undefined;
+        if (!next) return Promise.reject(new DemoError("design.error.supportsNoneKept"));
+        supports = next;
+        return answer({ supports: next });
+      }
       if (operation === "design.overview") {
-        const read = overview(demo, logo, proposed, review);
+        const read = overviewRead();
         if (!edited || !read.system) return answer(read);
         return answer({
           ...read,
@@ -364,7 +440,7 @@ export function withDemoDesign(host: ModuleHost, demo: DesignDemo): ModuleHost {
           });
         }
         // The validated charte (KO-704): board FinDesignCharte, also the overview's Charte.
-        if (demo === "overview" || demo === "validated" || isEdit(demo)) {
+        if (demo === "overview" || demo === "validated" || demo === "supports" || isEdit(demo)) {
           return answer({
             canWrite: true,
             system: charteSystem(),

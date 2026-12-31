@@ -18,7 +18,13 @@ import { EditPage, type SaveResult } from "./edit.tsx";
 import { EmptyOverview, Overview, ProposeButton } from "./overview.tsx";
 import { ProposalPage, type Proposing, type SystemChange } from "./proposal.tsx";
 import { H1, HEADING, LEAD, PAGE } from "./styles.ts";
-import type { Messages } from "./words.ts";
+import {
+  type SupportSaveResult,
+  type SupportSet,
+  SupportsPage,
+  type SupportsRead,
+} from "./supports.tsx";
+import { capitalized, clientOf, type Messages } from "./words.ts";
 
 /** The pages of the window, from its address. */
 export type Place =
@@ -92,6 +98,27 @@ function useSystem(open: boolean) {
   return { data, failed, reload };
 }
 
+/** The supports, read while the Supports page is open, and again when something changed (KO-706). */
+function useSupports(open: boolean) {
+  const { projectId, call, onChanged } = useModuleHost();
+  const [data, setData] = useState<SupportsRead>();
+  const [failed, setFailed] = useState(false);
+  const latest = useRef(0);
+  const reload = useCallback(() => {
+    if (!open) return;
+    latest.current += 1;
+    const mine = latest.current;
+    setFailed(false);
+    call<SupportsRead>("design.supports", { projectId }).then(
+      (read) => mine === latest.current && setData(read),
+      () => mine === latest.current && setFailed(true),
+    );
+  }, [call, projectId, open]);
+  useEffect(() => reload(), [reload]);
+  useEffect(() => onChanged?.(reload), [onChanged, reload]);
+  return { data, failed, reload };
+}
+
 /** A page whose content comes with a later ticket of the sprint: its title, its sentence, and that it is coming. */
 function Placeholder({ title, lead, m }: { title: string; lead: string; m: Messages }) {
   return (
@@ -106,15 +133,6 @@ function Placeholder({ title, lead, m }: { title: string; lead: string; m: Messa
 }
 
 function PlaceholderOf({ place, data, m }: { place: Place; data: DesignOverview; m: Messages }) {
-  if (place.page === "supports") {
-    return (
-      <Placeholder
-        title={m["design.sidebar.supports"]()}
-        lead={m["design.placeholder.supports"]()}
-        m={m}
-      />
-    );
-  }
   if (place.page === "screens") {
     return (
       <Placeholder
@@ -255,8 +273,8 @@ function DesignSidebar({
 
 /**
  * The Design window (KO-701): Aperçu, Charte, Supports, Écrans with its count and one line per journey in its sidebar;
- * the overview at `/`, or the empty state before anything exists. Charte, Supports, Écrans and the journeys come with
- * their tickets (KO-704, KO-706, KO-708).
+ * the overview at `/`, or the empty state before anything exists; the Charte (KO-703, KO-704, KO-705) and the Supports
+ * (KO-706). Écrans and the journeys come with their ticket (KO-708).
  */
 export default function DesignScreen({ path, params, navigate }: AppWindowProps) {
   const { locale } = useFormat();
@@ -268,6 +286,9 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
   const { data, failed, reload } = useOverview();
   const charteOpen = place.page === "system" || place.page === "edit";
   const system = useSystem(charteOpen);
+  const supports = useSupports(place.page === "supports");
+  // The version the desktop follows names what a support is left out of (KO-706).
+  const version = host.version ?? data?.version ?? null;
   const [proposing, setProposing] = useState<Proposing>({ kind: "idle" });
   // Until the client validates it, the page is Koklo's proposal (FinDesignProposition, FinDesignPropositionAcceptee);
   // once she has, the charte (FinDesignCharte, KO-704).
@@ -328,13 +349,19 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
               title: charteTitle,
               subject: { deliverable: "design", page: "system", revision: String(charte.revision) },
             }
-          : undefined,
+          : place.page === "supports"
+            ? {
+                title: m["design.sidebar.supports"](),
+                subject: { deliverable: "design", page: "supports" },
+              }
+            : undefined,
   );
   const changed = () => {
     if (host.changed) host.changed();
     else {
       reload();
       system.reload();
+      supports.reload();
     }
   };
   const setLogo = async (logo: string | null) => {
@@ -396,6 +423,19 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
         return { kind: "saved" };
       }
       return { kind: "failed" };
+    }
+  };
+  // A row's sheet (KO-706): one support's priority and whether the client validates on it.
+  const saveSupport = async (set: SupportSet): Promise<SupportSaveResult> => {
+    try {
+      await host.call("design.setSupports", { projectId: host.projectId, supports: [set] });
+      announce(m["design.supports.saved"]());
+      changed();
+      return "saved";
+    } catch (error) {
+      const key = host.errorOf(error)?.key;
+      if (key === "design.error.supportsUnchanged") return "saved";
+      return key === "design.error.supportsNoneKept" ? "noneKept" : "failed";
     }
   };
   const head = (
@@ -474,6 +514,16 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
         <div style={PAGE}>
           <SkeletonList label={m["design.load.loading"]()} />
         </div>
+      ) : place.page === "supports" ? (
+        <SupportsPage
+          read={supports.data}
+          failed={supports.failed}
+          onRetry={supports.reload}
+          version={version}
+          client={capitalized(clientOf(m, data))}
+          onSave={saveSupport}
+          m={m}
+        />
       ) : place.page !== "overview" ? (
         <PlaceholderOf place={place} data={data} m={m} />
       ) : data.empty ? (
@@ -486,7 +536,7 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
           m={m}
         />
       ) : (
-        <Overview data={data} onOpen={navigate} m={m} />
+        <Overview data={{ ...data, version }} onOpen={navigate} m={m} />
       )}
     </>
   );

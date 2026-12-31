@@ -7,7 +7,7 @@ export type Messages = ReturnType<typeof bindMessages<typeof designMessages>>;
 /** Formats an ISO instant as the boards' short day, "3 févr.". */
 export type DayOf = (iso: string) => string;
 
-const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+export const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** The client's first name, or `la cliente` when the Design does not name her yet. */
 export const clientOf = (m: Messages, data: DesignOverview) =>
@@ -69,17 +69,24 @@ export function systemCardLine(m: Messages, data: DesignOverview, day: DayOf): s
     : m["design.card.systemProposed"]();
 }
 
-/** "téléphone et ordinateur": the supports the client validates on. */
-function validatedOn(m: Messages, data: DesignOverview): string | undefined {
-  const names = data.supports
-    .filter((support) => support.clientValidates && support.priority !== "excluded")
-    .map((support) => supportName(m, support.id, true));
+/** "téléphone et ordinateur", "téléphone, ordinateur et tablette": names joined the French way. */
+function joined(m: Messages, names: readonly string[]): string | undefined {
   if (names.length === 0) return undefined;
   if (names.length === 1) return names[0];
   return m["design.support.and"]({
     first: names.slice(0, -1).join(", "),
     second: names.at(-1) ?? "",
   });
+}
+
+/** "téléphone et ordinateur": the supports the client validates on. */
+function validatedOn(m: Messages, data: DesignOverview): string | undefined {
+  return joined(
+    m,
+    data.supports
+      .filter((support) => support.clientValidates && support.priority !== "excluded")
+      .map((support) => supportName(m, support.id, true)),
+  );
 }
 
 /** The Écrans card's line. */
@@ -98,16 +105,21 @@ const EXCLUDED = {
   tablet: "design.card.excludedTablet",
 } as const;
 
-/** The Supports card: its headline ("Téléphone d’abord, puis ordinateur") and its line. */
+/**
+ * The Supports card, as the Supports page's table says (KO-706): its headline ("Téléphone d’abord, puis ordinateur",
+ * "… puis ordinateur et tablette" once the tablet comes next too) and its line (the supports left out of the version, then
+ * where the client validates).
+ */
 export function supportsCard(m: Messages, data: DesignOverview): readonly [string, string] {
   const kept = data.supports.filter((support) => support.priority !== "excluded");
-  const [first, then] = kept;
+  const first = kept.find((support) => support.priority === "first") ?? kept[0];
   if (!first) return [m["design.card.supportsNone"](), m["design.card.supportsNoneLine"]()];
+  const then = joined(
+    m,
+    kept.filter((support) => support !== first).map((support) => supportName(m, support.id, true)),
+  );
   const headline = then
-    ? m["design.card.supportsBoth"]({
-        first: supportName(m, first.id),
-        second: supportName(m, then.id, true),
-      })
+    ? m["design.card.supportsBoth"]({ first: supportName(m, first.id), second: then })
     : m["design.card.supportsOne"]({ first: supportName(m, first.id) });
   const version = data.version ?? "";
   const excluded = data.supports

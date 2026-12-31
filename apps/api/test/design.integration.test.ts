@@ -480,3 +480,64 @@ describe("the design system edited by hand in the inspector (KO-705)", () => {
     ]);
   });
 });
+
+describe("the supports the screens are drawn and validated on (KO-706)", () => {
+  it("sets the tablet next through writeEntity, logged, and the overview says so", async () => {
+    await finDesign();
+    const call = instance();
+    const before = (await call("moussa", "design.supports")).json;
+    expect(before.supports.map((support: { id: string }) => support.id)).toEqual([
+      "phone",
+      "desktop",
+      "tablet",
+    ]);
+    const set = await call("awa", "design.setSupports", {
+      projectId,
+      supports: [{ id: "tablet", priority: "then", clientValidates: true }],
+    });
+    expect([set.status, set.json]).toEqual([200, expect.anything()]);
+    expect(set.json.supports).toContainEqual({
+      id: "tablet",
+      priority: "then",
+      width: 768,
+      clientValidates: true,
+    });
+    const overview = (await call("moussa", "design.overview")).json;
+    expect(
+      overview.supports.find((support: { id: string }) => support.id === "tablet").priority,
+    ).toBe("then");
+    // Keeping no support, changing nothing, the client side: nothing is written.
+    const none = await call("awa", "design.setSupports", {
+      projectId,
+      supports: [
+        { id: "phone", priority: "excluded", clientValidates: false },
+        { id: "desktop", priority: "excluded", clientValidates: false },
+        { id: "tablet", priority: "excluded", clientValidates: false },
+      ],
+    });
+    expect(none.status).toBe(400);
+    const same = await call("awa", "design.setSupports", {
+      projectId,
+      supports: [{ id: "tablet", priority: "then", clientValidates: true }],
+    });
+    expect(same.status).toBe(400);
+    const hers = await call("marie", "design.setSupports", {
+      projectId,
+      supports: [{ id: "tablet", priority: "excluded", clientValidates: false }],
+    });
+    expect(hers.status).toBe(403);
+    const log = await db.execute(
+      sql`select operation_id from core_activity where operation_id like 'design.%' order by occurred_at`,
+    );
+    expect((log.rows as { operation_id: string }[]).map((row) => row.operation_id)).toEqual([
+      "design.setSupports",
+    ]);
+    const changes = await db.execute(
+      sql`select "after"->'supports'->2->>'priority' as tablet from spec_changes where kind = 'design.supports' order by id`,
+    );
+    expect((changes.rows as { tablet: string }[]).map((row) => row.tablet)).toEqual([
+      "excluded",
+      "then",
+    ]);
+  });
+});

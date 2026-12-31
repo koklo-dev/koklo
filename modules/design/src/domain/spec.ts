@@ -168,6 +168,82 @@ export const orderedSupports = (supports: readonly Support[]): Support[] =>
       SUPPORT_IDS.indexOf(a.id) - SUPPORT_IDS.indexOf(b.id),
   );
 
+/** The width a support is drawn at when none is given (board FinDesignSupports). */
+export const DEFAULT_WIDTHS: Readonly<Record<SupportId, number>> = {
+  phone: 390,
+  desktop: 1440,
+  tablet: 768,
+};
+
+/** A support as the team sets it (KO-706, `design.setSupports`): its width is kept when left out. */
+export interface SupportChange {
+  readonly id: SupportId;
+  readonly priority: SupportPriority;
+  readonly clientValidates: boolean;
+  readonly width?: number;
+}
+
+/**
+ * The supports once the team's changes apply (KO-706). The supports not named stay as they are. Only one support comes
+ * first: setting one first puts the one that was first next (`then`). When none is first any more, the first kept one
+ * (in the order phone, desktop, tablet) becomes first. The client validates on no excluded support. Undefined when no
+ * support would be kept: the screens need at least one.
+ */
+export function supportsAfter(
+  current: readonly Support[],
+  changes: readonly SupportChange[],
+): Support[] | undefined {
+  const firstNow = changes.find((change) => change.priority === "first")?.id;
+  const ids = SUPPORT_IDS.filter(
+    (id) => current.some((item) => item.id === id) || changes.some((item) => item.id === id),
+  );
+  const next: Support[] = ids.map((id) => {
+    const change = changes.find((item) => item.id === id);
+    const before = current.find((item) => item.id === id);
+    const priority =
+      change?.priority ??
+      (before?.priority === "first" && firstNow && firstNow !== id
+        ? "then"
+        : (before?.priority as SupportPriority));
+    const width = change?.width ?? before?.width ?? DEFAULT_WIDTHS[id];
+    const clientValidates =
+      priority !== "excluded" && (change?.clientValidates ?? before?.clientValidates ?? false);
+    return { id, priority, width, clientValidates };
+  });
+  // Two named first: the earliest wins, the other comes next.
+  let first = false;
+  const once = next.map((support) => {
+    if (support.priority !== "first") return support;
+    if (first) return { ...support, priority: "then" as const };
+    first = true;
+    return support;
+  });
+  const kept = once.filter((support) => support.priority !== "excluded");
+  if (kept.length === 0) return undefined;
+  if (!first) {
+    const promoted = kept[0]?.id;
+    return orderedSupports(
+      once.map((support) =>
+        support.id === promoted ? { ...support, priority: "first" as const } : support,
+      ),
+    );
+  }
+  return orderedSupports(once);
+}
+
+/** Whether two lists of supports say the same (order aside). */
+export const sameSupports = (a: readonly Support[], b: readonly Support[]): boolean =>
+  a.length === b.length &&
+  a.every((support) => {
+    const other = b.find((item) => item.id === support.id);
+    return (
+      other !== undefined &&
+      other.priority === support.priority &&
+      other.width === support.width &&
+      other.clientValidates === support.clientValidates
+    );
+  });
+
 export type HowStepId = "system" | "list" | "screens" | "frozen";
 export type HowStepState = "done" | "now" | "todo";
 

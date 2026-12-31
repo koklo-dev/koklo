@@ -264,6 +264,8 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
       "design_requestSystemChange",
       // KO-705: the team edits the design system by hand in the inspector.
       "design_updateSystem",
+      // KO-706: the team sets the supports the screens are drawn and validated on.
+      "design_setSupports",
     ]) {
       expect(inventory.mcpTools).toContain(tool);
       expect(inventory.agentTools).toContain(tool);
@@ -271,6 +273,7 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
     expect(inventory.rpcRoutes).toContain("/rpc/design/overview");
     expect(inventory.rpcRoutes).toContain("/rpc/design/validateSystem");
     expect(inventory.rpcRoutes).toContain("/rpc/design/updateSystem");
+    expect(inventory.rpcRoutes).toContain("/rpc/design/setSupports");
     const without = inventoryOf({ ...optionsWith(), previewModules: ["framing"] });
     expect(without.operations.filter((id) => id.startsWith("design."))).toEqual([]);
     expect(without.mcpTools.filter((tool) => tool.startsWith("design_"))).toEqual([]);
