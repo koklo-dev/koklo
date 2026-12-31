@@ -23,6 +23,7 @@ import {
   STEP_NAME,
   STEP_TEXT,
   STEPS,
+  SWATCH_EDGE,
 } from "./styles.ts";
 import type { Messages } from "./words.ts";
 
@@ -52,7 +53,7 @@ const SWATCH: CSSProperties = {
   display: "block",
   blockSize: 56,
   borderRadius: 10,
-  boxShadow: "inset 0 0 0 1px var(--ko-border)",
+  boxShadow: SWATCH_EDGE(),
 };
 /** Typographie and Composants side by side, one under the other as the window narrows. */
 const COLUMNS: CSSProperties = {
