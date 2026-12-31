@@ -87,6 +87,18 @@ describe("the Design spec (KO-701)", () => {
     expect(parseDesignSystem("design/system.yaml", text)).toEqual({ ok: true, value: proposed });
   });
 
+  it("keeps when the team sent it to the client (KO-703)", () => {
+    const sent: DesignSystem = {
+      ...system,
+      state: "accepted",
+      sent: { by: "11111111-1111-4111-8111-111111111111", at: "2027-02-04T10:00:00.000Z" },
+    };
+    delete (sent as { validated?: unknown }).validated;
+    const text = emitDesignSystem(sent);
+    expect(text).toContain("sent:");
+    expect(parseDesignSystem("design/system.yaml", text)).toEqual({ ok: true, value: sent });
+  });
+
   it("refuses a colour that is not #rrggbb, with the path of the file", () => {
     const text = emitDesignSystem(system).replace("#4A2545", "prune");
     const parsed = parseDesignSystem("design/system.yaml", text);

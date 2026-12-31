@@ -34,11 +34,15 @@ const Step = z.strictObject({
 });
 export type DesignStep = z.infer<typeof Step>;
 
-/** A proposal's three steps (KO-702, KO-703, KO-707): proposed by Koklo, accepted by the team, validated by the client. */
+/**
+ * A proposal's three steps (KO-702, KO-703, KO-707): proposed by Koklo, accepted by the team, validated by the client.
+ * `sent` is when the team last sent the accepted proposal to the client to validate (KO-703); it stays `accepted` meanwhile.
+ */
 const Steps = {
   state: z.enum(["proposed", "accepted", "validated"]),
   proposed: Step.optional(),
   accepted: Step.optional(),
+  sent: Step.optional(),
   validated: Step.optional(),
 };
 
