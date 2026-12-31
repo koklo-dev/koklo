@@ -29,6 +29,13 @@ function Section({
   );
 }
 
+/** The entry of the page shown: its own route, or with `within` a page under it (`/system/edit` for `/system`). */
+export const isCurrent = (item: Pick<SidebarItem, "route" | "within">, path: string): boolean =>
+  item.route === path ||
+  (item.within === true &&
+    item.route !== "/" &&
+    path.startsWith(`${item.route.replace(/\/$/, "")}/`));
+
 export interface WindowSidebarProps {
   entry: DesktopApp;
   path: string;
@@ -100,7 +107,7 @@ export function WindowSidebar({
             <button
               type="button"
               className="ko-shell-sidebar__item"
-              aria-current={item.route === path ? "page" : undefined}
+              aria-current={isCurrent(item, path) ? "page" : undefined}
               onClick={() => onNavigate(item.route)}
             >
               {item.icon ? (
