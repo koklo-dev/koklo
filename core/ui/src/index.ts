@@ -69,6 +69,13 @@ export { Switch, type SwitchProps } from "./components/switch.tsx";
 export { type ColumnKind, Table, type TableColumn, type TableProps } from "./components/table.tsx";
 export { type TabItem, Tabs, type TabsProps } from "./components/tabs.tsx";
 export {
+  hasWebFont,
+  loadWebFonts,
+  useWebFonts,
+  WEB_FONT_NAMES,
+  webFontStack,
+} from "./fonts/web-fonts.ts";
+export {
   type Announce,
   LiveAnnouncer,
   StreamedText,
