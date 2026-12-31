@@ -808,6 +808,14 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
       await parkPointer(page);
     },
   },
+  /** FinDesignFiche: S-04's sheet, what the coding agent receives, the mockup not drawn yet (KO-709). */
+  designFiche: {
+    path: "/dev/shell?open=design&design=sheet",
+    ready: async (page) => {
+      await page.getByRole("table", { name: "Ce que l’agent de code reçoit pour S-04" }).waitFor();
+      await parkPointer(page);
+    },
+  },
   versionsChanges: {
     path: "/dev/shell?open=versions&versions=changes&follow=0.2.0",
     steps: openChanges(),

@@ -9,7 +9,8 @@ import { GROUPS } from "./shell-demo-functional.ts";
  * (KO-703, below). `design.proposeSystem` and `design.dismissSystem` act in memory: proposing again answers the same system after a short wait, so the progress shows.
  * `supports` opens the Supports page (board FinDesignSupports, KO-706). `list` and `list-empty` open the list of screens
  * (board FinDesignListe, KO-707, below). `screens`, `journey` and `v2` browse the screens by journey and by version
- * (boards FinDesignEcrans, FinDesignParcours and FinDesignV2, KO-708, below).
+ * (boards FinDesignEcrans, FinDesignParcours and FinDesignV2, KO-708, below). `sheet` opens S-04's sheet, what the
+ * coding agent receives (board FinDesignFiche, KO-709, below).
  */
 export type DesignDemo =
   | "overview"
@@ -26,7 +27,8 @@ export type DesignDemo =
   | "list-empty"
   | "screens"
   | "journey"
-  | "v2";
+  | "v2"
+  | "sheet";
 
 const DEMOS: readonly DesignDemo[] = [
   "empty",
@@ -43,6 +45,7 @@ const DEMOS: readonly DesignDemo[] = [
   "screens",
   "journey",
   "v2",
+  "sheet",
 ];
 
 /**
@@ -240,13 +243,58 @@ const byId = (a: DemoScreen, b: DemoScreen) => a.id.localeCompare(b.id, "en", { 
  * v0.2.0 (board FinDesignV2): v0.1.0 is being built, its screens validated, S-14 changed for v0.2.0 and S-15 new there.
  * `design.screens` answers the screens a version touches, as the module does; the version filter reads again.
  */
-type BrowseDemo = "screens" | "journey" | "v2";
+type BrowseDemo = "screens" | "journey" | "v2" | "sheet";
 const isBrowse = (demo: DesignDemo): demo is BrowseDemo =>
-  demo === "screens" || demo === "journey" || demo === "v2";
+  demo === "screens" || demo === "journey" || demo === "v2" || demo === "sheet";
 const BROWSE_AT: Record<BrowseDemo, string> = {
   screens: "/screens",
   journey: "/journey/P-resa",
   v2: "/journey/P-apres?for=0.2.0",
+  sheet: "/screen/S-04",
+};
+
+/**
+ * `&design=sheet` (KO-709): S-04's sheet as board FinDesignFiche fills it, the mockup not drawn yet (sprint 8). Its
+ * components, texts, states, data and per-support notes are edited in memory (`design.updateScreen`); the features'
+ * criteria are the Functional demo's (F-004, F-005, F-006: 3, 3 and 2).
+ */
+type SheetFields = {
+  components: string[];
+  texts: string[];
+  states: string[];
+  data: string[];
+  notes: Partial<Record<"phone" | "desktop" | "tablet", string>>;
+};
+const BOARD_SHEET: SheetFields = {
+  components: [
+    "Barre d’étapes",
+    "Puce de jour",
+    "Bouton d’heure",
+    "Liste déroulante",
+    "Bouton principal",
+  ],
+  texts: [
+    "Choisissez un créneau",
+    "Étape 2 sur 4",
+    "Coupe femme · 45 min · 38 €",
+    "Avec : la première libre",
+    "Aucun créneau libre cette semaine",
+    "Voir la semaine suivante",
+    "Ce créneau vient d’être pris",
+    "Choisissez-en un autre",
+    "Continuer",
+  ],
+  states: ["Chargement", "Aucun créneau libre cette semaine", "Créneau pris entre-temps"],
+  data: ["Créneau.début", "Créneau.libre", "Employée.prénom", "Prestation.durée"],
+  notes: {
+    phone: "trois heures par ligne, bouton collé en bas.",
+    desktop: "le résumé à gauche, la semaine à droite.",
+  },
+};
+const SHEET_FEATURES: Record<string, { title: string; criteria: number }> = {
+  "F-004": { title: "Voir les créneaux libres", criteria: 3 },
+  "F-005": { title: "Choisir un créneau", criteria: 3 },
+  "F-006": { title: "Choisir une employée", criteria: 2 },
 };
 
 type BrowseState = "to_draw" | "to_review" | "with_client" | "validated";
@@ -387,6 +435,69 @@ function browseRead(demo: BrowseDemo, versionId: string | undefined) {
         started: own.some((row) => row.state !== "to_draw"),
       };
     }),
+  };
+}
+
+/** `design.brief` for a demo screen: its sheet, S-04's as the board fills it, the others with nothing said yet. */
+function demoBrief(
+  demo: BrowseDemo,
+  screenId: string,
+  sheets: Map<string, SheetFields & { version: number }>,
+) {
+  const screen = BROWSE_SCREENS.find((item) => item.id === screenId);
+  if (!screen) return undefined;
+  const sheet = sheets.get(screenId) ?? {
+    components: [],
+    texts: [],
+    states: [],
+    data: [],
+    notes: {},
+    version: 1,
+  };
+  const system = charteSystem();
+  const features = screen.features.map((id) => ({
+    id,
+    title: SHEET_FEATURES[id]?.title ?? null,
+    criteria: SHEET_FEATURES[id]?.criteria ?? null,
+  }));
+  const kept = BOARD_SUPPORTS.filter((support) => support.priority !== "excluded");
+  return {
+    canWrite: true,
+    screen: {
+      id: screen.id,
+      title: screen.title,
+      purpose: screen.purpose,
+      journey: BROWSE_JOURNEYS.find((journey) => journey.id === screen.journey) ?? null,
+      state: browseState(demo, screen.id),
+      plannedFor: screen.plannedFor,
+      at: null,
+      baseVersion: sheet.version,
+      locked: demo === "v2" && screen.plannedFor === "0.1.0",
+    },
+    mockup: { state: "not_drawn", supports: kept.map((support) => support.id) },
+    components: sheet.components.map((name) => {
+      const held = system.components.find((component) => component.name === name);
+      return { name, role: held?.role ?? null, inSystem: held !== undefined };
+    }),
+    system: {
+      revision: system.revision,
+      state: system.state,
+      colors: system.colors.map(({ name, value, usage }) => ({ name, value, usage })),
+    },
+    texts: sheet.texts,
+    states: sheet.states,
+    data: { from: "screen", fields: sheet.data },
+    features,
+    criteria: features.every((feature) => feature.criteria !== null)
+      ? features.reduce((sum, feature) => sum + (feature.criteria ?? 0), 0)
+      : null,
+    notes: kept.flatMap((support) => {
+      const text = sheet.notes[support.id];
+      return text ? [{ support: support.id, text }] : [];
+    }),
+    supports: kept.map((support) => ({ ...support })),
+    command: `koklo design pull ${screen.id}`,
+    driftLimit: 4,
   };
 }
 
@@ -636,6 +747,10 @@ function validatedOverview(logo: string | null) {
  */
 export function withDemoDesign(host: ModuleHost, demo: DesignDemo): ModuleHost {
   let logo: string | null = null;
+  // The screens' sheets as the team edited them in memory (KO-709): S-04's as the board fills it.
+  const sheets = new Map<string, SheetFields & { version: number }>([
+    ["S-04", { ...BOARD_SHEET, version: 1 }],
+  ]);
   let proposed = demo !== "overview" && demo !== "empty";
   let review: Review =
     demo === "overview" ||
@@ -743,6 +858,43 @@ export function withDemoDesign(host: ModuleHost, demo: DesignDemo): ModuleHost {
     call: <Output>(operation: string, input: unknown) => {
       const answer = (value: unknown) => Promise.resolve(value as Output);
       if (operation === "design.screenList") return answer(listRead());
+      if (operation === "design.brief") {
+        const { screenId } = input as { screenId: string };
+        const read = demoBrief(isBrowse(demo) ? demo : "screens", screenId, sheets);
+        return read ? answer(read) : Promise.reject(new DemoError("design.error.noScreen"));
+      }
+      if (operation === "design.updateScreen") {
+        const { screenId, baseVersion, ...patch } = input as Partial<SheetFields> & {
+          screenId: string;
+          baseVersion: number;
+        };
+        const before = sheets.get(screenId) ?? {
+          components: [],
+          texts: [],
+          states: [],
+          data: [],
+          notes: {},
+          version: 1,
+        };
+        if (baseVersion !== before.version) {
+          return Promise.reject(new DemoError("kit.error.conflict"));
+        }
+        const notes = patch.notes
+          ? Object.fromEntries(
+              Object.entries({ ...before.notes, ...patch.notes }).filter(([, text]) => text),
+            )
+          : before.notes;
+        const next = {
+          components: patch.components ?? before.components,
+          texts: patch.texts ?? before.texts,
+          states: patch.states ?? before.states,
+          data: patch.data ?? before.data,
+          notes,
+          version: before.version + 1,
+        };
+        sheets.set(screenId, next);
+        return answer({ screen: { id: screenId, ...next }, changed: true, versionId: null });
+      }
       if (operation === "design.screens") {
         const versionId = (input as { versionId?: string }).versionId;
         if (isBrowse(demo)) return answer(browseRead(demo, versionId));
