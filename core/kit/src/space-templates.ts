@@ -135,7 +135,8 @@ export const clientSpace = defineSpaceTemplate({
       except: [...INSIDE_SPACE, ...AGENCY_VERSIONS, ...AGENCY_FRAMING, ...AGENCY_REVIEW],
     },
   ],
-  defaultModules: ["idea", "functional", "versions", "project-info"],
+  // The Design's "La charte", which she validates before the first screen is drawn (KO-703).
+  defaultModules: ["idea", "functional", "design", "versions", "project-info"],
 });
 
 export const SHIPPED_SPACE_TEMPLATES = [productSpace, clientSpace] as const;

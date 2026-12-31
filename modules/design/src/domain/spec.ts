@@ -30,6 +30,8 @@ export interface Steps {
   readonly state: ProposalState;
   readonly proposed?: Step;
   readonly accepted?: Step;
+  /** When the team last sent it to the client to validate (KO-703); the state stays `accepted` meanwhile. */
+  readonly sent?: Step;
   readonly validated?: Step;
 }
 

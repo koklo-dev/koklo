@@ -56,21 +56,34 @@ describe("the Design module (KO-701)", () => {
 
   it("declares the Design spec's kinds and its permissions", () => {
     expect(design.entities?.map((entity) => entity.kind)).toEqual([...DESIGN_KINDS]);
-    expect(design.permissions).toEqual(["design.read", "design.write"]);
+    expect(design.permissions).toEqual(["design.read", "design.write", "design.validate"]);
+    // The client's own verbs (KO-703): no role of the agency holds design.validate.
+    expect(design.clientOnly).toEqual(["design.validate"]);
+    const clients = ["design.validateSystem", "design.requestSystemChange"];
     for (const operation of design.operations) {
-      expect(operation.permission).toBe(
-        operation.effect === "read" ? "design.read" : "design.write",
-      );
+      expect([operation.id, operation.permission]).toEqual([
+        operation.id,
+        clients.includes(operation.id)
+          ? "design.validate"
+          : operation.effect === "read"
+            ? "design.read"
+            : "design.write",
+      ]);
     }
     expect(design.operations.map((operation) => operation.id).sort()).toEqual([
+      "design.acceptSystem",
+      "design.clientSystem",
       "design.dismissSystem",
       "design.journeys",
       "design.overview",
       "design.proposeSystem",
+      "design.requestSystemChange",
       "design.screens",
+      "design.sendSystem",
       "design.setLogo",
       "design.supports",
       "design.system",
+      "design.validateSystem",
     ]);
   });
 
@@ -78,6 +91,20 @@ describe("the Design module (KO-701)", () => {
     expect(
       design.operations.filter((operation) => operation.asksKoklo).map((operation) => operation.id),
     ).toEqual(["design.proposeSystem"]);
+  });
+
+  it("joins the client's Votre projet as À quoi il ressemble, with La charte, from the framing (KO-703)", () => {
+    expect(design.spaces).toEqual(["product", "client"]);
+    const group = design.apps[0]?.clientGroup;
+    expect(group).toMatchObject({
+      joins: "idea",
+      label: "design.client.group",
+      stage: "framing",
+      attention: { operation: "design.clientSystem", permission: "design.validate" },
+    });
+    expect(group?.routes.map((route) => route.path)).toEqual(["/design/charte"]);
+    // The agency's roles never hold design.validate; the client's role does.
+    expect(manifestIssues([framing, design], options)).toEqual([]);
   });
 
   it("takes a small picture as a data URL for the logo, never a link", () => {

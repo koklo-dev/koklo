@@ -13,7 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { designMessages } from "../../messages.ts";
 import type { DesignOverview, SystemRead } from "../../operations/read.ts";
 import { EmptyOverview, Overview, ProposeButton } from "./overview.tsx";
-import { ProposalPage, type Proposing } from "./proposal.tsx";
+import { ProposalPage, type Proposing, type SystemChange } from "./proposal.tsx";
 import { H1, HEADING, LEAD, PAGE } from "./styles.ts";
 import type { Messages } from "./words.ts";
 
@@ -60,6 +60,8 @@ interface SystemAnswer {
   readonly canWrite: boolean;
   readonly system: SystemRead | null;
   readonly client: string | null;
+  /** The changes the client asked for (KO-703). */
+  readonly changes?: readonly SystemChange[];
 }
 
 /** The design system, read while the Charte page is open, and again when something changed. */
@@ -137,8 +139,9 @@ function PlaceholderOf({ place, data, m }: { place: Place; data: DesignOverview;
 }
 
 /**
- * The Charte page: the design system Koklo proposed (FinDesignProposition, KO-702), the button to ask for one while
- * there is none, or the page of KO-704 for an accepted or validated system.
+ * The Charte page: the design system Koklo proposed (FinDesignProposition, KO-702), accepted and sent to the client
+ * (FinDesignPropositionAcceptee, KO-703) or validated by her, or the button to ask for one while there is none. The
+ * validated system gets its own page with KO-704 (FinDesignCharte).
  */
 function SystemPage({
   read,
@@ -147,10 +150,10 @@ function SystemPage({
   proposing,
   onPropose,
   onDismiss,
+  onAccept,
+  onSend,
   onAskKoklo,
   onAddKey,
-  overview,
-  place,
   m,
 }: {
   read: SystemAnswer | undefined;
@@ -159,10 +162,10 @@ function SystemPage({
   proposing: Proposing;
   onPropose(direction: string): void;
   onDismiss(): Promise<void>;
+  onAccept(): Promise<void>;
+  onSend(): Promise<void>;
   onAskKoklo(): void;
   onAddKey(): void;
-  overview: DesignOverview;
-  place: Place;
   m: Messages;
 }) {
   if (!read) {
@@ -176,38 +179,37 @@ function SystemPage({
     );
   }
   const { system } = read;
-  if (system?.state === "proposed") {
+  if (system) {
     return (
       <ProposalPage
         read={{ ...read, system }}
         proposing={proposing}
         onPropose={onPropose}
         onDismiss={onDismiss}
+        onAccept={onAccept}
+        onSend={onSend}
         onAskKoklo={onAskKoklo}
         onAddKey={onAddKey}
         m={m}
       />
     );
   }
-  if (!system) {
-    return (
-      <div style={PAGE}>
-        <div style={{ ...HEADING, gap: 12, alignItems: "flex-start" }}>
-          <h1 style={H1}>{m["design.sidebar.system"]()}</h1>
-          <p style={{ ...LEAD, maxInlineSize: 640 }}>{m["design.proposal.none"]()}</p>
-          {read.canWrite ? (
-            <ProposeButton
-              proposing={proposing}
-              onPropose={() => onPropose("")}
-              onAddKey={onAddKey}
-              m={m}
-            />
-          ) : null}
-        </div>
+  return (
+    <div style={PAGE}>
+      <div style={{ ...HEADING, gap: 12, alignItems: "flex-start" }}>
+        <h1 style={H1}>{m["design.sidebar.system"]()}</h1>
+        <p style={{ ...LEAD, maxInlineSize: 640 }}>{m["design.proposal.none"]()}</p>
+        {read.canWrite ? (
+          <ProposeButton
+            proposing={proposing}
+            onPropose={() => onPropose("")}
+            onAddKey={onAddKey}
+            m={m}
+          />
+        ) : null}
       </div>
-    );
-  }
-  return <PlaceholderOf place={place} data={overview} m={m} />;
+    </div>
+  );
 }
 
 /** Écrans, with its count, then one line per journey with its own (board FinDesign). */
@@ -262,7 +264,11 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
   const { data, failed, reload } = useOverview();
   const system = useSystem(place.page === "system");
   const [proposing, setProposing] = useState<Proposing>({ kind: "idle" });
-  const proposal = system.data?.system?.state === "proposed" ? system.data.system : undefined;
+  // Until the client validates it, the page is Koklo's proposal (FinDesignProposition, FinDesignPropositionAcceptee).
+  const proposal =
+    system.data?.system && system.data.system.state !== "validated"
+      ? system.data.system
+      : undefined;
   const titles: Record<Exclude<Place["page"], "overview" | "journey">, string> = {
     system: m["design.sidebar.system"](),
     supports: m["design.sidebar.supports"](),
@@ -320,6 +326,14 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
       });
     }
   };
+  const accept = async () => {
+    await host.call("design.acceptSystem", { projectId: host.projectId });
+    changed();
+  };
+  const send = async () => {
+    await host.call("design.sendSystem", { projectId: host.projectId });
+    changed();
+  };
   const dismiss = async () => {
     await host.call("design.dismissSystem", { projectId: host.projectId });
     setProposing({ kind: "idle" });
@@ -361,10 +375,10 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
           proposing={proposing}
           onPropose={(direction) => void propose(direction)}
           onDismiss={dismiss}
+          onAccept={accept}
+          onSend={send}
           onAskKoklo={() => openPanel("koklo")}
           onAddKey={addKey}
-          overview={data}
-          place={place}
           m={m}
         />
       ) : place.page === "system" ? (

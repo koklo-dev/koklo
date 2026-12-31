@@ -40,6 +40,8 @@ const QUOTED_FRENCH = [
   "Modifier les widgets",
   "Ajouter une app",
   "Pourquoi Koklo le propose",
+  "Valider la charte",
+  "La charte",
 ];
 
 function* walk(dir: string): Generator<string> {

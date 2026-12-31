@@ -265,3 +265,29 @@ export function finDesignPropositionEntities(client: string, year?: number) {
     entity.kind === SYSTEM_KIND ? { ...entity, data: finProposedSystem(year) } : entity,
   );
 }
+
+/**
+ * The design system of board FinDesignPropositionAcceptee (KO-703): Koklo's proposal of 3 Feb., accepted by Léa (`lea`,
+ * the id of whoever accepted it) the next morning, not sent to the client yet; with `sentBy`, sent to her the same day.
+ */
+export function finAcceptedSystem(lea: string, options: { sentBy?: string; year?: number } = {}) {
+  const year = options.year ?? 2027;
+  const system: DesignSystem = {
+    ...finProposedSystem(year),
+    state: "accepted",
+    accepted: { by: lea, at: `${year}-02-04T09:00:00.000Z` },
+    ...(options.sentBy ? { sent: { by: options.sentBy, at: `${year}-02-04T11:00:00.000Z` } } : {}),
+  };
+  return system;
+}
+
+/** Board FinDesignPropositionAcceptee's Design as spec elements: the accepted system and the board's 14 screens. */
+export function finDesignAcceptedEntities(
+  client: string,
+  lea: string,
+  options: { sentBy?: string; year?: number } = {},
+) {
+  return finDesignEntities(client, options.year).map((entity) =>
+    entity.kind === SYSTEM_KIND ? { ...entity, data: finAcceptedSystem(lea, options) } : entity,
+  );
+}

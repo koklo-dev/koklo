@@ -18,14 +18,17 @@ const SYSTEM = {
   state: "proposed",
   proposed: KOKLO,
   accepted: null,
+  sent: null,
   validated: null,
   revision: 1,
   colors: [],
+  changeRequested: false,
 } satisfies NonNullable<DesignOverview["system"]>;
 const LIST = {
   state: "proposed",
   proposed: KOKLO,
   accepted: null,
+  sent: null,
   validated: null,
 } satisfies NonNullable<DesignOverview["list"]>;
 
@@ -85,6 +88,35 @@ describe("the overview's words before the client validates", () => {
     const lines = howLines(m, accepted, day);
     expect(lines.map((line) => line.state)).toEqual(["done", "done", "done", "done"]);
     expect(lines[1]?.detail).toBe("5 écrans, relue, à envoyer à Marie");
+  });
+
+  it("says when the design system is with the client, and when she asks for a change (KO-703)", () => {
+    const sent: DesignOverview = {
+      ...base,
+      client: "Marie",
+      system: {
+        ...SYSTEM,
+        state: "accepted",
+        accepted: KOKLO,
+        sent: { ...KOKLO, at: "2027-02-04T10:00:00.000Z" },
+      },
+    };
+    expect(overviewLine(m, sent)).toContain("Charte chez Marie");
+    expect(systemCardLine(m, sent, day)).toBe(
+      "Envoyée à Marie le 3 févr., à valider avant le premier écran.",
+    );
+    expect(howLines(m, sent, day)[0]?.detail).toBe("Proposé par Koklo, relu, chez Marie");
+    const change: DesignOverview = {
+      ...sent,
+      system: { ...(sent.system as NonNullable<DesignOverview["system"]>), changeRequested: true },
+    };
+    expect(overviewLine(m, change)).toContain("Marie demande un changement à la charte");
+    expect(systemCardLine(m, change, day)).toBe(
+      "Marie demande un changement : ajustez-la, puis renvoyez-la.",
+    );
+    expect(howLines(m, change, day)[0]?.detail).toBe(
+      "Proposé par Koklo, relu, Marie demande un changement",
+    );
   });
 
   it("says nothing exists yet", () => {

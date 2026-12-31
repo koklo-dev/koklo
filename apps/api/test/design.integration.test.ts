@@ -1,10 +1,16 @@
 import type { Database } from "@koklo/db";
-import { coreRoleGrants, coreShares, projects } from "@koklo/db";
-import { designMessages, finDesignEntities } from "@koklo/design";
+import {
+  coreNotifications,
+  coreRoleGrants,
+  coreShares,
+  coreSpaceModules,
+  projects,
+} from "@koklo/db";
+import { designMessages, finDesignEntities, finDesignPropositionEntities } from "@koklo/design";
 import { productSpace } from "@koklo/kit";
 import { KOKLO_PROPOSAL_ANSWERS, SimulatedLlm } from "@koklo/llm/testing";
 import { defaultCodecs, writeEntity } from "@koklo/sync";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type pg from "pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { operationDoorsOf } from "../src/app.ts";
@@ -88,10 +94,10 @@ function instance(previewModules: readonly Preview[] = ["framing", "design"]) {
 }
 
 /** Board FinDesign's Design, written the way every door writes: `writeEntity` and each kind's codec. */
-async function finDesign() {
+async function finDesign(entities = finDesignEntities("marie")) {
   const codecs = defaultCodecs();
   const author = { id: "awa", name: "Awa Diallo", email: "awa@example.com" };
-  for (const entity of finDesignEntities("marie")) {
+  for (const entity of entities) {
     await writeEntity(db, codecs, {
       op: "create",
       kind: entity.kind,
@@ -279,5 +285,122 @@ describe("Koklo's proposal of a design system (KO-702)", () => {
     ).rejects.toMatchObject({ messageKey: "design.error.notProposed" });
     const call = instance();
     expect((await call("marie", "design.proposeSystem", { projectId })).status).not.toBe(200);
+  });
+});
+
+/** KO-703: the team accepts and sends the design system, the client validates it or asks for a change. */
+describe("the design system reviewed by the team and validated by the client (KO-703)", () => {
+  const told = async (userId: string) =>
+    (
+      await db
+        .select({
+          key: coreNotifications.messageKey,
+          app: coreNotifications.app,
+          path: coreNotifications.path,
+        })
+        .from(coreNotifications)
+        .where(eq(coreNotifications.userId, userId))
+    ).map((row) => `${row.app}${row.path ?? ""} ${row.key}`);
+
+  it("goes from Koklo's proposal to Marie's validation, through a change she asked for", async () => {
+    await finDesign(finDesignPropositionEntities("marie"));
+    const call = instance();
+    // Nothing reaches her before it is sent.
+    expect((await call("marie", "design.clientSystem")).json).toMatchObject({ state: null });
+
+    const accepted = await call("moussa", "design.acceptSystem");
+    expect(accepted.status).toBe(200);
+    expect(accepted.json.system).toMatchObject({
+      state: "accepted",
+      accepted: { by: "moussa", name: "Moussa Keita" },
+    });
+    const sent = await call("awa", "design.sendSystem");
+    expect([sent.status, sent.json]).toEqual([200, expect.anything()]);
+    expect(await told("marie")).toEqual(["idea/design/charte design.notice.systemSent"]);
+    expect((await call("awa", "design.sendSystem")).status).toBe(409);
+
+    const hers = (await call("marie", "design.clientSystem")).json;
+    expect(hers).toMatchObject({
+      state: "to_validate",
+      sent: { by: "Awa Diallo" },
+      canValidate: true,
+      canRequest: true,
+    });
+    expect(hers.system.colors).toHaveLength(5);
+    expect(JSON.stringify(hers)).not.toContain("Le prune vient du logo");
+    // The team's pages stay the agency's.
+    expect((await call("marie", "design.system")).status).not.toBe(200);
+    // The team never validates or asks for her.
+    for (const person of ["awa", "moussa"]) {
+      expect((await call(person, "design.validateSystem")).status).toBe(403);
+      const asked = await call(person, "design.requestSystemChange", {
+        projectId,
+        text: "Plus de rose",
+      });
+      expect(asked.status).toBe(403);
+    }
+
+    const text = "Le rose poudré est un peu pâle : pouvez-vous le rendre plus soutenu ?";
+    expect((await call("marie", "design.requestSystemChange", { projectId, text })).status).toBe(
+      200,
+    );
+    expect(await told("awa")).toContain("design/system design.notice.systemChangeRequested");
+    const team = (await call("awa", "design.system")).json;
+    expect(team.changes).toEqual([
+      expect.objectContaining({ text, author: "Marie Lefèvre", open: true, revision: 1 }),
+    ]);
+    expect((await call("awa", "design.overview")).json.system.changeRequested).toBe(true);
+    expect((await call("marie", "design.clientSystem")).json.state).toBe("change_requested");
+
+    // The team sends it again; she validates.
+    expect((await call("awa", "design.sendSystem")).status).toBe(200);
+    expect((await call("marie", "design.clientSystem")).json.changes[0].open).toBe(false);
+    expect((await call("marie", "design.validateSystem")).status).toBe(200);
+    expect(await told("awa")).toContain("design/system design.notice.systemValidated");
+    const validated = (await call("moussa", "design.system")).json.system;
+    expect(validated).toMatchObject({ state: "validated", validated: { name: "Marie Lefèvre" } });
+    expect((await call("awa", "design.overview")).json.client).toBe("Marie");
+    expect((await call("marie", "design.validateSystem")).status).toBe(409);
+
+    const log = await db.execute(
+      sql`select operation_id from core_activity where operation_id like 'design.%' order by occurred_at`,
+    );
+    expect((log.rows as { operation_id: string }[]).map((row) => row.operation_id)).toEqual([
+      "design.acceptSystem",
+      "design.sendSystem",
+      "design.requestSystemChange",
+      "design.sendSystem",
+      "design.validateSystem",
+    ]);
+    const steps = await db.execute(
+      sql`select "after"->>'state' as state from spec_changes where kind = 'design.system' order by id`,
+    );
+    expect((steps.rows as { state: string }[]).map((row) => row.state)).toEqual([
+      "proposed",
+      "accepted",
+      "accepted",
+      "accepted",
+      "validated",
+    ]);
+  });
+
+  it("needs design.write to accept and send: the client side and a team without the Design may not", async () => {
+    await finDesign(finDesignPropositionEntities("marie"));
+    const call = instance();
+    expect((await call("marie", "design.acceptSystem")).status).toBe(403);
+    // A Developer of a space where the Design is off holds no design.write there.
+    const [product] = await db
+      .select({ spaceId: projects.spaceId })
+      .from(projects)
+      .where(eq(projects.id, projectId));
+    await db
+      .delete(coreSpaceModules)
+      .where(
+        and(
+          eq(coreSpaceModules.spaceId, product!.spaceId),
+          eq(coreSpaceModules.moduleId, "design"),
+        ),
+      );
+    expect((await call("moussa", "design.acceptSystem")).status).toBe(403);
   });
 });
