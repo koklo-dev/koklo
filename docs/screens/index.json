@@ -15264,10 +15264,151 @@
       "tickets": ["KO-709"],
       "source": "engine",
       "variants": ["light"],
-      "seedState": "default",
-      "status": "pending",
-      "reason": "the Design app is built in sprint 7 (docs/roadmap/sprint-07-design.md)",
-      "ticket": "KO-709"
+      "seedState": "design-fiche",
+      "demoState": "designFiche",
+      "status": "compared",
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and breadcrumb",
+          "x": 20,
+          "y": 16,
+          "width": 668,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, app name, Aperçu, Charte, Supports, Écrans and the journeys, Réserver current",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "window lights",
+          "x": 1300,
+          "y": 90,
+          "width": 120,
+          "height": 38,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "dock",
+          "x": 376,
+          "y": 812,
+          "width": 688,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "window trail Cadrage › Design › Écrans › Réserver › S-04",
+          "x": 305,
+          "y": 96,
+          "width": 400,
+          "height": 26,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "S-04, Réserver · prévu pour v0.1.0 and the state chip Chez Marie",
+          "x": 329,
+          "y": 174,
+          "width": 320,
+          "height": 26,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "title Choix du créneau and its purpose",
+          "x": 329,
+          "y": 210,
+          "width": 340,
+          "height": 72,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "mockup on the phone",
+          "x": 329,
+          "y": 299,
+          "width": 211,
+          "height": 437,
+          "status": "drift",
+          "ticket": "sprint 8 (Mockups)",
+          "reason": "screens are drawn in sprint 8 (docs/roadmap/sprint-07-design.md, decisions): the phone frame stays, with \"Pas encore dessiné\" inside on the charte's page colour instead of the drawn mockup the board shows"
+        },
+        {
+          "name": "heading Ce que l’agent de code reçoit",
+          "x": 567,
+          "y": 300,
+          "width": 260,
+          "height": 24,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "table Maquette to Selon le support",
+          "x": 567,
+          "y": 337,
+          "width": 812,
+          "height": 322,
+          "status": "drift",
+          "ticket": "sprint 8 (Mockups)",
+          "reason": "the Maquette row says \"Pas encore dessinée, téléphone et ordinateur\" until the Mockups app stores a drawing (sprint 8; the board: \"Version 2, téléphone et ordinateur, chez Marie\"); with rule \"content takes the window's whole width\" the table is 20 px wider than the board's, its columns in the board's proportions; the other six rows hold the board's words"
+        },
+        {
+          "name": "command koklo design pull S-04 and its line",
+          "x": 567,
+          "y": 670,
+          "width": 560,
+          "height": 32,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "Ouvrir dans Maquettes and the line about the 4 px drift",
+          "x": 567,
+          "y": 714,
+          "width": 640,
+          "height": 42,
+          "status": "drift",
+          "ticket": "sprint 8 (Mockups)",
+          "reason": "\"Ouvrir dans Maquettes\" comes with the Mockups app (sprint 8, docs/roadmap/sprint-07-design.md decisions): hidden until then, so the line about the 4 px drift starts where the button stood"
+        }
+      ]
     },
     "FinMarieEcrans": {
       "title": "Marie · Les écrans, par parcours",
