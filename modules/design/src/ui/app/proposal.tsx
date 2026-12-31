@@ -188,7 +188,8 @@ export function proposalLine(m: Messages, system: SystemRead, client: string): s
   return `${from} ${unused}`;
 }
 
-function Step({
+/** One of a proposal's three steps: done (a check), now (its number on ink) or to do (greyed). */
+export function ProposalStep({
   state,
   number,
   name,
@@ -524,8 +525,8 @@ export function ProposalPage({
         </p>
       ) : null}
       <ol style={{ ...STEPS, padding: "16px 18px" }} aria-label={m["design.proposal.steps"]()}>
-        <Step state="done" number={1} name={proposer} detail={when} />
-        <Step
+        <ProposalStep state="done" number={1} name={proposer} detail={when} />
+        <ProposalStep
           state={stage === "proposed" ? "now" : "done"}
           number={2}
           name={m["design.proposal.stepReviewed"]()}
@@ -537,7 +538,7 @@ export function ProposalPage({
                 : m["design.review.stepAccepted"]()
           }
         />
-        <Step
+        <ProposalStep
           state={stage === "validated" ? "done" : stage === "proposed" ? "todo" : "now"}
           number={3}
           name={m["design.proposal.stepValidated"]({ client })}

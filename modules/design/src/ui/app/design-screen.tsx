@@ -17,6 +17,7 @@ import { CharterPage } from "./charte.tsx";
 import { EditPage, type SaveResult } from "./edit.tsx";
 import { EmptyOverview, Overview, ProposeButton } from "./overview.tsx";
 import { ProposalPage, type Proposing, type SystemChange } from "./proposal.tsx";
+import { type ScreenAdd, ScreenListPage, type ScreenListRead } from "./screen-list.tsx";
 import { H1, HEADING, LEAD, PAGE } from "./styles.ts";
 import {
   type SupportSaveResult,
@@ -110,6 +111,27 @@ function useSupports(open: boolean) {
     const mine = latest.current;
     setFailed(false);
     call<SupportsRead>("design.supports", { projectId }).then(
+      (read) => mine === latest.current && setData(read),
+      () => mine === latest.current && setFailed(true),
+    );
+  }, [call, projectId, open]);
+  useEffect(() => reload(), [reload]);
+  useEffect(() => onChanged?.(reload), [onChanged, reload]);
+  return { data, failed, reload };
+}
+
+/** The list of screens, read while it is open, and again when something changed (KO-707). */
+function useScreenList(open: boolean) {
+  const { projectId, call, onChanged } = useModuleHost();
+  const [data, setData] = useState<ScreenListRead>();
+  const [failed, setFailed] = useState(false);
+  const latest = useRef(0);
+  const reload = useCallback(() => {
+    if (!open) return;
+    latest.current += 1;
+    const mine = latest.current;
+    setFailed(false);
+    call<ScreenListRead>("design.screenList", { projectId }).then(
       (read) => mine === latest.current && setData(read),
       () => mine === latest.current && setFailed(true),
     );
@@ -287,6 +309,13 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
   const charteOpen = place.page === "system" || place.page === "edit";
   const system = useSystem(charteOpen);
   const supports = useSupports(place.page === "supports");
+  // The Écrans entry opens the list of screens while the team has not validated it (KO-707); then the screens (KO-708).
+  const listOpen =
+    place.page === "screens" &&
+    data !== undefined &&
+    (!data.list || data.list.state === "proposed");
+  const screenList = useScreenList(listOpen);
+  const [listProposing, setListProposing] = useState<Proposing>({ kind: "idle" });
   // The version the desktop follows names what a support is left out of (KO-706).
   const version = host.version ?? data?.version ?? null;
   const [proposing, setProposing] = useState<Proposing>({ kind: "idle" });
@@ -321,14 +350,21 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
             { id: "system", label: titles.system, onSelect: () => navigate("/system") },
             { id: "edit", label: m["design.edit.trail"]() },
           ]
-        : place.page === "journey"
+        : listOpen
           ? [
-              { id: "screens", label: titles.screens, onSelect: () => navigate("/screens") },
-              { id: "journey", label: journey?.title ?? place.journey },
+              {
+                id: "screens",
+                label: data?.list ? m["design.list.title"]() : m["design.list.titleNone"](),
+              },
             ]
-          : place.page === "overview"
-            ? []
-            : [{ id: place.page, label: titles[place.page] }]),
+          : place.page === "journey"
+            ? [
+                { id: "screens", label: titles.screens, onSelect: () => navigate("/screens") },
+                { id: "journey", label: journey?.title ?? place.journey },
+              ]
+            : place.page === "overview"
+              ? []
+              : [{ id: place.page, label: titles[place.page] }]),
   ];
   // Koklo knows what "this" is: the proposal, the charte with its revision ("Demander à Koklo", KO-704), or the charte
   // being edited ("Ou demander à Koklo", KO-705).
@@ -354,7 +390,12 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
                 title: m["design.sidebar.supports"](),
                 subject: { deliverable: "design", page: "supports" },
               }
-            : undefined,
+            : listOpen
+              ? {
+                  title: m["design.list.title"](),
+                  subject: { deliverable: "design", page: "screenList" },
+                }
+              : undefined,
   );
   const changed = () => {
     if (host.changed) host.changed();
@@ -362,6 +403,7 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
       reload();
       system.reload();
       supports.reload();
+      screenList.reload();
     }
   };
   const setLogo = async (logo: string | null) => {
@@ -399,6 +441,62 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
     navigate("/");
   };
   const addKey = () => openApp("settings");
+  // The list of screens (KO-707): Koklo proposes it in the window, what was there stays until the new one is written.
+  const proposeScreens = async () => {
+    setListProposing({ kind: "running", another: (screenList.data?.rows.length ?? 0) > 0 });
+    try {
+      await host.call("design.proposeScreens", { projectId: host.projectId });
+      setListProposing({ kind: "idle" });
+      changed();
+    } catch (error) {
+      setListProposing({
+        kind: "failed",
+        key: host.errorOf(error)?.key ?? "",
+        text: host.proposalErrorText(error) ?? m["design.list.failed"](),
+      });
+    }
+  };
+  const addScreen = async (add: ScreenAdd) => {
+    try {
+      await host.call("design.addScreen", { projectId: host.projectId, ...add });
+      announce(m["design.list.addedNow"]({ title: add.title }));
+      changed();
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const dismissScreen = async (screenId: string, reason: string) => {
+    const out = await host.call<{ title: string }>("design.dismissScreen", {
+      projectId: host.projectId,
+      screenId,
+      reason,
+    });
+    announce(m["design.list.dismissedNow"]({ title: out.title }));
+    changed();
+  };
+  const restoreScreen = async (screenId: string) => {
+    const out = await host.call<{ title: string }>("design.restoreScreen", {
+      projectId: host.projectId,
+      screenId,
+    });
+    announce(m["design.list.restoredNow"]({ title: out.title }));
+    changed();
+  };
+  // "Valider la liste": the kept screens are numbered, then the Écrans page (KO-708) takes the entry over.
+  const validateList = async () => {
+    try {
+      const out = await host.call<{ screens: number }>("design.validateScreenList", {
+        projectId: host.projectId,
+      });
+      announce(m["design.list.validated"]({ count: out.screens }));
+      changed();
+      navigate("/screens");
+      return true;
+    } catch {
+      return false;
+    }
+  };
   // "Enregistrer" (KO-705): the next revision, then the Charte page; a revision saved meanwhile is the conflict state.
   const save = async (edit: SystemEdit, baseRevision: number): Promise<SaveResult> => {
     try {
@@ -522,6 +620,22 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
           version={version}
           client={capitalized(clientOf(m, data))}
           onSave={saveSupport}
+          m={m}
+        />
+      ) : listOpen ? (
+        <ScreenListPage
+          read={screenList.data}
+          failed={screenList.failed}
+          onRetry={screenList.reload}
+          client={capitalized(clientOf(m, data))}
+          proposing={listProposing}
+          onPropose={() => void proposeScreens()}
+          onAdd={addScreen}
+          onDismiss={dismissScreen}
+          onRestore={restoreScreen}
+          onValidate={validateList}
+          onOpenSystem={() => navigate("/system")}
+          onAddKey={addKey}
           m={m}
         />
       ) : place.page !== "overview" ? (
