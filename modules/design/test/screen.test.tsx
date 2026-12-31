@@ -195,16 +195,6 @@ describe("the Design window's overview (board FinDesign, KO-701)", () => {
     expect(navigate).toHaveBeenCalledWith("/journey/P-apres");
   });
 
-  it("shows a simple page for Écrans and a journey until their tickets", async () => {
-    const { navigate, user } = open(async () => FIN_DESIGN, "/journey/P-salon", {
-      journey: "P-salon",
-    });
-    expect(await screen.findByRole("heading", { level: 1, name: "Espace du salon" })).toBeTruthy();
-    expect(screen.getByText("5 écrans")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Design" }));
-    expect(navigate).toHaveBeenCalledWith("/");
-  });
-
   it("reads the place from the address", () => {
     expect(placeOf("/", {})).toEqual({ page: "overview" });
     expect(placeOf("/supports", {})).toEqual({ page: "supports" });
@@ -213,6 +203,10 @@ describe("the Design window's overview (board FinDesign, KO-701)", () => {
     expect(placeOf("/journey/P-a", { journey: "P-a" })).toEqual({
       page: "journey",
       journey: "P-a",
+    });
+    expect(placeOf("/screen/S-04?for=0.1.0", { screen: "S-04" })).toEqual({
+      page: "screen",
+      screen: "S-04",
     });
     expect(placeOf("/unknown", {})).toEqual({ page: "overview" });
   });

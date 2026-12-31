@@ -393,3 +393,64 @@ export function finDesignListeEntities(client: string, lea: string, awa: string,
     ...journeys.map((journey) => ({ kind: JOURNEY_KIND, key: journey.id, data: journey })),
   ];
 }
+
+/** S-15, new in v0.2.0 (board FinDesignV2): the client's loyalty points, after the booking. */
+export function finLoyaltyScreen(): Screen {
+  return {
+    id: "S-15",
+    title: "Vos points de fidélité",
+    purpose: "Les points gagnés et la remise.",
+    journey: "P-apres",
+    features: ["F-029"],
+    states: [],
+    data: [],
+    notes: {},
+    state: "to_draw",
+  };
+}
+
+/** A seed's spec element, with the version it is planned for when it is a screen. */
+export interface PlannedEntity {
+  readonly kind: string;
+  readonly key: string;
+  readonly data: unknown;
+  readonly plannedFor?: string;
+}
+
+/**
+ * Board FinDesign's Design planned by version (KO-708, boards FinDesignEcrans and FinDesignParcours): its 14 screens
+ * planned for v0.1.0, and S-15 for v0.2.0 in the journey P-apres. With `built`, v0.1.0 is being built: its screens are
+ * all validated by the client (board FinDesignV2).
+ */
+export function finDesignVersionEntities(
+  client: string,
+  options: { built?: boolean; year?: number } = {},
+): PlannedEntity[] {
+  const loyalty = finLoyaltyScreen();
+  return finDesignEntities(client, options.year)
+    .map((entity): PlannedEntity => {
+      if (entity.kind === SCREEN_KIND) {
+        const screen = entity.data as Screen;
+        return {
+          ...entity,
+          data: options.built ? { ...screen, state: "validated" } : screen,
+          plannedFor: "0.1.0",
+        };
+      }
+      if (entity.kind === JOURNEY_KIND && entity.key === "P-apres") {
+        const journey = entity.data as Journey;
+        return { ...entity, data: { ...journey, screens: [...journey.screens, loyalty.id] } };
+      }
+      return entity;
+    })
+    .concat([{ kind: SCREEN_KIND, key: loyalty.id, data: loyalty, plannedFor: "0.2.0" }]);
+}
+
+/**
+ * S-14 as v0.2.0 changes it (board FinDesignV2, "v0.2.0 · modifié"): the e-mails and SMS also show the loyalty points
+ * the client earned; the rest stays.
+ */
+export function finEmailsChange(client: string, year?: number): Screen {
+  const screen = finDesign(client, year).screens.find((item) => item.id === "S-14") as Screen;
+  return { ...screen, data: ["Points de fidélité gagnés"], state: "validated" };
+}

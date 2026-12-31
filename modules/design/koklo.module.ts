@@ -23,6 +23,7 @@ import {
 } from "./src/operations/screens.ts";
 import { setSupports } from "./src/operations/supports.ts";
 import { updateSystem } from "./src/operations/update.ts";
+import { diffVersions, updateScreen } from "./src/operations/versions.ts";
 import { privacy } from "./src/privacy.ts";
 import { designSeed } from "./src/seed.ts";
 
@@ -99,7 +100,15 @@ export const design = defineModule({
     dismissScreen,
     restoreScreen,
     validateScreenList,
+    // The screens by version (KO-708): a change planned for a later version, and the Design's part of its changes.
+    updateScreen,
+    diffVersions,
   ],
+  // The Changes tab of Versions lists the screens added, changed and removed (KO-708, the Kit contract of KO-607).
+  versionChanges: {
+    deliverable: "design",
+    diff: "design.diff",
+  },
   // The client's logo (sprint 7 decision): one small picture per project.
   tables: [designLogos, designChangeRequests],
   migrations: new URL("./src/db/migrations/", import.meta.url),
@@ -123,6 +132,8 @@ export const design = defineModule({
         { path: "/supports", load: screen },
         { path: "/screens", load: screen },
         { path: "/journey/$journey", load: screen },
+        // A screen's sheet (KO-709); a placeholder until then.
+        { path: "/screen/$screen", load: screen },
       ],
       // Aperçu, Charte and Supports are fixed; Écrans, with its count, and one line per journey come from the screen.
       sidebar: [

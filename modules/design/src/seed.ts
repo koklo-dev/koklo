@@ -7,7 +7,10 @@ import {
   finDesignEntities,
   finDesignListeEntities,
   finDesignPropositionEntities,
+  finDesignVersionEntities,
+  finEmailsChange,
 } from "./demo/fin-design.ts";
+import { SCREEN_KIND } from "./domain/spec.ts";
 
 /**
  * The Design's demo data (KO-701). `design-overview` reproduces board FinDesign: Marie validated the design system on
@@ -19,8 +22,11 @@ import {
  * `design-charte` reproduces board FinDesignCharte (KO-704): the same system validated by Marie on 3 Feb.; boards
  * FinDesignModifier, FinDesignModifierComposant and FinDesignModifierTypo (KO-705) edit it from there. `design-liste`
  * reproduces board FinDesignListe (KO-707): the same charte, and the 15 screens Koklo proposed on 4 Feb., "Compte
- * cliente" set aside by Léa, the list to validate. The default
- * state holds no Design, as a new project's: the empty state.
+ * cliente" set aside by Léa, the list to validate. `design-ecrans` reproduces boards FinDesignEcrans and
+ * FinDesignParcours (KO-708): board FinDesign's Design with v0.1.0 being framed and v0.2.0 opened, its 14 screens
+ * planned for v0.1.0 and S-15 for v0.2.0. `design-v2` reproduces board FinDesignV2: v0.1.0 being built, its screens
+ * validated, S-14 changed for v0.2.0 and S-15 new there, v0.3.0 opened. The default state holds no Design, as a new
+ * project's: the empty state.
  */
 export const designSeed = defineSeed({
   states: [
@@ -92,6 +98,37 @@ export const designSeed = defineSeed({
         for (const entity of finDesignListeEntities(marie.id, lea.id, awa.id)) {
           await spec.create(entity.kind, entity.data);
         }
+      },
+    },
+    {
+      name: "design-ecrans",
+      summary:
+        "The screens of boards FinDesignEcrans and FinDesignParcours: v0.1.0 being framed with its 14 screens in 3 journeys, S-15 planned for v0.2.0.",
+      async run({ world, spec }) {
+        if (!spec?.version) return;
+        await spec.version("0.1.0", "framing");
+        await spec.version("0.2.0", "ideas");
+        for (const entity of finDesignVersionEntities(world.people.marie.id)) {
+          await spec.create(entity.kind, entity.data, entity.plannedFor);
+        }
+      },
+    },
+    {
+      name: "design-v2",
+      summary:
+        "The screens of board FinDesignV2: v0.1.0 being built, its screens validated, S-14 changed for v0.2.0 and S-15 new there.",
+      async run({ world, spec }) {
+        if (!spec?.version || !spec.evolve) return;
+        const marie = world.people.marie.id;
+        await spec.version("0.1.0", "framing");
+        await spec.version("0.2.0", "framing");
+        await spec.version("0.3.0", "ideas");
+        for (const entity of finDesignVersionEntities(marie, { built: true })) {
+          await spec.create(entity.kind, entity.data, entity.plannedFor);
+        }
+        await spec.evolve(SCREEN_KIND, "S-14", "0.2.0", finEmailsChange(marie));
+        // Marie signed v0.1.0: it is being built.
+        await spec.version("0.1.0", "construction");
       },
     },
     {
