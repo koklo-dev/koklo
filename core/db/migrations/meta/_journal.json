@@ -232,6 +232,13 @@
       "when": 1798684773930,
       "tag": "0032_design-in-client-spaces",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798770000000,
+      "tag": "0033_plannable-design-screen",
+      "breakpoints": true
     }
   ]
 }

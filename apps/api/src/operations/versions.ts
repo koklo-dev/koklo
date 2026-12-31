@@ -1,11 +1,11 @@
 import {
   compareVersions,
   currentVersionOf,
+  FEATURE_KINDS,
   formatVersion,
   isSignable,
   isSigned,
   nextVersionOf,
-  PLANNABLE_KINDS,
   parseVersion,
   resolveVersion,
   VERSIONS_MODULE_ID,
@@ -118,7 +118,7 @@ async function contentsOf(
     .where(
       and(
         eq(specEntities.projectId, projectId),
-        inArray(specEntities.kind, [...PLANNABLE_KINDS]),
+        inArray(specEntities.kind, [...FEATURE_KINDS]),
         isNull(specEntities.deletedAt),
       ),
     );
@@ -151,7 +151,7 @@ async function contentsOf(
         eq(specEvolutions.projectId, projectId),
         isNull(specEvolutions.deletedAt),
         isNull(specEntities.deletedAt),
-        inArray(specEntities.kind, [...PLANNABLE_KINDS]),
+        inArray(specEntities.kind, [...FEATURE_KINDS]),
       ),
     );
   const byVersion = new Map(
@@ -903,7 +903,7 @@ async function elementsIn(
     .where(
       and(
         eq(specEntities.projectId, projectId),
-        inArray(specEntities.kind, [...PLANNABLE_KINDS]),
+        inArray(specEntities.kind, [...FEATURE_KINDS]),
         isNull(specEntities.deletedAt),
         versionId === null
           ? isNull(specEntities.plannedVersionId)
@@ -929,7 +929,7 @@ async function elementsIn(
               eq(specEvolutions.versionId, versionId),
               isNull(specEvolutions.deletedAt),
               isNull(specEntities.deletedAt),
-              inArray(specEntities.kind, [...PLANNABLE_KINDS]),
+              inArray(specEntities.kind, [...FEATURE_KINDS]),
             ),
           );
   if (rows.length === 0 && modified.length === 0) return [];

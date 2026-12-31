@@ -3,7 +3,7 @@
  * spaces and the "Portail de réservation" project); each module then adds its own rows with `defineSeed`. A named
  * state (`pnpm seed --state idea-published`) reproduces one board of the mockups, for the screen comparison (KO-014).
  */
-import type { KitDatabase } from "./context.ts";
+import type { KitDatabase, KitVersionState } from "./context.ts";
 
 /** The demo people, by the key modules use to name them. */
 export const DEMO_PEOPLE = ["awa", "moussa", "karim", "lea", "marie"] as const;
@@ -45,7 +45,18 @@ export interface SeedArgs {
 
 /** The demo project's spec, for a seed: creates an element of a kind the module declares in `entities`. */
 export interface SeedSpec {
-  create(kind: string, data: unknown): Promise<void>;
+  /**
+   * Creates an element. `plannedFor` (a plannable kind's version number, `0.2.0`, or null for "Later") says where it is
+   * planned; left out, the lowest unsigned version takes it, or none while the project has none.
+   */
+  create(kind: string, data: unknown, plannedFor?: string | null): Promise<void>;
+  /**
+   * Opens one of the demo project's versions (`0.2.0`) in a state (ADR 0003), or moves it to that state when it exists,
+   * for the boards that show several (KO-708). A signed state holds no snapshot: the version reads from the working copy.
+   */
+  version?(number: string, state: KitVersionState): Promise<void>;
+  /** Writes an element's planned evolution for a version above its own (ADR 0003, KO-604): its full content there. */
+  evolve?(kind: string, key: string, version: string, data: unknown): Promise<void>;
 }
 
 /** The two states of the platform: `empty` (no data at all) and `default` (the demo world and every module's seed). */

@@ -88,6 +88,24 @@ describe("the Design spec's codecs (KO-701)", () => {
     expect(codecs.designKinds()).toEqual(cases.map((item) => item.kind));
   });
 
+  it("plans a screen for a version as a feature (KO-708): its file ends with planned_for", () => {
+    const screen = codecs.get("design.screen");
+    const data = cases[3]?.data as Record<string, unknown>;
+    expect(screen.plannable).toBe(true);
+    const file = screen.emit(data, "0.2.0");
+    expect(file.trimEnd().endsWith("planned_for: v0.2.0")).toBe(true);
+    expect(screen.parse("design/screens/S-12.yaml", file)).toEqual({
+      ok: true,
+      key: "S-12",
+      data,
+      plannedFor: "0.2.0",
+    });
+    expect(screen.parse("design/screens/S-12.yaml", screen.emit(data, null))).toMatchObject({
+      plannedFor: null,
+    });
+    expect(codecs.get("design.journey").plannable).toBeUndefined();
+  });
+
   it("moves a legacy screen to its YAML file, and leaves a YAML one where it is", () => {
     const screen = codecs.get("design.screen");
     const data = cases[3]?.data as Record<string, unknown>;

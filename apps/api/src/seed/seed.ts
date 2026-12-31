@@ -1,7 +1,20 @@
-import { createKitDatabase, type Database, type Executor, migrationOrder } from "@koklo/db";
+import { formatVersion, isSigned, parseVersion } from "@koklo/contract";
+import {
+  createKitDatabase,
+  type Database,
+  type Executor,
+  migrationOrder,
+  projectVersions,
+} from "@koklo/db";
 import { type AnyModule, type SeedSpec, type SeedWorld, seedPlanOf } from "@koklo/kit";
-import { defaultCodecs, writeEntity } from "@koklo/sync";
-import { sql } from "drizzle-orm";
+import {
+  defaultCodecs,
+  readVersions,
+  writeEntity,
+  writeEvolution,
+  writeVersionsFile,
+} from "@koklo/sync";
+import { eq, sql } from "drizzle-orm";
 import { seedWorld } from "./demo.ts";
 
 /**
@@ -56,14 +69,62 @@ export async function runSeed(
     const author = world.people.awa;
     const codecs = defaultCodecs();
     // Spec elements go through `writeEntity`, as on the three doors: the codec validates them, the worker commits them.
+    const projectId = world.project.id;
+    /** The id of one of the demo project's versions, by its number (`0.2.0`). */
+    const versionId = async (number: string) => {
+      const found = (await readVersions(tx, projectId)).find(
+        (row) => formatVersion(row) === number,
+      );
+      if (!found) throw new Error(`The demo project has no version ${number}`);
+      return found.id;
+    };
     const spec: SeedSpec = {
-      create: async (kind, data) => {
+      create: async (kind, data, plannedFor) => {
         await writeEntity(tx, codecs, {
           op: "create",
           kind,
           data,
-          projectId: world.project.id,
+          projectId,
           author,
+          ...(plannedFor === undefined
+            ? {}
+            : { plannedVersionId: plannedFor === null ? null : await versionId(plannedFor) }),
+        });
+      },
+      // Opened, or moved to another state when it exists: a seed plans its elements, then signs the version.
+      version: async (number, state) => {
+        const parsed = parseVersion(number);
+        if (!parsed) throw new Error(`${number} is no version number`);
+        const signed = isSigned(state) ? { validatedAt: new Date() } : {};
+        const existing = (await readVersions(tx, projectId)).find(
+          (row) => formatVersion(row) === number,
+        );
+        if (existing) {
+          await tx
+            .update(projectVersions)
+            .set({ state, ...signed })
+            .where(eq(projectVersions.id, existing.id));
+        } else {
+          await tx.insert(projectVersions).values({
+            organizationId: world.organizationId,
+            projectId,
+            ...parsed,
+            state,
+            ...signed,
+          });
+        }
+        await writeVersionsFile(tx, codecs, projectId, author);
+      },
+      evolve: async (kind, key, version, data) => {
+        await writeEvolution(tx, codecs, {
+          op: "upsert",
+          projectId,
+          kind,
+          key,
+          versionId: await versionId(version),
+          author,
+          baseVersion: 0,
+          data,
         });
       },
     };
