@@ -266,6 +266,13 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
       "design_updateSystem",
       // KO-706: the team sets the supports the screens are drawn and validated on.
       "design_setSupports",
+      // KO-707: Koklo proposes the list of screens (an action of its own, like the system); the team trims and validates it.
+      "design_screenList",
+      "design_proposeScreens",
+      "design_addScreen",
+      "design_dismissScreen",
+      "design_restoreScreen",
+      "design_validateScreenList",
     ]) {
       expect(inventory.mcpTools).toContain(tool);
       expect(inventory.agentTools).toContain(tool);
@@ -274,6 +281,8 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
     expect(inventory.rpcRoutes).toContain("/rpc/design/validateSystem");
     expect(inventory.rpcRoutes).toContain("/rpc/design/updateSystem");
     expect(inventory.rpcRoutes).toContain("/rpc/design/setSupports");
+    expect(inventory.rpcRoutes).toContain("/rpc/design/proposeScreens");
+    expect(inventory.rpcRoutes).toContain("/rpc/design/validateScreenList");
     const without = inventoryOf({ ...optionsWith(), previewModules: ["framing"] });
     expect(without.operations.filter((id) => id.startsWith("design."))).toEqual([]);
     expect(without.mcpTools.filter((tool) => tool.startsWith("design_"))).toEqual([]);

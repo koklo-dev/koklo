@@ -9,7 +9,7 @@ import { openRequestOf, requestsOfProject } from "./requests.ts";
 const ProjectInput = z.object({ projectId: z.uuid() });
 
 /** The person who acts (the team member, or the person whose agent acts); a system call accepts nothing. */
-function personOf(ctx: Parameters<typeof refuseClient>[0], what: string): string {
+export function personOf(ctx: Parameters<typeof refuseClient>[0], what: string): string {
   if (ctx.actor.kind === "system") throw new Forbidden({ message: `${what} is done by a person.` });
   return ctx.actor.userId;
 }
