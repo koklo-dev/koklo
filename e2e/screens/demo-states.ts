@@ -784,6 +784,30 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
       await parkPointer(page);
     },
   },
+  /** FinDesignEcrans: the journeys of v0.1.0 with their counts, once the list is validated (KO-708). */
+  designEcrans: {
+    path: "/dev/shell?open=design&design=screens",
+    ready: async (page) => {
+      await page.getByRole("table", { name: "Parcours et leurs écrans" }).waitFor();
+      await parkPointer(page);
+    },
+  },
+  /** FinDesignParcours: the screens of Réserver, from validated by Marie to drawn (KO-708). */
+  designParcours: {
+    path: "/dev/shell?open=design&design=journey",
+    ready: async (page) => {
+      await page.getByRole("table", { name: "Écrans du parcours Réserver" }).waitFor();
+      await parkPointer(page);
+    },
+  },
+  /** FinDesignV2: the journey P-apres for v0.2.0, S-14 changed and S-15 new, v0.1.0 being built (KO-708). */
+  designV2: {
+    path: "/dev/shell?open=design&design=v2&spec=versions",
+    ready: async (page) => {
+      await page.getByText("v0.2.0 · nouvel écran").waitFor();
+      await parkPointer(page);
+    },
+  },
   versionsChanges: {
     path: "/dev/shell?open=versions&versions=changes&follow=0.2.0",
     steps: openChanges(),

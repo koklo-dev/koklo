@@ -14898,10 +14898,121 @@
       "tickets": ["KO-708"],
       "source": "engine",
       "variants": ["light"],
-      "seedState": "default",
-      "status": "pending",
-      "reason": "the Design app is built in sprint 7 (docs/roadmap/sprint-07-design.md)",
-      "ticket": "KO-708"
+      "seedState": "design-ecrans",
+      "demoState": "designEcrans",
+      "status": "compared",
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and breadcrumb",
+          "x": 20,
+          "y": 16,
+          "width": 668,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, app name, Aperçu, Charte, Supports, Écrans and the journeys",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "window lights",
+          "x": 1300,
+          "y": 90,
+          "width": 120,
+          "height": 38,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "dock",
+          "x": 376,
+          "y": 812,
+          "width": 688,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "window trail Cadrage › Design › Écrans",
+          "x": 305,
+          "y": 96,
+          "width": 250,
+          "height": 26,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "title Écrans and its sentence",
+          "x": 329,
+          "y": 175,
+          "width": 500,
+          "height": 70,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "Prévu pour, v0.1.0, v0.2.0 and Toutes",
+          "x": 329,
+          "y": 256,
+          "width": 300,
+          "height": 40,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "table Parcours, Écrans, Validés, État of the three journeys",
+          "x": 329,
+          "y": 311,
+          "width": 1051,
+          "height": 233,
+          "status": "drift",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "full-width-rule",
+          "reason": "rule \"content takes the window's whole width\" (docs/guides/ux-rules.md) with rule \"one window, one block\": the sidebar is inside the window, so the table starts 20 px further left and ends where the board's ends, 20 px wider; its columns keep the board's proportions, so they stand a few px from the board's; the three journeys, their counts, \"En cours\" and \"À dessiner\" match the board"
+        },
+        {
+          "name": "pagination 1–3 sur 3",
+          "x": 329,
+          "y": 558,
+          "width": 1051,
+          "height": 40,
+          "status": "drift",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "full-width-rule",
+          "reason": "rule \"content takes the window's whole width\" (docs/guides/ux-rules.md) with rule \"one window, one block\": the sidebar is inside the window, so the table starts 20 px further left and ends where the board's ends, 20 px wider; its columns keep the board's proportions, so they stand a few px from the board's; the range stands 20 px further left, the page buttons where the board's are"
+        }
+      ]
     },
     "FinDesignParcours": {
       "title": "Design › Réserver · écrans du parcours",
@@ -14909,10 +15020,121 @@
       "tickets": ["KO-708"],
       "source": "engine",
       "variants": ["light"],
-      "seedState": "default",
-      "status": "pending",
-      "reason": "the Design app is built in sprint 7 (docs/roadmap/sprint-07-design.md)",
-      "ticket": "KO-708"
+      "seedState": "design-ecrans",
+      "demoState": "designParcours",
+      "status": "compared",
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and breadcrumb",
+          "x": 20,
+          "y": 16,
+          "width": 668,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, app name, Aperçu, Charte, Supports, Écrans and the journeys",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "window lights",
+          "x": 1300,
+          "y": 90,
+          "width": 120,
+          "height": 38,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "dock",
+          "x": 376,
+          "y": 812,
+          "width": 688,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "window trail Cadrage › Design › Écrans › Réserver",
+          "x": 305,
+          "y": 96,
+          "width": 330,
+          "height": 26,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "back button, title Réserver and its line",
+          "x": 329,
+          "y": 176,
+          "width": 340,
+          "height": 66,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "Prévu pour, v0.1.0, v0.2.0 and Toutes",
+          "x": 329,
+          "y": 256,
+          "width": 300,
+          "height": 40,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "table N°, Écran, Fonctionnalités, Version, État of S-01 to S-07",
+          "x": 329,
+          "y": 311,
+          "width": 1051,
+          "height": 314,
+          "status": "drift",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "full-width-rule",
+          "reason": "rule \"content takes the window's whole width\" (docs/guides/ux-rules.md) with rule \"one window, one block\": the sidebar is inside the window, so the table starts 20 px further left and ends where the board's ends, 20 px wider; its columns keep the board's proportions, so they stand a few px from the board's; the seven screens, their features, v0.1.0 and the states in their colours match the board"
+        },
+        {
+          "name": "pagination 1–7 sur 7",
+          "x": 329,
+          "y": 639,
+          "width": 1051,
+          "height": 40,
+          "status": "drift",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "full-width-rule",
+          "reason": "rule \"content takes the window's whole width\" (docs/guides/ux-rules.md) with rule \"one window, one block\": the sidebar is inside the window, so the table starts 20 px further left and ends where the board's ends, 20 px wider; its columns keep the board's proportions, so they stand a few px from the board's; the range stands 20 px further left, the page buttons where the board's are"
+        }
+      ]
     },
     "FinDesignV2": {
       "title": "Design › Après la réservation · prévu pour v0.2.0",
@@ -14920,10 +15142,121 @@
       "tickets": ["KO-708"],
       "source": "engine",
       "variants": ["light"],
-      "seedState": "default",
-      "status": "pending",
-      "reason": "the Design app is built in sprint 7 (docs/roadmap/sprint-07-design.md)",
-      "ticket": "KO-708"
+      "seedState": "design-v2",
+      "demoState": "designV2",
+      "status": "compared",
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and breadcrumb",
+          "x": 20,
+          "y": 16,
+          "width": 697,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, app name, Aperçu, Charte, Supports, Écrans and the journeys",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "window lights",
+          "x": 1300,
+          "y": 90,
+          "width": 120,
+          "height": 38,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "dock",
+          "x": 376,
+          "y": 812,
+          "width": 688,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "window trail Cadrage › Design › Écrans › Après la réservation",
+          "x": 305,
+          "y": 96,
+          "width": 410,
+          "height": 26,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "back button, title Après la réservation and its line",
+          "x": 329,
+          "y": 176,
+          "width": 350,
+          "height": 66,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "Prévu pour, v0.1.0, v0.2.0, v0.3.0 and Toutes",
+          "x": 329,
+          "y": 256,
+          "width": 370,
+          "height": 40,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "table of S-14 modifié and S-15 nouvel écran",
+          "x": 329,
+          "y": 311,
+          "width": 1051,
+          "height": 119,
+          "status": "drift",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "full-width-rule",
+          "reason": "rule \"content takes the window's whole width\" (docs/guides/ux-rules.md) with rule \"one window, one block\": the sidebar is inside the window, so the table starts 20 px further left and ends where the board's ends, 20 px wider; its columns keep the board's proportions, so they stand a few px from the board's; S-14 \"v0.2.0 · modifié\", S-15 \"v0.2.0 · nouvel écran\" and their states match the board"
+        },
+        {
+          "name": "pagination 1–2 sur 2",
+          "x": 329,
+          "y": 445,
+          "width": 1051,
+          "height": 40,
+          "status": "drift",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "full-width-rule",
+          "reason": "rule \"content takes the window's whole width\" (docs/guides/ux-rules.md) with rule \"one window, one block\": the sidebar is inside the window, so the table starts 20 px further left and ends where the board's ends, 20 px wider; its columns keep the board's proportions, so they stand a few px from the board's; the range stands 20 px further left, the page buttons where the board's are"
+        }
+      ]
     },
     "FinDesignFiche": {
       "title": "Design › S-04 · ce que l’agent de code reçoit",
