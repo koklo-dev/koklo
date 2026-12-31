@@ -417,9 +417,10 @@ const screenPathOf = (key: string) => `design/screens/${key}.yaml`;
 
 /**
  * One screen (KO-701): `design/screens/S-01.yaml`. A legacy `S-01.json` (spec v1) is read too, and written back as
- * `S-01.yaml` at the next commit.
+ * `S-01.yaml` at the next commit. A screen is planned for a version as a feature is (KO-708): its file ends with
+ * `planned_for`.
  */
-export const designScreenCodec: Codec = {
+export const designScreenCodec: Codec = planned({
   kind: "design.screen",
   designSpec: true,
   validate: (data) => checked(DesignScreenSchema.safeParse(data)),
@@ -435,7 +436,7 @@ export const designScreenCodec: Codec = {
         ? parseLegacyDesignScreen(path, content)
         : parseDesignScreen(path, content),
     ),
-};
+});
 
 /**
  * A journey (KO-701): `design/flows/P-<slug>.yaml`, the existing flow kind with English keys. A legacy journey in the

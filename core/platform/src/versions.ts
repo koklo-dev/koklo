@@ -44,11 +44,16 @@ export const handedToClient = (version: {
 }): boolean => version.submitted && !BEFORE_CLIENT.has(version.state);
 
 /**
- * The element kinds that are planned for a version: a positive list. The idea comes before any version, so its pages
- * and frozen versions are not on it. A kind added here is added to the insert trigger of `spec_entities` too
- * (migration `project-versions`).
+ * The element kinds that are features: what a version's "N fonctionnalités" counts and lists (KO-601).
  */
-export const PLANNABLE_KINDS: readonly string[] = ["feature", "functional.feature"];
+export const FEATURE_KINDS: readonly string[] = ["feature", "functional.feature"];
+
+/**
+ * The element kinds that are planned for a version: a positive list. The idea comes before any version, so its pages
+ * and frozen versions are not on it. The Design's screens are planned like the features (KO-708). A kind added here is
+ * added to the insert trigger of `spec_entities` too (migrations `project-versions`, `plannable-design-screen`).
+ */
+export const PLANNABLE_KINDS: readonly string[] = [...FEATURE_KINDS, "design.screen"];
 
 export interface VersionNumber {
   readonly major: number;

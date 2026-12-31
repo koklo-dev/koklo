@@ -34,7 +34,7 @@ export const versionDiffInput = z.object({
  * changed (`title`, `summary`). `removed`: in the version before only, struck; `added`: in the version after only.
  */
 export const versionDiffLine = z.object({
-  /** `C2`, `title`, `summary`. */
+  /** `C2`, `F-008`, `title`, `summary`. */
   id: z.string(),
   text: z.string(),
   mark: z.enum(["same", "removed", "added"]),
@@ -48,17 +48,36 @@ export const versionDiffChange = z.object({
   id: z.string(),
   /** Its title in `to`, or in `from` when retired. */
   title: z.string(),
-  /** Where it sits in its deliverable (a group of the Functional spec), by its id and title. */
+  /** Where it sits in its deliverable (a group of the Functional spec, a journey of the Design), by its id and title. */
   part: z.object({ id: z.string(), title: z.string() }),
   change: z.enum(["new", "modified", "retired"]),
-  /** What changes, counted: the items it holds (`unit`), how many of them changed, and its own fields that changed. */
+  /**
+   * What changes, counted: the items it holds (`unit`: the criteria of a feature, the features a screen serves), how
+   * many of them changed, and its own fields that changed.
+   */
   what: z.object({
-    unit: z.enum(["criterion"]),
+    unit: z.enum(["criterion", "feature"]),
     /** Items added, removed or rewritten; all of them for a new or retired element. */
     changed: z.number().int().min(0),
     /** The items it holds in `to` (in `from` once retired). */
     of: z.number().int().min(0),
-    fields: z.array(z.enum(["title", "summary", "description", "part"])),
+    /**
+     * Its own fields that changed: a feature's `title`, `summary`, `description`, `part` (its group); a screen's
+     * `title`, `purpose`, `journey`, `states` (to code), `data` (shown) and `notes` (per support).
+     */
+    fields: z.array(
+      z.enum([
+        "title",
+        "summary",
+        "description",
+        "part",
+        "purpose",
+        "journey",
+        "states",
+        "data",
+        "notes",
+      ]),
+    ),
   }),
   /** Its lines in `from`; null when new. */
   before: z.array(versionDiffLine).nullable(),

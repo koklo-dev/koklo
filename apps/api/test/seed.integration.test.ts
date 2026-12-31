@@ -280,6 +280,34 @@ describe("pnpm seed (KO-016)", () => {
     expect(left).toEqual([]);
   });
 
+  it("plans the screens by version for design-v2 (KO-708): v0.1.0 signed, S-15 and a change of S-14 in v0.2.0", async () => {
+    const result = await runSeed(db, [fixture, framing, design], "design-v2");
+    expect(result.steps).toContain("design:design-v2");
+    const versions = await db.execute<{ number: string; state: string }>(
+      sql`select major || '.' || minor || '.' || patch as number, state from project_versions
+        where project_id = (select project_id from spec_entities where kind = 'design.screen' limit 1)
+        order by major, minor, patch`,
+    );
+    expect(versions.rows).toEqual([
+      { number: "0.1.0", state: "construction" },
+      { number: "0.2.0", state: "framing" },
+      { number: "0.3.0", state: "ideas" },
+    ]);
+    const planned = await db.execute<{ key: string; number: string }>(
+      sql`select e.key, v.major || '.' || v.minor || '.' || v.patch as number from spec_entities e
+        join project_versions v on v.id = e.planned_version_id
+        where e.kind = 'design.screen' and e.deleted_at is null order by e.key`,
+    );
+    expect(planned.rows).toHaveLength(15);
+    expect(planned.rows.filter((row) => row.number === "0.2.0").map((row) => row.key)).toEqual([
+      "S-15",
+    ]);
+    const evolutions = await db.execute<{ key: string }>(
+      sql`select e.key from spec_evolutions x join spec_entities e on e.id = x.entity_id`,
+    );
+    expect(evolutions.rows).toEqual([{ key: "S-14" }]);
+  });
+
   it("empty leaves no data, and an unknown state changes nothing", async () => {
     await runSeed(db, [fixture]);
     await expect(runSeed(db, [fixture], "nope")).rejects.toThrow("Unknown seed state nope");

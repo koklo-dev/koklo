@@ -719,7 +719,9 @@ async function importHead(deps: SyncDeps, project: Project, headSha: string): Pr
       const known = evolutionAt.get(path);
       if (known?.committedBlobSha === file.sha) continue;
       const owner = deps.codecs.forPath(evolution.path);
-      if (!owner?.plannable || (owner.functionalSpec && !deps.functional)) continue;
+      if (!owner?.plannable || (owner.functionalSpec && !deps.functional) || heldOff(deps, owner)) {
+        continue;
+      }
       const parsed = owner.parse(evolution.path, await deps.git.readFile(headSha, file.path));
       if (!parsed.ok) continue;
       incomingEvolutions.push({
