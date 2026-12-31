@@ -461,7 +461,9 @@ export function ProposalPage({
               >
                 {system.sample?.text ?? m["design.proposal.sampleText"]()}
               </span>
-              <span style={{ marginInlineStart: "auto", fontSize: 13, opacity: 0.6 }}>{fonts}</span>
+              <span style={{ marginInlineStart: "auto", fontSize: 13, opacity: 0.72 }}>
+                {fonts}
+              </span>
             </div>
           </Section>
           <Section
