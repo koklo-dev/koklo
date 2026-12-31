@@ -3,6 +3,7 @@ import { designChangeRequests } from "./db/tables.ts";
 import {
   finAcceptedSystem,
   finDesignAcceptedEntities,
+  finDesignCharteEntities,
   finDesignEntities,
   finDesignPropositionEntities,
 } from "./demo/fin-design.ts";
@@ -13,7 +14,8 @@ import {
  * `design-proposition` reproduces board FinDesignProposition (KO-702): the design system Koklo proposed on 3 Feb., to
  * review. `design-accepted` reproduces board FinDesignPropositionAcceptee (KO-703): Léa accepted it, it is to send to
  * Marie. `design-sent` has Awa send it to Marie (her page "La charte" to validate, no board), and
- * `design-change-requested` adds Marie's request for a change, which the team reads on the Charte page. The default
+ * `design-change-requested` adds Marie's request for a change, which the team reads on the Charte page.
+ * `design-charte` reproduces board FinDesignCharte (KO-704): the same system validated by Marie on 3 Feb. The default
  * state holds no Design, as a new project's: the empty state.
  */
 export const designSeed = defineSeed({
@@ -60,6 +62,18 @@ export const designSeed = defineSeed({
         if (!spec) return;
         const { marie, lea, awa } = world.people;
         for (const entity of finDesignAcceptedEntities(marie.id, lea.id, { sentBy: awa.id })) {
+          await spec.create(entity.kind, entity.data);
+        }
+      },
+    },
+    {
+      name: "design-charte",
+      summary:
+        "The charte of board FinDesignCharte: Koklo's system reviewed by Léa and validated by Marie on 3 Feb.",
+      async run({ world, spec }) {
+        if (!spec) return;
+        const { marie, lea, awa } = world.people;
+        for (const entity of finDesignCharteEntities(marie.id, lea.id, awa.id)) {
           await spec.create(entity.kind, entity.data);
         }
       },

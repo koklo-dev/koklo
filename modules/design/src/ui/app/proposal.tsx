@@ -2,6 +2,8 @@ import { Button, Icon, useFormat } from "@koklo/ui";
 import { type CSSProperties, type ReactNode, useId, useState } from "react";
 import { firstNameOf } from "../../domain/spec.ts";
 import type { SystemRead } from "../../operations/read.ts";
+import { fontOf, useSystemFonts } from "../render/samples.tsx";
+import { paletteOf } from "../render/tokens.ts";
 import {
   DOT_DONE,
   DOT_NOW,
@@ -167,15 +169,6 @@ function stageOf(system: SystemRead, open: SystemChange | undefined): Stage {
   if (system.state === "proposed") return "proposed";
   if (!system.sent) return "accepted";
   return open ? "change" : "sent";
-}
-
-/** Relative luminance of `#rrggbb`, to pick the sample's background (the lightest colour) and text (the darkest). */
-export function luminanceOf(value: string): number {
-  const channel = (index: number) => {
-    const c = Number.parseInt(value.slice(index, index + 2), 16) / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  };
-  return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
 }
 
 /** The line under the title: `À partir de l’idée, du logo déposé par Marie et des 28 fonctionnalités. …`. */
@@ -444,8 +437,10 @@ export function ProposalPage({
     proposed && proposed.by !== "koklo" && proposed.name
       ? m["design.proposal.stepProposedBy"]({ name: proposed.name })
       : m["design.proposal.stepProposed"]();
-  const byLight = [...system.colors].sort((a, b) => luminanceOf(b.value) - luminanceOf(a.value));
+  // The sample stands on the system's page colour, in its ink, in its own fonts (served by the app, KO-704).
+  const palette = paletteOf(system);
   const { titles, text } = system.typography;
+  const loaded = useSystemFonts(system);
   const fonts =
     titles.font === text.font
       ? titles.font
@@ -461,25 +456,11 @@ export function ProposalPage({
     }
   };
   return (
-    <div style={{ ...PAGE, gap: 20 }}>
+    <div style={{ ...PAGE, gap: 20 }} data-fonts={loaded ? "ready" : "loading"}>
       <div style={HEAD}>
         <div style={{ ...HEADING, gap: 4, flex: "1 1 420px", maxInlineSize: 760 }}>
-          {stage === "validated" ? (
-            <>
-              <h1 style={H1}>{m["design.review.validatedTitle"]()}</h1>
-              <p style={{ ...LEAD, lineHeight: 1.47 }}>
-                {m["design.review.validatedLine"]({
-                  client,
-                  date: system.validated ? day(system.validated.at).replace(/\.$/, "") : "",
-                })}
-              </p>
-            </>
-          ) : (
-            <>
-              <h1 style={H1}>{m["design.proposal.title"]()}</h1>
-              <p style={{ ...LEAD, lineHeight: 1.47 }}>{proposalLine(m, system, client)}</p>
-            </>
-          )}
+          <h1 style={H1}>{m["design.proposal.title"]()}</h1>
+          <p style={{ ...LEAD, lineHeight: 1.47 }}>{proposalLine(m, system, client)}</p>
         </div>
         {canWrite ? (
           <div style={ACTIONS}>
@@ -601,13 +582,13 @@ export function ProposalPage({
             <div
               style={{
                 ...SAMPLE,
-                background: byLight[0]?.value,
-                color: byLight.at(-1)?.value,
+                background: palette.page,
+                color: palette.ink,
               }}
             >
               <span
                 style={{
-                  fontFamily: `"${titles.font}", ${titles.fallback || "serif"}`,
+                  fontFamily: fontOf(titles),
                   fontWeight: titles.weight,
                   fontSize: 26,
                   lineHeight: 1.2,
@@ -617,14 +598,14 @@ export function ProposalPage({
               </span>
               <span
                 style={{
-                  fontFamily: `"${text.font}", ${text.fallback || "sans-serif"}`,
+                  fontFamily: fontOf(text),
                   fontWeight: text.weight,
                   fontSize: 15,
                 }}
               >
                 {system.sample?.text ?? m["design.proposal.sampleText"]()}
               </span>
-              <span style={{ marginInlineStart: "auto", fontSize: 13, opacity: 0.72 }}>
+              <span style={{ marginInlineStart: "auto", fontSize: 13, color: palette.muted }}>
                 {fonts}
               </span>
             </div>

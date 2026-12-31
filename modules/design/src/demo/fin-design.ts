@@ -291,3 +291,50 @@ export function finDesignAcceptedEntities(
     entity.kind === SYSTEM_KIND ? { ...entity, data: finAcceptedSystem(lea, options) } : entity,
   );
 }
+
+/**
+ * The design system of board FinDesignCharte (KO-704): Koklo's proposal of 3 Feb. (Prune, Fraunces and Inter, its 8
+ * components), reviewed by Léa (`lea`), sent by Awa (`awa`) and validated by Marie (`client`) on the same day, as the
+ * board's three steps show. Its usages and sizes are the board's.
+ */
+export function finCharteSystem(
+  client: string,
+  lea: string,
+  awa: string,
+  year = 2027,
+): DesignSystem {
+  const proposed = finProposedSystem(year);
+  const usages: Record<string, string> = {
+    Prune: "Boutons, titres, ce qui se touche",
+    "Rose poudré": "Fonds de sélection, puces",
+    Crème: "Fond des pages",
+    Or: "Détails, jamais de texte",
+    Encre: "Texte",
+  };
+  const { titles, text } = proposed.typography;
+  return {
+    ...proposed,
+    state: "validated",
+    colors: proposed.colors.map((color) => ({
+      ...color,
+      usage: usages[color.name] ?? color.usage,
+    })),
+    // The sizes the board gives (FinDesignCharte, FinDesignModifierTypo): titles 28 px, 23 px on a phone; text 15 px.
+    typography: {
+      titles: { ...titles, sizes: { phone: 23, desktop: 28 } },
+      text: { ...text, sizes: { phone: 15, desktop: 15 } },
+    },
+    accepted: { by: lea, at: `${year}-02-03T11:00:00.000Z` },
+    sent: { by: awa, at: `${year}-02-03T11:30:00.000Z` },
+    validated: { by: client, at: `${year}-02-03T17:00:00.000Z` },
+  };
+}
+
+/** Board FinDesignCharte's Design as spec elements: the validated charte and the board's 14 screens. */
+export function finDesignCharteEntities(client: string, lea: string, awa: string, year?: number) {
+  return finDesignEntities(client, year).map((entity) =>
+    entity.kind === SYSTEM_KIND
+      ? { ...entity, data: finCharteSystem(client, lea, awa, year) }
+      : entity,
+  );
+}

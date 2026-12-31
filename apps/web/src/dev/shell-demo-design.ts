@@ -8,14 +8,29 @@ import type { ModuleHost } from "@koklo/shell";
  * (KO-703, below). `design.proposeSystem` and `design.dismissSystem` act in memory: proposing again answers the same system after a short wait, so the progress shows.
  * The window's other pages are placeholders until KO-704+.
  */
-export type DesignDemo = "overview" | "empty" | "proposed" | "accepted" | "sent" | "change";
+export type DesignDemo =
+  | "overview"
+  | "empty"
+  | "proposed"
+  | "accepted"
+  | "sent"
+  | "change"
+  | "validated";
 
-const DEMOS: readonly DesignDemo[] = ["empty", "proposed", "accepted", "sent", "change"];
+const DEMOS: readonly DesignDemo[] = [
+  "empty",
+  "proposed",
+  "accepted",
+  "sent",
+  "change",
+  "validated",
+];
 
 /**
  * `&design=accepted` (KO-703): the proposal accepted by Léa, to send to Marie (board FinDesignPropositionAcceptee);
  * `sent`, sent to Marie on 4 February; `change`, Marie asked for a change the next morning. "Accepter" and "Envoyer à
- * Marie" act in memory.
+ * Marie" act in memory. `validated` (KO-704): the charte Marie validated on 3 February (board FinDesignCharte), the
+ * window opening on its page; the overview's Charte opens the same charte.
  */
 export const designDemoOf = (value: string | null): DesignDemo =>
   DEMOS.find((demo) => demo === value) ?? "overview";
@@ -23,6 +38,36 @@ export const designDemoOf = (value: string | null): DesignDemo =>
 /** The page the Design window opens on for a demo. */
 export const designDemoAt = (demo: DesignDemo): string | undefined =>
   demo === "overview" || demo === "empty" ? undefined : "/system";
+
+/** The usages board FinDesignCharte gives the colours once Marie validated them. */
+const CHARTE_USAGES: Record<string, string> = {
+  Prune: "Boutons, titres, ce qui se touche",
+  "Rose poudré": "Fonds de sélection, puces",
+  Crème: "Fond des pages",
+  Or: "Détails, jamais de texte",
+  Encre: "Texte",
+};
+
+/**
+ * The charte of board FinDesignCharte (KO-704), as `design.system` gives it: Koklo's proposal reviewed by Léa, sent by
+ * Awa and validated by Marie, all on 3 February; titles in 28 px (23 px on a phone), text in 15 px, as the board says.
+ */
+function charteSystem() {
+  const proposed = proposedSystem();
+  const { titles, text } = proposed.typography;
+  return {
+    ...proposed,
+    state: "validated",
+    typography: {
+      titles: { ...titles, sizes: { phone: 23, desktop: 28 } },
+      text: { ...text, sizes: { phone: 15, desktop: 15 } },
+    },
+    colors: COLORS.map((color) => ({ ...color, usage: CHARTE_USAGES[color.name] ?? color.usage })),
+    accepted: { ...LEA, at: "2027-02-03T11:00:00Z" },
+    sent: { ...AWA, at: "2027-02-03T11:30:00Z" },
+    validated: marie("2027-02-03T17:00:00Z"),
+  };
+}
 
 /** Where the reviewed system stands in a demo (KO-703). */
 type Review = "proposed" | "accepted" | "sent" | "change";
@@ -92,14 +137,30 @@ function proposedSystem() {
       },
     },
     components: [
-      component("Bouton principal", "L’action de l’écran", ["Prune", "Crème"], ["pressed"]),
-      component("Bouton secondaire", "Une action de plus, moins forte", ["Prune"], ["pressed"]),
-      component("Champ de saisie", "Ce que la cliente écrit", ["Encre"], ["error"]),
+      // As Koklo proposes them (finProposedSystem): the renderer draws each from its tokens and states (KO-704).
+      component(
+        "Bouton principal",
+        "L’action de l’écran",
+        ["Prune", "Crème"],
+        ["pressed", "disabled"],
+      ),
+      component(
+        "Bouton secondaire",
+        "Une action de plus, moins forte",
+        ["Prune", "Crème"],
+        ["pressed"],
+      ),
+      component("Champ de saisie", "Ce que la cliente écrit", ["Encre", "Rose poudré"], ["error"]),
       component("Case à cocher", "Accepter, recevoir un rappel", ["Prune"], ["checked"]),
-      component("Puce de jour", "Le jour du rendez-vous", ["Rose poudré"], ["selected"]),
-      component("Bouton d’heure", "Un créneau libre", ["Prune"], ["selected"]),
-      component("Barre d’étapes", "Où en est la réservation", ["Prune"], ["current"]),
-      component("Carte de prestation", "Une prestation, sa durée, son prix", ["Or"], []),
+      component("Puce de jour", "Le jour du rendez-vous", ["Rose poudré", "Prune"], ["selected"]),
+      component("Bouton d’heure", "Un créneau libre", ["Prune", "Crème"], ["selected", "disabled"]),
+      component(
+        "Barre d’étapes",
+        "Où en est la réservation",
+        ["Prune", "Rose poudré"],
+        ["current"],
+      ),
+      component("Carte de prestation", "Une prestation, sa durée, son prix", ["Crème", "Or"], []),
     ],
     why: [
       "Le prune vient du logo que Marie a déposé avec l’idée.",
@@ -116,7 +177,8 @@ const koklo = (at: string) => ({ by: "koklo", name: null, at });
 const marie = (at: string) => ({ by: "marie", name: "Marie Lefèvre", at });
 
 function overview(demo: DesignDemo, logo: string | null, proposed: boolean, review: Review) {
-  if (demo === "empty" || (demo !== "overview" && !proposed)) {
+  if (demo === "overview" || demo === "validated") return validatedOverview(logo);
+  if (demo === "empty" || !proposed) {
     return {
       canWrite: true,
       empty: true,
@@ -131,26 +193,23 @@ function overview(demo: DesignDemo, logo: string | null, proposed: boolean, revi
       logo,
     };
   }
-  if (demo !== "overview") {
-    const system = reviewedSystem(review);
-    return {
-      ...validatedOverview(logo),
-      system: {
-        state: system.state,
-        proposed: system.proposed,
-        accepted: system.accepted,
-        sent: system.sent,
-        validated: null,
-        revision: 1,
-        colors: COLORS.map(({ name, value }) => ({ name, value })),
-        changeRequested: review === "change",
-      },
-      list: null,
-      screens: { total: 14, validated: 0, withClient: 0, toReview: 0 },
-      client: null,
-    };
-  }
-  return validatedOverview(logo);
+  const system = reviewedSystem(review);
+  return {
+    ...validatedOverview(logo),
+    system: {
+      state: system.state,
+      proposed: system.proposed,
+      accepted: system.accepted,
+      sent: system.sent,
+      validated: null,
+      revision: 1,
+      colors: COLORS.map(({ name, value }) => ({ name, value })),
+      changeRequested: review === "change",
+    },
+    list: null,
+    screens: { total: 14, validated: 0, withClient: 0, toReview: 0 },
+    client: null,
+  };
 }
 
 /** Board FinDesign's overview: the system and the list validated by Marie, 3 screens on 14. */
@@ -206,18 +265,29 @@ function validatedOverview(logo: string | null) {
 export function withDemoDesign(host: ModuleHost, demo: DesignDemo): ModuleHost {
   let logo: string | null = null;
   let proposed = demo !== "overview" && demo !== "empty";
-  let review: Review = demo === "overview" || demo === "empty" ? "proposed" : demo;
+  let review: Review =
+    demo === "overview" || demo === "empty" || demo === "validated" ? "proposed" : demo;
   return {
     ...host,
     call: <Output>(operation: string, input: unknown) => {
       const answer = (value: unknown) => Promise.resolve(value as Output);
       if (operation === "design.overview") return answer(overview(demo, logo, proposed, review));
       if (operation === "design.system") {
-        if (demo === "overview") return host.call<Output>(operation, input);
+        // The validated charte (KO-704): board FinDesignCharte, also the overview's Charte.
+        if (demo === "overview" || demo === "validated") {
+          return answer({
+            canWrite: true,
+            system: charteSystem(),
+            client: "Marie",
+            product: "Salon Lumière",
+            changes: [],
+          });
+        }
         return answer({
           canWrite: true,
           system: proposed ? reviewedSystem(review) : null,
           client: "Marie",
+          product: "Salon Lumière",
           changes: review === "change" ? [CHANGE] : [],
         });
       }

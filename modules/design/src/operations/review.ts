@@ -104,7 +104,7 @@ export const sendSystem = defineOperation({
       }),
       detail: message("design.notice.systemSentDetail", {}),
     });
-    return { sentAt: at, client: await projectClientOf(ctx) };
+    return { sentAt: at, client: (await projectClientOf(ctx)).firstName };
   },
   log: () => message("design.log.systemSent", {}),
 });
