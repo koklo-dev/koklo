@@ -691,6 +691,22 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
     steps: openVersionMenu("v0.2.0 · en cadrage"),
   },
   /** FinChangements: v0.2.0's changes since v0.1.0, live, the desktop following v0.2.0 (KO-607). */
+  /** FinDesign: the Design app's overview, its system and list validated by Marie, 3 screens on 14 (KO-701). */
+  designOverview: {
+    path: "/dev/shell?open=design",
+    ready: async (page) => {
+      await page.getByRole("heading", { name: "Comment se fait le Design" }).waitFor();
+      await parkPointer(page);
+    },
+  },
+  /** The Design before anything is proposed: one sentence, the button, the client's logo (KO-701; no board). */
+  designEmpty: {
+    path: "/dev/shell?open=design&design=empty",
+    ready: async (page) => {
+      await page.getByRole("button", { name: "Demander à Koklo de proposer" }).waitFor();
+      await parkPointer(page);
+    },
+  },
   versionsChanges: {
     path: "/dev/shell?open=versions&versions=changes&follow=0.2.0",
     steps: openChanges(),
