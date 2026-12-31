@@ -707,6 +707,14 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
       await parkPointer(page);
     },
   },
+  /** FinDesignProposition: the design system Koklo has just proposed, to review (KO-702). */
+  designProposition: {
+    path: "/dev/shell?open=design&design=proposed",
+    ready: async (page) => {
+      await page.getByRole("heading", { name: "Design system proposé par Koklo" }).waitFor();
+      await parkPointer(page);
+    },
+  },
   versionsChanges: {
     path: "/dev/shell?open=versions&versions=changes&follow=0.2.0",
     steps: openChanges(),

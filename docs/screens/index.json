@@ -13739,10 +13739,137 @@
       "tickets": ["KO-702"],
       "source": "engine",
       "variants": ["light"],
-      "seedState": "default",
-      "status": "pending",
-      "reason": "the Design app is built in sprint 7 (docs/roadmap/sprint-07-design.md)",
-      "ticket": "KO-702"
+      "seedState": "design-proposition",
+      "demoState": "designProposition",
+      "status": "compared",
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and breadcrumb",
+          "x": 20,
+          "y": 16,
+          "width": 668,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, app name, Aperçu, Charte, Supports, Écrans and the journeys",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "window lights",
+          "x": 1300,
+          "y": 90,
+          "width": 120,
+          "height": 38,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "dock",
+          "x": 376,
+          "y": 812,
+          "width": 688,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "window trail Cadrage › Design › Proposition de Koklo",
+          "x": 305,
+          "y": 96,
+          "width": 340,
+          "height": 26,
+          "status": "compared",
+          "shift": { "x": -20 },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "title and its line",
+          "x": 329,
+          "y": 175,
+          "width": 760,
+          "height": 90,
+          "status": "compared",
+          "shift": { "x": -20 },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "Écarter, Modifier, Accepter",
+          "x": 1100,
+          "y": 172,
+          "width": 280,
+          "height": 44,
+          "status": "drift",
+          "ticket": "KO-703",
+          "reason": "\"Accepter\" is drawn but inert until KO-703 (accepting the system): it is marked aria-disabled with \"Arrive bientôt\" and shown faded, where the board draws it active in ink. Écarter and Modifier stand as on the board"
+        },
+        {
+          "name": "the three steps",
+          "x": 329,
+          "y": 284,
+          "width": 1050,
+          "height": 76,
+          "status": "drift",
+          "ticket": "full-width-rule",
+          "reason": "rule \"content takes the window's whole width\" (docs/guides/ux-rules.md) with rule \"one window, one block\": the sidebar is inside the window, so the page's left column starts 20 px further left and ends where the board ends; the three steps share that wider strip, so the second and third stand a few px further right"
+        },
+        {
+          "name": "Couleurs",
+          "x": 329,
+          "y": 380,
+          "width": 700,
+          "height": 170,
+          "status": "drift",
+          "ticket": "full-width-rule",
+          "reason": "rule \"content takes the window's whole width\" (docs/guides/ux-rules.md) with rule \"one window, one block\": the sidebar is inside the window, so the page's left column starts 20 px further left and ends where the board ends; the five swatches share it and are 4 px wider each; names, values and usages match the board"
+        },
+        {
+          "name": "Typographie",
+          "x": 329,
+          "y": 570,
+          "width": 700,
+          "height": 105,
+          "status": "drift",
+          "ticket": "KO-704",
+          "reason": "rule \"content takes the window's whole width\" (docs/guides/ux-rules.md) with rule \"one window, one block\": the sidebar is inside the window, so the page's left column starts 20 px further left and ends where the board ends; the sample box is 20 px wider, so \"Fraunces et Inter\" stands at the board's place but not with the shifted title. The sample also shows its text in the font's fallback: Koklo's UI does not load the proposed free fonts (Inter is drawn by the board, narrower); the live rendering from the tokens comes with KO-704's renderer"
+        },
+        {
+          "name": "8 composants par défaut",
+          "x": 329,
+          "y": 692,
+          "width": 700,
+          "height": 108,
+          "status": "compared",
+          "shift": { "x": -20 },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "Pourquoi Koklo le propose",
+          "x": 1048,
+          "y": 380,
+          "width": 332,
+          "height": 340,
+          "status": "compared"
+        }
+      ]
     },
     "FinDesignPropositionAcceptee": {
       "title": "Design · design system accepté, à envoyer à Marie",
