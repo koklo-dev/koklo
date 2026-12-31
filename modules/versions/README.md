@@ -121,7 +121,10 @@ The window's pages (`pathInUrl`: the page is in the address):
 - `/version/$version/changes` (`FinChangements`, KO-607): the tab "Changements depuis v0.1.0". A summary ("3
   changements dans 1 livrable : 2 nouveaux, 1 modifié, aucun retiré. v0.1.0 reste en ligne telle quelle.") and the
   table Livrable › groupe / N° / Élément / Changement / Ce qui change ("1 critère sur 3", "3 critères"), paginated past
-  a page; a row opens its before/after. Loading, error with "Réessayer" and empty states.
+  a page; a row opens its before/after. Loading, error with "Réessayer" and empty states. The Design's screens come
+  through the same contract (`design.diff`, KO-708): a screen's features are its items ("1 fonctionnalité sur 2"),
+  else the first of its own fields that changed ("Les données affichées", "À quoi il sert"…); a row opens the screen's
+  sheet in the Design app.
 - `/version/$version/changes/$deliverable/$element` (`FinChangementsF020`, `FinChangementsSombre`): the before/after of
   one element. Back to the list, "F-020 · Recevoir un rappel par SMS la veille", where it sits and "demandée par Marie
   le 8 févr.", its change, then its lines in each version ("Dans v0.1.0 · en ligne", "Dans v0.2.0 · en cadrage"): the
