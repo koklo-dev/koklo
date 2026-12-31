@@ -100,7 +100,7 @@ overview that says where the design stands.
 
 ### KO-702 · Let Koklo propose a design system
 
-**Module** `design`, `core/agent` · **Size** L · **Status** To do · **Depends on** KO-701
+**Module** `design`, `core/agent` · **Size** L · **Status** In review · **Depends on** KO-701
 
 **Screens**: `FinDesignProposition`.
 
