@@ -1,13 +1,14 @@
 # Design
 
-The `design` module of Koklo (sprint 7, KO-701 to KO-703): what the client's product will look like. The Design app ("Ce que
+The `design` module of Koklo (sprint 7, KO-701 to KO-704): what the client's product will look like. The Design app ("Ce que
 verra la cliente", the pink palette) is opened from the Framing folder's Design tile. Its sidebar has Aperçu, Charte,
 Supports, then Écrans with its count and one line per journey with its own count. Its overview (board `FinDesign`) says
 where the design system, the supports and the screens stand. It also shows how the Design is made and what the coding
 agent receives for each screen. Before anything exists it shows one sentence, "Demander à Koklo de proposer" and the
 place for the client's optional logo. Koklo then proposes a design system (board `FinDesignProposition`, KO-702). The
 team accepts it and sends it to the client (board `FinDesignPropositionAcceptee`, KO-703). She validates it or asks for a
-change on "La charte", in her "Votre projet" under "À quoi il ressemble".
+change on "La charte", in her "Votre projet" under "À quoi il ressemble". Once validated, the Charte page is the
+reference of every screen (board `FinDesignCharte`, KO-704), its components drawn live from the tokens.
 
 It is a preview module, off unless the instance lists it in `KOKLO_PREVIEW_MODULES`, with `framing` (see
 [preview modules](../../docs/guides/preview-modules.md)).
@@ -42,7 +43,9 @@ All of them are served on the three doors (screen, MCP, Koklo agent).
   and colours, the supports, the list's state, the screen counts (total, validated, with the client, to review; set-aside
   screens left out) and the journeys with their counts. It also gives the current version, the version the Design is
   frozen for, the client's first name (from the design system's validation) and the logo.
-- `design.system` (read, `design.read`): the whole design system, null while there is none.
+- `design.system` (read, `design.read`): the whole design system, null while there is none. It also gives the client's
+  first name, her change requests (KO-703) and `product`, the client's company (`Charte de Salon Lumière`, KO-704; read
+  from the project's people, null when she has none).
 - `design.supports` (read, `design.read`): the supports, in order (first, then, excluded).
 - `design.screens` (read, `design.read`): the screens by number, those of one journey with `journey`, and the list's
   state.
@@ -99,19 +102,49 @@ stays.
 
 ## Window
 
-`src/ui/app/design-screen.tsx` serves every route: `/` (the overview, or the empty state), `/system`, `/supports`,
-`/screens` and `/journey/$journey`. While the system is proposed, `/system` shows Koklo's proposal (`src/ui/app/proposal.tsx`):
+`src/ui/app/design-screen.tsx` serves every route: `/` (the overview, or the empty state), `/system`, `/system/edit`,
+`/supports`, `/screens` and `/journey/$journey`. While the system is proposed, `/system` shows Koklo's proposal (`src/ui/app/proposal.tsx`):
 the title and its line, the three steps, Couleurs, Typographie (a sample in the proposed fonts, on its lightest colour),
 the components as chips, "Pourquoi Koklo le propose" with "Proposer une autre direction" (an optional sentence), and
 Écarter, Modifier, Accepter. Modifier opens Koklo's panel on the proposal until the inspector (KO-705). Once accepted
 (KO-703), step 2 reads "accepté par Léa" and the header shows Modifier and "Envoyer à Marie". Once sent, the header
 says since when the system is with her and step 3 says when it was sent. Her open request shows in a blue box above
-the columns, with "Envoyer à Marie" back to send the adjusted system. Once she validates it, the page is titled
-"Charte" and step 3 reads "Validé par Marie, le …". "Proposer une autre direction" shows only while the system is
+the columns, with "Envoyer à Marie" back to send the adjusted system. Once she validates it, `/system` is the charte
+(below). "Proposer une autre direction" shows only while the system is
 proposed. While Koklo proposes, the window shows its progress and what was there stays; a failure
-says why and keeps the previous proposal; with no AI key it offers "Ajouter une clé". The sample uses the font if the
-device has it, else its fallback: Koklo's UI does not load the proposed fonts. Supports, Écrans and the journeys show a simple page until their tickets (KO-704, KO-706, KO-708). The trail reads "Cadrage › Design"; Cadrage opens the Framing app. The banner "L'écran … est
+says why and keeps the previous proposal; with no AI key it offers "Ajouter une clé". The sample is drawn in the system's own fonts, served by the app (below). Supports, Écrans and the journeys show a simple page until their tickets (KO-706, KO-708). The trail reads "Cadrage › Design"; Cadrage opens the Framing app. The banner "L'écran … est
 dessiné" comes with the Mockups app (sprint 8).
+
+### The charte (KO-704)
+
+Once the client validated the system, `/system` shows the charte (`src/ui/app/charte.tsx`, board `FinDesignCharte`):
+"Charte de Salon Lumière" (the client's company; "Charte" without one), "Un écran dessiné par un agent n’utilise que
+ce qui est ici.", the three steps checked with their days and names ("Relue par Léa"), Couleurs (five large swatches,
+name, value, usage), Typographie (the title sample with its font and fallback, the text sample with its font, size and
+line height) and Composants, every component drawn live from the tokens. "Demander à Koklo" opens Koklo's panel, the
+page telling Koklo it shows the charte and its revision (`useKokloPage`); "Modifier" opens `/system/edit`, a placeholder
+"Modifier la charte" until the inspector (KO-705), which links to the proposal while the system is not validated. While
+the system is only proposed or accepted, the Charte entry opens Koklo's proposal. The page was checked in light, dark
+and at phone width.
+
+**The renderer** (`src/ui/render/`), shared with the inspector (KO-705) and a screen's sheet (KO-709), so what the team
+sees is what the coding agent receives:
+
+- `tokens.ts` (pure): the palette (`page` the lightest colour, `ink` the darkest, `muted` the ink lightened as far as
+  it stays at 4.6:1 on the page, `line`, `raised` white, `action`); a component's colours from its tokens (`strong` the
+  darkest of its colours, `soft` the lightest other one, `onStrong` the page or the ink, whichever reads best); its kind
+  from its name or role in French or English (primary, secondary, hour, day, field, checkbox, steps, card, other); the
+  gallery's rows (the buttons side by side, then one row per component in the board's order); the states (pressed
+  darkens by 8 %, disabled is drawn at 40 %); the size of a typeface on a support.
+- `samples.tsx`: `ComponentSample` (one component, in a state: `normal`, `pressed`, `disabled`), `ComponentGallery`
+  (the charte's drawing, `inert`, each component named with its role for assistive technologies), `TypeSample`,
+  `fontOf` and `useSystemFonts`. The hour buttons show one taken, one free and, when the component has that state, a
+  disabled one; the words come from the catalog (`design.render.*`) and can be replaced.
+
+**Fonts.** The free fonts Koklo may propose (`FREE_FONTS`) are served by the app itself: `@koklo/ui`'s web fonts
+(`core/ui/src/fonts/web-fonts.ts`) bundle one `@fontsource` package per font (variable when it exists) and load a font
+only when a page shows it (`useWebFonts`), never from a font service. The charte, Koklo's proposal and the client's page
+draw their samples with them, then the fallback. A test keeps `FREE_FONTS` and the served fonts the same.
 
 ### The client's page
 
@@ -133,6 +166,8 @@ core migration `0032_design-in-client-spaces`), as `functional` is.
   list validated by Marie, 14 screens in three journeys, 3 validated, S-04 with Marie, S-05 to review.
 - `pnpm seed --state design-proposition` writes board `FinDesignProposition`'s Design: the same, with the design system
   Koklo has just proposed in place of the validated one (the 14 screens stay, so the sidebar matches the board).
+- `pnpm seed --state design-charte` writes board `FinDesignCharte`'s Design: Koklo's system reviewed by Léa, sent by
+  Awa and validated by Marie on 3 Feb., with the board's usages and sizes.
 - `pnpm seed --state design-accepted` writes board `FinDesignPropositionAcceptee`'s Design: the system accepted by Léa,
   not sent yet. `design-sent` has it sent by Awa. `design-change-requested` adds Marie's request ("Le rose poudré est un
   peu pâle…").
@@ -140,7 +175,8 @@ core migration `0032_design-in-client-spaces`), as `functional` is.
   `&design=empty` before anything is proposed (`designEmpty`), and `&design=proposed` on the proposed system
   (`designProposition`, opened at `/system`); proposing again and Écarter act in memory there. `&design=accepted`
   (`designPropositionAcceptee`), `&design=sent` and `&design=change` show the accepted system, the system with Marie and
-  her request; Accepter and "Envoyer à Marie" act in memory.
+  her request; Accepter and "Envoyer à Marie" act in memory. `&design=validated` opens the charte Marie validated
+  (`designCharte`, board `FinDesignCharte`); the overview's Charte opens the same charte.
 - `/dev/shell?who=marie&stage=cadrage&open=idea&design=sent` (or `change`, `validated`, with `&theme=dark`) shows
   Marie's desktop with "La charte" under "À quoi il ressemble"; validating and asking for a change act in memory.
 - In tests, `SimulatedLlm` with `KOKLO_PROPOSAL_ANSWERS` (core/llm) answers a design system proposal with the board's
