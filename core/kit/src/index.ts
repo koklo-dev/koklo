@@ -312,6 +312,7 @@ export type {
   SeedArgs,
   SeedDefinition,
   SeedPlan,
+  SeedSpec,
   SeedStateDefinition,
   SeedStateEntry,
   SeedStep,

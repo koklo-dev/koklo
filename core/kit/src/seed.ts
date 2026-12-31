@@ -36,6 +36,16 @@ export interface SeedArgs {
   readonly db: KitDatabase;
   /** The state being built (`default`, `idea-published`…), for a seed that differs slightly from one to another. */
   readonly state: string;
+  /**
+   * Writes the demo project's spec elements through the platform's `writeEntity` (each kind's codec validates them),
+   * as Awa: the Design's system and screens (KO-701). Absent where the runner has no spec (a module's own test).
+   */
+  readonly spec?: SeedSpec;
+}
+
+/** The demo project's spec, for a seed: creates an element of a kind the module declares in `entities`. */
+export interface SeedSpec {
+  create(kind: string, data: unknown): Promise<void>;
 }
 
 /** The two states of the platform: `empty` (no data at all) and `default` (the demo world and every module's seed). */
