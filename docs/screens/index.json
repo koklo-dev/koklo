@@ -12550,7 +12550,9 @@
           "width": 460,
           "height": 38,
           "status": "compared",
-          "shift": { "x": -20 },
+          "shift": {
+            "x": -20
+          },
           "ticket": "one-window-rule",
           "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
         },
@@ -12579,7 +12581,9 @@
           "width": 300,
           "height": 40,
           "status": "compared",
-          "shift": { "x": -20 },
+          "shift": {
+            "x": -20
+          },
           "ticket": "one-window-rule",
           "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
         },
@@ -12590,7 +12594,9 @@
           "width": 430,
           "height": 40,
           "status": "compared",
-          "shift": { "x": -20 },
+          "shift": {
+            "x": -20
+          },
           "ticket": "one-window-rule",
           "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
         },
@@ -12601,7 +12607,9 @@
           "width": 340,
           "height": 26,
           "status": "compared",
-          "shift": { "x": -20 },
+          "shift": {
+            "x": -20
+          },
           "ticket": "one-window-rule",
           "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
         },
@@ -12612,7 +12620,9 @@
           "width": 560,
           "height": 80,
           "status": "compared",
-          "shift": { "x": -20 },
+          "shift": {
+            "x": -20
+          },
           "ticket": "one-window-rule",
           "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
         },
@@ -12623,7 +12633,9 @@
           "width": 600,
           "height": 38,
           "status": "compared",
-          "shift": { "x": -20 },
+          "shift": {
+            "x": -20
+          },
           "ticket": "one-window-rule",
           "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
         },
@@ -12634,7 +12646,9 @@
           "width": 880,
           "height": 270,
           "status": "compared",
-          "shift": { "x": -20 },
+          "shift": {
+            "x": -20
+          },
           "ticket": "one-window-rule",
           "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
         },
@@ -12645,7 +12659,9 @@
           "width": 880,
           "height": 86,
           "status": "compared",
-          "shift": { "x": -20 },
+          "shift": {
+            "x": -20
+          },
           "ticket": "one-window-rule",
           "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
         }
@@ -13795,7 +13811,9 @@
           "width": 340,
           "height": 26,
           "status": "compared",
-          "shift": { "x": -20 },
+          "shift": {
+            "x": -20
+          },
           "ticket": "one-window-rule",
           "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
         },
@@ -13806,7 +13824,9 @@
           "width": 760,
           "height": 90,
           "status": "compared",
-          "shift": { "x": -20 },
+          "shift": {
+            "x": -20
+          },
           "ticket": "one-window-rule",
           "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
         },
@@ -13817,8 +13837,8 @@
           "width": 280,
           "height": 44,
           "status": "drift",
-          "ticket": "KO-703",
-          "reason": "\"Accepter\" is drawn but inert until KO-703 (accepting the system): it is marked aria-disabled with \"Arrive bientôt\" and shown faded, where the board draws it active in ink. Écarter and Modifier stand as on the board"
+          "ticket": "kit-quiet-button",
+          "reason": "Accepter is active since KO-703 and stands as on the board, with Modifier; \"Écarter\" is the Kit's quiet button, whose inline padding is 2 px wider than the board draws, so its word stands 2 px further left. Not changed in the Kit for one board"
         },
         {
           "name": "the three steps",
@@ -13857,7 +13877,9 @@
           "width": 700,
           "height": 108,
           "status": "compared",
-          "shift": { "x": -20 },
+          "shift": {
+            "x": -20
+          },
           "ticket": "one-window-rule",
           "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
         },
@@ -13877,10 +13899,143 @@
       "tickets": ["KO-703"],
       "source": "engine",
       "variants": ["light"],
-      "seedState": "default",
-      "status": "pending",
-      "reason": "the Design app is built in sprint 7 (docs/roadmap/sprint-07-design.md)",
-      "ticket": "KO-703"
+      "seedState": "design-accepted",
+      "demoState": "designPropositionAcceptee",
+      "status": "compared",
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and breadcrumb",
+          "x": 20,
+          "y": 16,
+          "width": 668,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, app name, Aperçu, Charte, Supports, Écrans and the journeys",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "window lights",
+          "x": 1300,
+          "y": 90,
+          "width": 120,
+          "height": 38,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "dock",
+          "x": 376,
+          "y": 812,
+          "width": 688,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "window trail Cadrage › Design › Proposition de Koklo",
+          "x": 305,
+          "y": 96,
+          "width": 340,
+          "height": 26,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "title and its line",
+          "x": 329,
+          "y": 175,
+          "width": 760,
+          "height": 90,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "Modifier, Envoyer à Marie",
+          "x": 1130,
+          "y": 172,
+          "width": 250,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "the three steps",
+          "x": 329,
+          "y": 284,
+          "width": 1050,
+          "height": 76,
+          "status": "drift",
+          "ticket": "full-width-rule",
+          "reason": "rule \"content takes the window's whole width\" (docs/guides/ux-rules.md) with rule \"one window, one block\": the sidebar is inside the window, so the page's left column starts 20 px further left and ends where the board ends; the three steps share that wider strip, so the second (\"Relu par l’équipe · accepté par Léa\") and the third stand a few px further right"
+        },
+        {
+          "name": "Couleurs",
+          "x": 329,
+          "y": 380,
+          "width": 700,
+          "height": 170,
+          "status": "drift",
+          "ticket": "full-width-rule",
+          "reason": "rule \"content takes the window's whole width\" (docs/guides/ux-rules.md) with rule \"one window, one block\": the sidebar is inside the window, so the page's left column starts 20 px further left and ends where the board ends; the five swatches share it and are 4 px wider each; names, values and usages match the board"
+        },
+        {
+          "name": "Typographie",
+          "x": 329,
+          "y": 570,
+          "width": 700,
+          "height": 105,
+          "status": "drift",
+          "ticket": "KO-704",
+          "reason": "rule \"content takes the window's whole width\" (docs/guides/ux-rules.md) with rule \"one window, one block\": the sidebar is inside the window, so the page's left column starts 20 px further left and ends where the board ends; the sample box is 20 px wider, so \"Fraunces et Inter\" stands at the board's place but not with the shifted title. The sample also shows its text in the font's fallback: Koklo's UI does not load the proposed free fonts (Inter is drawn by the board, narrower); the live rendering from the tokens comes with KO-704's renderer"
+        },
+        {
+          "name": "8 composants par défaut",
+          "x": 329,
+          "y": 692,
+          "width": 700,
+          "height": 108,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "Pourquoi Koklo le propose",
+          "x": 1048,
+          "y": 380,
+          "width": 332,
+          "height": 340,
+          "status": "drift",
+          "ticket": "KO-703",
+          "reason": "the board still draws \"Proposer une autre direction\" once the system is accepted; design.proposeSystem refuses to replace an accepted system, so the link is hidden after acceptance rather than offered to fail. The reasons above it match the board"
+        }
+      ]
     },
     "FinDesignCharte": {
       "title": "Design › Charte · couleurs, typo, ton",
