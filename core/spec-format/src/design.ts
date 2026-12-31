@@ -163,6 +163,10 @@ export const DesignScreenSchema = z.strictObject({
   /** The journey it belongs to (`P-reserver`); null while it is in none. */
   journey: z.string().regex(DESIGN_JOURNEY_ID).nullable(),
   features: z.array(z.string().regex(FEATURE_ID)).max(50),
+  /** The design system's components it uses, by name, or expects (`Barre d’étapes`); left out while none is said. */
+  components: z.array(label(80)).max(30).optional(),
+  /** The exact texts it shows, in reading order (`Choisissez un créneau`, `Continuer`); left out while none is said. */
+  texts: z.array(label(300)).max(100).optional(),
   /** The states to code (empty, loading, error…). */
   states: z.array(label(200)).max(30),
   /** The data shown (`Créneau.début`). */

@@ -308,6 +308,20 @@ describe("pnpm seed (KO-016)", () => {
     expect(evolutions.rows).toEqual([{ key: "S-14" }]);
   });
 
+  it("fills S-04's sheet for design-fiche (KO-709), written through writeEntity with its texts and components", async () => {
+    const result = await runSeed(db, [fixture, framing, design], "design-fiche");
+    expect(result.steps).toContain("design:design-fiche");
+    const [row] = (
+      await db
+        .select({ data: specEntities.data })
+        .from(specEntities)
+        .where(sql`${specEntities.kind} = 'design.screen' and ${specEntities.key} = 'S-04'`)
+    ).map((item) => item.data as Record<string, unknown>);
+    expect(row).toMatchObject({ state: "with_client", features: ["F-004", "F-005", "F-006"] });
+    expect(row?.texts).toHaveLength(9);
+    expect(row?.components).toContain("Liste déroulante");
+  });
+
   it("empty leaves no data, and an unknown state changes nothing", async () => {
     await runSeed(db, [fixture]);
     await expect(runSeed(db, [fixture], "nope")).rejects.toThrow("Unknown seed state nope");

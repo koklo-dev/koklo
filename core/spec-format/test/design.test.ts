@@ -168,6 +168,21 @@ describe("the Design spec (KO-701)", () => {
     });
   });
 
+  it("keeps a screen's components and exact texts in order (KO-709), and refuses one on two lines", () => {
+    const sheet: DesignScreen = {
+      ...screen,
+      components: ["Barre d’étapes", "Liste déroulante"],
+      texts: ["Choisissez un créneau", "Continuer"],
+    };
+    const text = emitDesignScreen(sheet);
+    expect(text).toContain("texts:\n  - Choisissez un créneau\n  - Continuer\n");
+    expect(parseDesignScreen("design/screens/S-04.yaml", text)).toEqual({ ok: true, value: sheet });
+    // Without them, the file stays as it was.
+    expect(emitDesignScreen(screen)).not.toContain("texts:");
+    const broken = text.replace("- Continuer", '- "Conti\\nnuer"');
+    expect(parseDesignScreen("design/screens/S-04.yaml", broken).ok).toBe(false);
+  });
+
   it("reads past a planned_for line, refuses a support listed twice or a list that is no mapping", () => {
     const text = `${emitDesignScreen(screen)}planned_for: v0.1.0\n`;
     expect(parseDesignScreen("design/screens/S-04.yaml", text)).toEqual({

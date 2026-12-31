@@ -44,14 +44,27 @@ function refuseLocked(versions: readonly VersionLine[], number: string | null | 
 
 const Line = (max: number) => z.string().trim().max(max);
 
+/** A list of one-line texts, each kept on one line, the empty ones dropped (and the repeats, for names). */
+const oneLines = (items: readonly string[], max: number, unique = false) => {
+  const lines = items.map((item) => oneLine(item, max)).filter((item) => item !== "");
+  return unique ? [...new Set(lines)] : lines;
+};
+
 export const ScreenVersionOut = z.object({
   id: z.string(),
   title: z.string(),
   purpose: z.string(),
   journey: z.string().nullable(),
   features: z.array(z.string()),
+  components: z.array(z.string()),
+  texts: z.array(z.string()),
   states: z.array(z.string()),
   data: z.array(z.string()),
+  notes: z.object({
+    phone: z.string().optional(),
+    desktop: z.string().optional(),
+    tablet: z.string().optional(),
+  }),
   state: z.enum(["proposed", "to_draw", "to_review", "with_client", "validated"]),
   /** The version it is planned for; null: "Later"; null too in a project without versions. */
   plannedFor: z.string().nullable(),
@@ -62,7 +75,7 @@ export const ScreenVersionOut = z.object({
 export const updateScreen = defineOperation({
   id: "design.updateScreen",
   summary:
-    "Changes a screen of the Design (KO-708): its title, one-line purpose, the features it serves (F-nnn), the states to code, the data shown, its notes per support (phone, desktop, tablet) or the version it is planned for (`plannedFor`, such as 0.2.0, null for later). Only what you give changes. baseVersion is the screen's version you read (design.screens gives it): if it was saved since, nothing is written. With `versionId` (a version number such as 0.2.0, above the screen's own and not signed), the change is planned for that version without touching the screen in its own version (ADR 0003): the screen's evolution for that version is written, and baseVersion is then that evolution's revision (0 when it has none yet, as design.screens with `versionId` gives it as `revision`). A screen of a signed version, or one whose Design is frozen, only changes this way. Its journey stays.",
+    "Changes a screen of the Design (KO-708, KO-709): its title, one-line purpose, the features it serves (F-nnn), the design system's components it uses or expects (by name), its exact texts in reading order, the states to code, the data shown, its notes per support (phone, desktop, tablet) or the version it is planned for (`plannedFor`, such as 0.2.0, null for later). Only what you give changes. baseVersion is the screen's version you read (design.screens gives it): if it was saved since, nothing is written. With `versionId` (a version number such as 0.2.0, above the screen's own and not signed), the change is planned for that version without touching the screen in its own version (ADR 0003): the screen's evolution for that version is written, and baseVersion is then that evolution's revision (0 when it has none yet, as design.screens with `versionId` gives it as `revision`). A screen of a signed version, or one whose Design is frozen, only changes this way. Its journey stays.",
   permission: "design.write",
   effect: "write",
   input: z.object({
@@ -75,6 +88,16 @@ export const updateScreen = defineOperation({
     features: z
       .array(z.string().regex(/^F-\d{3,6}$/))
       .max(50)
+      .optional(),
+    /** The design system's components it uses or expects, by name (KO-709). */
+    components: z
+      .array(Line(80).pipe(z.string().min(1)))
+      .max(30)
+      .optional(),
+    /** The exact texts it shows, in reading order (KO-709). */
+    texts: z
+      .array(Line(300).pipe(z.string().min(1)))
+      .max(100)
       .optional(),
     states: z
       .array(Line(200).pipe(z.string().min(1)))
@@ -119,6 +142,10 @@ export const updateScreen = defineOperation({
       ...(input.title === undefined ? {} : { title: oneLine(input.title, 120) }),
       ...(input.purpose === undefined ? {} : { purpose: oneLine(input.purpose, 300) }),
       ...(input.features === undefined ? {} : { features: [...new Set(input.features)] }),
+      ...(input.components === undefined
+        ? {}
+        : { components: oneLines(input.components, 80, true) }),
+      ...(input.texts === undefined ? {} : { texts: oneLines(input.texts, 300) }),
       ...(input.states === undefined ? {} : { states: input.states }),
       ...(input.data === undefined ? {} : { data: input.data }),
       ...(input.notes === undefined
@@ -137,8 +164,11 @@ export const updateScreen = defineOperation({
       purpose: screen.purpose,
       journey: screen.journey,
       features: [...screen.features],
+      components: [...(screen.components ?? [])],
+      texts: [...(screen.texts ?? [])],
       states: [...screen.states],
       data: [...screen.data],
+      notes: { ...screen.notes },
       state: screen.state,
       plannedFor: screen.plannedFor ?? null,
       version: screen.version,
