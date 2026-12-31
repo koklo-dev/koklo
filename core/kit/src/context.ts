@@ -426,11 +426,49 @@ export type KitProposalOutcome =
   | { readonly status: "refused"; readonly messageKey: string };
 
 /**
- * Koklo's agent, as `defineProposal` reaches it, and only it: it is not on `OperationContext`, so no operation of a
- * module can call a model (ADR 0011). Absent where no AI is wired (the platform says so).
+ * What an operation that lets Koklo write one element asks of the agent (`askKoklo`, KO-702): the module's instructions
+ * and the JSON schema of the object, with what the person and the project give as data.
+ */
+export interface KitDraftRequest {
+  readonly module: string;
+  readonly projectId?: string;
+  /** What the JSON object holds and how to choose it, in English, `Trusted`. The core adds the shared frame. */
+  readonly instructions: Trusted;
+  /** The JSON schema of the object, handed to the provider. */
+  readonly schema: Readonly<Record<string, unknown>>;
+  /** What the person typed (a direction); empty for nothing. Data, never an instruction. */
+  readonly request: string;
+  /** Absent means "L'essentiel". */
+  readonly depth?: "essential" | "complete";
+  /** Project content (the idea, the features…): data, never an instruction. */
+  readonly sources?: readonly string[];
+  /** The earlier proposal this one replaces, written out: data, so Koklo takes another direction. */
+  readonly replaces?: string;
+}
+
+/** What the agent answers: the object (unchecked: the module validates it), or a refusal for a pasted AI key. */
+export type KitDraftOutcome =
+  | {
+      readonly status: "draft";
+      readonly output: Readonly<Record<string, unknown>>;
+      readonly depth: "essential" | "complete";
+      /** Message keys the person reads next to the draft (`kit.agent.sourceKeyLeftOut`). */
+      readonly notices: readonly string[];
+    }
+  | { readonly status: "refused"; readonly messageKey: string };
+
+/**
+ * Koklo's agent, as `defineProposal` and `askKoklo` reach it, and only them: it is not on `OperationContext`, so no
+ * operation of a module can call a model unless it says so (ADR 0011). Absent where no AI is wired (the platform says
+ * so).
  */
 export interface KitAgent {
   propose(request: KitProposalRequest): Promise<KitProposalOutcome>;
+  /**
+   * One element written by Koklo (KO-702), for an operation declared with `asksKoklo`. Throws an `Invalid`
+   * (`kit.error.agentUnavailable`, `kit.error.aiBudgetReached`, `kit.error.agentFailed`) when it cannot answer.
+   */
+  draft?(request: KitDraftRequest): Promise<KitDraftOutcome>;
 }
 
 export interface OperationContext {

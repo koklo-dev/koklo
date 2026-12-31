@@ -1,6 +1,6 @@
 import type { Trusted } from "@koklo/domain";
 import { z } from "zod";
-import type { KitAgent, OperationContext } from "./context.ts";
+import type { KitAgent, KitDraftOutcome, KitDraftRequest, OperationContext } from "./context.ts";
 import { Invalid } from "./errors.ts";
 import { defineOperation, type Operation } from "./operation.ts";
 
@@ -190,6 +190,47 @@ export function withAgent<Ctx extends OperationContext>(ctx: Ctx, agent: KitAgen
 function agentOf(ctx: OperationContext): KitAgent | undefined {
   return (ctx as unknown as { readonly [AGENT]?: KitAgent })[AGENT];
 }
+
+/**
+ * Asks Koklo to write one element (KO-702): for the `prepare` of an operation declared with `asksKoklo`, which then
+ * validates the object and writes it. Throws `kit.error.agentUnavailable` where no agent is wired for the call (no AI,
+ * or an operation that did not declare `asksKoklo`). A module never reaches the model any other way (ADR 0011).
+ */
+export async function askKoklo(
+  ctx: OperationContext,
+  request: Omit<KitDraftRequest, "projectId">,
+): Promise<KitDraftOutcome> {
+  const agent = agentOf(ctx);
+  if (!agent?.draft) {
+    throw new Invalid({
+      key: "kit.error.agentUnavailable",
+      message: "The Koklo agent is not wired for this call.",
+    });
+  }
+  return agent.draft({ ...request, ...(ctx.projectId ? { projectId: ctx.projectId } : {}) });
+}
+
+/**
+ * The agent the platform hands an `asksKoklo` operation on Koklo's own door: the conversation is a model run already,
+ * so asking Koklo again is refused (`kit.error.agentNested`) rather than nesting one run in another; the agent passes
+ * what it proposes in the operation's input instead.
+ */
+export const NESTED_AGENT: KitAgent = {
+  propose: () =>
+    Promise.reject(
+      new Invalid({
+        key: "kit.error.agentNested",
+        message: "Koklo's door never nests a model run.",
+      }),
+    ),
+  draft: () =>
+    Promise.reject(
+      new Invalid({
+        key: "kit.error.agentNested",
+        message: "Koklo's door never nests a model run.",
+      }),
+    ),
+};
 
 const EMPTY_ANSWER = {
   message: null as string | null,

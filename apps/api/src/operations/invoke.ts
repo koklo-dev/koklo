@@ -7,6 +7,7 @@ import {
   Forbidden,
   isProposalOperation,
   type KitAgent,
+  NESTED_AGENT,
   NotFound,
   parseOperationInput,
   type Translator,
@@ -149,8 +150,8 @@ export interface OperationInvokerOptions {
   /** Where `ctx.mail.send` queues emails for the worker (KO-108); without it, operations cannot send email. */
   readonly mail?: MailQueue;
   /**
-   * Koklo's agent for one call (KO-208): only a module's `<module>.propose` receives it. Without it, a proposal fails
-   * with `kit.error.agentUnavailable`.
+   * Koklo's agent for one call (KO-208): only a module's `<module>.propose` and an operation declared with `asksKoklo`
+   * (KO-702, never on Koklo's own door) receive it. Without it, they fail with `kit.error.agentUnavailable`.
    */
   readonly agent?: (scope: CallScope) => KitAgent;
   /** What `ctx.spec.write` goes through: the spec codecs and the git sync request (ADR 0001). */
@@ -566,9 +567,13 @@ export function createOperationInvoker(options: OperationInvokerOptions): Operat
             : {}),
           afterCommit: (work: () => Promise<unknown>) => void later.push(work),
           peopleOf: (executor: Executor) => peopleOf(executor, scope, access, resource),
-          ...(options.agent && isProposalOperation(entry.operation)
-            ? { agent: options.agent(scope) }
-            : {}),
+          // An operation that lets Koklo write (KO-702) gets the agent too, except on Koklo's own door: the conversation
+          // is a model run already, so it gets the agent that refuses to nest one (`kit.error.agentNested`).
+          ...(entry.operation.asksKoklo && door === "agent"
+            ? { agent: NESTED_AGENT }
+            : options.agent && (isProposalOperation(entry.operation) || entry.operation.asksKoklo)
+              ? { agent: options.agent(scope) }
+              : {}),
           // An address nobody owns yet is written to in the language of the person who asked. A write operation's emails
           // wait for its commit: the worker must find the rows they speak of (an invitation), and a rolled-back
           // operation sends nothing.
