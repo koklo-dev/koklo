@@ -1,6 +1,6 @@
 # Design
 
-The `design` module of Koklo (sprint 7, KO-701 to KO-707): what the client's product will look like. The Design app ("Ce que
+The `design` module of Koklo (sprint 7, KO-701 to KO-708): what the client's product will look like. The Design app ("Ce que
 verra la cliente", the pink palette) is opened from the Framing folder's Design tile. Its sidebar has Aperçu, Charte,
 Supports, then Écrans with its count and one line per journey with its own count. Its overview (board `FinDesign`) says
 where the design system, the supports and the screens stand. It also shows how the Design is made and what the coding
@@ -13,7 +13,9 @@ it by hand in an inspector ("Modifier la charte", boards `FinDesignModifier`, `F
 `FinDesignModifierTypo`, KO-705). The Supports page says on what the screens are drawn and validated (board
 `FinDesignSupports`, KO-706). Once the team accepted the design system, Koklo proposes the list of screens, grouped by
 journey and linked to their features; the team sets screens aside, adds some and validates the list (board
-`FinDesignListe`, KO-707).
+`FinDesignListe`, KO-707). Then the Écrans page lists the journeys of the version picked in "Prévu pour", and a journey
+its screens, each with its version and state (boards `FinDesignEcrans`, `FinDesignParcours` and `FinDesignV2`,
+KO-708). Screens follow versions as features do.
 
 It is a preview module, off unless the instance lists it in `KOKLO_PREVIEW_MODULES`, with `framing` (see
 [preview modules](../../docs/guides/preview-modules.md)).
@@ -43,6 +45,14 @@ schema is in `core/spec-format` (`design.ts`). Every change goes through `writeE
 - While `design` is off, the sync leaves `design/` alone. With it on, the first commit that holds a Design change moves a
   format 3 repository to `spec_version: 4`.
 
+### Screens by version (KO-708)
+
+`design.screen` is plannable (`PLANNABLE_KINDS` in core/platform, ADR 0003): a screen's file holds `planned_for`, a
+change for a later version is a file under `evolutions/`, and a signed version's snapshot holds its screens. Core
+migration `0033_plannable-design-screen` adds the kind to the trigger that plans a new entity for the current version
+and plans the existing screens for the lowest unsigned version. The versions' feature counts still count features only
+(`FEATURE_KINDS`). While `design` is off, the sync leaves the Design's evolution files alone too.
+
 ## Operations
 
 All of them are served on the three doors (screen, MCP, Koklo agent).
@@ -55,8 +65,27 @@ All of them are served on the three doors (screen, MCP, Koklo agent).
   first name, her change requests (KO-703) and `product`, the client's company (`Charte de Salon Lumière`, KO-704; read
   from the project's people, null when she has none).
 - `design.supports` (read, `design.read`): the supports, in order (first, then, excluded).
-- `design.screens` (read, `design.read`): the screens by number, those of one journey with `journey`, and the list's
-  state.
+- `design.screens` (read, `design.read`, KO-708): the screens by number, those of one journey with `journey`, and the
+  list's state. With `versionId` it gives the screens that version touches, each as it is there: those planned for it
+  (`change: "new"` unless it is the project's first version) and those with a change planned exactly in it
+  (`change: "modified"`, its content the evolution's). Without `versionId` it gives every screen as its own version has
+  it (set-aside ones included), with `changedIn`, the versions that plan a change of it. Each screen has `plannedFor`
+  (null: Plus tard) and `revision` (the evolution's, 0 when there is none). It also gives `versions` (number, signed,
+  current, Design frozen), `version` (the one the desktop follows, else the current one) and `journeys` with
+  `description`, `count`, `validated` and `started` (a screen past drawing) over the screens given.
+- `design.updateScreen` (write, `design.write`, KO-708): changes a screen's title, purpose, features, states, data or
+  notes, and moves it to another version with `plannedFor` (null for Plus tard), at `baseVersion`. With a `versionId`
+  above the screen's own version, the change is written as the screen's evolution for that version (ADR 0003), the
+  screen itself left as its version has it; `baseVersion` is then the evolution's revision (0 for a first one). A screen
+  of a signed version, or of one whose Design is frozen, is changed only that way (`design.error.versionLocked`); a
+  version that is not above the screen's own is refused (`design.error.evolutionBelow`), so is a move with an evolution
+  (`design.error.evolutionPlan`) and a set-aside screen. The journey is not changed here. A change is logged
+  ("a modifié l’écran S-05", "a prévu un changement de l’écran S-14 pour v0.2.0").
+- `design.diff` (read, `design.read`, KO-708): the module's part of `versions.diff` (`versionChanges: { deliverable:
+  "design" }`, the Kit contract of KO-607). It compares the screens of two versions (a signed one as its snapshot has
+  them): new, modified and retired screens, by journey, a screen's features as its items (`unit: "feature"`) and its
+  own fields (`purpose`, `journey`, `states`, `data`, `notes`, `title`). A row opens `/screen/S-nn?at=<version>`. The
+  Versions app's Changes tab shows them as it shows features, without importing the module.
 - `design.journeys` (read, `design.read`): the journeys in order, with their live screens and counts.
 - `design.setSupports` (write, `design.write`, KO-706): the supports the screens are drawn and validated on. For each
   support named (phone, desktop, tablet): its priority (`first`, `then`, `excluded`), whether the client validates every
@@ -163,7 +192,7 @@ stays.
 ## Window
 
 `src/ui/app/design-screen.tsx` serves every route: `/` (the overview, or the empty state), `/system`, `/system/edit`,
-`/supports`, `/screens` and `/journey/$journey`. While the system is proposed, `/system` shows Koklo's proposal (`src/ui/app/proposal.tsx`):
+`/supports`, `/screens`, `/journey/$journey` and `/screen/$screen`. While the system is proposed, `/system` shows Koklo's proposal (`src/ui/app/proposal.tsx`):
 the title and its line, the three steps, Couleurs, Typographie (a sample in the proposed fonts, on its lightest colour),
 the components as chips, "Pourquoi Koklo le propose" with "Proposer une autre direction" (an optional sentence), and
 Écarter, Modifier, Accepter. Modifier opens "Modifier la charte" (`/system/edit`, below). Once accepted
@@ -172,7 +201,7 @@ says since when the system is with her and step 3 says when it was sent. Her ope
 the columns, with "Envoyer à Marie" back to send the adjusted system. Once she validates it, `/system` is the charte
 (below). "Proposer une autre direction" shows only while the system is
 proposed. While Koklo proposes, the window shows its progress and what was there stays; a failure
-says why and keeps the previous proposal; with no AI key it offers "Ajouter une clé". The sample is drawn in the system's own fonts, served by the app (below). Écrans, once the list is validated, and the journeys show a simple page until their ticket (KO-708). The trail reads "Cadrage › Design"; Cadrage opens the Framing app. The banner "L'écran … est
+says why and keeps the previous proposal; with no AI key it offers "Ajouter une clé". The sample is drawn in the system's own fonts, served by the app (below). The trail reads "Cadrage › Design"; Cadrage opens the Framing app. The banner "L'écran … est
 dessiné" comes with the Mockups app (sprint 8).
 
 ### The list of screens (KO-707)
@@ -194,6 +223,24 @@ why, keeps the list and offers "Ajouter une clé" without a key. "Valider la lis
 the Écrans page. A reader gets the list without its buttons. The trail reads "Cadrage › Design › Liste des écrans
 proposée"; the page tells Koklo it shows the list (`useKokloPage`, `screenList`). At phone width the table stacks.
 Checked in light, dark and at phone width.
+
+### Écrans and the journeys (KO-708)
+
+Once the list is validated, `/screens` (`src/ui/app/screens.tsx`, board `FinDesignEcrans`) shows "Écrans", its sentence,
+"Prévu pour" (the project's versions, then Toutes; none without versions) and the table Parcours (bold title, its
+description) / Écrans / Validés ("3 sur 7") / État: "À dessiner", "En cours" (amber) once a screen is past drawing,
+"Validé" (green) once all are, with the shared pagination. A version lists only the journeys it touches; a row opens
+the journey. `/journey/$journey` (boards `FinDesignParcours`, `FinDesignV2`) has the back button, the title,
+"description · N écrans", the same "Prévu pour" and the table N° / Écran (bold title · purpose) / Fonctionnalités /
+Version / État: "Validé par Marie" (green), "Chez Marie" (blue), "À relire" (amber), "À dessiner", "Proposé". In a later
+version the Version column says "v0.2.0 · modifié" or "v0.2.0 · nouvel écran"; in Toutes, "v0.1.0 · modifié en v0.2.0"
+or "Plus tard". The version picked is in the address (`?for=0.2.0`, `?for=all`), with the page (`?page=2`); without it
+the window shows the version the desktop follows. The sidebar counts follow the version picked: on `FinDesignV2` it
+shows only "Après la réservation". A row opens `/screen/$screen`, the screen's sheet: its number, title and purpose, and
+a sentence until KO-709. Each page says when the screens are read, when they could not be (with Réessayer), and when a
+version or a journey has none. The trail reads "Cadrage › Design › Écrans › Réserver"; the pages tell Koklo what they
+show (`useKokloPage`, `screens`, `journey`, `screen`, with the version). At phone width the tables stack. Checked in
+light, dark and at phone width.
 
 ### Supports (KO-706)
 
@@ -310,6 +357,14 @@ core migration `0032_design-in-client-spaces`), as `functional` is.
 - `&design=list` opens the list on the same data (`designListe`, board `FinDesignListe`): Écarter, Rétablir, Ajouter un
   écran and Valider la liste act in memory. `&design=list-empty` opens it before any list, the charte validated;
   "Demander à Koklo de proposer" answers the same 15 screens after a short wait.
+- `pnpm seed --state design-ecrans` writes board `FinDesignEcrans`'s Design: board FinDesign's, its 14 screens planned
+  for v0.1.0 (being framed), v0.2.0 opened. `pnpm seed --state design-v2` writes board `FinDesignV2`'s: v0.1.0 signed
+  and in construction with its 14 screens validated, v0.2.0 being framed with "Vos points de fidélité" (S-15) planned
+  for it and a change of "E-mails envoyés" (S-14, its data), v0.3.0 opened. The seed's `SeedSpec` opens versions
+  (`version`) and writes evolutions (`evolve`).
+- `&design=screens` opens the Écrans page (`designEcrans`), `&design=journey` the journey Réserver (`designParcours`),
+  and `&design=v2&spec=versions` the journey "Après la réservation" for v0.2.0 (`designV2`, the badge "v0.1.0 · en
+  construction"). Every demo answers `design.screens`, by version.
 - `/dev/shell?who=marie&stage=cadrage&open=idea&design=sent` (or `change`, `validated`, with `&theme=dark`) shows
   Marie's desktop with "La charte" under "À quoi il ressemble"; validating and asking for a change act in memory.
 - In tests, `SimulatedLlm` with `KOKLO_PROPOSAL_ANSWERS` (core/llm) answers a design system proposal with the board's
