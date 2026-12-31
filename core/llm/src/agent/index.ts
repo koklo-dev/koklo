@@ -30,6 +30,12 @@ export {
   parseProposalOutput,
 } from "./proposal-output.ts";
 export {
+  DRAFT_PURPOSE,
+  type DraftRequest,
+  type DraftResult,
+  runDraft,
+} from "./run-draft.ts";
+export {
   type ProposalCall,
   type ProposalCompleter,
   type ProposalRequest,
