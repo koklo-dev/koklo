@@ -346,7 +346,7 @@ next.
 
 ### KO-710 · Let Marie read the screens, by journey
 
-**Module** `design`, `review` · **Size** S · **Status** To do · **Depends on** KO-708
+**Module** `design`, `review` · **Size** S · **Status** In review · **Depends on** KO-708
 
 **Screens**: `FinMarieEcrans`.
 
@@ -364,7 +364,7 @@ next.
 
 **States to cover**: loading, error, phone.
 
-**Operations**: `design.screens` (client view).
+**Operations**: `design.clientScreens` (read, the client view: `design.screens` stays the team's).
 
 ---
 
