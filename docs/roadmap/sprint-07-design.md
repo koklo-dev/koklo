@@ -370,7 +370,7 @@ next.
 
 ### KO-711 · Finish the sprint: frozen Design, dark mode, screen comparison and the design journey
 
-**Module** `e2e`, `design` · **Size** S · **Status** To do · **Depends on** KO-701 to KO-710
+**Module** `e2e`, `design` · **Size** S · **Status** In review · **Depends on** KO-701 to KO-710
 
 **Screens**: `FinDesignFige` and every board of this sprint.
 
@@ -387,3 +387,30 @@ next.
 **Acceptance criteria**
 - Given `pnpm e2e:screens FinDesign*`, then every board is compared or declared.
 - Given the journey, then it runs in CI in `test:journey`.
+
+**Built** (decisions to confirm with Jo):
+- **When the Design freezes.** The Framing freezes it, as it freezes the Functional spec: `framing.freeze` with
+  `deliverable: "design"` (Design module on), refused (`framing.error.designNotReady`, with how many screens wait)
+  until the client validated the design system, the list of screens is validated and every screen planned for the
+  version is validated by the client: the three first steps of "Comment se fait le Design" ("quand les 14 sont
+  validés"). Until sprint 8 validates screens one by one, only a seed or a test reaches it. The overview offers "Figer
+  pour v0.1.0" once the three steps are done, to whoever holds `framing.manage`; a refusal is said under the button.
+  No board draws a "Rouvrir" in the Design: `framing.reopen` stays on its doors (Koklo, MCP).
+- **Frozen.** The overview reads `frozenFor`, `frozenAt` (when the version's `design` deliverable was frozen: the Kit's
+  versions now give `deliverablesAt`) and `canFreeze`. It shows the green band with the lock, "Figé pour v0.1.0 le
+  6 févr. · 14 écrans validés par Marie" and the four steps checked ("le 6 févr., pour v0.1.0"). The Design follows
+  its version (the current one, else the last): it stays frozen once Marie signs v0.1.0 (board FinDesignFige:
+  "v0.1.0 · en construction") and opens again with v0.2.0.
+- **Edits on a frozen Design** (ADR 0003): a screen changes only as its evolution for a later version
+  (`design.updateScreen` with `versionId`, KO-708, `design.error.versionLocked` otherwise). The design system and the
+  supports have no per-version copy (KO-1227): `design.updateSystem` and `design.setSupports` are refused
+  (`design.error.frozen`), and `design.system` and `design.supports` give `canWrite: false`, so the charte and the
+  supports read without their buttons. The list's writes were already refused once it is validated.
+- **Dark mode.** Every team page and Marie's pages were captured in the dark theme and audited by axe (no serious
+  violation). One fix: a colour swatch's edge was a faint black line, so Encre (#1D1B1F) vanished on the dark window;
+  it is light in the dark theme now. The team's states get `…Dark` demo states (`e2e/screens/demo-states.ts`).
+- **The journey** (`e2e/journey/design.spec.ts`, `playwright.design.config.ts`, fifth in `test:journey`): see
+  e2e/README.md. `koklo design pull S-04` runs for real, with a personal agent token Awa creates over `/rpc`.
+- **The boards' fonts** (follow-up `board-export-fonts` of KO-704, KO-705): the mockups never name Fraunces or Inter
+  (they draw Georgia and Instrument Sans), so serving the free fonts to the board export changes no capture; the drifts
+  now say so, with KO-1226 (redraw the Design boards in the charte's own fonts).

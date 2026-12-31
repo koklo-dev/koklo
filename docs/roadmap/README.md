@@ -51,7 +51,7 @@ A sprint lasts about a week (sprint 0 takes three). Sprints are detailed one spr
 | 4 · Framing and Functional | [sprint-04-framing-and-functional.md](sprint-04-framing-and-functional.md) | `FinCadrage*` | Done |
 | 5 · Review and validation | [sprint-05-review-and-validation.md](sprint-05-review-and-validation.md) | `FinRelecture*`, `FinKokloACoteRelecture`, `FinVersionsPrete`, `FinVersionsSoumettre`, `FinVersionsChezMarie`, `FinMarieValider*`, `FinMarieGroupeListe`, `FinMarieFonctionnalite`, `FinMarieChangement`, `FinMarieReponse` | Done |
 | 6 · Versions | [sprint-06-versions.md](sprint-06-versions.md) | `FinVersionsSignee`, `FinVersionsSuivante`, `FinPar*`, `FinChangements*`, `FinMarieToutValide`, `FinMarieSigner`, `FinMarieCeQuiChange*` | In review |
-| 7 · Design | [sprint-07-design.md](sprint-07-design.md) | `FinDesign*`, `FinMarieEcrans` | To do |
+| 7 · Design | [sprint-07-design.md](sprint-07-design.md) | `FinDesign*`, `FinMarieEcrans` | In review |
 | 8 to 15 | [later-sprints.md](later-sprints.md) | See the file (order of work: 8, 13, 9, 10, 11, 12, 15, 14) | Overview |
 
 ## Keeping this up to date

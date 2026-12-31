@@ -536,6 +536,166 @@ operation's door.
 
 ---
 
+### KO-1220 · Show the client's Design change requests in the Review
+
+**Module** `review`, `design`, `core/kit` · **Size** S · **Status** To do · **Depends on** KO-501, KO-703
+
+**Why**: when Marie asks for a change on "La charte" (KO-703), the team reads it on the Charte page and in the bell,
+not in the Review: the Review's contracts count Koklo's proposals, and no contract gathers a client's change requests.
+The sprint's decision said "a change request comes back to the team in the Design app and in Review".
+
+**To build**
+
+- A Kit contract for the client's open requests on a deliverable, served by the Design (and, later, the other
+  deliverables), and the Review's row for them, opening the Charte page.
+
+**Acceptance criteria**
+
+- Given Marie asked for a change on the charte, then the Review lists it under Design until the team sends the charte
+  again.
+
+---
+
+### KO-1221 · Add a screen for a later version once the list is validated
+
+**Module** `design` · **Size** S · **Status** To do · **Depends on** KO-707, KO-708
+
+**Why**: `design.addScreen` is refused once the list of screens is validated (`design.error.listValidated`), so a
+screen found later (or one for v0.2.0, board FinDesignV2's S-15) is written only by a seed or a planned evolution. The
+list is per version (ADR 0003): adding a screen for a version that is not frozen or signed should stay possible.
+
+**To build**
+
+- "Ajouter un écran" on the Écrans page and in a journey, for the version picked in "Prévu pour", numbered after the
+  last screen; it starts "À dessiner" and does not reopen the validated list.
+
+**Acceptance criteria**
+
+- Given the list validated for v0.1.0, when Awa adds "Vos points de fidélité" for v0.2.0, then it is S-15, planned for
+  v0.2.0, and v0.1.0's screens do not change.
+
+---
+
+### KO-1222 · Count the screens that use a colour or a component
+
+**Module** `design` · **Size** S · **Status** To do · **Depends on** KO-705, sprint 8 (Mockups)
+
+**Why**: the inspector of "Modifier la charte" says "Utilisée dans N écrans" and that the validated screens that
+change go back to Marie at saving (board FinDesignModifier: "Utilisée dans 14 écrans"). Until the screens are drawn,
+the count reads the components the screens' sheets name, and nothing lists the screens that change.
+
+**To build**
+
+- Count the screens whose mockup (sprint 8) or sheet uses the colour or the component; at saving, list the validated
+  screens that change and send them back to the client with the charte.
+
+**Acceptance criteria**
+
+- Given Prune used by 14 validated screens, then the inspector says "Utilisée dans 14 écrans", and saving lists them
+  and puts them back "Chez Marie".
+
+---
+
+### KO-1223 · Read a screen's "Données affichées" from the Data spec
+
+**Module** `design`, `data` · **Size** S · **Status** To do · **Depends on** KO-709, sprint 13 (Data)
+
+**Why**: a screen's sheet lists the data it shows from the screen's own list (`from: "screen"`, KO-709); the board
+says they come from the Data spec ("Créneau.début, Employée.prénom"), which sprint 13 builds.
+
+**To build**
+
+- `design.brief` reads the fields from the Data spec when it exists (`from: "data"`), with their entity and type, and
+  flags a field the Data spec does not hold.
+
+**Acceptance criteria**
+
+- Given the Data spec holds `Créneau.début`, then S-04's sheet and `koklo design pull S-04` give it from the Data
+  spec, typed.
+
+---
+
+### KO-1224 · Let the client validate the list of screens
+
+**Module** `design`, `review` · **Size** S · **Status** To do · **Depends on** KO-707, KO-710
+
+**Why**: step 3 of board FinDesignListe is "Validée par Marie · puis les écrans un par un"; `design.validateScreenList`
+is the team's validation (the list moves to `accepted`), and nothing lets Marie validate the list itself: her
+"Les écrans" (KO-710) reads it only. The list's `validated` state is reached by a seed.
+
+**To build**
+
+- In her "Les écrans", "Valider la liste" and "Demander un changement", as for the charte (KO-703); the list moves to
+  `validated`, step 3 checked.
+
+**Acceptance criteria**
+
+- Given the list validated by the team, when Marie validates it, then FinDesignListe's step 3 says "Validée par Marie
+  le …" and the overview's step 2 does too.
+
+---
+
+### KO-1225 · Compare a screen's texts and components between versions
+
+**Module** `design`, `versions` · **Size** S · **Status** To do · **Depends on** KO-708, KO-709
+
+**Why**: `design.diff` (the Design's part of the Changes tab, KO-708) compares a screen's features, purpose, journey,
+states, data, notes and title, not its exact texts nor the components it uses (KO-709 added them to the screen), so a
+screen whose only change is a text or a component is not listed as modified.
+
+**To build**
+
+- `design.diff` compares `texts` and `components` too, and the Changes tab says what changed in them.
+
+**Acceptance criteria**
+
+- Given S-04's "Continuer" changed to "Réserver" for v0.2.0, then v0.2.0's Changes tab lists S-04 as modified, with
+  the text before and after.
+
+---
+
+### KO-1226 · Redraw the Design boards in the charte's own fonts
+
+**Module** `docs/screens` · **Size** S · **Status** To do · **Depends on** KO-704, KO-705
+
+**Why**: the Design boards (FinDesignProposition, FinDesignPropositionAcceptee, FinDesignCharte, FinDesignModifier*)
+draw the charte's Fraunces in Georgia and its Inter in Instrument Sans: the mockups never name the free fonts (KO-711
+checked that serving them to the board export changes no capture). The pages draw the real fonts, as the coding agent
+receives them, so the Typographie and Composants regions are drifts.
+
+**To build**
+
+- The mockups draw the samples in the charte's fonts; the boards are exported again and the drifts with `KO-1226` in
+  `docs/screens/index.json` become compared regions.
+
+**Acceptance criteria**
+
+- Given the boards exported again, then FinDesignCharte's Typographie and Composants are compared within the tolerance.
+
+---
+
+### KO-1227 · Keep the design system and the supports per version
+
+**Module** `design`, `core/platform` · **Size** M · **Status** To do · **Depends on** KO-604, KO-711
+
+**Why**: screens follow versions (ADR 0003, KO-708), the design system and the supports do not: a frozen Design refuses
+any edit of them (`design.error.frozen`, KO-711), and once the version is signed and the next one opened, an edit
+changes what the signed version shows too. The board's rule "edits go to the next version" holds for the screens only.
+The Design also offers no "Rouvrir" once frozen (`framing.reopen` on Koklo and MCP only).
+
+**To build**
+
+- `design.system` and `design.supports` become plannable (evolutions for a later version, snapshot at signing), and
+  an edit on a frozen version writes the next version's evolution, as `design.updateScreen` does; a "Rouvrir" for the
+  frozen Design if a board draws it.
+
+**Acceptance criteria**
+
+- Given the Design frozen for v0.1.0 and v0.2.0 opened, when Léa changes Prune, then v0.1.0's charte keeps #4A2545 and
+  v0.2.0's has the new value, listed in its Changes tab.
+
+---
+
 The projects' Architecture deliverable has no board in the final mockups: its board is drawn before sprint 13, which
 builds it on the shared deliverable engine.
 
