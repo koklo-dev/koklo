@@ -1,4 +1,5 @@
 import type { ModuleHost } from "@koklo/shell";
+import { GROUPS } from "./shell-demo-functional.ts";
 
 /**
  * The Design module's reads for /dev/shell (KO-701): `?open=design` opens its window on board FinDesign, Marie having
@@ -6,7 +7,8 @@ import type { ModuleHost } from "@koklo/shell";
  * proposed, with the client's logo place; `&design=proposed` on the design system Koklo has just proposed, to review
  * (board FinDesignProposition, KO-702), the window opening on its page; `accepted`, `sent` and `change` after it
  * (KO-703, below). `design.proposeSystem` and `design.dismissSystem` act in memory: proposing again answers the same system after a short wait, so the progress shows.
- * `supports` opens the Supports page (board FinDesignSupports, KO-706). Écrans and the journeys are placeholders until
+ * `supports` opens the Supports page (board FinDesignSupports, KO-706). `list` and `list-empty` open the list of screens
+ * (board FinDesignListe, KO-707, below). Écrans, once the list is validated, and the journeys are placeholders until
  * KO-708.
  */
 export type DesignDemo =
@@ -19,7 +21,9 @@ export type DesignDemo =
   | "validated"
   | "edit"
   | "edit-conflict"
-  | "supports";
+  | "supports"
+  | "list"
+  | "list-empty";
 
 const DEMOS: readonly DesignDemo[] = [
   "empty",
@@ -31,6 +35,8 @@ const DEMOS: readonly DesignDemo[] = [
   "edit",
   "edit-conflict",
   "supports",
+  "list",
+  "list-empty",
 ];
 
 /**
@@ -48,9 +54,11 @@ export const designDemoAt = (demo: DesignDemo): string | undefined =>
     ? undefined
     : demo === "supports"
       ? "/supports"
-      : demo === "edit" || demo === "edit-conflict"
-        ? "/system/edit"
-        : "/system";
+      : isList(demo)
+        ? "/screens"
+        : demo === "edit" || demo === "edit-conflict"
+          ? "/system/edit"
+          : "/system";
 
 /**
  * `&design=supports` (KO-706): the Supports page of board FinDesignSupports, on board FinDesign's Design; a row's sheet
@@ -103,6 +111,120 @@ function supportsWith(
       IDS.indexOf(a.id) - IDS.indexOf(b.id),
   );
 }
+
+/**
+ * `&design=list` (KO-707): the list of screens Koklo proposed on 4 February, to review (board FinDesignListe): 15
+ * screens in 3 journeys, "Compte cliente" set aside by Léa, the charte validated by Marie. "Écarter", "Rétablir",
+ * "Ajouter un écran" and "Valider la liste" act in memory; once validated, the Écrans entry opens the Écrans page.
+ * `list-empty`: the charte validated, no list yet; "Demander à Koklo de proposer" answers the same 15 screens after a
+ * short wait, so the progress shows.
+ */
+const isList = (demo: DesignDemo) => demo === "list" || demo === "list-empty";
+
+type DemoScreen = {
+  id: string;
+  title: string;
+  purpose: string;
+  journey: string | null;
+  features: string[];
+  dismissed: { by: string; name: string | null; at: string; reason: string } | null;
+};
+
+const LIST_JOURNEYS = [
+  { id: "P-resa", title: "Réserver" },
+  { id: "P-apres", title: "Après la réservation" },
+  { id: "P-salon", title: "Espace du salon" },
+];
+
+const listed = (
+  id: string,
+  title: string,
+  journey: string,
+  features: string[],
+  purpose: string,
+): DemoScreen => ({ id, title, purpose, journey: `P-${journey}`, features, dismissed: null });
+
+/** Board FinDesignListe's 15 screens, in Koklo's order (as `finScreenList` and the simulated AI give them). */
+function proposedScreens(): DemoScreen[] {
+  return [
+    listed(
+      "S-01",
+      "Accueil du salon",
+      "resa",
+      ["F-001"],
+      "Le salon, ses horaires et « Réserver ».",
+    ),
+    listed(
+      "S-02",
+      "Prestations",
+      "resa",
+      ["F-001", "F-002", "F-003"],
+      "La liste, avec la durée et le prix.",
+    ),
+    listed(
+      "S-03",
+      "Détail d’une prestation",
+      "resa",
+      ["F-002", "F-014"],
+      "Ce qui est compris, et « Choisir ».",
+    ),
+    listed(
+      "S-04",
+      "Choix du créneau",
+      "resa",
+      ["F-004", "F-005", "F-006"],
+      "La semaine, les heures libres, l’employée.",
+    ),
+    listed("S-05", "Vos coordonnées", "resa", ["F-007"], "Nom, téléphone et e-mail, sans compte."),
+    listed(
+      "S-06",
+      "Paiement de l’acompte",
+      "resa",
+      ["F-016", "F-011"],
+      "L’acompte de 10 €, par Stripe.",
+    ),
+    listed(
+      "S-07",
+      "Confirmation",
+      "resa",
+      ["F-008", "F-012"],
+      "Le rendez-vous, et l’ajout à l’agenda.",
+    ),
+    listed("S-08", "Compte cliente", "resa", [], "Ses rendez-vous et ses coordonnées gardées."),
+    listed(
+      "S-09",
+      "Votre rendez-vous",
+      "apres",
+      ["F-009", "F-010", "F-015"],
+      "Annuler ou déplacer depuis l’e-mail.",
+    ),
+    listed("S-10", "Connexion de l’équipe", "salon", ["F-027"], "Un lien reçu par e-mail."),
+    listed("S-11", "Agenda du jour", "salon", ["F-023", "F-025"], "Par employée, heure par heure."),
+    listed(
+      "S-12",
+      "Bloquer un créneau",
+      "salon",
+      ["F-024"],
+      "Une pause, une formation, un jour fermé.",
+    ),
+    listed("S-13", "Accès des employées", "salon", ["F-028"], "Ajouter ou retirer une employée."),
+    listed("S-14", "Impression de la semaine", "salon", ["F-026"], "Une page par jour."),
+    listed(
+      "S-15",
+      "E-mails et SMS",
+      "apres",
+      ["F-008", "F-020", "F-021"],
+      "Confirmation, reçu et rappels.",
+    ),
+  ];
+}
+
+/** The 28 features of v0.1.0, as the Functional demo numbers them. */
+const LIST_FEATURES = GROUPS.flatMap(([, , , lines]) => lines.map(([title]) => title)).map(
+  (title, index) => ({ id: `F-${String(index + 1).padStart(3, "0")}`, title: String(title) }),
+);
+
+const byId = (a: DemoScreen, b: DemoScreen) => a.id.localeCompare(b.id, "en", { numeric: true });
 
 /**
  * `&design=edit` (KO-705): "Modifier la charte" on the charte Marie validated (boards FinDesignModifier,
@@ -259,7 +381,13 @@ const koklo = (at: string) => ({ by: "koklo", name: null, at });
 const marie = (at: string) => ({ by: "marie", name: "Marie Lefèvre", at });
 
 function overview(demo: DesignDemo, logo: string | null, proposed: boolean, review: Review) {
-  if (demo === "overview" || demo === "validated" || demo === "supports" || isEdit(demo))
+  if (
+    demo === "overview" ||
+    demo === "validated" ||
+    demo === "supports" ||
+    isEdit(demo) ||
+    isList(demo)
+  )
     return validatedOverview(logo);
   if (demo === "empty" || !proposed) {
     return {
@@ -349,16 +477,97 @@ export function withDemoDesign(host: ModuleHost, demo: DesignDemo): ModuleHost {
     demo === "empty" ||
     demo === "validated" ||
     demo === "supports" ||
-    isEdit(demo)
+    isEdit(demo) ||
+    isList(demo)
       ? "proposed"
       : demo;
+  // The list of screens (KO-707): Koklo's 15, "Compte cliente" set aside by Léa; none yet in `list-empty`.
+  let screens: DemoScreen[] =
+    demo === "list"
+      ? proposedScreens().map((screen) =>
+          screen.id === "S-08"
+            ? {
+                ...screen,
+                dismissed: {
+                  ...LEA,
+                  at: "2027-02-04T10:30:00Z",
+                  reason: "pas de compte en v0.1.0.",
+                },
+              }
+            : screen,
+        )
+      : [];
+  let listState: "proposed" | "accepted" | null = demo === "list" ? "proposed" : null;
+  let listAccepted: typeof AWA | null = null;
+  const listRead = () => {
+    let kept = 0;
+    const rows = [...screens].sort(byId).map((screen) => {
+      const number = screen.dismissed
+        ? null
+        : listState === "accepted"
+          ? screen.id
+          : `S-${String(++kept).padStart(2, "0")}`;
+      return {
+        id: screen.id,
+        number,
+        title: screen.title,
+        purpose: screen.purpose,
+        journey: LIST_JOURNEYS.find((journey) => journey.id === screen.journey) ?? null,
+        features: screen.features,
+        state: listState === "accepted" && !screen.dismissed ? "to_draw" : "proposed",
+        dismissed: screen.dismissed,
+      };
+    });
+    const covered = new Set(screens.filter((s) => !s.dismissed).flatMap((s) => s.features));
+    return {
+      canWrite: true,
+      systemReady: true,
+      list: listState
+        ? {
+            state: listState,
+            proposed: koklo("2027-02-04T09:00:00Z"),
+            accepted: listAccepted,
+            validated: null,
+          }
+        : null,
+      rows,
+      journeys: LIST_JOURNEYS.map((journey) => ({
+        ...journey,
+        count: screens.filter((s) => s.journey === journey.id && !s.dismissed).length,
+      })),
+      version: "0.1.0",
+      features: LIST_FEATURES,
+      uncovered: LIST_FEATURES.filter((feature) => !covered.has(feature.id)),
+    };
+  };
+  const listOverview = (read: ReturnType<typeof overview>) => {
+    const live = screens.filter((screen) => !screen.dismissed);
+    return {
+      ...read,
+      list: listState
+        ? {
+            state: listState,
+            proposed: koklo("2027-02-04T09:00:00Z"),
+            accepted: listAccepted,
+            sent: null,
+            validated: null,
+          }
+        : null,
+      screens: { total: live.length, validated: 0, withClient: 0, toReview: 0 },
+      journeys: LIST_JOURNEYS.map((journey) => ({
+        ...journey,
+        count: live.filter((screen) => screen.journey === journey.id).length,
+      })).filter((journey) => journey.count > 0),
+    };
+  };
   // The charte as the edit left it (KO-705): null until saved; Léa's revision 2 in the conflict demo, once refused.
   let edited: ReturnType<typeof charteSystem> | null = null;
   let conflict = demo === "edit-conflict";
   // The supports as a row's sheet left them (KO-706): null until one is set.
   let supports: DemoSupport[] | null = null;
   const overviewRead = () => {
-    const read = overview(demo, logo, proposed, review);
+    const base = overview(demo, logo, proposed, review);
+    const read = isList(demo) ? listOverview(base) : base;
     return supports ? { ...read, supports } : read;
   };
   return {
@@ -367,6 +576,65 @@ export function withDemoDesign(host: ModuleHost, demo: DesignDemo): ModuleHost {
       error instanceof DemoError ? { key: error.key, params: {} } : host.errorOf(error),
     call: <Output>(operation: string, input: unknown) => {
       const answer = (value: unknown) => Promise.resolve(value as Output);
+      if (operation === "design.screenList") return answer(listRead());
+      if (operation === "design.proposeScreens") {
+        // Koklo takes a moment, as a model run does, so the progress shows.
+        return new Promise<Output>((resolve) =>
+          setTimeout(() => {
+            screens = proposedScreens();
+            listState = "proposed";
+            resolve({ screens: 15, journeys: 3, notices: [] } as Output);
+          }, 1500),
+        );
+      }
+      if (operation === "design.addScreen") {
+        const add = input as {
+          title: string;
+          purpose: string;
+          journey: string | null;
+          features: string[];
+        };
+        const id = `S-${String(screens.length + 1).padStart(2, "0")}`;
+        screens = [
+          ...screens,
+          {
+            id,
+            title: add.title,
+            purpose: add.purpose,
+            journey: add.journey,
+            features: add.features,
+            dismissed: null,
+          },
+        ];
+        listState = listState ?? "proposed";
+        return answer({ id, journey: add.journey });
+      }
+      if (operation === "design.dismissScreen" || operation === "design.restoreScreen") {
+        const { screenId, reason } = input as { screenId: string; reason?: string };
+        const found = screens.find((screen) => screen.id === screenId);
+        if (!found) return Promise.reject(new DemoError("design.error.noScreen"));
+        screens = screens.map((screen) =>
+          screen.id === screenId
+            ? {
+                ...screen,
+                dismissed: reason ? { ...AWA, at: new Date().toISOString(), reason } : null,
+              }
+            : screen,
+        );
+        return answer({ id: found.id, title: found.title });
+      }
+      if (operation === "design.validateScreenList") {
+        const ordered = [...screens].sort(byId);
+        const next = [
+          ...ordered.filter((screen) => !screen.dismissed),
+          ...ordered.filter((screen) => screen.dismissed),
+        ].map((screen, index) => ({ ...screen, id: `S-${String(index + 1).padStart(2, "0")}` }));
+        screens = next;
+        listState = "accepted";
+        listAccepted = { ...AWA, at: new Date().toISOString() };
+        const kept = next.filter((screen) => !screen.dismissed).length;
+        return answer({ screens: kept, renamed: [], uncovered: [] });
+      }
       if (operation === "design.supports") {
         const read = overviewRead();
         return answer({ canWrite: true, supports: read.empty ? [] : read.supports });
@@ -440,7 +708,13 @@ export function withDemoDesign(host: ModuleHost, demo: DesignDemo): ModuleHost {
           });
         }
         // The validated charte (KO-704): board FinDesignCharte, also the overview's Charte.
-        if (demo === "overview" || demo === "validated" || demo === "supports" || isEdit(demo)) {
+        if (
+          demo === "overview" ||
+          demo === "validated" ||
+          demo === "supports" ||
+          isEdit(demo) ||
+          isList(demo)
+        ) {
           return answer({
             canWrite: true,
             system: charteSystem(),
