@@ -13,11 +13,14 @@ import {
   overview,
 } from "./src/operations/read.ts";
 import { acceptSystem, sendSystem } from "./src/operations/review.ts";
+import { updateSystem } from "./src/operations/update.ts";
 import { privacy } from "./src/privacy.ts";
 import { designSeed } from "./src/seed.ts";
 
 export {
+  finCharteSystem,
   finDesign,
+  finDesignCharteEntities,
   finDesignEntities,
   finDesignPropositionEntities,
   finProposedSystem,
@@ -76,6 +79,7 @@ export const design = defineModule({
     clientSystem,
     validateSystem,
     requestSystemChange,
+    updateSystem,
   ],
   // The client's logo (sprint 7 decision): one small picture per project.
   tables: [designLogos, designChangeRequests],
@@ -95,7 +99,7 @@ export const design = defineModule({
       routes: [
         { path: "/", load: screen },
         { path: "/system", load: screen },
-        // The inspector's page (KO-705); a placeholder until then.
+        // "Modifier la charte", the inspector's page (KO-705).
         { path: "/system/edit", load: screen },
         { path: "/supports", load: screen },
         { path: "/screens", load: screen },
@@ -104,7 +108,14 @@ export const design = defineModule({
       // Aperçu, Charte and Supports are fixed; Écrans, with its count, and one line per journey come from the screen.
       sidebar: [
         { id: "overview", label: "design.sidebar.overview", icon: "home", route: "/" },
-        { id: "system", label: "design.sidebar.system", icon: "palette", route: "/system" },
+        // Still the current entry while the charte is edited (`/system/edit`, KO-705).
+        {
+          id: "system",
+          label: "design.sidebar.system",
+          icon: "palette",
+          route: "/system",
+          within: true,
+        },
         { id: "supports", label: "design.sidebar.supports", icon: "devices", route: "/supports" },
       ],
       dynamicSidebar: true,

@@ -1,11 +1,12 @@
 import { type KitSpecChange, type OperationContext, runOperation } from "@koklo/kit";
 import { describe, expect, it, vi } from "vitest";
-import { finProposedSystem } from "../src/demo/fin-design.ts";
+import { finCharteSystem, finProposedSystem } from "../src/demo/fin-design.ts";
 import { cleanChangeText, clientSystemState, elisionOf } from "../src/domain/client.ts";
 import type { DesignSystem } from "../src/domain/spec.ts";
 import { clientSystem, requestSystemChange, validateSystem } from "../src/operations/client.ts";
 import { getSystem, overview } from "../src/operations/read.ts";
 import { acceptSystem, sendSystem } from "../src/operations/review.ts";
+import { type UpdateSystemInput, updateSystem } from "../src/operations/update.ts";
 
 const PROJECT = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
 const LEA = "0b1c2d3e-4f50-4617-8899-aabbccddeeff";
@@ -316,5 +317,106 @@ describe("the client's words of the design system", () => {
     expect(cleanChangeText(" a\r\nb\u202e ")).toBe("a\nb");
     expect(elisionOf("Atelier Lumière")).toBe("yes");
     expect(elisionOf("Studio Nord")).toBe("no");
+  });
+});
+
+/** KO-705: the design system edited by hand, written as its next revision. */
+describe("the team edits the design system by hand (KO-705)", () => {
+  // The operation's input as a door gives it, from the spec's readonly system.
+  const edit = (system: DesignSystem, change: Partial<DesignSystem> = {}) =>
+    structuredClone({
+      projectId: PROJECT,
+      baseRevision: system.revision,
+      colors: change.colors ?? system.colors,
+      typography: change.typography ?? system.typography,
+      components: change.components ?? system.components,
+    }) as UpdateSystemInput;
+  const prune = (system: DesignSystem, value: string) =>
+    system.colors.map((color) => (color.name === "Prune" ? { ...color, value } : color));
+
+  it("writes revision 2 of a validated charte, back to accepted and to send to Marie again", async () => {
+    const charte = finCharteSystem(MARIE, LEA, LEA);
+    const w = world(charte);
+    const out = await runOperation(
+      updateSystem,
+      edit(charte, { colors: prune(charte, "#5A2D55") }),
+      w.lea(),
+    );
+    expect(out.backToClient).toBe(true);
+    expect(out.system).toMatchObject({
+      revision: 2,
+      state: "accepted",
+      accepted: { by: LEA, name: "Léa Martin" },
+      sent: null,
+      validated: null,
+    });
+    const saved = w.system();
+    expect(saved?.colors.find((color) => color.name === "Prune")?.value).toBe("#5A2D55");
+    expect(saved?.sent).toBeUndefined();
+    expect(saved?.validated).toBeUndefined();
+    expect(w.writes).toHaveLength(1);
+    expect(w.writes[0]).toMatchObject({ op: "update", kind: "design.system", baseVersion: 1 });
+    expect(updateSystem.log?.({ input: edit(charte), output: out })).toEqual({
+      key: "design.log.systemUpdated",
+      params: { revision: 2 },
+    });
+    // The client's page says nothing until the team sends it again.
+    expect((await runOperation(clientSystem, input, w.marie())).state).toBeNull();
+    // Sending it again is allowed: it was taken back from her.
+    await runOperation(sendSystem, input, w.lea());
+    expect(w.system()?.sent?.by).toBe(LEA);
+  });
+
+  it("keeps a component's look set by hand, and the colours it names join its tokens", async () => {
+    const charte = finCharteSystem(MARIE, LEA, LEA);
+    const w = world(charte);
+    const components = charte.components.map((component) =>
+      component.name === "Bouton principal"
+        ? { ...component, look: { fill: "Or", radius: 20 } }
+        : component,
+    );
+    const out = await runOperation(updateSystem, edit(charte, { components }), w.lea());
+    expect(out.system.components[0]).toMatchObject({ look: { fill: "Or", radius: 20 } });
+    expect(out.system.components[1]?.look).toBeNull();
+  });
+
+  it("refuses a stale revision, an edit that does not hold, an unchanged one, and the client", async () => {
+    const charte = finCharteSystem(MARIE, LEA, LEA);
+    const w = world(charte);
+    await expect(
+      runOperation(updateSystem, { ...edit(charte), baseRevision: 3 }, w.lea()),
+    ).rejects.toMatchObject({ messageKey: "design.error.systemChanged" });
+    const twice = charte.colors.map((color) => ({ ...color, name: "Prune" }));
+    await expect(
+      runOperation(updateSystem, edit(charte, { colors: twice }), w.lea()),
+    ).rejects.toMatchObject({ messageKey: "design.error.editInvalid" });
+    const paid = {
+      ...charte.typography,
+      titles: { ...charte.typography.titles, font: "Helvetica Neue" },
+    };
+    await expect(
+      runOperation(updateSystem, edit(charte, { typography: paid }), w.lea()),
+    ).rejects.toMatchObject({ messageKey: "design.error.editInvalid" });
+    await expect(runOperation(updateSystem, edit(charte), w.lea())).rejects.toMatchObject({
+      messageKey: "design.error.unchanged",
+    });
+    await expect(
+      runOperation(updateSystem, edit(charte, { colors: prune(charte, "#5A2D55") }), w.marie()),
+    ).rejects.toThrow();
+    await expect(runOperation(updateSystem, edit(charte), world().lea())).rejects.toMatchObject({
+      messageKey: "design.error.noSystem",
+    });
+    expect(w.writes).toEqual([]);
+  });
+
+  it("accepts a proposal it edits, as the team owns what it changes", async () => {
+    const proposed = finProposedSystem();
+    const w = world(proposed);
+    const out = await runOperation(
+      updateSystem,
+      edit(proposed, { colors: prune(proposed, "#5A2D55") }),
+      w.lea(),
+    );
+    expect(out).toMatchObject({ backToClient: false, system: { revision: 2, state: "accepted" } });
   });
 });

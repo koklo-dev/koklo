@@ -15,7 +15,8 @@ import {
  * review. `design-accepted` reproduces board FinDesignPropositionAcceptee (KO-703): Léa accepted it, it is to send to
  * Marie. `design-sent` has Awa send it to Marie (her page "La charte" to validate, no board), and
  * `design-change-requested` adds Marie's request for a change, which the team reads on the Charte page.
- * `design-charte` reproduces board FinDesignCharte (KO-704): the same system validated by Marie on 3 Feb. The default
+ * `design-charte` reproduces board FinDesignCharte (KO-704): the same system validated by Marie on 3 Feb.; boards
+ * FinDesignModifier, FinDesignModifierComposant and FinDesignModifierTypo (KO-705) edit it from there. The default
  * state holds no Design, as a new project's: the empty state.
  */
 export const designSeed = defineSeed({

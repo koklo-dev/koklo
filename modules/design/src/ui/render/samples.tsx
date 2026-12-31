@@ -6,15 +6,18 @@ import {
   type ComponentToken,
   colorsOf,
   DISABLED_OPACITY,
+  type DrawnLook,
   galleryRows,
   genericOf,
   kindOf,
+  lookOf,
   type Palette,
   paletteOf,
   pressed,
   type SystemTokens,
   sizeOf,
   type Typeface,
+  textOn,
 } from "./tokens.ts";
 
 /**
@@ -60,6 +63,8 @@ interface Look {
   readonly palette: Palette;
   readonly colors: ComponentColors;
   readonly font: string;
+  /** The component as it is drawn: its kind's defaults, then what the team set by hand (KO-705). */
+  readonly drawn: DrawnLook;
 }
 
 const choice = (look: Look, taken: boolean): CSSProperties => ({
@@ -68,11 +73,11 @@ const choice = (look: Look, taken: boolean): CSSProperties => ({
   alignItems: "center",
   justifyContent: "center",
   boxSizing: "border-box",
-  borderRadius: 8,
+  borderRadius: look.drawn.radius,
   fontFamily: look.font,
-  background: taken ? look.colors.strong : look.palette.raised,
-  color: taken ? look.colors.onStrong : look.palette.ink,
-  border: `1px solid ${taken ? look.colors.strong : look.palette.line}`,
+  background: taken ? look.drawn.fill : look.palette.raised,
+  color: taken ? look.drawn.text.color : look.palette.ink,
+  border: `1px solid ${taken ? look.drawn.border : look.palette.line}`,
 });
 
 const stateStyle = (state: SampleState, fill: string): CSSProperties =>
@@ -93,9 +98,7 @@ function Button({
   label: string;
   state: SampleState;
 }) {
-  const { colors, palette } = look;
-  const primary = kind === "primary";
-  const fill = primary ? colors.strong : palette.raised;
+  const { drawn } = look;
   return (
     <span
       data-sample={kind}
@@ -104,17 +107,17 @@ function Button({
         alignItems: "center",
         justifyContent: "center",
         boxSizing: "border-box",
-        blockSize: 40,
-        paddingInline: primary ? 20 : 18,
-        borderRadius: 12,
-        border: `1px solid ${colors.strong}`,
-        background: fill,
-        color: primary ? colors.onStrong : colors.strong,
+        blockSize: drawn.height,
+        paddingInline: drawn.padding,
+        borderRadius: drawn.radius,
+        border: `1px solid ${drawn.border}`,
+        background: drawn.fill,
+        color: drawn.text.color,
         fontFamily: look.font,
-        fontSize: 14,
-        fontWeight: 600,
+        fontSize: drawn.text.size,
+        fontWeight: drawn.text.weight,
         whiteSpace: "nowrap",
-        ...stateStyle(state, fill),
+        ...stateStyle(state, drawn.fill),
       }}
     >
       {label}
@@ -122,14 +125,23 @@ function Button({
   );
 }
 
-function Hours({ look, component }: { look: Look; component: ComponentToken }) {
+function Hours({
+  look,
+  component,
+  compact,
+}: {
+  look: Look;
+  component: ComponentToken;
+  compact: boolean;
+}) {
   const { locale } = useFormat();
   const format = new Intl.DateTimeFormat(locale, {
     hour: "numeric",
     minute: "2-digit",
     timeZone: "UTC",
   });
-  const disabled = hasState(component, DISABLED);
+  const disabled = !compact && hasState(component, DISABLED);
+  const { drawn } = look;
   return (
     <span style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
       {HOURS.slice(0, disabled ? 3 : 2).map((at, index) => (
@@ -139,9 +151,9 @@ function Hours({ look, component }: { look: Look; component: ComponentToken }) {
           style={{
             ...choice(look, index === 0),
             inlineSize: 72,
-            blockSize: 34,
-            fontSize: 13,
-            fontWeight: index === 0 ? 600 : 500,
+            blockSize: drawn.height,
+            fontSize: drawn.text.size,
+            fontWeight: index === 0 ? drawn.text.weight : 500,
             ...(index === 2 ? { opacity: DISABLED_OPACITY, textDecoration: "line-through" } : {}),
           }}
         >
@@ -152,20 +164,27 @@ function Hours({ look, component }: { look: Look; component: ComponentToken }) {
   );
 }
 
-function Days({ look }: { look: Look }) {
+function Days({ look, compact }: { look: Look; compact: boolean }) {
   const { calendarDate } = useFormat();
+  const { drawn } = look;
   return (
     <span style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-      {DAYS.map((day, index) => (
+      {DAYS.slice(0, compact ? 2 : 3).map((day, index) => (
         <span
           key={day}
           data-sample={index === 0 ? "day-selected" : "day"}
-          style={{ ...choice(look, index === 0), inlineSize: 75, blockSize: 48, borderRadius: 10 }}
+          style={{
+            ...choice(look, index === 0),
+            inlineSize: compact ? 44 : 75,
+            blockSize: drawn.height,
+          }}
         >
           <span style={{ fontSize: 10, lineHeight: "14px" }}>
             {calendarDate(day, { weekday: "short" })}
           </span>
-          <span style={{ fontSize: 14, fontWeight: 600, lineHeight: "18px" }}>
+          <span
+            style={{ fontSize: drawn.text.size, fontWeight: drawn.text.weight, lineHeight: "18px" }}
+          >
             {calendarDate(day, { day: "numeric" })}
           </span>
         </span>
@@ -181,11 +200,12 @@ function Field({
   state,
 }: {
   look: Look;
-  label: string;
+  /** Its label above the field; none when the field is shown alone, named under it (the inspector's page). */
+  label: string | null;
   value: string;
   state: SampleState;
 }) {
-  const { palette, colors } = look;
+  const { palette, colors, drawn } = look;
   return (
     <span
       data-sample="field"
@@ -198,19 +218,22 @@ function Field({
         ...(state === "disabled" ? { opacity: DISABLED_OPACITY } : {}),
       }}
     >
-      <span style={{ fontSize: 12, fontWeight: 600, color: palette.ink }}>{label}</span>
+      {label === null ? null : (
+        <span style={{ fontSize: 12, fontWeight: 600, color: palette.ink }}>{label}</span>
+      )}
       <span
         style={{
           display: "flex",
           alignItems: "center",
           boxSizing: "border-box",
-          blockSize: 44,
-          paddingInline: 12,
-          borderRadius: 12,
-          border: `1px solid ${state === "pressed" ? colors.strong : palette.line}`,
-          background: palette.raised,
-          color: colors.strong,
-          fontSize: 14,
+          blockSize: drawn.height,
+          paddingInline: drawn.padding,
+          borderRadius: drawn.radius,
+          border: `1px solid ${state === "pressed" ? colors.strong : drawn.border}`,
+          background: drawn.fill,
+          color: drawn.text.color,
+          fontSize: drawn.text.size,
+          fontWeight: drawn.text.weight,
         }}
       >
         {value}
@@ -220,7 +243,7 @@ function Field({
 }
 
 function Checkbox({ look, label, state }: { look: Look; label: string; state: SampleState }) {
-  const { colors, palette } = look;
+  const { palette, drawn } = look;
   return (
     <span
       data-sample="checkbox"
@@ -229,8 +252,9 @@ function Checkbox({ look, label, state }: { look: Look; label: string; state: Sa
         alignItems: "center",
         gap: 10,
         fontFamily: look.font,
-        fontSize: 14,
-        color: palette.ink,
+        fontSize: drawn.text.size,
+        fontWeight: drawn.text.weight,
+        color: drawn.text.color,
         ...(state === "disabled" ? { opacity: DISABLED_OPACITY } : {}),
       }}
     >
@@ -241,9 +265,9 @@ function Checkbox({ look, label, state }: { look: Look; label: string; state: Sa
           justifyContent: "center",
           inlineSize: 22,
           blockSize: 22,
-          borderRadius: 6,
-          background: state === "pressed" ? pressed(colors.strong) : colors.strong,
-          color: colors.onStrong,
+          borderRadius: drawn.radius,
+          background: state === "pressed" ? pressed(drawn.fill) : drawn.fill,
+          color: textOn(drawn.fill, palette),
         }}
       >
         <Icon name="check" size={16} />
@@ -254,7 +278,7 @@ function Checkbox({ look, label, state }: { look: Look; label: string; state: Sa
 }
 
 function Steps({ look }: { look: Look }) {
-  const { colors } = look;
+  const { colors, drawn } = look;
   return (
     <span data-sample="steps" style={{ display: "flex", gap: 6, inlineSize: "100%" }}>
       {[0, 1, 2, 3].map((step) => (
@@ -264,7 +288,7 @@ function Steps({ look }: { look: Look }) {
             flex: 1,
             blockSize: 6,
             borderRadius: 3,
-            background: step < 2 ? colors.strong : colors.soft,
+            background: step < 2 ? drawn.fill : colors.soft,
           }}
         />
       ))}
@@ -273,7 +297,7 @@ function Steps({ look }: { look: Look }) {
 }
 
 function Card({ look, title, line }: { look: Look; title: string; line: string }) {
-  const { palette, colors } = look;
+  const { palette, colors, drawn } = look;
   return (
     <span
       data-sample="card"
@@ -284,17 +308,25 @@ function Card({ look, title, line }: { look: Look; title: string; line: string }
         boxSizing: "border-box",
         inlineSize: "100%",
         maxInlineSize: 320,
-        padding: "12px 14px",
-        borderRadius: 14,
-        border: `1px solid ${palette.line}`,
-        background: palette.raised,
+        padding: `12px ${drawn.padding}px`,
+        borderRadius: drawn.radius,
+        border: `1px solid ${drawn.border}`,
+        background: drawn.fill,
         fontFamily: look.font,
       }}
     >
       {/* Its detail colour stays a detail: a bar, never text. */}
       <span style={{ inlineSize: 4, borderRadius: 2, background: colors.strong }} />
       <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-        <span style={{ fontSize: 14, fontWeight: 600, color: palette.ink }}>{title}</span>
+        <span
+          style={{
+            fontSize: drawn.text.size,
+            fontWeight: drawn.text.weight,
+            color: drawn.text.color,
+          }}
+        >
+          {title}
+        </span>
         <span style={{ fontSize: 13, color: palette.muted }}>{line}</span>
       </span>
     </span>
@@ -302,22 +334,23 @@ function Card({ look, title, line }: { look: Look; title: string; line: string }
 }
 
 function Other({ look, component }: { look: Look; component: ComponentToken }) {
-  const { colors } = look;
+  const { drawn } = look;
   return (
     <span
       data-sample="other"
       style={{
         display: "inline-flex",
         alignItems: "center",
-        blockSize: 32,
-        paddingInline: 12,
-        borderRadius: 16,
-        background: colors.soft,
-        color: colors.strong === colors.soft ? look.palette.ink : colors.strong,
-        border: `1px solid ${colors.strong}`,
+        boxSizing: "border-box",
+        blockSize: drawn.height,
+        paddingInline: drawn.padding,
+        borderRadius: drawn.radius,
+        background: drawn.fill,
+        color: drawn.text.color,
+        border: `1px solid ${drawn.border}`,
         fontFamily: look.font,
-        fontSize: 13,
-        fontWeight: 600,
+        fontSize: drawn.text.size,
+        fontWeight: drawn.text.weight,
       }}
     >
       {component.name}
@@ -340,6 +373,7 @@ export function ComponentSample({
   words,
   state = "normal",
   kind,
+  compact = false,
 }: {
   system: SystemTokens;
   component: ComponentToken;
@@ -347,28 +381,39 @@ export function ComponentSample({
   state?: SampleState;
   /** Drawn as this kind rather than the one its name says. */
   kind?: ComponentKind;
+  /**
+   * Drawn in a small tile, named under it (the inspector's page, KO-705): two hours and two days, the field without
+   * its label.
+   */
+  compact?: boolean;
 }) {
   const palette = paletteOf(system);
+  const drawnKind = kind ?? kindOf(component);
   const look: Look = {
     palette,
     colors: colorsOf(component, system, palette),
     font: fontOf(system.typography.text),
+    drawn: lookOf(component, system, drawnKind, palette),
   };
-  const drawn = kind ?? kindOf(component);
   const samples: Record<ComponentKind, () => ReactNode> = {
     primary: () => <Button look={look} kind="primary" label={words.primary} state={state} />,
     secondary: () => <Button look={look} kind="secondary" label={words.secondary} state={state} />,
-    hour: () => <Hours look={look} component={component} />,
-    day: () => <Days look={look} />,
+    hour: () => <Hours look={look} component={component} compact={compact} />,
+    day: () => <Days look={look} compact={compact} />,
     field: () => (
-      <Field look={look} label={component.name} value={words.fieldValue} state={state} />
+      <Field
+        look={look}
+        label={compact ? null : component.name}
+        value={words.fieldValue}
+        state={state}
+      />
     ),
     checkbox: () => <Checkbox look={look} label={words.checkbox} state={state} />,
     steps: () => <Steps look={look} />,
     card: () => <Card look={look} title={words.cardTitle} line={words.cardLine} />,
     other: () => <Other look={look} component={component} />,
   };
-  return <>{samples[drawn]()}</>;
+  return <>{samples[drawnKind]()}</>;
 }
 
 /**

@@ -6,7 +6,12 @@ import {
   coreSpaceModules,
   projects,
 } from "@koklo/db";
-import { designMessages, finDesignEntities, finDesignPropositionEntities } from "@koklo/design";
+import {
+  designMessages,
+  finDesignCharteEntities,
+  finDesignEntities,
+  finDesignPropositionEntities,
+} from "@koklo/design";
 import { productSpace } from "@koklo/kit";
 import { KOKLO_PROPOSAL_ANSWERS, SimulatedLlm } from "@koklo/llm/testing";
 import { defaultCodecs, writeEntity } from "@koklo/sync";
@@ -402,5 +407,76 @@ describe("the design system reviewed by the team and validated by the client (KO
         ),
       );
     expect((await call("moussa", "design.acceptSystem")).status).toBe(403);
+  });
+});
+
+describe("the design system edited by hand in the inspector (KO-705)", () => {
+  // What design.system gives goes back as it is, a look of null included.
+  // biome-ignore lint/suspicious/noExplicitAny: the shape design.system returns.
+  const editOf = (system: any, revision = system.revision) => ({
+    projectId,
+    baseRevision: revision,
+    colors: system.colors,
+    typography: system.typography,
+    // biome-ignore lint/suspicious/noExplicitAny: the shape design.system returns.
+    components: system.components,
+  });
+
+  it("writes revision 2 of the validated charte, back to accepted and to be sent to Marie again", async () => {
+    await finDesign(finDesignCharteEntities("marie", "moussa", "awa"));
+    const call = instance();
+    expect((await call("marie", "design.clientSystem")).json.state).toBe("validated");
+    const read = (await call("awa", "design.system")).json.system;
+    expect(read.revision).toBe(1);
+    // biome-ignore lint/suspicious/noExplicitAny: the shape design.system returns.
+    const colors = read.colors.map((color: any) =>
+      color.name === "Prune" ? { ...color, value: "#5A2D55" } : color,
+    );
+    // biome-ignore lint/suspicious/noExplicitAny: the shape design.system returns.
+    const components = read.components.map((component: any) =>
+      component.name === "Bouton principal" ? { ...component, look: { radius: 20 } } : component,
+    );
+    const saved = await call("awa", "design.updateSystem", {
+      ...editOf(read),
+      colors,
+      components,
+    });
+    expect([saved.status, saved.json]).toEqual([200, expect.anything()]);
+    expect(saved.json).toMatchObject({
+      backToClient: true,
+      system: { revision: 2, state: "accepted", accepted: { by: "awa" }, sent: null },
+    });
+    const again = (await call("moussa", "design.system")).json.system;
+    expect(again.colors.find((color: { name: string }) => color.name === "Prune").value).toBe(
+      "#5A2D55",
+    );
+    expect(again.components[0].look).toMatchObject({ radius: 20 });
+    // Her page waits for the team to send it again.
+    expect((await call("marie", "design.clientSystem")).json.state).toBeNull();
+    expect((await call("awa", "design.sendSystem")).status).toBe(200);
+    expect((await call("marie", "design.clientSystem")).json.state).toBe("to_validate");
+
+    // A save from the revision read before is a conflict: nothing is written.
+    const stale = await call("moussa", "design.updateSystem", { ...editOf(read), colors });
+    expect(stale.status).toBe(409);
+    // Neither the client side nor a save that changes nothing writes.
+    expect((await call("marie", "design.updateSystem", editOf(again, 2))).status).toBe(403);
+    expect((await call("awa", "design.updateSystem", editOf(again, 2))).status).toBe(400);
+
+    const log = await db.execute(
+      sql`select operation_id from core_activity where operation_id like 'design.%' order by occurred_at`,
+    );
+    expect((log.rows as { operation_id: string }[]).map((row) => row.operation_id)).toEqual([
+      "design.updateSystem",
+      "design.sendSystem",
+    ]);
+    const steps = await db.execute(
+      sql`select "after"->>'state' as state from spec_changes where kind = 'design.system' order by id`,
+    );
+    expect((steps.rows as { state: string }[]).map((row) => row.state)).toEqual([
+      "validated",
+      "accepted",
+      "accepted",
+    ]);
   });
 });

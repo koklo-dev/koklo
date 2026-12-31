@@ -42,6 +42,7 @@ const QUOTED_FRENCH = [
   "Pourquoi Koklo le propose",
   "Valider la charte",
   "La charte",
+  "Modifier la charte",
 ];
 
 function* walk(dir: string): Generator<string> {

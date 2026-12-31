@@ -43,6 +43,26 @@ export interface Typeface {
   readonly lineHeight: number;
 }
 
+/**
+ * How a component is drawn, as the team set it in the inspector (KO-705): its fill and text colours by name, the
+ * text's size and weight, its radius, height and inline padding in px. What is left out comes from its tokens.
+ */
+export interface ComponentLook {
+  readonly fill?: string;
+  readonly text?: { readonly color: string; readonly size: number; readonly weight: number };
+  readonly radius?: number;
+  readonly height?: number;
+  readonly padding?: number;
+}
+
+export interface Component {
+  readonly name: string;
+  readonly role: string;
+  readonly tokens: readonly string[];
+  readonly states: readonly string[];
+  readonly look?: ComponentLook;
+}
+
 export interface DesignSystem extends Steps {
   readonly revision: number;
   readonly colors: readonly {
@@ -51,12 +71,7 @@ export interface DesignSystem extends Steps {
     readonly usage: string;
   }[];
   readonly typography: { readonly titles: Typeface; readonly text: Typeface };
-  readonly components: readonly {
-    readonly name: string;
-    readonly role: string;
-    readonly tokens: readonly string[];
-    readonly states: readonly string[];
-  }[];
+  readonly components: readonly Component[];
   readonly why: readonly string[];
   /** The words the typography sample shows (KO-702). */
   readonly sample?: { readonly title: string; readonly text: string };
