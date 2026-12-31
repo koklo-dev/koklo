@@ -1,6 +1,6 @@
 # Design
 
-The `design` module of Koklo (sprint 7, KO-701 to KO-704): what the client's product will look like. The Design app ("Ce que
+The `design` module of Koklo (sprint 7, KO-701 to KO-705): what the client's product will look like. The Design app ("Ce que
 verra la cliente", the pink palette) is opened from the Framing folder's Design tile. Its sidebar has Aperçu, Charte,
 Supports, then Écrans with its count and one line per journey with its own count. Its overview (board `FinDesign`) says
 where the design system, the supports and the screens stand. It also shows how the Design is made and what the coding
@@ -8,7 +8,9 @@ agent receives for each screen. Before anything exists it shows one sentence, "D
 place for the client's optional logo. Koklo then proposes a design system (board `FinDesignProposition`, KO-702). The
 team accepts it and sends it to the client (board `FinDesignPropositionAcceptee`, KO-703). She validates it or asks for a
 change on "La charte", in her "Votre projet" under "À quoi il ressemble". Once validated, the Charte page is the
-reference of every screen (board `FinDesignCharte`, KO-704), its components drawn live from the tokens.
+reference of every screen (board `FinDesignCharte`, KO-704), its components drawn live from the tokens. The team edits
+it by hand in an inspector ("Modifier la charte", boards `FinDesignModifier`, `FinDesignModifierComposant` and
+`FinDesignModifierTypo`, KO-705).
 
 It is a preview module, off unless the instance lists it in `KOKLO_PREVIEW_MODULES`, with `framing` (see
 [preview modules](../../docs/guides/preview-modules.md)).
@@ -27,6 +29,9 @@ schema is in `core/spec-format` (`design.ts`). Every change goes through `writeE
 | `design.screen`      | `design/screens/S-nn.yaml`   | title, purpose, journey, features, states, data, notes, state, dismissed |
 | `design.journey`     | `design/flows/P-<slug>.yaml` | title, description, position, screens in order                           |
 
+- A component may keep a `look` (KO-705), how the team set it by hand: `fill` and `text.color` name colours of the
+  system, `text.size` (8–96) and `text.weight` (100–900), `radius` (0–100), `height` (16–200) and `padding` (the inline
+  padding, 0–100), in px. What is left out is drawn from its tokens; a component with nothing set has no `look`.
 - A step (`proposed`, `accepted`, `sent`, `validated`) keeps who did it (a person's id, or `koklo`) and when. The
   operations give the person's name. `sent` is when the team last sent the accepted system to the client (KO-703); the
   state stays `accepted` until she validates it.
@@ -72,6 +77,16 @@ All of them are served on the three doors (screen, MCP, Koklo agent).
   Refused before acceptance and after her validation. Refused again while she has not answered; once she asks for a
   change, sending again answers her request. No e-mail is sent: the client's flow (KO-505, KO-507) notifies through
   the bell only.
+- `design.updateSystem` (write, `design.write`, KO-705): "Enregistrer" in "Modifier la charte". It takes the whole
+  system as `design.system` gives it (colours, the two typefaces, the components with their `look`, null or not) and
+  `baseRevision`, the revision that was read. It writes revision n+1 of `design/system.yaml` through `writeEntity`,
+  accepted by the person who saved it; a system that was proposed, sent or validated goes back to `accepted`, its `sent`
+  and `validated` steps cleared, so it is to send to the client again (`backToClient`). Refused on the client side, when
+  there is no system (`design.error.noSystem`), when it was saved since `baseRevision` (409,
+  `design.error.systemChanged`), when the edit does not hold (`design.error.editInvalid`: an empty or twice-used colour
+  or component name, a value that is not `#rrggbb`, a font that is not free, a size out of range, a look that names a
+  colour the system lacks) and when it changes nothing (`design.error.unchanged`). Logged
+  (`design.log.systemUpdated`).
 - `design.clientSystem` (read, `design.read`, KO-703): the client's view of the system once it is sent. It gives the
   state (`to_validate`, `validated`, `change_requested`), who sent it and when, the colours with their names and usages
   (no hex codes), the two fonts and the sample, the components with their roles, her requests, and whether she may
@@ -106,7 +121,7 @@ stays.
 `/supports`, `/screens` and `/journey/$journey`. While the system is proposed, `/system` shows Koklo's proposal (`src/ui/app/proposal.tsx`):
 the title and its line, the three steps, Couleurs, Typographie (a sample in the proposed fonts, on its lightest colour),
 the components as chips, "Pourquoi Koklo le propose" with "Proposer une autre direction" (an optional sentence), and
-Écarter, Modifier, Accepter. Modifier opens Koklo's panel on the proposal until the inspector (KO-705). Once accepted
+Écarter, Modifier, Accepter. Modifier opens "Modifier la charte" (`/system/edit`, below). Once accepted
 (KO-703), step 2 reads "accepté par Léa" and the header shows Modifier and "Envoyer à Marie". Once sent, the header
 says since when the system is with her and step 3 says when it was sent. Her open request shows in a blue box above
 the columns, with "Envoyer à Marie" back to send the adjusted system. Once she validates it, `/system` is the charte
@@ -122,10 +137,33 @@ Once the client validated the system, `/system` shows the charte (`src/ui/app/ch
 ce qui est ici.", the three steps checked with their days and names ("Relue par Léa"), Couleurs (five large swatches,
 name, value, usage), Typographie (the title sample with its font and fallback, the text sample with its font, size and
 line height) and Composants, every component drawn live from the tokens. "Demander à Koklo" opens Koklo's panel, the
-page telling Koklo it shows the charte and its revision (`useKokloPage`); "Modifier" opens `/system/edit`, a placeholder
-"Modifier la charte" until the inspector (KO-705), which links to the proposal while the system is not validated. While
+page telling Koklo it shows the charte and its revision (`useKokloPage`); "Modifier" opens `/system/edit` (below). While
 the system is only proposed or accepted, the Charte entry opens Koklo's proposal. The page was checked in light, dark
 and at phone width.
+
+### Modifier la charte (KO-705)
+
+`/system/edit` (`src/ui/app/edit.tsx`, boards `FinDesignModifier`, `FinDesignModifierComposant`,
+`FinDesignModifierTypo`) shows "Modifier la charte", the sentence with the revision it will write ("Touchez un élément pour le régler.
+Enregistrer crée la version N de la charte."), Annuler and Enregistrer, then Couleurs, Typographie and
+Composants. Touching an element selects it (a blue outline) and opens its inspector in the window's contextual pane
+(`WindowPane`, 300 px; one window, no second panel):
+
+- a colour: Nom, Valeur (its swatch and `#rrggbb`), Usage, and the contrast of the text drawn on it, live, saying when
+  it is under WCAG AA (4.5:1);
+- a component: Fond, Texte (colour · size · weight), Rayon, Hauteur, Marge interne, from the tokens or set by hand
+  (`look`), and État (Normal, Appuyé, Désactivé) that previews the state in the page; "+ Ajouter un composant" adds one,
+  which also shows Nom, Rôle and "Retirer ce composant";
+- the typography: Police (the free fonts), En secours, Graisse, Taille per support, Interligne, and "Police libre,
+  servie par le site lui-même".
+
+Each inspector ends with "Utilisée dans N écrans" (0 until screens record what they use, sprint 8) and "Ou demander à
+Koklo". With nothing selected, the pane says so. Edits stay in the page until Enregistrer, which calls
+`design.updateSystem` and goes back to the charte; Annuler writes nothing. A save that meets a newer revision (or a
+newer revision read while editing) shows the conflict state, with "Repartir de la version N"; Enregistrer waits until
+then. The page tells Koklo it edits the charte (`useKokloPage`, `systemEdit`). A person without `design.write` reads
+that only the team edits the charte. The sidebar's Charte entry stays current on `/system/edit` (`within`, core/kit's
+`SidebarItem`). Checked in light and dark.
 
 **The renderer** (`src/ui/render/`), shared with the inspector (KO-705) and a screen's sheet (KO-709), so what the team
 sees is what the coding agent receives:
@@ -135,7 +173,8 @@ sees is what the coding agent receives:
   darkest of its colours, `soft` the lightest other one, `onStrong` the page or the ink, whichever reads best); its kind
   from its name or role in French or English (primary, secondary, hour, day, field, checkbox, steps, card, other); the
   gallery's rows (the buttons side by side, then one row per component in the board's order); the states (pressed
-  darkens by 8 %, disabled is drawn at 40 %); the size of a typeface on a support.
+  darkens by 8 %, disabled is drawn at 40 %); the size of a typeface on a support; `lookOf`, how a component is drawn
+  (fill, text colour, size and weight, radius, height, padding): each kind's defaults, overridden by its `look`.
 - `samples.tsx`: `ComponentSample` (one component, in a state: `normal`, `pressed`, `disabled`), `ComponentGallery`
   (the charte's drawing, `inert`, each component named with its role for assistive technologies), `TypeSample`,
   `fontOf` and `useSystemFonts`. The hour buttons show one taken, one free and, when the component has that state, a
@@ -176,7 +215,10 @@ core migration `0032_design-in-client-spaces`), as `functional` is.
   (`designProposition`, opened at `/system`); proposing again and Écarter act in memory there. `&design=accepted`
   (`designPropositionAcceptee`), `&design=sent` and `&design=change` show the accepted system, the system with Marie and
   her request; Accepter and "Envoyer à Marie" act in memory. `&design=validated` opens the charte Marie validated
-  (`designCharte`, board `FinDesignCharte`); the overview's Charte opens the same charte.
+  (`designCharte`, board `FinDesignCharte`); the overview's Charte opens the same charte. `&design=edit` opens
+  "Modifier la charte" on it (`designModifier`, `designModifierComposant`, `designModifierTypo` with `&theme=dark`;
+  boards `FinDesignModifier*`, seed `design-charte`); Enregistrer acts in memory. `&design=edit-conflict` does the same,
+  but the first save meets Léa's revision 2.
 - `/dev/shell?who=marie&stage=cadrage&open=idea&design=sent` (or `change`, `validated`, with `&theme=dark`) shows
   Marie's desktop with "La charte" under "À quoi il ressemble"; validating and asking for a change act in memory.
 - In tests, `SimulatedLlm` with `KOKLO_PROPOSAL_ANSWERS` (core/llm) answers a design system proposal with the board's
