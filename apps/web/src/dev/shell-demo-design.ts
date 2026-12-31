@@ -114,9 +114,9 @@ function supportsWith(
 
 /**
  * `&design=list` (KO-707): the list of screens Koklo proposed on 4 February, to review (board FinDesignListe): 15
- * screens in 3 journeys, "Compte cliente" set aside by Léa, the charte validated by Marie. "Écarter", "Rétablir",
- * "Ajouter un écran" and "Valider la liste" act in memory; once validated, the Écrans entry opens the Écrans page.
- * `list-empty`: the charte validated, no list yet; "Demander à Koklo de proposer" answers the same 15 screens after a
+ * screens in 3 journeys, `Compte cliente` set aside by Léa, the charte validated by Marie. `Écarter`, `Rétablir`,
+ * `Ajouter un écran` and `Valider la liste` act in memory; once validated, the Écrans entry opens the Écrans page.
+ * `list-empty`: the charte validated, no list yet; `Demander à Koklo de proposer` answers the same 15 screens after a
  * short wait, so the progress shows.
  */
 const isList = (demo: DesignDemo) => demo === "list" || demo === "list-empty";

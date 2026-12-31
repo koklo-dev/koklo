@@ -483,7 +483,7 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
     announce(m["design.list.restoredNow"]({ title: out.title }));
     changed();
   };
-  // "Valider la liste": the kept screens are numbered, then the Écrans page (KO-708) takes the entry over.
+  // `Valider la liste`: the kept screens are numbered, then the Écrans page (KO-708) takes the entry over.
   const validateList = async () => {
     try {
       const out = await host.call<{ screens: number }>("design.validateScreenList", {
