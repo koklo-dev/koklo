@@ -27,7 +27,7 @@
     "@koklo/kit": "workspace:*",
     "@koklo/schema": "workspace:*",
     "drizzle-orm": "0.45.4",
-    "kysely": "0.29.9"
+    "kysely": "0.29.10"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.6",

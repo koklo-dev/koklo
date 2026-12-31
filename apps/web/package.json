@@ -20,16 +20,16 @@
     "@koklo/kit": "workspace:*",
     "@koklo/shell": "workspace:*",
     "@koklo/ui": "workspace:*",
-    "@orpc/client": "1.17.3",
-    "@orpc/contract": "1.17.3",
-    "@orpc/tanstack-query": "1.17.3",
-    "@tanstack/react-query": "5.108.7",
-    "@tanstack/react-router": "1.171.0",
-    "better-auth": "1.7.30",
+    "@orpc/client": "1.17.4",
+    "@orpc/contract": "1.17.4",
+    "@orpc/tanstack-query": "1.17.4",
+    "@tanstack/react-query": "5.109.0",
+    "@tanstack/react-router": "1.172.1",
+    "better-auth": "1.7.32",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "zod": "4.6.7",
-    "zustand": "5.1.0"
+    "zustand": "5.1.1"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.6",
