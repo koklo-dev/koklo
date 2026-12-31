@@ -76,6 +76,7 @@ describe("the Design module (KO-701)", () => {
       "design.acceptSystem",
       "design.addScreen",
       "design.brief",
+      "design.clientScreens",
       "design.clientSystem",
       "design.diff",
       "design.dismissScreen",
@@ -106,7 +107,7 @@ describe("the Design module (KO-701)", () => {
     ).toEqual(["design.proposeSystem", "design.proposeScreens"]);
   });
 
-  it("joins the client's Votre projet as À quoi il ressemble, with La charte, from the framing (KO-703)", () => {
+  it("joins the client's Votre projet as À quoi il ressemble, with La charte and Les écrans, from the framing (KO-703, KO-710)", () => {
     expect(design.spaces).toEqual(["product", "client"]);
     const group = design.apps[0]?.clientGroup;
     expect(group).toMatchObject({
@@ -115,7 +116,11 @@ describe("the Design module (KO-701)", () => {
       stage: "framing",
       attention: { operation: "design.clientSystem", permission: "design.validate" },
     });
-    expect(group?.routes.map((route) => route.path)).toEqual(["/design/charte"]);
+    expect(group?.routes.map((route) => route.path)).toEqual([
+      "/design/charte",
+      "/design/ecrans",
+      "/design/ecrans/$screen",
+    ]);
     // The agency's roles never hold design.validate; the client's role does.
     expect(manifestIssues([framing, design], options)).toEqual([]);
   });

@@ -682,3 +682,43 @@ describe("the list of screens Koklo proposes and the team validates (KO-707)", (
     expect((await call("marie", "design.validateScreenList", { projectId })).status).not.toBe(200);
   });
 });
+
+/** KO-710: Marie reads her screens by journey once the team validated the list, and nothing of the team's reads. */
+describe("the client's screens by journey (KO-710)", () => {
+  it("gives Marie board FinMarieEcrans once the list is validated, the team's reads still refused", async () => {
+    await finDesign();
+    const call = instance();
+    const { status, json } = await call("marie", "design.clientScreens");
+    expect(status).toBe(200);
+    expect(json).toMatchObject({
+      shared: true,
+      counts: { total: 14, validated: 3, toValidate: 1 },
+      validatesOn: ["phone", "desktop"],
+    });
+    expect(json.journeys.map((journey: { title: string }) => journey.title)).toEqual([
+      "Réserver",
+      "Après la réservation",
+      "Espace du salon",
+    ]);
+    expect(json.journeys[0].screens[3]).toEqual({
+      id: "S-04",
+      title: "Choix du créneau",
+      purpose: "La semaine, les heures libres, l’employée.",
+      state: "to_validate",
+    });
+    for (const operation of ["design.screens", "design.journeys", "design.screenList"]) {
+      expect((await call("marie", operation)).status, operation).not.toBe(200);
+    }
+  });
+
+  it("gives her nothing before the team validated the list", async () => {
+    await finDesign(
+      finDesignCharteEntities("marie", "awa", "awa").filter(
+        (entity) => entity.kind === "design.system" || entity.kind === "design.supports",
+      ),
+    );
+    const { status, json } = await instance()("marie", "design.clientScreens");
+    expect(status).toBe(200);
+    expect(json).toMatchObject({ shared: false, journeys: [] });
+  });
+});
