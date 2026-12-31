@@ -407,7 +407,7 @@ function versionedSheet(version: string, group: string, feature: string, ready: 
   });
 }
 
-export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
+const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
   /** FinCadrageVide: the Functional window before anything is written (KO-403). */
   functionalEmpty: {
     path: "/dev/shell?open=functional",
@@ -1244,6 +1244,29 @@ export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
       await parkPointer(page);
     },
   },
+};
+
+/** A team's Design state in the dark theme: no board draws them, the sprint's dark check opens them (KO-711). */
+const DESIGN_DARK = [
+  "designOverview",
+  "designFige",
+  "designProposition",
+  "designCharte",
+  "designSupports",
+  "designListe",
+  "designEcrans",
+  "designParcours",
+  "designFiche",
+] as const;
+
+export const DEMO_STATES: Readonly<Record<string, DemoState>> = {
+  ...DEMO_STATES_BASE,
+  ...Object.fromEntries(
+    DESIGN_DARK.map((name) => {
+      const state = DEMO_STATES_BASE[name] as DemoState;
+      return [`${name}Dark`, { ...state, path: `${state.path}&theme=dark` }];
+    }),
+  ),
 };
 
 /**

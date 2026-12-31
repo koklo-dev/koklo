@@ -17,6 +17,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { SWATCH_EDGE } from "../app/styles.ts";
 import { fontOf } from "../render/samples.tsx";
 import { paletteOf } from "../render/tokens.ts";
 import { CLIENT_STATES, type Messages, messagesFor } from "./parts.ts";
@@ -78,7 +79,7 @@ const SWATCH: CSSProperties = {
   display: "block",
   blockSize: 64,
   borderRadius: 14,
-  boxShadow: "inset 0 0 0 1px var(--ko-border)",
+  boxShadow: SWATCH_EDGE(),
 };
 const SAMPLE: CSSProperties = {
   display: "flex",

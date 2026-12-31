@@ -35,7 +35,7 @@ import {
   textOn,
 } from "../render/tokens.ts";
 import { sampleWordsOf } from "./charte.tsx";
-import { H1, H2, HEADING, LEAD, PAGE, ROW } from "./styles.ts";
+import { H1, H2, HEADING, LEAD, PAGE, ROW, SWATCH_EDGE } from "./styles.ts";
 import type { Messages } from "./words.ts";
 
 /** What is selected on the page: a colour, a typeface or a component; null before anything is touched. */
@@ -154,7 +154,7 @@ const DOT = (value: string): CSSProperties => ({
   blockSize: 20,
   borderRadius: 6,
   background: value,
-  boxShadow: "inset 0 0 0 1px rgba(0,0,0,.12)",
+  boxShadow: SWATCH_EDGE("rgba(0,0,0,.12)"),
 });
 const ISSUE: CSSProperties = { fontSize: 13, lineHeight: "18px", color: "var(--ko-red-text)" };
 
@@ -1162,7 +1162,7 @@ export function EditPage({
                     blockSize: 48,
                     borderRadius: 8,
                     background: color.value,
-                    boxShadow: "inset 0 0 0 1px var(--ko-border)",
+                    boxShadow: SWATCH_EDGE(),
                   }}
                 />
                 <span

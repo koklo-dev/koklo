@@ -1,5 +1,12 @@
 import type { CSSProperties } from "react";
 
+/**
+ * The edge of a colour swatch: faint in the light theme, lighter in the dark one so that a dark colour (Encre, #1D1B1F)
+ * still shows its shape on the dark window (KO-711).
+ */
+export const SWATCH_EDGE = (light = "var(--ko-border)") =>
+  `inset 0 0 0 1px light-dark(${light}, rgba(255, 255, 255, 0.2))`;
+
 // The screens' own layout, from the board's tokens (a module ships no stylesheet: its build is plain TypeScript).
 export const PAGE: CSSProperties = {
   boxSizing: "border-box",
@@ -61,7 +68,7 @@ export const SWATCH: CSSProperties = {
   flex: 1,
   blockSize: 28,
   borderRadius: 8,
-  boxShadow: "inset 0 0 0 1px rgba(0,0,0,.06)",
+  boxShadow: SWATCH_EDGE("rgba(0,0,0,.06)"),
 };
 export const BIG: CSSProperties = { fontSize: 28, fontWeight: 600, letterSpacing: "-0.02em" };
 export const TRACK: CSSProperties = {
