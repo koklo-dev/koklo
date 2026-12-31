@@ -203,6 +203,20 @@ also refuse anyone who holds `design.write`. The team's reads (`design.overview`
 module's contracts count Koklo's proposals; no contract gathers client change requests, so a request shows in the
 Design and in the bell, not in Review.
 
+### The frozen Design (KO-711)
+
+The Design is frozen with its version through Framing's `framing.freeze` with `deliverable: "design"` (the core table
+`version_deliverables`; ADR 0003). With the Design module on, Framing refuses it with `framing.error.designNotReady`
+until the design system is validated, the list of screens accepted or validated, and every screen planned for the
+version (set-aside ones left out) validated; the error says how many are not. `design.overview` gives `frozenFor`,
+`frozenAt` and `canFreeze` (`framing.manage`, not frozen, the current version unsigned, everything validated): the
+overview's "Comment ça marche" then shows "Figer pour v{version}". The Design follows the current version, else the
+last one (`frozenOf`, `src/operations/frozen.ts`). Once frozen, the overview shows the banner "Design figé" with its
+day, `design.system` and `design.supports` give `canWrite` false, and `design.updateSystem` and `design.setSupports`
+are refused with `design.error.frozen`; a screen of a frozen version is refused by the platform (`versionLocked`), and
+a change for a later version is an evolution. Reopening is `framing.reopen` (Koklo and MCP); the design system and the
+supports are not kept per version yet (KO-1227).
+
 ### How Koklo is asked
 
 `design.proposeSystem` and `design.proposeScreens` (KO-707, `screensInstructions`, `SCREENS_SCHEMA`, the same
@@ -434,6 +448,14 @@ core migration `0032_design-in-client-spaces`), as `functional` is.
   `/dev/shell?who=marie&stage=validation&open=idea&design=screens` (demo state `client-screens`, `client-screens-dark`
   with `&theme=dark`) shows Marie's "Votre projet" with "La charte" validated and "Les écrans" under it; the window
   opens on her Functional spec, "Les écrans" is one click away. `&design=screens-failed` fails the screens' read.
+- `pnpm seed --state design-frozen` writes board `FinDesignFige`'s Design: board FinDesign's with its 14 screens
+  validated, frozen for v0.1.0 on 6 Feb. 2027 (the seed's `deliverable`), the version in construction.
+  `&design=frozen&spec=versions` opens it (`designFige`). The Design states of `e2e/screens/demo-states.ts` have a
+  `…Dark` twin (`&theme=dark`); in the dark theme the colour swatches keep a light edge (`SWATCH_EDGE`).
+- `e2e/journey/design.spec.ts` (`playwright.design.config.ts`, the fifth run of `pnpm test:journey`) walks sprint 7
+  end to end on the real stack with the simulated AI: Koklo proposes the design system, Awa accepts it and sends it,
+  Marie validates it, Awa changes Prune and Marie validates revision 2, Koklo proposes the list and Awa validates it,
+  she opens S-04's sheet, and `koklo design pull S-04` writes it with her personal agent token.
 - In tests, `SimulatedLlm` with `KOKLO_PROPOSAL_ANSWERS` (core/llm) answers a design system proposal with the board's
   system, or a sober one when the request says "sobre", and a list of screens with board FinDesignListe's 15.
 
