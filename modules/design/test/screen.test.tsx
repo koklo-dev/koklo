@@ -219,7 +219,7 @@ describe("the Design window's overview (board FinDesign, KO-701)", () => {
       {},
       {
         "framing.freeze": async () => {
-          if (refuse) throw { text: "Un écran attend encore." };
+          if (refuse) throw { key: "framing.error.designNotReady", text: "Action dans framing" };
           return { state: "frozen" };
         },
       },
@@ -227,7 +227,7 @@ describe("the Design window's overview (board FinDesign, KO-701)", () => {
     await user.click(await screen.findByRole("button", { name: "Figer pour v0.1.0" }));
     expect(await screen.findByRole("alert")).toHaveProperty(
       "textContent",
-      "Le Design n’a pas pu être figé : Un écran attend encore.",
+      "Le Design n’a pas pu être figé : la charte, la liste des écrans et chaque écran de v0.1.0 doivent être validés par la cliente.",
     );
     expect(changed).not.toHaveBeenCalled();
     refuse = false;
