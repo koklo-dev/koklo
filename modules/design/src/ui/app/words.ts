@@ -9,7 +9,7 @@ export type DayOf = (iso: string) => string;
 
 const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-/** The client's first name, or "la cliente" when the Design does not name her yet. */
+/** The client's first name, or `la cliente` when the Design does not name her yet. */
 export const clientOf = (m: Messages, data: DesignOverview) =>
   data.client ?? m["design.client.fallback"]();
 
@@ -51,7 +51,7 @@ export function systemCardLine(m: Messages, data: DesignOverview, day: DayOf): s
   if (!system) return m["design.card.systemNone"]();
   if (system.state === "validated") {
     const at = system.validated?.at;
-    // The sentence ends after the day: "le 3 févr. Les agents…", never "févr.. Les".
+    // The sentence ends after the day: `le 3 févr. Les agents…`, never `févr.. Les`.
     return m["design.card.systemValidated"]({ client, date: at ? day(at).replace(/\.$/, "") : "" });
   }
   return system.state === "accepted"
@@ -146,7 +146,7 @@ function listDetail(m: Messages, data: DesignOverview, day: DayOf, client: strin
     : m["design.how.listProposed"]({ count });
 }
 
-/** The four steps of "Comment se fait le Design", in words. */
+/** The four steps of `Comment se fait le Design`, in words. */
 export function howLines(m: Messages, data: DesignOverview, day: DayOf): HowLine[] {
   const client = clientOf(m, data);
   const { total, validated } = data.screens;
