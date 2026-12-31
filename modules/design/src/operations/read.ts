@@ -194,19 +194,27 @@ export async function systemOut(ctx: OperationContext, system: DesignSystem) {
   };
 }
 
-/** The first name of the project's client (who validates), from the project's people; null when none can be read. */
-export async function projectClientOf(ctx: OperationContext): Promise<string | null> {
-  if (!ctx.projectId) return null;
+/**
+ * The project's client (who validates), from the project's people: her first name and her company (`Salon Lumière`,
+ * the product the charte is for, KO-704); nulls when none can be read.
+ */
+export async function projectClientOf(
+  ctx: OperationContext,
+): Promise<{ firstName: string | null; company: string | null }> {
+  const none = { firstName: null, company: null };
+  if (!ctx.projectId) return none;
   try {
-    const { clients } = await ctx.call<{ clients: { name: string; role: string | null }[] }>(
-      "projects.people",
-      { projectId: ctx.projectId },
-    );
+    const { clients } = await ctx.call<{
+      clients: { name: string; role: string | null; company?: string | null }[];
+    }>("projects.people", { projectId: ctx.projectId });
     const client = clients.find((person) => person.role !== "business") ?? clients[0];
-    return client ? firstNameOf(client.name) || null : null;
+    if (!client) return none;
+    const company =
+      client.company?.trim() || clients.find((person) => person.company?.trim())?.company?.trim();
+    return { firstName: firstNameOf(client.name) || null, company: company || null };
   } catch {
     // Someone who may not read the project's people reads the catalog's word for the client (`la cliente`).
-    return null;
+    return none;
   }
 }
 
@@ -222,6 +230,11 @@ export const getSystem = defineOperation({
     system: SystemOut.nullable(),
     /** The first name of the project's client, who validates the system; null when none is known. */
     client: z.string().nullable(),
+    /**
+     * The product the charte is for, named after the client's company (`Charte de Salon Lumière`, KO-704); null when
+     * the project's client has none.
+     */
+    product: z.string().nullable(),
     /** The changes the client asked for (KO-703), oldest first. */
     changes: z.array(ChangeOut),
   }),
@@ -231,15 +244,19 @@ export const getSystem = defineOperation({
       ctx.can("design.write"),
       single<DesignSystem>(ctx, SYSTEM_KIND),
     ]);
-    if (!system) return { canWrite, system: null, client: null, changes: [] };
-    const [out, requests] = await Promise.all([systemOut(ctx, system), requestsOfProject(ctx)]);
+    if (!system) return { canWrite, system: null, client: null, product: null, changes: [] };
+    const [out, requests, people] = await Promise.all([
+      systemOut(ctx, system),
+      requestsOfProject(ctx),
+      projectClientOf(ctx),
+    ]);
     // Who validated it names the client; before that, the project's people do.
     const validator = out.validated?.name;
-    const client = validator ? firstNameOf(validator) : await projectClientOf(ctx);
+    const client = validator ? firstNameOf(validator) : people.firstName;
     const changes = (await changesOut(ctx, requests, system)).map(
       ({ mine: _mine, ...change }) => change,
     );
-    return { canWrite, system: out, client, changes };
+    return { canWrite, system: out, client, product: people.company, changes };
   },
 });
 
@@ -398,7 +415,11 @@ export const overview = defineOperation({
       version: current?.number ?? null,
       frozenFor: current?.deliverables?.design === "frozen" ? current.number : null,
       // Who validated the system names the client; before that, once there is a system, the project's people do.
-      client: validator ? firstNameOf(validator) : system ? await projectClientOf(ctx) : null,
+      client: validator
+        ? firstNameOf(validator)
+        : system
+          ? (await projectClientOf(ctx)).firstName
+          : null,
       logo: logos[0]?.logo ?? null,
     };
   },

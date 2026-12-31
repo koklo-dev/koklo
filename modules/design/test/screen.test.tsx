@@ -188,22 +188,13 @@ describe("the Design window's overview (board FinDesign, KO-701)", () => {
     expect(navigate).toHaveBeenCalledWith("/journey/P-apres");
   });
 
-  it("shows a simple page for Charte, Supports, Écrans and a journey until their tickets", async () => {
+  it("shows a simple page for Supports, Écrans and a journey until their tickets", async () => {
     open(async () => FIN_DESIGN, "/journey/P-salon", { journey: "P-salon" });
     expect(await screen.findByRole("heading", { level: 1, name: "Espace du salon" })).toBeTruthy();
     expect(screen.getByText("5 écrans")).toBeTruthy();
     cleanup();
-    const system = async () => ({ ...PROPOSED, system: VALIDATED });
-    const { navigate, user } = open(
-      async () => FIN_DESIGN,
-      "/system",
-      {},
-      {
-        "design.system": system,
-      },
-    );
-    expect(await screen.findByRole("heading", { level: 1, name: "Charte" })).toBeTruthy();
-    expect(screen.getByText(/^Validée par Marie le 5 févr\. Un écran dessiné/)).toBeTruthy();
+    const { navigate, user } = open(async () => FIN_DESIGN, "/supports");
+    expect(await screen.findByRole("heading", { level: 1, name: "Supports" })).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Design" }));
     expect(navigate).toHaveBeenCalledWith("/");
   });
@@ -211,6 +202,7 @@ describe("the Design window's overview (board FinDesign, KO-701)", () => {
   it("reads the place from the address", () => {
     expect(placeOf("/", {})).toEqual({ page: "overview" });
     expect(placeOf("/supports", {})).toEqual({ page: "supports" });
+    expect(placeOf("/system/edit", {})).toEqual({ page: "edit" });
     expect(placeOf("/screens?x=1", {})).toEqual({ page: "screens" });
     expect(placeOf("/journey/P-a", { journey: "P-a" })).toEqual({
       page: "journey",
@@ -454,7 +446,7 @@ describe("the design system reviewed and sent to the client (board FinDesignProp
     await a11y(view.container);
   });
 
-  it("checks the three steps once Marie validated it", async () => {
+  it("becomes the charte once Marie validated it, its three steps checked (KO-704)", async () => {
     open(
       async () => FIN_DESIGN,
       "/system",
@@ -462,10 +454,14 @@ describe("the design system reviewed and sent to the client (board FinDesignProp
       { "design.system": async () => ({ ...PROPOSED, system: VALIDATED }) },
     );
     await screen.findByRole("heading", { level: 1, name: "Charte" });
-    expect(stepsText()).toEqual([
-      "checkProposé par Koklole 3 févr., à 9 h 12",
-      "checkRelu par l’équipeaccepté par Léa",
-      "checkValidé par Mariele 5 févr.",
+    expect(
+      within(screen.getByRole("list", { name: "Où en est la charte" }))
+        .getAllByRole("listitem")
+        .map((step) => step.textContent),
+    ).toEqual([
+      "checkProposée par Koklole 3 févr.",
+      "checkRelue par Léale 4 févr.",
+      "checkValidée par Mariele 5 févr.",
     ]);
     expect(screen.queryByRole("button", { name: /Envoyer/ })).toBeNull();
   });

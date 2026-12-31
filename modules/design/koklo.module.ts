@@ -95,6 +95,8 @@ export const design = defineModule({
       routes: [
         { path: "/", load: screen },
         { path: "/system", load: screen },
+        // The inspector's page (KO-705); a placeholder until then.
+        { path: "/system/edit", load: screen },
         { path: "/supports", load: screen },
         { path: "/screens", load: screen },
         { path: "/journey/$journey", load: screen },

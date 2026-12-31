@@ -48,6 +48,7 @@ describe("the Design module (KO-701)", () => {
     expect(app?.routes.map((route) => route.path)).toEqual([
       "/",
       "/system",
+      "/system/edit",
       "/supports",
       "/screens",
       "/journey/$journey",

@@ -6,7 +6,7 @@ import {
   useShell,
   WindowBreadcrumb,
 } from "@koklo/shell";
-import { Button, Icon, Modal, SkeletonList, useFormat } from "@koklo/ui";
+import { Button, Icon, Modal, SkeletonList, useFormat, useWebFonts } from "@koklo/ui";
 import {
   type CSSProperties,
   type FormEvent,
@@ -17,6 +17,8 @@ import {
   useRef,
   useState,
 } from "react";
+import { fontOf } from "../render/samples.tsx";
+import { paletteOf } from "../render/tokens.ts";
 import { CLIENT_STATES, type Messages, messagesFor } from "./parts.ts";
 import {
   type ClientSystemChange,
@@ -140,15 +142,6 @@ const FIELD: CSSProperties = {
   lineHeight: 1.5,
   resize: "none",
 };
-
-/** Relative luminance of `#rrggbb`: the sample sits on the lightest colour, in the darkest. */
-function luminanceOf(value: string): number {
-  const channel = (index: number) => {
-    const c = Number.parseInt(value.slice(index, index + 2), 16) / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  };
-  return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
-}
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
@@ -344,8 +337,10 @@ export function ClientSystemPage({
   const { system, validated, sent } = read;
   const state = read.state ?? "to_validate";
   const look = CLIENT_STATES[state];
-  const byLight = [...system.colors].sort((a, b) => luminanceOf(b.value) - luminanceOf(a.value));
+  // The sample stands on her product's page colour, in its ink and its own fonts (served by Koklo itself, KO-704).
+  const palette = paletteOf(system);
   const { titles, text, sample } = system.typography;
+  const fonts = useWebFonts([titles.font, text.font]);
   const validate = async () => {
     setSaid({ kind: "busy" });
     try {
@@ -359,7 +354,7 @@ export function ClientSystemPage({
   };
   const busy = said?.kind === "busy";
   return (
-    <div style={PAGE}>
+    <div style={PAGE} data-fonts={fonts ? "ready" : "loading"}>
       <div style={{ ...ROW, alignItems: "flex-start", flexWrap: "nowrap", gap: 14 }}>
         <div style={{ display: "grid", gap: 6, flex: 1, minInlineSize: 0 }}>
           <h1 ref={title} tabIndex={-1} style={{ ...H1, outline: "none" }}>
@@ -415,13 +410,13 @@ export function ClientSystemPage({
         <div
           style={{
             ...SAMPLE,
-            background: byLight[0]?.value,
-            color: byLight.at(-1)?.value,
+            background: palette.page,
+            color: palette.ink,
           }}
         >
           <span
             style={{
-              fontFamily: `"${titles.font}", ${titles.fallback || "serif"}`,
+              fontFamily: fontOf(titles),
               fontWeight: titles.weight,
               fontSize: 28,
               lineHeight: 1.2,
@@ -431,7 +426,7 @@ export function ClientSystemPage({
           </span>
           <span
             style={{
-              fontFamily: `"${text.font}", ${text.fallback || "sans-serif"}`,
+              fontFamily: fontOf(text),
               fontWeight: text.weight,
               fontSize: 16,
               lineHeight: 1.5,

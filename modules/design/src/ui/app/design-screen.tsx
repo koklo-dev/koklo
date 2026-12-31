@@ -12,6 +12,7 @@ import { Button, SkeletonList, useFormat } from "@koklo/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { designMessages } from "../../messages.ts";
 import type { DesignOverview, SystemRead } from "../../operations/read.ts";
+import { CharterPage, EditPlaceholder } from "./charte.tsx";
 import { EmptyOverview, Overview, ProposeButton } from "./overview.tsx";
 import { ProposalPage, type Proposing, type SystemChange } from "./proposal.tsx";
 import { H1, HEADING, LEAD, PAGE } from "./styles.ts";
@@ -21,6 +22,7 @@ import type { Messages } from "./words.ts";
 export type Place =
   | { readonly page: "overview" }
   | { readonly page: "system" }
+  | { readonly page: "edit" }
   | { readonly page: "supports" }
   | { readonly page: "screens" }
   | { readonly page: "journey"; readonly journey: string };
@@ -31,6 +33,7 @@ export function placeOf(path: string, params: Readonly<Record<string, string>>):
     return { page: "journey", journey: params.journey };
   }
   if (route === "/system") return { page: "system" };
+  if (route === "/system/edit") return { page: "edit" };
   if (route === "/supports") return { page: "supports" };
   if (route === "/screens") return { page: "screens" };
   return { page: "overview" };
@@ -60,6 +63,8 @@ interface SystemAnswer {
   readonly canWrite: boolean;
   readonly system: SystemRead | null;
   readonly client: string | null;
+  /** The client's company, the product the charte is for (KO-704). */
+  readonly product?: string | null;
   /** The changes the client asked for (KO-703). */
   readonly changes?: readonly SystemChange[];
 }
@@ -99,15 +104,6 @@ function Placeholder({ title, lead, m }: { title: string; lead: string; m: Messa
 }
 
 function PlaceholderOf({ place, data, m }: { place: Place; data: DesignOverview; m: Messages }) {
-  if (place.page === "system") {
-    return (
-      <Placeholder
-        title={m["design.sidebar.system"]()}
-        lead={m["design.placeholder.system"]()}
-        m={m}
-      />
-    );
-  }
   if (place.page === "supports") {
     return (
       <Placeholder
@@ -140,8 +136,8 @@ function PlaceholderOf({ place, data, m }: { place: Place; data: DesignOverview;
 
 /**
  * The Charte page: the design system Koklo proposed (FinDesignProposition, KO-702), accepted and sent to the client
- * (FinDesignPropositionAcceptee, KO-703) or validated by her, or the button to ask for one while there is none. The
- * validated system gets its own page with KO-704 (FinDesignCharte).
+ * (FinDesignPropositionAcceptee, KO-703), the charte she validated (FinDesignCharte, KO-704), or the button to ask for
+ * one while there is none.
  */
 function SystemPage({
   read,
@@ -154,6 +150,7 @@ function SystemPage({
   onSend,
   onAskKoklo,
   onAddKey,
+  onEdit,
   m,
 }: {
   read: SystemAnswer | undefined;
@@ -166,6 +163,7 @@ function SystemPage({
   onSend(): Promise<void>;
   onAskKoklo(): void;
   onAddKey(): void;
+  onEdit(): void;
   m: Messages;
 }) {
   if (!read) {
@@ -179,6 +177,9 @@ function SystemPage({
     );
   }
   const { system } = read;
+  if (system?.state === "validated") {
+    return <CharterPage read={{ ...read, system }} onAskKoklo={onAskKoklo} onEdit={onEdit} m={m} />;
+  }
   if (system) {
     return (
       <ProposalPage
@@ -262,14 +263,20 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
   const { openApp, openPanel } = useShell();
   const place = placeOf(path, params);
   const { data, failed, reload } = useOverview();
-  const system = useSystem(place.page === "system");
+  const charteOpen = place.page === "system" || place.page === "edit";
+  const system = useSystem(charteOpen);
   const [proposing, setProposing] = useState<Proposing>({ kind: "idle" });
-  // Until the client validates it, the page is Koklo's proposal (FinDesignProposition, FinDesignPropositionAcceptee).
+  // Until the client validates it, the page is Koklo's proposal (FinDesignProposition, FinDesignPropositionAcceptee);
+  // once she has, the charte (FinDesignCharte, KO-704).
   const proposal =
     system.data?.system && system.data.system.state !== "validated"
       ? system.data.system
       : undefined;
-  const titles: Record<Exclude<Place["page"], "overview" | "journey">, string> = {
+  const charte = system.data?.system?.state === "validated" ? system.data.system : undefined;
+  const charteTitle = system.data?.product
+    ? m["design.charte.title"]({ product: system.data.product })
+    : m["design.charte.titleAlone"]();
+  const titles: Record<Exclude<Place["page"], "overview" | "journey" | "edit">, string> = {
     system: m["design.sidebar.system"](),
     supports: m["design.sidebar.supports"](),
     screens: m["design.sidebar.screens"](),
@@ -285,19 +292,30 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
     },
     ...(place.page === "system" && proposal
       ? [{ id: "system", label: m["design.proposal.trail"]() }]
-      : place.page === "journey"
+      : place.page === "edit"
         ? [
-            { id: "screens", label: titles.screens, onSelect: () => navigate("/screens") },
-            { id: "journey", label: journey?.title ?? place.journey },
+            { id: "system", label: titles.system, onSelect: () => navigate("/system") },
+            { id: "edit", label: m["design.edit.trail"]() },
           ]
-        : place.page === "overview"
-          ? []
-          : [{ id: place.page, label: titles[place.page] }]),
+        : place.page === "journey"
+          ? [
+              { id: "screens", label: titles.screens, onSelect: () => navigate("/screens") },
+              { id: "journey", label: journey?.title ?? place.journey },
+            ]
+          : place.page === "overview"
+            ? []
+            : [{ id: place.page, label: titles[place.page] }]),
   ];
+  // Koklo knows what "this" is: the proposal, or the charte with its revision ("Demander à Koklo", KO-704).
   useKokloPage(
     place.page === "system" && proposal
       ? { title: m["design.proposal.trail"](), subject: { deliverable: "design", page: "system" } }
-      : undefined,
+      : charteOpen && charte
+        ? {
+            title: charteTitle,
+            subject: { deliverable: "design", page: "system", revision: String(charte.revision) },
+          }
+        : undefined,
   );
   const changed = () => {
     if (host.changed) host.changed();
@@ -367,7 +385,8 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
   return (
     <>
       {head}
-      {place.page === "system" && (system.data || system.failed) ? (
+      {(place.page === "system" && (system.data || system.failed)) ||
+      (place.page === "edit" && !system.data && system.failed) ? (
         <SystemPage
           read={system.data}
           failed={system.failed}
@@ -379,9 +398,17 @@ export default function DesignScreen({ path, params, navigate }: AppWindowProps)
           onSend={send}
           onAskKoklo={() => openPanel("koklo")}
           onAddKey={addKey}
+          onEdit={() => navigate("/system/edit")}
           m={m}
         />
-      ) : place.page === "system" ? (
+      ) : place.page === "edit" && system.data ? (
+        <EditPlaceholder
+          system={system.data.system}
+          onAskKoklo={() => openPanel("koklo")}
+          onBack={() => navigate("/system")}
+          m={m}
+        />
+      ) : charteOpen ? (
         <div style={PAGE}>
           <SkeletonList label={m["design.load.loading"]()} />
         </div>

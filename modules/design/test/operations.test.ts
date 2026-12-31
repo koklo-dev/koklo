@@ -154,8 +154,37 @@ describe("the Design's other reads", () => {
       canWrite: true,
       system: null,
       client: null,
+      product: null,
       changes: [],
     });
+  });
+
+  it("names the product the charte is for after the client's company (KO-704)", async () => {
+    const { ctx } = contextOf({ entities: finDesignEntities(MARIE) });
+    const people = (clients: unknown[]) =>
+      Object.assign(ctx, {
+        call: async (operation: string) => {
+          if (operation !== "projects.people") throw new Error(operation);
+          return { agency: [], clients };
+        },
+      });
+    const marie = { name: "Marie Lefèvre", role: "client", company: "Salon Lumière" };
+    const read = await runOperation(getSystem, { projectId: PROJECT }, people([marie]));
+    expect([read.client, read.product]).toEqual(["Marie", "Salon Lumière"]);
+    // A Viewer of the same company names it when the client has none; no company, no name.
+    const viewer = { name: "Inès Martin", role: "business", company: " Salon Lumière " };
+    const both = await runOperation(
+      getSystem,
+      { projectId: PROJECT },
+      people([{ ...marie, company: null }, viewer]),
+    );
+    expect(both.product).toBe("Salon Lumière");
+    const none = await runOperation(
+      getSystem,
+      { projectId: PROJECT },
+      people([{ ...marie, company: null }]),
+    );
+    expect(none.product).toBeNull();
   });
 
   it("gives the supports in their order", async () => {
