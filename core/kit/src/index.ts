@@ -65,6 +65,8 @@ export type {
   KitAgent,
   KitCall,
   KitDatabase,
+  KitDraftOutcome,
+  KitDraftRequest,
   KitEmit,
   KitJobs,
   KitLogger,
@@ -224,9 +226,11 @@ export type {
   ProposalPlan,
 } from "./proposal.ts";
 export {
+  askKoklo,
   defineOrganizationProposal,
   defineProposal,
   isProposalOperation,
+  NESTED_AGENT,
   organizationProposalInput,
   PROPOSAL_DEPTHS,
   PROPOSAL_OVER_LIMIT_REASON,

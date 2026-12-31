@@ -30,6 +30,8 @@
   "kit.error.conflictGone": "Conflit introuvable ou déjà résolu.",
   "kit.error.encryptionUnavailable": "Chiffrement non configuré sur le serveur (KOKLO_ENCRYPTION_KEY).",
   "kit.error.agentUnavailable": "Koklo ne peut pas encore proposer ici : aucune IA n'est configurée pour cette organisation.",
+  "kit.error.agentNested": "Dans la conversation, Koklo écrit lui-même ce qu’il propose : il le donne avec l’action au lieu de relancer une proposition.",
+  "kit.error.agentFailed": "Koklo n’a pas pu proposer : le fournisseur d’IA n’a pas répondu comme prévu. Réessayez dans un instant.",
   "kit.error.kokloClientUnavailable": "Koklo ne peut pas répondre pour le moment. Vous pouvez écrire à l’équipe depuis votre idée : elle vous répondra.",
   "kit.error.kokloClientRested": "Koklo ne peut plus répondre pour le moment. Vous pouvez écrire à l’équipe depuis votre idée : elle vous répondra.",
   "kit.error.kokloClientBusy": "Vous avez beaucoup écrit à Koklo. Laissez-lui un peu de temps, ou écrivez directement à l’équipe depuis votre idée.",

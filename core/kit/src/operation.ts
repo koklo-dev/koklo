@@ -56,6 +56,13 @@ export interface OperationDefinition<
    * themselves are all kept (the spec's change log has them).
    */
   readonly logWindowMinutes?: number;
+  /**
+   * Koklo writes part of what this operation changes (KO-702, `design.proposeSystem`): its `prepare` may call
+   * `askKoklo`. The platform hands Koklo's agent to it on the screen and MCP doors only. On Koklo's own door the
+   * conversation is a model run already, so the agent proposes in its own words and passes them in the input; asking
+   * Koklo there fails with `kit.error.agentNested` instead of nesting one run in another (ADR 0005).
+   */
+  readonly asksKoklo?: boolean;
 }
 
 export interface OperationLogArgs<Input, Output> {

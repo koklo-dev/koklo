@@ -1,10 +1,13 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import {
+  askKoklo,
   defineOrganizationProposal,
   defineProposal,
   isProposalOperation,
   type KitAgent,
+  type KitDraftRequest,
   type KitProposalRequest,
+  NESTED_AGENT,
   proposalOperationOf,
   runOperation,
   trusted,
@@ -344,5 +347,50 @@ describe("proposal about the organization (KO-302)", () => {
     await expect(runOperation(invite, { request: "invite Léa" }, fakeContext())).rejects.toThrow(
       /not wired/,
     );
+  });
+});
+
+describe("askKoklo, one element written by Koklo (KO-702)", () => {
+  const request = {
+    module: "design",
+    instructions: INSTRUCTIONS,
+    schema: { type: "object" },
+    request: "plus sobre",
+  };
+
+  it("hands the module's request to the agent, with the call's project", async () => {
+    const seen: KitDraftRequest[] = [];
+    const agent: KitAgent = {
+      propose: () => Promise.reject(new Error("not this one")),
+      draft: (asked) => {
+        seen.push(asked);
+        return Promise.resolve({
+          status: "draft",
+          output: { a: 1 },
+          depth: "essential",
+          notices: [],
+        });
+      },
+    };
+    const ctx = withAgent({ ...fakeContext(), projectId: PROJECT }, agent);
+    await expect(askKoklo(ctx, request)).resolves.toMatchObject({ output: { a: 1 } });
+    expect(seen[0]).toMatchObject({ module: "design", projectId: PROJECT, request: "plus sobre" });
+  });
+
+  it("fails clearly where no agent, or one without drafts, is wired", async () => {
+    await expect(askKoklo(fakeContext(), request)).rejects.toMatchObject({
+      messageKey: "kit.error.agentUnavailable",
+    });
+    const proposalsOnly = agentAnswering({ status: "refused", messageKey: "k" }).agent;
+    await expect(askKoklo(withAgent(fakeContext(), proposalsOnly), request)).rejects.toMatchObject({
+      messageKey: "kit.error.agentUnavailable",
+    });
+  });
+
+  it("is refused on Koklo's own door, which never nests a model run", async () => {
+    await expect(askKoklo(withAgent(fakeContext(), NESTED_AGENT), request)).rejects.toMatchObject({
+      code: "INVALID",
+      messageKey: "kit.error.agentNested",
+    });
   });
 });

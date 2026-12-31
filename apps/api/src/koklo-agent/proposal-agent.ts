@@ -2,12 +2,20 @@ import { randomUUID } from "node:crypto";
 import { type Database, pgCredentialLookup, routingStoreOf } from "@koklo/db";
 import type { AiEventSink, AiUsage, LlmProvider, LlmProviderId } from "@koklo/domain";
 import type { TokenCipher } from "@koklo/github";
-import { Invalid, type KitAgent, type KitProposalOutcome } from "@koklo/kit";
 import {
+  Invalid,
+  isKitError,
+  type KitAgent,
+  type KitDraftOutcome,
+  type KitProposalOutcome,
+} from "@koklo/kit";
+import {
+  AiCapReachedError,
   AiNotConfiguredError,
   completerFor,
   type MonthlyBudget,
   PROPOSAL_BUDGETS,
+  runDraft,
   runProposal,
 } from "@koklo/llm";
 import { logger } from "../logger.ts";
@@ -58,6 +66,13 @@ const completerOf = (options: ProposalAgentOptions, scope: ProposalScope, usage:
     usage,
   );
 
+const noKey = (error: unknown) =>
+  new Invalid({
+    key: "kit.error.agentUnavailable",
+    message: "No AI key is usable for this organization.",
+    cause: error,
+  });
+
 /**
  * Koklo's agent for one call of `<module>.propose` (KO-208): the platform side of `defineProposal`. It runs the agent
  * core's `runProposal` (shared frame, the module's `Trusted` instructions, untrusted data, the refusal of a pasted AI
@@ -81,13 +96,7 @@ export function proposalAgentOf(options: ProposalAgentOptions, scope: ProposalSc
           correlationId: randomUUID(),
         });
       } catch (error) {
-        if (error instanceof AiNotConfiguredError) {
-          throw new Invalid({
-            key: "kit.error.agentUnavailable",
-            message: "No AI key is usable for this organization.",
-            cause: error,
-          });
-        }
+        if (error instanceof AiNotConfiguredError) throw noKey(error);
         throw error;
       }
       if (result.status === "refused") {
@@ -101,6 +110,50 @@ export function proposalAgentOf(options: ProposalAgentOptions, scope: ProposalSc
         leftOut: result.output.leftOut,
         notices: result.notices,
       };
+    },
+
+    /**
+     * One element Koklo writes (KO-702, an `asksKoklo` operation): the agent core's `runDraft` with the organization's
+     * credential, within its monthly budget. The budget running out stays `AiCapReachedError` (the doors answer it with
+     * `kit.error.aiBudgetReached`); a provider that fails or answers out of shape is `kit.error.agentFailed`, so the
+     * module keeps what it had and says why.
+     */
+    async draft(request): Promise<KitDraftOutcome> {
+      const usage = USAGE_OF_MODULE[request.module] ?? DEFAULT_USAGE;
+      try {
+        const result = await runDraft(completerOf(options, scope, usage), {
+          moduleInstructions: request.instructions,
+          usage,
+          request: request.request,
+          depth: request.depth,
+          sources: request.sources ?? [],
+          replaces: request.replaces,
+          schema: request.schema,
+          budget: CALL_BUDGET,
+          correlationId: randomUUID(),
+        });
+        if (result.status === "refused") {
+          return { status: "refused", messageKey: result.messageKey };
+        }
+        return {
+          status: "draft",
+          output: result.output,
+          depth: result.depth,
+          notices: result.notices,
+        };
+      } catch (error) {
+        if (error instanceof AiNotConfiguredError) throw noKey(error);
+        if (error instanceof AiCapReachedError || isKitError(error)) throw error;
+        logger.warn(
+          { module: request.module, organizationId: scope.organizationId, error: String(error) },
+          "koklo draft failed",
+        );
+        throw new Invalid({
+          key: "kit.error.agentFailed",
+          message: "The AI provider did not answer as expected.",
+          cause: error,
+        });
+      }
     },
   };
 }
