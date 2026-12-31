@@ -83,6 +83,12 @@ export const DesignSystemSchema = z.strictObject({
   components: z.array(Component).max(40),
   /** Why Koklo proposed it, one sentence each. */
   why: z.array(label(400)).max(10),
+  /** The words the typography sample shows, in the product's own terms (KO-702): a title and a line of text. */
+  sample: z.strictObject({ title: label(80), text: label(120) }).optional(),
+  /** What Koklo proposed it from (KO-702): whether the client's logo was there, and how many features of the version. */
+  basis: z
+    .strictObject({ logo: z.boolean(), features: z.number().int().min(0).max(100_000) })
+    .optional(),
 });
 export type DesignSystem = z.infer<typeof DesignSystemSchema>;
 

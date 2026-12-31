@@ -75,6 +75,18 @@ describe("the Design spec (KO-701)", () => {
     expect(emitDesignSystem(parsed.ok ? parsed.value : system)).toBe(text);
   });
 
+  it("keeps the sample and what Koklo proposed it from (KO-702)", () => {
+    const proposed: DesignSystem = {
+      ...system,
+      state: "proposed",
+      sample: { title: "Choisissez un créneau", text: "Coupe femme · 45 min · 38 €" },
+      basis: { logo: true, features: 28 },
+    };
+    const text = emitDesignSystem(proposed);
+    expect(text).toContain("basis:");
+    expect(parseDesignSystem("design/system.yaml", text)).toEqual({ ok: true, value: proposed });
+  });
+
   it("refuses a colour that is not #rrggbb, with the path of the file", () => {
     const text = emitDesignSystem(system).replace("#4A2545", "prune");
     const parsed = parseDesignSystem("design/system.yaml", text);
