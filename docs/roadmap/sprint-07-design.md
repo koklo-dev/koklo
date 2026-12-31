@@ -285,7 +285,7 @@ validates on both).
 
 ### KO-708 · Browse the screens by journey and by version
 
-**Module** `design`, `versions` · **Size** M · **Status** To do · **Depends on** KO-707
+**Module** `design`, `versions` · **Size** M · **Status** In review · **Depends on** KO-707
 
 **Screens**: `FinDesignEcrans`, `FinDesignParcours`, `FinDesignV2`.
 
