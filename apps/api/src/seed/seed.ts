@@ -1,5 +1,6 @@
 import { createKitDatabase, type Database, type Executor, migrationOrder } from "@koklo/db";
-import { type AnyModule, type SeedWorld, seedPlanOf } from "@koklo/kit";
+import { type AnyModule, type SeedSpec, type SeedWorld, seedPlanOf } from "@koklo/kit";
+import { defaultCodecs, writeEntity } from "@koklo/sync";
 import { sql } from "drizzle-orm";
 import { seedWorld } from "./demo.ts";
 
@@ -52,7 +53,21 @@ export async function runSeed(
       spaceId: world.spaces.product,
       spaces: "organization",
     });
-    for (const step of plan.steps) await step.run({ world, db: kitDb, state });
+    const author = world.people.awa;
+    const codecs = defaultCodecs();
+    // Spec elements go through `writeEntity`, as on the three doors: the codec validates them, the worker commits them.
+    const spec: SeedSpec = {
+      create: async (kind, data) => {
+        await writeEntity(tx, codecs, {
+          op: "create",
+          kind,
+          data,
+          projectId: world.project.id,
+          author,
+        });
+      },
+    };
+    for (const step of plan.steps) await step.run({ world, db: kitDb, state, spec });
     return { state, world, steps: plan.steps.map((step) => `${step.moduleId}:${step.label}`) };
   });
 }
