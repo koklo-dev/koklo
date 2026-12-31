@@ -3,7 +3,13 @@
  * `develop` stays releasable as v0.1.0. The versions operations are served when `framing` is listed. The flag goes away
  * when v0.2.0 ships.
  */
-export const PREVIEW_MODULE_IDS = ["framing", "functional", "review", "versions"] as const;
+export const PREVIEW_MODULE_IDS = [
+  "framing",
+  "functional",
+  "review",
+  "versions",
+  "design",
+] as const;
 export type PreviewModuleId = (typeof PREVIEW_MODULE_IDS)[number];
 
 const isPreview = (id: string): id is PreviewModuleId =>
@@ -38,6 +44,12 @@ export function previewModulesOf(value: string | undefined): PreviewModuleId[] {
   if (listed.includes("versions") && !listed.includes("framing")) {
     throw new Error(
       'Invalid configuration (KOKLO_PREVIEW_MODULES: "versions" needs "framing", whose frozen deliverables it submits)',
+    );
+  }
+  // The Design is opened from the Framing folder's Design tile (KO-701).
+  if (listed.includes("design") && !listed.includes("framing")) {
+    throw new Error(
+      'Invalid configuration (KOKLO_PREVIEW_MODULES: "design" needs "framing", which holds the only way to open it)',
     );
   }
   return listed;

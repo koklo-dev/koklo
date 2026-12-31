@@ -10,8 +10,11 @@ import {
   organizations,
   projectSync,
   projects,
+  specEntities,
   users,
 } from "@koklo/db";
+import { design } from "@koklo/design";
+import { framing } from "@koklo/framing";
 import {
   boolean,
   date,
@@ -89,7 +92,7 @@ let db: Database;
 let pool: pg.Pool;
 
 beforeAll(async () => {
-  ({ db, pool } = await freshDatabase([fixture]));
+  ({ db, pool } = await freshDatabase([fixture, framing, design]));
 });
 
 afterAll(async () => {
@@ -250,6 +253,31 @@ describe("pnpm seed (KO-016)", () => {
     expect((await snapshot()).sprints).toEqual([
       { name: "Sprint 1", closed: false, space_id: DEMO_SPACES.product },
     ]);
+  });
+
+  it("writes the Design of board FinDesign through writeEntity for design-overview (KO-701)", async () => {
+    const result = await runSeed(db, [fixture, framing, design], "design-overview");
+    expect(result.steps).toContain("design:design-overview");
+    const rows = await db
+      .select({ kind: specEntities.kind, key: specEntities.key, path: specEntities.path })
+      .from(specEntities)
+      .where(sql`${specEntities.kind} like 'design.%'`)
+      .orderBy(asc(specEntities.kind), asc(specEntities.key));
+    expect(rows.filter((row) => row.kind === "design.screen")).toHaveLength(14);
+    expect(rows.filter((row) => row.kind !== "design.screen")).toEqual([
+      { kind: "design.journey", key: "P-apres", path: "design/flows/P-apres.yaml" },
+      { kind: "design.journey", key: "P-resa", path: "design/flows/P-resa.yaml" },
+      { kind: "design.journey", key: "P-salon", path: "design/flows/P-salon.yaml" },
+      { kind: "design.screen-list", key: "list", path: "design/screens.yaml" },
+      { kind: "design.supports", key: "supports", path: "design/supports.yaml" },
+      { kind: "design.system", key: "system", path: "design/system.yaml" },
+    ]);
+    await runSeed(db, [fixture, framing, design]);
+    const left = await db
+      .select({ key: specEntities.key })
+      .from(specEntities)
+      .where(sql`${specEntities.kind} like 'design.%'`);
+    expect(left).toEqual([]);
   });
 
   it("empty leaves no data, and an unknown state changes nothing", async () => {

@@ -14,6 +14,7 @@
   "dependencies": {
     "@koklo/contract": "workspace:*",
     "@koklo/db": "workspace:*",
+    "@koklo/design": "workspace:*",
     "@koklo/domain": "workspace:*",
     "@koklo/events": "workspace:*",
     "@koklo/framing": "workspace:*",

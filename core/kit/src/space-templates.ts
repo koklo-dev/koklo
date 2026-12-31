@@ -106,6 +106,7 @@ export const productSpace = defineSpaceTemplate({
     "framing",
     "functional",
     "review",
+    "design",
     "mockups",
     "tickets",
     "versions",

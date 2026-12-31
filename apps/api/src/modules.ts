@@ -1,4 +1,5 @@
 import { isModuleEnabled, previewModulesOf } from "@koklo/contract";
+import { design } from "@koklo/design";
 import { framing } from "@koklo/framing";
 import { functional } from "@koklo/functional";
 import { idea } from "@koklo/idea";
@@ -22,6 +23,7 @@ export const installedModules: readonly AnyModule[] = [
   functional,
   review,
   versions,
+  design,
   team,
 ];
 
