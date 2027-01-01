@@ -117,6 +117,8 @@ export const productSpace = defineSpaceTemplate({
     "mockups",
     // The Data app (KO-1304): without it in the space, no role would hold data.read and data.write.
     "data",
+    // The Technical app (KO-1308), likewise for technical.read and technical.write.
+    "technical",
     "tickets",
     "versions",
     "project-info",
@@ -157,8 +159,8 @@ export const clientSpace = defineSpaceTemplate({
     },
   ],
   // The Design's "La charte", which she validates before the first screen is drawn (KO-703); the summary of the Data
-  // she reads for information (KO-1307).
-  defaultModules: ["idea", "functional", "design", "data", "versions", "project-info"],
+  // she reads for information (KO-1307), and of the technique (KO-1308).
+  defaultModules: ["idea", "functional", "design", "data", "technical", "versions", "project-info"],
 });
 
 export const SHIPPED_SPACE_TEMPLATES = [productSpace, clientSpace] as const;

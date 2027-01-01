@@ -260,6 +260,13 @@
       "when": 1799040000000,
       "tag": "0036_data-in-client-spaces",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1799130000000,
+      "tag": "0037_technical-in-spaces",
+      "breakpoints": true
     }
   ]
 }
