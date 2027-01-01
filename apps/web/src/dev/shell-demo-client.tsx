@@ -25,6 +25,11 @@ import {
 } from "../os/workspace-modules.ts";
 import { clientDesignDemoOf, withDemoClientDesign } from "./shell-demo-client-design.ts";
 import { withDemoClientSpec } from "./shell-demo-client-spec.ts";
+import {
+  DELIVERABLE_MODULES,
+  useDeliverablesDemo,
+  withDemoDeliverables,
+} from "./shell-demo-deliverables.ts";
 import { demoIdeaComments, demoIdeaHost } from "./shell-demo-idea.ts";
 import { DEMO_PROJECT_ID } from "./shell-demo-projects.ts";
 import { useDemoLayers } from "./shell-page-layers.ts";
@@ -96,6 +101,22 @@ export function ClientShellDemo() {
     [locale, workspace.catalogs, preview.catalogs],
   );
   const functional = preview.modules.find((module) => module.id === "functional");
+  // `&deliverables=fige` (KO-1312): v0.1.0 handed to her holds the Data and the Technical frozen, each with Koklo's
+  // summary, under `Comment l’agence le construit` (boards FinMarieDonnees, FinMarieTechnique).
+  const deliverablesOn = query().get("deliverables") === "fige";
+  const deliverables = useDeliverablesDemo(
+    deliverablesOn,
+    preview.modules,
+    preview.catalogs,
+    "client",
+  );
+  const deliverableModules = useMemo(
+    () =>
+      deliverables
+        ? preview.modules.filter((module) => DELIVERABLE_MODULES.includes(module.id))
+        : [],
+    [deliverables, preview.modules],
+  );
   const designModule = design
     ? preview.modules.find((module) => module.id === "design")
     : undefined;
@@ -104,28 +125,40 @@ export function ClientShellDemo() {
       ...workspace.modules,
       ...(functional ? [functional] : []),
       ...(designModule ? [designModule] : []),
+      ...deliverableModules,
     ],
-    [workspace.modules, functional, designModule],
+    [workspace.modules, functional, designModule, deliverableModules],
   );
-  const enabled = useMemo(() => ["idea", "functional", ...(design ? ["design"] : [])], [design]);
+  const enabled = useMemo(
+    () => [
+      "idea",
+      "functional",
+      ...(design ? ["design"] : []),
+      ...deliverableModules.map((module) => module.id),
+    ],
+    [design, deliverableModules],
+  );
   const proposalLabels = useProposalLabels();
   const proposalErrorText = useProposalErrorText();
   const host = useMemo(
     () =>
-      withDemoClientDesign(
-        withDemoClientSpec(
-          demoIdeaHost({ proposalLabels, proposalErrorText }, "client"),
-          query().get("spec") === "signable"
-            ? "signable"
-            : query().get("spec") === "signed"
-              ? "signed"
-              : next
-                ? "next"
-                : null,
+      withDemoDeliverables(
+        withDemoClientDesign(
+          withDemoClientSpec(
+            demoIdeaHost({ proposalLabels, proposalErrorText }, "client"),
+            query().get("spec") === "signable"
+              ? "signable"
+              : query().get("spec") === "signed"
+                ? "signed"
+                : next
+                  ? "next"
+                  : null,
+          ),
+          design,
         ),
-        design,
+        deliverables,
       ),
-    [proposalLabels, proposalErrorText, next, design],
+    [proposalLabels, proposalErrorText, next, design, deliverables],
   );
   // What waits for her comes from the apps' own words, as on her real desktop. At her idea, Awa answered Marie's comment
   // on the second page: the demo hands the module's function the comments a real read would give. At her validation,
@@ -170,7 +203,10 @@ export function ClientShellDemo() {
   const kokloApps = useMemo(() => kokloAppsOf(workspace.modules, ["idea"]), [workspace.modules]);
   // `?open=idea` starts with "Votre projet" open (FinMarieIdee); with `&design=`, "La charte" is one click away (KO-703).
   const [windows, setWindows] = useState<WindowsParams>(() =>
-    query().get("open") === "idea" ? { w: "idea", f: "idea" } : {},
+    query().get("open") === "idea"
+      ? // `&at=/data` opens "Votre projet" on that page (KO-1312).
+        { w: "idea", f: "idea", ...(query().get("at") ? { at: query().get("at") ?? "/" } : {}) }
+      : {},
   );
   const layers = useDemoLayers(m, translate, query().get("theme") === "dark" ? "dark" : "light");
   const reached = useMemo(() => reachedJourneyEvents(stage), [stage]);
@@ -227,7 +263,7 @@ export function ClientShellDemo() {
         modules={modules}
         host={host}
         translate={translate}
-        can={(permission) => /\.(read|comment|validate)$/.test(permission)}
+        can={(permission) => /\.(read|comment|validate|clientRead)$/.test(permission)}
         happened={(event) => reached.has(event)}
         windows={windows}
         onWindowsChange={setWindows}
