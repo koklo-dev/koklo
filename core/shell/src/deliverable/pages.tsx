@@ -25,7 +25,12 @@ import type { ShellMessages } from "../i18n.ts";
 import type { ModuleHost } from "../module-host.tsx";
 import type { DeliverableAddress } from "./address.ts";
 import { useRead } from "./use-read.ts";
-import type { DeliverableSectionView, DeliverableTranslate, DeliverableView } from "./view.ts";
+import type {
+  DeliverableColumnView,
+  DeliverableSectionView,
+  DeliverableTranslate,
+  DeliverableView,
+} from "./view.ts";
 
 /** The pages of a deliverable's window that read a list or an item (KO-1303). */
 
@@ -36,6 +41,20 @@ export interface Words {
   readonly m: ShellMessages;
   readonly t: DeliverableTranslate;
   readonly app: string;
+  /** The module whose message keys a cell or a sheet's value may be (`data.type.text`): those are translated. */
+  readonly module?: string;
+}
+
+const MESSAGE_KEY = /^[a-z][a-zA-Z0-9]*(?:\.[a-zA-Z0-9]+)+$/;
+
+/**
+ * A value the server gives as it is (`rendez_vous`, `→ clientes`, `8`), or as one of the module's message keys
+ * (`data.type.timestamp`, `data.yes`), which the reader's language says (`date et heure`, `Oui`), KO-1304.
+ */
+export function shownValue(words: Words, value: string): string {
+  return words.module && value.startsWith(`${words.module}.`) && MESSAGE_KEY.test(value)
+    ? words.t(value)
+    : value;
 }
 
 export interface End {
@@ -104,7 +123,7 @@ export function ItemsPage({
   const subtitle =
     group === undefined
       ? shown.lead
-        ? t(shown.lead)
+        ? t(shown.lead, { items: section.items, groups: section.groups })
         : undefined
       : list
         ? description
@@ -130,7 +149,7 @@ export function ItemsPage({
           />
         ) : (
           <DeliverableItems
-            columns={columnsOf(shown, t)}
+            columns={columnsOf(shown, words)}
             rows={list.items}
             rowKey={(row) => row.id}
             onOpen={onOpen}
@@ -194,7 +213,7 @@ export function SearchPage({
   const groupTitle = (row: ItemRow) =>
     groups?.groups.find((item) => item.id === row.group)?.title ?? m["shell.deliverable.noGroup"]();
   const columns: DeliverableItemsColumn<ItemRow>[] = [
-    ...columnsOf(shown, t),
+    ...columnsOf(shown, words),
     ...(section.flat
       ? []
       : [
@@ -259,12 +278,15 @@ export function ItemPage({
   words,
   end,
   onView,
+  onEdit,
   onBack,
   backLabel,
 }: ListProps & {
   readonly id: string;
   readonly yaml: boolean;
   onView(yaml: boolean): void;
+  /** `Modifier`: shown while the person may write the item. */
+  readonly onEdit?: (() => void) | undefined;
   onBack(): void;
   readonly backLabel: string;
 }) {
@@ -298,13 +320,20 @@ export function ItemPage({
         back={back}
         {...end}
       />
-      <DeliverableViewSwitch
-        label={m["shell.deliverable.view"]()}
-        sheet={m["shell.deliverable.sheet"]()}
-        yaml={m["shell.deliverable.yaml"]()}
-        value={yaml ? "yaml" : "sheet"}
-        onChange={(next) => onView(next === "yaml")}
-      />
+      <div className="ko-deliverable-item-bar">
+        <DeliverableViewSwitch
+          label={m["shell.deliverable.view"]()}
+          sheet={m["shell.deliverable.sheet"]()}
+          yaml={m["shell.deliverable.yaml"]()}
+          value={yaml ? "yaml" : "sheet"}
+          onChange={(next) => onView(next === "yaml")}
+        />
+        {onEdit && read.canWrite ? (
+          <Button size="sm" icon="edit" onClick={onEdit}>
+            {m["shell.deliverable.edit"]()}
+          </Button>
+        ) : null}
+      </div>
       {yaml ? (
         <DeliverableCode
           title={m["shell.deliverable.file"]()}
@@ -314,7 +343,10 @@ export function ItemPage({
       ) : (
         <DeliverableSheet
           label={m["shell.deliverable.sheetLabel"]({ item: read.item.title })}
-          rows={sheet.rows.map((row) => ({ label: t(row.label), value: row.value }))}
+          rows={sheet.rows.map((row) => ({
+            label: t(row.label),
+            value: shownValue(words, row.value),
+          }))}
           table={
             sheet.table
               ? {
@@ -322,7 +354,9 @@ export function ItemPage({
                     ? t(shown.tableTitle)
                     : m["shell.deliverable.tableTitle"](),
                   columns: sheet.table.columns.map((column) => t(column)),
-                  rows: sheet.table.rows,
+                  rows: sheet.table.rows.map((cells) =>
+                    cells.map((cell) => shownValue(words, cell)),
+                  ),
                 }
               : null
           }
@@ -357,10 +391,8 @@ export const viewOf = (view: DeliverableView, id: string) =>
 export const versionInput = (version: string | undefined) => (version ? { version } : {});
 
 /** A list's columns as the module's view names them; the item's title alone when it names none. */
-function columnsOf(
-  shown: DeliverableSectionView,
-  t: DeliverableTranslate,
-): DeliverableItemsColumn<ItemRow>[] {
+function columnsOf(shown: DeliverableSectionView, words: Words): DeliverableItemsColumn<ItemRow>[] {
+  const { t } = words;
   const columns = shown.columns ?? [{ label: shown.title, value: "title", kind: "name" as const }];
   return columns.map((column, index) => ({
     id: `${index}`,
@@ -374,8 +406,13 @@ function columnsOf(
           ? row.title
           : column.value === "summary"
             ? row.summary
-            : (row.cells[column.value] ?? ""),
+            : cellOf(column, row.cells[column.value] ?? ""),
   }));
+  function cellOf(column: DeliverableColumnView, value: string): string {
+    if (column.count === undefined) return shownValue(words, value);
+    const count = Number(value);
+    return Number.isFinite(count) ? t(column.count, { count }) : value;
+  }
 }
 
 export const rangeOf = (m: ShellMessages) => (range: PaginationRange) =>

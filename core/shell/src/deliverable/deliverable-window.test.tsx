@@ -39,10 +39,14 @@ const words: Record<string, string> = {
   "data.sheet.fields": "Champs",
   "data.field.name": "Champ",
   "data.field.type": "Type",
+  "data.table.new": "Nouvelle table",
+  "data.type.text": "texte",
 };
 const t = deliverableTranslate({
   ...Object.fromEntries(Object.entries(words).map(([key, text]) => [key, () => text])),
   "data.diagram.count": ({ count }: { count: number }) => `${count} tables`,
+  "data.section.samples.lead": ({ items }: { items: number }) => `${items} jeux.`,
+  "data.cell.count": ({ count }: { count: number }) => `${count} tables liées`,
 });
 
 const view = defineDeliverableView({
@@ -62,6 +66,8 @@ const view = defineDeliverableView({
       title: "data.section.tables",
       lead: "data.section.tables.lead",
       tableTitle: "data.sheet.fields",
+      create: "data.table.new",
+      editable: true,
       columns: [
         { label: "data.column.table", value: "id", kind: "mono", width: "180px" },
         { label: "data.column.role", value: "summary" },
@@ -72,7 +78,11 @@ const view = defineDeliverableView({
       id: "samples",
       icon: "dataset",
       title: "data.section.samples",
-      columns: [{ label: "data.column.sample", value: "title", kind: "name" }],
+      lead: "data.section.samples.lead",
+      columns: [
+        { label: "data.column.sample", value: "title", kind: "name" },
+        { label: "data.column.fields", value: 1, count: "data.cell.count" },
+      ],
     },
   ],
 });
@@ -147,7 +157,7 @@ const rowOf = (item: Item) => ({
   version: 1,
   reason: null,
   reviewed: null,
-  cells: [`${item.fields} champs`],
+  cells: [`${item.fields} champs`, String(item.fields)],
 });
 
 /** The generated operations of a `data` deliverable, answered from memory as the Kit's engine would. */
@@ -241,6 +251,7 @@ function host({
               rows: [
                 ["id", "uuid"],
                 ["cliente_id", "→ clientes"],
+                ["statut", "data.type.text"],
               ],
             },
           },
@@ -248,7 +259,7 @@ function host({
             item.id === "rendez_vous"
               ? { path: "data/tables/rendez_vous.yaml", content: FILE }
               : null,
-          canWrite: false,
+          canWrite: permissions.includes("data.write"),
         };
       }
       default:
@@ -289,7 +300,20 @@ function Diagram({ overview, openItem, t }: DeliverableKindProps) {
   );
 }
 
-function Window({ start, onPropose }: { start: string; onPropose?: () => void }) {
+interface Edits {
+  onCreate?: (section: string, group: string | null) => void;
+  onEdit?: (section: string, group: string | null, id: string) => void;
+}
+
+function Window({
+  start,
+  onPropose,
+  edits = {},
+}: {
+  start: string;
+  onPropose?: () => void;
+  edits?: Edits;
+}) {
   const [path, setPath] = useState(start);
   at = path;
   return (
@@ -303,22 +327,71 @@ function Window({ start, onPropose }: { start: string; onPropose?: () => void })
         t={t}
         kinds={{ diagram: Diagram }}
         {...(onPropose ? { onPropose } : {})}
+        {...edits}
       />
     </FormatProvider>
   );
 }
 
-function open(start: string, options: Parameters<typeof host>[0] = {}, onPropose?: () => void) {
+function open(
+  start: string,
+  options: Parameters<typeof host>[0] = {},
+  onPropose?: () => void,
+  edits?: Edits,
+) {
   const made = host(options);
   const view_ = render(
     <ModuleHostProvider host={made.module}>
-      <Window start={start} {...(onPropose ? { onPropose } : {})} />
+      <Window start={start} {...(onPropose ? { onPropose } : {})} {...(edits ? { edits } : {})} />
     </ModuleHostProvider>,
   );
   return { ...made, user: userEvent.setup(), view: view_ };
 }
 
 describe("a deliverable's window (KO-1303)", () => {
+  it("gives a section's lead its counts, and adds or edits an item by hand where the view lets it (KO-1304)", async () => {
+    const onCreate = vi.fn();
+    const onEdit = vi.fn();
+    const edits = { onCreate, onEdit };
+    const reader = open("/samples", {}, undefined, edits);
+    expect(await screen.findByText("2 jeux.")).toBeTruthy();
+    // A count column says its number in words.
+    expect(await screen.findAllByText("0 tables liées")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: /Nouvelle table/ })).toBeNull();
+    reader.view.unmount();
+
+    const { user, view: shown } = open(
+      "/tables/reservations",
+      { permissions: ["data.read", "data.write"] },
+      undefined,
+      edits,
+    );
+    await user.click(await screen.findByRole("button", { name: /Nouvelle table/ }));
+    expect(onCreate).toHaveBeenCalledWith("tables", "reservations");
+    shown.unmount();
+    const item = open(
+      "/tables/reservations/rendez_vous",
+      { permissions: ["data.read", "data.write"] },
+      undefined,
+      edits,
+    );
+    // A cell that is one of the module's keys is said in the reader's language.
+    expect(await screen.findByText("texte")).toBeTruthy();
+    await item.user.click(await screen.findByRole("button", { name: /Modifier/ }));
+    expect(onEdit).toHaveBeenCalledWith("tables", "reservations", "rendez_vous");
+    expect(screen.queryByRole("button", { name: /Nouvelle table/ })).toBeNull();
+    item.view.unmount();
+
+    // A sample set is not edited by hand, and a reader edits nothing.
+    open("/samples/-/demo", { permissions: ["data.read", "data.write"] }, undefined, edits);
+    await screen.findByRole("heading", { name: /Salon de démo/ });
+    expect(screen.queryByRole("button", { name: /Modifier/ })).toBeNull();
+    cleanup();
+    open("/tables/reservations/rendez_vous", {}, undefined, edits);
+    await screen.findByRole("heading", { name: /Rendez-vous/ });
+    expect(screen.queryByRole("button", { name: /Modifier/ })).toBeNull();
+  });
+
   it("lists the sections with their counts and a section's groups under it only while it is open", async () => {
     const { user } = open("/tables");
     const sidebar = await screen.findByRole("list", { name: "Sections de Données" });

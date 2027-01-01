@@ -173,6 +173,7 @@
   "shell.deliverable.yaml": "YAML",
   "shell.deliverable.sheetLabel": "Fiche de {item}",
   "shell.deliverable.tableTitle": "Détail",
+  "shell.deliverable.edit": "Modifier",
   "shell.deliverable.file": "YAML · ce qui est dans le dépôt",
   "shell.deliverable.fileMissing": "Ce fichier n’est pas encore dans le dépôt : il y sera au prochain envoi."
 }

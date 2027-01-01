@@ -52,6 +52,10 @@ export interface DeliverableWindowProps extends AppWindowProps {
    * Koklo's proposal here).
    */
   readonly onPropose?: () => void;
+  /** Adds an item by hand to a section whose view names its `create` label (in the open group, or none). */
+  readonly onCreate?: (section: string, group: string | null) => void;
+  /** Changes an item by hand, from its page, in a section whose view is `editable`. */
+  readonly onEdit?: (section: string, group: string | null, id: string) => void;
 }
 
 const REVIEW_APP = "review";
@@ -70,6 +74,8 @@ export function DeliverableWindow({
   t,
   kinds = {},
   onPropose,
+  onCreate,
+  onEdit,
 }: DeliverableWindowProps) {
   const host = useModuleHost();
   const { openApp, hasApp, openPanel } = useShell();
@@ -97,7 +103,7 @@ export function DeliverableWindow({
     call<DeliverableGroups>("groups", { section: section?.id, ...versionInput(version) }),
   );
   const groupList = groupsKey && groups.readFor === groupsKey ? groups.value : undefined;
-  const words: Words = { m, t, app };
+  const words: Words = { m, t, app, module: view.module };
   // The search swaps the page under the field while the person types: the field that comes with it keeps the focus.
   const typing = useRef(false);
 
@@ -135,6 +141,8 @@ export function DeliverableWindow({
       go({ section: sectionId, group: groupSegment(group), item: id }),
   };
   const sectionTitle = (item: Section) => t(viewOf(view, item.id)?.title ?? item.id);
+  const createLabel = section ? viewOf(view, section.id)?.create : undefined;
+  const openGroup = address.group && address.group !== DELIVERABLE_NO_GROUP ? address.group : null;
   const end: End = {
     status: statusOf(data, m, format.date),
     actions: (
@@ -146,6 +154,11 @@ export function DeliverableWindow({
         ) : null}
         {data.canWrite && onPropose && data.items > 0 ? (
           <ProposeButton words={words} onPropose={onPropose} quiet />
+        ) : null}
+        {data.canWrite && onCreate && createLabel && section && !address.item && !address.query ? (
+          <Button size="sm" icon="add" onClick={() => onCreate(section.id, openGroup)}>
+            {t(createLabel)}
+          </Button>
         ) : null}
       </>
     ),
@@ -180,6 +193,7 @@ export function DeliverableWindow({
       end={end}
       nav={nav}
       onPropose={onPropose}
+      onEdit={onEdit}
       onAsk={() => openPanel("koklo")}
     />
   ) : (
@@ -363,6 +377,7 @@ function SectionPage({
   end,
   nav,
   onPropose,
+  onEdit,
   onAsk,
 }: {
   host: ModuleHost;
@@ -379,13 +394,20 @@ function SectionPage({
   end: End;
   nav: Navigation;
   onPropose: (() => void) | undefined;
+  onEdit: DeliverableWindowProps["onEdit"];
   onAsk(): void;
 }) {
   const { m, t, app } = words;
   const shown = viewOf(view, section.id) ?? { id: section.id, icon: "article", title: section.id };
   const title = t(shown.title);
   const head = (
-    <DeliverableHeader title={title} subtitle={shown.lead ? t(shown.lead) : undefined} {...end} />
+    <DeliverableHeader
+      title={title}
+      subtitle={
+        shown.lead ? t(shown.lead, { items: section.items, groups: section.groups }) : undefined
+      }
+      {...end}
+    />
   );
   const grouped = section.kind === "list" && !section.flat;
   const group = address.group;
@@ -456,6 +478,16 @@ function SectionPage({
         id={address.item}
         yaml={address.yaml}
         onView={(yaml) => nav.go({ ...address, yaml }, true)}
+        onEdit={
+          onEdit && shown.editable
+            ? () =>
+                onEdit(
+                  section.id,
+                  grouped && group !== DELIVERABLE_NO_GROUP ? (group ?? null) : null,
+                  address.item as string,
+                )
+            : undefined
+        }
         onBack={() =>
           nav.go({ section: section.id, group: grouped ? group : undefined, page: address.page })
         }
