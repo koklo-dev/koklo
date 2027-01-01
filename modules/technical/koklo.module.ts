@@ -2,6 +2,7 @@ import { DELIVERABLE_LOOKS, defineApp, defineModule, deliverableRoutes } from "@
 import { technicalRuns } from "./src/db/tables.ts";
 import { technicalDeliverable } from "./src/deliverable.ts";
 import { contract } from "./src/operations/contract.ts";
+import { operationsFor } from "./src/operations/operations-for.ts";
 import { privacy } from "./src/privacy.ts";
 import { technicalSeed } from "./src/seed.ts";
 
@@ -31,6 +32,7 @@ export { HTTP_METHODS, OPERATION_ACCESS } from "./src/domain/operations.ts";
 export { CHOICE_STATUSES, SECRET_NAME } from "./src/domain/technical.ts";
 export { technicalMessages } from "./src/messages.ts";
 export type { TechnicalContract } from "./src/operations/contract.ts";
+export type { TechnicalOperationsFor } from "./src/operations/operations-for.ts";
 
 /** The app's id: the Framing folder's Technical tile opens it. */
 export const TECHNICAL_APP = "technical";
@@ -50,7 +52,8 @@ const CLIENT_HOME = "/technical";
  * proportion (`technical.propose`, reading the Functional spec, the data model and the organization's defaults), its
  * item kinds (`technical.choice`, `technical.operation`, `technical.requirement`, `technical.environment`, whose files
  * `core/spec-format` declares), the check that an environment names its secrets and never gives them, the API by zone
- * with each operation's contract generated from its sheet and Data (`technical.contract`, KO-1309), and the client's
+ * with each operation's contract generated from its sheet and Data (`technical.contract`, KO-1309), the operations a
+ * screen's features call for the Design's brief (`technical.operationsFor`, KO-1311), and the client's
  * plain-language summary in her `Votre projet` (`technical.clientSummary`). Opened from the Framing folder's Technical
  * tile. A preview module, off unless `KOKLO_PREVIEW_MODULES` lists it (with `framing`).
  */
@@ -62,7 +65,7 @@ export const technical = defineModule({
   spaces: ["product", "client"],
   permissions: technicalDeliverable.permissions,
   requires: ["framing"],
-  operations: [...technicalDeliverable.operations, contract],
+  operations: [...technicalDeliverable.operations, contract, operationsFor],
   entities: technicalDeliverable.entities,
   tables: [technicalRuns],
   migrations: new URL("./src/db/migrations/", import.meta.url),
