@@ -1,0 +1,79 @@
+import { describe, expect, it } from "vitest";
+import {
+  emitMockup,
+  emitMockupDocument,
+  MOCKUP_DOCUMENT_FILE,
+  MOCKUP_DOCUMENT_MAX_BYTES,
+  type Mockup,
+  MockupSchema,
+  mockupDocumentKeyOf,
+  mockupDocumentPathOf,
+  parseMockup,
+  parseMockupDocument,
+  utf8Bytes,
+} from "../src/index.ts";
+
+const mockup: Mockup = {
+  screen: "S-05",
+  revision: 2,
+  supports: ["phone", "desktop"],
+  drawnBy: { kind: "agent", name: "Claude Code · poste de Léa" },
+  pushedBy: "11111111-1111-4111-8111-111111111111",
+  at: "2027-02-05T09:30:00.000Z",
+  removed: { phone: ["script", "onclick"] },
+  check: { lines: [{ id: "charte", status: "passed" }] },
+};
+
+describe("the mockup format (KO-802)", () => {
+  it("writes the yaml in snake_case and reads it back the same", () => {
+    const text = emitMockup(mockup);
+    expect(text).toContain("drawn_by:");
+    expect(text).toContain("pushed_by:");
+    expect(text).toContain("- onclick");
+    const read = parseMockup("design/mockups/S-05.yaml", text);
+    expect(read).toEqual({ ok: true, value: mockup });
+  });
+
+  it("keeps the least a revision needs, and refuses what the format does not know", () => {
+    const { pushedBy: _p, removed: _r, check: _c, ...least } = mockup;
+    expect(MockupSchema.safeParse(least).success).toBe(true);
+    expect(MockupSchema.safeParse({ ...least, html: "<p>" }).success).toBe(false);
+    expect(MockupSchema.safeParse({ ...least, removed: { watch: ["x"] } }).success).toBe(false);
+    expect(MockupSchema.safeParse({ ...least, supports: [] }).success).toBe(false);
+  });
+
+  it("reads a planned_for past, as the Design's files", () => {
+    const read = parseMockup(
+      "design/mockups/S-05.yaml",
+      `${emitMockup(mockup)}planned_for: 0.2.0\n`,
+    );
+    expect(read.ok).toBe(true);
+  });
+
+  it("keeps a support's document as it is, its screen and support in its path", () => {
+    const key = mockupDocumentKeyOf("S-05", "phone");
+    expect(key).toBe("S-05/phone");
+    const path = mockupDocumentPathOf(key);
+    expect(path).toBe("design/mockups/S-05/phone.html");
+    expect(MOCKUP_DOCUMENT_FILE.test(path)).toBe(true);
+    const html = '<!doctype html>\n<html><body><p data-k="hello">Bonjour</p></body></html>\n';
+    expect(emitMockupDocument({ screen: "S-05", support: "phone", html })).toBe(html);
+    expect(parseMockupDocument(path, html)).toEqual({
+      ok: true,
+      key,
+      value: { screen: "S-05", support: "phone", html },
+    });
+  });
+
+  it("refuses a document above 512 KB, an empty one, and a file that is no support", () => {
+    const heavy = `<p>${"é".repeat(MOCKUP_DOCUMENT_MAX_BYTES / 2)}</p>`;
+    expect(utf8Bytes(heavy)).toBeGreaterThan(MOCKUP_DOCUMENT_MAX_BYTES);
+    expect(parseMockupDocument("design/mockups/S-05/phone.html", heavy)).toMatchObject({
+      ok: false,
+      message: expect.stringContaining("512 KB"),
+    });
+    expect(parseMockupDocument("design/mockups/S-05/phone.html", "").ok).toBe(false);
+    expect(parseMockupDocument("design/mockups/S-05/watch.html", "<p>").ok).toBe(false);
+    expect(MOCKUP_DOCUMENT_FILE.test("design/mockups/S-05.html")).toBe(false);
+  });
+});

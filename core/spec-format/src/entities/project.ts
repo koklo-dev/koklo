@@ -11,10 +11,11 @@ export const ProjectManifestSchema = z.strictObject({
   organisation: z.string().min(1),
   /**
    * 3 adds `planned_for` to element files and `versions.yaml` (ADR 0003); 4 adds the Design spec (`design/system.yaml`,
-   * `design/supports.yaml`, `design/screens.yaml`, `design/screens/S-nn.yaml`, journeys with English keys, KO-701). Their
-   * other entities are those of 2.
+   * `design/supports.yaml`, `design/screens.yaml`, `design/screens/S-nn.yaml`, journeys with English keys, KO-701); 5 adds the
+   * mockups (`design/mockups/S-nn.yaml` and one `design/mockups/S-nn/<support>.html` per support, KO-802). Their other
+   * entities are those of 2.
    */
-  spec_version: z.literal([1, 2, 3, 4]),
+  spec_version: z.literal([1, 2, 3, 4, 5]),
   extends: z.array(z.string()).default([]),
   repos: z.array(RepoSchema).default([]),
 });
