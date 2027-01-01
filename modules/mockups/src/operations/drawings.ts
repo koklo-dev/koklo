@@ -27,6 +27,7 @@ import {
 import { drawingInstructions } from "../domain/instructions.ts";
 import { type Drawer, saveMockup } from "../domain/save.ts";
 import { type DesignSupportRow, keptSupports, SUPPORT_IDS } from "../domain/screens.ts";
+import { MOCKUP_KIND } from "../domain/spec.ts";
 import { message } from "../messages.ts";
 import { CheckLineOut, checkOut } from "./check.ts";
 import { refuseClient } from "./screens.ts";
@@ -35,6 +36,12 @@ const SCREEN_ID = /^S-\d{2,4}$/;
 export const ScreenId = z.string().trim().toUpperCase().regex(SCREEN_ID);
 
 type DrawingRow = RowOf<typeof mockupsDrawings>;
+
+/** A retouch asked of a drawer (KO-807): the person's words, and the element selected on the mockup (its data-k). */
+export const RetouchRequest = z.object({
+  request: z.string().trim().min(1).max(600),
+  element: z.string().trim().min(1).max(80).nullable().optional(),
+});
 
 export const DrawingOut = z.object({
   id: z.uuid(),
@@ -54,6 +61,13 @@ export const DrawingOut = z.object({
   lastActivityAt: z.string(),
   /** Running with no step for 30 minutes: "L'agent ne répond plus". */
   silent: z.boolean(),
+  /**
+   * A retouch the team asked for (KO-807, "Envoyer à l'agent"): the person's words, the element selected on the
+   * mockup (its data-k) or null, and the revision to start from. Null for a whole drawing.
+   */
+  retouch: z
+    .object({ request: z.string(), element: z.string().nullable(), revision: z.number().int() })
+    .nullable(),
 });
 export type DrawingRead = z.infer<typeof DrawingOut>;
 
@@ -87,6 +101,13 @@ function drawingOut(row: DrawingRow, names: ReadonlyMap<string, string>, now: Da
     endedAt: row.endedAt ? row.endedAt.toISOString() : null,
     lastActivityAt: lastActivityOf(session).toISOString(),
     silent: state === "running" && isSilent(session, now),
+    retouch: row.request
+      ? {
+          request: row.request,
+          element: row.requestElement ?? null,
+          revision: row.fromRevision ?? 0,
+        }
+      : null,
   };
 }
 
@@ -162,6 +183,12 @@ function refuseOtherAgent(ctx: OperationContext, row: DrawingRow) {
   }
 }
 
+/** The screen's current revision (0 while it is not drawn). */
+export async function currentRevisionOf(ctx: OperationContext, screenId: string): Promise<number> {
+  const stored = (await ctx.spec.list(MOCKUP_KIND)).find((item) => item.key === screenId);
+  return (stored?.data as { revision?: number } | undefined)?.revision ?? 0;
+}
+
 interface DesignScreensRead {
   readonly screens: readonly {
     readonly id: string;
@@ -171,25 +198,22 @@ interface DesignScreensRead {
   }[];
 }
 
-export const startDrawing = defineOperation({
-  id: "mockups.startDrawing",
-  summary:
-    'Launches the drawing of a screen by a local agent (KO-804, "Lancer le dessin"): opens a drawing session that waits for one of the caller\'s own agent tokens (`tokenId`, from agents.listTokens, not revoked), which the agent finds with mockups.drawings. A session already running on the screen is abandoned. The screen shows "L\'agent dessine" until the agent pushes (mockups.push) or the session is abandoned; the screen\'s own state does not change. `drawer` `koklo` opens the session mockups.draw follows while Koklo draws (KO-805); to have Koklo draw a screen, call mockups.draw, not this. Team only.',
-  permission: "design.write",
-  effect: "write",
-  input: z
-    .object({
-      projectId: z.uuid(),
-      screenId: ScreenId,
-      tokenId: z.uuid().optional(),
-      drawer: z.enum(["agent", "koklo"]).default("agent"),
-    })
-    .refine((input) => input.drawer === "koklo" || input.tokenId !== undefined, {
-      message: "A local agent's drawing needs the agent token it waits for (tokenId).",
-      path: ["tokenId"],
-    }),
-  output: DrawingOut,
-  async run({ input, ctx }) {
+/** What opens a drawing session: the screen, who draws (a token of the caller's, or Koklo), and a retouch if any. */
+export interface OpenDrawing {
+  readonly projectId: string;
+  readonly screenId: string;
+  readonly drawer: "agent" | "koklo";
+  readonly tokenId?: string | undefined;
+  /** A retouch asked of the drawer (KO-807): the person's words and the element selected, if any. */
+  readonly retouch?: { readonly request: string; readonly element?: string | null | undefined } | undefined;
+}
+
+/**
+ * Opens a drawing session (`mockups.startDrawing`, and `mockups.askRetouch` for a local agent, KO-807): the screen must
+ * be on the validated list and the token the caller's own; a session already running on the screen is abandoned. A
+ * retouch remembers the revision it starts from.
+ */
+export async function openDrawing(ctx: OperationContext, input: OpenDrawing): Promise<DrawingRead> {
     await refuseClient(ctx);
     const koklo = input.drawer === "koklo";
     const [screens, tokens] = await Promise.all([
@@ -236,6 +260,13 @@ export const startDrawing = defineOperation({
           ? { tokenId: tokenOfActor(ctx) as string }
           : {}),
       startedBy: ctx.actor.kind === "system" ? null : ctx.actor.userId,
+      ...(input.retouch
+        ? {
+            request: input.retouch.request,
+            ...(input.retouch.element ? { requestElement: input.retouch.element } : {}),
+            fromRevision: await currentRevisionOf(ctx, input.screenId),
+          }
+        : {}),
       steps: [],
       state: "running",
       startedAt: now,
@@ -243,6 +274,30 @@ export const startDrawing = defineOperation({
     await emitChanged(ctx, row);
     const [out] = await drawingsOut(ctx, [row]);
     return out as DrawingRead;
+}
+
+export const startDrawing = defineOperation({
+  id: "mockups.startDrawing",
+  summary:
+    'Launches the drawing of a screen by a local agent (KO-804, "Lancer le dessin"): opens a drawing session that waits for one of the caller\'s own agent tokens (`tokenId`, from agents.listTokens, not revoked), which the agent finds with mockups.drawings. A session already running on the screen is abandoned. The screen shows "L\'agent dessine" until the agent pushes (mockups.push) or the session is abandoned; the screen\'s own state does not change. `drawer` `koklo` opens the session mockups.draw follows while Koklo draws (KO-805); to have Koklo draw a screen, call mockups.draw, not this. Team only.',
+  permission: "design.write",
+  effect: "write",
+  input: z
+    .object({
+      projectId: z.uuid(),
+      screenId: ScreenId,
+      tokenId: z.uuid().optional(),
+      drawer: z.enum(["agent", "koklo"]).default("agent"),
+      /** A retouch asked of the drawer (KO-807): use mockups.askRetouch, which opens the session with it. */
+      retouch: RetouchRequest.optional(),
+    })
+    .refine((input) => input.drawer === "koklo" || input.tokenId !== undefined, {
+      message: "A local agent's drawing needs the agent token it waits for (tokenId).",
+      path: ["tokenId"],
+    }),
+  output: DrawingOut,
+  async run({ input, ctx }) {
+    return openDrawing(ctx, input);
   },
   log: ({ output }) =>
     output.drawer === "koklo"

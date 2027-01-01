@@ -85,6 +85,7 @@ A complete HTML page (`<!doctype html><html><head>…</head><body>…</body></ht
 | `data-criterion="F-007.2"` | the element that satisfies an acceptance criterion of the screen's features: the feature, a dot, the criterion's position in it from 1 (several separated by spaces) | the check: each criterion has its element (KO-803) |
 | `data-state="telephone-mal-ecrit"` | an element drawing one of the sheet's states to code: the state's name as the sheet writes it, or as a slug (lower case, no accent, words joined by `-`) | the check: each state is drawn (KO-803) |
 | `data-goto="S-06"` | an element that leads to another screen | "Jouer" plays the journey (KO-806) |
+| `data-component="Bouton principal"` | an element drawn as one of the charte's components, by its name (optional) | the Retouche tab shows it and gives an element another component (KO-807) |
 
 Other `data-*` and `aria-*` attributes are kept as they are.
 
@@ -125,6 +126,23 @@ agent, signed in with that token over MCP:
 
 The instructions (`mockups.instructions`, `modules/mockups/src/domain/instructions.ts`) repeat this guide's rules for
 the supports the project keeps.
+
+## Retouching a screen (KO-807)
+
+A drawn screen is retouched from the Retouche tab, where the team selects an element (its `data-k`) on the canvas:
+
+- **By hand**, `mockups.retouch`: the element's text (an input's `value`; refused for an element holding several
+  texts), its component (`data-component`, and the component's look as inline style when the charte sets one: fill,
+  text colour, size and weight, radius, height, inline padding), its margin above (an inline `margin-top` in the
+  support's px, on the support shown). The text and the component change on every support whose document holds the
+  element. The documents go through the sanitizer and Koklo's check again, as a new revision "retouched by" the
+  person.
+- **By the agent**, `mockups.askRetouch`: a drawing session carrying the request, the element selected and the
+  revision it starts from (`retouch` in `mockups_drawings`), for one of the person's local agents, which starts from the
+  current documents, changes only what is asked and pushes; or Koklo, which draws the new revision at once from the
+  current one.
+
+Either way the screen is "À relire" again, one with the client or validated included: she validates the new revision.
 
 ## What the sanitizer removes
 

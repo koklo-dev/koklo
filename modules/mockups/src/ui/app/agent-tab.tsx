@@ -436,6 +436,9 @@ export function AgentLaunch({
   );
 }
 
+/** The command that sends the screen: a command, the same in every language. */
+const pushCommand = (screen: string) => `koklo design push ${screen}`;
+
 const STEP_ICON = {
   done: { name: "check_circle", color: "var(--ko-green)" },
   current: { name: "progress_activity", color: "var(--ko-text)" },

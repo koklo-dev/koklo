@@ -62,7 +62,7 @@ form { display: flex; flex-direction: column; gap: 18.5px; padding: 25px 28px 0;
 .reminder { display: flex; align-items: center; gap: 12.5px; font-size: 18.5px; }
 .box { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 7.5px; background: var(--prune); }
 .bottom { margin-top: auto; padding: 0 28px 28px; }
-.cta { display: flex; align-items: center; justify-content: center; width: 100%; height: 68px; border: 0; border-radius: 21.5px; background: var(--prune); color: #fff; font: 600 21.5px var(--font-texte); }
+.cta { display: flex; align-items: center; justify-content: center; width: 100%; height: 68px; margin-top: 24px; border: 0; border-radius: 21.5px; background: var(--prune); color: #fff; font: 600 21.5px var(--font-texte); }
 </style>
 </head>
 <body>
@@ -83,7 +83,7 @@ ${fields("    ")}
     </label>
   </form>
   <div class="bottom">
-    <button type="button" class="cta" data-k="cta" data-goto="S-06">Continuer vers le paiement</button>
+    <button type="button" class="cta" data-k="cta" data-component="Bouton principal" data-goto="S-06">Continuer vers le paiement</button>
   </div>
 </main>
 </body>
@@ -115,7 +115,7 @@ h1 { margin: 0; font-family: var(--font-titres); font-size: 58px; font-weight: 4
     <span class="step" data-k="step">Étape 3 sur 4</span>
     <h1 data-k="title">Vos coordonnées</h1>
 ${fields("    ")}
-    <button type="button" class="cta" data-k="cta" data-goto="S-06">Continuer vers le paiement</button>
+    <button type="button" class="cta" data-k="cta" data-component="Bouton principal" data-goto="S-06">Continuer vers le paiement</button>
   </form>
 </main>
 </body>

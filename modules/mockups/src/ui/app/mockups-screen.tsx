@@ -298,6 +298,7 @@ export default function MockupsScreen({ params, navigate }: AppWindowProps) {
           endedAt: null,
           lastActivityAt: kokloHere.since,
           silent: false,
+          retouch: null,
         }
       : drawing);
   const drawn = useMemo(
