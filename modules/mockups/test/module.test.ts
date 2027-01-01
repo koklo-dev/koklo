@@ -76,6 +76,11 @@ describe("the Mockups module (KO-801)", () => {
       ["mockups.drawings", "design.read", "read"],
       ["mockups.push", "design.write", "write"],
       ["mockups.instructions", "design.read", "read"],
+      ["mockups.draw", "design.write", "write"],
     ]);
+    // Koklo writes the drawing with the organization's AI (KO-805): the platform hands it the agent.
+    expect(mockups.operations.find((operation) => operation.id === "mockups.draw")?.asksKoklo).toBe(
+      true,
+    );
   });
 });

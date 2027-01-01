@@ -88,6 +88,7 @@ export function ScreenBar({
   playing,
   onPlay,
   picker,
+  koklo = false,
   m,
 }: {
   screen: MockupScreen;
@@ -99,6 +100,8 @@ export function ScreenBar({
   onPlay(playing: boolean): void;
   /** The screens, when the sidebar is not there to pick them. */
   picker: ReactNode;
+  /** Koklo draws the screen (KO-805): the chip says "Koklo dessine" instead of "L'agent dessine". */
+  koklo?: boolean;
   m: Messages;
 }) {
   useEffect(() => {
@@ -149,7 +152,9 @@ export function ScreenBar({
           {screen.title}
         </h1>
         <Badge tone={TONES[screen.state]} style={{ flex: "none", borderRadius: 8, blockSize: 26 }}>
-          {stateChip(m, screen.state, client)}
+          {koklo && screen.state === "drawing"
+            ? m["mockups.chip.koklo"]()
+            : stateChip(m, screen.state, client)}
         </Badge>
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 18, flex: "none" }}>
@@ -233,6 +238,7 @@ export function Canvas({
   width,
   mockup,
   drawing = false,
+  koklo = false,
   inline,
   outlines = [],
   m,
@@ -244,6 +250,8 @@ export function Canvas({
   mockup: MockupState;
   /** An agent draws the screen (KO-804): a support not drawn yet shows the frame with a skeleton. */
   drawing?: boolean;
+  /** Koklo is the one drawing (KO-805): the skeleton's frame says so. */
+  koklo?: boolean;
   /** Under the bar in a narrow window: the canvas takes a phone's height instead of the window's. */
   inline: boolean;
   /** The elements a line of Koklo's check is about, on this support's page (KO-803): outlined over the frame, each once. */
@@ -275,7 +283,9 @@ export function Canvas({
         address={mockup.kind === "read" ? mockup.data.address : null}
         title={
           drawn === null
-            ? m["mockups.canvas.drawing"]({ id: screen.id })
+            ? koklo
+              ? m["mockups.canvas.kokloDrawing"]({ id: screen.id })
+              : m["mockups.canvas.drawing"]({ id: screen.id })
             : m["mockups.frame.title"]({ id: screen.id, support: supportName(m, support) })
         }
       />

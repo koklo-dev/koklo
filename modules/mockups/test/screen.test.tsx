@@ -261,8 +261,6 @@ describe("the Agent tab of a screen to draw (board FinMaquettesADessiner, KO-804
     const select = await screen.findByLabelText("Agent local");
     expect(select.textContent).toContain(LEA_TOKEN.name);
     await a11y(view.container);
-    await user.click(screen.getByRole("button", { name: "Dessiner avec Koklo" }));
-    expect(screen.getByText("Koklo dessinera bientôt les écrans lui-même.")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Lancer le dessin" }));
     expect(start).toHaveBeenCalledWith({ projectId: "p1", screenId: "S-06", tokenId: "t1" });
     expect(await screen.findByRole("heading", { name: "Claude Code dessine" })).toBeTruthy();
@@ -286,6 +284,126 @@ describe("the Agent tab of a screen to draw (board FinMaquettesADessiner, KO-804
     expect(screen.queryByRole("button", { name: "Lancer le dessin" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Ouvrir les Réglages" }));
     expect(shell.openApp).toHaveBeenCalledWith("settings", "/agents");
+  });
+
+  it("has Koklo draw the screen: Koklo dessine while it draws, then the screen drawn (KO-805)", async () => {
+    let finish: (value: unknown) => void = () => undefined;
+    const draw = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const { user } = open(
+      async () => FIN,
+      {},
+      {
+        "design.brief": () => BRIEF,
+        "agents.listTokens": () => [LEA_TOKEN],
+        "mockups.drawings": () => ({ drawings: [] }),
+        "mockups.draw": draw,
+        "mockups.mockup": () => ({ screen: "S-06", mockup: null }),
+      },
+    );
+    await user.click(await screen.findByRole("button", { name: "Dessiner avec Koklo" }));
+    expect(draw).toHaveBeenCalledWith({ projectId: "p1", screenId: "S-06" });
+    expect(await screen.findByRole("heading", { name: "Koklo dessine" })).toBeTruthy();
+    expect(screen.getByText("Koklo lit la fiche de l’écran…")).toBeTruthy();
+    expect(
+      screen.getByText("Rien à faire : l’écran s’affiche ici dès que Koklo a fini, contrôlé."),
+    ).toBeTruthy();
+    expect(screen.queryByText("koklo design push S-06")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Lancer le dessin" })).toBeNull();
+    finish({ screen: "S-06", revision: 1 });
+    expect(await screen.findByRole("button", { name: "Dessiner avec Koklo" })).toBeTruthy();
+  });
+
+  it("says why Koklo could not draw and opens the Settings when there is no AI key (KO-805)", async () => {
+    const { user } = open(
+      async () => FIN,
+      {},
+      {
+        "design.brief": () => BRIEF,
+        "agents.listTokens": () => [LEA_TOKEN],
+        "mockups.drawings": () => ({ drawings: [] }),
+        "mockups.draw": () => Promise.reject({ key: "kit.error.agentUnavailable" }),
+      },
+    );
+    await user.click(await screen.findByRole("button", { name: "Dessiner avec Koklo" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain(
+      "Koklo ne peut pas dessiner : aucune clé d’IA n’est configurée pour l’organisation.",
+    );
+    await user.click(
+      within(alert).getByRole("button", { name: "Ajouter une clé dans les Réglages" }),
+    );
+    expect(shell.openApp).toHaveBeenCalledWith("settings");
+    // The screen stayed as it was: the brief and the buttons are still there.
+    expect(screen.getByRole("button", { name: "Lancer le dessin" })).toBeTruthy();
+  });
+
+  it.each([
+    ["kit.error.agentRefused", "le fournisseur d’IA a refusé l’appel", true],
+    ["kit.error.agentTooLong", "le dessin était trop long pour une seule réponse", false],
+  ])("says %s in Koklo's words", async (key, words, settings) => {
+    const { user } = open(
+      async () => FIN,
+      {},
+      {
+        "design.brief": () => BRIEF,
+        "agents.listTokens": () => [LEA_TOKEN],
+        "mockups.drawings": () => ({ drawings: [] }),
+        "mockups.draw": () => Promise.reject({ key }),
+      },
+    );
+    await user.click(await screen.findByRole("button", { name: "Dessiner avec Koklo" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain(words);
+    expect(within(alert).queryAllByRole("button")).toHaveLength(settings ? 1 : 0);
+  });
+
+  it("follows Koklo's drawing session with its steps, the chip saying Koklo dessine (KO-805)", async () => {
+    const at = new Date().toISOString();
+    const drawing = {
+      id: "d2",
+      screen: "S-06",
+      drawer: "koklo",
+      token: null,
+      startedBy: { name: "Awa Diop" },
+      steps: [
+        { label: "A lu la charte validée", state: "done", at },
+        { label: "Dessine sur téléphone et ordinateur", state: "current", at },
+        { label: "Contrôle le dessin", state: "next", at },
+      ],
+      state: "running",
+      startedAt: at,
+      endedAt: null,
+      lastActivityAt: at,
+      silent: false,
+    };
+    const drawingFin: ScreensRead = {
+      ...FIN,
+      journeys: journeysOf({
+        screens: FIN_SCREENS,
+        journeys: FIN_JOURNEYS,
+        mockups: [],
+        drawing: new Set(["S-06"]),
+      }),
+    };
+    open(
+      async () => drawingFin,
+      {},
+      {
+        "design.brief": () => BRIEF,
+        "mockups.drawings": () => ({ drawings: [drawing] }),
+        "mockups.mockup": () => ({ screen: "S-06", mockup: null }),
+      },
+    );
+    expect(await screen.findByRole("heading", { name: "Koklo dessine" })).toBeTruthy();
+    expect(screen.getByText(/Demandé par Awa, depuis/)).toBeTruthy();
+    expect(screen.getByText("Dessine sur téléphone et ordinateur")).toBeTruthy();
+    expect(screen.getAllByText("Koklo dessine").length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByText("koklo design push S-06")).toBeNull();
   });
 
   it("offers to relaunch or abandon a silent agent", async () => {

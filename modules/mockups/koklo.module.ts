@@ -2,6 +2,7 @@ import { defineApp, defineModule, z } from "@koklo/kit";
 import { mockupsComments, mockupsDrawings } from "./src/db/tables.ts";
 import { DOCUMENT_KIND, MOCKUP_KIND } from "./src/domain/spec.ts";
 import { readCheck } from "./src/operations/check.ts";
+import { drawMockup } from "./src/operations/draw.ts";
 import {
   abandonDrawing,
   listDrawings,
@@ -22,6 +23,7 @@ export { type SaveInput, type SaveResult, saveMockup } from "./src/domain/save.t
 export { DOCUMENT_KIND, MOCKUP_KIND } from "./src/domain/spec.ts";
 export { mockupsMessages } from "./src/messages.ts";
 export type { CheckRead } from "./src/operations/check.ts";
+export type { DrawRead } from "./src/operations/draw.ts";
 export type { DrawingRead, PushRead } from "./src/operations/drawings.ts";
 export type { MockupRead } from "./src/operations/mockup.ts";
 export type { ScreensRead } from "./src/operations/screens.ts";
@@ -58,6 +60,7 @@ export const mockups = defineModule({
     listDrawings,
     pushMockup,
     readInstructions,
+    drawMockup,
   ],
   tables: [mockupsDrawings, mockupsComments],
   migrations: new URL("./src/db/migrations/", import.meta.url),

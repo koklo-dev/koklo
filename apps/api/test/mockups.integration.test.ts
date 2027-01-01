@@ -3,6 +3,7 @@ import { serve } from "@hono/node-server";
 import { coreRoleGrants, coreShares, coreSpaceModules, type Database, projects } from "@koklo/db";
 import { finDesignEntities } from "@koklo/design";
 import { productSpace } from "@koklo/kit";
+import { KOKLO_PROPOSAL_ANSWERS, SimulatedLlm } from "@koklo/llm/testing";
 import { defaultCodecs, writeEntity } from "@koklo/sync";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
@@ -87,15 +88,21 @@ beforeEach(async () => {
       author,
     });
   }
+  await serveWith();
+});
+
+/** The doors over HTTP; `llm`, the simulated AI of `KOKLO_LLM=fake` for Koklo's drawing (KO-805). */
+async function serveWith(llm?: SimulatedLlm) {
   const { app } = harness(db, {
     as: (request) => people[request.headers.get("x-test-user") ?? ""],
     previewModules: ["framing", "design", "mockups"],
+    ...(llm ? { llm } : {}),
   });
   const port = await freePort();
   const server = serve({ fetch: app.fetch, port });
   base = `http://127.0.0.1:${port}`;
   stop = () => new Promise((resolve) => server.close(() => resolve()));
-});
+}
 
 afterEach(async () => {
   for (const client of clients.splice(0)) await client.close().catch(() => undefined);
@@ -236,5 +243,64 @@ describe("drawing a screen with a local agent (KO-804)", () => {
     const input = { projectId, screenId: "S-06", documents: { phone: PHONE } };
     expect((await screen("moussa", "mockups.push", input)).status).toBe(403);
     expect((await screen("marie", "mockups.push", input)).status).toBe(403);
+  });
+});
+
+describe("drawing a screen with Koklo (KO-805)", () => {
+  it("saves S-06 drawn by Koklo on phone and desktop, to review, in a session by Koklo that ended pushed", async () => {
+    await stop();
+    await serveWith(new SimulatedLlm(KOKLO_PROPOSAL_ANSWERS));
+    const drawn = await screen("awa", "mockups.draw", { projectId, screenId: "S-06" });
+    expect(drawn.status, JSON.stringify(drawn.json)).toBe(200);
+    expect(drawn.json).toMatchObject({
+      screen: "S-06",
+      revision: 1,
+      supports: ["phone", "desktop"],
+      previousState: "to_draw",
+      drawnBy: { kind: "koklo", name: "Koklo" },
+      retried: false,
+    });
+    // The simulated drawing keeps to the charte (the criteria are not in this project). Awa reads in English here.
+    const lines = drawn.json.check.lines as { id: string; status: string }[];
+    expect(lines.find((line) => line.id === "charte")?.status).toBe("passed");
+    const mockup = await screen("awa", "mockups.mockup", { projectId, screenId: "S-06" });
+    expect(mockup.json.mockup).toMatchObject({
+      revision: 1,
+      drawnBy: { kind: "koklo", name: "Koklo" },
+      pushedBy: { kind: "person", name: "Awa Diallo" },
+    });
+    expect(mockup.json.mockup.documents[0].html).toContain("Paiement de l’acompte");
+    expect(mockup.json.mockup.documents[0].html).toContain('data-goto="S-07"');
+    const sheet = await screen("awa", "design.brief", { projectId, screenId: "S-06" });
+    expect(sheet.json.screen.state).toBe("to_review");
+    const sessions = await pool.query(
+      "select drawer, state, token_id, steps from mockups_drawings where screen = 'S-06'",
+    );
+    expect(sessions.rows).toHaveLength(1);
+    expect(sessions.rows[0]).toMatchObject({ drawer: "koklo", state: "pushed", token_id: null });
+    expect((sessions.rows[0].steps as { label: string }[]).map((step) => step.label)).toContain(
+      "Drawing on phone and computer",
+    );
+    const log = await pool.query(
+      "select operation_id from core_activity where operation_id like 'mockups.%' order by occurred_at",
+    );
+    expect(log.rows.map((row) => row.operation_id)).toEqual(
+      expect.arrayContaining(["mockups.startDrawing", "mockups.reportDrawing", "mockups.draw"]),
+    );
+  });
+
+  it("without an AI key, says so and leaves the screen as it was, its session failed", async () => {
+    const refused = await screen("awa", "mockups.draw", { projectId, screenId: "S-06" });
+    expect(refused.status).not.toBe(200);
+    const sheet = await screen("awa", "design.brief", { projectId, screenId: "S-06" });
+    expect(sheet.json.screen.state).toBe("to_draw");
+    expect(
+      (await screen("awa", "mockups.mockup", { projectId, screenId: "S-06" })).json.mockup,
+    ).toBeNull();
+    const sessions = await pool.query("select drawer, state from mockups_drawings");
+    expect(sessions.rows).toEqual([{ drawer: "koklo", state: "failed" }]);
+    expect((await screen("marie", "mockups.draw", { projectId, screenId: "S-06" })).status).toBe(
+      403,
+    );
   });
 });
