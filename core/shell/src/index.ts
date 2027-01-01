@@ -34,11 +34,18 @@ export {
   readDeliverableAddress,
 } from "./deliverable/address.ts";
 export {
+  DeliverableClientScreen,
+  DeliverableClientSection,
+  measuresText,
+  readClientPlace,
+} from "./deliverable/client.tsx";
+export {
   DeliverableWindow,
   type DeliverableWindowProps,
 } from "./deliverable/deliverable-window.tsx";
 export { useDeliverableTranslate } from "./deliverable/use-translate.ts";
 export {
+  type DeliverableClientView,
   type DeliverableColumnView,
   type DeliverableKindProps,
   type DeliverableKinds,
