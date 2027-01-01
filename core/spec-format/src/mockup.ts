@@ -24,6 +24,13 @@ export const MOCKUP_DOCUMENT_MAX_BYTES = 512 * 1024;
 /** The size of a text in bytes of UTF-8. */
 export const utf8Bytes = (text: string): number => new TextEncoder().encode(text).length;
 
+/** A version a mockup's change is drawn for, without its `v` (`0.2.0`). */
+const MockupVersion = z.string().regex(/^\d{1,4}\.\d{1,4}\.\d{1,4}$/);
+
+/** The key of a screen's mockup: `S-05`, or `v0.2.0/S-14` for its change drawn for a later version (KO-810). */
+export const mockupKeyOf = (screen: string, evolution?: string | null): string =>
+  evolution ? `v${evolution}/${screen}` : screen;
+
 const supportList = z
   .array(z.enum(DESIGN_SUPPORTS))
   .min(1)
@@ -78,6 +85,12 @@ export type MockupCheck = z.infer<typeof Check>;
 export const MockupSchema = z.strictObject({
   /** The screen it draws (`S-05`): the file's name. */
   screen: z.string().regex(DESIGN_SCREEN_ID),
+  /**
+   * The later version this mockup is drawn for (`0.2.0`, KO-810, ADR 0003): a screen's mockup is of its screen's own
+   * version, and its change for a later version (the Design frozen or the version signed) is a mockup of its own, in
+   * that version's folder (`design/mockups/v0.2.0/S-14.yaml`). Left out: the screen's own version.
+   */
+  evolution: MockupVersion.optional(),
   /** 1 for the first drawing, then one more for every push, drawing by Koklo or retouch. */
   revision: z.number().int().min(1).max(100_000),
   /** The supports drawn in this revision, each once, in the boards' order: one document each. */
@@ -122,11 +135,11 @@ export const MockupSchema = z.strictObject({
 });
 export type Mockup = z.infer<typeof MockupSchema>;
 
-/** The file of a screen's mockup. */
-export const mockupPathOf = (screen: string): string => `design/mockups/${screen}.yaml`;
+/** The file of a screen's mockup, by its key (`S-05`, `v0.2.0/S-14`). */
+export const mockupPathOf = (key: string): string => `design/mockups/${key}.yaml`;
 
-/** The files the mockup kind reads: `design/mockups/S-05.yaml`. */
-export const MOCKUP_FILE = /^design\/mockups\/S-\d{2,4}\.yaml$/;
+/** The files the mockup kind reads: `design/mockups/S-05.yaml`, and `design/mockups/v0.2.0/S-14.yaml` (KO-810). */
+export const MOCKUP_FILE = /^design\/mockups\/(?:v\d{1,4}\.\d{1,4}\.\d{1,4}\/)?S-\d{2,4}\.yaml$/;
 
 export const emitMockup = (mockup: Mockup): string => emitYaml(MockupSchema.parse(mockup));
 export const parseMockup = (path: string, content: string) => readYaml(MockupSchema, path, content);
@@ -134,6 +147,8 @@ export const parseMockup = (path: string, content: string) => readYaml(MockupSch
 /** `design/mockups/S-05/phone.html`: the document of one support, as the sanitizer left it. */
 export const MockupDocumentSchema = z.strictObject({
   screen: z.string().regex(DESIGN_SCREEN_ID),
+  /** The later version its mockup is drawn for (KO-810): the folder it sits in. Left out: the screen's own version. */
+  evolution: MockupVersion.optional(),
   support: z.enum(DESIGN_SUPPORTS),
   html: z
     .string()
@@ -142,14 +157,18 @@ export const MockupDocumentSchema = z.strictObject({
 });
 export type MockupDocument = z.infer<typeof MockupDocumentSchema>;
 
-/** A document's key: `S-05/phone`. */
-export const mockupDocumentKeyOf = (screen: string, support: DesignSupportId): string =>
-  `${screen}/${support}`;
+/** A document's key: `S-05/phone`, or `v0.2.0/S-14/phone` for a mockup drawn for a later version (KO-810). */
+export const mockupDocumentKeyOf = (
+  screen: string,
+  support: DesignSupportId,
+  evolution?: string | null,
+): string => `${mockupKeyOf(screen, evolution)}/${support}`;
 
 export const mockupDocumentPathOf = (key: string): string => `design/mockups/${key}.html`;
 
-/** The files the document kind reads: `design/mockups/S-05/phone.html`. */
-export const MOCKUP_DOCUMENT_FILE = /^design\/mockups\/(S-\d{2,4})\/(phone|desktop|tablet)\.html$/;
+/** The files the document kind reads: `design/mockups/S-05/phone.html`, `design/mockups/v0.2.0/S-14/phone.html`. */
+export const MOCKUP_DOCUMENT_FILE =
+  /^design\/mockups\/(?:v(\d{1,4}\.\d{1,4}\.\d{1,4})\/)?(S-\d{2,4})\/(phone|desktop|tablet)\.html$/;
 
 /** A document is its HTML, as it is: the screen and the support are its path. */
 export const emitMockupDocument = (document: MockupDocument): string =>
@@ -164,8 +183,9 @@ export function parseMockupDocument(
   const match = MOCKUP_DOCUMENT_FILE.exec(path);
   if (!match) return { ok: false, message: `${path}: not a mockup document` };
   const parsed = MockupDocumentSchema.safeParse({
-    screen: match[1],
-    support: match[2],
+    screen: match[2],
+    ...(match[1] ? { evolution: match[1] } : {}),
+    support: match[3],
     html: content,
   });
   if (!parsed.success) {
@@ -173,7 +193,7 @@ export function parseMockupDocument(
   }
   return {
     ok: true,
-    key: mockupDocumentKeyOf(parsed.data.screen, parsed.data.support),
+    key: mockupDocumentKeyOf(parsed.data.screen, parsed.data.support, parsed.data.evolution),
     value: parsed.data,
   };
 }

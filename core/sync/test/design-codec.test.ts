@@ -142,6 +142,33 @@ describe("the Design spec's codecs (KO-701)", () => {
     expect(codecs.forPath("design/flows/P-Réserver.yaml")).toBeUndefined();
   });
 
+  it("keys a mockup drawn for a later version by its version's folder (KO-810)", () => {
+    const mockup = codecs.get("mockups.mockup");
+    const path = "design/mockups/v0.2.0/S-12.yaml";
+    expect(codecs.forPath(path)?.kind).toBe("mockups.mockup");
+    const data = {
+      screen: "S-12",
+      evolution: "0.2.0",
+      revision: 3,
+      supports: ["phone"],
+      drawnBy: { kind: "person", name: "Awa" },
+      at: "2027-02-05T09:30:00.000Z",
+    };
+    expect(mockup.keyOf(data)).toBe("v0.2.0/S-12");
+    expect(mockup.pathOf("v0.2.0/S-12", data)).toBe(path);
+    expect(mockup.parse(path, mockup.emit(data))).toMatchObject({ ok: true, key: "v0.2.0/S-12" });
+    // A file in a version's folder must say it is drawn for that version.
+    const { evolution: _e, ...base } = data;
+    expect(mockup.parse(path, mockup.emit(base))).toMatchObject({ ok: false });
+    const document = codecs.get("mockups.document");
+    const documentPath = "design/mockups/v0.2.0/S-12/phone.html";
+    expect(codecs.forPath(documentPath)?.kind).toBe("mockups.document");
+    expect(document.parse(documentPath, "<p>Bonjour</p>")).toMatchObject({
+      ok: true,
+      key: "v0.2.0/S-12/phone",
+    });
+  });
+
   it("keys a support's document by its screen and support, and counts the mockups' kinds (KO-802)", () => {
     const document = codecs.get("mockups.document");
     expect(codecs.forPath("design/mockups/S-12/desktop.html")?.kind).toBe("mockups.document");
