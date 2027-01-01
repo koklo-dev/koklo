@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { designPull, PullError } from "./design-pull.ts";
+import { DesignError, designPull } from "./design-pull.ts";
+import { designPush, pushReport, SUPPORTS, type Support } from "./design-push.ts";
 import { createModule, installModule, NewModuleError } from "./new-module.ts";
 import { ConfigError, relayConfigOf, startRelay } from "./relay.ts";
 
@@ -10,8 +11,12 @@ const USAGE = `Usage: koklo <command>
                          relaying to the API. Environment: KOKLO_TOKEN (a personal agent token, required),
                          KOKLO_URL (the Koklo address, default http://localhost:4000).
   design pull <S-nn>     Write a screen's sheet, what the coding agent receives, in .koklo/screens/<S-nn>/
-                         (brief.json and brief.md), read with the token's rights. --project <id or name> (or
-                         KOKLO_PROJECT) when the person has several projects. Same KOKLO_TOKEN and KOKLO_URL as mcp.
+                         (brief.json, brief.md, instructions.md for drawing its mockup, and the current mockup's
+                         <support>.html), read with the token's rights. --project <id or name> (or KOKLO_PROJECT)
+                         when the person has several projects. Same KOKLO_TOKEN and KOKLO_URL as mcp.
+  design push <S-nn>     Send a screen's mockup: the phone.html, desktop.html and tablet.html found in
+                         .koklo/screens/<S-nn>/, or --phone <file> --desktop <file> --tablet <file>; --address
+                         <site address> for the browser frame. Prints Koklo's check. Needs design.write.
   new module <id>        Create modules/<id> from templates/module, link it into the workspace and compile
                          its messages: \`pnpm dev\` shows it on the desktop. --no-install skips the linking.
 `;
@@ -38,29 +43,59 @@ function newModule(args: readonly string[]): number {
   }
 }
 
-/** `koklo design pull <S-nn> [--project <id or name>]`: the brief is written under the current folder. */
+/** The value after a flag (`--project <id>`), when the flag is there. */
+function flagOf(flags: readonly string[], name: string): string | undefined {
+  const at = flags.indexOf(name);
+  const value = at === -1 ? undefined : flags[at + 1];
+  return value === undefined || value.startsWith("--") ? undefined : value;
+}
+
+/**
+ * `koklo design pull|push <S-nn> [--project <id or name>]`: the brief is written under the current folder, the mockup
+ * sent from it.
+ */
 async function design(args: readonly string[]): Promise<number> {
   const [verb, screen, ...flags] = args;
-  if (verb !== "pull" || screen === undefined || screen.startsWith("-")) {
+  if ((verb !== "pull" && verb !== "push") || screen === undefined || screen.startsWith("-")) {
     process.stderr.write(USAGE);
     return 1;
   }
-  const at = flags.indexOf("--project");
-  const project = (at === -1 ? undefined : flags[at + 1]) ?? process.env.KOKLO_PROJECT?.trim();
+  const project = flagOf(flags, "--project") ?? process.env.KOKLO_PROJECT?.trim();
   try {
-    const { files } = await designPull(relayConfigOf(process.env), {
+    const config = relayConfigOf(process.env);
+    if (verb === "pull") {
+      const { files } = await designPull(config, {
+        screen,
+        ...(project ? { project } : {}),
+        root: process.cwd(),
+      });
+      const last = files.at(-1);
+      process.stderr.write(
+        `Wrote ${files.length > 1 ? `${files.slice(0, -1).join(", ")} and ${last}` : last}\n`,
+      );
+      return 0;
+    }
+    const files: Partial<Record<Support, string>> = {};
+    for (const support of SUPPORTS) {
+      const file = flagOf(flags, `--${support}`);
+      if (file) files[support] = file;
+    }
+    const address = flagOf(flags, "--address");
+    const answer = await designPush(config, {
       screen,
       ...(project ? { project } : {}),
+      files,
+      ...(address ? { address } : {}),
       root: process.cwd(),
     });
-    process.stderr.write(`Wrote ${files.join(" and ")}\n`);
+    process.stderr.write(pushReport(answer));
     return 0;
   } catch (error) {
     const message =
-      error instanceof ConfigError || error instanceof PullError
+      error instanceof ConfigError || error instanceof DesignError
         ? error.message
         : `Cannot reach Koklo: ${String(error)}`;
-    process.stderr.write(`koklo design pull: ${message}\n`);
+    process.stderr.write(`koklo design ${verb}: ${message}\n`);
     return 1;
   }
 }
