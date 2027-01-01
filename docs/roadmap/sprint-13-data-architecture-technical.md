@@ -431,7 +431,7 @@ never a page that stacks everything.
 
 ### KO-1305 · Let Koklo propose a deliverable, in proportion (Data first)
 
-**Module** `core/kit`, `data` · **Size** M · **Status** To do · **Depends on** KO-1304
+**Module** `core/kit`, `data` · **Size** M · **Status** In review · **Depends on** KO-1304
 
 **Screens**: `FinDonnees` (the empty app's "Proposer avec Koklo"), `FinKokloACoteRelecture`.
 
@@ -454,6 +454,66 @@ never a page that stacks everything.
 - Given no AI key, then the button says why and links to the Settings.
 
 **Operations**: `data.propose` (`data.write`, asks Koklo).
+
+**Built** (decisions to confirm with Jo):
+
+- **One Kit helper, declared with the deliverable.** `defineDeliverable` takes an optional `proposal` (`runs`,
+  `instructions`, `sources(ctx, projectId)`, `kinds` with the JSON schema of each item kind and an optional `read`,
+  `limits` by section) and then generates `<module>.propose` and `<module>.proposal`
+  (`core/kit/src/deliverable-proposal.ts`). `propose` is an `asksKoklo` write: its `prepare` refuses while a run is
+  writing or where the version is signed or the deliverable frozen or set aside, records the run, asks Koklo once with
+  `size: "document"` (the Kit's frame, then the module's instructions, all in English; the sources as data: the
+  limits, what the module reads, the items already there), then applies the proportion and the engine's checks (each
+  item's `input`, then its `check` against the items that exist and those proposed with it); when some fail, Koklo is
+  asked once more with its answer and the failed checks, and what still fails is left out (and what cited it with it).
+  `run` writes the new groups, then each item to review (`proposed_by: koklo`, `to_review`, `proposed_why`, `added_in`,
+  planned for the version the desktop follows, else the current one) and closes the run. Koklo's door and a local
+  agent pass their own `proposal` (groups and items) and ask no model; `proposalIssues` accepts a deliverable's
+  `propose` (marked by the Kit), the parity test passes. Items already in the deliverable stay: Koklo is told them and
+  a key already used is left out (`Déjà dans le livrable`).
+- **Proportion.** "L'essentiel" by default: at most 8 items a section unless the module says fewer ("Complet": 40).
+  Data sets `tables` 8 / 30 and `samples` 3 / 6; its instructions ask for 4 to 8 tables in 2 to 5 domains and no
+  sample set for "L'essentiel". What goes beyond the limit, what Koklo itself kept aside, what fails the checks and
+  what exists already are the run's `leftOut`, each with its reason in the person's language.
+- **One run table helper.** `defineDeliverableRuns(module)` makes `<module>_runs` (who asked, depth, instruction, state
+  `writing` / `done` / `failed`, total, written, left out, error key, ended at; checks on state and depth), with
+  `latestDeliverableRun`, `deliverableRunWriting` and `deliverableRunsPrivacy`, so `technical_runs` and
+  `architecture_runs` will be the same table. The engine's `writing` (freezing waits, KO-1302) reads it by default. The
+  run is written outside the write's transaction (in `prepare`, and on a failure of `run` through the prepare's
+  connection), so the button sees Koklo at work and a failure never leaves it waiting; a run still `writing` after 10
+  minutes (its process died) is read as failed (`Koklo s'est arrêté en route`).
+- **Data** (`modules/data`): `data_runs` and its migration `0000_data-runs`, its privacy (the runs a person asked for
+  are exported with her, erased without her name), `src/agent/instructions.ts` and `src/proposal.ts`: through
+  `ctx.call`, the Functional spec of the current version (`functional.list`, said frozen when every feature is), the
+  idea (`idea.get`) and, when the Design module is on, each kept screen's "Données affichées" (`design.screenList`,
+  then `design.brief`, 30 screens at most); each read that fails is left out. The JSON schema of a table is strict
+  (fields with the closed list of types, references, relations, features `F-nnn`); an empty note or reference is left
+  out before the checks.
+- **The simulated model** (`KOKLO_LLM=fake`, `core/llm/src/testing/data-answers.ts`, recognised by the instructions'
+  first words) answers the salon's 6 tables (31 fields) in 4 domains, each with why, and "Historique des
+  modifications" left out; "Complet" adds the 3 sample sets.
+- **The window** (`@koklo/shell`, for every engine deliverable): the empty app welcomes the person on every section,
+  its diagram too (`Proposer avec Koklo` / `Écrire à la main`, which opens the first section that adds by hand). The
+  choice dialog is centred over the app: `L'essentiel` (first, `Recommandé`), `Complet`, `Écrire à la main`, then an
+  optional `Consigne`; the module gives its own words (`view.propose`: Data says what Koklo reads and what each depth
+  gives). One Koklo button at the top of the sidebar: `Proposer avec Koklo`, `Koklo propose…` then `Koklo propose… n /
+  N` once Koklo answered, then `Relire N propositions` (it replaces the header's `Relire`; the empty app's welcome holds
+  the button while nothing is written). A run started in another window shows there too. Once done, Koklo says how
+  many proposals are to review and what it left out, with why; a failure says why in Koklo's words (the server's
+  message), that the deliverable stays as it was, and offers `Ajouter une clé d'IA` (the Settings) for a missing or
+  refused key, `Réessayer` otherwise. A module may still give its own `onPropose`.
+- **Progress, honestly**: the items are written in one transaction when Koklo has answered, so `n / N` goes from 0 to N
+  at once; a count that moves item by item needs the writing on a queue (follow-up KO-1262). Below 620 px the shell
+  hides the sidebar's entries, the button with them: only the welcome offers the proposal there (follow-up KO-1263).
+- **Tests**: `core/kit/test/deliverable-proposal.test.ts` (generated operations and a valid module, the strict schema
+  and the sources, at most 8 a section with the rest left out, the retry and what still fails, items already there,
+  refused while writing and a stale run, no AI, a pasted key, a signed version, a proposal passed by the caller);
+  `modules/data/test/propose.test.ts` (what Data reads and tells Koklo, at most 8 tables from a Functional spec of 6
+  groups, all to review, the salon's model and its diagram, refused while writing); `core/llm` (the simulated salon);
+  `apps/api/test/data.integration.test.ts` (no key: refused with `kit.error.agentUnavailable`, nothing written, the
+  run failed; with the simulated model: 6 tables, 31 fields, 4 domains to review, the run in `data_runs`, a second
+  "Complet" adds the sample sets and keeps the tables, the client refused); the shell's window tests (welcome and
+  dialog, the button while Koklo writes and after, a run started elsewhere, no key and the Settings).
 
 ---
 
