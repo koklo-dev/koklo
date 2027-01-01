@@ -96,5 +96,9 @@
   "data.editor.locked": "Cette table ne se modifie plus : la version est figée ou signée.",
   "data.error.unknownReference": "Le champ « {field} » cite la table {table}, qui n’existe pas.",
   "data.error.unknownRelation": "Une relation cite la table {table}, qui n’existe pas.",
-  "data.error.unknownSampleTable": "Le jeu cite la table {table}, qui n’existe pas."
+  "data.error.unknownSampleTable": "Le jeu cite la table {table}, qui n’existe pas.",
+  "data.propose.reads": "Koklo lit le Fonctionnel de la version, l’idée et les données affichées des écrans, puis propose les tables en proportion. Tout reste à relire.",
+  "data.propose.essential": "Au plus 8 tables, rangées par domaine, avec les seuls champs que les fonctionnalités utilisent. Ce qui dépasse est listé à part.",
+  "data.propose.complete": "Toutes les tables, les parcours secondaires et 2 ou 3 jeux d’exemple. Plus long à relire.",
+  "data.propose.example": "Par exemple : pas de compte cliente, juste un prénom et un téléphone."
 }

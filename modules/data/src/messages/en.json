@@ -96,5 +96,9 @@
   "data.editor.locked": "This table can no longer be changed: the version is frozen or signed.",
   "data.error.unknownReference": "The field “{field}” names the table {table}, which does not exist.",
   "data.error.unknownRelation": "A relation names the table {table}, which does not exist.",
-  "data.error.unknownSampleTable": "The set names the table {table}, which does not exist."
+  "data.error.unknownSampleTable": "The set names the table {table}, which does not exist.",
+  "data.propose.reads": "Koklo reads the version's Functional spec, the idea and the data the screens show, then proposes the tables in proportion. Everything stays to review.",
+  "data.propose.essential": "At most 8 tables, grouped by domain, with only the fields the features use. What goes beyond is listed apart.",
+  "data.propose.complete": "Every table, the secondary journeys and 2 or 3 sample sets. Longer to review.",
+  "data.propose.example": "For example: no client account, just a first name and a phone number."
 }
