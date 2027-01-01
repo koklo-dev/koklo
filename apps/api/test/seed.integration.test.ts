@@ -300,7 +300,7 @@ describe("pnpm seed (KO-016)", () => {
     ]);
   });
 
-  it("writes the salon's data model for data-fige, frozen for v0.1.0 (KO-1304)", async () => {
+  it("writes the salon's data model for data-fige, frozen for v0.1.0 with its summary (KO-1304, KO-1307)", async () => {
     const result = await runSeed(db, [fixture, framing, data], "data-fige");
     expect(result.steps).toContain("data:data-fige");
     const rows = await db
@@ -321,6 +321,8 @@ describe("pnpm seed (KO-016)", () => {
       { kind: "data.sample", key: "charge", path: "data/samples/charge.yaml" },
       { kind: "data.sample", key: "demo", path: "data/samples/demo.yaml" },
       { kind: "data.sample", key: "limites", path: "data/samples/limites.yaml" },
+      // Koklo's summary for Marie (KO-1307, board FinMarieDonnees).
+      { kind: "data.summary", key: "summary", path: "data/summary.yaml" },
     ]);
     const frozen = await db
       .select({ deliverable: versionDeliverables.deliverable, state: versionDeliverables.state })
