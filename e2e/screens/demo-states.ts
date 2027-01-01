@@ -846,6 +846,25 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
       await parkPointer(page);
     },
   },
+  /**
+   * FinMaquettesADessiner: the Mockups app on S-06, the first screen to draw of the 14 in 3 journeys, the empty phone
+   * frame and the pane's tabs (KO-801; the Agent tab's brief and its buttons are KO-804's).
+   */
+  mockupsADessiner: {
+    path: "/dev/shell?open=mockups",
+    ready: async (page) => {
+      await page.getByRole("region", { name: "Maquette de S-06 sur Téléphone" }).waitFor();
+      await parkPointer(page);
+    },
+  },
+  /** The Mockups app before the team validated the list of screens (KO-801; no board). */
+  mockupsNoList: {
+    path: "/dev/shell?open=mockups&mockups=nolist",
+    ready: async (page) => {
+      await page.getByText("La liste des écrans n’est pas encore validée.").waitFor();
+      await parkPointer(page);
+    },
+  },
   versionsChanges: {
     path: "/dev/shell?open=versions&versions=changes&follow=0.2.0",
     steps: openChanges(),
@@ -1257,6 +1276,9 @@ const DESIGN_DARK = [
   "designEcrans",
   "designParcours",
   "designFiche",
+  // The Mockups app (KO-801): its dark board is KO-811's (FinMaquettesSombre).
+  "mockupsADessiner",
+  "mockupsNoList",
 ] as const;
 
 export const DEMO_STATES: Readonly<Record<string, DemoState>> = {

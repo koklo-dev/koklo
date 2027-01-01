@@ -1,0 +1,66 @@
+import {
+  CORE_PERMISSIONS,
+  defineModule,
+  manifestIssues,
+  SHIPPED_SPACE_TEMPLATES,
+} from "@koklo/kit";
+import { describe, expect, it } from "vitest";
+import { MOCKUP_KIND, mockups } from "../koklo.module.ts";
+
+const framing = defineModule({
+  id: "framing",
+  name: "Framing",
+  color: "#334155",
+  spaces: ["product"],
+  permissions: ["framing.read"],
+  operations: [],
+});
+const design = defineModule({
+  id: "design",
+  name: "Design",
+  color: "#e11d48",
+  spaces: ["product", "client"],
+  permissions: ["design.read", "design.write", "design.validate"],
+  requires: ["framing"],
+  operations: [],
+});
+
+const options = { corePermissions: CORE_PERMISSIONS, templates: SHIPPED_SPACE_TEMPLATES };
+
+describe("the Mockups module (KO-801)", () => {
+  it("is a valid manifest that needs the Design", () => {
+    expect(manifestIssues([framing, design, mockups], options)).toEqual([]);
+    expect(
+      manifestIssues([framing, design, mockups], { ...options, enabled: ["framing", "mockups"] }),
+    ).toContain("Module mockups requires design, which is disabled.");
+  });
+
+  it("opens a dark slate window with the pen, its sidebar given by the screen, off the desktop", () => {
+    const [app] = mockups.apps;
+    expect(app).toMatchObject({
+      id: "mockups",
+      title: "mockups.app.title",
+      subtitle: "mockups.app.subtitle",
+      icon: "draw",
+      color: "#1e293b",
+      permission: "design.read",
+      dynamicSidebar: true,
+      pathInUrl: true,
+      desktop: { page: "hidden" },
+    });
+    expect(app?.sidebar).toEqual([]);
+    expect(app?.routes.map((route) => route.path)).toEqual(["/", "/screen/$screen"]);
+  });
+
+  it("declares the mockup kind, its two tables and reads with the Design's permission", () => {
+    expect(mockups.entities).toEqual([{ kind: MOCKUP_KIND }]);
+    expect(MOCKUP_KIND).toBe("mockups.mockup");
+    expect(mockups.tables?.map((table) => table.name)).toEqual([
+      "mockups_drawings",
+      "mockups_comments",
+    ]);
+    expect(
+      mockups.operations.map((operation) => [operation.id, operation.permission, operation.effect]),
+    ).toEqual([["mockups.screens", "design.read", "read"]]);
+  });
+});

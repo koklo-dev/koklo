@@ -15404,9 +15404,12 @@
           "y": 714,
           "width": 640,
           "height": 42,
-          "status": "drift",
-          "ticket": "sprint 8 (Mockups)",
-          "reason": "\"Ouvrir dans Maquettes\" comes with the Mockups app (sprint 8, docs/roadmap/sprint-07-design.md decisions): hidden until then, so the line about the 4 px drift starts where the button stood"
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands. \"Ouvrir dans Maquettes\" shows while the Mockups app is there (KO-801)"
         }
       ]
     },
@@ -15723,9 +15726,27 @@
       "tickets": ["KO-801", "KO-804", "KO-805"],
       "source": "engine",
       "variants": ["light"],
-      "status": "pending",
+      "demoState": "mockupsADessiner",
+      "status": "compared",
+      "tolerance": 0.01,
       "reason": "Built in sprint 8 (Mockups).",
-      "ticket": "KO-801"
+      "ticket": "KO-801",
+      "regions": [
+        { "name": "top bar, Koklo mark and breadcrumb", "x": 20, "y": 16, "width": 695, "height": 44, "status": "compared" },
+        { "name": "top bar, bell and avatar", "x": 1334, "y": 16, "width": 86, "height": 44, "status": "compared" },
+        { "name": "left bar, the journeys and their screens, S-06 current", "x": 20, "y": 76, "width": 256, "height": 724, "status": "drift", "ticket": "one-window-rule", "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn" },
+        { "name": "window lights", "x": 1300, "y": 90, "width": 120, "height": 38, "status": "drift", "ticket": "one-window-rule", "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn" },
+        { "name": "dock", "x": 376, "y": 812, "width": 688, "height": 72, "status": "compared" },
+        { "name": "window trail Maquettes › S-06 · Paiement de l’acompte", "x": 305, "y": 96, "width": 340, "height": 26, "status": "compared", "shift": { "x": -20 }, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands" },
+        { "name": "S-06, Paiement de l’acompte and the chip À dessiner", "x": 300, "y": 155, "width": 340, "height": 34, "status": "compared", "shift": { "x": -19 }, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands" },
+        { "name": "supports Téléphone, Ordinateur and Jouer", "x": 785, "y": 150, "width": 300, "height": 46, "status": "compared" },
+        { "name": "the screen bar's line", "x": 300, "y": 196, "width": 800, "height": 12, "status": "compared" },
+        { "name": "empty phone frame, Pas encore dessiné and its hint", "x": 555, "y": 212, "width": 290, "height": 580, "status": "compared", "shift": { "x": -10 }, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands" },
+        { "name": "pane tabs Agent, Retouche, Avis", "x": 1120, "y": 150, "width": 240, "height": 50, "status": "compared" },
+        { "name": "Attaquer cet écran and what the agent reads", "x": 1120, "y": 205, "width": 290, "height": 52, "status": "compared" },
+        { "name": "the four things the agent reads and their lines", "x": 1120, "y": 265, "width": 290, "height": 180, "status": "pending", "ticket": "KO-804", "reason": "the Agent tab's brief is KO-804's: KO-801 lists the charte, the features, the data and the neighbouring screens, but not yet \"validée par Marie le 3 févr.\" or \"les champs du livrable Données\", which come with the brief" },
+        { "name": "agent picker, Lancer le dessin and Dessiner avec Koklo", "x": 1120, "y": 620, "width": 290, "height": 170, "status": "pending", "ticket": "KO-804", "reason": "the local agents' select and the two buttons come with the brief and the drawing (KO-804, KO-805); KO-801 leaves the bottom of the tab empty" }
+      ]
     },
     "FinMaquettesSombre": {
       "title": "Maquettes · sombre",

@@ -198,6 +198,13 @@ describe("KOKLO_PREVIEW_MODULES (KO-401)", () => {
     expect(isModuleEnabled("design", ["framing"])).toBe(false);
     expect(isModuleEnabled("design", ["framing", "design"])).toBe(true);
   });
+
+  it("turns Mockups on with the Design whose screens it draws (KO-801)", () => {
+    expect(previewModulesOf("framing,design,mockups")).toEqual(["framing", "design", "mockups"]);
+    expect(() => previewModulesOf("framing,mockups")).toThrow(/"mockups" needs "design"/);
+    expect(isModuleEnabled("mockups", ["framing", "design"])).toBe(false);
+    expect(isModuleEnabled("mockups", ["framing", "design", "mockups"])).toBe(true);
+  });
 });
 
 describe("isSignable and nextAbove (KO-605)", () => {

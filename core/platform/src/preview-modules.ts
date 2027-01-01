@@ -9,6 +9,7 @@ export const PREVIEW_MODULE_IDS = [
   "review",
   "versions",
   "design",
+  "mockups",
 ] as const;
 export type PreviewModuleId = (typeof PREVIEW_MODULE_IDS)[number];
 
@@ -50,6 +51,12 @@ export function previewModulesOf(value: string | undefined): PreviewModuleId[] {
   if (listed.includes("design") && !listed.includes("framing")) {
     throw new Error(
       'Invalid configuration (KOKLO_PREVIEW_MODULES: "design" needs "framing", which holds the only way to open it)',
+    );
+  }
+  // The Mockups app draws the screens the Design lists (KO-801): it reads the Design's screens and supports.
+  if (listed.includes("mockups") && !listed.includes("design")) {
+    throw new Error(
+      'Invalid configuration (KOKLO_PREVIEW_MODULES: "mockups" needs "design", whose screens it draws)',
     );
   }
   return listed;

@@ -10,6 +10,7 @@ import {
   SHIPPED_SPACE_TEMPLATES,
   validateModules,
 } from "@koklo/kit";
+import { mockups, mockupsMessages } from "@koklo/mockups";
 import { review, reviewMessages } from "@koklo/review";
 import { team, teamMessages } from "@koklo/team";
 import { versions, versionsMessages } from "@koklo/versions";
@@ -22,6 +23,7 @@ export const installedModules: readonly AnyModule[] = [
   review,
   versions,
   design,
+  mockups,
   team,
 ];
 
@@ -33,6 +35,7 @@ export const installedMessages: readonly MessageCatalog[] = [
   reviewMessages,
   versionsMessages,
   designMessages,
+  mockupsMessages,
   teamMessages,
 ];
 

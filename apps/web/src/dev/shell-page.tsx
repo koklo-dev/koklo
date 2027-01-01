@@ -35,6 +35,7 @@ import {
   demoSpecOf,
 } from "./shell-demo-functional-koklo.tsx";
 import { demoIdeaHost } from "./shell-demo-idea.ts";
+import { mockupsDemoOf, withDemoMockups } from "./shell-demo-mockups.ts";
 import { demoOrgProjects, useDemoOrgData } from "./shell-demo-org.ts";
 import { DEMO_PROJECT_ID, demoProjectServices } from "./shell-demo-projects.ts";
 import { withDemoReview } from "./shell-demo-review.ts";
@@ -79,6 +80,7 @@ function useFramingDemo() {
       review: found.modules.find((module) => module.id === "review"),
       versions: found.modules.find((module) => module.id === "versions"),
       design: found.modules.find((module) => module.id === "design"),
+      mockups: found.modules.find((module) => module.id === "mockups"),
       catalogs: found.catalogs,
     }),
     [found],
@@ -115,6 +117,7 @@ function TeamShellPage() {
         "review",
         "versions",
         "design",
+        "mockups",
       ].includes(open)
       ? {
           w: open,
@@ -130,6 +133,8 @@ function TeamShellPage() {
   const ideaOpen = query().get("open") === "idea";
   // `?open=design` opens the Design module on board FinDesign, `&design=empty` before anything is proposed (KO-701).
   const designDemo = designDemoOf(query().get("design"));
+  // `?open=mockups` opens the Mockups app on board FinMaquettesADessiner, `&mockups=nolist` before the list (KO-801).
+  const mockupsDemo = mockupsDemoOf(query().get("mockups"));
   // `?versions=ready|sent|noclient|all|signed` puts the Versions module (KO-506, KO-601, KO-605) in place of the stand-in.
   const versionsDemo = versionsDemoOf(query().get("versions"));
   // `?versions=desk` (KO-603): the version the desktop follows, v0.1.0 unless `&follow=` says another; the same for
@@ -138,32 +143,35 @@ function TeamShellPage() {
   const [followed, setFollowed] = useState(() => query().get("follow") ?? "0.1.0");
   const host = useMemo(
     () =>
-      withDemoDesign(
-        withDemoVersions(
-          withDemoReview(
-            withDemoFunctional(
-              withDemoFraming(
-                ideaOpen
-                  ? demoIdeaHost({ proposalLabels, proposalErrorText }, "team")
-                  : demoTeamHost(teamDemoOf(query().get("team")), {
-                      proposalLabels,
-                      proposalErrorText,
-                    }),
-                query().get("framing") === "end",
-                query().get("spec") === "frozen",
-                writtenOf(query().get("spec")),
+      withDemoMockups(
+        withDemoDesign(
+          withDemoVersions(
+            withDemoReview(
+              withDemoFunctional(
+                withDemoFraming(
+                  ideaOpen
+                    ? demoIdeaHost({ proposalLabels, proposalErrorText }, "team")
+                    : demoTeamHost(teamDemoOf(query().get("team")), {
+                        proposalLabels,
+                        proposalErrorText,
+                      }),
+                  query().get("framing") === "end",
+                  query().get("spec") === "frozen",
+                  writtenOf(query().get("spec")),
+                ),
+                demoSpecOf(query().get("spec")),
+                query().get("open") === "functional",
               ),
-              demoSpecOf(query().get("spec")),
-              query().get("open") === "functional",
+              query().get("review") === "mid",
             ),
-            query().get("review") === "mid",
+            versionsDemo,
+            { followed, onFollow: setFollowed },
           ),
-          versionsDemo,
-          { followed, onFollow: setFollowed },
+          designDemo,
         ),
-        designDemo,
+        mockupsDemo,
       ),
-    [ideaOpen, proposalLabels, proposalErrorText, versionsDemo, followed, designDemo],
+    [ideaOpen, proposalLabels, proposalErrorText, versionsDemo, followed, designDemo, mockupsDemo],
   );
   const np = query().get("np");
   const [target, setTarget] = useState<string | undefined>(
@@ -235,6 +243,8 @@ function TeamShellPage() {
               }
               // The Review module (KO-501) takes the stand-in's place, its tile and window.
               if (demo.id === "review") return framing.review ?? demo;
+              // So does the Mockups module (KO-801), with no tile: it opens from the Design sheet.
+              if (demo.id === "mockups") return framing.mockups ?? demo;
               if (versionsDemo && demo.id === "versions") return framing.versions ?? demo;
               if (framingOver && demo.id === "versions") {
                 return {
@@ -261,6 +271,7 @@ function TeamShellPage() {
       framing.review,
       framing.versions,
       framing.design,
+      framing.mockups,
       framingOver,
       versionsDemo,
       desk,
