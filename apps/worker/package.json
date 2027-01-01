@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@koklo/contract": "workspace:*",
+    "@koklo/data": "workspace:*",
     "@koklo/db": "workspace:*",
     "@koklo/design": "workspace:*",
     "@koklo/domain": "workspace:*",
