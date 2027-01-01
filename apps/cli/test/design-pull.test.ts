@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server as HttpServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -36,7 +36,7 @@ const BRIEF = {
     baseVersion: 3,
     locked: false,
   },
-  mockup: { state: "not_drawn", supports: ["phone", "desktop"] },
+  mockup: { state: "not_drawn", supports: ["phone", "desktop"], revision: null, documents: [] },
   components: [
     { name: "Barre d’étapes", role: "Où en est la réservation", inSystem: true },
     { name: "Liste déroulante", role: null, inSystem: false },
@@ -57,7 +57,47 @@ const BRIEF = {
   driftLimit: 4,
 };
 
-/** A stand-in for the API's `/mcp`: `projects_list` and `design_brief`, refused without design.read. */
+/** S-05's sheet once drawn (KO-804): the current mockup's HTML and the drawing instructions come with it. */
+const DRAWN = {
+  ...BRIEF,
+  screen: { ...BRIEF.screen, id: "S-05", title: "Vos coordonnées", state: "to_review" },
+  mockup: {
+    state: "drawn",
+    supports: ["phone", "desktop"],
+    revision: 2,
+    documents: [
+      { support: "phone", html: "<!doctype html><p>phone</p>" },
+      { support: "desktop", html: "<!doctype html><p>desktop</p>" },
+    ],
+  },
+  instructions: "# Drawing S-05: instructions for the agent\n",
+  command: "koklo design pull S-05",
+};
+
+/** Koklo's answer to a push: version 3, the script removed, the message not drawn (KO-803's lines). */
+const pushAnswer = (supports: string[]) => ({
+  screen: "S-05",
+  revision: 3,
+  supports,
+  removed: { phone: ["<script>"] },
+  previousState: "to_review",
+  check: {
+    lines: [
+      { id: "charte", status: "passed", detail: "Only the charte's colours and fonts are used." },
+      {
+        id: "states",
+        status: "warning",
+        detail: 'States to code not drawn (data-state): "Message « téléphone mal écrit »".',
+      },
+    ],
+  },
+  drawing: null,
+});
+
+/**
+ * A stand-in for the API's `/mcp`: `projects_list`, `design_brief` and `mockups_push`, refused without design.read
+ * (and design.write).
+ */
 let api: HttpServer;
 let url: string;
 const calls: { token: string; name: string; args: unknown }[] = [];
@@ -96,7 +136,16 @@ beforeAll(async () => {
           isError: true,
         };
       }
-      return { content: [{ type: "text", text: JSON.stringify(BRIEF) }], structuredContent: BRIEF };
+      if (params.name === "mockups_push") {
+        const sent = Object.keys((params.arguments as { documents: object }).documents);
+        const answer = pushAnswer(sent);
+        return {
+          content: [{ type: "text", text: JSON.stringify(answer) }],
+          structuredContent: answer,
+        };
+      }
+      const brief = (params.arguments as { screenId: string }).screenId === "S-05" ? DRAWN : BRIEF;
+      return { content: [{ type: "text", text: JSON.stringify(brief) }], structuredContent: brief };
     });
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
@@ -121,9 +170,17 @@ afterEach(() => {
 });
 
 /** Runs `koklo` in a fresh folder, without blocking this process, which also serves the stand-in API. */
-function koklo(args: readonly string[], extra: Record<string, string>) {
+function koklo(
+  args: readonly string[],
+  extra: Record<string, string>,
+  files: Record<string, string> = {},
+) {
   const cwd = mkdtempSync(join(tmpdir(), "koklo-pull-"));
   folders.push(cwd);
+  for (const [path, content] of Object.entries(files)) {
+    mkdirSync(join(cwd, path, ".."), { recursive: true });
+    writeFileSync(join(cwd, path), content);
+  }
   return new Promise<{ status: number | null; stderr: string; cwd: string }>((resolve) => {
     const child = spawn(process.execPath, [MAIN, ...args], {
       cwd,
@@ -184,7 +241,7 @@ describe("koklo design pull (KO-709)", () => {
     expect(unknown.stderr).toContain("No single project named Autre projet");
     expect(unknown.stderr).toContain(`${PROJECT}  Portail de réservation`);
     const usage = await koklo(["design", "push"], { KOKLO_URL: url, KOKLO_TOKEN: AWA });
-    expect(usage.stderr).toContain("design pull <S-nn>");
+    expect(usage.stderr).toContain("design push <S-nn>");
   });
 
   it("writes a readable brief that says what is not said yet", () => {
@@ -202,5 +259,78 @@ describe("koklo design pull (KO-709)", () => {
     expect(markdown).toContain("Design system: none yet");
     expect(markdown).toContain("## Design system components\n\n_Not said yet._");
     expect(briefMarkdown(BRIEF)).toContain("- Liste déroulante (not in the design system yet)");
+  });
+});
+
+describe("koklo design pull and push a mockup (KO-804)", () => {
+  it("pulls the current mockup's HTML and the drawing instructions beside the brief", async () => {
+    const run = await koklo(["design", "pull", "S-05"], { KOKLO_URL: url, KOKLO_TOKEN: AWA });
+    expect(run.status).toBe(0);
+    expect(run.stderr).toContain(
+      "Wrote .koklo/screens/S-05/brief.json, .koklo/screens/S-05/brief.md, .koklo/screens/S-05/instructions.md, .koklo/screens/S-05/phone.html and .koklo/screens/S-05/desktop.html",
+    );
+    const folder = join(run.cwd, ".koklo", "screens", "S-05");
+    expect(readFileSync(join(folder, "phone.html"), "utf8")).toBe("<!doctype html><p>phone</p>");
+    expect(readFileSync(join(folder, "instructions.md"), "utf8")).toContain(
+      "instructions for the agent",
+    );
+    const markdown = readFileSync(join(folder, "brief.md"), "utf8");
+    expect(markdown).toContain("Drawn, version 2 · supports: phone, desktop");
+    expect(markdown).toContain("instructions.md says how to draw the mockup.");
+  });
+
+  it("pushes the files pull left, and prints Koklo's check", async () => {
+    const run = await koklo(
+      ["design", "push", "s-05"],
+      { KOKLO_URL: url, KOKLO_TOKEN: AWA },
+      {
+        ".koklo/screens/S-05/phone.html": "<p>new phone</p>",
+        ".koklo/screens/S-05/desktop.html": "<p>new desktop</p>",
+      },
+    );
+    expect(run.status).toBe(0);
+    expect(run.stderr).toContain(
+      "Pushed S-05: version 3 on phone, desktop. It is to review in Koklo.",
+    );
+    expect(run.stderr).toContain("Removed from phone.html: <script>.");
+    expect(run.stderr).toContain("  ✓ Only the charte's colours and fonts are used.");
+    expect(run.stderr).toContain(
+      '  ! States to code not drawn (data-state): "Message « téléphone mal écrit »".',
+    );
+    expect(run.stderr).toContain("One warning: fix it and push again when you can.");
+    expect(calls.find((call) => call.name === "mockups_push")?.args).toEqual({
+      projectId: PROJECT,
+      screenId: "S-05",
+      documents: { phone: "<p>new phone</p>", desktop: "<p>new desktop</p>" },
+    });
+  });
+
+  it("pushes the files named, with the site's address", async () => {
+    const run = await koklo(
+      ["design", "push", "S-05", "--phone", "out/s05.html", "--address", "reserver.salon.fr"],
+      { KOKLO_URL: url, KOKLO_TOKEN: AWA },
+      { "out/s05.html": "<p>named</p>" },
+    );
+    expect(run.status).toBe(0);
+    expect(calls.find((call) => call.name === "mockups_push")?.args).toEqual({
+      projectId: PROJECT,
+      screenId: "S-05",
+      documents: { phone: "<p>named</p>" },
+      address: "reserver.salon.fr",
+    });
+  });
+
+  it("is refused with a token without design.write, and says when there is nothing to push", async () => {
+    const refused = await koklo(
+      ["design", "push", "S-05", "--project", PROJECT],
+      { KOKLO_URL: url, KOKLO_TOKEN: READER },
+      { ".koklo/screens/S-05/phone.html": "<p>phone</p>" },
+    );
+    expect(refused.status).toBe(1);
+    expect(refused.stderr).toContain("koklo design push: Votre rôle ne permet pas cette action.");
+    const empty = await koklo(["design", "push", "S-05"], { KOKLO_URL: url, KOKLO_TOKEN: AWA });
+    expect(empty.status).toBe(1);
+    expect(empty.stderr).toContain("Nothing to push: write .koklo/screens/S-05/phone.html");
+    expect(calls.filter((call) => call.name === "mockups_push")).toHaveLength(1);
   });
 });
