@@ -200,6 +200,36 @@ describe("the Framing folder (KO-402)", () => {
     expect(await screen.findByText("Design module")).toBeTruthy();
   });
 
+  it("opens the Data module's window from the Data tile where the instance has it (KO-1304)", async () => {
+    const data = defineModule({
+      id: "data",
+      name: "Data",
+      color: "#c2410c",
+      spaces: ["product"],
+      permissions: ["data.read"],
+      operations: [],
+      apps: [
+        defineApp({
+          id: "data",
+          title: "framing.app.title",
+          icon: "database",
+          color: "#c2410c",
+          permission: "data.read",
+          routes: [{ path: "/", load: async () => ({ default: () => <p>Data module</p> }) }],
+          sidebar: [],
+        }),
+      ],
+    });
+    desktop(async () => overview(), { modules: [framing, data] });
+    await open();
+    act(() =>
+      within(folder() as HTMLElement)
+        .getByRole("button", { name: /^Données/ })
+        .click(),
+    );
+    expect(await screen.findByText("Data module")).toBeTruthy();
+  });
+
   it("closes on Escape and gives the focus back to the tile", async () => {
     desktop(async () => overview());
     const button = await open();
