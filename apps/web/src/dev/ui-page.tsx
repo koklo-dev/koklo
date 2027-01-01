@@ -3,6 +3,7 @@ import "./ui-page.css";
 import { useState } from "react";
 import { useDemoContent } from "./demo-content.ts";
 import { BadgesSection, ButtonsSection, SearchSection, TableSection } from "./ui-gallery.tsx";
+import { DeliverableSection } from "./ui-gallery-deliverable.tsx";
 import {
   AppsSection,
   DialogSection,
@@ -30,6 +31,7 @@ function ThemeColumn({ theme }: { theme: Theme }) {
       <ProposalSection />
       <DialogSection container={container} />
       <TabsSection />
+      <DeliverableSection scope={name} />
       <MenuSection container={container} />
       <AppsSection />
     </section>
