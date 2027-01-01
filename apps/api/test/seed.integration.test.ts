@@ -1,3 +1,4 @@
+import { architecture, SALON_COMPONENTS, SALON_DECISIONS, SALON_FLOWS } from "@koklo/architecture";
 import { data } from "@koklo/data";
 import {
   coreNotifications,
@@ -373,6 +374,27 @@ describe("pnpm seed (KO-016)", () => {
       .select({ deliverable: versionDeliverables.deliverable, state: versionDeliverables.state })
       .from(versionDeliverables);
     expect(frozen).toEqual([{ deliverable: "technical", state: "frozen" }]);
+  });
+
+  it("writes the salon's architecture for architecture-fige, frozen for v0.1.0 with Marie's summary (KO-1310)", async () => {
+    const result = await runSeed(db, [fixture, framing, architecture], "architecture-fige");
+    expect(result.steps).toContain("architecture:architecture-fige");
+    const rows = await db
+      .select({ kind: specEntities.kind, path: specEntities.path })
+      .from(specEntities)
+      .where(sql`${specEntities.kind} like 'architecture.%'`)
+      .orderBy(asc(specEntities.path));
+    expect(rows.map((row) => row.path)).toEqual([
+      ...SALON_DECISIONS.map((decision) => `architecture/adr/${decision.id}.md`),
+      ...SALON_COMPONENTS.map((component) => `architecture/components/${component.id}.yaml`).sort(),
+      ...SALON_FLOWS.map((flow) => `architecture/flows/${flow.id}.yaml`).sort(),
+      "architecture/groups.yaml",
+      "architecture/summary.yaml",
+    ]);
+    const frozen = await db
+      .select({ deliverable: versionDeliverables.deliverable, state: versionDeliverables.state })
+      .from(versionDeliverables);
+    expect(frozen).toEqual([{ deliverable: "architecture", state: "frozen" }]);
   });
 
   it("keeps S-04 validated by Marie for mockups-marie-valide, and Léa's drawing for mockups-en-cours (KO-811)", async () => {

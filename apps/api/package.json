@@ -17,6 +17,7 @@
   "dependencies": {
     "@formatjs/intl-localematcher": "0.10.4",
     "@hono/node-server": "1.19.18",
+    "@koklo/architecture": "workspace:*",
     "@koklo/contract": "workspace:*",
     "@koklo/data": "workspace:*",
     "@koklo/db": "workspace:*",
