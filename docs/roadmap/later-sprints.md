@@ -654,14 +654,15 @@ screen whose only change is a text or a component is not listed as modified.
 
 ---
 
-### KO-1226 · Redraw the Design boards in the charte's own fonts
+### KO-1226 · Redraw the Design and Mockups boards in the charte's own fonts
 
-**Module** `docs/screens` · **Size** S · **Status** To do · **Depends on** KO-704, KO-705
+**Module** `docs/screens` · **Size** S · **Status** To do · **Depends on** KO-704, KO-705, KO-802
 
 **Why**: the Design boards (FinDesignProposition, FinDesignPropositionAcceptee, FinDesignCharte, FinDesignModifier*)
 draw the charte's Fraunces in Georgia and its Inter in Instrument Sans: the mockups never name the free fonts (KO-711
 checked that serving them to the board export changes no capture). The pages draw the real fonts, as the coding agent
-receives them, so the Typographie and Composants regions are drifts.
+receives them, so the Typographie and Composants regions are drifts. The Mockups boards (FinMaquettes,
+FinMaquettesOrdinateur, KO-802) do the same with S-05's mockup, which the frame draws in Fraunces and Inter.
 
 **To build**
 
@@ -671,6 +672,8 @@ receives them, so the Typographie and Composants regions are drifts.
 **Acceptance criteria**
 
 - Given the boards exported again, then FinDesignCharte's Typographie and Composants are compared within the tolerance.
+- Given the boards exported again, then FinMaquettes' phone frame and FinMaquettesOrdinateur's browser frame are
+  compared within the tolerance.
 
 ---
 
@@ -714,6 +717,44 @@ Maquettes"), which KO-801's ticket asks for.
 **Acceptance criteria**
 
 - Given Awa asks Koklo to draw S-06, then Koklo's answer opens Maquettes on S-06.
+
+---
+
+### KO-1229 · Say the project's site address once, for every mockup
+
+**Module** `mockups`, `design` · **Size** S · **Status** To do · **Depends on** KO-802
+
+**Why**: the desktop's browser frame writes the page's address ("reserver.salon-lumiere.fr"). No spec file holds the
+project's site address, so KO-802 stores it with each mockup (`address` in `design/mockups/S-nn.yaml`, given by
+whoever pushes it) and the bar shows none when a revision does not say it.
+
+**To build**
+
+- The project's site address in the Design (its supports, or the project's info), which the brief gives the agent;
+  a mockup's `address` then only adds the page's path, and the frame falls back to the project's address.
+
+**Acceptance criteria**
+
+- Given the project's address "reserver.salon-lumiere.fr" and a mockup without one, then the browser frame shows it.
+
+---
+
+### KO-1230 · Serve every face of the charte's fonts to the mockup frame
+
+**Module** `core/ui`, `mockups` · **Size** S · **Status** To do · **Depends on** KO-802
+
+**Why**: the mockup frame loads nothing (KO-802): the window hands it the charte's fonts as `data:` URLs, and only
+their latin and latin-ext upright faces, to keep the frame's document light. An italic is synthesized by the browser,
+and a page in another script falls back to the system's fonts.
+
+**To build**
+
+- The italic faces when the document uses `font-style: italic`, and the subsets of the scripts its texts hold, read
+  from its text; a cache shared by the frames of one window.
+
+**Acceptance criteria**
+
+- Given a mockup with an italic Fraunces title, then the frame draws Fraunces' italic, not a slanted upright.
 
 ---
 

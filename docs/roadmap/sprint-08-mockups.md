@@ -138,7 +138,7 @@ frames, Mockups draws).
 
 ### KO-802 · Store a mockup and render it safely on each support
 
-**Module** `mockups`, `design`, `core/sync` · **Size** L · **Status** To do · **Depends on** KO-801
+**Module** `mockups`, `design`, `core/sync` · **Size** L · **Status** In review · **Depends on** KO-801
 
 **Screens**: `FinMaquettes` (phone frame), `FinMaquettesOrdinateur` (browser frame).
 
@@ -175,6 +175,38 @@ run code in the team's or Marie's browser.
 **Data**: spec kind `mockup` (`design/mockups/S-nn.yaml` + `S-nn/<support>.html`), `spec_version: 5`.
 
 **Out of scope**: the check (KO-803), comparing revisions (KO-810).
+
+**Built** (decisions to confirm with Jo):
+- **The format.** Two spec kinds: `mockups.mockup` (`design/mockups/S-05.yaml`: screen, revision, supports, `drawn_by`,
+  `pushed_by`, `at`, `address`, `removed` per support, `check`) and `mockups.document` (`design/mockups/S-05/phone.html`,
+  512 KB at most), so one entity stays one file. `spec_version: 5` is format 4 plus these files: a commit holding a
+  mockup raises a format 4 repository to 5 changing only `koklo.yaml` (and a format 3 one straight to 5). The guide is
+  `docs/guides/mockup-format.md`. A revision that redraws one support keeps the others' documents.
+- **The site's address** is stored with each mockup (`address`, without its scheme), given by whoever pushes it: no
+  spec file holds the project's site address yet (KO-1229).
+- **The sanitizer** lives in the module's domain (`sanitizeDocument`, parse5: the spec format package may only depend
+  on zod and yaml). Allow lists of elements, attributes and CSS; unknown elements are unwrapped; `href` only to an
+  anchor (`data-goto` links screens); images only as `data:`. It runs on every save and again on every read, since a
+  document pushed through git is read as it is. Idempotent.
+- **Saving** is `saveMockup` (exported for KO-804, KO-805, KO-807, not an operation): it writes in the caller's spec
+  transaction, emits `mockups.revised` and calls, last, a new operation `design.markScreenDrawn` (`design.write`,
+  three doors, the client refused) which sets the screen `to_review`: the Design stays the owner of screen states. A
+  screen Marie had validated goes back to "À relire" too; sending it back to her is KO-808's.
+- **`mockups.mockup`** reads the current revision with each support's HTML (or `tooLarge` and its size). Team only,
+  like `mockups.screens`: Marie's read is KO-808's.
+- **The frame.** `sandbox=""` and `srcdoc`, and first in the head the policy `default-src 'none'; style-src
+  'unsafe-inline'; font-src data:; img-src data:; form-action 'none'; base-uri 'none'`. The charte's fonts are not
+  served from Koklo's origin to the frame, as the ticket said, but read by the window and handed over as `data:` URLs
+  (`webFontFaces` in `@koklo/ui`: latin and latin-ext, upright), so the frame reaches nothing at all. A document is laid
+  out at the width of its support in `design.supports` (desktop 1440 px, not the ticket's 1280) and scaled to the
+  canvas; the browser bar shrinks its margins in a narrow window. The mockup keeps its own colours in the dark theme.
+- **Demo and seed.** S-05 on phone and desktop in the salon's charte (`src/demo/fin-mockups.ts`), seed state
+  `mockups-relire`, demo states `mockupsRelire`, `mockupsOrdinateur` and `mockupsUnSupport`.
+- **Boards.** `FinMaquettes` and `FinMaquettesOrdinateur` compared for the canvas; the frame's region is a drift
+  (KO-1226: the board draws S-05 in Georgia, the frame in Fraunces and Inter). "Dessiné par…" and the buttons are
+  pending (KO-806), "Contrôle de Koklo" pending (KO-803).
+- **Follow-ups**: KO-1229 (the project's site address), KO-1230 (italic and other scripts' font faces in the frame);
+  KO-1226 now covers the Mockups boards.
 
 ---
 

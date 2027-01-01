@@ -84,6 +84,11 @@ All of them are served on the three doors (screen, MCP, Koklo agent).
   version that is not above the screen's own is refused (`design.error.evolutionBelow`), so is a move with an evolution
   (`design.error.evolutionPlan`) and a set-aside screen. The journey is not changed here. A change is logged
   ("a modifié l’écran S-05", "a prévu un changement de l’écran S-14 pour v0.2.0").
+- `design.markScreenDrawn` (write, `design.write`, KO-802): a screen's mockup was drawn again, so the screen goes back
+  to `to_review` ("À relire"). The Mockups module calls it, last, when it saves a revision (`saveMockup`). A missing or
+  still proposed screen is `design.error.noScreen`, a set-aside one `design.error.screenDismissed`, a locked Design
+  refused as the other writes; the client is refused. It gives the state before and whether it changed, and logs
+  "Écran S-05 à relire : sa maquette est redessinée" when it did.
 - `design.brief` (read, `design.read`, KO-709, `src/operations/brief.ts`): a screen's sheet as structured data, what
   the coding agent receives. The screen (number, title, purpose, journey, state, `plannedFor`, and `baseVersion` and
   `locked` for an edit), the mockup (`not_drawn` until the Mockups app stores one, sprint 8) with the supports kept,
