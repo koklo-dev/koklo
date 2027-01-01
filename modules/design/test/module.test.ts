@@ -83,6 +83,7 @@ describe("the Design module (KO-701)", () => {
       "design.dismissSystem",
       "design.journeys",
       "design.markScreenDrawn",
+      "design.markScreenSent",
       "design.overview",
       "design.proposeScreens",
       "design.proposeSystem",

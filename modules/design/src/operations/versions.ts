@@ -312,6 +312,74 @@ export const markScreenDrawn = defineOperation({
 });
 
 /**
+ * The team sends a screen to the client to validate (KO-806): the Mockups module's "Valider, envoyer à Marie"
+ * (`mockups.sendToClient`, which checks the mockup and tells her) calls this, so the Design stays the owner of screen
+ * states. Only a screen to review goes to her; one already with her stays. Nothing else changes, and nobody is told here.
+ */
+export const markScreenSent = defineOperation({
+  id: "design.markScreenSent",
+  summary:
+    "Sets a screen of the Design to with_client because the team sent its mockup to the client to validate (the Mockups app calls it from mockups.sendToClient, KO-806, which checks that every support the client validates on is drawn and tells her; call mockups.sendToClient, not this). Only a screen to_review moves; one already with_client stays. Refused for a screen that is not on the list, set aside, not drawn yet (to_draw), already validated, or in a version signed or whose Design is frozen. Only the screen's state changes; nobody is told.",
+  permission: "design.write",
+  effect: "write",
+  input: z.object({ projectId: z.uuid(), screenId: z.string().regex(SCREEN_ID) }),
+  output: z.object({
+    screenId: z.string(),
+    title: z.string(),
+    previous: z.enum(["to_review", "with_client"]),
+    state: z.literal("with_client"),
+    changed: z.boolean(),
+  }),
+  async run({ input, ctx }) {
+    await refuseClient(ctx);
+    const current = (await storedScreens(ctx)).find((screen) => screen.id === input.screenId);
+    if (!current || current.state === "proposed") {
+      throw new NotFound({ key: "design.error.noScreen", message: "No such screen on the list." });
+    }
+    if (current.dismissed) {
+      throw new Conflict({
+        key: "design.error.screenDismissed",
+        message: "The screen is set aside from the list.",
+      });
+    }
+    const out = { screenId: current.id, title: current.title };
+    if (current.state === "with_client")
+      return {
+        ...out,
+        previous: "with_client" as const,
+        state: "with_client" as const,
+        changed: false,
+      };
+    if (current.state !== "to_review") {
+      throw new Conflict({
+        key:
+          current.state === "validated"
+            ? "design.error.screenValidated"
+            : "design.error.screenNotDrawn",
+        params: { id: current.id },
+        message:
+          current.state === "validated"
+            ? `${current.id} is already validated by the client.`
+            : `${current.id} is not drawn yet: only a screen to review goes to the client.`,
+      });
+    }
+    refuseLocked(await versionLines(ctx), current.plannedFor ?? null);
+    await ctx.spec.write({
+      op: "update",
+      kind: SCREEN_KIND,
+      key: current.id,
+      baseVersion: current.version,
+      data: { ...dataOf(current), state: "with_client" } as unknown as Record<string, unknown>,
+    });
+    return { ...out, previous: "to_review" as const, state: "with_client" as const, changed: true };
+  },
+  log: ({ output }) =>
+    output.changed
+      ? message("design.log.screenSent", { id: output.screenId, title: output.title })
+      : null,
+});
+
+/**
  * The screens of a signed version as the client signed them (KO-605), by number; undefined for an unsigned version or
  * one signed before snapshots existed: it reads from the working copy.
  */

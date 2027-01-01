@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { design } from "../koklo.module.ts";
 import { finDesignFicheEntities, finEmailsChange } from "../src/demo/fin-design.ts";
 import { getBrief } from "../src/operations/brief.ts";
-import { markScreenDrawn, updateScreen } from "../src/operations/versions.ts";
+import { markScreenDrawn, markScreenSent, updateScreen } from "../src/operations/versions.ts";
 
 const PROJECT = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
 const MARIE = "5d2f1b7e-0c4a-4e8b-9f3a-1b2c3d4e5f60";
@@ -311,5 +311,42 @@ describe("design.markScreenDrawn: a new revision of the mockup sends the screen 
         contextOf({ team: false }).ctx,
       ),
     ).rejects.toBeTruthy();
+  });
+});
+
+describe("design.markScreenSent: the team sends a reviewed screen to the client (KO-806)", () => {
+  it("sets S-05, to review, with the client; leaves it so when sent again", async () => {
+    const { ctx, store, writes } = contextOf();
+    const input = { projectId: PROJECT, screenId: "S-05" };
+    const out = await runOperation(markScreenSent, input, ctx);
+    expect(out).toEqual({
+      screenId: "S-05",
+      title: "Vos coordonnées",
+      previous: "to_review",
+      state: "with_client",
+      changed: true,
+    });
+    expect(store.find((item) => item.key === "S-05")?.data.state).toBe("with_client");
+    expect(markScreenSent.log?.({ input, output: out })).toEqual({
+      key: "design.log.screenSent",
+      params: { id: "S-05", title: "Vos coordonnées" },
+    });
+    const again = await runOperation(markScreenSent, input, ctx);
+    expect(again).toMatchObject({ previous: "with_client", changed: false });
+    expect(writes).toHaveLength(1);
+  });
+
+  it("refuses a screen to draw, one validated, one of a signed version, and the client", async () => {
+    const send = (screenId: string, options = {}) =>
+      runOperation(markScreenSent, { projectId: PROJECT, screenId }, contextOf(options).ctx);
+    await expect(send("S-06")).rejects.toMatchObject({ messageKey: "design.error.screenNotDrawn" });
+    await expect(send("S-01")).rejects.toMatchObject({
+      messageKey: "design.error.screenValidated",
+    });
+    await expect(send("S-99")).rejects.toMatchObject({ messageKey: "design.error.noScreen" });
+    await expect(send("S-05", { signed: true })).rejects.toMatchObject({
+      messageKey: "design.error.versionLocked",
+    });
+    await expect(send("S-05", { team: false })).rejects.toBeTruthy();
   });
 });

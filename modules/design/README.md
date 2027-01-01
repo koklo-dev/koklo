@@ -89,6 +89,12 @@ All of them are served on the three doors (screen, MCP, Koklo agent).
   still proposed screen is `design.error.noScreen`, a set-aside one `design.error.screenDismissed`, a locked Design
   refused as the other writes; the client is refused. It gives the state before and whether it changed, and logs
   "Écran S-05 à relire : sa maquette est redessinée" when it did.
+- `design.markScreenSent` (write, `design.write`, KO-806): the team sent a reviewed screen to the client, so a screen
+  `to_review` goes to `with_client` ("Chez Marie"); one already with her stays (`changed: false`). The Mockups module
+  calls it from `mockups.sendToClient`, which first checks that every support the client validates on is drawn and
+  then tells her. A screen to draw is `design.error.screenNotDrawn`, a validated one `design.error.screenValidated`,
+  a missing one, a set-aside one and a locked Design refused as above; the client is refused. Nobody is told here. It
+  logs "Écran S-05 envoyé au client pour validation".
 - `design.brief` (read, `design.read`, KO-709, `src/operations/brief.ts`): a screen's sheet as structured data, what
   the coding agent receives. The screen (number, title, purpose, journey, state, `plannedFor`, and `baseVersion` and
   `locked` for an edit), the mockup (`not_drawn` until the Mockups app stores one, sprint 8) with the supports kept,
