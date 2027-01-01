@@ -353,7 +353,9 @@ describe("retouching a screen (KO-807)", () => {
       documents: { phone: PHONE, desktop: DESKTOP },
     });
     expect(pushed.status).toBe(200);
-    expect((await screen("awa", "mockups.sendToClient", { projectId, screenId: "S-06" })).status).toBe(200);
+    expect(
+      (await screen("awa", "mockups.sendToClient", { projectId, screenId: "S-06" })).status,
+    ).toBe(200);
     const retouched = await screen("awa", "mockups.retouch", {
       projectId,
       screenId: "S-06",
@@ -387,11 +389,19 @@ describe("retouching a screen (KO-807)", () => {
     });
     expect(stale.status).toBe(409);
     expect(
-      (await screen("marie", "mockups.retouch", { projectId, screenId: "S-06", element: "cta", text: "x" }))
-        .status,
+      (
+        await screen("marie", "mockups.retouch", {
+          projectId,
+          screenId: "S-06",
+          element: "cta",
+          text: "x",
+        })
+      ).status,
     ).toBe(403);
 
-    const created = await screen("awa", "agents.createToken", { name: "Claude Code · poste d’Awa" });
+    const created = await screen("awa", "agents.createToken", {
+      name: "Claude Code · poste d’Awa",
+    });
     const asked = await screen("awa", "mockups.askRetouch", {
       projectId,
       screenId: "S-06",

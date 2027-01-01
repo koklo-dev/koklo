@@ -17,7 +17,9 @@ type TextNode = DefaultTreeAdapterMap["textNode"];
 /** How a component of the charte is drawn (design.system's `look`), its colours by name. */
 export interface ComponentLook {
   readonly fill?: string | undefined;
-  readonly text?: { readonly color: string; readonly size: number; readonly weight: number } | undefined;
+  readonly text?:
+    | { readonly color: string; readonly size: number; readonly weight: number }
+    | undefined;
   readonly radius?: number | undefined;
   readonly height?: number | undefined;
   readonly padding?: number | undefined;
@@ -36,7 +38,7 @@ export interface RetouchChange {
   /** The component it now is; null takes its component away. */
   readonly component?: RetouchComponent | null | undefined;
   /** Its margin above, in the support's CSS px. */
-  readonly marginTop?: number | undefined;
+  readonly marginAbove?: number | undefined;
 }
 
 export type RetouchOutcome =
@@ -131,10 +133,11 @@ function restyled(
 /** The text of an element replaced, its surrounding spaces kept: an input's value, else its one text run. */
 function replaceText(element: Element, text: string): "noText" | "same" | "changed" {
   if (element.tagName === "input") {
-    const name = attributeOf(element, "value") === undefined &&
+    const name =
+      attributeOf(element, "value") === undefined &&
       attributeOf(element, "placeholder") !== undefined
-      ? "placeholder"
-      : "value";
+        ? "placeholder"
+        : "value";
     if (attributeOf(element, name) === text) return "same";
     setAttribute(element, name, text);
     return "changed";
@@ -185,9 +188,9 @@ export function retouchDocument(html: string, key: string, change: RetouchChange
       }
     }
   }
-  if (change.marginTop !== undefined) {
+  if (change.marginAbove !== undefined) {
     const style = attributeOf(element, "style");
-    const next = restyled(style, MARGIN_PROPERTIES, [["margin-top", `${change.marginTop}px`]]);
+    const next = restyled(style, MARGIN_PROPERTIES, [["margin-top", `${change.marginAbove}px`]]);
     if (next !== (style ?? "")) {
       setAttribute(element, "style", next);
       changed = true;

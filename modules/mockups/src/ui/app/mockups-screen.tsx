@@ -370,7 +370,9 @@ export default function MockupsScreen({ params, navigate }: AppWindowProps) {
     : [];
   const selectedElement = selected
     ? (elementsBy.get(shown)?.find((element) => element.key === selected) ??
-      holding.flatMap((id) => elementsBy.get(id)?.filter((element) => element.key === selected) ?? [])[0] ??
+      holding.flatMap(
+        (id) => elementsBy.get(id)?.filter((element) => element.key === selected) ?? [],
+      )[0] ??
       null)
     : null;
   const play = (on: boolean) => {

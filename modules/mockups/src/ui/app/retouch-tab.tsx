@@ -39,7 +39,8 @@ const ERROR: CSSProperties = { ...LINE, marginBlockStart: 6, color: "var(--ko-da
 /** What an element is, in the team's words, from its tag: a button, a field, a link, a title, a text, an image. */
 function kindOf(m: Messages, tag: string): string {
   if (tag === "button") return m["mockups.retouch.kindButton"]();
-  if (tag === "input" || tag === "textarea" || tag === "select") return m["mockups.retouch.kindField"]();
+  if (tag === "input" || tag === "textarea" || tag === "select")
+    return m["mockups.retouch.kindField"]();
   if (tag === "a") return m["mockups.retouch.kindLink"]();
   if (/^h[1-6]$/.test(tag)) return m["mockups.retouch.kindTitle"]();
   if (tag === "img" || tag === "svg" || tag === "picture") return m["mockups.retouch.kindImage"]();
@@ -120,14 +121,16 @@ function ElementForm({
     system.kind === "read" ? (system.data.system?.components.map((item) => item.name) ?? []) : [];
   const [text, setText] = useState(element.text ?? "");
   const [component, setComponent] = useState(element.component ?? "");
-  const [margin, setMargin] = useState(m["mockups.retouch.marginValue"]({ px: element.marginTop }));
+  const [margin, setMargin] = useState(
+    m["mockups.retouch.marginValue"]({ px: element.marginAbove }),
+  );
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const px = marginOf(margin);
   const changed = {
     text: element.text !== null && text !== element.text,
     component: component !== (element.component ?? ""),
-    margin: px !== null && px !== element.marginTop,
+    margin: px !== null && px !== element.marginAbove,
   };
   const dirty = changed.text || changed.component || changed.margin;
   const onlyOn = drawn.length > 1 && holding.length === 1 ? holding[0] : undefined;
@@ -142,7 +145,7 @@ function ElementForm({
       revision,
       ...(changed.text ? { text } : {}),
       ...(changed.component ? { component: component || null } : {}),
-      ...(changed.margin ? { marginTop: px, support } : {}),
+      ...(changed.margin ? { marginAbove: px, support } : {}),
     }).then(
       (out) => {
         setBusy(false);
@@ -161,7 +164,10 @@ function ElementForm({
     ...(element.component && !components.includes(element.component) ? [element.component] : []),
   ];
   return (
-    <div data-retouch="element" style={{ display: "flex", flexDirection: "column", marginBlockStart: -1 }}>
+    <div
+      data-retouch="element"
+      style={{ display: "flex", flexDirection: "column", marginBlockStart: -1 }}
+    >
       <h2 style={H2}>{elementName(m, element)}</h2>
       <p style={{ ...LINE, marginBlockStart: 4 }}>{m["mockups.retouch.selected"]()}</p>
       {onlyOn ? (
@@ -388,7 +394,13 @@ function AskAgent({
           id={ids.agent}
           value={agent}
           onChange={(event) => setChosen(event.target.value)}
-          style={{ ...FIELD, blockSize: 34, fontSize: 13, appearance: "none", paddingInlineEnd: 34 }}
+          style={{
+            ...FIELD,
+            blockSize: 34,
+            fontSize: 13,
+            appearance: "none",
+            paddingInlineEnd: 34,
+          }}
         >
           {live.map((token) => (
             <option key={token.id} value={token.id}>
@@ -447,7 +459,9 @@ export function RetouchTab({
 }): ReactNode {
   const { can } = useModuleHost();
   if (!can("design.write")) {
-    return <p style={{ ...LINE, fontSize: 14, lineHeight: "20px" }}>{m["mockups.retouch.nothing"]()}</p>;
+    return (
+      <p style={{ ...LINE, fontSize: 14, lineHeight: "20px" }}>{m["mockups.retouch.nothing"]()}</p>
+    );
   }
   const drawn = mockup.documents.map((item) => item.support);
   return (

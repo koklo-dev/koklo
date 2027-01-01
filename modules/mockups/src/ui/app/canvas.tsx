@@ -504,6 +504,34 @@ const SELECTED_BLUE = "#2563eb";
  * press finds the innermost). The selected element wears the board's blue outline, a white line between it and the
  * element. The hit areas are buttons, reached with Tab, pressed to select.
  */
+/** The smallest hit area of the select layer, in screen px: the WCAG 2.2 target size (2.5.8). */
+const MIN_TARGET = 24;
+
+/**
+ * The hit areas of the select layer, in screen px: each element's box scaled, grown around its centre to at least
+ * MIN_TARGET on each side (a line of small text drawn at the canvas's scale is often thinner), the smaller areas last
+ * so they are drawn over the larger ones holding them. The blue outline keeps the element's own box.
+ */
+function hitAreasOf(elements: readonly KeyedElement[], scale: number) {
+  return elements
+    .map((element) => {
+      const width = element.box.width * scale;
+      const height = element.box.height * scale;
+      const grownWidth = Math.max(width, MIN_TARGET);
+      const grownHeight = Math.max(height, MIN_TARGET);
+      return {
+        element,
+        area: {
+          x: element.box.x * scale - (grownWidth - width) / 2,
+          y: element.box.y * scale - (grownHeight - height) / 2,
+          width: grownWidth,
+          height: grownHeight,
+        },
+      };
+    })
+    .sort((a, b) => b.area.width * b.area.height - a.area.width * a.area.height);
+}
+
 function SelectLayer({
   geometry,
   scale,
@@ -529,8 +557,11 @@ function SelectLayer({
         cursor: "pointer",
       }}
     >
-      <nav aria-label={m["mockups.retouch.elements"]()} style={{ position: "absolute", inset: 0, overflow: "hidden" }}>
-        {select.elements.map((element) => (
+      <nav
+        aria-label={m["mockups.retouch.elements"]()}
+        style={{ position: "absolute", inset: 0, overflow: "hidden" }}
+      >
+        {hitAreasOf(select.elements, scale).map(({ element, area }) => (
           <button
             key={element.key}
             type="button"
@@ -540,10 +571,10 @@ function SelectLayer({
             onClick={() => select.onSelect(element.key)}
             style={{
               position: "absolute",
-              insetInlineStart: element.box.x * scale,
-              insetBlockStart: element.box.y * scale,
-              inlineSize: element.box.width * scale,
-              blockSize: element.box.height * scale,
+              insetInlineStart: area.x,
+              insetBlockStart: area.y,
+              inlineSize: area.width,
+              blockSize: area.height,
               padding: 0,
               border: 0,
               borderRadius: 4,

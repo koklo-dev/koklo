@@ -340,7 +340,13 @@ export function withDemoMockups(host: ModuleHost, demo: MockupsDemo): ModuleHost
         if (drawer === "koklo") {
           return new Promise<Output>((resolve) =>
             setTimeout(
-              () => resolve({ screen: screenId, drawer, drawing: null, drawn: { revision: 3 } } as Output),
+              () =>
+                resolve({
+                  screen: screenId,
+                  drawer,
+                  drawing: null,
+                  drawn: { revision: 3 },
+                } as Output),
               1500,
             ),
           );

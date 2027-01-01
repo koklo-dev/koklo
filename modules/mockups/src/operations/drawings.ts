@@ -205,7 +205,9 @@ export interface OpenDrawing {
   readonly drawer: "agent" | "koklo";
   readonly tokenId?: string | undefined;
   /** A retouch asked of the drawer (KO-807): the person's words and the element selected, if any. */
-  readonly retouch?: { readonly request: string; readonly element?: string | null | undefined } | undefined;
+  readonly retouch?:
+    | { readonly request: string; readonly element?: string | null | undefined }
+    | undefined;
 }
 
 /**
@@ -214,66 +216,66 @@ export interface OpenDrawing {
  * retouch remembers the revision it starts from.
  */
 export async function openDrawing(ctx: OperationContext, input: OpenDrawing): Promise<DrawingRead> {
-    await refuseClient(ctx);
-    const koklo = input.drawer === "koklo";
-    const [screens, tokens] = await Promise.all([
-      ctx.call<DesignScreensRead>("design.screens", { projectId: input.projectId }),
-      koklo ? Promise.resolve([]) : tokensOf(ctx),
-    ]);
-    const screen = screens.screens.find(
-      (item) => item.id === input.screenId && !item.dismissed && item.state !== "proposed",
+  await refuseClient(ctx);
+  const koklo = input.drawer === "koklo";
+  const [screens, tokens] = await Promise.all([
+    ctx.call<DesignScreensRead>("design.screens", { projectId: input.projectId }),
+    koklo ? Promise.resolve([]) : tokensOf(ctx),
+  ]);
+  const screen = screens.screens.find(
+    (item) => item.id === input.screenId && !item.dismissed && item.state !== "proposed",
+  );
+  if (!screen) {
+    throw new NotFound({
+      key: "mockups.error.noScreen",
+      params: { id: input.screenId },
+      message: `${input.screenId} is not on the validated list of screens.`,
+    });
+  }
+  const token = koklo ? undefined : tokens.find((item) => item.id === input.tokenId);
+  if (!koklo && !token) {
+    throw new NotFound({
+      key: "mockups.error.noToken",
+      message: "No such agent token of yours: create one in the Settings' Agents page.",
+    });
+  }
+  const now = new Date();
+  const running = await ctx.db.select(mockupsDrawings, {
+    where: { projectId: input.projectId, screen: input.screenId, state: "running" },
+  });
+  for (const before of running) {
+    const [ended] = await ctx.db.update(
+      mockupsDrawings,
+      { id: before.id },
+      { state: "abandoned", endedAt: now },
     );
-    if (!screen) {
-      throw new NotFound({
-        key: "mockups.error.noScreen",
-        params: { id: input.screenId },
-        message: `${input.screenId} is not on the validated list of screens.`,
-      });
-    }
-    const token = koklo ? undefined : tokens.find((item) => item.id === input.tokenId);
-    if (!koklo && !token) {
-      throw new NotFound({
-        key: "mockups.error.noToken",
-        message: "No such agent token of yours: create one in the Settings' Agents page.",
-      });
-    }
-    const now = new Date();
-    const running = await ctx.db.select(mockupsDrawings, {
-      where: { projectId: input.projectId, screen: input.screenId, state: "running" },
-    });
-    for (const before of running) {
-      const [ended] = await ctx.db.update(
-        mockupsDrawings,
-        { id: before.id },
-        { state: "abandoned", endedAt: now },
-      );
-      if (ended) await emitChanged(ctx, ended);
-    }
-    const row = await ctx.db.insert(mockupsDrawings, {
-      projectId: input.projectId,
-      screen: input.screenId,
-      drawer: input.drawer,
-      // Koklo's session keeps the agent token that asked for it, if one did: only that agent reports on it.
-      ...(token
-        ? { tokenId: token.id, agentName: token.name }
-        : tokenOfActor(ctx)
-          ? { tokenId: tokenOfActor(ctx) as string }
-          : {}),
-      startedBy: ctx.actor.kind === "system" ? null : ctx.actor.userId,
-      ...(input.retouch
-        ? {
-            request: input.retouch.request,
-            ...(input.retouch.element ? { requestElement: input.retouch.element } : {}),
-            fromRevision: await currentRevisionOf(ctx, input.screenId),
-          }
+    if (ended) await emitChanged(ctx, ended);
+  }
+  const row = await ctx.db.insert(mockupsDrawings, {
+    projectId: input.projectId,
+    screen: input.screenId,
+    drawer: input.drawer,
+    // Koklo's session keeps the agent token that asked for it, if one did: only that agent reports on it.
+    ...(token
+      ? { tokenId: token.id, agentName: token.name }
+      : tokenOfActor(ctx)
+        ? { tokenId: tokenOfActor(ctx) as string }
         : {}),
-      steps: [],
-      state: "running",
-      startedAt: now,
-    });
-    await emitChanged(ctx, row);
-    const [out] = await drawingsOut(ctx, [row]);
-    return out as DrawingRead;
+    startedBy: ctx.actor.kind === "system" ? null : ctx.actor.userId,
+    ...(input.retouch
+      ? {
+          request: input.retouch.request,
+          ...(input.retouch.element ? { requestElement: input.retouch.element } : {}),
+          fromRevision: await currentRevisionOf(ctx, input.screenId),
+        }
+      : {}),
+    steps: [],
+    state: "running",
+    startedAt: now,
+  });
+  await emitChanged(ctx, row);
+  const [out] = await drawingsOut(ctx, [row]);
+  return out as DrawingRead;
 }
 
 export const startDrawing = defineOperation({

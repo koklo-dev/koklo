@@ -313,7 +313,7 @@ export interface KeyedElement {
   /** The charte's component it is drawn as (`data-component`), or null. */
   readonly component: string | null;
   /** Its margin above as laid out, in the page's CSS pixels. */
-  readonly marginTop: number;
+  readonly marginAbove: number;
   /** Its corner's radius, in the page's CSS pixels: the outline follows it. */
   readonly radius: number;
   readonly box: Box;
@@ -361,11 +361,9 @@ export function keyedElementsOf(document: Document): KeyedElement[] {
       : texts.length > 1
         ? null
         : (texts[0] ?? "").replace(/\s+/g, " ").trim();
-    const label = (input ? (text ?? "") : (element.textContent ?? ""))
-      .replace(/\s+/g, " ")
-      .trim();
+    const label = (input ? (text ?? "") : (element.textContent ?? "")).replace(/\s+/g, " ").trim();
     const style = view.getComputedStyle(element);
-    const margin = Number.parseFloat(style.marginTop);
+    const margin = Number.parseFloat(style.getPropertyValue("margin-top"));
     const radius = Number.parseFloat(style.borderTopLeftRadius);
     return [
       {
@@ -374,7 +372,7 @@ export function keyedElementsOf(document: Document): KeyedElement[] {
         text,
         label: label.length > 40 ? `${label.slice(0, 39)}…` : label,
         component: element.getAttribute("data-component"),
-        marginTop: Number.isFinite(margin) ? Math.round(margin) : 0,
+        marginAbove: Number.isFinite(margin) ? Math.round(margin) : 0,
         radius: Number.isFinite(radius) ? radius : 0,
         box,
       },
