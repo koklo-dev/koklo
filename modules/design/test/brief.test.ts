@@ -32,7 +32,8 @@ interface Stored {
 /** Board FinDesignFiche's spec in memory; `functional`: what `functional.list` answers, or that it fails. */
 function contextOf(
   options: {
-    functional?: "ok" | "off";
+    /** `earlier`: the features are not in the screen's version's list (planned for another version, or not yet). */
+    functional?: "ok" | "off" | "earlier";
     team?: boolean;
     write?: boolean;
     signed?: boolean;
@@ -92,6 +93,9 @@ function contextOf(
         };
       }
       if (options.functional === "off") throw new Error("functional is off");
+      if (options.functional === "earlier" && (input as { version?: string }).version !== "all") {
+        return { features: [], total: 0 };
+      }
       return { features: FEATURES, total: FEATURES.length };
     },
     spec: {
@@ -226,6 +230,18 @@ describe("design.brief (KO-709): what the coding agent receives", () => {
         input: { projectId: PROJECT, version: "0.1.0", page: 1, pageSize: 100 },
       },
     ]);
+  });
+
+  it("counts the criteria of a feature its screen's version does not plan (KO-811)", async () => {
+    const { ctx, calls } = contextOf({ functional: "earlier" });
+    const brief = await runOperation(getBrief, { projectId: PROJECT, screenId: "S-04" }, ctx);
+    expect(brief.features.map((feature) => feature.criteria)).toEqual([3, 3, 2]);
+    expect(brief.criteria).toBe(8);
+    expect(
+      calls
+        .filter((call) => call.operation === "functional.list")
+        .map((call) => (call.input as { version: string }).version),
+    ).toEqual(["0.1.0", "all"]);
   });
 
   it("names the features without counts where the Functional spec cannot be read", async () => {
