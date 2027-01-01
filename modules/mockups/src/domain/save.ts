@@ -31,6 +31,7 @@ export interface MockupData {
   readonly drawnBy: Drawer;
   readonly pushedBy?: string;
   readonly at: string;
+  readonly address?: string;
   readonly removed?: Partial<Record<SupportId, readonly string[]>>;
   readonly check?: StoredCheck;
 }
@@ -44,6 +45,8 @@ export interface SaveInput {
   readonly pushedBy?: string;
   /** When it is written; left out, now. */
   readonly at?: string;
+  /** The page's address in the browser's bar (`reserver.salon-lumiere.fr`); left out, the previous revision's. */
+  readonly address?: string;
   readonly check?: StoredCheck;
 }
 
@@ -110,6 +113,9 @@ export async function saveMockup(ctx: OperationContext, input: SaveInput): Promi
     drawnBy: input.drawnBy,
     pushedBy,
     at: input.at ?? new Date().toISOString(),
+    ...((input.address ?? previous?.address)
+      ? { address: input.address ?? previous?.address }
+      : {}),
     ...(Object.keys(removed).length > 0 ? { removed } : {}),
     ...(input.check ? { check: input.check } : {}),
   };

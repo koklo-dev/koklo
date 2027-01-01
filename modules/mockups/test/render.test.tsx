@@ -1,0 +1,226 @@
+// @vitest-environment jsdom
+import type { ModuleHost } from "@koklo/shell";
+import { FormatProvider } from "@koklo/ui";
+import { cleanup, render, screen } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
+import axe from "axe-core";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { S05_DESKTOP, S05_PHONE } from "../src/demo/fin-mockups.ts";
+import { sanitizeDocument } from "../src/domain/sanitize.ts";
+import { journeysOf, keptSupports } from "../src/domain/screens.ts";
+import type { MockupRead } from "../src/operations/mockup.ts";
+import type { ScreensRead } from "../src/operations/screens.ts";
+import MockupsScreen from "../src/ui/app/mockups-screen.tsx";
+import { FRAME_CSP, FRAME_SANDBOX, frameDocument } from "../src/ui/render/frame-document.ts";
+import { fitOn, frameGeometry, roomOn } from "../src/ui/render/frames.ts";
+import { FIN_JOURNEYS, FIN_SCREENS, FIN_SUPPORTS } from "./fin.ts";
+
+let current: ModuleHost;
+vi.mock("@koklo/shell", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@koklo/shell")>()),
+  useModuleHost: () => current,
+  useShell: () => ({ openApp: vi.fn(), openPanel: vi.fn() }),
+}));
+
+window.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+
+afterEach(cleanup);
+
+const html = (text: string) => {
+  const result = sanitizeDocument(text);
+  if (!result.ok) throw new Error("refused");
+  return result.html;
+};
+
+/** Board FinMaquettes' project: S-05 drawn on phone (and desktop unless `phoneOnly`), revision 2. */
+function read(options: { phoneOnly?: boolean } = {}): ScreensRead {
+  const supports = options.phoneOnly ? ["phone" as const] : ["phone" as const, "desktop" as const];
+  return {
+    listValidated: true,
+    version: "0.1.0",
+    journeys: journeysOf({
+      screens: FIN_SCREENS,
+      journeys: FIN_JOURNEYS,
+      mockups: [{ screen: "S-05", revision: 2, supports }],
+      drawing: new Set(),
+    }),
+    start: "S-06",
+    supports: keptSupports(FIN_SUPPORTS).map(({ id, width, clientValidates }) => ({
+      id,
+      width,
+      clientValidates,
+    })),
+    client: "Marie",
+  };
+}
+
+function mockupOf(options: { phoneOnly?: boolean; heavy?: boolean } = {}): MockupRead {
+  return {
+    screen: "S-05",
+    mockup: {
+      revision: 2,
+      supports: options.phoneOnly ? ["phone"] : ["phone", "desktop"],
+      drawnBy: { kind: "agent", name: "Claude Code · poste de Léa" },
+      pushedBy: { kind: "person", name: "Léa" },
+      at: "2027-02-05T09:30:00.000Z",
+      address: "reserver.salon-lumiere.fr",
+      removed: {},
+      check: null,
+      documents: [
+        options.heavy
+          ? { support: "phone", state: "tooLarge", html: null, bytes: 600 * 1024 }
+          : { support: "phone", state: "drawn", html: html(S05_PHONE), bytes: 4000 },
+        ...(options.phoneOnly
+          ? []
+          : [
+              {
+                support: "desktop" as const,
+                state: "drawn" as const,
+                html: html(S05_DESKTOP),
+                bytes: 4000,
+              },
+            ]),
+      ],
+    },
+  };
+}
+
+function open(options: { phoneOnly?: boolean; heavy?: boolean; fails?: boolean } = {}) {
+  const call = vi.fn((operation: string) => {
+    if (operation === "mockups.screens") return Promise.resolve(read(options));
+    if (operation === "mockups.mockup") {
+      return options.fails ? Promise.reject(new Error("down")) : Promise.resolve(mockupOf(options));
+    }
+    return Promise.reject(new Error(operation));
+  });
+  current = {
+    projectId: "p1",
+    version: "0.1.0",
+    call,
+    can: () => true,
+    errorOf: () => undefined,
+    proposalErrorText: () => undefined,
+    onChanged: () => () => undefined,
+  } as unknown as ModuleHost;
+  const view = render(
+    <FormatProvider locale="fr-FR" timeZone="Africa/Lome">
+      <MockupsScreen
+        appKey="mockups"
+        path="/screen/S-05"
+        params={{ screen: "S-05" }}
+        navigate={vi.fn()}
+      />
+    </FormatProvider>,
+  );
+  return { call, view, user: userEvent.setup() };
+}
+
+describe("the frame's document (KO-802)", () => {
+  it("puts the policy first in the head: nothing loads, no script, fonts and images inside only", () => {
+    const srcdoc = frameDocument(
+      html(S05_PHONE),
+      '@font-face{font-family:"Inter";src:url(data:font/woff2;base64,AA)}',
+    );
+    expect(FRAME_CSP).toBe(
+      "default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:; form-action 'none'; base-uri 'none'",
+    );
+    expect(FRAME_CSP).not.toMatch(/script-src|'self'|https?:/);
+    const head = srcdoc.slice(srcdoc.indexOf("<head>") + 6);
+    expect(
+      head.startsWith(`<meta http-equiv="Content-Security-Policy" content="${FRAME_CSP}">`),
+    ).toBe(true);
+    expect(head).toContain('<meta name="referrer" content="no-referrer">');
+    expect(head.indexOf("@font-face")).toBeLessThan(head.indexOf("<meta charset"));
+  });
+
+  it("keeps a font face from closing its style", () => {
+    expect(
+      frameDocument("<html><head></head><body></body></html>", "</style><script>x</script>"),
+    ).not.toContain("</style><script>");
+  });
+});
+
+describe("the supports' frames (KO-802)", () => {
+  it("lays a phone out at 390 px and fits it on the board's canvas as the board draws it", () => {
+    const phone = frameGeometry("phone", 390);
+    expect(phone.page).toEqual({ width: 390, height: 844 });
+    const fit = fitOn({ width: 821, height: 597 }, phone, roomOn(821, "phone"));
+    expect(fit.height).toBe(560);
+    expect(fit.width).toBeGreaterThanOrEqual(268);
+    expect(fit.width).toBeLessThanOrEqual(270);
+  });
+
+  it("lays the desktop out at the supports' width and draws its browser as the board does, never cropped", () => {
+    const desktop = frameGeometry("desktop", 1440);
+    expect(desktop.page).toEqual({ width: 1440, height: 990 });
+    expect(desktop.bar).not.toBeNull();
+    const fit = fitOn({ width: 821, height: 597 }, desktop, roomOn(821, "desktop"));
+    expect(Math.abs(fit.width - 600)).toBeLessThanOrEqual(6);
+    const narrow = fitOn({ width: 521, height: 560 }, desktop, roomOn(521, "desktop"));
+    expect(narrow.width).toBeLessThanOrEqual(521);
+    expect(narrow.width).toBeGreaterThan(460);
+    expect(frameGeometry("desktop", 1280).page).toEqual({ width: 1280, height: 880 });
+    expect(frameGeometry("tablet").page).toEqual({ width: 768, height: 1024 });
+  });
+});
+
+describe("the canvas renders a mockup safely (KO-802, boards FinMaquettes and FinMaquettesOrdinateur)", () => {
+  it("shows S-05 on the phone in a frame that cannot run script nor reach Koklo's origin", async () => {
+    const { call, view } = open();
+    const frame = (await screen.findByTitle("S-05 dessiné sur Téléphone")) as HTMLIFrameElement;
+    expect(call).toHaveBeenCalledWith("mockups.mockup", { projectId: "p1", screenId: "S-05" });
+    expect(frame.getAttribute("sandbox")).toBe(FRAME_SANDBOX);
+    expect(frame.getAttribute("sandbox")).not.toMatch(/allow-scripts|allow-same-origin/);
+    expect(frame.hasAttribute("src")).toBe(false);
+    expect(frame.getAttribute("referrerpolicy")).toBe("no-referrer");
+    expect(frame.getAttribute("srcdoc")).toContain(`content="${FRAME_CSP}"`);
+    expect(frame.getAttribute("srcdoc")).toContain("Continuer vers le paiement");
+    expect(frame.style.colorScheme).toBe("light");
+    expect(view.container.querySelector('[data-frame="phone"]')).toBeTruthy();
+    const region = screen.getByRole("region", { name: "Maquette de S-05 sur Téléphone" });
+    expect(region.dataset.mockup).toBe("drawn");
+    // axe cannot enter a frame in jsdom: it reads a copy without it (the frame has its title, checked above).
+    const copy = view.container.cloneNode(true) as HTMLElement;
+    for (const inner of Array.from(copy.querySelectorAll("iframe"))) inner.remove();
+    document.body.append(copy);
+    const result = await axe.run(copy, { rules: { "color-contrast": { enabled: false } } });
+    copy.remove();
+    expect(result.violations.map((violation) => violation.id)).toEqual([]);
+  });
+
+  it("switches to Ordinateur: the desktop document in the browser frame, with the site's address", async () => {
+    const { user, view } = open();
+    await screen.findByTitle("S-05 dessiné sur Téléphone");
+    await user.click(screen.getByRole("radio", { name: "Ordinateur" }));
+    const frame = await screen.findByTitle("S-05 dessiné sur Ordinateur");
+    expect(frame.getAttribute("srcdoc")).toContain('content="width=1440"');
+    expect(frame.style.width || frame.style.inlineSize).toBe("1440px");
+    const browser = view.container.querySelector('[data-frame="desktop"]') as HTMLElement;
+    expect(browser.textContent).toContain("reserver.salon-lumiere.fr");
+    expect(browser.style.transform).toMatch(/^scale\(0\.\d+\)$/);
+  });
+
+  it("says a support is not drawn yet when only the phone is", async () => {
+    const { user } = open({ phoneOnly: true });
+    await screen.findByTitle("S-05 dessiné sur Téléphone");
+    await user.click(screen.getByRole("radio", { name: "Ordinateur" }));
+    expect(await screen.findByText("Pas encore dessiné sur ordinateur")).toBeTruthy();
+    expect(screen.queryByTitle("S-05 dessiné sur Ordinateur")).toBeNull();
+  });
+
+  it("says a document is too heavy to show, and when it cannot be read", async () => {
+    open({ heavy: true });
+    expect(
+      await screen.findByText("Cette maquette est trop lourde pour être affichée."),
+    ).toBeTruthy();
+    expect(screen.getByText("600 Ko sur ce support, 512 Ko au plus.")).toBeTruthy();
+    cleanup();
+    open({ fails: true });
+    expect(await screen.findByText("La maquette n’a pas pu être lue.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Réessayer" })).toBeTruthy();
+  });
+});

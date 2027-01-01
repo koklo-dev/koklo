@@ -126,4 +126,5 @@ export const S05_MOCKUP = {
   revision: 2,
   supports: ["phone", "desktop"],
   drawnBy: { kind: "agent", name: "Claude Code · poste de Léa" },
+  address: "reserver.salon-lumiere.fr",
 } as const;

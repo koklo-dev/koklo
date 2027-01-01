@@ -1,7 +1,10 @@
 import { Badge, type BadgeTone, Button, Segmented } from "@koklo/ui";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { MockupScreen, MockupScreenState, SupportId } from "../../domain/screens.ts";
+import type { MockupRead } from "../../operations/mockup.ts";
 import type { ScreensRead } from "../../operations/screens.ts";
+import { fitOn, frameGeometry, roomOn } from "../render/frames.ts";
+import { MockupFrame } from "../render/mockup-frame.tsx";
 import { CANVAS_GROUND, MONO } from "./styles.ts";
 import { clientWord, type Messages, stateChip, stateWord, supportName } from "./words.ts";
 
@@ -170,7 +173,7 @@ export function ScreenBar({
   );
 }
 
-/** Each support's frame, in its own px: a phone as the boards draw it, a laptop's page, a tablet. */
+/** Each support's empty frame, in its own px: a phone as the boards draw it, a laptop's page, a tablet. */
 const FRAMES: Record<SupportId, { width: number; height: number; radius: number }> = {
   phone: { width: 390, height: 808, radius: 52 },
   desktop: { width: 1280, height: 800, radius: 18 },
@@ -180,7 +183,7 @@ const FRAMES: Record<SupportId, { width: number; height: number; radius: number 
 /** The canvas of board FinMaquettesADessiner, between the screen's bar, the sidebar and the pane. */
 const BOARD_CANVAS = { width: 821, height: 597 };
 
-/** The room kept around the frame on the canvas, in all (18 px above, 19 below on the board). */
+/** The room kept around an empty frame on the canvas, in all (18 px above, 19 below on the board). */
 const ROOM = 37;
 
 /** The canvas's grid: a dot every 18 px, set from the frame's corner as the board sets it. */
@@ -203,41 +206,121 @@ function useSize() {
   return { ref, size };
 }
 
+/** The screen's mockup as the window read it (`mockups.mockup`): none while the screen is not drawn. */
+export type MockupState =
+  | { readonly kind: "none" }
+  | { readonly kind: "loading" }
+  | { readonly kind: "failed"; retry(): void }
+  | { readonly kind: "read"; readonly data: NonNullable<MockupRead["mockup"]> };
+
+const NOT_DRAWN_ON = {
+  phone: "mockups.canvas.notDrawnOnPhone",
+  desktop: "mockups.canvas.notDrawnOnDesktop",
+  tablet: "mockups.canvas.notDrawnOnTablet",
+} as const;
+
 /**
- * The dotted canvas with the support's frame, scaled to fit and never cropped. A screen not drawn shows its empty frame
- * with "Pas encore dessiné" (KO-802 renders a drawn mockup in it, in a sandboxed frame).
+ * The dotted canvas with the support's frame, scaled to fit and never cropped (KO-801, KO-802). A drawn support shows
+ * its document in the support's frame (the phone's edge, the browser's bar with the page's address), rendered in a
+ * sandboxed frame; a screen not drawn, or not yet on this support, shows the empty frame and says so.
  */
 export function Canvas({
   screen,
   support,
+  width,
+  mockup,
   inline,
   m,
 }: {
   screen: MockupScreen;
   support: SupportId;
+  /** The width the support's documents are laid out at (the Design's supports). */
+  width: number | undefined;
+  mockup: MockupState;
   /** Under the bar in a narrow window: the canvas takes a phone's height instead of the window's. */
   inline: boolean;
   m: Messages;
 }) {
   const { ref, size } = useSize();
-  const frame = FRAMES[support];
   // Before the first measure (and where nothing measures), the board's canvas.
   const room = size ?? BOARD_CANVAS;
-  const scale = Math.max(
-    0,
-    Math.min((room.width - ROOM) / frame.width, (room.height - ROOM) / frame.height),
-  );
-  const width = Math.round(frame.width * scale);
-  const height = Math.round(frame.height * scale);
-  // On whole pixels, so the dashed edge and the dots stay sharp.
-  const left = Math.max(0, Math.floor((room.width - width) / 2));
-  const top = Math.max(0, Math.floor((room.height - height) / 2));
+  const document =
+    mockup.kind === "read"
+      ? mockup.data.documents.find((item) => item.support === support)
+      : undefined;
+  const drawn = document?.state === "drawn" && document.html !== null ? document.html : null;
+  const geometry = drawn === null ? null : frameGeometry(support, width);
+  const box = geometry ?? FRAMES[support];
+  const fit = fitOn(room, box, geometry ? roomOn(room.width, support) : ROOM);
+  const label = m["mockups.canvas.label"]({ id: screen.id, support: supportName(m, support) });
+  let content: ReactNode;
+  if (geometry && drawn !== null) {
+    content = (
+      <MockupFrame
+        html={drawn}
+        geometry={geometry}
+        scale={fit.scale}
+        address={mockup.kind === "read" ? mockup.data.address : null}
+        title={m["mockups.frame.title"]({ id: screen.id, support: supportName(m, support) })}
+      />
+    );
+  } else {
+    let title: string;
+    let hint: ReactNode = null;
+    if (mockup.kind === "loading") title = m["mockups.canvas.loading"]();
+    else if (mockup.kind === "failed") {
+      title = m["mockups.canvas.failed"]();
+      hint = <Button onClick={mockup.retry}>{m["mockups.load.retry"]()}</Button>;
+    } else if (document?.state === "tooLarge") {
+      title = m["mockups.canvas.tooLarge"]();
+      hint = m["mockups.canvas.tooLargeHint"]({ size: Math.ceil(document.bytes / 1024) });
+    } else if (mockup.kind === "read") {
+      title = m[NOT_DRAWN_ON[support]]();
+      hint = m["mockups.canvas.notDrawnHint"]();
+    } else {
+      title = m["mockups.canvas.notDrawn"]();
+      hint = m["mockups.canvas.notDrawnHint"]();
+    }
+    content = (
+      <div
+        aria-busy={mockup.kind === "loading" || undefined}
+        style={{
+          boxSizing: "border-box",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 6,
+          inlineSize: fit.width,
+          blockSize: fit.height,
+          border: "2px dashed var(--ko-border-strong)",
+          borderRadius: Math.round(FRAMES[support].radius * fit.scale),
+          padding: 24,
+          textAlign: "center",
+        }}
+      >
+        <strong style={{ fontSize: 15, fontWeight: 600, lineHeight: "22px" }}>{title}</strong>
+        {hint ? (
+          <span
+            style={{
+              maxInlineSize: 182,
+              fontSize: 14,
+              lineHeight: "21px",
+              color: "var(--ko-muted)",
+            }}
+          >
+            {hint}
+          </span>
+        ) : null}
+      </div>
+    );
+  }
   return (
     <div
       ref={ref}
       style={{
         ...CANVAS_GROUND,
-        backgroundPosition: `${mod(left + 13)}px ${mod(top)}px`,
+        backgroundPosition: `${mod(fit.left + 13)}px ${mod(fit.top)}px`,
         position: "relative",
         flex: inline ? "0 0 auto" : "1 1 auto",
         minBlockSize: inline ? 560 : 0,
@@ -245,35 +328,18 @@ export function Canvas({
       }}
     >
       <section
-        aria-label={m["mockups.canvas.label"]({ id: screen.id, support: supportName(m, support) })}
+        aria-label={label}
         data-support={support}
-        data-mockup={screen.mockup ? "drawn" : "placeholder"}
+        data-mockup={drawn !== null ? "drawn" : "placeholder"}
         style={{
-          boxSizing: "border-box",
           position: "absolute",
-          insetInlineStart: left,
-          insetBlockStart: top,
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          gap: 6,
-          inlineSize: width,
-          blockSize: height,
-          border: "2px dashed var(--ko-border-strong)",
-          borderRadius: Math.round(frame.radius * scale),
-          padding: 24,
-          textAlign: "center",
+          insetInlineStart: fit.left,
+          insetBlockStart: fit.top,
+          inlineSize: fit.width,
+          blockSize: fit.height,
         }}
       >
-        <strong style={{ fontSize: 15, fontWeight: 600, lineHeight: "22px" }}>
-          {m["mockups.canvas.notDrawn"]()}
-        </strong>
-        <span
-          style={{ maxInlineSize: 182, fontSize: 14, lineHeight: "21px", color: "var(--ko-muted)" }}
-        >
-          {m["mockups.canvas.notDrawnHint"]()}
-        </span>
+        {content}
       </section>
     </div>
   );

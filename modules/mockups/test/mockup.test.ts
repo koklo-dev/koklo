@@ -174,6 +174,7 @@ describe("mockups.mockup (KO-802)", () => {
       documents: { desktop: S05_DESKTOP },
       drawnBy: AGENT,
       at: "2027-02-05T09:30:00.000Z",
+      address: "reserver.salon-lumiere.fr",
     });
     const read = await runOperation(readMockup, { projectId: PROJECT, screenId: "S-05" }, ctx);
     expect(read.mockup).toMatchObject({
@@ -182,6 +183,7 @@ describe("mockups.mockup (KO-802)", () => {
       drawnBy: AGENT,
       pushedBy: { kind: "person", name: "Léa" },
       at: "2027-02-05T09:30:00.000Z",
+      address: "reserver.salon-lumiere.fr",
       removed: {},
       check: null,
     });
