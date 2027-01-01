@@ -1,3 +1,4 @@
+export * from "./architecture-answers.ts";
 export * from "./conversation-provider.ts";
 export * from "./data-answers.ts";
 export * from "./in-memory-ai-ports.ts";

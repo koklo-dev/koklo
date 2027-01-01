@@ -1,3 +1,4 @@
+import { ARCHITECTURE_INSTRUCTIONS_MARK, architectureAnswer } from "./architecture-answers.ts";
 import { DATA_INSTRUCTIONS_MARK, dataModelAnswer } from "./data-answers.ts";
 import { DRAWING_INSTRUCTIONS_MARK, drawingFor } from "./mockups-answers.ts";
 import type { RecordedAnswer } from "./recorded-answers.ts";
@@ -204,6 +205,8 @@ export const DESIGN_ANSWERS: Readonly<Record<string, RecordedAnswer>> = {
       if (system.includes(DATA_INSTRUCTIONS_MARK)) return dataModelAnswer(system);
       // The Technical module's proposal (KO-1308): the salon's stack, requirements and environments.
       if (system.includes(TECHNICAL_INSTRUCTIONS_MARK)) return technicalAnswer(system);
+      // The Architecture module's proposal (KO-1310): the salon's components, one decision per settled choice.
+      if (system.includes(ARCHITECTURE_INSTRUCTIONS_MARK)) return architectureAnswer(system, text);
       if (system.includes("list of screens")) return SCREENS;
       if (!system.includes("design system")) return {};
       const { user } = JSON.parse(text) as { user?: string };
