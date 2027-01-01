@@ -203,6 +203,7 @@
   "versions.elements.laterLabel": "The elements without a version",
   "versions.elements.number": "No.",
   "versions.elements.feature": "Feature",
+  "versions.elements.element": "Element",
   "versions.elements.change": "Change",
   "versions.elements.origin": "Where it comes from",
   "versions.elements.state": "State",
