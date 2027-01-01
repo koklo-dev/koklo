@@ -4,7 +4,10 @@
  * `.koklo/screens/S-04/`. Where the Mockups app is on (sprint 8, KO-804), it also gives the screen's current mockup (its
  * revision and the HTML of each support) and the drawing instructions, read through the Mockups module's own
  * operations (`mockups.mockup`, `mockups.instructions`); without it, the mockup is not drawn and there are no
- * instructions.
+ * instructions. Where the Data module is on and holds tables (sprint 13, KO-1311), the data shown is read from the Data
+ * deliverable (`data.fieldsFor`): each field typed, a field Data does not hold flagged; where the Technical module is on,
+ * the operations of the API the screen calls (those of the features it serves, `technical.operationsFor`). Without
+ * them, the sheet's own list, and no operation.
  */
 import { defineOperation, NotFound, type OperationContext, z } from "@koklo/kit";
 import {
@@ -32,6 +35,37 @@ const FeatureOut = z.object({
   title: z.string().nullable(),
   /** How many acceptance criteria it has; null where the Functional spec cannot be read or does not hold it. */
   criteria: z.number().int().nullable(),
+});
+
+/** A field the screen shows, as the Data deliverable holds it (KO-1311). */
+const DataFieldOut = z.object({
+  /** The name the sheet gives (`Créneau.début`). */
+  name: z.string(),
+  /** The table's id and title in Data (`creneaux`, `Créneaux`). */
+  table: z.string(),
+  tableTitle: z.string(),
+  /** The field's name in Data (`debut`). */
+  field: z.string(),
+  /** Its type in Data: uuid, text, integer, decimal, boolean, timestamp, date, time, enum or json. */
+  type: z.string(),
+  required: z.boolean(),
+  note: z.string().nullable(),
+  /** The table a uuid references; null otherwise. */
+  reference: z.string().nullable(),
+  personal: z.boolean(),
+});
+
+/** An operation of the API the screen calls (KO-1311): one the features it serves call. */
+const OperationOut = z.object({
+  /** `rdv.create`: `technical.contract` gives its generated contract. */
+  id: z.string(),
+  title: z.string(),
+  /** `POST /rendez-vous`; null while its sheet names no call. */
+  call: z.string().nullable(),
+  who: z.string(),
+  access: z.enum(["read", "write", "internal"]).nullable(),
+  /** The screen's features that call it. */
+  features: z.array(z.string()),
 });
 
 export const BriefOut = z.object({
@@ -79,8 +113,19 @@ export const BriefOut = z.object({
   texts: z.array(z.string()),
   /** The states to code. */
   states: z.array(z.string()),
-  /** The data shown: `screen`, the screen's own list; the Data spec's fields once it exists. */
-  data: z.object({ from: z.enum(["screen"]), fields: z.array(z.string()) }),
+  /**
+   * The data shown. `screen`: the screen's own list (the Data module is off, holds no table or cannot be read). `data`
+   * (KO-1311): the same names, each read from the Data deliverable, typed (`typed`, in the sheet's order; a table named
+   * alone gives all its fields), and those Data does not hold (`missing`), which the sheet flags.
+   */
+  data: z.object({
+    from: z.enum(["screen", "data"]),
+    fields: z.array(z.string()),
+    typed: z.array(DataFieldOut),
+    missing: z.array(z.string()),
+  }),
+  /** The operations of the API the screen calls (KO-1311); empty where the Technical module is off. */
+  operations: z.array(OperationOut),
   features: z.array(FeatureOut),
   /** All their criteria; null when one of the features could not be counted. */
   criteria: z.number().int().nullable(),
@@ -153,6 +198,98 @@ async function featuresOf(
   return found;
 }
 
+interface PickedTable {
+  readonly id: string;
+  readonly title: string;
+  readonly fields: readonly {
+    readonly name: string;
+    readonly type: string;
+    readonly required: boolean;
+    readonly note: string | null;
+    readonly reference: string | null;
+    readonly personal: boolean;
+  }[];
+}
+
+interface FieldsForRead {
+  readonly tables: readonly PickedTable[];
+  readonly matched: readonly {
+    readonly name: string;
+    readonly table: string;
+    readonly fields: readonly string[];
+  }[];
+  readonly unknown: readonly string[];
+}
+
+/**
+ * The data the screen shows, read from the Data deliverable through the Data module's own operations (KO-1311):
+ * `data.diagram` says whether it holds a table, `data.fieldsFor` types the sheet's names with the person's own right to
+ * read Data. The sheet's own list where Data is off, holds no table, or cannot be read.
+ */
+async function dataOf(ctx: OperationContext, projectId: string, names: readonly string[]) {
+  const own = { from: "screen" as const, fields: [...names], typed: [], missing: [] };
+  try {
+    const diagram = await ctx.call<{ tables?: unknown }>("data.diagram", { projectId });
+    if (typeof diagram.tables !== "number" || diagram.tables === 0) return own;
+    if (names.length === 0) return { ...own, from: "data" as const };
+    const picked = await ctx.call<FieldsForRead>("data.fieldsFor", {
+      projectId,
+      names: names.slice(0, 50),
+    });
+    const typed = picked.matched.flatMap((match) => {
+      const table = picked.tables.find((item) => item.id === match.table);
+      if (!table) return [];
+      return match.fields.flatMap((name) => {
+        const field = table.fields.find((item) => item.name === name);
+        return field
+          ? [
+              {
+                name: match.name,
+                table: table.id,
+                tableTitle: table.title,
+                field: field.name,
+                type: field.type,
+                required: field.required,
+                note: field.note,
+                reference: field.reference,
+                personal: field.personal,
+              },
+            ]
+          : [];
+      });
+    });
+    return {
+      from: "data" as const,
+      fields: [...names],
+      typed,
+      missing: names.filter((name) => !typed.some((field) => field.name === name)),
+    };
+  } catch {
+    return own;
+  }
+}
+
+/**
+ * The operations the screen calls, through the Technical module's `technical.operationsFor` (KO-1311): those of the
+ * features it serves. Empty where the Technical module is off, or cannot be read by the person.
+ */
+async function operationsOf(
+  ctx: OperationContext,
+  projectId: string,
+  features: readonly string[],
+): Promise<z.infer<typeof OperationOut>[]> {
+  if (features.length === 0) return [];
+  try {
+    const read = await ctx.call<{ operations?: z.infer<typeof OperationOut>[] }>(
+      "technical.operationsFor",
+      { projectId, features: features.slice(0, 100) },
+    );
+    return Array.isArray(read.operations) ? read.operations.map((item) => ({ ...item })) : [];
+  } catch {
+    return [];
+  }
+}
+
 const lockedIn = (
   versions: Awaited<ReturnType<typeof versionLines>>,
   number: string | null | undefined,
@@ -202,7 +339,7 @@ async function mockupOf(
 export const getBrief = defineOperation({
   id: "design.brief",
   summary:
-    "Gives a screen's sheet (KO-709), what the coding agent receives to build it: its number, title, one-line purpose, journey, state and the version it is planned for; the mockup on the supports kept, the first one first (not drawn until the Mockups app stores one; once drawn, its revision and the sanitized HTML of each support); the drawing instructions for the agent that draws the mockup (the HTML rules, the keys Koklo reads, how to report steps and push; null where the Mockups app is off); the design system's components it uses or expects, each with its role and whether the system holds it, with the system's revision, colours and who validated it when; its exact texts in reading order; the states to code; the data shown; the features it serves (F-nnn) with their titles and acceptance criteria counts, and the total; what differs on each support. `versionId` (such as 0.2.0) reads it as that version will have it, with a change planned for it. Also gives the command that writes it in a repository (`koklo design pull S-04`) and the drift in px above which the pull request is blocked. Team only.",
+    "Gives a screen's sheet (KO-709), what the coding agent receives to build it: its number, title, one-line purpose, journey, state and the version it is planned for; the mockup on the supports kept, the first one first (not drawn until the Mockups app stores one; once drawn, its revision and the sanitized HTML of each support); the drawing instructions for the agent that draws the mockup (the HTML rules, the keys Koklo reads, how to report steps and push; null where the Mockups app is off); the design system's components it uses or expects, each with its role and whether the system holds it, with the system's revision, colours and who validated it when; its exact texts in reading order; the states to code; the data shown (where the Data module holds tables, each field read from the Data deliverable with its table, field and type, and the names Data does not hold listed in `missing`; else the sheet's own list); the operations of the API the screen calls (where the Technical module is on: those of the features it serves, each with its call and who; `technical.contract` gives its contract); the features it serves (F-nnn) with their titles and acceptance criteria counts, and the total; what differs on each support. `versionId` (such as 0.2.0) reads it as that version will have it, with a change planned for it. Also gives the command that writes it in a repository (`koklo design pull S-04`) and the drift in px above which the pull request is blocked. Team only.",
   permission: "design.read",
   effect: "read",
   input: z.object({
@@ -256,7 +393,7 @@ export const getBrief = defineOperation({
       return { id, title: feature?.title ?? null, criteria: feature?.criteriaCount ?? null };
     });
     const counted = features.every((feature) => feature.criteria !== null);
-    const [mockup, instructions, steps] = await Promise.all([
+    const [mockup, instructions, steps, data, operations] = await Promise.all([
       // A mockup follows its screen's versions (KO-810): the one drawn for the version read.
       mockupOf(ctx, input.projectId, screen.id, at),
       ctx
@@ -267,6 +404,8 @@ export const getBrief = defineOperation({
         .then((read) => read.instructions)
         .catch(() => null),
       system ? stepsOut(ctx, system) : null,
+      dataOf(ctx, input.projectId, screen.data),
+      operationsOf(ctx, input.projectId, screen.features),
     ]);
     return {
       canWrite,
@@ -305,7 +444,8 @@ export const getBrief = defineOperation({
         : null,
       texts: [...(screen.texts ?? [])],
       states: [...screen.states],
-      data: { from: "screen" as const, fields: [...screen.data] },
+      data,
+      operations,
       features,
       criteria: counted
         ? features.reduce((sum, feature) => sum + (feature.criteria ?? 0), 0)

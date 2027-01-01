@@ -193,6 +193,59 @@ function featuresLine(m: Messages, brief: Brief): string | undefined {
   return brief.criteria === null ? ids : m["design.sheet.features"]({ ids, count: brief.criteria });
 }
 
+const FIELD_TYPE: CSSProperties = { fontFamily: MONO, fontSize: 13, color: MUTED };
+const MISSING: CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 4,
+  paddingInline: 6,
+  borderRadius: 6,
+  background: "var(--ko-amber-bg)",
+  color: "var(--ko-amber-text)",
+  fontSize: 13,
+};
+
+/**
+ * `Données affichées` (KO-1311): the sheet's names, one a line where they were read from the Data deliverable, each with
+ * the Data field it is and its type in mono (`creneaux.debut · timestamp`), or flagged `absent des Données`; the names
+ * joined where Data is off.
+ */
+function dataValue(m: Messages, brief: Brief, none: ReactNode): ReactNode {
+  const { data } = brief;
+  if (data.fields.length === 0) return none;
+  if (data.from !== "data") return data.fields.join(", ");
+  return data.fields.map((name) => {
+    const typed = data.typed.filter((field) => field.name === name);
+    return (
+      <span key={name} style={{ display: "block" }}>
+        {name}{" "}
+        {typed.length > 0 ? (
+          <span style={FIELD_TYPE}>
+            {typed.map((field) => `${field.table}.${field.field} · ${field.type}`).join(", ")}
+          </span>
+        ) : (
+          <span style={MISSING}>
+            <Icon name="warning" size={14} />
+            {m["design.sheet.dataMissing"]()}
+          </span>
+        )}
+      </span>
+    );
+  });
+}
+
+/** `Opérations appelées` (KO-1311): each operation of the API the screen calls, its key and call in mono. */
+function operationsValue(brief: Brief): ReactNode {
+  return brief.operations.map((operation) => (
+    <span key={operation.id} style={{ display: "block" }}>
+      <span style={{ fontFamily: MONO, fontSize: 13 }}>
+        {operation.call ? `${operation.id} · ${operation.call}` : operation.id}
+      </span>{" "}
+      {operation.title}
+    </span>
+  ));
+}
+
 /** The supports a note is written for: the supports kept, else the phone and the desktop. */
 const noteSupports = (brief: Brief): SupportId[] =>
   brief.mockup.supports.length > 0 ? [...brief.mockup.supports] : ["phone", "desktop"];
@@ -522,8 +575,18 @@ export function ScreenSheetPage({
       id: "data",
       label: m["design.sheet.rowData"](),
       field: "data",
-      value: brief.data.fields.length > 0 ? brief.data.fields.join(", ") : none,
+      value: dataValue(m, brief, none),
     },
+    // Only where the Technical module gives the operations the screen calls (KO-1311).
+    ...(brief.operations.length > 0
+      ? [
+          {
+            id: "operations",
+            label: m["design.sheet.rowOperations"](),
+            value: operationsValue(brief),
+          },
+        ]
+      : []),
     {
       id: "features",
       label: m["design.sheet.rowFeatures"](),

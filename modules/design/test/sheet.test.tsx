@@ -95,7 +95,10 @@ const S04: Brief = {
   data: {
     from: "screen",
     fields: ["Créneau.début", "Créneau.libre", "Employée.prénom", "Prestation.durée"],
+    typed: [],
+    missing: [],
   },
+  operations: [],
   features: [
     { id: "F-004", title: "Voir les créneaux libres", criteria: 3 },
     { id: "F-005", title: "Choisir un créneau", criteria: 3 },
@@ -332,6 +335,65 @@ describe("a screen's sheet (board FinDesignFiche, KO-709)", () => {
     expect(screen.queryByRole("button", { name: /^Modifier/ })).toBeNull();
   });
 
+  it("types the data shown from the Data deliverable, flags what it does not hold, and names the operations called (KO-1311)", async () => {
+    const field = (name: string, table: string, tableTitle: string, of: string, type: string) => ({
+      name,
+      table,
+      tableTitle,
+      field: of,
+      type,
+      required: true,
+      note: null,
+      reference: null,
+      personal: false,
+    });
+    const view = open("/screen/S-04", {
+      brief: async () => ({
+        ...S04,
+        data: {
+          from: "data",
+          fields: S04.data.fields,
+          typed: [
+            field("Créneau.début", "creneaux", "Créneaux", "debut", "timestamp"),
+            field("Employée.prénom", "employees", "Employées", "prenom", "text"),
+          ],
+          missing: ["Créneau.libre", "Prestation.durée"],
+        },
+        operations: [
+          {
+            id: "cre.list",
+            title: "Lister les créneaux libres",
+            call: "GET /creneaux",
+            who: "Cliente",
+            access: "read",
+            features: ["F-004"],
+          },
+          {
+            id: "rdv.create",
+            title: "Réserver un créneau",
+            call: "POST /rendez-vous",
+            who: "Cliente",
+            access: "write",
+            features: ["F-005", "F-006"],
+          },
+        ],
+      }),
+    }).view;
+    const table = await screen.findByRole("table", {
+      name: "Ce que l’agent de code reçoit pour S-04",
+    });
+    const rows = rowsOf(table);
+    expect(rows.find((row) => row[0] === "Données affichées")).toEqual([
+      "Données affichées",
+      "Créneau.début creneaux.debut · timestampCréneau.libre absent des DonnéesEmployée.prénom employees.prenom · textPrestation.durée absent des Données",
+    ]);
+    expect(rows.find((row) => row[0] === "Opérations appelées")).toEqual([
+      "Opérations appelées",
+      "cre.list · GET /creneaux Lister les créneaux libresrdv.create · POST /rendez-vous Réserver un créneau",
+    ]);
+    await a11y(view.container);
+  });
+
   it("says what is not said yet, and names the features alone when they cannot be counted", async () => {
     open("/screen/S-09", {
       brief: async () => ({
@@ -341,7 +403,7 @@ describe("a screen's sheet (board FinDesignFiche, KO-709)", () => {
         components: [],
         texts: ["Recevoir le lien"],
         states: [],
-        data: { from: "screen", fields: [] },
+        data: { from: "screen", fields: [], typed: [], missing: [] },
         features: [{ id: "F-027", title: null, criteria: null }],
         criteria: null,
         notes: [],

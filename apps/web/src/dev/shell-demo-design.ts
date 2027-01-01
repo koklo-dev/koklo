@@ -526,7 +526,9 @@ function demoBrief(
     },
     texts: sheet.texts,
     states: sheet.states,
-    data: { from: "screen", fields: sheet.data },
+    // The demo's project has no Data or Technical module (KO-1311): the sheet's own list, no operation.
+    data: { from: "screen", fields: sheet.data, typed: [], missing: [] },
+    operations: [],
     features,
     criteria: features.every((feature) => feature.criteria !== null)
       ? features.reduce((sum, feature) => sum + (feature.criteria ?? 0), 0)

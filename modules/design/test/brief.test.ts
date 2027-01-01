@@ -21,6 +21,67 @@ const FEATURES = [
   { id: "F-006", title: "Choisir une employée", criteriaCount: 2 },
 ];
 
+/** What `data.fieldsFor` answers for S-04's names: `Créneau.début` and `Employée.prénom` in Data, the others not. */
+const DATA_FIELDS = {
+  tables: [
+    {
+      id: "creneaux",
+      title: "Créneaux",
+      role: "Les plages ouvertes à la réservation",
+      fields: [
+        {
+          name: "debut",
+          type: "timestamp",
+          required: true,
+          note: null,
+          reference: null,
+          personal: false,
+        },
+      ],
+    },
+    {
+      id: "employees",
+      title: "Employées",
+      role: "Les personnes qui reçoivent les clientes",
+      fields: [
+        {
+          name: "prenom",
+          type: "text",
+          required: true,
+          note: null,
+          reference: null,
+          personal: true,
+        },
+      ],
+    },
+  ],
+  matched: [
+    { name: "Créneau.début", table: "creneaux", fields: ["debut"] },
+    { name: "Employée.prénom", table: "employees", fields: ["prenom"] },
+  ],
+  unknown: ["Créneau.libre", "Prestation.durée"],
+};
+
+/** What `technical.operationsFor` answers for F-004, F-005, F-006. */
+const OPERATIONS = [
+  {
+    id: "cre.list",
+    title: "Lister les créneaux libres",
+    call: "GET /creneaux",
+    who: "Cliente",
+    access: "read",
+    features: ["F-004"],
+  },
+  {
+    id: "rdv.create",
+    title: "Réserver un créneau",
+    call: "POST /rendez-vous",
+    who: "Cliente",
+    access: "write",
+    features: ["F-005", "F-006"],
+  },
+];
+
 interface Stored {
   kind: string;
   key: string;
@@ -44,6 +105,10 @@ function contextOf(
     versions?: string[];
     /** The version whose Design is frozen (KO-810). */
     frozen?: string;
+    /** What the Data module answers (KO-1311): the salon's `Créneau.début` and `Employée.prénom`, empty, or off. */
+    data?: "salon" | "empty" | "forbidden";
+    /** Whether the Technical module answers the operations S-04's features call (KO-1311). */
+    technical?: boolean;
   } = {},
 ) {
   const store: Stored[] = finDesignFicheEntities(MARIE, "lea", "awa").map((entity) => ({
@@ -76,6 +141,16 @@ function contextOf(
     people: { names: async () => new Map() },
     call: async (operation: string, input: unknown) => {
       calls.push({ operation, input });
+      if (operation.startsWith("data.")) {
+        if (!options.data) throw new Error("data is off");
+        if (options.data === "forbidden") throw new Error("forbidden");
+        if (operation === "data.diagram") return { tables: options.data === "empty" ? 0 : 6 };
+        return DATA_FIELDS;
+      }
+      if (operation.startsWith("technical.")) {
+        if (!options.technical) throw new Error("technical is off");
+        return { operations: OPERATIONS };
+      }
       if (operation.startsWith("mockups.")) {
         if (!options.mockups) throw new Error("mockups is off");
         if (operation === "mockups.instructions") {
@@ -194,11 +269,71 @@ describe("design.brief (KO-709): what the coding agent receives", () => {
     expect(brief.data).toEqual({
       from: "screen",
       fields: ["Créneau.début", "Créneau.libre", "Employée.prénom", "Prestation.durée"],
+      typed: [],
+      missing: [],
     });
+    expect(brief.operations).toEqual([]);
     expect(brief.notes.map((note) => note.support)).toEqual(["phone", "desktop"]);
     expect(brief.system).toMatchObject({ revision: 1, state: "validated" });
     expect(brief.command).toBe("koklo design pull S-04");
     expect(brief.driftLimit).toBe(4);
+  });
+
+  it("types the data shown from the Data deliverable and flags what it does not hold (KO-1311)", async () => {
+    const { ctx, calls } = contextOf({ data: "salon" });
+    const brief = await runOperation(getBrief, { projectId: PROJECT, screenId: "S-04" }, ctx);
+    expect(brief.data.from).toBe("data");
+    expect(brief.data.fields).toEqual([
+      "Créneau.début",
+      "Créneau.libre",
+      "Employée.prénom",
+      "Prestation.durée",
+    ]);
+    expect(brief.data.typed[0]).toEqual({
+      name: "Créneau.début",
+      table: "creneaux",
+      tableTitle: "Créneaux",
+      field: "debut",
+      type: "timestamp",
+      required: true,
+      note: null,
+      reference: null,
+      personal: false,
+    });
+    expect(brief.data.typed.map((field) => `${field.table}.${field.field}`)).toEqual([
+      "creneaux.debut",
+      "employees.prenom",
+    ]);
+    expect(brief.data.missing).toEqual(["Créneau.libre", "Prestation.durée"]);
+    expect(calls.find((call) => call.operation === "data.fieldsFor")?.input).toEqual({
+      projectId: PROJECT,
+      names: ["Créneau.début", "Créneau.libre", "Employée.prénom", "Prestation.durée"],
+    });
+  });
+
+  it("keeps the sheet's own list where Data holds no table or cannot be read (KO-1311)", async () => {
+    for (const data of ["empty", "forbidden"] as const) {
+      const { ctx, calls } = contextOf({ data });
+      const brief = await runOperation(getBrief, { projectId: PROJECT, screenId: "S-04" }, ctx);
+      expect(brief.data).toMatchObject({ from: "screen", typed: [], missing: [] });
+      expect(brief.data.fields).toHaveLength(4);
+      if (data === "empty") {
+        expect(calls.some((call) => call.operation === "data.fieldsFor")).toBe(false);
+      }
+    }
+  });
+
+  it("names the operations the screen's features call where the Technical module is on (KO-1311)", async () => {
+    const { ctx, calls } = contextOf({ technical: true });
+    const brief = await runOperation(getBrief, { projectId: PROJECT, screenId: "S-04" }, ctx);
+    expect(brief.operations.map((operation) => [operation.id, operation.call])).toEqual([
+      ["cre.list", "GET /creneaux"],
+      ["rdv.create", "POST /rendez-vous"],
+    ]);
+    expect(calls.find((call) => call.operation === "technical.operationsFor")?.input).toEqual({
+      projectId: PROJECT,
+      features: ["F-004", "F-005", "F-006"],
+    });
   });
 
   it("gives the current mockup and the drawing instructions where the Mockups app is on (KO-804)", async () => {
