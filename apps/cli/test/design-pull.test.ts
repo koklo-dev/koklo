@@ -57,6 +57,52 @@ const BRIEF = {
   driftLimit: 4,
 };
 
+/**
+ * S-04's sheet where the Data and Technical modules are on (KO-1311): `Créneau.début` read from the Data deliverable,
+ * typed, `Créneau.libre` not in it, and the operations its features call.
+ */
+const TYPED = {
+  ...BRIEF,
+  data: {
+    from: "data",
+    fields: ["Créneau.début", "Créneau.libre"],
+    typed: [
+      {
+        name: "Créneau.début",
+        table: "creneaux",
+        tableTitle: "Créneaux",
+        field: "debut",
+        type: "timestamp",
+        required: true,
+        note: null,
+        reference: null,
+        personal: false,
+      },
+    ],
+    missing: ["Créneau.libre"],
+  },
+  operations: [
+    {
+      id: "cre.list",
+      title: "Lister les créneaux libres",
+      call: "GET /creneaux",
+      who: "Cliente",
+      access: "read",
+      features: ["F-004"],
+    },
+    {
+      id: "rdv.create",
+      title: "Réserver un créneau",
+      call: "POST /rendez-vous",
+      who: "Cliente",
+      access: "write",
+      features: ["F-005", "F-006"],
+    },
+  ],
+};
+/** Whether the stand-in answers S-04 with the Data and Technical modules on. */
+let dataOn = false;
+
 /** S-05's sheet once drawn (KO-804): the current mockup's HTML and the drawing instructions come with it. */
 const DRAWN = {
   ...BRIEF,
@@ -144,7 +190,12 @@ beforeAll(async () => {
           structuredContent: answer,
         };
       }
-      const brief = (params.arguments as { screenId: string }).screenId === "S-05" ? DRAWN : BRIEF;
+      const brief =
+        (params.arguments as { screenId: string }).screenId === "S-05"
+          ? DRAWN
+          : dataOn
+            ? TYPED
+            : BRIEF;
       return { content: [{ type: "text", text: JSON.stringify(brief) }], structuredContent: brief };
     });
     const transport = new StreamableHTTPServerTransport({
@@ -167,6 +218,7 @@ const folders: string[] = [];
 afterEach(() => {
   for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
   calls.splice(0);
+  dataOn = false;
 });
 
 /** Runs `koklo` in a fresh folder, without blocking this process, which also serves the stand-in API. */
@@ -259,6 +311,40 @@ describe("koklo design pull (KO-709)", () => {
     expect(markdown).toContain("Design system: none yet");
     expect(markdown).toContain("## Design system components\n\n_Not said yet._");
     expect(briefMarkdown(BRIEF)).toContain("- Liste déroulante (not in the design system yet)");
+  });
+});
+
+describe("koklo design pull with the Data and Technical deliverables (KO-1311)", () => {
+  it("writes Créneau.début typed from Data, flags what Data does not hold, and names the operations", async () => {
+    dataOn = true;
+    const run = await koklo(["design", "pull", "S-04"], { KOKLO_URL: url, KOKLO_TOKEN: AWA });
+    expect(run.status).toBe(0);
+    const folder = join(run.cwd, ".koklo", "screens", "S-04");
+    expect(
+      JSON.parse(readFileSync(join(folder, "brief.json"), "utf8")).data.typed[0],
+    ).toMatchObject({
+      name: "Créneau.début",
+      table: "creneaux",
+      field: "debut",
+      type: "timestamp",
+    });
+    const markdown = readFileSync(join(folder, "brief.md"), "utf8");
+    expect(markdown).toContain(
+      "## Data shown\n\nFrom the Data deliverable, typed:\n\n- Créneau.début → `creneaux.debut`: timestamp, required\n- Créneau.libre — not in the Data deliverable: ask before adding it\n",
+    );
+    expect(markdown).toContain("## Operations it calls");
+    expect(markdown).toContain(
+      "- `cre.list` · `GET /creneaux` · Lister les créneaux libres (Cliente)",
+    );
+    expect(markdown).toContain(
+      "- `rdv.create` · `POST /rendez-vous` · Réserver un créneau (Cliente)",
+    );
+  });
+
+  it("keeps the sheet's list and names no operation without them", () => {
+    const markdown = briefMarkdown(BRIEF);
+    expect(markdown).toContain("## Data shown\n\n- Créneau.début\n");
+    expect(markdown).not.toContain("## Operations it calls");
   });
 });
 

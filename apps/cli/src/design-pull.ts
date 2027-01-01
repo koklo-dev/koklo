@@ -39,7 +39,28 @@ interface BriefView {
   readonly system: { readonly revision: number; readonly state: string } | null;
   readonly texts: readonly string[];
   readonly states: readonly string[];
-  readonly data: { readonly fields: readonly string[] };
+  readonly data: {
+    readonly fields: readonly string[];
+    /** `data` where the fields were read from the Data deliverable (KO-1311); `screen` (or absent) otherwise. */
+    readonly from?: string;
+    readonly typed?: readonly {
+      readonly name: string;
+      readonly table: string;
+      readonly field: string;
+      readonly type: string;
+      readonly required: boolean;
+      readonly reference: string | null;
+      readonly note: string | null;
+    }[];
+    readonly missing?: readonly string[];
+  };
+  /** The operations of the API the screen calls (KO-1311); absent from a Koklo before it. */
+  readonly operations?: readonly {
+    readonly id: string;
+    readonly title: string;
+    readonly call: string | null;
+    readonly who: string;
+  }[];
   readonly features: readonly {
     readonly id: string;
     readonly title: string | null;
@@ -76,6 +97,53 @@ export function answerOf(result: CallToolResult): unknown {
 
 const plural = (count: number, one: string, other: string) =>
   `${count} ${count === 1 ? one : other}`;
+
+/**
+ * `## Data shown`: the sheet's names, each with the Data field it is and its type where the brief read them from the
+ * Data deliverable (KO-1311: `Créneau.début` → `creneaux.debut`: timestamp, required), a name Data does not hold said.
+ */
+function dataLines(data: BriefView["data"]): string[] {
+  if (data.from !== "data" || data.fields.length === 0) {
+    return data.fields.length > 0 ? data.fields.map((field) => `- ${field}`) : ["_Not said yet._"];
+  }
+  return [
+    "From the Data deliverable, typed:",
+    "",
+    ...data.fields.map((name) => {
+      const typed = (data.typed ?? []).filter((field) => field.name === name);
+      if (typed.length === 0)
+        return `- ${name} — not in the Data deliverable: ask before adding it`;
+      const fields = typed.map(
+        (field) =>
+          `\`${field.table}.${field.field}\`: ${field.type}${
+            field.reference ? ` → ${field.reference}` : ""
+          }${field.required ? ", required" : ", optional"}${field.note ? ` (${field.note})` : ""}`,
+      );
+      return `- ${name} → ${fields.join("; ")}`;
+    }),
+  ];
+}
+
+/**
+ * `## Operations it calls` (KO-1311): the operations of the API the screen's features call, where the Technical module
+ * gives them; nothing where it does not.
+ */
+function operationLines(operations: BriefView["operations"]): string[] {
+  if (!operations || operations.length === 0) return [];
+  return [
+    "## Operations it calls",
+    "",
+    "Call these operations of the API, and only these, for what the screen reads and writes; `technical.contract` (the MCP tool technical_contract) gives each one's contract, generated from its sheet with its zod input and output.",
+    "",
+    ...operations.map(
+      (operation) =>
+        `- \`${operation.id}\`${operation.call ? ` · \`${operation.call}\`` : ""} · ${operation.title}${
+          operation.who ? ` (${operation.who})` : ""
+        }`,
+    ),
+    "",
+  ];
+}
 
 /** `brief.md`: the same brief, for a person or an agent reading the repository. */
 export function briefMarkdown(brief: BriefView): string {
@@ -136,8 +204,9 @@ export function briefMarkdown(brief: BriefView): string {
     "",
     "## Data shown",
     "",
-    list(brief.data.fields),
+    ...dataLines(brief.data),
     "",
+    ...operationLines(brief.operations),
     "## Features",
     "",
     list(
