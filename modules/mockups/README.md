@@ -36,7 +36,9 @@ revision (yaml + the documents that changed, in the caller's spec transaction; t
 document) with Koklo's check of every support of the revision (below), emits `mockups.revised` (screen, revision, supports, drawer's kind, how much was removed) and sets the screen
 back to `to_review` through `design.markScreenDrawn`, called before the spec writes (`ctx.call` runs it in its own
 transaction, which would wait on the caller's spec lock; so the save is not atomic until KO-1236). It returns the check, for the push to print it (KO-804)
-and Koklo to retry on it (KO-805).
+and Koklo to retry on it (KO-805). The client's validation (`validated`, KO-808) is carried over to the next revision:
+it stays the validation of the revision it names, and a screen she validated then redrawn or retouched goes back to
+`to_review`, then to her when the team sends it again.
 
 ### Koklo's check (KO-803)
 
@@ -58,7 +60,9 @@ Whether a text is cut or overlaps another is measured by the canvas (below), not
   (KO-807, migration `0002`) keeps the person's `request`, the element selected (`request_element`, its `data-k`) and
   the revision it starts from (`from_revision`).
 - `mockups_comments`: a comment on a mockup's revision and support, on a point or an element, its replies
-  (`parentId`), resolved or not and by whom.
+  (`parentId`), resolved or not and by whom. Its `kind` (KO-808, migration `0003`) is `word` (a word pinned on the
+  screen, KO-809) or `change`: the client's "Demander un changement", on no support (`support` may be null) and no
+  point.
 
 ## Operations
 
@@ -108,6 +112,7 @@ All of them are served on the three doors (screen, MCP, Koklo agent).
   her screen in "Votre projet", `/design/ecrans/S-05`). Koklo's warnings never block. A screen already with her stays
   so and she is not told twice (`changed: false`). It tells the client, so an agent's call waits for its person's
   confirmation. `src/operations/send.ts`.
+  A screen she had validated, sent again after a retouch, tells her it changed (`mockups.notice.resent`).
 - `mockups.retouch` (write, `design.write`, KO-807, the Retouche tab): a retouch by hand of the element whose `data-k`
   is `element`: its `text` (an input's value; `mockups.error.noText` for an element holding several texts), its
   `component` (a name of `design.system`'s components, written as `data-component` and drawn with the component's look
@@ -124,6 +129,25 @@ All of them are served on the three doors (screen, MCP, Koklo agent).
   documents and pushes. `drawer: "koklo"` has Koklo draw the next revision now, as `mockups.draw` does (below), with
   the request and the current documents as data (`retouchData`), step "Retouche la version 2 sur téléphone et
   ordinateur"; Koklo's door passes the `documents` it retouched itself. A screen not drawn is refused.
+
+- `mockups.clientScreen` (read, `design.read`, KO-808, `src/operations/client.ts`): what the client reads of a screen
+  sent to her, for her screen page in "Votre projet": its title, purpose and state (from `design.clientScreens`), the
+  revision, the sanitized document of each support she validates on (every support drawn when she validates on none)
+  with the page's address, her validation of this revision (when, on which supports, whether by the caller) and
+  `canAnswer`. Koklo's check, the drawer and earlier revisions are never given. A screen not sent to her yet is refused
+  (`mockups.error.notReady`), one not drawn `mockups.error.notDrawn`.
+- `mockups.validate` (irreversible, `design.validate`, KO-808, "Valider l'écran"): the client validates the revision
+  she read (`revision`; a newer one is refused, `mockups.error.screenChanged`). The screen becomes `validated` through
+  `design.markScreenValidated` (called before the spec write, as in `saveMockup`), her validation is written on the
+  mockup (`validated`: who, when, the revision, the supports she saw), logged, and the team holding `design.write` is
+  told in their bell (`mockups.notice.validated`). Only the client side: an agency member, or an agent of one, is
+  refused (`mockups.error.clientOnly`).
+- `mockups.requestChange` (write, `design.validate`, KO-808, "Demander un changement"): her words (cleaned as plain
+  text; empty is refused, `mockups.error.changeEmpty`). The screen goes back to `to_review` through
+  `design.markScreenChangeRequested`, her words are kept as a comment of kind `change` on the current revision, and the
+  team is told (`mockups.notice.changeRequested`). Client side only, as above.
+- `mockups.mockup` also gives the change requests, newest first (`requests`: her words, who, when, the revision), and
+  the client's validation of the current revision (`validated`), for the team's pane.
 
 ### Koklo draws a screen (KO-805)
 
@@ -175,7 +199,7 @@ open windows live (`module.event` on `/events`): the Agent tab follows the steps
 - The canvas draws the mockup of the support chosen in its frame, on a dot grid, scaled to fit, never cropped: the phone
   (390 px wide, a rounded dark frame), the computer (a browser bar with its three dots and the page's address, 1440 px
   wide) and the tablet (768 px). The document renders in an `iframe` with `sandbox=""` and a Content Security Policy
-  that loads nothing but what it carries (`src/ui/render/`): no script, no origin, no request, Koklo's included; the
+  that loads nothing but what it carries (`MockupFrame`, moved to `@koklo/ui` by KO-808 for the client's page): no script, no origin, no request, Koklo's included; the
   charte's fonts are handed to it as `data:` URLs (`webFontFaces` in `@koklo/ui`). "Pas encore dessiné" before a
   mockup, "Pas encore dessiné sur ordinateur" for a support not drawn yet, "Maquette trop lourde" above 512 KB.
 - The pane (310 px) holds the tabs Agent, Retouche and Avis (Avis comes with KO-809); the window holds the tab open. The Agent tab of
@@ -203,7 +227,11 @@ open windows live (`module.event` on `/events`): the Agent tab follows the steps
   Code" (a local agent, by its token's name), "Dessiné par Koklo", or "Retouché par Awa" (a person), and "Envoyé par
   Léa il y a 4 min · version 2", with the sender's avatar. At the pane's foot, for `design.write`, "Valider, envoyer à
   Marie" (`mockups.sendToClient`; a refusal says why above the button) and "Demander une retouche", which opens the
-  Retouche tab. A screen with Marie or validated says so instead of the buttons.
+  Retouche tab. A screen with Marie or validated says so instead of the buttons: "Validé par Marie le 6 févr., sur
+  ordinateur et téléphone." once she validated the current revision (KO-808).
+- The Avis tab (KO-808) lists "Les changements demandés" by the client, newest first: her avatar, "Marie · il y a 26 h ·
+  demande un changement" ("sur la version 1" for an older revision) and her words; then the tab's sentence. Pins and
+  answers come with KO-809.
 - "Jouer" (KO-806) plays the journey on the canvas. The frame the team sees has no script and an opaque origin, so a
   click in it reaches nobody: while playing, a layer of the window lies over the page and catches every press, and
   each `data-goto` element gets a transparent button of its own, laid where the hidden copy (below) puts it
@@ -249,8 +277,11 @@ open windows live (`module.event` on `/events`): the Agent tab follows the steps
 - `FinMaquettesRetouche` (demo state `mockupsRetouche`, KO-807): compared. The frame is a drift (KO-1226), the agent
   picker under the note a drift (KO-1241: the board draws none). `mockupsRetoucheRien`, `mockupsRetoucheUnSupport`,
   `mockupsRetoucheErreur` and the dark twins are checked by hand.
-- `FinMaquettesSombre`, `FinMarieEcran*`: pending (KO-808, KO-811). `mockupsADessinerDark` and `mockupsNoList(Dark)`
-  are checked by hand until then.
+- `FinMarieEcran`, `FinMarieEcranValide`, `FinMarieEcranSombre` (KO-808): the client's screen page lives in the
+  Design's client view; see the Design's README. The team's Avis tab with Marie's request (`mockupsDemande` and its dark
+  twin) has no board and is checked by hand.
+- `FinMaquettesSombre`: pending (KO-811). `mockupsADessinerDark` and `mockupsNoList(Dark)` are checked by hand until
+  then.
 
 ## Demo
 
@@ -267,7 +298,8 @@ open windows live (`module.event` on `/events`): the Agent tab follows the steps
   Marie" answers as the module would, refused for `phoneonly` (`mockupsRefus`, KO-806); "Jouer" on S-05 then its button
   opens S-06, not drawn (`mockupsJouer`); the Retouche tab with the button selected (`mockupsRetouche`, KO-807),
   nothing selected (`mockupsRetoucheRien`), the SMS reminder drawn on the phone only (`mockupsRetoucheUnSupport`), and
-  `&mockups=retouchfail` refusing the retouch by hand (`mockupsRetoucheErreur`); retouches answer as the module would
+  `&mockups=retouchfail` refusing the retouch by hand (`mockupsRetoucheErreur`); `&mockups=asked` S-05 back to
+  review with Marie's change request in the Avis tab (`mockupsDemande`, KO-808); retouches answer as the module would
   and keep nothing; the HTML is the module's sample, `src/demo/fin-mockups.ts`. `&mockups=nolist` before the list is validated
   (`mockupsNoList`), `&mockups=loading` and `&mockups=failed` for the loading and error states. Each has a `…Dark`
   twin with `&theme=dark`.
@@ -277,6 +309,8 @@ open windows live (`module.event` on `/events`): the Agent tab follows the steps
 - `mockups-relire` (extends `design-overview`): S-05 drawn on the phone and the computer by "Claude Code · poste de
   Léa", pushed by Léa, revision 1, to review, with Koklo's check (the board's lines). Its Design gives S-05 the state
   to code "Message « téléphone mal écrit »".
+- `mockups-marie-ecran` (extends `design-marie-ecrans`, KO-808): S-04 "Choix du créneau" drawn on the phone and the
+  computer (revision 3), with Marie, for her screen page (boards `FinMarieEcran`, `FinMarieEcranSombre`).
 
 ## Privacy
 

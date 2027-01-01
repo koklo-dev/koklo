@@ -602,7 +602,7 @@ error, dark.
 
 ### KO-808 · Let Marie validate a screen on her phone and her computer, or ask for a change
 
-**Module** `mockups`, `design` · **Size** M · **Status** To do · **Depends on** KO-806
+**Module** `mockups`, `design` · **Size** M · **Status** In review · **Depends on** KO-806
 
 **Screens**: `FinMarieEcran`, `FinMarieEcranValide`, `FinMarieEcranSombre`, `FinMarieEcrans` (the screens now open).
 
@@ -628,6 +628,47 @@ error, dark.
 **States to cover**: loading, error, validated, change sent, phone, dark.
 
 **Operations**: `mockups.validate`, `mockups.requestChange` (client permission on her shared project).
+
+**Built** (decisions to confirm with Jo):
+- **Where the page lives.** Her screen page stays in the Design's client view (KO-710,
+  `modules/design/src/ui/client/client-screen-page.tsx`), but the Design cannot import the Mockups module (Mockups
+  requires the Design). So the sandboxed renderer (`MockupFrame`, the frame geometry and the frame document) moved from
+  `modules/mockups/src/ui/render/` to `@koklo/ui` (`core/ui/src/mockup/`), and the page calls the Mockups operations by
+  id. Nothing checks those ids at build time: KO-1244.
+- **Three operations, three doors.** `mockups.clientScreen` (read, `design.read`): what she reads of a screen sent to
+  her (title, purpose, state, revision, each support she validates on sanitized, her validation of this revision,
+  `canAnswer`), never Koklo's check, the drawer or the older revisions, since `mockups.mockup` stays team only.
+  `mockups.validate` (irreversible, `design.validate`) takes the revision she read, refuses a newer one
+  (`mockups.error.screenChanged`) and the agency side (`mockups.error.clientOnly`). `mockups.requestChange` (write,
+  `design.validate`) takes her words, cleaned as in KO-703. Both move the state through two new Design operations,
+  `design.markScreenValidated` and `design.markScreenChangeRequested` (client only, from `with_client`), called before
+  the spec write as `saveMockup` does (KO-1236), and tell the team in their bell.
+- **Where her answers are kept.** Her validation is written on the mockup yaml (`validated`: by, at, revision,
+  supports; a new optional key of the format, documented in the mockup format guide). It is carried to the next
+  revisions but counts only for the revision it names, so a screen she validated then retouched goes back to "À
+  relire", then to her when sent again, told it was retouched and waits for her again (`mockups.notice.resent`). Her request is a row of
+  `mockups_comments` with the new `kind` `change` (migration `0003`, `support` now nullable), shown in the team's Avis
+  tab as "Les changements demandés" (a plain list until KO-809 brings pins and answers); the pane's foot says "Validé
+  par Marie le 6 févr., sur ordinateur et téléphone." once she validated the current revision.
+- **The supports.** Those she validates on (`design.clientScreens`' `validatesOn`), every support drawn when she
+  validates on none; the validated sentence names them computer first ("sur ordinateur et téléphone"), as the board.
+  The frames use the renderer's default widths (390, 1440, 768 px), not the Supports page's own widths.
+- **The desktop's card.** A client group's `attention` may now be a list (`core/kit`); the Design adds a second source,
+  one line while screens wait for her ("L’écran « Choix du créneau » attend votre avis", or "2 écrans attendent votre
+  avis"; `design.clientScreens`' new `next` and `canValidate`), opening that screen, or the list when several wait.
+- **Phone.** Below 560 px the two supports stack and the buttons follow. At 390 px the client window keeps its own
+  sidebar (KO-710), which leaves the page about 100 px: the frames are small but "Valider l’écran" stays reachable by
+  scrolling. The window's phone layout belongs to KO-811.
+- **Demo and seed.** S-04 "Choix du créneau" joins the module's sample (phone and computer, revision 3; its phone
+  title is 32 px so it stays on one line in Fraunces); seed state `mockups-marie-ecran`; demo states `client-screen`,
+  `client-screen-validated`, `client-screen-dark`, and `mockupsDemande` (team side, the Avis tab with Marie's request,
+  with its dark twin), checked by hand, as the phone width.
+- **Boards.** FinMarieEcran, FinMarieEcranValide and FinMarieEcranSombre compared: the back button, title and purpose,
+  and the buttons or the validated line match (20 px further left, `one-window-rule`); the frames are `KO-1226` drifts.
+  The words "Sur téléphone" and "Sur ordinateur" sit at the board's place, size, extent and colour, but the board draws
+  them a shade heavier (2 to 3 % of the region apart): that region stays `pending` (KO-1243), the tolerance unchanged.
+- **Follow-ups**: KO-1243 (the support words' rendering), KO-1244 (a typed link from the Design's client view to the
+  Mockups operations).
 
 ---
 

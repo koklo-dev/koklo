@@ -95,6 +95,12 @@ All of them are served on the three doors (screen, MCP, Koklo agent).
   then tells her. A screen to draw is `design.error.screenNotDrawn`, a validated one `design.error.screenValidated`,
   a missing one, a set-aside one and a locked Design refused as above; the client is refused. Nobody is told here. It
   logs "Écran S-05 envoyé au client pour validation".
+- `design.markScreenValidated` and `design.markScreenChangeRequested` (write, `design.validate`, KO-808): the client
+  validated a screen with her (`with_client` to `validated`), or asked for a change (back to `to_review`, "À relire").
+  The Mockups module calls them from `mockups.validate` and `mockups.requestChange`, which keep her validation and her
+  words. Only the client side: anyone holding `design.write` is refused (`design.error.screenClientOnly`); a screen not
+  with her is `design.error.screenNotWithClient`, a validated one `design.error.screenValidated`, a missing one or a
+  locked Design refused as above. Both are logged.
 - `design.brief` (read, `design.read`, KO-709, `src/operations/brief.ts`): a screen's sheet as structured data, what
   the coding agent receives. The screen (number, title, purpose, journey, state, `plannedFor`, and `baseVersion` and
   `locked` for an edit), the mockup (`not_drawn` until the Mockups app stores one, sprint 8) with the supports kept,
@@ -204,7 +210,8 @@ All of them are served on the three doors (screen, MCP, Koklo agent).
   journey's own order of its screens; a journey without a screen left out; screens of no journey last, `id` null), each
   with its title, purpose and her state: `validated` ("Validé"), `to_validate` (`with_client`, "À valider") or
   `not_ready` (proposed, to draw or to review: "Pas encore prêt"). It also gives the counts (total, validated, to
-  validate), the version and `validatesOn`, the supports she validates every screen on, first first. Never the
+  validate), the version and `validatesOn`, the supports she validates every screen on, first first; `canValidate`
+  (she holds `design.validate`) and `next`, the first screen waiting for her (KO-808, for the desktop's card). Never the
   features, notes, states to code or data.
 
 `design.validate` is `clientOnly`, like `versions.validate`: only the client's roles hold it. The two client operations
@@ -407,11 +414,23 @@ was checked in light, dark and at phone width.
 The page says "3 écrans validés sur 14 · 1 attend votre avis. Chaque écran se valide sur téléphone et sur
 ordinateur." (the supports she validates on, from the Supports page), then one card per journey: each screen's title
 in bold, its purpose, and her word, "Validé" (green), "À valider" (amber) or "Pas encore prêt" (grey). A screen that
-waits for her or that she validated has a chevron and opens `/design/ecrans/S-nn`: a read-only page until the Mockups
-app draws it (sprint 8, boards `FinMarieEcran*`, where she validates it): its title, her word, its purpose and journey,
-and the place of the drawing. A screen not ready has no chevron and does not open, even from its address. The page and
+waits for her or that she validated has a chevron and opens `/design/ecrans/S-nn`, her screen page (below). A screen not
+ready has no chevron and does not open, even from its address. The page and
 the sidebar share one read (`use-client-screens.ts`). It has its loading and error states (with "Réessayer"); in a
 narrow window the state and chevron go under the screen's words. Checked in light, dark and narrow widths.
+
+**A screen's page** (KO-808, boards `FinMarieEcran`, `FinMarieEcranValide`, `FinMarieEcranSombre`,
+`src/ui/client/client-screen-page.tsx`): the back button, the title, its purpose, then "Sur téléphone" and "Sur
+ordinateur" side by side, each support's mockup in its frame (`MockupFrame` of `@koklo/ui`, the same sandboxed frame
+as the team's), scaled so both fit; below 560 px the supports stack, one under the other, and the buttons follow.
+"Valider l’écran", "Demander un changement" (the charte's dialog, her words) and "Ou touchez un endroit de l’écran pour
+laisser un mot à l’équipe." (pinning is KO-809). Validated: "Vous avez validé cet écran le 6 févr., sur ordinateur et
+téléphone." The page reads and answers through the Mockups module's `mockups.clientScreen`, `mockups.validate` and
+`mockups.requestChange`, called by id: the Design cannot import the Mockups module, which requires it (KO-1244). A
+screen with no mockup says "Cet écran n’est pas encore prêt."; loading and error (with "Réessayer") states; a Viewer
+reads it with no buttons. Once she answered, the list and the sidebar's count are read again. The desktop's "waiting
+for your opinion" card gets a second line while screens wait for her, opening that screen, or the list
+when several wait (`src/ui/client/attention-screens.ts`; a client group's `attention` may now be a list, core/kit).
 
 The `design` module is now in client spaces too (`spaces: ["product", "client"]`, and `clientSpace.defaultModules`,
 core migration `0032_design-in-client-spaces`), as `functional` is.
@@ -459,6 +478,10 @@ core migration `0032_design-in-client-spaces`), as `functional` is.
   `/dev/shell?who=marie&stage=validation&open=idea&design=screens` (demo state `client-screens`, `client-screens-dark`
   with `&theme=dark`) shows Marie's "Votre projet" with "La charte" validated and "Les écrans" under it; the window
   opens on her Functional spec, "Les écrans" is one click away. `&design=screens-failed` fails the screens' read.
+  `pnpm seed --state mockups-marie-ecran` (the Mockups module) adds S-04 drawn: "Choix du créneau" opens on the phone and
+  the computer (demo states `client-screen`, `client-screen-dark`); `&design=screen-validated` shows it validated on 6
+  Feb. (`client-screen-validated`), `&design=screen-failed` fails its read. Validating and asking for a change act in
+  memory.
 - `pnpm seed --state design-frozen` writes board `FinDesignFige`'s Design: board FinDesign's with its 14 screens
   validated, frozen for v0.1.0 on 6 Feb. 2027 (the seed's `deliverable`), the version in construction.
   `&design=frozen&spec=versions` opens it (`designFige`). The Design states of `e2e/screens/demo-states.ts` have a
@@ -469,6 +492,15 @@ core migration `0032_design-in-client-spaces`), as `functional` is.
   she opens S-04's sheet, and `koklo design pull S-04` writes it with her personal agent token.
 - In tests, `SimulatedLlm` with `KOKLO_PROPOSAL_ANSWERS` (core/llm) answers a design system proposal with the board's
   system, or a sober one when the request says "sobre", and a list of screens with board FinDesignListe's 15.
+
+## Boards
+
+- `FinMarieEcran`, `FinMarieEcranValide`, `FinMarieEcranSombre` (KO-808): compared. The back button, title and purpose,
+  and the buttons (or the validated line) match where they now stand (`one-window-rule`: 20 px further left). The two
+  frames are drifts (KO-1226: the board draws S-04 in other fonts), the top bar's badge and the dock as in
+  `FinMarieEcrans`. The words "Sur téléphone" and "Sur ordinateur" stand at the board's place and size but the board
+  draws them a shade heavier: the region stays pending (KO-1243). The phone width (stacked) has no board and is
+  checked by hand.
 
 ## Privacy
 
