@@ -331,3 +331,8 @@ export const S04_MOCKUP = {
   drawnBy: { kind: "agent", name: "Claude Code · poste de Léa" },
   address: "reserver.salon-lumiere.fr",
 } as const;
+
+/** Marie's word on S-04's button and Léa's answer (board FinMaquettesAvis, KO-809). */
+export const S04_WORD =
+  "Pourquoi pas « Choisir ce créneau » sur le bouton ? « Continuer » ne dit pas grand-chose.";
+export const S04_ANSWER = "Bonne idée, je le change et je vous renvoie l’écran.";

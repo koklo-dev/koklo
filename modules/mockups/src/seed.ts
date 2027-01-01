@@ -1,8 +1,11 @@
 import { defineSeed } from "@koklo/kit";
+import { mockupsComments } from "./db/tables.ts";
 import {
+  S04_ANSWER,
   S04_DESKTOP,
   S04_MOCKUP,
   S04_PHONE,
+  S04_WORD,
   S05_CHECK,
   S05_DESKTOP,
   S05_MOCKUP,
@@ -23,6 +26,8 @@ const stored = (html: string) => {
  * board FinDesign's Design (`design-overview`) and S-05 "Vos coordonnées" drawn by Claude Code on Léa's machine, version
  * 2, on the phone and the desktop, to review. `mockups-marie-ecran` reproduces board FinMarieEcran (KO-808): Marie's
  * screens of board FinMarieEcrans and S-04 "Choix du créneau", version 3, on the phone and the desktop, waiting for her.
+ * `mockups-avis` reproduces board FinMaquettesAvis (KO-809): the same S-04, Marie's word pinned yesterday on its button
+ * and Léa's answer this morning.
  */
 export const mockupsSeed = defineSeed({
   states: [
@@ -72,6 +77,39 @@ export const mockupsSeed = defineSeed({
         ] as const) {
           await spec.create(DOCUMENT_KIND, { screen: "S-04", support, html: stored(html) });
         }
+      },
+    },
+    {
+      name: "mockups-avis",
+      summary:
+        "Board FinMaquettesAvis: S-04 with Marie, her word pinned yesterday on its button (point 1) and Léa's answer this morning.",
+      extends: "mockups-marie-ecran",
+      async run({ world, db }) {
+        // She writes in the client's space, the team in the project's (as `mockups.comment` and `mockups.reply` do).
+        const word = await db.unscoped().insert(mockupsComments, {
+          organizationId: world.organizationId,
+          spaceId: world.spaces.client,
+          projectId: world.project.id,
+          screen: "S-04",
+          revision: S04_MOCKUP.revision,
+          kind: "word",
+          support: "phone",
+          elementKey: "cta",
+          authorId: world.people.marie.id,
+          text: S04_WORD,
+        });
+        await db.unscoped().insert(mockupsComments, {
+          organizationId: world.organizationId,
+          spaceId: world.spaces.product,
+          projectId: world.project.id,
+          screen: "S-04",
+          revision: S04_MOCKUP.revision,
+          kind: "word",
+          support: "phone",
+          authorId: world.people.lea.id,
+          text: S04_ANSWER,
+          parentId: word.id,
+        });
       },
     },
   ],

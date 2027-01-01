@@ -259,6 +259,7 @@ export function Canvas({
   outlines = [],
   play = null,
   select = null,
+  pins = null,
   m,
 }: {
   screen: MockupScreen;
@@ -278,6 +279,8 @@ export function Canvas({
   play?: { readonly links: readonly GotoLink[]; onGo(screen: string): void } | null;
   /** The Retouche tab (KO-807): the page's elements to select, the one selected and its name; null elsewhere. */
   select?: SelectProps | null;
+  /** The Avis tab (KO-809): the client's pinned words on this support's page, numbered; null elsewhere. */
+  pins?: PinsProps | null;
   m: Messages;
 }) {
   const { ref, size } = useSize();
@@ -418,6 +421,9 @@ export function Canvas({
         ) : null}
         {geometry && drawn !== null && !play && select ? (
           <SelectLayer geometry={geometry} scale={fit.scale} select={select} m={m} />
+        ) : null}
+        {geometry && drawn !== null && !play && pins ? (
+          <PinLayer geometry={geometry} scale={fit.scale} pins={pins} m={m} />
         ) : null}
       </section>
     </div>
@@ -617,5 +623,99 @@ function SelectLayer({
         />
       ) : null}
     </div>
+  );
+}
+
+/** A pinned word on the page (KO-809): its number and where its pin stands, in the page's CSS pixels. */
+export interface PinSpot {
+  readonly id: string;
+  readonly number: number;
+  /** The pin's centre: an element's top right corner, or the point she touched. */
+  readonly x: number;
+  readonly y: number;
+  /** The start of her word, for the pin's name. */
+  readonly text: string;
+  readonly resolved: boolean;
+  readonly selected: boolean;
+}
+
+export interface PinsProps {
+  readonly spots: readonly PinSpot[];
+  onPin(id: string): void;
+}
+
+/** The pin's blue and size (board FinMaquettesAvis): a 22 px dot with a 2 px white ring, its number in white. */
+const PIN_BLUE = "#0e7490";
+const PIN_GREY = "#4b5563";
+const PIN_SIZE = 26;
+
+/**
+ * The client's pinned words on the page (KO-809, board FinMaquettesAvis): a numbered blue dot on each, at the top right
+ * corner of the element she touched or on the point where no element was; a resolved one is grey. Each pin is a
+ * button that selects its thread in the Avis tab. The layer lets every other press through (the page keeps nothing
+ * to press: it is a picture of the screen).
+ */
+function PinLayer({
+  geometry,
+  scale,
+  pins,
+  m,
+}: {
+  geometry: FrameGeometry;
+  scale: number;
+  pins: PinsProps;
+  m: Messages;
+}) {
+  const top = geometry.edge + (geometry.bar ? geometry.bar.height + geometry.bar.line : 0);
+  return (
+    <nav
+      aria-label={m["mockups.comments.pins"]()}
+      data-pin-layer=""
+      style={{
+        position: "absolute",
+        insetInlineStart: geometry.edge * scale,
+        insetBlockStart: top * scale,
+        inlineSize: geometry.page.width * scale,
+        blockSize: geometry.page.height * scale,
+        pointerEvents: "none",
+      }}
+    >
+      {pins.spots.map((spot) => (
+        <button
+          key={spot.id}
+          type="button"
+          data-pin={spot.number}
+          aria-pressed={spot.selected}
+          aria-label={m["mockups.comments.pin"]({ number: spot.number, text: spot.text })}
+          title={m["mockups.comments.select"]({ number: spot.number })}
+          onClick={() => pins.onPin(spot.id)}
+          style={{
+            position: "absolute",
+            // The board sets the dot a little inside the element's corner.
+            insetInlineStart: Math.max(0, spot.x * scale - PIN_SIZE / 2 - 3),
+            insetBlockStart: Math.max(0, spot.y * scale - PIN_SIZE / 2),
+            boxSizing: "border-box",
+            display: "grid",
+            placeItems: "center",
+            inlineSize: PIN_SIZE,
+            blockSize: PIN_SIZE,
+            padding: 0,
+            border: "2px solid #fff",
+            borderRadius: PIN_SIZE / 2,
+            background: spot.resolved ? PIN_GREY : PIN_BLUE,
+            color: "#fff",
+            font: "inherit",
+            fontSize: 12,
+            fontWeight: 600,
+            lineHeight: 1,
+            boxShadow: spot.selected ? "0 0 0 2px var(--ko-ring)" : "0 1px 3px rgb(0 0 0 / 20%)",
+            pointerEvents: "auto",
+            cursor: "pointer",
+          }}
+        >
+          {spot.number}
+        </button>
+      ))}
+    </nav>
   );
 }

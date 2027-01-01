@@ -27,11 +27,12 @@ import type { ScreensRead } from "../../operations/screens.ts";
 import type { KeyedElement } from "../render/layout.ts";
 import { useLayoutProbe } from "../render/layout-probe.tsx";
 import { AgentBrief, AgentLaunch, DrawingCard, useDrawing, useKokloDraw } from "./agent-tab.tsx";
-import { Canvas, type MockupState, ScreenBar, ScreenPicker } from "./canvas.tsx";
+import { Canvas, type MockupState, type PinSpot, ScreenBar, ScreenPicker } from "./canvas.tsx";
 import { CheckCard, type CheckTarget } from "./check-card.tsx";
+import { CommentsTab, type CommentThread, useComments } from "./comments-tab.tsx";
 import { PANE_WIDTH, ScreenPane, type Tab } from "./pane.tsx";
 import { elementName, RetouchTab } from "./retouch-tab.tsx";
-import { ChangeRequests, ReviewActions, ReviewHeader } from "./review-tab.tsx";
+import { ReviewActions, ReviewHeader } from "./review-tab.tsx";
 import { CENTER, LEAD, TITLE } from "./styles.ts";
 import { clientWord, type Messages, stateWord, supportName } from "./words.ts";
 
@@ -363,9 +364,9 @@ export default function MockupsScreen({ params, navigate }: AppWindowProps) {
     if (screen?.id) setTab("agent");
   }, [screen?.id]);
   const selected = picked && picked.screen === screen?.id ? picked.key : null;
-  // The elements of each page drawn, read from the hidden copies when the Retouche tab opens, once they are laid out.
+  // The elements of each page drawn, read from the hidden copies when the Retouche or Avis tab opens, once laid out.
   const elementsBy = useMemo(() => {
-    if (tab !== "retouch" || probe.layout.kind === "measuring") {
+    if ((tab !== "retouch" && tab !== "comments") || probe.layout.kind === "measuring") {
       return new Map<SupportId, KeyedElement[]>();
     }
     return new Map(drawn.map((item) => [item.support, probe.elements(item.support)]));
@@ -382,6 +383,58 @@ export default function MockupsScreen({ params, navigate }: AppWindowProps) {
       )[0] ??
       null)
     : null;
+  // The client's pinned words (KO-809): the thread chosen (a pin or a thread pressed), else the first open one.
+  const comments = useComments(
+    screen?.mockup ? screen.id : undefined,
+    mockup.kind === "read" ? mockup.data.revision : undefined,
+  );
+  const [chosen, setChosen] = useState<{ screen: string; id: string } | null>(null);
+  const threads = comments.kind === "read" ? comments.data.threads : [];
+  const chosenId = chosen && chosen.screen === screen?.id ? chosen.id : null;
+  const selectedThread =
+    threads.find((thread) => thread.id === chosenId)?.id ??
+    threads.find((thread) => thread.current && !thread.resolved)?.id ??
+    null;
+  const choose = (thread: CommentThread) => {
+    if (!screen) return;
+    setChosen({ screen: screen.id, id: thread.id });
+    if (thread.support !== shown) setSupport(thread.support);
+  };
+  const pinSpots: PinSpot[] =
+    tab === "comments"
+      ? threads.flatMap((thread) => {
+          if (!thread.current || thread.support !== shown) return [];
+          let spot: { x: number; y: number } | null = thread.point;
+          if (thread.element) {
+            const box = elementsBy.get(shown)?.find((item) => item.key === thread.element)?.box;
+            spot = box ? { x: box.x + box.width, y: box.y } : null;
+          }
+          if (!spot) return [];
+          return [
+            {
+              id: thread.id,
+              number: thread.number,
+              x: spot.x,
+              y: spot.y,
+              text: thread.text.length > 60 ? `${thread.text.slice(0, 59)}…` : thread.text,
+              resolved: thread.resolved !== null,
+              selected: thread.id === chosenId,
+            },
+          ];
+        })
+      : [];
+  const pinPressed = (id: string) => {
+    const thread = threads.find((item) => item.id === id);
+    if (!thread || !screen) return;
+    setChosen({ screen: screen.id, id });
+    // The thread's reply field takes the focus, once it shows under the thread.
+    requestAnimationFrame(() => {
+      const field = document.querySelector<HTMLElement>(`[data-reply="${id}"]`);
+      const item = document.querySelector<HTMLElement>(`[data-thread="${id}"]`);
+      item?.scrollIntoView?.({ block: "nearest" });
+      field?.focus();
+    });
+  };
   const play = (on: boolean) => {
     setPlaying(on);
     if (on) announce(m["mockups.play.hint"]());
@@ -462,11 +515,15 @@ export default function MockupsScreen({ params, navigate }: AppWindowProps) {
         tab={tab}
         onTab={setTab}
         comments={
-          mockup.kind === "read" && mockup.requests.length > 0 ? (
-            <ChangeRequests
+          mockup.kind === "read" ? (
+            <CommentsTab
+              comments={comments}
               requests={mockup.requests}
               revision={mockup.data.revision}
               client={client}
+              shown={shown}
+              selected={selectedThread}
+              onSelect={choose}
               m={m}
             />
           ) : undefined
@@ -585,6 +642,11 @@ export default function MockupsScreen({ params, navigate }: AppWindowProps) {
                   onSelect: (key) => setPicked({ screen: screen.id, key }),
                   nameOf: (element) => elementName(m, element),
                 }
+              : null
+          }
+          pins={
+            tab === "comments" && !playing && !shownDrawing
+              ? { spots: pinSpots, onPin: pinPressed }
               : null
           }
           m={m}
