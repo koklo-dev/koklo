@@ -106,6 +106,19 @@ export const MockupSchema = z.strictObject({
   removed: Removed.optional(),
   /** Koklo's check (KO-803); left out while none was computed. */
   check: Check.optional(),
+  /**
+   * The client's last validation of the screen (KO-808, "Valider l'écran"): who (a person's id), when, the revision she
+   * validated and the supports she saw it on. It stays when a later revision is written: the screen is validated only
+   * while `revision` is the current one; the spec's history keeps every validation.
+   */
+  validated: z
+    .strictObject({
+      by: z.string().min(1).max(80),
+      at: z.iso.datetime({ offset: true }),
+      revision: z.number().int().min(1).max(100_000),
+      supports: supportList,
+    })
+    .optional(),
 });
 export type Mockup = z.infer<typeof MockupSchema>;
 

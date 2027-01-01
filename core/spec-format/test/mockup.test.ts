@@ -64,6 +64,28 @@ describe("the mockup format (KO-802)", () => {
     );
   });
 
+  it("keeps the client's validation with the revision and supports she validated (KO-808)", () => {
+    const validated = {
+      ...mockup,
+      validated: {
+        by: "22222222-2222-4222-8222-222222222222",
+        at: "2027-02-06T10:00:00.000Z",
+        revision: 2,
+        supports: ["phone", "desktop"] as const,
+      },
+    };
+    const text = emitMockup({
+      ...validated,
+      validated: { ...validated.validated, supports: ["phone", "desktop"] },
+    });
+    expect(text).toContain("validated:");
+    expect(parseMockup("design/mockups/S-05.yaml", text).ok).toBe(true);
+    expect(
+      MockupSchema.safeParse({ ...validated, validated: { ...validated.validated, supports: [] } })
+        .success,
+    ).toBe(false);
+  });
+
   it("reads a planned_for past, as the Design's files", () => {
     const read = parseMockup(
       "design/mockups/S-05.yaml",

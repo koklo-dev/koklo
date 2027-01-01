@@ -38,6 +38,11 @@ check:                   # Koklo's check (KO-803), computed when the revision is
       status: warning
       count: { done: 0, total: 1 }
       items: [{ value: téléphone mal écrit, kind: message }]
+validated:               # the client's last validation (KO-808)
+  by: 22222222-2222-4222-8222-222222222222
+  at: 2027-02-06T10:00:00+01:00
+  revision: 2            # the revision she validated
+  supports: [phone, desktop]   # the supports she saw it on
 ```
 
 - `revision` starts at 1 and grows by one at every push, drawing by Koklo or retouch. The yaml always describes the
@@ -45,6 +50,9 @@ check:                   # Koklo's check (KO-803), computed when the revision is
 - `supports` lists the supports drawn, one document each. A revision that redraws only the phone keeps the computer's
   document of the revision before, and lists both.
 - `address` is optional: left out, the browser frame shows no address (KO-1229 gives the project one).
+- `validated` is written by the client's "Valider l'écran" (`mockups.validate`, KO-808) and kept when a later revision
+  is saved: the screen stands validated by her only while `validated.revision` is the current revision (a retouch
+  sends it back to review, then to her). Agents never write it.
 
 ## The document
 
@@ -163,7 +171,7 @@ Sanitizing twice changes nothing.
 
 ## How the frame renders it
 
-The frame is the second lock, whatever the sanitizer let through (`modules/mockups/src/ui/render/`):
+The frame is the second lock, whatever the sanitizer let through (`MockupFrame` in `core/ui/src/mockup/`):
 
 - an `iframe` with `sandbox=""` (neither `allow-scripts` nor `allow-same-origin`: no script, an opaque origin, no form,
   no popup) and the document in `srcdoc`;
