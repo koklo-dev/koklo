@@ -436,7 +436,10 @@ narrow window the state and chevron go under the screen's words. Checked in ligh
 **A screen's page** (KO-808, boards `FinMarieEcran`, `FinMarieEcranValide`, `FinMarieEcranSombre`,
 `src/ui/client/client-screen-page.tsx`): the back button, the title, its purpose, then "Sur téléphone" and "Sur
 ordinateur" side by side, each support's mockup in its frame (`MockupFrame` of `@koklo/ui`, the same sandboxed frame
-as the team's), scaled so both fit; below 560 px the supports stack, one under the other, and the buttons follow.
+as the team's), scaled so both fit; below 560 px the supports stack, one under the other, each as wide as the page allows on its own
+(the phone keeps its size, the computer shrinks), and the buttons follow. On a phone her window's sidebar becomes a
+strip of its entries above the page (KO-811, `core/shell`: a narrow window whose sidebar holds words), so the page has
+the window's whole width.
 "Valider l’écran", "Demander un changement" (the charte's dialog, her words) and "Ou touchez un endroit de l’écran pour
 laisser un mot à l’équipe." Validated: "Vous avez validé cet écran le 6 févr., sur ordinateur et
 téléphone." The page reads and answers through the Mockups module's `mockups.clientScreen`, `mockups.validate` and
@@ -503,6 +506,8 @@ core migration `0032_design-in-client-spaces`), as `functional` is.
   `/dev/shell?who=marie&stage=validation&open=idea&design=screens` (demo state `client-screens`, `client-screens-dark`
   with `&theme=dark`) shows Marie's "Votre projet" with "La charte" validated and "Les écrans" under it; the window
   opens on her Functional spec, "Les écrans" is one click away. `&design=screens-failed` fails the screens' read.
+- `pnpm seed --state design-marie-ecran-valide` is the same Design with S-04 validated by Marie too (KO-811); the
+  Mockups' `mockups-marie-valide` adds S-04's mockup and her validation (board `FinMarieEcranValide`).
   `pnpm seed --state mockups-marie-ecran` (the Mockups module) adds S-04 drawn: "Choix du créneau" opens on the phone and
   the computer (demo states `client-screen`, `client-screen-dark`); `&design=screen-validated` shows it validated on 6
   Feb. (`client-screen-validated`), `&design=screen-failed` fails its read. `&design=screen-words` has her word on

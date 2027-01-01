@@ -1158,6 +1158,48 @@ check, the send to the client), and a retouch on a locked version goes to the ne
 
 ---
 
+### KO-1250 · Say where the list of screens stands once the team validated it
+
+**Module** `design` · **Size** S · **Status** To do · **Depends on** KO-711, KO-811
+
+**Why**: the mockups journey of KO-811 freezes a Design whose list of screens the team validated ("Valider la liste",
+KO-707: the list stays `accepted`, as the Framing's freeze allows). The overview's step "Liste des écrans" then still
+reads "14 écrans, relue, à envoyer à Marie", even on the frozen Design: nothing asks to send the list to Marie.
+
+**To build**
+
+- The step says who validated the list and when ("validée par l'équipe le 6 févr."), and never asks to send a list the
+  team validated; the overview reads that date from the list.
+
+**Acceptance criteria**
+
+- Given a list validated by the team and the Design frozen, then the step says the list is validated, without
+  "à envoyer à Marie".
+
+---
+
+### KO-1251 · Tell a feature missing from the Functional spec from criteria that cannot be read
+
+**Module** `design`, `mockups` · **Size** S · **Status** To do · **Depends on** KO-803, KO-811
+
+**Why**: Koklo's check says "Les critères de F-016 n'ont pas pu être lus" both when the Functional module is off and when
+the screen names a feature the spec does not hold (the design journey's S-06, proposed by the simulated AI with F-016
+and F-011 while no spec exists). KO-811 fixed the case where the feature exists in another version; the two others
+still read the same.
+
+**To build**
+
+- `design.brief` tells, for each feature, whether the Functional spec was read and does not hold it; the check and the
+  card say "F-016 n'est pas dans la spec fonctionnelle" then, and keep "n'ont pas pu être lus" for a spec that cannot
+  be read.
+
+**Acceptance criteria**
+
+- Given S-06 serving F-016 and a Functional spec without F-016, then the check names F-016 as missing from the spec.
+- Given the Functional module off, then the line still says the criteria could not be read.
+
+---
+
 The projects' Architecture deliverable has no board in the final mockups: its board is drawn before sprint 13, which
 builds it on the shared deliverable engine.
 

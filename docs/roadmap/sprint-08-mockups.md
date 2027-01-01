@@ -814,7 +814,7 @@ changes.
 
 ### KO-811 · Finish the sprint: dark mode, phone, screen comparison and the mockups journey
 
-**Module** `e2e`, `mockups` · **Size** S · **Status** To do · **Depends on** KO-801 to KO-810
+**Module** `e2e`, `mockups` · **Size** S · **Status** In review · **Depends on** KO-801 to KO-810
 
 **Screens**: every board of this sprint (`FinMaquettes*`, `FinMarieEcran*`).
 
@@ -830,3 +830,61 @@ changes.
 **Acceptance criteria**
 - Given `pnpm e2e:screens FinMaquettes* FinMarieEcran*`, then every board is compared or declared.
 - Given the journey, then it runs in CI in `test:journey`.
+
+**Built** (decisions to confirm with Jo):
+- **The sprint's decisions, as built** (the list at the top of this file, with what the tickets changed): a mockup is one
+  sanitized HTML document per support beside a yaml (`mockups.mockup`, `mockups.document`, `spec_version: 5`), rendered
+  in a frame with `sandbox=""` that fetches nothing: the charte's fonts are handed to it as `data:` URLs rather than
+  served by Koklo (KO-802), and the layout is measured in a hidden copy without scripts (`allow-same-origin` only,
+  KO-803), since the frame itself gives the window nothing. The desktop is laid out at 1440 px (the Supports' width),
+  not 1280. Elements are addressed by `data-k`, criteria by position (`F-007.2`, KO-1231), components by
+  `data-component` (KO-807). Every push, drawing and retouch is a revision; the Design stays the owner of screen
+  states, moved through its own operations (`design.markScreenDrawn`, `markScreenSent`, `markScreenValidated`,
+  `markScreenChangeRequested`) called before the spec writes (KO-1236). A local agent is one of the person's own
+  tokens (a teammate's agents wait for the Agents app, KO-1234). Marie validates a screen once for the supports she
+  validates on, from her screen page, which lives in the Design's client view and calls the Mockups operations by id
+  (KO-1244); her validation is stored on the mockup yaml and counts for the revision it names. A mockup for a later
+  version lives in that version's folder (`design/mockups/v0.2.0/`, KO-810). The module stays previewed.
+- **"Les critères de F-016 / F-011 n’ont pas pu être lus" (design journey, S-06).** Both the journey's data and a real
+  bug. The data: the design journey runs without the Functional module (`framing,design,mockups`) and writes no spec,
+  while the simulated AI's list of screens names F-016 and F-011 for S-06, so nothing can count their criteria, and the
+  line says so honestly. The bug, found on the way: `design.brief` read the features through `functional.list` filtered
+  on the screen's version only, so a feature planned for an earlier version (a screen of v0.2.0 serving a feature frozen
+  in v0.1.0), or not planned yet, read as "could not be read" too. It now reads the version's list first (a feature
+  modified for that version keeps that version's criteria), then every feature for those left out. Telling "not in the
+  spec" from "cannot be read" is follow-up KO-1251; the design journey's README now says why its S-06 reads so.
+- **Dark mode.** Every Mockups state's dark twin and Marie's pages were captured and audited by axe: a new
+  `e2e/a11y/dark.spec.ts` audits, in CI's `a11y` project, every `…Dark` / `…-dark` state of the Design, the Mockups and
+  Marie's screen page that no board shows, and her screen page on a phone (35 audits). Two fixes: the shared renderer's
+  phone (and tablet) edge takes `light-dark(#1D1B1F, #4a4756)`, so it shows on the dark canvas (the boards keep #1D1B1F,
+  which hardly shows); and error sentences drawn in `--ko-danger` (#c93131 in the dark theme, below 4.5:1 on the raised
+  surface: the refused send, the failed retouch, the missing key) use a new `--ko-danger-text` token, the same red in
+  light mode, a lighter one in dark, in every module (no light board changes), checked by the contrast test.
+- **Phone.** The window (`.ko-shell-window`) is now a size container (`ko-window`). Below 620 px, a sidebar that holds
+  entries of words (the client's "Votre projet": the idea's pages, the Functional spec's groups) becomes a strip of its
+  entries above the page, scrolled sideways, the current one in view; the page takes the whole width. A sidebar of
+  icons keeps its narrow column and the entries a screen gives its bar go as before (KO-801's screen picker), so the
+  team's windows are unchanged. Entries of words carry `ko-shell-sidebar__item--words` (CSS cannot nest `:has()`). On
+  Marie's screen page, stacked supports are each fitted to the width on their own: the phone keeps its board size
+  (it shrank with the computer before). Checked at 390 px in light and dark, "Valider l’écran" reachable by scrolling.
+- **Seeds and demo states for every board.** New seed states `mockups-en-cours` (Claude Code drawing S-05 on Léa's
+  machine: the session only, with a fixed token id whose name the session keeps) and `mockups-marie-valide` (on the
+  Design's new `design-marie-ecran-valide`, S-04 validated by Marie); every sprint 8 board names its seed state
+  (`mockups-relire` for FinMaquettes, FinMaquettesOrdinateur, FinMaquettesSombre, FinMaquettesRetouche and
+  FinMaquettesADessiner, which opens on S-06). FinMaquettesSombre gets the demo state `mockupsRelireDark`.
+- **Boards.** `pnpm e2e:screens FinMaquettes* FinMarieEcran*`: every board is compared. FinMaquettesSombre moves to
+  compared with FinMaquettes' regions (sidebar and lights `one-window-rule`, the phone frame `KO-1226` with its lighter
+  edge, the avatar `avatar-tone`). The only pending regions left are "Sur téléphone" and "Sur ordinateur" on the three
+  FinMarieEcran boards (KO-1243, the board's heavier strokes), tolerance unchanged.
+- **The journey** (`e2e/journey/mockups.spec.ts`, `playwright.mockups.config.ts`, sixth in `test:journey`, which CI's
+  `e2e` job runs): the preview modules `framing,functional,design,mockups`, so Koklo's check reads F-007's two criteria.
+  `koklo design pull S-05` and `push S-05` run for real with Awa's personal agent token (the "agent" writes
+  `phone.html` and `desktop.html` beside the brief, in the simulated charte); the push prints every line passed. Then
+  the check card, the send to Marie, her word pinned on the button from the keyboard, the team's answer read under it,
+  her change request read in Avis, the retouch by hand (version 2), the send again, her validation (of version 2, on
+  both supports), the thirteen other screens drawn, sent and validated over `/rpc` (a journey of fourteen screens by
+  hand would test the same screens fourteen times), S-05's sheet with its drawn mockup "validée par Marie", and "Figer
+  pour v0.1.0". See e2e/README.md. About a minute.
+- **Follow-ups**: KO-1250 (the overview's "Liste des écrans" still says "à envoyer à Marie" on a list the team
+  validated, even frozen: seen in the journey), KO-1251 (a feature missing from the spec vs criteria that cannot be
+  read).

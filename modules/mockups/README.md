@@ -244,7 +244,7 @@ screen's own mockup only (KO-1249).
   "Validé"), the supports segment when more than one is kept, and "Jouer", which plays the journey (below) and reads
   "Quitter" while it plays.
 - The canvas draws the mockup of the support chosen in its frame, on a dot grid, scaled to fit, never cropped: the phone
-  (390 px wide, a rounded dark frame), the computer (a browser bar with its three dots and the page's address, 1440 px
+  (390 px wide, a rounded dark frame, its edge lighter in the dark theme so it shows on the dark canvas), the computer (a browser bar with its three dots and the page's address, 1440 px
   wide) and the tablet (768 px). The document renders in an `iframe` with `sandbox=""` and a Content Security Policy
   that loads nothing but what it carries (`MockupFrame`, moved to `@koklo/ui` by KO-808 for the client's page): no script, no origin, no request, Koklo's included; the
   charte's fonts are handed to it as `data:` URLs (`webFontFaces` in `@koklo/ui`). "Pas encore dessiné" before a
@@ -340,8 +340,16 @@ screen's own mockup only (KO-1249).
   (KO-1226), the avatars' tones (`avatar-tone`) and the sidebar and lights (`one-window-rule`) are drifts.
   `mockupsAvisPlusieurs` (several pins, one on a point, one resolved, one on the computer, one on an earlier revision)
   and the dark twins are checked by hand.
-- `FinMaquettesSombre`: pending (KO-811). `mockupsADessinerDark` and `mockupsNoList(Dark)` are checked by hand until
-  then.
+- `FinMaquettesSombre` (demo state `mockupsRelireDark`, seed `mockups-relire`, KO-811): compared as `FinMaquettes`,
+  in the dark theme. The phone frame is a drift (KO-1226), its edge lighter than the board's: the board keeps the
+  phone's edge at #1D1B1F, which hardly shows on the dark canvas, so the shared renderer draws it with the theme's
+  strong border there. Every other dark twin of the window (`…Dark`) and Marie's screen page on a phone are audited by
+  axe in `e2e/a11y/dark.spec.ts` (no serious violation).
+
+Every board names its seed state in `docs/screens/index.json`: `mockups-relire` for `FinMaquettes`,
+`FinMaquettesOrdinateur`, `FinMaquettesSombre`, `FinMaquettesRetouche` and `FinMaquettesADessiner` (the window opens on
+S-06, the first to draw), `mockups-en-cours`, `mockups-avis`, `mockups-marie-ecran` and `mockups-marie-valide`. The
+mockups journey (`e2e/journey/mockups.spec.ts`, KO-811) runs the module end to end: see `e2e/README.md`.
 
 ## Demo
 
@@ -375,6 +383,11 @@ screen's own mockup only (KO-1249).
   computer (revision 3), with Marie, for her screen page (boards `FinMarieEcran`, `FinMarieEcranSombre`).
 - `mockups-avis` (extends `mockups-marie-ecran`, KO-809): Marie's word pinned yesterday on S-04's "Continuer" on the
   phone, and Léa's answer this morning (board `FinMaquettesAvis`).
+- `mockups-en-cours` (extends `design-overview`, KO-811): "Claude Code · poste de Léa" drawing S-05, launched by Léa
+  three minutes ago, three steps done, drawing on the phone (board `FinMaquettesEnCours`). The seed writes the session,
+  not the token: the card reads the name kept on the session.
+- `mockups-marie-valide` (extends the Design's `design-marie-ecran-valide`, KO-811): S-04, revision 3, validated by
+  Marie six days ago on the computer and the phone (board `FinMarieEcranValide`).
 
 ## Privacy
 

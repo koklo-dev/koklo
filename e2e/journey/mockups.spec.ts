@@ -303,7 +303,7 @@ test("a local agent draws S-05, Marie pins a word, asks a change and validates, 
     mockups.getByTitle(
       t("mockups.frame.title", { id: S05.id, support: t("mockups.support.phone") }),
     );
-  /** The Mockups app on S-05, opened from S-05's sheet in the Design ("Ouvrir dans Maquettes"). */
+  /** The Mockups app on S-05, opened from S-05's sheet in the Design (`Ouvrir dans Maquettes`). */
   const openS05 = async () => {
     await openDesign();
     await designSidebar()
