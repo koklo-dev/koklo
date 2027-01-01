@@ -408,6 +408,7 @@ export {
   versionDiffChange,
   versionDiffInput,
   versionDiffLine,
+  versionDiffMockup,
   versionDiffOutput,
   versionRequestsInput,
   versionRequestsOutput,
