@@ -31,7 +31,7 @@ const BOX: CSSProperties = {
   display: "grid",
   alignContent: "start",
   gap: 10,
-  padding: "16px 16px 18px",
+  padding: 16,
   border: "1px solid var(--ko-border)",
   borderRadius: 18,
   background: "var(--ko-raised)",
@@ -41,9 +41,10 @@ const BOX_HEAD: CSSProperties = {
   alignItems: "baseline",
   justifyContent: "space-between",
   gap: 8,
-  marginBlockEnd: 2,
+  // The domain's name sits 8 px above its first table, the tables 10 px apart (board FinDonnees).
+  marginBlockEnd: -2,
 };
-const DOMAIN: CSSProperties = { margin: 0, fontSize: 17, fontWeight: 600 };
+const DOMAIN: CSSProperties = { margin: 0, fontSize: 16, fontWeight: 600, lineHeight: "26px" };
 const COUNT: CSSProperties = { fontSize: 13, color: "var(--ko-muted)", whiteSpace: "nowrap" };
 const TABLE_BUTTON: CSSProperties = {
   display: "flex",
@@ -55,7 +56,7 @@ const TABLE_BUTTON: CSSProperties = {
   padding: "0 12px",
   border: "1px solid var(--ko-border-strong)",
   borderRadius: 12,
-  background: "var(--ko-raised)",
+  background: "var(--ko-sunken)",
   color: "var(--ko-text)",
   font: "inherit",
   fontFamily: "var(--ko-font-mono)",
@@ -64,14 +65,28 @@ const TABLE_BUTTON: CSSProperties = {
   textAlign: "start",
 };
 const LINKS_TITLE: CSSProperties = {
-  margin: "8px 0 0",
-  paddingInline: 4,
-  fontSize: 14,
+  margin: 0,
+  padding: "1px 4px 0",
+  fontSize: 13,
+  lineHeight: "20px",
   fontWeight: 600,
   color: "var(--ko-muted)",
 };
-const MONO: CSSProperties = { fontFamily: "var(--ko-font-mono)", fontSize: 14 };
-const MUTED: CSSProperties = { fontSize: 14, color: "var(--ko-muted)" };
+/** A link's cells (board FinDonnees): 18 px in, rows 43 px apart. */
+const CELL: CSSProperties = { padding: "11px 18px", lineHeight: "20px" };
+const MONO: CSSProperties = { ...CELL, fontFamily: "var(--ko-font-mono)", fontSize: 14 };
+const MUTED: CSSProperties = { ...CELL, fontSize: 14, color: "var(--ko-muted)" };
+/** The arrow of a link, in the 44 px between the two tables' names. */
+const ARROW: CSSProperties = {
+  display: "inline-block",
+  boxSizing: "border-box",
+  inlineSize: 63,
+  paddingInlineStart: 12,
+  fontFamily: "var(--ko-font-sans)",
+  fontSize: 16,
+  lineHeight: "16px",
+  color: "var(--ko-muted)",
+};
 
 type Load =
   | { readonly phase: "loading" }
@@ -117,7 +132,7 @@ export function DataDiagram({ t, call, version, openItem }: DeliverableKindProps
       : []),
   ];
   return (
-    <div style={{ display: "grid", gap: 16 }}>
+    <div style={{ display: "grid", gap: 14 }}>
       <ul aria-label={t("data.diagram.label")} style={{ ...GRID, margin: 0, padding: 0 }}>
         {boxes.map((box) => (
           <li key={box.id} style={{ ...BOX, listStyle: "none" }}>
@@ -140,36 +155,45 @@ export function DataDiagram({ t, call, version, openItem }: DeliverableKindProps
           </li>
         ))}
       </ul>
-      <h2 style={LINKS_TITLE}>{t("data.diagram.links")}</h2>
-      {diagram.links.length === 0 ? (
-        <p style={{ ...MUTED, margin: 0, paddingInline: 4 }}>{t("data.diagram.noLinks")}</p>
-      ) : (
-        <div className="ko-table">
-          <table aria-label={t("data.diagram.links")}>
-            <thead className="ko-visually-hidden">
-              <tr>
-                <th scope="col">{t("data.diagram.from")}</th>
-                <th scope="col">{t("data.diagram.to")}</th>
-                <th scope="col">{t("data.diagram.kind")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {diagram.links.map((link) => (
-                <tr key={`${link.from}>${link.to}`}>
-                  <td style={MONO}>{link.from}</td>
-                  <td style={MONO}>
-                    <span aria-hidden="true" style={{ ...MUTED, marginInlineEnd: 24 }}>
-                      →
-                    </span>
-                    {link.to}
-                  </td>
-                  <td style={MUTED}>{cardinalityText(t, link)}</td>
+      <div style={{ display: "grid", gap: 8 }}>
+        <h2 style={LINKS_TITLE}>{t("data.diagram.links")}</h2>
+        {diagram.links.length === 0 ? (
+          <p style={{ fontSize: 14, color: "var(--ko-muted)", margin: 0, paddingInline: 4 }}>
+            {t("data.diagram.noLinks")}
+          </p>
+        ) : (
+          <div className="ko-table">
+            <table aria-label={t("data.diagram.links")}>
+              <colgroup>
+                <col style={{ inlineSize: 220 }} />
+                <col style={{ inlineSize: 256 }} />
+                <col />
+              </colgroup>
+              <thead className="ko-visually-hidden">
+                <tr>
+                  <th scope="col">{t("data.diagram.from")}</th>
+                  <th scope="col">{t("data.diagram.to")}</th>
+                  <th scope="col">{t("data.diagram.kind")}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+              </thead>
+              <tbody>
+                {diagram.links.map((link) => (
+                  <tr key={`${link.from}>${link.to}`}>
+                    <td style={MONO}>{link.from}</td>
+                    <td style={{ ...MONO, paddingInlineStart: 0 }}>
+                      <span aria-hidden="true" style={ARROW}>
+                        →
+                      </span>
+                      {link.to}
+                    </td>
+                    <td style={MUTED}>{cardinalityText(t, link)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
