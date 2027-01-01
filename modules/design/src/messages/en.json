@@ -580,5 +580,8 @@
   "design.freeze.failed": "The Design could not be frozen: {reason}",
   "design.error.frozen": "The Design is frozen for v{version}: reopen it in Framing, or open a new version, to change the design system or the supports.",
   "design.freeze.retry": "Try again in a moment.",
-  "design.freeze.notReady": "the design system, the list of screens and every screen of v{version} must be validated by the client{count, plural, =0 {} one {: # screen is still waiting} other {: # screens are still waiting}}."
+  "design.freeze.notReady": "the design system, the list of screens and every screen of v{version} must be validated by the client{count, plural, =0 {} one {: # screen is still waiting} other {: # screens are still waiting}}.",
+  "design.log.screenSent": "Screen {id} sent to the client to validate ({title})",
+  "design.error.screenValidated": "{id} is already validated by the client.",
+  "design.error.screenNotDrawn": "{id} is not drawn yet: only a screen to review goes to the client."
 }
