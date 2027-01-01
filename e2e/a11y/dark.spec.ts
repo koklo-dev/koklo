@@ -7,7 +7,8 @@ import { type BoardEntry, loadIndex, type Variant } from "../screens/screens-ind
  * The dark theme of the states no board draws (KO-811): each team state of the Design and Mockups apps has its `…Dark`
  * twin, and Marie's pages theirs (`…-dark`); axe audits them as `axe.spec.ts` audits the boards (WCAG 2.2 A and AA, a
  * serious or critical violation fails). A state a board already shows is left to `axe.spec.ts`. Marie's screen page is
- * audited on a phone too.
+ * audited on a phone too. KO-1312 adds the engine's deliverables: the Data, Technical and Architecture windows in the dark
+ * theme and on a phone, and Marie's pages of the Data and the Technical.
  *
  * `KOKLO_STATE=mockupsRelireDark` runs one state.
  */
@@ -19,14 +20,29 @@ const onBoards = new Set(Object.values(loadIndex().boards).map((entry) => entry.
 
 const states = Object.keys(DEMO_STATES).filter(
   (name) =>
-    /^(design|mockups|client-screen)/.test(name) &&
+    /^(design|mockups|client-screen|data|technical|architecture|client-data|client-technical)/.test(
+      name,
+    ) &&
     /(Dark|-dark)$/.test(name) &&
     !onBoards.has(name) &&
     (only.length === 0 || only.includes(name)),
 );
 
-/** Marie's screen page on a phone (KO-811): her window's sidebar as a strip above the page, the supports stacked. */
-const PHONE = ["client-screen", "client-screen-dark", "client-screen-pinning"];
+/**
+ * Marie's screen page on a phone (KO-811): her window's sidebar as a strip above the page, the supports stacked. The
+ * deliverables' window (the section picker above the page) and her summary pages on a phone (KO-1312).
+ */
+const PHONE = [
+  "client-screen",
+  "client-screen-dark",
+  "client-screen-pinning",
+  "dataTables",
+  "dataTable",
+  "technicalOperation",
+  "architectureSchema",
+  "client-data",
+  "client-technical",
+];
 
 const audits: [string, Variant][] = [
   ...states.map((state): [string, Variant] => [state, "dark"]),
