@@ -15704,9 +15704,28 @@
       "tickets": ["KO-804", "KO-805"],
       "source": "engine",
       "variants": ["light"],
-      "status": "pending",
+      "demoState": "mockupsEnCours",
+      "status": "compared",
+      "tolerance": 0.01,
       "reason": "Built in sprint 8 (Mockups).",
-      "ticket": "KO-804"
+      "ticket": "KO-804",
+      "regions": [
+        { "name": "top bar, Koklo mark and breadcrumb", "x": 20, "y": 16, "width": 695, "height": 44, "status": "compared" },
+        { "name": "top bar, bell and avatar", "x": 1334, "y": 16, "width": 86, "height": 44, "status": "compared" },
+        { "name": "left bar, the journeys and their screens, S-05 en cours", "x": 20, "y": 76, "width": 256, "height": 724, "status": "drift", "ticket": "one-window-rule", "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn" },
+        { "name": "window lights", "x": 1300, "y": 90, "width": 120, "height": 38, "status": "drift", "ticket": "one-window-rule", "reason": "rule \"one window, one block\" (docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn" },
+        { "name": "dock", "x": 376, "y": 812, "width": 688, "height": 72, "status": "compared" },
+        { "name": "window trail Maquettes › S-05 · Vos coordonnées", "x": 305, "y": 96, "width": 300, "height": 26, "status": "compared", "shift": { "x": -20 }, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands" },
+        { "name": "S-05, Vos coordonnées and the chip L’agent dessine", "x": 300, "y": 155, "width": 330, "height": 34, "status": "compared", "shift": { "x": -19 }, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands" },
+        { "name": "supports Téléphone (current), Ordinateur and Jouer", "x": 785, "y": 150, "width": 300, "height": 46, "status": "compared" },
+        { "name": "the screen bar's line", "x": 300, "y": 196, "width": 800, "height": 12, "status": "compared" },
+        { "name": "phone frame while the agent draws", "x": 555, "y": 212, "width": 290, "height": 580, "status": "drift", "ticket": "KO-1233", "reason": "the board shows the part of S-05 the agent has drawn so far (its header, its title, a field) among skeleton blocks; an agent sends a whole revision with koklo design push, so until it pushes Koklo shows the phone's frame with a skeleton of a page (KO-804). The frame's edge and size are the board's, 10 px further left as the sidebar is inside the window. Follow-up: show what the agent has drawn so far while it draws" },
+        { "name": "pane tabs Agent, Retouche, Avis", "x": 1120, "y": 150, "width": 240, "height": 50, "status": "compared" },
+        { "name": "Claude Code dessine, on Léa's machine for 3 min", "x": 1176, "y": 212, "width": 234, "height": 50, "status": "compared" },
+        { "name": "the avatar of who launched the drawing", "x": 1140, "y": 224, "width": 38, "height": 36, "status": "drift", "ticket": "avatar-tone", "reason": "a person's avatar takes its tone from her name everywhere in Koklo (avatarToneOf, as in the Team app): Léa Martin is teal, the boards paint Léa pink (the shell demo sets her account's tone by hand). The initials, the size and the place are the board's" },
+        { "name": "the card's edge and the five steps the agent reported", "x": 1120, "y": 262, "width": 290, "height": 186, "status": "compared" },
+        { "name": "Rien à faire and the command koklo design push S-05", "x": 1120, "y": 455, "width": 290, "height": 95, "status": "compared" }
+      ]
     },
     "FinMaquettesRetouche": {
       "title": "Maquettes · retouche d’un élément",
@@ -15780,8 +15799,10 @@
         { "name": "empty phone frame, Pas encore dessiné and its hint", "x": 555, "y": 212, "width": 290, "height": 580, "status": "compared", "shift": { "x": -10 }, "ticket": "one-window-rule", "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands" },
         { "name": "pane tabs Agent, Retouche, Avis", "x": 1120, "y": 150, "width": 240, "height": 50, "status": "compared" },
         { "name": "Attaquer cet écran and what the agent reads", "x": 1120, "y": 205, "width": 290, "height": 52, "status": "compared" },
-        { "name": "the four things the agent reads and their lines", "x": 1120, "y": 265, "width": 290, "height": 180, "status": "pending", "ticket": "KO-804", "reason": "the Agent tab's brief is KO-804's: KO-801 lists the charte, the features, the data and the neighbouring screens, but not yet \"validée par Marie le 3 févr.\" or \"les champs du livrable Données\", which come with the brief" },
-        { "name": "agent picker, Lancer le dessin and Dessiner avec Koklo", "x": 1120, "y": 620, "width": 290, "height": 170, "status": "pending", "ticket": "KO-804", "reason": "the local agents' select and the two buttons come with the brief and the drawing (KO-804, KO-805); KO-801 leaves the bottom of the tab empty" }
+        { "name": "the charte and the features the agent reads, and their lines", "x": 1120, "y": 265, "width": 290, "height": 90, "status": "compared" },
+        { "name": "the data the agent reads", "x": 1120, "y": 357, "width": 290, "height": 38, "status": "drift", "ticket": "KO-1235", "reason": "the board reads \"les champs du livrable Données\", a deliverable Koklo has no module for yet: the brief gives the data listed on the screen's sheet (design.brief, data.from \"screen\"), so the line says \"les champs de la fiche de l’écran\", or \"aucune donnée sur la fiche\" for S-06 whose sheet lists none. Follow-up: read the fields of the Data deliverable once it exists" },
+        { "name": "the neighbouring screens the agent reads", "x": 1120, "y": 400, "width": 290, "height": 45, "status": "compared" },
+        { "name": "agent picker, Lancer le dessin and Dessiner avec Koklo", "x": 1120, "y": 620, "width": 290, "height": 170, "status": "compared" }
       ]
     },
     "FinMaquettesSombre": {
