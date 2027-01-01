@@ -35,6 +35,14 @@ async function mockupDrawn(page: Page, support: string, screen = "S-05"): Promis
   await frame.locator("body").evaluate(() => document.fonts.ready.then(() => undefined));
 }
 
+/** A document in a sandboxed mockup frame of that title: its page laid out and its fonts drawn (KO-810). */
+async function framedPage(page: Page, title: string, selector: string): Promise<void> {
+  await page.getByTitle(title, { exact: true }).waitFor();
+  const frame = page.frameLocator(`iframe[title="${title}"]`);
+  await frame.locator(selector).waitFor();
+  await frame.locator("body").evaluate(() => document.fonts.ready.then(() => undefined));
+}
+
 /** Koklo's check has measured the layout of every support drawn (KO-803). */
 async function checkMeasured(page: Page): Promise<void> {
   await page.locator('[data-check="layout"]:not([data-status="pending"])').waitFor();
@@ -91,7 +99,7 @@ function openVersionsPage(entry: string, heading: string, table: string) {
  * v0.2.0's Changes tab (FinChangements, KO-607): the window opens on the version the desktop follows, its tab is
  * pressed and the list read; `element` then opens that element's before/after (FinChangementsF020).
  */
-function openChanges(element?: string) {
+function openChanges(element?: string, mockups = false) {
   return async (page: Page) => {
     const window = page.getByRole("region", { name: "Versions", exact: true });
     await window.getByRole("heading", { level: 1, name: "v0.2.0", exact: true }).waitFor();
@@ -101,6 +109,12 @@ function openChanges(element?: string) {
     if (element) {
       await table.getByRole("button", { name: new RegExp(`, ${element}$`) }).click();
       await window.getByRole("heading", { level: 2, name: new RegExp(`^${element} · `) }).waitFor();
+      // A screen's mockups, before and after (FinChangementsS11, KO-810), drawn in their frames.
+      if (mockups) {
+        for (const version of ["0.1.0", "0.2.0"]) {
+          await framedPage(page, `${element} en v${version}, sur téléphone`, "p");
+        }
+      }
     }
     // The board draws the page at rest, not the focus the click left.
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
@@ -890,11 +904,12 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
       await parkPointer(page);
     },
   },
-  /** FinDesignFiche: S-04's sheet, what the coding agent receives, the mockup not drawn yet (KO-709). */
+  /** FinDesignFiche: S-04's sheet, what the coding agent receives, its mockup drawn on the phone (KO-709, KO-810). */
   designFiche: {
     path: "/dev/shell?open=design&design=sheet",
     ready: async (page) => {
       await page.getByRole("table", { name: "Ce que l’agent de code reçoit pour S-04" }).waitFor();
+      await framedPage(page, "Maquette de S-04 sur téléphone", "main");
       await parkPointer(page);
     },
   },
@@ -1167,6 +1182,11 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
   versionsChange: {
     path: "/dev/shell?open=versions&versions=changes&follow=0.2.0",
     steps: openChanges("F-020"),
+  },
+  /** FinChangementsS11: S-11's mockup before and after, side by side, the SMS now opening on her first name (KO-810). */
+  versionsChangeS11: {
+    path: "/dev/shell?open=versions&versions=changes&follow=0.2.0",
+    steps: openChanges("S-11", true),
   },
   /** FinChangementsSombre: the same before/after in the dark theme (KO-607). */
   versionsChangeDark: {

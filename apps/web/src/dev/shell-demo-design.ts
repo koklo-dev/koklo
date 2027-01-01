@@ -258,7 +258,7 @@ const BROWSE_AT: Record<BrowseDemo, string> = {
 };
 
 /**
- * `&design=sheet` (KO-709): S-04's sheet as board FinDesignFiche fills it, the mockup not drawn yet (sprint 8). Its
+ * `&design=sheet` (KO-709): S-04's sheet as board FinDesignFiche fills it, its mockup drawn (version 2, KO-810). Its
  * components, texts, states, data and per-support notes are edited in memory (`design.updateScreen`); the features'
  * criteria are the Functional demo's (F-004, F-005, F-006: 3, 3 and 2).
  */
@@ -442,11 +442,33 @@ function browseRead(demo: BrowseDemo, versionId: string | undefined) {
   };
 }
 
+type DrawnDocuments = { support: "phone" | "tablet" | "desktop"; html: string }[];
+
+/**
+ * The Mockups module's own sample (`modules/mockups/src/demo/fin-mockups.ts`), read the way the desktop finds the
+ * modules: S-04's version 2 on the phone and the computer, what board FinDesignFiche shows drawn (KO-810).
+ */
+const MOCKUPS_SAMPLE = import.meta.glob<{ S04_PHONE: string; S04_DESKTOP: string }>(
+  "../../../../modules/mockups/src/demo/fin-mockups.ts",
+);
+
+/** S-04's drawn documents, the phone first; null where the Mockups module's sample is not in this repository. */
+async function s04Drawn(): Promise<DrawnDocuments | null> {
+  const load = Object.values(MOCKUPS_SAMPLE)[0];
+  if (!load) return null;
+  const sample = await load();
+  return [
+    { support: "phone", html: sample.S04_PHONE },
+    { support: "desktop", html: sample.S04_DESKTOP },
+  ];
+}
+
 /** `design.brief` for a demo screen: its sheet, S-04's as the board fills it, the others with nothing said yet. */
 function demoBrief(
   demo: BrowseDemo,
   screenId: string,
   sheets: Map<string, SheetFields & { version: number }>,
+  drawn: DrawnDocuments | null = null,
 ) {
   const screen = BROWSE_SCREENS.find((item) => item.id === screenId);
   if (!screen) return undefined;
@@ -478,12 +500,19 @@ function demoBrief(
       baseVersion: sheet.version,
       locked: demo === "v2" && screen.plannedFor === "0.1.0",
     },
-    mockup: {
-      state: "not_drawn",
-      supports: kept.map((support) => support.id),
-      revision: null,
-      documents: [],
-    },
+    mockup: drawn
+      ? {
+          state: "drawn" as const,
+          supports: kept.map((support) => support.id),
+          revision: 2,
+          documents: drawn,
+        }
+      : {
+          state: "not_drawn" as const,
+          supports: kept.map((support) => support.id),
+          revision: null,
+          documents: [] as DrawnDocuments,
+        },
     components: sheet.components.map((name) => {
       const held = system.components.find((component) => component.name === name);
       return { name, role: held?.role ?? null, inSystem: held !== undefined };
@@ -677,7 +706,9 @@ function overview(demo: DesignDemo, logo: string | null, proposed: boolean, revi
     isList(demo) ||
     isBrowse(demo)
   )
-    return validatedOverview(logo);
+    return demo === "overview"
+      ? { ...validatedOverview(logo), drawn: DRAWN_S05 }
+      : validatedOverview(logo);
   if (demo === "empty" || !proposed) {
     return {
       canWrite: true,
@@ -693,6 +724,7 @@ function overview(demo: DesignDemo, logo: string | null, proposed: boolean, revi
       canFreeze: false,
       client: null,
       logo,
+      drawn: null,
     };
   }
   const system = reviewedSystem(review);
@@ -755,8 +787,21 @@ function validatedOverview(logo: string | null) {
     canFreeze: false,
     client: "Marie",
     logo,
+    drawn: null as typeof DRAWN_S05 | null,
   };
 }
+
+/**
+ * Board FinDesign's banner (KO-810): S-05 drawn by Léa's Claude Code on the phone and the computer, to review before it
+ * goes to Marie.
+ */
+const DRAWN_S05 = {
+  screenId: "S-05",
+  title: "Vos coordonnées",
+  drawnBy: { kind: "agent" as const, name: "Claude Code · poste de Léa" },
+  sentBy: "Léa",
+  supports: ["phone", "desktop"],
+};
 
 /** Board FinDesignFige (KO-711): the same Design frozen for v0.1.0 on 6 February, its 14 screens validated by Marie. */
 function frozenOverview(logo: string | null) {
@@ -888,8 +933,15 @@ export function withDemoDesign(host: ModuleHost, demo: DesignDemo): ModuleHost {
       if (operation === "design.screenList") return answer(listRead());
       if (operation === "design.brief") {
         const { screenId } = input as { screenId: string };
-        const read = demoBrief(isBrowse(demo) ? demo : "screens", screenId, sheets);
-        return read ? answer(read) : Promise.reject(new DemoError("design.error.noScreen"));
+        const browse = isBrowse(demo) ? demo : "screens";
+        // `&design=sheet` (KO-810): S-04 is drawn, version 2 with Marie, as board FinDesignFiche shows it.
+        const drawn =
+          browse === "sheet" && screenId === "S-04" ? s04Drawn() : Promise.resolve(null);
+        return drawn.then((documents) => {
+          const read = demoBrief(browse, screenId, sheets, documents);
+          if (!read) throw new DemoError("design.error.noScreen");
+          return read as Output;
+        });
       }
       if (operation === "design.updateScreen") {
         const { screenId, baseVersion, ...patch } = input as Partial<SheetFields> & {

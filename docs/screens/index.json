@@ -12997,7 +12997,7 @@
           "height": 50,
           "status": "drift",
           "ticket": "KO-1216",
-          "reason": "the Changes tab lists the Functional spec only this sprint (sprint 6 decision): the board's Design, Data and Quality rows, and the summary that counts them (\"8 changements dans 4 livrables\"), join with those modules through the same Kit contract"
+          "reason": "the demo lists the Functional spec's three changes and S-11's mockup (KO-810), \"4 changements dans 2 livrables\": the board's other Design, Data and Quality rows, and the summary that counts them (\"8 changements dans 4 livrables\"), join with those modules through the same Kit contract"
         },
         {
           "name": "table header",
@@ -13033,7 +13033,7 @@
           "height": 218,
           "status": "drift",
           "ticket": "KO-1216",
-          "reason": "the Changes tab lists the Functional spec only this sprint (sprint 6 decision): the board's Design, Data and Quality rows, and the summary that counts them (\"8 changements dans 4 livrables\"), join with those modules through the same Kit contract"
+          "reason": "the row of S-11 (Design › Après la réservation, Modifié) is there since KO-810, its \"Ce qui change\" saying \"La maquette\" where the board says \"Le texte du SMS\" (the page names the field that changed, not its words); the board's S-15, Data and Quality rows join with those modules through the same Kit contract"
         }
       ]
     },
@@ -13172,14 +13172,143 @@
     "FinChangementsS11": {
       "title": "Changements › écran S-11 avant et après",
       "module": "versions",
-      "tickets": ["KO-607"],
+      "tickets": [
+        "KO-607",
+        "KO-810"
+      ],
       "source": "engine",
-      "variants": ["light"],
+      "variants": [
+        "light"
+      ],
       "seedState": "default",
-      "status": "pending",
-      "reason": "the screens' changes join with the Design and Mockups modules (sprints 7 and 8)",
+      "demoState": "versionsChangeS11",
+      "status": "compared",
       "tolerance": 0.01,
-      "ticket": "KO-607"
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and breadcrumb",
+          "x": 20,
+          "y": 16,
+          "width": 700,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, app name, versions and Plus tard",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "window lights",
+          "x": 1300,
+          "y": 90,
+          "width": 120,
+          "height": 38,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "dock",
+          "x": 376,
+          "y": 812,
+          "width": 688,
+          "height": 72,
+          "status": "compared"
+        },
+        {
+          "name": "window title",
+          "x": 305,
+          "y": 96,
+          "width": 270,
+          "height": 26,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "title, state and when it opened",
+          "x": 329,
+          "y": 175,
+          "width": 860,
+          "height": 80,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "tabs Contenu and Changements depuis v0.1.0",
+          "x": 329,
+          "y": 275,
+          "width": 310,
+          "height": 40,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "back, S-11, where it sits and Modifié",
+          "x": 329,
+          "y": 340,
+          "width": 880,
+          "height": 60,
+          "status": "drift",
+          "ticket": "KO-1247",
+          "reason": "the line under the title says \"Design › Après la réservation\" without the board's \"· suit F-020\" (the feature change the screen's change follows): the Design's diff does not give it yet. Back, S-11 · SMS de rappel and Modifié stand at the board's places, 20 px further left (rule \"one window, one block\")"
+        },
+        {
+          "name": "panel and S-11's SMS in v0.1.0, on the phone",
+          "x": 329,
+          "y": 418,
+          "width": 430,
+          "height": 300,
+          "status": "drift",
+          "ticket": "KO-1247",
+          "reason": "S-11's SMS is drawn on the phone (KO-810) in the shared sandboxed renderer, whose phone frame (the one boards FinMaquettes and FinMarieEcran compare) has a thinner edge than this board's; its sender, hour, bubble and words stand within 5 px of the board's, in Inter where the board draws Koklo's own font. The board also rings the changed bubble in green on the after side: the page does not mark the changed element yet"
+        },
+        {
+          "name": "S-11's SMS in v0.2.0, on the phone",
+          "x": 779,
+          "y": 418,
+          "width": 430,
+          "height": 300,
+          "status": "drift",
+          "ticket": "KO-1247",
+          "reason": "S-11's SMS is drawn on the phone (KO-810) in the shared sandboxed renderer, whose phone frame (the one boards FinMaquettes and FinMarieEcran compare) has a thinner edge than this board's; its sender, hour, bubble and words stand within 5 px of the board's, in Inter where the board draws Koklo's own font. The board also rings the changed bubble in green on the after side: the page does not mark the changed element yet"
+        },
+        {
+          "name": "phones' lower part and the captions",
+          "x": 329,
+          "y": 718,
+          "width": 880,
+          "height": 82,
+          "status": "drift",
+          "ticket": "KO-1247",
+          "reason": "the shared renderer draws a phone at its support's full height (390 × 844, scaled to 250 px wide), the board a shorter phone (250 × 330): the phones run under the window's edge, so the captions \"v0.1.0 · en ligne\" and \"v0.2.0 · en cadrage\" are one scroll down; the board's after caption also says the screen's state (\"à valider par Marie\") where the page says the version's"
+        }
+      ]
     },
     "FinChangementsSombre": {
       "title": "Changements › F-020 · sombre",
@@ -13714,8 +13843,8 @@
           "width": 1050,
           "height": 94,
           "status": "drift",
-          "ticket": "sprint 8 (Mockups)",
-          "reason": "the banner \"L'écran Vos coordonnées est dessiné\" and its \"Ouvrir dans Maquettes\" come with the Mockups app (sprint 8), out of KO-701's scope: the overview shows no banner yet"
+          "ticket": "full-width-rule",
+          "reason": "rule \"content takes the window's whole width\" (docs/guides/ux-rules.md) with rule \"one window, one block\": the banner (KO-810) starts 20 px further left and ends where the board's ends, so \"Ouvrir dans Maquettes\" stands at the board's place but not with the shifted title and line; its words, sizes and height match the board"
         },
         {
           "name": "Comment se fait le Design, title",
@@ -13723,9 +13852,10 @@
           "y": 565,
           "width": 260,
           "height": 26,
-          "status": "drift",
-          "ticket": "sprint 8 (Mockups)",
-          "reason": "the title stands 114 px higher than on the board (and 20 px further left, rule \"one window, one block\"): the banner \"L'écran Vos coordonnées est dessiné\" above it comes with the Mockups app (sprint 8), out of KO-701's scope. compared at its built place (114 px up, 20 px left) it is under the 1 % tolerance"
+          "status": "compared",
+          "shift": {"x": -20},
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
         },
         {
           "name": "Comment se fait le Design, the four steps",
@@ -13735,7 +13865,7 @@
           "height": 93,
           "status": "drift",
           "ticket": "full-width-rule",
-          "reason": "rule \"content takes the window's whole width\" (docs/guides/ux-rules.md): the page is not capped at the board's 880 px, so what stands at its end side (or spreads across it) moved; the rule wins over the board until the boards are redrawn; the block also stands 114 px higher, the banner above it not being shown yet (sprint 8)"
+          "reason": "rule \"content takes the window's whole width\" (docs/guides/ux-rules.md): the page is not capped at the board's 880 px, so what stands at its end side (or spreads across it) moved; the rule wins over the board until the boards are redrawn"
         },
         {
           "name": "Ce que l'agent de code reçoit pour chaque écran",
@@ -13745,7 +13875,7 @@
           "height": 86,
           "status": "drift",
           "ticket": "full-width-rule",
-          "reason": "rule \"content takes the window's whole width\" (docs/guides/ux-rules.md): the page is not capped at the board's 880 px, so what stands at its end side (or spreads across it) moved; the rule wins over the board until the boards are redrawn; the box also stands 114 px higher, the banner above it not being shown yet (sprint 8)"
+          "reason": "rule \"content takes the window's whole width\" (docs/guides/ux-rules.md): the page is not capped at the board's 880 px, so what stands at its end side (or spreads across it) moved; the rule wins over the board until the boards are redrawn"
         }
       ]
     },
@@ -15359,8 +15489,8 @@
           "width": 211,
           "height": 437,
           "status": "drift",
-          "ticket": "sprint 8 (Mockups)",
-          "reason": "screens are drawn in sprint 8 (docs/roadmap/sprint-07-design.md, decisions): the phone frame stays, with \"Pas encore dessiné\" inside on the charte's page colour instead of the drawn mockup the board shows"
+          "ticket": "KO-1226",
+          "reason": "S-04's version 2 is drawn on the phone (KO-810) in the shared sandboxed renderer, from the Mockups module's own S-04 sample, the one boards FinMarieEcran and FinMaquettesAvis draw; this board draws the same page with taller rows and larger type, and the frame stands 2 px higher. Follow-up: redraw the board's phone from the shared sample"
         },
         {
           "name": "heading Ce que l’agent de code reçoit",
@@ -15382,8 +15512,8 @@
           "width": 812,
           "height": 322,
           "status": "drift",
-          "ticket": "sprint 8 (Mockups)",
-          "reason": "the Maquette row says \"Pas encore dessinée, téléphone et ordinateur\" until the Mockups app stores a drawing (sprint 8; the board: \"Version 2, téléphone et ordinateur, chez Marie\"); with rule \"content takes the window's whole width\" the table is 20 px wider than the board's, its columns in the board's proportions; the other six rows hold the board's words"
+          "ticket": "full-width-rule",
+          "reason": "rule \"content takes the window's whole width\" (docs/guides/ux-rules.md): the table is 20 px wider than the board's, its columns in the board's proportions; its seven rows hold the board's words, the Maquette row \"Version 2, téléphone et ordinateur, chez Marie\" since the mockup is drawn (KO-810)"
         },
         {
           "name": "command koklo design pull S-04 and its line",

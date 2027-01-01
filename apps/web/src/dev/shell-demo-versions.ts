@@ -212,7 +212,34 @@ const lineOfDiff = (id: string, mark: "same" | "removed" | "added", text: string
   mark,
 });
 
-/** The changes of v0.2.0 since v0.1.0 (boards FinChangements, FinChangementsF020): the Functional spec's three. */
+/**
+ * S-11's mockup on the phone (390 px), the SMS the salon sends the day before: its sender and hour, then the message
+ * in its bubble, at the board's proportions (the board draws the phone's page 222 px wide).
+ */
+function smsMockup(revision: number, text: string) {
+  return {
+    support: "phone" as const,
+    width: 390,
+    address: null,
+    revision,
+    html: `<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><style>
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: #f2f2f4; color: #1d1b1f; font-family: "Inter", system-ui, sans-serif; padding: 40px 30px; }
+header { text-align: center; font-size: 18px; color: #6b6870; margin-bottom: 22px; }
+p { margin: 0; background: #ffffff; border-radius: 18px; padding: 18px 21px; font-size: 22px; line-height: 1.5; }
+</style></head><body>
+<header data-k="sms-sender">Salon Lumière · hier 18:00</header>
+<p data-k="sms-text">${text}</p>
+</body></html>`,
+  };
+}
+
+/**
+ * The changes of v0.2.0 since v0.1.0 (boards FinChangements, FinChangementsF020, FinChangementsS11): the Functional
+ * spec's three, and S-11 whose mockup changed (KO-810).
+ */
 const CHANGES = [
   {
     deliverable: "functional",
@@ -269,6 +296,29 @@ const CHANGES = [
     requested: null,
     open: { app: "functional", path: "/feature/F-030?at=0.2.0" },
   },
+  {
+    deliverable: "design",
+    id: "S-11",
+    title: "SMS de rappel",
+    part: { id: "P-apres", title: "Après la réservation" },
+    change: "modified",
+    what: { unit: "feature", changed: 0, of: 1, fields: ["mockup"] },
+    before: [lineOfDiff("F-020", "same", "F-020 · Recevoir un rappel par SMS la veille")],
+    after: [lineOfDiff("F-020", "same", "F-020 · Recevoir un rappel par SMS la veille")],
+    requested: null,
+    open: { app: "design", path: "/screen/S-11?at=0.2.0" },
+    // Board FinChangementsS11 (KO-810): the SMS as v0.1.0 sends it, then with the client's first name first.
+    mockup: {
+      before: smsMockup(
+        2,
+        "Rappel : rendez-vous demain à 10 h 30 au Salon Lumière. Annuler : salon-lumiere.fr/a/8F2",
+      ),
+      after: smsMockup(
+        3,
+        "<strong>Bonjour Inès</strong>, rendez-vous demain à 10 h 30 au Salon Lumière. Annuler : salon-lumiere.fr/a/8F2",
+      ),
+    },
+  },
 ] as const;
 
 /** `versions.diff` of the demo: v0.2.0's changes since v0.1.0, as v0.1.0 stands in the state shown. */
@@ -278,7 +328,7 @@ function diffOf(lines: ReturnType<typeof list>) {
     from: { number: "0.1.0", state: from?.state ?? "construction" },
     to: { number: "0.2.0", state: "framing" },
     changes: CHANGES,
-    counts: { new: 2, modified: 1, retired: 0, deliverables: 1 },
+    counts: { new: 2, modified: 2, retired: 0, deliverables: 2 },
   };
 }
 
