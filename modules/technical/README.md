@@ -49,3 +49,14 @@ Data field it carries as `<table>.<field>` or its own type, features; its zone i
   it, and of an operation no feature calls; nothing is checked while Data holds no table or cannot be read.
 - Marie validates nothing here: her signature of the version covers it. She reads the summary once a version holding
   the technique frozen is handed to her.
+
+## Boards and operations
+
+The boards (KO-1312, `docs/screens/index.json`, seed `technical-fige`, demo `/dev/shell?deliverables=fige`):
+`FinTechnique` (the stack), `FinTechniqueApi`, `FinTechniqueOperation`, `FinTechniqueEnv` and `FinMarieTechnique`
+(Marie's page), all compared; what the build draws otherwise (the window's sidebar, key order, the operation's key in
+its header, the contract's fields) is drifted with its ticket. The dark theme and the phone are audited by
+`e2e/a11y/dark.spec.ts`; the circuit, the API contract included, runs in `e2e/journey/deliverables.spec.ts`.
+
+The operations: the engine's `technical.overview`, `technical.groups`, `technical.items`, `technical.item`, `technical.createGroup`, `technical.updateGroup`, `technical.deleteGroup`, `technical.createItem`, `technical.updateItem`, `technical.moveItem`, `technical.deleteItem`, `technical.diff`, `technical.propose`, `technical.proposal`, `technical.summary`, `technical.writeSummary`, `technical.updateSummary` and `technical.clientSummary` (see the
+[deliverable format](../../docs/guides/deliverable-format.md)), and the module's `technical.contract`.

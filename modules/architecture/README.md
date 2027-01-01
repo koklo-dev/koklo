@@ -47,3 +47,12 @@ are `core/spec-format`'s (format 6).
   with the same choice share one; a role still `À trancher` gets none), and the flows of the version's main journeys.
 - Marie validates nothing here: her signature of the version covers it. She reads the summary once a version holding
   the architecture frozen is handed to her.
+
+## Boards and operations
+
+No board draws it (KO-1252). Its pages are audited in the dark theme and on a phone by `e2e/a11y/dark.spec.ts`
+(`architectureSchema`, `architectureComposants`, `architectureDecision`, `architectureFlux`, demo
+`/dev/shell?deliverables=fige`), and checked by hand against the Data and Technical ones.
+
+The operations: the engine's `architecture.overview`, `architecture.groups`, `architecture.items`, `architecture.item`, `architecture.createGroup`, `architecture.updateGroup`, `architecture.deleteGroup`, `architecture.createItem`, `architecture.updateItem`, `architecture.moveItem`, `architecture.deleteItem`, `architecture.diff`, `architecture.propose`, `architecture.proposal`, `architecture.summary`, `architecture.writeSummary`, `architecture.updateSummary` and `architecture.clientSummary` (see the
+[deliverable format](../../docs/guides/deliverable-format.md)), and the module's `architecture.schema`.

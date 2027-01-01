@@ -45,6 +45,17 @@ they stay the format's.
   document read only (`data.clientSummary`, `data.clientRead`) once a version holding the Data frozen is handed to her.
   Her roles never hold `data.read`. She validates nothing here: her signature of the version covers it.
 
+## Boards and operations
+
+The boards (KO-1312, `docs/screens/index.json`, seed `data-fige`, demo `/dev/shell?deliverables=fige`): `FinDonnees`
+(the diagram), `FinDonneesTables`, `FinDonneesGroupe`, `FinDonneesTable`, `FinDonneesYaml`, `FinLivrablesSombre` (the
+dark theme) and `FinMarieDonnees` (Marie's page), all compared; what the build draws otherwise (the window's sidebar,
+key order, the YAML's English keys) is drifted with its ticket. The dark theme and the phone are audited by
+`e2e/a11y/dark.spec.ts`; the circuit runs in `e2e/journey/deliverables.spec.ts`.
+
+The operations: the engine's `data.overview`, `data.groups`, `data.items`, `data.item`, `data.createGroup`, `data.updateGroup`, `data.deleteGroup`, `data.createItem`, `data.updateItem`, `data.moveItem`, `data.deleteItem`, `data.diff`, `data.propose`, `data.proposal`, `data.summary`, `data.writeSummary`, `data.updateSummary` and `data.clientSummary` (see the
+[deliverable format](../../docs/guides/deliverable-format.md)), and the module's `data.diagram` and `data.fieldsFor`.
+
 ## Work on it
 
 ```bash
