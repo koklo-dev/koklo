@@ -15,6 +15,7 @@ import type { Messages } from "./parts.tsx";
 import {
   CELL,
   CELL_MUTED,
+  CELL_STRONG,
   ELLIPSIS,
   FROZEN,
   LEAD,
@@ -81,44 +82,63 @@ export function originWords(
   }
 }
 
-/** A deliverable's name beside an element that is not a feature (`Données`), KO-1306. */
-const DELIVERABLE_WORDS = {
+/**
+ * A deliverable's name beside an engine deliverable's item (`Données`), KO-1306. The Functional spec's features and
+ * Design's elements keep the row their boards draw: their title alone.
+ */
+const ENGINE_WORDS = {
   data: "versions.deliverable.data",
   architecture: "versions.deliverable.architecture",
   technical: "versions.deliverable.technical",
   security: "versions.deliverable.security",
-  design: "versions.deliverable.design",
   quality: "versions.deliverable.quality",
-} as const satisfies Record<Exclude<VersionElement["deliverable"], "functional">, keyof Messages>;
+} as const satisfies Record<
+  Exclude<VersionElement["deliverable"], "functional" | "design">,
+  keyof Messages
+>;
 
-/** An element's title, and the deliverable it belongs to when it is not a feature (`Rendez-vous · Données`). */
+const engineWords = (element: VersionElement): keyof Messages | null =>
+  element.deliverable === "functional" || element.deliverable === "design"
+    ? null
+    : ENGINE_WORDS[element.deliverable];
+
+/** An element's title, and the deliverable it belongs to when it is an engine item (`Rendez-vous · Données`). */
 function ElementTitle({ element, m }: { element: VersionElement; m: Messages }) {
+  const words = engineWords(element);
+  if (!words) return <span style={{ ...CELL_STRONG, ...ELLIPSIS }}>{element.title}</span>;
   return (
     <span style={{ ...CELL, ...ELLIPSIS }}>
       <span style={STRONG}>{element.title}</span>
-      {element.deliverable === "functional" ? null : (
-        <span style={{ ...MUTED, fontSize: 14 }}>
-          {` · ${m[DELIVERABLE_WORDS[element.deliverable]]()}`}
-        </span>
-      )}
+      <span style={{ ...MUTED, fontSize: 14 }}>{` · ${m[words]()}`}</span>
     </span>
   );
 }
+
+/**
+ * The number column: as wide as the boards draw it (`base`, for `F-004`), wider only when engine items' keys
+ * (`rendez_vous`) are in the list, so that none is cut. `engineIds` holds those keys alone.
+ */
+export const numberWidth = (engineIds: readonly string[], base: number): string => {
+  if (engineIds.length === 0) return `${base}px`;
+  const longest = Math.max(...engineIds.map((id) => id.length));
+  return `${Math.max(base, Math.ceil(base - 42 + 8.5 * longest))}px`;
+};
 
 function columnsOf(
   m: Messages,
   date: (at: string) => string,
   elements: readonly VersionElement[],
 ): TableColumn<VersionElement>[] {
-  // Features only: the boards' `Fonctionnalité`; with a table or another deliverable's item, `Élément` and its name.
-  const mixed = elements.some((element) => element.deliverable !== "functional");
-  const longest = Math.max(0, ...elements.map((element) => element.id.length));
+  // Features and Design's elements: the boards' `Fonctionnalité`; with an engine item, `Élément` and its name.
+  const mixed = elements.some((element) => engineWords(element) !== null);
   return [
     {
       id: "number",
       header: m["versions.elements.number"](),
-      // As wide as the boards draw it for `F-004`, wider for a table's key (`rendez_vous`).
-      width: `${Math.max(102, Math.ceil(60 + 8.5 * longest))}px`,
+      width: numberWidth(
+        elements.filter((element) => engineWords(element) !== null).map((element) => element.id),
+        102,
+      ),
       cell: (element) => <span style={NUMBER}>{element.id}</span>,
     },
     {
