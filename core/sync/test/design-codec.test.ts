@@ -65,6 +65,18 @@ const cases = [
       screens: ["S-12"],
     },
   },
+  {
+    kind: "mockups.mockup",
+    key: "S-12",
+    path: "design/mockups/S-12.yaml",
+    data: {
+      screen: "S-12",
+      revision: 2,
+      supports: ["phone", "desktop"],
+      drawnBy: { kind: "agent", name: "Claude Code · poste de Léa" },
+      at: "2027-02-05T09:30:00.000Z",
+    },
+  },
 ];
 
 describe("the Design spec's codecs (KO-701)", () => {
@@ -115,5 +127,18 @@ describe("the Design spec's codecs (KO-701)", () => {
     expect(screen.relocate?.(data, "design/screens/S-12.yaml")).toBe("design/screens/S-12.yaml");
     expect(codecs.forPath("design/screens/S-1.yaml")).toBeUndefined();
     expect(codecs.forPath("design/flows/P-Réserver.yaml")).toBeUndefined();
+  });
+
+  it("keys a mockup by its file's screen, and leaves its html documents to KO-802 (KO-801)", () => {
+    const mockup = codecs.get("mockups.mockup");
+    const data = cases[5]?.data as Record<string, unknown>;
+    expect(mockup.parse("design/mockups/S-13.yaml", mockup.emit(data))).toMatchObject({
+      ok: false,
+      message: expect.stringContaining("does not match the file name"),
+    });
+    expect(mockup.validate({ ...data, supports: ["phone", "phone"] }).ok).toBe(false);
+    expect(mockup.validate({ ...data, drawnBy: { kind: "robot", name: "R" } }).ok).toBe(false);
+    expect(codecs.forPath("design/mockups/S-12/phone.html")).toBeUndefined();
+    expect(mockup.plannable).toBeUndefined();
   });
 });
