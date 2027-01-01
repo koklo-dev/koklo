@@ -21,7 +21,9 @@ import {
   KOKLO_PROPOSAL_ANSWERS,
   SIMULATED_MODEL,
   SimulatedLlm,
+  SUMMARY_INSTRUCTIONS_MARK,
   sheetOf,
+  TECHNICAL_SUMMARY_MARK,
 } from "../src/testing/index.ts";
 
 const BUDGET = {
@@ -247,5 +249,41 @@ describe("runDraft (KO-702)", () => {
     });
     if (full.status !== "draft") throw new Error("expected a draft");
     expect((full.output.sections as typeof sections).samples?.items).toHaveLength(3);
+  });
+
+  it("writes Marie's summary of the Data, and of the Technical deliverable, on the simulated AI (KO-1307)", async () => {
+    const llm = new SimulatedLlm(KOKLO_PROPOSAL_ANSWERS);
+    const complete: ProposalCompleter = (call) =>
+      llm.complete({
+        model: SIMULATED_MODEL,
+        credential: llmCredential("simulated-credential-01"),
+        prompt: call.prompt,
+        output: call.output,
+        budget: call.budget,
+        trace: call.trace,
+      });
+    const data = await runDraft(complete, {
+      ...base,
+      moduleInstructions: trusted`You write the plain-language summary of one deliverable. The deliverable is the data model.`,
+      schema: {},
+    });
+    if (data.status !== "draft") throw new Error("expected a draft");
+    expect(SUMMARY_INSTRUCTIONS_MARK).toBe(
+      "You write the plain-language summary of one deliverable",
+    );
+    expect((data.output.points as { title: string }[]).map((point) => point.title)).toEqual([
+      "Ce qui est gardé",
+      "Ce qui ne l’est jamais",
+      "Où",
+      "Combien de temps",
+    ]);
+    const technical = await runDraft(complete, {
+      ...base,
+      moduleInstructions: trusted`You write the plain-language summary of one deliverable. The deliverable is the technical stack.`,
+      schema: {},
+    });
+    if (technical.status !== "draft") throw new Error("expected a draft");
+    expect(TECHNICAL_SUMMARY_MARK).toBe("The deliverable is the technical stack");
+    expect(technical.output.lead).toBe("Comment votre site est construit et mis en ligne.");
   });
 });
