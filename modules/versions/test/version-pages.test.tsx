@@ -416,3 +416,32 @@ describe("where a version stands among the others (KO-602)", () => {
     expect(hasChangesTab("framing", null)).toBe(false);
   });
 });
+
+describe("a version's elements with Data's tables (KO-1306)", () => {
+  it("lists a table beside the features, says Élément and Données, and opens it in the Data app", async () => {
+    const table = {
+      ...F031,
+      deliverable: "data" as const,
+      id: "rendez_vous",
+      title: "Rendez-vous",
+      open: { app: "data", path: "/tables/reservations/rendez_vous" },
+    };
+    const { user, view } = open(
+      "/version/0.3.0",
+      {
+        "versions.get": async () => pageOf("0.3.0"),
+        "versions.elements": async () => ({ version: "0.3.0", elements: [F031, table] }),
+      },
+      { version: "0.3.0" },
+    );
+    const list = await screen.findByRole("table", { name: "Les éléments prévus pour v0.3.0" });
+    expect(within(list).getAllByRole("columnheader")[1]?.textContent).toBe("Élément");
+    expect(rowsOf("Les éléments prévus pour v0.3.0")).toEqual([
+      "F-031Payer en plusieurs foisNouvelleNotée par Awa le 20 févr.À cadrerchevron_right",
+      "rendez_vousRendez-vous · DonnéesNouvelleNotée par Awa le 20 févr.À cadrerchevron_right",
+    ]);
+    await a11y(view.container);
+    await user.click(within(list).getByRole("button", { name: /^rendez_vous/ }));
+    expect(shell.openApp).toHaveBeenCalledWith("data", "/tables/reservations/rendez_vous");
+  });
+});

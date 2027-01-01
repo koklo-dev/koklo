@@ -15,12 +15,13 @@ import type { Messages } from "./parts.tsx";
 import {
   CELL,
   CELL_MUTED,
-  CELL_STRONG,
   ELLIPSIS,
   FROZEN,
   LEAD,
+  MUTED,
   NUMBER,
   STATE_CELL,
+  STRONG,
   WAITING,
 } from "./styles.ts";
 
@@ -80,18 +81,50 @@ export function originWords(
   }
 }
 
-function columnsOf(m: Messages, date: (at: string) => string): TableColumn<VersionElement>[] {
+/** A deliverable's name beside an element that is not a feature (`Données`), KO-1306. */
+const DELIVERABLE_WORDS = {
+  data: "versions.deliverable.data",
+  architecture: "versions.deliverable.architecture",
+  technical: "versions.deliverable.technical",
+  security: "versions.deliverable.security",
+  design: "versions.deliverable.design",
+  quality: "versions.deliverable.quality",
+} as const satisfies Record<Exclude<VersionElement["deliverable"], "functional">, keyof Messages>;
+
+/** An element's title, and the deliverable it belongs to when it is not a feature (`Rendez-vous · Données`). */
+function ElementTitle({ element, m }: { element: VersionElement; m: Messages }) {
+  return (
+    <span style={{ ...CELL, ...ELLIPSIS }}>
+      <span style={STRONG}>{element.title}</span>
+      {element.deliverable === "functional" ? null : (
+        <span style={{ ...MUTED, fontSize: 14 }}>
+          {` · ${m[DELIVERABLE_WORDS[element.deliverable]]()}`}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function columnsOf(
+  m: Messages,
+  date: (at: string) => string,
+  elements: readonly VersionElement[],
+): TableColumn<VersionElement>[] {
+  // Features only: the boards' `Fonctionnalité`; with a table or another deliverable's item, `Élément` and its name.
+  const mixed = elements.some((element) => element.deliverable !== "functional");
+  const longest = Math.max(0, ...elements.map((element) => element.id.length));
   return [
     {
       id: "number",
       header: m["versions.elements.number"](),
-      width: "102px",
+      // As wide as the boards draw it for `F-004`, wider for a table's key (`rendez_vous`).
+      width: `${Math.max(102, Math.ceil(60 + 8.5 * longest))}px`,
       cell: (element) => <span style={NUMBER}>{element.id}</span>,
     },
     {
       id: "title",
-      header: m["versions.elements.feature"](),
-      cell: (element) => <span style={{ ...CELL_STRONG, ...ELLIPSIS }}>{element.title}</span>,
+      header: mixed ? m["versions.elements.element"]() : m["versions.elements.feature"](),
+      cell: (element) => <ElementTitle element={element} m={m} />,
     },
     {
       id: "change",
@@ -197,7 +230,7 @@ export function ElementsTable({ version, m }: { version: string | null; m: Messa
           rows={elements.slice(view.from - 1, view.to)}
           rowKey={(element) => `${element.deliverable}:${element.id}`}
           onRowClick={(element) => openApp(element.open.app, element.open.path)}
-          columns={columnsOf(m, date)}
+          columns={columnsOf(m, date, elements)}
         />
         <Pagination
           total={view.total}

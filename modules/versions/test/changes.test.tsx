@@ -505,3 +505,85 @@ describe("putting her change in a version with the answer (KO-607)", () => {
     expect(navigate).toHaveBeenCalledWith("/version/0.2.0");
   });
 });
+
+/** `rendez_vous`, frozen in v0.1.0, with a field added for v0.2.0 (KO-1306), as `data.diff` gives it. */
+const SAME = (id: string, text: string) => ({ id, text, mark: "same" as const });
+const RENDEZ_VOUS: DiffChange = {
+  deliverable: "data",
+  id: "rendez_vous",
+  title: "Rendez-vous",
+  part: { id: "reservations", title: "Réservations" },
+  change: "modified",
+  what: { unit: "line", changed: 1, of: 6, fields: ["content"] },
+  before: [
+    SAME("data.sheet.domain", "Domaine : Réservations"),
+    SAME("data.sheet.role", "Rôle : Un rendez-vous pris par une cliente"),
+    SAME("id", "id · uuid · Oui · Clé"),
+    SAME("statut", "statut · texte · Oui · confirmé, annulé, honoré, absent"),
+    SAME("cree_le", "cree_le · date et heure · Oui"),
+  ],
+  after: [
+    SAME("data.sheet.domain", "Domaine : Réservations"),
+    SAME("data.sheet.role", "Rôle : Un rendez-vous pris par une cliente"),
+    SAME("id", "id · uuid · Oui · Clé"),
+    SAME("statut", "statut · texte · Oui · confirmé, annulé, honoré, absent"),
+    SAME("cree_le", "cree_le · date et heure · Oui"),
+    { id: "note_interne", text: "note_interne · texte · Non", mark: "added" },
+  ],
+  requested: null,
+  open: { app: "data", path: "/tables/reservations/rendez_vous" },
+};
+
+describe("a Data table in the Changes tab (KO-1306)", () => {
+  it("lists rendez_vous modified beside the features, with the lines that change", async () => {
+    const { navigate, user, view } = open(
+      "/version/0.2.0/changes",
+      {
+        "versions.get": async () => pageOf("0.2.0"),
+        "versions.diff": async () => ({
+          ...diffOf([F020, RENDEZ_VOUS]),
+          counts: { new: 0, modified: 2, retired: 0, deliverables: 2 },
+        }),
+      },
+      { version: "0.2.0" },
+    );
+    expect(
+      await screen.findByText(
+        "2 changements dans 2 livrables : aucun nouveau, 2 modifiés, aucun retiré. v0.1.0 reste en ligne telle quelle.",
+      ),
+    ).toBeDefined();
+    expect(rowsOf("Ce qui change de v0.1.0 à v0.2.0")).toEqual([
+      "Fonctionnel › Rappels, F-020F-020Recevoir un rappel par SMS la veilleModifié1 critère sur 3chevron_right",
+      "Données › Réservations, rendez_vousrendez_vousRendez-vousModifié1 ligne sur 6chevron_right",
+    ]);
+    await a11y(view.container);
+    await user.click(screen.getByRole("button", { name: /^Données › Réservations, rendez_vous/ }));
+    expect(navigate).toHaveBeenCalledWith("/version/0.2.0/changes/data/rendez_vous");
+  });
+
+  it("shows the table's sheet lines before and after, the field added in bold", async () => {
+    const { view } = open(
+      "/version/0.2.0/changes/data/rendez_vous",
+      {
+        "versions.get": async () => pageOf("0.2.0"),
+        "versions.diff": async () => diffOf([RENDEZ_VOUS]),
+      },
+      { version: "0.2.0", deliverable: "data", element: "rendez_vous" },
+    );
+    expect(await screen.findByRole("heading", { name: "rendez_vous · Rendez-vous" })).toBeDefined();
+    expect(screen.getByText("Données › Réservations")).toBeDefined();
+    const before = within(screen.getByRole("list", { name: "rendez_vous dans v0.1.0" }));
+    const after = within(screen.getByRole("list", { name: "rendez_vous dans v0.2.0" }));
+    expect(before.getAllByRole("listitem").map((line) => line.textContent)).toEqual([
+      "Domaine : Réservations",
+      "Rôle : Un rendez-vous pris par une cliente",
+      "id · uuid · Oui · Clé",
+      "statut · texte · Oui · confirmé, annulé, honoré, absent",
+      "cree_le · date et heure · Oui",
+    ]);
+    const added = after.getAllByRole("listitem").at(-1) as HTMLElement;
+    expect(added.textContent).toBe("Nouveau : note_interne · texte · Non");
+    expect(added.style.fontWeight).toBe("600");
+    await a11y(view.container);
+  });
+});
