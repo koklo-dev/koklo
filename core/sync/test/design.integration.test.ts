@@ -147,4 +147,68 @@ describe("the Design spec in git (KO-701)", () => {
     const rows = await db.select().from(specEntities);
     expect(rows.map((row) => row.key)).toEqual(["P-reserver"]);
   });
+
+  it("moves a format 4 repository to format 5 with its first mockup, without changing anything else (KO-802)", async () => {
+    const git = new MemoryGit();
+    const screenFile = codecs.get("design.screen").emit(screen("S-05"));
+    git.push({ [MANIFEST]: manifest(4), "spec/design/screens/S-05.yaml": screenFile });
+    await sync(git, true);
+    await writeEntity(db, codecs, {
+      projectId,
+      kind: "design.system",
+      author: alice,
+      op: "create",
+      data: system,
+    });
+    await sync(git, true);
+    // A change of the Design that is no mockup leaves the repository in format 4.
+    expect(git.files().get(MANIFEST)).toBe(manifest(4));
+    const before = new Map(git.files());
+    await writeEntity(db, codecs, {
+      projectId,
+      kind: "mockups.mockup",
+      author: alice,
+      op: "create",
+      data: {
+        screen: "S-05",
+        revision: 1,
+        supports: ["phone"],
+        drawnBy: { kind: "agent", name: "Claude Code · poste de Léa" },
+        at: "2027-02-05T09:30:00.000Z",
+      },
+    });
+    await writeEntity(db, codecs, {
+      projectId,
+      kind: "mockups.document",
+      author: alice,
+      op: "create",
+      data: { screen: "S-05", support: "phone", html: '<p data-k="title">Vos coordonnées</p>\n' },
+    });
+    await sync(git, true);
+    const files = git.files();
+    expect(files.get(MANIFEST)).toBe(manifest(5));
+    expect(files.get("spec/design/mockups/S-05.yaml")).toContain("drawn_by:");
+    expect(files.get("spec/design/mockups/S-05/phone.html")).toBe(
+      '<p data-k="title">Vos coordonnées</p>\n',
+    );
+    // Nothing else moved: every other file is what format 4 held.
+    for (const [path, content] of before) {
+      if (path !== MANIFEST) expect(files.get(path), path).toBe(content);
+    }
+  });
+
+  it("moves a format 3 repository through 4 to 5 in the commit that holds the first mockup (KO-802)", async () => {
+    const git = new MemoryGit();
+    git.push({ [MANIFEST]: manifest(3) });
+    await sync(git, true);
+    await writeEntity(db, codecs, {
+      projectId,
+      kind: "mockups.document",
+      author: alice,
+      op: "create",
+      data: { screen: "S-05", support: "desktop", html: "<p>Bonjour</p>" },
+    });
+    await sync(git, true);
+    expect(git.files().get(MANIFEST)).toBe(manifest(5));
+  });
 });
