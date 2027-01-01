@@ -87,6 +87,8 @@ const FIELD_WORDS = {
   states: "versions.diff.fieldStates",
   data: "versions.diff.fieldData",
   notes: "versions.diff.fieldNotes",
+  // A screen whose mockup changed (KO-810).
+  mockup: "versions.diff.fieldMockup",
 } as const satisfies Record<DiffChange["what"]["fields"][number], keyof Messages>;
 
 /** "Fonctionnel › Rappels". */
