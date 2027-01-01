@@ -369,3 +369,27 @@ describe("the API by zone and each operation's contract (KO-1309)", () => {
     });
   });
 });
+
+describe("the operations a screen calls (KO-1311)", () => {
+  it("gives the operations S-04's features F-004, F-005 and F-006 call, with their call and access", async () => {
+    const w = salon();
+    const found = await w.call("operationsFor", { features: ["F-004", "F-005", "F-006"] });
+    expect(found.operations.map((operation: { id: string }) => operation.id)).toEqual(
+      SALON_OPERATIONS.filter((operation) =>
+        operation.features.some((feature) => ["F-004", "F-005", "F-006"].includes(feature)),
+      )
+        .map((operation) => operation.id)
+        .sort((a, b) => a.localeCompare(b, "en", { numeric: true })),
+    );
+    expect(found.operations).toContainEqual({
+      id: "rdv.create",
+      title: "Réserver un créneau",
+      call: "POST /rendez-vous",
+      who: "Cliente",
+      access: "write",
+      features: ["F-005", "F-006"],
+    });
+    expect((await w.call("operationsFor", { features: [] })).operations).toEqual([]);
+    expect((await w.call("operationsFor", { features: ["F-099"] })).operations).toEqual([]);
+  });
+});

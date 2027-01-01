@@ -50,6 +50,7 @@ describe("the Technical module (KO-1308)", () => {
         "technical.updateSummary",
         "technical.clientSummary",
         "technical.contract",
+        "technical.operationsFor",
       ]),
     );
     expect(technical.permissions).toEqual([
