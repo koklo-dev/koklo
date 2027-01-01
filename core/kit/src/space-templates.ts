@@ -62,6 +62,13 @@ const AGENCY_FRAMING = ["framing.*"] as const;
 /** The Review is where the agency decides on what Koklo proposed (KO-501): the client side reads none of it. */
 const AGENCY_REVIEW = ["review.*"] as const;
 
+/**
+ * The team's documents built on the deliverable engine (KO-1307): the client reads only their plain-language summary and
+ * a read-only view of them (`<module>.clientRead`, once a version holding them frozen is handed to her), never the
+ * working document with Koklo's proposals and the review.
+ */
+const AGENCY_DELIVERABLES = ["data.read", "technical.read", "architecture.read"] as const;
+
 /** Freezing a deliverable for a version, or setting it aside, is for the Owner, the Admin and the Developer (KO-402). */
 const DESIGNER_NOT_FRAMING = ["framing.manage"] as const;
 
@@ -127,18 +134,31 @@ export const clientSpace = defineSpaceTemplate({
     {
       id: "client",
       name: "kit.role.client",
-      permissions: ["*.read", "*.comment", "*.validate"],
-      except: [...INSIDE_SPACE, ...AGENCY_VERSIONS, ...AGENCY_FRAMING, ...AGENCY_REVIEW],
+      permissions: ["*.read", "*.clientRead", "*.comment", "*.validate"],
+      except: [
+        ...INSIDE_SPACE,
+        ...AGENCY_VERSIONS,
+        ...AGENCY_FRAMING,
+        ...AGENCY_REVIEW,
+        ...AGENCY_DELIVERABLES,
+      ],
     },
     {
       id: "viewer",
       name: "kit.role.viewer",
-      permissions: ["*.read"],
-      except: [...INSIDE_SPACE, ...AGENCY_VERSIONS, ...AGENCY_FRAMING, ...AGENCY_REVIEW],
+      permissions: ["*.read", "*.clientRead"],
+      except: [
+        ...INSIDE_SPACE,
+        ...AGENCY_VERSIONS,
+        ...AGENCY_FRAMING,
+        ...AGENCY_REVIEW,
+        ...AGENCY_DELIVERABLES,
+      ],
     },
   ],
-  // The Design's "La charte", which she validates before the first screen is drawn (KO-703).
-  defaultModules: ["idea", "functional", "design", "versions", "project-info"],
+  // The Design's "La charte", which she validates before the first screen is drawn (KO-703); the summary of the Data
+  // she reads for information (KO-1307).
+  defaultModules: ["idea", "functional", "design", "data", "versions", "project-info"],
 });
 
 export const SHIPPED_SPACE_TEMPLATES = [productSpace, clientSpace] as const;
