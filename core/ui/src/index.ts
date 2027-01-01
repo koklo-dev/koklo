@@ -85,6 +85,11 @@ export {
   useAnnounce,
 } from "./live/announcer.tsx";
 export {
+  type KeyedElement,
+  keyedElementsOf,
+  type MockupBox,
+} from "./mockup/elements.ts";
+export {
   FRAME_CSP,
   FRAME_SANDBOX,
   frameDocument,
@@ -100,6 +105,7 @@ export {
   roomOn,
 } from "./mockup/frames.ts";
 export { MockupFrame, useFrameFonts } from "./mockup/mockup-frame.tsx";
+export { MockupProbe } from "./mockup/mockup-probe.tsx";
 export {
   DEFAULT_PER_PAGE,
   MAX_PAGE_ITEMS,
