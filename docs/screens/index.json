@@ -15666,6 +15666,106 @@
           "reason": "rule \"content takes the window's whole width\" (docs/guides/ux-rules.md): the page is not capped at the board's 880 px, so what stands at its end side (or spreads across it) moved; the rule wins over the board until the boards are redrawn"
         }
       ]
+    },
+    "FinMaquettes": {
+      "title": "Maquettes · S-05 dessiné par l’agent, à relire",
+      "module": "mockups",
+      "tickets": ["KO-802", "KO-803", "KO-806"],
+      "source": "engine",
+      "variants": ["light"],
+      "status": "pending",
+      "reason": "Built in sprint 8 (Mockups).",
+      "ticket": "KO-802"
+    },
+    "FinMaquettesEnCours": {
+      "title": "Maquettes · l’agent dessine S-05",
+      "module": "mockups",
+      "tickets": ["KO-804", "KO-805"],
+      "source": "engine",
+      "variants": ["light"],
+      "status": "pending",
+      "reason": "Built in sprint 8 (Mockups).",
+      "ticket": "KO-804"
+    },
+    "FinMaquettesRetouche": {
+      "title": "Maquettes · retouche d’un élément",
+      "module": "mockups",
+      "tickets": ["KO-807"],
+      "source": "engine",
+      "variants": ["light"],
+      "status": "pending",
+      "reason": "Built in sprint 8 (Mockups).",
+      "ticket": "KO-807"
+    },
+    "FinMaquettesAvis": {
+      "title": "Maquettes · S-04, avis de Marie épinglé",
+      "module": "mockups",
+      "tickets": ["KO-809"],
+      "source": "engine",
+      "variants": ["light"],
+      "status": "pending",
+      "reason": "Built in sprint 8 (Mockups).",
+      "ticket": "KO-809"
+    },
+    "FinMaquettesOrdinateur": {
+      "title": "Maquettes · S-05 sur ordinateur",
+      "module": "mockups",
+      "tickets": ["KO-802", "KO-806"],
+      "source": "engine",
+      "variants": ["light"],
+      "status": "pending",
+      "reason": "Built in sprint 8 (Mockups).",
+      "ticket": "KO-802"
+    },
+    "FinMaquettesADessiner": {
+      "title": "Maquettes · S-06 à dessiner, brief de l’agent",
+      "module": "mockups",
+      "tickets": ["KO-801", "KO-804", "KO-805"],
+      "source": "engine",
+      "variants": ["light"],
+      "status": "pending",
+      "reason": "Built in sprint 8 (Mockups).",
+      "ticket": "KO-801"
+    },
+    "FinMaquettesSombre": {
+      "title": "Maquettes · sombre",
+      "module": "mockups",
+      "tickets": ["KO-811"],
+      "source": "engine",
+      "variants": ["dark"],
+      "status": "pending",
+      "reason": "Built in sprint 8 (Mockups).",
+      "ticket": "KO-811"
+    },
+    "FinMarieEcran": {
+      "title": "Marie · un écran, téléphone et ordinateur",
+      "module": "mockups",
+      "tickets": ["KO-808", "KO-809"],
+      "source": "engine",
+      "variants": ["light"],
+      "status": "pending",
+      "reason": "Built in sprint 8 (Mockups).",
+      "ticket": "KO-808"
+    },
+    "FinMarieEcranValide": {
+      "title": "Marie · écran validé",
+      "module": "mockups",
+      "tickets": ["KO-808"],
+      "source": "engine",
+      "variants": ["light"],
+      "status": "pending",
+      "reason": "Built in sprint 8 (Mockups).",
+      "ticket": "KO-808"
+    },
+    "FinMarieEcranSombre": {
+      "title": "Marie · un écran, sombre",
+      "module": "mockups",
+      "tickets": ["KO-808", "KO-811"],
+      "source": "engine",
+      "variants": ["dark"],
+      "status": "pending",
+      "reason": "Built in sprint 8 (Mockups).",
+      "ticket": "KO-808"
     }
   }
 }

@@ -18,7 +18,7 @@ Everything the coding agent needs is defined in Koklo before the first ticket: s
 | Sprint | Content | Modules | Reference screens |
 | --- | --- | --- | --- |
 | 7 · Design | Detailed in [sprint-07-design.md](sprint-07-design.md): design system proposed by Koklo, reviewed, validated by Marie, then editable by hand (inspector), supports, screen list proposed then validated, journeys, "Ce que l'agent de code reçoit" sheet | `design` | `FinDesign*`, `FinMarieEcrans` |
-| 8 · Mockups | Screen-by-screen workshop (Agent, Retouch, Feedback), phone and desktop, local agent (`koklo design push` and `pull`), Koklo's check, validation by Marie                    | `mockups` | `FinMaquettes*`, `FinMarieEcran*` |
+| 8 · Mockups | Detailed in [sprint-08-mockups.md](sprint-08-mockups.md): screen-by-screen workshop (Agent, Retouch, Feedback), phone and desktop, local agent (`koklo design push` and `pull`), Koklo's check, validation by Marie                    | `mockups` | `FinMaquettes*`, `FinMarieEcran*` |
 | 13 · Data, Architecture and Technical | Shared deliverable engine (sections, groups, table, sheet, YAML), then Data, Architecture and Technical, each proposed by Koklo, reviewed and validated with the same circuit as the Functional spec (Review, Marie, signature, Changes); summaries for Marie | `data`, `architecture`, `technical` | `FinDonnees*`, `FinTechnique*`, `FinLivrablesSombre`, `FinMarieTechnique`, `FinMarieDonnees` |
 
 Sprint 13 runs right after sprint 8 and before the Tickets (decision of Jo, 30/12/2026): agents must not code without
