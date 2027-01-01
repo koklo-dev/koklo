@@ -12,6 +12,7 @@ import {
   startDrawing,
 } from "./src/operations/drawings.ts";
 import { readMockup } from "./src/operations/mockup.ts";
+import { askRetouch, retouchMockup } from "./src/operations/retouch.ts";
 import { listScreens } from "./src/operations/screens.ts";
 import { sendToClient } from "./src/operations/send.ts";
 import { privacy } from "./src/privacy.ts";
@@ -27,6 +28,7 @@ export type { CheckRead } from "./src/operations/check.ts";
 export type { DrawRead } from "./src/operations/draw.ts";
 export type { DrawingRead, PushRead } from "./src/operations/drawings.ts";
 export type { MockupRead } from "./src/operations/mockup.ts";
+export type { AskRetouchRead, RetouchRead } from "./src/operations/retouch.ts";
 export type { ScreensRead } from "./src/operations/screens.ts";
 export type { SendRead } from "./src/operations/send.ts";
 
@@ -64,6 +66,8 @@ export const mockups = defineModule({
     readInstructions,
     drawMockup,
     sendToClient,
+    retouchMockup,
+    askRetouch,
   ],
   tables: [mockupsDrawings, mockupsComments],
   migrations: new URL("./src/db/migrations/", import.meta.url),

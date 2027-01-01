@@ -299,7 +299,7 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
     expect(without.mcpTools.filter((tool) => tool.startsWith("design_"))).toEqual([]);
   });
 
-  it("serves the Mockups module's operations on every door only when it is on (KO-801 to KO-806)", () => {
+  it("serves the Mockups module's operations on every door only when it is on (KO-801 to KO-807)", () => {
     const inventory = inventoryOf({
       ...optionsWith(),
       previewModules: ["framing", "functional", "review", "versions", "design", "mockups"],
@@ -319,6 +319,9 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
       "mockups_draw",
       // KO-806: the team sends a reviewed screen to the client (irreversible: it tells her).
       "mockups_sendToClient",
+      // KO-807: a retouch by hand, or asked of a local agent or Koklo (Koklo's door passes its drawing).
+      "mockups_retouch",
+      "mockups_askRetouch",
     ]) {
       expect(inventory.mcpTools).toContain(tool);
       expect(inventory.agentTools).toContain(tool);

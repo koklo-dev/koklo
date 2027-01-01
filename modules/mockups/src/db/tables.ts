@@ -32,6 +32,13 @@ export const mockupsDrawings = defineTable(
     agentName: text().optional(),
     /** Who launched it (the "start drawing" button); erased with her. */
     startedBy: person().optional(),
+    /**
+     * A retouch asked of the drawer (KO-807, "Envoyer à l'agent"): the person's words, the element selected (its
+     * `data-k`) if any, and the revision the drawer starts from. Null for a whole drawing.
+     */
+    request: text().optional(),
+    requestElement: text().optional(),
+    fromRevision: integer().optional(),
     steps: json<DrawingStep[]>(),
     state: text(),
     startedAt: timestamp(),

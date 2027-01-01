@@ -342,3 +342,81 @@ describe("sending a reviewed screen to the client (KO-806)", () => {
     ).toBe(403);
   });
 });
+
+describe("retouching a screen (KO-807)", () => {
+  const DESKTOP = PHONE.replace("width=390", "width=1440");
+
+  it("retouches S-06 by hand on both supports, sends it back to review, and asks Awa's agent for more", async () => {
+    const pushed = await screen("awa", "mockups.push", {
+      projectId,
+      screenId: "S-06",
+      documents: { phone: PHONE, desktop: DESKTOP },
+    });
+    expect(pushed.status).toBe(200);
+    expect((await screen("awa", "mockups.sendToClient", { projectId, screenId: "S-06" })).status).toBe(200);
+    const retouched = await screen("awa", "mockups.retouch", {
+      projectId,
+      screenId: "S-06",
+      element: "cta",
+      text: "Payer l’acompte",
+      revision: 1,
+    });
+    expect(retouched.status, JSON.stringify(retouched.json)).toBe(200);
+    expect(retouched.json).toMatchObject({
+      revision: 2,
+      changed: ["phone", "desktop"],
+      previousState: "with_client",
+    });
+    const mockup = await screen("awa", "mockups.mockup", { projectId, screenId: "S-06" });
+    expect(mockup.json.mockup).toMatchObject({
+      revision: 2,
+      drawnBy: { kind: "person", name: "Awa Diallo" },
+    });
+    for (const document of mockup.json.mockup.documents) {
+      expect(document.html).toContain("Payer l’acompte");
+    }
+    const sheet = await screen("awa", "design.brief", { projectId, screenId: "S-06" });
+    expect(sheet.json.screen.state).toBe("to_review");
+    // An old revision is refused; the client never retouches.
+    const stale = await screen("awa", "mockups.retouch", {
+      projectId,
+      screenId: "S-06",
+      element: "cta",
+      text: "Payer",
+      revision: 1,
+    });
+    expect(stale.status).toBe(409);
+    expect(
+      (await screen("marie", "mockups.retouch", { projectId, screenId: "S-06", element: "cta", text: "x" }))
+        .status,
+    ).toBe(403);
+
+    const created = await screen("awa", "agents.createToken", { name: "Claude Code · poste d’Awa" });
+    const asked = await screen("awa", "mockups.askRetouch", {
+      projectId,
+      screenId: "S-06",
+      request: "Sur téléphone, le bouton reste visible en bas.",
+      element: "cta",
+      drawer: "agent",
+      tokenId: created.json.id,
+    });
+    expect(asked.status, JSON.stringify(asked.json)).toBe(200);
+    const local = await agent(created.json.token);
+    const waiting = await tool(local, "mockups_drawings", { projectId });
+    expect(waiting.json.drawings[0]).toMatchObject({
+      screen: "S-06",
+      retouch: {
+        request: "Sur téléphone, le bouton reste visible en bas.",
+        element: "cta",
+        revision: 2,
+      },
+    });
+    const done = await tool(local, "mockups_push", {
+      projectId,
+      screenId: "S-06",
+      documents: { phone: PHONE.replace(".cta {", ".cta { position: sticky; bottom: 0;") },
+    });
+    expect(done.error).toBe(false);
+    expect(done.json).toMatchObject({ revision: 3, drawing: waiting.json.drawings[0].id });
+  });
+});

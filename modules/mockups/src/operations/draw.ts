@@ -38,6 +38,7 @@ import {
   MAX_NEIGHBOURS,
   retryData,
 } from "../domain/draw.ts";
+import { retouchData } from "../domain/retouch.ts";
 import { DOCUMENT_MAX_BYTES, sanitizeDocument } from "../domain/sanitize.ts";
 import { type Drawer, saveMockup } from "../domain/save.ts";
 import { SUPPORT_IDS, type SupportId } from "../domain/screens.ts";
@@ -110,7 +111,7 @@ export const DrawOut = PushOut.extend({
 });
 export type DrawRead = z.infer<typeof DrawOut>;
 
-interface Prepared {
+export interface Prepared {
   readonly documents: Partial<Record<SupportId, string>>;
   readonly drawnBy: Drawer;
   /** The session Koklo drew in; null when the caller passed the documents (Koklo in its conversation). */
@@ -279,7 +280,7 @@ function checkOf(drawing: Drawing, brief: BriefRead, charte: DrawCharte | null) 
 }
 
 /** Who drew documents passed by the caller: Koklo in its conversation, a local agent by its token, or the person. */
-async function callerDrawer(ctx: OperationContext): Promise<Drawer> {
+export async function callerDrawer(ctx: OperationContext): Promise<Drawer> {
   if (isKoklo(ctx)) return { kind: "koklo", name: "Koklo" };
   const token = tokenOfActor(ctx);
   if (token) {
@@ -291,23 +292,34 @@ async function callerDrawer(ctx: OperationContext): Promise<Drawer> {
   return { kind: "person", name: (userId && names.get(userId)) || "" };
 }
 
-export const drawMockup = defineOperation({
-  id: "mockups.draw",
-  summary:
-    'Koklo draws a screen\'s mockup (KO-805, "Dessiner avec Koklo") with the organization\'s AI: it reads the screen\'s sheet (exact texts, states to code, data, notes per support), the charte, the features and their acceptance criteria and the neighbouring screens\' mockups, and writes one plain HTML document per support kept, proportionate (depth `essential` by default, or `complete`; `direction` is an optional sentence such as "plus aéré"). It runs as a drawing session by Koklo whose steps the team follows live (mockups.drawings), saves a new revision drawn by Koklo (sanitized, checked, the screen back to "to review") and, when Koklo\'s check finds a colour outside the charte or a criterion, text or state missing, draws once more with the findings. It returns the revision, what the sanitizer removed, the check, and whether Koklo drew twice. On a failure (no AI key, the provider refused, an answer too long) the session ends as failed and the screen stays as it was. Koklo in its conversation (and a local agent that wants to) draws the documents itself and passes them as `documents` (the HTML of each support, see the instructions in design.brief). Team only; needs design.write.',
-  permission: "design.write",
-  effect: "write",
-  asksKoklo: true,
-  input: z.object({
-    projectId: z.uuid(),
-    screenId: ScreenId,
-    direction: z.string().trim().max(300).default(""),
-    depth: z.enum(["essential", "complete"]).optional(),
-    documents: Documents.optional(),
-  }),
-  output: DrawOut,
-  // The model's calls run here, before the write's transaction opens: they may take a minute each.
-  async prepare({ input, ctx }): Promise<Prepared> {
+/** What Koklo is asked to draw: the screen, a direction, a depth, or the documents the caller drew itself. */
+export interface KokloDrawInput {
+  readonly projectId: string;
+  readonly screenId: string;
+  readonly direction: string;
+  readonly depth?: "essential" | "complete" | undefined;
+  readonly documents?: Partial<Record<SupportId, string>> | undefined;
+}
+
+/** A retouch Koklo draws (KO-807): the person's words, the element selected, the revision it starts from. */
+export interface KokloRetouch {
+  readonly request: string;
+  readonly element: string | null;
+  readonly revision: number;
+  readonly documents: Partial<Record<SupportId, string>>;
+}
+
+/**
+ * Koklo draws the screen (the `prepare` of `mockups.draw` and of `mockups.askRetouch`, KO-807): the session is opened
+ * and its steps reported through the module's own operations, the model is asked (once more with the check's
+ * findings), and the documents go to `saveKokloDrawing`. A retouch starts from the current revision's documents and
+ * gives Koklo the person's request. Documents passed by the caller are saved as they are.
+ */
+export async function kokloDrawing(
+  ctx: OperationContext,
+  input: KokloDrawInput,
+  retouch?: KokloRetouch,
+): Promise<Prepared> {
     await refuseClient(ctx);
     if (input.documents) {
       const documents = Object.fromEntries(
@@ -336,6 +348,7 @@ export const drawMockup = defineOperation({
       projectId: input.projectId,
       screenId: input.screenId,
       drawer: "koklo",
+      ...(retouch ? { retouch: { request: retouch.request, element: retouch.element } } : {}),
     });
     // The steps are stored as the person reads them, in their language, as a local agent reports its own: the module's
     // own catalog, which the platform's translator does not hold.
@@ -375,9 +388,12 @@ export const drawMockup = defineOperation({
         neighbours,
       };
       const read = readSteps(m, drawBrief, brief.system?.state === "validated");
-      const drawLabel = m["mockups.koklo.stepDraw"]({
-        supports: supportsLine(m, drawnSupports),
-      });
+      const drawLabel = retouch
+        ? m["mockups.koklo.stepRetouch"]({
+            revision: retouch.revision,
+            supports: supportsLine(m, drawnSupports),
+          })
+        : m["mockups.koklo.stepDraw"]({ supports: supportsLine(m, drawnSupports) });
       const checkLabel = m["mockups.koklo.stepCheck"]();
       await report([
         ...read,
@@ -391,7 +407,7 @@ export const drawMockup = defineOperation({
           module: "mockups",
           instructions: drawInstructions,
           schema,
-          request: input.direction,
+          request: retouch ? retouch.request : input.direction,
           ...(input.depth ? { depth: input.depth } : {}),
           sources,
           ...(replaces ? { replaces } : {}),
@@ -402,7 +418,7 @@ export const drawMockup = defineOperation({
         }
         return { drawing: drawingOf(outcome.output, drawnSupports), notices: outcome.notices };
       };
-      const first = await ask();
+      const first = await ask(retouch ? retouchData(retouch) : undefined);
       if (!first.drawing) {
         throw new Invalid({
           key: "mockups.error.drawingInvalid",
@@ -449,9 +465,15 @@ export const drawMockup = defineOperation({
       ).catch(() => undefined);
       throw error;
     }
-  },
-  async run({ input, ctx, prepared }) {
-    const { documents, drawnBy, session, retried, summary, notices } = prepared as Prepared;
+  }
+
+/** Saves what Koklo drew (the `run` of `mockups.draw` and `mockups.askRetouch`) and ends its session as pushed. */
+export async function saveKokloDrawing(
+  ctx: OperationContext,
+  input: { readonly projectId: string; readonly screenId: string },
+  prepared: Prepared,
+): Promise<DrawRead> {
+    const { documents, drawnBy, session, retried, summary, notices } = prepared;
     await refuseClient(ctx);
     if (session) {
       // Read again in the write's transaction: someone may have relaunched or abandoned it while Koklo drew.
@@ -505,7 +527,26 @@ export const drawMockup = defineOperation({
       summary,
       notices: [...notices],
     };
-  },
+  }
+
+export const drawMockup = defineOperation({
+  id: "mockups.draw",
+  summary:
+    'Koklo draws a screen\'s mockup (KO-805, "Dessiner avec Koklo") with the organization\'s AI: it reads the screen\'s sheet (exact texts, states to code, data, notes per support), the charte, the features and their acceptance criteria and the neighbouring screens\' mockups, and writes one plain HTML document per support kept, proportionate (depth `essential` by default, or `complete`; `direction` is an optional sentence such as "plus aéré"). It runs as a drawing session by Koklo whose steps the team follows live (mockups.drawings), saves a new revision drawn by Koklo (sanitized, checked, the screen back to "to review") and, when Koklo\'s check finds a colour outside the charte or a criterion, text or state missing, draws once more with the findings. It returns the revision, what the sanitizer removed, the check, and whether Koklo drew twice. On a failure (no AI key, the provider refused, an answer too long) the session ends as failed and the screen stays as it was. Koklo in its conversation (and a local agent that wants to) draws the documents itself and passes them as `documents` (the HTML of each support, see the instructions in design.brief). Team only; needs design.write.',
+  permission: "design.write",
+  effect: "write",
+  asksKoklo: true,
+  input: z.object({
+    projectId: z.uuid(),
+    screenId: ScreenId,
+    direction: z.string().trim().max(300).default(""),
+    depth: z.enum(["essential", "complete"]).optional(),
+    documents: Documents.optional(),
+  }),
+  output: DrawOut,
+  // The model's calls run here, before the write's transaction opens: they may take a minute each.
+  prepare: ({ input, ctx }) => kokloDrawing(ctx, input),
+  run: ({ input, ctx, prepared }) => saveKokloDrawing(ctx, input, prepared as Prepared),
   log: ({ output }) =>
     output.drawnBy.kind === "koklo"
       ? message("mockups.log.drawnByKoklo", { screen: output.screen, revision: output.revision })

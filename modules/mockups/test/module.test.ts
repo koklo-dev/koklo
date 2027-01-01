@@ -79,6 +79,8 @@ describe("the Mockups module (KO-801)", () => {
       ["mockups.draw", "design.write", "write"],
       // KO-806: sending a screen tells the client, so a person confirms it when an agent asks.
       ["mockups.sendToClient", "design.write", "irreversible"],
+      ["mockups.retouch", "design.write", "write"],
+      ["mockups.askRetouch", "design.write", "write"],
     ]);
     // Koklo writes the drawing with the organization's AI (KO-805): the platform hands it the agent.
     expect(mockups.operations.find((operation) => operation.id === "mockups.draw")?.asksKoklo).toBe(
