@@ -37,6 +37,10 @@ import { Button, Pagination, Table } from "@koklo/ui";
 `SearchNoResults`, `EmptyState`, `ErrorState`, `Skeleton` and `SkeletonList`, `ProposalCard`, `ProposalDialog` (the shared "Propose with Koklo" window, KO-208), `ConfirmDialog`, `Tabs`
 (underlined or segmented, such as Fiche / YAML), `Segmented`, `Menu`.
 
+A deliverable's pages (KO-1303): `DeliverableHeader`, `DeliverableStatus`, `DeliverableGroups`, `DeliverableItems`,
+`DeliverableSheet`, `DeliverableCode`, `DeliverableViewSwitch` and `DeliverableSectionPicker`; `DeliverableWindow` of
+`@koklo/shell` puts them together.
+
 Formats (KO-023): `FormatProvider` sets the reader's locale and time zone; `useFormat()` returns the formatters of
 `@koklo/kit/format` (the same as `ctx.format` on the server); `DateTime`, `RelativeTime` (exact date in its tooltip),
 `Money` (minor units and ISO 4217 code) and `Duration` render them in `<time>` or `<span>`.

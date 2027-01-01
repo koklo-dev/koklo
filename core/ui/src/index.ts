@@ -69,6 +69,36 @@ export { Switch, type SwitchProps } from "./components/switch.tsx";
 export { type ColumnKind, Table, type TableColumn, type TableProps } from "./components/table.tsx";
 export { type TabItem, Tabs, type TabsProps } from "./components/tabs.tsx";
 export {
+  type DeliverableGroupRow,
+  DeliverableGroups,
+  type DeliverableGroupsLabels,
+  type DeliverableGroupsProps,
+} from "./deliverable/groups.tsx";
+export {
+  DeliverableHeader,
+  type DeliverableHeaderProps,
+  DeliverableStatus,
+  type DeliverableStatusProps,
+} from "./deliverable/header.tsx";
+export {
+  type DeliverableCellKind,
+  DeliverableItems,
+  type DeliverableItemsColumn,
+  type DeliverableItemsLabels,
+  type DeliverableItemsProps,
+} from "./deliverable/items.tsx";
+export {
+  DeliverableCode,
+  type DeliverableCodeProps,
+  DeliverableSectionPicker,
+  type DeliverableSectionPickerProps,
+  DeliverableSheet,
+  type DeliverableSheetProps,
+  DeliverableViewSwitch,
+  type DeliverableViewSwitchProps,
+  isReference,
+} from "./deliverable/sheet.tsx";
+export {
   hasWebFont,
   loadWebFonts,
   useWebFonts,
