@@ -8,6 +8,13 @@ export const dataView = defineDeliverableView({
   module: "data",
   deliverable: "data",
   title: "data.app.title",
+  // Koklo's proposal dialog in Data's words (KO-1305).
+  propose: {
+    reads: "data.propose.reads",
+    essential: "data.propose.essential",
+    complete: "data.propose.complete",
+    example: "data.propose.example",
+  },
   sections: [
     { id: "diagram", icon: "schema", title: "data.section.diagram", lead: "data.lead.diagram" },
     {

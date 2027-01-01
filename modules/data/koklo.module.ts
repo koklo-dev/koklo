@@ -1,10 +1,12 @@
 import { DELIVERABLE_LOOKS, defineApp, defineModule, deliverableRoutes } from "@koklo/kit";
+import { dataRuns } from "./src/db/tables.ts";
 import { dataDeliverable } from "./src/deliverable.ts";
 import { readDiagram } from "./src/operations/diagram.ts";
 import { fieldsFor } from "./src/operations/fields-for.ts";
 import { privacy } from "./src/privacy.ts";
 import { dataSeed } from "./src/seed.ts";
 
+export { dataRuns } from "./src/db/tables.ts";
 export {
   DATA_SECTIONS,
   dataDeliverable,
@@ -32,7 +34,7 @@ const screen = () => import("./src/ui/app/data-screen.tsx");
 /**
  * The Data module (sprint 13, KO-1304): what the site records, in domains, with the relations, readable by the team
  * and by the coding agent. A thin module on the Kit's deliverable engine (KO-1302, KO-1303): its sections (Diagramme,
- * Tables by domain, Jeux d'exemple), its item kinds (`data.table`, `data.sample`, whose files `core/spec-format`
+ * Tables by domain, Jeux d'exemple), Koklo's proposal in proportion (`data.propose`, KO-1305), its item kinds (`data.table`, `data.sample`, whose files `core/spec-format`
  * declares), the check that a reference names a table that exists, and two reads of its own, `data.diagram` and
  * `data.fieldsFor`. Opened from the Framing folder's Data tile. A preview module, off unless `KOKLO_PREVIEW_MODULES`
  * lists it (with `framing`).
@@ -46,6 +48,8 @@ export const data = defineModule({
   requires: ["framing"],
   operations: [...dataDeliverable.operations, readDiagram, fieldsFor],
   entities: dataDeliverable.entities,
+  tables: [dataRuns],
+  migrations: new URL("./src/db/migrations/", import.meta.url),
   review: dataDeliverable.review,
   versionChanges: dataDeliverable.versionChanges,
   framing: dataDeliverable.framing,

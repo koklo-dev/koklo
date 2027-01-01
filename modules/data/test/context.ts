@@ -28,13 +28,32 @@ interface Row {
 export function world(permissions: readonly string[] = ["data.read", "data.write"]) {
   const rows: Row[] = [];
   const writes: KitSpecChange[] = [];
+  /** The rows of `data_runs` (KO-1305). */
+  const runs: (Record<string, unknown> & { id: string; createdAt: Date })[] = [];
   const keyOf = (kind: string, value: Record<string, unknown>) =>
     kind === "data.group" ? "groups" : String(value.id);
+  const matches = (row: Record<string, unknown>, where: Record<string, unknown> = {}) =>
+    Object.entries(where).every(([key, value]) => row[key] === value);
   const db: OperationContext["db"] = {
-    select: notWired,
+    select: (async (_table: unknown, query: { where?: Record<string, unknown> } = {}) =>
+      runs
+        .filter((row) => matches(row, query.where))
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())) as never,
     get: notWired,
-    insert: notWired,
-    update: notWired,
+    insert: (async (_table: unknown, values: Record<string, unknown>) => {
+      const row = { ...values, id: `run-${runs.length + 1}`, createdAt: new Date() };
+      runs.push(row);
+      return row;
+    }) as never,
+    update: (async (
+      _table: unknown,
+      where: Record<string, unknown>,
+      changes: Record<string, unknown>,
+    ) => {
+      const hit = runs.filter((row) => matches(row, where));
+      for (const row of hit) Object.assign(row, changes);
+      return hit;
+    }) as never,
     delete: notWired,
     transaction: (work) => work(db),
     unscoped: () => db,
@@ -107,5 +126,5 @@ export function world(permissions: readonly string[] = ["data.read", "data.write
     if (!operation) throw new Error(`no data.${name}`);
     return runOperation(operation, { projectId: PROJECT, ...input } as never, ctx) as Promise<T>;
   };
-  return { ctx, rows, writes, add, call };
+  return { ctx, rows, writes, runs, add, call };
 }

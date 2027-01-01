@@ -11,6 +11,7 @@ import {
   tableFields,
   typeCell,
 } from "./domain/tables.ts";
+import { dataProposal } from "./proposal.ts";
 
 /** The spec kinds of the Data deliverable (`core/spec-format`, KO-1301). */
 export const TABLE_KIND = "data.table";
@@ -28,7 +29,7 @@ const tablesOf = (data: Readonly<Record<string, unknown>>) =>
  * The Data deliverable on the Kit's engine (KO-1302): its tables are grouped by domain (`data/groups.yaml`, section
  * `tables`), its sample sets are one flat list, and the diagram draws the tables. The engine gives the generated
  * operations (`data.overview`, `data.items`, `data.createItem`…), with `data.read` and `data.write`, and the Review,
- * Versions and Framing participations.
+ * Versions and Framing participations, and Koklo's proposal (`data.propose`, KO-1305).
  */
 export const dataDeliverable = defineDeliverable({
   module: "data",
@@ -128,4 +129,6 @@ export const dataDeliverable = defineDeliverable({
       cells: (data) => [text(data.purpose)],
     },
   ],
+  // Koklo proposes the data model in proportion (KO-1305): `data.propose`, `data.proposal`, and the run table.
+  proposal: dataProposal,
 });
