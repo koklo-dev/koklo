@@ -1595,11 +1595,52 @@ editor.
 **To build**
 
 - A form per item kind (a choice with its status and options, a requirement with its target, an environment with its
-  secret names), opened by the window's `onCreate` and `onEdit` as the Data app does.
+  secret names, an operation with its call and its fields picked among Data's, KO-1309), opened by the window's
+  `onCreate` and `onEdit` as the Data app does.
 
 **Acceptance criteria**
 
 - Given the SMS `À trancher`, when Awa picks Brevo in its form, then the Stack shows Brevo and the options are gone.
+
+---
+
+### KO-1271 · Type enum and limited text fields exactly in an operation's contract
+
+**Module** `modules/data`, `modules/technical` · **Size** S · **Status** To do · **Depends on** KO-1309
+
+**Screens**: none (the operation's `Contrat généré`).
+
+**Why**: found while building KO-1309. `contractOf` types an enum with its values (`z.enum([…])`) and a text with its
+length (`z.string().max(n)`), but `data.fieldsFor` gives neither, so `technical.contract` types both `z.string()`.
+
+**To build**
+
+- `data.fieldsFor` gives a field's enum `values` and text `max`; `technical.contract` passes them to `contractOf`.
+
+**Acceptance criteria**
+
+- Given `rendez_vous.statut` an enum of `confirme`, `annule`, then `rdv.get`'s contract types it
+  `z.enum(["confirme", "annule"])`.
+
+---
+
+### KO-1272 · Check that the features calling an operation exist
+
+**Module** `modules/technical` · **Size** S · **Status** To do · **Depends on** KO-1309
+
+**Screens**: none (the operation's sheet and its checks).
+
+**Why**: found while building KO-1309. An operation is "called by nobody" when its sheet names no feature; one naming
+a feature since removed from the Functional spec, or called only by a screen of the Design, is not told apart.
+
+**To build**
+
+- `technical.contract` reads the Functional spec's features (`functional.list`) and warns of a feature that does not
+  exist; a screen's `Données affichées` may count as a caller.
+
+**Acceptance criteria**
+
+- Given `rdv.cancel` calling `F-099`, which the Functional spec does not hold, then the sheet warns and names `F-099`.
 
 ---
 
