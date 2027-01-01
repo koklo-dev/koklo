@@ -45,6 +45,7 @@ const OVERVIEW: DesignOverview = {
   canFreeze: false,
   client: "Marie",
   logo: null,
+  drawn: null,
 };
 
 /** S-04's sheet as board FinDesignFiche shows it. */

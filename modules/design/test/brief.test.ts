@@ -39,6 +39,10 @@ function contextOf(
     evolution?: boolean;
     /** What the Mockups module answers (KO-804): S-04 drawn, or nothing (the module off). */
     mockups?: boolean;
+    /** The project's versions (KO-810): 0.1.0 and 0.2.0 unless said. */
+    versions?: string[];
+    /** The version whose Design is frozen (KO-810). */
+    frozen?: string;
   } = {},
 ) {
   const store: Stored[] = finDesignFicheEntities(MARIE, "lea", "awa").map((entity) => ({
@@ -50,6 +54,10 @@ function contextOf(
   }));
   const calls: { operation: string; input: unknown }[] = [];
   const writes: KitSpecChange[] = [];
+  const evolved: { key: string; version: string; data: Record<string, unknown>; revision: number }[] =
+    options.evolution
+      ? [{ key: "S-14", version: "0.2.0", data: finEmailsChange(MARIE) as never, revision: 2 }]
+      : [];
   const ctx = {
     organizationId: "org",
     projectId: PROJECT,
@@ -92,18 +100,35 @@ function contextOf(
             data,
             ...(plannedFor === undefined ? {} : { plannedFor }),
           })),
-      versions: async () => [
-        { number: "0.1.0", current: !options.signed, signed: options.signed === true },
-        { number: "0.2.0", current: options.signed === true, signed: false },
-      ],
-      evolutions: async () =>
-        options.evolution
-          ? [{ key: "S-14", version: "0.2.0", data: finEmailsChange(MARIE), revision: 2 }]
-          : [],
+      versions: async () =>
+        [
+          { number: "0.1.0", current: !options.signed, signed: options.signed === true },
+          { number: "0.2.0", current: options.signed === true, signed: false },
+        ]
+          .filter((version) => (options.versions ?? ["0.1.0", "0.2.0"]).includes(version.number))
+          .map((version) =>
+            version.number === options.frozen
+              ? { ...version, deliverables: { design: "frozen" } }
+              : version,
+          ),
+      evolutions: async () => evolved.map((item) => ({ ...item })),
       snapshot: async () => [],
       write: async (change: KitSpecChange) => {
         writes.push(change);
         if (change.op !== "update") throw new Error("not here");
+        if (change.evolution) {
+          const held = evolved.find(
+            (entry) => entry.key === change.key && entry.version === change.evolution,
+          );
+          if ((held?.revision ?? 0) !== change.baseVersion) throw new Error("conflict");
+          if (held) {
+            held.data = { ...change.data };
+            held.revision += 1;
+          } else {
+            evolved.push({ key: change.key, version: change.evolution, data: { ...change.data }, revision: 1 });
+          }
+          return { key: change.key, version: (held?.revision ?? 1) };
+        }
         const item = store.find((entry) => entry.kind === change.kind && entry.key === change.key);
         if (!item || item.version !== change.baseVersion) throw new Error("conflict");
         item.data = { ...change.data };
@@ -113,7 +138,7 @@ function contextOf(
     },
     db: { select: async () => [] },
   } as unknown as OperationContext;
-  return { ctx, store, calls, writes };
+  return { ctx, store, calls, writes, evolved };
 }
 
 describe("design.brief (KO-709): what the coding agent receives", () => {
@@ -285,6 +310,7 @@ describe("design.markScreenDrawn: a new revision of the mockup sends the screen 
       previous: "with_client",
       state: "to_review",
       changed: true,
+      versionId: null,
     });
     expect(store.find((item) => item.key === "S-04")?.data.state).toBe("to_review");
     const again = await runOperation(
@@ -306,8 +332,15 @@ describe("design.markScreenDrawn: a new revision of the mockup sends the screen 
     await expect(
       runOperation(
         markScreenDrawn,
-        { projectId: PROJECT, screenId: "S-04" },
-        contextOf({ signed: true }).ctx,
+        { projectId: PROJECT, screenId: "S-04", versionId: "0.1.0" },
+        contextOf({ signed: true, versions: ["0.1.0"] }).ctx,
+      ),
+    ).rejects.toMatchObject({ messageKey: "design.error.noLaterVersion" });
+    await expect(
+      runOperation(
+        markScreenDrawn,
+        { projectId: PROJECT, screenId: "S-04", versionId: "0.2.0" },
+        contextOf({ frozen: "0.2.0" }).ctx,
       ),
     ).rejects.toMatchObject({ messageKey: "design.error.versionLocked" });
     await expect(
@@ -317,6 +350,53 @@ describe("design.markScreenDrawn: a new revision of the mockup sends the screen 
         contextOf({ team: false }).ctx,
       ),
     ).rejects.toBeTruthy();
+  });
+});
+
+describe("design.markScreenDrawn and markScreenSent follow the screen's versions (KO-810)", () => {
+  it("writes S-04's change for v0.2.0 when v0.1.0's Design is frozen, the screen itself untouched", async () => {
+    const { ctx, store, evolved } = contextOf({ frozen: "0.1.0" });
+    const before = JSON.stringify(store.find((item) => item.key === "S-04")?.data);
+    const out = await runOperation(markScreenDrawn, { projectId: PROJECT, screenId: "S-04" }, ctx);
+    expect(out).toMatchObject({ previous: "with_client", changed: true, versionId: "0.2.0" });
+    expect(JSON.stringify(store.find((item) => item.key === "S-04")?.data)).toBe(before);
+    expect(evolved).toEqual([
+      expect.objectContaining({ key: "S-04", version: "0.2.0", revision: 1 }),
+    ]);
+    expect(evolved[0]?.data.state).toBe("to_review");
+    expect(
+      markScreenDrawn.log?.({ input: { projectId: PROJECT, screenId: "S-04" }, output: out }),
+    ).toMatchObject({ key: "design.log.screenDrawnFor" });
+    // Drawn again: its change for v0.2.0 is already to review.
+    const again = await runOperation(markScreenDrawn, { projectId: PROJECT, screenId: "S-04" }, ctx);
+    expect(again).toMatchObject({ changed: false, versionId: "0.2.0" });
+    // Then sent to the client for v0.2.0, S-04 itself still as v0.1.0 froze it.
+    const sent = await runOperation(
+      markScreenSent,
+      { projectId: PROJECT, screenId: "S-04", versionId: "0.2.0" },
+      ctx,
+    );
+    expect(sent).toMatchObject({ previous: "to_review", state: "with_client", changed: true });
+    expect(evolved[0]?.data.state).toBe("with_client");
+    expect(JSON.stringify(store.find((item) => item.key === "S-04")?.data)).toBe(before);
+  });
+
+  it("names a later version explicitly, and refuses one below the screen's", async () => {
+    const { ctx, evolved } = contextOf();
+    const out = await runOperation(
+      markScreenDrawn,
+      { projectId: PROJECT, screenId: "S-04", versionId: "0.2.0" },
+      ctx,
+    );
+    expect(out.versionId).toBe("0.2.0");
+    expect(evolved).toHaveLength(1);
+    await expect(
+      runOperation(
+        markScreenDrawn,
+        { projectId: PROJECT, screenId: "S-04", versionId: "0.3.0" },
+        ctx,
+      ),
+    ).rejects.toMatchObject({ messageKey: "design.error.noVersion" });
   });
 });
 

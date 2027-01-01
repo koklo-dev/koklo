@@ -167,9 +167,18 @@ interface MockupRead {
  * The screen's current mockup, through the Mockups module (`mockups.mockup`); null while it is not drawn, or where the
  * Mockups app is off or cannot be read. A document too large to render is left out.
  */
-async function mockupOf(ctx: OperationContext, projectId: string, screenId: string) {
+async function mockupOf(
+  ctx: OperationContext,
+  projectId: string,
+  screenId: string,
+  versionId: string | null,
+) {
   try {
-    const read = await ctx.call<MockupRead>("mockups.mockup", { projectId, screenId });
+    const read = await ctx.call<MockupRead>("mockups.mockup", {
+      projectId,
+      screenId,
+      ...(versionId ? { versionId } : {}),
+    });
     if (!read.mockup) return null;
     return {
       revision: read.mockup.revision,
@@ -240,7 +249,8 @@ export const getBrief = defineOperation({
     });
     const counted = features.every((feature) => feature.criteria !== null);
     const [mockup, instructions, steps] = await Promise.all([
-      mockupOf(ctx, input.projectId, screen.id),
+      // A mockup follows its screen's versions (KO-810): the one drawn for the version read.
+      mockupOf(ctx, input.projectId, screen.id, at),
       ctx
         .call<{ instructions: string }>("mockups.instructions", {
           projectId: input.projectId,

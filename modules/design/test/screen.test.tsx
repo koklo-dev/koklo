@@ -76,6 +76,7 @@ const FIN_DESIGN: DesignOverview = {
   canFreeze: false,
   client: "Marie",
   logo: null,
+  drawn: null,
 };
 
 const EMPTY: DesignOverview = {

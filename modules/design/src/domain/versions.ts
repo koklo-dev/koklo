@@ -221,6 +221,8 @@ export function diffScreens(
     readonly journeyTitle: (id: string | null) => string;
     readonly journeyRank: (id: string | null) => number;
     readonly open: (id: string, side: "from" | "to") => { app: string; path: string };
+    /** Whether the screen's mockup differs between the two versions (KO-810): a change of its own. */
+    readonly mockupChanged?: (id: string) => boolean;
   },
 ): VersionDiffChange[] {
   const was = new Map(before.map((screen) => [screen.id, screen]));
@@ -258,6 +260,7 @@ export function diffScreens(
       ...(same(old.states, screen.states) ? [] : (["states"] as const)),
       ...(same(old.data, screen.data) ? [] : (["data"] as const)),
       ...(same(old.notes, screen.notes) ? [] : (["notes"] as const)),
+      ...(options.mockupChanged?.(screen.id) ? (["mockup"] as const) : []),
     ];
     const had = new Set(old.features);
     const has = new Set(screen.features);
