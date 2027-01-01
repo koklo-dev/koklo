@@ -79,7 +79,7 @@ circuit: app, Koklo, Review and Changes, Marie), KO-1308 and KO-1309 (Technical)
 
 ### KO-1301 · Store a deliverable's sections, groups and items in the spec (format 6)
 
-**Module** `core/spec-format`, `core/sync`, `core/platform` · **Size** L · **Status** To do · **Depends on** KO-802
+**Module** `core/spec-format`, `core/sync`, `core/platform` · **Size** L · **Status** In review · **Depends on** KO-802
 
 **Screens**: none (the format).
 
@@ -113,6 +113,57 @@ format moves are hard-coded for the Functional spec, the Design and the Mockups.
 **Data**: the format above.
 
 **Out of scope**: the operations (KO-1302).
+
+**Built** (decisions to confirm with Jo):
+
+- **The engine's format.** `core/spec-format/src/deliverable.ts`: `defineItemFormat({ kind, path, schema, key?,
+  single?, plannable?, markdown?, legacy? })` gives a kind's pure `emit`, `parse`, `validate`, `pathOf`, `keyOfPath`
+  and `owns`. The path is a template (`data/tables/{key}.yaml`); a path without `{key}` holds the one element of its
+  kind (`single`). Keys are written in snake_case, in the schema's order whatever the data's order; `added_in` is
+  written `v0.1.0`; a `planned_for` line is read past (the sync adds it). A file whose name is not its key is refused.
+  `ITEM_GROUP` (the optional `group`) and `ITEM_ENVELOPE` (`proposed_by`, `to_review`, `reviewed`, `proposed_why`,
+  `added_in`, as `FunctionalFeatureSchema`) are spread into every item schema; `groupsFormat` (`<root>/groups.yaml`, a
+  map of section id to its ordered groups, a group once per section) and `summaryFormat` (`<root>/summary.yaml`: lead,
+  1 to 6 points, `written_by`, `at`).
+- **The kinds of the "Data" section.** `core/spec-format/src/deliverables.ts`, at the historical paths: `data.group`,
+  `data.table` (fields: name, type from a closed list, `primary`, required, note, reference, personal, enum
+  `values`, text `max`; relations with target and cardinality `1-1`, `1-0..1`, `1-n`, `n-1`, `n-n`; `sources`),
+  `data.sample`, `data.summary`; `technical.group`, `technical.choice` (`chosen` or `open`), `technical.operation`
+  (call, who, `read` / `write` / `internal`, input and output fields with an optional Data field `<table>.<field>`,
+  errors, features, rules), `technical.requirement`, `technical.environment` (secret names only), `technical.summary`;
+  `architecture.group`, `architecture.component` (links, asynchronous or not), `architecture.adr` (a Markdown file:
+  front matter, then `## Context`, `## Decision`, `## Consequences`), `architecture.flow`, `architecture.summary`.
+  Item ids are lower case with `-` or `_` (`rendez_vous`, `rendez-vous`); operations keep `<zone>.<verb>`,
+  requirements `NFR-nnn`, decisions `ADR-nnn`. Groups files and summaries are not plannable, every item is. The
+  modules (KO-1304+) may still adjust these schemas: they are not used by any screen yet.
+- **Legacy readers.** A French table (`TableV2Schema`) is read into `data.table` (`nom` → title, `description` →
+  role, the zone's slug → group, `texte(n)` → text of max n, `ref(T-x)` → uuid referencing `x`, "Obligatoire" →
+  required, the other constraints → note); `resume_client` and a field's `regle` are dropped. A French operation
+  (`OperationSchema`) is read into `technical.operation`. Both stay at their path (`rendez-vous.yaml` keeps the key
+  `rendez-vous`) and are rewritten in English by the next commit: the codec's parse says `legacy`, and
+  `migrateIncoming` queues the rewrite as for `S-01.json`. A file that parses in neither format is left alone. The
+  other legacy files are follow-up KO-1254.
+- **Codecs.** `functionalSpec`, `designSpec` and `mockupSpec` became `module` (`functional`, `design`; the mockups'
+  kinds stay under `design`, as before) and `format` (Design 4, mockups 5, deliverables 6). `CodecRegistry` has
+  `kindsOf(module)`, `modules()`, `plannableKinds()` and `formatMoves()`; `deliverableCodec(format, { module? })`
+  makes a codec of an item format (module: the kind's prefix unless said), and `defaultCodecs()` holds the three
+  deliverables' codecs (`deliverableCodecs()`).
+- **Sync.** `SyncDeps.modules` lists the modules on (`functional` and `design` stay as shorthands); `heldKinds` and
+  `heldOff` hold every kind of a module that is off, reading and writing. The worker passes the installed modules that
+  are enabled (`isModuleEnabled`), so `data/` is neither read nor written until `modules/data` is installed and
+  previewed. `upgradeToFormat4` and `upgradeToFormat5` became `upgradeFormats`, one loop over `formatMoves()`: the move
+  to N comes with the first commit holding a change of a kind of format N or above (among the modules on) and applies
+  to a manifest at N − 1. So a first table takes a format 5 repository to 6, and a format 3 one to 6 through 4 and 5,
+  as a mockup already took 3 to 5; the Functional spec, the Design and the Mockups move exactly as before.
+- **Plannable kinds.** `DELIVERABLE_PLANNABLE_KINDS` (`core/platform/src/versions.ts`, by module) joins
+  `PLANNABLE_KINDS`; the sync's tests check it equals the codecs' `plannableKinds()` and the kinds of the database's
+  default plan (migration `0034_plannable-deliverable-items`, which adds them to the trigger). A module that declares a
+  new plannable kind adds it in all three places.
+- **`ctx.spec.file(kind, key)`** (`KitSpecFile`: path and content), served by `readSpecFile` in `core/sync`: the codec's
+  output with `planned_for` when the project has versions, at the path the commit writes. A test checks it is byte for
+  byte the committed file. Null for a missing element or an unknown kind.
+- Found and left: turning a module on does not import its files until the next push (the sync reads git only when the
+  head moved), follow-up KO-1253.
 
 ---
 
