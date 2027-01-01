@@ -108,13 +108,13 @@ describe("CA2 generated JSON Schema", () => {
     expect(screen.required).not.toContain("roles");
   });
 
-  it("project: spec_version is 1 to 5", () => {
+  it("project: spec_version is 1 to 6", () => {
     const project = schemas.project as JsonSchema;
     expect(project.required).toEqual(
       expect.arrayContaining(["projet", "organisation", "spec_version"]),
     );
     expect(JSON.stringify(project.properties?.spec_version)).toMatch(
-      /"enum":\s*\[1,\s*2,\s*3,\s*4,\s*5\]/,
+      /"enum":\s*\[1,\s*2,\s*3,\s*4,\s*5,\s*6\]/,
     );
   });
 
