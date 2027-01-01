@@ -478,7 +478,7 @@ function Shown({
               </div>
             )}
           </div>
-          <Criteria criteria={proposal.criteria} m={m} />
+          {proposal.criteria ? <Criteria criteria={proposal.criteria} m={m} /> : null}
         </>
       )}
       {proposal.reason ? (
@@ -542,7 +542,7 @@ function Planned({
 }
 
 /** The criteria, numbered, as the feature sheet shows them. */
-function Criteria({ criteria, m }: { criteria: Proposal["criteria"]; m: Messages }) {
+function Criteria({ criteria, m }: { criteria: NonNullable<Proposal["criteria"]>; m: Messages }) {
   return (
     <section
       aria-labelledby="review-criteria"

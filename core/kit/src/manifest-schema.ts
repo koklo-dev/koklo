@@ -217,6 +217,14 @@ export const moduleShape = z.strictObject({
       requested: z.string().optional(),
     })
     .optional(),
+  framing: z
+    .strictObject({
+      deliverable: z.enum(REVIEWABLE_DELIVERABLES),
+      state: z.string(),
+      items: z.array(z.strictObject({ kind: z.string(), open: z.string() })).optional(),
+      app: z.string().optional(),
+    })
+    .optional(),
   seed: seed.optional(),
   privacy: z
     .object(

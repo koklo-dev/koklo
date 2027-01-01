@@ -13,6 +13,7 @@ const withSpec = (items: Awaited<ReturnType<OperationContext["spec"]["list"]>>) 
     evolutions: () => Promise.resolve([]),
     snapshot: () => Promise.resolve([]),
     file: () => Promise.resolve(null),
+    lock: () => Promise.resolve(),
     write: () => Promise.reject(new Error("not wired")),
   },
 });

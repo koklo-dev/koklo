@@ -40,6 +40,7 @@ export function context(locale: string): OperationContext {
       evolutions: () => Promise.resolve([]),
       snapshot: () => Promise.resolve([]),
       file: () => Promise.resolve(null),
+      lock: () => Promise.resolve(),
       write: notWired,
     },
     mail: { send: notWired },

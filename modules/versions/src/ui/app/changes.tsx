@@ -91,6 +91,8 @@ const FIELD_WORDS = {
   notes: "versions.diff.fieldNotes",
   // A screen whose mockup changed (KO-810).
   mockup: "versions.diff.fieldMockup",
+  // What else an engine deliverable's item holds (KO-1302).
+  content: "versions.diff.fieldContent",
 } as const satisfies Record<DiffChange["what"]["fields"][number], keyof Messages>;
 
 /** "Fonctionnel › Rappels". */
@@ -106,17 +108,18 @@ const partOf = (m: Messages, change: DiffChange) =>
  */
 export function whatWords(m: Messages, change: DiffChange): string {
   const { what } = change;
-  const features = what.unit === "feature";
-  if (change.change !== "modified") {
-    return features
-      ? m["versions.diff.features"]({ count: what.of })
-      : m["versions.diff.criteria"]({ count: what.of });
-  }
-  if (what.changed > 0) {
-    return features
-      ? m["versions.diff.featuresOf"]({ changed: what.changed, of: what.of })
-      : m["versions.diff.criteriaOf"]({ changed: what.changed, of: what.of });
-  }
+  const all = {
+    feature: "versions.diff.features",
+    criterion: "versions.diff.criteria",
+    line: "versions.diff.lines",
+  } as const;
+  const some = {
+    feature: "versions.diff.featuresOf",
+    criterion: "versions.diff.criteriaOf",
+    line: "versions.diff.linesOf",
+  } as const;
+  if (change.change !== "modified") return m[all[what.unit]]({ count: what.of });
+  if (what.changed > 0) return m[some[what.unit]]({ changed: what.changed, of: what.of });
   const field = what.fields[0];
   return field ? m[FIELD_WORDS[field]]() : "";
 }

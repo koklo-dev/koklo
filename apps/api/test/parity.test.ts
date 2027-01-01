@@ -1,6 +1,7 @@
 import type { Database } from "@koklo/db";
 import { example, exampleMessages } from "@koklo/example";
 import {
+  defineDeliverable,
   defineModule,
   defineOperation,
   defineProposal,
@@ -151,6 +152,39 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
       (tool) => !(inventory.agentExcluded ?? []).includes(tool.replace("_", ".")),
     );
     expect([...inventory.agentTools].sort()).toEqual([...agentOnly].sort());
+  });
+
+  it("serves every operation a deliverable generates on the three doors (KO-1302)", () => {
+    const engine = defineDeliverable({
+      module: "ledger",
+      deliverable: "data",
+      sections: [
+        { id: "accounts", kind: "list", title: "ledger.accounts", item: "ledger.account" },
+      ],
+      items: [{ kind: "ledger.account", unit: "table" }],
+    });
+    const ledger = defineModule({
+      id: "ledger",
+      name: "Ledger",
+      color: "#c2410c",
+      spaces: ["product"],
+      permissions: engine.permissions,
+      operations: engine.operations,
+      entities: engine.entities,
+      review: engine.review,
+      versionChanges: engine.versionChanges,
+      framing: engine.framing,
+    });
+    const inventory = inventoryOf(optionsWith(loadModules([example, ledger])));
+    expect(parityProblems(inventory)).toEqual([]);
+    const generated = engine.operations.map((op) => op.id);
+    expect(generated).toHaveLength(19);
+    for (const id of generated) {
+      const tool = id.replaceAll(".", "_");
+      expect(inventory.mcpTools).toContain(tool);
+      expect(inventory.agentTools).toContain(tool);
+      expect(inventory.rpcRoutes).toContain(`/rpc/${id.replace(".", "/")}`);
+    }
   });
 
   it("serves the versions operations on every door when framing is on (KO-401)", () => {

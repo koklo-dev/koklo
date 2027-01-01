@@ -39,6 +39,18 @@ describe("the deliverables of a version (KO-402)", () => {
     expect(suggested(result)).toEqual([]);
   });
 
+  it("suggests the next deliverable an app writes once the Functional spec is started (KO-1302)", () => {
+    const available: FramingDeliverable[] = ["functional", "data", "technical"];
+    expect(suggested(framingOf({ ...facts(), available }))).toEqual(["functional"]);
+    expect(suggested(framingOf({ ...facts({}, ["functional"]), available }))).toEqual(["data"]);
+    expect(
+      suggested(framingOf({ ...facts({ data: "dismissed" }, ["functional"]), available })),
+    ).toEqual(["technical"]);
+    expect(
+      suggested(framingOf({ ...facts({}, ["functional", "data", "technical"]), available })),
+    ).toEqual([]);
+  });
+
   it("says frozen and set aside, which the count leaves out (boards FinCadrageDossierFin, FinCadrageBureau)", () => {
     const frozen = Object.fromEntries(
       ["functional", "data", "technical", "security", "design", "quality"].map((id) => [

@@ -80,6 +80,7 @@ export function subscriptionContext(
       evolutions: unavailable("spec"),
       snapshot: unavailable("spec"),
       file: unavailable("spec"),
+      lock: unavailable("spec"),
       write: unavailable("spec"),
     },
     mail: { send: unavailable("mail") },

@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import type { App } from "./app.ts";
 import type { ClientValidationParticipation } from "./client-validation.ts";
+import type { FramingParticipation } from "./framing.ts";
 import type { AnyJob } from "./job.ts";
 import type { AnyOperation } from "./operation.ts";
 import type { PrivacyHandlers } from "./privacy.ts";
@@ -104,6 +105,11 @@ export interface ModuleDefinition {
    * modules what changes, element by element, from one version to another.
    */
   readonly versionChanges?: VersionChangesParticipation;
+  /**
+   * The module's deliverable is framed in the Framing folder (KO-1302): the folder, its freeze and the Versions page ask
+   * the declared modules where their deliverable stands for a version.
+   */
+  readonly framing?: FramingParticipation;
   /** Demo data for `pnpm seed` and the named states that reproduce the boards, made with `defineSeed` (KO-016). */
   readonly seed?: KitSeed;
 }

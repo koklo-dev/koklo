@@ -47,6 +47,7 @@ export function fakeContext(overrides: Partial<OperationContext> = {}): Operatio
       evolutions: async () => [],
       snapshot: async () => [],
       file: async () => null,
+      lock: async () => undefined,
       write: notWired,
     },
     mail: { send: notWired },

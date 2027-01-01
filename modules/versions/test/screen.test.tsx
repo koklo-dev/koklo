@@ -77,6 +77,14 @@ function pageOf(kind: Kind, canManage = true): VersionPage {
             ? "in_progress"
             : "frozen",
       counts: id === "functional" ? { groups: 6, features: 28, criteria: 72 } : null,
+      // What the Data module says it holds (KO-1302).
+      measures:
+        id === "data"
+          ? [
+              { unit: "table" as const, count: 6 },
+              { unit: "field" as const, count: 31 },
+            ]
+          : [],
     })),
     receives: [{ id: "functional", groups: 6, features: 28 }],
     blockers: [...BLOCKERS[kind]],
@@ -182,6 +190,9 @@ describe("the version page (board FinVersionsPrete)", () => {
     expect(within(table).getAllByRole("row")).toHaveLength(8);
     expect(within(table).getAllByRole("row")[1]?.textContent).toMatch(
       /^Fonctionnel · 6 groupes · 28 fonctionnalités · 72 critères\s*Figé/,
+    );
+    expect(within(table).getAllByRole("row")[2]?.textContent).toMatch(
+      /^Données · 6 tables · 31 champs\s*Figé/,
     );
     await a11y(view.container);
   });

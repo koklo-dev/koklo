@@ -244,6 +244,7 @@ export function world(
           .sort(([a], [b]) => a.localeCompare(b))
           .map(([key, data]) => ({ key, data, fingerprint: `fp-${key}` })),
       file: async () => null,
+      lock: async () => undefined,
       write,
     },
     mail: { send: notWired },
