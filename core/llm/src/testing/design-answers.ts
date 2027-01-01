@@ -1,6 +1,7 @@
 import { DATA_INSTRUCTIONS_MARK, dataModelAnswer } from "./data-answers.ts";
 import { DRAWING_INSTRUCTIONS_MARK, drawingFor } from "./mockups-answers.ts";
 import type { RecordedAnswer } from "./recorded-answers.ts";
+import { SUMMARY_INSTRUCTIONS_MARK, summaryAnswer } from "./summary-answers.ts";
 
 /**
  * The simulated answers to Koklo's draft of a design system (KO-702, `trace.purpose` `koklo-draft`), for the demo
@@ -196,6 +197,8 @@ export const DESIGN_ANSWERS: Readonly<Record<string, RecordedAnswer>> = {
       if (system.includes(DRAWING_INSTRUCTIONS_MARK)) {
         return drawingFor((JSON.parse(text) as { user?: string }).user ?? "");
       }
+      // A deliverable's summary for the client (KO-1307): Marie's words of the boards.
+      if (system.includes(SUMMARY_INSTRUCTIONS_MARK)) return summaryAnswer(system);
       // The Data module's proposal (KO-1305): the salon's 6 tables in 4 domains.
       if (system.includes(DATA_INSTRUCTIONS_MARK)) return dataModelAnswer(system);
       if (system.includes("list of screens")) return SCREENS;
