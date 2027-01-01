@@ -13,6 +13,16 @@ export const FRAME_CSP =
 /** The `sandbox` attribute of the frame: empty, every restriction on (no scripts, no same origin, no forms, no popups). */
 export const FRAME_SANDBOX = "";
 
+/**
+ * The `sandbox` attribute of the hidden copy the canvas measures (KO-803, `layout-probe.tsx`): still no script (no
+ * `allow-scripts`: no inline script, no `javascript:` URL, no event handler can run, whatever the sanitizer missed),
+ * no form, no popup, no navigation, and the same policy first in its head, so it fetches nothing. Only
+ * `allow-same-origin`, so that the window can read the copy's layout: without script a document cannot use an origin
+ * (no cookie, storage or request is reachable from CSS and HTML alone), and the copy is off-screen, inert and hidden
+ * from assistive technologies, so nobody can interact with it. The frame the team and Marie see keeps `sandbox=""`.
+ */
+export const PROBE_SANDBOX = "allow-same-origin";
+
 const escapeAttribute = (text: string) => text.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
 
 /** The head's first lines: the policy, no referrer, the fonts' faces (a `</` in them cannot close the style). */

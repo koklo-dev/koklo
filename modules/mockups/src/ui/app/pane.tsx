@@ -1,5 +1,5 @@
 import { Tabs } from "@koklo/ui";
-import { type CSSProperties, useState } from "react";
+import { type CSSProperties, type ReactNode, useState } from "react";
 import type { MockupScreen } from "../../domain/screens.ts";
 import { capitalized, type Messages } from "./words.ts";
 
@@ -83,11 +83,14 @@ export function ScreenPane({
   screen,
   client,
   inline,
+  review,
   m,
 }: {
   screen: MockupScreen;
   client: string;
   inline: boolean;
+  /** The Agent tab of a drawn screen: Koklo's check (KO-803); who drew it and the buttons come with KO-806. */
+  review?: ReactNode;
   m: Messages;
 }) {
   const [tab, setTab] = useState<Tab>("agent");
@@ -121,7 +124,7 @@ export function ScreenPane({
             {
               value: "agent",
               label: m["mockups.tab.agent"](),
-              content: <AgentTab screen={screen} m={m} />,
+              content: review ?? <AgentTab screen={screen} m={m} />,
             },
             {
               value: "retouch",

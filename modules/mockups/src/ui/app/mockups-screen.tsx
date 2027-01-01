@@ -15,10 +15,12 @@ import type { MockupScreen, SupportId } from "../../domain/screens.ts";
 import { mockupsMessages } from "../../messages.ts";
 import type { MockupRead } from "../../operations/mockup.ts";
 import type { ScreensRead } from "../../operations/screens.ts";
+import { useLayoutProbe } from "../render/layout-probe.tsx";
 import { Canvas, type MockupState, ScreenBar, ScreenPicker } from "./canvas.tsx";
+import { CheckCard, type CheckTarget } from "./check-card.tsx";
 import { PANE_WIDTH, ScreenPane } from "./pane.tsx";
 import { CENTER, LEAD, TITLE } from "./styles.ts";
-import { clientWord, type Messages, stateWord } from "./words.ts";
+import { clientWord, type Messages, stateWord, supportName } from "./words.ts";
 
 /** The app the "open the Design" button opens, on its Écrans page (KO-708). */
 const DESIGN_APP = "design";
@@ -211,6 +213,37 @@ export default function MockupsScreen({ params, navigate }: AppWindowProps) {
     support && data?.supports.some((item) => item.id === support) ? support : main;
   const [playing, setPlaying] = useState(false);
   const mockup = useMockup(screen);
+  const drawn = useMemo(
+    () =>
+      mockup.kind === "read"
+        ? mockup.data.documents.flatMap((item) =>
+            item.state === "drawn" && item.html !== null
+              ? [{ support: item.support, html: item.html }]
+              : [],
+          )
+        : [],
+    [mockup],
+  );
+  const widths = Object.fromEntries(
+    (data?.supports ?? []).map((item) => [item.id, item.width]),
+  ) as Partial<Record<SupportId, number>>;
+  const probe = useLayoutProbe(drawn, widths, (id) =>
+    m["mockups.probe.title"]({ support: supportName(m, id) }),
+  );
+  const [targets, setTargets] = useState<readonly CheckTarget[] | null>(null);
+  // A line's elements on the support shown, each once.
+  const outlines = useMemo(() => {
+    const selectors = (targets ?? [])
+      .filter((target) => target.support === shown)
+      .map((target) => target.selector);
+    const seen = new Set<string>();
+    return probe.locate(shown, [...new Set(selectors)]).filter((box) => {
+      const id = `${box.x},${box.y},${box.width},${box.height}`;
+      if (seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    });
+  }, [targets, shown, probe.locate]);
   const open = (id: string) => {
     setPlaying(false);
     navigate(id ? `/screen/${encodeURIComponent(id)}` : "/");
@@ -282,7 +315,24 @@ export default function MockupsScreen({ params, navigate }: AppWindowProps) {
   } else {
     const client = clientWord(m, read.data.client);
     const pane = (
-      <ScreenPane key={screen.id} screen={screen} client={client} inline={narrow.pane} m={m} />
+      <ScreenPane
+        key={screen.id}
+        screen={screen}
+        client={client}
+        inline={narrow.pane}
+        review={
+          mockup.kind === "read" ? (
+            <CheckCard
+              check={mockup.data.check}
+              layout={probe.layout}
+              supports={drawn.map((item) => item.support)}
+              onTargets={setTargets}
+              m={m}
+            />
+          ) : undefined
+        }
+        m={m}
+      />
     );
     body = (
       <div
@@ -314,8 +364,10 @@ export default function MockupsScreen({ params, navigate }: AppWindowProps) {
           width={read.data.supports.find((item) => item.id === shown)?.width}
           mockup={mockup}
           inline={narrow.pane}
+          outlines={outlines}
           m={m}
         />
+        {probe.probes}
         {narrow.pane ? pane : <WindowPane width={PANE_WIDTH}>{pane}</WindowPane>}
       </div>
     );

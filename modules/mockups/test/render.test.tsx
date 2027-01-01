@@ -1,17 +1,23 @@
 // @vitest-environment jsdom
 import type { ModuleHost } from "@koklo/shell";
 import { FormatProvider } from "@koklo/ui";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import axe from "axe-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { S05_DESKTOP, S05_PHONE } from "../src/demo/fin-mockups.ts";
+import { S05_CHECK, S05_DESKTOP, S05_PHONE } from "../src/demo/fin-mockups.ts";
 import { sanitizeDocument } from "../src/domain/sanitize.ts";
 import { journeysOf, keptSupports } from "../src/domain/screens.ts";
+import { checkOut } from "../src/operations/check.ts";
 import type { MockupRead } from "../src/operations/mockup.ts";
 import type { ScreensRead } from "../src/operations/screens.ts";
 import MockupsScreen from "../src/ui/app/mockups-screen.tsx";
-import { FRAME_CSP, FRAME_SANDBOX, frameDocument } from "../src/ui/render/frame-document.ts";
+import {
+  FRAME_CSP,
+  FRAME_SANDBOX,
+  frameDocument,
+  PROBE_SANDBOX,
+} from "../src/ui/render/frame-document.ts";
 import { fitOn, frameGeometry, roomOn } from "../src/ui/render/frames.ts";
 import { FIN_JOURNEYS, FIN_SCREENS, FIN_SUPPORTS } from "./fin.ts";
 
@@ -58,7 +64,14 @@ function read(options: { phoneOnly?: boolean } = {}): ScreensRead {
   };
 }
 
-function mockupOf(options: { phoneOnly?: boolean; heavy?: boolean } = {}): MockupRead {
+type Options = {
+  phoneOnly?: boolean;
+  heavy?: boolean;
+  fails?: boolean;
+  check?: NonNullable<MockupRead["mockup"]>["check"];
+};
+
+function mockupOf(options: Options = {}): MockupRead {
   return {
     screen: "S-05",
     mockup: {
@@ -69,7 +82,7 @@ function mockupOf(options: { phoneOnly?: boolean; heavy?: boolean } = {}): Mocku
       at: "2027-02-05T09:30:00.000Z",
       address: "reserver.salon-lumiere.fr",
       removed: {},
-      check: null,
+      check: options.check ?? null,
       documents: [
         options.heavy
           ? { support: "phone", state: "tooLarge", html: null, bytes: 600 * 1024 }
@@ -89,7 +102,7 @@ function mockupOf(options: { phoneOnly?: boolean; heavy?: boolean } = {}): Mocku
   };
 }
 
-function open(options: { phoneOnly?: boolean; heavy?: boolean; fails?: boolean } = {}) {
+function open(options: Options = {}) {
   const call = vi.fn((operation: string) => {
     if (operation === "mockups.screens") return Promise.resolve(read(options));
     if (operation === "mockups.mockup") {
@@ -222,5 +235,106 @@ describe("the canvas renders a mockup safely (KO-802, boards FinMaquettes and Fi
     open({ fails: true });
     expect(await screen.findByText("La maquette n’a pas pu être lue.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Réessayer" })).toBeTruthy();
+  });
+});
+
+/** The hidden copies the canvas measures, loaded (jsdom lays nothing out: every text box is empty, nothing is at fault). */
+async function loadProbes(view: ReturnType<typeof render>) {
+  await waitFor(() => expect(view.container.querySelectorAll("iframe[data-probe]").length).toBe(2));
+  const probes = Array.from(
+    view.container.querySelectorAll<HTMLIFrameElement>("iframe[data-probe]"),
+  );
+  for (const probe of probes) fireEvent.load(probe);
+  return probes;
+}
+
+describe("Koklo's check in the Agent tab (KO-803, board FinMaquettes)", () => {
+  it("shows the board's four lines: three passed and the message not drawn", async () => {
+    const { view } = open({ check: checkOut(S05_CHECK) });
+    const card = await screen.findByRole("region", { name: "Contrôle de Koklo" });
+    expect(card.textContent).toContain("Koklo mesure la mise en page…");
+    await loadProbes(view);
+    await waitFor(() =>
+      expect(card.textContent).toContain("Aucun texte coupé ni chevauché, sur les deux supports"),
+    );
+    const lines = Array.from(card.querySelectorAll("li")).map((line) => [
+      line.dataset.status,
+      line.textContent?.replace(/^(?:check_circle|error)(?:Vérifié|À regarder) : /, ""),
+    ]);
+    expect(lines).toEqual([
+      ["passed", "Couleurs et textes de la charte, rien d’autre"],
+      ["passed", "Les 4 critères de F-007 ont leur élément"],
+      ["passed", "Aucun texte coupé ni chevauché, sur les deux supports"],
+      ["warning", "Le message « téléphone mal écrit » n’est pas dessiné"],
+    ]);
+    // A warning never blocks: the card holds no button.
+    expect(card.querySelector("button")).toBeNull();
+  });
+
+  it("measures in a hidden copy that still runs no script and loads nothing", async () => {
+    const { view } = open({ check: checkOut(S05_CHECK) });
+    const [probe] = await loadProbes(view);
+    expect(PROBE_SANDBOX).toBe("allow-same-origin");
+    expect(probe?.getAttribute("sandbox")).toBe(PROBE_SANDBOX);
+    expect(probe?.getAttribute("sandbox")).not.toMatch(/allow-scripts|allow-forms|allow-top/);
+    expect(probe?.getAttribute("srcdoc")).toContain(`content="${FRAME_CSP}"`);
+    expect(probe?.getAttribute("aria-hidden")).toBe("true");
+    expect(probe?.hasAttribute("inert")).toBe(true);
+    expect(probe?.getAttribute("tabindex")).toBe("-1");
+    // The frame the team sees keeps every restriction.
+    const frame = await screen.findByTitle("S-05 dessiné sur Téléphone");
+    expect(frame.getAttribute("sandbox")).toBe("");
+  });
+
+  it("names the colour outside the charte and where, and outlines its element on hover", async () => {
+    const check = {
+      lines: [
+        {
+          id: "charte",
+          status: "warning" as const,
+          items: [
+            {
+              value: "#ff0000",
+              kind: "color" as const,
+              support: "phone" as const,
+              where: '[data-k="cta"]',
+            },
+          ],
+        },
+        {
+          id: "criteria:F-007",
+          status: "warning" as const,
+          count: { done: 3, total: 4 },
+          items: [{ value: "F-007.4", kind: "criterion" as const }],
+        },
+      ],
+    };
+    const { view } = open({ check });
+    const card = await screen.findByRole("region", { name: "Contrôle de Koklo" });
+    expect(card.textContent).toContain("Hors de la charte : #ff0000 (cta, téléphone)");
+    expect(card.textContent).toContain(
+      "3 critères sur 4 de F-007 ont leur élément : il manque F-007.4",
+    );
+    const [probe] = await loadProbes(view);
+    const inner = probe?.contentWindow as (Window & typeof globalThis) | null;
+    // jsdom neither reads `srcdoc` nor lays out: the copy is given the button, standing where the phone draws it.
+    const copy = probe?.contentDocument;
+    if (!inner || !copy) throw new Error("no copy");
+    copy.body.innerHTML = '<button data-k="cta">Continuer vers le paiement</button>';
+    inner.Element.prototype.getBoundingClientRect = () => new DOMRect(28, 760, 334, 68);
+    const line = card.querySelector('[data-check="charte"]') as HTMLElement;
+    fireEvent.mouseEnter(line);
+    const outline = view.container.querySelector("[data-outline]") as HTMLElement | null;
+    expect(outline).not.toBeNull();
+    fireEvent.mouseLeave(line);
+    expect(view.container.querySelector("[data-outline]")).toBeNull();
+  });
+
+  it("says when a revision was saved before Koklo checked mockups", async () => {
+    open();
+    const card = await screen.findByRole("region", { name: "Contrôle de Koklo" });
+    expect(card.textContent).toContain(
+      "Koklo n’a pas contrôlé cette version : elle date d’avant son contrôle.",
+    );
   });
 });
