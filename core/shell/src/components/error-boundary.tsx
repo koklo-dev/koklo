@@ -1,20 +1,24 @@
 import { newRequestId, requestIdOf, supportCode } from "@koklo/kit";
 import { Button, ErrorState } from "@koklo/ui";
 import { Component, type ErrorInfo, Fragment, type ReactNode } from "react";
+import { isStaleChunkError } from "../lazy-component.ts";
 import { useShellInternals } from "../shell-context.tsx";
 
 interface BoundaryProps {
   /** What failed, for the log line: `window idea`, `widget tickets.sprint`. */
   where: string;
-  /** Shows the error state; `reload` mounts the content again. */
-  fallback(failure: { code: string; reload(): void }): ReactNode;
+  /**
+   * Shows the error state; `reload` mounts the content again. `stale`: a file of the build the page was opened with is
+   * gone (a deployment since), so only a reload of the page can show the content.
+   */
+  fallback(failure: { code: string; stale: boolean; reload(): void }): ReactNode;
   /** Before the content mounts again: forget a failed lazy load, so it is tried again. */
   onReload?(): void;
   children: ReactNode;
 }
 
 interface BoundaryState {
-  failure?: { code: string };
+  failure?: { code: string; stale: boolean };
   /** Bumped on reload: a new key mounts the content afresh. */
   mount: number;
 }
@@ -28,7 +32,12 @@ class Boundary extends Component<BoundaryProps, BoundaryState> {
   override state: BoundaryState = { mount: 0 };
 
   static getDerivedStateFromError(error: unknown): Partial<BoundaryState> {
-    return { failure: { code: supportCode(requestIdOf(error) ?? newRequestId()) } };
+    return {
+      failure: {
+        code: supportCode(requestIdOf(error) ?? newRequestId()),
+        stale: isStaleChunkError(error),
+      },
+    };
   }
 
   override componentDidCatch(error: unknown, info: ErrorInfo): void {
@@ -44,9 +53,19 @@ class Boundary extends Component<BoundaryProps, BoundaryState> {
 
   override render(): ReactNode {
     const { failure, mount } = this.state;
-    if (failure) return this.props.fallback({ code: failure.code, reload: this.reload });
+    if (failure) {
+      return this.props.fallback({ code: failure.code, stale: failure.stale, reload: this.reload });
+    }
     return <Fragment key={mount}>{this.props.children}</Fragment>;
   }
+}
+
+/**
+ * Loads the page again, for the new build: only what is not saved yet is lost, which is why the person presses it
+ * rather than the page reloading by itself.
+ */
+function reloadPage(): void {
+  window.location.reload();
 }
 
 /** A window's content, or the shared error state with "Recharger l'app" in its place (FinComposants). */
@@ -61,19 +80,32 @@ export function WindowBoundary(props: {
     <Boundary
       where={`window ${props.app}`}
       onReload={props.onReload}
-      fallback={({ code, reload }) => (
-        <ErrorState
-          layout="panel"
-          title={m["shell.error.title"]({ app: props.title })}
-          description={m["shell.error.description"]()}
-          code={m["shell.error.code"]({ code })}
-          action={
-            <Button variant="primary" onClick={reload}>
-              {m["shell.error.reload"]()}
-            </Button>
-          }
-        />
-      )}
+      fallback={({ code, stale, reload }) =>
+        stale ? (
+          <ErrorState
+            layout="panel"
+            title={m["shell.update.title"]()}
+            description={m["shell.update.description"]({ app: props.title })}
+            action={
+              <Button variant="primary" onClick={reloadPage}>
+                {m["shell.update.reload"]()}
+              </Button>
+            }
+          />
+        ) : (
+          <ErrorState
+            layout="panel"
+            title={m["shell.error.title"]({ app: props.title })}
+            description={m["shell.error.description"]()}
+            code={m["shell.error.code"]({ code })}
+            action={
+              <Button variant="primary" onClick={reload}>
+                {m["shell.error.reload"]()}
+              </Button>
+            }
+          />
+        )
+      }
     >
       {props.children}
     </Boundary>
@@ -92,18 +124,30 @@ export function WidgetBoundary(props: {
     <Boundary
       where={`widget ${props.widget}`}
       onReload={props.onReload}
-      fallback={({ code, reload }) => (
-        <ErrorState
-          title={m["shell.error.title"]({ app: props.title })}
-          description={m["shell.error.widgetDescription"]()}
-          code={m["shell.error.code"]({ code })}
-          action={
-            <Button size="sm" variant="secondary" onClick={reload}>
-              {m["shell.error.reloadWidget"]()}
-            </Button>
-          }
-        />
-      )}
+      fallback={({ code, stale, reload }) =>
+        stale ? (
+          <ErrorState
+            title={m["shell.update.title"]()}
+            description={m["shell.update.widgetDescription"]()}
+            action={
+              <Button size="sm" variant="secondary" onClick={reloadPage}>
+                {m["shell.update.reload"]()}
+              </Button>
+            }
+          />
+        ) : (
+          <ErrorState
+            title={m["shell.error.title"]({ app: props.title })}
+            description={m["shell.error.widgetDescription"]()}
+            code={m["shell.error.code"]({ code })}
+            action={
+              <Button size="sm" variant="secondary" onClick={reload}>
+                {m["shell.error.reloadWidget"]()}
+              </Button>
+            }
+          />
+        )
+      }
     >
       {props.children}
     </Boundary>
