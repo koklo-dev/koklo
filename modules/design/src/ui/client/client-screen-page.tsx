@@ -153,11 +153,17 @@ function frameBox(support: MockupSupport, unit: number) {
   };
 }
 
-/** The unit that fits the supports side by side in `width`, at most the board's. */
-function unitFor(supports: readonly MockupSupport[], width: number, stacked: boolean): number {
-  if (stacked) {
-    return Math.min(1, ...supports.map((support) => width / frameBox(support, 1).width));
-  }
+/**
+ * The unit that fits the supports side by side in `width`, at most the board's. Stacked (a phone), each support fits the
+ * width on its own: the phone keeps its board size while the computer shrinks to the page (KO-811; the computer's unit
+ * used to shrink the phone with it).
+ */
+function unitFor(
+  supports: readonly MockupSupport[],
+  width: number,
+  stacked: MockupSupport | false,
+): number {
+  if (stacked) return Math.min(1, width / frameBox(stacked, 1).width);
   const natural = supports.reduce((sum, support) => sum + frameBox(support, 1).width, 0);
   const room = width - GAP * Math.max(0, supports.length - 1);
   return Math.max(0.2, Math.min(1, room / natural));
@@ -242,7 +248,8 @@ export function ClientScreenView({
   const documents = read.documents;
   const supports = documents.map((document) => document.support);
   const stacked = width !== undefined && width < STACK_BELOW;
-  const unit = unitFor(supports, width ?? 1100, stacked);
+  const unit = (support: MockupSupport) =>
+    unitFor(supports, width ?? 1100, stacked ? support : false);
   const busy = said?.kind === "busy";
   const { validated } = read;
   const day = (at: string) => format.date(at, { day: "numeric", month: "short" });
@@ -277,7 +284,7 @@ export function ClientScreenView({
         }}
       >
         {documents.map((document) => {
-          const box = frameBox(document.support, unit);
+          const box = frameBox(document.support, unit(document.support));
           const label = m[SUPPORT_ON[document.support]]();
           return (
             <li

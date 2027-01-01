@@ -715,6 +715,8 @@ button.ko-shell-crumb-badge--waiting:hover {
 .ko-shell-window {
   position: absolute;
   inset: 0 auto auto 0;
+  /* The frame's layout follows the window's width (a phone: one column, KO-811). */
+  container: ko-window / inline-size;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
@@ -2636,6 +2638,89 @@ a.ko-shell-sync__label:hover {
 
 .ko-shell-trail button:hover {
   color: var(--ko-text);
+}
+
+/*
+ * A phone (KO-811): a narrow window whose sidebar holds words, not only icons (her "Votre projet": the idea's pages, the
+ * Functional spec's groups), would leave its page a hundred pixels. The sidebar gives way: it becomes a strip of its
+ * entries above the page, scrolled sideways, and the page takes the window's whole width. A sidebar of icons keeps its
+ * narrow column (above); the entries a screen gives its bar go as before (below).
+ */
+@container ko-window (inline-size < 620px) {
+  .ko-shell-window__frame:has(
+    > .ko-shell-sidebar > .ko-shell-sidebar__items .ko-shell-sidebar__item--words
+  ) {
+    flex-direction: column;
+  }
+
+  .ko-shell-window__frame:has(
+      > .ko-shell-sidebar > .ko-shell-sidebar__items .ko-shell-sidebar__item--words
+    )
+    > .ko-shell-sidebar {
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+    inline-size: auto;
+    padding: 8px 12px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--ko-border);
+  }
+
+  .ko-shell-window__frame:has(
+      > .ko-shell-sidebar > .ko-shell-sidebar__items .ko-shell-sidebar__item--words
+    )
+    > .ko-shell-sidebar
+    .ko-shell-sidebar__app {
+    display: none;
+  }
+
+  .ko-shell-window__frame:has(
+      > .ko-shell-sidebar > .ko-shell-sidebar__items .ko-shell-sidebar__item--words
+    )
+    > .ko-shell-sidebar
+    .ko-shell-sidebar__items {
+    flex-direction: row;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .ko-shell-window__frame:has(
+      > .ko-shell-sidebar > .ko-shell-sidebar__items .ko-shell-sidebar__item--words
+    )
+    > .ko-shell-sidebar
+    .ko-shell-sidebar__item,
+  .ko-shell-window__frame:has(
+      > .ko-shell-sidebar > .ko-shell-sidebar__items .ko-shell-sidebar__item--words
+    )
+    > .ko-shell-sidebar
+    .ko-shell-sidebar__item:has(.ko-shell-sidebar__icon) {
+    inline-size: auto;
+    padding-inline: 10px;
+    white-space: nowrap;
+  }
+
+  .ko-shell-window__frame:has(
+      > .ko-shell-sidebar > .ko-shell-sidebar__items .ko-shell-sidebar__item--words
+    )
+    > .ko-shell-sidebar
+    .ko-shell-sidebar__item
+    .ko-shell-sidebar__label {
+    position: static;
+    inline-size: auto;
+    block-size: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+
+  .ko-shell-window__frame:has(
+      > .ko-shell-sidebar > .ko-shell-sidebar__items .ko-shell-sidebar__item--words
+    )
+    > .ko-shell-window__main {
+    min-block-size: 0;
+  }
 }
 
 /* The last step is text in a block as tall as the buttons before it: it sits on their line, not at the block's top. */
