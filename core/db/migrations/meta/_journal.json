@@ -267,6 +267,13 @@
       "when": 1799130000000,
       "tag": "0037_technical-in-spaces",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1799220000000,
+      "tag": "0038_architecture-in-spaces",
+      "breakpoints": true
     }
   ]
 }

@@ -119,6 +119,8 @@ export const productSpace = defineSpaceTemplate({
     "data",
     // The Technical app (KO-1308), likewise for technical.read and technical.write.
     "technical",
+    // The Architecture app (KO-1310), likewise for architecture.read and architecture.write.
+    "architecture",
     "tickets",
     "versions",
     "project-info",
@@ -159,8 +161,17 @@ export const clientSpace = defineSpaceTemplate({
     },
   ],
   // The Design's "La charte", which she validates before the first screen is drawn (KO-703); the summary of the Data
-  // she reads for information (KO-1307), and of the technique (KO-1308).
-  defaultModules: ["idea", "functional", "design", "data", "technical", "versions", "project-info"],
+  // she reads for information (KO-1307), of the technique (KO-1308) and of the architecture (KO-1310).
+  defaultModules: [
+    "idea",
+    "functional",
+    "design",
+    "data",
+    "technical",
+    "architecture",
+    "versions",
+    "project-info",
+  ],
 });
 
 export const SHIPPED_SPACE_TEMPLATES = [productSpace, clientSpace] as const;
