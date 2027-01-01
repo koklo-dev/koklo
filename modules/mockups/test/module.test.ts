@@ -24,9 +24,12 @@ const design = defineModule({
   permissions: ["design.read", "design.write", "design.validate"],
   requires: ["framing"],
   operations: [],
-  // The state the Mockups' demo starts from (KO-802).
+  // The states the Mockups' demo starts from (KO-802, KO-808).
   seed: defineSeed({
-    states: [{ name: "design-overview", summary: "Board FinDesign.", run: async () => undefined }],
+    states: [
+      { name: "design-overview", summary: "Board FinDesign.", run: async () => undefined },
+      { name: "design-marie-ecrans", summary: "Board FinMarieEcrans.", run: async () => undefined },
+    ],
   }),
 });
 
@@ -81,6 +84,10 @@ describe("the Mockups module (KO-801)", () => {
       ["mockups.sendToClient", "design.write", "irreversible"],
       ["mockups.retouch", "design.write", "write"],
       ["mockups.askRetouch", "design.write", "write"],
+      // KO-808: Marie's read of a screen sent to her, and her answer, which tells the team.
+      ["mockups.clientScreen", "design.read", "read"],
+      ["mockups.validate", "design.validate", "irreversible"],
+      ["mockups.requestChange", "design.validate", "irreversible"],
     ]);
     // Koklo writes the drawing with the organization's AI (KO-805): the platform hands it the agent.
     expect(mockups.operations.find((operation) => operation.id === "mockups.draw")?.asksKoklo).toBe(

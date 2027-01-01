@@ -1,12 +1,19 @@
-import { Badge, type BadgeTone, Button, Segmented } from "@koklo/ui";
+import {
+  Badge,
+  type BadgeTone,
+  Button,
+  type FrameGeometry,
+  fitOn,
+  frameGeometry,
+  MockupFrame,
+  roomOn,
+  Segmented,
+} from "@koklo/ui";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { MockupScreen, MockupScreenState, SupportId } from "../../domain/screens.ts";
 import type { MockupRead } from "../../operations/mockup.ts";
 import type { ScreensRead } from "../../operations/screens.ts";
-import type { FrameGeometry } from "../render/frames.ts";
-import { fitOn, frameGeometry, roomOn } from "../render/frames.ts";
 import type { Box, GotoLink, KeyedElement } from "../render/layout.ts";
-import { MockupFrame } from "../render/mockup-frame.tsx";
 import { skeletonDocument } from "../render/skeleton.ts";
 import { CANVAS_GROUND, MONO } from "./styles.ts";
 import { clientWord, type Messages, stateChip, stateWord, supportName } from "./words.ts";
@@ -221,7 +228,14 @@ export type MockupState =
   | { readonly kind: "none" }
   | { readonly kind: "loading" }
   | { readonly kind: "failed"; retry(): void }
-  | { readonly kind: "read"; readonly data: NonNullable<MockupRead["mockup"]> };
+  | {
+      readonly kind: "read";
+      readonly data: NonNullable<MockupRead["mockup"]>;
+      /** The changes the client asked on the screen (KO-808), newest first. */
+      readonly requests: MockupRead["requests"];
+      /** Her validation of the current revision (KO-808). */
+      readonly validated: MockupRead["validated"];
+    };
 
 const NOT_DRAWN_ON = {
   phone: "mockups.canvas.notDrawnOnPhone",

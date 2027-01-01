@@ -13,6 +13,8 @@ const AWA = "5d2f1b7e-0c4a-4e8b-9f3a-1b2c3d4e5f60";
 function contextOf(
   options: {
     drawn?: ("phone" | "desktop")[] | null;
+    /** She had validated an earlier revision (KO-808). */
+    validatedBefore?: boolean;
     state?: "to_review" | "with_client" | "validated";
     team?: boolean;
     system?: boolean;
@@ -45,7 +47,27 @@ function contextOf(
     spec: {
       list: async (kind: string) =>
         kind === "mockups.mockup" && drawn
-          ? [{ key: "S-05", version: 2, data: { screen: "S-05", revision: 2, supports: drawn } }]
+          ? [
+              {
+                key: "S-05",
+                version: 2,
+                data: {
+                  screen: "S-05",
+                  revision: 2,
+                  supports: drawn,
+                  ...(options.validatedBefore
+                    ? {
+                        validated: {
+                          by: "marie",
+                          at: "2027-02-06T10:00:00.000Z",
+                          revision: 1,
+                          supports: drawn,
+                        },
+                      }
+                    : {}),
+                },
+              },
+            ]
           : [],
     },
   } as unknown as OperationContext;
@@ -92,6 +114,20 @@ describe("mockups.sendToClient: the team sends a reviewed screen to Marie (KO-80
     });
     expect(call).not.toHaveBeenCalledWith("design.markScreenSent", expect.anything());
     expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("sends back a screen she had validated, redrawn since, and tells her it comes back (KO-808)", async () => {
+    const { ctx, notify } = contextOf({ validatedBefore: true });
+    const out = await runOperation(sendToClient, input, ctx);
+    expect(out).toMatchObject({ state: "with_client", changed: true });
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: {
+          key: "mockups.notice.resent",
+          params: { person: "Awa", named: "yes", title: "Vos coordonnées" },
+        },
+      }),
+    );
   });
 
   it("does not tell Marie twice for a screen already with her", async () => {

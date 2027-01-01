@@ -30,6 +30,18 @@ export interface MockupData {
   readonly address?: string;
   readonly removed?: Partial<Record<SupportId, readonly string[]>>;
   readonly check?: StoredCheck;
+  /**
+   * The client's last validation (KO-808): who, when, the revision and the supports. Kept by a later revision, which
+   * she has not validated: the screen is hers only while `revision` is the current one.
+   */
+  readonly validated?: ClientValidation;
+}
+
+export interface ClientValidation {
+  readonly by: string;
+  readonly at: string;
+  readonly revision: number;
+  readonly supports: readonly SupportId[];
 }
 
 export interface SaveInput {
@@ -179,6 +191,8 @@ export async function saveMockup(ctx: OperationContext, input: SaveInput): Promi
       : {}),
     ...(Object.keys(removed).length > 0 ? { removed } : {}),
     check,
+    // Her validation stays on the revision she validated; the spec's history keeps it too.
+    ...(previous?.validated ? { validated: previous.validated } : {}),
   };
   const yaml = data as unknown as Record<string, unknown>;
   await (current

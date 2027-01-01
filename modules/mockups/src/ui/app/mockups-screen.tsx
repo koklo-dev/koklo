@@ -31,7 +31,7 @@ import { Canvas, type MockupState, ScreenBar, ScreenPicker } from "./canvas.tsx"
 import { CheckCard, type CheckTarget } from "./check-card.tsx";
 import { PANE_WIDTH, ScreenPane, type Tab } from "./pane.tsx";
 import { elementName, RetouchTab } from "./retouch-tab.tsx";
-import { ReviewActions, ReviewHeader } from "./review-tab.tsx";
+import { ChangeRequests, ReviewActions, ReviewHeader } from "./review-tab.tsx";
 import { CENTER, LEAD, TITLE } from "./styles.ts";
 import { clientWord, type Messages, stateWord, supportName } from "./words.ts";
 
@@ -99,7 +99,14 @@ function useMockup(screen: MockupScreen | undefined): MockupState {
         if (mine !== latest.current) return;
         setState({
           key,
-          read: read.mockup ? { kind: "read", data: read.mockup } : { kind: "none" },
+          read: read.mockup
+            ? {
+                kind: "read",
+                data: read.mockup,
+                requests: read.requests ?? [],
+                validated: read.validated ?? null,
+              }
+            : { kind: "none" },
         });
       },
       () => {
@@ -454,6 +461,16 @@ export default function MockupsScreen({ params, navigate }: AppWindowProps) {
         inline={narrow.pane}
         tab={tab}
         onTab={setTab}
+        comments={
+          mockup.kind === "read" && mockup.requests.length > 0 ? (
+            <ChangeRequests
+              requests={mockup.requests}
+              revision={mockup.data.revision}
+              client={client}
+              m={m}
+            />
+          ) : undefined
+        }
         retouch={
           mockup.kind === "read" ? (
             <RetouchTab
@@ -506,6 +523,7 @@ export default function MockupsScreen({ params, navigate }: AppWindowProps) {
               <ReviewActions
                 screen={screen}
                 client={client}
+                validated={mockup.validated}
                 onSent={drawingChanged}
                 onRetouch={() => tab("retouch")}
                 m={m}

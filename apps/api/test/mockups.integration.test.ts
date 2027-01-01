@@ -430,3 +430,75 @@ describe("retouching a screen (KO-807)", () => {
     expect(done.json).toMatchObject({ revision: 3, drawing: waiting.json.drawings[0].id });
   });
 });
+
+describe("the client validates a screen, or asks for a change (KO-808)", () => {
+  const DESKTOP = PHONE.replace("width=390", "width=1440");
+
+  it("reads S-06 on both supports, asks for a change the team reads, then validates it sent again", async () => {
+    const pushed = await screen("awa", "mockups.push", {
+      projectId,
+      screenId: "S-06",
+      documents: { phone: PHONE, desktop: DESKTOP },
+    });
+    expect(pushed.status).toBe(200);
+    // Not sent yet: not hers to read.
+    const early = await screen("marie", "mockups.clientScreen", { projectId, screenId: "S-06" });
+    expect(JSON.stringify(early.json)).toContain("mockups.error.notReady");
+    const send = () => screen("awa", "mockups.sendToClient", { projectId, screenId: "S-06" });
+    expect((await send()).status).toBe(200);
+
+    const read = await screen("marie", "mockups.clientScreen", { projectId, screenId: "S-06" });
+    expect(read.status, JSON.stringify(read.json)).toBe(200);
+    expect(read.json).toMatchObject({ revision: 1, canAnswer: true, validated: null });
+    expect(read.json.documents.map((document: { support: string }) => document.support)).toEqual([
+      "phone",
+      "desktop",
+    ]);
+    const waiting = await screen("marie", "design.clientScreens", { projectId });
+    // S-04 was already with her in board FinDesign's Design: it comes first.
+    expect(waiting.json).toMatchObject({ next: { id: "S-04" }, counts: { toValidate: 2 } });
+
+    const asked = await screen("marie", "mockups.requestChange", {
+      projectId,
+      screenId: "S-06",
+      revision: 1,
+      text: "Le bouton pourrait dire « Choisir ce créneau ».",
+    });
+    expect(asked.status, JSON.stringify(asked.json)).toBe(200);
+    const sheet = await screen("awa", "design.brief", { projectId, screenId: "S-06" });
+    expect(sheet.json.screen.state).toBe("to_review");
+    const team = await screen("awa", "mockups.mockup", { projectId, screenId: "S-06" });
+    expect(team.json.requests).toMatchObject([
+      {
+        text: "Le bouton pourrait dire « Choisir ce créneau ».",
+        revision: 1,
+        author: "Marie Lefèvre",
+      },
+    ]);
+    // The team never answers for her.
+    expect(
+      (await screen("awa", "mockups.validate", { projectId, screenId: "S-06", revision: 1 }))
+        .status,
+    ).toBe(403);
+
+    expect((await send()).status).toBe(200);
+    const validated = await screen("marie", "mockups.validate", {
+      projectId,
+      screenId: "S-06",
+      revision: 1,
+    });
+    expect(validated.status, JSON.stringify(validated.json)).toBe(200);
+    expect(validated.json).toMatchObject({ revision: 1, supports: ["phone", "desktop"] });
+    expect(
+      (await screen("awa", "design.brief", { projectId, screenId: "S-06" })).json.screen.state,
+    ).toBe("validated");
+    const after = await screen("awa", "mockups.mockup", { projectId, screenId: "S-06" });
+    expect(after.json.validated).toMatchObject({ supports: ["phone", "desktop"] });
+    const bell = await screen("awa", "notifications.list", { limit: 20 });
+    expect(
+      bell.json.items.some(
+        (item: { message: { key: string } }) => item.message.key === "mockups.notice.validated",
+      ),
+    ).toBe(true);
+  });
+});
