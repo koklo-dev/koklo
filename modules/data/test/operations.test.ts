@@ -177,6 +177,7 @@ describe("the Data deliverable's operations (KO-1304)", () => {
           ],
         },
       ],
+      matched: [{ name: "acomptes.montant_cents", table: "acomptes", fields: ["montant_cents"] }],
       unknown: [],
     });
   });
