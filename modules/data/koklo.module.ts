@@ -1,0 +1,71 @@
+import { DELIVERABLE_LOOKS, defineApp, defineModule, deliverableRoutes } from "@koklo/kit";
+import { dataDeliverable } from "./src/deliverable.ts";
+import { readDiagram } from "./src/operations/diagram.ts";
+import { fieldsFor } from "./src/operations/fields-for.ts";
+import { privacy } from "./src/privacy.ts";
+import { dataSeed } from "./src/seed.ts";
+
+export {
+  DATA_SECTIONS,
+  dataDeliverable,
+  GROUP_KIND,
+  SAMPLE_KIND,
+  TABLE_KIND,
+} from "./src/deliverable.ts";
+export { SALON_DOMAINS, SALON_SAMPLES, SALON_TABLES } from "./src/demo/salon.ts";
+export {
+  DATA_CARDINALITIES,
+  DATA_FIELD_TYPES,
+  linksOf,
+  referenceIssues,
+} from "./src/domain/tables.ts";
+export { dataMessages } from "./src/messages.ts";
+export type { DataDiagram } from "./src/operations/diagram.ts";
+export type { DataFieldsFor } from "./src/operations/fields-for.ts";
+
+/** The app's id: the Framing folder's Data tile opens it. */
+export const DATA_APP = "data";
+
+/** One screen for every route, so the window keeps what it read from one page to the next. */
+const screen = () => import("./src/ui/app/data-screen.tsx");
+
+/**
+ * The Data module (sprint 13, KO-1304): what the site records, in domains, with the relations, readable by the team
+ * and by the coding agent. A thin module on the Kit's deliverable engine (KO-1302, KO-1303): its sections (Diagramme,
+ * Tables by domain, Jeux d'exemple), its item kinds (`data.table`, `data.sample`, whose files `core/spec-format`
+ * declares), the check that a reference names a table that exists, and two reads of its own, `data.diagram` and
+ * `data.fieldsFor`. Opened from the Framing folder's Data tile. A preview module, off unless `KOKLO_PREVIEW_MODULES`
+ * lists it (with `framing`).
+ */
+export const data = defineModule({
+  id: "data",
+  name: "Data",
+  color: DELIVERABLE_LOOKS.data.color,
+  spaces: ["product"],
+  permissions: dataDeliverable.permissions,
+  requires: ["framing"],
+  operations: [...dataDeliverable.operations, readDiagram, fieldsFor],
+  entities: dataDeliverable.entities,
+  review: dataDeliverable.review,
+  versionChanges: dataDeliverable.versionChanges,
+  framing: dataDeliverable.framing,
+  privacy,
+  seed: dataSeed,
+  apps: [
+    defineApp({
+      id: DATA_APP,
+      title: "data.app.title",
+      subtitle: "data.app.subtitle",
+      icon: DELIVERABLE_LOOKS.data.icon,
+      color: DELIVERABLE_LOOKS.data.color,
+      permission: "data.read",
+      routes: deliverableRoutes(screen),
+      // The sections, and the open section's domains, come from the screen (the deliverable's window).
+      sidebar: [],
+      dynamicSidebar: true,
+      pathInUrl: true,
+      // No tile: it opens from the Framing folder's Data tile, from Koklo's links and from the dock once minimized.
+      desktop: { page: "hidden" },
+    }),
+  ],
+});
