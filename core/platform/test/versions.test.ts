@@ -205,6 +205,13 @@ describe("KOKLO_PREVIEW_MODULES (KO-401)", () => {
     expect(isModuleEnabled("mockups", ["framing", "design"])).toBe(false);
     expect(isModuleEnabled("mockups", ["framing", "design", "mockups"])).toBe(true);
   });
+
+  it("turns Data on with the framing whose folder opens it (KO-1304)", () => {
+    expect(previewModulesOf("framing,data")).toEqual(["framing", "data"]);
+    expect(() => previewModulesOf("data")).toThrow(/"data" needs "framing"/);
+    expect(isModuleEnabled("data", ["framing"])).toBe(false);
+    expect(isModuleEnabled("data", ["framing", "data"])).toBe(true);
+  });
 });
 
 describe("isSignable and nextAbove (KO-605)", () => {
