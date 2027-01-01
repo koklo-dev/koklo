@@ -106,7 +106,7 @@ export function WindowSidebar({
             ) : null}
             <button
               type="button"
-              className="ko-shell-sidebar__item"
+              className={`ko-shell-sidebar__item${item.icon ? "" : " ko-shell-sidebar__item--words"}`}
               aria-current={isCurrent(item, path) ? "page" : undefined}
               onClick={() => onNavigate(item.route)}
             >

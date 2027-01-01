@@ -79,7 +79,8 @@ function Entry({ entry }: { entry: WindowSidebarEntry }) {
   return (
     <button
       type="button"
-      className="ko-shell-sidebar__item"
+      // An entry of words only (content): a phone turns a sidebar holding one into a strip (KO-811).
+      className={`ko-shell-sidebar__item${entry.icon ? "" : " ko-shell-sidebar__item--words"}`}
       aria-current={entry.current ? "page" : undefined}
       aria-disabled={entry.disabled ? true : undefined}
       title={entry.label}
