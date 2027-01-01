@@ -108,6 +108,24 @@ fault, outlined on the canvas while the line is hovered. A text is cut when it l
 other than `visible`, an ellipsis) or the page's width; two texts overlap when their lines cover each other by more
 than 3 px each way.
 
+## Drawing with a local agent (KO-804)
+
+The team launches the drawing of a screen on one of its agent tokens ("Lancer le dessin", `mockups.startDrawing`); the
+agent, signed in with that token over MCP:
+
+1. finds the screens waiting for it: `mockups_drawings`;
+2. reads the screen's sheet, its current mockup and the drawing instructions: `design_brief` (or
+   `koklo design pull S-05`, which writes `brief.md`, `instructions.md` and the current `<support>.html` to
+   `.koklo/screens/S-05/`);
+3. reports its steps as it goes: `mockups_reportDrawing` with the whole list each time, each `done`, `current` or
+   `next` (the team sees them live; 30 minutes without a report and the session shows as silent);
+4. sends one document per support: `koklo design push S-05` (the files pull left, or `--phone phone.html --desktop
+   desktop.html --tablet tablet.html`) or `mockups_push`. The push saves a new revision, prints what the sanitizer
+   removed and Koklo's check; fix its warnings and push again.
+
+The instructions (`mockups.instructions`, `modules/mockups/src/domain/instructions.ts`) repeat this guide's rules for
+the supports the project keeps.
+
 ## What the sanitizer removes
 
 Every document is sanitized before Koklo stores it, and again before a screen renders it (a document pushed through

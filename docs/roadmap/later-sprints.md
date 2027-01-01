@@ -802,6 +802,85 @@ measure is not kept with the revision, so the coding agent and Marie's validatio
 
 ---
 
+### KO-1233 · Show the partial drawing while the agent draws
+
+**Module** `mockups`, `apps/cli` · **Size** M · **Status** To do · **Depends on** KO-804
+
+**Why**: board FinMaquettesEnCours shows S-05 half drawn in the phone frame while the agent works. KO-804's agent sends
+nothing before its push, so the canvas shows the revision already pushed, else a skeleton of the page.
+
+**To build**
+
+- A draft document per support on the drawing session (`mockups.reportDrawing` takes an optional html, sanitized, not
+  a revision, not checked), dropped when the session ends.
+- The canvas shows the draft with a "brouillon" mark while the session runs; `koklo design push --draft` sends it.
+
+**Acceptance criteria**
+
+- Given the agent reports a step with the phone's draft, then the canvas shows it without reloading, and no revision is
+  saved.
+
+---
+
+### KO-1234 · Launch a drawing on a teammate's local agent
+
+**Module** `mockups`, `agents` · **Size** M · **Status** To do · **Depends on** KO-804, the Agents app (sprint 9)
+
+**Why**: KO-804's select lists the person's own agent tokens (`agents.listTokens` gives no one else's), so Awa cannot
+launch the drawing on "Claude Code · poste de Léa", as KO-804's first criterion says.
+
+**To build**
+
+- The Agents app's list of the project's agents, shared by their owner with the team (name, owner, last seen), and a
+  read the Mockups app's select can use.
+- `mockups.startDrawing` accepts a shared token of a teammate; the session says who launched it and whose machine draws.
+
+**Acceptance criteria**
+
+- Given Léa shares her token "Claude Code · poste de Léa", when Awa launches the drawing of S-05, then the session waits
+  for that token and says "Sur le poste de Léa".
+
+---
+
+### KO-1235 · Read the Data deliverable's fields in the brief
+
+**Module** `design`, `mockups` · **Size** S · **Status** To do · **Depends on** the Data deliverable
+
+**Why**: board FinMaquettesADessiner says "les champs du livrable Données" under "Les données". The Data deliverable does
+not exist yet, so the Agent tab says "les champs de la fiche de l’écran" and the brief gives the sheet's fields.
+
+**To build**
+
+- `design.brief` gives the Data deliverable's fields the screen shows; the Agent tab names them as the board does.
+
+**Acceptance criteria**
+
+- Given a screen whose sheet points to the Data deliverable, then the Agent tab says "les champs du livrable Données" and
+  the brief lists those fields.
+
+---
+
+### KO-1236 · Run a nested operation's writes in the caller's transaction
+
+**Module** `core/platform` (kit) · **Size** M · **Status** To do · **Depends on** KO-804
+
+**Why**: `ctx.call` runs the nested operation in its own transaction. A write that calls another module's write after
+taking the project's spec lock waits forever (KO-804's push did: `design.markScreenDrawn` after the spec writes), so
+the save now marks the screen first and is no longer atomic: a save that fails afterwards leaves the screen "À relire"
+without a new revision.
+
+**To build**
+
+- `ctx.call` of a write from a write runs in the caller's transaction (its writes, its events and its log entry
+  committed or rolled back with the caller's).
+- The mockup's save marks the screen drawn after its spec writes again, in one transaction.
+
+**Acceptance criteria**
+
+- Given a push whose spec write fails after the screen was marked drawn, then the screen keeps its previous state.
+
+---
+
 The projects' Architecture deliverable has no board in the final mockups: its board is drawn before sprint 13, which
 builds it on the shared deliverable engine.
 

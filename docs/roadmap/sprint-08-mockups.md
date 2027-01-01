@@ -287,7 +287,7 @@ layout.
 
 ### KO-804 · Draw a screen with a local agent: brief, launch, progress, `koklo design push`
 
-**Module** `mockups`, `apps/cli`, `core/mcp` · **Size** L · **Status** To do · **Depends on** KO-803
+**Module** `mockups`, `apps/cli`, `core/mcp` · **Size** L · **Status** In review · **Depends on** KO-803
 
 **Screens**: `FinMaquettesADessiner`, `FinMaquettesEnCours`.
 
@@ -329,6 +329,51 @@ step by step.
 `design.write`), `mockups.drawings` (read).
 
 **Out of scope**: listing, pausing and auditing agents (Agents app, sprint 9).
+
+**Built** (decisions to confirm with Jo):
+- **Only the person's own tokens.** The select lists `agents.listTokens`, which gives a person her own tokens only, and
+  `mockups.startDrawing` refuses a token that is not the caller's or is revoked (`mockups.error.noToken`). So the first
+  criterion holds for Léa launching on her own machine, not for Awa launching on Léa's: a teammate's agents need the
+  Agents app (sprint 9), follow-up KO-1234. "Sur le poste de Léa" is the first name of who launched the session;
+  "Claude Code dessine" is the token's name before " · ". The name is kept on the session (`agent_name`, migration
+  `0001`) so a revoked token still reads.
+- **One session per screen.** Launching again (or "Relancer") abandons the running session of the screen and opens a
+  new one. The agent sees only its token's sessions (`mockups.drawings`), abandons or reports only its own
+  (`mockups.error.otherAgent`); the team sees them all. A session ended refuses reports (`mockups.error.drawingEnded`).
+- **Steps are the agent's whole list.** `mockups.reportDrawing` takes the list of steps (at most 20), each `done`,
+  `current` or `next`, and replaces the session's list, keeping a step's time when it did not change: the agent says
+  "Puis sur ordinateur" before drawing it, as the board shows. Silent after 30 min without a report (from the start
+  when there is none), computed when read; "Relancer" opens a new session on the same token, "Abandonner" ends it.
+- **`mockups.push`** (`design.write`, three doors) takes one html per support, saves through `saveMockup` (sanitized,
+  checked, a new revision, the screen back to "À relire") and ends the agent's running session as `pushed`. A push
+  without a session is allowed (a person or an agent pushing a file it drew apart): `drawn_by` is then the person
+  (kind `person`) or the token's agent. It returns the revision, what the sanitizer removed and the check.
+- **Instructions.** `mockups.instructions` (read) writes the drawing guide in English from the kept supports (widths,
+  document rules, `data-k` and the check's keys, reporting steps, pushing), and `design.brief` now returns it with the
+  current mockup (`not_drawn` or `drawn`, revision, the html of each support; a document too large is left out) and
+  who validated the charte and when (`system.validated`). `koklo design pull` writes `instructions.md` and each
+  support's html beside `brief.md`; `koklo design push S-05` sends the files it finds there, or `--phone`, `--desktop`,
+  `--tablet`, and prints the version, what was removed and Koklo's check.
+- **A fix in the save.** `ctx.call` runs a nested operation in its own transaction, so `design.markScreenDrawn` called
+  after the spec writes waited forever on the project's spec lock (found by the push's integration test). It is now
+  called before them: a save that fails afterwards leaves the screen "À relire" without a new revision. Follow-up
+  KO-1236 (nested writes in the caller's transaction).
+- **Live updates.** Module events now reach the web (`module.event` on `/events`, relayed as `framing.changed` was):
+  the desktop tells every module window that the project changed (debounced), and the Mockups window reads its
+  screens and the session again. `mockups.drawingChanged` is emitted on start, report, abandon and push.
+- **The canvas while drawing** shows the revision already pushed, else a static skeleton of the support in the frame
+  ("L’agent dessine S-05…"): the agent sends nothing before its push, so the partial drawing the board shows is
+  follow-up KO-1233. The state chip "L’agent dessine" is neutral grey, as the board draws it.
+- **"Dessiner avec Koklo"** is rendered (a quiet text button) and only says "Koklo dessinera bientôt les écrans
+  lui-même.": KO-805 wires it. The Agent tab, its select and buttons only show to `design.write`.
+- **"Les données"** says "les champs de la fiche de l’écran" (or "aucune donnée sur la fiche"): the Data deliverable
+  does not exist yet (follow-up KO-1235), so that line stays a `KO-1235` drift.
+- **Demo.** `&mockups=drawing` (`mockupsEnCours`), `&mockups=silent` (`mockupsSilencieux`), `&mockups=noagent`
+  (`mockupsSansAgent`), with their dark twins.
+- **Boards.** FinMaquettesADessiner: the charte, features, neighbours and the agent picker are now compared. FinMaquettesEnCours
+  compared: the card, its steps and the command match; the phone frame is a KO-1233 drift (the board shows the
+  partial drawing), the avatar an `avatar-tone` drift (its tone comes from the name, as everywhere in Koklo).
+- **Follow-ups**: KO-1233, KO-1234, KO-1235, KO-1236.
 
 ---
 

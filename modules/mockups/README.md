@@ -33,8 +33,9 @@ previewed; writing the first mockup raises a project at `spec_version: 4` to 5);
 push KO-804, Koklo's drawing KO-805 and the retouch KO-807 call it) sanitizes each support's document
 (`sanitizeDocument`, `src/domain/sanitize.ts`), refuses one above 512 KB (`mockups.error.tooLarge`), writes the next
 revision (yaml + the documents that changed, in the caller's spec transaction; the supports not redrawn keep their
-document) with Koklo's check of every support of the revision (below), emits `mockups.revised` (screen, revision, supports, drawer's kind, how much was removed) and, last, sets the
-screen back to `to_review` through `design.markScreenDrawn`. It returns the check, for the push to print it (KO-804)
+document) with Koklo's check of every support of the revision (below), emits `mockups.revised` (screen, revision, supports, drawer's kind, how much was removed) and sets the screen
+back to `to_review` through `design.markScreenDrawn`, called before the spec writes (`ctx.call` runs it in its own
+transaction, which would wait on the caller's spec lock; so the save is not atomic until KO-1236). It returns the check, for the push to print it (KO-804)
 and Koklo to retry on it (KO-805).
 
 ### Koklo's check (KO-803)
@@ -50,8 +51,10 @@ Whether a text is cut or overlaps another is measured by the canvas (below), not
 
 ## Tables
 
-- `mockups_drawings`: a drawing of a screen: who draws it (`drawer`, the agent token, the person who launched it), the
-  steps it reports, its state (`running` while it draws) and when it started and ended.
+- `mockups_drawings`: a drawing session of a screen (KO-804): who draws it (`drawer`, the agent token and its name at
+  launch, `agent_name`, the person who launched it), the steps it reports (each `done`, `current` or `next`), its state
+  (`running` while it draws, then `pushed`, `failed` or `abandoned`) and when it started and ended. One running session
+  per screen; silent after 30 minutes without a report (`src/domain/drawings.ts`).
 - `mockups_comments`: a comment on a mockup's revision and support, on a point or an element, its replies
   (`parentId`), resolved or not and by whom.
 
@@ -74,6 +77,25 @@ All of them are served on the three doors (screen, MCP, Koklo agent).
   left out, or the current one; an earlier one is refused, `mockups.error.noRevision`: it is in the spec's history),
   `null` for a revision saved before the check existed. A screen not drawn is refused (`mockups.error.notDrawn`), so
   is the client.
+- `mockups.startDrawing` (write, `design.write`, KO-804, "Lancer le dessin"): opens a drawing session of a screen for
+  one of the caller's own agent tokens (`agents.listTokens`, not revoked: `mockups.error.noToken`); a session already
+  running on the screen is abandoned. A screen not in the validated list is refused (`mockups.error.noScreen`).
+- `mockups.abandonDrawing` (write, `design.write`, KO-804, "Abandonner"): ends a running session; an agent only its
+  own token's (`mockups.error.otherAgent`), an ended one is refused (`mockups.error.drawingEnded`).
+- `mockups.reportDrawing` (write, `design.write`, KO-804): the agent's whole list of steps (at most 20), which replaces
+  the session's; a step unchanged keeps its time.
+- `mockups.drawings` (read, `design.read`, KO-804): the running sessions, for an agent only those waiting for its
+  token; `screenId` keeps one screen's. Each with its token and agent's name, who launched it, its steps, its last
+  sign of life and whether it is silent.
+- `mockups.push` (write, `design.write`, KO-804, what `koklo design push S-05` calls): one HTML document per support,
+  saved through `saveMockup` (a new revision drawn by the token's agent, or by the person without a session); ends the
+  running session as `pushed`; returns the revision, the supports, what the sanitizer removed and Koklo's check.
+- `mockups.instructions` (read, `design.read`, KO-804): the drawing instructions in English (Markdown), from the
+  supports kept; `design.brief` returns them with the current mockup, and `koklo design pull` writes them to
+  `instructions.md`.
+
+Every write emits `mockups.drawingChanged` (the session, its screen, state and number of steps), which reaches the
+open windows live (`module.event` on `/events`): the Agent tab follows the steps without reloading.
 
 ## Window
 
@@ -86,8 +108,16 @@ All of them are served on the three doors (screen, MCP, Koklo agent).
   that loads nothing but what it carries (`src/ui/render/`): no script, no origin, no request, Koklo's included; the
   charte's fonts are handed to it as `data:` URLs (`webFontFaces` in `@koklo/ui`). "Pas encore dessiné" before a
   mockup, "Pas encore dessiné sur ordinateur" for a support not drawn yet, "Maquette trop lourde" above 512 KB.
-- The pane (310 px) holds the tabs Agent, Retouche and Avis. The Agent tab lists what the agent reads before drawing;
-  its brief and buttons come with KO-804 and KO-805, the other tabs with KO-807 and KO-808.
+- The pane (310 px) holds the tabs Agent, Retouche and Avis (the last two come with KO-807 and KO-808). The Agent tab of
+  a screen to draw (KO-804, `src/ui/app/agent-tab.tsx`) says what the agent reads before drawing (the charte and who
+  validated it, the features, the data of the sheet, the neighbouring screens, from `design.brief`), then "Agent
+  local" with the person's agent tokens, "Lancer le dessin" and "Dessiner avec Koklo" (it only says Koklo will soon
+  draw: KO-805); without a token, "Aucun agent branché", how to create one and "Ouvrir les Réglages". Shown only to
+  `design.write`.
+- While a session runs, the Agent tab shows "Claude Code dessine", "Sur le poste de Léa, depuis 3 min", the steps
+  reported (checked, in progress, to come), "Rien à faire…" and `koklo design push S-05`; a silent agent shows
+  "L’agent ne répond plus" with "Relancer" and "Abandonner". The chip says "L’agent dessine", the sidebar "en cours",
+  and the canvas shows the revision already pushed, else a skeleton of the page.
 - A drawn screen's Agent tab holds the card "Contrôle de Koklo" (KO-803, `src/ui/app/check-card.tsx`): a green check
   per passed line, an orange mark per warning, the stored lines with the measured one before the states. The canvas
   measures each support's document in a hidden copy (`src/ui/render/layout-probe.tsx`, `layout.ts`: texts cut by
@@ -107,7 +137,10 @@ All of them are served on the three doors (screen, MCP, Koklo agent).
 ## Boards
 
 - `FinMaquettesADessiner`: compared (demo state `mockupsADessiner`). The sidebar and the lights are drift
-  (`one-window-rule`); the Agent brief's details and its bottom are pending (KO-804).
+  (`one-window-rule`), the data line a drift (KO-1235: the Data deliverable does not exist yet).
+- `FinMaquettesEnCours`: compared (demo state `mockupsEnCours`, KO-804). The phone frame is a drift (KO-1233: the board
+  shows the partial drawing), the avatar a drift (`avatar-tone`: its tone comes from the name). `mockupsSilencieux`,
+  `mockupsSansAgent` and the dark twins are checked by hand.
 - `FinMaquettes` (demo state `mockupsRelire`, phone) and `FinMaquettesOrdinateur` (`mockupsOrdinateur`, browser):
   compared for the canvas (KO-802). The frame is a drift (KO-1226: the board draws S-05 in Georgia, the frame in
   Fraunces and Inter); "Dessiné par…" and the buttons are pending (KO-806). "Contrôle de Koklo" is built (KO-803: the
@@ -124,7 +157,9 @@ All of them are served on the three doors (screen, MCP, Koklo agent).
   supports (`mockupsRelire`; choosing "Ordinateur" gives `mockupsOrdinateur`), `&mockups=phoneonly` drawn on the phone
   only (`mockupsUnSupport`); `&mockups=faults` with Koklo's warnings, a red outside the charte, F-007.4 not marked
   and the title cut on the phone, outlined while its line is hovered (`mockupsAlertes`, KO-803); `&mockups=unchecked`
-  a revision without check (`mockupsSansControle`); the HTML is the module's sample, `src/demo/fin-mockups.ts`. `&mockups=nolist` before the list is validated
+  a revision without check (`mockupsSansControle`); `&mockups=drawing` S-05 while Léa's Claude Code draws it
+  (`mockupsEnCours`, KO-804), `&mockups=silent` the same agent silent for 42 minutes (`mockupsSilencieux`),
+  `&mockups=noagent` S-06 for a person without agent token (`mockupsSansAgent`); the HTML is the module's sample, `src/demo/fin-mockups.ts`. `&mockups=nolist` before the list is validated
   (`mockupsNoList`), `&mockups=loading` and `&mockups=failed` for the loading and error states. Each has a `…Dark`
   twin with `&theme=dark`.
 
