@@ -311,6 +311,7 @@ export function ItemPage({
     );
   }
   const { sheet } = read;
+  const Detail = shown.itemDetail;
   return (
     <>
       <DeliverableHeader
@@ -362,6 +363,9 @@ export function ItemPage({
           }
         />
       )}
+      {!yaml && Detail ? (
+        <Detail module={words.module ?? ""} section={shown} item={read} t={t} call={call} />
+      ) : null}
     </>
   );
 }
