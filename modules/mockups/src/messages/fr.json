@@ -96,6 +96,8 @@
   "mockups.agent.charteNone": "pas encore de charte",
   "mockups.agent.dataScreen": "les champs de la fiche de l’écran",
   "mockups.agent.dataNone": "aucune donnée sur la fiche",
+  "mockups.agent.dataDeliverable": "les champs du livrable Données",
+  "mockups.agent.dataMissing": "absents des Données : {fields}",
   "mockups.agent.featuresNone": "aucune fonctionnalité liée",
   "mockups.agent.local": "Agent local",
   "mockups.agent.noAgent": "Aucun agent branché",

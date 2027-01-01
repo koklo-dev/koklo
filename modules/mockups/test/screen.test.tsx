@@ -285,6 +285,31 @@ describe("the Agent tab of a screen to draw (board FinMaquettesADessiner, KO-804
     expect(screen.queryByRole("button", { name: "Lancer le dessin" })).toBeNull();
   });
 
+  it("names the fields of the Data deliverable, typed, where the brief reads them from Data (KO-1311)", async () => {
+    const { view } = open(
+      async () => FIN,
+      {},
+      {
+        "design.brief": () => ({
+          ...BRIEF,
+          data: {
+            from: "data",
+            fields: ["Acompte.montant", "Moyen de paiement"],
+            typed: [{ table: "acomptes", field: "montant_cents", type: "integer" }],
+            missing: ["Moyen de paiement"],
+          },
+        }),
+        "agents.listTokens": () => [LEA_TOKEN],
+        "mockups.drawings": () => ({ drawings: [] }),
+      },
+    );
+    expect(await screen.findByText("les champs du livrable Données")).toBeTruthy();
+    expect(screen.getByText("acomptes.montant_cents · integer")).toBeTruthy();
+    expect(screen.getByText("absents des Données : Moyen de paiement")).toBeTruthy();
+    expect(screen.queryByText("les champs de la fiche de l’écran")).toBeNull();
+    await a11y(view.container);
+  });
+
   it("says how to plug an agent in when the person has no token", async () => {
     const { user } = open(
       async () => FIN,

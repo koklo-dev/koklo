@@ -29,8 +29,25 @@ interface BriefView {
     readonly state: "proposed" | "accepted" | "validated";
     readonly validated?: { readonly name: string | null; readonly at: string } | null;
   } | null;
-  readonly data: { readonly from: string; readonly fields: readonly string[] };
+  readonly data: {
+    readonly from: string;
+    readonly fields: readonly string[];
+    /** From the Data deliverable (KO-1311): each field the screen shows, typed; absent from an older Koklo. */
+    readonly typed?: readonly {
+      readonly table: string;
+      readonly field: string;
+      readonly type: string;
+    }[];
+    readonly missing?: readonly string[];
+  };
 }
+
+const FIELDS: CSSProperties = {
+  ...ITEM_LINE,
+  fontFamily: "var(--ko-font-mono)",
+  fontSize: 12,
+  overflowWrap: "anywhere",
+};
 
 interface TokenView {
   readonly id: string;
@@ -185,7 +202,8 @@ export const firstName = (name: string | null | undefined) => name?.trim().split
 
 /**
  * What the agent reads before drawing (board FinMaquettesADessiner): the charte and who validated it, the features and
- * their criteria, the data of the screen's sheet, the neighbouring screens.
+ * their criteria, the data of the screen's sheet, the neighbouring screens. Where the Data deliverable gives the fields
+ * (KO-1311), `les champs du livrable Données`, each typed in mono under the line, and those Data does not hold.
  */
 export function AgentBrief({
   screen,
@@ -228,10 +246,23 @@ export function AgentBrief({
       id: "data",
       title: m["mockups.agent.data"](),
       line: data
-        ? data.data.fields.length > 0
-          ? m["mockups.agent.dataScreen"]()
-          : m["mockups.agent.dataNone"]()
+        ? data.data.fields.length === 0
+          ? m["mockups.agent.dataNone"]()
+          : data.data.from === "data"
+            ? m["mockups.agent.dataDeliverable"]()
+            : m["mockups.agent.dataScreen"]()
         : undefined,
+      fields:
+        data?.data.from === "data" && data.data.fields.length > 0
+          ? [
+              ...(data.data.typed ?? []).map(
+                (field) => `${field.table}.${field.field} · ${field.type}`,
+              ),
+              ...((data.data.missing ?? []).length > 0
+                ? [m["mockups.agent.dataMissing"]({ fields: (data.data.missing ?? []).join(", ") })]
+                : []),
+            ]
+          : undefined,
     },
     {
       id: "neighbours",
@@ -260,6 +291,13 @@ export function AgentBrief({
             {item.line ? (
               <span style={{ ...ITEM_LINE, marginBlockStart: index > 0 ? 1 : 0 }}>{item.line}</span>
             ) : null}
+            {"fields" in item && item.fields
+              ? item.fields.map((field) => (
+                  <span key={field} style={FIELDS}>
+                    {field}
+                  </span>
+                ))
+              : null}
           </li>
         ))}
       </ul>
