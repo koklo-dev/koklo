@@ -8,18 +8,84 @@ import { demoClientScreens } from "./shell-demo-design.ts";
  * from this data, and a validation or a request holds until the page is reloaded. No board draws her side (the sprint's
  * decision): the page follows her other pages. `&design=screens` (KO-710, board FinMarieEcrans): the charte validated and
  * the list of screens the team validated, `Les écrans` under "La charte" (`design.clientScreens`); before, the other
- * demos answer that the list is not hers yet.
+ * demos answer that the list is not hers yet. From there, a screen she opens (KO-808, boards FinMarieEcran and
+ * FinMarieEcranSombre): S-04 on the phone and the computer, waiting for her (`mockups.clientScreen`, `mockups.validate`,
+ * `mockups.requestChange`); `&design=screen-validated`, S-04 she validated on 6 February (board FinMarieEcranValide);
+ * `&design=screen-failed`, the screen's read fails.
  */
-export type ClientDesignDemo = "sent" | "change" | "validated" | "screens" | "screens-failed";
+export type ClientDesignDemo =
+  | "sent"
+  | "change"
+  | "validated"
+  | "screens"
+  | "screens-failed"
+  | "screen-validated"
+  | "screen-failed";
 
 export const clientDesignDemoOf = (value: string | null): ClientDesignDemo | null =>
   value === "sent" ||
   value === "change" ||
   value === "validated" ||
   value === "screens" ||
-  value === "screens-failed"
+  value === "screens-failed" ||
+  value === "screen-validated" ||
+  value === "screen-failed"
     ? value
     : null;
+
+/**
+ * The Mockups module's sample of S-04 (`modules/mockups/src/demo/fin-mockups.ts`), read the way the desktop finds the
+ * modules, so her page shows exactly the documents the module's seed stores (KO-808).
+ */
+const SAMPLE = import.meta.glob<{
+  S04_PHONE: string;
+  S04_DESKTOP: string;
+  S04_MOCKUP: { revision: number; address: string };
+}>("../../../../modules/mockups/src/demo/fin-mockups.ts");
+
+/** The day she validated S-04 on board FinMarieEcranValide. */
+const SCREEN_VALIDATED_AT = "2027-02-06T10:00:00.000Z";
+
+/**
+ * `mockups.clientScreen` for S-04 (KO-808, board FinMarieEcran): version 3 on the phone and the computer, waiting for her;
+ * validated on 6 February once she did (board FinMarieEcranValide). Another screen she may open is read the same way.
+ */
+async function demoClientScreen(screenId: string, validatedAt: string | null) {
+  const load = Object.values(SAMPLE)[0];
+  if (!load) throw new Error("The Mockups module's sample is not in this repository.");
+  const sample = await load();
+  const row = demoClientScreens()
+    .journeys.flatMap((journey) => journey.screens)
+    .find((screen) => screen.id === screenId);
+  if (!row || row.state === "not_ready") {
+    throw Object.assign(new Error("demo: not ready"), { key: "mockups.error.notReady" });
+  }
+  const validated = validatedAt !== null || row.state === "validated";
+  return {
+    screen: {
+      id: row.id,
+      title: row.title,
+      purpose: row.purpose,
+      state: validated ? "validated" : "to_validate",
+    },
+    revision: sample.S04_MOCKUP.revision,
+    address: sample.S04_MOCKUP.address,
+    documents: [
+      { support: "phone", state: "drawn", html: sample.S04_PHONE },
+      { support: "desktop", state: "drawn", html: sample.S04_DESKTOP },
+    ],
+    validated: validated
+      ? {
+          at: validatedAt ?? SCREEN_VALIDATED_AT,
+          supports: ["phone", "desktop"],
+          by: "Marie Lefèvre",
+          mine: true,
+        }
+      : null,
+    canAnswer: !validated,
+    agency: { name: "Atelier Lumière", elide: "yes" },
+  };
+}
 
 const NO_SCREENS = {
   shared: false,
@@ -67,12 +133,42 @@ const SYSTEM = {
 };
 
 /**
- * Answers `design.clientSystem`, `design.validateSystem`, `design.requestSystemChange` and `design.clientScreens` in
- * memory; `screens-failed` fails the screens' read, so the page's error shows.
+ * Answers `design.clientSystem`, `design.validateSystem`, `design.requestSystemChange`, `design.clientScreens` and the
+ * Mockups module's client operations in memory; `screens-failed` fails the screens' read, so the page's error shows.
  */
 export function withDemoClientDesign(host: ModuleHost, demo: ClientDesignDemo | null): ModuleHost {
   if (!demo) return host;
-  const screens = demo === "screens" || demo === "screens-failed";
+  const screens =
+    demo === "screens" ||
+    demo === "screens-failed" ||
+    demo === "screen-validated" ||
+    demo === "screen-failed";
+  // S-04, with her (board FinMarieEcran): validated on 6 February for `screen-validated`, or once she validates it, or
+  // back with the team once she asked for a change (KO-808).
+  let screenAnswer: { kind: "validated"; at: string } | { kind: "asked" } | null =
+    demo === "screen-validated" ? { kind: "validated", at: SCREEN_VALIDATED_AT } : null;
+  const screensRead = () => {
+    const read = demoClientScreens();
+    if (!screenAnswer) return read;
+    const state = screenAnswer.kind === "validated" ? "validated" : "not_ready";
+    const journeys = read.journeys.map((journey) => ({
+      ...journey,
+      screens: journey.screens.map((screen) =>
+        screen.id === "S-04" ? { ...screen, state } : screen,
+      ),
+    }));
+    const all = journeys.flatMap((journey) => journey.screens);
+    return {
+      ...read,
+      journeys,
+      counts: {
+        total: all.length,
+        validated: all.filter((screen) => screen.state === "validated").length,
+        toValidate: all.filter((screen) => screen.state === "to_validate").length,
+      },
+      next: null,
+    };
+  };
   let validatedAt: string | null = demo === "validated" || screens ? VALIDATED_AT : null;
   let change: typeof CHANGE | null = demo === "change" ? CHANGE : null;
   const read = () => {
@@ -90,11 +186,36 @@ export function withDemoClientDesign(host: ModuleHost, demo: ClientDesignDemo | 
   };
   return {
     ...host,
+    // The demo's refusals carry the module's key, as the server's do.
+    errorOf: (error) => {
+      const key = (error as { key?: unknown } | null)?.key;
+      return typeof key === "string" ? { key, params: {} } : host.errorOf(error);
+    },
     call: <Output>(operation: string, input: unknown) => {
       if (operation === "design.clientSystem") return Promise.resolve(read() as Output);
       if (operation === "design.clientScreens") {
         if (demo === "screens-failed") return Promise.reject(new Error("demo: unreachable"));
-        return Promise.resolve((screens ? demoClientScreens() : NO_SCREENS) as Output);
+        return Promise.resolve((screens ? screensRead() : NO_SCREENS) as Output);
+      }
+      if (operation === "mockups.clientScreen") {
+        if (demo === "screen-failed") return Promise.reject(new Error("demo: unreachable"));
+        const { screenId } = input as { screenId: string };
+        if (screenId === "S-04" && screenAnswer?.kind === "asked") {
+          return Promise.reject(
+            Object.assign(new Error("demo: not ready"), { key: "mockups.error.notReady" }),
+          );
+        }
+        const at =
+          screenId === "S-04" && screenAnswer?.kind === "validated" ? screenAnswer.at : null;
+        return demoClientScreen(screenId, at) as Promise<Output>;
+      }
+      if (operation === "mockups.validate") {
+        screenAnswer = { kind: "validated", at: new Date().toISOString() };
+        return Promise.resolve({ validatedAt: screenAnswer.at } as Output);
+      }
+      if (operation === "mockups.requestChange") {
+        screenAnswer = { kind: "asked" };
+        return Promise.resolve({ id: CHANGE.id, at: new Date().toISOString() } as Output);
       }
       if (operation === "design.validateSystem") {
         validatedAt = new Date().toISOString();

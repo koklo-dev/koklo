@@ -15841,7 +15841,124 @@
       "tickets": ["KO-808", "KO-809"],
       "source": "engine",
       "variants": ["light"],
-      "status": "pending",
+      "seedState": "mockups-marie-ecran",
+      "demoState": "client-screen",
+      "status": "compared",
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and project",
+          "x": 20,
+          "y": 16,
+          "width": 195,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, badge and crumb",
+          "x": 226,
+          "y": 16,
+          "width": 372,
+          "height": 44,
+          "status": "drift",
+          "ticket": "KO-808",
+          "reason": "the demo stands at her validation, where the Functional spec's groups the board draws in the sidebar show, so the badge reads \"v0.1.0 · à valider par vous\" where the board says \"en préparation\" (the board mixes the framing badge and the validation sidebar)"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, Votre projet, Votre idée, Ce que fera votre site, À quoi il ressemble with Les écrans current",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "drift",
+          "ticket": "KO-710",
+          "reason": "the board draws \"Votre idée\" as one entry, the window's subtitle and the section to come (\"Comment l’agence le construit\": Vos données, La technique, La sécurité, Les essais, not built yet); the real sidebar keeps the idea's three pages under the \"Votre idée\" header, has no subtitle and shows only the sections that exist. Under \"À quoi il ressemble\" it also lists \"La charte\" (KO-703, the sprint's decision), above \"Les écrans\" and their count, which are the board's. Rule \"one window, one block\" also moves it inside the window"
+        },
+        {
+          "name": "window trail Votre projet › Les écrans › Choix du créneau and lights",
+          "x": 288,
+          "y": 76,
+          "width": 1132,
+          "height": 66,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "back button, title Choix du créneau and its purpose",
+          "x": 325,
+          "y": 176,
+          "width": 400,
+          "height": 66,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "Sur téléphone and Sur ordinateur",
+          "x": 370,
+          "y": 256,
+          "width": 520,
+          "height": 24,
+          "status": "pending",
+          "ticket": "KO-1243",
+          "reason": "the two words stand where the board has them (20 px further left, rule \"one window, one block\") with its size, extent and colour, but the board draws their strokes a shade heavier (about 10 % more ink), which leaves 2 to 3 % of the region apart"
+        },
+        {
+          "name": "phone frame, S-04 drawn in it",
+          "x": 325,
+          "y": 283,
+          "width": 203,
+          "height": 410,
+          "status": "drift",
+          "ticket": "KO-1226",
+          "reason": "the mockups never load the charte's fonts (KO-711): the board draws S-04's titles in Georgia and its texts in Koklo's own font; the frame draws the document with the charte's free fonts, Fraunces and Inter, served by Koklo (KO-802), exactly as the coding agent receives it (the phone's title is set at 32 px so it keeps one line in Fraunces). The frame's edge, size and place are the board's, 20 px further left as the sidebar is inside the window"
+        },
+        {
+          "name": "computer frame, its bar and S-04 drawn in it",
+          "x": 547,
+          "y": 282,
+          "width": 548,
+          "height": 404,
+          "status": "drift",
+          "ticket": "KO-1226",
+          "reason": "the mockups never load the charte's fonts (KO-711): the board draws S-04's titles in Georgia and its texts in Koklo's own font; the frame draws the document with the charte's free fonts, Fraunces and Inter, served by Koklo (KO-802), exactly as the coding agent receives it (the phone's title is set at 32 px so it keeps one line in Fraunces). The frame's edge, size and place are the board's, 20 px further left as the sidebar is inside the window"
+        },
+        {
+          "name": "Valider l’écran, Demander un changement and the sentence to leave a word",
+          "x": 325,
+          "y": 700,
+          "width": 800,
+          "height": 50,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "dock",
+          "x": 528,
+          "y": 812,
+          "width": 384,
+          "height": 72,
+          "status": "drift",
+          "ticket": "KO-306",
+          "reason": "the tiles after the separator sit about 1px right of the board and the open-book glyph of Votre projet differs; the dock is the team's dock, not changed here (as on board FinMarieValider)"
+        }
+      ],
       "reason": "Built in sprint 8 (Mockups).",
       "ticket": "KO-808"
     },
@@ -15851,7 +15968,123 @@
       "tickets": ["KO-808"],
       "source": "engine",
       "variants": ["light"],
-      "status": "pending",
+      "demoState": "client-screen-validated",
+      "status": "compared",
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and project",
+          "x": 20,
+          "y": 16,
+          "width": 195,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, badge and crumb",
+          "x": 226,
+          "y": 16,
+          "width": 372,
+          "height": 44,
+          "status": "drift",
+          "ticket": "KO-808",
+          "reason": "the demo stands at her validation, where the Functional spec's groups the board draws in the sidebar show, so the badge reads \"v0.1.0 · à valider par vous\" where the board says \"en préparation\" (the board mixes the framing badge and the validation sidebar)"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, Votre projet, Votre idée, Ce que fera votre site, À quoi il ressemble with Les écrans current",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "drift",
+          "ticket": "KO-710",
+          "reason": "the board draws \"Votre idée\" as one entry, the window's subtitle and the section to come (\"Comment l’agence le construit\": Vos données, La technique, La sécurité, Les essais, not built yet); the real sidebar keeps the idea's three pages under the \"Votre idée\" header, has no subtitle and shows only the sections that exist. Under \"À quoi il ressemble\" it also lists \"La charte\" (KO-703, the sprint's decision), above \"Les écrans\" and their count, which are the board's. Rule \"one window, one block\" also moves it inside the window"
+        },
+        {
+          "name": "window trail Votre projet › Les écrans › Choix du créneau and lights",
+          "x": 288,
+          "y": 76,
+          "width": 1132,
+          "height": 66,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "back button, title Choix du créneau and its purpose",
+          "x": 325,
+          "y": 176,
+          "width": 400,
+          "height": 66,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "Sur téléphone and Sur ordinateur",
+          "x": 370,
+          "y": 256,
+          "width": 520,
+          "height": 24,
+          "status": "pending",
+          "ticket": "KO-1243",
+          "reason": "the two words stand where the board has them (20 px further left, rule \"one window, one block\") with its size, extent and colour, but the board draws their strokes a shade heavier (about 10 % more ink), which leaves 2 to 3 % of the region apart"
+        },
+        {
+          "name": "phone frame, S-04 drawn in it",
+          "x": 325,
+          "y": 283,
+          "width": 203,
+          "height": 410,
+          "status": "drift",
+          "ticket": "KO-1226",
+          "reason": "the mockups never load the charte's fonts (KO-711): the board draws S-04's titles in Georgia and its texts in Koklo's own font; the frame draws the document with the charte's free fonts, Fraunces and Inter, served by Koklo (KO-802), exactly as the coding agent receives it (the phone's title is set at 32 px so it keeps one line in Fraunces). The frame's edge, size and place are the board's, 20 px further left as the sidebar is inside the window"
+        },
+        {
+          "name": "computer frame, its bar and S-04 drawn in it",
+          "x": 547,
+          "y": 282,
+          "width": 548,
+          "height": 404,
+          "status": "drift",
+          "ticket": "KO-1226",
+          "reason": "the mockups never load the charte's fonts (KO-711): the board draws S-04's titles in Georgia and its texts in Koklo's own font; the frame draws the document with the charte's free fonts, Fraunces and Inter, served by Koklo (KO-802), exactly as the coding agent receives it (the phone's title is set at 32 px so it keeps one line in Fraunces). The frame's edge, size and place are the board's, 20 px further left as the sidebar is inside the window"
+        },
+        {
+          "name": "the check and Vous avez validé cet écran le 6 févr., sur ordinateur et téléphone",
+          "x": 325,
+          "y": 702,
+          "width": 480,
+          "height": 28,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "dock",
+          "x": 528,
+          "y": 812,
+          "width": 384,
+          "height": 72,
+          "status": "drift",
+          "ticket": "KO-306",
+          "reason": "the tiles after the separator sit about 1px right of the board and the open-book glyph of Votre projet differs; the dock is the team's dock, not changed here (as on board FinMarieValider)"
+        }
+      ],
       "reason": "Built in sprint 8 (Mockups).",
       "ticket": "KO-808"
     },
@@ -15861,7 +16094,124 @@
       "tickets": ["KO-808", "KO-811"],
       "source": "engine",
       "variants": ["dark"],
-      "status": "pending",
+      "seedState": "mockups-marie-ecran",
+      "demoState": "client-screen-dark",
+      "status": "compared",
+      "tolerance": 0.01,
+      "regions": [
+        {
+          "name": "top bar, Koklo mark and project",
+          "x": 20,
+          "y": 16,
+          "width": 195,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "top bar, badge and crumb",
+          "x": 226,
+          "y": 16,
+          "width": 372,
+          "height": 44,
+          "status": "drift",
+          "ticket": "KO-808",
+          "reason": "the demo stands at her validation, where the Functional spec's groups the board draws in the sidebar show, so the badge reads \"v0.1.0 · à valider par vous\" where the board says \"en préparation\" (the board mixes the framing badge and the validation sidebar)"
+        },
+        {
+          "name": "top bar, bell and avatar",
+          "x": 1334,
+          "y": 16,
+          "width": 86,
+          "height": 44,
+          "status": "compared"
+        },
+        {
+          "name": "left bar, Votre projet, Votre idée, Ce que fera votre site, À quoi il ressemble with Les écrans current",
+          "x": 20,
+          "y": 76,
+          "width": 256,
+          "height": 724,
+          "status": "drift",
+          "ticket": "KO-710",
+          "reason": "the board draws \"Votre idée\" as one entry, the window's subtitle and the section to come (\"Comment l’agence le construit\": Vos données, La technique, La sécurité, Les essais, not built yet); the real sidebar keeps the idea's three pages under the \"Votre idée\" header, has no subtitle and shows only the sections that exist. Under \"À quoi il ressemble\" it also lists \"La charte\" (KO-703, the sprint's decision), above \"Les écrans\" and their count, which are the board's. Rule \"one window, one block\" also moves it inside the window"
+        },
+        {
+          "name": "window trail Votre projet › Les écrans › Choix du créneau and lights",
+          "x": 288,
+          "y": 76,
+          "width": 1132,
+          "height": 66,
+          "status": "drift",
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\" (22/12/2026, docs/guides/ux-rules.md): the app's sidebar is inside its window and the lights carry their glyphs; the board still draws the old floating left bar, so this part moved. The rule wins over the board until the boards are redrawn"
+        },
+        {
+          "name": "back button, title Choix du créneau and its purpose",
+          "x": 325,
+          "y": 176,
+          "width": 400,
+          "height": 66,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "Sur téléphone and Sur ordinateur",
+          "x": 370,
+          "y": 256,
+          "width": 520,
+          "height": 24,
+          "status": "pending",
+          "ticket": "KO-1243",
+          "reason": "the two words stand where the board has them (20 px further left, rule \"one window, one block\") with its size, extent and colour, but the board draws their strokes a shade heavier (about 10 % more ink), which leaves 2 to 3 % of the region apart"
+        },
+        {
+          "name": "phone frame, S-04 drawn in it",
+          "x": 325,
+          "y": 283,
+          "width": 203,
+          "height": 410,
+          "status": "drift",
+          "ticket": "KO-1226",
+          "reason": "the mockups never load the charte's fonts (KO-711): the board draws S-04's titles in Georgia and its texts in Koklo's own font; the frame draws the document with the charte's free fonts, Fraunces and Inter, served by Koklo (KO-802), exactly as the coding agent receives it (the phone's title is set at 32 px so it keeps one line in Fraunces). The frame's edge, size and place are the board's, 20 px further left as the sidebar is inside the window"
+        },
+        {
+          "name": "computer frame, its bar and S-04 drawn in it",
+          "x": 547,
+          "y": 282,
+          "width": 548,
+          "height": 404,
+          "status": "drift",
+          "ticket": "KO-1226",
+          "reason": "the mockups never load the charte's fonts (KO-711): the board draws S-04's titles in Georgia and its texts in Koklo's own font; the frame draws the document with the charte's free fonts, Fraunces and Inter, served by Koklo (KO-802), exactly as the coding agent receives it (the phone's title is set at 32 px so it keeps one line in Fraunces). The frame's edge, size and place are the board's, 20 px further left as the sidebar is inside the window"
+        },
+        {
+          "name": "Valider l’écran, Demander un changement and the sentence to leave a word",
+          "x": 325,
+          "y": 700,
+          "width": 800,
+          "height": 50,
+          "status": "compared",
+          "shift": {
+            "x": -20
+          },
+          "ticket": "one-window-rule",
+          "reason": "rule \"one window, one block\": the sidebar is inside the window, so the window's content starts further left; compared where it now stands"
+        },
+        {
+          "name": "dock",
+          "x": 528,
+          "y": 812,
+          "width": 384,
+          "height": 72,
+          "status": "drift",
+          "ticket": "KO-306",
+          "reason": "the tiles after the separator sit about 1px right of the board and the open-book glyph of Votre projet differs; the dock is the team's dock, not changed here (as on board FinMarieValider)"
+        }
+      ],
       "reason": "Built in sprint 8 (Mockups).",
       "ticket": "KO-808"
     }

@@ -1187,6 +1187,11 @@ export function demoClientScreens() {
       toValidate: all.filter((screen) => screen.state === "to_validate").length,
     },
     validatesOn: ["phone", "desktop"],
+    canValidate: true,
+    next:
+      all
+        .filter((screen) => screen.state === "to_validate")
+        .map(({ id, title }) => ({ id, title }))[0] ?? null,
     journeys,
   };
 }
