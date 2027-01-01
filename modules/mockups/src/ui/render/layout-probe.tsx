@@ -1,7 +1,6 @@
+import { frameDocument, frameGeometry, PROBE_SANDBOX, useFrameFonts } from "@koklo/ui";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SupportId } from "../../domain/screens.ts";
-import { frameDocument, PROBE_SANDBOX } from "./frame-document.ts";
-import { frameGeometry } from "./frames.ts";
 import {
   type Box,
   boxesOf,
@@ -12,7 +11,6 @@ import {
   type MeasuredFault,
   measureLayout,
 } from "./layout.ts";
-import { useFrameFonts } from "./mockup-frame.tsx";
 
 /** The measured part of the check, for the supports drawn: measuring, measured, or not measurable here. */
 export type LayoutState =

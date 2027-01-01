@@ -85,6 +85,22 @@ export {
   useAnnounce,
 } from "./live/announcer.tsx";
 export {
+  FRAME_CSP,
+  FRAME_SANDBOX,
+  frameDocument,
+  frameHead,
+  PROBE_SANDBOX,
+} from "./mockup/frame-document.ts";
+export {
+  DEFAULT_WIDTHS,
+  type FrameGeometry,
+  fitOn,
+  frameGeometry,
+  type MockupSupport,
+  roomOn,
+} from "./mockup/frames.ts";
+export { MockupFrame, useFrameFonts } from "./mockup/mockup-frame.tsx";
+export {
   DEFAULT_PER_PAGE,
   MAX_PAGE_ITEMS,
   type PageItem,

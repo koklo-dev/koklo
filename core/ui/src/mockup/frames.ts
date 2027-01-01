@@ -6,7 +6,9 @@
  * boards': the phone's rounded dark edge (board FinMaquettes), the browser's bar with its three dots and the page's
  * address (board FinMaquettesOrdinateur); their lines are the boards' at the boards' size, so they grow with the page.
  */
-import type { SupportId } from "../../domain/screens.ts";
+/** A support a mockup is drawn for (the Design's supports). */
+export type MockupSupport = "phone" | "desktop" | "tablet";
+type SupportId = MockupSupport;
 
 /** The widths a document is laid out at when the Design says none. */
 export const DEFAULT_WIDTHS: Readonly<Record<SupportId, number>> = {
