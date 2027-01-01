@@ -99,6 +99,13 @@ export {
   isReference,
 } from "./deliverable/sheet.tsx";
 export {
+  DeliverableClientSummary,
+  type DeliverableClientSummaryProps,
+  DeliverableSummaryCards,
+  type DeliverableSummaryPoint,
+  DeliverableSummaryPoints,
+} from "./deliverable/summary.tsx";
+export {
   hasWebFont,
   loadWebFonts,
   useWebFonts,
