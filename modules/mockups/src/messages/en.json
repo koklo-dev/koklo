@@ -51,5 +51,7 @@
   "mockups.agent.neighboursLine": "to keep the same journey",
   "mockups.retouch.nothing": "Touch an element of the mockup.",
   "mockups.comments.none": "{client} leaves a note by touching a spot on the screen. She never sees the code.",
-  "mockups.error.teamOnly": "The mockups are the team’s: the client reads her screens in “Your project”."
+  "mockups.error.teamOnly": "The mockups are the team’s: the client reads her screens in “Your project”.",
+  "mockups.error.noDocument": "A version of the mockup draws at least one support.",
+  "mockups.error.tooLarge": "A mockup weighs {size} KB on one support: {max} KB at most."
 }

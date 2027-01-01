@@ -278,6 +278,8 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
       "design_brief",
       // KO-710: the client reads her screens by journey in her "Votre projet".
       "design_clientScreens",
+      // KO-802: a new revision of a screen's mockup sends the screen back to review.
+      "design_markScreenDrawn",
     ]) {
       expect(inventory.mcpTools).toContain(tool);
       expect(inventory.agentTools).toContain(tool);
@@ -293,6 +295,21 @@ describe("parity of the operations, oRPC routes, MCP tools and agent tools (KO-0
     const without = inventoryOf({ ...optionsWith(), previewModules: ["framing"] });
     expect(without.operations.filter((id) => id.startsWith("design."))).toEqual([]);
     expect(without.mcpTools.filter((tool) => tool.startsWith("design_"))).toEqual([]);
+  });
+
+  it("serves the Mockups module's operations on every door only when it is on (KO-801, KO-802)", () => {
+    const inventory = inventoryOf({
+      ...optionsWith(),
+      previewModules: ["framing", "functional", "review", "versions", "design", "mockups"],
+    });
+    expect(parityProblems(inventory)).toEqual([]);
+    for (const tool of ["mockups_screens", "mockups_mockup"]) {
+      expect(inventory.mcpTools).toContain(tool);
+      expect(inventory.agentTools).toContain(tool);
+    }
+    expect(inventory.rpcRoutes).toContain("/rpc/mockups/mockup");
+    const without = inventoryOf({ ...optionsWith(), previewModules: ["framing", "design"] });
+    expect(without.operations.filter((id) => id.startsWith("mockups."))).toEqual([]);
   });
 
   it("covers the example module's operations and the platform's own (agent tokens, the bell, search ⌘K)", () => {

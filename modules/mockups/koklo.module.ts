@@ -1,11 +1,15 @@
-import { defineApp, defineModule } from "@koklo/kit";
+import { defineApp, defineModule, z } from "@koklo/kit";
 import { mockupsComments, mockupsDrawings } from "./src/db/tables.ts";
-import { MOCKUP_KIND } from "./src/domain/spec.ts";
+import { DOCUMENT_KIND, MOCKUP_KIND } from "./src/domain/spec.ts";
+import { readMockup } from "./src/operations/mockup.ts";
 import { listScreens } from "./src/operations/screens.ts";
 import { privacy } from "./src/privacy.ts";
 
-export { MOCKUP_KIND } from "./src/domain/spec.ts";
+export { sanitizeDocument } from "./src/domain/sanitize.ts";
+export { type SaveInput, type SaveResult, saveMockup } from "./src/domain/save.ts";
+export { DOCUMENT_KIND, MOCKUP_KIND } from "./src/domain/spec.ts";
 export { mockupsMessages } from "./src/messages.ts";
+export type { MockupRead } from "./src/operations/mockup.ts";
 export type { ScreensRead } from "./src/operations/screens.ts";
 
 /** The app's id: the Design sheet's "open in Mockups" button opens it (KO-801). */
@@ -30,11 +34,21 @@ export const mockups = defineModule({
   // Every operation uses the Design's permissions (the sprint's decision): reading a mockup is reading the Design.
   permissions: [],
   requires: ["design"],
-  operations: [listScreens],
+  operations: [listScreens, readMockup],
   tables: [mockupsDrawings, mockupsComments],
   migrations: new URL("./src/db/migrations/", import.meta.url),
   privacy,
-  entities: [{ kind: MOCKUP_KIND }],
+  entities: [{ kind: MOCKUP_KIND }, { kind: DOCUMENT_KIND }],
+  events: {
+    // A screen has a new revision of its mockup (`saveMockup`): pushed by a local agent, drawn by Koklo or retouched.
+    "mockups.revised": z.object({
+      screen: z.string(),
+      revision: z.number().int(),
+      supports: z.array(z.enum(["phone", "desktop", "tablet"])),
+      drawnBy: z.enum(["agent", "koklo", "person"]),
+      removed: z.number().int(),
+    }),
+  },
   apps: [
     defineApp({
       id: MOCKUPS_APP,

@@ -51,5 +51,7 @@
   "mockups.agent.neighboursLine": "pour garder le même parcours",
   "mockups.retouch.nothing": "Touchez un élément de la maquette.",
   "mockups.comments.none": "{client} laisse un mot en touchant un endroit de l’écran. Elle ne voit jamais le code.",
-  "mockups.error.teamOnly": "Les maquettes sont celles de l’équipe : la cliente lit ses écrans dans « Votre projet »."
+  "mockups.error.teamOnly": "Les maquettes sont celles de l’équipe : la cliente lit ses écrans dans « Votre projet ».",
+  "mockups.error.noDocument": "Une version de la maquette dessine au moins un support.",
+  "mockups.error.tooLarge": "Une maquette pèse {size} Ko sur un support : {max} Ko au plus."
 }
