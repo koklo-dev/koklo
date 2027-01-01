@@ -402,7 +402,10 @@ export function ClientScreenView({
         </div>
       ) : null}
       {said?.kind === "failed" ? (
-        <p role="alert" style={{ margin: "12px 0 0", fontSize: 14, color: "var(--ko-danger-text)" }}>
+        <p
+          role="alert"
+          style={{ margin: "12px 0 0", fontSize: 14, color: "var(--ko-danger-text)" }}
+        >
           {said.text}
         </p>
       ) : null}

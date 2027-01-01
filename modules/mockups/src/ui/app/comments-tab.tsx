@@ -429,7 +429,10 @@ export function CommentsTab({
       style={{ display: "flex", flexDirection: "column", marginBlockStart: -3 }}
     >
       {comments.kind === "failed" ? (
-        <p role="alert" style={{ margin: "0 0 16px", fontSize: 14, color: "var(--ko-danger-text)" }}>
+        <p
+          role="alert"
+          style={{ margin: "0 0 16px", fontSize: 14, color: "var(--ko-danger-text)" }}
+        >
           {m["mockups.comments.failed"]({ client })}{" "}
           <button
             type="button"
