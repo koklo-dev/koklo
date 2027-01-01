@@ -1350,6 +1350,69 @@ window as a whole only by the boards' comparison (KO-1312).
 
 ---
 
+### KO-1259 · Keep the order a person gave a deliverable's items
+
+**Module** `core/kit`, `core/spec-format` · **Size** S · **Status** To do · **Depends on** KO-1304
+
+**Screens**: `FinDonnees`, `FinDonneesGroupe`.
+
+**Why**: found while building KO-1304. The engine lists and the diagram draws a group's items in key order
+(`creneaux` before `rendez_vous`, `employees` before `prestations`), where the boards keep the order the team wrote
+them; the spec stores no order for items.
+
+**To build**
+
+- An item's position in its group (in `<root>/groups.yaml`, or a `position` in the item), kept by `createItem` and
+  `moveItem`, read by `items`, the diagram and the Review.
+
+**Acceptance criteria**
+
+- Given the salon's tables written in the boards' order, then Réservations lists `rendez_vous` then `creneaux`.
+
+---
+
+### KO-1260 · Say a deliverable's message keys in the Review and the Versions diff
+
+**Module** `modules/review`, `modules/versions` · **Size** S · **Status** To do · **Depends on** KO-1304, KO-1306
+
+**Screens**: `FinRelecture*`, `FinVersionsChangements`.
+
+**Why**: found while building KO-1304. A Data table's sheet carries its types and yes/no as the module's message keys
+(`data.type.timestamp`, `data.value.yes`), which the deliverable's window translates; the Review's proposal page and the
+Versions diff show a sheet's cells as they come.
+
+**To build**
+
+- Translate a cell or a sheet value that is a key of the deliverable's module with the module's catalog, as
+  `shownValue` of `@koklo/shell` does.
+
+**Acceptance criteria**
+
+- Given a table proposed by Koklo, then its Review page says `date et heure`, not `data.type.timestamp`.
+
+---
+
+### KO-1261 · Edit the Data app's domains and sample sets on screen
+
+**Module** `modules/data` · **Size** S · **Status** To do · **Depends on** KO-1304
+
+**Screens**: to design (no board).
+
+**Why**: found while building KO-1304. Tables are edited by hand; the domains (`data.createGroup`, `updateGroup`,
+`deleteGroup`) and the sample sets (`data.createItem` in `samples`) are only on the MCP and Koklo's doors. Removing a
+table that other tables cite is not refused and says nothing: they are refused at their next save.
+
+**To build**
+
+- Add, rename, describe and remove a domain from the Tables pages; add and edit a sample set; before removing a table,
+  name the tables that cite it.
+
+**Acceptance criteria**
+
+- Given `clientes` cited by `rendez_vous`, when a person removes it, then the confirmation names `rendez_vous`.
+
+---
+
 ## Spaces on screen
 
 The spaces model is set up in sprint 0 (ADR 0006) and stays invisible as long as a person has a single space. Before
