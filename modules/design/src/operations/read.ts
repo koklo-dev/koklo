@@ -155,7 +155,7 @@ const all = async <T>(ctx: OperationContext, kind: string): Promise<T[]> =>
   (await ctx.spec.list(kind)).map((item) => item.data as T);
 
 /** The steps of a proposal with the names of who did them (Koklo and former members have none). */
-async function stepsOut(ctx: OperationContext, steps: Steps) {
+export async function stepsOut(ctx: OperationContext, steps: Steps) {
   const people = [steps.proposed, steps.accepted, steps.sent, steps.validated].flatMap((step) =>
     step && step.by !== "koklo" ? [step.by] : [],
   );

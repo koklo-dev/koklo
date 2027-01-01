@@ -1,7 +1,10 @@
 /**
  * A screen's sheet (KO-709): what the coding agent receives for one screen, as structured data. The screen shows it,
  * the MCP tool gives it to an agent with the person's rights, and `koklo design pull S-04` writes it in
- * `.koklo/screens/S-04/`. The mockup comes with the Mockups app (sprint 8): until then it says it is not drawn.
+ * `.koklo/screens/S-04/`. Where the Mockups app is on (sprint 8, KO-804), it also gives the screen's current mockup (its
+ * revision and the HTML of each support) and the drawing instructions, read through the Mockups module's own
+ * operations (`mockups.mockup`, `mockups.instructions`); without it, the mockup is not drawn and there are no
+ * instructions.
  */
 import { defineOperation, NotFound, type OperationContext, z } from "@koklo/kit";
 import {
@@ -18,7 +21,7 @@ import {
 } from "../domain/spec.ts";
 import { rankOf, screenAt } from "../domain/versions.ts";
 import { storedEvolutions, storedScreens, VersionNumber, versionLines } from "./planned.ts";
-import { refuseClient } from "./read.ts";
+import { refuseClient, stepsOut } from "./read.ts";
 
 const SCREEN_ID = /^S-\d{2,4}$/;
 
@@ -50,9 +53,13 @@ export const BriefOut = z.object({
   }),
   /** The mockup on the supports kept (sprint 8 draws it): `not_drawn` until the Mockups app stores one. */
   mockup: z.object({
-    state: z.enum(["not_drawn"]),
+    state: z.enum(["not_drawn", "drawn"]),
     /** The support it is drawn on first, then the others kept, in order; empty while none is chosen. */
     supports: z.array(z.enum(SUPPORT_IDS)),
+    /** The current revision (KO-804); null while it is not drawn. */
+    revision: z.number().int().nullable(),
+    /** The HTML of each support drawn in the current revision, sanitized, in order (KO-804); empty while not drawn. */
+    documents: z.array(z.object({ support: z.enum(SUPPORT_IDS), html: z.string() })),
   }),
   /** The design system's components it uses or expects, with whether the system holds one of that name. */
   components: z.array(
@@ -64,6 +71,8 @@ export const BriefOut = z.object({
       revision: z.number().int(),
       state: z.enum(["proposed", "accepted", "validated"]),
       colors: z.array(z.object({ name: z.string(), value: z.string(), usage: z.string() })),
+      /** Who validated it for the client and when (KO-804: "validée par Marie le 3 févr."); null before. */
+      validated: z.object({ name: z.string().nullable(), at: z.string() }).nullable(),
     })
     .nullable(),
   /** The exact texts, in reading order. */
@@ -85,6 +94,11 @@ export const BriefOut = z.object({
       clientValidates: z.boolean(),
     }),
   ),
+  /**
+   * How to draw the screen's mockup, for the agent that draws it (KO-804, in English): the supports, the HTML rules,
+   * the keys Koklo reads, the steps and the push. Null where the Mockups app is off.
+   */
+  instructions: z.string().nullable(),
   /** The command that writes this brief in a repository. */
   command: z.string(),
   /** Above this drift in px with the screen, the pull request is blocked (sprint 8 compares). */
@@ -139,10 +153,39 @@ const lockedIn = (
   return version !== undefined && (version.signed || version.frozen === true);
 };
 
+interface MockupRead {
+  readonly mockup: {
+    readonly revision: number;
+    readonly documents: readonly {
+      readonly support: (typeof SUPPORT_IDS)[number];
+      readonly html: string | null;
+    }[];
+  } | null;
+}
+
+/**
+ * The screen's current mockup, through the Mockups module (`mockups.mockup`); null while it is not drawn, or where the
+ * Mockups app is off or cannot be read. A document too large to render is left out.
+ */
+async function mockupOf(ctx: OperationContext, projectId: string, screenId: string) {
+  try {
+    const read = await ctx.call<MockupRead>("mockups.mockup", { projectId, screenId });
+    if (!read.mockup) return null;
+    return {
+      revision: read.mockup.revision,
+      documents: read.mockup.documents.flatMap((document) =>
+        document.html === null ? [] : [{ support: document.support, html: document.html }],
+      ),
+    };
+  } catch {
+    return null;
+  }
+}
+
 export const getBrief = defineOperation({
   id: "design.brief",
   summary:
-    "Gives a screen's sheet (KO-709), what the coding agent receives to build it: its number, title, one-line purpose, journey, state and the version it is planned for; the mockup (not drawn until the Mockups app stores one) on the supports kept, the first one first; the design system's components it uses or expects, each with its role and whether the system holds it, with the system's revision and colours; its exact texts in reading order; the states to code; the data shown; the features it serves (F-nnn) with their titles and acceptance criteria counts, and the total; what differs on each support. `versionId` (such as 0.2.0) reads it as that version will have it, with a change planned for it. Also gives the command that writes it in a repository (`koklo design pull S-04`) and the drift in px above which the pull request is blocked. Team only.",
+    "Gives a screen's sheet (KO-709), what the coding agent receives to build it: its number, title, one-line purpose, journey, state and the version it is planned for; the mockup on the supports kept, the first one first (not drawn until the Mockups app stores one; once drawn, its revision and the sanitized HTML of each support); the drawing instructions for the agent that draws the mockup (the HTML rules, the keys Koklo reads, how to report steps and push; null where the Mockups app is off); the design system's components it uses or expects, each with its role and whether the system holds it, with the system's revision, colours and who validated it when; its exact texts in reading order; the states to code; the data shown; the features it serves (F-nnn) with their titles and acceptance criteria counts, and the total; what differs on each support. `versionId` (such as 0.2.0) reads it as that version will have it, with a change planned for it. Also gives the command that writes it in a repository (`koklo design pull S-04`) and the drift in px above which the pull request is blocked. Team only.",
   permission: "design.read",
   effect: "read",
   input: z.object({
@@ -196,6 +239,17 @@ export const getBrief = defineOperation({
       return { id, title: feature?.title ?? null, criteria: feature?.criteriaCount ?? null };
     });
     const counted = features.every((feature) => feature.criteria !== null);
+    const [mockup, instructions, steps] = await Promise.all([
+      mockupOf(ctx, input.projectId, screen.id),
+      ctx
+        .call<{ instructions: string }>("mockups.instructions", {
+          projectId: input.projectId,
+          screenId: screen.id,
+        })
+        .then((read) => read.instructions)
+        .catch(() => null),
+      system ? stepsOut(ctx, system) : null,
+    ]);
     return {
       canWrite,
       screen: {
@@ -209,7 +263,12 @@ export const getBrief = defineOperation({
         baseVersion: later ? read.revision : stored.version,
         locked: lockedIn(versions, at ?? own),
       },
-      mockup: { state: "not_drawn" as const, supports: kept.map((support) => support.id) },
+      mockup: {
+        state: mockup ? ("drawn" as const) : ("not_drawn" as const),
+        supports: kept.map((support) => support.id),
+        revision: mockup?.revision ?? null,
+        documents: mockup?.documents ?? [],
+      },
       components: (screen.components ?? []).map((name) => {
         const held = system?.components.find(
           (component) => component.name.toLocaleLowerCase() === name.toLocaleLowerCase(),
@@ -221,6 +280,9 @@ export const getBrief = defineOperation({
             revision: system.revision,
             state: system.state,
             colors: system.colors.map((color) => ({ ...color })),
+            validated: steps?.validated
+              ? { name: steps.validated.name, at: steps.validated.at }
+              : null,
           }
         : null,
       texts: [...(screen.texts ?? [])],
@@ -236,6 +298,7 @@ export const getBrief = defineOperation({
         return text ? [{ support: id, text }] : [];
       }),
       supports: kept.map((support) => ({ ...support })),
+      instructions,
       command: `koklo design pull ${screen.id}`,
       driftLimit: DRIFT_LIMIT_PX,
     };
