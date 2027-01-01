@@ -693,13 +693,16 @@ async function mockupsOf(
   from: string,
   to: string,
   screenIds: readonly string[],
-): Promise<
-  Map<string, { changed: boolean; before: MockupSide | null; after: MockupSide | null }>
-> {
+): Promise<Map<string, { changed: boolean; before: MockupSide | null; after: MockupSide | null }>> {
   if (screenIds.length === 0) return new Map();
   try {
     const read = await ctx.call<{
-      screens: { screen: string; changed: boolean; before: MockupSide | null; after: MockupSide | null }[];
+      screens: {
+        screen: string;
+        changed: boolean;
+        before: MockupSide | null;
+        after: MockupSide | null;
+      }[];
     }>("mockups.compare", { projectId, from, to, screenIds });
     return new Map(read.screens.map((line) => [line.screen, line]));
   } catch {

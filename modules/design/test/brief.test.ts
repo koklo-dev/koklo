@@ -54,10 +54,14 @@ function contextOf(
   }));
   const calls: { operation: string; input: unknown }[] = [];
   const writes: KitSpecChange[] = [];
-  const evolved: { key: string; version: string; data: Record<string, unknown>; revision: number }[] =
-    options.evolution
-      ? [{ key: "S-14", version: "0.2.0", data: finEmailsChange(MARIE) as never, revision: 2 }]
-      : [];
+  const evolved: {
+    key: string;
+    version: string;
+    data: Record<string, unknown>;
+    revision: number;
+  }[] = options.evolution
+    ? [{ key: "S-14", version: "0.2.0", data: finEmailsChange(MARIE) as never, revision: 2 }]
+    : [];
   const ctx = {
     organizationId: "org",
     projectId: PROJECT,
@@ -125,9 +129,14 @@ function contextOf(
             held.data = { ...change.data };
             held.revision += 1;
           } else {
-            evolved.push({ key: change.key, version: change.evolution, data: { ...change.data }, revision: 1 });
+            evolved.push({
+              key: change.key,
+              version: change.evolution,
+              data: { ...change.data },
+              revision: 1,
+            });
           }
-          return { key: change.key, version: (held?.revision ?? 1) };
+          return { key: change.key, version: held?.revision ?? 1 };
         }
         const item = store.find((entry) => entry.kind === change.kind && entry.key === change.key);
         if (!item || item.version !== change.baseVersion) throw new Error("conflict");
@@ -368,7 +377,11 @@ describe("design.markScreenDrawn and markScreenSent follow the screen's versions
       markScreenDrawn.log?.({ input: { projectId: PROJECT, screenId: "S-04" }, output: out }),
     ).toMatchObject({ key: "design.log.screenDrawnFor" });
     // Drawn again: its change for v0.2.0 is already to review.
-    const again = await runOperation(markScreenDrawn, { projectId: PROJECT, screenId: "S-04" }, ctx);
+    const again = await runOperation(
+      markScreenDrawn,
+      { projectId: PROJECT, screenId: "S-04" },
+      ctx,
+    );
     expect(again).toMatchObject({ changed: false, versionId: "0.2.0" });
     // Then sent to the client for v0.2.0, S-04 itself still as v0.1.0 froze it.
     const sent = await runOperation(
