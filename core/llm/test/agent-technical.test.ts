@@ -25,7 +25,7 @@ const base: DraftRequest = {
 };
 
 describe("the simulated technique (KO-1308)", () => {
-  it("proposes the salon's stack, requirements and environments on the simulated AI, the SMS to settle (KO-1308)", async () => {
+  it("proposes the salon's stack, API, requirements and environments on the simulated AI, the SMS to settle (KO-1308, KO-1309)", async () => {
     const llm = new SimulatedLlm(KOKLO_PROPOSAL_ANSWERS);
     const complete: ProposalCompleter = (call) =>
       llm.complete({
@@ -55,6 +55,29 @@ describe("the simulated technique (KO-1308)", () => {
       status: "open",
       choice: "",
       options: ["Brevo", "Twilio"],
+    });
+    // The API's 8 operations in 4 zones, each field linked to the Data field it carries (KO-1309).
+    expect(sections.api?.groups?.map((group) => group.id)).toEqual([
+      "creneaux",
+      "rendez-vous",
+      "paiement",
+      "salon",
+    ]);
+    expect(sections.api?.items.map((item) => item.call)).toEqual([
+      "GET /creneaux",
+      "POST /rendez-vous",
+      "GET /rendez-vous/:id",
+      "POST /rendez-vous/:id/annuler",
+      "POST /acomptes",
+      "POST /webhooks/stripe",
+      "GET /salon/agenda",
+      "PUT /salon/horaires",
+    ]);
+    expect(sections.api?.items.find((item) => item.id === "rdv.create")?.input).toContainEqual({
+      name: "creneau_id",
+      field: "rendez_vous.creneau_id",
+      type: "",
+      required: true,
     });
     expect(sections.requirements?.items.map((item) => item.id)).toEqual([
       "NFR-001",
