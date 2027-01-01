@@ -46,6 +46,7 @@ const base: DesignOverview = {
   canFreeze: false,
   client: null,
   logo: null,
+  drawn: null,
 };
 
 describe("the overview's words before the client validates", () => {

@@ -43,6 +43,78 @@ function refuseLocked(versions: readonly VersionLine[], number: string | null | 
   });
 }
 
+/** The first version above `from` the client has not signed and whose Design is not frozen; null for none. */
+export function nextOpenVersion(
+  versions: readonly VersionLine[],
+  from: string | null | undefined,
+): string | null {
+  const rank = rankOf(versions, from);
+  return (
+    versions.find((version, index) => index > rank && !version.signed && version.frozen !== true)
+      ?.number ?? null
+  );
+}
+
+/**
+ * Where a change of a screen's state is written (KO-810, ADR 0003): the screen itself (`at` null), or its evolution for
+ * a later version, as it is there (`revision` its evolution's, 0 while it has none). A `versionId` above the screen's
+ * own names that version; otherwise the screen itself, or, when `next` is set and its version is locked (signed, or its
+ * Design frozen), the next open version: a mockup drawn again on a frozen Design is a change for the next version.
+ */
+async function stateTarget(
+  ctx: OperationContext,
+  current: PlannedScreen,
+  versionId: string | undefined,
+  next: boolean,
+): Promise<{ at: string | null; screen: PlannedScreen; revision: number }> {
+  const versions = await versionLines(ctx);
+  const own = current.plannedFor ?? null;
+  let at: string | null = null;
+  if (versionId !== undefined && versionId !== own) {
+    if (rankOf(versions, versionId) === -1) {
+      throw new NotFound({ key: "design.error.noVersion", params: { version: versionId } });
+    }
+    if (own === null || rankOf(versions, versionId) < rankOf(versions, own)) {
+      throw new Invalid({
+        key: "design.error.evolutionBelow",
+        params: { version: versionId },
+        message: "A change is planned for a version above the screen's own.",
+      });
+    }
+    at = versionId;
+  } else if (next && locked(versions, own)) {
+    at = nextOpenVersion(versions, own);
+    if (at === null) {
+      throw new Invalid({
+        key: "design.error.noLaterVersion",
+        params: { version: own ?? "" },
+        message: `v${own} is signed or its Design frozen, and no later version is open: create one first.`,
+      });
+    }
+  }
+  refuseLocked(versions, at ?? own);
+  if (at === null) return { at, screen: current, revision: 0 };
+  const there = screenAt(current, await storedEvolutions(ctx, versions), versions, at);
+  return { at, screen: there.screen, revision: there.revision };
+}
+
+/** Writes a screen's new state where `stateTarget` says: the screen itself, or its evolution for that version. */
+async function writeState(
+  ctx: OperationContext,
+  current: PlannedScreen,
+  target: { at: string | null; screen: PlannedScreen; revision: number },
+  state: Screen["state"],
+): Promise<void> {
+  await ctx.spec.write({
+    op: "update",
+    kind: SCREEN_KIND,
+    key: current.id,
+    baseVersion: target.at === null ? current.version : target.revision,
+    data: { ...dataOf(target.screen), state } as unknown as Record<string, unknown>,
+    ...(target.at === null ? {} : { evolution: target.at }),
+  });
+}
+
 const Line = (max: number) => z.string().trim().max(max);
 
 /** A list of one-line texts, each kept on one line, the empty ones dropped (and the repeats, for names). */
@@ -269,17 +341,24 @@ export const updateScreen = defineOperation({
 export const markScreenDrawn = defineOperation({
   id: "design.markScreenDrawn",
   summary:
-    "Sets a screen of the Design back to to_review because a new revision of its mockup was just written (the Mockups app calls it when a local agent pushes, Koklo draws or someone retouches the screen, KO-802): a screen to draw, with the client or validated goes to to_review; one already to review stays. Refused for a screen that is not on the list, set aside, or in a version signed or whose Design is frozen. Only the screen's state changes.",
+    "Sets a screen of the Design back to to_review because a new revision of its mockup was just written (the Mockups app calls it when a local agent pushes, Koklo draws or someone retouches the screen, KO-802): a screen to draw, with the client or validated goes to to_review; one already to review stays. A mockup follows its screen's versions (KO-810, ADR 0003): with `versionId` above the screen's own version (0.2.0), the screen's evolution for that version goes to to_review; without it, when the screen's version is signed or its Design frozen, the change goes to the next open version (its evolution there), and `versionId` in the answer says which (null: the screen itself). Refused for a screen that is not on the list, set aside, a version named that is locked, or a locked screen with no later open version. Only the screen's state changes.",
   permission: "design.write",
   effect: "write",
-  input: z.object({ projectId: z.uuid(), screenId: z.string().regex(SCREEN_ID) }),
+  input: z.object({
+    projectId: z.uuid(),
+    screenId: z.string().regex(SCREEN_ID),
+    /** The version the mockup is drawn for (`0.2.0`); left out, the screen's own, or the next open one if it is locked. */
+    versionId: VersionNumber.optional(),
+  }),
   output: z.object({
     screenId: z.string(),
     title: z.string(),
-    /** Where it stood before. */
+    /** Where it stood before, at the version written. */
     previous: z.enum(["proposed", "to_draw", "to_review", "with_client", "validated"]),
     state: z.literal("to_review"),
     changed: z.boolean(),
+    /** The version whose evolution was written (KO-810); null: the screen itself. */
+    versionId: z.string().nullable(),
   }),
   async run({ input, ctx }) {
     await refuseClient(ctx);
@@ -293,23 +372,30 @@ export const markScreenDrawn = defineOperation({
         message: "The screen is set aside from the list.",
       });
     }
-    const out = { screenId: current.id, title: current.title, previous: current.state };
-    if (current.state === "to_review")
+    const target = await stateTarget(ctx, current, input.versionId, true);
+    const out = {
+      screenId: current.id,
+      title: target.screen.title,
+      previous: target.screen.state,
+      versionId: target.at,
+    };
+    // An evolution written only now (revision 0) holds the state of the version below: it is written anyway.
+    if (target.screen.state === "to_review" && (target.at === null || target.revision > 0)) {
       return { ...out, state: "to_review" as const, changed: false };
-    refuseLocked(await versionLines(ctx), current.plannedFor ?? null);
-    await ctx.spec.write({
-      op: "update",
-      kind: SCREEN_KIND,
-      key: current.id,
-      baseVersion: current.version,
-      data: { ...dataOf(current), state: "to_review" } as unknown as Record<string, unknown>,
-    });
+    }
+    await writeState(ctx, current, target, "to_review");
     return { ...out, state: "to_review" as const, changed: true };
   },
   log: ({ output }) =>
-    output.changed
-      ? message("design.log.screenDrawn", { id: output.screenId, title: output.title })
-      : null,
+    !output.changed
+      ? null
+      : output.versionId
+        ? message("design.log.screenDrawnFor", {
+            id: output.screenId,
+            title: output.title,
+            version: output.versionId,
+          })
+        : message("design.log.screenDrawn", { id: output.screenId, title: output.title }),
 });
 
 /**
@@ -320,10 +406,15 @@ export const markScreenDrawn = defineOperation({
 export const markScreenSent = defineOperation({
   id: "design.markScreenSent",
   summary:
-    "Sets a screen of the Design to with_client because the team sent its mockup to the client to validate (the Mockups app calls it from mockups.sendToClient, KO-806, which checks that every support the client validates on is drawn and tells her; call mockups.sendToClient, not this). Only a screen to_review moves; one already with_client stays. Refused for a screen that is not on the list, set aside, not drawn yet (to_draw), already validated, or in a version signed or whose Design is frozen. Only the screen's state changes; nobody is told.",
+    "Sets a screen of the Design to with_client because the team sent its mockup to the client to validate (the Mockups app calls it from mockups.sendToClient, KO-806, which checks that every support the client validates on is drawn and tells her; call mockups.sendToClient, not this). Only a screen to_review moves; one already with_client stays. `versionId` above the screen's own version (0.2.0) sends its change for that version (its evolution, KO-810). Refused for a screen that is not on the list, set aside, not drawn yet (to_draw), already validated, or in a version signed or whose Design is frozen. Only the screen's state changes; nobody is told.",
   permission: "design.write",
   effect: "write",
-  input: z.object({ projectId: z.uuid(), screenId: z.string().regex(SCREEN_ID) }),
+  input: z.object({
+    projectId: z.uuid(),
+    screenId: z.string().regex(SCREEN_ID),
+    /** The version whose change of the screen is sent (`0.2.0`, KO-810); left out, the screen's own. */
+    versionId: VersionNumber.optional(),
+  }),
   output: z.object({
     screenId: z.string(),
     title: z.string(),
@@ -343,35 +434,27 @@ export const markScreenSent = defineOperation({
         message: "The screen is set aside from the list.",
       });
     }
-    const out = { screenId: current.id, title: current.title };
-    if (current.state === "with_client")
+    const target = await stateTarget(ctx, current, input.versionId, false);
+    const state = target.screen.state;
+    const out = { screenId: current.id, title: target.screen.title };
+    if (state === "with_client")
       return {
         ...out,
         previous: "with_client" as const,
         state: "with_client" as const,
         changed: false,
       };
-    if (current.state !== "to_review") {
+    if (state !== "to_review") {
       throw new Conflict({
-        key:
-          current.state === "validated"
-            ? "design.error.screenValidated"
-            : "design.error.screenNotDrawn",
+        key: state === "validated" ? "design.error.screenValidated" : "design.error.screenNotDrawn",
         params: { id: current.id },
         message:
-          current.state === "validated"
+          state === "validated"
             ? `${current.id} is already validated by the client.`
             : `${current.id} is not drawn yet: only a screen to review goes to the client.`,
       });
     }
-    refuseLocked(await versionLines(ctx), current.plannedFor ?? null);
-    await ctx.spec.write({
-      op: "update",
-      kind: SCREEN_KIND,
-      key: current.id,
-      baseVersion: current.version,
-      data: { ...dataOf(current), state: "with_client" } as unknown as Record<string, unknown>,
-    });
+    await writeState(ctx, current, target, "with_client");
     return { ...out, previous: "to_review" as const, state: "with_client" as const, changed: true };
   },
   log: ({ output }) =>
@@ -508,7 +591,7 @@ async function signedScreens(
 export const diffVersions = defineOperation({
   id: "design.diff",
   summary:
-    "What changes in the Design's screens from one version to another (`from` such as 0.1.0, `to` such as 0.2.0; any two versions): the screens new in `to`, those modified (which features they serve, and which of their title, purpose or journey changed) and those no longer in it, each with its journey, its features on both sides and its sheet. A signed version is read as the client signed it. Unchanged screens are left out. Team only.",
+    "What changes in the Design's screens from one version to another (`from` such as 0.1.0, `to` such as 0.2.0; any two versions): the screens new in `to`, those modified (which features they serve, which of their title, purpose or journey changed, and whether their mockup changed, KO-810: `mockup` then gives each side's main support document, where the Mockups app is on) and those no longer in it, each with its journey, its features on both sides and its sheet. A signed version is read as the client signed it. Unchanged screens are left out. Team only.",
   permission: "design.read",
   effect: "read",
   input: versionDiffInput,
@@ -537,7 +620,12 @@ export const diffVersions = defineOperation({
     const ordered = journeys
       .map((item) => item.data as unknown as Journey)
       .sort((a, b) => a.position - b.position);
-    const changes = diffScreens(await contentOf(from), await contentOf(to), {
+    const [before, after] = [await contentOf(from), await contentOf(to)];
+    const mockups = await mockupsOf(ctx, input.projectId, from, to, [
+      ...new Set([...before, ...after].map((screen) => screen.id)),
+    ]);
+    const changes = diffScreens(before, after, {
+      mockupChanged: (id) => mockups.get(id)?.changed === true,
       journeyTitle: (id) => ordered.find((journey) => journey.id === id)?.title ?? "",
       journeyRank: (id) => {
         const rank = ordered.findIndex((journey) => journey.id === id);
@@ -548,6 +636,73 @@ export const diffVersions = defineOperation({
         path: `/screen/${encodeURIComponent(id)}?at=${side === "to" ? to : from}`,
       }),
     });
-    return { from, to, changes };
+    const supports = await ctx
+      .call<{ supports: { id: string; width: number }[] }>("design.supports", {
+        projectId: input.projectId,
+      })
+      .then((read) => read.supports)
+      .catch(() => []);
+    const sideOf = (side: MockupSide | null) =>
+      side
+        ? {
+            support: side.support,
+            width:
+              supports.find((support) => support.id === side.support)?.width ??
+              DEFAULT_WIDTHS[side.support],
+            html: side.html,
+            address: side.address,
+            revision: side.revision,
+          }
+        : null;
+    return {
+      from,
+      to,
+      changes: changes.map((change) => {
+        const held = mockups.get(change.id);
+        if (!held || (!held.before && !held.after)) return change;
+        return {
+          ...change,
+          mockup: {
+            before: change.change === "new" ? null : sideOf(held.before),
+            after: change.change === "retired" ? null : sideOf(held.after),
+          },
+        };
+      }),
+    };
   },
 });
+
+/** A screen's mockup on one side of the diff, as `mockups.compare` gives it. */
+interface MockupSide {
+  readonly support: "phone" | "desktop" | "tablet";
+  readonly revision: number;
+  readonly html: string | null;
+  readonly address: string | null;
+}
+
+/** The widths a support's document is laid out at when the Design says none. */
+const DEFAULT_WIDTHS = { phone: 390, desktop: 1440, tablet: 768 } as const;
+
+/**
+ * The screens' mockups in the two versions (KO-810), read through the Mockups module's own `mockups.compare` (no import
+ * of it); empty where the Mockups app is off or cannot be read.
+ */
+async function mockupsOf(
+  ctx: OperationContext,
+  projectId: string,
+  from: string,
+  to: string,
+  screenIds: readonly string[],
+): Promise<
+  Map<string, { changed: boolean; before: MockupSide | null; after: MockupSide | null }>
+> {
+  if (screenIds.length === 0) return new Map();
+  try {
+    const read = await ctx.call<{
+      screens: { screen: string; changed: boolean; before: MockupSide | null; after: MockupSide | null }[];
+    }>("mockups.compare", { projectId, from, to, screenIds });
+    return new Map(read.screens.map((line) => [line.screen, line]));
+  } catch {
+    return new Map();
+  }
+}

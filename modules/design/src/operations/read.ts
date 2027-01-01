@@ -480,6 +480,21 @@ export const OverviewOut = z.object({
   client: z.string().nullable(),
   /** The client's logo (a data URL), null when none was given. */
   logo: z.string().nullable(),
+  /**
+   * The screen last drawn that waits for the team's review (KO-810, the banner `L'écran Vos coordonnées est dessiné`):
+   * who drew it (a local agent by its token's name, Koklo, or a person who retouched it), the first name of who sent it
+   * (null when the file does not say, or Koklo), and the supports drawn. Null while no screen of the version followed
+   * waits for review with a mockup, or where the Mockups app is off.
+   */
+  drawn: z
+    .object({
+      screenId: z.string(),
+      title: z.string(),
+      drawnBy: z.object({ kind: z.enum(["agent", "koklo", "person"]), name: z.string() }),
+      sentBy: z.string().nullable(),
+      supports: z.array(z.enum(SUPPORT_IDS)),
+    })
+    .nullable(),
 });
 export type DesignOverview = z.infer<typeof OverviewOut>;
 
@@ -560,6 +575,57 @@ export const overview = defineOperation({
           ? (await projectClientOf(ctx)).firstName
           : null,
       logo: logos[0]?.logo ?? null,
+      drawn: await lastDrawnOf(
+        ctx,
+        screens.filter((screen) => screen.state === "to_review"),
+        followed,
+      ),
     };
   },
 });
+
+interface DrawnRead {
+  readonly mockup: {
+    readonly supports: readonly (typeof SUPPORT_IDS)[number][];
+    readonly drawnBy: { readonly kind: "agent" | "koklo" | "person"; readonly name: string };
+    readonly pushedBy: { readonly kind: "person" | "koklo"; readonly name: string | null } | null;
+    readonly at: string;
+  } | null;
+}
+
+/**
+ * The screen to review drawn last (KO-810), read through the Mockups module's own `mockups.mockup` (no import of it) at
+ * the version followed; null where none is drawn, or the Mockups app is off or cannot be read.
+ */
+async function lastDrawnOf(
+  ctx: OperationContext,
+  screens: readonly Screen[],
+  version: string | null,
+): Promise<DesignOverview["drawn"]> {
+  if (screens.length === 0 || !ctx.projectId) return null;
+  const projectId = ctx.projectId;
+  const read = await Promise.all(
+    screens.map((screen) =>
+      ctx
+        .call<DrawnRead>("mockups.mockup", {
+          projectId,
+          screenId: screen.id,
+          ...(version ? { versionId: version } : {}),
+        })
+        .then((answer) => (answer.mockup ? { screen, mockup: answer.mockup } : null))
+        .catch(() => null),
+    ),
+  );
+  const last = read
+    .filter((item) => item !== null)
+    .sort((a, b) => b.mockup.at.localeCompare(a.mockup.at))[0];
+  if (!last) return null;
+  const sender = last.mockup.pushedBy;
+  return {
+    screenId: last.screen.id,
+    title: last.screen.title,
+    drawnBy: { ...last.mockup.drawnBy },
+    sentBy: sender?.kind === "person" && sender.name ? firstNameOf(sender.name) : null,
+    supports: [...last.mockup.supports],
+  };
+}

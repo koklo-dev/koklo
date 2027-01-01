@@ -67,6 +67,7 @@ const OVERVIEW = {
   canFreeze: false,
   client: "Marie",
   logo: null,
+  drawn: null,
 } as DesignOverview;
 
 function open(read: () => Promise<unknown>, path = "/system") {

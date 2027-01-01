@@ -23,6 +23,7 @@ function contextOf(
     permissions?: string[];
     design?: string;
     designAt?: string;
+    call?: (operation: string, input: unknown) => Promise<unknown>;
   } = {},
 ) {
   const entities = options.entities ?? [];
@@ -36,6 +37,12 @@ function contextOf(
     projectId: PROJECT,
     actor: { kind: "person", userId: "awa" },
     can: async (permission: string) => permissions.has(permission),
+    // The Mockups module (KO-810), off unless a test answers for it.
+    call:
+      options.call ??
+      (async (operation: string) => {
+        throw new Error(`${operation} is off`);
+      }),
     people: {
       names: async (ids: readonly string[]) =>
         new Map(ids.filter((id) => id === MARIE).map((id) => [id, "Marie Lefèvre"])),
@@ -101,7 +108,37 @@ describe("design.overview (KO-701)", () => {
       canFreeze: false,
       client: null,
       logo: null,
+      drawn: null,
     });
+  });
+
+  it("names the screen last drawn that waits for review, for the banner (KO-810)", async () => {
+    const asked: unknown[] = [];
+    const { ctx } = contextOf({
+      entities: finDesignEntities(MARIE),
+      call: async (operation, input) => {
+        asked.push(input);
+        if (operation !== "mockups.mockup") throw new Error("off");
+        return {
+          mockup: {
+            supports: ["phone", "desktop"],
+            drawnBy: { kind: "agent", name: "Claude Code · poste de Léa" },
+            pushedBy: { kind: "person", name: "Léa Martin" },
+            at: "2027-02-05T09:30:00.000Z",
+          },
+        };
+      },
+    });
+    const read = await runOperation(overview, { projectId: PROJECT }, ctx);
+    expect(read.drawn).toEqual({
+      screenId: "S-05",
+      title: "Vos coordonnées",
+      drawnBy: { kind: "agent", name: "Claude Code · poste de Léa" },
+      sentBy: "Léa",
+      supports: ["phone", "desktop"],
+    });
+    // Only the screens to review are read.
+    expect(asked).toHaveLength(read.screens.toReview);
   });
 
   it("reads board FinDesign: the validated design system, the supports, 3 screens validated on 14", async () => {

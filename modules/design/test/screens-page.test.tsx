@@ -56,6 +56,7 @@ const VALIDATED: DesignOverview = {
   canFreeze: false,
   client: "Marie",
   logo: null,
+  drawn: null,
 };
 
 const row = (

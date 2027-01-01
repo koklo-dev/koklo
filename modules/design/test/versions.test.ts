@@ -55,7 +55,14 @@ function versionsOf(signed: boolean): KitSpecVersion[] {
 }
 
 /** The operations' context over a planned spec in memory: screens with `planned_for`, evolutions, versions. */
-function contextOf(options: { signed?: boolean; followed?: string; evolutions?: boolean } = {}) {
+function contextOf(
+  options: {
+    signed?: boolean;
+    followed?: string;
+    evolutions?: boolean;
+    call?: (operation: string, input: unknown) => Promise<unknown>;
+  } = {},
+) {
   const store: Stored[] = finDesignVersionEntities(MARIE, { built: options.signed }).map(
     (entity) => ({
       kind: entity.kind,
@@ -86,6 +93,12 @@ function contextOf(options: { signed?: boolean; followed?: string; evolutions?: 
     actor: { kind: "person", userId: "awa" },
     can: async () => true,
     people: { names: async () => new Map([[MARIE, "Marie Lefèvre"]]) },
+    // The Mockups module (KO-810), off unless a test answers for it.
+    call:
+      options.call ??
+      (async (operation: string) => {
+        throw new Error(`${operation} is off`);
+      }),
     spec: {
       list: async (kind: string) =>
         store
@@ -418,5 +431,53 @@ describe("design.diff (KO-708, the Changes tab of Versions)", () => {
       ctx,
     );
     expect(none.changes).toEqual([]);
+  });
+
+  it("lists a screen whose mockup alone changed, with each side's main support (KO-810)", async () => {
+    const side = (revision: number, text: string) => ({
+      versionId: revision > 2 ? "0.2.0" : null,
+      revision,
+      support: "phone",
+      html: `<p>${text}</p>`,
+      address: null,
+    });
+    const { ctx } = contextOf({
+      signed: true,
+      evolutions: true,
+      call: async (operation, input) => {
+        if (operation === "design.supports") return { supports: [{ id: "phone", width: 390 }] };
+        if (operation !== "mockups.compare") throw new Error("off");
+        const { screenIds } = input as { screenIds: string[] };
+        return {
+          screens: screenIds.map((screen) =>
+            screen === "S-11"
+              ? { screen, changed: true, before: side(2, "Rappel"), after: side(3, "Bonjour Inès") }
+              : screen === "S-15"
+                ? { screen, changed: true, before: null, after: side(1, "Vos points") }
+                : { screen, changed: false, before: null, after: null },
+          ),
+        };
+      },
+    });
+    const diff = await runOperation(
+      diffVersions,
+      { projectId: PROJECT, from: "0.1.0", to: "0.2.0" },
+      ctx,
+    );
+    const s11 = diff.changes.find((change) => change.id === "S-11");
+    expect(s11).toMatchObject({ change: "modified", what: { changed: 0, fields: ["mockup"] } });
+    expect(s11?.mockup).toEqual({
+      before: { support: "phone", width: 390, html: "<p>Rappel</p>", address: null, revision: 2 },
+      after: {
+        support: "phone",
+        width: 390,
+        html: "<p>Bonjour Inès</p>",
+        address: null,
+        revision: 3,
+      },
+    });
+    // A new screen has no side before; S-14's data changed, its mockup did not: it has none.
+    expect(diff.changes.find((change) => change.id === "S-15")?.mockup?.before).toBeNull();
+    expect(diff.changes.find((change) => change.id === "S-14")?.mockup).toBeUndefined();
   });
 });
