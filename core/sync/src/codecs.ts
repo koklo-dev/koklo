@@ -32,6 +32,7 @@ import {
   MockupDocumentSchema,
   MockupSchema,
   mockupDocumentKeyOf,
+  mockupKeyOf,
   mockupDocumentPathOf,
   mockupPathOf,
   type PlannedFor,
@@ -495,21 +496,24 @@ export const mockupCodec: Codec = {
   designSpec: true,
   mockupSpec: true,
   validate: (data) => checked(MockupSchema.safeParse(data)),
-  keyOf: (data) => String(data.screen),
+  keyOf: (data) =>
+    mockupKeyOf(String(data.screen), typeof data.evolution === "string" ? data.evolution : null),
   pathOf: (key) => mockupPathOf(key),
   owns: (path) => MOCKUP_FILE.test(path),
   emit: (data) => emitMockup(MockupSchema.parse(data)),
   parse(path, content) {
     const parsed = parseMockup(path, content);
     if (!parsed.ok) return keyed("", parsed);
-    // The file's name is its key: `S-05.yaml` saying it draws `S-06` would shadow another screen's mockup.
-    if (path !== mockupPathOf(parsed.value.screen)) {
+    // The file's name is its key: `S-05.yaml` saying it draws `S-06` would shadow another screen's mockup, and a
+    // mockup in `v0.2.0/` says it is drawn for v0.2.0 (KO-810).
+    const key = mockupKeyOf(parsed.value.screen, parsed.value.evolution);
+    if (path !== mockupPathOf(key)) {
       return {
         ok: false,
         message: `${path}: the mockup of ${parsed.value.screen} does not match the file name`,
       };
     }
-    return keyed(parsed.value.screen, parsed);
+    return keyed(key, parsed);
   },
 };
 
@@ -527,6 +531,7 @@ export const mockupDocumentCodec: Codec = {
     mockupDocumentKeyOf(
       String(data.screen),
       String(data.support) as "phone" | "desktop" | "tablet",
+      typeof data.evolution === "string" ? data.evolution : null,
     ),
   pathOf: (key) => mockupDocumentPathOf(key),
   owns: (path) => MOCKUP_DOCUMENT_FILE.test(path),

@@ -129,6 +129,7 @@ export {
   type MockupDrawer,
   MockupSchema,
   mockupDocumentKeyOf,
+  mockupKeyOf,
   mockupDocumentPathOf,
   mockupPathOf,
   parseMockup,

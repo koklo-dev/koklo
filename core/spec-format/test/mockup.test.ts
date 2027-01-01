@@ -8,6 +8,9 @@ import {
   MockupSchema,
   mockupDocumentKeyOf,
   mockupDocumentPathOf,
+  mockupKeyOf,
+  mockupPathOf,
+  MOCKUP_FILE,
   parseMockup,
   parseMockupDocument,
   utf8Bytes,
@@ -119,5 +122,27 @@ describe("the mockup format (KO-802)", () => {
     expect(parseMockupDocument("design/mockups/S-05/phone.html", "").ok).toBe(false);
     expect(parseMockupDocument("design/mockups/S-05/watch.html", "<p>").ok).toBe(false);
     expect(MOCKUP_DOCUMENT_FILE.test("design/mockups/S-05.html")).toBe(false);
+  });
+
+  it("keeps a mockup drawn for a later version in that version's folder (KO-810)", () => {
+    const key = mockupKeyOf("S-14", "0.2.0");
+    expect(key).toBe("v0.2.0/S-14");
+    expect(mockupKeyOf("S-14", null)).toBe("S-14");
+    const path = mockupPathOf(key);
+    expect(path).toBe("design/mockups/v0.2.0/S-14.yaml");
+    expect(MOCKUP_FILE.test(path)).toBe(true);
+    expect(MOCKUP_FILE.test("design/mockups/v0.2/S-14.yaml")).toBe(false);
+    const evolved = { ...mockup, screen: "S-14", evolution: "0.2.0" };
+    expect(parseMockup(path, emitMockup(evolved))).toMatchObject({ ok: true, value: evolved });
+    expect(MockupSchema.safeParse({ ...mockup, evolution: "v0.2.0" }).success).toBe(false);
+    const documentKey = mockupDocumentKeyOf("S-14", "phone", "0.2.0");
+    expect(documentKey).toBe("v0.2.0/S-14/phone");
+    const documentPath = mockupDocumentPathOf(documentKey);
+    expect(documentPath).toBe("design/mockups/v0.2.0/S-14/phone.html");
+    expect(parseMockupDocument(documentPath, "<p>Bonjour</p>")).toEqual({
+      ok: true,
+      key: documentKey,
+      value: { screen: "S-14", evolution: "0.2.0", support: "phone", html: "<p>Bonjour</p>" },
+    });
   });
 });
