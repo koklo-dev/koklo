@@ -95,18 +95,24 @@ export type {
 export { authorMessage, DOORS } from "./context.ts";
 export {
   compareVersionNumbers,
+  DELIVERABLE_NO_GROUP,
   DELIVERABLE_PAGE_SIZE,
   DELIVERABLE_SECTION_KINDS,
   type DeliverableDefinition,
   type DeliverableEngine,
+  type DeliverableGroups,
   type DeliverableItemDefinition,
+  type DeliverableItemPage,
   type DeliverableItemRow,
+  type DeliverableItemsPage,
+  type DeliverableOverview,
   type DeliverableSectionDefinition,
   type DeliverableSectionKind,
   type DeliverableSheetRow,
   type DeliverableTable,
   defineDeliverable,
   deliverableItemRow,
+  deliverableRoutes,
   RESERVED_SECTION_KINDS,
 } from "./deliverable.ts";
 export {

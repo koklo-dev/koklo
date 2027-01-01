@@ -1,5 +1,6 @@
 import { slugOf } from "@koklo/domain";
 import { z } from "zod";
+import type { AppRoute, LoadComponent } from "./app.ts";
 import type { KitSpecItem, KitSpecVersion, MessageRef, OperationContext } from "./context.ts";
 import type { DeliverableUnit } from "./deliverables.ts";
 import { Conflict, Invalid, NotFound } from "./errors.ts";
@@ -89,6 +90,11 @@ export interface DeliverableItemDefinition {
   sheet?(data: ItemData): readonly DeliverableSheetRow[];
   /** Its table, when it holds one (a data table's fields). */
   table?(data: ItemData): DeliverableTable | null;
+  /**
+   * The other cells of its row in the section's list, in the order the window's columns name them (a data table's
+   * `8 champs` and `clientes, creneaux`): the window shows its id, title and summary itself.
+   */
+  cells?(data: ItemData): readonly string[];
   /** What else it holds, counted with the items: `{ unit: "field", count: (table) => table.fields.length }`. */
   readonly measures?: readonly {
     readonly unit: DeliverableUnit;
@@ -204,6 +210,8 @@ const overviewOutput = z.object({
     z.object({
       id: z.string(),
       kind: z.enum(DELIVERABLE_SECTION_KINDS),
+      /** A list whose items are in no group: its page goes straight to them. */
+      flat: z.boolean(),
       /** The word its items are counted in; null for a section without items. */
       unit: z.string().nullable(),
       items: z.number().int().min(0),
@@ -218,6 +226,40 @@ const overviewOutput = z.object({
   /** The person may write it for this version (`<module>.write`, and the version is neither signed nor frozen). */
   canWrite: z.boolean(),
 });
+
+const groupsOutput = z.object({
+  section: z.string(),
+  groups: z.array(groupOut.extend({ count: z.number().int().min(0) })),
+  /** Items in no group (all of them in a flat section). */
+  ungrouped: z.number().int().min(0),
+  total: z.number().int().min(0),
+});
+
+const itemsOutput = z.object({
+  section: z.string(),
+  group: groupOut.nullable(),
+  /** Each row with its other `cells`, as its kind's `cells` gives them (none when it gives none). */
+  items: z.array(deliverableItemRow.extend({ cells: z.array(z.string()) })),
+  total: z.number().int().min(0),
+  page: z.number().int().min(1),
+  pageSize: z.number().int().min(1),
+});
+
+const itemOutput = z.object({
+  item: deliverableItemRow,
+  group: groupOut.nullable(),
+  data: z.record(z.string(), z.unknown()),
+  sheet: reviewSheet,
+  /** The file the next commit writes for it (path and content); null where the host cannot say. */
+  file: z.object({ path: z.string(), content: z.string() }).nullable(),
+  canWrite: z.boolean(),
+});
+
+/** What `<module>.overview`, `.groups`, `.items` and `.item` give: the window of `@koklo/shell` reads them. */
+export type DeliverableOverview = z.output<typeof overviewOutput>;
+export type DeliverableGroups = z.output<typeof groupsOutput>;
+export type DeliverableItemsPage = z.output<typeof itemsOutput>;
+export type DeliverableItemPage = z.output<typeof itemOutput>;
 
 const listInput = z.object({
   projectId: z.uuid(),
@@ -588,6 +630,7 @@ export function defineDeliverable<const ModuleId extends string>(
           return {
             id: section.id,
             kind: section.kind as DeliverableSectionKind,
+            flat: section.kind === "list" && section.flat === true,
             unit: section.kind === "list" ? unit : null,
             items: held.length,
             groups: section.flat ? 0 : (groups.sections[section.id] ?? []).length,
@@ -609,13 +652,7 @@ export function defineDeliverable<const ModuleId extends string>(
     permission: read,
     effect: "read",
     input: listInput,
-    output: z.object({
-      section: z.string(),
-      groups: z.array(groupOut.extend({ count: z.number().int().min(0) })),
-      /** Items in no group (all of them in a flat section). */
-      ungrouped: z.number().int().min(0),
-      total: z.number().int().min(0),
-    }),
+    output: groupsOutput,
     async run({ input, ctx }) {
       const section = sectionOf(input.section);
       const version = normalized(input.version);
@@ -644,14 +681,7 @@ export function defineDeliverable<const ModuleId extends string>(
       query: z.string().trim().max(200).optional(),
       page: z.number().int().min(1).optional(),
     }),
-    output: z.object({
-      section: z.string(),
-      group: groupOut.nullable(),
-      items: z.array(deliverableItemRow),
-      total: z.number().int().min(0),
-      page: z.number().int().min(1),
-      pageSize: z.number().int().min(1),
-    }),
+    output: itemsOutput,
     async run({ input, ctx }) {
       const section = sectionOf(input.section);
       const version = normalized(input.version);
@@ -683,7 +713,10 @@ export function defineDeliverable<const ModuleId extends string>(
           const haystack = `${item.key} ${JSON.stringify(item.data)}`.toLocaleLowerCase();
           return words.every((word) => haystack.includes(word));
         })
-        .map((item) => rowOf(item, versions))
+        .map((item) => ({
+          ...rowOf(item, versions),
+          cells: (item.definition.cells?.(item.data) ?? []).map(String),
+        }))
         .sort((a, b) => byKey(a.id, b.id));
       const last = Math.max(1, Math.ceil(held.length / DELIVERABLE_PAGE_SIZE));
       const page = Math.min(input.page ?? 1, last);
@@ -704,15 +737,7 @@ export function defineDeliverable<const ModuleId extends string>(
     permission: read,
     effect: "read",
     input: z.object({ projectId: z.uuid(), section: SectionId, id: ItemKey }),
-    output: z.object({
-      item: deliverableItemRow,
-      group: groupOut.nullable(),
-      data: z.record(z.string(), z.unknown()),
-      sheet: reviewSheet,
-      /** The file the next commit writes for it (path and content); null where the host cannot say. */
-      file: z.object({ path: z.string(), content: z.string() }).nullable(),
-      canWrite: z.boolean(),
-    }),
+    output: itemOutput,
     async run({ input, ctx }) {
       const [item, { versions }, groups, canWrite] = await Promise.all([
         findItem(ctx, input.section, input.id),
@@ -1562,4 +1587,25 @@ function stripEnvelope(data: ItemData): Record<string, unknown> {
 /** An item's review envelope (and its group), kept as it is when a person changes its fields. */
 function envelopeOf(data: ItemData): Record<string, unknown> {
   return Object.fromEntries(Object.entries(data).filter(([key]) => ENVELOPE.has(key)));
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The window's routes.
+
+/**
+ * The group segment of a window's path for the items in no group: all of a flat section's (`/samples/-/demo`), or the
+ * ones left out of a grouped section's groups. A group's id never is `-`.
+ */
+export const DELIVERABLE_NO_GROUP = "-";
+
+/**
+ * The routes of a deliverable's window (`DeliverableWindow` of `@koklo/shell`): the first section, a section (its
+ * groups, or a flat section's items), a group's items, and an item's page. A module spreads them into its app's
+ * `routes`, with its screen's loader.
+ */
+export function deliverableRoutes(load: LoadComponent): AppRoute[] {
+  return ["/", "/$section", "/$section/$group", "/$section/$group/$item"].map((path) => ({
+    path,
+    load,
+  }));
 }

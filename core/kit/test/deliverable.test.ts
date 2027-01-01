@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   Conflict,
+  DELIVERABLE_NO_GROUP,
   DELIVERABLE_PAGE_SIZE,
   defineDeliverable,
   defineModule,
+  deliverableRoutes,
   framingStateInput,
   framingStateOutput,
   Invalid,
@@ -55,6 +57,7 @@ const engine = defineDeliverable({
       measures: [
         { unit: "field", count: (data) => (data.lines as unknown[] | undefined)?.length ?? 0 },
       ],
+      cells: (data) => [`${(data.lines as unknown[] | undefined)?.length ?? 0} lines`],
     },
     { kind: "ledger.note", unit: "item" },
   ],
@@ -298,6 +301,8 @@ describe("defineDeliverable (KO-1302)", () => {
     });
     expect(page2).toMatchObject({ total: 9, page: 2, pageSize: DELIVERABLE_PAGE_SIZE });
     expect(page2.items.map((item: Json) => item.id)).toEqual(["compte_9"]);
+    // Each row brings the other cells its kind gives the section's list.
+    expect(page2.items[0].cells).toEqual(["2 lines"]);
     const found = await w.call<Json>("items", { section: "accounts", query: "compte 3" });
     expect(found.items.map((item: Json) => item.id)).toEqual(["compte_3"]);
 
@@ -311,6 +316,10 @@ describe("defineDeliverable (KO-1302)", () => {
 
     // A flat section has no groups: its items come straight.
     await w.call("createItem", { section: "notes", id: "hello", data: { title: "Hello" } });
+    const notes = await w.call<Json>("items", { section: "notes" });
+    expect(notes.items.map((note: Json) => [note.id, note.group, note.cells])).toEqual([
+      ["hello", null, []],
+    ]);
     await expect(w.call("createGroup", { section: "notes", title: "X" })).rejects.toMatchObject({
       messageKey: "kit.deliverable.error.flatSection",
     });
@@ -604,5 +613,20 @@ describe("defineDeliverable (KO-1302)", () => {
         ["diagram", "diagram", null],
       ],
     );
+  });
+});
+
+describe("deliverableRoutes (KO-1303)", () => {
+  it("gives the window's four pages, every one on the module's screen", () => {
+    const load = async () => ({});
+    const routes = deliverableRoutes(load);
+    expect(routes.map((route) => route.path)).toEqual([
+      "/",
+      "/$section",
+      "/$section/$group",
+      "/$section/$group/$item",
+    ]);
+    expect(routes.every((route) => route.load === load)).toBe(true);
+    expect(DELIVERABLE_NO_GROUP).toBe("-");
   });
 });
