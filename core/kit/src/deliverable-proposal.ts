@@ -83,6 +83,7 @@ export interface DeliverableProposalEngine {
     {
       readonly kind: string;
       readonly titleField?: string | undefined;
+      readonly keyPattern?: RegExp | undefined;
       check?(
         data: Readonly<Record<string, unknown>>,
         context: { readonly key: string; keysOf(kind: string): Promise<readonly string[]> },
@@ -344,7 +345,8 @@ export async function selectDeliverableProposal(args: {
     const data = kind.read ? kind.read(item.data) : { ...item.data };
     const title = text(data[definitionOf?.titleField ?? "title"]) || text(item.id) || section.item;
     const keys = await usedOf(section.item);
-    const wanted = item.id && ITEM_KEY.test(item.id) ? item.id : undefined;
+    const wanted =
+      item.id && (definitionOf?.keyPattern ?? ITEM_KEY).test(item.id) ? item.id : undefined;
     if (wanted && (await existing.keysOf(section.item)).includes(wanted)) {
       leftOut.push({ title, reason: DELIVERABLE_LEFT_OUT_REASONS.exists });
       continue;

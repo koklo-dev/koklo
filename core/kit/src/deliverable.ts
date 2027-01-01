@@ -130,6 +130,11 @@ export interface DeliverableItemDefinition {
    */
   keyOf?(data: ItemData, used: readonly string[]): string;
   /**
+   * The pattern of its keys, as its file's codec reads them (an API operation's `<zone>.<verb>`, KO-1309): a key Koklo
+   * gives that matches it is kept. Lower case, digits, `_` and `-` by default.
+   */
+  readonly keyPattern?: RegExp;
+  /**
    * What an item must agree with among the others, checked before it is written (a field's reference names an existing
    * table, KO-1304): throws an `Invalid` with the module's message to refuse the write. `key` is the item's own key;
    * `keysOf(kind)` the keys of the items of a kind that exist now (deleted ones left out).
