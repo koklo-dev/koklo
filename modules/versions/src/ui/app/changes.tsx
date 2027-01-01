@@ -1,7 +1,9 @@
 import { useModuleHost } from "@koklo/shell";
 import {
   Button,
+  frameGeometry,
   Icon,
+  MockupFrame,
   Pagination,
   paginate,
   SkeletonList,
@@ -388,6 +390,120 @@ function Side({
   );
 }
 
+const MOCKUPS: CSSProperties = {
+  display: "flex",
+  flexWrap: "wrap",
+  justifyContent: "center",
+  alignItems: "flex-start",
+  gap: "24px 48px",
+  margin: 0,
+  padding: "24px 24px 20px",
+  borderRadius: 20,
+  background: "var(--ko-sunken)",
+};
+/** How wide a phone is drawn on the before/after page (board FinChangementsS11), the others in proportion. */
+const MOCKUP_WIDTH = { phone: 250, tablet: 320, desktop: 400 } as const;
+
+type MockupSide = NonNullable<NonNullable<DiffChange["mockup"]>["before"]>;
+
+/** One side of a screen's mockup: its main support's document in its frame, in the shared sandboxed renderer. */
+function MockupSideFigure({
+  side,
+  label,
+  strong,
+  title,
+  m,
+}: {
+  side: MockupSide | null;
+  label: string;
+  strong: boolean;
+  title: string;
+  m: Messages;
+}) {
+  const caption = (
+    <figcaption
+      style={{
+        fontSize: 15,
+        textAlign: "center",
+        ...(strong ? STRONG : { color: "var(--ko-muted)" }),
+      }}
+    >
+      {label}
+    </figcaption>
+  );
+  if (!side || side.html === null) {
+    return (
+      <figure style={{ margin: 0, display: "grid", gap: 12, inlineSize: MOCKUP_WIDTH.phone }}>
+        <p style={{ ...LEAD, ...LINES, ...LINE, background: "var(--ko-raised)" }}>
+          {side ? m["versions.diff.mockupTooLarge"]() : title}
+        </p>
+        {caption}
+      </figure>
+    );
+  }
+  const geometry = frameGeometry(side.support, side.width);
+  const width = MOCKUP_WIDTH[side.support];
+  const scale = width / geometry.width;
+  return (
+    <figure style={{ margin: 0, display: "grid", gap: 12, inlineSize: width }}>
+      <div style={{ inlineSize: width, blockSize: Math.round(geometry.height * scale) }}>
+        <MockupFrame
+          html={side.html}
+          geometry={geometry}
+          scale={scale}
+          address={side.address}
+          title={title}
+        />
+      </div>
+      {caption}
+    </figure>
+  );
+}
+
+/** A screen's mockup before and after, side by side (board FinChangementsS11, KO-810). */
+function MockupSides({
+  change,
+  diff,
+  m,
+}: {
+  change: DiffChange;
+  diff: VersionDiffRead;
+  m: Messages;
+}) {
+  const mockup = change.mockup;
+  if (!mockup) return null;
+  const sideOf = (side: "before" | "after") => {
+    const { number, state } = side === "before" ? diff.from : diff.to;
+    const drawn = mockup[side];
+    const support = drawn ? m[SUPPORT_WORDS[drawn.support]]() : "";
+    return (
+      <MockupSideFigure
+        side={drawn}
+        strong={side === "after"}
+        label={m["versions.diff.mockupSide"]({ version: number, state: standing(m, state) })}
+        title={
+          drawn
+            ? m["versions.diff.mockupLabel"]({ id: change.id, version: number, support })
+            : m["versions.diff.noMockup"]({ version: number })
+        }
+        m={m}
+      />
+    );
+  };
+  return (
+    <section style={MOCKUPS} aria-label={m["versions.diff.mockups"]({ id: change.id })}>
+      {sideOf("before")}
+      {sideOf("after")}
+    </section>
+  );
+}
+
+const SUPPORT_WORDS = {
+  phone: "versions.diff.supportPhone",
+  desktop: "versions.diff.supportDesktop",
+  tablet: "versions.diff.supportTablet",
+} as const satisfies Record<MockupSide["support"], keyof Messages>;
+
 /**
  * The before/after of one element (board FinChangementsF020): back to the list, its number and title, where it sits and
  * whether the client asked for it, its change, then its lines in each version. What else the change touches (a screen, a
@@ -452,16 +568,22 @@ export function ChangePage({
           {m[CHANGE_WORDS[change.change]]()}
         </span>
       </div>
-      <div style={COLUMNS}>
-        <Side
-          change={change}
-          side="before"
-          number={diff.from.number}
-          state={diff.from.state}
-          m={m}
-        />
-        <Side change={change} side="after" number={diff.to.number} state={diff.to.state} m={m} />
-      </div>
+      {change.mockup ? <MockupSides change={change} diff={diff} m={m} /> : null}
+      {/* A screen whose mockup alone changed shows its mockups only (board FinChangementsS11). */}
+      {!change.mockup ||
+      change.what.changed > 0 ||
+      change.what.fields.some((field) => field !== "mockup") ? (
+        <div style={COLUMNS}>
+          <Side
+            change={change}
+            side="before"
+            number={diff.from.number}
+            state={diff.from.state}
+            m={m}
+          />
+          <Side change={change} side="after" number={diff.to.number} state={diff.to.state} m={m} />
+        </div>
+      ) : null}
     </div>
   );
 }
