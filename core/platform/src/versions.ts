@@ -49,11 +49,31 @@ export const handedToClient = (version: {
 export const FEATURE_KINDS: readonly string[] = ["feature", "functional.feature"];
 
 /**
- * The element kinds that are planned for a version: a positive list. The idea comes before any version, so its pages
- * and frozen versions are not on it. The Design's screens are planned like the features (KO-708). A kind added here is
- * added to the insert trigger of `spec_entities` too (migrations `project-versions`, `plannable-design-screen`).
+ * The item kinds the engine's deliverables declare plannable (KO-1301), by module: their items, not their groups file
+ * nor their summary. Each is a format of `@koklo/schema` with `plannable: true`; the sync's tests check both lists agree.
  */
-export const PLANNABLE_KINDS: readonly string[] = [...FEATURE_KINDS, "design.screen"];
+export const DELIVERABLE_PLANNABLE_KINDS: Readonly<Record<string, readonly string[]>> = {
+  data: ["data.table", "data.sample"],
+  technical: [
+    "technical.choice",
+    "technical.operation",
+    "technical.requirement",
+    "technical.environment",
+  ],
+  architecture: ["architecture.component", "architecture.adr", "architecture.flow"],
+};
+
+/**
+ * The element kinds that are planned for a version: a positive list. The idea comes before any version, so its pages
+ * and frozen versions are not on it. The Design's screens are planned like the features (KO-708), and so are the items
+ * a deliverable declares plannable (KO-1301). A kind added here is added to the insert trigger of `spec_entities` too
+ * (migrations `project-versions`, `plannable-design-screen`, `plannable-deliverable-items`).
+ */
+export const PLANNABLE_KINDS: readonly string[] = [
+  ...FEATURE_KINDS,
+  "design.screen",
+  ...Object.values(DELIVERABLE_PLANNABLE_KINDS).flat(),
+];
 
 export interface VersionNumber {
   readonly major: number;

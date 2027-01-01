@@ -1,6 +1,7 @@
 import { PLANNABLE_KINDS } from "@koklo/contract";
 import { slugOf } from "@koklo/domain";
 import {
+  DELIVERABLE_ITEM_FORMATS,
   DesignJourneySchema,
   DesignScreenListSchema,
   DesignScreenSchema,
@@ -25,6 +26,7 @@ import {
   FunctionalGroupSchema,
   IdeaPageSchema,
   IdeaVersionSchema,
+  type ItemFormat,
   ideaPageFileOf,
   journeySlugOf,
   MOCKUP_DOCUMENT_FILE,
@@ -66,6 +68,11 @@ export type ParseResult =
       readonly data: EntityData;
       /** What the file's `planned_for` says; absent when the file carries none. */
       readonly plannedFor?: PlannedFor;
+      /**
+       * The file is in an older format of its kind, at the path it keeps (a legacy French table, KO-1301): once read,
+       * Koklo writes it again in the current format at the next commit.
+       */
+      readonly legacy?: boolean;
     }
   | { readonly ok: false; readonly message: string };
 
@@ -99,15 +106,16 @@ export interface Codec {
    * another group). The old file is removed by the same commit.
    */
   relocate?(data: EntityData, path: string): string;
-  /** Read from git only while `functional` is previewed: without it, what is in the repository is left alone. */
-  readonly functionalSpec?: boolean;
-  /** Read from and written to git only while `design` is previewed (KO-701): without it, `design/` is left alone. */
-  readonly designSpec?: boolean;
   /**
-   * A kind of the mockups (KO-802): the first commit that holds one moves a format 4 repository to `spec_version: 5`.
-   * Always a `designSpec` too.
+   * The module whose files these are (KO-1301): they are read from and written to git only while that module is on
+   * (`functional`, `design` since KO-701, `data`…); without it, what is in the repository is left alone.
    */
-  readonly mockupSpec?: boolean;
+  readonly module?: string;
+  /**
+   * The spec format the kind comes with (KO-1301): the first commit that holds one of its changes moves the manifest up
+   * to that format (`design` 4, the mockups 5, the engine's deliverables 6). Left out: a kind of format 3 or below.
+   */
+  readonly format?: number;
   /**
    * The file is in an older format of its kind (a legacy `S-01.json` screen): once it is read, Koklo writes it again in
    * the current format at the next commit (`relocate` gives its new path), which is the migration to format 4.
@@ -125,7 +133,7 @@ export interface Codec {
  * what it writes. Any other kind is left as it is.
  */
 function planned(codec: Codec): Codec {
-  if (!PLANNABLE_KINDS.includes(codec.kind)) return codec;
+  if (!PLANNABLE_KINDS.includes(codec.kind) && codec.plannable !== true) return codec;
   return {
     ...codec,
     plannable: true,
@@ -333,19 +341,37 @@ export class CodecRegistry {
     return codec;
   }
 
-  /** The kinds of the Design spec, synced only while `design` is previewed (KO-701). */
-  designKinds(): string[] {
-    return [...this.#byKind.values()].filter((codec) => codec.designSpec).map((c) => c.kind);
+  /** The kinds of a module (`functional`, `design`, `data`…), synced only while that module is on. */
+  kindsOf(module: string): string[] {
+    return [...this.#byKind.values()].filter((codec) => codec.module === module).map((c) => c.kind);
   }
 
-  /** The kinds of the mockups (KO-802): the first commit that holds one moves the repository to format 5. */
-  mockupKinds(): string[] {
-    return [...this.#byKind.values()].filter((codec) => codec.mockupSpec).map((c) => c.kind);
+  /** The modules whose kinds are synced only while they are on. */
+  modules(): string[] {
+    return [...new Set([...this.#byKind.values()].flatMap((codec) => codec.module ?? []))];
   }
 
-  /** The kinds of the Functional spec, synced only while `functional` is previewed. */
-  functionalKinds(): string[] {
-    return [...this.#byKind.values()].filter((codec) => codec.functionalSpec).map((c) => c.kind);
+  /** The kinds planned for a version (`planned_for`): `PLANNABLE_KINDS` and the ones a deliverable declares. */
+  plannableKinds(): string[] {
+    return [...this.#byKind.values()].filter((codec) => codec.plannable).map((c) => c.kind);
+  }
+
+  /**
+   * The moves of the manifest, lowest first (KO-1301): the move to format `to` comes with the first commit that holds a
+   * change of a kind of that format or above, and applies to a manifest at `to - 1`. A commit holding a Data table thus
+   * takes a format 3 repository to 6 through 4 and 5, as a mockup took it to 5 through 4 (format 4 is format 3 plus the
+   * Design's files, 5 plus the mockups', 6 plus the deliverables': nothing moves but the legacy files rewritten as read).
+   */
+  formatMoves(): { readonly from: number; readonly to: number; readonly kinds: string[] }[] {
+    const codecs = [...this.#byKind.values()];
+    const formats = [...new Set(codecs.flatMap((codec) => codec.format ?? []))].sort(
+      (a, b) => a - b,
+    );
+    return formats.map((to) => ({
+      from: to - 1,
+      to,
+      kinds: codecs.filter((codec) => (codec.format ?? 0) >= to).map((codec) => codec.kind),
+    }));
   }
 
   has(kind: string): boolean {
@@ -361,7 +387,7 @@ export class CodecRegistry {
 /** The `functional.group` kind of the Functional module (KO-403): one file per group, `functional/<group>/_group.md`. */
 export const functionalGroupCodec: Codec = {
   kind: "functional.group",
-  functionalSpec: true,
+  module: "functional",
   validate: (data) => checked(FunctionalGroupSchema.safeParse(data)),
   keyOf: (data) => String(data.id),
   pathOf: (key) => `functional/${key}/_group.md`,
@@ -376,7 +402,7 @@ export const functionalGroupCodec: Codec = {
  */
 export const functionalFeatureCodec: Codec = planned({
   kind: "functional.feature",
-  functionalSpec: true,
+  module: "functional",
   validate: (data) => checked(FunctionalFeatureSchema.safeParse(data)),
   keyOf: (data) => String(data.id),
   pathOf: (key, data) =>
@@ -401,7 +427,8 @@ function keyed(
 /** The design system (KO-701): one element per project, `design/system.yaml`. */
 export const designSystemCodec: Codec = {
   kind: "design.system",
-  designSpec: true,
+  module: "design",
+  format: 4,
   validate: (data) => checked(DesignSystemSchema.safeParse(data)),
   keyOf: () => "system",
   pathOf: () => "design/system.yaml",
@@ -413,7 +440,8 @@ export const designSystemCodec: Codec = {
 /** The supports the screens are drawn and validated on (KO-701, KO-706): `design/supports.yaml`. */
 export const designSupportsCodec: Codec = {
   kind: "design.supports",
-  designSpec: true,
+  module: "design",
+  format: 4,
   validate: (data) => checked(DesignSupportsSchema.safeParse(data)),
   keyOf: () => "supports",
   pathOf: () => "design/supports.yaml",
@@ -425,7 +453,8 @@ export const designSupportsCodec: Codec = {
 /** Where the list of screens stands (KO-701, KO-707): `design/screens.yaml`. */
 export const designScreenListCodec: Codec = {
   kind: "design.screen-list",
-  designSpec: true,
+  module: "design",
+  format: 4,
   validate: (data) => checked(DesignScreenListSchema.safeParse(data)),
   keyOf: () => "list",
   pathOf: () => "design/screens.yaml",
@@ -444,7 +473,8 @@ const screenPathOf = (key: string) => `design/screens/${key}.yaml`;
  */
 export const designScreenCodec: Codec = planned({
   kind: "design.screen",
-  designSpec: true,
+  module: "design",
+  format: 4,
   validate: (data) => checked(DesignScreenSchema.safeParse(data)),
   keyOf: (data) => String(data.id),
   pathOf: (key) => screenPathOf(key),
@@ -466,7 +496,8 @@ export const designScreenCodec: Codec = planned({
  */
 export const designJourneyCodec: Codec = {
   kind: "design.journey",
-  designSpec: true,
+  module: "design",
+  format: 4,
   validate: (data) => checked(DesignJourneySchema.safeParse(data)),
   keyOf: (data) => String(data.id),
   pathOf: (key) => `design/flows/P-${journeySlugOf(key)}.yaml`,
@@ -493,8 +524,9 @@ export const designJourneyCodec: Codec = {
  */
 export const mockupCodec: Codec = {
   kind: "mockups.mockup",
-  designSpec: true,
-  mockupSpec: true,
+  // The mockups' files are part of the Design spec: synced while `design` is on (the Mockups module requires it).
+  module: "design",
+  format: 5,
   validate: (data) => checked(MockupSchema.safeParse(data)),
   keyOf: (data) =>
     mockupKeyOf(String(data.screen), typeof data.evolution === "string" ? data.evolution : null),
@@ -524,8 +556,9 @@ export const mockupCodec: Codec = {
  */
 export const mockupDocumentCodec: Codec = {
   kind: "mockups.document",
-  designSpec: true,
-  mockupSpec: true,
+  // The mockups' files are part of the Design spec: synced while `design` is on (the Mockups module requires it).
+  module: "design",
+  format: 5,
   validate: (data) => checked(MockupDocumentSchema.safeParse(data)),
   keyOf: (data) =>
     mockupDocumentKeyOf(
@@ -542,6 +575,51 @@ export const mockupDocumentCodec: Codec = {
     return { ok: true, key: parsed.key, data: parsed.value as unknown as EntityData };
   },
 };
+
+/**
+ * The codec of an item kind of the engine's deliverables (KO-1301), from its format in `@koklo/schema`: synced only while
+ * its module is on (the kind's prefix unless said otherwise), plannable when the format says so, and a legacy file it
+ * reads (a French table) is written again in English at the next commit, at the same path.
+ */
+export function deliverableCodec(
+  format: ItemFormat<unknown>,
+  options: { readonly module?: string } = {},
+): Codec {
+  const issues = (parsed: { readonly issues: readonly { readonly message: string }[] }) =>
+    parsed.issues.map((issue) => issue.message).join(" ; ");
+  return planned({
+    kind: format.kind,
+    module: options.module ?? format.kind.split(".")[0],
+    format: format.format,
+    ...(format.plannable ? { plannable: true } : {}),
+    validate(data) {
+      const parsed = format.validate(data);
+      return parsed.ok
+        ? { ok: true, data: parsed.value as EntityData }
+        : { ok: false, message: issues(parsed) };
+    },
+    keyOf: (data) => format.keyOf(data),
+    pathOf: (key) => format.pathOf(key),
+    owns: (path) => format.owns(path),
+    emit: (data) => format.emit(data),
+    parse(path, content) {
+      const parsed = format.parse(path, content);
+      if (!parsed.ok) return { ok: false, message: issues(parsed) };
+      return {
+        ok: true,
+        key: parsed.key,
+        data: parsed.value as EntityData,
+        ...(parsed.legacy ? { legacy: true } : {}),
+      };
+    },
+  });
+}
+
+/** The codecs of the Data, Technical and Architecture deliverables (KO-1301), each under its module. */
+export const deliverableCodecs = (): Codec[] =>
+  Object.entries(DELIVERABLE_ITEM_FORMATS).flatMap(([module, formats]) =>
+    formats.map((format) => deliverableCodec(format, { module })),
+  );
 
 /** Supported kinds: the Features deliverable first, the others are added one by one. */
 export const defaultCodecs = (): CodecRegistry =>
@@ -560,4 +638,5 @@ export const defaultCodecs = (): CodecRegistry =>
     designJourneyCodec,
     mockupCodec,
     mockupDocumentCodec,
+    ...deliverableCodecs(),
   ]);

@@ -5,7 +5,13 @@ import {
   PLANNABLE_KINDS,
   type VersionState,
 } from "@koklo/contract";
-import { type Executor, users, versionDeliverables, versionSubmissions } from "@koklo/db";
+import {
+  type Executor,
+  specEntities,
+  users,
+  versionDeliverables,
+  versionSubmissions,
+} from "@koklo/db";
 import {
   type Actor,
   Conflict,
@@ -13,12 +19,13 @@ import {
   Invalid,
   type KitSpecChange,
   type KitSpecEvolution,
+  type KitSpecFile,
   type KitSpecItem,
   type KitSpecSnapshotItem,
   type KitSpecVersion,
   NotFound,
 } from "@koklo/kit";
-import { asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import type { CodecRegistry } from "./codecs.ts";
 import {
   EntityExistsError,
@@ -174,6 +181,45 @@ export async function readSpecSnapshot(
     data: item.data,
     fingerprint: item.fingerprint,
   }));
+}
+
+/**
+ * `ctx.spec.file` (KO-1301): the file the next commit writes for one element, exactly as the sync emits it (the codec's
+ * output, with its `planned_for` when the kind is plannable and the project has versions), at the path it will have.
+ * Null for an element that does not exist or was deleted. What the YAML view of a deliverable shows.
+ */
+export async function readSpecFile(
+  executor: Executor,
+  codecs: CodecRegistry,
+  projectId: string,
+  kind: string,
+  key: string,
+): Promise<KitSpecFile | null> {
+  if (!codecs.has(kind)) return null;
+  const codec = codecs.get(kind);
+  const [entity] = await executor
+    .select({
+      path: specEntities.path,
+      data: specEntities.data,
+      plannedVersionId: specEntities.plannedVersionId,
+    })
+    .from(specEntities)
+    .where(
+      and(
+        eq(specEntities.projectId, projectId),
+        eq(specEntities.kind, kind),
+        eq(specEntities.key, key),
+        isNull(specEntities.deletedAt),
+      ),
+    );
+  if (!entity) return null;
+  const versions = codec.plannable ? await readVersions(executor, projectId) : [];
+  const plannedFor =
+    versions.length > 0 ? plannedForOf(versions, entity.plannedVersionId) : undefined;
+  return {
+    path: codec.relocate?.(entity.data, entity.path) ?? entity.path,
+    content: codec.emit(entity.data, plannedFor),
+  };
 }
 
 /** The number a module plans an element for, as the id `writeEntity` takes; left out, nothing moves. */

@@ -92,7 +92,7 @@ const cases = [
 describe("the Design spec's codecs (KO-701)", () => {
   it.each(cases)("$kind: validates, names, writes and reads back its file", (item) => {
     const codec = codecs.get(item.kind);
-    expect(codec.designSpec).toBe(true);
+    expect(codec.module).toBe("design");
     expect(codec.validate(item.data)).toEqual({ ok: true, data: item.data });
     expect(codec.keyOf(item.data)).toBe(item.key);
     expect(codec.pathOf(item.key, item.data)).toBe(item.path);
@@ -110,7 +110,7 @@ describe("the Design spec's codecs (KO-701)", () => {
   });
 
   it("lists its kinds, held while the preview is off", () => {
-    expect(codecs.designKinds()).toEqual(cases.map((item) => item.kind));
+    expect(codecs.kindsOf("design")).toEqual(cases.map((item) => item.kind));
   });
 
   it("plans a screen for a version as a feature (KO-708): its file ends with planned_for", () => {
@@ -174,8 +174,11 @@ describe("the Design spec's codecs (KO-701)", () => {
     expect(codecs.forPath("design/mockups/S-12/desktop.html")?.kind).toBe("mockups.document");
     expect(codecs.forPath("design/mockups/S-12/watch.html")).toBeUndefined();
     expect(document.parse("design/mockups/S-12/phone.html", "")).toMatchObject({ ok: false });
-    expect(codecs.mockupKinds()).toEqual(["mockups.mockup", "mockups.document"]);
-    expect(codecs.designKinds()).toEqual(expect.arrayContaining(codecs.mockupKinds()));
+    const mockups = ["mockups.mockup", "mockups.document"];
+    expect(codecs.formatMoves().find((move) => move.to === 5)?.kinds).toEqual(
+      expect.arrayContaining(mockups),
+    );
+    expect(codecs.kindsOf("design")).toEqual(expect.arrayContaining(mockups));
   });
 
   it("keys a mockup by its file's screen (KO-801)", () => {
