@@ -840,7 +840,7 @@ input.
 
 ### KO-1310 · Open the Architecture app: schema, components by layer, decisions, flows
 
-**Module** `architecture` (new) · **Size** M · **Status** To do · **Depends on** KO-1309
+**Module** `architecture` (new) · **Size** M · **Status** In review · **Depends on** KO-1309
 
 **Screens**: none (boards to draw, KO-1252).
 
@@ -862,6 +862,67 @@ input.
 - Given Architecture set aside, then the folder and the version's contents say so.
 
 **Operations**: the generated `architecture.*`, `architecture.propose`, the summary operations.
+
+**Built** (decisions to confirm with Jo):
+
+- **A thin module on the engine, like Data and Technical.** `modules/architecture` declares `defineDeliverable` with
+  five sections: `schema` (a `diagram` drawing `architecture.component`), `components` (grouped by layer:
+  `architecture/groups.yaml`, section `components`, ids `utilisateurs`, `applications`, `services`, `donnees`),
+  `decisions` and `flows` (flat) and `summary`. The manifest spreads the engine's operations and participations, adds
+  `architecture.schema` (read, `architecture.read`), `requires: ["framing"]`, the Kit's Architecture look
+  (`account_tree`, `#3f4a5a`), no desktop tile; sub-title `Comment le site est découpé`. The format 6 kinds of KO-1301
+  are used as they are.
+- **The items.** A component is its title, role, technology (the stack's choice) and links (`to`, a label, `async`);
+  its list says `Composant`, `Technologie` (mono), `Rôle`, its sheet `Couche` (`Sans couche` when in none), then
+  `Liens` (`→ api`, what passes, `Synchrone` / `Asynchrone`). A decision (`architecture/adr/ADR-nnn.md`, Markdown) is
+  numbered after the highest `ADR-nnn` ever used, `proposed` unless said, its sheet `Statut` (`Proposée`, `Acceptée`,
+  `Remplacée`), `Contexte`, `Décision`, `Conséquences` (paragraphs kept). A flow's sheet says its description and
+  `Composants` (in order of appearance), then `Étapes` (N°, De, → Vers, Ce qui passe, Mode); the list counts its steps.
+  Measures: `10 composants · 7 décisions · 3 flux`.
+- **Schéma** (no board: it follows the Data diagram's look): the layers top to bottom as neutral bands, the layer's
+  name in the violet accent (text only), each component a neutral box (title, technology in mono) that opens its page
+  in Composants, a `Sans couche` band for components in none; then `Liens entre les composants` as the Data diagram's
+  links table, an asynchronous link drawn with a dotted arrow and said `Asynchrone` (the links are a table, not lines
+  between the boxes: drawing them is for the boards, KO-1252). A flow's page draws `Séquence` under its sheet: one line
+  a step, `from → to` in neutral mono boxes, the label, dotted and `Asynchrone` when nobody waits.
+- **Checks** (from `rule8-architecture.ts`): a link or a flow's step to a component that does not exist is refused on
+  save (`architecture.error.unknownLink`, `architecture.error.unknownStep`, with the component and the step), so
+  Koklo's answer keeps only what holds together; a component with no layer, and a link or step whose component was
+  removed since, are flagged by `architecture.schema` (`issues`) on the schema and on the page concerned
+  (`Vérifications`, the engine's amber lines), never broken. The old rule's features, tables and cited decisions have
+  no field in format 6: follow-up KO-1274.
+- **Koklo's proposal** (`architecture.propose`, the Kit's helper, `architecture_runs`): Koklo reads Technical's stack
+  (`technical.items`, page by page, with the person's rights: each role with its choice, then `The settled choices (one
+  decision each)` and `Still to settle (no decision)`), the API's operations, the data model (`data.diagram`) and the
+  Functional spec; each read that fails is left out. **One decision per settled choice**: two roles settled with the
+  same choice share one (the site and the salon's space, React + Vite), a role `À trancher` gets none and is left out.
+  So the simulated model (`core/llm/src/testing/architecture-answers.ts`) answers the salon's 10 components (site de
+  réservation, espace du salon, API, tâches pg-boss, PostgreSQL, Stripe, envoi de SMS, serveur VPS, clientes, équipe),
+  one decision per distinct settled choice it reads (6 with the SMS open, 7 once Brevo is chosen, where the ticket's
+  note said 4), and the 3 flows (réserver avec acompte, rappel SMS la veille, annulation); `Complet` adds monitoring.
+  "L'essentiel": at most 12 components, 10 decisions, 4 flows.
+- **Marie's summary**: `The deliverable is the architecture`, the simulated `L’architecture` with 4 points
+  (`Deux portes, un seul site`, `Une réservation, pas à pas`, `Le rappel part tout seul`, `Tout chez l’agence`), her
+  page under `Comment l’agence le construit › L’architecture` (`/architecture`) once a version holding it frozen is
+  handed to her; she validates nothing.
+- **Set aside** (the acceptance): the engine's framing participation already covers it; the integration test checks
+  the folder's line `dismissed` with who and why, `dismissed` in `versions.get`'s contents, writes and Koklo refused
+  while set aside, and setting aside refused once it holds items.
+- **Spaces, preview, registration**: `architecture` joins the product and client templates' `defaultModules` (migration
+  `0038_architecture-in-spaces`; the client's roles hold `architecture.clientRead` alone), `PREVIEW_MODULE_IDS`
+  (`architecture` without `framing` stops the process), `dev.env`, the staging manifest, the README,
+  `docs/guides/preview-modules.md`, the API and the worker. The Review's end banner names it (`L’Architecture peut
+  maintenant être figée`).
+- **Seed**: `architecture-salon` (being framed) and `architecture-fige` (frozen for v0.1.0 on 6 Feb. with the summary,
+  then being built), from `src/demo/salon.ts` (10 components, 7 decisions with the SMS on Brevo, 3 flows).
+- **Tests**: the module's manifest, catalogs, operations (counts and measures, a component's sheet and links, `ADR-008`,
+  a flow's steps, the two refusals, the schema and its flags after a removal, one version), proposal (what it reads,
+  page 2 of the stack, the settled and open roles, the salon's 19 proposals, a flow to an unknown component left out),
+  summary and window (the bands with the accent in the layer's name only, a box opening its component, the links, a
+  decision, a flow's sequence, the flags, axe); `@koklo/llm`'s simulated architecture;
+  `apps/api/test/architecture.integration.test.ts`; the seed's `architecture-fige`; the preview flag.
+- Found and left: a component or decision whose stack choice changed says nothing (KO-1273); flows' features and
+  components' tables (KO-1274); writing the architecture by hand in its window (KO-1275); the boards (KO-1252).
 
 ---
 

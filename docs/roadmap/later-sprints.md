@@ -1644,6 +1644,70 @@ a feature since removed from the Functional spec, or called only by a screen of 
 
 ---
 
+### KO-1273 · Flag an architecture component or decision whose stack choice changed
+
+**Module** `modules/architecture`, `modules/technical` · **Size** S · **Status** To do · **Depends on** KO-1310
+
+**Screens**: none (the component's and the decision's checks).
+
+**Why**: found while building KO-1310. Koklo writes a component's technology and one decision per settled choice from
+the stack, but the spec keeps no link between them: when the team settles the SMS on Twilio in the Technical app, the
+component `sms` and the decision on Brevo say nothing.
+
+**To build**
+
+- A component and a decision may name the stack's role they follow (`tech/stack/<id>.yaml`); `architecture.schema`
+  reads `technical.items` and flags a technology that is no longer the role's choice, and a settled role that no
+  decision names.
+
+**Acceptance criteria**
+
+- Given the decision on Brevo, when the SMS is settled on Twilio, then the decision's page warns and names the role.
+
+---
+
+### KO-1274 · Link a flow to the features it serves and a component to the tables it holds
+
+**Module** `modules/architecture` · **Size** S · **Status** To do · **Depends on** KO-1310
+
+**Screens**: none (the flow's and the component's sheets).
+
+**Why**: found while building KO-1310. The old `rule8-architecture` of `core/spec-format` also checked a flow's
+features, a component's tables and the decisions a component cites; the format 6 kinds hold none of these links, so
+KO-1310 checks only the layers and the components named by links and steps.
+
+**To build**
+
+- The format gives a flow `features` (`F-nnn`) and a component `tables` (Data's ids); `architecture.schema` checks them
+  against `functional.list` and `data.diagram`, as `technical.contract` does for an operation's fields.
+
+**Acceptance criteria**
+
+- Given the flow `annuler` serving `F-099`, which the Functional spec does not hold, then the flow's page warns.
+
+---
+
+### KO-1275 · Write the architecture by hand in its window
+
+**Module** `modules/architecture` · **Size** S · **Status** To do · **Depends on** KO-1310
+
+**Screens**: to draw with the architecture's boards (KO-1252).
+
+**Why**: found while building KO-1310. As for the technique (KO-1270), a person adds or changes a component, a
+decision or a flow only over MCP, by Koklo's door or through the Review: the window offers no `Nouveau` or `Modifier`.
+
+**To build**
+
+- A form per item kind (a component with its layer, technology and links picked among the components; a decision with
+  its status and paragraphs; a flow with its ordered steps), opened by the window's `onCreate` and `onEdit`.
+
+**Acceptance criteria**
+
+- Given the flow `rappel`, when Awa adds a step from `sms` to `clientes`, then its sequence shows it, and a step to a
+  component removed since is refused.
+
+---
+
 ## Spaces on screen
 
 The spaces model is set up in sprint 0 (ADR 0006) and stays invisible as long as a person has a single space. Before
