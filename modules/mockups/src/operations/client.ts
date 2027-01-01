@@ -43,7 +43,7 @@ interface ClientScreensRead {
 }
 
 /** The screen as she reads it, or why she cannot: not on her list, or not sent to her yet. */
-async function herScreen(ctx: OperationContext, screenId: string) {
+export async function herScreen(ctx: OperationContext, screenId: string) {
   const read = await ctx.call<ClientScreensRead>("design.clientScreens", {
     projectId: ctx.projectId,
   });
@@ -61,7 +61,7 @@ async function herScreen(ctx: OperationContext, screenId: string) {
 }
 
 /** The screen's current mockup, or why there is none. */
-async function storedMockup(ctx: OperationContext, screenId: string) {
+export async function storedMockup(ctx: OperationContext, screenId: string) {
   const stored = (await ctx.spec.list(MOCKUP_KIND)).find((item) => item.key === screenId);
   if (!stored) {
     throw new NotFound({
@@ -74,7 +74,7 @@ async function storedMockup(ctx: OperationContext, screenId: string) {
 }
 
 /** The supports she validates on that the revision draws, in order; every support drawn when she validates on none. */
-const shownSupports = (data: MockupData, validatesOn: readonly SupportId[]): SupportId[] => {
+export const shownSupports = (data: MockupData, validatesOn: readonly SupportId[]): SupportId[] => {
   const drawn = SUPPORT_IDS.filter((id) => data.supports.includes(id));
   const hers = drawn.filter((id) => validatesOn.includes(id));
   return hers.length > 0 ? hers : drawn;
@@ -85,7 +85,7 @@ const currentValidation = (data: MockupData): ClientValidation | undefined =>
   data.validated && data.validated.revision === data.revision ? data.validated : undefined;
 
 /** Only the client answers a screen, in her own name: nobody of the agency, no agent of theirs. */
-async function clientOnly(ctx: OperationContext, what: string): Promise<string> {
+export async function clientOnly(ctx: OperationContext, what: string): Promise<string> {
   if (ctx.actor.kind === "system") throw new Forbidden({ message: `${what} is done by a person.` });
   if (await ctx.can("design.write")) {
     throw new Forbidden({ key: "mockups.error.clientOnly", message: `${what} is the client's.` });
@@ -94,7 +94,7 @@ async function clientOnly(ctx: OperationContext, what: string): Promise<string> 
 }
 
 /** The revision she read is still the current one: a retouch meanwhile makes her look again. */
-function refuseStale(data: MockupData, revision: number) {
+export function refuseStale(data: MockupData, revision: number) {
   if (data.revision !== revision) {
     throw new Conflict({
       key: "mockups.error.screenChanged",
@@ -105,7 +105,7 @@ function refuseStale(data: MockupData, revision: number) {
 }
 
 /** The screen in the team's Mockups app, where the bell opens. */
-const teamPath = (screenId: string) => `/screen/${encodeURIComponent(screenId)}`;
+export const teamPath = (screenId: string) => `/screen/${encodeURIComponent(screenId)}`;
 
 export const ClientScreenOut = z.object({
   screen: z.object({

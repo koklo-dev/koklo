@@ -502,3 +502,86 @@ describe("the client validates a screen, or asks for a change (KO-808)", () => {
     ).toBe(true);
   });
 });
+
+describe("the client pins a word on a screen, the team answers it (KO-809)", () => {
+  const DESKTOP = PHONE.replace("width=390", "width=1440");
+
+  it("pins Marie's word on S-07's button, Awa answers and Marie reads it, it follows a revision or stays", async () => {
+    const push = (phone: string) =>
+      screen("awa", "mockups.push", {
+        projectId,
+        screenId: "S-07",
+        documents: { phone, desktop: DESKTOP },
+      });
+    expect((await push(PHONE)).status).toBe(200);
+    expect(
+      (await screen("awa", "mockups.sendToClient", { projectId, screenId: "S-07" })).status,
+    ).toBe(200);
+    const pinned = await screen("marie", "mockups.comment", {
+      projectId,
+      screenId: "S-07",
+      revision: 1,
+      support: "phone",
+      element: "cta",
+      text: "Pourquoi pas « Choisir ce créneau » sur le bouton ?",
+    });
+    expect(pinned.status, JSON.stringify(pinned.json)).toBe(200);
+    expect(pinned.json.number).toBe(1);
+    // The team pins nothing in her name.
+    expect(
+      (
+        await screen("awa", "mockups.comment", {
+          projectId,
+          screenId: "S-07",
+          revision: 1,
+          support: "phone",
+          point: { x: 10, y: 10 },
+          text: "Test",
+        })
+      ).status,
+    ).toBe(403);
+
+    const team = await screen("awa", "mockups.comments", { projectId, screenId: "S-07" });
+    expect(team.status, JSON.stringify(team.json)).toBe(200);
+    expect(team.json).toMatchObject({
+      revision: 1,
+      canAnswer: true,
+      threads: [{ number: 1, element: "cta", current: true, author: "Marie Lefèvre" }],
+    });
+    const id = team.json.threads[0].id;
+    const replied = await screen("awa", "mockups.reply", {
+      projectId,
+      commentId: id,
+      text: "Bonne idée, je le change et je vous renvoie l’écran.",
+    });
+    expect(replied.status, JSON.stringify(replied.json)).toBe(200);
+    expect(
+      (await screen("marie", "mockups.reply", { projectId, commentId: id, text: "x" })).status,
+    ).toBe(403);
+
+    const hers = await screen("marie", "mockups.comments", { projectId, screenId: "S-07" });
+    expect(hers.json).toMatchObject({
+      canPin: true,
+      threads: [{ mine: true, replies: [{ author: "Awa Diallo", mine: false }] }],
+    });
+    const bell = await screen("marie", "notifications.list", { limit: 20 });
+    expect(
+      bell.json.items.some(
+        (item: { message: { key: string } }) => item.message.key === "mockups.notice.replied",
+      ),
+    ).toBe(true);
+
+    // A new revision that keeps the button: the pin follows it; one without: it stays on version 1.
+    expect((await push(PHONE.replace("Payer 10 €", "Payer l’acompte"))).status).toBe(200);
+    const kept = await screen("awa", "mockups.comments", { projectId, screenId: "S-07" });
+    expect(kept.json).toMatchObject({ revision: 2, threads: [{ revision: 1, current: true }] });
+    expect((await push(PHONE.replace('data-k="cta"', 'data-k="pay"'))).status).toBe(200);
+    const gone = await screen("awa", "mockups.comments", { projectId, screenId: "S-07" });
+    expect(gone.json).toMatchObject({ revision: 3, threads: [{ current: false }] });
+
+    const resolved = await screen("awa", "mockups.resolveComment", { projectId, commentId: id });
+    expect(resolved.json).toMatchObject({ resolved: true, changed: true });
+    const after = await screen("awa", "mockups.comments", { projectId, screenId: "S-07" });
+    expect(after.json.threads[0].resolved).toMatchObject({ by: "Awa Diallo" });
+  });
+});

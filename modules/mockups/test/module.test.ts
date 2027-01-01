@@ -88,6 +88,11 @@ describe("the Mockups module (KO-801)", () => {
       ["mockups.clientScreen", "design.read", "read"],
       ["mockups.validate", "design.validate", "irreversible"],
       ["mockups.requestChange", "design.validate", "irreversible"],
+      // KO-809: her pinned words, read by both sides, pinned by her, answered and resolved by the team.
+      ["mockups.comments", "design.read", "read"],
+      ["mockups.comment", "design.validate", "write"],
+      ["mockups.reply", "design.write", "write"],
+      ["mockups.resolveComment", "design.write", "write"],
     ]);
     // Koklo writes the drawing with the organization's AI (KO-805): the platform hands it the agent.
     expect(mockups.operations.find((operation) => operation.id === "mockups.draw")?.asksKoklo).toBe(
