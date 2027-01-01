@@ -519,7 +519,7 @@ never a page that stacks everything.
 
 ### KO-1306 · Review, freeze and compare an engine deliverable (Data through the whole circuit)
 
-**Module** `review`, `versions`, `data` · **Size** M · **Status** To do · **Depends on** KO-1305
+**Module** `review`, `versions`, `data` · **Size** M · **Status** In review · **Depends on** KO-1305
 
 **Screens**: `FinRelectureGroupe`, `FinVersionsPrete`, `FinChangements*`.
 
@@ -539,6 +539,56 @@ shows what changed.
 - Given 6 proposed tables, when Awa accepts the domain "Réservations", then 2 are reviewed and the Review's count drops.
 - Given Data frozen in v0.1.0 and a field added in v0.2.0, then the Changes tab shows `rendez_vous` modified, with the
   field added.
+
+**Built** (decisions to confirm with Jo):
+
+- **The Review reads Data as it reads the Functional spec.** Nothing was special-cased: the Data card, its domains
+  (`tables/reservations`…) with "n sur N" and their state, "Accepter les 2" and the counts come from the engine's
+  generated operations, which `review.overview` already named (KO-1302). What changed on screen: an item's number is its
+  key without its section (`rendez_vous`, not `tables.rendez_vous`; the operations keep the full id), the number column
+  widens for such keys, and the end banner says "Les Données peuvent maintenant être figées pour v0.1.0" / "Ouvrir les
+  Données".
+- **A proposal's page shows the item's sheet instead of criteria** (`DeliverableSheet` of `@koklo/ui`: the rows, then
+  "Champs" and its fields, `→ clientes` in the accent), with "Prévu pour" and Koklo's reason as for a feature.
+  "Modifier" becomes "Modifier dans Données": it opens the table's page in the Data app (`reviewProposal` now gives
+  `open: { app, path }`); the Review never edits an engine item. "Écarter" says the proposal does not enter Données.
+- **KO-1260 folded in: the server says the module's keys.** `reviewProposal` translates its sheet (labels, values,
+  columns, cells that are keys of the module, e.g. `data.type.timestamp` → "date et heure") with `ctx.t`, so the three
+  doors read the same words; an item's table may name its heading (`DeliverableTable.title`, Data's "Champs"). The
+  window's own `item` keeps the keys (it translates them itself).
+- **The Versions diff's lines** are the sheet's rows as "Rôle : …" (`kit.deliverable.line`) then each field as its cells
+  joined (`note_interne · texte · Non`, empty cells left out), in the reader's language; a line keeps the row's key or
+  the field's name as its id, so it compares the same in any language. The Changes tab lists them as the Functional
+  spec's criteria: `Données › Réservations`, `rendez_vous`, "Modifié", "1 ligne sur 12", and the before/after page strikes
+  or bolds the lines.
+- **Changing a frozen table for a later version (the Kit part of KO-1256, needed by the acceptance).** After a freeze or
+  a signature, an item only changes for a later version, as a feature does (ADR 0003): `<module>.updateItem` takes
+  `forVersion` (an unsigned version above the item's where the deliverable is open) and writes the item's evolution
+  through `ctx.spec.write({ evolution })`, `baseVersion` being its revision (0 for the first); `<module>.item` takes
+  `at` and gives the item as that version holds it, with `planned: { version, revision }`; `<module>.diff` reads the
+  latest evolution up to each version. The signature folds them as it folds features'. The window and the Data editor
+  do not offer it yet: a table frozen in v0.1.0 is changed for v0.2.0 on the MCP and agent doors only (KO-1256, now the
+  screen part).
+- **Freeze and reopen from the deliverable's window**, through the Framing's operations and the `framing` participation
+  wired by KO-1302 (`framing.freeze`, `framing.reopen` with `deliverable: data`): whoever holds `framing.manage` sees
+  "Figer pour v0.1.0" once the deliverable holds an item, nothing is left to review and Koklo is not writing, then
+  "Rouvrir" beside "Figé le 6 févr. · dans v0.1.0" while the version is not signed; what happened or why it was refused
+  (the Framing's message) is said under the header, and the Framing folder, the Review and the desktop read again. It is
+  the engine's window, so Technical and Architecture get it too. The Framing folder itself has no freeze button (the
+  Functional spec and the Design freeze from their own apps too).
+- **Versions' elements**: an item of another deliverable shows its name after its title (`Rendez-vous · Données`) and the
+  column says "Élément" once the list holds one; an engine item opens at `/<section>/<group>/<key>` (`-` for no group),
+  the address the window reads (it was `/tables/rendez_vous`, which the window took for a group); a table changed for
+  the version is listed "Modifiée" with `?at=0.2.0`, which the window does not read yet (KO-1256).
+- **Tests**: `apps/api/test/data-circuit.integration.test.ts` (accepting "Réservations" reviews 2 tables and drops the
+  Review's count by 2; the sheet of `rendez_vous` in French with no key left; freezing refused with 6 to review, then
+  frozen and reopened; frozen in v0.1.0, `note_interne` added for v0.2.0: the diff says `rendez_vous` modified with the
+  field added, and the elements of both versions); the Kit's translated sheet, `open`, the planned change and its diff;
+  `modules/review/test/data.test.tsx` (card, domains, "Accepter les 2" and the sidebar's count, the sheet and "Modifier
+  dans Données", axe); the Versions' Changes tab and before/after for `rendez_vous`, the elements with a table; the
+  window's freeze and reopen, nothing offered while proposals wait or without `framing.manage`, a refusal said.
+- Found and left: a table's before/after reads as lines of text, where its fields could be compared as a table
+  (follow-up KO-1264).
 
 ---
 
