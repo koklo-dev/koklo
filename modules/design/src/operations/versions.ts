@@ -261,6 +261,57 @@ export const updateScreen = defineOperation({
 });
 
 /**
+ * A new revision of a screen's mockup was written (KO-802): the Mockups module's save calls this last, in the same
+ * call, so a screen drawn, pushed or retouched goes back to "to review", even one with Marie or validated by her (her
+ * validation stays on the earlier revision, in the history). The screen must be on the list and its version open.
+ */
+export const markScreenDrawn = defineOperation({
+  id: "design.markScreenDrawn",
+  summary:
+    "Sets a screen of the Design back to to_review because a new revision of its mockup was just written (the Mockups app calls it when a local agent pushes, Koklo draws or someone retouches the screen, KO-802): a screen to draw, with the client or validated goes to to_review; one already to review stays. Refused for a screen that is not on the list, set aside, or in a version signed or whose Design is frozen. Only the screen's state changes.",
+  permission: "design.write",
+  effect: "write",
+  input: z.object({ projectId: z.uuid(), screenId: z.string().regex(SCREEN_ID) }),
+  output: z.object({
+    screenId: z.string(),
+    title: z.string(),
+    /** Where it stood before. */
+    previous: z.enum(["proposed", "to_draw", "to_review", "with_client", "validated"]),
+    state: z.literal("to_review"),
+    changed: z.boolean(),
+  }),
+  async run({ input, ctx }) {
+    await refuseClient(ctx);
+    const current = (await storedScreens(ctx)).find((screen) => screen.id === input.screenId);
+    if (!current || current.state === "proposed") {
+      throw new NotFound({ key: "design.error.noScreen", message: "No such screen on the list." });
+    }
+    if (current.dismissed) {
+      throw new Conflict({
+        key: "design.error.screenDismissed",
+        message: "The screen is set aside from the list.",
+      });
+    }
+    const out = { screenId: current.id, title: current.title, previous: current.state };
+    if (current.state === "to_review")
+      return { ...out, state: "to_review" as const, changed: false };
+    refuseLocked(await versionLines(ctx), current.plannedFor ?? null);
+    await ctx.spec.write({
+      op: "update",
+      kind: SCREEN_KIND,
+      key: current.id,
+      baseVersion: current.version,
+      data: { ...dataOf(current), state: "to_review" } as unknown as Record<string, unknown>,
+    });
+    return { ...out, state: "to_review" as const, changed: true };
+  },
+  log: ({ output }) =>
+    output.changed
+      ? message("design.log.screenDrawn", { id: output.screenId, title: output.title })
+      : null,
+});
+
+/**
  * The screens of a signed version as the client signed them (KO-605), by number; undefined for an unsigned version or
  * one signed before snapshots existed: it reads from the working copy.
  */

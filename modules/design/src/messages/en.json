@@ -564,6 +564,7 @@
   "design.sheet.table": "What the coding agent receives for {id}",
   "design.log.screenUpdated": "Screen {id} changed: {title}",
   "design.log.screenEvolved": "Screen {id} changed for v{version}: {title}",
+  "design.log.screenDrawn": "Screen {id} to review: its mockup was drawn again ({title})",
   "design.error.evolutionPlan": "A change planned for a later version does not move the screen: change “Planned for” separately.",
   "design.error.evolutionBelow": "A change is planned for a version above the screen's own, not for v{version}.",
   "design.error.versionLocked": "v{version} is signed or its Design frozen: plan the change for a later version.",

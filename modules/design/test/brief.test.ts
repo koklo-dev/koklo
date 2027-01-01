@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { design } from "../koklo.module.ts";
 import { finDesignFicheEntities, finEmailsChange } from "../src/demo/fin-design.ts";
 import { getBrief } from "../src/operations/brief.ts";
-import { updateScreen } from "../src/operations/versions.ts";
+import { markScreenDrawn, updateScreen } from "../src/operations/versions.ts";
 
 const PROJECT = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
 const MARIE = "5d2f1b7e-0c4a-4e8b-9f3a-1b2c3d4e5f60";
@@ -228,5 +228,50 @@ describe("design.updateScreen edits the sheet in place (KO-709)", () => {
     const brief = await runOperation(getBrief, { projectId: PROJECT, screenId: "S-04" }, ctx);
     expect(brief.screen.baseVersion).toBe(2);
     expect(brief.notes).toEqual([{ support: "desktop", text: "la semaine à droite." }]);
+  });
+});
+
+describe("design.markScreenDrawn: a new revision of the mockup sends the screen back to review (KO-802)", () => {
+  it("sets S-04, with Marie, to review; leaves S-05 already to review as it is", async () => {
+    const { ctx, store, writes } = contextOf();
+    const out = await runOperation(markScreenDrawn, { projectId: PROJECT, screenId: "S-04" }, ctx);
+    expect(out).toEqual({
+      screenId: "S-04",
+      title: "Choix du créneau",
+      previous: "with_client",
+      state: "to_review",
+      changed: true,
+    });
+    expect(store.find((item) => item.key === "S-04")?.data.state).toBe("to_review");
+    const again = await runOperation(
+      markScreenDrawn,
+      { projectId: PROJECT, screenId: "S-04" },
+      ctx,
+    );
+    expect(again.changed).toBe(false);
+    expect(writes).toHaveLength(1);
+    expect(
+      markScreenDrawn.log?.({ input: { projectId: PROJECT, screenId: "S-04" }, output: again }),
+    ).toBeNull();
+  });
+
+  it("refuses a screen not on the list, one of a signed version, and the client", async () => {
+    await expect(
+      runOperation(markScreenDrawn, { projectId: PROJECT, screenId: "S-99" }, contextOf().ctx),
+    ).rejects.toMatchObject({ messageKey: "design.error.noScreen" });
+    await expect(
+      runOperation(
+        markScreenDrawn,
+        { projectId: PROJECT, screenId: "S-04" },
+        contextOf({ signed: true }).ctx,
+      ),
+    ).rejects.toMatchObject({ messageKey: "design.error.versionLocked" });
+    await expect(
+      runOperation(
+        markScreenDrawn,
+        { projectId: PROJECT, screenId: "S-04" },
+        contextOf({ team: false }).ctx,
+      ),
+    ).rejects.toBeTruthy();
   });
 });
