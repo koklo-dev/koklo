@@ -73,7 +73,14 @@ export function DeliverableItems<Row>({
   ];
   return (
     <div className="ko-deliverable-list">
-      <Table label={labels.table} columns={table} rows={rows} rowKey={rowKey} onRowClick={onOpen} />
+      <Table
+        className="ko-table--stack"
+        label={labels.table}
+        columns={table}
+        rows={rows}
+        rowKey={rowKey}
+        onRowClick={onOpen}
+      />
       <Pagination
         total={total}
         page={page}

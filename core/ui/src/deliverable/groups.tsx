@@ -63,8 +63,9 @@ export function DeliverableGroups({ groups, labels, onOpen, perPage }: Deliverab
     chevronColumn(labels.open),
   ];
   return (
-    <div className="ko-deliverable-list">
+    <div className="ko-deliverable-list ko-deliverable-list--groups">
       <Table
+        className="ko-table--stack"
         label={labels.table}
         columns={columns}
         rows={rows}
