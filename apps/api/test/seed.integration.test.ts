@@ -29,6 +29,7 @@ import {
   text,
 } from "@koklo/kit";
 import { mockups } from "@koklo/mockups";
+import { technical } from "@koklo/technical";
 import { asc, sql } from "drizzle-orm";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -328,6 +329,41 @@ describe("pnpm seed (KO-016)", () => {
       .select({ deliverable: versionDeliverables.deliverable, state: versionDeliverables.state })
       .from(versionDeliverables);
     expect(frozen).toEqual([{ deliverable: "data", state: "frozen" }]);
+  });
+
+  it("writes the salon's technique for technical-fige, frozen for v0.1.0 with Marie's summary (KO-1308)", async () => {
+    const result = await runSeed(db, [fixture, framing, technical], "technical-fige");
+    expect(result.steps).toContain("technical:technical-fige");
+    const rows = await db
+      .select({ kind: specEntities.kind, path: specEntities.path })
+      .from(specEntities)
+      .where(sql`${specEntities.kind} like 'technical.%'`)
+      .orderBy(asc(specEntities.path));
+    expect(rows.map((row) => row.path)).toEqual([
+      "nfr/NFR-001.yaml",
+      "nfr/NFR-002.yaml",
+      "nfr/NFR-003.yaml",
+      "nfr/NFR-004.yaml",
+      "nfr/NFR-005.yaml",
+      "nfr/NFR-006.yaml",
+      "tech/environments/dev.yaml",
+      "tech/environments/prod.yaml",
+      "tech/environments/recette.yaml",
+      "tech/groups.yaml",
+      "tech/stack/api.yaml",
+      "tech/stack/base.yaml",
+      "tech/stack/hebergement.yaml",
+      "tech/stack/paiement.yaml",
+      "tech/stack/reservation.yaml",
+      "tech/stack/salon.yaml",
+      "tech/stack/sms.yaml",
+      "tech/stack/taches.yaml",
+      "tech/summary.yaml",
+    ]);
+    const frozen = await db
+      .select({ deliverable: versionDeliverables.deliverable, state: versionDeliverables.state })
+      .from(versionDeliverables);
+    expect(frozen).toEqual([{ deliverable: "technical", state: "frozen" }]);
   });
 
   it("keeps S-04 validated by Marie for mockups-marie-valide, and Léa's drawing for mockups-en-cours (KO-811)", async () => {
