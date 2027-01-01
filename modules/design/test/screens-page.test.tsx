@@ -10,7 +10,7 @@ import DesignScreen from "../src/ui/app/design-screen.tsx";
 import type { ScreenRow, ScreensRead } from "../src/ui/app/screens.tsx";
 
 let current: ModuleHost;
-const shell = { openApp: vi.fn(), openPanel: vi.fn() };
+const shell = { openApp: vi.fn(), openPanel: vi.fn(), hasApp: vi.fn(() => false) };
 vi.mock("@koklo/shell", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@koklo/shell")>()),
   useModuleHost: () => current,

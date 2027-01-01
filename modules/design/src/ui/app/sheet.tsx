@@ -390,6 +390,7 @@ export function ScreenSheetPage({
   onRetry,
   client,
   onSave,
+  onOpenMockups,
   m,
 }: {
   screen: string;
@@ -401,6 +402,8 @@ export function ScreenSheetPage({
   /** The client's first name: "Chez Marie". */
   client: string;
   onSave(patch: SheetPatch): Promise<SheetSaveResult>;
+  /** Opens the screen in the Mockups app (the "open in Mockups" button, KO-801); absent where the desktop has no Mockups. */
+  onOpenMockups?: () => void;
   m: Messages;
 }) {
   const [editing, setEditing] = useState<SheetField>();
@@ -557,19 +560,17 @@ export function ScreenSheetPage({
             <code style={COMMAND}>{brief.command}</code>
             <span style={{ color: MUTED, fontSize: 14 }}>{m["design.sheet.pullBy"]()}</span>
           </div>
-          {/* `Ouvrir dans Maquettes` comes with the Mockups app (sprint 8): hidden until then. */}
-          <p
-            style={{
-              ...LEAD,
-              display: "flex",
-              alignItems: "center",
-              minBlockSize: 40,
-              fontSize: 14,
-              marginBlockStart: 12,
-            }}
-          >
-            {capitalized(m["design.sheet.drift"]({ px: brief.driftLimit }))}
-          </p>
+          {/* `Ouvrir dans Maquettes` (KO-801): shown where the person's desktop holds the Mockups app. */}
+          <div style={{ ...ROW, gap: 8, minBlockSize: 40, marginBlockStart: 12 }}>
+            {onOpenMockups ? (
+              <Button variant="primary" onClick={onOpenMockups}>
+                {m["design.sheet.openMockups"]()}
+              </Button>
+            ) : null}
+            <p style={{ ...LEAD, fontSize: 14 }}>
+              {capitalized(m["design.sheet.drift"]({ px: brief.driftLimit }))}
+            </p>
+          </div>
         </section>
       </div>
     </div>

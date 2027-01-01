@@ -550,6 +550,7 @@
   "design.sheet.none": "Pas encore dit",
   "design.sheet.notInSystem": "Pas encore dans la charte",
   "design.sheet.pullBy": "ou par le serveur MCP, avec les droits de la personne",
+  "design.sheet.openMockups": "Ouvrir dans Maquettes",
   "design.sheet.drift": "À la pull request, un écart de plus de {px} px avec cet écran bloque.",
   "design.sheet.editRow": "Modifier « {label} » :",
   "design.sheet.editHint": "Un élément par ligne.",

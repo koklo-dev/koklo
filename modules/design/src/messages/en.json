@@ -550,6 +550,7 @@
   "design.sheet.none": "Not said yet",
   "design.sheet.notInSystem": "Not in the design system yet",
   "design.sheet.pullBy": "or through the MCP server, with the person's rights",
+  "design.sheet.openMockups": "Open in Mockups",
   "design.sheet.drift": "At the pull request, a drift of more than {px} px from this screen blocks.",
   "design.sheet.editRow": "Edit “{label}”:",
   "design.sheet.editHint": "One item per line.",

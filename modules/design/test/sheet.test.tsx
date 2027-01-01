@@ -10,7 +10,7 @@ import DesignScreen from "../src/ui/app/design-screen.tsx";
 import { sentenceList } from "../src/ui/app/sheet.tsx";
 
 let current: ModuleHost;
-const shell = { openApp: vi.fn(), openPanel: vi.fn() };
+const shell = { openApp: vi.fn(), openPanel: vi.fn(), hasApp: vi.fn(() => false) };
 vi.mock("@koklo/shell", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@koklo/shell")>()),
   useModuleHost: () => current,
@@ -201,9 +201,20 @@ describe("a screen's sheet (board FinDesignFiche, KO-709)", () => {
     expect(
       screen.getByText("À la pull request, un écart de plus de 4 px avec cet écran bloque."),
     ).toBeTruthy();
-    // `Ouvrir dans Maquettes` comes with the Mockups app (sprint 8).
+    // `Ouvrir dans Maquettes` shows where the desktop holds the Mockups app (KO-801): not here.
+    expect(shell.hasApp).toHaveBeenCalledWith("mockups");
     expect(screen.queryByRole("button", { name: "Ouvrir dans Maquettes" })).toBeNull();
     await a11y(view.container);
+  });
+
+  it("opens the screen in the Mockups app with Ouvrir dans Maquettes (KO-801)", async () => {
+    shell.hasApp.mockReturnValue(true);
+    const { view, user } = open("/screen/S-04");
+    const button = await screen.findByRole("button", { name: "Ouvrir dans Maquettes" });
+    await user.click(button);
+    expect(shell.openApp).toHaveBeenCalledWith("mockups", "/screen/S-04");
+    await a11y(view.container);
+    shell.hasApp.mockReturnValue(false);
   });
 
   it("lets the team edit the states in place through design.updateScreen, at the version read", async () => {

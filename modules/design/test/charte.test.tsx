@@ -10,7 +10,7 @@ import { finCharteSystem } from "../src/demo/fin-design.ts";
 import DesignScreen from "../src/ui/app/design-screen.tsx";
 
 let current: ModuleHost;
-const shell = { openApp: vi.fn(), openPanel: vi.fn() };
+const shell = { openApp: vi.fn(), openPanel: vi.fn(), hasApp: vi.fn(() => false) };
 vi.mock("@koklo/shell", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@koklo/shell")>()),
   useModuleHost: () => current,
