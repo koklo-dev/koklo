@@ -10,13 +10,15 @@ import {
 import { describe, expect, it } from "vitest";
 import { technical } from "../koklo.module.ts";
 import {
+  SALON_API_GROUPS,
   SALON_CHOICES,
   SALON_ENVIRONMENTS,
+  SALON_OPERATIONS,
   SALON_REQUIREMENT_GROUPS,
   SALON_REQUIREMENTS,
   SALON_STACK_GROUPS,
 } from "../src/demo/salon.ts";
-import { world } from "./context.ts";
+import { dataCalls, world } from "./context.ts";
 
 /**
  * KO-1308: Koklo proposes the technique in proportion. The model is a fake here (the simulated AI of the development
@@ -75,6 +77,27 @@ function salonAnswer(secrets: (id: string) => string[] = () => []) {
           ...(choice.id === "sms"
             ? { status: "open", choice: "", options: ["Brevo", "Twilio"] }
             : {}),
+        })),
+      },
+      api: {
+        groups: SALON_API_GROUPS.map((group) => ({ ...group })),
+        // Koklo writes every key: an empty `field` or `type` for what the field is not.
+        items: SALON_OPERATIONS.map((operation) => ({
+          ...operation,
+          why: "Une fonctionnalité l’appelle.",
+          input: operation.input.map((field) => ({
+            name: field.name,
+            field: "field" in field ? field.field : "",
+            type: "type" in field ? field.type : "",
+            required: "required" in field ? field.required : true,
+          })),
+          output: operation.output.map((field) => ({
+            name: field.name,
+            field: "field" in field ? field.field : "",
+            type: "type" in field ? field.type : "",
+            required: true,
+          })),
+          features: [...operation.features],
         })),
       },
       requirements: {
@@ -146,7 +169,14 @@ describe("technical.propose (KO-1308)", () => {
   });
 
   it("reads the Functional spec, the data model and the organization's defaults, and tells Koklo in English", async () => {
-    const { perform, asked } = setup({ sections: {}, leftOut: [] }, { "data.diagram": DIAGRAM });
+    const fields = await dataCalls()("data.fieldsFor", {
+      projectId: "p",
+      names: ["creneaux", "rendez_vous"],
+    });
+    const { perform, asked } = setup(
+      { sections: {}, leftOut: [] },
+      { "data.diagram": DIAGRAM, "data.fieldsFor": fields },
+    );
     await perform("propose", { instruction: "Hébergé chez nous" });
     const request = asked[0] as KitDraftRequest;
     expect(request).toMatchObject({ module: "technical" });
@@ -157,6 +187,11 @@ describe("technical.propose (KO-1308)", () => {
     expect(sources).toContain("# The data model");
     expect(sources).toContain("- creneaux (Créneaux), rendez_vous (Rendez-vous)");
     expect(sources).toContain("- rendez_vous → creneaux (n-1)");
+    // The fields, which the API's operations carry (KO-1309).
+    expect(sources).toContain(
+      "## Fields\n- rendez_vous: id uuid, cliente_id uuid → clientes, creneau_id uuid → creneaux, prestation_id uuid → prestations, employee_id uuid → employees (optional), statut text, cree_le timestamp\n- creneaux: id uuid",
+    );
+    expect(sources).toContain("api: at most 12 items");
     expect(sources).not.toContain("## Vide");
     expect(sources).toContain(
       "# The organization's defaults\n- Language: fr\n- Time zone: Europe/Paris",
@@ -170,7 +205,7 @@ describe("technical.propose (KO-1308)", () => {
     expect((asked[0]?.sources ?? []).join("\n")).not.toContain("# The data model");
   });
 
-  it("writes the salon's stack, requirements and environments to review, the SMS open", async () => {
+  it("writes the salon's stack, API, requirements and environments to review, the SMS open", async () => {
     const { perform, rows } = setup(salonAnswer());
     const out = await perform("propose");
     expect(out.run.state).toBe("done");
@@ -185,6 +220,23 @@ describe("technical.propose (KO-1308)", () => {
       "NFR-006",
     ]);
     expect(kinds("technical.environment")).toHaveLength(3);
+    // The API's 8 operations in 4 zones, their fields linked to Data, the empty ones left out (KO-1309).
+    expect(kinds("technical.operation").map((row) => row.key)).toEqual(
+      SALON_OPERATIONS.map((operation) => operation.id),
+    );
+    const book = kinds("technical.operation").find((row) => row.key === "rdv.create")?.data;
+    expect(book).toMatchObject({
+      group: "creneaux",
+      call: "POST /rendez-vous",
+      who: "Cliente",
+      access: "write",
+      features: ["F-005", "F-006", "F-007"],
+    });
+    expect((book?.input as unknown[] | undefined)?.[0]).toEqual({
+      name: "creneau_id",
+      field: "rendez_vous.creneau_id",
+      required: true,
+    });
     expect(
       rows
         .filter((row) => row.kind !== "technical.group")
@@ -201,7 +253,7 @@ describe("technical.propose (KO-1308)", () => {
       kinds("technical.environment").find((row) => row.key === "prod")?.data.notes,
     ).toBeUndefined();
     const overview = await perform("overview");
-    expect(overview).toMatchObject({ items: 17, toReview: 17, proposable: true });
+    expect(overview).toMatchObject({ items: 25, toReview: 25, proposable: true });
   });
 
   it("leaves out an environment whose secret Koklo gave as a value, with the checks' reason", async () => {

@@ -132,3 +132,103 @@ export function world(permissions: readonly string[] = ["technical.read", "techn
   };
   return { ctx, rows, writes, runs, add, call };
 }
+
+type DataField = { name: string; type: string; required: boolean; reference?: string };
+const uuid = (name: string, reference?: string, required = true): DataField => ({
+  name,
+  type: "uuid",
+  required,
+  ...(reference ? { reference } : {}),
+});
+
+/**
+ * The salon's data model as `data.fieldsFor` gives it (the Data module's own, which a module's test cannot import): the
+ * fields the salon's operations carry.
+ */
+export const SALON_DATA: readonly { id: string; fields: readonly DataField[] }[] = [
+  {
+    id: "rendez_vous",
+    fields: [
+      uuid("id"),
+      uuid("cliente_id", "clientes"),
+      uuid("creneau_id", "creneaux"),
+      uuid("prestation_id", "prestations"),
+      uuid("employee_id", "employees", false),
+      { name: "statut", type: "text", required: true },
+      { name: "cree_le", type: "timestamp", required: true },
+    ],
+  },
+  {
+    id: "creneaux",
+    fields: [
+      uuid("id"),
+      uuid("employee_id", "employees"),
+      { name: "debut", type: "timestamp", required: true },
+      { name: "fin", type: "timestamp", required: true },
+    ],
+  },
+  {
+    id: "clientes",
+    fields: [
+      uuid("id"),
+      { name: "prenom", type: "text", required: true },
+      { name: "nom", type: "text", required: true },
+      { name: "telephone", type: "text", required: true },
+      { name: "email", type: "text", required: false },
+    ],
+  },
+  {
+    id: "prestations",
+    fields: [
+      uuid("id"),
+      { name: "nom", type: "text", required: true },
+      { name: "duree_min", type: "integer", required: true },
+    ],
+  },
+  {
+    id: "employees",
+    fields: [uuid("id"), { name: "actif", type: "boolean", required: true }],
+  },
+  {
+    id: "acomptes",
+    fields: [
+      uuid("id"),
+      uuid("rendez_vous_id", "rendez_vous"),
+      { name: "montant_cents", type: "integer", required: true },
+      { name: "stripe_paiement", type: "text", required: true },
+    ],
+  },
+];
+
+/**
+ * `ctx.call` answering the Data module's `data.diagram` (its count of tables) and `data.fieldsFor` (the tables named)
+ * from `tables`, as the host does when Data is on; any other operation is off.
+ */
+export function dataCalls(
+  tables: readonly { id: string; fields: readonly DataField[] }[] = SALON_DATA,
+): OperationContext["call"] {
+  return (async (operation: string, input: { names?: string[] } = {}) => {
+    if (operation === "data.diagram")
+      return { domains: [], ungrouped: [], links: [], tables: tables.length };
+    if (operation === "data.fieldsFor") {
+      const names = input.names ?? [];
+      return {
+        tables: tables
+          .filter((table) => names.includes(table.id))
+          .map((table) => ({
+            id: table.id,
+            title: table.id,
+            role: "",
+            fields: table.fields.map((field) => ({
+              note: null,
+              personal: false,
+              ...field,
+              reference: field.reference ?? null,
+            })),
+          })),
+        unknown: names.filter((name) => !tables.some((table) => table.id === name)),
+      };
+    }
+    throw new Error(`${operation} is off`);
+  }) as OperationContext["call"];
+}
