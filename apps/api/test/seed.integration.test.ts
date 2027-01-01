@@ -331,7 +331,7 @@ describe("pnpm seed (KO-016)", () => {
     expect(frozen).toEqual([{ deliverable: "data", state: "frozen" }]);
   });
 
-  it("writes the salon's technique for technical-fige, frozen for v0.1.0 with Marie's summary (KO-1308)", async () => {
+  it("writes the salon's technique for technical-fige, frozen for v0.1.0 with Marie's summary (KO-1308, KO-1309)", async () => {
     const result = await runSeed(db, [fixture, framing, technical], "technical-fige");
     expect(result.steps).toContain("technical:technical-fige");
     const rows = await db
@@ -340,6 +340,15 @@ describe("pnpm seed (KO-016)", () => {
       .where(sql`${specEntities.kind} like 'technical.%'`)
       .orderBy(asc(specEntities.path));
     expect(rows.map((row) => row.path)).toEqual([
+      // The API's 8 operations in 4 zones (KO-1309, boards FinTechniqueApi and FinTechniqueOperation).
+      "api/endpoints/acompte.create.yaml",
+      "api/endpoints/agenda.get.yaml",
+      "api/endpoints/cre.list.yaml",
+      "api/endpoints/horaires.set.yaml",
+      "api/endpoints/rdv.cancel.yaml",
+      "api/endpoints/rdv.create.yaml",
+      "api/endpoints/rdv.get.yaml",
+      "api/endpoints/stripe.hook.yaml",
       "nfr/NFR-001.yaml",
       "nfr/NFR-002.yaml",
       "nfr/NFR-003.yaml",
