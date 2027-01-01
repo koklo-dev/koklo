@@ -245,6 +245,17 @@ made with `defineReviewAcceptGroup` (input `{ projectId, group, version? }`): `f
 it modified) and `dismissProposal` (`defineReviewDismissProposal`): `functional.reviewProposal`,
 `functional.acceptProposed` and `functional.dismissProposed` are the examples.
 
+**A deliverable declared once (KO-1302).** A module whose deliverable is groups and items in the spec (Data, Technical,
+Architecture, later Security and Quality) does not write these operations by hand: `defineDeliverable({ module,
+deliverable, sections, items })` from the Kit gives its `permissions` (`<module>.read`, `<module>.write`), `entities`,
+`operations` (`overview`, `groups`, `items` 8 a page, `item` with its exact file, `createItem`, `updateItem`, `moveItem`,
+`deleteItem`, `createGroup`, `updateGroup`, `deleteGroup`, the Review's six, `diff`, `framingState`) and its `review`,
+`versionChanges` and `framing` participations, which the module spreads into `defineModule`. The module brings each item
+kind's `unit`, its `input` schema, its `titleField`, its `sheet` rows and `table`, and what it counts (`measures`). The
+`framing` participation (`defineFramingState`) is what the Framing folder, its freeze and the Versions page read: started,
+items, to review, whether Koklo writes it, and the counts ("6 tables · 31 champs"). A write that counts then writes takes
+the project's spec lock first, `ctx.spec.lock()`.
+
 **What Koklo knows of the open page, and what it suggests (KO-505).** Koklo's panel sends the open app, its route and
 its page with each message. A screen whose page shows content the sidebar does not name (a group, one proposal) tells
 Koklo what it shows with `useKokloPage({ title, subject })` from `@koklo/shell`: `title` in the person's language, and

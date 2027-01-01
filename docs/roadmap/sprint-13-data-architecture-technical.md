@@ -169,7 +169,7 @@ format moves are hard-coded for the Functional spec, the Design and the Mockups.
 
 ### KO-1302 · Declare a deliverable once: generated operations, Framing, Review and Versions participations
 
-**Module** `core/kit`, `apps/api`, `modules/framing`, `modules/review` · **Size** L · **Status** To do · **Depends on**
+**Module** `core/kit`, `apps/api`, `modules/framing`, `modules/review` · **Size** L · **Status** In review · **Depends on**
 KO-1301
 
 **Screens**: `FinCadrageDossier*` (the tiles' state), `FinVersionsPrete` ("Contenu de v0.1.0").
@@ -203,6 +203,61 @@ the Design today.
 **Operations**: the generated ones above, for `data`, `technical` and `architecture`.
 
 **Out of scope**: the window (KO-1303), Koklo's proposal (KO-1305).
+
+**Built** (decisions to confirm with Jo):
+
+- **`defineDeliverable({ module, deliverable, sections, items })`** (`core/kit/src/deliverable.ts`) returns
+  `permissions` (`<module>.read`, `<module>.write`), `entities` (`<module>.group` and the item kinds), the 19
+  operations and the `review`, `versionChanges` and `framing` participations; a module spreads them into
+  `defineModule`. A section is `list` (groups then items, or `flat`), `diagram` or `summary`; `matrix` and `coverage`
+  throw until sprint 15. An item kind gives its `unit`, an optional zod `input` (checked field by field before the
+  codec), its `titleField` / `summaryField`, `sheet` rows and `table` (labels are message keys of the module),
+  `measures` (`{ unit: "field", count }`) and an optional `keyOf`; the default key is the `id` given, else the title in
+  snake_case made unique. `writing(ctx)` says when Koklo writes it (KO-1305 plugs its run table there).
+- **Generated operations**: `overview`, `groups`, `items` (8 a page, `query`, `group` or `none`), `item` (row, data,
+  sheet, and the exact file through `ctx.spec.file`), `createItem`, `updateItem` (the fields given replace theirs, the
+  review envelope is kept), `moveItem` (group and/or version), `deleteItem`, `createGroup`, `updateGroup` (title,
+  description, position), `deleteGroup` (refused while it holds an item), the Review's six, `diff` and
+  `framingState`. Every write takes `ctx.spec.lock()`, logs with `kit.deliverable.log.*` (a `select` on the
+  deliverable in the Kit's catalog) and is refused in a signed version, or where the deliverable is frozen or set
+  aside (`kit.deliverable.error.*`). A list given a `version` holds the items planned for exactly it; without one,
+  every item.
+- **The Review**: a proposal's id is `<section>.<key>` (`tables.rendez_vous`; `ProposalId` now takes up to 160
+  characters), a Review group `<section>/<group>`, or the section for a flat one (titled with `ctx.t(section.title)`).
+  "Modifier" writes the `titleField` / `summaryField`; criteria are ignored. `proposedAt` is null (the spec keeps no
+  time per element). `reviewProposalOutput` has an optional `sheet` (rows and table); `criteria` and `nextCriterion`
+  became optional, and the Review's page and form show criteria only when given.
+- **The diff**: a version holds the items planned up to its number (a signed one reads its snapshot); each item's
+  lines are its sheet rows then its table rows (`what.unit: "line"`, a new field word `content`, the Versions page
+  says "n lignes"). Evolutions of an item (a change planned for a later version) do not exist yet: follow-up KO-1256.
+- **The `framing` participation** (`core/kit/src/framing.ts`, `defineFramingState`, checked at startup like the
+  others, two modules cannot frame one deliverable): `{ version, started, items, toReview, writing, measures }`, plus
+  `items` (kind and page of each plannable kind) and `app` for the Versions page. `framing.ts` asks the participants
+  through `ctx.call` for the folder (in progress, `measures` on each line), the freeze (refused while Koklo writes,
+  with the count to review, or with nothing planned: `framing.error.nothingInDeliverable`) and setting aside (refused
+  while not empty: `framing.error.deliverableNotEmpty`). The Functional spec and the Design keep their own rules;
+  Security and Quality still answer `framing.error.noContent`. `framingOf` now suggests the first deliverable still to
+  do among those an app writes (the Functional spec, then the participants, in the folder's order): with Data on and
+  the Functional spec started, Koklo suggests Data.
+- **Units**: `DELIVERABLE_UNITS` in the Kit (item, group, table, field, sample, choice, operation, requirement,
+  environment, component, decision, flow), with their words in the Versions catalog: "Contenu de v0.1.0" says
+  "Données · 6 tables · 31 champs" from `contents[].measures` (new; `counts` stays the Functional spec's).
+- **Versions**: `versions.get` takes each line's `measures` from `framing.overview`; `versions.elements` lists the
+  participants' plannable items too (by `framing.items`), each with its deliverable, its frozen state and its page,
+  ordered by deliverable then number. What the client receives and her progress stay the Functional spec's (Marie
+  validates nothing in these deliverables: no `validation` participation).
+- **`ctx.spec.lock(busy?)`** (`kit.error.specBusy` by default) replaces `lockSpec` of `@koklo/functional` in
+  `versions.ts` and `framing.ts`; it is the same lock (`functional-spec:<project>`, `specLockName`), so git imports and
+  conflicts still cross it; `waitForLock` is the Kit helper behind it, which the Functional module's `lockSpec` now
+  uses. The worker's run context gives it too.
+- **Tests**: `core/kit/test/deliverable.test.ts` (a `ledger` test deliverable: generated ids and permissions, startup
+  checks, groups and pagination, writes refused when frozen, signed or set aside, 6 tables · 31 fields, the Review, the
+  diff), the parity test with a generated module, and `apps/api/test/deliverable.integration.test.ts` (a test `data`
+  module over Postgres: the folder says in progress, "6 tables · 31 champs" on the Versions page, freezing refused
+  with 2 to review, the Review's counts, frozen items locked, the MCP door).
+- Left for the modules: the product space's `defaultModules` should list `data`, `technical` and `architecture`
+  (KO-1304 and after), or no role holds their permissions in an existing space; the versions list (`versions.list`)
+  still counts features only (follow-up KO-1255).
 
 ---
 

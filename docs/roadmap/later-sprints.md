@@ -1266,6 +1266,48 @@ parse; the environments (`tech/environments.yaml`) and the decisions (`ADR-nnn-<
 
 ---
 
+### KO-1255 · Count every deliverable's elements in the versions list
+
+**Module** `apps/api`, `modules/versions` · **Size** S · **Status** To do · **Depends on** KO-1302
+
+**Screens**: `FinVersionsListe`.
+
+**Why**: found while building KO-1302. `versions.list` (what each version holds, what waits for "Plus tard") counts the
+Functional spec's features only (`FEATURE_KINDS`); the tables, choices and components planned for a version are
+listed by `versions.elements` but not counted there.
+
+**To build**
+
+- Count the plannable kinds of the modules that take part in the framing (`framing.items`) with the features, and say
+  them by deliverable.
+
+**Acceptance criteria**
+
+- Given 6 tables planned for v0.1.0, then the versions list counts them with the features of v0.1.0.
+
+---
+
+### KO-1256 · Plan a change to an engine deliverable's item for a later version
+
+**Module** `core/kit` · **Size** M · **Status** To do · **Depends on** KO-1306
+
+**Screens**: none new (the item's page, the before/after page).
+
+**Why**: found while building KO-1302. A feature can be changed for a later version without touching it (ADR 0003,
+evolutions); the engine's items cannot: `updateItem` changes the item itself, and the diff compares items planned up to
+each version.
+
+**To build**
+
+- `updateItem` with `evolution` (as `functional.updateFeature`), the item's page `?at=`, and the diff reading the
+  evolutions of the version.
+
+**Acceptance criteria**
+
+- Given a table of signed v0.1.0 changed for v0.2.0, then v0.1.0 keeps it as signed and the diff says "Modifiée".
+
+---
+
 ## Spaces on screen
 
 The spaces model is set up in sprint 0 (ADR 0006) and stays invisible as long as a person has a single space. Before
