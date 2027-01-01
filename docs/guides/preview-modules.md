@@ -59,5 +59,9 @@ KOKLO_PREVIEW_MODULES=framing,functional,review,versions,design,mockups,data,tec
   the framing's own page, and the sync leaves the repository's `architecture/` alone. Product and client spaces hold
   the module (migration `0038_architecture-in-spaces`): the team's roles have `architecture.read` and
   `architecture.write`, the client's `architecture.clientRead` alone.
+- The three engine deliverables are described in the [deliverable format](deliverable-format.md) guide. The
+  deliverables journey (`e2e/playwright.deliverables.config.ts`, KO-1312) turns on `framing`, `functional`, `review`,
+  `versions`, `data` and `technical`; the `/dev/shell` demo shows them with `deliverables=fige` (its boards
+  `FinDonnees*`, `FinTechnique*` and `FinMarie{Donnees,Technique}`).
 
 The list is `PREVIEW_MODULE_IDS` (`core/platform/src/preview-modules.ts`). The flag goes away when v0.2.0 ships.
