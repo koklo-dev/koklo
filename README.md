@@ -37,13 +37,13 @@ Then open <http://localhost:5173/api/dev/sign-in/awa>: you are Awa Diallo. She b
 pick one (Atelier Lumière, then Studio Nord); the other people open straight on their desktop.
 `pnpm seed` prints the same link for every demo person:
 
-| Person | Role | Sign in |
-| --- | --- | --- |
-| Awa Diallo | owner of Atelier Lumière, developer at Studio Nord | `/api/dev/sign-in/awa` |
-| Moussa Keita | developer | `/api/dev/sign-in/moussa` |
-| Karim Haddad | developer | `/api/dev/sign-in/karim` |
-| Léa Martin | designer | `/api/dev/sign-in/lea` |
-| Marie Lefèvre | client, Salon Lumière | `/api/dev/sign-in/marie` |
+| Person        | Role                                               | Sign in                   |
+| ------------- | -------------------------------------------------- | ------------------------- |
+| Awa Diallo    | owner of Atelier Lumière, developer at Studio Nord | `/api/dev/sign-in/awa`    |
+| Moussa Keita  | developer                                          | `/api/dev/sign-in/moussa` |
+| Karim Haddad  | developer                                          | `/api/dev/sign-in/karim`  |
+| Léa Martin    | designer                                           | `/api/dev/sign-in/lea`    |
+| Marie Lefèvre | client, Salon Lumière                              | `/api/dev/sign-in/marie`  |
 
 The project "Portail de réservation" (a hair salon booking portal) belongs to the Product space and is shared with
 Salon Lumière's Client space, so Marie sees it too.
@@ -58,7 +58,7 @@ The shipped image reads neither.
   Remove it to use the organization's own AI keys.
 - `KOKLO_DEV_SIGN_IN=1`: the `/api/dev/sign-in/<person>` links above. They exist only in development: with this flag
   and `NODE_ENV=production` or an `APP_ENV` other than `development`, the API refuses to start.
-- `KOKLO_PREVIEW_MODULES=framing,functional,review,versions,design,mockups,data`: turns on the modules of the version being built
+- `KOKLO_PREVIEW_MODULES=framing,functional,review,versions,design,mockups,data,technical`: turns on the modules of the version being built
   ([preview modules](docs/guides/preview-modules.md)) and, with `framing`, the `versions.list` and `versions.create`
   operations. Off unless listed.
 
@@ -115,7 +115,7 @@ Each module adds its demo rows and its own states (`idea-published`…) with `de
   device), both valid 15 minutes and once, and "Renvoyer" asks for a new email that replaces the first. An unknown
   address creates its account on the first sign-in, unless `KOKLO_SIGNUP=invite-only` (private instances): then only a
   person with an account, or an address with a pending invitation, can enter. One account per email address: GitHub
-  signs in to the account of the same *verified* address, and can be linked or unlinked in Settings → My account while
+  signs in to the account of the same _verified_ address, and can be linked or unlinked in Settings → My account while
   another way in remains. Session cookie on the same origin as the screen.
 - **Organizations**: every project, AI key and GitHub installation belongs to an organization. Roles: `owner`,
   `admin` (manage the organization, GitHub, keys and projects), `dev`, `designer` (write the spec), `business`
@@ -139,8 +139,15 @@ asked by an agent waits for its person's approval in Koklo, then runs on the age
 For an agent that speaks stdio, `koklo mcp` (`apps/cli`) serves the same tools and relays to the API:
 
 ```json
-{ "mcpServers": { "koklo": { "command": "node", "args": ["<repo>/apps/cli/src/main.ts", "mcp"],
-  "env": { "KOKLO_URL": "http://localhost:4000", "KOKLO_TOKEN": "koklo_pat_…" } } } }
+{
+  "mcpServers": {
+    "koklo": {
+      "command": "node",
+      "args": ["<repo>/apps/cli/src/main.ts", "mcp"],
+      "env": { "KOKLO_URL": "http://localhost:4000", "KOKLO_TOKEN": "koklo_pat_…" }
+    }
+  }
+}
 ```
 
 `koklo design pull S-04` (same `KOKLO_URL` and `KOKLO_TOKEN`, `--project <id or name>` or `KOKLO_PROJECT` when the
@@ -154,23 +161,23 @@ The repository follows a core, modules and connectors layout ([ADR 0004](docs/ad
 development plan is in [`docs/roadmap/`](docs/roadmap/README.md). `turbo boundaries` enforces it: a module imports
 only `@koklo/kit`, `@koklo/ui` and `@koklo/shell`, a connector only `@koklo/kit`, and the core never imports a module.
 
-| Folder | Role |
-| --- | --- |
-| `apps/api` | Hono API: operations on `/rpc` and `/mcp`, Better Auth, SSE stream `/events`, GitHub installation and webhook |
-| `apps/worker` | pg-boss worker: sync with GitHub or a local git repository |
-| `apps/cli` | `koklo` command line: `koklo mcp` serves the MCP tools over stdio for a local agent; `koklo design pull` writes a screen's sheet |
-| `apps/web` | Vite, React, TanStack Router and Query screen: the Koklo OS desktop |
-| `core/sync` | the heart: database write, batched commit, import, merge, conflicts |
-| `core/db` | Drizzle schema and migrations |
-| `core/platform` | `@koklo/contract`: oRPC contract shared between the API and the screen |
-| `core/spec-format` | `@koklo/schema`: spec format (YAML, Markdown), parsing and serialisation |
-| `connectors/github` | GitHub App, tokens, Git Data, webhooks |
-| `core/llm` | AI providers |
-| `core/config` | shared tooling: TypeScript, Biome and Vitest presets, repository guards |
-| `modules/` | Koklo apps built on the Kit (one folder per module) |
-| `templates/` | templates copied by the command line (module template) |
-| `e2e/` | end-to-end tests |
-| `packages/domain`, `packages/rules` | legacy business rules and rules catalog, moved module by module into `modules/` |
+| Folder                              | Role                                                                                                                             |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/api`                          | Hono API: operations on `/rpc` and `/mcp`, Better Auth, SSE stream `/events`, GitHub installation and webhook                    |
+| `apps/worker`                       | pg-boss worker: sync with GitHub or a local git repository                                                                       |
+| `apps/cli`                          | `koklo` command line: `koklo mcp` serves the MCP tools over stdio for a local agent; `koklo design pull` writes a screen's sheet |
+| `apps/web`                          | Vite, React, TanStack Router and Query screen: the Koklo OS desktop                                                              |
+| `core/sync`                         | the heart: database write, batched commit, import, merge, conflicts                                                              |
+| `core/db`                           | Drizzle schema and migrations                                                                                                    |
+| `core/platform`                     | `@koklo/contract`: oRPC contract shared between the API and the screen                                                           |
+| `core/spec-format`                  | `@koklo/schema`: spec format (YAML, Markdown), parsing and serialisation                                                         |
+| `connectors/github`                 | GitHub App, tokens, Git Data, webhooks                                                                                           |
+| `core/llm`                          | AI providers                                                                                                                     |
+| `core/config`                       | shared tooling: TypeScript, Biome and Vitest presets, repository guards                                                          |
+| `modules/`                          | Koklo apps built on the Kit (one folder per module)                                                                              |
+| `templates/`                        | templates copied by the command line (module template)                                                                           |
+| `e2e/`                              | end-to-end tests                                                                                                                 |
+| `packages/domain`, `packages/rules` | legacy business rules and rules catalog, moved module by module into `modules/`                                                  |
 
 ## Checking
 
