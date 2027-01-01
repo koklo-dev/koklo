@@ -694,6 +694,27 @@ The Design also offers no "Rouvrir" once frozen (`framing.reopen` on Koklo and M
 - Given the Design frozen for v0.1.0 and v0.2.0 opened, when Léa changes Prune, then v0.1.0's charte keeps #4A2545 and
   v0.2.0's has the new value, listed in its Changes tab.
 
+
+---
+
+### KO-1228 · Open the Mockups app from Koklo and from the dock
+
+**Module** `mockups`, `core/shell` · **Size** S · **Status** To do · **Depends on** KO-801
+
+**Why**: KO-801 opens Maquettes from the Design sheet's "Ouvrir dans Maquettes", from a link to the app, from search
+⌘K and from the dock once minimized. It has no desktop tile (`desktop.page: "hidden"`), because the boards' dock keeps
+the project's journey and draws none; and Koklo cannot yet open an app on a screen by name ("ouvre S-06 dans
+Maquettes"), which KO-801's ticket asks for.
+
+**To build**
+
+- A way for Koklo's answers to open an app at a path (Maquettes on `/screen/S-06`), on its three doors.
+- Where the Mockups app sits on the desktop once a board draws it (a tile, the Framing folder, the dock).
+
+**Acceptance criteria**
+
+- Given Awa asks Koklo to draw S-06, then Koklo's answer opens Maquettes on S-06.
+
 ---
 
 The projects' Architecture deliverable has no board in the final mockups: its board is drawn before sprint 13, which
