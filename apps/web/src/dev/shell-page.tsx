@@ -35,7 +35,7 @@ import {
   demoSpecOf,
 } from "./shell-demo-functional-koklo.tsx";
 import { demoIdeaHost } from "./shell-demo-idea.ts";
-import { mockupsDemoOf, withDemoMockups } from "./shell-demo-mockups.ts";
+import { mockupsDemoAt, mockupsDemoOf, withDemoMockups } from "./shell-demo-mockups.ts";
 import { demoOrgProjects, useDemoOrgData } from "./shell-demo-org.ts";
 import { DEMO_PROJECT_ID, demoProjectServices } from "./shell-demo-projects.ts";
 import { withDemoReview } from "./shell-demo-review.ts";
@@ -124,6 +124,10 @@ function TeamShellPage() {
           f: open,
           // `&design=proposed` opens the Design on the system Koklo proposed (FinDesignProposition, KO-702).
           ...(open === "design" ? { at: designDemoAt(designDemoOf(query().get("design"))) } : {}),
+          // `&mockups=drawn` opens the Mockups app on S-05, drawn on the phone and the desktop (FinMaquettes, KO-802).
+          ...(open === "mockups"
+            ? { at: mockupsDemoAt(mockupsDemoOf(query().get("mockups"))) }
+            : {}),
         }
       : {};
   });
@@ -133,7 +137,8 @@ function TeamShellPage() {
   const ideaOpen = query().get("open") === "idea";
   // `?open=design` opens the Design module on board FinDesign, `&design=empty` before anything is proposed (KO-701).
   const designDemo = designDemoOf(query().get("design"));
-  // `?open=mockups` opens the Mockups app on board FinMaquettesADessiner, `&mockups=nolist` before the list (KO-801).
+  // `?open=mockups` opens the Mockups app on board FinMaquettesADessiner, `&mockups=nolist` before the list (KO-801),
+  // `&mockups=drawn` on S-05 drawn (FinMaquettes, KO-802).
   const mockupsDemo = mockupsDemoOf(query().get("mockups"));
   // `?versions=ready|sent|noclient|all|signed` puts the Versions module (KO-506, KO-601, KO-605) in place of the stand-in.
   const versionsDemo = versionsDemoOf(query().get("versions"));
