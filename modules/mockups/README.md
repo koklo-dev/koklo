@@ -17,10 +17,10 @@ requires: the instance refuses `mockups` without it; see [preview modules](../..
 
 ## The spec
 
-| Kind               | File                              | Holds                                                                     |
-| ------------------ | --------------------------------- | ------------------------------------------------------------------------- |
-| `mockups.mockup`   | `design/mockups/S-nn.yaml`        | the current revision: screen, revision, supports drawn, who drew it and who pushed it, when, the page's address, what the sanitizer removed, Koklo's check |
-| `mockups.document` | `design/mockups/S-nn/<support>.html` | the sanitized HTML drawn on one support (512 KB at most)               |
+| Kind               | File                                 | Holds                                                                                 |
+| ------------------ | ------------------------------------ | ------------------------------------------------------------------------------------- |
+| `mockups.mockup`   | `design/mockups/S-nn.yaml`           | the current revision: supports drawn, who drew it, when, the address, removals, check |
+| `mockups.document` | `design/mockups/S-nn/<support>.html` | the sanitized HTML drawn on one support (512 KB at most)                              |
 
 The codecs are `mockupCodec` and `mockupDocumentCodec` in `core/sync` (design specs: synced while the Design is
 previewed; writing the first mockup raises a project at `spec_version: 4` to 5); the schemas are `MockupSchema` and
