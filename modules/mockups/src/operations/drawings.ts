@@ -32,7 +32,7 @@ import { CheckLineOut, checkOut } from "./check.ts";
 import { refuseClient } from "./screens.ts";
 
 const SCREEN_ID = /^S-\d{2,4}$/;
-const ScreenId = z.string().trim().toUpperCase().regex(SCREEN_ID);
+export const ScreenId = z.string().trim().toUpperCase().regex(SCREEN_ID);
 
 type DrawingRow = RowOf<typeof mockupsDrawings>;
 
@@ -90,7 +90,7 @@ function drawingOut(row: DrawingRow, names: ReadonlyMap<string, string>, now: Da
   };
 }
 
-async function drawingsOut(ctx: OperationContext, rows: readonly DrawingRow[]) {
+export async function drawingsOut(ctx: OperationContext, rows: readonly DrawingRow[]) {
   const ids = [...new Set(rows.flatMap((row) => (row.startedBy ? [row.startedBy] : [])))];
   const names = ids.length > 0 ? await ctx.people.names(ids) : new Map<string, string>();
   const now = new Date();
@@ -98,7 +98,7 @@ async function drawingsOut(ctx: OperationContext, rows: readonly DrawingRow[]) {
 }
 
 /** `mockups.drawingChanged`: a session was launched, reported a step, was pushed or abandoned. */
-async function emitChanged(ctx: OperationContext, row: DrawingRow) {
+export async function emitChanged(ctx: OperationContext, row: DrawingRow) {
   await ctx.emit("mockups.drawingChanged", {
     drawing: row.id,
     screen: row.screen,
@@ -108,8 +108,12 @@ async function emitChanged(ctx: OperationContext, row: DrawingRow) {
 }
 
 /** The agent token calling, when an agent calls over MCP with a personal token. */
-const tokenOfActor = (ctx: OperationContext): string | null =>
-  ctx.actor.kind === "agent" ? ctx.actor.agentId : null;
+export const tokenOfActor = (ctx: OperationContext): string | null =>
+  ctx.actor.kind === "agent" && !isKoklo(ctx) ? ctx.actor.agentId : null;
+
+/** Koklo itself on its own door (its conversation): an agent, but no agent token. */
+export const isKoklo = (ctx: OperationContext): boolean =>
+  ctx.actor.kind === "agent" && ctx.actor.agentId === "koklo";
 
 interface TokenRow {
   readonly id: string;
@@ -118,7 +122,7 @@ interface TokenRow {
 }
 
 /** The person's own agent tokens, not revoked (`agents.listTokens`, the platform's operation, KO-709). */
-async function tokensOf(ctx: OperationContext): Promise<TokenRow[]> {
+export async function tokensOf(ctx: OperationContext): Promise<TokenRow[]> {
   const tokens = await ctx.call<TokenRow[]>("agents.listTokens", {});
   return tokens.filter((token) => !token.revokedAt);
 }
@@ -170,16 +174,27 @@ interface DesignScreensRead {
 export const startDrawing = defineOperation({
   id: "mockups.startDrawing",
   summary:
-    'Launches the drawing of a screen by a local agent (KO-804, "Lancer le dessin"): opens a drawing session that waits for one of the caller\'s own agent tokens (agents.listTokens, not revoked), which the agent finds with mockups.drawings. A session already running on the screen is abandoned. The screen shows "L\'agent dessine" until the agent pushes (mockups.push) or the session is abandoned; the screen\'s own state does not change. Team only.',
+    'Launches the drawing of a screen by a local agent (KO-804, "Lancer le dessin"): opens a drawing session that waits for one of the caller\'s own agent tokens (`tokenId`, from agents.listTokens, not revoked), which the agent finds with mockups.drawings. A session already running on the screen is abandoned. The screen shows "L\'agent dessine" until the agent pushes (mockups.push) or the session is abandoned; the screen\'s own state does not change. `drawer` `koklo` opens the session mockups.draw follows while Koklo draws (KO-805); to have Koklo draw a screen, call mockups.draw, not this. Team only.',
   permission: "design.write",
   effect: "write",
-  input: z.object({ projectId: z.uuid(), screenId: ScreenId, tokenId: z.uuid() }),
+  input: z
+    .object({
+      projectId: z.uuid(),
+      screenId: ScreenId,
+      tokenId: z.uuid().optional(),
+      drawer: z.enum(["agent", "koklo"]).default("agent"),
+    })
+    .refine((input) => input.drawer === "koklo" || input.tokenId !== undefined, {
+      message: "A local agent's drawing needs the agent token it waits for (tokenId).",
+      path: ["tokenId"],
+    }),
   output: DrawingOut,
   async run({ input, ctx }) {
     await refuseClient(ctx);
+    const koklo = input.drawer === "koklo";
     const [screens, tokens] = await Promise.all([
       ctx.call<DesignScreensRead>("design.screens", { projectId: input.projectId }),
-      tokensOf(ctx),
+      koklo ? Promise.resolve([]) : tokensOf(ctx),
     ]);
     const screen = screens.screens.find(
       (item) => item.id === input.screenId && !item.dismissed && item.state !== "proposed",
@@ -191,8 +206,8 @@ export const startDrawing = defineOperation({
         message: `${input.screenId} is not on the validated list of screens.`,
       });
     }
-    const token = tokens.find((item) => item.id === input.tokenId);
-    if (!token) {
+    const token = koklo ? undefined : tokens.find((item) => item.id === input.tokenId);
+    if (!koklo && !token) {
       throw new NotFound({
         key: "mockups.error.noToken",
         message: "No such agent token of yours: create one in the Settings' Agents page.",
@@ -213,9 +228,13 @@ export const startDrawing = defineOperation({
     const row = await ctx.db.insert(mockupsDrawings, {
       projectId: input.projectId,
       screen: input.screenId,
-      drawer: "agent",
-      tokenId: token.id,
-      agentName: token.name,
+      drawer: input.drawer,
+      // Koklo's session keeps the agent token that asked for it, if one did: only that agent reports on it.
+      ...(token
+        ? { tokenId: token.id, agentName: token.name }
+        : tokenOfActor(ctx)
+          ? { tokenId: tokenOfActor(ctx) as string }
+          : {}),
       startedBy: ctx.actor.kind === "system" ? null : ctx.actor.userId,
       steps: [],
       state: "running",
@@ -226,10 +245,12 @@ export const startDrawing = defineOperation({
     return out as DrawingRead;
   },
   log: ({ output }) =>
-    message("mockups.log.drawingStarted", {
-      screen: output.screen,
-      agent: output.token?.name ?? "",
-    }),
+    output.drawer === "koklo"
+      ? message("mockups.log.kokloStarted", { screen: output.screen })
+      : message("mockups.log.drawingStarted", {
+          screen: output.screen,
+          agent: output.token?.name ?? "",
+        }),
 });
 
 export const abandonDrawing = defineOperation({
@@ -261,7 +282,7 @@ export const abandonDrawing = defineOperation({
 export const reportDrawing = defineOperation({
   id: "mockups.reportDrawing",
   summary:
-    'Reports the steps of a running drawing session (KO-804), for the agent drawing the screen: the whole list of steps each time, in order, in the team\'s language, each `done`, `current` (the one being done) or `next` (still to come), for instance "A lu la charte validée" done, "Dessine sur téléphone" current, "Puis sur ordinateur" next. The team sees them live in the Agent tab; a session with no report for 30 minutes shows as silent. An agent reports only on a session that waits for its own token (see mockups.drawings).',
+    'Reports the steps of a running drawing session (KO-804), for the agent drawing the screen: the whole list of steps each time, in order, in the team\'s language, each `done`, `current` (the one being done) or `next` (still to come), for instance "A lu la charte validée" done, "Dessine sur téléphone" current, "Puis sur ordinateur" next. The team sees them live in the Agent tab; a session with no report for 30 minutes shows as silent. `failed` ends the session when the drawer gives up: the screen stays as it was. An agent reports only on a session that waits for its own token (see mockups.drawings).',
   permission: "design.write",
   effect: "write",
   logWindowMinutes: 60,
@@ -277,6 +298,8 @@ export const reportDrawing = defineOperation({
       )
       .min(1)
       .max(MAX_STEPS),
+    /** The drawer gives up: the session ends as failed and the screen stays as it was. */
+    failed: z.boolean().default(false),
   }),
   output: DrawingOut,
   async run({ input, ctx }) {
@@ -284,14 +307,19 @@ export const reportDrawing = defineOperation({
     const row = await sessionOf(ctx, input.projectId, input.drawingId);
     refuseEnded(row);
     refuseOtherAgent(ctx, row);
-    const steps = mergeSteps(row.steps ?? [], input.steps, new Date());
-    const [updated] = await ctx.db.update(mockupsDrawings, { id: row.id }, { steps });
-    const done = updated ?? { ...row, steps };
+    const now = new Date();
+    const steps = mergeSteps(row.steps ?? [], input.steps, now);
+    const ended = input.failed ? { state: "failed", endedAt: now } : {};
+    const [updated] = await ctx.db.update(mockupsDrawings, { id: row.id }, { steps, ...ended });
+    const done = updated ?? { ...row, steps, ...ended };
     await emitChanged(ctx, done);
     const [out] = await drawingsOut(ctx, [done]);
     return out as DrawingRead;
   },
-  log: ({ output }) => message("mockups.log.drawingReported", { screen: output.screen }),
+  log: ({ output }) =>
+    output.state === "failed"
+      ? message("mockups.log.drawingFailed", { screen: output.screen })
+      : message("mockups.log.drawingReported", { screen: output.screen }),
 });
 
 export const listDrawings = defineOperation({
@@ -310,7 +338,8 @@ export const listDrawings = defineOperation({
         projectId: input.projectId,
         state: "running",
         ...(input.screenId ? { screen: input.screenId } : {}),
-        ...(token ? { tokenId: token } : {}),
+        // An agent finds the sessions that wait for it to draw, not the ones where it asked Koklo to draw.
+        ...(token ? { tokenId: token, drawer: "agent" } : {}),
       },
       orderBy: [{ column: "startedAt", direction: "asc" }],
     });
@@ -318,7 +347,7 @@ export const listDrawings = defineOperation({
   },
 });
 
-const Documents = z
+export const Documents = z
   .object({
     phone: z.string().optional(),
     desktop: z.string().optional(),
@@ -368,7 +397,9 @@ export const pushMockup = defineOperation({
       where: { projectId: input.projectId, screen: input.screenId, state: "running" },
       orderBy: [{ column: "startedAt", direction: "desc" }],
     });
-    const session = token ? running.find((row) => row.tokenId === token) : running[0];
+    const session = token
+      ? running.find((row) => row.tokenId === token && row.drawer !== "koklo")
+      : running[0];
     let drawnBy: Drawer;
     if (session?.agentName) drawnBy = { kind: "agent", name: session.agentName };
     else if (token) {

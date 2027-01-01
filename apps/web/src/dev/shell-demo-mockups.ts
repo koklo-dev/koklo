@@ -12,7 +12,9 @@ import { BROWSE_JOURNEYS, BROWSE_SCREENS, browseState } from "./shell-demo-desig
  * screens; `loading` never answers; `failed` cannot read. KO-804: the board's Agent tab lists Léa's agent token;
  * `&mockups=drawing` opens S-05 while Claude Code draws it on Léa's machine (board FinMaquettesEnCours), its steps
  * reported, nothing pushed yet; `&mockups=silent` the same session with no step for 42 minutes; `&mockups=noagent` has
- * no agent token.
+ * no agent token. KO-805: `&mockups=koklo` opens S-06 while Koklo draws it at Awa's request, its steps reported;
+ * `&mockups=nokey` answers "Dessiner avec Koklo" as an organization without an AI key; elsewhere Koklo's drawing
+ * answers after a moment and, the demo keeping nothing, leaves the screen as it was.
  */
 export type MockupsDemo =
   | "board"
@@ -25,9 +27,13 @@ export type MockupsDemo =
   | "failed"
   | "drawing"
   | "silent"
-  | "noagent";
+  | "noagent"
+  | "koklo"
+  | "nokey";
 
 const DEMOS: readonly MockupsDemo[] = [
+  "koklo",
+  "nokey",
   "drawing",
   "silent",
   "noagent",
@@ -56,6 +62,46 @@ export const mockupsDemoAt = (demo: MockupsDemo): string | undefined =>
 
 /** The demos where Claude Code draws S-05 (board FinMaquettesEnCours): nothing pushed yet. */
 const drawingDemo = (demo: MockupsDemo) => demo === "drawing" || demo === "silent";
+
+/** A refusal of the demo's server, with the message key a Kit error carries. */
+class MockupsDemoError extends Error {
+  readonly key: string;
+  constructor(key: string) {
+    super(key);
+    this.key = key;
+  }
+}
+
+/**
+ * `mockups.drawings` for S-06 while Koklo draws it (KO-805): asked by Awa a minute ago, the charte and the features read,
+ * drawing on the phone and the desktop, the check next.
+ */
+function kokloRead() {
+  const at = new Date(Date.now() - 60_000).toISOString();
+  return {
+    drawings: [
+      {
+        id: "5b4a3c2d-1e0f-4a9b-8c7d-6e5f4a3b2c1d",
+        screen: "S-06",
+        drawer: "koklo",
+        token: null,
+        startedBy: { name: "Awa Diallo" },
+        steps: [
+          { label: "A lu la charte validée", state: "done", at },
+          { label: "A lu F-016, F-011 et 5 critères", state: "done", at },
+          { label: "A lu les écrans voisins", state: "done", at },
+          { label: "Dessine sur téléphone et ordinateur", state: "current", at },
+          { label: "Contrôle le dessin", state: "next", at },
+        ],
+        state: "running",
+        startedAt: at,
+        endedAt: null,
+        lastActivityAt: at,
+        silent: false,
+      },
+    ],
+  };
+}
 
 /** Léa's agent token, named after her machine (KO-709). */
 const LEA_TOKEN = {
@@ -118,7 +164,8 @@ function boardRead(demo: MockupsDemo) {
           journey: screen.journey,
           features: screen.features,
           state:
-            drawingDemo(demo) && screen.id === "S-05"
+            (drawingDemo(demo) && screen.id === "S-05") ||
+            (demo === "koklo" && screen.id === "S-06")
               ? "drawing"
               : browseState("screens", screen.id),
           mockup:
@@ -199,7 +246,18 @@ const NO_LIST = {
 export function withDemoMockups(host: ModuleHost, demo: MockupsDemo): ModuleHost {
   return {
     ...host,
+    errorOf: (error) =>
+      error instanceof MockupsDemoError ? { key: error.key, params: {} } : host.errorOf(error),
     call: <Output>(operation: string, input: unknown) => {
+      if (operation === "mockups.draw") {
+        if (demo === "nokey") {
+          return Promise.reject(new MockupsDemoError("kit.error.agentUnavailable"));
+        }
+        const { screenId } = input as { screenId: string };
+        return new Promise<Output>((resolve) =>
+          setTimeout(() => resolve({ screen: screenId, revision: 1 } as Output), 1500),
+        );
+      }
       if (operation === "agents.listTokens") {
         return Promise.resolve(
           (demo === "noagent" ? [] : [{ ...LEA_TOKEN, revokedAt: null }]) as Output,
@@ -207,6 +265,13 @@ export function withDemoMockups(host: ModuleHost, demo: MockupsDemo): ModuleHost
       }
       if (operation === "mockups.drawings") {
         const { screenId } = input as { screenId?: string };
+        if (demo === "koklo") {
+          return Promise.resolve(
+            (screenId === undefined || screenId === "S-06"
+              ? kokloRead()
+              : { drawings: [] }) as Output,
+          );
+        }
         return Promise.resolve(
           (drawingDemo(demo) && (screenId === undefined || screenId === "S-05")
             ? drawingRead(demo)

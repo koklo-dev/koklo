@@ -13,10 +13,11 @@ import { Button, SkeletonList, useFormat } from "@koklo/ui";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MockupScreen, SupportId } from "../../domain/screens.ts";
 import { mockupsMessages } from "../../messages.ts";
+import type { DrawingRead } from "../../operations/drawings.ts";
 import type { MockupRead } from "../../operations/mockup.ts";
 import type { ScreensRead } from "../../operations/screens.ts";
 import { useLayoutProbe } from "../render/layout-probe.tsx";
-import { AgentBrief, AgentLaunch, DrawingCard, useDrawing } from "./agent-tab.tsx";
+import { AgentBrief, AgentLaunch, DrawingCard, useDrawing, useKokloDraw } from "./agent-tab.tsx";
 import { Canvas, type MockupState, ScreenBar, ScreenPicker } from "./canvas.tsx";
 import { CheckCard, type CheckTarget } from "./check-card.tsx";
 import { PANE_WIDTH, ScreenPane } from "./pane.tsx";
@@ -223,6 +224,28 @@ export default function MockupsScreen({ params, navigate }: AppWindowProps) {
     reload();
     changed?.();
   };
+  // Koklo draws the screen (KO-805): the call lasts while it draws, so its state is the window's.
+  const koklo = useKokloDraw(drawingChanged, m);
+  const kokloHere =
+    koklo.state.kind === "running" && koklo.state.screen === screen?.id ? koklo.state : null;
+  // Until the session Koklo opened is read, the card shows Koklo starting, from when the button was pressed.
+  const shownDrawing: DrawingRead | null | undefined =
+    drawing ??
+    (kokloHere && screen
+      ? {
+          id: "00000000-0000-4000-8000-000000000000",
+          screen: screen.id,
+          drawer: "koklo",
+          token: null,
+          startedBy: null,
+          steps: [],
+          state: "running",
+          startedAt: kokloHere.since,
+          endedAt: null,
+          lastActivityAt: kokloHere.since,
+          silent: false,
+        }
+      : drawing);
   const drawn = useMemo(
     () =>
       mockup.kind === "read"
@@ -331,8 +354,13 @@ export default function MockupsScreen({ params, navigate }: AppWindowProps) {
         client={client}
         inline={narrow.pane}
         agent={
-          drawing ? (
-            <DrawingCard drawing={drawing} onChanged={drawingChanged} m={m} />
+          shownDrawing ? (
+            <DrawingCard
+              drawing={shownDrawing}
+              onChanged={drawingChanged}
+              onDraw={() => koklo.draw(screen.id)}
+              m={m}
+            />
           ) : mockup.kind === "read" ? (
             <CheckCard
               check={mockup.data.check}
@@ -346,8 +374,14 @@ export default function MockupsScreen({ params, navigate }: AppWindowProps) {
           )
         }
         footer={
-          !drawing && screen.mockup === null && drawing !== undefined ? (
-            <AgentLaunch screen={screen} onStarted={drawingChanged} m={m} />
+          !shownDrawing && screen.mockup === null && shownDrawing !== undefined ? (
+            <AgentLaunch
+              screen={screen}
+              onStarted={drawingChanged}
+              koklo={koklo.state}
+              onDraw={() => koklo.draw(screen.id)}
+              m={m}
+            />
           ) : undefined
         }
         m={m}
@@ -370,6 +404,7 @@ export default function MockupsScreen({ params, navigate }: AppWindowProps) {
           onSupport={setSupport}
           playing={playing}
           onPlay={setPlaying}
+          koklo={shownDrawing?.drawer === "koklo"}
           picker={
             narrow.sidebar ? (
               <ScreenPicker data={read.data} selected={screen.id} onOpen={open} m={m} />
@@ -382,7 +417,8 @@ export default function MockupsScreen({ params, navigate }: AppWindowProps) {
           support={shown}
           width={read.data.supports.find((item) => item.id === shown)?.width}
           mockup={mockup}
-          drawing={Boolean(drawing)}
+          drawing={Boolean(shownDrawing)}
+          koklo={shownDrawing?.drawer === "koklo"}
           inline={narrow.pane}
           outlines={outlines}
           m={m}

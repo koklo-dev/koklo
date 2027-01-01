@@ -1,12 +1,10 @@
-import { avatarToneOf, initialsOf, useModuleHost, useShell } from "@koklo/shell";
-import { Button, Icon, useFormat } from "@koklo/ui";
+import { avatarToneOf, initialsOf, KokloTile, useModuleHost, useShell } from "@koklo/shell";
+import { Button, Icon, useAnnounce, useFormat } from "@koklo/ui";
 import { type CSSProperties, useCallback, useEffect, useId, useRef, useState } from "react";
 import type { MockupScreen } from "../../domain/screens.ts";
 import type { DrawingRead } from "../../operations/drawings.ts";
 import type { Messages } from "./words.ts";
 
-/** The command a local agent runs to send its drawing: not a text to translate. */
-const pushCommand = (screen: string) => `koklo design push ${screen}`;
 /** The Settings app, whose Agents page makes a personal agent token (KO-709). */
 const SETTINGS_APP = "settings";
 
@@ -91,6 +89,65 @@ export function useDrawing(screenId: string | undefined) {
         ? null
         : undefined;
   return { drawing, reload: read.reload };
+}
+
+/** "Dessiner avec Koklo" (KO-805) on the window: idle, Koklo drawing a screen, or why it could not. */
+export type KokloDraw =
+  | { readonly kind: "idle" }
+  | { readonly kind: "running"; readonly screen: string; readonly since: string }
+  | { readonly kind: "failed"; readonly screen: string; readonly key: string };
+
+/**
+ * Koklo draws a screen (`mockups.draw`): the call lasts as long as Koklo draws (a minute or two), so its state is the
+ * window's, not the tab's, which gives way to the drawing card while it runs. A failure keeps its message key: the
+ * tab says why in Koklo's words, with the Settings when there is no AI key.
+ */
+export function useKokloDraw(onChanged: () => void, m: Messages) {
+  const { projectId, call, errorOf } = useModuleHost();
+  const announce = useAnnounce();
+  const [state, setState] = useState<KokloDraw>({ kind: "idle" });
+  const said = useRef({ announce, m });
+  said.current = { announce, m };
+  const changed = useRef(onChanged);
+  changed.current = onChanged;
+  const draw = useCallback(
+    (screen: string) => {
+      setState({ kind: "running", screen, since: new Date().toISOString() });
+      call<{ revision: number }>("mockups.draw", { projectId, screenId: screen }).then(
+        (drawn) => {
+          setState({ kind: "idle" });
+          changed.current();
+          said.current.announce(
+            said.current.m["mockups.koklo.done"]({ id: screen, revision: drawn.revision }),
+          );
+        },
+        (error: unknown) => {
+          setState({ kind: "failed", screen, key: errorOf(error)?.key ?? "" });
+          changed.current();
+        },
+      );
+    },
+    [call, errorOf, projectId],
+  );
+  return { state, draw };
+}
+
+/** Why Koklo could not draw, in its words (no key, the provider refused, too long, the budget, anything else). */
+export function kokloFailure(m: Messages, key: string): string {
+  switch (key) {
+    case "kit.error.agentUnavailable":
+      return m["mockups.koklo.noKey"]();
+    case "kit.error.agentRefused":
+      return m["mockups.koklo.refused"]();
+    case "kit.error.agentTooLong":
+      return m["mockups.koklo.tooLong"]();
+    case "kit.error.aiBudgetReached":
+      return m["mockups.koklo.budget"]();
+    case "mockups.error.drawingInvalid":
+      return m["mockups.koklo.invalid"]();
+    default:
+      return m["mockups.koklo.failed"]();
+  }
 }
 
 /** Now, every 30 seconds: "depuis 3 min" moves on, and a session goes silent after 30 minutes. */
@@ -199,16 +256,23 @@ export function AgentBrief({
 
 /**
  * The bottom of the Agent tab of a screen to draw (board FinMaquettesADessiner): the person's local agents (her agent
- * tokens, KO-709) and `Lancer le dessin`, which opens a drawing session for the one chosen; without a token, how to
- * make one. `Dessiner avec Koklo` is KO-805's: until then it says Koklo will soon draw screens itself.
+ * tokens, KO-709) and "Lancer le dessin", which opens a drawing session for the one chosen; without a token, how to
+ * make one. "Dessiner avec Koklo" (KO-805) has Koklo draw the screen with the organization's AI; when it cannot, the
+ * tab says why in Koklo's words, with the Settings when there is no AI key.
  */
 export function AgentLaunch({
   screen,
   onStarted,
+  koklo,
+  onDraw,
   m,
 }: {
   screen: MockupScreen;
   onStarted(): void;
+  /** Koklo's drawing of this window (KO-805). */
+  koklo: KokloDraw;
+  /** "Dessiner avec Koklo". */
+  onDraw(): void;
   m: Messages;
 }) {
   const { projectId, call, can } = useModuleHost();
@@ -223,8 +287,9 @@ export function AgentLaunch({
   const token = live.find((item) => item.id === chosen) ?? live[0];
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [soon, setSoon] = useState(false);
   if (!canWrite) return null;
+  const kokloBusy = koklo.kind === "running";
+  const kokloFailed = koklo.kind === "failed" && koklo.screen === screen.id ? koklo : null;
   const launch = () => {
     if (!token || busy) return;
     setBusy(true);
@@ -339,15 +404,31 @@ export function AgentLaunch({
       <Button
         variant="quiet"
         className="ko-button--koklo-text"
-        onClick={() => setSoon(true)}
+        aria-busy={kokloBusy || undefined}
+        onClick={() => {
+          if (!kokloBusy) onDraw();
+        }}
         style={{ marginBlockStart: 6, inlineSize: "100%", fontSize: 15 }}
       >
-        {m["mockups.agent.withKoklo"]()}
+        {kokloBusy ? m["mockups.koklo.drawing"]() : m["mockups.koklo.draw"]()}
       </Button>
-      {soon ? (
-        <p role="status" style={{ ...ITEM_LINE, textAlign: "center" }}>
-          {m["mockups.agent.withKokloSoon"]()}
-        </p>
+      {kokloFailed ? (
+        <div role="alert" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <p style={{ ...ITEM_LINE, color: "var(--ko-danger)" }}>
+            {kokloFailure(m, kokloFailed.key)}
+          </p>
+          {kokloFailed.key === "kit.error.agentUnavailable" ||
+          kokloFailed.key === "kit.error.agentRefused" ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              style={{ alignSelf: "flex-start" }}
+              onClick={() => openApp(SETTINGS_APP)}
+            >
+              {m["mockups.koklo.addKey"]()}
+            </Button>
+          ) : null}
+        </div>
       ) : null}
     </div>
   );
@@ -369,10 +450,13 @@ const STEP_ICON = {
 export function DrawingCard({
   drawing,
   onChanged,
+  onDraw,
   m,
 }: {
   drawing: DrawingRead;
   onChanged(): void;
+  /** Koklo draws the screen again ("Relancer" on Koklo's silent session, KO-805). */
+  onDraw?(): void;
   m: Messages;
 }) {
   const { projectId, call, can } = useModuleHost();
@@ -399,11 +483,30 @@ export function DrawingCard({
     );
   };
   const when = since(m, drawing.startedAt, now);
+  // Koklo draws with the organization's AI (KO-805): its mark, "Koklo dessine", at whose request, nothing to push.
+  const koklo = drawing.drawer === "koklo";
+  let heading: string;
+  let line: string;
+  if (silent) {
+    heading = koklo ? m["mockups.koklo.silent"]() : m["mockups.drawing.silent"]();
+    line = m["mockups.drawing.silentHint"]({ since: since(m, drawing.lastActivityAt, now) });
+  } else if (koklo) {
+    heading = m["mockups.koklo.title"]();
+    line = person
+      ? m["mockups.koklo.where"]({ person: firstName(person) ?? person, since: when })
+      : m["mockups.koklo.whereUnknown"]({ since: when });
+  } else {
+    heading = m["mockups.drawing.title"]({ agent });
+    line = person
+      ? m["mockups.drawing.where"]({ person: firstName(person) ?? person, since: when })
+      : m["mockups.drawing.whereUnknown"]({ since: when });
+  }
   return (
     <div style={{ display: "flex", flexDirection: "column", marginBlockStart: -2 }}>
       <section
         aria-labelledby={title}
         data-drawing={silent ? "silent" : "running"}
+        data-drawer={drawing.drawer}
         style={{
           display: "flex",
           flexDirection: "column",
@@ -414,35 +517,37 @@ export function DrawingCard({
         }}
       >
         <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
-          <span
-            aria-hidden="true"
-            className="ko-shell-avatar"
-            data-tone={avatarToneOf(person ?? agent)}
-            style={{
-              inlineSize: 26,
-              blockSize: 26,
-              fontSize: 11,
-              marginBlockStart: 3,
-              flex: "none",
-            }}
-          >
-            {initialsOf(person ?? agent)}
-          </span>
+          {koklo ? (
+            <span style={{ display: "flex", marginBlockStart: 3, flex: "none" }}>
+              <KokloTile size={26} letter="k" />
+            </span>
+          ) : (
+            <span
+              aria-hidden="true"
+              className="ko-shell-avatar"
+              data-tone={avatarToneOf(person ?? agent)}
+              style={{
+                inlineSize: 26,
+                blockSize: 26,
+                fontSize: 11,
+                marginBlockStart: 3,
+                flex: "none",
+              }}
+            >
+              {initialsOf(person ?? agent)}
+            </span>
+          )}
           <div style={{ display: "flex", flexDirection: "column", minInlineSize: 0 }}>
             <h2 id={title} style={{ margin: 0, fontSize: 15, fontWeight: 600, lineHeight: "20px" }}>
-              {silent ? m["mockups.drawing.silent"]() : m["mockups.drawing.title"]({ agent })}
+              {heading}
             </h2>
-            <p style={{ ...ITEM_LINE, lineHeight: "17px", marginBlockStart: 0 }}>
-              {silent
-                ? m["mockups.drawing.silentHint"]({ since: since(m, drawing.lastActivityAt, now) })
-                : person
-                  ? m["mockups.drawing.where"]({ person: firstName(person) ?? person, since: when })
-                  : m["mockups.drawing.whereUnknown"]({ since: when })}
-            </p>
+            <p style={{ ...ITEM_LINE, lineHeight: "17px", marginBlockStart: 0 }}>{line}</p>
           </div>
         </div>
         {drawing.steps.length === 0 ? (
-          <p style={{ ...NOTE, marginBlockStart: 12 }}>{m["mockups.drawing.waiting"]()}</p>
+          <p style={{ ...NOTE, marginBlockStart: 12 }}>
+            {koklo ? m["mockups.koklo.waiting"]() : m["mockups.drawing.waiting"]()}
+          </p>
         ) : (
           <ol
             aria-label={m["mockups.drawing.steps"]()}
@@ -496,10 +601,15 @@ export function DrawingCard({
               variant="primary"
               size="sm"
               aria-busy={busy || undefined}
-              onClick={() =>
-                drawing.token &&
-                act("mockups.startDrawing", { screenId: drawing.screen, tokenId: drawing.token.id })
-              }
+              onClick={() => {
+                if (koklo) onDraw?.();
+                else if (drawing.token) {
+                  act("mockups.startDrawing", {
+                    screenId: drawing.screen,
+                    tokenId: drawing.token.id,
+                  });
+                }
+              }}
             >
               {m["mockups.drawing.relaunch"]()}
             </Button>
@@ -520,23 +630,25 @@ export function DrawingCard({
         ) : null}
       </section>
       <p style={{ ...NOTE, marginBlockStart: 14, lineHeight: "21px" }}>
-        {m["mockups.drawing.nothing"]()}
+        {koklo ? m["mockups.koklo.nothing"]() : m["mockups.drawing.nothing"]()}
       </p>
-      <code
-        style={{
-          alignSelf: "flex-start",
-          marginBlockStart: 14,
-          padding: "7px 10px 6px",
-          borderRadius: 6,
-          background: "light-dark(#f8f8fa, var(--ko-hover))",
-          fontFamily: "var(--ko-font-mono)",
-          fontSize: 13,
-          lineHeight: "18px",
-          color: "var(--ko-text)",
-        }}
-      >
-        {pushCommand(drawing.screen)}
-      </code>
+      {koklo ? null : (
+        <code
+          style={{
+            alignSelf: "flex-start",
+            marginBlockStart: 14,
+            padding: "7px 10px 6px",
+            borderRadius: 6,
+            background: "light-dark(#f8f8fa, var(--ko-hover))",
+            fontFamily: "var(--ko-font-mono)",
+            fontSize: 13,
+            lineHeight: "18px",
+            color: "var(--ko-text)",
+          }}
+        >
+          {`koklo design push ${drawing.screen}`}
+        </code>
+      )}
     </div>
   );
 }
