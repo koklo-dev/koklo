@@ -668,6 +668,8 @@ FinMaquettesOrdinateur, KO-802) do the same with S-05's mockup, which the frame 
 
 - The mockups draw the samples in the charte's fonts; the boards are exported again and the drifts with `KO-1226` in
   `docs/screens/index.json` become compared regions.
+- FinDesignFiche's phone is redrawn from the Mockups module's own S-04 sample
+  (`modules/mockups/src/demo/fin-mockups.ts`, the page FinMarieEcran and FinMaquettesAvis draw): the board draws it with taller rows and larger type (KO-810).
 
 **Acceptance criteria**
 
@@ -1083,6 +1085,76 @@ since nothing tells where that point went in the next one.
 
 - Given Léa answered Marie's word, when Marie answers under it, then the team reads her answer in the same thread.
 - Given a word on a point and a new revision of the same height, then the thread shows on the current revision.
+
+---
+
+### KO-1247 · Mark what changed in a screen's before and after
+
+**Module** `versions`, `design`, `mockups` · **Size** S · **Status** To do · **Depends on** KO-810
+
+**Why**: board FinChangementsS11 rings the changed bubble in green on the after side, says under the title which
+feature change the screen follows ("suit F-020"), draws a shortened phone so both captions show without scrolling, and
+captions the after side with the screen's state ("à valider par Marie"). KO-810 shows both mockups side by side in the
+shared renderer at their support's full height, captioned with the versions' states, and names no feature.
+
+**To build**
+
+- `mockups.compare` gives the `data-k` keys whose element differs between the two documents (text, or the element
+  added); the page rings them on the after side, in the frame's own layer (no script in the frame).
+- The Design's diff gives the feature changes of `to` that the screen serves (`follows: ["F-020"]`), shown in the line
+  under the title; the after caption says the screen's state in `to`.
+- Decide with Jo whether the before/after crops the phone to its first screenful (the board's 250 × 330) or keeps the
+  full page with a scroll.
+
+**Acceptance criteria**
+
+- Given S-11's SMS rewritten in v0.2.0, then the after side rings the bubble and the line says "suit F-020".
+- Given the page at 1440 × 900, then both captions show without scrolling.
+
+---
+
+### KO-1248 · Keep a screen's later mockups when its versions change
+
+**Module** `mockups`, `design`, `versions` · **Size** S · **Status** To do · **Depends on** KO-810
+
+**Why**: KO-810 keeps a mockup drawn for a later version in that version's folder (`design/mockups/v0.2.0/S-14.yaml`
+and its documents), read for that version and the ones after it. Nothing moves it when the version is renumbered or
+deleted, and nothing folds it into the screen's own mockup once the version is signed, as the spec's evolutions are.
+
+**To build**
+
+- Renumbering a version moves its mockup folder; deleting one drops its mockups with the screens' evolutions, in the
+  same operation (the Versions module asks the Mockups module through an operation, not an import).
+- At the signature of a version, decide with Jo whether its mockups stay in their folder (read as today) or replace the
+  screens' own, with the history kept.
+
+**Acceptance criteria**
+
+- Given S-14 drawn for v0.2.0, when v0.2.0 becomes v0.3.0, then S-14's mockup reads at v0.3.0 and no longer at v0.2.0.
+- Given v0.2.0 deleted, then `design/mockups/v0.2.0/` is gone and S-14 reads its own mockup.
+
+---
+
+### KO-1249 · Draw and validate a screen for a later version from every door
+
+**Module** `mockups`, `design`, `apps/cli` · **Size** M · **Status** To do · **Depends on** KO-810
+
+**Why**: in KO-810 the team's operations take a `versionId` (push, retouch, ask for a retouch, Koklo's drawing, the
+check, the send to the client), and a retouch on a locked version goes to the next open one. The client's side
+(`mockups.clientScreen`, `mockups.validate`, `mockups.requestChange`, the Avis words), `koklo design push` and
+`pull`, and the local drawing sessions still read the screen's own mockup only.
+
+**To build**
+
+- Marie's screen page reads and validates the screen at the version she was sent (`versionId` on the client
+  operations, the Design's client view following it).
+- `koklo design push --version 0.2.0` and `pull --version 0.2.0`; a drawing session remembers its version.
+
+**Acceptance criteria**
+
+- Given S-06 sent to Marie for v0.2.0, when she validates it, then S-06's change for v0.2.0 is validated and its
+  v0.1.0 state unchanged.
+- Given `koklo design push S-06 --version 0.2.0`, then the mockup is stored for v0.2.0.
 
 ---
 

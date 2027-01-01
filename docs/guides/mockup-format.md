@@ -11,7 +11,16 @@ design/mockups/S-05.yaml          the current revision (kind mockups.mockup)
 design/mockups/S-05/phone.html    the document drawn on the phone (kind mockups.document)
 design/mockups/S-05/desktop.html  on the computer
 design/mockups/S-05/tablet.html   on the tablet
+design/mockups/v0.2.0/S-14.yaml        S-14 as it changes for v0.2.0 (KO-810), with evolution: "0.2.0"
+design/mockups/v0.2.0/S-14/phone.html  its documents, every support of that revision
 ```
+
+A screen changed for a later version (ADR 0003) keeps that version's mockup in the version's own folder: its yaml says
+`evolution: "0.2.0"` (a file in a version folder that does not is refused), and the revision holds every support, the
+ones not redrawn copied from the mockup it follows. Read at a version, a screen's mockup is the one of the highest
+version folder at or below it, else its own; the screen's own files stay the mockup of the version the screen is
+planned for. The Design decides the version (`design.markScreenDrawn`): once a screen's version is locked (its Design
+frozen, or signed), a retouch is drawn for the next open version.
 
 The spec is at `spec_version: 5` (format 4 plus these files: nothing else moves; a project at 4 is raised to 5, in
 one commit that changes only `koklo.yaml`, the first time a mockup is written). The schemas are `MockupSchema` and
