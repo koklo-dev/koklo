@@ -26,15 +26,16 @@ const localGit = { "settings/getGithub": { mode: "local", configured: false, ins
 
 test("an app whose screen cannot load fails in its window only", async ({ page }) => {
   await mockApi(page, { answers: localGit });
-  // The Features screen's code never arrives, as with a broken community app.
+  // The Features screen's code never arrives, as when a deployment removed the build the page was opened with: only
+  // a reload of the page can bring it, so the window offers that (a screen that throws keeps "Reload the app").
   await page.route("**/assets/features-window-*.js", (route) => route.abort("failed"));
   await page.goto(`/?p=${PROJECT_ID}&w=features&f=features`);
 
   const window = page.getByRole("region", { name: "Features", exact: true });
   const alert = window.getByRole("alert");
-  await expect(alert.getByRole("heading", { name: "Features ran into a problem" })).toBeVisible();
-  await expect(alert.getByText(/^Code: [0-9A-F]{4}-[0-9A-F]{4}$/)).toBeVisible();
-  await expect(alert.getByRole("button", { name: "Reload the app" })).toBeVisible();
+  await expect(alert.getByRole("heading", { name: "Koklo has been updated" })).toBeVisible();
+  await expect(alert.getByText(/open Features in the new version/)).toBeVisible();
+  await expect(alert.getByRole("button", { name: "Reload the page" })).toBeVisible();
   expect(await seriousViolations(page)).toEqual([]);
 
   // The rest of the desktop keeps working: another app opens from the dock and shows its screen.
