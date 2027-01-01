@@ -13,6 +13,11 @@ import {
   deliverableProposalOperations,
 } from "./deliverable-proposal.ts";
 import { deliverableRunWriting } from "./deliverable-runs.ts";
+import {
+  type DeliverableContent,
+  type DeliverableSummaryDefinition,
+  deliverableSummaryOperations,
+} from "./deliverable-summary.ts";
 import type { DeliverableUnit } from "./deliverables.ts";
 import { Conflict, Invalid, NotFound } from "./errors.ts";
 import {
@@ -175,13 +180,22 @@ export interface DeliverableDefinition<ModuleId extends string> {
    * runs table (`defineDeliverableRuns`), instructions, sources and the JSON schema of its items.
    */
   readonly proposal?: DeliverableProposalDefinition;
+  /**
+   * The plain-language summary its client reads (KO-1307), drawn by its `summary` section: `<module>.summary`,
+   * `.writeSummary` (Koklo writes it), `.updateSummary` (the team) and `.clientSummary` (the client, with
+   * `<module>.clientRead`) are generated. Required by a `summary` section, refused without one.
+   */
+  readonly summary?: DeliverableSummaryDefinition;
 }
 
 export interface DeliverableEngine<ModuleId extends string> {
   readonly module: ModuleId;
   readonly deliverable: ReviewableDeliverable;
-  /** `<module>.read` and `<module>.write`, the permissions of every generated operation. */
-  readonly permissions: readonly [`${ModuleId}.read`, `${ModuleId}.write`];
+  /**
+   * `<module>.read` and `<module>.write`, the permissions of every generated operation; and `<module>.clientRead`, the
+   * client's read of the summary, for a deliverable with a `summary` section (KO-1307).
+   */
+  readonly permissions: readonly `${ModuleId}.${string}`[];
   /** The kinds the operations read and write: the groups file and the items. */
   readonly entities: readonly { readonly kind: string }[];
   readonly operations: readonly AnyOperation[];
@@ -417,6 +431,16 @@ export function defineDeliverable<const ModuleId extends string>(
       );
     }
   }
+  const summarised = definition.sections.some((section) => section.kind === "summary");
+  if (summarised !== (definition.summary !== undefined)) {
+    throw new Error(
+      summarised
+        ? `${module}: a summary section needs the deliverable's summary (its instructions for Koklo).`
+        : `${module}: the deliverable's summary needs a summary section to draw it.`,
+    );
+  }
+  const clientRead = `${module}.clientRead` as const;
+  const summaryKind = `${module}.summary`;
   const ids = definition.sections.map((section) => section.id);
   const twice = ids.find((id, index) => ids.indexOf(id) !== index);
   if (twice !== undefined) throw new Error(`${module}: the section ${twice} is declared twice.`);
@@ -1737,6 +1761,61 @@ export function defineDeliverable<const ModuleId extends string>(
     },
   });
 
+  /**
+   * What a version holds of the deliverable (the current one for null; every item in a project without versions), its
+   * sheets in the reader's language: what Koklo summarises and the client's read-only document (KO-1307).
+   */
+  async function contentAt(
+    ctx: OperationContext,
+    number: string | null,
+  ): Promise<DeliverableContent> {
+    const [{ versions, version }, items, file, evolutions] = await Promise.all([
+      versionFacts(ctx, number ?? undefined),
+      storedItems(ctx),
+      groupsFile(ctx),
+      evolutionsOf(ctx),
+    ]);
+    const held = version
+      ? [...(await itemsAt(ctx, versions, version.number, items, evolutions)).values()]
+      : items;
+    const rank = (item: Stored) => lists.findIndex((section) => section.id === item.section.id);
+    const sorted = [...held].sort((a, b) => rank(a) - rank(b) || byKey(a.key, b.key));
+    const groupTitleOf = (item: Stored) =>
+      (file.sections[item.section.id] ?? []).find((known) => known.id === item.data.group)?.title ??
+      null;
+    return {
+      sections: lists.map((section) => ({ id: section.id, title: ctx.t(section.title) })),
+      groups: Object.values(file.sections)
+        .flat()
+        .map((group) => ({ id: group.id, title: group.title })),
+      items: sorted.map((item) => ({
+        id: item.key,
+        section: item.section.id,
+        title: titleOf(item.definition, item.data, item.key),
+        summary: summaryOf(item.definition, item.data),
+        group: groupTitleOf(item) === null ? null : text(item.data.group),
+        sheet: saidSheet(ctx, sheetOf(item.definition, item.data, groupTitleOf(item))),
+      })),
+      measures: measuresOf(sorted),
+    };
+  }
+
+  const summaryOperations = definition.summary
+    ? deliverableSummaryOperations(
+        {
+          module,
+          deliverable,
+          read,
+          write,
+          clientRead,
+          kind: summaryKind,
+          contentAt,
+          logOf,
+        },
+        definition.summary,
+      )
+    : [];
+
   // --- The Framing folder's part ---------------------------------------------------------------------------------
 
   const framingState = defineFramingState({
@@ -1810,13 +1889,18 @@ export function defineDeliverable<const ModuleId extends string>(
     diff,
     framingState,
     ...(proposalOperations ? [proposalOperations.propose, proposalOperations.proposal] : []),
+    ...summaryOperations,
   ];
 
   return Object.freeze({
     module,
     deliverable,
-    permissions: [read, write] as const,
-    entities: [groupsKind, ...definition.items.map((item) => item.kind)].map((kind) => ({ kind })),
+    permissions: summarised ? [read, write, clientRead] : [read, write],
+    entities: [
+      groupsKind,
+      ...definition.items.map((item) => item.kind),
+      ...(summarised ? [summaryKind] : []),
+    ].map((kind) => ({ kind })),
     operations,
     review: {
       deliverable,

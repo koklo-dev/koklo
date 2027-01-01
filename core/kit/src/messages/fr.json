@@ -218,5 +218,10 @@
   "kit.deliverable.proposal.error.stalled": "Koklo s’est arrêté en route : rien n’a été écrit. Réessayez.",
   "kit.deliverable.proposal.leftOut.overLimit": "Au-delà de l’essentiel : demandez « Complet » pour l’avoir.",
   "kit.deliverable.proposal.leftOut.exists": "Déjà dans le livrable : il reste tel qu’il est.",
-  "kit.deliverable.proposal.leftOut.checks": "Ne passait pas les vérifications du livrable, même après une seconde tentative."
+  "kit.deliverable.proposal.leftOut.checks": "Ne passait pas les vérifications du livrable, même après une seconde tentative.",
+  "kit.deliverable.log.summaryWritten": "Koklo a écrit le résumé {deliverable, select, data {des Données} technical {de la Technique} architecture {de l’Architecture} security {de la Sécurité} quality {de la Qualité} other {du livrable}} pour le client",
+  "kit.deliverable.log.summaryUpdated": "Résumé {deliverable, select, data {des Données} technical {de la Technique} architecture {de l’Architecture} security {de la Sécurité} quality {de la Qualité} other {du livrable}} modifié pour le client",
+  "kit.deliverable.summary.error.empty": "Ce livrable est encore vide : il n’y a rien à résumer.",
+  "kit.deliverable.summary.error.badAnswer": "Koklo n’a pas rendu un résumé lisible (une phrase d’introduction et 2 à 6 points). Réessayez.",
+  "kit.deliverable.summary.error.invalid": "Le résumé a besoin d’une phrase d’introduction et de 1 à 6 points, chacun avec un titre et un texte."
 }

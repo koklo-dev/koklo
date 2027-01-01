@@ -218,5 +218,10 @@
   "kit.deliverable.proposal.error.stalled": "Koklo stopped on the way: nothing was written. Try again.",
   "kit.deliverable.proposal.leftOut.overLimit": "Beyond the essentials: ask for “Complete” to get it.",
   "kit.deliverable.proposal.leftOut.exists": "Already in the deliverable: it stays as it is.",
-  "kit.deliverable.proposal.leftOut.checks": "Did not pass the deliverable's checks, even after a second try."
+  "kit.deliverable.proposal.leftOut.checks": "Did not pass the deliverable's checks, even after a second try.",
+  "kit.deliverable.log.summaryWritten": "Koklo wrote the client's summary of {deliverable, select, data {Data} technical {Technical} architecture {Architecture} security {Security} quality {Quality} other {the deliverable}}",
+  "kit.deliverable.log.summaryUpdated": "Client's summary of {deliverable, select, data {Data} technical {Technical} architecture {Architecture} security {Security} quality {Quality} other {the deliverable}} changed",
+  "kit.deliverable.summary.error.empty": "This deliverable is still empty: there is nothing to summarise.",
+  "kit.deliverable.summary.error.badAnswer": "Koklo did not give a readable summary (an opening sentence and 2 to 6 points). Try again.",
+  "kit.deliverable.summary.error.invalid": "The summary needs an opening sentence and 1 to 6 points, each with a title and a text."
 }

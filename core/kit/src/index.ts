@@ -144,6 +144,15 @@ export {
   latestDeliverableRun,
 } from "./deliverable-runs.ts";
 export {
+  clientVersionOf,
+  type DeliverableClientSummary,
+  type DeliverableContent,
+  type DeliverableSummaryDefinition,
+  type DeliverableSummaryRead,
+  SUMMARY_BY_KOKLO,
+  SUMMARY_POINTS,
+} from "./deliverable-summary.ts";
+export {
   DELIVERABLE_LOOKS,
   DELIVERABLE_UNITS,
   DELIVERABLES,
