@@ -142,12 +142,46 @@ pnpm --filter @koklo/e2e exec playwright test -c playwright.versions.config.ts
 6. Awa creates a personal agent token (`agents.createToken` over `/rpc`), and `koklo design pull S-04` (apps/cli, run
    with that token against the stack's API) writes `.koklo/screens/S-04/brief.json` and `brief.md` in a throwaway
    folder: S-04, "Choix du créneau", the charte's revision 2.
+7. From the sheet, "Ouvrir dans Maquettes": Koklo (the simulated AI) draws S-06, which Awa reviews, plays and sends to
+   Marie (KO-805, KO-806). The Functional module is off in this run, so Koklo's check says the criteria of S-06's
+   features cannot be read (the simulated screens name F-016 and F-011, which no spec holds): the mockups journey below
+   reads them.
 
-`test:journey` runs it fifth, and fails if any of the five journeys does. Its screenshots are in
+`test:journey` runs it fifth. Its screenshots are in
 `e2e/journey-screenshots/design/`. Its boards are `FinDesign*` and `FinMarieEcrans`.
 
 ```sh
 pnpm --filter @koklo/e2e exec playwright test -c playwright.design.config.ts
+```
+
+### The mockups journey of sprint 8 (KO-811)
+
+`journey/mockups.spec.ts` runs on the same stack with the preview modules `framing`, `functional`, `design` and
+`mockups` (`playwright.mockups.config.ts`), in French:
+
+1. As the design journey does in short: Awa creates the project, publishes the idea and invites Marie; Koklo proposes
+   the Functional spec (F-007 is the reminder the day before, two criteria), the charte, which Marie validates, and the
+   list of screens, which Awa validates without "Compte cliente" (14 screens).
+2. Awa creates a personal agent token; `koklo design pull S-05` writes `brief.md` and `instructions.md` in a throwaway
+   folder; the "agent" writes `phone.html` and `desktop.html` beside them (the simulated charte, F-007's two criteria
+   marked, the button to S-06), and `koklo design push S-05` sends them and prints Koklo's check: version 1, every line
+   passed, "The 2 criteria of F-007 have their element."
+3. Awa opens S-05 in the Mockups app from its sheet: "À relire", the check card (charte, criteria, nothing cut on the two
+   supports); "Valider, envoyer à Marie".
+4. Marie opens S-05 in "Votre projet" › "Les écrans" and pins a word on the button (from the keyboard: the phone's page,
+   the button in "Sur", "Votre mot"); pin 1 stays. Awa reads it in the Avis tab, pin 1 on the canvas, and answers; Marie
+   reads the answer under her word.
+5. Marie asks a change ("Demander un changement"); S-05 is "À relire" again and Awa reads the request in Avis. In the
+   Retouche tab she selects the button, changes its text and saves: version 2, which she sends to Marie again. Marie
+   validates it: her validation is of version 2, on the computer and the phone.
+6. The thirteen other screens are drawn (`mockups.push`), sent and validated over `/rpc`; S-05's sheet in the Design shows
+   its drawn mockup, "validée par Marie"; Awa presses "Figer pour v0.1.0": "Figé pour v0.1.0."
+
+`test:journey` runs it sixth, and fails if any of the six journeys does. Its screenshots are in
+`e2e/journey-screenshots/mockups/`. Its boards are `FinMaquettes*` and `FinMarieEcran*`.
+
+```sh
+pnpm --filter @koklo/e2e exec playwright test -c playwright.mockups.config.ts
 ```
 
 ### Screenshots of the journey and the boards
