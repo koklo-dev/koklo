@@ -560,7 +560,13 @@ export function createKokloTurns(options: KokloTurnsOptions) {
     return messages;
   }
 
-  /** The tools the stored parts may still mention: a part of a tool that no longer exists is dropped. */
+  /**
+   * The conversation as the model rereads it. A part of a tool that no longer exists is dropped. So is Koklo's thinking
+   * of earlier turns: Anthropic binds each thinking block to everything sent before it (tools, instructions, messages),
+   * and refuses the whole request when any of it changed. Here it always changes: the context block moves to the new
+   * message, a client rereads only the end of her conversation, and each release changes the tools. Without its old
+   * thinking the history is valid whatever changed, which Anthropic documents; the thinking of the running turn stays.
+   */
   function historyOf(
     messages: readonly KokloMessage[],
     toolNames: ReadonlySet<string>,
@@ -570,6 +576,7 @@ export function createKokloTurns(options: KokloTurnsOptions) {
       const parts = redactedParts(
         message.parts.filter((part) => {
           const type = (part as { type?: string }).type ?? "";
+          if (type === "reasoning") return false;
           return !type.startsWith("tool-") || toolNames.has(type.slice("tool-".length));
         }) as UiPart[],
         say,
