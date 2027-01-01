@@ -168,6 +168,7 @@ describe("versions.get (KO-506)", () => {
       deliverable: "functional",
       state: "frozen",
       counts: { groups: 2, features: 2, criteria: 4 },
+      measures: [],
     });
     expect(ready.contents.map((line: Json) => line.deliverable)).not.toContain("versions");
     // A Developer reads it but may not submit; the client side reads none of it.

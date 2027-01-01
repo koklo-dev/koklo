@@ -28,3 +28,24 @@ export const DELIVERABLE_LOOKS: Readonly<
   quality: { icon: "fact_check", color: "#0e7490" },
   versions: { icon: "sell", color: "#d9363e" },
 };
+
+/**
+ * The words a deliverable counts its content in (`6 tables · 31 champs`, KO-1302): what its items are, and what they hold.
+ * A closed list, so every app that shows a deliverable's counts (the Framing folder, the Versions page) has the words of
+ * each one without importing the module that writes it. A module that counts something new adds its unit here.
+ */
+export const DELIVERABLE_UNITS = [
+  "item",
+  "group",
+  "table",
+  "field",
+  "sample",
+  "choice",
+  "operation",
+  "requirement",
+  "environment",
+  "component",
+  "decision",
+  "flow",
+] as const;
+export type DeliverableUnit = (typeof DELIVERABLE_UNITS)[number];

@@ -16,11 +16,16 @@ import {
   reopenSpec,
   restoreSpec,
 } from "@koklo/framing";
-import { functionalRuns, isRunning, lockSpec, type RunStatus, seenAs } from "@koklo/functional";
+import { functionalRuns, isRunning, type RunStatus, seenAs } from "@koklo/functional";
 import {
+  type AnyModule,
   type AnyOperation,
   Conflict,
+  type DeliverableMeasure,
   defineOperation,
+  Forbidden,
+  type FramingParticipation,
+  type FramingState,
   Invalid,
   NotFound,
   type OperationContext,
@@ -113,6 +118,43 @@ async function functionalContent(
   };
 }
 
+/** The modules whose deliverable is framed here (`framing` in their manifest, KO-1302), in the folder's order. */
+export const framingParticipants = (modules: readonly AnyModule[]): FramingParticipation[] =>
+  modules.flatMap((module) => (module.framing ? [module.framing] : []));
+
+/** The person may not read that module's deliverable: the folder says nothing of it, as the Review does. */
+const isRefusal = (error: unknown) => error instanceof Forbidden || error instanceof NotFound;
+
+/**
+ * Where each framed deliverable stands for the version, each module asked through the operations pipeline, so no
+ * module is imported here and each checks its own permission. One that refuses or fails says nothing; the others
+ * still answer.
+ */
+async function participantStates(
+  ctx: OperationContext,
+  participants: readonly FramingParticipation[],
+  projectId: string,
+  version: string,
+): Promise<ReadonlyMap<FramingDeliverable, FramingState>> {
+  const read = await Promise.all(
+    participants.map((participant) =>
+      ctx
+        .call<FramingState>(participant.state, { projectId, version })
+        .then((state) => [participant.deliverable, state] as const)
+        .catch((error: unknown) => {
+          if (!isRefusal(error)) {
+            ctx.log.error("framing state failed", {
+              operation: participant.state,
+              error: String(error),
+            });
+          }
+          return null;
+        }),
+    ),
+  );
+  return new Map(read.flatMap((entry) => (entry ? [entry] : [])));
+}
+
 /** The first name of the project's client, from what Project info reads; null when there is none. */
 async function clientOf(ctx: OperationContext, projectId: string): Promise<string | null> {
   try {
@@ -132,7 +174,11 @@ async function clientOf(ctx: OperationContext, projectId: string): Promise<strin
  * `framing.overview` (KO-402): the deliverables of one version, from `version_deliverables` and each deliverable's
  * elements. The door has checked that the person reads the project and holds `framing.read` there.
  */
-function framingOverview(api: ApiDeps, functional: boolean) {
+function framingOverview(
+  api: ApiDeps,
+  functional: boolean,
+  participants: readonly FramingParticipation[],
+) {
   return defineOperation({
     ...overviewSpec,
     async run({ input, ctx }) {
@@ -142,7 +188,7 @@ function framingOverview(api: ApiDeps, functional: boolean) {
         FramingDeliverable,
         readonly string[],
       ][];
-      const [stored, elements, canManage] = await Promise.all([
+      const [stored, elements, canManage, states] = await Promise.all([
         storedOf(ctx, version.id),
         elementsOf(
           ctx,
@@ -150,18 +196,26 @@ function framingOverview(api: ApiDeps, functional: boolean) {
           kinds.flatMap(([, list]) => list),
         ),
         ctx.can("framing.manage"),
+        participantStates(ctx, participants, input.projectId, formatVersion(version)),
       ]);
       const content = [
         ...resolveVersion(elements, versions, version.id),
         // A group is planned for no version: a Functional spec with groups and no feature yet is already in progress.
         ...elements.filter((element) => element.kind === "functional.group"),
       ];
-      const started = new Set(
-        kinds
+      const started = new Set([
+        ...kinds
           .filter(([, list]) => content.some((element) => list.includes(element.kind)))
           .map(([deliverable]) => deliverable),
-      );
-      const framing = framingOf({ stored, started, versionState: version.state });
+        // The other deliverables say it themselves (KO-1302).
+        ...[...states].filter(([, state]) => state.started).map(([deliverable]) => deliverable),
+      ]);
+      const framing = framingOf({
+        stored,
+        started,
+        versionState: version.state,
+        available: ["functional", ...participants.map((participant) => participant.deliverable)],
+      });
       const settled = stored.filter((row) => row.state !== "open");
       const names = await ctx.people.names(
         settled.flatMap((row) => (row.changedBy ? [row.changedBy] : [])),
@@ -181,16 +235,18 @@ function framingOverview(api: ApiDeps, functional: boolean) {
         ...framing,
         deliverables: framing.deliverables.map((line) => {
           const row = settled.find((item) => item.deliverable === line.id);
+          const measures: readonly DeliverableMeasure[] | undefined = states.get(line.id)?.measures;
+          const counted = measures ? { ...line, measures: [...measures] } : line;
           return row
             ? {
-                ...line,
+                ...counted,
                 changed: {
                   by: (row.changedBy && names.get(row.changedBy)) || null,
                   at: row.changedAt.toISOString(),
                   reason: row.reason,
                 },
               }
-            : line;
+            : counted;
         }),
         canManage,
         // Asked only when a sentence names them.
@@ -246,7 +302,7 @@ function framingChange(
   return defineOperation({
     ...spec,
     async run({ input, ctx }) {
-      await lockSpec(ctx, input.projectId, "framing.error.busy");
+      await ctx.spec.lock("framing.error.busy");
       const versions = await readVersions(executorOf(ctx), input.projectId);
       const version = versionOf(versions, input.version, input.projectId);
       const number = formatVersion(version);
@@ -332,53 +388,107 @@ async function refuseDesignNotReady(ctx: OperationContext, projectId: string, ve
   }
 }
 
-const framingChanges = (functional: boolean, design: boolean): AnyOperation[] => [
-  framingChange(freezeSpec, async ({ deliverable, version, state }, ctx, projectId) => {
-    const params = { version: formatVersion(version) };
-    if (state === "frozen") return null;
-    if (state === "dismissed") throw new Invalid({ key: "framing.error.dismissed", params });
-    if (deliverable === "design" && design) {
-      await refuseDesignNotReady(ctx, projectId, version);
-      return "frozen";
-    }
-    // The other deliverables have no app yet (sprints 8 to 13): there is nothing to freeze in them.
-    if (deliverable !== "functional" || !functional) {
-      throw new Invalid({ key: "framing.error.noContent" });
-    }
-    await refuseWhileWriting(ctx, projectId);
-    const { features, toReview } = await functionalContent(ctx, projectId, version, functional);
-    if (toReview > 0) {
-      throw new Invalid({ key: "framing.error.toReview", params: { count: toReview } });
-    }
-    if (features === 0) throw new Invalid({ key: "framing.error.nothingToFreeze", params });
-    return "frozen";
-  }),
-  framingChange(reopenSpec, async ({ state }) => (state === "frozen" ? "open" : null)),
-  framingChange(dismissSpec, async ({ deliverable, version, state }, ctx, projectId) => {
-    if (state === "dismissed") return null;
-    if (state === "frozen") {
-      throw new Invalid({
-        key: "framing.error.frozenFirst",
-        params: { version: formatVersion(version) },
-      });
-    }
-    if (deliverable === "functional" && functional) {
-      await refuseWhileWriting(ctx, projectId);
-      const { features } = await functionalContent(ctx, projectId, version, functional);
-      if (features > 0) {
-        throw new Invalid({
-          key: "framing.error.notEmpty",
-          params: { version: formatVersion(version), count: features },
-        });
-      }
-    }
-    return "dismissed";
-  }),
-  framingChange(restoreSpec, async ({ state }) => (state === "dismissed" ? "open" : null)),
-];
+/**
+ * A deliverable framed by its module (KO-1302): freezing it needs at least one item for the version and nothing left to
+ * review, and waits while Koklo writes it; setting it aside needs it empty. What it holds is read from the module's
+ * `framing` participation, through the operations pipeline.
+ */
+async function participantState(
+  ctx: OperationContext,
+  participant: FramingParticipation,
+  projectId: string,
+  version: VersionRow,
+): Promise<FramingState> {
+  const state = await ctx.call<FramingState>(participant.state, {
+    projectId,
+    version: formatVersion(version),
+  });
+  if (state.writing) throw new Conflict({ key: "framing.error.writingDeliverable" });
+  return state;
+}
 
+const framingChanges = (
+  functional: boolean,
+  design: boolean,
+  participants: readonly FramingParticipation[],
+): AnyOperation[] => {
+  const participantOf = (deliverable: FramingDeliverable) =>
+    participants.find((participant) => participant.deliverable === deliverable);
+  return [
+    framingChange(freezeSpec, async ({ deliverable, version, state }, ctx, projectId) => {
+      const params = { version: formatVersion(version) };
+      if (state === "frozen") return null;
+      if (state === "dismissed") throw new Invalid({ key: "framing.error.dismissed", params });
+      if (deliverable === "design" && design) {
+        await refuseDesignNotReady(ctx, projectId, version);
+        return "frozen";
+      }
+      const participant = participantOf(deliverable);
+      if (participant) {
+        const { items, toReview } = await participantState(ctx, participant, projectId, version);
+        if (toReview > 0) {
+          throw new Invalid({ key: "framing.error.toReview", params: { count: toReview } });
+        }
+        if (items === 0) throw new Invalid({ key: "framing.error.nothingInDeliverable", params });
+        return "frozen";
+      }
+      // A deliverable no app writes yet (Security and Quality until sprint 15): there is nothing to freeze in it.
+      if (deliverable !== "functional" || !functional) {
+        throw new Invalid({ key: "framing.error.noContent" });
+      }
+      await refuseWhileWriting(ctx, projectId);
+      const { features, toReview } = await functionalContent(ctx, projectId, version, functional);
+      if (toReview > 0) {
+        throw new Invalid({ key: "framing.error.toReview", params: { count: toReview } });
+      }
+      if (features === 0) throw new Invalid({ key: "framing.error.nothingToFreeze", params });
+      return "frozen";
+    }),
+    framingChange(reopenSpec, async ({ state }) => (state === "frozen" ? "open" : null)),
+    framingChange(dismissSpec, async ({ deliverable, version, state }, ctx, projectId) => {
+      if (state === "dismissed") return null;
+      const params = { version: formatVersion(version) };
+      if (state === "frozen") throw new Invalid({ key: "framing.error.frozenFirst", params });
+      const participant = participantOf(deliverable);
+      if (participant) {
+        const { items } = await participantState(ctx, participant, projectId, version);
+        if (items > 0) {
+          throw new Invalid({
+            key: "framing.error.deliverableNotEmpty",
+            params: { ...params, count: items },
+          });
+        }
+        return "dismissed";
+      }
+      if (deliverable === "functional" && functional) {
+        await refuseWhileWriting(ctx, projectId);
+        const { features } = await functionalContent(ctx, projectId, version, functional);
+        if (features > 0) {
+          throw new Invalid({
+            key: "framing.error.notEmpty",
+            params: { ...params, count: features },
+          });
+        }
+      }
+      return "dismissed";
+    }),
+    framingChange(restoreSpec, async ({ state }) => (state === "dismissed" ? "open" : null)),
+  ];
+};
+
+/**
+ * The framing's operations (KO-402). The Functional spec and the Design keep their own rules here; every other
+ * deliverable is framed through its module's `framing` participation (KO-1302).
+ */
 export const framingOperations = (
   api: ApiDeps,
   functional: boolean,
   design = false,
-): AnyOperation[] => [framingOverview(api, functional), ...framingChanges(functional, design)];
+  modules: readonly AnyModule[] = [],
+): AnyOperation[] => {
+  const participants = framingParticipants(modules);
+  return [
+    framingOverview(api, functional, participants),
+    ...framingChanges(functional, design, participants),
+  ];
+};

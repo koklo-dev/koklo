@@ -117,6 +117,7 @@ function page(state: DemoVersions, sent: boolean, answer: string | null) {
       deliverable: id,
       state: id === "architecture" ? "dismissed" : "frozen",
       counts: id === "functional" ? { groups: 6, features: 28, criteria: 72 } : null,
+      measures: [],
     })),
     receives: [{ id: "functional", groups: 6, features: 28 }],
     blockers: withClient ? ["submitted"] : state === "noclient" ? ["noClient"] : [],

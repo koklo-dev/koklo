@@ -14,9 +14,9 @@ export { DELIVERABLE_LOOKS };
 export const FOLDER_COLORS = ["#2563eb", "#e8590c", "#7c3aed", "#334155", "#16a34a", "#db2777"];
 
 /**
- * The spec kinds whose elements make a deliverable "in progress". The Functional spec is the minimal app of v0.1.0
- * (`feature`) while `functional` is off, and the Functional module's groups and features (KO-403) while it is on. The
- * other deliverables have no element yet.
+ * The spec kinds whose elements make the Functional spec "in progress": the minimal app of v0.1.0 (`feature`) while
+ * `functional` is off, and the Functional module's groups and features (KO-403) while it is on. The other deliverables
+ * say it themselves, through their module's `framing` participation (KO-1302).
  */
 export const deliverableKinds = (
   functional: boolean,
@@ -40,19 +40,39 @@ export interface FramingFacts {
   readonly started: ReadonlySet<FramingDeliverable>;
   /** The state of the version (ADR 0003). */
   readonly versionState: string;
+  /**
+   * The deliverables an app writes, in the folder's order, among which Koklo suggests what to start with: the
+   * Functional spec alone by default, then those whose module takes part in the framing (KO-1302).
+   */
+  readonly available?: readonly FramingDeliverable[];
 }
 
 /** A version the client has not been given yet: a frozen Functional spec makes it ready to submit. */
 const BEFORE_SUBMISSION = new Set(["ideas", "framing", "changes_requested"]);
 
-export function framingOf({ stored, started, versionState }: FramingFacts) {
+export function framingOf({
+  stored,
+  started,
+  versionState,
+  available = ["functional"],
+}: FramingFacts) {
   const states = new Map(stored.map((row) => [row.deliverable, row.state]));
-  const deliverables: DeliverableLine[] = FRAMING_DELIVERABLES.map((id) => {
+  const stateOf = (id: FramingDeliverable): DeliverableState => {
     const kept = states.get(id);
-    const state: DeliverableState =
-      kept === "frozen" || kept === "dismissed" ? kept : started.has(id) ? "in_progress" : "todo";
-    // Later sprints add their own rule; for now Koklo only suggests the Functional spec, while it is not started.
-    return { id, state, suggested: id === "functional" && state === "todo" };
+    return kept === "frozen" || kept === "dismissed"
+      ? kept
+      : started.has(id)
+        ? "in_progress"
+        : "todo";
+  };
+  // Koklo suggests one deliverable to start with, never locks the others: the first one still to do that an app
+  // writes, in the folder's order (the Functional spec first, then Data, Architecture, Technical), KO-1302.
+  const suggestion = FRAMING_DELIVERABLES.find(
+    (id) => available.includes(id) && stateOf(id) === "todo",
+  );
+  const deliverables: DeliverableLine[] = FRAMING_DELIVERABLES.map((id) => {
+    const state = stateOf(id);
+    return { id, state, suggested: id === suggestion };
   });
   // What the desktop's tile counts: the deliverables to freeze, so neither Versions nor what was set aside.
   const counted = deliverables.filter(

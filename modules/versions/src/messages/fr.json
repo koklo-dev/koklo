@@ -329,5 +329,20 @@
   "versions.diff.absent": "Elle n’existe pas dans v{version}.",
   "versions.diff.removedLine": "Retiré :",
   "versions.diff.addedLine": "Nouveau :",
-  "versions.diff.gone": "Ce changement n’est plus dans v{version}."
+  "versions.diff.gone": "Ce changement n’est plus dans v{version}.",
+  "versions.unit.item": "{count, plural, one {# élément} other {# éléments}}",
+  "versions.unit.group": "{count, plural, one {# groupe} other {# groupes}}",
+  "versions.unit.table": "{count, plural, one {# table} other {# tables}}",
+  "versions.unit.field": "{count, plural, one {# champ} other {# champs}}",
+  "versions.unit.sample": "{count, plural, one {# jeu d’essai} other {# jeux d’essai}}",
+  "versions.unit.choice": "{count, plural, one {# choix} other {# choix}}",
+  "versions.unit.operation": "{count, plural, one {# opération} other {# opérations}}",
+  "versions.unit.requirement": "{count, plural, one {# exigence} other {# exigences}}",
+  "versions.unit.environment": "{count, plural, one {# environnement} other {# environnements}}",
+  "versions.unit.component": "{count, plural, one {# composant} other {# composants}}",
+  "versions.unit.decision": "{count, plural, one {# décision} other {# décisions}}",
+  "versions.unit.flow": "{count, plural, one {# flux} other {# flux}}",
+  "versions.diff.lines": "{count, plural, one {# ligne} other {# lignes}}",
+  "versions.diff.linesOf": "{changed, plural, one {# ligne} other {# lignes}} sur {of}",
+  "versions.diff.fieldContent": "Le contenu"
 }

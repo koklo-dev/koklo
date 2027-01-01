@@ -21,7 +21,15 @@ import {
   type RunStatus,
   runProposalRun,
 } from "@koklo/functional";
-import { Conflict, createTranslator, type KitSpecChange, kitMessages } from "@koklo/kit";
+import {
+  Conflict,
+  createTranslator,
+  type KitSpecChange,
+  kitMessages,
+  SPEC_BUSY,
+  specLockName,
+  waitForLock,
+} from "@koklo/kit";
 import {
   AiCapReachedError,
   AiNotConfiguredError,
@@ -125,9 +133,10 @@ function portsOf(
     projectId,
     runId: job.runId,
     transaction: (work) =>
-      deps.db.transaction((tx) =>
-        work({
-          db: kitDbOf(tx, job),
+      deps.db.transaction((tx) => {
+        const db = kitDbOf(tx, job);
+        return work({
+          db,
           spec: {
             list: (kind) => readSpec(tx, projectId, kind),
             keys: (kind) => readEntityKeys(tx, projectId, kind),
@@ -135,6 +144,7 @@ function portsOf(
             evolutions: (kind) => readSpecEvolutions(tx, projectId, kind),
             snapshot: (kind, version) => readSpecSnapshot(tx, projectId, kind, version),
             file: (kind, key) => readSpecFile(tx, deps.codecs, projectId, kind, key),
+            lock: (busy = SPEC_BUSY) => waitForLock(db, specLockName(projectId), busy),
             // The sync is asked for after the commit, by `written`.
             write: (change: KitSpecChange) =>
               writeSpec(
@@ -145,8 +155,8 @@ function portsOf(
                 change,
               ),
           },
-        }),
-      ),
+        });
+      }),
     ask: async (call) => {
       const response = await complete({ usage: "spec_deliverables", ...call });
       return response.output;

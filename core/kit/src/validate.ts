@@ -12,6 +12,7 @@ import {
 } from "./client-validation.ts";
 import type { Connector } from "./connector.ts";
 import { KitManifestError } from "./errors.ts";
+import { framingDuplicateIssues, framingIssues } from "./framing.ts";
 import {
   type ConnectorShape,
   connectorShape,
@@ -368,6 +369,7 @@ function moduleIssues(module: ModuleShape): string[] {
     ...unloggedWriteIssues(module.operations),
     ...searchIssues(module),
     ...reviewIssues(module),
+    ...framingIssues(module),
     ...validationIssues(module),
     ...versionChangesIssues(module),
     ...proposalIssues(module),
@@ -628,6 +630,7 @@ function analyse(modules: readonly AnyModule[], options: ValidateModulesOptions)
     ),
     ...enabledIssues(parsedModules.valid, installed, enabled),
     ...reviewDuplicateIssues(enabledModules),
+    ...framingDuplicateIssues(enabledModules),
     ...templateIssues(enabledModules, options.templates),
     ...unknownEventIssues(parsedModules.valid),
     ...availabilityIssues(parsedModules.valid),

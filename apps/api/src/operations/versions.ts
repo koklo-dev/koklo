@@ -30,7 +30,6 @@ import {
   versionSubmissions,
 } from "@koklo/db";
 import type { FramingOverview } from "@koklo/framing";
-import { lockSpec } from "@koklo/functional";
 import {
   type AnyModule,
   type AnyOperation,
@@ -608,6 +607,8 @@ function pageOf(
               deliverable: line.id,
               state: line.state,
               counts: line.id === "functional" ? framing.functional : null,
+              // What the other deliverables hold, as their module says it (KO-1302).
+              measures: line.measures ?? [],
             },
           ],
     ),
@@ -773,7 +774,7 @@ function versionsSubmit(api: ApiDeps, modules: readonly AnyModule[], publicUrl: 
     ...submitSpec,
     async run({ input, ctx }) {
       // A freeze, a reopening or a write of the Functional spec waits for the submission, and the other way round.
-      await lockSpec(ctx, input.projectId, "versions.error.busy");
+      await ctx.spec.lock("versions.error.busy");
       await lockProject(ctx, input.projectId);
       const facts = await factsOf(modules, ctx, input);
       const [blocker] = facts.blockers;
@@ -866,6 +867,35 @@ function versionsRemind(publicUrl: string) {
 /** The window and page of an element's sheet: the Functional app's feature (KO-602). */
 const sheetOf = (id: string) => ({ app: "functional", path: `/feature/${encodeURIComponent(id)}` });
 
+/** Where an element of a kind belongs: its deliverable and the window and page of its sheet. */
+interface ElementPlace {
+  readonly deliverable: VersionElement["deliverable"];
+  open(key: string): { readonly app: string; readonly path: string };
+}
+
+/**
+ * The plannable kinds a version lists, and where each belongs (KO-1302): the Functional spec's features, then the items
+ * of every deliverable framed by its module (`framing.items` in its manifest), so no module is imported here.
+ */
+function elementPlaces(modules: readonly AnyModule[]): ReadonlyMap<string, ElementPlace> {
+  const places = new Map<string, ElementPlace>(
+    FEATURE_KINDS.map((kind) => [kind, { deliverable: "functional", open: sheetOf }]),
+  );
+  for (const module of modules) {
+    const framing = module.framing;
+    for (const item of framing?.items ?? []) {
+      places.set(item.kind, {
+        deliverable: framing?.deliverable ?? "functional",
+        open: (key) => ({
+          app: framing?.app ?? module.id,
+          path: item.open.replace("{key}", encodeURIComponent(key)),
+        }),
+      });
+    }
+  }
+  return places;
+}
+
 /** `F-009` before `F-031`, `F-100` after them. */
 const byKey = (a: { readonly id: string }, b: { readonly id: string }) =>
   a.id.localeCompare(b.id, "en", { numeric: true });
@@ -892,9 +922,12 @@ async function elementsIn(
   versionId: string | null,
 ): Promise<VersionElement[]> {
   const db = executorOf(ctx);
+  const places = elementPlaces(modules);
+  const kinds = [...places.keys()];
   const rows = await db
     .select({
       id: specEntities.id,
+      kind: specEntities.kind,
       key: specEntities.key,
       data: specEntities.data,
       updatedAt: specEntities.updatedAt,
@@ -903,7 +936,7 @@ async function elementsIn(
     .where(
       and(
         eq(specEntities.projectId, projectId),
-        inArray(specEntities.kind, [...FEATURE_KINDS]),
+        inArray(specEntities.kind, kinds),
         isNull(specEntities.deletedAt),
         versionId === null
           ? isNull(specEntities.plannedVersionId)
@@ -917,6 +950,7 @@ async function elementsIn(
       : await db
           .select({
             id: specEntities.id,
+            kind: specEntities.kind,
             key: specEntities.key,
             data: specEvolutions.data,
             updatedAt: specEvolutions.updatedAt,
@@ -929,7 +963,7 @@ async function elementsIn(
               eq(specEvolutions.versionId, versionId),
               isNull(specEvolutions.deletedAt),
               isNull(specEntities.deletedAt),
-              inArray(specEntities.kind, [...FEATURE_KINDS]),
+              inArray(specEntities.kind, kinds),
             ),
           );
   if (rows.length === 0 && modified.length === 0) return [];
@@ -1010,76 +1044,88 @@ async function elementsIn(
             ),
           );
   const isClient = new Set(clients.map((row) => row.userId));
-  const frozen =
-    versionId !== null &&
-    (
-      await db
-        .select({ state: versionDeliverables.state })
-        .from(versionDeliverables)
-        .where(
-          and(
-            eq(versionDeliverables.organizationId, ctx.organizationId),
-            eq(versionDeliverables.versionId, versionId),
-            eq(versionDeliverables.deliverable, "functional"),
-          ),
-        )
-    ).some((row) => row.state === "frozen");
+  // The deliverables frozen for the version: their elements say so.
+  const frozen = new Set<string>(
+    versionId === null
+      ? []
+      : (
+          await db
+            .select({ deliverable: versionDeliverables.deliverable })
+            .from(versionDeliverables)
+            .where(
+              and(
+                eq(versionDeliverables.organizationId, ctx.organizationId),
+                eq(versionDeliverables.versionId, versionId),
+                eq(versionDeliverables.state, "frozen"),
+              ),
+            )
+        ).map((row) => row.deliverable),
+  );
   const firstVersion = versions[0]?.id;
-  const state = versionId === null ? "unplanned" : frozen ? "frozen" : "toFrame";
+  const placeOf = (kind: string): ElementPlace =>
+    places.get(kind) ?? { deliverable: "functional", open: sheetOf };
+  const stateOf = (deliverable: string): VersionElement["state"] =>
+    versionId === null ? "unplanned" : frozen.has(deliverable) ? "frozen" : "toFrame";
   const target = versions.find((row) => row.id === versionId);
   const number = target ? formatVersion(target) : "";
   // What the client asked for and an answer planned in this version (KO-607): the origin names her and the date.
   const requested = target ? await requestedIn(ctx, modules, projectId, number) : new Map();
-  const askedFor = (id: string): ElementOrigin | null => {
-    const asked = requested.get(`functional:${id}`);
+  const askedFor = (deliverable: string, id: string): ElementOrigin | null => {
+    const asked = requested.get(`${deliverable}:${id}`);
     return asked
       ? { kind: "requested", by: asked.by ? firstNameOf(asked.by) || null : null, at: asked.at }
       : null;
   };
   const changes = modified.map((row): VersionElement => {
+    const place = placeOf(row.kind);
     const first = changedOf.get(row.id);
     const by = first ? firstNameOf(first.authorName) || null : null;
     const at = (first?.at ?? row.updatedAt).toISOString();
+    const sheet = place.open(row.key);
     return {
-      deliverable: "functional",
+      deliverable: place.deliverable,
       id: row.key,
       title: typeof row.data.title === "string" ? row.data.title : row.key,
       change: "modified",
       origin:
-        askedFor(row.key) ??
+        askedFor(place.deliverable, row.key) ??
         (first && isClient.has(first.authorId)
           ? { kind: "client", by, at }
           : { kind: "noted", by, at }),
-      state,
+      state: stateOf(place.deliverable),
       // The sheet opens as the element will be in this version.
-      open: { app: "functional", path: `${sheetOf(row.key).path}?at=${number}` },
+      open: { app: sheet.app, path: `${sheet.path}?at=${number}` },
     };
   });
   return rows
     .map((row): VersionElement => {
+      const place = placeOf(row.kind);
       const first = firstOf.get(row.id);
       const page = ideaPageOf(row.data);
       const by = first ? firstNameOf(first.authorName) || null : null;
       const at = (first?.at ?? row.updatedAt).toISOString();
       const origin: ElementOrigin =
-        askedFor(row.key) ??
+        askedFor(place.deliverable, row.key) ??
         (page
           ? { kind: "idea", page, kept: versionId === null || versionId !== firstVersion }
           : first && isClient.has(first.authorId)
             ? { kind: "client", by, at }
             : { kind: "noted", by, at });
       return {
-        deliverable: "functional",
+        deliverable: place.deliverable,
         id: row.key,
         title: typeof row.data.title === "string" ? row.data.title : row.key,
         change: "new",
         origin,
-        state,
-        open: sheetOf(row.key),
+        state: stateOf(place.deliverable),
+        open: place.open(row.key),
       };
     })
     .concat(changes)
-    .sort(byKey);
+    .sort(
+      (a, b) =>
+        DELIVERABLES.indexOf(a.deliverable) - DELIVERABLES.indexOf(b.deliverable) || byKey(a, b),
+    );
 }
 
 /** The elements of a version, or of "Plus tard" (KO-602). */
@@ -1258,7 +1304,7 @@ function versionsUpdate(api: ApiDeps) {
   return defineOperation({
     ...updateSpec,
     async run({ input, ctx }) {
-      await lockSpec(ctx, input.projectId, "versions.error.busy");
+      await ctx.spec.lock("versions.error.busy");
       await lockProject(ctx, input.projectId);
       const db = executorOf(ctx);
       const versions = await readVersions(db, input.projectId);
@@ -1322,7 +1368,7 @@ function versionsDelete(api: ApiDeps) {
   return defineOperation({
     ...deleteSpec,
     async run({ input, ctx }) {
-      await lockSpec(ctx, input.projectId, "versions.error.busy");
+      await ctx.spec.lock("versions.error.busy");
       await lockProject(ctx, input.projectId);
       const db = executorOf(ctx);
       const versions = await readVersions(db, input.projectId);
@@ -1427,7 +1473,7 @@ function versionsApprove(api: ApiDeps, modules: readonly AnyModule[]) {
     async run({ input, ctx }) {
       if (ctx.actor.kind === "system") throw new Forbidden({ key: "kit.error.personOnly" });
       // A write of the spec waits for the signature, and the other way round.
-      await lockSpec(ctx, input.projectId, "versions.error.busy");
+      await ctx.spec.lock("versions.error.busy");
       await lockProject(ctx, input.projectId);
       const db = executorOf(ctx);
       const versions = await readVersions(db, input.projectId);

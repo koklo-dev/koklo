@@ -93,7 +93,29 @@ export type {
   StoredObject,
 } from "./context.ts";
 export { authorMessage, DOORS } from "./context.ts";
-export { DELIVERABLE_LOOKS, DELIVERABLES, type Deliverable } from "./deliverables.ts";
+export {
+  compareVersionNumbers,
+  DELIVERABLE_PAGE_SIZE,
+  DELIVERABLE_SECTION_KINDS,
+  type DeliverableDefinition,
+  type DeliverableEngine,
+  type DeliverableItemDefinition,
+  type DeliverableItemRow,
+  type DeliverableSectionDefinition,
+  type DeliverableSectionKind,
+  type DeliverableSheetRow,
+  type DeliverableTable,
+  defineDeliverable,
+  deliverableItemRow,
+  RESERVED_SECTION_KINDS,
+} from "./deliverable.ts";
+export {
+  DELIVERABLE_LOOKS,
+  DELIVERABLE_UNITS,
+  DELIVERABLES,
+  type Deliverable,
+  type DeliverableUnit,
+} from "./deliverables.ts";
 export type {
   KitErrorCode,
   KitErrorOptions,
@@ -121,6 +143,18 @@ export type {
   RelativeTimeOptions,
 } from "./format.ts";
 export { createFormatter } from "./format.ts";
+export {
+  type DeliverableMeasure,
+  defineFramingState,
+  deliverableMeasure,
+  FRAMING_STATE_OPERATION_NAME,
+  type FramingParticipation,
+  type FramingState,
+  type FramingStateDefinition,
+  type FramingStateInput,
+  framingStateInput,
+  framingStateOutput,
+} from "./framing.ts";
 export type {
   BoundMessages,
   Locale,
@@ -269,6 +303,7 @@ export type {
   ReviewProposal,
   ReviewProposalDefinition,
   ReviewProposalInput,
+  ReviewSheet,
   ReviewSummary,
   ReviewSummaryDefinition,
   ReviewSummaryInput,
@@ -297,6 +332,7 @@ export {
   reviewGroupsOutput,
   reviewProposalInput,
   reviewProposalOutput,
+  reviewSheet,
   reviewSummaryInput,
   reviewSummaryOutput,
 } from "./review.ts";
@@ -353,6 +389,7 @@ export {
   productSpace,
   SHIPPED_SPACE_TEMPLATES,
 } from "./space-templates.ts";
+export { SPEC_BUSY, specLockName, waitForLock } from "./spec-lock.ts";
 export type {
   AnySubscription,
   Subscription,

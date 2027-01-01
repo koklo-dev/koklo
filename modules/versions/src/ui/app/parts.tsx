@@ -579,6 +579,22 @@ const DELIVERABLE_STATES = {
 
 type Line = VersionPage["contents"][number];
 
+/** The Kit's words for what a deliverable holds (`6 tables · 31 champs`, KO-1302). */
+const UNIT_WORDS = {
+  item: "versions.unit.item",
+  group: "versions.unit.group",
+  table: "versions.unit.table",
+  field: "versions.unit.field",
+  sample: "versions.unit.sample",
+  choice: "versions.unit.choice",
+  operation: "versions.unit.operation",
+  requirement: "versions.unit.requirement",
+  environment: "versions.unit.environment",
+  component: "versions.unit.component",
+  decision: "versions.unit.decision",
+  flow: "versions.unit.flow",
+} as const satisfies Record<Line["measures"][number]["unit"], keyof Messages>;
+
 /** "Contenu de v0.1.0": each deliverable, what it holds and its state; a row opens the deliverable's window. */
 export function Contents({
   page,
@@ -617,6 +633,13 @@ export function Contents({
                   <span style={{ ...MUTED, fontSize: 14 }}>
                     {" · "}
                     {m["versions.contents.counts"](line.counts)}
+                  </span>
+                ) : line.measures.length > 0 ? (
+                  <span style={{ ...MUTED, fontSize: 14 }}>
+                    {" · "}
+                    {line.measures
+                      .map((measure) => m[UNIT_WORDS[measure.unit]]({ count: measure.count }))
+                      .join(" · ")}
                   </span>
                 ) : null}
               </span>

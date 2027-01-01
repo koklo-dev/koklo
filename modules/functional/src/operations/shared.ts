@@ -1,10 +1,11 @@
 import { slugOf } from "@koklo/domain";
 import {
-  Conflict,
   Invalid,
   type KitSpecVersion,
   NotFound,
   type OperationContext,
+  specLockName,
+  waitForLock,
   z,
 } from "@koklo/kit";
 import { reviewOf } from "../domain/review.ts";
@@ -145,12 +146,10 @@ export const stateOf = (
 ): "to_review" | "written" | "frozen" =>
   locked.has(feature.plannedFor ?? "") ? "frozen" : feature.toReview ? "to_review" : "written";
 
-const LOCK_TRIES = 100;
-const LOCK_WAIT_MS = 30;
-
 /**
  * One writer at a time on the shape of a project's Functional spec (folders, positions, which group holds what), until
- * the operation's transaction ends. These writes are short, so a taken lock is tried again for a few seconds.
+ * the operation's transaction ends: the project's spec lock, which the Kit gives as `ctx.spec.lock` (KO-1302). These
+ * writes are short, so a taken lock is tried again for a few seconds.
  */
 export async function lockSpec(
   ctx: Pick<OperationContext, "db">,
@@ -158,10 +157,7 @@ export async function lockSpec(
   /** What a caller outside the module says when the lock stays taken. */
   busy = "functional.error.busy",
 ): Promise<void> {
-  for (let tries = 1; !(await ctx.db.tryLock(`functional-spec:${projectId}`)); tries += 1) {
-    if (tries >= LOCK_TRIES) throw new Conflict({ key: busy });
-    await new Promise((resolve) => setTimeout(resolve, LOCK_WAIT_MS));
-  }
+  await waitForLock(ctx.db, specLockName(projectId), busy);
 }
 
 /** The groups in their order. An element the module cannot read is left out. */

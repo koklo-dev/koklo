@@ -68,7 +68,8 @@ export const versionDiffChange = z.object({
    * many of them changed, and its own fields that changed.
    */
   what: z.object({
-    unit: z.enum(["criterion", "feature"]),
+    /** `line`: the lines of an engine deliverable's item (its sheet's rows and its table's rows, KO-1302). */
+    unit: z.enum(["criterion", "feature", "line"]),
     /** Items added, removed or rewritten; all of them for a new or retired element. */
     changed: z.number().int().min(0),
     /** The items it holds in `to` (in `from` once retired). */
@@ -90,6 +91,8 @@ export const versionDiffChange = z.object({
         "notes",
         // A screen whose mockup changed (KO-810).
         "mockup",
+        // Anything else an engine deliverable's item holds (KO-1302).
+        "content",
       ]),
     ),
   }),

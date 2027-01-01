@@ -1,4 +1,10 @@
-import { DELIVERABLES, REVIEWABLE_DELIVERABLES, versionDiffChange, z } from "@koklo/kit";
+import {
+  DELIVERABLES,
+  deliverableMeasure,
+  REVIEWABLE_DELIVERABLES,
+  versionDiffChange,
+  z,
+} from "@koklo/kit";
 import { VERSION_STATES, VERSION_STEPS } from "../domain/page.ts";
 import { message } from "../messages.ts";
 
@@ -104,6 +110,11 @@ export const getSpec = {
             criteria: z.number().int(),
           })
           .nullable(),
+        /**
+         * What any other deliverable holds for the version, counted in the Kit's words (`6 tables · 31 champs`), as its
+         * module's `framing` participation says it (KO-1302); empty when it says nothing.
+         */
+        measures: z.array(deliverableMeasure),
       }),
     ),
     /** What the client will receive: only the parts with content. */

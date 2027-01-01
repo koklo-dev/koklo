@@ -172,6 +172,7 @@ function context(actor: KitActor, projectId: string): OperationContext {
       evolutions: fail,
       snapshot: fail,
       file: fail,
+      lock: fail,
       write: fail,
     },
     mail: { send: fail },

@@ -249,7 +249,8 @@ export function defineReviewAcceptGroup<const ModuleId extends string>(
   });
 }
 
-const ProposalId = z.string().min(1).max(40);
+/** `F-031`, or an engine deliverable's `<section>.<key>` (`tables.rendez_vous`, KO-1302). */
+const ProposalId = z.string().min(1).max(160);
 const VersionChoice = z
   .string()
   .trim()
@@ -262,6 +263,18 @@ const oneLine = (max: number) =>
     .max(max)
     .transform((value) => value.replace(/[\p{Cc}\u2028\u2029]+/gu, " ").trim());
 const ProposalState = z.enum(["to_review", "accepted", "modified"]);
+
+/** An item's sheet (KO-1302): labelled rows, then a table with its columns and rows of cells. */
+export const reviewSheet = z.object({
+  rows: z.array(z.object({ label: z.string(), value: z.string() })),
+  table: z
+    .object({
+      columns: z.array(z.string()),
+      rows: z.array(z.array(z.string())),
+    })
+    .nullable(),
+});
+export type ReviewSheet = z.output<typeof reviewSheet>;
 
 export const reviewProposalInput = z.object({
   projectId: z.uuid(),
@@ -279,10 +292,15 @@ export const reviewProposalOutput = z.object({
     id: z.string(),
     title: z.string(),
     summary: z.string(),
-    /** Its acceptance criteria, numbered (C1…). */
-    criteria: z.array(z.object({ id: z.string(), text: z.string() })),
-    /** The number a new criterion takes. */
-    nextCriterion: z.number().int().min(1),
+    /** Its acceptance criteria, numbered (C1…): a feature's; left out for an item that has none (a table). */
+    criteria: z.array(z.object({ id: z.string(), text: z.string() })).optional(),
+    /** The number a new criterion takes; with `criteria`. */
+    nextCriterion: z.number().int().min(1).optional(),
+    /**
+     * What an engine deliverable's item holds (KO-1302), shown instead of criteria: its sheet's rows (a label, as a
+     * message key of the module, and the value) and its table (a table's fields), as the item's page draws them.
+     */
+    sheet: reviewSheet.optional(),
     /** The version it is planned for; null: later. */
     plannedFor: z.string().nullable(),
     kind: z.enum(["new"]),

@@ -1,4 +1,4 @@
-import { z } from "@koklo/kit";
+import { deliverableMeasure, z } from "@koklo/kit";
 import { FRAMING_DELIVERABLES } from "../domain/deliverables.ts";
 
 /**
@@ -28,6 +28,11 @@ export const overviewSpec = {
         id: z.enum(FRAMING_DELIVERABLES),
         state: z.enum(["todo", "in_progress", "frozen", "dismissed"]),
         suggested: z.boolean(),
+        /**
+         * What it holds for the version, counted (`6 tables · 31 champs`), as the module that writes it says (its
+         * `framing` participation, KO-1302); left out for a deliverable that no module frames.
+         */
+        measures: z.array(deliverableMeasure).optional(),
         /** When it is frozen or set aside: who did it (null for a former member), when, and why it is set aside. */
         changed: z
           .object({ by: z.string().nullable(), at: z.string(), reason: z.string().nullable() })

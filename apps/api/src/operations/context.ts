@@ -7,7 +7,10 @@ import {
   type KitMail,
   type KitPeople,
   type OperationContext,
+  SPEC_BUSY,
+  specLockName,
   type Translator,
+  waitForLock,
   withAgent,
 } from "@koklo/kit";
 import {
@@ -141,6 +144,12 @@ export function operationContext(
       throw new Error(`The spec kind "${kind}" is not declared in the module's entities.`);
     }
   };
+  // Scoped to the organization and the spaces the person can access (KO-008).
+  const db = createKitDatabase(executor, {
+    organizationId: scope.organizationId,
+    spaceId: scope.spaceId,
+    spaces: ports.spaces,
+  });
   const context: OperationContext = {
     ...(platform
       ? {
@@ -153,12 +162,7 @@ export function operationContext(
     can: ports.can,
     t: ports.translator.forLocale(scope.locale),
     format: createFormatter(scope.locale, scope.timeZone),
-    // Scoped to the organization and the spaces the person can access (KO-008).
-    db: createKitDatabase(executor, {
-      organizationId: scope.organizationId,
-      spaceId: scope.spaceId,
-      spaces: ports.spaces,
-    }),
+    db,
     call: ports.call,
     emit: unavailable("ctx.emit outside the event runtime", "KO-007"),
     jobs: { enqueue: unavailable("ctx.jobs", "module jobs") },
@@ -199,6 +203,10 @@ export function operationContext(
         assertDeclared(kind);
         if (!ports.specWrites) throw new Error("ctx.spec.file is not available here.");
         return readSpecFile(executor, ports.specWrites.codecs, scope.projectId, kind, key);
+      },
+      async lock(busy = SPEC_BUSY) {
+        if (scope.projectId === null) throw new Error("ctx.spec needs a call about a project.");
+        await waitForLock(db, specLockName(scope.projectId), busy);
       },
       async versions() {
         if (scope.projectId === null) throw new Error("ctx.spec needs a call about a project.");

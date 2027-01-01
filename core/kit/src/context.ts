@@ -264,6 +264,13 @@ export interface KitSpec {
    */
   file(kind: string, key: string): Promise<KitSpecFile | null>;
   /**
+   * One writer at a time on the shape of the project's spec (KO-1302: what the Functional spec's `lockSpec` did, for every
+   * deliverable), until the operation's transaction ends: a write that counts then writes, or a freeze, takes it first.
+   * A taken lock is tried again for a few seconds, then `busy` (a message key, `kit.error.specBusy` by default) is thrown
+   * as a `Conflict`.
+   */
+  lock(busy?: string): Promise<void>;
+  /**
    * Creates, updates or deletes an element. Throws `Conflict` (`kit.error.editedMeanwhile`) when the element changed since
    * `baseVersion`, `Conflict` (`kit.error.alreadyExists`) when a created one exists, `NotFound` for an update of a
    * missing one, and `Invalid` (`kit.error.invalidEntity`) when its codec refuses the data.
