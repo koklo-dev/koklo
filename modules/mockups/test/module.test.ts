@@ -72,6 +72,7 @@ describe("the Mockups module (KO-801)", () => {
     ).toEqual([
       ["mockups.screens", "design.read", "read"],
       ["mockups.mockup", "design.read", "read"],
+      ["mockups.compare", "design.read", "read"],
       ["mockups.check", "design.read", "read"],
       ["mockups.startDrawing", "design.write", "write"],
       ["mockups.abandonDrawing", "design.write", "write"],

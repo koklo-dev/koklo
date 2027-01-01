@@ -1,7 +1,7 @@
 import { defineOperation, NotFound, z } from "@koklo/kit";
-import type { MockupData, StoredCheck } from "../domain/save.ts";
+import type { StoredCheck } from "../domain/save.ts";
 import { SUPPORT_IDS } from "../domain/screens.ts";
-import { MOCKUP_KIND } from "../domain/spec.ts";
+import { mockupAt, VersionId } from "../domain/stored.ts";
 import { refuseClient } from "./screens.ts";
 
 const SCREEN_ID = /^S-\d{2,4}$/;
@@ -54,7 +54,7 @@ export function checkOut(check: StoredCheck | undefined): CheckRead["check"] {
 export const readCheck = defineOperation({
   id: "mockups.check",
   summary:
-    "Reads Koklo's check of a screen's mockup (KO-803), computed when the revision was saved and stored with it: one line per rule, `passed` or `warning` (a warning never blocks sending the screen to the client). `charte`: every colour is one of the charte's or derived from one (lighter, darker, see-through, a grey) and every font a charte font or its fallback; a warning lists each colour (#rrggbb) or font with the CSS selector that uses it and the support. `nocharte`: the Design has no charte to compare with. `criteria:F-007`, one per feature of the screen: each acceptance criterion has an element marked data-criterion=\"F-007.2\" (its position in the feature), with the count and the missing ones. `texts` (when the sheet says its exact texts): the missing texts. `states` (when the sheet lists states to code): the states not drawn with data-state (`message` for a message the screen shows). Whether a text is cut or overlaps another is measured by the browser that renders the mockup, not stored. `revision` defaults to the current one; earlier revisions are in the spec's history. `check` is null for a revision saved before the check existed. The agency's: the client is refused.",
+    "Reads Koklo's check of a screen's mockup (KO-803), computed when the revision was saved and stored with it: one line per rule, `passed` or `warning` (a warning never blocks sending the screen to the client). `charte`: every colour is one of the charte's or derived from one (lighter, darker, see-through, a grey) and every font a charte font or its fallback; a warning lists each colour (#rrggbb) or font with the CSS selector that uses it and the support. `nocharte`: the Design has no charte to compare with. `criteria:F-007`, one per feature of the screen: each acceptance criterion has an element marked data-criterion=\"F-007.2\" (its position in the feature), with the count and the missing ones. `texts` (when the sheet says its exact texts): the missing texts. `states` (when the sheet lists states to code): the states not drawn with data-state (`message` for a message the screen shows). Whether a text is cut or overlaps another is measured by the browser that renders the mockup, not stored. `versionId` (0.2.0) reads the mockup that version holds (KO-810). `revision` defaults to the current one; earlier revisions are in the spec's history. `check` is null for a revision saved before the check existed. The agency's: the client is refused.",
   permission: "design.read",
   effect: "read",
   input: z.object({
@@ -62,12 +62,13 @@ export const readCheck = defineOperation({
     screenId: z.string().trim().toUpperCase().regex(SCREEN_ID),
     /** The revision whose check to read; left out, the current one (the only one the spec holds outside its history). */
     revision: z.number().int().min(1).optional(),
+    /** The version whose mockup to read (`0.2.0`, KO-810); left out, the screen's own. */
+    versionId: VersionId.optional(),
   }),
   output: CheckOut,
   async run({ input, ctx }) {
     await refuseClient(ctx);
-    const stored = (await ctx.spec.list(MOCKUP_KIND)).find((item) => item.key === input.screenId);
-    const data = stored?.data as unknown as MockupData | undefined;
+    const data = (await mockupAt(ctx, input.screenId, input.versionId)).data;
     if (!data) {
       throw new NotFound({
         key: "mockups.error.notDrawn",
