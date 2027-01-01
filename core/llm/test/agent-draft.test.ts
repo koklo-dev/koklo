@@ -16,6 +16,7 @@ import {
   SOURCE_LEFT_OUT_MESSAGE_KEY,
 } from "../src/index.ts";
 import {
+  DATA_INSTRUCTIONS_MARK,
   DRAWING_INSTRUCTIONS_MARK,
   KOKLO_PROPOSAL_ANSWERS,
   SIMULATED_MODEL,
@@ -202,5 +203,49 @@ describe("runDraft (KO-702)", () => {
     const sober = await runDraft(complete, { ...base, schema: {}, request: "plus sobre" });
     if (sober.status !== "draft") throw new Error("expected a draft");
     expect((sober.output.typography as { titles: { font: string } }).titles.font).toBe("Inter");
+  });
+
+  it("proposes the salon's 6 tables in 4 domains on the simulated AI, the sample sets with Complet (KO-1305)", async () => {
+    const llm = new SimulatedLlm(KOKLO_PROPOSAL_ANSWERS);
+    const complete: ProposalCompleter = (call) =>
+      llm.complete({
+        model: SIMULATED_MODEL,
+        credential: llmCredential("simulated-credential-01"),
+        prompt: call.prompt,
+        output: call.output,
+        budget: call.budget,
+        trace: call.trace,
+      });
+    const moduleInstructions = trusted`You propose the data model of a web product: tables.`;
+    expect(DATA_INSTRUCTIONS_MARK).toBe("You propose the data model of a web product");
+    const essential = await runDraft(complete, { ...base, moduleInstructions, schema: {} });
+    if (essential.status !== "draft") throw new Error("expected a draft");
+    const sections = essential.output.sections as Record<
+      string,
+      { groups?: { id: string }[]; items: { id: string; group?: string }[] }
+    >;
+    expect(sections.tables?.groups?.map((group) => group.id)).toEqual([
+      "reservations",
+      "clientes",
+      "salon",
+      "paiements",
+    ]);
+    expect(sections.tables?.items.map((item) => item.id)).toEqual([
+      "rendez_vous",
+      "creneaux",
+      "clientes",
+      "prestations",
+      "employees",
+      "acomptes",
+    ]);
+    expect(sections.samples?.items).toEqual([]);
+    const full = await runDraft(complete, {
+      ...base,
+      moduleInstructions,
+      schema: {},
+      depth: "complete",
+    });
+    if (full.status !== "draft") throw new Error("expected a draft");
+    expect((full.output.sections as typeof sections).samples?.items).toHaveLength(3);
   });
 });
