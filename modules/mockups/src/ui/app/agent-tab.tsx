@@ -5,8 +5,6 @@ import type { MockupScreen } from "../../domain/screens.ts";
 import type { DrawingRead } from "../../operations/drawings.ts";
 import type { Messages } from "./words.ts";
 
-/** The command a local agent runs to send its drawing: not a text to translate. */
-const pushCommand = (screen: string) => `koklo design push ${screen}`;
 /** The Settings app, whose Agents page makes a personal agent token (KO-709). */
 const SETTINGS_APP = "settings";
 
