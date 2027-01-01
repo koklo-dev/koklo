@@ -6,20 +6,20 @@ reviewed by the team in the Review app, frozen from the Framing folder, compared
 explained in plain words to Marie, who signs the version as a whole. The three deliverables share one engine
 (sections, groups, paginated items, sheet, YAML), which Security and Quality (sprint 15) reuse.
 
-| Ticket | Title | Size |
-| --- | --- | --- |
-| KO-1301 | Store a deliverable's sections, groups and items in the spec (format 6) | L |
-| KO-1302 | Declare a deliverable once: generated operations, Framing, Review and Versions participations | L |
-| KO-1303 | Draw any deliverable: sections, groups, paginated items, sheet, YAML | M |
-| KO-1304 | Open the Data app: domains, tables, fields, diagram, sample sets | L |
-| KO-1305 | Let Koklo propose a deliverable, in proportion (Data first) | M |
-| KO-1306 | Review, freeze and compare an engine deliverable (Data through the whole circuit) | M |
-| KO-1307 | Show Marie a plain-language summary of a deliverable (Data first) | M |
-| KO-1308 | Open the Technical app: stack by role, requirements, environments | M |
-| KO-1309 | Define the API by zone and generate each operation's contract | M |
-| KO-1310 | Open the Architecture app: schema, components by layer, decisions, flows | M |
-| KO-1311 | Give the coding agent the fields and operations of the deliverables | S |
-| KO-1312 | Finish the sprint: dark mode, phone, board comparison and the deliverables journey | S |
+| Ticket  | Title                                                                                         | Size |
+| ------- | --------------------------------------------------------------------------------------------- | ---- |
+| KO-1301 | Store a deliverable's sections, groups and items in the spec (format 6)                       | L    |
+| KO-1302 | Declare a deliverable once: generated operations, Framing, Review and Versions participations | L    |
+| KO-1303 | Draw any deliverable: sections, groups, paginated items, sheet, YAML                          | M    |
+| KO-1304 | Open the Data app: domains, tables, fields, diagram, sample sets                              | L    |
+| KO-1305 | Let Koklo propose a deliverable, in proportion (Data first)                                   | M    |
+| KO-1306 | Review, freeze and compare an engine deliverable (Data through the whole circuit)             | M    |
+| KO-1307 | Show Marie a plain-language summary of a deliverable (Data first)                             | M    |
+| KO-1308 | Open the Technical app: stack by role, requirements, environments                             | M    |
+| KO-1309 | Define the API by zone and generate each operation's contract                                 | M    |
+| KO-1310 | Open the Architecture app: schema, components by layer, decisions, flows                      | M    |
+| KO-1311 | Give the coding agent the fields and operations of the deliverables                           | S    |
+| KO-1312 | Finish the sprint: dark mode, phone, board comparison and the deliverables journey            | S    |
 
 Order: KO-1301 to KO-1303 (the engine: format, operations, window), KO-1304 to KO-1307 (Data through the whole
 circuit: app, Koklo, Review and Changes, Marie), KO-1308 and KO-1309 (Technical), KO-1310 (Architecture), KO-1311
@@ -594,7 +594,7 @@ shows what changed.
 
 ### KO-1307 · Show Marie a plain-language summary of a deliverable (Data first)
 
-**Module** `core/kit`, `core/ui`, `data` · **Size** M · **Status** To do · **Depends on** KO-1306
+**Module** `core/kit`, `core/ui`, `data` · **Size** M · **Status** In review · **Depends on** KO-1306
 
 **Screens**: `FinMarieDonnees`.
 
@@ -618,6 +618,61 @@ validate.
 
 **Operations**: `data.summary`, `data.writeSummary` (asks Koklo), `data.updateSummary` (`data.write`),
 `data.clientSummary` (the client).
+
+**Built** (decisions to confirm with Jo):
+
+- **One Kit helper, declared with the deliverable.** A `summary` section now needs `defineDeliverable`'s `summary`
+  (`{ instructions }`, and the reverse), which generates `<module>.summary` (read), `<module>.writeSummary` (an
+  `asksKoklo` write, Koklo called in its `prepare` as the proposal of KO-1305), `<module>.updateSummary` (the team,
+  `baseVersion` null for the first one) and `<module>.clientSummary` (`core/kit/src/deliverable-summary.ts`), adds the
+  kind `<module>.summary` to the entities and a third permission, `<module>.clientRead`. Technical and Architecture get
+  all of it by declaring their `summary` section.
+- **Koklo's summary.** The Kit's frame (plain words for a client who validates nothing, a lead and 2 to 6 points, no
+  technical term, nothing the data does not state), then the module's instructions (Data's:
+  `src/agent/summary.ts`, the four questions kept, lost, where, how long), the deliverable's items as data (title,
+  group, sheet rows and table in the reader's language); the core's frame already asks for the project's language. An
+  answer with fewer than 2 points is refused (`kit.deliverable.summary.error.badAnswer`); an empty deliverable too. An
+  agent may pass its own `summary`. `written_by` is `koklo`, or the name of the person who changed it last.
+- **When Koklo writes it.** On request (`Réécrire le résumé`) and right after a freeze made from the deliverable's
+  window: the window reads the summary and asks Koklo unless the team wrote it (a summary changed by hand stays, the
+  button replaces it). A freeze made over MCP or by Koklo's door does not write it: follow-up KO-1266. The summary is
+  one file per deliverable, not per version (follow-up KO-1267 for what a signed version keeps).
+- **The team's section** is drawn by the engine's window for any deliverable (`SummarySection` of `@koklo/shell`,
+  unless the module gives its own `summary` kind): the lead, the points as cards two a row (`DeliverableSummaryCards`),
+  the banner `Marie le lit dans Votre projet › Vos données, pour information : rien à valider.` (or `le lira` before the
+  handover; the client's first name from `projects.people`, `Votre client` without it), who wrote it and when,
+  `Modifier` (the lead and 1 to 6 points, a point removed or added) and `Réécrire le résumé`. The section is titled
+  `Résumé pour le client` rather than the engine board's `Résumé pour Marie`, as the client is not always Marie.
+- **The client's permission.** Data joins the client's space (`defaultModules`, migration
+  `0036_data-in-client-spaces`, `spaces: ["product", "client"]`); her roles hold `*.clientRead` and withhold
+  `data.read`, `technical.read` and `architecture.read` (`AGENCY_DELIVERABLES` in the space templates), so every team
+  operation still answers 403 to her, writes included, and she reads only `data.clientSummary`.
+- **Her page** (board FinMarieDonnees): Data's `clientGroup` joins `idea` at the validation stage (`/data`,
+  `/data/document`, `/data/document/$section/$item`), its section draws `Comment l’agence le construit › Vos données`
+  only while a version handed to her holds the Data frozen and has a summary (the Functional spec's rule,
+  `clientVersionOf`, now also in the Kit). The pages are the shell's `DeliverableClientScreen` and
+  `DeliverableClientSection` with the module's view (`view.client`: title, group, icon) and `DeliverableClientSummary`
+  of `@koklo/ui`: title, lead, `Pour information : vous n’avez rien à valider ici. Votre signature de la version couvre
+  l’ensemble.`, the points as terms, `Résumé en clair écrit par Koklo.` (or `par l’équipe.`) with `Document de
+  l’équipe : 6 tables, 31 champs, figé le 6 févr.`, `Voir le document complet` (her version's items 8 a page with their
+  part, then an item's sheet in her words; never the file, Koklo's reasons or the review) and `Un mot pas clair ?`
+  (Koklo's panel, the page's subject naming `data.clientSummary`). No attention on her desktop, no button to validate.
+- **Signature.** Data declares no `validation` participation: the API test signs v0.1.0 with the Data neither frozen
+  nor summarised.
+- **Simulated AI**: `core/llm/src/testing/summary-answers.ts` answers Marie's 4 points for the Data and the
+  technique's 4 points of the demo for a Technical summary (ready for KO-1308). Seed `data-fige` now holds Koklo's
+  summary.
+- **Tests**: `core/kit/test/deliverable-summary.test.ts` (the operations and permissions, the definition's checks, the
+  frame and the sources, an agent's summary and the team's change, the client's read before and after the handover,
+  `clientVersionOf`), `modules/data/test/summary.test.ts`, the module's manifest and client roles, `@koklo/llm`'s
+  simulated summaries, `@koklo/ui` (the client page with axe, the cards), `core/shell/src/deliverable/summary.test.tsx`
+  (the section, `Modifier`, `Réécrire`, the summary after a freeze and not over the team's, the client's page, document
+  and sheet, nothing before the handover), and `apps/api/test/data-summary.integration.test.ts` (Koklo's 4 points once
+  frozen, nothing for her before `versions.submit`, then the points, 6 tables · 31 fields and the document; the team's
+  change; every team operation 403 to her; her signature with the Data open). Two comments of KO-1305 and KO-1306 that
+  quoted French in double quotes now use backticks (the English comments check failed on them).
+- Found and left: one header per module in her sidebar once Technical joins (KO-1265), the summary written whatever door
+  freezes (KO-1266), the summary a signed version keeps (KO-1267).
 
 ---
 
