@@ -16,6 +16,7 @@ import {
   STOPPABLE_STEP_TOKENS,
   simulatedConversationModel,
   stoppableConversationModel,
+  thinkingConversationModel,
 } from "@koklo/llm/testing";
 import { eq, sql } from "drizzle-orm";
 import type pg from "pg";
@@ -628,5 +629,28 @@ describe("an AI key hidden elsewhere than in the message (ADR 0012, KO-206)", ()
     expect(next.status).toBe(200);
     await next.text();
     expect(JSON.stringify(await db.select().from(coreAgentMessages))).not.toContain(KEY);
+  });
+});
+
+describe("A conversation of several turns with a model that keeps its thinking (Claude 5)", () => {
+  it("answers every next message, where the provider refuses a history that changed before a thinking block", async () => {
+    await start(undefined, { conversationModel: thinkingConversationModel });
+    const projectId = await world();
+    const context = { app: "idea", route: "/besoin" };
+    // The first turn calls a tool: thinking blocks sit in a tool loop, then in the stored answer.
+    const first = await chat("awa", {
+      projectId,
+      message: `call idea_get {"projectId":"${projectId}"}`,
+      context,
+    });
+    expect(await first.text()).not.toContain('"type":"error"');
+    const conversationId = first.headers.get("x-koklo-conversation");
+    for (const message of ["And now?", "One more"]) {
+      const next = await chat("awa", { projectId, conversationId, message, context });
+      expect(next.status).toBe(200);
+      const raw = await next.text();
+      expect(raw).not.toContain('"type":"error"');
+      expect(await streamedTextOf(new Response(raw))).toBe(`Simulated Koklo: ${message}`);
+    }
   });
 });

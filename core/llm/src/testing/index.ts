@@ -6,4 +6,5 @@ export * from "./recorded-answers.ts";
 export * from "./simulated-anthropic-transport.ts";
 export * from "./simulated-language-model.ts";
 export * from "./simulated-llm.ts";
+export * from "./simulated-thinking-model.ts";
 export * from "./summary-answers.ts";
