@@ -2,7 +2,14 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import type { SupportId } from "../../domain/screens.ts";
 import { frameDocument, PROBE_SANDBOX } from "./frame-document.ts";
 import { frameGeometry } from "./frames.ts";
-import { type Box, boxesOf, type MeasuredFault, measureLayout } from "./layout.ts";
+import {
+  type Box,
+  boxesOf,
+  type GotoLink,
+  gotoLinksOf,
+  type MeasuredFault,
+  measureLayout,
+} from "./layout.ts";
 import { useFrameFonts } from "./mockup-frame.tsx";
 
 /** The measured part of the check, for the supports drawn: measuring, measured, or not measurable here. */
@@ -23,6 +30,11 @@ export interface LayoutProbe {
   readonly layout: LayoutState;
   /** Where the elements the selectors find stand on a support's page, in its CSS pixels. */
   locate(support: SupportId, selectors: readonly string[]): Box[];
+  /**
+   * The links of a support's page (`data-goto`, KO-806) and where they stand, in its CSS pixels: "Jouer" lays its hit
+   * areas over the frame from them, the frame itself telling the window nothing.
+   */
+  links(support: SupportId): GotoLink[];
 }
 
 /** A short hash of a document (FNV-1a), so a new revision measures again. */
@@ -167,16 +179,28 @@ export function useLayoutProbe(
       })),
     };
   }, [documents, faults]);
-  const locate = useCallback((support: SupportId, selectors: readonly string[]) => {
-    let document: Document | null = null;
+  const documentOf = useCallback((support: SupportId): Document | null => {
     try {
-      document = frames.current.get(support)?.contentDocument ?? null;
+      return frames.current.get(support)?.contentDocument ?? null;
     } catch {
-      document = null;
+      return null;
     }
-    if (!document) return [];
-    return selectors.flatMap((selector) => boxesOf(document, selector));
   }, []);
+  const locate = useCallback(
+    (support: SupportId, selectors: readonly string[]) => {
+      const document = documentOf(support);
+      if (!document) return [];
+      return selectors.flatMap((selector) => boxesOf(document, selector));
+    },
+    [documentOf],
+  );
+  const links = useCallback(
+    (support: SupportId) => {
+      const document = documentOf(support);
+      return document ? gotoLinksOf(document) : [];
+    },
+    [documentOf],
+  );
   const probes = (
     <div
       aria-hidden="true"
@@ -195,5 +219,5 @@ export function useLayoutProbe(
       ))}
     </div>
   );
-  return { probes, layout, locate };
+  return { probes, layout, locate, links };
 }

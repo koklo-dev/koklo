@@ -14,7 +14,9 @@ import { BROWSE_JOURNEYS, BROWSE_SCREENS, browseState } from "./shell-demo-desig
  * reported, nothing pushed yet; `&mockups=silent` the same session with no step for 42 minutes; `&mockups=noagent` has
  * no agent token. KO-805: `&mockups=koklo` opens S-06 while Koklo draws it at Awa's request, its steps reported;
  * `&mockups=nokey` answers `Dessiner avec Koklo` as an organization without an AI key; elsewhere Koklo's drawing
- * answers after a moment and, the demo keeping nothing, leaves the screen as it was.
+ * answers after a moment and, the demo keeping nothing, leaves the screen as it was. KO-806: `Valider, envoyer à Marie`
+ * answers as the module would (refused for `phoneonly`, Marie validating on the desktop too); "Jouer" on S-05 follows
+ * its button to S-06, not drawn.
  */
 export type MockupsDemo =
   | "board"
@@ -66,9 +68,11 @@ const drawingDemo = (demo: MockupsDemo) => demo === "drawing" || demo === "silen
 /** A refusal of the demo's server, with the message key a Kit error carries. */
 class MockupsDemoError extends Error {
   readonly key: string;
-  constructor(key: string) {
+  readonly params: Readonly<Record<string, unknown>>;
+  constructor(key: string, params: Readonly<Record<string, unknown>> = {}) {
     super(key);
     this.key = key;
+    this.params = params;
   }
 }
 
@@ -214,7 +218,7 @@ async function s05Read(demo: MockupsDemo) {
       revision: 2,
       supports: supportsOf(demo),
       drawnBy: sample.S05_MOCKUP.drawnBy,
-      pushedBy: { kind: "person", name: "Léa" },
+      pushedBy: { kind: "person", name: "Léa Martin" },
       at: new Date(Date.now() - 4 * 60_000).toISOString(),
       address: sample.S05_MOCKUP.address,
       removed: {},
@@ -247,7 +251,9 @@ export function withDemoMockups(host: ModuleHost, demo: MockupsDemo): ModuleHost
   return {
     ...host,
     errorOf: (error) =>
-      error instanceof MockupsDemoError ? { key: error.key, params: {} } : host.errorOf(error),
+      error instanceof MockupsDemoError
+        ? { key: error.key, params: error.params }
+        : host.errorOf(error),
     call: <Output>(operation: string, input: unknown) => {
       if (operation === "mockups.draw") {
         if (demo === "nokey") {
@@ -277,6 +283,28 @@ export function withDemoMockups(host: ModuleHost, demo: MockupsDemo): ModuleHost
             ? drawingRead(demo)
             : { drawings: [] }) as Output,
         );
+      }
+      // KO-806: sending S-05 to Marie answers as the module would (the demo keeps nothing); drawn on the phone only, it
+      // is refused because Marie validates on the desktop too.
+      if (operation === "mockups.sendToClient") {
+        const { screenId } = input as { screenId: string };
+        if (demo === "phoneonly") {
+          return Promise.reject(
+            new MockupsDemoError("mockups.error.supportsMissing", {
+              id: screenId,
+              support: "desktop",
+              others: 0,
+            }),
+          );
+        }
+        return Promise.resolve({
+          screen: screenId,
+          revision: 2,
+          state: "with_client",
+          changed: true,
+          notified: 1,
+          client: "Marie",
+        } as Output);
       }
       // The demo keeps nothing: launching, relaunching and abandoning answer as the module would, and change nothing.
       if (operation === "mockups.startDrawing" || operation === "mockups.abandonDrawing") {

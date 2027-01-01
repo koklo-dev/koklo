@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { ModuleHost } from "@koklo/shell";
 import { FormatProvider } from "@koklo/ui";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import axe from "axe-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -78,8 +78,9 @@ function mockupOf(options: Options = {}): MockupRead {
       revision: 2,
       supports: options.phoneOnly ? ["phone"] : ["phone", "desktop"],
       drawnBy: { kind: "agent", name: "Claude Code · poste de Léa" },
-      pushedBy: { kind: "person", name: "Léa" },
-      at: "2027-02-05T09:30:00.000Z",
+      pushedBy: { kind: "person", name: "Léa Martin" },
+      // Sent 4 minutes ago, as the board says.
+      at: new Date(Date.now() - 4 * 60_000 - 5_000).toISOString(),
       address: "reserver.salon-lumiere.fr",
       removed: {},
       check: options.check ?? null,
@@ -102,20 +103,29 @@ function mockupOf(options: Options = {}): MockupRead {
   };
 }
 
-function open(options: Options = {}) {
-  const call = vi.fn((operation: string) => {
+function open(
+  options: Options = {},
+  answers: Record<string, (input: Record<string, unknown>) => unknown> = {},
+) {
+  const call = vi.fn((operation: string, input: Record<string, unknown> = {}) => {
     if (operation === "mockups.screens") return Promise.resolve(read(options));
     if (operation === "mockups.mockup") {
       return options.fails ? Promise.reject(new Error("down")) : Promise.resolve(mockupOf(options));
     }
+    const answer = answers[operation];
+    if (answer) return Promise.resolve().then(() => answer(input));
     return Promise.reject(new Error(operation));
   });
+  const navigate = vi.fn();
   current = {
     projectId: "p1",
     version: "0.1.0",
     call,
     can: () => true,
-    errorOf: () => undefined,
+    errorOf: (error: unknown) =>
+      error && typeof error === "object" && "key" in error
+        ? (error as { key: string; params: Record<string, unknown> })
+        : undefined,
     proposalErrorText: () => undefined,
     onChanged: () => () => undefined,
   } as unknown as ModuleHost;
@@ -125,11 +135,11 @@ function open(options: Options = {}) {
         appKey="mockups"
         path="/screen/S-05"
         params={{ screen: "S-05" }}
-        navigate={vi.fn()}
+        navigate={navigate}
       />
     </FormatProvider>,
   );
-  return { call, view, user: userEvent.setup() };
+  return { call, view, navigate, user: userEvent.setup() };
 }
 
 describe("the frame's document (KO-802)", () => {
@@ -336,5 +346,80 @@ describe("Koklo's check in the Agent tab (KO-803, board FinMaquettes)", () => {
     expect(card.textContent).toContain(
       "Koklo n’a pas contrôlé cette version : elle date d’avant son contrôle.",
     );
+  });
+});
+
+describe("reviewing a drawn screen (KO-806, boards FinMaquettes and FinMaquettesOrdinateur)", () => {
+  it("says who drew the revision and who sent it, above Koklo's check", async () => {
+    open({ check: checkOut(S05_CHECK) });
+    expect(await screen.findByRole("heading", { name: "Dessiné par Claude Code" })).toBeTruthy();
+    expect(document.querySelector('[data-review="drawn-by"] p')?.textContent).toBe(
+      "Envoyé par Léa il y a 4 min · version 2",
+    );
+  });
+
+  it("sends S-05 to Marie, and opens the Retouche tab for a retouch", async () => {
+    const sent = vi.fn(() => ({ screen: "S-05", state: "with_client", changed: true }));
+    const { user, call } = open({ check: checkOut(S05_CHECK) }, { "mockups.sendToClient": sent });
+    await user.click(await screen.findByRole("button", { name: "Valider, envoyer à Marie" }));
+    expect(call).toHaveBeenCalledWith("mockups.sendToClient", {
+      projectId: "p1",
+      screenId: "S-05",
+    });
+    await waitFor(() => expect(sent).toHaveBeenCalled());
+    await user.click(screen.getByRole("button", { name: "Demander une retouche" }));
+    expect(screen.getByRole("tab", { name: "Retouche" }).getAttribute("aria-selected")).toBe(
+      "true",
+    );
+  });
+
+  it("says why sending is refused while the desktop Marie validates on is not drawn", async () => {
+    const { user } = open(
+      { phoneOnly: true },
+      {
+        "mockups.sendToClient": () => {
+          throw {
+            key: "mockups.error.supportsMissing",
+            params: { id: "S-05", support: "desktop", others: 0 },
+          };
+        },
+      },
+    );
+    await user.click(await screen.findByRole("button", { name: "Valider, envoyer à Marie" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "S-05 n’est pas encore dessiné sur l’ordinateur : la cliente le valide aussi là.",
+    );
+  });
+
+  it("plays the journey: a press on the button's hit area opens S-06; Quitter and Escape leave", async () => {
+    const { view, user, navigate } = open({ check: checkOut(S05_CHECK) });
+    const [probe] = await loadProbes(view);
+    const inner = probe?.contentWindow as (Window & typeof globalThis) | null;
+    const copy = probe?.contentDocument;
+    if (!inner || !copy) throw new Error("no copy");
+    // jsdom neither reads `srcdoc` nor lays out: the copy is given the button where the phone draws it.
+    copy.body.innerHTML =
+      '<button data-k="cta" data-goto="S-06">Continuer vers le paiement</button><a data-goto="S-99">Ailleurs</a>';
+    inner.Element.prototype.getBoundingClientRect = () => new DOMRect(28, 760, 334, 68);
+    await user.click(screen.getByRole("button", { name: "Jouer" }));
+    const links = screen.getByRole("navigation", { name: "Liens de la maquette" });
+    // A link to a screen that is not in the list gets no hit area.
+    expect(
+      within(links)
+        .getAllByRole("button")
+        .map((item) => item.getAttribute("aria-label")),
+    ).toEqual(["Continuer vers le paiement : ouvrir S-06"]);
+    // The frame the team sees is untouched: still no permission at all.
+    expect((await screen.findByTitle("S-05 dessiné sur Téléphone")).getAttribute("sandbox")).toBe(
+      "",
+    );
+    await user.click(within(links).getByRole("button"));
+    expect(navigate).toHaveBeenCalledWith("/screen/S-06");
+    await user.click(screen.getByRole("button", { name: "Quitter" }));
+    expect(screen.queryByRole("navigation", { name: "Liens de la maquette" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Jouer" }));
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("button", { name: "Jouer" })).toBeTruthy();
+    expect(screen.queryByRole("navigation", { name: "Liens de la maquette" })).toBeNull();
   });
 });

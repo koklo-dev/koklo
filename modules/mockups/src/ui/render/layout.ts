@@ -271,3 +271,31 @@ export function boxesOf(document: Document, selector: string): Box[] {
     return [];
   }
 }
+
+/** A link of the mockup played by "Jouer" (KO-806): the screen its element opens and where the element stands. */
+export interface GotoLink {
+  /** The screen it opens (`data-goto="S-06"`). */
+  readonly goto: string;
+  /** The start of its text, for its name. */
+  readonly text: string;
+  readonly box: Box;
+}
+
+const SCREEN_ID = /^S-\d{2,4}$/;
+
+/**
+ * The elements of a laid-out document that carry `data-goto`, in the document's order (an element inside another comes
+ * after it, so it is laid over it), each with the screen it opens and its box in the document's CSS pixels. A value
+ * that is not a screen's id, and an element not laid out, are left out.
+ */
+export function gotoLinksOf(document: Document): GotoLink[] {
+  const body = document.body;
+  if (!body) return [];
+  return Array.from(body.querySelectorAll("[data-goto]")).flatMap((element) => {
+    const goto = (element.getAttribute("data-goto") ?? "").trim().toUpperCase();
+    const box = boxOf(element.getBoundingClientRect());
+    if (!SCREEN_ID.test(goto) || box.width <= 0 || box.height <= 0) return [];
+    const text = (element.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
+    return [{ goto, text, box }];
+  });
+}
