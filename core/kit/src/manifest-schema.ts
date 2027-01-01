@@ -99,7 +99,9 @@ const app = z.object({
   folder: z.array(z.string()).max(6).optional(),
   client: clientApp.optional(),
   clientGroup: clientGroup.optional(),
-  sections: z.array(z.strictObject({ id: z.string(), load: fn })).optional(),
+  sections: z
+    .array(z.strictObject({ id: z.string(), load: fn, group: z.string().optional() }))
+    .optional(),
 });
 
 const widget = z.object({
