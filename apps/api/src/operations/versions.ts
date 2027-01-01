@@ -870,7 +870,10 @@ const sheetOf = (id: string) => ({ app: "functional", path: `/feature/${encodeUR
 /** Where an element of a kind belongs: its deliverable and the window and page of its sheet. */
 interface ElementPlace {
   readonly deliverable: VersionElement["deliverable"];
-  open(key: string): { readonly app: string; readonly path: string };
+  open(
+    key: string,
+    data: Readonly<Record<string, unknown>>,
+  ): { readonly app: string; readonly path: string };
 }
 
 /**
@@ -886,9 +889,15 @@ function elementPlaces(modules: readonly AnyModule[]): ReadonlyMap<string, Eleme
     for (const item of framing?.items ?? []) {
       places.set(item.kind, {
         deliverable: framing?.deliverable ?? "functional",
-        open: (key) => ({
+        // `/tables/{group}/{key}`: the item's group, `-` while it is in none (KO-1306).
+        open: (key, data) => ({
           app: framing?.app ?? module.id,
-          path: item.open.replace("{key}", encodeURIComponent(key)),
+          path: item.open
+            .replace(
+              "{group}",
+              encodeURIComponent(typeof data.group === "string" && data.group ? data.group : "-"),
+            )
+            .replace("{key}", encodeURIComponent(key)),
         }),
       });
     }
@@ -1081,7 +1090,7 @@ async function elementsIn(
     const first = changedOf.get(row.id);
     const by = first ? firstNameOf(first.authorName) || null : null;
     const at = (first?.at ?? row.updatedAt).toISOString();
-    const sheet = place.open(row.key);
+    const sheet = place.open(row.key, row.data);
     return {
       deliverable: place.deliverable,
       id: row.key,
@@ -1118,7 +1127,7 @@ async function elementsIn(
         change: "new",
         origin,
         state: stateOf(place.deliverable),
-        open: place.open(row.key),
+        open: place.open(row.key, row.data),
       };
     })
     .concat(changes)

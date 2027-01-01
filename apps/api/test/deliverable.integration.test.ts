@@ -194,7 +194,7 @@ describe("a deliverable declared once (KO-1302)", () => {
       title: "Table 1",
       change: "new",
       state: "toFrame",
-      open: { app: "data", path: "/tables/table_1" },
+      open: { app: "data", path: "/tables/reservations/table_1" },
     });
   });
 
