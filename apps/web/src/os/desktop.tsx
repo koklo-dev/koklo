@@ -295,9 +295,11 @@ function TeamDesktop({ me }: { me: Me }) {
   // What a module's windows and widgets show of the project is read again when one says it changed (KO-407), or
   // when someone else did.
   const [listeners] = useState(() => new Set<() => void>());
-  useProjectEvents(projectId, notifications.arrive, () => {
+  const tellListeners = useCallback(() => {
     for (const listener of listeners) listener();
-  });
+  }, [listeners]);
+  // A module's own event (a drawing's step, KO-804) makes the windows read again too.
+  useProjectEvents(projectId, notifications.arrive, tellListeners, tellListeners);
   const connection = useConnection();
   const switchOrganization = useSwitchOrganization();
   const firstProject = projects?.[0];

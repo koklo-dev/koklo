@@ -29,12 +29,19 @@ export function useProjectEvents(
   onNotification?: (notificationId: string) => void,
   /** Someone froze, reopened, set aside or brought back a deliverable (KO-407). */
   onFraming?: () => void,
+  /**
+   * A module emitted an event about the project (KO-007's notice, without its payload), once a burst has settled: a
+   * local agent reported a drawing's step (KO-804), a mockup was pushed.
+   */
+  onModuleEvent?: () => void,
 ): void {
   const queryClient = useQueryClient();
   const notified = useRef(onNotification);
   notified.current = onNotification;
   const framed = useRef(onFraming);
   framed.current = onFraming;
+  const moduleEvent = useRef(onModuleEvent);
+  moduleEvent.current = onModuleEvent;
   const [opening, setOpening] = useState(0);
   useEffect(
     () =>
@@ -55,6 +62,7 @@ export function useProjectEvents(
     });
     const parse = (event: MessageEvent<string>) => JSON.parse(event.data) as ServerEvent;
     let framingTimer: ReturnType<typeof setTimeout> | undefined;
+    let moduleTimer: ReturnType<typeof setTimeout> | undefined;
     const refreshFraming = () => {
       clearTimeout(framingTimer);
       framingTimer = setTimeout(
@@ -111,9 +119,14 @@ export function useProjectEvents(
       void queryClient.invalidateQueries({ queryKey: orpc.notifications.key() });
       notified.current?.(event.notificationId);
     });
+    source.addEventListener("module.event", () => {
+      clearTimeout(moduleTimer);
+      moduleTimer = setTimeout(() => moduleEvent.current?.(), FRAMING_SETTLE);
+    });
     source.addEventListener("reset", () => void queryClient.invalidateQueries());
     return () => {
       clearTimeout(framingTimer);
+      clearTimeout(moduleTimer);
       source.close();
     };
   }, [projectId, queryClient, opening]);

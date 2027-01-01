@@ -63,4 +63,21 @@ describe("the project's events (KO-509)", () => {
     act(() => vi.advanceTimersByTime(FRAMING_SETTLE));
     expect(framingReads()).toBe(1);
   });
+
+  it("tells the module windows once after a burst of module events (KO-804: a drawing's steps)", () => {
+    const queryClient = new QueryClient();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    const told = vi.fn();
+    renderHook(() => useProjectEvents(PROJECT, undefined, undefined, told), { wrapper });
+    const source = FakeEventSource.last as FakeEventSource;
+    act(() => {
+      for (const name of ["mockups.drawingChanged", "mockups.revised"])
+        source.send("module.event", { type: "module.event", name, projectId: PROJECT });
+    });
+    expect(told).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(FRAMING_SETTLE));
+    expect(told).toHaveBeenCalledTimes(1);
+  });
 });
