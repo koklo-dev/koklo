@@ -1,0 +1,249 @@
+import { type KitSpecChange, type OperationContext, runOperation } from "@koklo/kit";
+import { describe, expect, it, vi } from "vitest";
+import { mockups } from "../koklo.module.ts";
+import { S05_DESKTOP, S05_PHONE } from "../src/demo/fin-mockups.ts";
+import { saveMockup } from "../src/domain/save.ts";
+import { readMockup } from "../src/operations/mockup.ts";
+
+const PROJECT = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+const LEA = "5d2f1b7e-0c4a-4e8b-9f3a-1b2c3d4e5f60";
+
+interface Stored {
+  kind: string;
+  key: string;
+  version: number;
+  data: Record<string, unknown>;
+}
+
+/** The spec in memory, keyed as the codecs key it; the Design's state change answered by a stand-in. */
+function contextOf(options: { team?: boolean; markFails?: boolean } = {}) {
+  const store: Stored[] = [];
+  const writes: KitSpecChange[] = [];
+  const emit = vi.fn(async () => undefined);
+  const call = vi.fn(async (operation: string) => {
+    if (operation !== "design.markScreenDrawn") throw new Error(`Unexpected ${operation}`);
+    if (options.markFails) throw new Error("locked");
+    return { previous: "with_client", state: "to_review", changed: true };
+  });
+  const keyOf = (kind: string, data: Record<string, unknown>) =>
+    kind === "mockups.document" ? `${data.screen}/${data.support}` : String(data.screen);
+  const ctx = {
+    organizationId: "org",
+    projectId: PROJECT,
+    actor: { kind: "person", userId: LEA },
+    can: async (permission: string) =>
+      permission === "team.members" ? options.team !== false : true,
+    call,
+    emit,
+    people: {
+      names: async (ids: string[]) =>
+        new Map(ids.filter((id) => id === LEA).map((id) => [id, "Léa"])),
+    },
+    spec: {
+      list: async (kind: string) =>
+        store
+          .filter((item) => item.kind === kind)
+          .map(({ key, version, data }) => ({ key, version, data })),
+      write: async (change: KitSpecChange) => {
+        writes.push(change);
+        if (change.op === "create") {
+          const key = keyOf(change.kind, { ...change.data });
+          store.push({ kind: change.kind, key, version: 1, data: { ...change.data } });
+          return { key, version: 1 };
+        }
+        const item = store.find((entry) => entry.kind === change.kind && entry.key === change.key);
+        if (!item || item.version !== change.baseVersion || change.op === "delete")
+          throw new Error("conflict");
+        item.data = { ...change.data };
+        item.version += 1;
+        return { key: item.key, version: item.version };
+      },
+    },
+  } as unknown as OperationContext;
+  return { ctx, store, writes, emit, call };
+}
+
+const AGENT = { kind: "agent", name: "Claude Code · poste de Léa" } as const;
+
+describe("saveMockup (KO-802)", () => {
+  it("removes a <script> and an onclick when it is saved, and the revision says so", async () => {
+    const { ctx, store, emit, call } = contextOf();
+    const out = await saveMockup(ctx, {
+      screen: "S-05",
+      documents: {
+        phone:
+          '<p>Vos coordonnées</p><script>alert(1)</script><button data-k="cta" onclick="x()">Continuer</button>',
+      },
+      drawnBy: AGENT,
+      at: "2027-02-05T09:30:00.000Z",
+    });
+    expect(out).toEqual({
+      screen: "S-05",
+      revision: 1,
+      supports: ["phone"],
+      removed: { phone: ["<script>", "onclick"] },
+      previousState: "with_client",
+    });
+    const yaml = store.find((item) => item.kind === "mockups.mockup")?.data;
+    expect(yaml).toEqual({
+      screen: "S-05",
+      revision: 1,
+      supports: ["phone"],
+      drawnBy: AGENT,
+      pushedBy: LEA,
+      at: "2027-02-05T09:30:00.000Z",
+      removed: { phone: ["<script>", "onclick"] },
+    });
+    const html = String(store.find((item) => item.key === "S-05/phone")?.data.html);
+    expect(html).not.toMatch(/script|onclick/);
+    expect(html).toContain('<button data-k="cta">Continuer</button>');
+    expect(emit).toHaveBeenCalledWith("mockups.revised", {
+      screen: "S-05",
+      revision: 1,
+      supports: ["phone"],
+      drawnBy: "agent",
+      removed: 2,
+    });
+    expect(call).toHaveBeenCalledWith("design.markScreenDrawn", {
+      projectId: PROJECT,
+      screenId: "S-05",
+    });
+  });
+
+  it("writes the next revision, keeps a support it does not draw again, and rewrites only what changed", async () => {
+    const { ctx, store, writes } = contextOf();
+    await saveMockup(ctx, {
+      screen: "S-05",
+      documents: { phone: S05_PHONE, desktop: S05_DESKTOP },
+      drawnBy: AGENT,
+    });
+    writes.length = 0;
+    const out = await saveMockup(ctx, {
+      screen: "S-05",
+      documents: { phone: S05_PHONE.replace("Continuer vers le paiement", "Payer l’acompte") },
+      drawnBy: { kind: "person", name: "Awa" },
+    });
+    expect(out.revision).toBe(2);
+    expect(out.supports).toEqual(["phone", "desktop"]);
+    expect(writes.map((change) => [change.op, change.kind])).toEqual([
+      ["update", "mockups.mockup"],
+      ["update", "mockups.document"],
+    ]);
+    expect(store.find((item) => item.kind === "mockups.mockup")?.data).toMatchObject({
+      revision: 2,
+      supports: ["phone", "desktop"],
+      drawnBy: { kind: "person", name: "Awa" },
+    });
+    expect(store.find((item) => item.key === "S-05/phone")?.data.html).toContain("Payer l’acompte");
+  });
+
+  it("refuses a document above 512 KB, and a revision with no document", async () => {
+    const { ctx, writes } = contextOf();
+    await expect(
+      saveMockup(ctx, {
+        screen: "S-05",
+        documents: { desktop: `<p>${"x".repeat(600 * 1024)}</p>` },
+        drawnBy: AGENT,
+      }),
+    ).rejects.toMatchObject({
+      messageKey: "mockups.error.tooLarge",
+      params: { support: "desktop", size: 601, max: 512 },
+    });
+    await expect(
+      saveMockup(ctx, { screen: "S-05", documents: {}, drawnBy: AGENT }),
+    ).rejects.toMatchObject({
+      messageKey: "mockups.error.noDocument",
+    });
+    expect(writes).toEqual([]);
+  });
+
+  it("fails whole when the Design refuses the screen's state (the operation's transaction rolls back)", async () => {
+    const { ctx } = contextOf({ markFails: true });
+    await expect(
+      saveMockup(ctx, { screen: "S-05", documents: { phone: "<p>x</p>" }, drawnBy: AGENT }),
+    ).rejects.toThrow("locked");
+  });
+});
+
+describe("mockups.mockup (KO-802)", () => {
+  it("gives S-05's revision 2 with its two documents, sanitized, and who sent it", async () => {
+    const { ctx } = contextOf();
+    await saveMockup(ctx, { screen: "S-05", documents: { phone: S05_PHONE }, drawnBy: AGENT });
+    await saveMockup(ctx, {
+      screen: "S-05",
+      documents: { desktop: S05_DESKTOP },
+      drawnBy: AGENT,
+      at: "2027-02-05T09:30:00.000Z",
+    });
+    const read = await runOperation(readMockup, { projectId: PROJECT, screenId: "S-05" }, ctx);
+    expect(read.mockup).toMatchObject({
+      revision: 2,
+      supports: ["phone", "desktop"],
+      drawnBy: AGENT,
+      pushedBy: { kind: "person", name: "Léa" },
+      at: "2027-02-05T09:30:00.000Z",
+      removed: {},
+      check: null,
+    });
+    expect(read.mockup?.documents.map((document) => [document.support, document.state])).toEqual([
+      ["phone", "drawn"],
+      ["desktop", "drawn"],
+    ]);
+    expect(read.mockup?.documents[1]?.html).toContain("Vos coordonnées");
+  });
+
+  it("sanitizes a document pushed through git on the way out", async () => {
+    const { ctx, store } = contextOf();
+    store.push(
+      {
+        kind: "mockups.mockup",
+        key: "S-05",
+        version: 1,
+        data: {
+          screen: "S-05",
+          revision: 1,
+          supports: ["phone"],
+          drawnBy: AGENT,
+          at: "2027-02-05T09:30:00.000Z",
+        },
+      },
+      {
+        kind: "mockups.document",
+        key: "S-05/phone",
+        version: 1,
+        data: {
+          screen: "S-05",
+          support: "phone",
+          html: '<img src="https://evil.example/p.png"><script>x</script>',
+        },
+      },
+    );
+    const read = await runOperation(readMockup, { projectId: PROJECT, screenId: "S-05" }, ctx);
+    expect(read.mockup?.pushedBy).toBeNull();
+    expect(read.mockup?.documents[0]?.html).not.toMatch(/evil|script/);
+  });
+
+  it("says a screen is not drawn, and refuses the client", async () => {
+    const { ctx } = contextOf();
+    expect(await runOperation(readMockup, { projectId: PROJECT, screenId: "S-06" }, ctx)).toEqual({
+      screen: "S-06",
+      mockup: null,
+    });
+    await expect(
+      runOperation(
+        readMockup,
+        { projectId: PROJECT, screenId: "S-05" },
+        contextOf({ team: false }).ctx,
+      ),
+    ).rejects.toMatchObject({ messageKey: "mockups.error.teamOnly" });
+  });
+
+  it("is a read of the Design, and the module declares its kinds and event", () => {
+    expect(readMockup).toMatchObject({ permission: "design.read", effect: "read" });
+    expect(mockups.entities?.map((entity) => entity.kind)).toEqual([
+      "mockups.mockup",
+      "mockups.document",
+    ]);
+    expect(Object.keys(mockups.events ?? {})).toEqual(["mockups.revised"]);
+  });
+});

@@ -68,7 +68,7 @@ interface DesignScreensRead {
  * screens in "Votre projet" (`design.clientScreens`, KO-710). `team.members` is what only the people who work on the
  * project hold, as in the Design.
  */
-async function refuseClient(ctx: OperationContext): Promise<void> {
+export async function refuseClient(ctx: OperationContext): Promise<void> {
   if (!(await ctx.can("team.members"))) {
     throw new Forbidden({
       key: "mockups.error.teamOnly",

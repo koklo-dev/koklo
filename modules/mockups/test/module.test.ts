@@ -52,8 +52,8 @@ describe("the Mockups module (KO-801)", () => {
     expect(app?.routes.map((route) => route.path)).toEqual(["/", "/screen/$screen"]);
   });
 
-  it("declares the mockup kind, its two tables and reads with the Design's permission", () => {
-    expect(mockups.entities).toEqual([{ kind: MOCKUP_KIND }]);
+  it("declares the mockup kinds, its two tables and reads with the Design's permission", () => {
+    expect(mockups.entities).toEqual([{ kind: MOCKUP_KIND }, { kind: "mockups.document" }]);
     expect(MOCKUP_KIND).toBe("mockups.mockup");
     expect(mockups.tables?.map((table) => table.name)).toEqual([
       "mockups_drawings",
@@ -61,6 +61,9 @@ describe("the Mockups module (KO-801)", () => {
     ]);
     expect(
       mockups.operations.map((operation) => [operation.id, operation.permission, operation.effect]),
-    ).toEqual([["mockups.screens", "design.read", "read"]]);
+    ).toEqual([
+      ["mockups.screens", "design.read", "read"],
+      ["mockups.mockup", "design.read", "read"],
+    ]);
   });
 });
