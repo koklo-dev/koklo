@@ -3,6 +3,8 @@ import {
   framePrompt,
   joinTrusted,
   type LlmBudget,
+  LlmBudgetExceededError,
+  LlmRefusedError,
   type Trusted,
   trusted,
   Untrusted,
@@ -33,6 +35,26 @@ Never ask for, repeat or use an API key or any secret.`;
 const ESSENTIAL = trusted`Depth: "L'essentiel". Propose only what the product needs now, the fewest elements that do the job: fewer, better. Never pad a list to reach a limit.`;
 
 const COMPLETE = trusted`Depth: "Complet". Propose everything the product will reasonably need, still without padding.`;
+
+/**
+ * The server's budget of one draft, by size, never read from a request's numbers: `element` is one structured element
+ * (a design system, a list of screens: the budget of a batch of proposals), `document` a long answer (KO-805: the HTML
+ * of a screen's mockup on each support), with the domain's ceilings of output tokens and time.
+ */
+export const DRAFT_BUDGETS: Readonly<Record<"element" | "document", LlmBudget>> = {
+  element: {
+    maxOutputTokens: 8000,
+    timeoutMs: 120_000,
+    maxPromptChars: 60_000,
+    maxCostMicroUsd: 500_000,
+  },
+  document: {
+    maxOutputTokens: 32_000,
+    timeoutMs: 120_000,
+    maxPromptChars: 160_000,
+    maxCostMicroUsd: 2_000_000,
+  },
+};
 
 /** What a module asks for one draft. */
 export interface DraftRequest {
@@ -115,6 +137,12 @@ export async function runDraft(
     budget: input.budget,
     trace: { purpose: DRAFT_PURPOSE, correlationId: input.correlationId },
   });
+  // An answer cut by the output cap holds no object, and a refusal none either: each says so with its typed error, so
+  // the platform tells the person "too long" or "refused" rather than "did not answer as expected".
+  if (response.stop === "max-tokens") {
+    throw new LlmBudgetExceededError({ operation: "complete", limit: "output-tokens" });
+  }
+  if (response.stop === "refusal") throw new LlmRefusedError({ operation: "complete" });
   const validated = validateLlmOutput(response.output, (raw) => {
     if (!isRecord(raw)) throw new TypeError("A JSON object is expected.");
     return raw;

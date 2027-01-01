@@ -1,3 +1,4 @@
+import { DRAWING_INSTRUCTIONS_MARK, drawingFor } from "./mockups-answers.ts";
 import type { RecordedAnswer } from "./recorded-answers.ts";
 
 /**
@@ -188,8 +189,11 @@ export const DESIGN_ANSWERS: Readonly<Record<string, RecordedAnswer>> = {
     text: "Proposition simulée.",
     json: {},
     // The Design's instructions name the list of screens (KO-707) or the design system; the person's direction is in
-    // the framed data (`user`).
+    // the framed data (`user`). The Mockups' drawing (KO-805) is computed from the framed data.
     respond: ({ system, text }) => {
+      if (system.includes(DRAWING_INSTRUCTIONS_MARK)) {
+        return drawingFor((JSON.parse(text) as { user?: string }).user ?? "");
+      }
       if (system.includes("list of screens")) return SCREENS;
       if (!system.includes("design system")) return {};
       const { user } = JSON.parse(text) as { user?: string };
