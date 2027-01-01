@@ -1,6 +1,7 @@
 import type { DeliverableProposalDefinition, OperationContext } from "@koklo/kit";
 import { technicalInstructions } from "./agent/instructions.ts";
 import { technicalRuns } from "./db/tables.ts";
+import { OPERATION_ACCESS } from "./domain/operations.ts";
 import { CHOICE_STATUSES } from "./domain/technical.ts";
 
 const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
@@ -25,6 +26,13 @@ interface DataDiagram {
   }[];
   readonly ungrouped: readonly { id: string; title: string }[];
   readonly links: readonly { from: string; to: string; cardinality: string }[];
+}
+
+interface DataFieldsFor {
+  readonly tables: readonly {
+    id: string;
+    fields: readonly { name: string; type: string; required: boolean; reference: string | null }[];
+  }[];
 }
 
 /**
@@ -79,9 +87,42 @@ async function dataSource(ctx: OperationContext, projectId: string): Promise<str
     ];
     if (domains.length === 0) return [];
     const links = diagram.links.map((link) => `- ${link.from} → ${link.to} (${link.cardinality})`);
+    const fields = await dataFields(ctx, projectId, [
+      ...diagram.domains.flatMap((domain) => domain.tables.map((table) => table.id)),
+      ...diagram.ungrouped.map((table) => table.id),
+    ]);
     return [
-      `# The data model\n${domains.join("\n")}${links.length > 0 ? `\n## Links\n${links.join("\n")}` : ""}`,
+      `# The data model\n${domains.join("\n")}${links.length > 0 ? `\n## Links\n${links.join("\n")}` : ""}${fields.length > 0 ? `\n## Fields\n${fields.join("\n")}` : ""}`,
     ];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Each table's fields, through `data.fieldsFor` (KO-1309): the API's operations name the fields they carry
+ * (`rendez_vous.creneau_id`), so Koklo must know them. None when the read fails.
+ */
+async function dataFields(
+  ctx: OperationContext,
+  projectId: string,
+  tables: readonly string[],
+): Promise<string[]> {
+  if (tables.length === 0) return [];
+  try {
+    const picked = await ctx.call<DataFieldsFor>("data.fieldsFor", {
+      projectId,
+      names: tables.slice(0, 50),
+    });
+    return picked.tables.map(
+      (table) =>
+        `- ${table.id}: ${table.fields
+          .map(
+            (field) =>
+              `${field.name} ${field.type}${field.reference ? ` → ${field.reference}` : ""}${field.required ? "" : " (optional)"}`,
+          )
+          .join(", ")}`,
+    );
   } catch {
     return [];
   }
@@ -95,10 +136,33 @@ function organizationSource(ctx: OperationContext): string[] {
   return [`# The organization's defaults\n- Language: ${ctx.locale}\n- Time zone: ${ctx.timeZone}`];
 }
 
+/** An input or output field of an operation as Koklo writes it (KO-1309). */
+const OPERATION_FIELD_SCHEMA = {
+  type: "object",
+  properties: {
+    name: { type: "string" },
+    field: { type: "string" },
+    type: { type: "string" },
+    required: { type: "boolean" },
+  },
+  required: ["name", "field", "type", "required"],
+  additionalProperties: false,
+};
+
+/** Koklo's fields of an operation, the empty `field` or `type` left out. */
+const operationFields = (value: unknown) =>
+  (Array.isArray(value) ? value : []).map((field: Record<string, unknown>) => ({
+    name: text(field?.name),
+    ...(text(field?.field) ? { field: text(field?.field) } : {}),
+    ...(text(field?.type) ? { type: text(field?.type) } : {}),
+    ...(typeof field?.required === "boolean" ? { required: field.required } : {}),
+  }));
+
 /**
- * Koklo's proposal of the technique (KO-1308): the Kit's helper asks, checks and writes; Technical gives its
- * instructions, what Koklo reads (the Functional spec, the data model, the organization's defaults) and how it writes a
- * choice, a requirement and an environment. "L'essentiel" holds at most 10 choices, 6 requirements, 3 environments.
+ * Koklo's proposal of the technique (KO-1308, KO-1309): the Kit's helper asks, checks and writes; Technical gives its
+ * instructions, what Koklo reads (the Functional spec, the data model with its fields, the organization's defaults) and
+ * how it writes a choice, an operation, a requirement and an environment. "L'essentiel" holds at most 10 choices, 12
+ * operations, 6 requirements, 3 environments.
  */
 export const technicalProposal: DeliverableProposalDefinition = {
   runs: technicalRuns,
@@ -129,6 +193,27 @@ export const technicalProposal: DeliverableProposalDefinition = {
         why: text(reason),
       }),
     },
+    "technical.operation": {
+      properties: {
+        title: { type: "string" },
+        call: { type: "string" },
+        who: { type: "string" },
+        access: {
+          type: "string",
+          enum: OPERATION_ACCESS.filter((access) => access !== "internal"),
+        },
+        input: { type: "array", items: OPERATION_FIELD_SCHEMA },
+        output: { type: "array", items: OPERATION_FIELD_SCHEMA },
+        features: { type: "array", items: { type: "string" } },
+      },
+      required: ["title", "call", "who", "access", "input", "output", "features"],
+      // A field of its own names no Data field, a Data field no type: the empty one is left out before the checks.
+      read: ({ input, output, ...rest }) => ({
+        ...rest,
+        input: operationFields(input),
+        output: operationFields(output),
+      }),
+    },
     "technical.requirement": {
       properties: {
         title: { type: "string" },
@@ -157,6 +242,7 @@ export const technicalProposal: DeliverableProposalDefinition = {
   },
   limits: {
     stack: { essential: 10, complete: 20 },
+    api: { essential: 12, complete: 40 },
     requirements: { essential: 6, complete: 12 },
     environments: { essential: 3, complete: 5 },
   },

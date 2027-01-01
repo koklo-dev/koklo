@@ -49,6 +49,7 @@ describe("the Technical module (KO-1308)", () => {
         "technical.writeSummary",
         "technical.updateSummary",
         "technical.clientSummary",
+        "technical.contract",
       ]),
     );
     expect(technical.permissions).toEqual([
@@ -63,6 +64,7 @@ describe("the Technical module (KO-1308)", () => {
     expect(technical.entities.map((entity) => entity.kind)).toEqual([
       "technical.group",
       "technical.choice",
+      "technical.operation",
       "technical.requirement",
       "technical.environment",
       "technical.summary",

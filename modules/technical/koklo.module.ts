@@ -1,6 +1,7 @@
 import { DELIVERABLE_LOOKS, defineApp, defineModule, deliverableRoutes } from "@koklo/kit";
 import { technicalRuns } from "./src/db/tables.ts";
 import { technicalDeliverable } from "./src/deliverable.ts";
+import { contract } from "./src/operations/contract.ts";
 import { privacy } from "./src/privacy.ts";
 import { technicalSeed } from "./src/seed.ts";
 
@@ -9,21 +10,27 @@ export {
   CHOICE_KIND,
   ENVIRONMENT_KIND,
   GROUP_KIND,
+  OPERATION_KIND,
   REQUIREMENT_KIND,
   SUMMARY_KIND,
   TECHNICAL_SECTIONS,
   technicalDeliverable,
 } from "./src/deliverable.ts";
 export {
+  SALON_API_GROUPS,
   SALON_CHOICES,
   SALON_ENVIRONMENTS,
+  SALON_OPERATIONS,
   SALON_REQUIREMENT_GROUPS,
   SALON_REQUIREMENTS,
   SALON_STACK_GROUPS,
   SALON_SUMMARY,
 } from "./src/demo/salon.ts";
+export { type Contract, type ContractTable, contractOf } from "./src/domain/contract.ts";
+export { HTTP_METHODS, OPERATION_ACCESS } from "./src/domain/operations.ts";
 export { CHOICE_STATUSES, SECRET_NAME } from "./src/domain/technical.ts";
 export { technicalMessages } from "./src/messages.ts";
+export type { TechnicalContract } from "./src/operations/contract.ts";
 
 /** The app's id: the Framing folder's Technical tile opens it. */
 export const TECHNICAL_APP = "technical";
@@ -41,10 +48,11 @@ const CLIENT_HOME = "/technical";
  * the first ticket and readable by the team and by the coding agent. A thin module on the Kit's deliverable engine
  * (KO-1302, KO-1303): its sections (Stack by role, Exigences by category, Environnements), Koklo's proposal in
  * proportion (`technical.propose`, reading the Functional spec, the data model and the organization's defaults), its
- * item kinds (`technical.choice`, `technical.requirement`, `technical.environment`, whose files `core/spec-format`
- * declares), the check that an environment names its secrets and never gives them, and the client's plain-language
- * summary in her `Votre projet` (`technical.clientSummary`). The API comes with KO-1309. Opened from the Framing
- * folder's Technical tile. A preview module, off unless `KOKLO_PREVIEW_MODULES` lists it (with `framing`).
+ * item kinds (`technical.choice`, `technical.operation`, `technical.requirement`, `technical.environment`, whose files
+ * `core/spec-format` declares), the check that an environment names its secrets and never gives them, the API by zone
+ * with each operation's contract generated from its sheet and Data (`technical.contract`, KO-1309), and the client's
+ * plain-language summary in her `Votre projet` (`technical.clientSummary`). Opened from the Framing folder's Technical
+ * tile. A preview module, off unless `KOKLO_PREVIEW_MODULES` lists it (with `framing`).
  */
 export const technical = defineModule({
   id: "technical",
@@ -54,7 +62,7 @@ export const technical = defineModule({
   spaces: ["product", "client"],
   permissions: technicalDeliverable.permissions,
   requires: ["framing"],
-  operations: [...technicalDeliverable.operations],
+  operations: [...technicalDeliverable.operations, contract],
   entities: technicalDeliverable.entities,
   tables: [technicalRuns],
   migrations: new URL("./src/db/migrations/", import.meta.url),

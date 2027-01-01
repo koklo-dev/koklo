@@ -1,22 +1,30 @@
 import { describe, expect, it } from "vitest";
 import {
+  SALON_API_GROUPS,
   SALON_CHOICES,
   SALON_ENVIRONMENTS,
   SALON_OPEN_SMS,
+  SALON_OPERATIONS,
   SALON_REQUIREMENT_GROUPS,
   SALON_REQUIREMENTS,
   SALON_STACK_GROUPS,
+  salonOperation,
 } from "../src/demo/salon.ts";
 import { nextRequirementId, secretNameIssue } from "../src/domain/technical.ts";
-import { world } from "./context.ts";
+import { dataCalls, world } from "./context.ts";
 
-/** The salon's technique in the in-memory spec: the groups file, 8 choices, 6 requirements and 3 environments. */
+/**
+ * The salon's technique in the in-memory spec: the groups file, 8 choices, 8 operations, 6 requirements and 3
+ * environments.
+ */
 function salon(options: { smsOpen?: boolean; permissions?: readonly string[] } = {}) {
   const w = world(options.permissions);
   w.add("technical.group", {
     stack: SALON_STACK_GROUPS.map((group) => ({ ...group })),
+    api: SALON_API_GROUPS.map((group) => ({ ...group })),
     requirements: SALON_REQUIREMENT_GROUPS.map((group) => ({ ...group })),
   });
+  for (const operation of SALON_OPERATIONS) w.add("technical.operation", salonOperation(operation));
   for (const choice of SALON_CHOICES) {
     w.add(
       "technical.choice",
@@ -33,7 +41,7 @@ function salon(options: { smsOpen?: boolean; permissions?: readonly string[] } =
 }
 
 describe("the Technical deliverable's operations (KO-1308)", () => {
-  it("counts its sections as the boards do: Stack 8 in 4 groups, Exigences 6 in 3, Environnements 3", async () => {
+  it("counts its sections as the boards do: Stack 8 in 4 groups, API 8 in 4, Exigences 6 in 3, Environnements 3", async () => {
     const overview = await salon().call("overview");
     expect(
       overview.sections.map((section: { id: string; items: number; groups: number }) => [
@@ -43,12 +51,14 @@ describe("the Technical deliverable's operations (KO-1308)", () => {
       ]),
     ).toEqual([
       ["stack", 8, 4],
+      ["api", 8, 4],
       ["requirements", 6, 3],
       ["environments", 3, 0],
       ["summary", 0, 0],
     ]);
     expect(overview.measures).toEqual([
       { unit: "choice", count: 8 },
+      { unit: "operation", count: 8 },
       { unit: "requirement", count: 6 },
       { unit: "environment", count: 3 },
     ]);
@@ -195,5 +205,167 @@ describe("the Technical deliverable's operations (KO-1308)", () => {
     expect(w.ctx.t({ key: "technical.error.secretName", params: { index: 2 } })).toBe(
       "Le secret 2 n’est pas un nom de variable : écrivez son nom en majuscules (STRIPE_SECRET_KEY), jamais sa valeur.",
     );
+  });
+});
+
+describe("the API by zone and each operation's contract (KO-1309)", () => {
+  it("lists the API's zones and a zone's operations with their call and who (board FinTechniqueApi)", async () => {
+    const w = salon();
+    const groups = await w.call("groups", { section: "api" });
+    expect(
+      groups.groups.map((group: { title: string; description: string; count: number }) => [
+        group.title,
+        group.description,
+        group.count,
+      ]),
+    ).toEqual([
+      ["Créneaux", "Voir ce qui est libre", 2],
+      ["Rendez-vous", "Après la réservation", 2],
+      ["Paiement", "L’acompte", 2],
+      ["Salon", "L’espace du salon", 2],
+    ]);
+    const page = await w.call("items", { section: "api", group: "creneaux" });
+    expect(
+      page.items.map((row: { id: string; title: string; cells: string[] }) => [
+        row.id,
+        row.title,
+        ...row.cells,
+      ]),
+    ).toEqual([
+      ["cre.list", "Lister les créneaux libres", "GET /creneaux", "Cliente"],
+      ["rdv.create", "Réserver un créneau", "POST /rendez-vous", "Cliente"],
+    ]);
+  });
+
+  it("shows an operation's sheet: zone, call, who, reads or writes, and its fields linked to Data", async () => {
+    const w = salon();
+    const page = await w.call("item", { section: "api", id: "rdv.create" });
+    expect(page.sheet.rows).toEqual([
+      { label: "technical.sheet.zone", value: "Créneaux" },
+      { label: "technical.sheet.call", value: "POST /rendez-vous" },
+      { label: "technical.sheet.who", value: "Cliente" },
+      { label: "technical.sheet.access", value: "technical.access.write" },
+      { label: "technical.sheet.features", value: "F-005, F-006, F-007" },
+    ]);
+    expect(page.sheet.table.columns).toEqual([
+      "technical.column.field",
+      "technical.column.direction",
+      "technical.column.data",
+      "technical.column.required",
+      "technical.column.note",
+    ]);
+    expect(page.sheet.table.rows[0]).toEqual([
+      "creneau_id",
+      "technical.direction.input",
+      "→ rendez_vous.creneau_id",
+      "technical.value.yes",
+      "",
+    ]);
+    expect(page.sheet.table.rows.at(-1)).toEqual([
+      "statut",
+      "technical.direction.output",
+      "→ rendez_vous.statut",
+      "technical.value.yes",
+      "",
+    ]);
+  });
+
+  it("keys a new operation by its zone and its call's verb, reading from GET and writing otherwise", async () => {
+    const w = salon();
+    const { item } = await w.call("createItem", {
+      section: "api",
+      group: "salon",
+      data: { title: "Bloquer un créneau", call: "POST /salon/blocages", who: "Gérante" },
+    });
+    expect(item.id).toBe("salon.create");
+    expect(w.rows.find((row) => row.key === "salon.create")?.data.access).toBe("write");
+    const { item: second } = await w.call("createItem", {
+      section: "api",
+      group: "salon",
+      data: { title: "Voir les blocages", call: "GET /salon/blocages", who: "Employée" },
+    });
+    expect(second.id).toBe("salon.get");
+    expect(w.rows.find((row) => row.key === "salon.get")?.data.access).toBe("read");
+    await expect(
+      w.call("createItem", {
+        section: "api",
+        group: "salon",
+        data: { title: "Mal écrit", call: "FETCH salon", who: "Gérante" },
+      }),
+    ).rejects.toMatchObject({ messageKey: "kit.error.invalidInput" });
+  });
+
+  it("generates rdv.create's contract, creneau_id typed as a uuid from Data", async () => {
+    const w = salon();
+    Object.assign(w.ctx, { call: dataCalls() });
+    const contract = await w.call("contract", { id: "rdv.create" });
+    expect(contract).toMatchObject({
+      id: "rdv.create",
+      name: "rdv_create",
+      method: "POST",
+      path: "/rendez-vous",
+      data: "read",
+      missing: [],
+      uncalled: false,
+    });
+    expect(contract.input[0]).toEqual({
+      name: "creneau_id",
+      field: "rendez_vous.creneau_id",
+      zod: "z.uuid()",
+      required: true,
+      source: "data",
+    });
+    expect(contract.code).toContain("// généré depuis la fiche\nexport const rdv_create = oc");
+    expect(contract.code).toContain('.route({ method: "POST", path: "/rendez-vous" })');
+    expect(contract.code).toContain("    creneau_id: z.uuid(),");
+    // Optional in Data, optional in the contract.
+    expect(contract.code).toContain("    employee_id: z.uuid().optional(),");
+    expect(contract.code).toContain("    email: z.string().optional(),");
+  });
+
+  it("warns of a field unknown to Data, naming it, and of an operation no feature calls", async () => {
+    const w = salon();
+    Object.assign(w.ctx, { call: dataCalls() });
+    const { item } = await w.call("createItem", {
+      section: "api",
+      group: "rendez-vous",
+      id: "rdv.note",
+      data: {
+        title: "Noter un rendez-vous",
+        call: "POST /rendez-vous/:id/note",
+        who: "Cliente",
+        input: [
+          { name: "id", field: "rendez_vous.id" },
+          { name: "note", field: "rendez_vous.note_cliente" },
+          { name: "avis", field: "avis.texte" },
+        ],
+      },
+    });
+    const contract = await w.call("contract", { id: item.id });
+    expect(contract.missing).toEqual(["rendez_vous.note_cliente", "avis.texte"]);
+    expect(contract.uncalled).toBe(true);
+    expect(contract.path).toBe("/rendez-vous/{id}/note");
+    expect(contract.code).toContain(
+      "    note: z.unknown(), // rendez_vous.note_cliente absent des Données",
+    );
+    expect(w.ctx.t("technical.contract.missing", { fields: contract.missing.join(", ") })).toBe(
+      "Absent des Données : rendez_vous.note_cliente, avis.texte. Ajoutez ces champs aux Données ou corrigez la fiche.",
+    );
+  });
+
+  it("checks nothing against Data while it holds no table or cannot be read", async () => {
+    const empty = salon();
+    Object.assign(empty.ctx, { call: dataCalls([]) });
+    const unread = await empty.call("contract", { id: "rdv.create" });
+    expect([unread.data, unread.missing]).toEqual(["empty", []]);
+    const off = salon();
+    const contract = await off.call("contract", { id: "rdv.create" });
+    expect([contract.data, contract.missing]).toEqual(["unavailable", []]);
+    expect(contract.code).toContain(
+      "creneau_id: z.unknown(), // rendez_vous.creneau_id non vérifié",
+    );
+    await expect(off.call("contract", { id: "rdv.absent" })).rejects.toMatchObject({
+      messageKey: "kit.error.notFound",
+    });
   });
 });

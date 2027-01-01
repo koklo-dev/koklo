@@ -1,8 +1,10 @@
 import { defineDeliverableView } from "@koklo/shell";
+import { OperationContract } from "./contract.tsx";
 
 /**
- * How the Technical app draws its deliverable in the engine's window (KO-1308, boards FinTechnique and
- * FinTechniqueEnv): the sections' icons and words, the columns of its lists. Every text is a message key of the module.
+ * How the Technical app draws its deliverable in the engine's window (KO-1308, KO-1309, boards FinTechnique,
+ * FinTechniqueApi, FinTechniqueOperation and FinTechniqueEnv): the sections' icons and words, the columns of its lists,
+ * and the contract under an operation's sheet. Every text is a message key of the module.
  */
 export const technicalView = defineDeliverableView({
   module: "technical",
@@ -28,6 +30,20 @@ export const technicalView = defineDeliverableView({
         { label: "technical.column.choice", value: 0, width: "200px" },
         { label: "technical.column.why", value: "summary" },
       ],
+    },
+    {
+      id: "api",
+      icon: "api",
+      title: "technical.section.api",
+      lead: "technical.lead.api",
+      columns: [
+        { label: "technical.column.operation", value: "title", kind: "name" },
+        { label: "technical.column.call", value: 0, kind: "mono", width: "260px" },
+        { label: "technical.column.who", value: 1, width: "140px" },
+      ],
+      tableTitle: "technical.sheet.fields",
+      // `Contrat généré` and the sheet's checks (`technical.contract`).
+      itemDetail: OperationContract,
     },
     {
       id: "requirements",

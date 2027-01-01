@@ -1,6 +1,6 @@
 /**
- * The salon's technique of boards FinTechnique and FinTechniqueEnv: 8 choices in 4 roles' families, 6 requirements in 3
- * categories, 3 environments, and the summary Marie reads (board FinMarieTechnique). The seed writes it; the tests and
+ * The salon's technique of boards FinTechnique, FinTechniqueApi, FinTechniqueOperation and FinTechniqueEnv: 8 choices in
+ * 4 roles' families, 8 operations of the API in 4 zones, 6 requirements in 3 categories, 3 environments, and the summary Marie reads (board FinMarieTechnique). The seed writes it; the tests and
  * the board comparison read it.
  */
 
@@ -93,6 +93,158 @@ export const SALON_OPEN_SMS = {
   options: ["Brevo", "Twilio"],
   why: "Le prix et la délivrabilité en France décideront",
 } as const;
+
+/** The API's zones (board FinTechniqueApi). */
+export const SALON_API_GROUPS = [
+  { id: "creneaux", title: "Créneaux", description: "Voir ce qui est libre" },
+  { id: "rendez-vous", title: "Rendez-vous", description: "Après la réservation" },
+  { id: "paiement", title: "Paiement", description: "L’acompte" },
+  { id: "salon", title: "Salon", description: "L’espace du salon" },
+] as const;
+
+/**
+ * The salon's 8 operations (boards FinTechniqueApi and FinTechniqueOperation): their call, who calls them, their input and
+ * output fields linked to the Data deliverable's fields (`rendez_vous.creneau_id`), and the features that call them.
+ * The opening hours have no Data table: their fields carry their own type.
+ */
+export const SALON_OPERATIONS = [
+  {
+    id: "cre.list",
+    group: "creneaux",
+    title: "Lister les créneaux libres",
+    call: "GET /creneaux",
+    who: "Cliente",
+    access: "read",
+    input: [
+      { name: "prestation_id", field: "prestations.id" },
+      { name: "employee_id", field: "employees.id", required: false },
+    ],
+    output: [
+      { name: "id", field: "creneaux.id" },
+      { name: "debut", field: "creneaux.debut" },
+      { name: "fin", field: "creneaux.fin" },
+      { name: "employee_id", field: "creneaux.employee_id" },
+    ],
+    features: ["F-004"],
+  },
+  {
+    id: "rdv.create",
+    group: "creneaux",
+    title: "Réserver un créneau",
+    call: "POST /rendez-vous",
+    who: "Cliente",
+    access: "write",
+    input: [
+      { name: "creneau_id", field: "rendez_vous.creneau_id" },
+      { name: "prestation_id", field: "rendez_vous.prestation_id" },
+      { name: "employee_id", field: "rendez_vous.employee_id" },
+      { name: "prenom", field: "clientes.prenom" },
+      { name: "nom", field: "clientes.nom" },
+      { name: "telephone", field: "clientes.telephone" },
+      { name: "email", field: "clientes.email" },
+    ],
+    output: [
+      { name: "id", field: "rendez_vous.id" },
+      { name: "statut", field: "rendez_vous.statut" },
+    ],
+    features: ["F-005", "F-006", "F-007"],
+  },
+  {
+    id: "rdv.get",
+    group: "rendez-vous",
+    title: "Voir un rendez-vous",
+    call: "GET /rendez-vous/:id",
+    who: "Cliente",
+    access: "read",
+    input: [{ name: "id", field: "rendez_vous.id" }],
+    output: [
+      { name: "id", field: "rendez_vous.id" },
+      { name: "statut", field: "rendez_vous.statut" },
+      { name: "debut", field: "creneaux.debut" },
+      { name: "prestation", field: "prestations.nom" },
+    ],
+    features: ["F-008"],
+  },
+  {
+    id: "rdv.cancel",
+    group: "rendez-vous",
+    title: "Annuler un rendez-vous",
+    call: "POST /rendez-vous/:id/annuler",
+    who: "Cliente",
+    access: "write",
+    input: [{ name: "id", field: "rendez_vous.id" }],
+    output: [{ name: "statut", field: "rendez_vous.statut" }],
+    features: ["F-010"],
+  },
+  {
+    id: "acompte.create",
+    group: "paiement",
+    title: "Payer l’acompte",
+    call: "POST /acomptes",
+    who: "Cliente",
+    access: "write",
+    input: [{ name: "rendez_vous_id", field: "acomptes.rendez_vous_id" }],
+    output: [
+      { name: "id", field: "acomptes.id" },
+      { name: "montant_cents", field: "acomptes.montant_cents" },
+      { name: "paiement_url", type: "text", note: "La page de paiement Stripe" },
+    ],
+    features: ["F-016"],
+  },
+  {
+    id: "stripe.hook",
+    group: "paiement",
+    title: "Recevoir la confirmation Stripe",
+    call: "POST /webhooks/stripe",
+    who: "Stripe",
+    access: "write",
+    input: [
+      { name: "stripe_paiement", field: "acomptes.stripe_paiement" },
+      { name: "statut", type: "text", note: "paye ou refuse" },
+    ],
+    output: [],
+    features: ["F-016"],
+  },
+  {
+    id: "agenda.get",
+    group: "salon",
+    title: "Voir l’agenda du jour",
+    call: "GET /salon/agenda",
+    who: "Employée",
+    access: "read",
+    input: [{ name: "jour", type: "date" }],
+    output: [
+      { name: "id", field: "rendez_vous.id" },
+      { name: "debut", field: "creneaux.debut" },
+      { name: "cliente", field: "clientes.prenom" },
+      { name: "prestation", field: "prestations.nom" },
+    ],
+    features: ["F-023"],
+  },
+  {
+    id: "horaires.set",
+    group: "salon",
+    title: "Changer les horaires",
+    call: "PUT /salon/horaires",
+    who: "Gérante",
+    access: "write",
+    input: [
+      { name: "jour", type: "integer", note: "1 = lundi" },
+      { name: "ouverture", type: "time" },
+      { name: "fermeture", type: "time" },
+    ],
+    output: [],
+    features: ["F-001"],
+  },
+] as const;
+
+/** One of the salon's operations, its lists copied (the demo's are read only). */
+export const salonOperation = (operation: (typeof SALON_OPERATIONS)[number]) => ({
+  ...operation,
+  input: operation.input.map((field) => ({ ...field })),
+  output: operation.output.map((field) => ({ ...field })),
+  features: [...operation.features],
+});
 
 export const SALON_REQUIREMENTS = [
   {
