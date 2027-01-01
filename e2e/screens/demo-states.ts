@@ -26,6 +26,15 @@ const dock = (page: Page) => page.getByRole("navigation", { name: "Dock" });
 /** The boards show no hover: once a step has clicked, the pointer goes back where it rests. */
 const parkPointer = (page: Page) => page.mouse.move(POINTER_PARK.x, POINTER_PARK.y);
 
+/** A screen's mockup drawn on a support (KO-802): its sandboxed frame, its page laid out and its fonts drawn. */
+async function mockupDrawn(page: Page, support: string): Promise<void> {
+  const title = `S-05 dessiné sur ${support}`;
+  await page.getByTitle(title).waitFor();
+  const frame = page.frameLocator(`iframe[title="${title}"]`);
+  await frame.locator("main").waitFor();
+  await frame.locator("body").evaluate(() => document.fonts.ready.then(() => undefined));
+}
+
 async function openVersions(page: Page) {
   await dock(page).getByRole("button", { name: "Versions", exact: true }).click();
   await page.getByRole("region", { name: "Versions", exact: true }).waitFor();
@@ -857,6 +866,34 @@ const DEMO_STATES_BASE: Readonly<Record<string, DemoState>> = {
       await parkPointer(page);
     },
   },
+  /** FinMaquettes: S-05 drawn by Claude Code, on the phone, in its sandboxed frame (KO-802). */
+  mockupsRelire: {
+    path: "/dev/shell?open=mockups&mockups=drawn",
+    ready: async (page) => {
+      await mockupDrawn(page, "Téléphone");
+      await parkPointer(page);
+    },
+  },
+  /** FinMaquettesOrdinateur: the same S-05 on the desktop, in the browser frame with the site's address (KO-802). */
+  mockupsOrdinateur: {
+    path: "/dev/shell?open=mockups&mockups=drawn",
+    ready: async (page) => {
+      await mockupDrawn(page, "Téléphone");
+      await page.getByRole("radio", { name: "Ordinateur" }).click();
+      await mockupDrawn(page, "Ordinateur");
+      await parkPointer(page);
+    },
+  },
+  /** S-05 drawn on the phone only: the desktop says it is not drawn yet (KO-802; no board). */
+  mockupsUnSupport: {
+    path: "/dev/shell?open=mockups&mockups=phoneonly",
+    ready: async (page) => {
+      await mockupDrawn(page, "Téléphone");
+      await page.getByRole("radio", { name: "Ordinateur" }).click();
+      await page.getByText("Pas encore dessiné sur ordinateur").waitFor();
+      await parkPointer(page);
+    },
+  },
   /** The Mockups app before the team validated the list of screens (KO-801; no board). */
   mockupsNoList: {
     path: "/dev/shell?open=mockups&mockups=nolist",
@@ -1279,6 +1316,9 @@ const DESIGN_DARK = [
   // The Mockups app (KO-801): its dark board is KO-811's (FinMaquettesSombre).
   "mockupsADessiner",
   "mockupsNoList",
+  "mockupsRelire",
+  "mockupsOrdinateur",
+  "mockupsUnSupport",
 ] as const;
 
 export const DEMO_STATES: Readonly<Record<string, DemoState>> = {

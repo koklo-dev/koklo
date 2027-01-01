@@ -2,20 +2,29 @@ import type { ModuleHost } from "@koklo/shell";
 import { BROWSE_JOURNEYS, BROWSE_SCREENS, browseState } from "./shell-demo-design.ts";
 
 /**
- * The Mockups module's reads for /dev/shell (KO-801): `?open=mockups` opens its window on board FinMaquettesADessiner,
- * the 14 screens of v0.1.0 in 3 journeys (board FinDesign's states: S-01 to S-03 validated by Marie, S-04 with her,
- * S-05 to review, the others to draw), on S-06, the first to draw; `&mockups=nolist` before the team validated the list
- * of screens; `loading` never answers; `failed` cannot read.
+ * The Mockups module's reads for /dev/shell (KO-801, KO-802): `?open=mockups` opens its window on board
+ * FinMaquettesADessiner, the 14 screens of v0.1.0 in 3 journeys (board FinDesign's states: S-01 to S-03 validated by
+ * Marie, S-04 with her, S-05 drawn and to review, the others to draw), on S-06, the first to draw; `&mockups=drawn`
+ * opens S-05, drawn by Claude Code on the phone and the desktop (boards FinMaquettes and FinMaquettesOrdinateur);
+ * `&mockups=phoneonly` has S-05 drawn on the phone only; `&mockups=nolist` before the team validated the list of
+ * screens; `loading` never answers; `failed` cannot read.
  */
-export type MockupsDemo = "board" | "nolist" | "loading" | "failed";
+export type MockupsDemo = "board" | "drawn" | "phoneonly" | "nolist" | "loading" | "failed";
 
-const DEMOS: readonly MockupsDemo[] = ["nolist", "loading", "failed"];
+const DEMOS: readonly MockupsDemo[] = ["drawn", "phoneonly", "nolist", "loading", "failed"];
 
 export const mockupsDemoOf = (value: string | null): MockupsDemo =>
   DEMOS.find((demo) => demo === value) ?? "board";
 
+/** Where the window opens: on S-05 for the drawn demos, else on the screen it picks (S-06). */
+export const mockupsDemoAt = (demo: MockupsDemo): string | undefined =>
+  demo === "drawn" || demo === "phoneonly" ? "/screen/S-05" : undefined;
+
+const supportsOf = (demo: MockupsDemo) =>
+  demo === "phoneonly" ? ["phone" as const] : ["phone" as const, "desktop" as const];
+
 /** `mockups.screens` as the module answers it for the board's project. */
-function boardRead() {
+function boardRead(demo: MockupsDemo) {
   const screens = BROWSE_SCREENS.filter((screen) => screen.plannedFor === "0.1.0");
   return {
     listValidated: true,
@@ -31,7 +40,7 @@ function boardRead() {
           journey: screen.journey,
           features: screen.features,
           state: browseState("screens", screen.id),
-          mockup: null,
+          mockup: screen.id === "S-05" ? { revision: 2, supports: supportsOf(demo) } : null,
         })),
     })),
     start: "S-06",
@@ -40,6 +49,45 @@ function boardRead() {
       { id: "desktop", width: 1440, clientValidates: true },
     ],
     client: "Marie",
+  };
+}
+
+/**
+ * The module's own sample of S-05 (`modules/mockups/src/demo/fin-mockups.ts`), the documents the seed stores too: read
+ * the way the desktop finds the modules (`workspace-modules.ts`), so the demo shows exactly what the module ships.
+ */
+const SAMPLE = import.meta.glob<{
+  S05_PHONE: string;
+  S05_DESKTOP: string;
+  S05_MOCKUP: { drawnBy: { kind: "agent"; name: string }; address: string };
+}>("../../../../modules/mockups/src/demo/fin-mockups.ts");
+
+/** `mockups.mockup` for S-05 as the module answers it: version 2, sent by Léa 4 minutes ago. */
+async function s05Read(demo: MockupsDemo) {
+  const load = Object.values(SAMPLE)[0];
+  if (!load) throw new Error("The Mockups module's sample is not in this repository.");
+  const sample = await load();
+  const documents = [
+    { support: "phone" as const, html: sample.S05_PHONE },
+    ...(demo === "phoneonly" ? [] : [{ support: "desktop" as const, html: sample.S05_DESKTOP }]),
+  ];
+  return {
+    screen: "S-05",
+    mockup: {
+      revision: 2,
+      supports: supportsOf(demo),
+      drawnBy: sample.S05_MOCKUP.drawnBy,
+      pushedBy: { kind: "person", name: "Léa" },
+      at: new Date(Date.now() - 4 * 60_000).toISOString(),
+      address: sample.S05_MOCKUP.address,
+      removed: {},
+      check: null,
+      documents: documents.map((document) => ({
+        ...document,
+        state: "drawn",
+        bytes: new TextEncoder().encode(document.html).length,
+      })),
+    },
   };
 }
 
@@ -56,10 +104,16 @@ export function withDemoMockups(host: ModuleHost, demo: MockupsDemo): ModuleHost
   return {
     ...host,
     call: <Output>(operation: string, input: unknown) => {
+      if (operation === "mockups.mockup") {
+        const { screenId } = input as { screenId: string };
+        if (screenId !== "S-05")
+          return Promise.resolve({ screen: screenId, mockup: null } as Output);
+        return s05Read(demo) as Promise<Output>;
+      }
       if (operation !== "mockups.screens") return host.call<Output>(operation, input);
       if (demo === "loading") return new Promise<Output>(() => undefined);
       if (demo === "failed") return Promise.reject(new Error("The demo cannot read the screens."));
-      return Promise.resolve((demo === "nolist" ? NO_LIST : boardRead()) as Output);
+      return Promise.resolve((demo === "nolist" ? NO_LIST : boardRead(demo)) as Output);
     },
   };
 }
