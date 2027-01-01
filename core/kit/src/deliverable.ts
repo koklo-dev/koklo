@@ -1,7 +1,13 @@
 import { slugOf } from "@koklo/domain";
 import { z } from "zod";
 import type { AppRoute, LoadComponent } from "./app.ts";
-import type { KitSpecItem, KitSpecVersion, MessageRef, OperationContext } from "./context.ts";
+import type {
+  KitSpecEvolution,
+  KitSpecItem,
+  KitSpecVersion,
+  MessageRef,
+  OperationContext,
+} from "./context.ts";
 import {
   type DeliverableProposalDefinition,
   deliverableProposalOperations,
@@ -59,6 +65,9 @@ export const DELIVERABLE_PAGE_SIZE = 8;
 /** Proposals a page of the Review shows, as the Review pages every deliverable. */
 const REVIEW_PAGE_SIZE = 10;
 
+/** A message key (`data.type.timestamp`): lower case words joined by dots. */
+const MESSAGE_KEY = /^[a-z][a-zA-Z0-9]*(?:\.[a-zA-Z0-9]+)+$/;
+
 type ItemData = Readonly<Record<string, unknown>>;
 
 /** One row of an item's sheet: a label (a message key of the module) and its value. */
@@ -69,6 +78,8 @@ export interface DeliverableSheetRow {
 
 /** An item's table (a data table's fields): column labels (message keys of the module), then rows of cells. */
 export interface DeliverableTable {
+  /** Its heading (`Champs`), a message key of the module: the Review says it above the table (KO-1306). */
+  readonly title?: string;
   readonly columns: readonly string[];
   readonly rows: readonly (readonly string[])[];
 }
@@ -288,6 +299,11 @@ const itemOutput = z.object({
   /** The file the next commit writes for it (path and content); null where the host cannot say. */
   file: z.object({ path: z.string(), content: z.string() }).nullable(),
   canWrite: z.boolean(),
+  /**
+   * Its change planned for the version asked with `at` (ADR 0003, KO-1306), whose data `data` and `sheet` then hold:
+   * `revision` is given back as `baseVersion` with `forVersion` to change it again; null when none is planned there.
+   */
+  planned: z.object({ version: z.string(), revision: z.number().int().min(1) }).nullable(),
 });
 
 /** What `<module>.overview`, `.groups`, `.items` and `.item` give: the window of `@koklo/shell` reads them. */
@@ -343,6 +359,11 @@ interface Stored {
   readonly data: ItemData;
   readonly version: number;
   readonly plannedFor: string | null;
+}
+
+/** A planned change of an item (ADR 0003), with its kind. */
+interface Evolution extends KitSpecEvolution {
+  readonly kind: string;
 }
 
 interface VersionFacts {
@@ -448,6 +469,31 @@ export function defineDeliverable<const ModuleId extends string>(
       })),
       table: item.table?.(data) ?? null,
     });
+
+  /**
+   * A value the module gives as one of its message keys (`data.type.timestamp`, `data.value.yes`), said in the reader's
+   * language (`date et heure`, `Oui`), KO-1306; any other value as it is (`rendez_vous`, `→ clientes`).
+   */
+  const say = (ctx: OperationContext, value: string) =>
+    value.startsWith(`${module}.`) && MESSAGE_KEY.test(value) ? ctx.t(value) : value;
+  /** An item's sheet in the reader's language, as the Review shows it (the window translates its own). */
+  const saidSheet = (ctx: OperationContext, sheet: ReviewSheet): ReviewSheet => ({
+    rows: sheet.rows.map((row) => ({ label: say(ctx, row.label), value: say(ctx, row.value) })),
+    table: sheet.table
+      ? {
+          ...(sheet.table.title ? { title: say(ctx, sheet.table.title) } : {}),
+          columns: sheet.table.columns.map((column) => say(ctx, column)),
+          rows: sheet.table.rows.map((cells) => cells.map((cell) => say(ctx, cell))),
+        }
+      : null,
+  });
+  /** Where an item's page is in the module's app (`/tables/reservations/rendez_vous`, `-` for no group). */
+  const pathOf = (item: {
+    readonly key: string;
+    readonly section: { readonly id: string };
+    readonly data: ItemData;
+  }) =>
+    `/${item.section.id}/${encodeURIComponent(text(item.data.group) || DELIVERABLE_NO_GROUP)}/${encodeURIComponent(item.key)}`;
 
   // --- Reading ----------------------------------------------------------------------------------------------------
 
@@ -804,7 +850,13 @@ export function defineDeliverable<const ModuleId extends string>(
     summary: `Gives one item of the ${module} deliverable whole: its row (group, state, planned version, Koklo's reason), its data, its sheet (rows and table) and the exact file the spec repository holds for it (the YAML view).`,
     permission: read,
     effect: "read",
-    input: z.object({ projectId: z.uuid(), section: SectionId, id: ItemKey }),
+    input: z.object({
+      projectId: z.uuid(),
+      section: SectionId,
+      id: ItemKey,
+      /** `0.2.0`: the item as its change planned for that version holds it (ADR 0003), when one is planned there. */
+      at: VersionChoice.optional(),
+    }),
     output: itemOutput,
     async run({ input, ctx }) {
       const [item, { versions }, groups, canWrite] = await Promise.all([
@@ -813,17 +865,25 @@ export function defineDeliverable<const ModuleId extends string>(
         groupsFile(ctx),
         ctx.can(write),
       ]);
-      const row = rowOf(item, versions);
+      const planned =
+        input.at === undefined
+          ? undefined
+          : (await ctx.spec.evolutions(item.kind)).find(
+              (evolution) => evolution.key === item.key && evolution.version === input.at,
+            );
+      const data = planned?.data ?? item.data;
+      const row = rowOf({ ...item, data }, versions);
       const file = await ctx.spec.file(item.kind, item.key).catch(() => null);
       const group =
         (groups.sections[item.section.id] ?? []).find((known) => known.id === row.group) ?? null;
       return {
         item: row,
         group,
-        data: { ...item.data },
-        sheet: sheetOf(item.definition, item.data, group?.title ?? null),
+        data: { ...data },
+        sheet: sheetOf(item.definition, data, group?.title ?? null),
         file,
         canWrite: canWrite && row.state !== "frozen",
+        planned: planned ? { version: planned.version, revision: planned.revision } : null,
       };
     },
   });
@@ -894,25 +954,82 @@ export function defineDeliverable<const ModuleId extends string>(
     log: ({ output }) => logOf("itemCreated", { title: output.item.title }),
   });
 
+  /**
+   * A change of an item planned for a later version (ADR 0003, KO-1306): its evolution for `forVersion` is written, the
+   * item stays as its own version holds it. `baseVersion` is the evolution's revision, 0 when none is planned yet.
+   */
+  async function planForLater(
+    ctx: OperationContext,
+    item: Stored,
+    versions: readonly KitSpecVersion[],
+    input: { readonly forVersion: string; readonly baseVersion: number; readonly data: ItemData },
+  ) {
+    const later = input.forVersion;
+    if (
+      item.plannedFor === null ||
+      compareVersionNumbers(later, item.plannedFor) <= 0 ||
+      !versions.some((version) => version.number === later)
+    ) {
+      throw new Invalid({
+        key: "kit.deliverable.error.laterVersion",
+        params: { version: item.plannedFor ?? later },
+        message: `A change of ${item.key} is planned for an unsigned version above its own`,
+      });
+    }
+    refuseSettled(versions, later);
+    const planned = (await ctx.spec.evolutions(item.kind)).find(
+      (evolution) => evolution.key === item.key && evolution.version === later,
+    );
+    refuseBase({ version: planned?.revision ?? 0 }, input.baseVersion);
+    const base = planned?.data ?? item.data;
+    const fields = await checkedFields(item.definition, {
+      ...stripEnvelope(base),
+      ...input.data,
+    });
+    await checkAgainstOthers(ctx, item.definition, fields, item.key);
+    const data = { ...envelopeOf(base), ...fields, id: item.key };
+    const written = await ctx.spec.write({
+      op: "update",
+      kind: item.kind,
+      key: item.key,
+      baseVersion: input.baseVersion,
+      data,
+      evolution: later,
+    });
+    return {
+      item: rowOf({ ...item, data }, versions),
+      planned: { version: later, revision: written.version },
+    };
+  }
+
   const updateItem = defineOperation({
     id: `${module}.updateItem`,
-    summary: `Changes an item of the ${module} deliverable: \`data\` holds the fields to change (the others stay), \`baseVersion\` the item's version you read. Refused in a version that is signed, or where the deliverable is frozen or set aside.`,
+    summary: `Changes an item of the ${module} deliverable: \`data\` holds the fields to change (the others stay), \`baseVersion\` the item's version you read. Refused in a version that is signed, or where the deliverable is frozen or set aside. With \`forVersion\` (such as 0.2.0, an unsigned version above the item's where the deliverable is open), the change is planned for that version without touching the item in its own version (ADR 0003): \`baseVersion\` is then that change's revision (0 when none is planned yet, as \`${module}.item\` with \`at\` gives it). An item of a frozen or signed version only changes this way.`,
     permission: write,
     effect: "write",
     input: z.object({
       projectId: z.uuid(),
       section: SectionId,
       id: ItemKey,
-      baseVersion: BaseVersion,
+      /** The item's version; with `forVersion`, its planned change's revision (0 when none yet). */
+      baseVersion: z.number().int().min(0),
       data: ItemFields,
+      forVersion: VersionChoice.optional(),
     }),
-    output: z.object({ item: deliverableItemRow }),
+    output: z.object({
+      item: deliverableItemRow,
+      /** The change planned with `forVersion`: its version and its new revision; left out otherwise. */
+      planned: z.object({ version: z.string(), revision: z.number().int().min(1) }).optional(),
+    }),
     async run({ input, ctx }) {
       await ctx.spec.lock();
       const [item, versions] = await Promise.all([
         findItem(ctx, input.section, input.id),
         ctx.spec.versions(),
       ]);
+      if (input.forVersion !== undefined && input.forVersion !== item.plannedFor) {
+        return planForLater(ctx, item, versions, { ...input, forVersion: input.forVersion });
+      }
       refuseBase(item, input.baseVersion);
       refuseSettled(versions, item.plannedFor);
       const fields = await checkedFields(item.definition, {
@@ -1341,7 +1458,11 @@ export function defineDeliverable<const ModuleId extends string>(
           id: proposalId(item),
           title: titleOf(item.definition, item.data, item.key),
           summary: summaryOf(item.definition, item.data),
-          sheet: sheetOf(item.definition, item.data, text(item.data.group) ? group.title : null),
+          sheet: saidSheet(
+            ctx,
+            sheetOf(item.definition, item.data, text(item.data.group) ? group.title : null),
+          ),
+          open: { app, path: pathOf(item) },
           plannedFor: item.plannedFor,
           kind: "new" as const,
           state: reviewStateOf(item),
@@ -1442,6 +1563,7 @@ export function defineDeliverable<const ModuleId extends string>(
     versions: readonly KitSpecVersion[],
     number: string,
     items: readonly Stored[],
+    evolutions: readonly Evolution[],
   ): Promise<Map<string, Stored>> {
     const version = versions.find((row) => row.number === number);
     const held = new Map<string, Stored>();
@@ -1466,19 +1588,52 @@ export function defineDeliverable<const ModuleId extends string>(
     }
     for (const item of items) {
       if (item.plannedFor !== null && compareVersionNumbers(item.plannedFor, number) <= 0) {
-        held.set(proposalId(item), item);
+        // Its change planned up to this version (KO-1306, ADR 0003): the latest one is what the version holds.
+        const change = evolutions
+          .filter(
+            (evolution) =>
+              evolution.kind === item.kind &&
+              evolution.key === item.key &&
+              compareVersionNumbers(evolution.version, number) <= 0,
+          )
+          .sort((a, b) => compareVersionNumbers(a.version, b.version))
+          .at(-1);
+        held.set(proposalId(item), change ? { ...item, data: change.data } : item);
       }
     }
     return held;
   }
 
-  const linesOf = (item: Stored, group: string | null): { id: string; text: string }[] => {
-    const sheet = sheetOf(item.definition, item.data, group);
+  /** The planned changes of every item kind (ADR 0003), with their kind. */
+  async function evolutionsOf(ctx: OperationContext): Promise<Evolution[]> {
+    const all = await Promise.all(
+      listKinds.map(async (kind) =>
+        (await ctx.spec.evolutions(kind)).map((evolution) => ({ ...evolution, kind })),
+      ),
+    );
+    return all.flat();
+  }
+
+  /**
+   * An item's lines, as the Versions page compares them, in the reader's language (KO-1306): each sheet row
+   * (`Rôle : Un rendez-vous pris par une cliente`), then each row of its table, its cells joined
+   * (`statut · texte · Oui`). A line is known by its label's key (`data.sheet.role`) or its first cell.
+   */
+  const linesOf = (
+    ctx: OperationContext,
+    item: Stored,
+    group: string | null,
+  ): { id: string; text: string }[] => {
+    const raw = sheetOf(item.definition, item.data, group);
+    const sheet = saidSheet(ctx, raw);
     return [
-      ...sheet.rows.map((row) => ({ id: row.label, text: row.value })),
+      ...sheet.rows.map((row, index) => ({
+        id: raw.rows[index]?.label ?? row.label,
+        text: ctx.t("kit.deliverable.line", { label: row.label, value: row.value }),
+      })),
       ...(sheet.table?.rows ?? []).map((cells, index) => ({
         id: cells[0] ?? String(index + 1),
-        text: cells.join(" · "),
+        text: cells.filter((cell) => cell.trim() !== "").join(" · "),
       })),
     ];
   };
@@ -1503,14 +1658,15 @@ export function defineDeliverable<const ModuleId extends string>(
     async run({ input, ctx }) {
       const from = input.from.replace(/^v/, "");
       const to = input.to.replace(/^v/, "");
-      const [versions, items, file] = await Promise.all([
+      const [versions, items, file, evolutions] = await Promise.all([
         ctx.spec.versions(),
         storedItems(ctx),
         groupsFile(ctx),
+        evolutionsOf(ctx),
       ]);
       const [before, after] = await Promise.all([
-        itemsAt(ctx, versions, from, items),
-        itemsAt(ctx, versions, to, items),
+        itemsAt(ctx, versions, from, items, evolutions),
+        itemsAt(ctx, versions, to, items, evolutions),
       ]);
       const partOf = (item: Stored) => {
         const group = (file.sections[item.section.id] ?? []).find(
@@ -1530,8 +1686,8 @@ export function defineDeliverable<const ModuleId extends string>(
         const old = before.get(id);
         const now = after.get(id);
         const shown = (now ?? old) as Stored;
-        const oldLines = old ? linesOf(old, groupTitleOf(old)) : [];
-        const newLines = now ? linesOf(now, groupTitleOf(now)) : [];
+        const oldLines = old ? linesOf(ctx, old, groupTitleOf(old)) : [];
+        const newLines = now ? linesOf(ctx, now, groupTitleOf(now)) : [];
         const change = !old ? "new" : !now ? "retired" : null;
         const { group: _a, reviewed: _b, toReview: _c, ...oldRest } = old?.data ?? {};
         const { group: _d, reviewed: _e, toReview: _f, ...newRest } = now?.data ?? {};
@@ -1567,7 +1723,7 @@ export function defineDeliverable<const ModuleId extends string>(
           before: old ? marked(oldLines, newLines, "removed") : null,
           after: now ? marked(newLines, oldLines, "added") : null,
           requested: null,
-          open: { app, path: `/${shown.section.id}/${encodeURIComponent(shown.key)}` },
+          open: { app, path: pathOf(shown) },
         });
       }
       const rank = new Map(changes.map((change, index) => [change, sectionRank[index] ?? 0]));
@@ -1675,7 +1831,7 @@ export function defineDeliverable<const ModuleId extends string>(
     framing: {
       deliverable,
       state: framingState.id,
-      items: lists.map((section) => ({ kind: section.item, open: `/${section.id}/{key}` })),
+      items: lists.map((section) => ({ kind: section.item, open: `/${section.id}/{group}/{key}` })),
       app,
     },
   });

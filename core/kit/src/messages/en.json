@@ -201,6 +201,8 @@
   "kit.deliverable.error.signed": "v{version} is signed: its content no longer changes.",
   "kit.deliverable.error.frozen": "This deliverable is frozen for v{version}: reopen it from the framing folder to change it.",
   "kit.deliverable.error.dismissed": "This deliverable is set aside for v{version}.",
+  "kit.deliverable.line": "{label}: {value}",
+  "kit.deliverable.error.laterVersion": "A change is planned for an unsigned version above v{version}.",
   "kit.deliverable.log.itemCreated": "“{title}” added to {deliverable, select, data {Data} technical {Technical} architecture {Architecture} security {Security} quality {Quality} other {the deliverable}}",
   "kit.deliverable.log.itemUpdated": "“{title}” changed in {deliverable, select, data {Data} technical {Technical} architecture {Architecture} security {Security} quality {Quality} other {the deliverable}}",
   "kit.deliverable.log.itemMoved": "“{title}” moved in {deliverable, select, data {Data} technical {Technical} architecture {Architecture} security {Security} quality {Quality} other {the deliverable}}",

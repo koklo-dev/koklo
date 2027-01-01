@@ -20,8 +20,9 @@ export interface FramingParticipation {
   /** The module's own read operation, made with `defineFramingState`. */
   readonly state: string;
   /**
-   * The item kinds it plans in versions, and where each item opens in the module's `app` (`/tables/{key}`): the Versions
-   * page lists them among a version's elements (KO-602), without importing the module.
+   * The item kinds it plans in versions, and where each item opens in the module's `app` (`/tables/{group}/{key}`, the
+   * group `-` for an item in none, KO-1306): the Versions page lists them among a version's elements (KO-602), without
+   * importing the module.
    */
   readonly items?: readonly { readonly kind: string; readonly open: string }[];
   /** The app its items open in; the module's id by default. */
