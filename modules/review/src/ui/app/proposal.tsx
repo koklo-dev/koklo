@@ -1,8 +1,16 @@
 import type { ReviewProposal } from "@koklo/kit";
 import { useModuleHost } from "@koklo/shell";
-import { Badge, Button, ConfirmDialog, Icon, Segmented, SkeletonList } from "@koklo/ui";
+import {
+  Badge,
+  Button,
+  ConfirmDialog,
+  DeliverableSheet,
+  Icon,
+  Segmented,
+  SkeletonList,
+} from "@koklo/ui";
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
-import type { Messages } from "./labels.ts";
+import { type Messages, shownId } from "./labels.ts";
 import { type Draft, ProposalForm } from "./proposal-form.tsx";
 import { BOX, H2, MUTED, NUMBER, PAGE, ROUND_BUTTON } from "./styles.ts";
 
@@ -14,6 +22,8 @@ export interface ProposalOperations {
 }
 
 type Proposal = ReviewProposal["proposal"];
+/** Where an engine deliverable's item is changed: a page of its module's app (KO-1306). */
+export type ProposalOpen = NonNullable<Proposal["open"]>;
 type Sibling = ReviewProposal["siblings"][number];
 
 /** The proposal after `current` still to review in its group, the first ones again after the last; none when all are. */
@@ -101,13 +111,16 @@ export function ProposalPage({
   onOpen,
   onDecided,
   onRead,
+  onEdit,
   deliverable,
   m,
 }: {
   id: string;
   version: string;
-  /** The deliverable's name, for the back button while the proposal is not read. */
+  /** The deliverable's name, for the back button while the proposal is not read, and `Modifier dans Données`. */
   deliverable: string;
+  /** Opens the item's page in its module's app, where an engine deliverable's item is changed (KO-1306). */
+  onEdit?: (open: ProposalOpen) => void;
   operations: ProposalOperations;
   /** Back to the proposal's group (or the deliverable, while it is not read). */
   onBack(group: string | undefined): void;
@@ -178,6 +191,8 @@ export function ProposalPage({
       onOpen={onOpen}
       onDecided={onDecided}
       onReload={load}
+      onEdit={onEdit}
+      deliverable={deliverable}
       m={m}
     />
   );
@@ -198,6 +213,8 @@ function Shown({
   onOpen,
   onDecided,
   onReload,
+  onEdit,
+  deliverable,
   m,
 }: {
   read: ReviewProposal;
@@ -206,10 +223,13 @@ function Shown({
   onOpen(id: string): void;
   onDecided(decided: Decided): void;
   onReload(): void;
+  onEdit: ((open: ProposalOpen) => void) | undefined;
+  deliverable: string;
   m: Messages;
 }) {
   const host = useModuleHost();
   const { proposal, group, siblings, versions } = read;
+  const open = proposal.open;
   const toReview = proposal.state === "to_review";
   const canDecide = read.canWrite && toReview;
   const [planned, setPlanned] = useState(proposal.plannedFor ?? LATER);
@@ -273,7 +293,7 @@ function Shown({
         ...(changes ?? {}),
       })
       .then(
-        () => decided(m["review.proposal.accepted"]({ id: proposal.id })),
+        () => decided(m["review.proposal.accepted"]({ id: shownId(proposal.id) })),
         (error: unknown) => {
           setBusy(false);
           failed(error);
@@ -291,7 +311,7 @@ function Shown({
         baseVersion: proposal.baseVersion,
       })
       .then(
-        () => decided(m["review.proposal.dismissed"]({ id: proposal.id })),
+        () => decided(m["review.proposal.dismissed"]({ id: shownId(proposal.id) })),
         (error: unknown) => {
           setBusy(false);
           failed(error);
@@ -343,14 +363,28 @@ function Shown({
             ) : null}
             {operations.accept ? (
               <>
-                <Button
-                  variant="quiet"
-                  disabled={busy}
-                  onClick={() => setEditing(true)}
-                  style={{ fontWeight: 500 }}
-                >
-                  {m["review.proposal.modify"]()}
-                </Button>
+                {proposal.sheet ? (
+                  // An engine deliverable's item is changed in its module's app, never here (KO-1306).
+                  open && onEdit ? (
+                    <Button
+                      variant="quiet"
+                      disabled={busy}
+                      onClick={() => onEdit(open)}
+                      style={{ fontWeight: 500 }}
+                    >
+                      {m["review.proposal.modifyIn"]({ deliverable })}
+                    </Button>
+                  ) : null
+                ) : (
+                  <Button
+                    variant="quiet"
+                    disabled={busy}
+                    onClick={() => setEditing(true)}
+                    style={{ fontWeight: 500 }}
+                  >
+                    {m["review.proposal.modify"]()}
+                  </Button>
+                )}
                 <Button
                   variant="primary"
                   icon="check"
@@ -415,7 +449,7 @@ function Shown({
           marginBlockStart: 20,
         }}
       >
-        <span style={{ ...NUMBER, fontSize: 14 }}>{proposal.id}</span>
+        <span style={{ ...NUMBER, fontSize: 14 }}>{shownId(proposal.id)}</span>
         <span style={{ ...MUTED, fontSize: 14 }}>{group.title}</span>
         {toReview ? (
           <Badge tone="changed" style={NUDGE_DOWN}>
@@ -479,6 +513,23 @@ function Shown({
             )}
           </div>
           {proposal.criteria ? <Criteria criteria={proposal.criteria} m={m} /> : null}
+          {proposal.sheet ? (
+            // What the item holds, as its page in its module shows it (KO-1306): rows, then its table.
+            <div style={{ marginBlockStart: 21 }}>
+              <DeliverableSheet
+                label={m["review.proposal.sheet"]({ id: shownId(proposal.id) })}
+                rows={proposal.sheet.rows}
+                table={
+                  proposal.sheet.table
+                    ? {
+                        ...proposal.sheet.table,
+                        title: proposal.sheet.table.title ?? m["review.proposal.sheetTable"](),
+                      }
+                    : null
+                }
+              />
+            </div>
+          ) : null}
         </>
       )}
       {proposal.reason ? (
@@ -497,8 +548,15 @@ function Shown({
         open={asking}
         onOpenChange={setAsking}
         tone="danger"
-        title={m["review.proposal.dismissTitle"]({ id: proposal.id, title: proposal.title })}
-        description={m["review.proposal.dismissText"]()}
+        title={m["review.proposal.dismissTitle"]({
+          id: shownId(proposal.id),
+          title: proposal.title,
+        })}
+        description={
+          proposal.sheet
+            ? m["review.proposal.dismissItem"]({ deliverable })
+            : m["review.proposal.dismissText"]()
+        }
         confirmLabel={m["review.proposal.dismiss"]()}
         cancelLabel={m["review.proposal.cancel"]()}
         onConfirm={dismiss}

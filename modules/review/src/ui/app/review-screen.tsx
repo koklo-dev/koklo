@@ -26,7 +26,7 @@ import {
 import { DeliverablePage } from "./deliverable.tsx";
 import { GroupPage } from "./group.tsx";
 import { ReviewHome } from "./home.tsx";
-import { nameOf } from "./labels.ts";
+import { nameOf, shownId } from "./labels.ts";
 import { LoadFailed, type ReviewItem, ReviewSearch } from "./parts.tsx";
 import { type Decided, ProposalPage } from "./proposal.tsx";
 import { PAGE } from "./styles.ts";
@@ -231,7 +231,7 @@ export default function ReviewScreen({ path, params, navigate }: AppWindowProps)
           },
         ]
       : []),
-    ...(onProposal ? [{ id: "proposal", label: onProposal }] : []),
+    ...(onProposal ? [{ id: "proposal", label: shownId(onProposal) }] : []),
   ];
   const sidebar = (
     <WindowSidebarSection
@@ -360,6 +360,7 @@ export default function ReviewScreen({ path, params, navigate }: AppWindowProps)
           onOpen={(id) => navigate(proposalRoute(shown, id))}
           onDecided={decided}
           onRead={onRead}
+          onEdit={(open) => openApp(open.app, open.path)}
           deliverable={nameOf(m, shown)}
           m={m}
         />
