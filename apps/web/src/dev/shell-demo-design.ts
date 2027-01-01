@@ -478,7 +478,12 @@ function demoBrief(
       baseVersion: sheet.version,
       locked: demo === "v2" && screen.plannedFor === "0.1.0",
     },
-    mockup: { state: "not_drawn", supports: kept.map((support) => support.id) },
+    mockup: {
+      state: "not_drawn",
+      supports: kept.map((support) => support.id),
+      revision: null,
+      documents: [],
+    },
     components: sheet.components.map((name) => {
       const held = system.components.find((component) => component.name === name);
       return { name, role: held?.role ?? null, inSystem: held !== undefined };
@@ -487,6 +492,8 @@ function demoBrief(
       revision: system.revision,
       state: system.state,
       colors: system.colors.map(({ name, value, usage }) => ({ name, value, usage })),
+      // "validée par Marie le 3 févr." (KO-804's Agent tab).
+      validated: { name: system.validated.name, at: system.validated.at },
     },
     texts: sheet.texts,
     states: sheet.states,
@@ -500,6 +507,7 @@ function demoBrief(
       return text ? [{ support: support.id, text }] : [];
     }),
     supports: kept.map((support) => ({ ...support })),
+    instructions: null,
     command: `koklo design pull ${screen.id}`,
     driftLimit: 4,
   };

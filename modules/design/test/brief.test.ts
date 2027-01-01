@@ -31,6 +31,8 @@ function contextOf(
     write?: boolean;
     signed?: boolean;
     evolution?: boolean;
+    /** What the Mockups module answers (KO-804): S-04 drawn, or nothing (the module off). */
+    mockups?: boolean;
   } = {},
 ) {
   const store: Stored[] = finDesignFicheEntities(MARIE, "lea", "awa").map((entity) => ({
@@ -55,6 +57,22 @@ function contextOf(
     people: { names: async () => new Map() },
     call: async (operation: string, input: unknown) => {
       calls.push({ operation, input });
+      if (operation.startsWith("mockups.")) {
+        if (!options.mockups) throw new Error("mockups is off");
+        if (operation === "mockups.instructions") {
+          return { screen: "S-04", instructions: "# Drawing S-04: instructions for the agent" };
+        }
+        return {
+          screen: "S-04",
+          mockup: {
+            revision: 2,
+            documents: [
+              { support: "phone", state: "drawn", html: "<p>phone</p>", bytes: 12 },
+              { support: "desktop", state: "tooLarge", html: null, bytes: 600_000 },
+            ],
+          },
+        };
+      }
       if (options.functional === "off") throw new Error("functional is off");
       return { features: FEATURES, total: FEATURES.length };
     },
@@ -107,7 +125,13 @@ describe("design.brief (KO-709): what the coding agent receives", () => {
       baseVersion: 1,
       locked: false,
     });
-    expect(brief.mockup).toEqual({ state: "not_drawn", supports: ["phone", "desktop"] });
+    expect(brief.mockup).toEqual({
+      state: "not_drawn",
+      supports: ["phone", "desktop"],
+      revision: null,
+      documents: [],
+    });
+    expect(brief.instructions).toBeNull();
     expect(brief.components.map((component) => [component.name, component.inSystem])).toEqual([
       ["Barre d’étapes", true],
       ["Puce de jour", true],
@@ -133,6 +157,20 @@ describe("design.brief (KO-709): what the coding agent receives", () => {
     expect(brief.driftLimit).toBe(4);
   });
 
+  it("gives the current mockup and the drawing instructions where the Mockups app is on (KO-804)", async () => {
+    const { ctx } = contextOf({ mockups: true });
+    const brief = await runOperation(getBrief, { projectId: PROJECT, screenId: "S-04" }, ctx);
+    expect(brief.mockup).toEqual({
+      state: "drawn",
+      supports: ["phone", "desktop"],
+      revision: 2,
+      // A document too large to render is left out.
+      documents: [{ support: "phone", html: "<p>phone</p>" }],
+    });
+    expect(brief.instructions).toContain("instructions for the agent");
+    expect(brief.system?.validated?.at).toEqual(expect.any(String));
+  });
+
   it("lists S-04's features F-004, F-005, F-006 with their 8 criteria, through functional.list", async () => {
     const { ctx, calls } = contextOf();
     const brief = await runOperation(getBrief, { projectId: PROJECT, screenId: "s-04" }, ctx);
@@ -142,7 +180,7 @@ describe("design.brief (KO-709): what the coding agent receives", () => {
       { id: "F-006", title: "Choisir une employée", criteria: 2 },
     ]);
     expect(brief.criteria).toBe(8);
-    expect(calls).toEqual([
+    expect(calls.filter((call) => call.operation.startsWith("functional."))).toEqual([
       {
         operation: "functional.list",
         input: { projectId: PROJECT, version: "0.1.0", page: 1, pageSize: 100 },

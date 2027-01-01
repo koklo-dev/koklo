@@ -61,7 +61,7 @@ const S04: Brief = {
     baseVersion: 3,
     locked: false,
   },
-  mockup: { state: "not_drawn", supports: ["phone", "desktop"] },
+  mockup: { state: "not_drawn", supports: ["phone", "desktop"], revision: null, documents: [] },
   components: [
     { name: "Barre d’étapes", role: "Où en est la réservation", inSystem: true },
     { name: "Puce de jour", role: "Le jour du rendez-vous", inSystem: true },
@@ -77,6 +77,7 @@ const S04: Brief = {
       { name: "Crème", value: "#FBF6F1", usage: "Fond des pages" },
       { name: "Encre", value: "#1D1B1F", usage: "Texte" },
     ],
+    validated: { name: "Marie Lefèvre", at: "2027-02-03T10:00:00.000Z" },
   },
   texts: [
     "Choisissez un créneau",
@@ -105,6 +106,7 @@ const S04: Brief = {
     { support: "desktop", text: "le résumé à gauche, la semaine à droite." },
   ],
   supports: [],
+  instructions: null,
   command: "koklo design pull S-04",
   driftLimit: 4,
 };
@@ -300,7 +302,7 @@ describe("a screen's sheet (board FinDesignFiche, KO-709)", () => {
       brief: async () => ({
         ...S04,
         screen: { ...S04.screen, id: "S-09", journey: null, plannedFor: null, state: "to_draw" },
-        mockup: { state: "not_drawn", supports: [] },
+        mockup: { state: "not_drawn", supports: [], revision: null, documents: [] },
         components: [],
         texts: ["Recevoir le lien"],
         states: [],
