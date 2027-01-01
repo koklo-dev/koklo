@@ -122,11 +122,16 @@ export async function syncProject(deps: SyncDeps, projectId: string): Promise<Sy
         await reconcileHead(deps, project, state, head);
         continue;
       }
-      const manifest = await upgradeToFormat4(
+      const manifest = await upgradeToFormat5(
         deps,
         project,
         head.sha,
-        await upgradeToFormat3(deps, project, head.sha),
+        await upgradeToFormat4(
+          deps,
+          project,
+          head.sha,
+          await upgradeToFormat3(deps, project, head.sha),
+        ),
       );
       const plan = await planCommit(deps, project);
       if (plan === undefined) {
@@ -280,22 +285,23 @@ async function upgradeToFormat3(
   return upgraded === undefined ? undefined : { path: SPEC_MANIFEST, content: upgraded };
 }
 
-const FORMAT_3 = /^spec_version:[ \t]*3(?=[ \t]*(?:#.*)?\r?$)/m;
+/** `spec_version: <n>` alone on its line (a comment may follow). */
+const formatLine = (format: number) =>
+  new RegExp(`^spec_version:[ \\t]*${format}(?=[ \\t]*(?:#.*)?\\r?$)`, "m");
 
 /**
- * The move of a repository to format 4 (KO-701), with the first commit that holds a change of the Design spec while
- * `design` is previewed: the manifest of a format 3 repository (the one `upgradeToFormat3` rewrites in the same commit,
- * if any) is returned with `spec_version: 4`. Format 4 is format 3 plus the Design spec's files, so nothing else moves;
- * the legacy screens move as they are read (`migrateIncoming`). A format 1 or 2 manifest is left to the earlier moves.
+ * Moves the manifest from format `from` to `to` with the first commit that holds a pending change of one of `kinds`:
+ * the manifest the earlier moves rewrote in the same commit (`upgraded`), else the one at the head, is returned with
+ * `spec_version: <to>` when it says `from`. Any other manifest is left to the other moves.
  */
-async function upgradeToFormat4(
+async function upgradeFormat(
   deps: SyncDeps,
   project: Project,
   headSha: string,
   upgraded: { readonly path: string; readonly content: string } | undefined,
+  move: { readonly kinds: readonly string[]; readonly from: number; readonly to: number },
 ): Promise<{ readonly path: string; readonly content: string } | undefined> {
-  const kinds = deps.codecs.designKinds();
-  if (!deps.design || !deps.versioned || kinds.length === 0) return upgraded;
+  if (move.kinds.length === 0) return upgraded;
   const [pending] = await deps.db
     .select({ id: specChanges.id })
     .from(specChanges)
@@ -303,7 +309,7 @@ async function upgradeToFormat4(
       and(
         eq(specChanges.projectId, project.id),
         eq(specChanges.sync, "pending"),
-        inArray(specChanges.kind, kinds),
+        inArray(specChanges.kind, [...move.kinds]),
       ),
     )
     .limit(1);
@@ -315,8 +321,48 @@ async function upgradeToFormat4(
     if (!listing.some((file) => file.path === path)) return undefined;
     content = await deps.git.readFile(headSha, path);
   }
-  if (!FORMAT_3.test(content)) return upgraded;
-  return { path: SPEC_MANIFEST, content: content.replace(FORMAT_3, "spec_version: 4") };
+  const line = formatLine(move.from);
+  if (!line.test(content)) return upgraded;
+  return { path: SPEC_MANIFEST, content: content.replace(line, `spec_version: ${move.to}`) };
+}
+
+/**
+ * The move of a repository to format 4 (KO-701), with the first commit that holds a change of the Design spec while
+ * `design` is previewed: the manifest of a format 3 repository (the one `upgradeToFormat3` rewrites in the same commit,
+ * if any) is returned with `spec_version: 4`. Format 4 is format 3 plus the Design spec's files, so nothing else moves;
+ * the legacy screens move as they are read (`migrateIncoming`). A format 1 or 2 manifest is left to the earlier moves.
+ */
+function upgradeToFormat4(
+  deps: SyncDeps,
+  project: Project,
+  headSha: string,
+  upgraded: { readonly path: string; readonly content: string } | undefined,
+): Promise<{ readonly path: string; readonly content: string } | undefined> {
+  if (!deps.design || !deps.versioned) return Promise.resolve(upgraded);
+  return upgradeFormat(deps, project, headSha, upgraded, {
+    kinds: deps.codecs.designKinds(),
+    from: 3,
+    to: 4,
+  });
+}
+
+/**
+ * The move of a repository to format 5 (KO-802), with the first commit that holds a mockup (`design/mockups/S-nn.yaml`
+ * or a support's document): the manifest of a format 4 repository (the one the earlier moves rewrite in the same
+ * commit, if any) is returned with `spec_version: 5`. Format 5 is format 4 plus the mockups' files, so nothing moves.
+ */
+function upgradeToFormat5(
+  deps: SyncDeps,
+  project: Project,
+  headSha: string,
+  upgraded: { readonly path: string; readonly content: string } | undefined,
+): Promise<{ readonly path: string; readonly content: string } | undefined> {
+  if (!deps.design || !deps.versioned) return Promise.resolve(upgraded);
+  return upgradeFormat(deps, project, headSha, upgraded, {
+    kinds: deps.codecs.mockupKinds(),
+    from: 4,
+    to: 5,
+  });
 }
 
 type PlannedFile = {

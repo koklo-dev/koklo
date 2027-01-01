@@ -77,6 +77,16 @@ const cases = [
       at: "2027-02-05T09:30:00.000Z",
     },
   },
+  {
+    kind: "mockups.document",
+    key: "S-12/phone",
+    path: "design/mockups/S-12/phone.html",
+    data: {
+      screen: "S-12",
+      support: "phone",
+      html: '<!doctype html>\n<html><body><button data-k="cta">Continuer</button></body></html>\n',
+    },
+  },
 ];
 
 describe("the Design spec's codecs (KO-701)", () => {
@@ -93,7 +103,10 @@ describe("the Design spec's codecs (KO-701)", () => {
       data: item.data,
     });
     expect(codec.validate({ ...item.data, unknown: 1 }).ok).toBe(false);
-    expect(codec.parse(item.path, "- not a mapping\n").ok).toBe(false);
+    // A document is any HTML: only the yaml files have a shape to refuse.
+    if (item.kind !== "mockups.document") {
+      expect(codec.parse(item.path, "- not a mapping\n").ok).toBe(false);
+    }
   });
 
   it("lists its kinds, held while the preview is off", () => {
@@ -129,7 +142,16 @@ describe("the Design spec's codecs (KO-701)", () => {
     expect(codecs.forPath("design/flows/P-Réserver.yaml")).toBeUndefined();
   });
 
-  it("keys a mockup by its file's screen, and leaves its html documents to KO-802 (KO-801)", () => {
+  it("keys a support's document by its screen and support, and counts the mockups' kinds (KO-802)", () => {
+    const document = codecs.get("mockups.document");
+    expect(codecs.forPath("design/mockups/S-12/desktop.html")?.kind).toBe("mockups.document");
+    expect(codecs.forPath("design/mockups/S-12/watch.html")).toBeUndefined();
+    expect(document.parse("design/mockups/S-12/phone.html", "")).toMatchObject({ ok: false });
+    expect(codecs.mockupKinds()).toEqual(["mockups.mockup", "mockups.document"]);
+    expect(codecs.designKinds()).toEqual(expect.arrayContaining(codecs.mockupKinds()));
+  });
+
+  it("keys a mockup by its file's screen (KO-801)", () => {
     const mockup = codecs.get("mockups.mockup");
     const data = cases[5]?.data as Record<string, unknown>;
     expect(mockup.parse("design/mockups/S-13.yaml", mockup.emit(data))).toMatchObject({
@@ -138,7 +160,6 @@ describe("the Design spec's codecs (KO-701)", () => {
     });
     expect(mockup.validate({ ...data, supports: ["phone", "phone"] }).ok).toBe(false);
     expect(mockup.validate({ ...data, drawnBy: { kind: "robot", name: "R" } }).ok).toBe(false);
-    expect(codecs.forPath("design/mockups/S-12/phone.html")).toBeUndefined();
     expect(mockup.plannable).toBeUndefined();
   });
 });

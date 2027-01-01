@@ -17,6 +17,7 @@ import {
   emitIdeaPage,
   emitIdeaVersion,
   emitMockup,
+  emitMockupDocument,
   emitVersionContentYaml,
   emitVersionsYaml,
   FeatureSchema,
@@ -26,8 +27,12 @@ import {
   IdeaVersionSchema,
   ideaPageFileOf,
   journeySlugOf,
+  MOCKUP_DOCUMENT_FILE,
   MOCKUP_FILE,
+  MockupDocumentSchema,
   MockupSchema,
+  mockupDocumentKeyOf,
+  mockupDocumentPathOf,
   mockupPathOf,
   type PlannedFor,
   parseDesignJourney,
@@ -42,6 +47,7 @@ import {
   parseIdeaVersionYaml,
   parseLegacyDesignScreen,
   parseMockup,
+  parseMockupDocument,
   parseVersionContentYaml,
   parseVersionsYaml,
   splitPlannedFor,
@@ -96,6 +102,11 @@ export interface Codec {
   readonly functionalSpec?: boolean;
   /** Read from and written to git only while `design` is previewed (KO-701): without it, `design/` is left alone. */
   readonly designSpec?: boolean;
+  /**
+   * A kind of the mockups (KO-802): the first commit that holds one moves a format 4 repository to `spec_version: 5`.
+   * Always a `designSpec` too.
+   */
+  readonly mockupSpec?: boolean;
   /**
    * The file is in an older format of its kind (a legacy `S-01.json` screen): once it is read, Koklo writes it again in
    * the current format at the next commit (`relocate` gives its new path), which is the migration to format 4.
@@ -326,6 +337,11 @@ export class CodecRegistry {
     return [...this.#byKind.values()].filter((codec) => codec.designSpec).map((c) => c.kind);
   }
 
+  /** The kinds of the mockups (KO-802): the first commit that holds one moves the repository to format 5. */
+  mockupKinds(): string[] {
+    return [...this.#byKind.values()].filter((codec) => codec.mockupSpec).map((c) => c.kind);
+  }
+
   /** The kinds of the Functional spec, synced only while `functional` is previewed. */
   functionalKinds(): string[] {
     return [...this.#byKind.values()].filter((codec) => codec.functionalSpec).map((c) => c.kind);
@@ -470,13 +486,14 @@ export const designJourneyCodec: Codec = {
 };
 
 /**
- * A screen's mockup (sprint 8, KO-801): `design/mockups/S-05.yaml`, keyed by its screen. Part of the Design spec, so it
- * is synced only while `design` is previewed (the Mockups module requires it). KO-802 adds the html document per
- * support and the move to `spec_version: 5`.
+ * A screen's mockup (sprint 8, KO-801, KO-802): `design/mockups/S-05.yaml`, keyed by its screen, the revision drawn.
+ * Part of the Design spec, so it is synced only while `design` is previewed (the Mockups module requires it); the
+ * first commit that holds one moves the repository to `spec_version: 5`.
  */
 export const mockupCodec: Codec = {
   kind: "mockups.mockup",
   designSpec: true,
+  mockupSpec: true,
   validate: (data) => checked(MockupSchema.safeParse(data)),
   keyOf: (data) => String(data.screen),
   pathOf: (key) => mockupPathOf(key),
@@ -496,6 +513,31 @@ export const mockupCodec: Codec = {
   },
 };
 
+/**
+ * One support's document of a mockup (KO-802): `design/mockups/S-05/phone.html`, keyed `S-05/phone`, its HTML kept as
+ * it is. The Mockups module sanitizes a document before writing it, and again before handing it to a screen: one
+ * pushed through git is read as it is, and only ever rendered in a frame without scripts or origin.
+ */
+export const mockupDocumentCodec: Codec = {
+  kind: "mockups.document",
+  designSpec: true,
+  mockupSpec: true,
+  validate: (data) => checked(MockupDocumentSchema.safeParse(data)),
+  keyOf: (data) =>
+    mockupDocumentKeyOf(
+      String(data.screen),
+      String(data.support) as "phone" | "desktop" | "tablet",
+    ),
+  pathOf: (key) => mockupDocumentPathOf(key),
+  owns: (path) => MOCKUP_DOCUMENT_FILE.test(path),
+  emit: (data) => emitMockupDocument(MockupDocumentSchema.parse(data)),
+  parse(path, content) {
+    const parsed = parseMockupDocument(path, content);
+    if (!parsed.ok) return parsed;
+    return { ok: true, key: parsed.key, data: parsed.value as unknown as EntityData };
+  },
+};
+
 /** Supported kinds: the Features deliverable first, the others are added one by one. */
 export const defaultCodecs = (): CodecRegistry =>
   new CodecRegistry([
@@ -512,4 +554,5 @@ export const defaultCodecs = (): CodecRegistry =>
     designScreenCodec,
     designJourneyCodec,
     mockupCodec,
+    mockupDocumentCodec,
   ]);
