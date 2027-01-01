@@ -18,7 +18,11 @@ import { BROWSE_JOURNEYS, BROWSE_SCREENS, browseState } from "./shell-demo-desig
  * answers as the module would (refused for `phoneonly`, Marie validating on the desktop too); "Jouer" on S-05 follows
  * its button to S-06, not drawn. KO-807: a retouch by hand or asked of an agent answers as the module would, the demo
  * keeping nothing; `&mockups=retouchfail` refuses the retouch by hand (the mockup changed in the meantime). KO-808:
- * `&mockups=asked` has Marie's change request on S-05, back to review, in the Avis tab.
+ * `&mockups=asked` has Marie's change request on S-05, back to review, in the Avis tab. KO-809: `&mockups=avis` opens
+ * S-04, with Marie, her word pinned yesterday on its button and Léa's answer this morning (board FinMaquettesAvis);
+ * `&mockups=avismany` has three more words on S-04: one on a point, one resolved, one on the computer, and one left on
+ * version 2 on an element since removed (`Sur une version précédente`). An answer or a resolution answers as the module
+ * would, the demo keeping nothing.
  */
 export type MockupsDemo =
   | "board"
@@ -35,9 +39,13 @@ export type MockupsDemo =
   | "koklo"
   | "nokey"
   | "retouchfail"
-  | "asked";
+  | "asked"
+  | "avis"
+  | "avismany";
 
 const DEMOS: readonly MockupsDemo[] = [
+  "avis",
+  "avismany",
   "asked",
   "retouchfail",
   "koklo",
@@ -68,7 +76,12 @@ export const mockupsDemoAt = (demo: MockupsDemo): string | undefined =>
   demo === "drawing" ||
   demo === "silent"
     ? "/screen/S-05"
-    : undefined;
+    : avisDemo(demo)
+      ? "/screen/S-04"
+      : undefined;
+
+/** The demos of Marie's pinned words on S-04 (KO-809, board FinMaquettesAvis). */
+const avisDemo = (demo: MockupsDemo) => demo === "avis" || demo === "avismany";
 
 /** The demos where Claude Code draws S-05 (board FinMaquettesEnCours): nothing pushed yet. */
 const drawingDemo = (demo: MockupsDemo) => demo === "drawing" || demo === "silent";
@@ -185,7 +198,9 @@ function boardRead(demo: MockupsDemo) {
           mockup:
             screen.id === "S-05" && !drawingDemo(demo)
               ? { revision: 2, supports: supportsOf(demo) }
-              : null,
+              : screen.id === "S-04" && avisDemo(demo)
+                ? { revision: 3, supports: ["phone" as const, "desktop" as const] }
+                : null,
         })),
     })),
     start: "S-06",
@@ -202,6 +217,10 @@ function boardRead(demo: MockupsDemo) {
  * the way the desktop finds the modules (`workspace-modules.ts`), so the demo shows exactly what the module ships.
  */
 const SAMPLE = import.meta.glob<{
+  S04_PHONE: string;
+  S04_DESKTOP: string;
+  S04_WORD: string;
+  S04_ANSWER: string;
   S05_PHONE: string;
   S05_DESKTOP: string;
   S05_MOCKUP: { drawnBy: { kind: "agent"; name: string }; address: string };
@@ -270,6 +289,124 @@ const NO_LIST = {
   supports: [],
   client: null,
 };
+
+/** `mockups.mockup` for S-04 with Marie (KO-809): version 3, sent by Léa yesterday, on the phone and the computer. */
+async function s04Read() {
+  const load = Object.values(SAMPLE)[0];
+  if (!load) throw new Error("The Mockups module's sample is not in this repository.");
+  const sample = await load();
+  const documents = [
+    { support: "phone" as const, html: sample.S04_PHONE },
+    { support: "desktop" as const, html: sample.S04_DESKTOP },
+  ];
+  return {
+    screen: "S-04",
+    requests: [],
+    validated: null,
+    mockup: {
+      revision: 3,
+      supports: ["phone", "desktop"],
+      drawnBy: { kind: "agent", name: "Claude Code · poste de Léa" },
+      pushedBy: { kind: "person", name: "Léa Martin" },
+      at: new Date(Date.now() - 26 * 60 * 60_000).toISOString(),
+      address: sample.S05_MOCKUP.address,
+      removed: {},
+      check: null,
+      documents: documents.map((document) => ({
+        ...document,
+        state: "drawn",
+        bytes: new TextEncoder().encode(document.html).length,
+      })),
+    },
+  };
+}
+
+/**
+ * `mockups.comments` for S-04 (KO-809): Marie's word on the button yesterday afternoon and Léa's answer this morning
+ * (board FinMaquettesAvis); `avismany` adds a word on a point, a resolved one, one on the computer and one on version 2.
+ */
+async function commentsRead(demo: MockupsDemo, screenId: string) {
+  if (screenId !== "S-04" || !avisDemo(demo)) {
+    return { screen: screenId, revision: null, threads: [], canPin: false, canAnswer: true };
+  }
+  const load = Object.values(SAMPLE)[0];
+  if (!load) throw new Error("The Mockups module's sample is not in this repository.");
+  const sample = await load();
+  const at = (hoursAgo: number) => new Date(Date.now() - hoursAgo * 60 * 60_000).toISOString();
+  const thread = (
+    number: number,
+    fields: Partial<{
+      support: "phone" | "desktop";
+      element: string | null;
+      point: { x: number; y: number } | null;
+      text: string;
+      at: string;
+      revision: number;
+      current: boolean;
+      resolved: { at: string; by: string } | null;
+      replies: { id: string; text: string; at: string; author: string; mine: boolean }[];
+    }>,
+  ) => ({
+    id: `00000000-0000-4000-8000-00000000080${number}`,
+    number,
+    revision: 3,
+    support: "phone" as const,
+    element: null,
+    point: null,
+    text: "",
+    at: at(19),
+    author: "Marie Lefèvre",
+    mine: false,
+    current: true,
+    resolved: null,
+    replies: [],
+    ...fields,
+  });
+  const first = thread(1, {
+    element: "cta",
+    text: sample.S04_WORD,
+    replies: [
+      {
+        id: "00000000-0000-4000-8000-000000000819",
+        text: sample.S04_ANSWER,
+        at: at(2),
+        author: "Léa Martin",
+        mine: false,
+      },
+    ],
+  });
+  const threads =
+    demo === "avismany"
+      ? [
+          thread(2, {
+            revision: 2,
+            element: "progress",
+            text: "L’étape 2 sur 4 : on ne sait pas ce que sont les autres.",
+            at: at(50),
+            current: false,
+          }),
+          first,
+          thread(3, {
+            point: { x: 300, y: 560 },
+            text: "Il reste beaucoup de blanc ici, on pourrait mettre la photo du salon ?",
+            at: at(18),
+          }),
+          thread(4, {
+            element: "who",
+            text: "« La première libre », c’est clair pour mes clientes.",
+            at: at(17),
+            resolved: { at: at(1), by: "Léa Martin" },
+          }),
+          thread(5, {
+            support: "desktop",
+            element: "brand",
+            text: "Le nom du salon pourrait être plus grand sur ordinateur.",
+            at: at(16),
+          }),
+        ]
+      : [first];
+  return { screen: "S-04", revision: 3, threads, canPin: false, canAnswer: true };
+}
 
 export function withDemoMockups(host: ModuleHost, demo: MockupsDemo): ModuleHost {
   return {
@@ -380,8 +517,23 @@ export function withDemoMockups(host: ModuleHost, demo: MockupsDemo): ModuleHost
       if (operation === "mockups.startDrawing" || operation === "mockups.abandonDrawing") {
         return Promise.resolve(drawingRead("drawing").drawings[0] as Output);
       }
+      if (operation === "mockups.comments") {
+        const { screenId } = input as { screenId: string };
+        return commentsRead(demo, screenId) as Promise<Output>;
+      }
+      if (operation === "mockups.reply" || operation === "mockups.resolveComment") {
+        const { commentId } = input as { commentId: string };
+        return Promise.resolve({
+          id: commentId,
+          at: new Date().toISOString(),
+          screen: "S-04",
+          resolved: true,
+          changed: true,
+        } as Output);
+      }
       if (operation === "mockups.mockup") {
         const { screenId } = input as { screenId: string };
+        if (screenId === "S-04" && avisDemo(demo)) return s04Read() as Promise<Output>;
         if (screenId !== "S-05" || drawingDemo(demo))
           return Promise.resolve({
             screen: screenId,

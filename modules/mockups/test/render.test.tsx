@@ -546,3 +546,98 @@ describe("retouching a drawn screen (KO-807, board FinMaquettesRetouche)", () =>
     await waitFor(() => expect(asked).toHaveBeenCalled());
   });
 });
+
+describe("Marie's pinned words in the Avis tab (KO-809, board FinMaquettesAvis)", () => {
+  const WORD = "11111111-2222-4333-8444-555555555555";
+  const comments = (resolved = false) => ({
+    screen: "S-05",
+    revision: 2,
+    canPin: false,
+    canAnswer: true,
+    threads: [
+      {
+        id: WORD,
+        number: 1,
+        revision: 2,
+        support: "phone",
+        element: "cta",
+        point: null,
+        text: "Pourquoi pas « Choisir ce créneau » sur le bouton ?",
+        at: new Date(Date.now() - 26 * 3_600_000).toISOString(),
+        author: "Marie Lefèvre",
+        mine: false,
+        current: true,
+        resolved: resolved ? { at: new Date().toISOString(), by: "Léa Martin" } : null,
+        replies: [
+          {
+            id: "66666666-7777-4888-9999-000000000000",
+            text: "Bonne idée, je le change.",
+            at: new Date().toISOString(),
+            author: "Léa Martin",
+            mine: false,
+          },
+        ],
+      },
+      {
+        id: "22222222-3333-4444-8555-666666666666",
+        number: 2,
+        revision: 1,
+        support: "phone",
+        element: "gone",
+        point: null,
+        text: "Un mot sur un élément parti.",
+        at: new Date(Date.now() - 72 * 3_600_000).toISOString(),
+        author: "Marie Lefèvre",
+        mine: false,
+        current: false,
+        resolved: null,
+        replies: [],
+      },
+    ],
+  });
+
+  it("numbers pin 1 on the button, selects its thread, answers it and resolves it", async () => {
+    const reply = vi.fn(() => ({ id: WORD, at: new Date().toISOString(), screen: "S-05" }));
+    const resolve = vi.fn(() => ({ id: WORD, screen: "S-05", resolved: true, changed: true }));
+    const { view, user } = open(
+      {},
+      {
+        "mockups.comments": () => comments(),
+        "mockups.reply": reply,
+        "mockups.resolveComment": resolve,
+      },
+    );
+    await screen.findByTitle("S-05 dessiné sur Téléphone");
+    await user.click(screen.getByRole("tab", { name: "Avis" }));
+    const [probe] = await loadProbes(view);
+    const inner = probe?.contentWindow as (Window & typeof globalThis) | null;
+    const copy = probe?.contentDocument;
+    if (!inner || !copy) throw new Error("no copy");
+    copy.body.innerHTML = '<button data-k="cta">Continuer vers le paiement</button>';
+    inner.Element.prototype.getBoundingClientRect = () => new DOMRect(28, 760, 334, 68);
+    const pin = await screen.findByRole("button", {
+      name: "Point 1 : Pourquoi pas « Choisir ce créneau » sur le bouton ?",
+    });
+    expect(pin.textContent).toBe("1");
+    const threads = screen.getByRole("list", { name: "Les mots de Marie" });
+    expect(threads.textContent).toContain("Marie · hier · point 1");
+    expect(threads.textContent).toContain("Léa · ");
+    const previous = screen.getByRole("region", { name: "Sur une version précédente" });
+    expect(previous.textContent).toContain("point 2 · version 1");
+    await user.click(pin);
+    expect(pin.getAttribute("aria-pressed")).toBe("true");
+    const field = screen.getByRole("textbox", { name: "Répondre à Marie, point 1" });
+    await user.type(field, "C’est changé.{Enter}");
+    expect(reply).toHaveBeenCalledWith({ projectId: "p1", commentId: WORD, text: "C’est changé." });
+    await user.click(screen.getByRole("button", { name: "Résoudre, point 1" }));
+    expect(resolve).toHaveBeenCalledWith({ projectId: "p1", commentId: WORD, resolved: true });
+  });
+
+  it("says who resolved a thread and offers to open it again", async () => {
+    const { user } = open({}, { "mockups.comments": () => comments(true) });
+    await screen.findByTitle("S-05 dessiné sur Téléphone");
+    await user.click(screen.getByRole("tab", { name: "Avis" }));
+    expect(await screen.findByText("Résolu par Léa")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Rouvrir, point 1" })).toBeTruthy();
+  });
+});

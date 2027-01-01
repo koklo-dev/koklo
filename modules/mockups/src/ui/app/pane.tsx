@@ -107,7 +107,9 @@ export function ScreenPane({
               content: (
                 <>
                   {comments}
-                  <p style={NOTE}>{m["mockups.comments.none"]({ client: capitalized(client) })}</p>
+                  <p style={{ ...NOTE, fontSize: 13 }}>
+                    {m["mockups.comments.none"]({ client: capitalized(client) })}
+                  </p>
                 </>
               ),
             },
