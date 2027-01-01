@@ -25,6 +25,7 @@ import {
   KOKLO_CLIENT_FRAME,
   KOKLO_CONVERSATION_FRAME,
   type KokloLanguageModel,
+  type KokloTurnFailure,
   type KokloTurnOutcome,
   type KokloUiMessage,
   kokloTextResponse,
@@ -658,6 +659,11 @@ export function createKokloTurns(options: KokloTurnsOptions) {
     ]);
   }
 
+  /** A turn whose model call failed: why, for the operator (the person reads a Kit key, never the provider's words). */
+  function logFailure(failure: KokloTurnFailure): void {
+    logger.warn({ kind: failure.kind, status: failure.status }, "A Koklo turn failed");
+  }
+
   /** Meters one finished step; a failure to record it is logged and never breaks the answer. */
   function countStep(turn: TurnModel) {
     return async (usage: { readonly inputTokens: number; readonly outputTokens: number }) => {
@@ -876,6 +882,7 @@ export function createKokloTurns(options: KokloTurnsOptions) {
           ...(standing ? { limits: CLIENT_TURN_LIMITS } : {}),
           abortSignal: signal,
           onStepUsage: countStep(turn),
+          onFailure: logFailure,
           onFinish: async (outcome) => {
             try {
               await storeAnswer(scope, input, outcome);
@@ -915,6 +922,7 @@ export function createKokloTurns(options: KokloTurnsOptions) {
         messages: await modelInput(scope, input, tools, standing),
         ...(standing ? { limits: CLIENT_TURN_LIMITS } : {}),
         onStepUsage: countStep(turn),
+        onFailure: logFailure,
         onFinish: (done) => storeAnswer(scope, input, done),
       });
       const parts = redactedParts(outcome.message.parts, translator.forLocale(scope.locale));

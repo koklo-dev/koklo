@@ -9,6 +9,7 @@ import {
 } from "ai";
 import { createKokloAgent } from "./koklo-agent-loop.ts";
 import type { LlmToolSet } from "./operation-tools.ts";
+import { type KokloTurnFailure, kokloTurnFailureOf } from "./turn-failure.ts";
 
 /** The SDK's language model, for the code outside this package that only passes it on. */
 export type KokloLanguageModel = LanguageModel;
@@ -47,6 +48,30 @@ export interface KokloTurnRun {
   readonly onStepUsage?: ((usage: KokloTurnUsage) => Promise<void> | void) | undefined;
   /** Called once the answer is complete or stopped, before the stream ends: store it here. */
   readonly onFinish?: ((outcome: KokloTurnOutcome) => Promise<void> | void) | undefined;
+  /** Called when the model call failed (after the SDK's retries), with what the person can act on: log it here. */
+  readonly onFailure?: ((failure: KokloTurnFailure) => void) | undefined;
+}
+
+/**
+ * The tools with a cache mark on the last one (Anthropic prompt caching; other providers ignore it). Every step of
+ * every turn sends the same tool descriptions, tens of thousands of tokens: cached, they cost a tenth and do not count
+ * against the key's per-minute input limit, which a second message sent right after a turn of several steps exceeded.
+ */
+function withCachedTools(tools: LlmToolSet): LlmToolSet {
+  const names = Object.keys(tools);
+  const last = names.at(-1);
+  if (last === undefined) return tools;
+  const tool = tools[last] as LlmToolSet[string];
+  return {
+    ...tools,
+    [last]: {
+      ...tool,
+      providerOptions: {
+        ...tool.providerOptions,
+        anthropic: { ...tool.providerOptions?.anthropic, cacheControl: { type: "ephemeral" } },
+      },
+    },
+  };
 }
 
 /**
@@ -59,7 +84,7 @@ export async function streamKokloTurn(run: KokloTurnRun): Promise<ReadableStream
   const agent = createKokloAgent({
     model: run.model,
     instructions: run.instructions,
-    tools: run.tools,
+    tools: withCachedTools(run.tools),
     ...(run.limits ?? {}),
   });
   const original = [...run.messages];
@@ -82,9 +107,17 @@ export async function streamKokloTurn(run: KokloTurnRun): Promise<ReadableStream
       : {}),
     ...(run.abortSignal ? { abortSignal: run.abortSignal } : {}),
   });
+  let failed: KokloTurnFailure | undefined;
   return result.toUIMessageStream({
     originalMessages: original,
-    onError: () => "kit.error.unexpected",
+    // The person reads a Kit key, never the provider's message; the reason is logged by the caller.
+    // The SDK can report the same failure again as the stream ends: the first report is the cause, and the only one.
+    onError: (error) => {
+      if (failed) return failed.key;
+      failed = kokloTurnFailureOf(error);
+      run.onFailure?.(failed);
+      return failed.key;
+    },
     onFinish: async ({ responseMessage, isAborted }) => {
       if (!run.onFinish) return;
       let usage: KokloTurnUsage = { inputTokens: 0, outputTokens: 0 };

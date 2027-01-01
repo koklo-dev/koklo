@@ -6,6 +6,13 @@ import type { LlmToolSet } from "./operation-tools.ts";
 export const KOKLO_AGENT_MAX_STEPS = 8;
 
 /**
+ * What one model call may write when the caller sets nothing: an answer and the arguments of a tool call fit well
+ * inside it. Without it the SDK asks for the model's whole output window (64k tokens and more), which some providers
+ * count against the key's per-minute limit before anything is written.
+ */
+export const KOKLO_AGENT_MAX_OUTPUT_TOKENS = 16_000;
+
+/**
  * The Koklo agent loop (KO-204): the AI SDK's `ToolLoopAgent` over the tools generated from operations (KO-005).
  * The instructions are the shared frame and the module's, already written by Koklo; the person's words reach the agent
  * as messages, never as instructions. Streaming and stopping belong to the conversation (KO-206).
@@ -27,6 +34,6 @@ export function createKokloAgent(options: {
     instructions: revealTrusted(options.instructions),
     tools: options.tools,
     stopWhen: stepCountIs(options.maxSteps ?? KOKLO_AGENT_MAX_STEPS),
-    ...(options.maxOutputTokens ? { maxOutputTokens: options.maxOutputTokens } : {}),
+    maxOutputTokens: options.maxOutputTokens ?? KOKLO_AGENT_MAX_OUTPUT_TOKENS,
   });
 }
