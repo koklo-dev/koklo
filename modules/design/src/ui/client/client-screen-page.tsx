@@ -11,6 +11,13 @@ import {
   useFormat,
 } from "@koklo/ui";
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
+import {
+  type ClientWordsRead,
+  useClientWords,
+  type WordPlace,
+  WordsLayer,
+  WordsList,
+} from "./client-screen-words.tsx";
 import { ChangeDialog } from "./client-system-screen.tsx";
 import type { Messages } from "./parts.ts";
 
@@ -205,7 +212,8 @@ type Said =
  * A screen sent to her (KO-808, boards FinMarieEcran, FinMarieEcranValide, FinMarieEcranSombre): the back button, its
  * title and purpose, "Sur téléphone" and "Sur ordinateur" side by side, each support's mockup in its frame (sandboxed,
  * as the team sees it), then "Valider l'écran", "Demander un changement" and the sentence that says she may leave a word
- * on a spot (pinning it is KO-809). On a phone the supports stack. Once validated: the day and the supports, no button.
+ * on a spot: touching the mockup opens "Votre mot" there, and her words stay as numbered pins, listed under the page
+ * with the team's answers (KO-809). On a phone the supports stack. Once validated: the day and the supports, no button.
  * A change she asked for sends the screen back to the team: the page says so.
  */
 export function ClientScreenView({
@@ -214,6 +222,8 @@ export function ClientScreenView({
   onValidate,
   onRequestChange,
   said,
+  words = null,
+  onPin,
   m,
 }: {
   read: ClientScreenRead;
@@ -221,6 +231,10 @@ export function ClientScreenView({
   onValidate(): void;
   onRequestChange(): void;
   said: Said;
+  /** Her pinned words and the team's answers (KO-809); null while they are read. */
+  words?: ClientWordsRead | null;
+  /** Sends a word she pinned on a support (KO-809). */
+  onPin?(support: MockupSupport, place: WordPlace, text: string): Promise<void>;
   m: Messages;
 }) {
   const format = useFormat();
@@ -300,7 +314,7 @@ export function ClientScreenView({
                   <span style={LEAD}>{m["design.clientScreen.tooLarge"]()}</span>
                 </div>
               ) : (
-                <div style={{ inlineSize: box.width, blockSize: box.height }}>
+                <div style={{ position: "relative", inlineSize: box.width, blockSize: box.height }}>
                   <MockupFrame
                     html={document.html}
                     geometry={box.geometry}
@@ -311,6 +325,19 @@ export function ClientScreenView({
                       support: label,
                     })}
                   />
+                  {words && onPin ? (
+                    <WordsLayer
+                      html={document.html}
+                      support={document.support}
+                      geometry={box.geometry}
+                      scale={box.scale}
+                      threads={words.revision === read.revision ? words.threads : []}
+                      canPin={words.canPin && read.canAnswer && said?.kind !== "asked"}
+                      supportLabel={label}
+                      onPin={(place, text) => onPin(document.support, place, text)}
+                      m={m}
+                    />
+                  ) : null}
                 </div>
               )}
             </li>
@@ -372,6 +399,7 @@ export function ClientScreenView({
           {said.text}
         </p>
       ) : null}
+      {words ? <WordsList threads={words.threads} m={m} /> : null}
     </div>
   );
 }
@@ -395,6 +423,7 @@ export function ClientScreenPage({
   const host = useModuleHost();
   const announce = useAnnounce();
   const { load, reload } = useClientScreen(screenId);
+  const { words, reload: reloadWords } = useClientWords(screenId);
   const [said, setSaid] = useState<Said>(null);
   const [asking, setAsking] = useState(false);
   const errorText = (error: unknown) => host.proposalErrorText(error);
@@ -444,6 +473,19 @@ export function ClientScreenPage({
         onValidate={() => void validate()}
         onRequestChange={() => setAsking(true)}
         said={said}
+        words={words}
+        onPin={async (support, place, text) => {
+          const sent = await host.call<{ number: number }>("mockups.comment", {
+            projectId: host.projectId,
+            screenId,
+            revision: read.revision,
+            support,
+            ...("element" in place ? { element: place.element } : { point: place.point }),
+            text,
+          });
+          announce(m["design.clientScreen.wordSent"]({ number: sent.number }));
+          await reloadWords();
+        }}
         m={m}
       />
       <ChangeDialog
