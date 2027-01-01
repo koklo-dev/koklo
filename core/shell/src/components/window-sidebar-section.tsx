@@ -2,6 +2,12 @@ import { Icon } from "@koklo/ui";
 import { createContext, type ReactNode, useContext } from "react";
 import { createPortal } from "react-dom";
 
+/**
+ * True inside sections that share one header the window draws (KO-1265): each of them then leaves its own header out
+ * and keeps it only as its list's name for a screen reader.
+ */
+export const SharedSidebarHeader = createContext(false);
+
 /** The place in the window's sidebar for the entries a screen gives itself. */
 export const WindowSidebarContext = createContext<HTMLElement | null>(null);
 
@@ -53,9 +59,10 @@ export function WindowSidebarSection({
   lead,
 }: WindowSidebarSectionProps) {
   const target = useContext(WindowSidebarContext);
+  const shared = useContext(SharedSidebarHeader);
   const list = (
     <ul className="ko-shell-sidebar__items" aria-label={label}>
-      {hideLabel ? null : (
+      {hideLabel || shared ? null : (
         <li aria-hidden="true">
           <span className="ko-shell-sidebar__group">{label}</span>
         </li>

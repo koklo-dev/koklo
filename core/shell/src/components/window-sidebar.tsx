@@ -1,4 +1,9 @@
-import type { SidebarItem, SidebarSection, SidebarSectionProps } from "@koklo/kit";
+import {
+  DELIVERABLES,
+  type SidebarItem,
+  type SidebarSection,
+  type SidebarSectionProps,
+} from "@koklo/kit";
 import { Icon } from "@koklo/ui";
 import { Suspense } from "react";
 import type { useFrameDrag } from "../hooks/use-frame-drag.ts";
@@ -8,6 +13,7 @@ import type { DesktopApp } from "../state/desktop-catalog.ts";
 import type { ShellAppInfo } from "../types.ts";
 import { SectionBoundary } from "./error-boundary.tsx";
 import { ModuleTile } from "./module-tile.tsx";
+import { SharedSidebarHeader } from "./window-sidebar-section.tsx";
 
 /** A part of the sidebar drawn by a module's component (KO-507), under the window's own entries, whatever the page. */
 function Section({
@@ -27,6 +33,52 @@ function Section({
       </Suspense>
     </SectionBoundary>
   );
+}
+
+/** Sections drawn one after the other, under one header when they share it. */
+interface SectionBlock {
+  readonly key: string;
+  /** The header drawn once for the block, already translated; absent for a section alone with its header. */
+  readonly header?: string;
+  readonly sections: readonly SidebarSection[];
+}
+
+const deliverableOrder = (section: SidebarSection) => {
+  const at = (DELIVERABLES as readonly string[]).indexOf(section.id);
+  return at === -1 ? DELIVERABLES.length : at;
+};
+
+/**
+ * KO-1265: sections whose headers read the same (`Comment l’agence le construit` of the Data, the Architecture and the
+ * Technical) are gathered where the first one stands, in the deliverables' order, under one header the window draws;
+ * every other section stays where it is and draws its own.
+ */
+export function sectionBlocks(
+  sections: readonly SidebarSection[],
+  t: (key: string) => string,
+): SectionBlock[] {
+  const headerOf = (section: SidebarSection) =>
+    section.group === undefined ? undefined : t(section.group);
+  const shared = new Map<string, SidebarSection[]>();
+  for (const section of sections) {
+    const header = headerOf(section);
+    if (header !== undefined) shared.set(header, [...(shared.get(header) ?? []), section]);
+  }
+  const blocks: SectionBlock[] = [];
+  for (const section of sections) {
+    const header = headerOf(section);
+    const together = header === undefined ? undefined : shared.get(header);
+    if (!together || together.length < 2 || header === undefined) {
+      blocks.push({ key: section.id, sections: [section] });
+    } else if (together[0] === section) {
+      blocks.push({
+        key: section.id,
+        header,
+        sections: [...together].sort((a, b) => deliverableOrder(a) - deliverableOrder(b)),
+      });
+    }
+  }
+  return blocks;
 }
 
 /** The entry of the page shown: its own route, or with `within` a page under it (`/system/edit` for `/system`). */
@@ -123,9 +175,32 @@ export function WindowSidebar({
       </ul>
       {step
         ? null
-        : (entry.app.sections ?? []).map((section) => (
-            <Section key={section.id} section={section} path={path} onNavigate={onNavigate} />
-          ))}
+        : sectionBlocks(entry.app.sections ?? [], t).map((block) =>
+            block.header === undefined ? (
+              block.sections.map((section) => (
+                <Section key={section.id} section={section} path={path} onNavigate={onNavigate} />
+              ))
+            ) : (
+              // One header for the sections that share it, hidden while none of them has an entry to show.
+              <div key={block.key} className="ko-shell-sidebar__shared">
+                <ul className="ko-shell-sidebar__items" aria-hidden="true">
+                  <li>
+                    <span className="ko-shell-sidebar__group">{block.header}</span>
+                  </li>
+                </ul>
+                <SharedSidebarHeader.Provider value={true}>
+                  {block.sections.map((section) => (
+                    <Section
+                      key={section.id}
+                      section={section}
+                      path={path}
+                      onNavigate={onNavigate}
+                    />
+                  ))}
+                </SharedSidebarHeader.Provider>
+              </div>
+            ),
+          )}
       {!step && entry.app.dynamicSidebar ? (
         <div ref={sectionRef} className="ko-shell-sidebar__given" />
       ) : null}

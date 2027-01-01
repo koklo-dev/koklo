@@ -254,7 +254,7 @@
   "shell.deliverable.unit.group": "{count, plural, one {# groupe} other {# groupes}}",
   "shell.deliverable.unit.table": "{count, plural, one {# table} other {# tables}}",
   "shell.deliverable.unit.field": "{count, plural, one {# champ} other {# champs}}",
-  "shell.deliverable.unit.sample": "{count, plural, one {# jeu d’essai} other {# jeux d’essai}}",
+  "shell.deliverable.unit.sample": "{count, plural, one {# jeu d’exemple} other {# jeux d’exemple}}",
   "shell.deliverable.unit.choice": "{count, plural, one {# choix} other {# choix}}",
   "shell.deliverable.unit.operation": "{count, plural, one {# opération} other {# opérations}}",
   "shell.deliverable.unit.requirement": "{count, plural, one {# exigence} other {# exigences}}",
