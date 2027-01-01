@@ -10,9 +10,12 @@ export async function runSync(
     codecs: CodecRegistry;
     gitFor: GitFactory;
     versioned?: boolean;
-    functional?: boolean;
-    /** The Design is previewed: its `design/` files are synchronized, in format 4 (KO-701). */
-    design?: boolean;
+    /**
+     * The modules on for this instance (KO-1301): a module's spec files (`functional/`, `design/`, `data/`…) are
+     * synchronized only while it is listed, and move the repository to their format (the Design 4, the mockups 5, the
+     * deliverables 6).
+     */
+    modules?: readonly string[];
   },
   projectId: string,
 ): Promise<SyncOutcome> {
@@ -42,8 +45,7 @@ export async function runSync(
       codecs: deps.codecs,
       git,
       versioned: deps.versioned === true,
-      functional: deps.functional === true,
-      design: deps.design === true,
+      modules: deps.modules ?? [],
     },
     projectId,
   );

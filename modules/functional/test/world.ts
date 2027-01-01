@@ -243,6 +243,7 @@ export function world(
           .filter(([key]) => store.get(`${kind}/${key}`) !== undefined)
           .sort(([a], [b]) => a.localeCompare(b))
           .map(([key, data]) => ({ key, data, fingerprint: `fp-${key}` })),
+      file: async () => null,
       write,
     },
     mail: { send: notWired },

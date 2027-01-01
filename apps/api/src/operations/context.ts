@@ -14,6 +14,7 @@ import {
   readEntityKeys,
   readSpec,
   readSpecEvolutions,
+  readSpecFile,
   readSpecSnapshot,
   readSpecVersions,
   type SpecWrites,
@@ -192,6 +193,12 @@ export function operationContext(
         if (scope.projectId === null) throw new Error("ctx.spec needs a call about a project.");
         assertDeclared(kind);
         return readSpecSnapshot(executor, scope.projectId, kind, version);
+      },
+      async file(kind, key) {
+        if (scope.projectId === null) throw new Error("ctx.spec needs a call about a project.");
+        assertDeclared(kind);
+        if (!ports.specWrites) throw new Error("ctx.spec.file is not available here.");
+        return readSpecFile(executor, ports.specWrites.codecs, scope.projectId, kind, key);
       },
       async versions() {
         if (scope.projectId === null) throw new Error("ctx.spec needs a call about a project.");

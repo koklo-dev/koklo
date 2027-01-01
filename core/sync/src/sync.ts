@@ -63,14 +63,32 @@ export type SyncDeps = {
    * `spec_version: 3`). Off (the default), what is committed is what v0.1.0 commits.
    */
   readonly versioned?: boolean;
-  /** `functional` is previewed on this instance: its files (`functional/…`) are read from git. */
-  readonly functional?: boolean;
   /**
-   * `design` is previewed on this instance (KO-701): the Design spec's files are read from and written to git, and the
-   * first commit that holds some moves the repository to format 4 (`spec_version: 4`).
+   * The modules on for this instance (KO-1301): a kind a module declares (`Codec.module`) is read from and written to
+   * git only while its module is listed, and the first commit that holds one of its changes moves the manifest to the
+   * kind's format (`design` 4, the mockups 5, `data`, `technical` and `architecture` 6).
    */
+  readonly modules?: readonly string[];
+  /** Same as listing `functional` in `modules`: its files (`functional/…`) are read from git. */
+  readonly functional?: boolean;
+  /** Same as listing `design` in `modules` (KO-701). */
   readonly design?: boolean;
 };
+
+/** The modules on for this instance: `modules`, and the older flags `functional` and `design`. */
+const modulesOn = (deps: SyncDeps): ReadonlySet<string> =>
+  new Set([
+    ...(deps.modules ?? []),
+    ...(deps.functional ? ["functional"] : []),
+    ...(deps.design ? ["design"] : []),
+  ]);
+
+/** The Functional spec's files are read: `functional` is on. */
+const functionalOn = (deps: SyncDeps) => modulesOn(deps).has("functional");
+
+/** A kind of the Functional spec (what a freeze guards, KO-407). */
+const isFunctional = (codec: { readonly module?: string } | undefined) =>
+  codec?.module === "functional";
 
 export type SyncOutcome =
   | { readonly kind: "idle" }
@@ -122,16 +140,11 @@ export async function syncProject(deps: SyncDeps, projectId: string): Promise<Sy
         await reconcileHead(deps, project, state, head);
         continue;
       }
-      const manifest = await upgradeToFormat5(
+      const manifest = await upgradeFormats(
         deps,
         project,
         head.sha,
-        await upgradeToFormat4(
-          deps,
-          project,
-          head.sha,
-          await upgradeToFormat3(deps, project, head.sha),
-        ),
+        await upgradeToFormat3(deps, project, head.sha),
       );
       const plan = await planCommit(deps, project);
       if (plan === undefined) {
@@ -327,42 +340,27 @@ async function upgradeFormat(
 }
 
 /**
- * The move of a repository to format 4 (KO-701), with the first commit that holds a change of the Design spec while
- * `design` is previewed: the manifest of a format 3 repository (the one `upgradeToFormat3` rewrites in the same commit,
- * if any) is returned with `spec_version: 4`. Format 4 is format 3 plus the Design spec's files, so nothing else moves;
- * the legacy screens move as they are read (`migrateIncoming`). A format 1 or 2 manifest is left to the earlier moves.
+ * The moves of the manifest past format 3 (KO-701, KO-802, KO-1301), one after the other in the same commit: each move
+ * of `formatMoves` whose kinds have a pending change, among the modules on, rewrites the manifest (the one the earlier
+ * moves rewrote, else the head's) when it says the format just below. Format 4 is format 3 plus the Design's files, 5
+ * plus the mockups', 6 plus the deliverables' (Data, Technical, Architecture): nothing else moves, the legacy files move
+ * as they are read (`migrateIncoming`). Only while framing is previewed; a format 1 or 2 manifest is left to the earlier
+ * moves.
  */
-function upgradeToFormat4(
+async function upgradeFormats(
   deps: SyncDeps,
   project: Project,
   headSha: string,
   upgraded: { readonly path: string; readonly content: string } | undefined,
 ): Promise<{ readonly path: string; readonly content: string } | undefined> {
-  if (!deps.design || !deps.versioned) return Promise.resolve(upgraded);
-  return upgradeFormat(deps, project, headSha, upgraded, {
-    kinds: deps.codecs.designKinds(),
-    from: 3,
-    to: 4,
-  });
-}
-
-/**
- * The move of a repository to format 5 (KO-802), with the first commit that holds a mockup (`design/mockups/S-nn.yaml`
- * or a support's document): the manifest of a format 4 repository (the one the earlier moves rewrite in the same
- * commit, if any) is returned with `spec_version: 5`. Format 5 is format 4 plus the mockups' files, so nothing moves.
- */
-function upgradeToFormat5(
-  deps: SyncDeps,
-  project: Project,
-  headSha: string,
-  upgraded: { readonly path: string; readonly content: string } | undefined,
-): Promise<{ readonly path: string; readonly content: string } | undefined> {
-  if (!deps.design || !deps.versioned) return Promise.resolve(upgraded);
-  return upgradeFormat(deps, project, headSha, upgraded, {
-    kinds: deps.codecs.mockupKinds(),
-    from: 4,
-    to: 5,
-  });
+  if (!deps.versioned) return upgraded;
+  const held = new Set(heldKinds(deps));
+  let manifest = upgraded;
+  for (const move of deps.codecs.formatMoves()) {
+    const kinds = move.kinds.filter((kind) => !held.has(kind));
+    manifest = await upgradeFormat(deps, project, headSha, manifest, { ...move, kinds });
+  }
+  return manifest;
 }
 
 type PlannedFile = {
@@ -380,15 +378,18 @@ type PlannedFile = {
   readonly evolutionId?: string;
 };
 
-/** The kinds this instance leaves alone: the Functional spec's while `functional` is off, the Design spec's too. */
-const heldKinds = (deps: SyncDeps) => [
-  ...(deps.functional ? [] : deps.codecs.functionalKinds()),
-  ...(deps.design ? [] : deps.codecs.designKinds()),
-];
+/** The kinds this instance leaves alone: those of the modules that are off (`functional`, `design`, `data`…). */
+const heldKinds = (deps: SyncDeps) => {
+  const on = modulesOn(deps);
+  return deps.codecs
+    .modules()
+    .filter((module) => !on.has(module))
+    .flatMap((module) => deps.codecs.kindsOf(module));
+};
 
-/** A file this instance neither reads nor writes: the Design spec's while `design` is off. */
-const heldOff = (deps: SyncDeps, codec: { readonly designSpec?: boolean } | undefined) =>
-  codec?.designSpec === true && !deps.design;
+/** A file this instance neither reads nor writes: one of a module that is off. */
+const heldOff = (deps: SyncDeps, codec: { readonly module?: string } | undefined) =>
+  codec?.module !== undefined && !modulesOn(deps).has(codec.module);
 
 /**
  * Reads, in one snapshot, the pending changes and the current state of the touched items: the commit carries
@@ -712,6 +713,8 @@ type Incoming = {
   readonly entityId: string | undefined;
   /** What the pushed file says of `planned_for`; undefined when it says nothing (the first version). */
   readonly plannedFor?: string | null;
+  /** Read from an older format of its kind at the same path (KO-1301): written again at the next commit. */
+  readonly legacy?: boolean;
 };
 
 /**
@@ -765,7 +768,7 @@ async function importHead(deps: SyncDeps, project: Project, headSha: string): Pr
       const known = evolutionAt.get(path);
       if (known?.committedBlobSha === file.sha) continue;
       const owner = deps.codecs.forPath(evolution.path);
-      if (!owner?.plannable || (owner.functionalSpec && !deps.functional) || heldOff(deps, owner)) {
+      if (!owner?.plannable || heldOff(deps, owner)) {
         continue;
       }
       const parsed = owner.parse(evolution.path, await deps.git.readFile(headSha, file.path));
@@ -785,8 +788,7 @@ async function importHead(deps: SyncDeps, project: Project, headSha: string): Pr
     seen.add(path);
     // While framing is off, `versions.yaml` is a file Koklo knows nothing of, as in v0.1.0.
     if (codec.generated && !deps.versioned) continue;
-    // Nor is the Functional spec read while `functional` is off, nor the Design spec while `design` is.
-    if (codec.functionalSpec && !deps.functional) continue;
+    // Nor is a module's spec read while the module is off (`functional`, `design`, `data`…).
     if (heldOff(deps, codec)) continue;
     const entity = byPath.get(path);
     if (entity?.committedBlobSha === file.sha) continue;
@@ -808,6 +810,7 @@ async function importHead(deps: SyncDeps, project: Project, headSha: string): Pr
       data: parsed.data,
       entityId: entity?.id,
       ...(plannedFor === undefined ? {} : { plannedFor }),
+      ...(parsed.legacy ? { legacy: true } : {}),
     });
   }
   for (const entity of known) {
@@ -815,7 +818,6 @@ async function importHead(deps: SyncDeps, project: Project, headSha: string): Pr
       entity.committedBlobSha !== null &&
       !seen.has(entity.path) &&
       deps.codecs.forPath(entity.path) &&
-      (deps.functional || !deps.codecs.forPath(entity.path)?.functionalSpec) &&
       !heldOff(deps, deps.codecs.forPath(entity.path))
     ) {
       if (deps.codecs.forPath(entity.path)?.generated) {
@@ -837,7 +839,7 @@ async function importHead(deps: SyncDeps, project: Project, headSha: string): Pr
     const path = known.committedPath as string;
     const evolution = parseEvolutionPath(path);
     if (known.committedBlobSha === null || seenEvolutions.has(path) || !evolution) continue;
-    if (deps.codecs.forPath(evolution.path)?.functionalSpec && !deps.functional) continue;
+    if (heldOff(deps, deps.codecs.forPath(evolution.path))) continue;
     incomingEvolutions.push({
       path,
       number: evolution.number,
@@ -851,7 +853,7 @@ async function importHead(deps: SyncDeps, project: Project, headSha: string): Pr
   // A file moved by hand (a feature dragged to another group's folder) is one element at a new path, not a deletion and
   // a creation: the two halves are paired by key. Only the Functional spec's files: any other kind behaves as before.
   for (const gone of incoming.filter((item) => item.data === null)) {
-    if (!deps.functional || !deps.codecs.forPath(gone.path)?.functionalSpec) continue;
+    if (!functionalOn(deps) || !isFunctional(deps.codecs.forPath(gone.path))) continue;
     const at = incoming.findIndex(
       (item) =>
         item.entityId === undefined &&
@@ -868,7 +870,7 @@ async function importHead(deps: SyncDeps, project: Project, headSha: string): Pr
   await deps.db.transaction(async (tx) => {
     // A freeze is either committed before this import reads the versions, or waits for it.
     if (
-      [...incoming, ...incomingEvolutions].some((item) => deps.codecs.get(item.kind).functionalSpec)
+      [...incoming, ...incomingEvolutions].some((item) => isFunctional(deps.codecs.get(item.kind)))
     ) {
       await lockFunctionalSpec(tx, project.organizationId, project.id);
     }
@@ -901,7 +903,8 @@ async function migrateIncoming(
   incoming: readonly Incoming[],
 ): Promise<void> {
   for (const item of incoming) {
-    if (item.data === null || !deps.codecs.get(item.kind).migrates?.(item.path)) continue;
+    const codec = deps.codecs.get(item.kind);
+    if (item.data === null || !(item.legacy || codec.migrates?.(item.path))) continue;
     const [entity] = await tx
       .select({ id: specEntities.id, path: specEntities.path })
       .from(specEntities)
@@ -1139,7 +1142,7 @@ async function applyIncoming(
     item.plannedFor === undefined ? firstVersionOf(versions) : (item.plannedFor ?? null);
   // What a signed or frozen version holds of the Functional spec is not rewritten by a push (KO-407). Only while
   // `functional` is previewed: without it these files are not read at all.
-  const guarded = deps.codecs.has(item.kind) && deps.codecs.get(item.kind).functionalSpec === true;
+  const guarded = deps.codecs.has(item.kind) && isFunctional(deps.codecs.get(item.kind));
   const locked = guarded ? await lockedFunctionalVersions(tx, versions) : [];
 
   if (entity === undefined) {

@@ -34,6 +34,7 @@ import {
   readEntityKeys,
   readSpec,
   readSpecEvolutions,
+  readSpecFile,
   readSpecSnapshot,
   readSpecVersions,
   writeSpec,
@@ -133,6 +134,7 @@ function portsOf(
             versions: () => readSpecVersions(tx, projectId),
             evolutions: (kind) => readSpecEvolutions(tx, projectId, kind),
             snapshot: (kind, version) => readSpecSnapshot(tx, projectId, kind, version),
+            file: (kind, key) => readSpecFile(tx, deps.codecs, projectId, kind, key),
             // The sync is asked for after the commit, by `written`.
             write: (change: KitSpecChange) =>
               writeSpec(

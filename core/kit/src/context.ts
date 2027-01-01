@@ -196,6 +196,12 @@ export interface KitSpecSnapshotItem {
   readonly fingerprint: string;
 }
 
+/** The file the next commit writes for one spec element (KO-1301): its path in the spec and its exact content. */
+export interface KitSpecFile {
+  readonly path: string;
+  readonly content: string;
+}
+
 /** A change to one spec element, as a module asks for it (CONTRIBUTING rule 1: it always goes through `writeEntity`). */
 export type KitSpecChange =
   | {
@@ -252,6 +258,11 @@ export interface KitSpec {
    * one signed before snapshots existed. Plannable kinds only.
    */
   snapshot(kind: string, version: string): Promise<readonly KitSpecSnapshotItem[]>;
+  /**
+   * The file the next commit writes for one element (KO-1301), exactly as the sync emits it: what a deliverable's YAML
+   * view shows. Null for a missing or deleted element.
+   */
+  file(kind: string, key: string): Promise<KitSpecFile | null>;
   /**
    * Creates, updates or deletes an element. Throws `Conflict` (`kit.error.editedMeanwhile`) when the element changed since
    * `baseVersion`, `Conflict` (`kit.error.alreadyExists`) when a created one exists, `NotFound` for an update of a

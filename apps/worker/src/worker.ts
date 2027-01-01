@@ -1,4 +1,4 @@
-import { previewModulesOf } from "@koklo/contract";
+import { isModuleEnabled, previewModulesOf } from "@koklo/contract";
 import { createAccess, createDatabase, createPool, runMigrations } from "@koklo/db";
 import type { LlmProvider } from "@koklo/domain";
 import {
@@ -57,8 +57,11 @@ export async function startWorker(options: WorkerOptions = {}): Promise<void> {
   // Repositories are written in format 3 (versions) only while framing is previewed (KO-401).
   const previewed = previewModulesOf(process.env.KOKLO_PREVIEW_MODULES);
   const versioned = previewed.includes("framing");
-  const functional = previewed.includes("functional");
-  const design = previewed.includes("design");
+  // A module's spec files are synchronized only while it is on (KO-1301): the preview modules listed here, and every
+  // module that is no preview module (none declares spec files yet).
+  const modulesOn = installedModules
+    .map((module) => module.id)
+    .filter((id) => isModuleEnabled(id, previewed));
   const gitFor = gitFactoryFromEnv(process.env, {
     onTokenExpired: async (installation) => {
       if (await markGithubTokenExpired(db, installation)) {
@@ -100,7 +103,7 @@ export async function startWorker(options: WorkerOptions = {}): Promise<void> {
       const attributes = { "koklo.project_id": projectId };
       const started = Date.now();
       const outcome = await inJobSpan({ ...traced, attributes }, () =>
-        runSync({ db, codecs, gitFor, versioned, functional, design }, projectId),
+        runSync({ db, codecs, gitFor, versioned, modules: modulesOn }, projectId),
       );
       logger.info({ projectId, outcome: outcome.kind, ms: Date.now() - started }, "sync");
       if (outcome.kind === "retry") {
@@ -178,7 +181,7 @@ export async function startWorker(options: WorkerOptions = {}): Promise<void> {
 
   // Koklo's proposals of the Functional spec (KO-405): group by group, within the organization's key and budget. With
   // `KOKLO_LLM=fake` and no simulated AI given (only the development stack gives one), no real key is ever used.
-  if (functional) {
+  if (modulesOn.includes("functional")) {
     const fake = llmModeOf(process.env) === "fake";
     const key = process.env.KOKLO_ENCRYPTION_KEY?.trim() || undefined;
     const deps = {

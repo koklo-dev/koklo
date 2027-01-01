@@ -3,6 +3,8 @@ export {
   type Codec,
   CodecRegistry,
   defaultCodecs,
+  deliverableCodec,
+  deliverableCodecs,
   type EntityData,
   featureCodec,
   ideaPageCodec,
@@ -66,6 +68,7 @@ export {
 export {
   readSpec,
   readSpecEvolutions,
+  readSpecFile,
   readSpecSnapshot,
   readSpecVersions,
   type SpecWrites,
