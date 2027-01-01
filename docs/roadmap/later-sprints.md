@@ -1005,6 +1005,47 @@ person's request, the element selected and the revision to start from; an agent 
 
 ---
 
+### KO-1243 · Match the support words' text rendering on the FinMarieEcran boards
+
+**Module** `design`, `e2e` · **Size** XS · **Status** To do · **Depends on** KO-808
+
+**Why**: on `FinMarieEcran`, `FinMarieEcranValide` and `FinMarieEcranSombre`, the words "Sur téléphone" and "Sur
+ordinateur" stand where the board has them, at its size, extent and colour, but the board draws their strokes a shade
+heavier (about 10 % more ink at 14 px); the region stays `pending` since the tolerance is never raised.
+
+**To build**
+
+- Find where the rendering differs (the board's font face or weight for 14 px muted text, or its antialiasing) and draw
+  the words the same way, or redraw the three boards with Koklo's own rendering; compare the region again.
+
+**Acceptance criteria**
+
+- Given the three boards, when the screen comparison runs, then the region "Sur téléphone and Sur ordinateur" is
+  compared and passes at the board's tolerance.
+
+---
+
+### KO-1244 · Let the Design's client view depend on the Mockups module without naming its operations
+
+**Module** `core/kit`, `design`, `mockups` · **Size** S · **Status** To do · **Depends on** KO-808
+
+**Why**: Marie's screen page lives in the Design's client view ("Les écrans", KO-710) but reads and answers through
+`mockups.clientScreen`, `mockups.validate` and `mockups.requestChange` (KO-808). The Design cannot import the Mockups
+module (Mockups requires the Design), so the page calls those operations by id: nothing checks the ids at build time,
+and a server without the Mockups module gives Marie the generic failure instead of "Cet écran n’est pas encore prêt."
+
+**To build**
+
+- A Kit contract for an optional provider (for example a client page slot the Mockups module fills, or an optional
+  dependency whose operation ids are typed), so the Design's client view knows at build time what it calls.
+
+**Acceptance criteria**
+
+- Given a typo in one of those operation ids, when the modules build, then the build fails.
+- Given a server without the Mockups module, then Marie's screens list still opens and says the screen is not ready.
+
+---
+
 The projects' Architecture deliverable has no board in the final mockups: its board is drawn before sprint 13, which
 builds it on the shared deliverable engine.
 
