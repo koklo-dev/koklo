@@ -29,12 +29,24 @@ previewed; writing the first mockup raises a project at `spec_version: 4` to 5);
 
 ### Saving a revision
 
-`saveMockup(ctx, { screen, documents, drawnBy, pushedBy?, address?, check? })` (exported, internal to the module: the
+`saveMockup(ctx, { screen, documents, drawnBy, pushedBy?, address? })` (exported, internal to the module: the
 push KO-804, Koklo's drawing KO-805 and the retouch KO-807 call it) sanitizes each support's document
 (`sanitizeDocument`, `src/domain/sanitize.ts`), refuses one above 512 KB (`mockups.error.tooLarge`), writes the next
 revision (yaml + the documents that changed, in the caller's spec transaction; the supports not redrawn keep their
-document), emits `mockups.revised` (screen, revision, supports, drawer's kind, how much was removed) and, last, sets the
-screen back to `to_review` through `design.markScreenDrawn`.
+document) with Koklo's check of every support of the revision (below), emits `mockups.revised` (screen, revision, supports, drawer's kind, how much was removed) and, last, sets the
+screen back to `to_review` through `design.markScreenDrawn`. It returns the check, for the push to print it (KO-804)
+and Koklo to retry on it (KO-805).
+
+### Koklo's check (KO-803)
+
+`checkMockup` (`src/domain/check.ts`, pure) compares the revision's documents with the charte (`design.system`: its
+colours, its two fonts and their fallbacks) and the screen's sheet (`design.brief`: its exact texts, its states to
+code, its features and their criteria counts); what cannot be read is left out rather than failing the save. Its lines,
+stored in the yaml's `check`: `charte` (every colour the charte's or derived from one, `src/domain/colors.ts`; every
+font a charte font; else which and where, on which support) or `nocharte`; `criteria:F-007` per feature (each
+criterion has its `data-criterion` element); `texts` (when the sheet lists texts); `states` (when it lists states to
+code: each drawn with `data-state`). The rules are in the [mockup format guide](../../docs/guides/mockup-format.md#koklos-check).
+Whether a text is cut or overlaps another is measured by the canvas (below), not stored.
 
 ## Tables
 
@@ -58,6 +70,10 @@ All of them are served on the three doors (screen, MCP, Koklo agent).
   its revision, supports, who drew it and pushed it, when, the page's address, what was removed, Koklo's check, and
   per support its HTML, sanitized again as it is read (`drawn`), or `tooLarge` with its size. The client is refused
   (her own read comes with KO-808).
+- `mockups.check` (read, `design.read`, KO-803): Koklo's check stored with a screen's current revision (`revision`
+  left out, or the current one; an earlier one is refused, `mockups.error.noRevision`: it is in the spec's history),
+  `null` for a revision saved before the check existed. A screen not drawn is refused (`mockups.error.notDrawn`), so
+  is the client.
 
 ## Window
 
@@ -72,6 +88,16 @@ All of them are served on the three doors (screen, MCP, Koklo agent).
   mockup, "Pas encore dessiné sur ordinateur" for a support not drawn yet, "Maquette trop lourde" above 512 KB.
 - The pane (310 px) holds the tabs Agent, Retouche and Avis. The Agent tab lists what the agent reads before drawing;
   its brief and buttons come with KO-804 and KO-805, the other tabs with KO-807 and KO-808.
+- A drawn screen's Agent tab holds the card "Contrôle de Koklo" (KO-803, `src/ui/app/check-card.tsx`): a green check
+  per passed line, an orange mark per warning, the stored lines with the measured one before the states. The canvas
+  measures each support's document in a hidden copy (`src/ui/render/layout-probe.tsx`, `layout.ts`: texts cut by
+  their box or the page's width, texts overlapping): "Aucun texte coupé ni chevauché, sur les deux supports", or the
+  elements at fault. Hovering or focusing a line outlines its elements on the canvas (the measured faults, the
+  colours' selectors). "Koklo n’a pas contrôlé cette version" for a revision saved before the check; nothing in the
+  card blocks sending the screen (KO-806).
+- The hidden copy is the same `srcdoc` with the same policy, off-screen, `inert` and `aria-hidden`, with
+  `sandbox="allow-same-origin"` only: still no script can run in it (no `allow-scripts`), so its origin gives the
+  document nothing; it lets the window read its layout, which the frame the team sees (`sandbox=""`) never allows.
 - Narrow window: below 620 px the sidebar gives way to a screen picker in the bar; with less than 520 px for the pane
   beside the canvas, the pane comes under it.
 - States: loading, error (with Réessayer), no validated list ("Ouvrir le Design"), no screens, unknown screen,
@@ -84,7 +110,9 @@ All of them are served on the three doors (screen, MCP, Koklo agent).
   (`one-window-rule`); the Agent brief's details and its bottom are pending (KO-804).
 - `FinMaquettes` (demo state `mockupsRelire`, phone) and `FinMaquettesOrdinateur` (`mockupsOrdinateur`, browser):
   compared for the canvas (KO-802). The frame is a drift (KO-1226: the board draws S-05 in Georgia, the frame in
-  Fraunces and Inter); "Dessiné par…" and the buttons are pending (KO-806), "Contrôle de Koklo" pending (KO-803).
+  Fraunces and Inter); "Dessiné par…" and the buttons are pending (KO-806). "Contrôle de Koklo" is built (KO-803: the
+  demo gives the board's four lines) and checked by hand next to the board, light and dark; it stays pending until
+  KO-806 puts "Dessiné par…" above it (it stands 48 px higher meanwhile).
   `mockupsUnSupport` (drawn on the phone only) is checked by hand.
 - `FinMaquettesSombre`, `FinMarieEcran*`: pending (KO-808, KO-811). `mockupsADessinerDark` and `mockupsNoList(Dark)`
   are checked by hand until then.
@@ -94,14 +122,17 @@ All of them are served on the three doors (screen, MCP, Koklo agent).
 - `/dev/shell?open=mockups` opens the window on board FinDesign's 14 screens in 3 journeys, on S-06, with phone and
   desktop kept (`mockupsADessiner` in `e2e/screens/demo-states.ts`). `&mockups=drawn` opens S-05 drawn on both
   supports (`mockupsRelire`; choosing "Ordinateur" gives `mockupsOrdinateur`), `&mockups=phoneonly` drawn on the phone
-  only (`mockupsUnSupport`); the HTML is the module's sample, `src/demo/fin-mockups.ts`. `&mockups=nolist` before the list is validated
+  only (`mockupsUnSupport`); `&mockups=faults` with Koklo's warnings, a red outside the charte, F-007.4 not marked
+  and the title cut on the phone, outlined while its line is hovered (`mockupsAlertes`, KO-803); `&mockups=unchecked`
+  a revision without check (`mockupsSansControle`); the HTML is the module's sample, `src/demo/fin-mockups.ts`. `&mockups=nolist` before the list is validated
   (`mockupsNoList`), `&mockups=loading` and `&mockups=failed` for the loading and error states. Each has a `…Dark`
   twin with `&theme=dark`.
 
 ## Seed
 
 - `mockups-relire` (extends `design-overview`): S-05 drawn on the phone and the computer by "Claude Code · poste de
-  Léa", pushed by Léa, revision 1, to review.
+  Léa", pushed by Léa, revision 1, to review, with Koklo's check (the board's lines). Its Design gives S-05 the state
+  to code "Message « téléphone mal écrit »".
 
 ## Privacy
 

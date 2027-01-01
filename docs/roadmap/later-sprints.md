@@ -758,6 +758,50 @@ and a page in another script falls back to the system's fonts.
 
 ---
 
+### KO-1231 · Mark a criterion by its own number, and a state by its kind, for Koklo's check
+
+**Module** `design`, `functional`, `mockups` · **Size** S · **Status** To do · **Depends on** KO-803
+
+**Why**: Koklo's check (KO-803) reads `data-criterion="F-007.2"` as the second criterion of F-007, by position,
+because `design.brief` gives a feature's criteria count and not their numbers (C1, C2…): deleting a criterion shifts
+the ones after it, and a mockup marked before then names the wrong one. And a state to code is a free label: the check
+tells a message the screen shows ("Le message « téléphone mal écrit » n'est pas dessiné") from another state only by
+the way the label is written (`Message « … »` or in guillemets).
+
+**To build**
+
+- `design.brief` gives each feature's criteria with their numbers and texts; the check accepts
+  `data-criterion="F-007.C2"` (and keeps reading positions for the mockups already drawn); the format guide says so.
+- The sheet's states with a kind (`message`, `empty`, `loading`, `error`, `other`) and a name, the old labels read as
+  `other`; the check and the card word each kind.
+
+**Acceptance criteria**
+
+- Given F-007 whose C2 was deleted and a mockup marking `F-007.C3`, then the check counts C3 as drawn.
+- Given a state of kind `empty` not drawn, then the line says "L’état vide « … » n’est pas dessiné".
+
+---
+
+### KO-1232 · Print the measured layout in the push, and keep it with the revision
+
+**Module** `mockups`, `apps/cli` · **Size** M · **Status** To do · **Depends on** KO-804
+
+**Why**: whether a text is cut or overlaps another is measured by the browser that renders the mockup (KO-803): the
+canvas adds that line to the card, but the push (`koklo design push`) only prints the stored, static lines, and the
+measure is not kept with the revision, so the coding agent and Marie's validation never see it.
+
+**To build**
+
+- The first window that measures a revision writes its layout line back (`mockups.reportLayout`, team only, the
+  revision's number as its base: a later revision is never overwritten), shown greyed until then.
+- The CLI renders the documents headless (when a browser is available) and prints the measured line with the others.
+
+**Acceptance criteria**
+
+- Given a revision measured once on the canvas, then `mockups.check` returns its layout line and its faults.
+
+---
+
 The projects' Architecture deliverable has no board in the final mockups: its board is drawn before sprint 13, which
 builds it on the shared deliverable engine.
 
