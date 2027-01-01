@@ -164,5 +164,38 @@ describe("fieldsFor", () => {
     });
     expect(picked.unknown).toEqual(["x.y", "nope"]);
     expect(fieldsFor(SALON_TABLES, ["clientes.nope"]).unknown).toEqual(["clientes.nope"]);
+    expect(picked.matched).toEqual([
+      {
+        name: "Rendez vous",
+        table: "rendez_vous",
+        fields: picked.tables[0]?.fields.map((field) => field.name),
+      },
+      { name: "clientes.email", table: "clientes", fields: ["email"] },
+      { name: "actif", table: "employees", fields: ["actif"] },
+    ]);
+  });
+
+  it("reads a screen's entities in the singular and with accents: Créneau.début is creneaux.debut (KO-1311)", () => {
+    const picked = fieldsFor(SALON_TABLES, [
+      "Créneau.début",
+      "Créneau.libre",
+      "Employée.prénom",
+      "Prestation.durée",
+    ]);
+    expect(picked.matched).toEqual([
+      { name: "Créneau.début", table: "creneaux", fields: ["debut"] },
+      { name: "Employée.prénom", table: "employees", fields: ["prenom"] },
+    ]);
+    expect(picked.tables.find((table) => table.id === "creneaux")?.fields).toEqual([
+      {
+        name: "debut",
+        type: "timestamp",
+        required: true,
+        note: null,
+        reference: null,
+        personal: false,
+      },
+    ]);
+    expect(picked.unknown).toEqual(["Créneau.libre", "Prestation.durée"]);
   });
 });
