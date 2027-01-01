@@ -37,7 +37,23 @@ const Removed = z.strictObject({
   tablet: z.array(z.string().min(1).max(200)).max(200).optional(),
 });
 
-/** Koklo's check of the revision (KO-803 computes it): one line per rule, passed or a warning, with its detail. */
+/**
+ * What a line of the check names (KO-803): a colour or a font outside the charte and where it is used (a CSS selector,
+ * on a support), a criterion without its element (`F-007.4`), a text of the sheet not found, a state not drawn.
+ */
+const CheckItem = z.strictObject({
+  value: z.string().min(1).max(300),
+  /** `color`, `font` (the charte), `message` or `state` (the states to code). */
+  kind: z.enum(["color", "font", "criterion", "text", "message", "state"]).optional(),
+  support: z.enum(DESIGN_SUPPORTS).optional(),
+  /** Where it is used: a CSS selector (`.cta`, `[data-k="title"]`). */
+  where: z.string().min(1).max(300).optional(),
+});
+
+/**
+ * Koklo's check of the revision (KO-803): one line per rule (`charte`, `criteria:F-007` per feature, `texts`, `states`),
+ * passed or a warning, with what it names, a count (`3` criteria of `4`) and its detail in English for the agents.
+ */
 const Check = z.strictObject({
   lines: z
     .array(
@@ -45,10 +61,18 @@ const Check = z.strictObject({
         id: z.string().min(1).max(80),
         status: z.enum(["passed", "warning"]),
         detail: z.string().max(1000).optional(),
+        count: z
+          .strictObject({
+            done: z.number().int().min(0).max(10_000),
+            total: z.number().int().min(0).max(10_000),
+          })
+          .optional(),
+        items: z.array(CheckItem).max(50).optional(),
       }),
     )
     .max(50),
 });
+export type MockupCheck = z.infer<typeof Check>;
 
 /** `design/mockups/S-05.yaml`: the current revision of a screen's mockup. */
 export const MockupSchema = z.strictObject({
