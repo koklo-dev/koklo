@@ -1,10 +1,13 @@
 /**
  * The simulated answer to Koklo proposing the technique (KO-1308, `technical.propose`, `trace.purpose` `koklo-draft`),
  * so the development stack, the journeys and the API's tests propose without a key: the salon's stack by role, its
- * measurable requirements and its 3 environments (boards FinTechnique and FinTechniqueEnv), in French like the rest of
- * the demo world, each with why Koklo proposes it. Koklo leaves the SMS service to settle between two options; the
- * environments name their secrets, never a value. "Complet" adds monitoring.
+ * 8 operations of its API in 4 zones (KO-1309, each field linked to the Data deliverable's field it carries), its
+ * measurable requirements and its 3 environments (boards FinTechnique, FinTechniqueApi and FinTechniqueEnv), in French
+ * like the rest of the demo world, each with why Koklo proposes it. Koklo leaves the SMS service to settle between two
+ * options; the environments name their secrets, never a value. "Complet" adds monitoring.
  */
+
+import { API_GROUPS, OPERATIONS } from "./technical-api-answers.ts";
 
 /** The phrase of the Technical module's instructions (`modules/technical/src/agent/instructions.ts`) the fake recognises. */
 export const TECHNICAL_INSTRUCTIONS_MARK = "You propose the technical stack of a web product";
@@ -211,6 +214,7 @@ export function technicalAnswer(system: string): Record<string, unknown> {
         groups: STACK_GROUPS,
         items: [...STACK, SMS, ...(complete ? [MONITORING] : [])],
       },
+      api: { groups: API_GROUPS, items: OPERATIONS },
       requirements: { groups: REQUIREMENT_GROUPS, items: REQUIREMENTS },
       environments: { items: ENVIRONMENTS },
     },
